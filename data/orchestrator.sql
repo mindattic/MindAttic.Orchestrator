@@ -1873,9 +1873,9 @@ INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALU
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-27', 'MindAttic.Tickets', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 387744);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-27', 'SpaceGod.Unreal', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 5134268);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-27', 'SpaceGod.Unreal', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 3449865);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'Gadfly', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 3099175);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'Gadfly', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 3276485);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'GridGame.Unity', 'Claude', '2544fa20-81fb-425b-9d08-f32c585a9205/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 25597573);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'SpaceGod.Unreal', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 9063214);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'SpaceGod.Unreal', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 9245845);
 
 -- ticket_costs
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('00437c54-780b-4060-a0d9-d212cfac52c0', 'M.ORCH-T794', 'fix', 'MindAttic.Orchestrator', 5118, '2026-10-24T17:35:04.649Z', 1, 'opus');
@@ -2094,6 +2094,7 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0a18e7fa-6510-433f-b950-65c58e3a94f3/agent-a721b5f7ac08a2c26', 'US-T957', '', 'SpaceGod.Unreal', 146774, '2026-11-28T09:03:01.841Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0a18e7fa-6510-433f-b950-65c58e3a94f3/agent-a7278c34af48a6f84', 'US-T980', '', 'SpaceGod.Unreal', 257966, '2026-11-28T14:36:29.727Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0a18e7fa-6510-433f-b950-65c58e3a94f3/agent-a751f7c55b4825485', 'US-T958', '', 'SpaceGod.Unreal', 356838, '2026-11-28T10:27:20.891Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0a18e7fa-6510-433f-b950-65c58e3a94f3/agent-a7b32ae63296c3cd3', 'M.CAPT-T245', '', 'SpaceGod.Unreal', 150685, '2026-11-28T20:05:15.567Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0a18e7fa-6510-433f-b950-65c58e3a94f3/agent-a848b6f8ca3f72605', 'US-T961', '', 'SpaceGod.Unreal', 692111, '2026-11-28T13:44:28.121Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0a18e7fa-6510-433f-b950-65c58e3a94f3/agent-a92dce164cee1aabe', 'US-T962', '', 'SpaceGod.Unreal', 271120, '2026-11-28T12:43:00.885Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0a18e7fa-6510-433f-b950-65c58e3a94f3/agent-a9c4d76e32e53491b', 'US-T985', '', 'SpaceGod.Unreal', 99607, '2026-11-28T12:59:25.544Z', 0, 'opus');
@@ -36408,8 +36409,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-9": {
     "FirstProjectedUtc": "2026-12-10T03:33:03.4149034Z",
     "FirstAtUtc": "2026-11-27T09:49:15.5973864Z",
-    "LatestProjectedUtc": "2026-12-11T06:34:33.9578449Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-11T08:30:12.6826695Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-10T03:33:03.4149034Z",
@@ -36419,8 +36420,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-1": {
     "FirstProjectedUtc": "2026-12-05T20:35:28.6176978Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-07T09:57:36.8452864Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-07T11:36:16.4449024Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-05T20:35:28.6176978Z",
@@ -36430,8 +36431,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-7": {
     "FirstProjectedUtc": "2026-11-27T16:54:59.2203852Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-11-29T01:05:42.4700982Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-11-29T02:07:31.7929746Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-11-27T16:54:59.2203852Z",
@@ -36441,8 +36442,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-8": {
     "FirstProjectedUtc": "2027-11-25T15:06:40.7972544Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-12-06T05:28:07.1803207Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2027-12-07T09:48:06.4352419Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-11-25T15:06:40.7972544Z",
@@ -36452,8 +36453,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-10": {
     "FirstProjectedUtc": "2026-12-05T16:55:22.1238677Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-07T06:11:53.7904243Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-07T07:49:51.9942387Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-05T16:55:22.1238677Z",
@@ -36463,8 +36464,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-11": {
     "FirstProjectedUtc": "2026-12-07T08:27:38.7795916Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-08T22:44:37.8261607Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-09T00:30:02.1847248Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-07T08:27:38.7795916Z",
@@ -36474,8 +36475,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-12": {
     "FirstProjectedUtc": "2026-12-08T10:57:19.0128087Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-10T01:54:48.7779429Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-10T03:45:12.1061845Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-08T10:57:19.0128087Z",
@@ -36485,8 +36486,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-13": {
     "FirstProjectedUtc": "2027-01-06T19:18:05.8281791Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-01-09T04:12:35.3114744Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2027-01-09T08:15:26.633606Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-01-06T19:18:05.8281791Z",
@@ -36496,8 +36497,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-14": {
     "FirstProjectedUtc": "2026-11-28T01:56:27.5118897Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-11-28T23:23:21.7819454Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-11-29T00:24:52.3351491Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-11-28T01:56:27.5118897Z",
@@ -36507,8 +36508,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-15": {
     "FirstProjectedUtc": "2026-12-16T12:09:41.0211915Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-03T02:54:43.3621018Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-03T04:14:29.0414294Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-16T12:09:41.0211915Z",
@@ -36518,8 +36519,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-16": {
     "FirstProjectedUtc": "2026-11-30T15:41:18.9468173Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-02T01:52:28.0725992Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-02T03:07:38.2437351Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-11-30T15:41:18.9468173Z",
@@ -36532,8 +36533,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-18": {
     "FirstProjectedUtc": "2027-02-16T03:46:40.1993136Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-02-19T13:22:01.7950801Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2027-02-19T20:27:01.6088105Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-02-16T03:46:40.1993136Z",
@@ -36543,8 +36544,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-19": {
     "FirstProjectedUtc": "2026-12-06T10:02:32.428408Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-07T23:45:14.7131143Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-08T01:26:26.0973358Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-06T10:02:32.428408Z",
@@ -36554,8 +36555,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-20": {
     "FirstProjectedUtc": "2026-12-06T01:58:18.1419818Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-07T06:58:50.7458356Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-07T08:36:57.5599768Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-06T01:58:18.1419818Z",
@@ -36565,8 +36566,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-21": {
     "FirstProjectedUtc": "2026-12-16T16:00:16.3956802Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-18T11:59:04.2962523Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-18T14:26:31.1704036Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-16T16:00:16.3956802Z",
@@ -36576,8 +36577,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-22": {
     "FirstProjectedUtc": "2026-12-03T05:50:28.0653416Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-04T17:36:39.3279077Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-04T19:03:30.8414452Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-03T05:50:28.0653416Z",
@@ -36587,8 +36588,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-23": {
     "FirstProjectedUtc": "2026-11-28T06:28:00.7968649Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-11-29T12:42:30.8986882Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-11-29T13:46:28.0135162Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-11-28T06:28:00.7968649Z",
@@ -36598,8 +36599,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-24": {
     "FirstProjectedUtc": "2026-12-28T04:42:43.3588614Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-30T07:44:37.5772825Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-30T11:04:06.8776049Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-28T04:42:43.3588614Z",
@@ -36609,8 +36610,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-25": {
     "FirstProjectedUtc": "2026-11-30T00:11:20.0811111Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-01T09:58:47.200108Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-01T11:11:02.4695026Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-11-30T00:11:20.0811111Z",
@@ -36620,8 +36621,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-26": {
     "FirstProjectedUtc": "2026-12-01T09:46:26.5914697Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-02T20:25:14.9537123Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-02T21:43:49.2049901Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-01T09:46:26.5914697Z",
@@ -36631,8 +36632,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-27": {
     "FirstProjectedUtc": "2026-11-30T23:44:24.2968468Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-11-29T15:29:05.8359686Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-11-29T16:33:33.5013957Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-11-30T23:44:24.2968468Z",
@@ -36642,8 +36643,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-28": {
     "FirstProjectedUtc": "2026-12-15T00:58:54.1316418Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-16T19:58:01.9104659Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-16T22:18:08.4424649Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-15T00:58:54.1316418Z",
@@ -36653,8 +36654,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-29": {
     "FirstProjectedUtc": "2026-12-06T12:22:53.9607054Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-08T02:09:10.8640409Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-08T03:50:48.6455851Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-06T12:22:53.9607054Z",
@@ -36664,8 +36665,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-30": {
     "FirstProjectedUtc": "2026-12-27T17:10:57.2353955Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-29T19:55:13.6905729Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-29T23:12:32.8898048Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-27T17:10:57.2353955Z",
@@ -36675,8 +36676,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-31": {
     "FirstProjectedUtc": "2026-12-03T18:08:59.3275345Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-05T06:13:59.840932Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-05T07:43:10.2482772Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-03T18:08:59.3275345Z",
@@ -36686,8 +36687,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-32": {
     "FirstProjectedUtc": "2026-12-07T19:09:09.5009254Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-09T09:42:29.4646906Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-09T11:29:54.4725565Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-07T19:09:09.5009254Z",
@@ -36697,8 +36698,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-33": {
     "FirstProjectedUtc": "2026-12-11T20:42:35.1610213Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-13T13:45:05.4291563Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-13T15:50:51.2924031Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-11T20:42:35.1610213Z",
@@ -36708,8 +36709,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-34": {
     "FirstProjectedUtc": "2027-01-15T18:31:06.7995423Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-01-18T08:54:41.1967201Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2027-01-18T13:38:01.0725403Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-01-15T18:31:06.7995423Z",
@@ -36719,8 +36720,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-35": {
     "FirstProjectedUtc": "2027-04-10T23:04:46.0274928Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-04-15T17:34:37.1065545Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2027-04-16T04:42:28.2424164Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-04-10T23:04:46.0274928Z",
@@ -36730,8 +36731,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-36": {
     "FirstProjectedUtc": "2026-12-02T09:11:40.9912945Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-03T20:26:18.0647537Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-03T21:49:16.5998153Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-02T09:11:40.9912945Z",
@@ -36741,8 +36742,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-37": {
     "FirstProjectedUtc": "2027-02-02T16:57:08.7422688Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-02-05T18:18:52.9672115Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2027-02-06T00:23:09.9504089Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-02-02T16:57:08.7422688Z",
@@ -36752,8 +36753,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-38": {
     "FirstProjectedUtc": "2026-11-30T19:31:54.3213059Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-02T05:48:56.0348357Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-02T07:04:49.5730018Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-11-30T19:31:54.3213059Z",
@@ -36763,8 +36764,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-39": {
     "FirstProjectedUtc": "2026-12-18T23:20:45.7883164Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-20T20:44:10.9524583Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-20T23:22:02.3118439Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-18T23:20:45.7883164Z",
@@ -36777,8 +36778,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-41": {
     "FirstProjectedUtc": "2027-04-10T23:04:46.0274928Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-04-15T17:34:37.1065545Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2027-04-16T04:42:28.2424164Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2027-04-10T23:04:46.0274928Z",
@@ -36788,8 +36789,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-42": {
     "FirstProjectedUtc": "2026-12-10T21:39:02.9140895Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-12T14:06:17.6557371Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-12T16:07:43.316803Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-10T21:39:02.9140895Z",
@@ -36799,8 +36800,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-43": {
     "FirstProjectedUtc": "2027-01-02T23:03:56.8404521Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-01-05T05:37:24.2177976Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2027-01-05T09:22:54.7312055Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-01-02T23:03:56.8404521Z",
@@ -36813,8 +36814,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-45": {
     "FirstProjectedUtc": "2026-12-02T12:58:32.008359Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-03T22:38:43.3236062Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-04T00:02:06.1442047Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-02T12:58:32.008359Z",
@@ -36824,8 +36825,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-46": {
     "FirstProjectedUtc": "2026-12-08T15:50:47.6712487Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-10T06:55:46.1844257Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-10T08:47:04.7070694Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-08T15:50:47.6712487Z",
@@ -36835,8 +36836,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-47": {
     "FirstProjectedUtc": "2026-12-15T09:15:33.3997712Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-17T04:27:20.59836Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-17T06:49:00.5362701Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-15T09:15:33.3997712Z",
@@ -36846,8 +36847,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-48": {
     "FirstProjectedUtc": "2026-12-10T21:39:02.9140895Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-12T14:06:17.6557371Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-12T16:07:43.316803Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-10T21:39:02.9140895Z",
@@ -36857,8 +36858,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-49": {
     "FirstProjectedUtc": "2027-08-23T11:20:00.5979408Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-08-31T16:06:05.3852405Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2027-09-01T13:21:04.8264314Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-08-23T11:20:00.5979408Z",
@@ -36868,8 +36869,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-50": {
     "FirstProjectedUtc": "2026-12-12T05:56:00.059794Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-13T23:12:36.538524Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-14T01:20:06.4826431Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-12T05:56:00.059794Z",
@@ -36879,8 +36880,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-51": {
     "FirstProjectedUtc": "2027-01-28T07:49:20.1594508Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-01-31T05:53:37.4360641Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2027-01-31T11:33:37.2870483Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-01-28T07:49:20.1594508Z",
@@ -36890,8 +36891,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-52": {
     "FirstProjectedUtc": "2026-12-06T20:48:11.4769761Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-08T10:47:21.0073766Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-08T12:30:33.8192825Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-06T20:48:11.4769761Z",
@@ -36901,8 +36902,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-53": {
     "FirstProjectedUtc": "2026-12-10T21:39:02.9140895Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-12T14:06:17.6557371Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-12T16:07:43.316803Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-10T21:39:02.9140895Z",
@@ -36915,8 +36916,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-55": {
     "FirstProjectedUtc": "2027-06-30T16:01:54.7697616Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-07-07T11:53:30.0737661Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2027-07-08T05:05:38.1928255Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-06-30T16:01:54.7697616Z",
@@ -36926,8 +36927,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-56": {
     "FirstProjectedUtc": "2027-01-13T12:42:51.5567015Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-01-16T01:44:09.7254086Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2027-01-16T06:17:22.4628067Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-01-13T12:42:51.5567015Z",
@@ -36937,8 +36938,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-57": {
     "FirstProjectedUtc": "2026-12-09T09:46:52.7521957Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-11T01:19:16.6748629Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-11T03:13:57.5769806Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-09T09:46:52.7521957Z",
@@ -36948,8 +36949,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-58": {
     "FirstProjectedUtc": "2027-02-09T10:21:54.4707912Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-02-12T15:50:27.3811458Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2027-02-12T22:25:05.7796097Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-02-09T10:21:54.4707912Z",
@@ -36959,8 +36960,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-59": {
     "FirstProjectedUtc": "2026-12-15T09:15:33.3997712Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-17T04:27:20.59836Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-17T06:49:00.5362701Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-15T09:15:33.3997712Z",
@@ -36970,8 +36971,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-60": {
     "FirstProjectedUtc": "2026-12-07T12:56:40.0498284Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-09T03:20:30.44877Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-09T05:06:45.4022026Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-07T12:56:40.0498284Z",
@@ -36981,8 +36982,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-61": {
     "FirstProjectedUtc": "2026-11-30T21:36:04.1383383Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-02T07:56:15.7068092Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-02T09:12:32.5964531Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-11-30T21:36:04.1383383Z",
@@ -36992,8 +36993,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-62": {
     "FirstProjectedUtc": "2026-12-12T09:31:13.0759834Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-14T02:53:18.6366114Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-14T05:01:29.0566253Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-12T09:31:13.0759834Z",
@@ -37003,8 +37004,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-63": {
     "FirstProjectedUtc": "2026-12-20T23:46:11.5068731Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-22T22:23:39.2766386Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-23T01:10:37.0606041Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-20T23:46:11.5068731Z",
@@ -37014,8 +37015,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-64": {
     "FirstProjectedUtc": "2026-12-24T08:28:34.3711344Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-26T09:09:26.4836057Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-26T12:11:34.9752045Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-24T08:28:34.3711344Z",
@@ -37025,8 +37026,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-65": {
     "FirstProjectedUtc": "2026-12-07T01:24:53.9263625Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-08T15:31:06.5620604Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-08T17:15:11.4144025Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-07T01:24:53.9263625Z",
@@ -37039,8 +37040,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-67": {
     "FirstProjectedUtc": "2026-12-17T15:03:48.642612Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-19T11:37:52.0696714Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-19T14:09:39.1460037Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-17T15:03:48.642612Z",
@@ -37050,8 +37051,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-68": {
     "FirstProjectedUtc": "2026-12-17T15:03:48.642612Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-19T11:37:52.0696714Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-19T14:09:39.1460037Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-17T15:03:48.642612Z",
@@ -37061,8 +37062,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-69": {
     "FirstProjectedUtc": "2027-05-07T20:43:48.9415824Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-05-13T07:40:54.7622917Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2027-05-13T20:50:11.5592195Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-05-07T20:43:48.9415824Z",
@@ -37072,8 +37073,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-70": {
     "FirstProjectedUtc": "2026-12-05T12:31:14.3312716Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-07T01:41:02.1245897Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-07T03:18:10.6534424Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-05T12:31:14.3312716Z",
@@ -37089,8 +37090,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-73": {
     "FirstProjectedUtc": "2026-12-18T14:07:20.8895437Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-20T11:16:39.8430906Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-20T13:52:47.1216038Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-18T14:07:20.8895437Z",
@@ -37100,8 +37101,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-74": {
     "FirstProjectedUtc": "2026-12-19T20:52:03.8854527Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-21T18:48:23.5409829Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-21T21:30:17.7557373Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-19T20:52:03.8854527Z",
@@ -37111,8 +37112,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-75": {
     "FirstProjectedUtc": "2026-12-02T14:59:20.4789851Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-04T02:22:49.1462796Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-04T03:46:53.065479Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-02T14:59:20.4789851Z",
@@ -37122,8 +37123,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-76": {
     "FirstProjectedUtc": "2026-12-13T06:37:11.9947445Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-15T00:31:33.3312434Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-15T02:43:41.8447562Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-13T06:37:11.9947445Z",
@@ -37133,8 +37134,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-77": {
     "FirstProjectedUtc": "2026-12-14T06:21:25.7783508Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-16T00:52:04.8627043Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-16T03:08:41.2314033Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-14T06:21:25.7783508Z",
@@ -37144,8 +37145,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-78": {
     "FirstProjectedUtc": "2027-01-11T06:54:36.3138607Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-01-13T18:33:38.2540972Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2027-01-13T22:56:43.8530731Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-01-11T06:54:36.3138607Z",
@@ -37158,8 +37159,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-80": {
     "FirstProjectedUtc": "2026-12-18T23:20:45.7883164Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-20T20:44:10.9524583Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-20T23:22:02.3118439Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-18T23:20:45.7883164Z",
@@ -37172,8 +37173,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-82": {
     "FirstProjectedUtc": "2027-02-02T16:57:08.7422688Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-02-05T18:18:52.9672115Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2027-02-06T00:23:09.9504089Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-02-02T16:57:08.7422688Z",
@@ -37186,8 +37187,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-84": {
     "FirstProjectedUtc": "2027-02-20T15:23:10.6849951Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-02-24T03:43:04.737703Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2027-02-24T11:08:18.8282776Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-02-20T15:23:10.6849951Z",
@@ -37197,8 +37198,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-85": {
     "FirstProjectedUtc": "2026-12-08T23:31:58.420226Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-10T14:48:42.1088988Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2026-12-10T16:41:27.3656027Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-08T23:31:58.420226Z",
@@ -37208,8 +37209,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-86": {
     "FirstProjectedUtc": "2027-02-02T16:57:08.7422688Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-02-05T18:18:52.9672115Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2027-02-06T00:23:09.9504089Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-02-02T16:57:08.7422688Z",
@@ -37225,8 +37226,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-89": {
     "FirstProjectedUtc": "2027-03-08T08:00:57.3848807Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-03-12T05:56:45.0368831Z",
-    "LatestAtUtc": "2026-11-28T19:03:08.8278686Z",
+    "LatestProjectedUtc": "2027-03-12T14:32:49.0964127Z",
+    "LatestAtUtc": "2026-11-28T20:03:51.6584015Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-03-08T08:00:57.3848807Z",
