@@ -1872,9 +1872,9 @@ INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALU
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-27', 'MindAttic.Tickets', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 387744);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-27', 'SpaceGod.Unreal', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 5134268);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-27', 'SpaceGod.Unreal', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 3449865);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'Gadfly', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 2758922);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'GridGame.Unity', 'Claude', '2544fa20-81fb-425b-9d08-f32c585a9205/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 25363389);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'SpaceGod.Unreal', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 8907298);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'Gadfly', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 3037629);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'GridGame.Unity', 'Claude', '2544fa20-81fb-425b-9d08-f32c585a9205/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 25364483);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'SpaceGod.Unreal', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 8909155);
 
 -- ticket_costs
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('00437c54-780b-4060-a0d9-d212cfac52c0', 'M.ORCH-T794', 'fix', 'MindAttic.Orchestrator', 5118, '2026-10-24T17:35:04.649Z', 1, 'opus');
@@ -3285,7 +3285,7 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('50cb84ae-36b4-4341-8907-bfcb5c4ba341', 'M.TIX-T402', 'chore', 'MindAttic.Tickets', 252156, '2026-11-27T21:59:40.54Z', 1, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('50e40478-da8a-4310-ac40-782d19b6e244/agent-a05f703f86a89be52', 'GAD-T836', '', 'Gadfly', 89029, '2026-11-28T09:06:39.522Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('50e40478-da8a-4310-ac40-782d19b6e244/agent-a16ccc3dca1ed76cc', 'GAD-T845', '', 'Gadfly', 121169, '2026-11-28T09:24:19.315Z', 0, 'opus');
-INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('50e40478-da8a-4310-ac40-782d19b6e244/agent-a186b89adf69def4a', 'GAD-T858', '', 'Gadfly', 73614, '2026-11-28T17:18:44.861Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('50e40478-da8a-4310-ac40-782d19b6e244/agent-a186b89adf69def4a', 'GAD-T858', '', 'Gadfly', 187549, '2026-11-28T17:29:05.922Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('50e40478-da8a-4310-ac40-782d19b6e244/agent-a1d0b5e54ad15e14a', 'GAD-T840', '', 'Gadfly', 126201, '2026-11-28T09:23:20.19Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('50e40478-da8a-4310-ac40-782d19b6e244/agent-a1ecea6429f8e5b10', 'GAD-T855', '', 'Gadfly', 92943, '2026-11-28T17:02:40.255Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('50e40478-da8a-4310-ac40-782d19b6e244/agent-a24ecfe3098c37010', 'GAD-T843', '', 'Gadfly', 58626, '2026-11-28T09:05:56.395Z', 0, 'opus');
@@ -3295,7 +3295,7 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('50e40478-da8a-4310-ac40-782d19b6e244/agent-a3edf48898b2d7fab', 'GAD-T849', '', 'Gadfly', 94177, '2026-11-28T09:15:16.514Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('50e40478-da8a-4310-ac40-782d19b6e244/agent-a4cb5064e947a421e', 'GAD-T848', '', 'Gadfly', 175690, '2026-11-28T09:54:27.757Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('50e40478-da8a-4310-ac40-782d19b6e244/agent-a739b56786cee174a', 'GAD-T853', '', 'Gadfly', 246244, '2026-11-28T11:22:50.541Z', 0, 'opus');
-INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('50e40478-da8a-4310-ac40-782d19b6e244/agent-a85b9d4c06b9b6c23', 'GAD-T857', '', 'Gadfly', 36136, '2026-11-28T17:18:51.778Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('50e40478-da8a-4310-ac40-782d19b6e244/agent-a85b9d4c06b9b6c23', 'GAD-T857', '', 'Gadfly', 82534, '2026-11-28T17:24:05.382Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('50e40478-da8a-4310-ac40-782d19b6e244/agent-a8959bf721ed19ec0', 'GAD-T850', '', 'Gadfly', 247934, '2026-11-28T10:16:53.97Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('50e40478-da8a-4310-ac40-782d19b6e244/agent-aaa6766267048327c', 'GAD-T852', '', 'Gadfly', 59737, '2026-11-28T10:25:30.936Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('50e40478-da8a-4310-ac40-782d19b6e244/agent-ab79deebae420a1ad', 'GAD-T835', '', 'Gadfly', 105121, '2026-11-28T09:06:55.77Z', 0, 'opus');
@@ -33673,30 +33673,21 @@ INSERT INTO state (name, value) VALUES ('health-alerts', '{
 INSERT INTO state (name, value) VALUES ('health-lines', '{
   "Lines": {
     "CommitPercent": {
-      "Degraded": 95.55,
+      "Degraded": 95.76,
       "Unhealthy": 97,
-      "Reason": "p90 of 360 readings is 91 %, past the configured degraded line 80 %; moved 5% past it",
-      "At": "2026-11-28T17:17:36.9469205\u002B00:00",
+      "Reason": "p90 of 360 readings is 91.2 %, past the configured degraded line 80 %; moved 5% past it",
+      "At": "2026-11-28T17:22:16.0188763\u002B00:00",
       "Basis": 360
     },
     "RamFreeGb": {
       "Degraded": 2.527,
       "Unhealthy": 1,
       "Reason": "p10 of 360 readings is 2.66 GB, past the configured degraded line 4 GB; moved 5% past it",
-      "At": "2026-11-28T17:17:36.9469205\u002B00:00",
+      "At": "2026-11-28T17:22:16.0188763\u002B00:00",
       "Basis": 360
     }
   },
   "Changes": [
-    {
-      "At": "2026-11-27T07:29:14.2239161\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 95.34,
-      "FromUnhealthy": 97,
-      "ToDegraded": 95.44500000000001,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 90.9 %, past the configured degraded line 80 %; moved 5% past it"
-    },
     {
       "At": "2026-11-27T07:30:06.5742002\u002B00:00",
       "Check": "CommitPercent",
@@ -35487,6 +35478,15 @@ INSERT INTO state (name, value) VALUES ('health-lines', '{
       "ToDegraded": 95.55,
       "ToUnhealthy": 97,
       "Reason": "p90 of 360 readings is 91 %, past the configured degraded line 80 %; moved 5% past it"
+    },
+    {
+      "At": "2026-11-28T17:22:16.0188763\u002B00:00",
+      "Check": "CommitPercent",
+      "FromDegraded": 95.55,
+      "FromUnhealthy": 97,
+      "ToDegraded": 95.76,
+      "ToUnhealthy": 97,
+      "Reason": "p90 of 360 readings is 91.2 %, past the configured degraded line 80 %; moved 5% past it"
     }
   ]
 }');
