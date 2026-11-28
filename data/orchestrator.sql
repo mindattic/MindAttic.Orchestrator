@@ -1292,6 +1292,7 @@ INSERT INTO pace_ledger (end_utc, account, start_utc, grade, why, peak_percent, 
 INSERT INTO pace_ledger (end_utc, account, start_utc, grade, why, peak_percent, final_percent, fresh, samples, minutes_at_target, limit_hit_utc, weekly_hit_utc, held, held_minutes, refused, prompts_answered, exempt, gaps) VALUES ('2026-11-28T13:30:00Z', '2544fa20-81fb-425b-9d08-f32c585a9205/96142256-0cfd-4191-90f1-9c7987cb184a', '2026-11-28T08:30:00Z', 'Under', 'ended at 87%', 87, 87, 12343877, 81, 0, NULL, NULL, 3725, 1454.9, 0, 0, 0, '[]');
 INSERT INTO pace_ledger (end_utc, account, start_utc, grade, why, peak_percent, final_percent, fresh, samples, minutes_at_target, limit_hit_utc, weekly_hit_utc, held, held_minutes, refused, prompts_answered, exempt, gaps) VALUES ('2026-11-28T13:40:00Z', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', '2026-11-28T08:40:00Z', 'Under', 'ended at 17%', 17, 17, 2415918, 68, 0, NULL, NULL, 47, 2.7, 0, 0, 0, '[]');
 INSERT INTO pace_ledger (end_utc, account, start_utc, grade, why, peak_percent, final_percent, fresh, samples, minutes_at_target, limit_hit_utc, weekly_hit_utc, held, held_minutes, refused, prompts_answered, exempt, gaps) VALUES ('2026-11-28T18:30:00Z', '2544fa20-81fb-425b-9d08-f32c585a9205/96142256-0cfd-4191-90f1-9c7987cb184a', '2026-11-28T13:30:00Z', 'Under', 'ended at 44%', 44, 44, 7165148, 71, 0, NULL, NULL, 1664, 559.3, 0, 0, 1, '[]');
+INSERT INTO pace_ledger (end_utc, account, start_utc, grade, why, peak_percent, final_percent, fresh, samples, minutes_at_target, limit_hit_utc, weekly_hit_utc, held, held_minutes, refused, prompts_answered, exempt, gaps) VALUES ('2026-11-28T21:50:00Z', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', '2026-11-28T16:50:00Z', 'Under', 'ended at 5%', 5, 5, 910058, 63, 0, NULL, NULL, 0, 0, 0, 0, 48, '[]');
 
 -- usage_history
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-10-07', 'GTFO.EZ', 'Claude', NULL, NULL, 3524458);
@@ -33675,23 +33676,14 @@ INSERT INTO state (name, value) VALUES ('health-alerts', '{
 INSERT INTO state (name, value) VALUES ('health-lines', '{
   "Lines": {
     "CommitPercent": {
-      "Degraded": 96.17999999999999,
+      "Degraded": 95.97000000000001,
       "Unhealthy": 97,
-      "Reason": "p90 of 360 readings is 91.6 %, past the configured degraded line 80 %; moved 5% past it",
-      "At": "2026-11-28T21:44:26.0356214\u002B00:00",
+      "Reason": "p90 of 360 readings is 91.4 %, past the configured degraded line 80 %; moved 5% past it",
+      "At": "2026-11-28T21:48:26.1725222\u002B00:00",
       "Basis": 360
     }
   },
   "Changes": [
-    {
-      "At": "2026-11-27T16:39:32.72167\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 88.515,
-      "FromUnhealthy": 97,
-      "ToDegraded": 88.62,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 84.4 %, past the configured degraded line 80 %; moved 5% past it"
-    },
     {
       "At": "2026-11-27T17:00:32.1495957\u002B00:00",
       "Check": "CommitPercent",
@@ -35482,6 +35474,15 @@ INSERT INTO state (name, value) VALUES ('health-lines', '{
       "ToDegraded": 96.17999999999999,
       "ToUnhealthy": 97,
       "Reason": "p90 of 360 readings is 91.6 %, past the configured degraded line 80 %; moved 5% past it"
+    },
+    {
+      "At": "2026-11-28T21:48:26.1725222\u002B00:00",
+      "Check": "CommitPercent",
+      "FromDegraded": 96.17999999999999,
+      "FromUnhealthy": 97,
+      "ToDegraded": 95.97000000000001,
+      "ToUnhealthy": 97,
+      "Reason": "p90 of 360 readings is 91.4 %, past the configured degraded line 80 %; moved 5% past it"
     }
   ]
 }');
