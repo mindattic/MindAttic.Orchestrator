@@ -40926,7 +40926,8 @@ INSERT INTO state (name, value) VALUES ('owner-inbox-alerted', '{
     "orphaned|M.TIX-T405": "2026-11-28T13:20:31.1244134Z",
     "orphaned|M.TIX-T178": "2026-11-28T13:20:31.1244134Z",
     "orphaned|M.TIX-T179": "2026-11-28T13:20:31.1244134Z",
-    "orphaned|M.TIX-T177": "2026-11-28T13:20:31.1244134Z"
+    "orphaned|M.TIX-T177": "2026-11-28T13:20:31.1244134Z",
+    "orphaned|US-T941": "2026-11-28T18:18:05.5027644Z"
   }
 }');
 INSERT INTO state (name, value) VALUES ('pace-alarm-walls', '[
