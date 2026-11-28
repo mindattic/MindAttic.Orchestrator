@@ -1873,8 +1873,8 @@ INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALU
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-27', 'SpaceGod.Unreal', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 5134268);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-27', 'SpaceGod.Unreal', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 3449865);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'Gadfly', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 2415918);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'GridGame.Unity', 'Claude', '2544fa20-81fb-425b-9d08-f32c585a9205/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 22400065);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'SpaceGod.Unreal', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 8267912);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'GridGame.Unity', 'Claude', '2544fa20-81fb-425b-9d08-f32c585a9205/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 22752144);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'SpaceGod.Unreal', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 8365173);
 
 -- ticket_costs
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('00437c54-780b-4060-a0d9-d212cfac52c0', 'M.ORCH-T794', 'fix', 'MindAttic.Orchestrator', 5118, '2026-10-24T17:35:04.649Z', 1, 'opus');
@@ -2085,6 +2085,7 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0a18e7fa-6510-433f-b950-65c58e3a94f3/agent-a408f6fdcf7df89f4', 'US-T981', '', 'SpaceGod.Unreal', 348544, '2026-11-28T14:34:03.677Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0a18e7fa-6510-433f-b950-65c58e3a94f3/agent-a462985879a300ff5', 'US-T955', '', 'SpaceGod.Unreal', 433270, '2026-11-28T13:45:31.328Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0a18e7fa-6510-433f-b950-65c58e3a94f3/agent-a5373d9fc857b3867', 'US-T952', '', 'SpaceGod.Unreal', 190064, '2026-11-28T08:59:53.689Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0a18e7fa-6510-433f-b950-65c58e3a94f3/agent-a5aaed086d5ac25b5', 'US-T987', '', 'SpaceGod.Unreal', 80153, '2026-11-28T15:02:00.842Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0a18e7fa-6510-433f-b950-65c58e3a94f3/agent-a5c9948bcb839b433', 'US-T979', '', 'SpaceGod.Unreal', 186218, '2026-11-28T13:49:56.191Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0a18e7fa-6510-433f-b950-65c58e3a94f3/agent-a681c98cccd6923c0', 'US-T973', '', 'SpaceGod.Unreal', 183232, '2026-11-28T09:58:56.828Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0a18e7fa-6510-433f-b950-65c58e3a94f3/agent-a7201810fd45ec05b', 'US-T970', '', 'SpaceGod.Unreal', 117949, '2026-11-28T09:30:14.852Z', 0, 'opus');
@@ -3468,13 +3469,14 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-a3b2841bcb116ce79', 'GG-T1914', '', 'GridGame.Unity', 289399, '2026-11-28T07:07:14.132Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-a3bb7ce5cab324fe4', 'GG-T2020', '', 'GridGame.Unity', 132465, '2026-11-28T12:06:50.203Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-a3c11041be2ed746a', 'GG-T2062', '', 'GridGame.Unity', 131280, '2026-11-28T10:23:55.733Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-a3c20a447dca1095a', 'GG-T1936', '', 'GridGame.Unity', 59976, '2026-11-28T15:01:47.594Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-a3dacd169548289ef', 'GG-T2048', '', 'GridGame.Unity', 160675, '2026-11-28T12:26:53.552Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-a3db02c0c7f9705c8', 'GG-T2123', '', 'GridGame.Unity', 65297, '2026-11-28T14:26:46.621Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-a3f7d89571d92b6fb', 'GG-T2023', '', 'GridGame.Unity', 117361, '2026-11-28T07:46:23.101Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-a41649158b7c21feb', 'GG-T1831', '', 'GridGame.Unity', 73350, '2026-11-28T04:49:07.341Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-a416570b4f3bbc15b', 'GG-T1888', '', 'GridGame.Unity', 46241, '2026-11-28T05:38:13.762Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-a41f949cd3ec66a07', 'GG-T1860', '', 'GridGame.Unity', 44787, '2026-11-28T05:05:42.921Z', 0, 'sonnet');
-INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-a42d6ece7335e1379', 'GG-T1931', '', 'GridGame.Unity', 109452, '2026-11-28T14:50:41.487Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-a42d6ece7335e1379', 'GG-T1931', '', 'GridGame.Unity', 131622, '2026-11-28T14:55:55.352Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-a4303fd915640ad61', 'GG-T2042', 'feature', 'GridGame.Unity', 85327, '2026-11-28T10:37:28.555Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-a434284e2ec82ae51', 'GG-T2116', '', 'GridGame.Unity', 73315, '2026-11-28T08:07:16.904Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-a438536aafffc0a2a', 'GG-T2072', '', 'GridGame.Unity', 111063, '2026-11-28T10:13:28.308Z', 0, 'opus');
@@ -3532,7 +3534,8 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-a6eebe5aa327bbbbb', 'GG-T1885', '', 'GridGame.Unity', 64097, '2026-11-28T05:41:49.816Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-a713cdbe1002c7161', 'GG-T2027', '', 'GridGame.Unity', 113047, '2026-11-28T08:19:08.953Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-a714bc6e74cc5c896', 'GG-T1900', '', 'GridGame.Unity', 67480, '2026-11-28T05:58:08.227Z', 0, 'sonnet');
-INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-a74de97e5220ba865', 'GG-T1916', '', 'GridGame.Unity', 58434, '2026-11-28T14:50:59.766Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-a73344bb52d9daf08', 'GG-T2126', '', 'GridGame.Unity', 60051, '2026-11-28T14:56:32.292Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-a74de97e5220ba865', 'GG-T1916', '', 'GridGame.Unity', 138169, '2026-11-28T15:02:02.255Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-a74f0c2e17aa4ad26', 'GG-T1863', '', 'GridGame.Unity', 56230, '2026-11-28T05:03:04.674Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-a75230bd1f2a87a0c', 'GG-T1944', '', 'GridGame.Unity', 125626, '2026-11-28T12:22:59.21Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-a771200650474af19', 'GG-T2071', '', 'GridGame.Unity', 128379, '2026-11-28T09:19:08.494Z', 0, 'opus');
@@ -3546,7 +3549,7 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-a7ea6b9e61906e702', 'GG-T1828', '', 'GridGame.Unity', 92188, '2026-11-28T04:24:30.166Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-a7effef451a96b06d', 'GG-T2092', '', 'GridGame.Unity', 149913, '2026-11-28T12:55:06.588Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-a823a1156cf2052da', 'GG-T2121', '', 'GridGame.Unity', 78415, '2026-11-28T08:24:42.501Z', 0, 'opus');
-INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-a835875d40d6866c9', 'GG-T1965', '', 'GridGame.Unity', 84183, '2026-11-28T14:51:03.275Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-a835875d40d6866c9', 'GG-T1965', '', 'GridGame.Unity', 99856, '2026-11-28T14:56:25.64Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-a836b569ddd60515a', 'GG-T1891', '', 'GridGame.Unity', 85321, '2026-11-28T05:42:15.439Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-a836bc9215453caf8', 'GG-T2125', '', 'GridGame.Unity', 93346, '2026-11-28T14:18:45.968Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-a837cbe01501978dc', 'GG-T1815', '', 'GridGame.Unity', 125162, '2026-11-28T04:38:31.533Z', 0, 'sonnet');
@@ -3583,7 +3586,7 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-a9dd053629a031fdd', 'GG-T2122', '', 'GridGame.Unity', 75483, '2026-11-28T14:33:13.799Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-a9dfe0de371d82447', 'GG-T1963', '', 'GridGame.Unity', 132366, '2026-11-28T11:43:25.029Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-a9f036c9ce8d2f0d6', 'GG-T2028', '', 'GridGame.Unity', 127068, '2026-11-28T10:20:09.891Z', 0, 'opus');
-INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-a9f618485d7918a77', 'GG-T2129', '', 'GridGame.Unity', 95442, '2026-11-28T14:51:05.516Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-a9f618485d7918a77', 'GG-T2129', '', 'GridGame.Unity', 99607, '2026-11-28T14:53:39.184Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-aa05b980c4872d93e', 'GG-T2019', '', 'GridGame.Unity', 65762, '2026-11-28T08:56:34.007Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-aa268e1d249171bce', 'GG-T1830', '', 'GridGame.Unity', 50535, '2026-11-28T04:36:01.729Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-aa26b515be85f3682', 'GG-T1841', '', 'GridGame.Unity', 131491, '2026-11-28T06:27:03.955Z', 0, 'opus');
@@ -3605,7 +3608,7 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-ab6cefedeef4d3021', 'GG-T2049', '', 'GridGame.Unity', 163155, '2026-11-28T12:43:04.239Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-ab76230b68beb817d', 'GG-T1822', '', 'GridGame.Unity', 161612, '2026-11-28T04:16:04.465Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-ab7fe650343897e93', 'GG-T1898', '', 'GridGame.Unity', 41783, '2026-11-28T05:56:09.501Z', 0, 'sonnet');
-INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-aba74623cbc0309e3', 'GG-T1917', '', 'GridGame.Unity', 61222, '2026-11-28T14:50:50.068Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-aba74623cbc0309e3', 'GG-T1917', '', 'GridGame.Unity', 138535, '2026-11-28T15:01:58.035Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-abb91df8b82f4b34a', 'GG-T1793', 'split', 'GridGame.Unity', 94730, '2026-11-27T21:58:48.521Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-abddcbe0bef6c73f8', 'GG-T1926', '', 'GridGame.Unity', 111097, '2026-11-28T08:03:24.906Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-abe6faddb7502e417', 'GG-T1947', '', 'GridGame.Unity', 123505, '2026-11-28T13:03:17.453Z', 0, 'opus');
@@ -3688,7 +3691,7 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-afb0cfa0fa10b8c0b', 'GG-T1791', 'split', 'GridGame.Unity', 78136, '2026-11-27T21:47:05.27Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-afb20ea3b8791bc6f', 'GG-T1950', '', 'GridGame.Unity', 108816, '2026-11-28T13:57:03.096Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-afb89519d02c27a8b', 'GG-T1930', '', 'GridGame.Unity', 148691, '2026-11-28T14:25:26.867Z', 0, 'opus');
-INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-afce9937db6769c04', 'GG-T1932', '', 'GridGame.Unity', 114227, '2026-11-28T14:50:54.927Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-afce9937db6769c04', 'GG-T1932', '', 'GridGame.Unity', 118356, '2026-11-28T14:52:47.12Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-afd6cc2fe111801f8', 'GG-T1968', '', 'GridGame.Unity', 54838, '2026-11-28T11:11:52.727Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-afdc0f06ad70ca4b0', 'GG-T1957', '', 'GridGame.Unity', 96906, '2026-11-28T09:53:03.932Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('56d0ce3c-12df-4298-81af-2ada578f54d7/agent-afe686156db5726c0', 'GG-T1884', '', 'GridGame.Unity', 62503, '2026-11-28T05:41:07.3Z', 0, 'opus');
@@ -7501,12 +7504,9 @@ INSERT INTO assignments (position, ticket_id, repo, directory, provider, started
 INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (54, 'GG-T2125', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-11-28T13:59:41.2207754Z', 1, NULL, NULL, NULL, 70628, '56d0ce3c-12df-4298-81af-2ada578f54d7', 'opus', NULL, 'shampoo1232@mindattic.com', NULL, 'implementer');
 INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (55, 'GG-T2150', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-11-28T14:19:38.3684779Z', 1, NULL, NULL, NULL, 70628, '56d0ce3c-12df-4298-81af-2ada578f54d7', 'opus', NULL, 'shampoo1232@mindattic.com', NULL, 'implementer');
 INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (56, 'GG-T2147', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-11-28T14:21:25.1728253Z', 1, NULL, NULL, NULL, 70628, '56d0ce3c-12df-4298-81af-2ada578f54d7', 'opus', NULL, 'shampoo1232@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (57, 'GG-T1932', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-11-28T14:26:05.451098Z', 1, NULL, NULL, NULL, 70628, '56d0ce3c-12df-4298-81af-2ada578f54d7', 'opus', NULL, 'shampoo1232@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (58, 'GG-T1931', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-11-28T14:28:29.8603263Z', 1, NULL, NULL, NULL, 70628, '56d0ce3c-12df-4298-81af-2ada578f54d7', 'opus', NULL, 'shampoo1232@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (59, 'GG-T2129', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-11-28T14:31:25.636205Z', 1, NULL, NULL, NULL, 70628, '56d0ce3c-12df-4298-81af-2ada578f54d7', 'opus', NULL, 'shampoo1232@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (60, 'GG-T1965', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-11-28T14:37:49.2223126Z', 1, NULL, NULL, NULL, 70628, '56d0ce3c-12df-4298-81af-2ada578f54d7', 'opus', NULL, 'shampoo1232@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (61, 'GG-T1917', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-11-28T14:44:22.3364988Z', 1, NULL, NULL, NULL, 70628, '56d0ce3c-12df-4298-81af-2ada578f54d7', 'opus', NULL, 'shampoo1232@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (62, 'GG-T1916', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-11-28T14:45:31.9656277Z', 1, NULL, NULL, NULL, 70628, '56d0ce3c-12df-4298-81af-2ada578f54d7', 'opus', NULL, 'shampoo1232@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (57, 'GG-T1917', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-11-28T14:44:22.3364988Z', 1, NULL, NULL, NULL, 70628, '56d0ce3c-12df-4298-81af-2ada578f54d7', 'opus', NULL, 'shampoo1232@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (58, 'GG-T1916', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-11-28T14:45:31.9656277Z', 1, NULL, NULL, NULL, 70628, '56d0ce3c-12df-4298-81af-2ada578f54d7', 'opus', NULL, 'shampoo1232@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (59, 'GG-T1936', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-11-28T14:55:30.7466347Z', 1, NULL, NULL, NULL, 70628, '56d0ce3c-12df-4298-81af-2ada578f54d7', 'opus', NULL, 'shampoo1232@mindattic.com', NULL, 'implementer');
 
 -- organizations
 
@@ -33671,30 +33671,21 @@ INSERT INTO state (name, value) VALUES ('health-alerts', '{
 INSERT INTO state (name, value) VALUES ('health-lines', '{
   "Lines": {
     "CommitPercent": {
-      "Degraded": 95.13,
+      "Degraded": 95.34,
       "Unhealthy": 97,
-      "Reason": "p90 of 360 readings is 90.6 %, past the configured degraded line 80 %; moved 5% past it",
-      "At": "2026-11-28T14:09:56.0828565\u002B00:00",
+      "Reason": "p90 of 360 readings is 90.8 %, past the configured degraded line 80 %; moved 5% past it",
+      "At": "2026-11-28T15:02:11.3729839\u002B00:00",
       "Basis": 360
     },
     "RamFreeGb": {
       "Degraded": 2.5745,
       "Unhealthy": 1,
       "Reason": "p10 of 360 readings is 2.71 GB, past the configured degraded line 4 GB; moved 5% past it",
-      "At": "2026-11-28T14:09:56.0828565\u002B00:00",
+      "At": "2026-11-28T15:02:11.3729839\u002B00:00",
       "Basis": 360
     }
   },
   "Changes": [
-    {
-      "At": "2026-11-27T07:13:29.686731\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 91.98,
-      "FromUnhealthy": 97,
-      "ToDegraded": 92.08500000000001,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 87.7 %, past the configured degraded line 80 %; moved 5% past it"
-    },
     {
       "At": "2026-11-27T07:14:09.7373775\u002B00:00",
       "Check": "CommitPercent",
@@ -35485,6 +35476,15 @@ INSERT INTO state (name, value) VALUES ('health-lines', '{
       "ToDegraded": 95.13,
       "ToUnhealthy": 97,
       "Reason": "p90 of 360 readings is 90.6 %, past the configured degraded line 80 %; moved 5% past it"
+    },
+    {
+      "At": "2026-11-28T15:02:11.3729839\u002B00:00",
+      "Check": "CommitPercent",
+      "FromDegraded": 95.13,
+      "FromUnhealthy": 97,
+      "ToDegraded": 95.34,
+      "ToUnhealthy": 97,
+      "Reason": "p90 of 360 readings is 90.8 %, past the configured degraded line 80 %; moved 5% past it"
     }
   ]
 }');
@@ -36355,8 +36355,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-9": {
     "FirstProjectedUtc": "2026-12-10T03:33:03.4149034Z",
     "FirstAtUtc": "2026-11-27T09:49:15.5973864Z",
-    "LatestProjectedUtc": "2026-12-10T20:55:28.8883702Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-10T22:50:37.5429613Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-10T03:33:03.4149034Z",
@@ -36366,8 +36366,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-1": {
     "FirstProjectedUtc": "2026-12-05T20:35:28.6176978Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-07T01:43:34.9578909Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-07T03:21:48.9038388Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-05T20:35:28.6176978Z",
@@ -36377,8 +36377,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-7": {
     "FirstProjectedUtc": "2026-11-27T16:54:59.2203852Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-11-28T19:58:00.6510988Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-11-28T20:59:34.246019Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-11-27T16:54:59.2203852Z",
@@ -36388,8 +36388,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-8": {
     "FirstProjectedUtc": "2027-11-25T15:06:40.7972544Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-11-30T07:35:34.6590432Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2027-12-01T11:48:11.8815315Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-11-25T15:06:40.7972544Z",
@@ -36399,8 +36399,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-10": {
     "FirstProjectedUtc": "2026-12-05T16:55:22.1238677Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-06T22:01:19.1889545Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-06T23:38:51.9184973Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-05T16:55:22.1238677Z",
@@ -36410,8 +36410,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-11": {
     "FirstProjectedUtc": "2026-12-07T08:27:38.7795916Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-08T13:56:49.1430458Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-08T15:41:46.0938449Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-07T08:27:38.7795916Z",
@@ -36421,8 +36421,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-12": {
     "FirstProjectedUtc": "2026-12-08T10:57:19.0128087Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-09T16:42:03.0298079Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-09T18:31:57.6546449Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-08T10:57:19.0128087Z",
@@ -36432,8 +36432,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-13": {
     "FirstProjectedUtc": "2027-01-06T19:18:05.8281791Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-01-08T07:56:30.6655775Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2027-01-08T11:58:18.8402188Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-01-06T19:18:05.8281791Z",
@@ -36443,8 +36443,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-14": {
     "FirstProjectedUtc": "2026-11-28T01:56:27.5118897Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-11-28T18:21:04.8226407Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-11-28T19:19:14.9635701Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-11-28T01:56:27.5118897Z",
@@ -36454,8 +36454,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-15": {
     "FirstProjectedUtc": "2026-12-16T12:09:41.0211915Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-02T20:15:19.4833024Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-02T21:34:44.423013Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-16T12:09:41.0211915Z",
@@ -36465,8 +36465,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-16": {
     "FirstProjectedUtc": "2026-11-30T15:41:18.9468173Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-01T19:36:03.7774406Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-01T20:50:54.4029248Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-11-30T15:41:18.9468173Z",
@@ -36479,8 +36479,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-18": {
     "FirstProjectedUtc": "2027-02-16T03:46:40.1993136Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-02-18T01:53:53.6647607Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2027-02-18T08:57:02.9703829Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-02-16T03:46:40.1993136Z",
@@ -36490,8 +36490,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-19": {
     "FirstProjectedUtc": "2026-12-06T10:02:32.428408Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-07T15:18:32.777324Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-07T16:59:17.8500911Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-06T10:02:32.428408Z",
@@ -36501,8 +36501,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-20": {
     "FirstProjectedUtc": "2026-12-06T01:58:18.1419818Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-06T22:47:33.0288933Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-07T00:25:14.3314483Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-06T01:58:18.1419818Z",
@@ -36512,8 +36512,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-21": {
     "FirstProjectedUtc": "2026-12-16T16:00:16.3956802Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-17T23:40:44.3326721Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-18T02:07:32.8672757Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-16T16:00:16.3956802Z",
@@ -36523,8 +36523,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-22": {
     "FirstProjectedUtc": "2026-12-03T05:50:28.0653416Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-04T10:21:43.1208226Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-04T11:48:12.0493127Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-03T05:50:28.0653416Z",
@@ -36534,8 +36534,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-23": {
     "FirstProjectedUtc": "2026-11-28T06:28:00.7968649Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-11-29T07:22:16.8752687Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-11-29T08:25:57.3612576Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-11-28T06:28:00.7968649Z",
@@ -36545,8 +36545,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-24": {
     "FirstProjectedUtc": "2026-12-28T04:42:43.3588614Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-29T15:05:42.3324387Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-29T18:24:19.7616082Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-28T04:42:43.3588614Z",
@@ -36556,8 +36556,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-25": {
     "FirstProjectedUtc": "2026-11-30T00:11:20.0811111Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-01T03:56:58.7104197Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-01T05:08:55.1921312Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-11-30T00:11:20.0811111Z",
@@ -36567,8 +36567,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-26": {
     "FirstProjectedUtc": "2026-12-01T09:46:26.5914697Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-02T13:51:48.7447456Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-02T15:10:02.5659531Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-01T09:46:26.5914697Z",
@@ -36578,8 +36578,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-27": {
     "FirstProjectedUtc": "2026-11-30T23:44:24.2968468Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-11-29T12:08:15.1830664Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-11-29T11:38:42.5864792Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-11-30T23:44:24.2968468Z",
@@ -36589,8 +36589,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-28": {
     "FirstProjectedUtc": "2026-12-15T00:58:54.1316418Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-16T08:16:26.9224486Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-16T10:35:57.0232031Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-15T00:58:54.1316418Z",
@@ -36600,8 +36600,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-29": {
     "FirstProjectedUtc": "2026-12-06T12:22:53.9607054Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-07T17:40:16.745921Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-07T19:21:28.1016133Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-06T12:22:53.9607054Z",
@@ -36611,8 +36611,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-30": {
     "FirstProjectedUtc": "2026-12-27T17:10:57.2353955Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-29T03:27:09.9157817Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-29T06:43:37.8076777Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-27T17:10:57.2353955Z",
@@ -36622,8 +36622,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-31": {
     "FirstProjectedUtc": "2026-12-03T18:08:59.3275345Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-04T22:47:28.1350167Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-05T00:16:15.3553928Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-03T18:08:59.3275345Z",
@@ -36633,8 +36633,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-32": {
     "FirstProjectedUtc": "2026-12-07T19:09:09.5009254Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-09T00:44:36.6405439Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-09T02:31:33.717789Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-07T19:09:09.5009254Z",
@@ -36644,8 +36644,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-33": {
     "FirstProjectedUtc": "2026-12-11T20:42:35.1610213Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-13T03:15:20.1661026Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-13T05:20:33.3279704Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-11T20:42:35.1610213Z",
@@ -36655,8 +36655,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-34": {
     "FirstProjectedUtc": "2027-01-15T18:31:06.7995423Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-01-17T09:15:55.7765071Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2027-01-17T13:58:01.9802552Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-01-15T18:31:06.7995423Z",
@@ -36666,8 +36666,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-35": {
     "FirstProjectedUtc": "2027-04-10T23:04:46.0274928Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-04-13T09:50:24.3303384Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2027-04-13T20:55:21.8106017Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-04-10T23:04:46.0274928Z",
@@ -36677,8 +36677,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-36": {
     "FirstProjectedUtc": "2026-12-02T09:11:40.9912945Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-03T13:30:48.4774056Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-03T14:53:25.4370747Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-02T09:11:40.9912945Z",
@@ -36688,8 +36688,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-37": {
     "FirstProjectedUtc": "2027-02-02T16:57:08.7422688Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-02-04T11:54:45.9983664Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2027-02-04T17:57:28.2603282Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-02-02T16:57:08.7422688Z",
@@ -36699,8 +36699,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-38": {
     "FirstProjectedUtc": "2026-11-30T19:31:54.3213059Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-01T23:28:54.5829929Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-02T00:44:28.3875683Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-11-30T19:31:54.3213059Z",
@@ -36710,8 +36710,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-39": {
     "FirstProjectedUtc": "2026-12-18T23:20:45.7883164Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-20T07:33:43.9326254Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-20T10:10:54.2461422Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-18T23:20:45.7883164Z",
@@ -36724,8 +36724,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-41": {
     "FirstProjectedUtc": "2027-04-10T23:04:46.0274928Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-04-13T09:50:24.3303384Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2027-04-13T20:55:21.8106017Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2027-04-10T23:04:46.0274928Z",
@@ -36735,8 +36735,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-42": {
     "FirstProjectedUtc": "2026-12-10T21:39:02.9140895Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-12T03:58:15.3327887Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-12T05:59:09.4201093Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-10T21:39:02.9140895Z",
@@ -36746,8 +36746,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-43": {
     "FirstProjectedUtc": "2027-01-02T23:03:56.8404521Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-01-04T10:48:11.332322Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2027-01-04T14:32:43.2087745Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-01-02T23:03:56.8404521Z",
@@ -36760,8 +36760,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-45": {
     "FirstProjectedUtc": "2026-12-02T12:58:32.008359Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-03T17:19:52.7293544Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-03T18:43:12.1679132Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-02T12:58:32.008359Z",
@@ -36771,8 +36771,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-46": {
     "FirstProjectedUtc": "2026-12-08T15:50:47.6712487Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-09T21:38:24.0550564Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-09T23:29:13.6351002Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-08T15:50:47.6712487Z",
@@ -36782,8 +36782,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-47": {
     "FirstProjectedUtc": "2026-12-15T09:15:33.3997712Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-16T16:37:57.8882536Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-16T18:59:00.9901276Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-15T09:15:33.3997712Z",
@@ -36793,8 +36793,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-48": {
     "FirstProjectedUtc": "2026-12-10T21:39:02.9140895Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-12T03:58:15.3327887Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-12T05:59:09.4201094Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-10T21:39:02.9140895Z",
@@ -36804,8 +36804,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-49": {
     "FirstProjectedUtc": "2027-08-23T11:20:00.5979408Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-08-27T05:41:40.9942824Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2027-08-28T02:51:08.9111487Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-08-23T11:20:00.5979408Z",
@@ -36815,8 +36815,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-50": {
     "FirstProjectedUtc": "2026-12-12T05:56:00.059794Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-13T12:34:10.0994282Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-13T14:41:06.8911148Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-12T05:56:00.059794Z",
@@ -36826,8 +36826,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-51": {
     "FirstProjectedUtc": "2027-01-28T07:49:20.1594508Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-01-30T01:31:06.9318086Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2027-01-30T07:09:38.3763063Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-01-28T07:49:20.1594508Z",
@@ -36837,8 +36837,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-52": {
     "FirstProjectedUtc": "2026-12-06T20:48:11.4769761Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-08T02:10:31.0328704Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-08T03:53:17.0070929Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-06T20:48:11.4769761Z",
@@ -36848,8 +36848,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-53": {
     "FirstProjectedUtc": "2026-12-10T21:39:02.9140895Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-12T03:58:15.3327887Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-12T05:59:09.4201093Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-10T21:39:02.9140895Z",
@@ -36862,8 +36862,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-55": {
     "FirstProjectedUtc": "2027-06-30T16:01:54.7697616Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-07-03T21:45:10.3287047Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2027-07-04T14:52:50.0709299Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-06-30T16:01:54.7697616Z",
@@ -36873,8 +36873,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-56": {
     "FirstProjectedUtc": "2027-01-13T12:42:51.5567015Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-01-15T02:56:04.4987748Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2027-01-15T07:28:06.1952461Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-01-13T12:42:51.5567015Z",
@@ -36884,8 +36884,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-57": {
     "FirstProjectedUtc": "2026-12-09T09:46:52.7521957Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-10T15:45:01.1476338Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-10T17:39:12.2301033Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-09T09:46:52.7521957Z",
@@ -36895,8 +36895,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-58": {
     "FirstProjectedUtc": "2027-02-09T10:21:54.4707912Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-02-11T06:54:19.8315635Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2027-02-11T13:27:15.6153555Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-02-09T10:21:54.4707912Z",
@@ -36906,8 +36906,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-59": {
     "FirstProjectedUtc": "2026-12-15T09:15:33.3997712Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-16T16:37:57.8882536Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-16T18:59:00.9901276Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-15T09:15:33.3997712Z",
@@ -36917,8 +36917,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-60": {
     "FirstProjectedUtc": "2026-12-07T12:56:40.0498284Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-08T18:28:28.4161901Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-08T20:14:15.7425957Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-07T12:56:40.0498284Z",
@@ -36928,8 +36928,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-61": {
     "FirstProjectedUtc": "2026-11-30T21:36:04.1383383Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-02T01:34:17.3244442Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-02T02:50:14.3792994Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-11-30T21:36:04.1383383Z",
@@ -36939,8 +36939,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-62": {
     "FirstProjectedUtc": "2026-12-12T09:31:13.0759834Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-13T16:11:29.5179437Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-13T18:19:06.6101154Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-12T09:31:13.0759834Z",
@@ -36950,8 +36950,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-63": {
     "FirstProjectedUtc": "2026-12-20T23:46:11.5068731Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-22T08:27:36.0825846Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-22T11:13:50.4526504Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-20T23:46:11.5068731Z",
@@ -36961,8 +36961,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-64": {
     "FirstProjectedUtc": "2026-12-24T08:28:34.3711344Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-25T17:57:22.9991831Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-25T20:58:44.1301641Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-24T08:28:34.3711344Z",
@@ -36972,8 +36972,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-65": {
     "FirstProjectedUtc": "2026-12-07T01:24:53.9263625Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-08T06:49:55.9995332Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-08T08:33:33.7886652Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-07T01:24:53.9263625Z",
@@ -36986,8 +36986,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-67": {
     "FirstProjectedUtc": "2026-12-17T15:03:48.642612Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-18T22:57:49.1659859Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-19T01:28:56.7751367Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-17T15:03:48.642612Z",
@@ -36997,8 +36997,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-68": {
     "FirstProjectedUtc": "2026-12-17T15:03:48.642612Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-18T22:57:49.1659859Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-19T01:28:56.7751367Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-17T15:03:48.642612Z",
@@ -37008,8 +37008,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-69": {
     "FirstProjectedUtc": "2027-05-07T20:43:48.9415824Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-05-10T13:48:39.6631271Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2027-05-11T02:54:31.2307111Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-05-07T20:43:48.9415824Z",
@@ -37019,8 +37019,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-70": {
     "FirstProjectedUtc": "2026-12-05T12:31:14.3312716Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-06T17:34:36.266231Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-06T19:11:19.5360875Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-05T12:31:14.3312716Z",
@@ -37036,8 +37036,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-73": {
     "FirstProjectedUtc": "2026-12-18T14:07:20.8895437Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-19T22:14:53.9992998Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-20T00:50:20.6829977Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-18T14:07:20.8895437Z",
@@ -37047,8 +37047,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-74": {
     "FirstProjectedUtc": "2026-12-19T20:52:03.8854527Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-21T05:17:40.4437183Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-21T07:58:52.5601458Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-19T20:52:03.8854527Z",
@@ -37058,8 +37058,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-75": {
     "FirstProjectedUtc": "2026-12-02T14:59:20.4789851Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-03T19:21:52.1534691Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-03T20:45:34.2139218Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-02T14:59:20.4789851Z",
@@ -37069,8 +37069,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-76": {
     "FirstProjectedUtc": "2026-12-13T06:37:11.9947445Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-14T13:29:51.9797995Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-14T15:41:26.1336484Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-13T06:37:11.9947445Z",
@@ -37080,8 +37080,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-77": {
     "FirstProjectedUtc": "2026-12-14T06:21:25.7783508Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-15T13:28:02.2493874Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-15T15:44:03.097623Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-14T06:21:25.7783508Z",
@@ -37091,8 +37091,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-78": {
     "FirstProjectedUtc": "2027-01-11T06:54:36.3138607Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-01-12T20:36:13.2210423Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2027-01-13T00:58:10.410237Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-01-11T06:54:36.3138607Z",
@@ -37105,8 +37105,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-80": {
     "FirstProjectedUtc": "2026-12-18T23:20:45.7883164Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-20T07:33:43.9326254Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-20T10:10:54.2461422Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-18T23:20:45.7883164Z",
@@ -37119,8 +37119,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-82": {
     "FirstProjectedUtc": "2027-02-02T16:57:08.7422688Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-02-04T11:54:45.9983664Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2027-02-04T17:57:28.2603282Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-02-02T16:57:08.7422688Z",
@@ -37133,8 +37133,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-84": {
     "FirstProjectedUtc": "2027-02-20T15:23:10.6849951Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-02-22T14:33:36.2202255Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2027-02-22T21:56:54.5404011Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-02-20T15:23:10.6849951Z",
@@ -37144,8 +37144,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-85": {
     "FirstProjectedUtc": "2026-12-08T23:31:58.420226Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-10T05:24:05.666161Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2026-12-10T07:16:21.6043872Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-08T23:31:58.420226Z",
@@ -37155,8 +37155,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-86": {
     "FirstProjectedUtc": "2027-02-02T16:57:08.7422688Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-02-04T11:54:45.9983664Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2027-02-04T17:57:28.2603282Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-02-02T16:57:08.7422688Z",
@@ -37172,8 +37172,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-89": {
     "FirstProjectedUtc": "2027-03-08T08:00:57.3848807Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-03-10T10:52:35.1643523Z",
-    "LatestAtUtc": "2026-11-28T13:59:07.6663944Z",
+    "LatestProjectedUtc": "2027-03-10T19:26:25.0354649Z",
+    "LatestAtUtc": "2026-11-28T14:59:34.7100547Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-03-08T08:00:57.3848807Z",
@@ -41042,8 +41042,9 @@ INSERT INTO state (name, value) VALUES ('reminders', '[
     "Text": "M.ORCH-T1811: owner steps - re-invite honey@ and waffle@mindattic.com (claude.ai Settings \u003E Organization \u003E Members), sign each in via private window, run their tokens out, then remove them and reduce Total seats BEFORE the renewal date. See ticket note. Renewal date still unknown: tell the Orchestrator.",
     "DueUtc": "2026-11-28T15:00:00Z",
     "CreatedUtc": "2026-11-22T22:04:30.4460343Z",
+    "SentUtc": "2026-11-28T15:00:25.9808704Z",
     "Failures": 0,
-    "Pending": true,
+    "Pending": false,
     "ToLabel": "you",
     "Message": "Reminder: M.ORCH-T1811: owner steps - re-invite honey@ and waffle@mindattic.com (claude.ai Settings \u003E Organization \u003E Members), sign each in via private window, run their tokens out, then remove them and reduce Total seats BEFORE the renewal date. See ticket note. Renewal date still unknown: tell the Orchestrator."
   },
