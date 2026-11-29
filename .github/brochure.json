@@ -1,0 +1,71 @@
+{
+  "$schema": "https://raw.githubusercontent.com/mindattic/MindAttic.Agency/main/shared/brochure/brochure.schema.json",
+  "name": "MindAttic Orchestrator",
+  "kind": "app",
+  "tagline": "Keep Claude agents working all night, never over the limit.",
+  "summary": "Orchestrator is a Windows daemon, dashboard and CLI that keeps Claude Code agents working through your tickets around the clock and spends each 5-hour usage window to just under its limit, never over.",
+  "pitchTitle": "Spend every token you pay for. Hit the wall never.",
+  "pitch": [
+    "A Claude usage window that resets unused is budget thrown away; one that runs out mid-task stops every session in the middle of a step. Orchestrator paces the work between those two failures, so the window lands on its target (98% by default) right as it resets.",
+    "Every 15 seconds its daemon reads Claude Code's own 5-hour and weekly percentages, works out the sustainable rate to the reset, and steers: a subagent allowance that grows while the draw fits, a short hold on tool calls when it runs ahead, and a hard stop at the target that keeps working even if the daemon itself is down.",
+    "Type `/allocate` in any Claude CLI and it works that repo's tickets through subagents, each in the repo's own checkout on `main`, landing each change and closing its ticket. Fixes go ahead on their own; features and chores wait for your approval.",
+    "The dashboard puts it all in one window: which repos are working, which sessions are waiting on you, every live agent and its ticket, the budget chart, and a tab per Claude login so several accounts can run side by side, each paced on its own."
+  ],
+  "audience": [
+    { "title": "Heavy Claude Code users", "text": "Turn the hours you are away from the desk into finished tickets instead of an unused usage window." },
+    { "title": "Teams sharing several Claude logins", "text": "Run a CLI per account, see each login's 5-hour and weekly room, and move work to whichever account has headroom." },
+    { "title": "Developers running many repos", "text": "One queue of every open ticket across the workspace, worked in priority order with cost estimates learned from past work." },
+    { "title": "People who check in remotely", "text": "A phone layout over Remote Desktop with touch keys and voice typing, plus optional push alerts." }
+  ],
+  "features": [
+    { "title": "Pacing to the reset", "text": "Reads Claude's own percentages every 15 seconds and sizes a subagent allowance (up to 16 at once) so the window lands on its target just as it resets." },
+    { "title": "A stop that holds", "text": "At the target, tool calls are refused and typed prompts are held back. A fallback still refuses at 99% if the daemon is not running." },
+    { "title": "/allocate", "text": "Works a repo's tickets, a list of repos, a wildcard like `-repo=GTFO.*`, or everything, through subagents on `main`. `/allocate off` winds down cleanly and saves a handoff." },
+    { "title": "A pace ledger", "text": "Grades every finished 5-hour window `ok`, `under`, `blind` or `over`, and files a fix ticket the moment a limit is hit." },
+    { "title": "Many logins, one dashboard", "text": "Sign in several Claude accounts, start a CLI on any of them, lock a login by hand, and move a running CLI to another account with its session intact." },
+    { "title": "Automatic rebalancing", "text": "When a login runs low and another has clearly more headroom, the daemon moves a CLI there at its next idle point and tells you." },
+    { "title": "An agent board", "text": "Every live CLI and background agent with its ticket, state, tokens and running time, subagents nested underneath, plus repo tiles for Needs you, Working, Open tickets and Quiet." },
+    { "title": "Watching and safety", "text": "Flags stuck and stale sessions, starts nothing while memory or handles run short, reaps orphaned tool processes, and refuses whole-drive searches and pushes to `master`." },
+    { "title": "Self-installing", "text": "One self-contained exe: double-click it and it installs itself, starts the daemon, makes shortcuts, and repairs whatever is missing on every later start." }
+  ],
+  "stepsTitle": "From download to tickets closing overnight",
+  "steps": [
+    { "title": "Install", "text": "Download the release zip and run **Install.cmd**. It installs the Orchestrator, the Launcher and the Vault; no .NET SDK needed." },
+    { "title": "Welcome", "text": "A Welcome window walks through git, the GitHub CLI, Claude Code, GitHub sign-in, your workspace folder and your Claude sign-in, one button each." },
+    { "title": "Let it learn", "text": "The dashboard scans every repo and learns your limits from the last month of Claude Code transcripts." },
+    { "title": "Allocate", "text": "Type `/allocate` in a Claude CLI inside a repo and let it work that repo's tickets while the daemon keeps the pace." }
+  ],
+  "quickstart": {
+    "title": "Build and run from source",
+    "text": "With Windows and the .NET 10 SDK, the shared run menu builds and installs it.",
+    "lang": "powershell",
+    "code": "git clone https://github.com/mindattic/MindAttic.Orchestrator.git\ncd MindAttic.Orchestrator\n.\\run.ps1 -Redeploy -RunRelease\norchestrator budget"
+  },
+  "screenshots": [
+    { "src": "docs/mockups/dashboard-2026-10-25.png", "caption": "A login's tab: its live CLI on top, the 5-hour utilization chart against the 98% target, and the login's ticket queue below.", "alt": "The Orchestrator dashboard showing a hosted Claude CLI, a 5-hour utilization chart and a ticket queue" }
+  ],
+  "stack": ["C#", ".NET 10", "WPF", "Windows", "SQLite", "Claude Code"],
+  "ecosystem": {
+    "text": [
+      "Orchestrator runs the work; the rest of the family supplies it. MindAttic.Tickets owns every ticket and approval, MindAttic.Launcher opens the CLI tabs it types into, MindAttic.Scheduler starts its daemon at logon, and MindAttic.Vault holds its settings, edited live from the dashboard's cog.",
+      "The rules and hooks every CLI it paces obeys come from MindAttic.Agency, the shared agent standard."
+    ],
+    "related": [
+      { "name": "MindAttic.Tickets", "text": "The ticket store and approvals" },
+      { "name": "MindAttic.Launcher", "text": "Opens the CLI tabs it hosts" },
+      { "name": "MindAttic.Scheduler", "text": "Starts the daemon at logon" },
+      { "name": "MindAttic.Vault", "text": "Settings and secrets, edited live" },
+      { "name": "MindAttic.Agency", "text": "The rules and hooks every CLI follows" }
+    ]
+  },
+  "status": {
+    "stage": "In daily use",
+    "headline": "Working toward a week unattended",
+    "text": "Pacing, the stop, `/allocate`, per-CLI logins, lock and move, and health probes are in daily use. The milestone is a Release build that runs seven days with `/allocate` on and nobody at the desk: no crash, no runaway memory, and every landed ticket intact on `main`.",
+    "milestone": "MindAttic.Orchestrator 1.0: a week unattended."
+  },
+  "callToAction": "Put your usage window to work",
+  "links": [
+    { "label": "Latest release", "url": "https://github.com/mindattic/MindAttic.Orchestrator/releases/latest" }
+  ]
+}
