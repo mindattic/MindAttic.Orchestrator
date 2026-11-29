@@ -1876,12 +1876,12 @@ INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALU
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-27', 'MindAttic.Tickets', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 387744);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-27', 'SpaceGod.Unreal', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 5134268);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-27', 'SpaceGod.Unreal', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 3449865);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', '(workspace root)', 'Claude', '2544fa20-81fb-425b-9d08-f32c585a9205/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 840378);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', '(workspace root)', 'Claude', '2544fa20-81fb-425b-9d08-f32c585a9205/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 856649);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'Gadfly', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 3559410);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'GridGame.Unity', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 70971);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'GridGame.Unity', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 107870);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'GridGame.Unity', 'Claude', '2544fa20-81fb-425b-9d08-f32c585a9205/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 26058873);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'Prose', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 139324);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'SpaceGod.Unreal', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 9521760);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'Prose', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 282395);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'SpaceGod.Unreal', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 9556415);
 
 -- ticket_costs
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('00437c54-780b-4060-a0d9-d212cfac52c0', 'M.ORCH-T794', 'fix', 'MindAttic.Orchestrator', 5118, '2026-10-24T17:35:04.649Z', 1, 'opus');
@@ -33686,32 +33686,14 @@ INSERT INTO state (name, value) VALUES ('health-alerts', '{
 INSERT INTO state (name, value) VALUES ('health-lines', '{
   "Lines": {
     "CommitPercent": {
-      "Degraded": 92.4,
+      "Degraded": 92.61000000000001,
       "Unhealthy": 97,
-      "Reason": "p90 of 360 readings is 88 %, past the configured degraded line 80 %; moved 5% past it",
-      "At": "2026-11-29T04:06:10.9117035\u002B00:00",
+      "Reason": "p90 of 360 readings is 88.2 %, past the configured degraded line 80 %; moved 5% past it",
+      "At": "2026-11-29T04:34:51.5478564\u002B00:00",
       "Basis": 360
     }
   },
   "Changes": [
-    {
-      "At": "2026-11-28T02:52:52.6556993\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.1185,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.3369999999999997,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 191 readings is 2.46 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-28T02:54:19.915006\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 95.865,
-      "FromUnhealthy": 97,
-      "ToDegraded": 96.075,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 193 readings is 91.5 %, past the configured degraded line 80 %; moved 5% past it"
-    },
     {
       "At": "2026-11-28T02:57:49.3972792\u002B00:00",
       "Check": "CommitPercent",
@@ -35493,6 +35475,24 @@ INSERT INTO state (name, value) VALUES ('health-lines', '{
       "ToDegraded": 92.4,
       "ToUnhealthy": 97,
       "Reason": "p90 of 360 readings is 88 %, past the configured degraded line 80 %; moved 5% past it"
+    },
+    {
+      "At": "2026-11-29T04:30:30.6631002\u002B00:00",
+      "Check": "CommitPercent",
+      "FromDegraded": 92.4,
+      "FromUnhealthy": 97,
+      "ToDegraded": 92.505,
+      "ToUnhealthy": 97,
+      "Reason": "p90 of 360 readings is 88.1 %, past the configured degraded line 80 %; moved 5% past it"
+    },
+    {
+      "At": "2026-11-29T04:34:51.5478564\u002B00:00",
+      "Check": "CommitPercent",
+      "FromDegraded": 92.505,
+      "FromUnhealthy": 97,
+      "ToDegraded": 92.61000000000001,
+      "ToUnhealthy": 97,
+      "Reason": "p90 of 360 readings is 88.2 %, past the configured degraded line 80 %; moved 5% past it"
     }
   ]
 }');
@@ -36264,7 +36264,7 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
 }');
 INSERT INTO state (name, value) VALUES ('milestone-builds', '{
   "Gadfly": {
-    "Head": "4d396949fd8fe8a90356e87160b6f946fd25e9d3",
+    "Head": "2646d244914fc4427b793aa3932c3d870e192fc6",
     "Ok": true
   },
   "ProcessLogger": {
@@ -36308,7 +36308,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "MindAttic.Orchestrator": {
-    "Head": "6a364a5e0df05d10c3d91edad01bce64c98e7f58",
+    "Head": "7ca382f1bf93918acfe96f2f7c1805d2241c229a",
     "Ok": true
   },
   "OpenCredentials": {
