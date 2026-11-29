@@ -33683,32 +33683,14 @@ INSERT INTO state (name, value) VALUES ('health-alerts', '{
 INSERT INTO state (name, value) VALUES ('health-lines', '{
   "Lines": {
     "CommitPercent": {
-      "Degraded": 93.97500000000001,
+      "Degraded": 93.765,
       "Unhealthy": 97,
-      "Reason": "p90 of 360 readings is 89.5 %, past the configured degraded line 80 %; moved 5% past it",
-      "At": "2026-11-29T01:03:06.4306181\u002B00:00",
+      "Reason": "p90 of 360 readings is 89.3 %, past the configured degraded line 80 %; moved 5% past it",
+      "At": "2026-11-29T01:46:27.2850393\u002B00:00",
       "Basis": 360
     }
   },
   "Changes": [
-    {
-      "At": "2026-11-27T20:04:24.2383033\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 96.60000000000001,
-      "FromUnhealthy": 97,
-      "ToDegraded": 96.915,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 79 readings is 92.3 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-27T20:05:06.2574665\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 96.915,
-      "FromUnhealthy": 97,
-      "ToDegraded": 96.60000000000001,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 80 readings is 92 %, past the configured degraded line 80 %; moved 5% past it"
-    },
     {
       "At": "2026-11-27T20:26:26.301724\u002B00:00",
       "Check": "CommitPercent",
@@ -35490,6 +35472,24 @@ INSERT INTO state (name, value) VALUES ('health-lines', '{
       "ToDegraded": 93.97500000000001,
       "ToUnhealthy": 97,
       "Reason": "p90 of 360 readings is 89.5 %, past the configured degraded line 80 %; moved 5% past it"
+    },
+    {
+      "At": "2026-11-29T01:39:26.976692\u002B00:00",
+      "Check": "CommitPercent",
+      "FromDegraded": 93.97500000000001,
+      "FromUnhealthy": 97,
+      "ToDegraded": 93.87,
+      "ToUnhealthy": 97,
+      "Reason": "p90 of 360 readings is 89.4 %, past the configured degraded line 80 %; moved 5% past it"
+    },
+    {
+      "At": "2026-11-29T01:46:27.2850393\u002B00:00",
+      "Check": "CommitPercent",
+      "FromDegraded": 93.87,
+      "FromUnhealthy": 97,
+      "ToDegraded": 93.765,
+      "ToUnhealthy": 97,
+      "Reason": "p90 of 360 readings is 89.3 %, past the configured degraded line 80 %; moved 5% past it"
     }
   ]
 }');
@@ -36305,7 +36305,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "MindAttic.Orchestrator": {
-    "Head": "e41eb1de93da258df307d96ae18d3e9ddc6d406b",
+    "Head": "61cfcb4626e551f78f611813c6a43696eb20effb",
     "Ok": true
   },
   "OpenCredentials": {
