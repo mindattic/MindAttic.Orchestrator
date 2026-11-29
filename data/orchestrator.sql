@@ -1876,11 +1876,11 @@ INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALU
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-27', 'MindAttic.Tickets', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 387744);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-27', 'SpaceGod.Unreal', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 5134268);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-27', 'SpaceGod.Unreal', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 3449865);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', '(workspace root)', 'Claude', '2544fa20-81fb-425b-9d08-f32c585a9205/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 866380);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', '(workspace root)', 'Claude', '2544fa20-81fb-425b-9d08-f32c585a9205/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 916262);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'Gadfly', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 3559410);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'GridGame.Unity', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 184778);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'GridGame.Unity', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 187100);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'GridGame.Unity', 'Claude', '2544fa20-81fb-425b-9d08-f32c585a9205/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 26058873);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'Prose', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 545983);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'Prose', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 675615);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'SpaceGod.Unreal', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 9556415);
 
 -- ticket_costs
@@ -33686,50 +33686,14 @@ INSERT INTO state (name, value) VALUES ('health-alerts', '{
 INSERT INTO state (name, value) VALUES ('health-lines', '{
   "Lines": {
     "CommitPercent": {
-      "Degraded": 92.925,
+      "Degraded": 93.45,
       "Unhealthy": 97,
-      "Reason": "p90 of 360 readings is 88.5 %, past the configured degraded line 80 %; moved 5% past it",
-      "At": "2026-11-29T04:48:22.7325143\u002B00:00",
+      "Reason": "p90 of 360 readings is 89 %, past the configured degraded line 80 %; moved 5% past it",
+      "At": "2026-11-29T04:58:12.4918292\u002B00:00",
       "Basis": 360
     }
   },
   "Changes": [
-    {
-      "At": "2026-11-28T03:00:07.4019984\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 96.39,
-      "FromUnhealthy": 97,
-      "ToDegraded": 96.60000000000001,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 201 readings is 92 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-28T03:00:46.35875\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 96.60000000000001,
-      "FromUnhealthy": 97,
-      "ToDegraded": 96.705,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 202 readings is 92.1 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-28T03:04:13.0461755\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 96.705,
-      "FromUnhealthy": 97,
-      "ToDegraded": 96.81,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 205 readings is 92.2 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-28T03:04:58.4350498\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 96.81,
-      "FromUnhealthy": 97,
-      "ToDegraded": 96.915,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 206 readings is 92.3 %, past the configured degraded line 80 %; moved 5% past it"
-    },
     {
       "At": "2026-11-28T03:05:29.3739887\u002B00:00",
       "Check": "CommitPercent",
@@ -35493,6 +35457,42 @@ INSERT INTO state (name, value) VALUES ('health-lines', '{
       "ToDegraded": 92.925,
       "ToUnhealthy": 97,
       "Reason": "p90 of 360 readings is 88.5 %, past the configured degraded line 80 %; moved 5% past it"
+    },
+    {
+      "At": "2026-11-29T04:51:13.7384752\u002B00:00",
+      "Check": "CommitPercent",
+      "FromDegraded": 92.925,
+      "FromUnhealthy": 97,
+      "ToDegraded": 93.03,
+      "ToUnhealthy": 97,
+      "Reason": "p90 of 360 readings is 88.6 %, past the configured degraded line 80 %; moved 5% past it"
+    },
+    {
+      "At": "2026-11-29T04:54:48.5391174\u002B00:00",
+      "Check": "CommitPercent",
+      "FromDegraded": 93.03,
+      "FromUnhealthy": 97,
+      "ToDegraded": 93.135,
+      "ToUnhealthy": 97,
+      "Reason": "p90 of 360 readings is 88.7 %, past the configured degraded line 80 %; moved 5% past it"
+    },
+    {
+      "At": "2026-11-29T04:55:48.0295037\u002B00:00",
+      "Check": "CommitPercent",
+      "FromDegraded": 93.135,
+      "FromUnhealthy": 97,
+      "ToDegraded": 93.24,
+      "ToUnhealthy": 97,
+      "Reason": "p90 of 360 readings is 88.8 %, past the configured degraded line 80 %; moved 5% past it"
+    },
+    {
+      "At": "2026-11-29T04:58:12.4918292\u002B00:00",
+      "Check": "CommitPercent",
+      "FromDegraded": 93.24,
+      "FromUnhealthy": 97,
+      "ToDegraded": 93.45,
+      "ToUnhealthy": 97,
+      "Reason": "p90 of 360 readings is 89 %, past the configured degraded line 80 %; moved 5% past it"
     }
   ]
 }');
@@ -35728,7 +35728,7 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
     "Green": "37af947a759ff6da7f7aefdc41f807ff86017cb0"
   },
   "Gadfly": {
-    "Tested": "380f15e30f4d410046e892f24655769699ad47d9",
+    "Tested": "87d57f72f8f28a3e187985cb741acd357e49f518",
     "Green": "fe9f8b95887dc06db111342798522333b346acd3"
   },
   "IdiotProof": {
@@ -35744,8 +35744,8 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
     "Green": "ef9f356811ec3684dbbc4a04113c65ebf25c3e13"
   },
   "MindAttic.Authentication": {
-    "Tested": "a4423fd0efd35707736a7de1b2d0ddb7ab59d3b4",
-    "Green": "a4423fd0efd35707736a7de1b2d0ddb7ab59d3b4"
+    "Tested": "714cd9239ac61f27b020d534e0520e1e68f73b78",
+    "Green": "714cd9239ac61f27b020d534e0520e1e68f73b78"
   },
   "MindAttic.Browser": {
     "Tested": "23e80b05306b7322ea6f40d25ee4820d1c7aedc0",
@@ -36264,7 +36264,7 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
 }');
 INSERT INTO state (name, value) VALUES ('milestone-builds', '{
   "Gadfly": {
-    "Head": "380f15e30f4d410046e892f24655769699ad47d9",
+    "Head": "87d57f72f8f28a3e187985cb741acd357e49f518",
     "Ok": true
   },
   "ProcessLogger": {
@@ -36308,7 +36308,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "MindAttic.Orchestrator": {
-    "Head": "5052afe11aebdda4bfe580ef8bdce374ff57d85f",
+    "Head": "cf13e2a9b31763af7fcc32812ecd4fda4911934a",
     "Ok": true
   },
   "OpenCredentials": {
@@ -36324,7 +36324,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "MindAttic.Authentication": {
-    "Head": "4c4b3d249525f9d0e0c39b9260802cf491013925",
+    "Head": "714cd9239ac61f27b020d534e0520e1e68f73b78",
     "Ok": true
   },
   "TaxRateCollector": {
