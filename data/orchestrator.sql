@@ -1886,7 +1886,7 @@ INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALU
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'Prose', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 5809915);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'SpaceGod.Unreal', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 9624717);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', '(workspace root)', 'Claude', '2544fa20-81fb-425b-9d08-f32c585a9205/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 8614717);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'GridGame.Unity', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 7977225);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'GridGame.Unity', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 8209696);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'Prose', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 15333346);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'SpaceGod.Unreal', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 1046482);
 
@@ -6166,9 +6166,11 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b7b21f72-f0c3-4732-825c-40fb7b35b5f6/agent-ae5a3748493c4b4cf', 'UQD-T39', 'feature', 'Unity.QuickDuel', 142405, '2026-10-25T02:35:06.635Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-a07c957ca97f4eba6', 'GG-T2201', '', 'GridGame.Unity', 118069, '2026-11-29T21:21:15.7Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-a0923dbe6317f8b4f', 'GG-T2210', 'move', 'GridGame.Unity', 176882, '2026-11-29T22:09:29.921Z', 0, 'opus');
-INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-a0e71bc0f9088ece9', 'GG-T2242', '', 'GridGame.Unity', 172487, '2026-11-29T22:51:59.868Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-a0ba7757e610550b1', 'GG-T2253', '', 'GridGame.Unity', 82569, '2026-11-29T22:58:40.169Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-a0e71bc0f9088ece9', 'GG-T2242', '', 'GridGame.Unity', 262985, '2026-11-29T23:03:10.349Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-a0f3e007a82f65e59', 'GG-T2182', '', 'GridGame.Unity', 174335, '2026-11-29T06:15:53.254Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-a13d3099ede26a84c', 'GG-T2196', '', 'GridGame.Unity', 207407, '2026-11-29T21:56:43.986Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-a2a6c935cf2fbe1aa', 'GG-T2252', '', 'GridGame.Unity', 94469, '2026-11-29T23:03:08.556Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-a2d391d1574691c96', 'GG-T2225', '', 'GridGame.Unity', 93555, '2026-11-29T22:09:06.188Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-a3232146aeb28ae95', 'GG-T2229', 'portrait', 'GridGame.Unity', 181631, '2026-11-29T21:42:11.558Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-a394f9ca2cb91a8ba', 'GG-T2209', 'war', 'GridGame.Unity', 140801, '2026-11-29T21:45:23.426Z', 0, 'opus');
@@ -6179,7 +6181,8 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-a6c1c0828f8874da7', 'GG-T2181', '', 'GridGame.Unity', 192752, '2026-11-29T06:18:11.632Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-a85a0978d3d27693b', 'GG-T2202', '', 'GridGame.Unity', 128370, '2026-11-29T21:31:57.91Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-a8e2927ec1d2669aa', 'GG-T2195', '', 'GridGame.Unity', 110628, '2026-11-29T20:48:57.387Z', 0, 'opus');
-INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-a8f807e5da3cf0e6a', 'GG-T2213', '', 'GridGame.Unity', 264057, '2026-11-29T22:48:49.357Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-a8f807e5da3cf0e6a', 'GG-T2213', '', 'GridGame.Unity', 281128, '2026-11-29T22:56:09.068Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-a93dab4b2c599a251', 'GG-T2270', 'rename', 'GridGame.Unity', 59559, '2026-11-29T23:03:08.317Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-aa122993bcec4f971', 'GG-T2203', 'story', 'GridGame.Unity', 176346, '2026-11-29T21:47:22.472Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-aa130577dfa08a6e8', 'GG-T2234', '', 'GridGame.Unity', 106039, '2026-11-29T21:53:21.579Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-ab0b32422c3e3be1e', 'GG-T2223', '', 'GridGame.Unity', 141847, '2026-11-29T21:54:03.951Z', 0, 'opus');
@@ -33726,48 +33729,21 @@ INSERT INTO state (name, value) VALUES ('health-alerts', '{
 INSERT INTO state (name, value) VALUES ('health-lines', '{
   "Lines": {
     "CommitPercent": {
-      "Degraded": 94.605,
+      "Degraded": 94.92000000000002,
       "Unhealthy": 97,
-      "Reason": "p90 of 360 readings is 90.1 %, past the configured degraded line 80 %; moved 5% past it",
-      "At": "2026-11-29T22:51:42.2253529\u002B00:00",
+      "Reason": "p90 of 360 readings is 90.4 %, past the configured degraded line 80 %; moved 5% past it",
+      "At": "2026-11-29T23:02:24.665539\u002B00:00",
       "Basis": 360
     },
     "RamFreeGb": {
-      "Degraded": 2.5364999999999998,
+      "Degraded": 2.527,
       "Unhealthy": 1,
-      "Reason": "p10 of 360 readings is 2.67 GB, past the configured degraded line 4 GB; moved 5% past it",
-      "At": "2026-11-29T22:51:42.2253529\u002B00:00",
+      "Reason": "p10 of 360 readings is 2.66 GB, past the configured degraded line 4 GB; moved 5% past it",
+      "At": "2026-11-29T23:02:24.665539\u002B00:00",
       "Basis": 360
     }
   },
   "Changes": [
-    {
-      "At": "2026-11-28T21:44:26.0356214\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 96.28500000000001,
-      "FromUnhealthy": 97,
-      "ToDegraded": 96.17999999999999,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 91.6 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-28T21:48:26.1725222\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 96.17999999999999,
-      "FromUnhealthy": 97,
-      "ToDegraded": 95.97000000000001,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 91.4 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-28T22:51:10.0584922\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 95.97000000000001,
-      "FromUnhealthy": 97,
-      "ToDegraded": 95.865,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 91.3 %, past the configured degraded line 80 %; moved 5% past it"
-    },
     {
       "At": "2026-11-28T23:09:43.1803429\u002B00:00",
       "Check": "CommitPercent",
@@ -35540,6 +35516,33 @@ INSERT INTO state (name, value) VALUES ('health-lines', '{
       "ToDegraded": 2.5364999999999998,
       "ToUnhealthy": 1,
       "Reason": "p10 of 360 readings is 2.67 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-29T22:56:24.927781\u002B00:00",
+      "Check": "CommitPercent",
+      "FromDegraded": 94.605,
+      "FromUnhealthy": 97,
+      "ToDegraded": 94.71000000000001,
+      "ToUnhealthy": 97,
+      "Reason": "p90 of 360 readings is 90.2 %, past the configured degraded line 80 %; moved 5% past it"
+    },
+    {
+      "At": "2026-11-29T22:57:46.6847503\u002B00:00",
+      "Check": "CommitPercent",
+      "FromDegraded": 94.71000000000001,
+      "FromUnhealthy": 97,
+      "ToDegraded": 94.815,
+      "ToUnhealthy": 97,
+      "Reason": "p90 of 360 readings is 90.3 %, past the configured degraded line 80 %; moved 5% past it"
+    },
+    {
+      "At": "2026-11-29T23:02:24.665539\u002B00:00",
+      "Check": "CommitPercent",
+      "FromDegraded": 94.815,
+      "FromUnhealthy": 97,
+      "ToDegraded": 94.92000000000002,
+      "ToUnhealthy": 97,
+      "Reason": "p90 of 360 readings is 90.4 %, past the configured degraded line 80 %; moved 5% past it"
     }
   ]
 }');
@@ -41195,7 +41198,8 @@ INSERT INTO state (name, value) VALUES ('owner-inbox-alerted', '{
     "approval|US-T1000": "2026-11-29T20:49:27.03644Z",
     "approval|TRC-T121": "2026-11-29T21:18:30.3845211Z",
     "approval|US-T1003": "2026-11-29T22:14:13.3828205Z",
-    "approval|M.SCHD-T96": "2026-11-29T22:38:14.5961653Z"
+    "approval|M.SCHD-T96": "2026-11-29T22:38:14.5961653Z",
+    "approval|GG-T2268": "2026-11-29T22:57:48.6805012Z"
   }
 }');
 INSERT INTO state (name, value) VALUES ('pace-alarm-walls', '[
