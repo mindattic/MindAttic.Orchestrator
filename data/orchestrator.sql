@@ -1876,10 +1876,12 @@ INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALU
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-27', 'MindAttic.Tickets', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 387744);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-27', 'SpaceGod.Unreal', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 5134268);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-27', 'SpaceGod.Unreal', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 3449865);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', '(workspace root)', 'Claude', '2544fa20-81fb-425b-9d08-f32c585a9205/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 781285);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', '(workspace root)', 'Claude', '2544fa20-81fb-425b-9d08-f32c585a9205/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 840378);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'Gadfly', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 3559410);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'GridGame.Unity', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 70971);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'GridGame.Unity', 'Claude', '2544fa20-81fb-425b-9d08-f32c585a9205/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 26058873);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'SpaceGod.Unreal', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 9373764);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'Prose', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 139324);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'SpaceGod.Unreal', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 9521760);
 
 -- ticket_costs
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('00437c54-780b-4060-a0d9-d212cfac52c0', 'M.ORCH-T794', 'fix', 'MindAttic.Orchestrator', 5118, '2026-10-24T17:35:04.649Z', 1, 'opus');
@@ -35726,7 +35728,7 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
     "Green": "37af947a759ff6da7f7aefdc41f807ff86017cb0"
   },
   "Gadfly": {
-    "Tested": "4d396949fd8fe8a90356e87160b6f946fd25e9d3",
+    "Tested": "2646d244914fc4427b793aa3932c3d870e192fc6",
     "Green": "fe9f8b95887dc06db111342798522333b346acd3"
   },
   "IdiotProof": {
@@ -35742,8 +35744,8 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
     "Green": "ef9f356811ec3684dbbc4a04113c65ebf25c3e13"
   },
   "MindAttic.Authentication": {
-    "Tested": "f86c0f38893f273d8d48be5e3fd5ccc076bb23c0",
-    "Green": "f86c0f38893f273d8d48be5e3fd5ccc076bb23c0"
+    "Tested": "b2e9cf10a245e0228f4483972ce1e8b238bda142",
+    "Green": "b2e9cf10a245e0228f4483972ce1e8b238bda142"
   },
   "MindAttic.Browser": {
     "Tested": "23e80b05306b7322ea6f40d25ee4820d1c7aedc0",
@@ -36306,7 +36308,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "MindAttic.Orchestrator": {
-    "Head": "07864362bc9a0a7da477b10c30fc7edcfe03e83e",
+    "Head": "6a364a5e0df05d10c3d91edad01bce64c98e7f58",
     "Ok": true
   },
   "OpenCredentials": {
@@ -41007,7 +41009,8 @@ INSERT INTO state (name, value) VALUES ('owner-inbox-alerted', '{
     "orphaned|M.TIX-T179": "2026-11-28T13:20:31.1244134Z",
     "orphaned|M.TIX-T177": "2026-11-28T13:20:31.1244134Z",
     "orphaned|US-T941": "2026-11-28T18:18:05.5027644Z",
-    "approval|GAD-T861": "2026-11-29T04:06:12.243642Z"
+    "approval|GAD-T861": "2026-11-29T04:06:12.243642Z",
+    "approval|US-T993": "2026-11-29T04:21:09.1645486Z"
   }
 }');
 INSERT INTO state (name, value) VALUES ('pace-alarm-walls', '[
