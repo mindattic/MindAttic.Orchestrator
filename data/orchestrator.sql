@@ -1883,8 +1883,8 @@ INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALU
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'GridGame.Unity', 'Claude', '2544fa20-81fb-425b-9d08-f32c585a9205/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 26058873);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'Prose', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 5809915);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'SpaceGod.Unreal', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 9624717);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'GridGame.Unity', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 875540);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'Prose', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 6275575);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'GridGame.Unity', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 953816);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'Prose', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 6460324);
 
 -- ticket_costs
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('00437c54-780b-4060-a0d9-d212cfac52c0', 'M.ORCH-T794', 'fix', 'MindAttic.Orchestrator', 5118, '2026-10-24T17:35:04.649Z', 1, 'opus');
@@ -7556,10 +7556,10 @@ INSERT INTO roles (name, brief, model, effort, tools, takes, source, updated_utc
 -- state
 INSERT INTO state (name, value) VALUES ('api-failovers', '[]');
 INSERT INTO state (name, value) VALUES ('audit', '{
-  "RanUtc": "2026-11-28T06:50:15.2207421Z",
-  "Took": "00:03:05.4193874",
+  "RanUtc": "2026-11-29T06:55:04.9306735Z",
+  "Took": "00:03:22.1600804",
   "ReposScanned": 102,
-  "FilesScanned": 13280,
+  "FilesScanned": 13424,
   "Drift": [
     {
       "File": "AGENTS.md",
@@ -7613,7 +7613,7 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "CanonicalCount": 45,
       "Total": 101,
       "Variants": 57,
-      "Similarity": 0.0392156862745098,
+      "Similarity": 0.029850746268656716,
       "IsCustom": true
     },
     {
@@ -8534,113 +8534,113 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "File": "CLAUDE.md",
       "Repo": "Auto.WebNav",
-      "HaveIt": 35,
-      "Eligible": 51,
+      "HaveIt": 36,
+      "Eligible": 52,
       "ExamplePath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md"
     },
     {
       "File": "CLAUDE.md",
       "Repo": "Automata",
-      "HaveIt": 35,
-      "Eligible": 51,
+      "HaveIt": 36,
+      "Eligible": 52,
       "ExamplePath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md"
     },
     {
       "File": "CLAUDE.md",
       "Repo": "Formicarium",
-      "HaveIt": 35,
-      "Eligible": 51,
+      "HaveIt": 36,
+      "Eligible": 52,
       "ExamplePath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md"
     },
     {
       "File": "CLAUDE.md",
       "Repo": "JobHunt",
-      "HaveIt": 35,
-      "Eligible": 51,
+      "HaveIt": 36,
+      "Eligible": 52,
       "ExamplePath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md"
     },
     {
       "File": "CLAUDE.md",
       "Repo": "JoyceFit",
-      "HaveIt": 35,
-      "Eligible": 51,
+      "HaveIt": 36,
+      "Eligible": 52,
       "ExamplePath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md"
     },
     {
       "File": "CLAUDE.md",
       "Repo": "KdpPublish",
-      "HaveIt": 35,
-      "Eligible": 51,
+      "HaveIt": 36,
+      "Eligible": 52,
       "ExamplePath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md"
     },
     {
       "File": "CLAUDE.md",
       "Repo": "KnowYourMech",
-      "HaveIt": 35,
-      "Eligible": 51,
+      "HaveIt": 36,
+      "Eligible": 52,
       "ExamplePath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md"
     },
     {
       "File": "CLAUDE.md",
       "Repo": "MindAttic.Cryptography",
-      "HaveIt": 35,
-      "Eligible": 51,
+      "HaveIt": 36,
+      "Eligible": 52,
       "ExamplePath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md"
     },
     {
       "File": "CLAUDE.md",
       "Repo": "MindAttic.Orchestrator",
-      "HaveIt": 35,
-      "Eligible": 51,
+      "HaveIt": 36,
+      "Eligible": 52,
       "ExamplePath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md"
     },
     {
       "File": "CLAUDE.md",
       "Repo": "Mods.GTFO.EZ",
-      "HaveIt": 35,
-      "Eligible": 51,
+      "HaveIt": 36,
+      "Eligible": 52,
       "ExamplePath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md"
     },
     {
       "File": "CLAUDE.md",
       "Repo": "Mods.GTFO.EZ.AbsurdItems",
-      "HaveIt": 35,
-      "Eligible": 51,
+      "HaveIt": 36,
+      "Eligible": 52,
       "ExamplePath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md"
     },
     {
       "File": "CLAUDE.md",
       "Repo": "Mods.GTFO.EZ.AbsurdMoves",
-      "HaveIt": 35,
-      "Eligible": 51,
+      "HaveIt": 36,
+      "Eligible": 52,
       "ExamplePath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md"
     },
     {
       "File": "CLAUDE.md",
       "Repo": "Mods.GTFO.EZ.AbsurdWeapons",
-      "HaveIt": 35,
-      "Eligible": 51,
+      "HaveIt": 36,
+      "Eligible": 52,
       "ExamplePath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md"
     },
     {
       "File": "CLAUDE.md",
       "Repo": "Mods.RogueTrader.Brevity",
-      "HaveIt": 35,
-      "Eligible": 51,
+      "HaveIt": 36,
+      "Eligible": 52,
       "ExamplePath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md"
     },
     {
       "File": "CLAUDE.md",
       "Repo": "REA.Bloodlines",
-      "HaveIt": 35,
-      "Eligible": 51,
+      "HaveIt": 36,
+      "Eligible": 52,
       "ExamplePath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md"
     },
     {
       "File": "CLAUDE.md",
       "Repo": "Unreal.Playground",
-      "HaveIt": 35,
-      "Eligible": 51,
+      "HaveIt": 36,
+      "Eligible": 52,
       "ExamplePath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md"
     }
   ],
@@ -20636,7 +20636,7 @@ INSERT INTO state (name, value) VALUES ('audit', '{
         {
           "Repo": "SpaceGod.Unreal",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unreal\\tools\\play.ps1",
-          "Lines": 258
+          "Lines": 263
         },
         {
           "Repo": "SpaceGod.Unreal",
@@ -29102,25 +29102,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "SpaceGod.Unreal",
-          "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unreal\\Cpp\\Intermediate\\IsoUS-T146\\run.ps1",
-          "Lines": 86
-        },
-        {
-          "Repo": "SpaceGod.Unreal.Cpp",
-          "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unreal.Cpp\\run.ps1",
-          "Lines": 86
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.7407407407407407,
-      "SharedLines": 65,
-      "SuggestedHome": "MindAttic.Deploy or mindattic-agent-standard",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "MindAttic.Components",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components\\unity\\com.mindattic.components.unity\\Runtime\\Infrastructure\\MaNavigation.cs",
           "Lines": 32
@@ -29793,6 +29774,25 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Similarity": 0.6091954022988506,
       "SharedLines": 58,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
+      "RepoCount": 2
+    },
+    {
+      "Files": [
+        {
+          "Repo": "SpaceGod.Unreal",
+          "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unreal\\Cpp\\Intermediate\\IsoUS-T146\\run.ps1",
+          "Lines": 86
+        },
+        {
+          "Repo": "SpaceGod.Unreal.Cpp",
+          "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unreal.Cpp\\run.ps1",
+          "Lines": 85
+        }
+      ],
+      "Identical": false,
+      "Similarity": 0.65,
+      "SharedLines": 57,
+      "SuggestedHome": "MindAttic.Deploy or mindattic-agent-standard",
       "RepoCount": 2
     },
     {
@@ -36315,7 +36315,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "MindAttic.Orchestrator": {
-    "Head": "72ff9b793c45f90c98ed59262c5a951c1d9b9441",
+    "Head": "4894ea88b1d4022b248fcb17ad82e72e9ad35251",
     "Ok": true
   },
   "OpenCredentials": {
