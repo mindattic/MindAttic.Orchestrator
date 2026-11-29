@@ -1885,8 +1885,8 @@ INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALU
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'Prose', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 5809915);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'SpaceGod.Unreal', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 9624717);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', '(workspace root)', 'Claude', '2544fa20-81fb-425b-9d08-f32c585a9205/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 8272930);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'GridGame.Unity', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 6200895);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'Prose', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 15252602);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'GridGame.Unity', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 6668938);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'Prose', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 15303422);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'SpaceGod.Unreal', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 720346);
 
 -- ticket_costs
@@ -6163,22 +6163,25 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b7b21f72-f0c3-4732-825c-40fb7b35b5f6/agent-ae4c98368344ac53f', 'UQD-T43', 'feature', 'Unity.QuickDuel', 124212, '2026-10-25T04:28:18.603Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b7b21f72-f0c3-4732-825c-40fb7b35b5f6/agent-ae5a3748493c4b4cf', 'UQD-T39', 'feature', 'Unity.QuickDuel', 142405, '2026-10-25T02:35:06.635Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-a07c957ca97f4eba6', 'GG-T2201', '', 'GridGame.Unity', 118069, '2026-11-29T21:21:15.7Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-a0923dbe6317f8b4f', 'GG-T2210', 'move', 'GridGame.Unity', 30952, '2026-11-29T21:58:22.233Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-a0f3e007a82f65e59', 'GG-T2182', '', 'GridGame.Unity', 174335, '2026-11-29T06:15:53.254Z', 0, 'sonnet');
-INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-a13d3099ede26a84c', 'GG-T2196', '', 'GridGame.Unity', 104753, '2026-11-29T21:02:14.941Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-a13d3099ede26a84c', 'GG-T2196', '', 'GridGame.Unity', 207407, '2026-11-29T21:56:43.986Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-a3232146aeb28ae95', 'GG-T2229', 'portrait', 'GridGame.Unity', 181631, '2026-11-29T21:42:11.558Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-a394f9ca2cb91a8ba', 'GG-T2209', 'war', 'GridGame.Unity', 140801, '2026-11-29T21:45:23.426Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-a3c67e798dec522d3', 'GG-T2221', 'vendor', 'GridGame.Unity', 167975, '2026-11-29T21:25:13.189Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-a41a6734681e54fcd', 'GG-T2224', '', 'GridGame.Unity', 99787, '2026-11-29T21:58:25.513Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-a6220ee69f9c2cea5', 'GG-T2194', '', 'GridGame.Unity', 94445, '2026-11-29T20:48:06.528Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-a6c1c0828f8874da7', 'GG-T2181', '', 'GridGame.Unity', 192752, '2026-11-29T06:18:11.632Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-a85a0978d3d27693b', 'GG-T2202', '', 'GridGame.Unity', 128370, '2026-11-29T21:31:57.91Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-a8e2927ec1d2669aa', 'GG-T2195', '', 'GridGame.Unity', 110628, '2026-11-29T20:48:57.387Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-aa122993bcec4f971', 'GG-T2203', 'story', 'GridGame.Unity', 176346, '2026-11-29T21:47:22.472Z', 0, 'opus');
-INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-aa130577dfa08a6e8', 'GG-T2234', '', 'GridGame.Unity', 54884, '2026-11-29T21:47:35.731Z', 0, 'opus');
-INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-ab0b32422c3e3be1e', 'GG-T2223', '', 'GridGame.Unity', 108480, '2026-11-29T21:47:07.733Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-aa130577dfa08a6e8', 'GG-T2234', '', 'GridGame.Unity', 106039, '2026-11-29T21:53:21.579Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-ab0b32422c3e3be1e', 'GG-T2223', '', 'GridGame.Unity', 141847, '2026-11-29T21:54:03.951Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-abfd21ed34da4fda2', 'GG-T2205', 'opening', 'GridGame.Unity', 45184, '2026-11-29T21:58:19.216Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-ac99a066766309270', 'GG-T2180', '', 'GridGame.Unity', 186662, '2026-11-29T06:23:43.467Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-ad5e1330d6cbcbd91', 'GG-T2179', '', 'GridGame.Unity', 263792, '2026-11-29T06:17:25.526Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-ae7a87141ee0c8927', 'GG-T2222', 'shared', 'GridGame.Unity', 149677, '2026-11-29T21:41:07.805Z', 0, 'opus');
-INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-afde4c11220d75677', 'GG-T2230', 'dialogue', 'GridGame.Unity', 94339, '2026-11-29T21:47:22.356Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-afde4c11220d75677', 'GG-T2230', 'dialogue', 'GridGame.Unity', 159831, '2026-11-29T21:53:54.552Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8600565-24f0-4d01-900d-e3e8aad1ded0/agent-a035ea269046930b4', 'M.LNCH-T83', 'fix', 'MindAttic.Launcher', 32738, '2026-10-26T16:59:01.35Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8600565-24f0-4d01-900d-e3e8aad1ded0/agent-a08473194af0f18eb', 'M.ORCH-T887', 'fix', '(workspace root)', 49162, '2026-10-26T03:48:58.194Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8600565-24f0-4d01-900d-e3e8aad1ded0/agent-a128f03941c7dc0c4', 'M.ORCH-T883', 'fix', 'MindAttic.Orchestrator', 48892, '2026-10-26T03:15:49.825Z', 0, 'sonnet');
@@ -33710,7 +33713,9 @@ INSERT INTO state (name, value) VALUES ('dashboard-repos', '{
   "Sort": "Open tickets"
 }');
 INSERT INTO state (name, value) VALUES ('health-alerts', '{
-  "Alerted": {}
+  "Alerted": {
+    "links/daemon:tick/daemon": "2026-11-29T21:57:49.6185169\u002B00:00"
+  }
 }');
 INSERT INTO state (name, value) VALUES ('health-lines', '{
   "Lines": {
@@ -35768,12 +35773,12 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
     "Green": "fe9f8b95887dc06db111342798522333b346acd3"
   },
   "IdiotProof": {
-    "Tested": "5b8785b02f3964d13a8e41cf0c15343f64c3ce36",
-    "Green": "5b8785b02f3964d13a8e41cf0c15343f64c3ce36"
+    "Tested": "921ba93f0290c61fa38ea80fe7b75c4b1945c599",
+    "Green": "921ba93f0290c61fa38ea80fe7b75c4b1945c599"
   },
   "JobHunt": {
-    "Tested": "b96691caa8d42e1497758a655d983b8c81035041",
-    "Green": "b96691caa8d42e1497758a655d983b8c81035041"
+    "Tested": "dc90ed1bb90cdc89fffc57636721b0899ac3c578",
+    "Green": "dc90ed1bb90cdc89fffc57636721b0899ac3c578"
   },
   "MediaButler": {
     "Tested": "ef9f356811ec3684dbbc4a04113c65ebf25c3e13",
