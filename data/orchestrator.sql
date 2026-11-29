@@ -36119,7 +36119,7 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
     "Green": "480d033cc15a8b72662e823819007d2798cf4754"
   },
   "MindAttic.Orchestrator.SIDEBAR": {
-    "Tested": "b821c4aefab3ab0cda02891c80b89c73d630e690",
+    "Tested": "7e8cb506a4e9606cc78a574b9d7ec9e43a0d2011",
     "Green": "6b561073ef56e4e8340e62c36f6cc69a919d370f"
   },
   "ipt392tmp": {
