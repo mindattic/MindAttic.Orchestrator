@@ -35851,8 +35851,8 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
     "Green": "523573278aae3681076ee8d65fc05e4f7d7af2a1"
   },
   "MindAttic.Telemetry": {
-    "Tested": "1f479046f240061b1c2529a690299609f3d681f8",
-    "Green": "1f479046f240061b1c2529a690299609f3d681f8"
+    "Tested": "b58e192042297ffdc3a9d6d94bced68861c078e0",
+    "Green": "b58e192042297ffdc3a9d6d94bced68861c078e0"
   },
   "MindAttic.Tickets": {
     "Tested": "c9ce8b727e037ae787262215bbace280f70502b8",
@@ -35936,7 +35936,7 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
     "Tested": "fdd4b796ad3a822854e7bf03f95958b8fb442f58"
   },
   "MindAttic.Scheduler": {
-    "Tested": "7e9a47d288b9495a4d0ca75af4d5e70774da6da3",
+    "Tested": "4cd8c8911434671c85b241597bac171bb576cddb",
     "Green": "e9c064611aa73e776ce0305fa4a2f9791cc58790"
   },
   "MindAttic.Web": {
@@ -36294,7 +36294,8 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
     "Tested": "246daa6c5c4ccd780dc7984288b8c5decf6964f5"
   },
   "MindAttic.Storage": {
-    "Tested": "5c18aad36f45e5e6b51ecf652d017a4766eea62a"
+    "Tested": "afd33eb82ddb45b3c90e8cb26070dea79e100893",
+    "Green": "afd33eb82ddb45b3c90e8cb26070dea79e100893"
   },
   "MindAttic.Media.Viewer": {
     "Tested": "580f3a8f4107b5483efa12a35437a82b281ce269",
