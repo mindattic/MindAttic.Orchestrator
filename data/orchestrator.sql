@@ -33734,36 +33734,18 @@ INSERT INTO state (name, value) VALUES ('health-lines', '{
       "Degraded": 94.92000000000002,
       "Unhealthy": 97,
       "Reason": "p90 of 360 readings is 90.4 %, past the configured degraded line 80 %; moved 5% past it",
-      "At": "2026-11-29T23:02:24.665539\u002B00:00",
+      "At": "2026-11-30T00:57:44.1174404\u002B00:00",
       "Basis": 360
     },
     "RamFreeGb": {
-      "Degraded": 2.527,
+      "Degraded": 2.5934999999999997,
       "Unhealthy": 1,
-      "Reason": "p10 of 360 readings is 2.66 GB, past the configured degraded line 4 GB; moved 5% past it",
-      "At": "2026-11-29T23:02:24.665539\u002B00:00",
+      "Reason": "p10 of 360 readings is 2.73 GB, past the configured degraded line 4 GB; moved 5% past it",
+      "At": "2026-11-30T00:57:44.1174404\u002B00:00",
       "Basis": 360
     }
   },
   "Changes": [
-    {
-      "At": "2026-11-28T23:09:43.1803429\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 95.865,
-      "FromUnhealthy": 97,
-      "ToDegraded": 95.76,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 91.2 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-28T23:16:29.0214668\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 95.76,
-      "FromUnhealthy": 97,
-      "ToDegraded": 95.655,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 91.1 %, past the configured degraded line 80 %; moved 5% past it"
-    },
     {
       "At": "2026-11-28T23:27:53.7579375\u002B00:00",
       "Check": "CommitPercent",
@@ -35545,6 +35527,24 @@ INSERT INTO state (name, value) VALUES ('health-lines', '{
       "ToDegraded": 94.92000000000002,
       "ToUnhealthy": 97,
       "Reason": "p90 of 360 readings is 90.4 %, past the configured degraded line 80 %; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T00:54:21.1966453\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.527,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.565,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.7 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T00:57:44.1174404\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.565,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.5934999999999997,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.73 GB, past the configured degraded line 4 GB; moved 5% past it"
     }
   ]
 }');
@@ -35864,12 +35864,12 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
     "Green": "8111a0ea2faf68b1576f27ab083f1a30991d8b62"
   },
   "OpenCredentials": {
-    "Tested": "c945fc70f005621ce38d963f3271347055c0317d",
-    "Green": "c945fc70f005621ce38d963f3271347055c0317d"
+    "Tested": "9f72ce3a86a2b4e203516cdd4c02b95b0941ac33",
+    "Green": "9f72ce3a86a2b4e203516cdd4c02b95b0941ac33"
   },
   "ProcessLogger": {
-    "Tested": "838c8f06a08f971abef6ec419a9cb466df84dc20",
-    "Green": "838c8f06a08f971abef6ec419a9cb466df84dc20"
+    "Tested": "70bab4bc58bcdb5b13ce28038e811e132de864b7",
+    "Green": "70bab4bc58bcdb5b13ce28038e811e132de864b7"
   },
   "TaxRateCollector": {
     "Tested": "b465f2a73a30b9e8bca8faa699d0ab5bf9d4f667",
