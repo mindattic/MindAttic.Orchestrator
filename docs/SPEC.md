@@ -34,9 +34,11 @@ limits.
 ### 2.2 Never in the product
 - **Azure anything** (Azure SQL probe, Azure SQL export, Blob backups, Kickstart): Azure was decommissioned
   2026-11-26 (MAT-T297). The remaining code is removed by M.ORCH-T2421.
-- **Off-host and cloud workers, hub-and-spoke phases 3-5** (roadmap phase 8: worker fleets, Spot VMs, member machines
-  as Relay spokes, central pacing across machines): container and cloud hosting were closed wont-do (MAT-T221, T246,
-  T247); remote use is the remote-host VM plus Tailscale + RDP.
+- **Cloud worker fleets** (roadmap phase 8: container workers, Spot VMs): container and cloud worker hosting were
+  closed wont-do (MAT-T246, T247); remote use is the remote-host VM plus Tailscale + RDP. Not to be confused with
+  **hub-and-spoke** (members' machines joined into one Orchestrator through Relay, with central pacing), which is in
+  the product: MindAttic.Relay's design §10 owns it and its MS-115 (epics M.RLY-T129, T140, T149, T163) builds the
+  seams and the hub that this Orchestrator plugs into (MAT-T360 reconciliation).
 - **The app bus on MindAttic.Relay**: owned by MindAttic.Relay (M.RLY-T82); the Orchestrator keeps its named-pipe bus.
 - **A game director/lead pipeline** (roadmap phase 2's `game` pipeline): games ship as playable slices worked through
   ordinary tickets.
@@ -328,3 +330,4 @@ Approved leaf tasks are worked around the clock by subagents in each repo's own 
 | Date | Change to scope | Ticket |
 |---|---|---|
 | 2026-11-30 | Specification written from overview, BIBLE, FEATURES, ORCHESTRATION, AGENTIC_ROADMAP, the code and ticket history; roadmap phases 2, 3, 5, 6, 7, 10 and 11 became MS-109 and MS-110; phase 8 and hub phases 3-5 moved to Never | MAT-T365 |
+| 2026-11-30 | Reconciled with MindAttic.Relay: hub-and-spoke stays in the product, built by Relay's MS-115; only cloud worker fleets stay on the Never list | MAT-T360 |
