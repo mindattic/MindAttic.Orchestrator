@@ -36,10 +36,11 @@ of its own.
 ## 4. Epics, in priority order
 | Priority | Epic (ticket) | What it delivers | Features |
 |---|---|---|---|
-| 900 | M.ORCH-T2350 Unattended allocation correctness | only leaf work dispatched, safe landings, robust pace hooks | M.ORCH-T2354 Dispatch only leaf work (990, done), M.ORCH-T2355 Safe shared-checkout landing (980), M.ORCH-T2356 Pace hook robustness (970) |
-| 800 | M.ORCH-T2351 Week-long stability | Vault tunables, no dead dashboard work, week-run evidence | M.ORCH-T2357 Tunables as Vault settings (890), M.ORCH-T2358 Lean dashboard (880), M.ORCH-T2359 Week-run evidence (870) |
-| 700 | M.ORCH-T2352 Deploy on R: | deploy on the shared deploy-lib to R:, consumers moved, C: removed | M.ORCH-T2360 R: layout and run menu (790), M.ORCH-T2361 Consumers moved, C: removed (780) |
-| 600 | M.ORCH-T2353 Loose ends | duplication audit cap, Azure paths removed, tests green on main | M.ORCH-T2363 Audit accuracy (680), M.ORCH-T2421 Retire Azure paths (670), M.ORCH-T2377 Tests failing on main (610); M.ORCH-T2362 Launcher handoff wont-do |
+| 900 | M.ORCH-T2350 Allocation runs correctly unattended | only leaf work dispatched, safe landings, robust pace hooks | M.ORCH-T2354 Dispatch only leaf work (990, done), M.ORCH-T2355 Safe shared-checkout landing (980), M.ORCH-T2356 Pace hook robustness (970) |
+| 800 | M.ORCH-T2351 Week-long stability | Vault tunables, no dead dashboard work, week-run evidence, complete audits, green main | M.ORCH-T2357 Tunables as Vault settings (890), M.ORCH-T2358 Lean dashboard (880), M.ORCH-T2359 Week-run evidence (870), M.ORCH-T2363 Audit reports are complete (860), M.ORCH-T2377 Main suite stays green (850) |
+| 700 | M.ORCH-T2352 Runs local-first from R: | deploy on the shared deploy-lib to R:, consumers moved, C: removed, no Azure paths | M.ORCH-T2360 R: layout and run menu (790), M.ORCH-T2361 Consumers moved, C: removed (780), M.ORCH-T2421 No Azure paths remain (770), M.ORCH-T2419 Follows GridGame's rename (760) |
+
+The former E16 "Loose ends" (M.ORCH-T2353) was a bucket; it is dissolved into the epics above (MAT-T462).
 
 Tasks: M.ORCH-T2132 (980); M.ORCH-T2347 (970); M.ORCH-T2364, T2365, T2366 (890); M.ORCH-T768 (880); M.ORCH-T2367
 (870); M.ORCH-T2250 (790); M.ORCH-T2252, T2253 (780); M.ORCH-T2335 (680); M.ORCH-T2422, T2423 (670); M.ORCH-T2368,

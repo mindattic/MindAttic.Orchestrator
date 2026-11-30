@@ -11,6 +11,8 @@ status: living
 > `MindAttic.Orchestrator.SIDEBAR` is a second checkout of this repo and has no spec of its own.
 
 ## 1. Product definition
+**In the ecosystem** (`docs/ECOSYSTEM.md` at the workspace root): Platform: owns **agent execution** (dispatching, pacing and supervising every agent against the ticket queue).
+
 A Windows daemon, WPF dashboard and CLI that keeps Claude agents working the workspace's tickets around the clock and
 spends each 5-hour usage window to just under its limit, never over. It is for the owner and the org's members on the
 owner's PC (and a remote host VM). Finished, it takes a goal, turns it into a job of units, hands each unit to the
@@ -214,7 +216,7 @@ Approved leaf tasks are worked around the clock by subagents in each repo's own 
 - **E11 Top menu and Launcher functions in the dashboard** — M.ORCH-T1972 — built
 - **E12 Sidebar panels** — M.ORCH-T2170 — built
 
-### E13. Unattended allocation correctness — M.ORCH-T2350 — MS-23 (900)
+### E13. Allocation runs correctly unattended — M.ORCH-T2350 — MS-23 (900)
 - **F13.1 Dispatch only leaf work** — M.ORCH-T2354 — built (M.ORCH-T2131 done by M.ORCH-T2277)
 - **F13.2 Safe shared-checkout landing** — M.ORCH-T2355 — MS-23 (980): task M.ORCH-T2132.
   Given a landing whose private index was seeded from a stale HEAD, when it commits, then nothing outside its
@@ -226,20 +228,23 @@ Approved leaf tasks are worked around the clock by subagents in each repo's own 
 - **F14.1 Tunables as Vault settings** — M.ORCH-T2357 — MS-23 (890): tasks M.ORCH-T2364, T2365, T2366.
 - **F14.2 Lean dashboard** — M.ORCH-T2358 — MS-23 (880): task M.ORCH-T768.
 - **F14.3 Week-run evidence** — M.ORCH-T2359 — MS-23 (870): task M.ORCH-T2367 (`orchestrator health --week`).
+- **F14.4 Audit reports are complete** — M.ORCH-T2363 — MS-23 (860): task M.ORCH-T2335 (report widely copied
+  snippets).
+- **F14.5 Main suite stays green** — M.ORCH-T2377 — MS-23 (850): tasks M.ORCH-T2368, T2369, T2371, T2372, T2373,
+  T2374, T2379, T2389, T2390, T2391.
 
-### E15. Deploy on R: — M.ORCH-T2352 — MS-23 (700)
+### E15. Runs local-first from R: — M.ORCH-T2352 — MS-23 (700)
 - **F15.1 R: layout and run menu** — M.ORCH-T2360 — MS-23 (790): task M.ORCH-T2250 (consumer map); M.ORCH-T2251
   done by MAT-T298.
 - **F15.2 Consumers moved, C: removed** — M.ORCH-T2361 — MS-23 (780): tasks M.ORCH-T2252, T2253.
-
-### E16. Loose ends — M.ORCH-T2353 — MS-23 (600)
-- **F16.1 Launcher handoff** — M.ORCH-T2362 — wont-do (T2058 wont-do, T2061 superseded by T2410/T2411/T2414).
-- **F16.2 Audit accuracy** — M.ORCH-T2363 — MS-23 (680): task M.ORCH-T2335 (report widely copied snippets).
-- **F16.3 Retire Azure paths** — M.ORCH-T2421 — MS-23 (670): tasks M.ORCH-T2422 (Azure SQL probe), M.ORCH-T2423
+- **F15.3 No Azure paths remain** — M.ORCH-T2421 — MS-23 (770): tasks M.ORCH-T2422 (Azure SQL probe), M.ORCH-T2423
   (Azure menu, export, kickstart). Given Azure is gone, when the daemon runs a week, then no health alarm or menu
   item refers to it.
-- **F16.4 Tests failing on main** — M.ORCH-T2377 — MS-23 (610): tasks M.ORCH-T2368, T2369, T2371, T2372, T2373,
-  T2374, T2379, T2389, T2390, T2391.
+- **F15.4 Follows GridGame's rename** — M.ORCH-T2419 — MS-23 (760): the Orchestrator's references to GridGame.Unity
+  point at the Convergence names (related to GG-T2261).
+
+(E16 "Loose ends", M.ORCH-T2353, was a bucket and is dissolved: its features moved into E14 and E15, MAT-T462. Its
+wont-do feature F16.1 Launcher handoff, M.ORCH-T2362, is superseded by the TermHost work T2410/T2411/T2414.)
 
 ### E17. Jobs and pipelines — M.ORCH-T2475 — MS-109 (500)
 #### F17.1 Jobs from a goal — M.ORCH-T2476 — MS-109 (590)
@@ -313,6 +318,8 @@ Approved leaf tasks are worked around the clock by subagents in each repo's own 
   `data/orchestrator.db`.
 
 ## 6. Interfaces and dependencies
+**Platform repos used, by concern:** credentials and tunables: MindAttic.Vault; the plan: MindAttic.Tickets; sessions: MindAttic.Launcher; scheduled jobs: MindAttic.Scheduler; app-to-app messages: MindAttic.Relay (hub-and-spoke, Relay MS-115); notifications: MindAttic.Psst; logging: MindAttic.Log; UI controls: MindAttic.Components; agent standard and hooks: MindAttic.Agency; shipping: the run menu (MindAttic.Agency deploy-lib).
+
 - **Uses:** MindAttic.Tickets (ticket store and CLI), MindAttic.Launcher (tabs and control pipe), MindAttic.Vault
   (settings and keys), MindAttic.Scheduler (`Orchestrator.Daemon` job), MindAttic.Psst (alerts), MindAttic.Log,
   MindAttic.Components (WPF controls), MindAttic.Media.Viewer and Capture (previews, timelapse), MindAttic.Agency
@@ -331,3 +338,4 @@ Approved leaf tasks are worked around the clock by subagents in each repo's own 
 |---|---|---|
 | 2026-11-30 | Specification written from overview, BIBLE, FEATURES, ORCHESTRATION, AGENTIC_ROADMAP, the code and ticket history; roadmap phases 2, 3, 5, 6, 7, 10 and 11 became MS-109 and MS-110; phase 8 and hub phases 3-5 moved to Never | MAT-T365 |
 | 2026-11-30 | Reconciled with MindAttic.Relay: hub-and-spoke stays in the product, built by Relay's MS-115; only cloud worker fleets stay on the Never list | MAT-T360 |
+| 2026-11-30 | MAT-T462 source-to-sea pass: 4 renamed; bucket E16 "Loose ends" (M.ORCH-T2353) dissolved into E14 and E15; 2 requires added (MS-109 waits on week-run evidence T2359, MS-110 on polish 2.0 T2501); 0 platform re-points | MAT-T464 |
