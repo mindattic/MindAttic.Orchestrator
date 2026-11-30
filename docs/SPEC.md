@@ -312,6 +312,24 @@ wont-do feature F16.1 Launcher handoff, M.ORCH-T2362, is superseded by the TermH
 - **F M.ORCH-T2522 Job and ticket events travel over Relay** (epic M.ORCH-T2475, MS-109)
   - S M.ORCH-T2523 Events reach every app over Relay: requires Relay's client library (M.RLY-T87); related M.RLY-T88. Given Relay is running, when a ticket closes or a job changes state, then the event appears on the Relay bus and Tickets Desktop shows it without the named pipe.
 
+### Filed after this spec was written (MAT-T478)
+Open tickets filed after the last spec pass, listed under their parent until the spec tree is rendered from the plan (M.TIX-T535).
+- Under **M.ORCH-T2361** Consumers moved, C: removed
+  - M.ORCH-T2253 (task) Orchestrator C: cleanup
+- Under **M.ORCH-T2357** Tunables as Vault settings
+  - M.ORCH-T2365 (task) Vault tunables: Budget and Scheduling
+  - M.ORCH-T2366 (task) Vault tunables: Activity, Status, rest
+- Under **M.ORCH-T2377** Main suite stays green
+  - M.ORCH-T2369 (task) Fails on main: MindAttic.Orchestrator.Tests.BranchBuildsTests.Each_work_branch_i
+  - M.ORCH-T2371 (task) Fails on main: MindAttic.Orchestrator.Tests.LinkProbeTests.A_source_that_throws_
+  - M.ORCH-T2372 (task) Fails on main: MindAttic.Orchestrator.Tests.AgentGateTests.A_commented_gemini_fi
+  - M.ORCH-T2373 (task) Fails on main: MindAttic.Orchestrator.Tests.PlanningTests.A_reserved_ticket_star
+  - M.ORCH-T2374 (task) Fails on main: MindAttic.Orchestrator.Tests.LampSettingsTests.EverySettingHasIts
+  - M.ORCH-T2379 (task) Fails on main: MindAttic.Orchestrator.Tests.SchedulerTests.A_task_under_a_non_ep
+  - M.ORCH-T2389 (task) Fails on main: MindAttic.Orchestrator.Tests.SidebarTicketsTests.The_sidebar_has_
+  - M.ORCH-T2390 (task) Fails on main: MindAttic.Orchestrator.Tests.LampSettingsTests.The_manifest_build
+  - M.ORCH-T2391 (task) Fails on main: MindAttic.Orchestrator.Tests.SettingsModalTests.A_single_cog_open
+
 ## 5. Non-functional requirements
 - Windows 11, .NET 10; the Release exe is self-contained. Python hooks run on stdlib only.
 - Never past 98% of a 5-hour window or the weekly line of any login; the stop holds with the daemon dead.
@@ -344,3 +362,4 @@ wont-do feature F16.1 Launcher handoff, M.ORCH-T2362, is superseded by the TermH
 | 2026-11-30 | Reconciled with MindAttic.Relay: hub-and-spoke stays in the product, built by Relay's MS-115; only cloud worker fleets stay on the Never list | MAT-T360 |
 | 2026-11-30 | MAT-T462 source-to-sea pass: 4 renamed; bucket E16 "Loose ends" (M.ORCH-T2353) dissolved into E14 and E15; 2 requires added (MS-109 waits on week-run evidence T2359, MS-110 on polish 2.0 T2501); 0 platform re-points | MAT-T464 |
 | 2026-11-30 | MAT-T477 owner story for Relay adoption | MAT-T477 |
+| 2026-11-30 | MAT-T478 spec drift repaired: 12 open tickets filed after the spec listed in section 4 | MAT-T478 |
