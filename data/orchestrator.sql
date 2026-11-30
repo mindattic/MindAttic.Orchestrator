@@ -1895,8 +1895,8 @@ INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALU
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'GridGame.Unity', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 9456194);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'Prose', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 15333346);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'SpaceGod.Unreal', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 1055690);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', '(workspace root)', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 58519404);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'Gadfly', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 559916);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', '(workspace root)', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 59112990);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'Gadfly', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 769851);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'GridGame.Unity', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 190556);
 
 -- ticket_costs
@@ -35892,7 +35892,7 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
     "Green": "9e1822f0c225e0b5cf9d0cc6d25806d77c010849"
   },
   "Gadfly": {
-    "Tested": "1ee27e8063357ed46ee4b2e498fe5b01207c8b39",
+    "Tested": "858518ce568ec3da3b1f9c20fddf93449a67e34e",
     "Green": "1ee27e8063357ed46ee4b2e498fe5b01207c8b39"
   },
   "IdiotProof": {
@@ -35940,8 +35940,8 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
     "Green": "1d6046c6356b14c58df52b754a19289919a878ae"
   },
   "MindAttic.Launcher": {
-    "Tested": "ba4e7fd17aabfd311c790ac39349839ecbd4077c",
-    "Green": "ba4e7fd17aabfd311c790ac39349839ecbd4077c"
+    "Tested": "5762a1340a0c8d7dea775f1757a9dc08262cf466",
+    "Green": "5762a1340a0c8d7dea775f1757a9dc08262cf466"
   },
   "MindAttic.Legion": {
     "Tested": "8559b7c80084c7929a4cda9dc87867b7c7ddbbb5",
@@ -41484,7 +41484,9 @@ INSERT INTO state (name, value) VALUES ('owner-inbox-alerted', '{
     "approval|DNHA-T26": "2026-11-30T18:33:32.6857035Z",
     "approval|PRS-T1409": "2026-11-30T18:33:32.6857035Z",
     "milestone-growth|MS-26|\u002B24/1": "2026-11-30T18:33:32.6857035Z",
-    "approval|GAD-T961": "2026-11-30T18:37:57.821443Z"
+    "approval|GAD-T961": "2026-11-30T18:37:57.821443Z",
+    "milestone-growth|MS-27|\u002B312/0": "2026-11-30T18:56:10.4092734Z",
+    "milestone-growth|MS-27|\u002B239/0": "2026-11-30T18:57:31.1236436Z"
   }
 }');
 INSERT INTO state (name, value) VALUES ('pace-alarm-walls', '[
