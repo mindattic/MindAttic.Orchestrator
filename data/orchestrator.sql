@@ -1886,8 +1886,8 @@ INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALU
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'GridGame.Unity', 'Claude', '2544fa20-81fb-425b-9d08-f32c585a9205/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 26058873);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'Prose', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 5809915);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'SpaceGod.Unreal', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 9624717);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', '(workspace root)', 'Claude', '2544fa20-81fb-425b-9d08-f32c585a9205/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 8614717);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'GridGame.Unity', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 8589162);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', '(workspace root)', 'Claude', '2544fa20-81fb-425b-9d08-f32c585a9205/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 8886035);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'GridGame.Unity', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 8647274);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'Prose', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 15333346);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'SpaceGod.Unreal', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 1055690);
 
@@ -1908,6 +1908,7 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0108d19d-53e2-4bdc-88fc-d7459918ee0a/agent-abd3948814dcd214c', 'UM-T18', 'docs', 'Unity.Multiplayer', 138475, '2026-10-21T08:35:34.005Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0108d19d-53e2-4bdc-88fc-d7459918ee0a/agent-ac4da8efa6a4c198f', 'UM-T31', 'feature', 'Unity.Multiplayer', 469959, '2026-10-21T08:11:06.427Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('010e2c71-f77b-493b-b09f-10a70efa0a5d', 'GG-T27', 'chore', 'GridGameGaiden', 91808, '2026-10-15T11:18:11.352Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('01397852-bd22-4e7e-9052-5191821bc245/agent-a261aacdde2b26faf', 'PRS-T1300', 'part', 'MindAttic.Docs', 47517, '2026-11-30T01:29:26.466Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('01397852-bd22-4e7e-9052-5191821bc245/agent-a3ad562fdc3cc7c42', 'MAT-T355', '', 'MindAttic.Agency', 330090, '2026-11-29T22:18:16.971Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('01397852-bd22-4e7e-9052-5191821bc245/agent-a7a604c307c3d6cb2', 'MAT-T351', 'parent', 'MindAttic.Agency', 1186828, '2026-11-29T21:30:03.766Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('01397852-bd22-4e7e-9052-5191821bc245/agent-aaddb6a1a5a05423f', 'GAD-T871', '', 'Gadfly', 870017, '2026-11-29T21:03:38.952Z', 0, 'opus');
@@ -1915,6 +1916,7 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('01397852-bd22-4e7e-9052-5191821bc245/agent-ab75e665dff1087f9', 'MAT-T352', '', 'Prose', 125036, '2026-11-29T22:39:39.325Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('01397852-bd22-4e7e-9052-5191821bc245/agent-ab86aaecbfea70cf8', 'MAT-T356', '', 'MindAttic.Agency', 541269, '2026-11-29T20:57:15.387Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('01397852-bd22-4e7e-9052-5191821bc245/agent-ac7c5f448933780ea', 'MAT-T353', '', 'MindAttic.Agency', 401773, '2026-11-29T21:01:29.038Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('01397852-bd22-4e7e-9052-5191821bc245/agent-adf3adc1cbd340aba', 'M.SCHD-T96', '', 'MindAttic.Scheduler', 107791, '2026-11-30T01:26:56.757Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('017d144b-2d43-47eb-823b-6b8c6b0b390e', 'M.ORCH-T788', 'fix', 'MindAttic.Orchestrator', 10617, '2026-10-24T16:40:47.044Z', 1, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('01bbc686-02bf-47a3-b4be-70c6078238a7', 'UNI-T19', 'fix', 'Unity.Chain', 127237, '2026-10-24T17:01:14.458Z', 1, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('01da70bc-b97a-412f-9004-0f594715b508', 'GE-T10', 'feature', 'GTFO.EZ', 178991, '2026-10-15T09:15:50.031Z', 1, 'sonnet');
@@ -6185,6 +6187,7 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-a8e2927ec1d2669aa', 'GG-T2195', '', 'GridGame.Unity', 110628, '2026-11-29T20:48:57.387Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-a8f807e5da3cf0e6a', 'GG-T2213', '', 'GridGame.Unity', 281128, '2026-11-29T22:56:09.068Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-a93dab4b2c599a251', 'GG-T2270', 'rename', 'GridGame.Unity', 65767, '2026-11-29T23:05:29.63Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-a9a93eb10fb12a75d', 'GGS-T48', '', 'GridGame.Unity', 32869, '2026-11-30T01:30:52.619Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-aa122993bcec4f971', 'GG-T2203', 'story', 'GridGame.Unity', 176346, '2026-11-29T21:47:22.472Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-aa130577dfa08a6e8', 'GG-T2234', '', 'GridGame.Unity', 106039, '2026-11-29T21:53:21.579Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b8194611-60c1-40fe-b87c-c67a81a7fa8d/agent-ab0b32422c3e3be1e', 'GG-T2223', '', 'GridGame.Unity', 141847, '2026-11-29T21:54:03.951Z', 0, 'opus');
@@ -7465,7 +7468,7 @@ INSERT INTO settings (name, value) VALUES ('RoadmapClosedEpicDays', '14');
 INSERT INTO settings (name, value) VALUES ('RoadmapColumnWidthPx', '420');
 INSERT INTO settings (name, value) VALUES ('RoadmapDescriptionLines', '6');
 INSERT INTO settings (name, value) VALUES ('RoadmapRefreshDebounceMs', '2000');
-INSERT INTO settings (name, value) VALUES ('RoadmapSelection', '[]');
+INSERT INTO settings (name, value) VALUES ('RoadmapSelection', '["MindAttic.Orchestrator"]');
 INSERT INTO settings (name, value) VALUES ('RoadmapWorkingCredit', '0.5');
 INSERT INTO settings (name, value) VALUES ('ScratchLeaseHours', '48');
 INSERT INTO settings (name, value) VALUES ('SessionTempPruneMinutes', '10');
@@ -36432,7 +36435,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "MindAttic.Media.Capture": {
-    "Head": "461b6c1aeb280ba3955db28819d88a60b01efdb0",
+    "Head": "93f63f11ce295bf1d035f184f9015163d3d78cbc",
     "Ok": true
   },
   "MindAttic.SpeechRecognition": {
@@ -36448,7 +36451,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "Formicarium": {
-    "Head": "1fa77b285f8b91a8e2bb3ffcc61d9188b65d1d18",
+    "Head": "0b4b37c5a7bda84493953a0f1fa8ff02a9615117",
     "Ok": true
   },
   "MindAttic.Helpers": {
@@ -36460,11 +36463,15 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "MindAttic.Scheduler": {
-    "Head": "7e9a47d288b9495a4d0ca75af4d5e70774da6da3",
+    "Head": "4cd8c8911434671c85b241597bac171bb576cddb",
     "Ok": true
   },
   "JobHunt": {
     "Head": "1f08e4e4608cbbfec81a631b08ba035bae9651d7",
+    "Ok": true
+  },
+  "MindAttic.Psst": {
+    "Head": "7f51fe575580ad3d6d4789c0364e9bb6af957a7b",
     "Ok": true
   }
 }');
@@ -41202,7 +41209,9 @@ INSERT INTO state (name, value) VALUES ('owner-inbox-alerted', '{
     "approval|TRC-T121": "2026-11-29T21:18:30.3845211Z",
     "approval|US-T1003": "2026-11-29T22:14:13.3828205Z",
     "approval|M.SCHD-T96": "2026-11-29T22:38:14.5961653Z",
-    "approval|GG-T2268": "2026-11-29T22:57:48.6805012Z"
+    "approval|GG-T2268": "2026-11-29T22:57:48.6805012Z",
+    "approval|GG-T2271": "2026-11-30T01:28:05.2021735Z",
+    "approval|PRS-T1300": "2026-11-30T01:28:05.2021735Z"
   }
 }');
 INSERT INTO state (name, value) VALUES ('pace-alarm-walls', '[
@@ -41699,7 +41708,9 @@ INSERT INTO state (name, value) VALUES ('vault-settings', '{
   "treeMenuLayout": true,
   "sidebarPanelOrder": [],
   "sidebarCollapsedPanels": [],
-  "roadmapSelection": [],
+  "roadmapSelection": [
+    "MindAttic.Orchestrator"
+  ],
   "loginTreeGutterPx": 10,
   "roadmapColumnWidthPx": 420,
   "roadmapDescriptionLines": 6,
