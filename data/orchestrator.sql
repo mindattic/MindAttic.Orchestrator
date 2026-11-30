@@ -36053,8 +36053,8 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
     "Tested": "4cbc27044b84359bb39913b96ddbce310f5b691c"
   },
   "Unity.Rea.Ricochet": {
-    "Tested": "0aeb8e1b2dead324342f3f57995b80e1cbb170f7",
-    "Green": "0aeb8e1b2dead324342f3f57995b80e1cbb170f7"
+    "Tested": "afda7156ab12b27c55b5074ddab072d73e91ad26",
+    "Green": "afda7156ab12b27c55b5074ddab072d73e91ad26"
   },
   "Cyberpunk2077.WebSlinger": {
     "Tested": "ec7f6f063767beb3e699794b46cbe0c3aa1c4dc9"
