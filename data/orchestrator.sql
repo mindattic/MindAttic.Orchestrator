@@ -1305,6 +1305,9 @@ INSERT INTO pace_ledger (end_utc, account, start_utc, grade, why, peak_percent, 
 INSERT INTO pace_ledger (end_utc, account, start_utc, grade, why, peak_percent, final_percent, fresh, samples, minutes_at_target, limit_hit_utc, weekly_hit_utc, held, held_minutes, refused, prompts_answered, exempt, gaps) VALUES ('2026-11-30T00:20:00Z', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', '2026-11-29T19:20:00Z', 'Under', 'ended at 33%', 33, 33, 4557818, 74, 0, NULL, NULL, 109, 37, 0, 0, 0, '[]');
 INSERT INTO pace_ledger (end_utc, account, start_utc, grade, why, peak_percent, final_percent, fresh, samples, minutes_at_target, limit_hit_utc, weekly_hit_utc, held, held_minutes, refused, prompts_answered, exempt, gaps) VALUES ('2026-11-30T03:00:00Z', '2544fa20-81fb-425b-9d08-f32c585a9205/96142256-0cfd-4191-90f1-9c7987cb184a', '2026-11-29T22:00:00Z', 'Under', 'ended at 10%', 10, 10, 1515718, 65, 0, NULL, NULL, 1, 0.1, 0, 0, 0, '[]');
 INSERT INTO pace_ledger (end_utc, account, start_utc, grade, why, peak_percent, final_percent, fresh, samples, minutes_at_target, limit_hit_utc, weekly_hit_utc, held, held_minutes, refused, prompts_answered, exempt, gaps) VALUES ('2026-11-30T06:20:00Z', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', '2026-11-30T01:20:00Z', 'Under', 'ended at 7%', 7, 7, 1057588, 65, 0, NULL, NULL, 0, 0, 0, 0, 0, '[]');
+INSERT INTO pace_ledger (end_utc, account, start_utc, grade, why, peak_percent, final_percent, fresh, samples, minutes_at_target, limit_hit_utc, weekly_hit_utc, held, held_minutes, refused, prompts_answered, exempt, gaps) VALUES ('2026-11-30T09:00:00Z', '2544fa20-81fb-425b-9d08-f32c585a9205/96142256-0cfd-4191-90f1-9c7987cb184a', '2026-11-30T04:00:00Z', 'Under', 'ended at 0%', 0, 0, 96041, 59, 0, NULL, NULL, 0, 0, 0, 0, 0, '[]');
+INSERT INTO pace_ledger (end_utc, account, start_utc, grade, why, peak_percent, final_percent, fresh, samples, minutes_at_target, limit_hit_utc, weekly_hit_utc, held, held_minutes, refused, prompts_answered, exempt, gaps) VALUES ('2026-11-30T11:20:00Z', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', '2026-11-30T06:20:00Z', 'Under', 'ended at 94%', 94, 94, 24814643, 100, 0, NULL, NULL, 841, 1264.5, 16, 10, 0, '[]');
+INSERT INTO pace_ledger (end_utc, account, start_utc, grade, why, peak_percent, final_percent, fresh, samples, minutes_at_target, limit_hit_utc, weekly_hit_utc, held, held_minutes, refused, prompts_answered, exempt, gaps) VALUES ('2026-11-30T16:20:00Z', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', '2026-11-30T11:20:00Z', 'Ok', 'ended at 95%', 95, 95, 30121468, 100, 0, NULL, NULL, 259, 1063.8, 2, 2, 0, '[]');
 
 -- usage_history
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-10-07', 'GTFO.EZ', 'Claude', NULL, NULL, 3524458);
@@ -1892,7 +1895,7 @@ INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALU
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'GridGame.Unity', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 9456194);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'Prose', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 15333346);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'SpaceGod.Unreal', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 1055690);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', '(workspace root)', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 2621700);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', '(workspace root)', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 56416035);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'GridGame.Unity', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 190556);
 
 -- ticket_costs
@@ -7547,37 +7550,32 @@ INSERT INTO assignments (position, ticket_id, repo, directory, provider, started
 INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (13, 'MAT-T49', 'MindAttic.Agency', 'D:\Projects\MindAttic.worktrees\MindAttic.Agency\MAT-T49', 'Claude', '2026-10-24T06:38:31.351098Z', 1, NULL, NULL, NULL, 11408, '3355791e-fb1c-436b-9d8e-7fb6aeda09fd', 'sonnet', NULL, 'honey@mindattic.com', NULL, NULL);
 INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (14, 'C2WS-T27', 'Mods.Cyberpunk2077.WebSlinger', 'D:\Projects\MindAttic\Mods.Cyberpunk2077.WebSlinger', 'Claude', '2026-11-02T04:56:55.4716524Z', 1, NULL, NULL, NULL, 50496, '808ce091-f94c-467d-a7d1-b6562cc81444', 'sonnet', NULL, 'ryandebraal@mindattic.com', NULL, NULL);
 INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (15, 'PRS-T792', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-11-05T18:34:06.8588118Z', 1, NULL, NULL, NULL, 67308, '4f9789de-5d51-49bc-bab2-f41d9979ffef', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, NULL);
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (16, 'G.EZ-T140', 'Mods.GTFO.EZ', 'D:\Projects\MindAttic\Mods.GTFO.EZ', 'Claude', '2026-11-26T21:42:01.4387922Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (17, 'G.EZ-T143', 'Mods.GTFO.EZ', 'D:\Projects\MindAttic\Mods.GTFO.EZ', 'Claude', '2026-11-26T22:19:09.5265892Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (18, 'PRS-T1167', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-11-26T22:57:37.6887309Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (19, 'PRS-T1168', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-11-27T00:07:19.3454972Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (20, 'PRS-T1210', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-11-27T01:06:44.6423242Z', 1, NULL, NULL, NULL, 73420, '8b26624c-b794-4842-a4ae-87041419b1a9', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (21, 'PRS-T1215', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-11-27T06:53:36.2091083Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (22, 'IP-T634', 'IdiotProof', 'D:\Projects\MindAttic\IdiotProof', 'Claude', '2026-11-27T08:18:11.8800225Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'opus', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (23, 'M.LEGN-T60', 'MindAttic.Legion', 'D:\Projects\MindAttic\MindAttic.Legion', 'Claude', '2026-11-27T08:18:11.8800225Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (24, 'AES-T13', 'Android.Emulator.Suite', 'D:\Projects\MindAttic\Android.Emulator.Suite', 'Claude', '2026-11-27T08:18:11.8800225Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'opus', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (25, 'U.RICO-T62', 'Unity.Rea.Ricochet', 'D:\Projects\MindAttic\Unity.Rea.Ricochet', 'Claude', '2026-11-27T08:18:11.8800225Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (26, 'M.ORCH-T2335', 'MindAttic.Orchestrator', 'D:\Projects\MindAttic\MindAttic.Orchestrator', 'Claude', '2026-11-27T08:37:30.6231451Z', 1, NULL, NULL, NULL, 73420, '8b26624c-b794-4842-a4ae-87041419b1a9', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (27, 'PRS-T1156', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-11-27T08:56:07.2569094Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (28, 'PRS-T1155', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-11-27T08:56:50.9195031Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (29, 'PRS-T1264', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-11-27T09:03:01.8886624Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (30, 'PRS-T1267', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-11-27T09:03:21.9224775Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (31, 'PRS-T1263', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-11-27T09:03:42.5161708Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (32, 'M.TIX-T405', 'MindAttic.Tickets', 'D:\Projects\MindAttic\MindAttic.Tickets', 'Claude', '2026-11-27T21:37:53.5235701Z', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'ryandebraal@mindattic.com', 'agt-88ec9a8cd1974a43', NULL);
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (33, 'M.TIX-T178', 'MindAttic.Tickets', 'D:\Projects\MindAttic\MindAttic.Tickets', 'Claude', '2026-11-27T21:59:52.4331858Z', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'shampoo1232@mindattic.com', 'agt-92b6168367074db2', NULL);
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (34, 'US-T933', 'SpaceGod.Unreal', 'D:\Projects\MindAttic\SpaceGod.Unreal', 'Claude', '2026-11-28T04:31:38.547547Z', 1, NULL, NULL, NULL, 10428, '8d2ff281-74c9-48b3-a594-4d03cd0f05d5', 'sonnet', NULL, 'ryandebraal@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (35, 'US-T937', 'SpaceGod.Unreal', 'D:\Projects\MindAttic\SpaceGod.Unreal', 'Claude', '2026-11-28T04:50:12.455874Z', 1, NULL, NULL, NULL, 10428, '8d2ff281-74c9-48b3-a594-4d03cd0f05d5', 'sonnet', NULL, 'ryandebraal@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (36, 'US-T939', 'SpaceGod.Unreal', 'D:\Projects\MindAttic\SpaceGod.Unreal', 'Claude', '2026-11-28T05:13:19.1403656Z', 1, NULL, NULL, NULL, 10428, '8d2ff281-74c9-48b3-a594-4d03cd0f05d5', 'sonnet', NULL, 'ryandebraal@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (37, 'US-T940', 'SpaceGod.Unreal', 'D:\Projects\MindAttic\SpaceGod.Unreal', 'Claude', '2026-11-28T05:17:54.5440981Z', 1, NULL, NULL, NULL, 10428, '8d2ff281-74c9-48b3-a594-4d03cd0f05d5', 'sonnet', NULL, 'ryandebraal@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (38, 'US-T941', 'SpaceGod.Unreal', 'D:\Projects\MindAttic\SpaceGod.Unreal', 'Claude', '2026-11-28T05:27:12.6780237Z', 1, NULL, NULL, NULL, 10428, '8d2ff281-74c9-48b3-a594-4d03cd0f05d5', 'sonnet', NULL, 'ryandebraal@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (39, 'GG-T1571', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-11-28T22:58:21.6233982Z', 1, NULL, NULL, NULL, 70628, '56d0ce3c-12df-4298-81af-2ada578f54d7', 'sonnet', NULL, 'shampoo1232@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (40, 'GG-T2084', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-11-29T00:20:28.1439536Z', 1, NULL, NULL, NULL, 70628, '56d0ce3c-12df-4298-81af-2ada578f54d7', 'opus', NULL, 'shampoo1232@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (41, 'GG-T2086', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-11-29T00:20:28.1439536Z', 1, NULL, NULL, NULL, 70628, '56d0ce3c-12df-4298-81af-2ada578f54d7', 'opus', NULL, 'shampoo1232@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (42, 'GG-T2150', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-11-29T00:20:28.1439536Z', 1, NULL, NULL, NULL, 70628, '56d0ce3c-12df-4298-81af-2ada578f54d7', 'opus', NULL, 'shampoo1232@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (43, 'GG-T2168', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-11-29T00:27:21.3352007Z', 1, NULL, NULL, NULL, 70628, '56d0ce3c-12df-4298-81af-2ada578f54d7', 'sonnet', NULL, 'shampoo1232@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (44, 'GAD-T670', 'Gadfly', 'D:\Projects\MindAttic\Gadfly', 'Claude', '2026-11-30T01:39:01.4500905Z', 1, NULL, NULL, NULL, 17064, '01397852-bd22-4e7e-9052-5191821bc245', 'opus', NULL, 'shampoo1232@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (45, 'GAD-T614', 'Gadfly', 'D:\Projects\MindAttic\Gadfly', 'Claude', '2026-11-30T01:41:56.348979Z', 1, NULL, NULL, NULL, 17064, '01397852-bd22-4e7e-9052-5191821bc245', 'opus', NULL, 'shampoo1232@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (46, 'GAD-T664', 'Gadfly', 'D:\Projects\MindAttic\Gadfly', 'Claude', '2026-11-30T01:58:08.9553485Z', 1, NULL, NULL, NULL, 17064, '01397852-bd22-4e7e-9052-5191821bc245', 'sonnet', NULL, 'shampoo1232@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (16, 'G.EZ-T143', 'Mods.GTFO.EZ', 'D:\Projects\MindAttic\Mods.GTFO.EZ', 'Claude', '2026-11-26T22:19:09.5265892Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (17, 'PRS-T1167', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-11-26T22:57:37.6887309Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (18, 'PRS-T1168', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-11-27T00:07:19.3454972Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (19, 'PRS-T1210', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-11-27T01:06:44.6423242Z', 1, NULL, NULL, NULL, 73420, '8b26624c-b794-4842-a4ae-87041419b1a9', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (20, 'PRS-T1215', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-11-27T06:53:36.2091083Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (21, 'IP-T634', 'IdiotProof', 'D:\Projects\MindAttic\IdiotProof', 'Claude', '2026-11-27T08:18:11.8800225Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'opus', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (22, 'M.LEGN-T60', 'MindAttic.Legion', 'D:\Projects\MindAttic\MindAttic.Legion', 'Claude', '2026-11-27T08:18:11.8800225Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (23, 'AES-T13', 'Android.Emulator.Suite', 'D:\Projects\MindAttic\Android.Emulator.Suite', 'Claude', '2026-11-27T08:18:11.8800225Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'opus', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (24, 'U.RICO-T62', 'Unity.Rea.Ricochet', 'D:\Projects\MindAttic\Unity.Rea.Ricochet', 'Claude', '2026-11-27T08:18:11.8800225Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (25, 'M.ORCH-T2335', 'MindAttic.Orchestrator', 'D:\Projects\MindAttic\MindAttic.Orchestrator', 'Claude', '2026-11-27T08:37:30.6231451Z', 1, NULL, NULL, NULL, 73420, '8b26624c-b794-4842-a4ae-87041419b1a9', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (26, 'PRS-T1156', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-11-27T08:56:07.2569094Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (27, 'PRS-T1155', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-11-27T08:56:50.9195031Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (28, 'PRS-T1264', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-11-27T09:03:01.8886624Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (29, 'PRS-T1267', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-11-27T09:03:21.9224775Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (30, 'PRS-T1263', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-11-27T09:03:42.5161708Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (31, 'M.TIX-T405', 'MindAttic.Tickets', 'D:\Projects\MindAttic\MindAttic.Tickets', 'Claude', '2026-11-27T21:37:53.5235701Z', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'ryandebraal@mindattic.com', 'agt-88ec9a8cd1974a43', NULL);
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (32, 'M.TIX-T178', 'MindAttic.Tickets', 'D:\Projects\MindAttic\MindAttic.Tickets', 'Claude', '2026-11-27T21:59:52.4331858Z', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'shampoo1232@mindattic.com', 'agt-92b6168367074db2', NULL);
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (33, 'US-T941', 'SpaceGod.Unreal', 'D:\Projects\MindAttic\SpaceGod.Unreal', 'Claude', '2026-11-28T05:27:12.6780237Z', 1, NULL, NULL, NULL, 10428, '8d2ff281-74c9-48b3-a594-4d03cd0f05d5', 'sonnet', NULL, 'ryandebraal@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (34, 'GG-T1571', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-11-28T22:58:21.6233982Z', 1, NULL, NULL, NULL, 70628, '56d0ce3c-12df-4298-81af-2ada578f54d7', 'sonnet', NULL, 'shampoo1232@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (35, 'GG-T2084', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-11-29T00:20:28.1439536Z', 1, NULL, NULL, NULL, 70628, '56d0ce3c-12df-4298-81af-2ada578f54d7', 'opus', NULL, 'shampoo1232@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (36, 'GG-T2086', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-11-29T00:20:28.1439536Z', 1, NULL, NULL, NULL, 70628, '56d0ce3c-12df-4298-81af-2ada578f54d7', 'opus', NULL, 'shampoo1232@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (37, 'GG-T2150', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-11-29T00:20:28.1439536Z', 1, NULL, NULL, NULL, 70628, '56d0ce3c-12df-4298-81af-2ada578f54d7', 'opus', NULL, 'shampoo1232@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (38, 'GG-T2168', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-11-29T00:27:21.3352007Z', 1, NULL, NULL, NULL, 70628, '56d0ce3c-12df-4298-81af-2ada578f54d7', 'sonnet', NULL, 'shampoo1232@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (39, 'GAD-T670', 'Gadfly', 'D:\Projects\MindAttic\Gadfly', 'Claude', '2026-11-30T01:39:01.4500905Z', 1, NULL, NULL, NULL, 17064, '01397852-bd22-4e7e-9052-5191821bc245', 'opus', NULL, 'shampoo1232@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (40, 'GAD-T614', 'Gadfly', 'D:\Projects\MindAttic\Gadfly', 'Claude', '2026-11-30T01:41:56.348979Z', 1, NULL, NULL, NULL, 17064, '01397852-bd22-4e7e-9052-5191821bc245', 'opus', NULL, 'shampoo1232@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (41, 'GAD-T664', 'Gadfly', 'D:\Projects\MindAttic\Gadfly', 'Claude', '2026-11-30T01:58:08.9553485Z', 1, NULL, NULL, NULL, 17064, '01397852-bd22-4e7e-9052-5191821bc245', 'sonnet', NULL, 'shampoo1232@mindattic.com', NULL, 'implementer');
 
 -- organizations
 
@@ -33849,620 +33847,16 @@ INSERT INTO state (name, value) VALUES ('health-alerts', '{
   "Alerted": {}
 }');
 INSERT INTO state (name, value) VALUES ('health-lines', '{
-  "Lines": {},
+  "Lines": {
+    "RamFreeGb": {
+      "Degraded": 1.5105,
+      "Unhealthy": 1,
+      "Reason": "p10 of 360 readings is 1.59 GB, past the configured degraded line 4 GB; moved 5% past it",
+      "At": "2026-11-30T16:43:41.9329674\u002B00:00",
+      "Basis": 360
+    }
+  },
   "Changes": [
-    {
-      "At": "2026-11-29T07:02:39.3124722\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 4,
-      "FromUnhealthy": 2,
-      "ToDegraded": 3.7905,
-      "ToUnhealthy": 1.7905000000000002,
-      "Reason": "p10 of 360 readings is 3.99 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T07:04:01.2602747\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.7905,
-      "FromUnhealthy": 1.7905000000000002,
-      "ToDegraded": 3.743,
-      "ToUnhealthy": 1.7429999999999999,
-      "Reason": "p10 of 360 readings is 3.94 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T07:05:22.1775455\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.743,
-      "FromUnhealthy": 1.7429999999999999,
-      "ToDegraded": 3.6765,
-      "ToUnhealthy": 1.6764999999999999,
-      "Reason": "p10 of 360 readings is 3.87 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T07:10:11.018628\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.6765,
-      "FromUnhealthy": 1.6764999999999999,
-      "ToDegraded": 3.6289999999999996,
-      "ToUnhealthy": 1.6289999999999996,
-      "Reason": "p10 of 360 readings is 3.82 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T07:13:06.8469106\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.6289999999999996,
-      "FromUnhealthy": 1.6289999999999996,
-      "ToDegraded": 3.553,
-      "ToUnhealthy": 1.553,
-      "Reason": "p10 of 360 readings is 3.74 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T07:15:20.9626935\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.553,
-      "FromUnhealthy": 1.553,
-      "ToDegraded": 3.5244999999999997,
-      "ToUnhealthy": 1.5244999999999997,
-      "Reason": "p10 of 360 readings is 3.71 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T07:16:57.7278032\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.5244999999999997,
-      "FromUnhealthy": 1.5244999999999997,
-      "ToDegraded": 3.496,
-      "ToUnhealthy": 1.496,
-      "Reason": "p10 of 360 readings is 3.68 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T07:18:09.8027161\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.496,
-      "FromUnhealthy": 1.496,
-      "ToDegraded": 3.4484999999999997,
-      "ToUnhealthy": 1.4484999999999997,
-      "Reason": "p10 of 360 readings is 3.63 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T07:19:36.4223103\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.4484999999999997,
-      "FromUnhealthy": 1.4484999999999997,
-      "ToDegraded": 3.4294999999999995,
-      "ToUnhealthy": 1.4294999999999995,
-      "Reason": "p10 of 360 readings is 3.61 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T07:24:08.8187902\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.4294999999999995,
-      "FromUnhealthy": 1.4294999999999995,
-      "ToDegraded": 3.4105,
-      "ToUnhealthy": 1.4104999999999999,
-      "Reason": "p10 of 360 readings is 3.59 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T07:25:50.1573\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.4105,
-      "FromUnhealthy": 1.4104999999999999,
-      "ToDegraded": 3.3724999999999996,
-      "ToUnhealthy": 1.3724999999999996,
-      "Reason": "p10 of 360 readings is 3.55 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T07:26:55.7818072\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.3724999999999996,
-      "FromUnhealthy": 1.3724999999999996,
-      "ToDegraded": 3.3345,
-      "ToUnhealthy": 1.3344999999999998,
-      "Reason": "p10 of 360 readings is 3.51 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T07:30:05.8517533\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.3345,
-      "FromUnhealthy": 1.3344999999999998,
-      "ToDegraded": 3.306,
-      "ToUnhealthy": 1.306,
-      "Reason": "p10 of 360 readings is 3.48 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T07:36:21.989805\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.306,
-      "FromUnhealthy": 1.306,
-      "ToDegraded": 3.287,
-      "ToUnhealthy": 1.287,
-      "Reason": "p10 of 360 readings is 3.46 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T07:41:10.3895943\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.287,
-      "FromUnhealthy": 1.287,
-      "ToDegraded": 3.1825,
-      "ToUnhealthy": 1.1825,
-      "Reason": "p10 of 360 readings is 3.35 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T07:44:03.8813749\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.1825,
-      "FromUnhealthy": 1.1825,
-      "ToDegraded": 3.1635,
-      "ToUnhealthy": 1.1635,
-      "Reason": "p10 of 360 readings is 3.33 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T07:45:40.8654325\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.1635,
-      "FromUnhealthy": 1.1635,
-      "ToDegraded": 3.1065,
-      "ToUnhealthy": 1.1065,
-      "Reason": "p10 of 360 readings is 3.27 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T07:50:14.5844394\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.1065,
-      "FromUnhealthy": 1.1065,
-      "ToDegraded": 3.078,
-      "ToUnhealthy": 1.0779999999999998,
-      "Reason": "p10 of 360 readings is 3.24 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T07:53:31.5454764\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.078,
-      "FromUnhealthy": 1.0779999999999998,
-      "ToDegraded": 3.0305,
-      "ToUnhealthy": 1.0305,
-      "Reason": "p10 of 360 readings is 3.19 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T07:56:22.0636136\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.0305,
-      "FromUnhealthy": 1.0305,
-      "ToDegraded": 2.9734999999999996,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 3.13 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T07:58:52.1525142\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.9734999999999996,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.9354999999999998,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 3.09 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T07:59:53.0417427\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.9354999999999998,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.8974999999999995,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 3.05 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T08:06:02.3877065\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.8974999999999995,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.8499999999999996,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 3 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T08:07:26.0894935\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.8499999999999996,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.8215,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 2.97 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T08:12:22.0442957\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.8215,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.451,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 2.58 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T08:13:34.1754245\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.451,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.3655,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 2.49 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T08:15:55.3579279\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.3655,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.3369999999999997,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 2.46 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T08:18:00.1716811\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.3369999999999997,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.28,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 2.4 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T08:22:28.8069695\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.28,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.2325,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 2.35 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T08:29:22.1391387\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.2325,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.2135,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 2.33 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T08:34:38.5126032\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.2135,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.1945,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 2.31 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T08:37:41.4722884\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.1945,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.166,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 2.28 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T08:40:15.4185222\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.166,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.147,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 2.26 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T08:59:20.4626043\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.147,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.0995,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 2.21 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T09:36:53.3282256\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.0995,
-      "FromUnhealthy": 1,
-      "ToDegraded": 1.8904999999999998,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 1.99 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T09:39:15.5873711\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 1.8904999999999998,
-      "FromUnhealthy": 1,
-      "ToDegraded": 1.8619999999999999,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 1.96 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T09:41:10.8680244\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 1.8619999999999999,
-      "FromUnhealthy": 1,
-      "ToDegraded": 1.843,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 1.94 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T09:42:34.2667037\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 1.843,
-      "FromUnhealthy": 1,
-      "ToDegraded": 1.8239999999999998,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 1.92 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T10:34:41.9338877\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 94.39500000000001,
-      "FromUnhealthy": 97,
-      "ToDegraded": 94.29,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 89.8 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T12:20:34.6530583\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 94.29,
-      "FromUnhealthy": 97,
-      "ToDegraded": 94.185,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 89.7 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T13:27:31.8447572\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 94.185,
-      "FromUnhealthy": 97,
-      "ToDegraded": 94.08,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 89.6 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T13:28:34.1248542\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 94.08,
-      "FromUnhealthy": 97,
-      "ToDegraded": 93.97500000000001,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 89.5 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T13:29:44.2075202\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 93.97500000000001,
-      "FromUnhealthy": 97,
-      "ToDegraded": 93.765,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 89.3 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T13:49:11.0001851\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 93.765,
-      "FromUnhealthy": 97,
-      "ToDegraded": 93.66000000000001,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 89.2 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T13:54:11.3256307\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 93.66000000000001,
-      "FromUnhealthy": 97,
-      "ToDegraded": 93.55499999999999,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 89.1 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T13:54:54.8563272\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 93.55499999999999,
-      "FromUnhealthy": 97,
-      "ToDegraded": 93.45,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 89 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T13:56:15.8383791\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 93.45,
-      "FromUnhealthy": 97,
-      "ToDegraded": 93.34500000000001,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 88.9 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T13:57:18.3620382\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 93.34500000000001,
-      "FromUnhealthy": 97,
-      "ToDegraded": 93.24,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 88.8 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T14:01:00.0564785\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 93.24,
-      "FromUnhealthy": 97,
-      "ToDegraded": 93.135,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 88.7 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T14:04:32.4450878\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 93.135,
-      "FromUnhealthy": 97,
-      "ToDegraded": 93.03,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 88.6 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T14:08:17.6874007\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 93.03,
-      "FromUnhealthy": 97,
-      "ToDegraded": 92.925,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 88.5 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T14:17:35.7307589\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 92.925,
-      "FromUnhealthy": 97,
-      "ToDegraded": 92.505,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 88.1 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T14:19:05.3020362\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 92.505,
-      "FromUnhealthy": 97,
-      "ToDegraded": 92.4,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 88 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T14:20:09.4924973\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 92.4,
-      "FromUnhealthy": 97,
-      "ToDegraded": 91.98,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 87.6 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T14:22:49.0169325\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 91.98,
-      "FromUnhealthy": 97,
-      "ToDegraded": 91.665,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 87.3 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T14:24:16.34674\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 91.665,
-      "FromUnhealthy": 97,
-      "ToDegraded": 91.245,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 86.9 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T14:25:23.3306599\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 91.245,
-      "FromUnhealthy": 97,
-      "ToDegraded": 91.14,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 86.8 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T14:26:28.6465472\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 91.14,
-      "FromUnhealthy": 97,
-      "ToDegraded": 91.03500000000001,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 86.7 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T14:28:35.7379987\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 91.03500000000001,
-      "FromUnhealthy": 97,
-      "ToDegraded": 90.92999999999999,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 86.6 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T14:31:03.6788766\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 90.92999999999999,
-      "FromUnhealthy": 97,
-      "ToDegraded": 90.825,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 86.5 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T14:33:30.9620746\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 90.825,
-      "FromUnhealthy": 97,
-      "ToDegraded": 90.72000000000001,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 86.4 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T14:38:22.3297263\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 90.72000000000001,
-      "FromUnhealthy": 97,
-      "ToDegraded": 90.615,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 86.3 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T14:42:57.7905912\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 90.615,
-      "FromUnhealthy": 97,
-      "ToDegraded": 90.51,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 86.2 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T14:47:26.2126668\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 90.51,
-      "FromUnhealthy": 97,
-      "ToDegraded": 90.405,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 86.1 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T14:52:27.479771\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 90.405,
-      "FromUnhealthy": 97,
-      "ToDegraded": 90.3,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 86 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T15:00:52.1885962\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 90.3,
-      "FromUnhealthy": 97,
-      "ToDegraded": 90.19500000000001,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 85.9 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T15:10:33.2360243\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 90.19500000000001,
-      "FromUnhealthy": 97,
-      "ToDegraded": 90.09,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 85.8 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T15:22:38.2406945\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 90.09,
-      "FromUnhealthy": 97,
-      "ToDegraded": 89.98500000000001,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 85.7 %, past the configured degraded line 80 %; moved 5% past it"
-    },
     {
       "At": "2026-11-29T15:45:51.2989318\u002B00:00",
       "Check": "CommitPercent",
@@ -35650,6 +35044,618 @@ INSERT INTO state (name, value) VALUES ('health-lines', '{
       "ToDegraded": 80,
       "ToUnhealthy": 90,
       "Reason": "p90 of 60 readings is 31.4 %, inside the configured degraded line 80 %"
+    },
+    {
+      "At": "2026-11-30T15:12:44.8683137\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 4,
+      "FromUnhealthy": 2,
+      "ToDegraded": 3.7905,
+      "ToUnhealthy": 1.7905000000000002,
+      "Reason": "p10 of 360 readings is 3.99 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T15:15:30.5395771\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.7905,
+      "FromUnhealthy": 1.7905000000000002,
+      "ToDegraded": 3.762,
+      "ToUnhealthy": 1.762,
+      "Reason": "p10 of 360 readings is 3.96 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T15:16:04.0671262\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.762,
+      "FromUnhealthy": 1.762,
+      "ToDegraded": 3.743,
+      "ToUnhealthy": 1.7429999999999999,
+      "Reason": "p10 of 360 readings is 3.94 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T15:17:18.4173809\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.743,
+      "FromUnhealthy": 1.7429999999999999,
+      "ToDegraded": 3.7239999999999998,
+      "ToUnhealthy": 1.7239999999999998,
+      "Reason": "p10 of 360 readings is 3.92 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T15:20:03.2764102\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.7239999999999998,
+      "FromUnhealthy": 1.7239999999999998,
+      "ToDegraded": 3.7049999999999996,
+      "ToUnhealthy": 1.7049999999999996,
+      "Reason": "p10 of 360 readings is 3.9 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T15:22:28.4068628\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.7049999999999996,
+      "FromUnhealthy": 1.7049999999999996,
+      "ToDegraded": 3.686,
+      "ToUnhealthy": 1.686,
+      "Reason": "p10 of 360 readings is 3.88 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T15:23:07.5090644\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.686,
+      "FromUnhealthy": 1.686,
+      "ToDegraded": 3.667,
+      "ToUnhealthy": 1.6669999999999998,
+      "Reason": "p10 of 360 readings is 3.86 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T15:24:47.9662351\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.667,
+      "FromUnhealthy": 1.6669999999999998,
+      "ToDegraded": 3.6479999999999997,
+      "ToUnhealthy": 1.6479999999999997,
+      "Reason": "p10 of 360 readings is 3.84 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T15:27:06.5677266\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.6479999999999997,
+      "FromUnhealthy": 1.6479999999999997,
+      "ToDegraded": 3.6289999999999996,
+      "ToUnhealthy": 1.6289999999999996,
+      "Reason": "p10 of 360 readings is 3.82 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T15:28:22.0544557\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.6289999999999996,
+      "FromUnhealthy": 1.6289999999999996,
+      "ToDegraded": 3.5814999999999997,
+      "ToUnhealthy": 1.5814999999999997,
+      "Reason": "p10 of 360 readings is 3.77 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T15:31:06.583322\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.5814999999999997,
+      "FromUnhealthy": 1.5814999999999997,
+      "ToDegraded": 3.5625,
+      "ToUnhealthy": 1.5625,
+      "Reason": "p10 of 360 readings is 3.75 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T15:32:43.1830605\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.5625,
+      "FromUnhealthy": 1.5625,
+      "ToDegraded": 3.5435,
+      "ToUnhealthy": 1.5434999999999999,
+      "Reason": "p10 of 360 readings is 3.73 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T15:34:23.2086701\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.5435,
+      "FromUnhealthy": 1.5434999999999999,
+      "ToDegraded": 3.515,
+      "ToUnhealthy": 1.5150000000000001,
+      "Reason": "p10 of 360 readings is 3.7 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T15:37:19.2728774\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.515,
+      "FromUnhealthy": 1.5150000000000001,
+      "ToDegraded": 3.477,
+      "ToUnhealthy": 1.4769999999999999,
+      "Reason": "p10 of 360 readings is 3.66 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T15:37:58.9532737\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.477,
+      "FromUnhealthy": 1.4769999999999999,
+      "ToDegraded": 3.4579999999999997,
+      "ToUnhealthy": 1.4579999999999997,
+      "Reason": "p10 of 360 readings is 3.64 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T15:39:35.8911993\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.4579999999999997,
+      "FromUnhealthy": 1.4579999999999997,
+      "ToDegraded": 3.401,
+      "ToUnhealthy": 1.4009999999999998,
+      "Reason": "p10 of 360 readings is 3.58 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T15:40:11.5746893\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.401,
+      "FromUnhealthy": 1.4009999999999998,
+      "ToDegraded": 3.3819999999999997,
+      "ToUnhealthy": 1.3819999999999997,
+      "Reason": "p10 of 360 readings is 3.56 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T15:41:16.3938947\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.3819999999999997,
+      "FromUnhealthy": 1.3819999999999997,
+      "ToDegraded": 3.3249999999999997,
+      "ToUnhealthy": 1.3249999999999997,
+      "Reason": "p10 of 360 readings is 3.5 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T15:42:33.7165233\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.3249999999999997,
+      "FromUnhealthy": 1.3249999999999997,
+      "ToDegraded": 3.2965,
+      "ToUnhealthy": 1.2965,
+      "Reason": "p10 of 360 readings is 3.47 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T15:43:44.8823192\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.2965,
+      "FromUnhealthy": 1.2965,
+      "ToDegraded": 3.2775,
+      "ToUnhealthy": 1.2774999999999999,
+      "Reason": "p10 of 360 readings is 3.45 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T15:44:50.2848157\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.2775,
+      "FromUnhealthy": 1.2774999999999999,
+      "ToDegraded": 3.2489999999999997,
+      "ToUnhealthy": 1.2489999999999997,
+      "Reason": "p10 of 360 readings is 3.42 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T15:45:25.0626597\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.2489999999999997,
+      "FromUnhealthy": 1.2489999999999997,
+      "ToDegraded": 3.2205,
+      "ToUnhealthy": 1.2205,
+      "Reason": "p10 of 360 readings is 3.39 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T15:47:22.1166655\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.2205,
+      "FromUnhealthy": 1.2205,
+      "ToDegraded": 3.2015,
+      "ToUnhealthy": 1.2014999999999998,
+      "Reason": "p10 of 360 readings is 3.37 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T15:48:33.0080054\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.2015,
+      "FromUnhealthy": 1.2014999999999998,
+      "ToDegraded": 3.1445,
+      "ToUnhealthy": 1.1444999999999999,
+      "Reason": "p10 of 360 readings is 3.31 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T15:49:39.6377501\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.1445,
+      "FromUnhealthy": 1.1444999999999999,
+      "ToDegraded": 3.1254999999999997,
+      "ToUnhealthy": 1.1254999999999997,
+      "Reason": "p10 of 360 readings is 3.29 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T15:51:23.4421117\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.1254999999999997,
+      "FromUnhealthy": 1.1254999999999997,
+      "ToDegraded": 3.0875,
+      "ToUnhealthy": 1.0875,
+      "Reason": "p10 of 360 readings is 3.25 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T15:51:59.4992039\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.0875,
+      "FromUnhealthy": 1.0875,
+      "ToDegraded": 3.059,
+      "ToUnhealthy": 1.0590000000000002,
+      "Reason": "p10 of 360 readings is 3.22 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T15:52:34.591447\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.059,
+      "FromUnhealthy": 1.0590000000000002,
+      "ToDegraded": 3.021,
+      "ToUnhealthy": 1.021,
+      "Reason": "p10 of 360 readings is 3.18 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T15:53:40.1333323\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.021,
+      "FromUnhealthy": 1.021,
+      "ToDegraded": 3.002,
+      "ToUnhealthy": 1.0019999999999998,
+      "Reason": "p10 of 360 readings is 3.16 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T15:54:18.5362939\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.002,
+      "FromUnhealthy": 1.0019999999999998,
+      "ToDegraded": 2.9734999999999996,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 3.13 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T15:55:23.3747173\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.9734999999999996,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.9545,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 3.11 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T15:57:38.54861\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.9545,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.9259999999999997,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 3.08 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T15:58:14.2453558\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.9259999999999997,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.907,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 3.06 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T15:59:19.8442968\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.907,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.888,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 3.04 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T15:59:50.4479413\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.888,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.8499999999999996,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 3 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T16:00:25.0537251\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.8499999999999996,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.812,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.96 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T16:02:16.471763\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.812,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.7929999999999997,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.94 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T16:02:50.8289116\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.7929999999999997,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.7645,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.91 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T16:04:06.7511125\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.7645,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.7075,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.85 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T16:05:56.5357692\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.7075,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.6885,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.83 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T16:07:02.5184009\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.6885,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.6505,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.79 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T16:07:36.8757953\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.6505,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.546,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.68 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T16:08:13.7866098\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.546,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.489,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.62 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T16:08:48.8309238\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.489,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.3275,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.45 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T16:09:25.5999696\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.3275,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.2895,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.41 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T16:11:06.7814952\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.2895,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.2609999999999997,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.38 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T16:11:42.1138983\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.2609999999999997,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.128,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.24 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T16:12:40.7033677\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.128,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.0995,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.21 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T16:13:55.5976154\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.0995,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.0805,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.19 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T16:15:13.4038207\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.0805,
+      "FromUnhealthy": 1,
+      "ToDegraded": 1.9854999999999998,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.09 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T16:16:05.4284335\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 1.9854999999999998,
+      "FromUnhealthy": 1,
+      "ToDegraded": 1.9569999999999999,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.06 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T16:16:40.0045547\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 1.9569999999999999,
+      "FromUnhealthy": 1,
+      "ToDegraded": 1.938,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.04 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T16:17:15.3608242\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 1.938,
+      "FromUnhealthy": 1,
+      "ToDegraded": 1.9189999999999998,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.02 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T16:19:31.5357582\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 1.9189999999999998,
+      "FromUnhealthy": 1,
+      "ToDegraded": 1.9,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T16:20:01.7513313\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 1.9,
+      "FromUnhealthy": 1,
+      "ToDegraded": 1.881,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 1.98 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T16:20:44.5516993\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 1.881,
+      "FromUnhealthy": 1,
+      "ToDegraded": 1.8619999999999999,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 1.96 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T16:21:19.3109027\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 1.8619999999999999,
+      "FromUnhealthy": 1,
+      "ToDegraded": 1.8335,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 1.93 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T16:21:55.0331168\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 1.8335,
+      "FromUnhealthy": 1,
+      "ToDegraded": 1.805,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 1.9 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T16:23:38.2398078\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 1.805,
+      "FromUnhealthy": 1,
+      "ToDegraded": 1.7859999999999998,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 1.88 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T16:24:14.3477352\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 1.7859999999999998,
+      "FromUnhealthy": 1,
+      "ToDegraded": 1.7575,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 1.85 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T16:25:19.0714839\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 1.7575,
+      "FromUnhealthy": 1,
+      "ToDegraded": 1.7385,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 1.83 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T16:28:28.1391185\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 1.7385,
+      "FromUnhealthy": 1,
+      "ToDegraded": 1.7195,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 1.81 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T16:31:22.5546863\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 1.7195,
+      "FromUnhealthy": 1,
+      "ToDegraded": 1.7005,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 1.79 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T16:31:59.2520223\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 1.7005,
+      "FromUnhealthy": 1,
+      "ToDegraded": 1.6244999999999998,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 1.71 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T16:34:32.7819087\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 1.6244999999999998,
+      "FromUnhealthy": 1,
+      "ToDegraded": 1.5959999999999999,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 1.68 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T16:35:05.1799483\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 1.5959999999999999,
+      "FromUnhealthy": 1,
+      "ToDegraded": 1.5675,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 1.65 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T16:42:30.4238341\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 1.5675,
+      "FromUnhealthy": 1,
+      "ToDegraded": 1.539,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 1.62 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T16:43:41.9329674\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 1.539,
+      "FromUnhealthy": 1,
+      "ToDegraded": 1.5105,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 1.59 GB, past the configured degraded line 4 GB; moved 5% past it"
     }
   ]
 }');
@@ -35934,8 +35940,8 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
     "Green": "1d6046c6356b14c58df52b754a19289919a878ae"
   },
   "MindAttic.Launcher": {
-    "Tested": "7967f7f3e0b1bc9dd2292b099676bf5379a4e208",
-    "Green": "7967f7f3e0b1bc9dd2292b099676bf5379a4e208"
+    "Tested": "ba4e7fd17aabfd311c790ac39349839ecbd4077c",
+    "Green": "ba4e7fd17aabfd311c790ac39349839ecbd4077c"
   },
   "MindAttic.Legion": {
     "Tested": "8559b7c80084c7929a4cda9dc87867b7c7ddbbb5",
@@ -36450,11 +36456,11 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "IdeaCms": {
-    "Head": "41551d45250477414f86f3f8207442c708530ceb",
+    "Head": "dada3edf3d0c0026c9a935aae2e7bd8341a4e9a1",
     "Ok": true
   },
   "MindAttic.Components": {
-    "Head": "d0fecc7fccc9c0f80a20594aacf6b7a0ef32c7ca",
+    "Head": "1e11d2345194f7faecf1729ed40d7a8ada0df688",
     "Ok": true
   },
   "Tutor": {
@@ -36470,23 +36476,23 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "ThinkTank": {
-    "Head": "0f1992f268f742682abb77c888e087ad6a19674e",
+    "Head": "3f9a6d2c90a6d1abae75920fdc9fd9e38d91013e",
     "Ok": true
   },
   "SpaceGod.Studio": {
-    "Head": "68b8f6bc5d584f6a16f83dee6cdcd382425e203c",
+    "Head": "de0af6e48bc036645cce4bb5e351b9a5275d6d3b",
     "Ok": true
   },
   "MindAttic.Orchestrator": {
-    "Head": "34570e17a37da289808e7c21a3d5062e458ab21d",
+    "Head": "df906e5313f7a132d5b948dc00f112ab121f1fc6",
     "Ok": true
   },
   "OpenCredentials": {
-    "Head": "c945fc70f005621ce38d963f3271347055c0317d",
+    "Head": "21754f26228ba362c86d7741bdbebe5a53c06b9e",
     "Ok": true
   },
   "IdiotProof": {
-    "Head": "0e1414ff99af2464b9e621018497bd198963fef3",
+    "Head": "e9fd37151b5f85c20b0a9cfcb1b2ccfd46474310",
     "Ok": true
   },
   "MindAttic.Vault": {
@@ -36494,7 +36500,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "MindAttic.Authentication": {
-    "Head": "714cd9239ac61f27b020d534e0520e1e68f73b78",
+    "Head": "cbc982eb4a1269f6bca2183fc8b52950bd2a8910",
     "Ok": true
   },
   "TaxRateCollector": {
@@ -36502,7 +36508,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "Mods.MechWarrior5.SaveEditor": {
-    "Head": "48951bf03fcf5051a5f56c0b2ff392a1b5a66d04",
+    "Head": "5402714945a05f6b4eb6b576a2ec559918f29860",
     "Ok": true
   },
   "MediaButler": {
@@ -36534,7 +36540,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "MindAttic.Avatar": {
-    "Head": "3c58c75e4f1d9dbb054b393d5a391165d771d63f",
+    "Head": "136f8b7fa62c7340dd594dc51113a5cdaaeb35db",
     "Ok": true
   },
   "MindAttic.Media.Capture": {
@@ -36542,7 +36548,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "MindAttic.SpeechRecognition": {
-    "Head": "9e91c4d6e76f582932a931fdf31039c46597cf88",
+    "Head": "61965681d0ba5dfa86acb35da9a1afc4f85a9258",
     "Ok": true
   },
   "MindAttic.Deploy": {
@@ -36554,7 +36560,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "Formicarium": {
-    "Head": "0b4b37c5a7bda84493953a0f1fa8ff02a9615117",
+    "Head": "88ea959dd87aac084efb700186a965de7e791b6e",
     "Ok": true
   },
   "MindAttic.Helpers": {
@@ -36566,7 +36572,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "MindAttic.Scheduler": {
-    "Head": "4cd8c8911434671c85b241597bac171bb576cddb",
+    "Head": "c252589ed671c2b1b5673d4d21d67a80cf51e014",
     "Ok": true
   },
   "JobHunt": {
@@ -36575,6 +36581,18 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
   },
   "MindAttic.Psst": {
     "Head": "7f51fe575580ad3d6d4789c0364e9bb6af957a7b",
+    "Ok": true
+  },
+  "Unity.Rea.QuickDuel": {
+    "Head": "5d87879ac256dcefd9e6fee0b6fc4e585eb90180",
+    "Ok": true
+  },
+  "MindAttic.Launcher": {
+    "Head": "ba4e7fd17aabfd311c790ac39349839ecbd4077c",
+    "Ok": true
+  },
+  "Unity.Rea.Ricochet": {
+    "Head": "593906f2147bd3fd931aed553e2653be6f5b3c51",
     "Ok": true
   }
 }');
@@ -36593,8 +36611,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-9": {
     "FirstProjectedUtc": "2026-12-10T03:33:03.4149034Z",
     "FirstAtUtc": "2026-11-27T09:49:15.5973864Z",
-    "LatestProjectedUtc": "2026-12-11T07:12:07.1218792Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-11T23:47:35.7455154Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-10T03:33:03.4149034Z",
@@ -36604,8 +36622,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-1": {
     "FirstProjectedUtc": "2026-12-05T20:35:28.6176978Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-06T23:03:31.5644008Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-06T03:50:29.4048951Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-05T20:35:28.6176978Z",
@@ -36615,8 +36633,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-7": {
     "FirstProjectedUtc": "2026-11-27T16:54:59.2203852Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-11-30T10:58:44.3169444Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-11-30T20:10:02.2050058Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-11-27T16:54:59.2203852Z",
@@ -36626,8 +36644,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-8": {
     "FirstProjectedUtc": "2027-11-25T15:06:40.7972544Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-03-30T01:43:30.429339Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2027-04-02T20:34:55.749251Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-11-25T15:06:40.7972544Z",
@@ -36637,8 +36655,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-10": {
     "FirstProjectedUtc": "2026-12-05T16:55:22.1238677Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-08T02:49:49.0463951Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-08T17:14:56.064555Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-05T16:55:22.1238677Z",
@@ -36648,8 +36666,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-11": {
     "FirstProjectedUtc": "2026-12-07T08:27:38.7795916Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-10T00:25:41.2634532Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-10T16:08:38.1836542Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-07T08:27:38.7795916Z",
@@ -36659,9 +36677,9 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-12": {
     "FirstProjectedUtc": "2026-12-08T10:57:19.0128087Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-10T13:44:44.1331971Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
-    "AtRisk": false,
+    "LatestProjectedUtc": "2026-12-11T05:50:24.9612958Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
+    "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-08T10:57:19.0128087Z",
       "FirstAtUtc": "2026-11-27T10:49:31.4570448Z"
@@ -36670,8 +36688,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-13": {
     "FirstProjectedUtc": "2027-01-06T19:18:05.8281791Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-01-03T16:25:05.4038464Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2027-01-05T00:58:30.9768149Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-01-06T19:18:05.8281791Z",
@@ -36681,8 +36699,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-14": {
     "FirstProjectedUtc": "2026-11-28T01:56:27.5118897Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-11-30T11:29:47.0535313Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-11-30T22:38:47.6103947Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-11-28T01:56:27.5118897Z",
@@ -36692,8 +36710,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-15": {
     "FirstProjectedUtc": "2026-12-16T12:09:41.0211915Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-04T21:42:04.312311Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-05T09:55:32.1553537Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-16T12:09:41.0211915Z",
@@ -36703,8 +36721,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-16": {
     "FirstProjectedUtc": "2026-11-30T15:41:18.9468173Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-03T07:57:25.8254188Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-03T19:06:28.1146808Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-11-30T15:41:18.9468173Z",
@@ -36714,8 +36732,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-17": {
     "FirstProjectedUtc": "2027-04-17T09:12:16.6393235Z",
     "FirstAtUtc": "2026-11-29T20:28:23.3308476Z",
-    "LatestProjectedUtc": "2027-02-04T20:14:06.2576033Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2027-02-07T02:44:57.4495505Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-04-17T09:12:16.6393235Z",
@@ -36725,9 +36743,9 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-18": {
     "FirstProjectedUtc": "2027-02-16T03:46:40.1993136Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-01-29T04:32:55.7361364Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
-    "AtRisk": false,
+    "LatestProjectedUtc": "2027-02-03T16:38:05.0558193Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
+    "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2027-02-16T03:46:40.1993136Z",
       "FirstAtUtc": "2026-11-27T10:49:31.4570448Z"
@@ -36736,8 +36754,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-19": {
     "FirstProjectedUtc": "2026-12-06T10:02:32.428408Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-08T13:36:13.4144101Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-09T04:19:43.7938441Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-06T10:02:32.428408Z",
@@ -36747,8 +36765,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-20": {
     "FirstProjectedUtc": "2026-12-06T01:58:18.1419818Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-10T00:01:40.7430844Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-07T22:27:46.3140223Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-06T01:58:18.1419818Z",
@@ -36758,8 +36776,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-21": {
     "FirstProjectedUtc": "2026-12-16T16:00:16.3956802Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-19T07:37:08.2471251Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-20T05:41:03.2533895Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-16T16:00:16.3956802Z",
@@ -36769,8 +36787,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-22": {
     "FirstProjectedUtc": "2026-12-03T05:50:28.0653416Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-05T15:59:18.9290023Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-06T04:43:59.6752343Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-03T05:50:28.0653416Z",
@@ -36780,8 +36798,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-23": {
     "FirstProjectedUtc": "2026-11-28T06:28:00.7968649Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-01T00:40:25.696797Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-01T10:15:06.1404774Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-11-28T06:28:00.7968649Z",
@@ -36791,9 +36809,9 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-24": {
     "FirstProjectedUtc": "2026-12-28T04:42:43.3588614Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-23T23:08:45.1192608Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
-    "AtRisk": false,
+    "LatestProjectedUtc": "2027-01-01T14:51:38.5830836Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
+    "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-28T04:42:43.3588614Z",
       "FirstAtUtc": "2026-11-27T10:49:31.4570448Z"
@@ -36802,8 +36820,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-25": {
     "FirstProjectedUtc": "2026-11-30T00:11:20.0811111Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-03T00:17:08.2467822Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-03T11:13:04.8543814Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-11-30T00:11:20.0811111Z",
@@ -36813,8 +36831,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-26": {
     "FirstProjectedUtc": "2026-12-01T09:46:26.5914697Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-06T18:29:46.6923589Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-07T07:59:42.225603Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-01T09:46:26.5914697Z",
@@ -36824,9 +36842,9 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-27": {
     "FirstProjectedUtc": "2026-11-30T23:44:24.2968468Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-01T18:54:15.3116173Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
-    "AtRisk": false,
+    "LatestProjectedUtc": "2026-12-02T04:21:48.2930119Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
+    "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-11-30T23:44:24.2968468Z",
       "FirstAtUtc": "2026-11-27T10:49:31.4570448Z"
@@ -36835,9 +36853,9 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-28": {
     "FirstProjectedUtc": "2026-12-15T00:58:54.1316418Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-12T05:07:36.7129273Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
-    "AtRisk": false,
+    "LatestProjectedUtc": "2026-12-15T17:45:44.1073427Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
+    "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-15T00:58:54.1316418Z",
       "FirstAtUtc": "2026-11-27T10:49:31.4570448Z"
@@ -36846,8 +36864,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-29": {
     "FirstProjectedUtc": "2026-12-06T12:22:53.9607054Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-08T14:58:49.1947675Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-09T05:44:40.5592532Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-06T12:22:53.9607054Z",
@@ -36857,8 +36875,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-30": {
     "FirstProjectedUtc": "2026-12-27T17:10:57.2353955Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-30T05:57:38.3895351Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-31T11:29:21.1185065Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-27T17:10:57.2353955Z",
@@ -36868,8 +36886,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-31": {
     "FirstProjectedUtc": "2026-12-03T18:08:59.3275345Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-06T04:16:19.7383459Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-05T12:23:04.7190163Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-03T18:08:59.3275345Z",
@@ -36879,8 +36897,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-32": {
     "FirstProjectedUtc": "2026-12-07T19:09:09.5009254Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-10T13:02:37.2298061Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-11T05:07:06.1710213Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-07T19:09:09.5009254Z",
@@ -36890,8 +36908,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-33": {
     "FirstProjectedUtc": "2026-12-11T20:42:35.1610213Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-12T18:47:03.2706844Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-13T12:23:16.0514173Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-11T20:42:35.1610213Z",
@@ -36901,8 +36919,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-34": {
     "FirstProjectedUtc": "2027-01-15T18:31:06.7995423Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-29T13:59:31.3373884Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-30T19:03:58.6397603Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-01-15T18:31:06.7995423Z",
@@ -36912,8 +36930,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-35": {
     "FirstProjectedUtc": "2027-04-10T23:04:46.0274928Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-01-13T15:56:51.1860469Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2027-01-15T07:19:08.1580087Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-04-10T23:04:46.0274928Z",
@@ -36923,8 +36941,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-36": {
     "FirstProjectedUtc": "2026-12-02T09:11:40.9912945Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-05T04:28:32.7586763Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-05T16:53:34.4190643Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-02T09:11:40.9912945Z",
@@ -36934,8 +36952,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-37": {
     "FirstProjectedUtc": "2027-02-02T16:57:08.7422688Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-01-02T13:48:13.6502686Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2027-01-03T21:36:13.5122378Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-02-02T16:57:08.7422688Z",
@@ -36945,9 +36963,9 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-38": {
     "FirstProjectedUtc": "2026-11-30T19:31:54.3213059Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-01T18:51:30.0477043Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
-    "AtRisk": false,
+    "LatestProjectedUtc": "2026-12-02T04:57:12.8610278Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
+    "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-11-30T19:31:54.3213059Z",
       "FirstAtUtc": "2026-11-27T10:49:31.4570448Z"
@@ -36956,9 +36974,9 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-39": {
     "FirstProjectedUtc": "2026-12-18T23:20:45.7883164Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-18T01:12:09.1001791Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
-    "AtRisk": false,
+    "LatestProjectedUtc": "2026-12-21T05:08:43.9373127Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
+    "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-18T23:20:45.7883164Z",
       "FirstAtUtc": "2026-11-27T10:49:31.4570448Z"
@@ -36967,8 +36985,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-40": {
     "FirstProjectedUtc": "2027-04-17T09:12:16.6393235Z",
     "FirstAtUtc": "2026-11-29T20:28:23.3308476Z",
-    "LatestProjectedUtc": "2027-02-04T20:14:06.2576033Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2027-02-07T02:44:57.4495505Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-04-17T09:12:16.6393235Z",
@@ -36978,8 +36996,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-41": {
     "FirstProjectedUtc": "2027-04-10T23:04:46.0274928Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-01-13T15:56:51.1860469Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2027-01-15T07:19:08.1580087Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2027-04-10T23:04:46.0274928Z",
@@ -36989,8 +37007,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-42": {
     "FirstProjectedUtc": "2026-12-10T21:39:02.9140895Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-11T09:30:58.5787121Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-12T02:10:24.220696Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-10T21:39:02.9140895Z",
@@ -37000,8 +37018,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-43": {
     "FirstProjectedUtc": "2027-01-02T23:03:56.8404521Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-01-05T10:14:26.7308973Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-24T07:47:42.4770684Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-01-02T23:03:56.8404521Z",
@@ -37014,8 +37032,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-45": {
     "FirstProjectedUtc": "2026-12-02T12:58:32.008359Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-05T06:06:48.8665888Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-05T18:34:38.2630382Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-02T12:58:32.008359Z",
@@ -37025,9 +37043,9 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-46": {
     "FirstProjectedUtc": "2026-12-08T15:50:47.6712487Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-10T06:54:06.8251343Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
-    "AtRisk": false,
+    "LatestProjectedUtc": "2026-12-11T15:13:29.2348651Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
+    "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-08T15:50:47.6712487Z",
       "FirstAtUtc": "2026-11-27T10:49:31.4570448Z"
@@ -37036,8 +37054,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-47": {
     "FirstProjectedUtc": "2026-12-15T09:15:33.3997712Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-18T01:12:09.100179Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-13T07:39:01.4902405Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-15T09:15:33.3997712Z",
@@ -37047,8 +37065,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-48": {
     "FirstProjectedUtc": "2026-12-10T21:39:02.9140895Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-11T17:07:13.3654486Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-12T09:59:37.7820037Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-10T21:39:02.9140895Z",
@@ -37058,8 +37076,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-49": {
     "FirstProjectedUtc": "2027-08-23T11:20:00.5979408Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-02-27T00:31:21.3291599Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-28T01:22:28.7247753Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-08-23T11:20:00.5979408Z",
@@ -37069,8 +37087,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-50": {
     "FirstProjectedUtc": "2026-12-12T05:56:00.059794Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-12T12:07:50.3322899Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-13T05:32:41.6852731Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-12T05:56:00.059794Z",
@@ -37080,8 +37098,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-51": {
     "FirstProjectedUtc": "2027-01-28T07:49:20.1594508Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-01-05T21:38:48.9110021Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2027-01-07T07:43:05.9059691Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-01-28T07:49:20.1594508Z",
@@ -37091,8 +37109,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-52": {
     "FirstProjectedUtc": "2026-12-06T20:48:11.4769761Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-08T01:40:23.3179786Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-08T16:03:31.8269647Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-06T20:48:11.4769761Z",
@@ -37102,8 +37120,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-53": {
     "FirstProjectedUtc": "2026-12-10T21:39:02.9140895Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-09T19:29:44.6450295Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-10T11:04:16.4141573Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-10T21:39:02.9140895Z",
@@ -37113,8 +37131,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-54": {
     "FirstProjectedUtc": "2027-03-21T00:46:33.7407824Z",
     "FirstAtUtc": "2026-11-29T21:25:10.4156425Z",
-    "LatestProjectedUtc": "2027-01-22T12:51:45.2146694Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2027-01-24T10:17:27.8746255Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-03-21T00:46:33.7407824Z",
@@ -37124,9 +37142,9 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-55": {
     "FirstProjectedUtc": "2027-06-30T16:01:54.7697616Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-02-09T06:41:33.2719147Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
-    "AtRisk": false,
+    "LatestProjectedUtc": "2027-02-16T05:43:17.1661673Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
+    "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2027-06-30T16:01:54.7697616Z",
       "FirstAtUtc": "2026-11-27T10:49:31.4570448Z"
@@ -37135,8 +37153,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-56": {
     "FirstProjectedUtc": "2027-01-13T12:42:51.5567015Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-23T14:16:27.8680682Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-24T15:15:36.331044Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-01-13T12:42:51.5567015Z",
@@ -37146,8 +37164,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-57": {
     "FirstProjectedUtc": "2026-12-09T09:46:52.7521957Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-09T23:38:36.3468858Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-10T15:20:12.9021433Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-09T09:46:52.7521957Z",
@@ -37157,8 +37175,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-58": {
     "FirstProjectedUtc": "2027-02-09T10:21:54.4707912Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-01-05T21:38:48.9110021Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-11T10:31:57.0980805Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-02-09T10:21:54.4707912Z",
@@ -37168,8 +37186,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-59": {
     "FirstProjectedUtc": "2026-12-15T09:15:33.3997712Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-10T22:52:13.877281Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-11T15:13:29.2348651Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-15T09:15:33.3997712Z",
@@ -37179,8 +37197,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-60": {
     "FirstProjectedUtc": "2026-12-07T12:56:40.0498284Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-06T23:03:31.5644008Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-07T12:41:14.3623876Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-07T12:56:40.0498284Z",
@@ -37190,8 +37208,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-61": {
     "FirstProjectedUtc": "2026-11-30T21:36:04.1383383Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-03T04:48:04.7479195Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-05T03:33:50.9580528Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-11-30T21:36:04.1383383Z",
@@ -37201,9 +37219,9 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-62": {
     "FirstProjectedUtc": "2026-12-12T09:31:13.0759834Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-15T02:13:51.0906382Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
-    "AtRisk": false,
+    "LatestProjectedUtc": "2026-12-15T21:24:42.4359529Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
+    "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-12T09:31:13.0759834Z",
       "FirstAtUtc": "2026-11-27T10:49:31.4570448Z"
@@ -37212,8 +37230,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-63": {
     "FirstProjectedUtc": "2026-12-20T23:46:11.5068731Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-18T22:29:38.5030413Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-19T20:17:58.9798202Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-20T23:46:11.5068731Z",
@@ -37223,8 +37241,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-64": {
     "FirstProjectedUtc": "2026-12-24T08:28:34.3711344Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-13T14:44:42.0858677Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-14T08:54:59.1498502Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-24T08:28:34.3711344Z",
@@ -37234,8 +37252,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-65": {
     "FirstProjectedUtc": "2026-12-07T01:24:53.9263625Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-07T16:48:06.066786Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-08T06:56:06.005439Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-07T01:24:53.9263625Z",
@@ -37245,8 +37263,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-66": {
     "FirstProjectedUtc": "2027-03-07T03:21:23.3251399Z",
     "FirstAtUtc": "2026-11-29T21:25:10.4156425Z",
-    "LatestProjectedUtc": "2027-01-15T21:10:34.6932025Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2027-01-17T14:03:43.0871629Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-03-07T03:21:23.3251399Z",
@@ -37256,8 +37274,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-67": {
     "FirstProjectedUtc": "2026-12-17T15:03:48.642612Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-10T06:54:06.8251343Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-10T22:48:06.7561189Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-17T15:03:48.642612Z",
@@ -37267,8 +37285,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-68": {
     "FirstProjectedUtc": "2026-12-17T15:03:48.642612Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-10T06:54:06.8251343Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-10T22:48:06.7561189Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-17T15:03:48.642612Z",
@@ -37278,8 +37296,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-69": {
     "FirstProjectedUtc": "2027-05-07T20:43:48.9415824Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-01-22T12:51:45.2146694Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2027-01-24T10:17:27.8746255Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-05-07T20:43:48.9415824Z",
@@ -37289,9 +37307,9 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-70": {
     "FirstProjectedUtc": "2026-12-05T12:31:14.3312716Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-06T23:03:31.5644008Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
-    "AtRisk": false,
+    "LatestProjectedUtc": "2026-12-07T12:41:14.3623876Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
+    "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-05T12:31:14.3312716Z",
       "FirstAtUtc": "2026-11-27T10:49:31.4570448Z"
@@ -37300,8 +37318,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-71": {
     "FirstProjectedUtc": "2027-07-10T04:07:57.0659224Z",
     "FirstAtUtc": "2026-11-29T21:25:10.4156425Z",
-    "LatestProjectedUtc": "2027-03-16T18:21:09.386405Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2027-03-20T04:07:26.1743259Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-07-10T04:07:57.0659224Z",
@@ -37311,8 +37329,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-72": {
     "FirstProjectedUtc": "2027-06-12T09:17:36.2346374Z",
     "FirstAtUtc": "2026-11-29T21:25:10.4156425Z",
-    "LatestProjectedUtc": "2027-03-03T10:58:48.3434711Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2027-03-06T11:39:56.5994008Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-06-12T09:17:36.2346374Z",
@@ -37322,8 +37340,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-73": {
     "FirstProjectedUtc": "2026-12-18T14:07:20.8895437Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-16T13:43:00.0954086Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-05T16:53:34.4190643Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-18T14:07:20.8895437Z",
@@ -37333,9 +37351,9 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-74": {
     "FirstProjectedUtc": "2026-12-19T20:52:03.8854527Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-13T14:44:42.0858677Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
-    "AtRisk": false,
+    "LatestProjectedUtc": "2026-12-22T13:59:28.8948052Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
+    "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-19T20:52:03.8854527Z",
       "FirstAtUtc": "2026-11-27T10:49:31.4570448Z"
@@ -37344,8 +37362,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-75": {
     "FirstProjectedUtc": "2026-12-02T14:59:20.4789851Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-04T17:49:48.0572452Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-05T05:56:39.4332334Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-02T14:59:20.4789851Z",
@@ -37355,9 +37373,9 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-76": {
     "FirstProjectedUtc": "2026-12-13T06:37:11.9947445Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-14T07:33:14.772338Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
-    "AtRisk": false,
+    "LatestProjectedUtc": "2026-12-16T12:46:41.714312Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
+    "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-13T06:37:11.9947445Z",
       "FirstAtUtc": "2026-11-27T10:49:31.4570448Z"
@@ -37366,8 +37384,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-77": {
     "FirstProjectedUtc": "2026-12-14T06:21:25.7783508Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-13T14:44:42.0858677Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-14T08:54:59.1498502Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-14T06:21:25.7783508Z",
@@ -37377,9 +37395,9 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-78": {
     "FirstProjectedUtc": "2027-01-11T06:54:36.3138607Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-26T22:07:03.1288016Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
-    "AtRisk": false,
+    "LatestProjectedUtc": "2026-12-10T17:19:39.2632035Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
+    "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2027-01-11T06:54:36.3138607Z",
       "FirstAtUtc": "2026-11-27T10:49:31.4570448Z"
@@ -37388,8 +37406,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-79": {
     "FirstProjectedUtc": "2027-02-07T08:31:02.4938549Z",
     "FirstAtUtc": "2026-11-29T21:25:10.4156425Z",
-    "LatestProjectedUtc": "2027-01-02T13:48:13.6502686Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2027-01-03T21:36:13.5122378Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-02-07T08:31:02.4938549Z",
@@ -37399,8 +37417,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-80": {
     "FirstProjectedUtc": "2026-12-18T23:20:45.7883164Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-15T12:22:10.8062869Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-16T07:50:20.5176966Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-18T23:20:45.7883164Z",
@@ -37410,8 +37428,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-81": {
     "FirstProjectedUtc": "2027-02-07T08:31:02.4938549Z",
     "FirstAtUtc": "2026-11-29T21:25:10.4156425Z",
-    "LatestProjectedUtc": "2027-01-02T13:48:13.6502686Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2027-01-03T21:36:13.5122378Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-02-07T08:31:02.4938549Z",
@@ -37421,8 +37439,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-82": {
     "FirstProjectedUtc": "2027-02-02T16:57:08.7422688Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-01-02T13:48:13.6502686Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2027-01-03T21:36:13.5122378Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-02-02T16:57:08.7422688Z",
@@ -37432,8 +37450,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-83": {
     "FirstProjectedUtc": "2027-04-03T22:11:44.1564249Z",
     "FirstAtUtc": "2026-11-29T21:25:10.4156425Z",
-    "LatestProjectedUtc": "2027-01-29T04:32:55.7361364Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2027-01-31T06:31:12.662088Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-04-03T22:11:44.1564249Z",
@@ -37443,8 +37461,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-84": {
     "FirstProjectedUtc": "2027-02-20T15:23:10.6849951Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-02-22T14:03:54.3148485Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2026-12-20T16:30:45.1075079Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-02-20T15:23:10.6849951Z",
@@ -37454,9 +37472,9 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-85": {
     "FirstProjectedUtc": "2026-12-08T23:31:58.420226Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-10T06:54:06.8251343Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
-    "AtRisk": false,
+    "LatestProjectedUtc": "2026-12-11T22:57:11.5778045Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
+    "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-08T23:31:58.420226Z",
       "FirstAtUtc": "2026-11-27T10:49:31.4570448Z"
@@ -37465,8 +37483,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-86": {
     "FirstProjectedUtc": "2027-02-02T16:57:08.7422688Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-01-02T13:48:13.6502686Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2027-01-03T21:36:13.5122378Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-02-02T16:57:08.7422688Z",
@@ -37476,8 +37494,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-87": {
     "FirstProjectedUtc": "2027-02-21T05:56:12.9094974Z",
     "FirstAtUtc": "2026-11-29T21:25:10.4156425Z",
-    "LatestProjectedUtc": "2027-01-09T05:29:24.1717355Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2027-01-10T17:49:58.2997003Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-02-21T05:56:12.9094974Z",
@@ -37487,8 +37505,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-88": {
     "FirstProjectedUtc": "2027-04-17T19:36:54.5720674Z",
     "FirstAtUtc": "2026-11-29T21:25:10.4156425Z",
-    "LatestProjectedUtc": "2027-02-04T20:14:06.2576033Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2027-02-07T02:44:57.4495505Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-04-17T19:36:54.5720674Z",
@@ -37498,8 +37516,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-89": {
     "FirstProjectedUtc": "2027-03-08T08:00:57.3848807Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-03-10T02:39:58.8649381Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2027-02-07T02:44:57.4495505Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-03-08T08:00:57.3848807Z",
@@ -37509,8 +37527,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-90": {
     "FirstProjectedUtc": "2027-04-17T09:12:16.6393235Z",
     "FirstAtUtc": "2026-11-29T20:28:23.3308476Z",
-    "LatestProjectedUtc": "2027-02-04T20:14:06.2576033Z",
-    "LatestAtUtc": "2026-11-30T07:22:21.0429339Z",
+    "LatestProjectedUtc": "2027-02-07T02:44:57.4495505Z",
+    "LatestAtUtc": "2026-11-30T16:27:29.5749251Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-04-17T09:12:16.6393235Z",
@@ -37524,351 +37542,351 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
 INSERT INTO state (name, value) VALUES ('milestone-steward', '{
   "MS-2": {
     "State": "active",
-    "AtUtc": "2026-11-29T08:13:17.0383471Z"
+    "AtUtc": "2026-11-30T08:22:48.1733103Z"
   },
   "MS-9": {
     "State": "active",
-    "AtUtc": "2026-11-29T10:15:44.3477367Z"
+    "AtUtc": "2026-11-30T10:23:48.963496Z"
   },
   "MS-1": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-7": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-8": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-10": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-11": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-12": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-13": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-14": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-15": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-16": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-17": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-18": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-19": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-20": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-21": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-22": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-23": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-24": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-25": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-26": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-27": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-28": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-29": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-30": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-31": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-32": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-33": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-34": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-35": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-36": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-37": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-38": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-39": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-40": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-41": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-42": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-43": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-44": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-45": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-46": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-47": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-48": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-49": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-50": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-51": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-52": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-53": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-54": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-55": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-56": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-57": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-58": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-59": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-60": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-61": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-62": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-63": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-64": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-65": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-66": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-67": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-68": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-69": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-70": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-71": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-72": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-73": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-74": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-75": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-76": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-77": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-78": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-79": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-80": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-81": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-82": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-83": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-84": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-85": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-86": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-87": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-88": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-89": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-90": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   },
   "MS-91": {
     "State": "active",
-    "AtUtc": "2026-11-29T11:17:28.1464881Z"
+    "AtUtc": "2026-11-30T11:23:59.1192191Z"
   }
 }');
 INSERT INTO state (name, value) VALUES ('orphaned-tickets', '[
@@ -38151,21 +38169,6 @@ INSERT INTO state (name, value) VALUES ('orphaned-tickets', '[
     "Deaths": 1,
     "Redispatches": 0,
     "DeadStartedUtc": "2026-11-27T08:56:50.9195031Z",
-    "Why": "redispatching orphaned tickets is off (settings --orphan-redispatches); start it again yourself",
-    "Cli": 28368,
-    "Ahead": 0,
-    "Uncommitted": [],
-    "Open": true
-  },
-  {
-    "TicketId": "G.EZ-T140",
-    "Repo": "Mods.GTFO.EZ",
-    "Directory": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ",
-    "FirstSeenUtc": "2026-11-27T09:18:35.7304585Z",
-    "State": "orphaned",
-    "Deaths": 1,
-    "Redispatches": 0,
-    "DeadStartedUtc": "2026-11-26T21:42:01.4387922Z",
     "Why": "redispatching orphaned tickets is off (settings --orphan-redispatches); start it again yourself",
     "Cli": 28368,
     "Ahead": 0,
@@ -41411,7 +41414,54 @@ INSERT INTO state (name, value) VALUES ('owner-inbox-alerted', '{
     "approval|M.RLY-T156": "2026-11-30T07:06:45.2212925Z",
     "approval|UNR-T179": "2026-11-30T07:12:51.9406332Z",
     "approval|HC-T31": "2026-11-30T07:17:31.8274551Z",
-    "milestone-growth|MS-27|\u002B341/0": "2026-11-30T07:18:38.0704645Z"
+    "milestone-growth|MS-27|\u002B341/0": "2026-11-30T07:18:38.0704645Z",
+    "approval|U.RON-T47": "2026-11-30T07:30:09.4828851Z",
+    "approval|ET-T46": "2026-11-30T07:41:57.2851321Z",
+    "approval|U.RICO-T200": "2026-11-30T08:06:20.6218272Z",
+    "approval|U.HARE-T149": "2026-11-30T08:07:37.8249515Z",
+    "approval|U.HARE-T150": "2026-11-30T08:07:37.8249515Z",
+    "approval|UE-T187": "2026-11-30T08:07:37.8249515Z",
+    "approval|U.HARE-T173": "2026-11-30T08:08:48.6640992Z",
+    "approval|U.HARE-T207": "2026-11-30T08:09:58.3482316Z",
+    "approval|U.CHN-T131": "2026-11-30T08:11:05.1659866Z",
+    "approval|U.CHN-T132": "2026-11-30T08:11:05.1659866Z",
+    "approval|U.CHN-T164": "2026-11-30T08:12:18.7508272Z",
+    "approval|U.CHN-T165": "2026-11-30T08:12:18.7508272Z",
+    "approval|U.RON-T48": "2026-11-30T08:12:18.7508272Z",
+    "approval|U.RON-T52": "2026-11-30T08:12:18.7508272Z",
+    "approval|U.RON-T56": "2026-11-30T08:12:18.7508272Z",
+    "approval|U.RON-T57": "2026-11-30T08:12:18.7508272Z",
+    "approval|U.RON-T60": "2026-11-30T08:12:18.7508272Z",
+    "approval|U.RON-T64": "2026-11-30T08:12:18.7508272Z",
+    "approval|U.RON-T67": "2026-11-30T08:12:18.7508272Z",
+    "approval|U.RON-T68": "2026-11-30T08:12:18.7508272Z",
+    "approval|U.RON-T71": "2026-11-30T08:12:18.7508272Z",
+    "approval|KP-T72": "2026-11-30T08:23:49.5824429Z",
+    "approval|KP-T73": "2026-11-30T08:23:49.5824429Z",
+    "approval|KP-T74": "2026-11-30T08:23:49.5824429Z",
+    "approval|KP-T75": "2026-11-30T08:23:49.5824429Z",
+    "approval|KP-T76": "2026-11-30T08:23:49.5824429Z",
+    "approval|KP-T77": "2026-11-30T08:23:49.5824429Z",
+    "approval|KP-T79": "2026-11-30T08:23:49.5824429Z",
+    "approval|KP-T80": "2026-11-30T08:23:49.5824429Z",
+    "approval|KP-T81": "2026-11-30T08:23:49.5824429Z",
+    "approval|KP-T82": "2026-11-30T08:23:49.5824429Z",
+    "milestone-growth|MS-61|\u002B4/0": "2026-11-30T08:25:02.1354002Z",
+    "milestone-growth|MS-74|\u002B3/1": "2026-11-30T12:34:58.8261986Z",
+    "approval|TT-T133": "2026-11-30T12:46:52.103597Z",
+    "milestone-growth|MS-27|\u002B340/0": "2026-11-30T12:53:47.2165688Z",
+    "milestone-growth|MS-27|\u002B339/0": "2026-11-30T13:03:43.7865054Z",
+    "milestone-growth|MS-14|\u002B26/1": "2026-11-30T13:38:21.5493225Z",
+    "milestone-growth|MS-27|\u002B338/0": "2026-11-30T13:43:18.8515492Z",
+    "milestone-growth|MS-27|\u002B337/0": "2026-11-30T16:46:22.7664519Z",
+    "milestone-growth|MS-27|\u002B336/0": "2026-11-30T16:57:24.9943903Z",
+    "approval|GGS-T70": "2026-11-30T17:00:47.0974423Z",
+    "approval|MB-T83": "2026-11-30T17:00:47.0974423Z",
+    "approval|M.DPLY-T52": "2026-11-30T17:01:51.0770324Z",
+    "approval|M.DPLY-T58": "2026-11-30T17:02:58.2586276Z",
+    "approval|M.DPLY-T59": "2026-11-30T17:02:58.2586276Z",
+    "approval|M.DPLY-T61": "2026-11-30T17:02:58.2586276Z",
+    "milestone-growth|MS-27|\u002B335/0": "2026-11-30T17:02:58.2586276Z"
   }
 }');
 INSERT INTO state (name, value) VALUES ('pace-alarm-walls', '[
@@ -41607,8 +41657,9 @@ INSERT INTO state (name, value) VALUES ('reminders', '[
     "Text": "M.ORCH-T1811: owner steps - re-invite honey@ and waffle@mindattic.com (claude.ai Settings \u003E Organization \u003E Members), sign each in via private window, run their tokens out, then remove them and reduce Total seats BEFORE the renewal date. See ticket note. Renewal date still unknown: tell the Orchestrator.",
     "DueUtc": "2026-11-30T15:00:00Z",
     "CreatedUtc": "2026-11-22T22:04:33.9640601Z",
+    "SentUtc": "2026-11-30T15:00:15.4493437Z",
     "Failures": 0,
-    "Pending": true,
+    "Pending": false,
     "ToLabel": "you",
     "Message": "Reminder: M.ORCH-T1811: owner steps - re-invite honey@ and waffle@mindattic.com (claude.ai Settings \u003E Organization \u003E Members), sign each in via private window, run their tokens out, then remove them and reduce Total seats BEFORE the renewal date. See ticket note. Renewal date still unknown: tell the Orchestrator."
   },
