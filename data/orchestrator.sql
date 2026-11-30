@@ -1895,7 +1895,7 @@ INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALU
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'GridGame.Unity', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 9456194);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'Prose', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 15333346);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'SpaceGod.Unreal', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 1055690);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', '(workspace root)', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 56416035);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', '(workspace root)', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 56979346);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'GridGame.Unity', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 190556);
 
 -- ticket_costs
@@ -33849,23 +33849,14 @@ INSERT INTO state (name, value) VALUES ('health-alerts', '{
 INSERT INTO state (name, value) VALUES ('health-lines', '{
   "Lines": {
     "RamFreeGb": {
-      "Degraded": 1.5105,
+      "Degraded": 1.4915,
       "Unhealthy": 1,
-      "Reason": "p10 of 360 readings is 1.59 GB, past the configured degraded line 4 GB; moved 5% past it",
-      "At": "2026-11-30T16:43:41.9329674\u002B00:00",
+      "Reason": "p10 of 360 readings is 1.57 GB, past the configured degraded line 4 GB; moved 5% past it",
+      "At": "2026-11-30T17:07:49.0068223\u002B00:00",
       "Basis": 360
     }
   },
   "Changes": [
-    {
-      "At": "2026-11-29T15:45:51.2989318\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 89.98500000000001,
-      "FromUnhealthy": 97,
-      "ToDegraded": 89.88,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 85.6 %, past the configured degraded line 80 %; moved 5% past it"
-    },
     {
       "At": "2026-11-29T16:15:51.2100587\u002B00:00",
       "Check": "RamFreeGb",
@@ -35656,6 +35647,15 @@ INSERT INTO state (name, value) VALUES ('health-lines', '{
       "ToDegraded": 1.5105,
       "ToUnhealthy": 1,
       "Reason": "p10 of 360 readings is 1.59 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T17:07:49.0068223\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 1.5105,
+      "FromUnhealthy": 1,
+      "ToDegraded": 1.4915,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 1.57 GB, past the configured degraded line 4 GB; moved 5% past it"
     }
   ]
 }');
@@ -36452,7 +36452,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "Automata": {
-    "Head": "4a9db672f1cf0c74b6460e6f5932a03de49358ff",
+    "Head": "92520f070606f284c3a36c8fd5a57d367c1047ef",
     "Ok": true
   },
   "IdeaCms": {
@@ -36484,7 +36484,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "MindAttic.Orchestrator": {
-    "Head": "df906e5313f7a132d5b948dc00f112ab121f1fc6",
+    "Head": "d0ae4558a559a053d4d3c077170f2aa537210a14",
     "Ok": true
   },
   "OpenCredentials": {
@@ -36520,15 +36520,15 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "GridGame.Studio": {
-    "Head": "7f5306a6f586d2ccae597677d19481d4ec03a801",
+    "Head": "ef145cb03b411e2ea3daec185761fc86d0e09cd0",
     "Ok": true
   },
   "Auto.GamePlay": {
-    "Head": "b68116c368c2fb520c07cd033a4f670cab85c31e",
+    "Head": "d31509ed2ea8782351b2c1304cd2735e58fa891f",
     "Ok": true
   },
   "Auto.WebNav": {
-    "Head": "d2cd0f03d172b352de115b4f351046eb68462046",
+    "Head": "7f407bded556e34d7a03bb3607f5e4b1034108b0",
     "Ok": true
   },
   "MindAttic.Media.Viewer": {
@@ -41461,7 +41461,35 @@ INSERT INTO state (name, value) VALUES ('owner-inbox-alerted', '{
     "approval|M.DPLY-T58": "2026-11-30T17:02:58.2586276Z",
     "approval|M.DPLY-T59": "2026-11-30T17:02:58.2586276Z",
     "approval|M.DPLY-T61": "2026-11-30T17:02:58.2586276Z",
-    "milestone-growth|MS-27|\u002B335/0": "2026-11-30T17:02:58.2586276Z"
+    "milestone-growth|MS-27|\u002B335/0": "2026-11-30T17:02:58.2586276Z",
+    "approval|MB-T84": "2026-11-30T17:07:49.8791255Z",
+    "approval|C2WS-T70": "2026-11-30T17:07:49.8791255Z",
+    "approval|C2WS-T71": "2026-11-30T17:07:49.8791255Z",
+    "approval|JFP-T40": "2026-11-30T17:09:05.1926538Z",
+    "approval|MB-T88": "2026-11-30T17:09:05.1926538Z",
+    "approval|M.DPLY-T64": "2026-11-30T17:09:05.1926538Z",
+    "approval|M.DPLY-T65": "2026-11-30T17:09:05.1926538Z",
+    "approval|C2WS-T72": "2026-11-30T17:09:05.1926538Z",
+    "approval|C2WS-T73": "2026-11-30T17:09:05.1926538Z",
+    "approval|C2WS-T74": "2026-11-30T17:09:05.1926538Z",
+    "approval|C2WS-T75": "2026-11-30T17:09:05.1926538Z",
+    "approval|C2WS-T76": "2026-11-30T17:09:05.1926538Z",
+    "milestone-growth|MS-27|\u002B334/0": "2026-11-30T17:09:05.1926538Z",
+    "approval|JFP-T47": "2026-11-30T17:10:13.1181687Z",
+    "approval|MB-T94": "2026-11-30T17:10:13.1181687Z",
+    "approval|MB-T95": "2026-11-30T17:10:13.1181687Z",
+    "approval|M.DPLY-T72": "2026-11-30T17:10:13.1181687Z",
+    "approval|JFP-T48": "2026-11-30T17:11:50.7427631Z",
+    "approval|M.PSST-T60": "2026-11-30T17:13:00.2516802Z",
+    "approval|M.PSST-T61": "2026-11-30T17:13:00.2516802Z",
+    "approval|JFP-T52": "2026-11-30T17:14:02.8755628Z",
+    "approval|MB-T101": "2026-11-30T17:14:02.8755628Z",
+    "approval|MB-T102": "2026-11-30T17:14:02.8755628Z",
+    "approval|M.PSST-T65": "2026-11-30T17:14:02.8755628Z",
+    "approval|M.PSST-T66": "2026-11-30T17:14:02.8755628Z",
+    "approval|JH-T74": "2026-11-30T17:15:11.476049Z",
+    "approval|MB-T107": "2026-11-30T17:15:11.476049Z",
+    "approval|M.PSST-T67": "2026-11-30T17:15:11.476049Z"
   }
 }');
 INSERT INTO state (name, value) VALUES ('pace-alarm-walls', '[
