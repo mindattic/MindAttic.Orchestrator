@@ -36,21 +36,23 @@ of its own.
 ## 4. Epics, in priority order
 | Priority | Epic (ticket) | What it delivers | Features |
 |---|---|---|---|
-| 900 | M.ORCH-T2350 Unattended allocation correctness | only leaf work dispatched, safe landings, robust pace hooks | M.ORCH-T2354 Dispatch only leaf work (990), M.ORCH-T2355 Safe shared-checkout landing (980), M.ORCH-T2356 Pace hook robustness (970) |
+| 900 | M.ORCH-T2350 Unattended allocation correctness | only leaf work dispatched, safe landings, robust pace hooks | M.ORCH-T2354 Dispatch only leaf work (990, done), M.ORCH-T2355 Safe shared-checkout landing (980), M.ORCH-T2356 Pace hook robustness (970) |
 | 800 | M.ORCH-T2351 Week-long stability | Vault tunables, no dead dashboard work, week-run evidence | M.ORCH-T2357 Tunables as Vault settings (890), M.ORCH-T2358 Lean dashboard (880), M.ORCH-T2359 Week-run evidence (870) |
 | 700 | M.ORCH-T2352 Deploy on R: | deploy on the shared deploy-lib to R:, consumers moved, C: removed | M.ORCH-T2360 R: layout and run menu (790), M.ORCH-T2361 Consumers moved, C: removed (780) |
-| 600 | M.ORCH-T2353 Loose ends | Launcher handoff of model and agent id, duplication audit cap | M.ORCH-T2362 Launcher handoff (690), M.ORCH-T2363 Audit accuracy (680) |
+| 600 | M.ORCH-T2353 Loose ends | duplication audit cap, Azure paths removed, tests green on main | M.ORCH-T2363 Audit accuracy (680), M.ORCH-T2421 Retire Azure paths (670), M.ORCH-T2377 Tests failing on main (610); M.ORCH-T2362 Launcher handoff wont-do |
 
-Tasks: M.ORCH-T2131 (990); M.ORCH-T2132 (980); M.ORCH-T2347 (970); M.ORCH-T2364, T2365, T2366 (890); M.ORCH-T768
-(880); M.ORCH-T2367 (870); M.ORCH-T2250, T2251 (790); M.ORCH-T2252, T2253 (780); M.ORCH-T2058, T2061 (690);
-M.ORCH-T2335 (680).
+Tasks: M.ORCH-T2132 (980); M.ORCH-T2347 (970); M.ORCH-T2364, T2365, T2366 (890); M.ORCH-T768 (880); M.ORCH-T2367
+(870); M.ORCH-T2250 (790); M.ORCH-T2252, T2253 (780); M.ORCH-T2335 (680); M.ORCH-T2422, T2423 (670); M.ORCH-T2368,
+T2369, T2371-T2374, T2379, T2389-T2391 (610).
+
+The whole product, including the milestones after this one (MS-109 Orchestrator 2.0: jobs that finish themselves;
+MS-110 Orchestrator 3.0: the right agent on the right model, across repos), is in [SPEC.md](SPEC.md).
 
 ## 5. Out of scope (not before this milestone)
-- Hub-and-spoke phases 3-5 (member machines as Relay spokes, TIX replica, central pacing policy) — remote use is
-  Tailscale + RDP; docs/research/hub-and-spoke.md stays as research.
-- The app bus on MindAttic.Relay — owned by MindAttic.Relay's milestone MS-8 (M.RLY-T82); the named-pipe bus stays.
-- Roadmap phases 1-3 and 5-11 in docs/AGENTIC_ROADMAP.md: roles, jobs and pipelines, the job scheduler and wakeup
-  queue, pause/resume, governance, other providers, off-host and cloud workers, expert agents, cross-repo jobs.
+- Roadmap phases 2, 3, 5 and 6 (jobs, job scheduler, pause/resume, governance) — MS-109; phases 7, 10 and 11 (many
+  models, experts, cross-repo jobs) — MS-110. See SPEC.md §7.
+- Permanently out (SPEC.md §2.2): hub-and-spoke phases 3-5 and off-host/cloud workers (phase 8), the app bus on
+  MindAttic.Relay (owned by M.RLY-T82), Azure probes/backups/kickstart, `launcher host --model`.
 - Open-ended bughunt sweeps; a confirmed bug is filed as its own task instead.
 - Passive "wait for a live occurrence" watches, and team billing administration.
 
@@ -72,3 +74,6 @@ M.ORCH-T2335 (680).
 - Triage (M.ORCH-T2348): 40 open (39 Orchestrator + 1 SIDEBAR, excluding this job and M.ORCH-T2349) → done 5,
   duplicate 5, wont-do 19, kept 11, new tasks 4 (plus 4 epics and 10 features). M.ORCH-T2349 (MAT-T321) left
   untouched by instruction.
+- 2026-11-30 — MAT-T365 consolidation (MAT-T360): 51 open (41 Orchestrator + 10 SIDEBAR) → done 2, superseded 11,
+  wont-do 3, kept 33 (4 proposed test fixes joined M.ORCH-T2377), left-claimed 0; new milestone gap M.ORCH-T2421 Retire
+  Azure paths (2 tasks); spec: built 58 stories (+5 built epics), MS-23 23 tasks, MS-109 13 stories, MS-110 8 stories.

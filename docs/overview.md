@@ -597,8 +597,17 @@ Don't run `dotnet test` by hand or from a subagent. Under the workspace's agent 
 - A hold slows tool calls, not a long reply with no tool calls in it. Codex needs a one-time "trust this hook" click in its own TUI the first time its hold fires on a machine; nothing automates that.
 - Learned limits are in uncached tokens, and the token-to-limit ratio shifts with the model mix, so they're estimates, used only when Claude's own count isn't available.
 
+## Scope
+
+The complete product, built and unbuilt, is [docs/SPEC.md](SPEC.md): every epic, feature and story with its ticket, the
+milestone that delivers it, and what is never in the product. The current finish line is [docs/RELEASE.md](RELEASE.md)
+(MS-23, 1.0: a week unattended), followed by MS-109 (2.0: jobs that finish themselves) and MS-110 (3.0: the right agent
+on the right model, across repos).
+
 ## Documentation
 
+- [docs/SPEC.md](SPEC.md): the complete product specification and release sequence (MAT-T365).
+- [docs/RELEASE.md](RELEASE.md): the active milestone's charter.
 - [docs/ORCHESTRATION.md](ORCHESTRATION.md): how the measure, pace and steer loop works, and what happens when something fails.
 - [docs/USER_STORIES.md](USER_STORIES.md): every ticket, open and closed (a view generated from the ticket database).
 - [docs/FEATURES.md](FEATURES.md): the team gateway, broadcast, milestones, branches, named agents, mail, inbox, health probes, dock/undock/quickload-all and pace-watch: what each is for, its commands, defaults and limits (M.ORCH-T2150).

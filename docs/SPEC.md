@@ -1,0 +1,330 @@
+---
+layer: spec
+status: living
+---
+# MindAttic.Orchestrator — Product specification
+
+> The complete product, written down before it is built (owner, 2026-11-30, MAT-T360). Every epic, feature and
+> story the finished Orchestrator will have is listed here, built or not. The ticket tree mirrors this file one to
+> one: every ID below is a ticket. Nothing gets built unless it is here, and anything taken out of here is closed
+> wont-do in the tree. [`RELEASE.md`](RELEASE.md) is the active milestone; §7 is the whole sequence.
+> `MindAttic.Orchestrator.SIDEBAR` is a second checkout of this repo and has no spec of its own.
+
+## 1. Product definition
+A Windows daemon, WPF dashboard and CLI that keeps Claude agents working the workspace's tickets around the clock and
+spends each 5-hour usage window to just under its limit, never over. It is for the owner and the org's members on the
+owner's PC (and a remote host VM). Finished, it takes a goal, turns it into a job of units, hands each unit to the
+expert agent and model with the best record for it on whichever login has room, lands the work on `main` across
+repos with proof, and pauses, recovers and reports on its own, while the machine and every login stay inside their
+limits.
+
+## 2. Scope boundary
+### 2.1 In the product
+- Pacing and the hard stop for every login (5-hour target, weekly reserve, subagent allowance, pace ledger).
+- Logins, people and organizations: per-CLI logins, orgs, members, move, rebalance, lock.
+- Ticket allocation: `/allocate`, the workspace queue, dispatch rules, suites on main, repo windows and guards.
+- Hosted terminals (TermHost), the team gateway and team wall, the remote host VM, the phone layout.
+- The dashboard: per-login views, agent board, inbox, plans, reminders, roadmap page, settings in Vault.
+- Watching and machine safety: stuck/stale detection, resource ownership, RAM and disk floors, health probes.
+- Install, setup, redeploy, data and backups, drift and duplication audit.
+- Roles and named agents with mail; milestones with evidence checks.
+- Jobs and pipelines, a job scheduler with recovery, governance (MS-109); experts, many models, cross-repo jobs
+  (MS-110).
+
+### 2.2 Never in the product
+- **Azure anything** (Azure SQL probe, Azure SQL export, Blob backups, Kickstart): Azure was decommissioned
+  2026-11-26 (MAT-T297). The remaining code is removed by M.ORCH-T2421.
+- **Off-host and cloud workers, hub-and-spoke phases 3-5** (roadmap phase 8: worker fleets, Spot VMs, member machines
+  as Relay spokes, central pacing across machines): container and cloud hosting were closed wont-do (MAT-T221, T246,
+  T247); remote use is the remote-host VM plus Tailscale + RDP.
+- **The app bus on MindAttic.Relay**: owned by MindAttic.Relay (M.RLY-T82); the Orchestrator keeps its named-pipe bus.
+- **A game director/lead pipeline** (roadmap phase 2's `game` pipeline): games ship as playable slices worked through
+  ordinary tickets.
+- **Passing a model to `launcher host --model`** (M.ORCH-T2058): the model already reaches the CLI through the
+  provider's run command; nothing needs a Launcher flag.
+- **Agents running tests to verify their own work**, open-ended bughunt sweeps as standing work, passive "wait for a
+  live occurrence" watch tickets, and team billing administration.
+- **Ticket storage, approval and editing**: MindAttic.Tickets owns tickets (M.ORCH-T762).
+- **Local branches or worktrees for work**: one checkout on `main` (the remote-host branch flow is the only branch use).
+
+## 3. Users and roles
+- **The owner**: sets what runs, approves work, signs off milestones, watches from the desk or a phone.
+- **Org members**: their own logins and CLIs, paced on their own token pools; may watch or drive hosted CLIs when
+  granted.
+- **Agents and subagents**: claim leaf tasks, work them in the repo's checkout on `main`, land and close them.
+- **The daemon and scheduled jobs**: measure, pace, steer, sweep and run main-line suites with no LLM.
+- **Other MindAttic apps**: Launcher, Tickets Desktop, Vault Desktop, Media.Viewer, Psst talk to it over the app bus
+  and named pipes.
+
+## 4. Requirements
+Status is **built** (closed ticket, with evidence) or the milestone that delivers it: **MS-23** (active, see
+`RELEASE.md`), **MS-109** or **MS-110**. Every unbuilt story is approved and prioritised in build order; a story is
+split into tasks when the queue reaches it.
+
+### E1. Pacing and the stop — M.ORCH-T2424 — built
+Every 5-hour window is spent to its target and never past the limit, for every login.
+
+#### F1.1 Meter and pace — M.ORCH-T2425 — built
+- **S1.1.1 Pace to the target** — M.ORCH-T2426 — built
+  As the owner, I want the daemon to read Claude's own 5-hour and weekly percent every 15 seconds and pace to land on
+  the target (98%) at the reset, so that no budget is wasted. Evidence: `Core/Budget/Pacer.cs`, `rl-status.json`.
+- **S1.1.2 Weekly reserve line** — M.ORCH-T2427 — built
+  As the owner, I want every CLI on a login to stop at 100 minus the weekly reserve, so that the week is never burnt
+  out. Evidence: `weekly_stop_percent`, M.ORCH-T694.
+
+#### F1.2 Hold and stop — M.ORCH-T2428 — built
+- **S1.2.1 Hold each tool call** — M.ORCH-T2429 — built
+  As the owner, I want every tool call in every CLI held while the draw will not last, so that the window lands on
+  target. Evidence: `pace-gate.py` PreToolUse, `pace_delay_seconds`.
+- **S1.2.2 Stop at the target** — M.ORCH-T2430 — built
+  As the owner, I want every tool call refused at the target, typed prompts answered unsent, the stop latched until
+  the reset and a 99% fallback when the daemon is down, so that the limit is never hit. Evidence: stop latch
+  (M.ORCH-T528).
+- **S1.2.3 Per-CLI pacing and exempt commands** — M.ORCH-T2431 — built
+  As a member, I want `/pacing off` and exempt commands to skip holds (never the stop), so that urgent work isn't
+  slowed. Evidence: `settings --exempt`.
+
+#### F1.3 Subagent allowance — M.ORCH-T2432 — built
+- **S1.3.1 Allowance follows the pace** — M.ORCH-T2433 — built
+  As the owner, I want up to 16 subagents at once, growing and shrinking with the pace, so that parallel work never
+  overshoots. Evidence: `subagent_allowance`.
+
+#### F1.4 Pace ledger — M.ORCH-T2434 — built
+- **S1.4.1 Grade every window** — M.ORCH-T2435 — built
+  As the owner, I want each finished window graded ok, under, blind or over and a limit hit filed as a fix at once, so
+  that pacing failures are seen. Evidence: `orchestrator ledger`.
+- **S1.4.2 Watch the pace live** — M.ORCH-T2436 — built
+  As the owner, I want `orchestrator pace-watch` to print the delay and every hold or refusal, so that I can see
+  pacing's effect. Evidence: docs/FEATURES.md.
+
+### E2. Logins and organizations — M.ORCH-T2437 — built
+Several accounts, people and orgs run side by side, each paced on its own token pool.
+
+#### F2.1 Per-CLI logins — M.ORCH-T2438 — built
+- **S2.1.1 Run a CLI on another account** — M.ORCH-T559 — built
+- **S2.1.2 Year-long token per login** — M.ORCH-T696 — built
+- **S2.1.3 One CLI per account by default (Auto pick)** — M.ORCH-T605 — built
+
+#### F2.2 Organizations and members — M.ORCH-T2439 — built
+- **S2.2.1 Organizations above people** — M.ORCH-T655 — built
+- **S2.2.2 Members table** — M.ORCH-T670 — built
+- **S2.2.3 Dispatch and pacing per org** — M.ORCH-T753 — built
+- **S2.2.4 Usage report** — M.ORCH-T685 — built
+- **S2.2.5 /org from any CLI** — M.ORCH-T686 — built
+
+#### F2.3 Move, rebalance and lock — M.ORCH-T2440 — built
+- **S2.3.1 Move a CLI to another login** — M.ORCH-T2441 — built
+  As a member, I want a CLI restarted with `claude --resume` on another login at its next idle point, so that it keeps
+  its session on a fresh token pool.
+- **S2.3.2 Rebalance a low login** — M.ORCH-T2442 — built
+  As the owner, I want a CLI on a login past its line moved to one with 10+ points more headroom, so that work keeps
+  going.
+- **S2.3.3 Lock a login** — M.ORCH-T2108 (built epic: T2109-T2112) — built
+- **S2.3.4 Settings > Users** — M.ORCH-T2184 — built
+
+### E3. Ticket allocation and queue — M.ORCH-T2443 — built
+Approved leaf tasks are worked around the clock by subagents in each repo's own checkout on `main`.
+
+#### F3.1 Allocate — M.ORCH-T2444 — built
+- **S3.1.1 Work tickets with /allocate** — M.ORCH-T2445 — built
+  As the owner, I want `/allocate` (repo, list, wildcard or all) to claim workable tickets and run one subagent each on
+  `main`, landing and closing them, so that tickets run overnight. Evidence: M.ORCH-T1122.
+- **S3.1.2 Wind down with /allocate off** — M.ORCH-T572 — built
+- **S3.1.3 Keep going and wake idle CLIs** — M.ORCH-T2446 — built
+- **S3.1.4 Resume after the reset** — M.ORCH-T2447 — built
+
+#### F3.2 Queue and dispatch rules — M.ORCH-T2448 — built
+- **S3.2.1 One workspace queue** — M.ORCH-T2449 — built
+  As the owner, I want every open ticket in one queue by priority then smallest estimate, with blocking, reservations
+  and quiet hours, so that the right work runs first.
+- **S3.2.2 Epics gate their tickets** — M.ORCH-T1146 — built
+- **S3.2.3 Only leaf tasks are dispatched** — M.ORCH-T1901 (built epic) — built; container guard completed by
+  M.ORCH-T2277.
+
+#### F3.3 Suites on main — M.ORCH-T2450 — built
+- **S3.3.1 Main-line suites** — M.ORCH-T2451 — built
+  As the owner, I want the daemon to run a repo's full suite on `main` with no LLM after a landing and file one fix per
+  failing test, so that agents never wait on tests.
+- **S3.3.2 Feature test gate** — M.ORCH-T2398 — built
+
+#### F3.4 Repo windows and guards — M.ORCH-T2452 — built
+- **S3.4.1 Repo windows and /crossrepo** — M.ORCH-T2453 — built
+- **S3.4.2 Heavy-process lease** — M.ORCH-T1680 — built
+- **S3.4.3 Commit gate for shared checkouts** — M.ORCH-T1530 — built
+
+### E4. Hosted terminals and remote access — M.ORCH-T2454 — built
+#### F4.1 Hosted CLIs — M.ORCH-T2455 — built
+- **S4.1.1 TermHost sessions outlive the dashboard** — M.ORCH-T925 — built
+- **S4.1.2 Dock and undock** — M.ORCH-T1448 — built
+- **S4.1.3 Park an idle CLI** — M.ORCH-T1739 — built
+
+#### F4.2 Team gateway — M.ORCH-T2456 — built
+- **S4.2.1 TLS gateway for hosted CLIs** — M.ORCH-T933 — built
+- **S4.2.2 Broadcast and secret masking** — M.ORCH-T935 — built
+- **S4.2.3 Team wall** — M.ORCH-T936 — built
+
+#### F4.3 Remote host and phone — M.ORCH-T2457 — built
+- **S4.3.1 Remote host VM** — M.ORCH-T1473 — built
+- **S4.3.2 Remote branch builds** — M.ORCH-T1501 — built
+- **S4.3.3 Phone layout** — M.ORCH-T1543 — built
+- **S4.3.4 Phone mic and say box** — M.ORCH-T1544 — built
+
+### E5. Dashboard — M.ORCH-T2458 — built
+#### F5.1 Per-login view — M.ORCH-T2459 — built
+- **S5.1.1 A tab per login** — M.ORCH-T613 — built
+- **S5.1.2 Open Launcher as this person** — M.ORCH-T615 — built
+- **S5.1.3 Agent board and budget tiles** — M.ORCH-T2460 — built
+
+#### F5.2 Owner inbox and plans — M.ORCH-T2461 — built
+- **S5.2.1 Owner inbox** — M.ORCH-T1689 — built
+- **S5.2.2 Plans** — M.ORCH-T1826 — built
+- **S5.2.3 Reminders** — M.ORCH-T1864 — built
+
+#### F5.3 Settings and saves — M.ORCH-T2462 — built
+- **S5.3.1 Settings in MindAttic Vault (LAMP)** — M.ORCH-T1308 — built
+- **S5.3.2 Quickload all** — M.ORCH-T2070 — built
+- **S5.3.3 5-hour timelapse** — M.ORCH-T534 — built
+
+### E6. Watching and machine safety — M.ORCH-T2463 — built
+#### F6.1 Stuck and stale work — M.ORCH-T2464 — built
+- **S6.1.1 Flag stuck and stale sessions** — M.ORCH-T2465 — built
+- **S6.1.2 Phone alerts** — M.ORCH-T2466 — built
+- Resource ownership (Job Objects, ledger, sweeper, disk floor, heavy lease, growth caps) — M.ORCH-T1673 (built epic)
+- Health probes, screen and alerts — M.ORCH-T1935 (built epic; its Azure SQL probe is removed by M.ORCH-T2421)
+
+### E7. Install, setup and upkeep — M.ORCH-T2467 — built
+#### F7.1 Install and first run — M.ORCH-T2468 — built
+- **S7.1.1 Welcome window for a new PC** — M.ORCH-T1545 — built
+- **S7.1.2 Self-install and repair** — M.ORCH-T2469 — built
+- **S7.1.3 Redeploy with the busy gate** — M.ORCH-T2470 — built (MAT-T298, 90f4bdb9)
+
+#### F7.2 Data and backups — M.ORCH-T2471 — built
+- **S7.2.1 Orchestrator database** — M.ORCH-T2472 — built
+- **S7.2.2 Backup and restore** — M.ORCH-T1983 — built (its Azure parts are removed by M.ORCH-T2421)
+
+#### F7.3 Audit — M.ORCH-T2473 — built
+- **S7.3.1 Drift and duplication audit** — M.ORCH-T2474 — built
+
+### E8-E12. Other built epics
+- **E8 Roles and named agents, agent mail** (roadmap phase 1) — M.ORCH-T1740 — built
+- **E9 Goals and milestones** (roadmap phase 9: checks, forecast, steward, inbox) — M.ORCH-T1682 — built
+- **E10 Roadmap page and assigned branches** — M.ORCH-T2380 — built
+- **E11 Top menu and Launcher functions in the dashboard** — M.ORCH-T1972 — built
+- **E12 Sidebar panels** — M.ORCH-T2170 — built
+
+### E13. Unattended allocation correctness — M.ORCH-T2350 — MS-23 (900)
+- **F13.1 Dispatch only leaf work** — M.ORCH-T2354 — built (M.ORCH-T2131 done by M.ORCH-T2277)
+- **F13.2 Safe shared-checkout landing** — M.ORCH-T2355 — MS-23 (980): task M.ORCH-T2132.
+  Given a landing whose private index was seeded from a stale HEAD, when it commits, then nothing outside its
+  ticket's paths changes and the push is refused otherwise.
+- **F13.3 Pace hook robustness** — M.ORCH-T2356 — MS-23 (970): task M.ORCH-T2347.
+- **F13.4 Docked CLIs** — M.ORCH-T2403 — built (T2406-T2408, T2410-T2414).
+
+### E14. Week-long stability — M.ORCH-T2351 — MS-23 (800)
+- **F14.1 Tunables as Vault settings** — M.ORCH-T2357 — MS-23 (890): tasks M.ORCH-T2364, T2365, T2366.
+- **F14.2 Lean dashboard** — M.ORCH-T2358 — MS-23 (880): task M.ORCH-T768.
+- **F14.3 Week-run evidence** — M.ORCH-T2359 — MS-23 (870): task M.ORCH-T2367 (`orchestrator health --week`).
+
+### E15. Deploy on R: — M.ORCH-T2352 — MS-23 (700)
+- **F15.1 R: layout and run menu** — M.ORCH-T2360 — MS-23 (790): task M.ORCH-T2250 (consumer map); M.ORCH-T2251
+  done by MAT-T298.
+- **F15.2 Consumers moved, C: removed** — M.ORCH-T2361 — MS-23 (780): tasks M.ORCH-T2252, T2253.
+
+### E16. Loose ends — M.ORCH-T2353 — MS-23 (600)
+- **F16.1 Launcher handoff** — M.ORCH-T2362 — wont-do (T2058 wont-do, T2061 superseded by T2410/T2411/T2414).
+- **F16.2 Audit accuracy** — M.ORCH-T2363 — MS-23 (680): task M.ORCH-T2335 (report widely copied snippets).
+- **F16.3 Retire Azure paths** — M.ORCH-T2421 — MS-23 (670): tasks M.ORCH-T2422 (Azure SQL probe), M.ORCH-T2423
+  (Azure menu, export, kickstart). Given Azure is gone, when the daemon runs a week, then no health alarm or menu
+  item refers to it.
+- **F16.4 Tests failing on main** — M.ORCH-T2377 — MS-23 (610): tasks M.ORCH-T2368, T2369, T2371, T2372, T2373,
+  T2374, T2379, T2389, T2390, T2391.
+
+### E17. Jobs and pipelines — M.ORCH-T2475 — MS-109 (500)
+#### F17.1 Jobs from a goal — M.ORCH-T2476 — MS-109 (590)
+- **S17.1.1 Start a job from a goal** — M.ORCH-T2477
+  As the owner, I want `orchestrator jobs start|list|show|cancel` with `--dry-run` printing fan-out and a token
+  estimate, so that one goal becomes visible units in Tickets.
+  Given a goal and a pipeline, when I start a job, then its epic and unit tickets exist part-of it with requires
+  between stages.
+- **S17.1.2 First pipelines** — M.ORCH-T2478
+  As the owner, I want feature, bugfix, research and launch pipelines as versioned files, so that common jobs run the
+  same way each time.
+#### F17.2 Typed handoffs — M.ORCH-T2479 — MS-109 (580)
+- **S17.2.1 Schema-checked handoffs** — M.ORCH-T2480
+  Given a stage's input fails its schema, when the stage would start, then it doesn't and the unit says why.
+- **S17.2.2 Goal ancestry and constitution** — M.ORCH-T2481
+  As an agent, I want every brief to carry job goal, stage and unit plus the repo's standing rules.
+#### F17.3 Unit event log and failure ladder — M.ORCH-T2482 — MS-109 (570)
+- **S17.3.1 Unit event log** — M.ORCH-T2483
+- **S17.3.2 Failure ladder and quarantine** — M.ORCH-T2484
+  Given a unit handed back four times, when it exhausts the ladder, then it is quarantined with its history and shows
+  in the owner inbox.
+
+### E18. Job scheduler and recovery — M.ORCH-T2485 — MS-109 (400)
+#### F18.1 Capacity pool and admission — M.ORCH-T2486 — MS-109 (490)
+- **S18.1.1 One admission check** — M.ORCH-T2487
+- **S18.1.2 Managed CLI pool** — M.ORCH-T2488
+  Given a member's pool share, when units are ready, then the orchestrator opens CLIs on that login up to its share and
+  never takes over the member's own CLI.
+#### F18.2 Waves, proof and review — M.ORCH-T2489 — MS-109 (480)
+- **S18.2.1 Waves and soft file claims** — M.ORCH-T2490
+- **S18.2.2 Proof before close** — M.ORCH-T2491
+- **S18.2.3 Two-stage review and bisect to the breaker** — M.ORCH-T2492
+#### F18.3 Pause, resume and recovery — M.ORCH-T2493 — MS-109 (470)
+- **S18.3.1 Pause and resume** — M.ORCH-T2494
+- **S18.3.2 Restart report and stall rules** — M.ORCH-T2495
+  Given the daemon restarts, when it comes up, then every unit that was running is listed as adopted, finished or lost,
+  and lost units go back to ready with their checkpoint.
+
+### E19. Governance and jobs view — M.ORCH-T2496 — MS-109 (300)
+- **F19.1 Spend per job** — M.ORCH-T2497 (390): **S19.1.1 Job budget** — M.ORCH-T2498
+- **F19.2 Jobs view** — M.ORCH-T2499 (380): **S19.2.1 Jobs view and pool bar** — M.ORCH-T2500
+- **F19.3 Polish and release 2.0** — M.ORCH-T2501 (370): **S19.3.1 Release 2.0** — M.ORCH-T2502
+  Given every MS-109 story is closed, when the owner runs one job end to end, then docs are current, the Release build
+  is deployed and the owner signs off.
+
+### E20. Experts and many models — M.ORCH-T2503 — MS-110 (200)
+- **F20.1 Model per kind of work** — M.ORCH-T2504 (290): **S20.1.1 Capability table** — M.ORCH-T2505;
+  **S20.1.2 Cross-vendor review** — M.ORCH-T2506
+- **F20.2 Other vendors' CLIs** — M.ORCH-T2507 (280): **S20.2.1 Codex and Kimi runtime adapters** — M.ORCH-T2508
+  (each carries the plan terms it was checked against; no vendor whose terms forbid plan sign-in through a tool)
+- **F20.3 Expert routing** — M.ORCH-T2509 (270): **S20.3.1 Route to the best expert** — M.ORCH-T2510;
+  **S20.3.2 Lessons and knowledge packs** — M.ORCH-T2511
+- **F20.4 Triage role** — M.ORCH-T2512 (260): **S20.4.1 Triage new tickets** — M.ORCH-T2513
+
+### E21. Jobs across repos — M.ORCH-T2514 — MS-110 (100)
+- **F21.1 Repo graph and contracts** — M.ORCH-T2515 (190): **S21.1.1 Repo graph** — M.ORCH-T2516;
+  **S21.1.2 Contract-first units** — M.ORCH-T2517
+- **F21.2 Cross-repo integration gate** — M.ORCH-T2518 (180): **S21.2.1 Integration gate and workspace board** —
+  M.ORCH-T2519
+- **F21.3 Polish and release 3.0** — M.ORCH-T2520 (170): **S21.3.1 Release 3.0** — M.ORCH-T2521
+  Given every MS-110 story is closed, when the owner runs one cross-repo job on mixed vendors' models, then it lands
+  library first, docs are current and the owner signs off the finished Orchestrator.
+
+## 5. Non-functional requirements
+- Windows 11, .NET 10; the Release exe is self-contained. Python hooks run on stdlib only.
+- Never past 98% of a 5-hour window or the weekly line of any login; the stop holds with the daemon dead.
+- Runs a week unattended without crash, RAM blowup or lost landing (MS-23); low-RAM cutoffs at 4/2/1 GB and a disk
+  floor are hard holds.
+- Every tunable number is a Vault setting (ORCH-LAW-5). No secret in logs, streams or docs; tokens sealed with DPAPI.
+- Data: SQL Server on localhost (`MindAttic.Orchestrator`), SQLite fallback and hook-shared state in
+  `data/orchestrator.db`.
+
+## 6. Interfaces and dependencies
+- **Uses:** MindAttic.Tickets (ticket store and CLI), MindAttic.Launcher (tabs and control pipe), MindAttic.Vault
+  (settings and keys), MindAttic.Scheduler (`Orchestrator.Daemon` job), MindAttic.Psst (alerts), MindAttic.Log,
+  MindAttic.Components (WPF controls), MindAttic.Media.Viewer and Capture (previews, timelapse), MindAttic.Agency
+  (`deploy-lib.ps1`, the standard and its hooks), Claude Code's own files (`claude-usage.json`, transcripts).
+- **Used by:** every CLI through the pace and context hooks and `orchestrator next --claim`; Tickets Desktop through
+  the app bus (`docs/app-bus.md`).
+
+## 7. Release sequence
+1. **MS-23 — MindAttic.Orchestrator 1.0: a week unattended** (active; `RELEASE.md`): E13-E16.
+2. **MS-109 — MindAttic.Orchestrator 2.0: jobs that finish themselves** (planned): E17-E19.
+3. **MS-110 — MindAttic.Orchestrator 3.0: the right agent on the right model, across repos** (planned): E20-E21.
+   The finished product.
+
+## 8. Change log
+| Date | Change to scope | Ticket |
+|---|---|---|
+| 2026-11-30 | Specification written from overview, BIBLE, FEATURES, ORCHESTRATION, AGENTIC_ROADMAP, the code and ticket history; roadmap phases 2, 3, 5, 6, 7, 10 and 11 became MS-109 and MS-110; phase 8 and hub phases 3-5 moved to Never | MAT-T365 |
