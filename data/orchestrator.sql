@@ -33849,59 +33849,14 @@ INSERT INTO state (name, value) VALUES ('health-alerts', '{
 INSERT INTO state (name, value) VALUES ('health-lines', '{
   "Lines": {
     "RamFreeGb": {
-      "Degraded": 3.1254999999999997,
-      "Unhealthy": 1.1254999999999997,
-      "Reason": "p10 of 360 readings is 3.29 GB, past the configured degraded line 4 GB; moved 5% past it",
-      "At": "2026-11-30T21:19:30.9730969\u002B00:00",
+      "Degraded": 3.3819999999999997,
+      "Unhealthy": 1.3819999999999997,
+      "Reason": "p10 of 360 readings is 3.56 GB, past the configured degraded line 4 GB; moved 5% past it",
+      "At": "2026-11-30T21:26:29.2816417\u002B00:00",
       "Basis": 360
     }
   },
   "Changes": [
-    {
-      "At": "2026-11-29T19:02:07.8281833\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.5934999999999997,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.5745,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 2.71 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T19:04:04.1199422\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 89.14500000000001,
-      "FromUnhealthy": 97,
-      "ToDegraded": 89.25,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 85 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T19:18:40.8343921\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 89.25,
-      "FromUnhealthy": 97,
-      "ToDegraded": 89.355,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 85.1 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T19:28:41.9255276\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 89.355,
-      "FromUnhealthy": 97,
-      "ToDegraded": 89.46000000000001,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 85.2 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T19:33:41.9860865\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 89.46000000000001,
-      "FromUnhealthy": 97,
-      "ToDegraded": 89.565,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 85.3 %, past the configured degraded line 80 %; moved 5% past it"
-    },
     {
       "At": "2026-11-29T19:54:53.7819823\u002B00:00",
       "Check": "CommitPercent",
@@ -35656,6 +35611,51 @@ INSERT INTO state (name, value) VALUES ('health-lines', '{
       "ToDegraded": 3.1254999999999997,
       "ToUnhealthy": 1.1254999999999997,
       "Reason": "p10 of 360 readings is 3.29 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T21:22:50.845255\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.1254999999999997,
+      "FromUnhealthy": 1.1254999999999997,
+      "ToDegraded": 3.1445,
+      "ToUnhealthy": 1.1444999999999999,
+      "Reason": "p10 of 360 readings is 3.31 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T21:23:58.8593931\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.1445,
+      "FromUnhealthy": 1.1444999999999999,
+      "ToDegraded": 3.2395,
+      "ToUnhealthy": 1.2395,
+      "Reason": "p10 of 360 readings is 3.41 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T21:24:33.8252899\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.2395,
+      "FromUnhealthy": 1.2395,
+      "ToDegraded": 3.2775,
+      "ToUnhealthy": 1.2774999999999999,
+      "Reason": "p10 of 360 readings is 3.45 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T21:25:05.3166523\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.2775,
+      "FromUnhealthy": 1.2774999999999999,
+      "ToDegraded": 3.3534999999999995,
+      "ToUnhealthy": 1.3534999999999995,
+      "Reason": "p10 of 360 readings is 3.53 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T21:26:29.2816417\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.3534999999999995,
+      "FromUnhealthy": 1.3534999999999995,
+      "ToDegraded": 3.3819999999999997,
+      "ToUnhealthy": 1.3819999999999997,
+      "Reason": "p10 of 360 readings is 3.56 GB, past the configured degraded line 4 GB; moved 5% past it"
     }
   ]
 }');
