@@ -1895,7 +1895,7 @@ INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALU
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'GridGame.Unity', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 9456194);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'Prose', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 15333346);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'SpaceGod.Unreal', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 1055690);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', '(workspace root)', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 60478202);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', '(workspace root)', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 60743619);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'Gadfly', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 983448);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'GridGame.Unity', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 190556);
 
@@ -33849,59 +33849,14 @@ INSERT INTO state (name, value) VALUES ('health-alerts', '{
 INSERT INTO state (name, value) VALUES ('health-lines', '{
   "Lines": {
     "RamFreeGb": {
-      "Degraded": 1.4915,
+      "Degraded": 1.615,
       "Unhealthy": 1,
-      "Reason": "p10 of 360 readings is 1.57 GB, past the configured degraded line 4 GB; moved 5% past it",
-      "At": "2026-11-30T17:07:49.0068223\u002B00:00",
+      "Reason": "p10 of 360 readings is 1.7 GB, past the configured degraded line 4 GB; moved 5% past it",
+      "At": "2026-11-30T20:28:50.4915545\u002B00:00",
       "Basis": 360
     }
   },
   "Changes": [
-    {
-      "At": "2026-11-29T16:15:51.2100587\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 1.8144999999999998,
-      "FromUnhealthy": 1,
-      "ToDegraded": 1.8619999999999999,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 1.96 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T16:16:58.8992641\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 1.8619999999999999,
-      "FromUnhealthy": 1,
-      "ToDegraded": 1.881,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 1.98 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T16:22:06.9100726\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 89.88,
-      "FromUnhealthy": 97,
-      "ToDegraded": 89.775,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 85.5 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T16:25:05.0189523\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 1.881,
-      "FromUnhealthy": 1,
-      "ToDegraded": 1.9664999999999997,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 2.07 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T16:32:04.8163732\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 1.9664999999999997,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.0425,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 2.15 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
     {
       "At": "2026-11-29T16:35:05.0666972\u002B00:00",
       "Check": "RamFreeGb",
@@ -35656,6 +35611,51 @@ INSERT INTO state (name, value) VALUES ('health-lines', '{
       "ToDegraded": 1.4915,
       "ToUnhealthy": 1,
       "Reason": "p10 of 360 readings is 1.57 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T20:25:29.4886738\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 1.4915,
+      "FromUnhealthy": 1,
+      "ToDegraded": 1.5105,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 1.59 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T20:26:42.2711742\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 1.5105,
+      "FromUnhealthy": 1,
+      "ToDegraded": 1.539,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 1.62 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T20:27:13.355431\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 1.539,
+      "FromUnhealthy": 1,
+      "ToDegraded": 1.5579999999999998,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 1.64 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T20:28:19.6903021\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 1.5579999999999998,
+      "FromUnhealthy": 1,
+      "ToDegraded": 1.5959999999999999,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 1.68 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T20:28:50.4915545\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 1.5959999999999999,
+      "FromUnhealthy": 1,
+      "ToDegraded": 1.615,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 1.7 GB, past the configured degraded line 4 GB; moved 5% past it"
     }
   ]
 }');
@@ -35944,8 +35944,8 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
     "Green": "51dcf4e52fcd455f3b7364c27a4a435465692e23"
   },
   "MindAttic.Legion": {
-    "Tested": "8559b7c80084c7929a4cda9dc87867b7c7ddbbb5",
-    "Green": "8559b7c80084c7929a4cda9dc87867b7c7ddbbb5"
+    "Tested": "eaf56f3a34624fa4c3742a8f817234677dbe9e07",
+    "Green": "eaf56f3a34624fa4c3742a8f817234677dbe9e07"
   },
   "MindAttic.Log": {
     "Tested": "c35407e72a9dd428bfe5ba7e0254acb7093f6540",
