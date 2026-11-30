@@ -36183,8 +36183,8 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
     "Green": "95c4ee516106a414b2f463d01bfe3cef1714faa1"
   },
   "Mods.MechWarrior5.SaveEditor": {
-    "Tested": "c4cbfa69575b5eaf97c2908f084cda874009af3a",
-    "Green": "c4cbfa69575b5eaf97c2908f084cda874009af3a"
+    "Tested": "519c71c009c0d953ddf62bf24a67478b4b9cf300",
+    "Green": "519c71c009c0d953ddf62bf24a67478b4b9cf300"
   },
   "Mods.MechWarrior5.Shared": {
     "Tested": "0038d22ac427af390c01fbcc9d6916806192b981",
