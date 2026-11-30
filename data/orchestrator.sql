@@ -1895,7 +1895,7 @@ INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALU
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'GridGame.Unity', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 9456194);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'Prose', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 15333346);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'SpaceGod.Unreal', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 1055690);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', '(workspace root)', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 57645664);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', '(workspace root)', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 57670612);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'GridGame.Unity', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 190556);
 
 -- ticket_costs
@@ -36484,7 +36484,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "MindAttic.Orchestrator": {
-    "Head": "13e192e7709834568cfa45c46d4b63570b7d7a68",
+    "Head": "7a6fccb11dc755c1f95ae06e4b4ca82443fdeb0d",
     "Ok": true
   },
   "OpenCredentials": {
@@ -41489,7 +41489,9 @@ INSERT INTO state (name, value) VALUES ('owner-inbox-alerted', '{
     "approval|PL-T56": "2026-11-30T17:21:14.8008126Z",
     "approval|UNS-T45": "2026-11-30T17:22:22.4987637Z",
     "approval|UNS-T46": "2026-11-30T17:22:22.4987637Z",
-    "approval|RN-T28": "2026-11-30T17:23:34.4128934Z"
+    "approval|RN-T28": "2026-11-30T17:23:34.4128934Z",
+    "milestone-growth|MS-26|\u002B8/1": "2026-11-30T18:10:14.5865719Z",
+    "milestone-growth|MS-26|\u002B21/1": "2026-11-30T18:11:21.1519739Z"
   }
 }');
 INSERT INTO state (name, value) VALUES ('pace-alarm-walls', '[
