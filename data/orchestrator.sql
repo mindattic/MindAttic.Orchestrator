@@ -33744,66 +33744,21 @@ INSERT INTO state (name, value) VALUES ('health-alerts', '{
 INSERT INTO state (name, value) VALUES ('health-lines', '{
   "Lines": {
     "CommitPercent": {
-      "Degraded": 94.605,
+      "Degraded": 94.5,
       "Unhealthy": 97,
-      "Reason": "p90 of 360 readings is 90.1 %, past the configured degraded line 80 %; moved 5% past it",
-      "At": "2026-11-30T05:07:46.1499667\u002B00:00",
+      "Reason": "p90 of 360 readings is 90 %, past the configured degraded line 80 %; moved 5% past it",
+      "At": "2026-11-30T05:20:09.5389892\u002B00:00",
       "Basis": 360
     },
     "RamFreeGb": {
-      "Degraded": 3.135,
-      "Unhealthy": 1.1349999999999998,
-      "Reason": "p10 of 360 readings is 3.3 GB, past the configured degraded line 4 GB; moved 5% past it",
-      "At": "2026-11-30T05:07:46.1499667\u002B00:00",
+      "Degraded": 3.078,
+      "Unhealthy": 1.0779999999999998,
+      "Reason": "p10 of 360 readings is 3.24 GB, past the configured degraded line 4 GB; moved 5% past it",
+      "At": "2026-11-30T05:20:09.5389892\u002B00:00",
       "Basis": 360
     }
   },
   "Changes": [
-    {
-      "At": "2026-11-29T02:16:17.2318119\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 92.4,
-      "FromUnhealthy": 97,
-      "ToDegraded": 92.505,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 88.1 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T02:21:02.5561391\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 92.505,
-      "FromUnhealthy": 97,
-      "ToDegraded": 92.61000000000001,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 88.2 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T02:23:11.1868655\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 92.61000000000001,
-      "FromUnhealthy": 97,
-      "ToDegraded": 92.505,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 88.1 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T02:26:28.4002765\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 92.505,
-      "FromUnhealthy": 97,
-      "ToDegraded": 92.4,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 88 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T02:27:57.8058707\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 92.4,
-      "FromUnhealthy": 97,
-      "ToDegraded": 92.29500000000002,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 87.9 %, past the configured degraded line 80 %; moved 5% past it"
-    },
     {
       "At": "2026-11-29T02:34:19.5575035\u002B00:00",
       "Check": "CommitPercent",
@@ -35558,6 +35513,51 @@ INSERT INTO state (name, value) VALUES ('health-lines', '{
       "ToDegraded": 94.605,
       "ToUnhealthy": 97,
       "Reason": "p90 of 360 readings is 90.1 %, past the configured degraded line 80 %; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T05:10:27.3984903\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.135,
+      "FromUnhealthy": 1.1349999999999998,
+      "ToDegraded": 3.154,
+      "ToUnhealthy": 1.154,
+      "Reason": "p10 of 360 readings is 3.32 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T05:11:47.1328014\u002B00:00",
+      "Check": "CommitPercent",
+      "FromDegraded": 94.605,
+      "FromUnhealthy": 97,
+      "ToDegraded": 94.5,
+      "ToUnhealthy": 97,
+      "Reason": "p90 of 360 readings is 90 %, past the configured degraded line 80 %; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T05:15:43.7535834\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.154,
+      "FromUnhealthy": 1.154,
+      "ToDegraded": 3.135,
+      "ToUnhealthy": 1.1349999999999998,
+      "Reason": "p10 of 360 readings is 3.3 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T05:18:52.9892916\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.135,
+      "FromUnhealthy": 1.1349999999999998,
+      "ToDegraded": 3.0969999999999995,
+      "ToUnhealthy": 1.0969999999999995,
+      "Reason": "p10 of 360 readings is 3.26 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T05:20:09.5389892\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.0969999999999995,
+      "FromUnhealthy": 1.0969999999999995,
+      "ToDegraded": 3.078,
+      "ToUnhealthy": 1.0779999999999998,
+      "Reason": "p10 of 360 readings is 3.24 GB, past the configured degraded line 4 GB; moved 5% past it"
     }
   ]
 }');
@@ -36373,7 +36373,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "MindAttic.Tickets": {
-    "Head": "dd8f400756e5ceac53c00bbb564e9b17f5917c95",
+    "Head": "094e4b2679673c7da0aa415ffd02eccafbf256a8",
     "Ok": true
   },
   "ThinkTank": {
@@ -36385,7 +36385,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "MindAttic.Orchestrator": {
-    "Head": "46ed9234b811bc3c04a7f5009b14daceea77137e",
+    "Head": "434287e73244897df2c96177116898deb7b91012",
     "Ok": true
   },
   "OpenCredentials": {
