@@ -33747,27 +33747,18 @@ INSERT INTO state (name, value) VALUES ('health-lines', '{
       "Degraded": 94.92000000000002,
       "Unhealthy": 97,
       "Reason": "p90 of 360 readings is 90.4 %, past the configured degraded line 80 %; moved 5% past it",
-      "At": "2026-11-30T04:28:00.4344713\u002B00:00",
+      "At": "2026-11-30T04:45:36.1946763\u002B00:00",
       "Basis": 360
     },
     "RamFreeGb": {
-      "Degraded": 2.964,
+      "Degraded": 2.9259999999999997,
       "Unhealthy": 1,
-      "Reason": "p10 of 360 readings is 3.12 GB, past the configured degraded line 4 GB; moved 5% past it",
-      "At": "2026-11-30T04:28:00.4344713\u002B00:00",
+      "Reason": "p10 of 360 readings is 3.08 GB, past the configured degraded line 4 GB; moved 5% past it",
+      "At": "2026-11-30T04:45:36.1946763\u002B00:00",
       "Basis": 360
     }
   },
   "Changes": [
-    {
-      "At": "2026-11-29T01:55:07.4880888\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 93.34500000000001,
-      "FromUnhealthy": 97,
-      "ToDegraded": 93.24,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 88.8 %, past the configured degraded line 80 %; moved 5% past it"
-    },
     {
       "At": "2026-11-29T01:57:07.7727925\u002B00:00",
       "Check": "CommitPercent",
@@ -35558,6 +35549,15 @@ INSERT INTO state (name, value) VALUES ('health-lines', '{
       "ToDegraded": 2.964,
       "ToUnhealthy": 1,
       "Reason": "p10 of 360 readings is 3.12 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-11-30T04:45:36.1946763\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.964,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.9259999999999997,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 3.08 GB, past the configured degraded line 4 GB; moved 5% past it"
     }
   ]
 }');
@@ -36373,7 +36373,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "MindAttic.Tickets": {
-    "Head": "da865f898cd97e9765bdc2f59334f7d2ed1d83a4",
+    "Head": "e002cd7667e1e48fe0c7fd4e83c1fddd4a7286d5",
     "Ok": true
   },
   "ThinkTank": {
@@ -36385,7 +36385,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "MindAttic.Orchestrator": {
-    "Head": "ea699f78fd1fc0f7677ae0c416a09b95fd2495cd",
+    "Head": "dc5d036c04f28906649112c99e63d68bffded968",
     "Ok": true
   },
   "OpenCredentials": {
