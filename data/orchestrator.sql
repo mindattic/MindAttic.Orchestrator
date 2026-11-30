@@ -1895,8 +1895,8 @@ INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALU
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'GridGame.Unity', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 9456194);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'Prose', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 15333346);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'SpaceGod.Unreal', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 1055690);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', '(workspace root)', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 58038630);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'Gadfly', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 387429);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', '(workspace root)', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 58519404);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'Gadfly', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 559916);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'GridGame.Unity', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 190556);
 
 -- ticket_costs
@@ -36436,6 +36436,9 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
   },
   "MindAttic.Docs.Wiki": {
     "Tested": "410984a2e6d8789ec78b9dd9baf90ad1a3cc5daa"
+  },
+  "Dissertation.NestedHierarchyAbstraction": {
+    "Tested": "801302d11b2d527d68e1469943c74653da366f0b"
   }
 }');
 INSERT INTO state (name, value) VALUES ('milestone-builds', '{
@@ -36448,7 +36451,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "MindAttic.Browser": {
-    "Head": "447bb69acdebab090b18650a54d6b13faac5775e",
+    "Head": "0ddccc174e03b585f9683039e21e0041dbb3716d",
     "Ok": true
   },
   "Automata": {
@@ -36460,7 +36463,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "MindAttic.Components": {
-    "Head": "1e11d2345194f7faecf1729ed40d7a8ada0df688",
+    "Head": "c02972960377005d2d261edf1cb85c7220819c1a",
     "Ok": true
   },
   "Tutor": {
@@ -36484,7 +36487,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "MindAttic.Orchestrator": {
-    "Head": "d82d04aed59e9d43c5e1a812f6205f747fd14079",
+    "Head": "8c6a080811138bf1dece106ba110c016070b507d",
     "Ok": true
   },
   "OpenCredentials": {
@@ -36500,7 +36503,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "MindAttic.Authentication": {
-    "Head": "cbc982eb4a1269f6bca2183fc8b52950bd2a8910",
+    "Head": "93b945787d298679bda32a1070c0de1380e170d7",
     "Ok": true
   },
   "TaxRateCollector": {
@@ -36532,7 +36535,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "MindAttic.Media.Viewer": {
-    "Head": "a1d38d8e156006ad81ff65a716498cb74322fe90",
+    "Head": "ba3efbfc99200cd3da668f8cdd8f2c030c4f2794",
     "Ok": true
   },
   "MindAttic.Export": {
@@ -36540,15 +36543,15 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "MindAttic.Avatar": {
-    "Head": "136f8b7fa62c7340dd594dc51113a5cdaaeb35db",
+    "Head": "aa6dd91562a3367f6133d0bb06003645313a3900",
     "Ok": true
   },
   "MindAttic.Media.Capture": {
-    "Head": "fbc1aff57dd61b9a51e15d913b2e8c7e94f34814",
+    "Head": "fda0a76bdbb455d3bb3abddafd707336f3e68fee",
     "Ok": true
   },
   "MindAttic.SpeechRecognition": {
-    "Head": "61965681d0ba5dfa86acb35da9a1afc4f85a9258",
+    "Head": "d5de67b3c2970b93d22ebdeb140e13d7fcab2e12",
     "Ok": true
   },
   "MindAttic.Deploy": {
@@ -36572,7 +36575,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "MindAttic.Scheduler": {
-    "Head": "c252589ed671c2b1b5673d4d21d67a80cf51e014",
+    "Head": "9b11b88ba67d01558ca3968457aa6b204b9ad454",
     "Ok": true
   },
   "JobHunt": {
@@ -41480,7 +41483,8 @@ INSERT INTO state (name, value) VALUES ('owner-inbox-alerted', '{
     "approval|DNHA-T17": "2026-11-30T18:32:24.5582788Z",
     "approval|DNHA-T26": "2026-11-30T18:33:32.6857035Z",
     "approval|PRS-T1409": "2026-11-30T18:33:32.6857035Z",
-    "milestone-growth|MS-26|\u002B24/1": "2026-11-30T18:33:32.6857035Z"
+    "milestone-growth|MS-26|\u002B24/1": "2026-11-30T18:33:32.6857035Z",
+    "approval|GAD-T961": "2026-11-30T18:37:57.821443Z"
   }
 }');
 INSERT INTO state (name, value) VALUES ('pace-alarm-walls', '[
