@@ -1897,7 +1897,7 @@ INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALU
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'GridGame.Unity', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 9456194);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'Prose', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 15333346);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'SpaceGod.Unreal', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 1055690);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', '(workspace root)', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 63487384);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', '(workspace root)', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 63593014);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'Gadfly', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 1234111);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'GridGame.Unity', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 190556);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'MindAttic.Orchestrator', 'Claude', '2544fa20-81fb-425b-9d08-f32c585a9205/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 78303);
@@ -41557,7 +41557,9 @@ INSERT INTO state (name, value) VALUES ('owner-inbox-alerted', '{
     "approval|JF-T43": "2026-12-01T04:07:02.1808344Z",
     "approval|C2SD-T98": "2026-12-01T04:31:04.0126752Z",
     "approval|C2SD-T99": "2026-12-01T04:31:04.0126752Z",
-    "approval|M.ORCH-T2526": "2026-12-01T04:41:07.6620114Z"
+    "approval|M.ORCH-T2526": "2026-12-01T04:41:07.6620114Z",
+    "approval|GES-T37": "2026-12-01T04:50:04.9102815Z",
+    "approval|GES-T38": "2026-12-01T04:50:04.9102815Z"
   }
 }');
 INSERT INTO state (name, value) VALUES ('pace-alarm-walls', '[
@@ -41796,7 +41798,8 @@ INSERT INTO state (name, value) VALUES ('usage-cutoff-alerts', '{
     "waffle@mindattic.com|5h": "2026-11-03T04:40:00Z",
     "waffle@mindattic.com|week": "2026-11-09T16:00:00Z",
     "pdftransferjr@mindattic.com|5h": "2026-11-22T07:10:00Z",
-    "ohleo199@mindattic.com|5h": "2026-11-18T01:50:00Z"
+    "ohleo199@mindattic.com|5h": "2026-11-18T01:50:00Z",
+    "shampoo1232@mindattic.com|week": "2026-12-03T21:00:00Z"
   }
 }');
 INSERT INTO state (name, value) VALUES ('usage-cutoffs', '{
