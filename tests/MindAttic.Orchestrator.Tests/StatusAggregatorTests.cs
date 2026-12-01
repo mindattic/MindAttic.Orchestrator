@@ -329,7 +329,10 @@ public sealed class StatusAggregatorTests
     private StatusAggregator Leased(MindAttic.Orchestrator.Scheduling.DispatchLease lease, string rlPath) =>
         new(new OrchestratorOptions { WorkspaceRoot = ws, ClaudeProjectsDir = projects, TranscriptCache = null }, store,
             new RateLimitStatusWriter(rlPath), lease)
-        { ScanHosts = () => hosts, OtherProviders = new ProviderLogReader(Path.Combine(dir, "codex"), Path.Combine(dir, "gemini")) };
+        {
+            ScanHosts = () => hosts, OtherProviders = new ProviderLogReader(Path.Combine(dir, "codex"), Path.Combine(dir, "gemini")),
+            LocalWork = NoLocalWork(), GitHubStanding = NoGitHubStanding(),
+        };
 
     /// <summary>The scratch orchestrator.db every aggregator here uses (OrchestratorDbPerTest points the default at it).</summary>
     private static OrchestratorDb History => new(OrchestratorDb.DefaultPath());
