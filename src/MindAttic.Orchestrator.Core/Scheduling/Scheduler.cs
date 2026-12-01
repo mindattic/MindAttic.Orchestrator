@@ -366,6 +366,10 @@ public static partial class Scheduler
         var tooBig = new List<QueueItem>();
         var free = Math.Max(0, settings.MaxConcurrentSessions - occupied);
         var reposTaken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // What's been committed to reserved tickets proposed so far this round, against the room before any of
+        // them were taken out (pace?.RoomTokens): roomForRest already has every reservation subtracted, so checking
+        // one ticket's own reservation against it double-counted and held reserved tickets that fit fine (M.ORCH-T2373).
+        var reservedCommitted = 0L;
         foreach (var item in queue)
         {
             // An unapproved ticket is in the queue only while it's being worked (approved then, or taken back since): once its
@@ -381,14 +385,16 @@ public static partial class Scheduler
                 continue;
             }
             if (reposTaken.Contains(item.Repo)) continue;
-            // A reserved ticket gets its slice even while pacing coasts or caps, never past a limit.
-            if (reserved ? overLimit || proposals.Count >= free || roomForRest < item.Reserved
+            // A reserved ticket gets its slice even while pacing coasts or caps, never past a limit, nor past what's
+            // left once every reserved ticket already taken this round is counted too (M.ORCH-T2323).
+            if (reserved ? overLimit || proposals.Count >= free || reservedCommitted + item.Reserved > pace?.RoomTokens
                          : hold is not null || proposals.Count >= slots) continue;
             if (OrchestratorSettings.ForRepo(settings.RepoBudgetPercent, item.Repo, 0) is > 0 and var pct && limit5h > 0 &&
                 RepoSpent(item.Repo) >= limit5h * pct / 100) continue;
             if (Active(item.Repo) >= OrchestratorSettings.ForRepo(settings.RepoMaxSessions, item.Repo, settings.MaxSessionsPerRepo)) continue;
 
             reposTaken.Add(item.Repo);
+            if (reserved) reservedCommitted += item.Reserved;
             var why = reserved ? $"reserved {Formatting.Tokens(item.Reserved)}"
                 : item.RequiredBy.Count > 0 ? $"required by {string.Join(", ", item.RequiredBy)}"
                 : item.Priority != 0 ? $"priority {item.Priority:+#;-#}"
