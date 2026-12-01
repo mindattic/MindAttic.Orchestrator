@@ -231,7 +231,10 @@ public static partial class Scheduler
                 .Concat(snapshot.Requires.GetValueOrDefault(t.Id) ?? [])
                 .Concat(AncestorRequires(t.Id))
                 .Where(id => !(IsEpic(id) && IsApproved(id)))
-                .Concat(snapshot.PartOfAncestors(t.Id).Where(id => IsEpic(id) && !IsApproved(id)))
+                // Direct parent only, not every part-of ancestor (M.ORCH-T2530): matches Snapshot.MayWork's epic gate, so a
+                // task reached through an intervening non-epic container isn't blocked by a further unapproved epic it
+                // never requires, only pulled into AwaitingApproval alongside that container's own direct epic parent.
+                .Concat((snapshot.PartOf.GetValueOrDefault(t.Id) ?? []).Where(id => IsEpic(id) && !IsApproved(id)))
                 .Where(id => id != t.Id && openIds.Contains(id))
                 .Distinct(StringComparer.Ordinal)];
 

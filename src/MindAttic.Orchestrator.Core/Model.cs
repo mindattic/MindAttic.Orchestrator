@@ -330,12 +330,14 @@ public sealed record Snapshot(DateTime TakenUtc, IReadOnlyList<RepoStatus> Repos
     }
 
     /// <summary>Whether <paramref name="ticket"/> may be worked: a fix a person filed (<see cref="SkipsApproval"/>), or one
-    /// approved in the database's queue; never an epic (M.ORCH-T1146), and never one with a part-of ancestor, at any depth,
-    /// that's an epic not itself approved yet (M.ORCH-T1210, M.ORCH-T2349) — a fix is no exception to that part: nothing in an
-    /// unapproved epic has started, so there's nothing in it to fix yet either.
+    /// approved in the database's queue; never an epic (M.ORCH-T1146), and never one that's directly part-of an epic that
+    /// isn't itself approved yet (M.ORCH-T1210) — a fix is no exception to that part: nothing in an unapproved epic has
+    /// started, so there's nothing in it to fix yet either. Only the direct parent, not every part-of ancestor (M.ORCH-T2530):
+    /// a task reached through an intervening non-epic container stays queued, blocked only by what it or that container
+    /// actually requires (Scheduler.AncestorRequires), same as M.ORCH-T2309 established.
     /// Nor a container (an open ticket with open part-of children, M.ORCH-T1904): its children are the work.</summary>
     public bool MayWork(Ticket ticket) => !IsContainer(ticket.Id) && !OwnerWaiting.Contains(ticket.Id) &&
-        PartOfAncestors(ticket.Id).All(parent => !Epics.Contains(parent) || Approved.Contains(parent)) &&
+        (PartOf.GetValueOrDefault(ticket.Id) ?? []).All(parent => !Epics.Contains(parent) || Approved.Contains(parent)) &&
         (SkipsApproval(ticket) || Approved.Contains(ticket.Id));
 
     /// <summary>Every live Claude session and allocate background agent, with its running subagents nested under it.</summary>
