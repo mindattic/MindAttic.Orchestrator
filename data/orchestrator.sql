@@ -1906,12 +1906,12 @@ INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALU
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'MindAttic.Telemetry', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 320283);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'MindAttic.Tickets', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 194771);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'Unstuck', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 165684);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', '(workspace root)', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 68431);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', '(workspace root)', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 78074);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'JellyFinPoster', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 698455);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'MindAttic.Browser', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 631548);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'MindAttic.Browser', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 636233);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'MindAttic.Helpers', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 336476);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'MindAttic.Telemetry', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 68643);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'MindAttic.Tickets', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 496618);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'MindAttic.Tickets', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 515910);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'Unstuck', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 5901);
 
 -- ticket_costs
@@ -7279,7 +7279,7 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('faac573f-9871-499e-b921-54256635418f', 'M.ORCH-T2336', 'fix', 'MindAttic.Orchestrator', 14317, '2026-11-27T09:03:07.708Z', 1, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('facfb962-efa9-445d-aff7-67252a0f51fe', 'GE-T10', 'feature', 'GTFO.EZ', 133135, '2026-10-15T09:00:29.513Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('fb211e55-c707-49fa-a260-2991aafc573e/agent-a2cd3b6de11d20ed8', 'M.BRWS-T10', '', 'MindAttic.Browser', 410364, '2026-12-01T06:49:23.961Z', 0, 'sonnet');
-INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('fb211e55-c707-49fa-a260-2991aafc573e/agent-a38fef863aa84c7cd', 'M.BRWS-T9', '', 'MindAttic.Browser', 76979, '2026-12-01T07:05:55.812Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('fb211e55-c707-49fa-a260-2991aafc573e/agent-a38fef863aa84c7cd', 'M.BRWS-T9', '', 'MindAttic.Browser', 105407, '2026-12-01T07:17:18.784Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('fb466df6-31eb-4144-82ad-139946bcbadd/agent-ab4369e84215cde6f', 'M.SCHD-T42', '', 'MindAttic.Scheduler', 202535, '2026-11-19T22:42:10.359Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('fb466df6-31eb-4144-82ad-139946bcbadd/agent-acaf52fa9085a5214', 'M.SCHD-T42', '', 'MindAttic.Scheduler', 154774, '2026-11-19T22:42:39.266Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('fb98ff00-8878-4a14-b8d8-56b5088f0d17', 'M.ORCH-T731', 'fix', 'MindAttic.Orchestrator', 26227, '2026-10-23T20:21:38.697Z', 1, 'opus');
@@ -34160,32 +34160,14 @@ INSERT INTO state (name, value) VALUES ('health-alerts', '{
 INSERT INTO state (name, value) VALUES ('health-lines', '{
   "Lines": {
     "RamFreeGb": {
-      "Degraded": 3.6479999999999997,
-      "Unhealthy": 1.6479999999999997,
-      "Reason": "p10 of 360 readings is 3.84 GB, past the configured degraded line 4 GB; moved 5% past it",
-      "At": "2026-12-01T07:07:04.6420648\u002B00:00",
+      "Degraded": 3.5909999999999997,
+      "Unhealthy": 1.5909999999999997,
+      "Reason": "p10 of 360 readings is 3.78 GB, past the configured degraded line 4 GB; moved 5% past it",
+      "At": "2026-12-01T07:14:49.0170214\u002B00:00",
       "Basis": 360
     }
   },
   "Changes": [
-    {
-      "At": "2026-11-29T21:16:41.0134298\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 92.08500000000001,
-      "FromUnhealthy": 97,
-      "ToDegraded": 92.19,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 87.8 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T21:18:29.3384058\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 92.19,
-      "FromUnhealthy": 97,
-      "ToDegraded": 92.61000000000001,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 88.2 %, past the configured degraded line 80 %; moved 5% past it"
-    },
     {
       "At": "2026-11-29T21:24:33.7340488\u002B00:00",
       "Check": "CommitPercent",
@@ -35967,6 +35949,24 @@ INSERT INTO state (name, value) VALUES ('health-lines', '{
       "ToDegraded": 3.6479999999999997,
       "ToUnhealthy": 1.6479999999999997,
       "Reason": "p10 of 360 readings is 3.84 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-01T07:07:54.3210951\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.6479999999999997,
+      "FromUnhealthy": 1.6479999999999997,
+      "ToDegraded": 3.61,
+      "ToUnhealthy": 1.6099999999999999,
+      "Reason": "p10 of 360 readings is 3.8 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-01T07:14:49.0170214\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.61,
+      "FromUnhealthy": 1.6099999999999999,
+      "ToDegraded": 3.5909999999999997,
+      "ToUnhealthy": 1.5909999999999997,
+      "Reason": "p10 of 360 readings is 3.78 GB, past the configured degraded line 4 GB; moved 5% past it"
     }
   ]
 }');
@@ -36223,8 +36223,8 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
     "Green": "6d1c36275ce6cc5c20c300a0384525ec7848e53e"
   },
   "MindAttic.Browser": {
-    "Tested": "b17dabec3db973795af203aa204916afcfcad452",
-    "Green": "b17dabec3db973795af203aa204916afcfcad452"
+    "Tested": "c07886f3633818ad8a8bfd1adf791f3ea002d1f2",
+    "Green": "c07886f3633818ad8a8bfd1adf791f3ea002d1f2"
   },
   "MindAttic.Capture": {
     "Tested": "a89ba68e51dbd27d8429a617f2516fdcb2b9955a",
@@ -36243,8 +36243,8 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
     "Green": "c201ac299adc3d0266eec37df4dbb27c2ffbc5a2"
   },
   "MindAttic.Helpers": {
-    "Tested": "d589b1385d002cc815372490d231cc3e8d0b6783",
-    "Green": "d589b1385d002cc815372490d231cc3e8d0b6783"
+    "Tested": "34c2741ee4522ccd26365d211a09d970b2ce4861",
+    "Green": "34c2741ee4522ccd26365d211a09d970b2ce4861"
   },
   "MindAttic.Ideas": {
     "Tested": "34bd819bffbebc91212cb7bec5421027053fbcd6",
