@@ -1909,7 +1909,7 @@ INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALU
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'MindAttic.Telemetry', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 320283);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'MindAttic.Tickets', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 194771);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'Unstuck', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 165684);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', '(workspace root)', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 1714595);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', '(workspace root)', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 1718652);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'JellyFinPoster', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 698455);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'MindAttic.Browser', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 741003);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'MindAttic.Helpers', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 336476);
@@ -34163,59 +34163,14 @@ INSERT INTO state (name, value) VALUES ('health-alerts', '{
 INSERT INTO state (name, value) VALUES ('health-lines', '{
   "Lines": {
     "RamFreeGb": {
-      "Degraded": 1.748,
+      "Degraded": 1.6435,
       "Unhealthy": 1,
-      "Reason": "p10 of 360 readings is 1.84 GB, past the configured degraded line 4 GB; moved 5% past it",
-      "At": "2026-12-01T10:52:12.0319779\u002B00:00",
+      "Reason": "p10 of 360 readings is 1.73 GB, past the configured degraded line 4 GB; moved 5% past it",
+      "At": "2026-12-01T11:03:42.4019262\u002B00:00",
       "Basis": 360
     }
   },
   "Changes": [
-    {
-      "At": "2026-11-30T05:38:41.7152068\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 94.08,
-      "FromUnhealthy": 97,
-      "ToDegraded": 93.97500000000001,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 89.5 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T05:40:13.7116598\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 93.97500000000001,
-      "FromUnhealthy": 97,
-      "ToDegraded": 93.87,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 89.4 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T05:41:20.6216518\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 93.87,
-      "FromUnhealthy": 97,
-      "ToDegraded": 93.765,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 89.3 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T05:45:15.4524083\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 93.765,
-      "FromUnhealthy": 97,
-      "ToDegraded": 93.66000000000001,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 89.2 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T05:46:36.6662787\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 93.66000000000001,
-      "FromUnhealthy": 97,
-      "ToDegraded": 93.55499999999999,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 89.1 %, past the configured degraded line 80 %; moved 5% past it"
-    },
     {
       "At": "2026-11-30T05:49:29.4961305\u002B00:00",
       "Check": "CommitPercent",
@@ -35970,6 +35925,51 @@ INSERT INTO state (name, value) VALUES ('health-lines', '{
       "ToDegraded": 1.748,
       "ToUnhealthy": 1,
       "Reason": "p10 of 360 readings is 1.84 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-01T10:55:42.0900072\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 1.748,
+      "FromUnhealthy": 1,
+      "ToDegraded": 1.7289999999999999,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 1.82 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-01T10:57:38.5593763\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 1.7289999999999999,
+      "FromUnhealthy": 1,
+      "ToDegraded": 1.71,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 1.8 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-01T10:59:52.3988272\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 1.71,
+      "FromUnhealthy": 1,
+      "ToDegraded": 1.6815,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 1.77 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-01T11:01:59.3538744\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 1.6815,
+      "FromUnhealthy": 1,
+      "ToDegraded": 1.6624999999999999,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 1.75 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-01T11:03:42.4019262\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 1.6624999999999999,
+      "FromUnhealthy": 1,
+      "ToDegraded": 1.6435,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 1.73 GB, past the configured degraded line 4 GB; moved 5% past it"
     }
   ]
 }');
