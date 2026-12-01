@@ -360,6 +360,6 @@ Open tickets filed after the last spec pass, listed under their parent until the
 |---|---|---|
 | 2026-11-30 | Specification written from overview, BIBLE, FEATURES, ORCHESTRATION, AGENTIC_ROADMAP, the code and ticket history; roadmap phases 2, 3, 5, 6, 7, 10 and 11 became MS-109 and MS-110; phase 8 and hub phases 3-5 moved to Never | MAT-T365 |
 | 2026-11-30 | Reconciled with MindAttic.Relay: hub-and-spoke stays in the product, built by Relay's MS-115; only cloud worker fleets stay on the Never list | MAT-T360 |
-| 2026-11-30 | MAT-T462 source-to-sea pass: 4 renamed; bucket E16 "Loose ends" (M.ORCH-T2353) dissolved into E14 and E15; 2 requires added (MS-109 waits on week-run evidence T2359, MS-110 on polish 2.0 T2501); 0 platform re-points | MAT-T464 |
+| 2026-11-30 | MAT-T462 single-source pass: 4 renamed; bucket E16 "Loose ends" (M.ORCH-T2353) dissolved into E14 and E15; 2 requires added (MS-109 waits on week-run evidence T2359, MS-110 on polish 2.0 T2501); 0 platform re-points | MAT-T464 |
 | 2026-11-30 | MAT-T477 owner story for Relay adoption | MAT-T477 |
 | 2026-11-30 | MAT-T478 spec drift repaired: 12 open tickets filed after the spec listed in section 4 | MAT-T478 |
