@@ -1310,6 +1310,7 @@ INSERT INTO pace_ledger (end_utc, account, start_utc, grade, why, peak_percent, 
 INSERT INTO pace_ledger (end_utc, account, start_utc, grade, why, peak_percent, final_percent, fresh, samples, minutes_at_target, limit_hit_utc, weekly_hit_utc, held, held_minutes, refused, prompts_answered, exempt, gaps) VALUES ('2026-11-30T16:20:00Z', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', '2026-11-30T11:20:00Z', 'Ok', 'ended at 95%', 95, 95, 30121468, 100, 0, NULL, NULL, 259, 1063.8, 2, 2, 0, '[]');
 INSERT INTO pace_ledger (end_utc, account, start_utc, grade, why, peak_percent, final_percent, fresh, samples, minutes_at_target, limit_hit_utc, weekly_hit_utc, held, held_minutes, refused, prompts_answered, exempt, gaps) VALUES ('2026-11-30T21:40:00Z', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', '2026-11-30T16:40:00Z', 'Under', 'ended at 68%', 68, 68, 5993339, 93, 0, NULL, NULL, 969, 451.8, 0, 0, 0, '[]');
 INSERT INTO pace_ledger (end_utc, account, start_utc, grade, why, peak_percent, final_percent, fresh, samples, minutes_at_target, limit_hit_utc, weekly_hit_utc, held, held_minutes, refused, prompts_answered, exempt, gaps) VALUES ('2026-12-01T02:50:00Z', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', '2026-11-30T21:50:00Z', 'Under', 'ended at 0%', 0, 0, 0, 59, 0, NULL, NULL, 0, 0, 0, 0, 0, '[]');
+INSERT INTO pace_ledger (end_utc, account, start_utc, grade, why, peak_percent, final_percent, fresh, samples, minutes_at_target, limit_hit_utc, weekly_hit_utc, held, held_minutes, refused, prompts_answered, exempt, gaps) VALUES ('2026-12-01T07:50:00Z', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', '2026-12-01T02:50:00Z', 'Under', 'ended at 63%', 63, 63, 7394893, 84, 0, NULL, NULL, 367, 22.8, 0, 0, 0, '[]');
 
 -- usage_history
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-10-07', 'GTFO.EZ', 'Claude', NULL, NULL, 3524458);
@@ -1906,12 +1907,12 @@ INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALU
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'MindAttic.Telemetry', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 320283);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'MindAttic.Tickets', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 194771);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'Unstuck', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 165684);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', '(workspace root)', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 507489);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', '(workspace root)', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 561489);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'JellyFinPoster', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 698455);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'MindAttic.Browser', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 741003);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'MindAttic.Helpers', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 336476);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'MindAttic.Telemetry', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 68643);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'MindAttic.Tickets', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 710718);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'MindAttic.Tickets', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 764043);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'Unstuck', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 5901);
 
 -- ticket_costs
@@ -34160,68 +34161,14 @@ INSERT INTO state (name, value) VALUES ('health-alerts', '{
 INSERT INTO state (name, value) VALUES ('health-lines', '{
   "Lines": {
     "RamFreeGb": {
-      "Degraded": 3.1635,
-      "Unhealthy": 1.1635,
-      "Reason": "p10 of 360 readings is 3.33 GB, past the configured degraded line 4 GB; moved 5% past it",
-      "At": "2026-12-01T07:46:20.7994944\u002B00:00",
+      "Degraded": 2.964,
+      "Unhealthy": 1,
+      "Reason": "p10 of 360 readings is 3.12 GB, past the configured degraded line 4 GB; moved 5% past it",
+      "At": "2026-12-01T07:55:42.8551963\u002B00:00",
       "Basis": 360
     }
   },
   "Changes": [
-    {
-      "At": "2026-11-29T22:56:24.927781\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 94.605,
-      "FromUnhealthy": 97,
-      "ToDegraded": 94.71000000000001,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 90.2 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T22:57:46.6847503\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 94.71000000000001,
-      "FromUnhealthy": 97,
-      "ToDegraded": 94.815,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 90.3 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T23:02:24.665539\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 94.815,
-      "FromUnhealthy": 97,
-      "ToDegraded": 94.92000000000002,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 90.4 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T00:54:21.1966453\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.527,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.565,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 2.7 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T00:57:44.1174404\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.565,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.5934999999999997,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 2.73 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T01:04:20.3246866\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.5934999999999997,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.6315,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 2.77 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
     {
       "At": "2026-11-30T01:06:47.5899301\u002B00:00",
       "Check": "RamFreeGb",
@@ -35967,6 +35914,60 @@ INSERT INTO state (name, value) VALUES ('health-lines', '{
       "ToDegraded": 3.1635,
       "ToUnhealthy": 1.1635,
       "Reason": "p10 of 360 readings is 3.33 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-01T07:49:50.452291\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.1635,
+      "FromUnhealthy": 1.1635,
+      "ToDegraded": 3.1254999999999997,
+      "ToUnhealthy": 1.1254999999999997,
+      "Reason": "p10 of 360 readings is 3.29 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-01T07:52:23.124222\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.1254999999999997,
+      "FromUnhealthy": 1.1254999999999997,
+      "ToDegraded": 3.1065,
+      "ToUnhealthy": 1.1065,
+      "Reason": "p10 of 360 readings is 3.27 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-01T07:54:08.0073803\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.1065,
+      "FromUnhealthy": 1.1065,
+      "ToDegraded": 3.078,
+      "ToUnhealthy": 1.0779999999999998,
+      "Reason": "p10 of 360 readings is 3.24 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-01T07:54:38.6012782\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.078,
+      "FromUnhealthy": 1.0779999999999998,
+      "ToDegraded": 3.04,
+      "ToUnhealthy": 1.04,
+      "Reason": "p10 of 360 readings is 3.2 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-01T07:55:12.5838354\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.04,
+      "FromUnhealthy": 1.04,
+      "ToDegraded": 2.983,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 3.14 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-01T07:55:42.8551963\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.983,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.964,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 3.12 GB, past the configured degraded line 4 GB; moved 5% past it"
     }
   ]
 }');
