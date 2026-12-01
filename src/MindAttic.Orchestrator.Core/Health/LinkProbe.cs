@@ -121,29 +121,41 @@ public sealed class LinkProbe
         var watch = Stopwatch.StartNew();
         var results = new List<HealthResult>();
 
-        DaemonReach reach;
-        try { reach = await ReachDaemon(ct).ConfigureAwait(false); }
-        catch (Exception ex) when (ex is not OutOfMemoryException and not OperationCanceledException) { reach = new(null, ex.Message); }
-        var at = Clock();
-        results.Add(reach.Ms switch
+        try
         {
-            null => new HealthResult(LatencyCheck, DaemonLink, "component", null, "ms", HealthGrade.Unhealthy, at,
-                Thresholds.LinkLatencyMs.Degraded, Thresholds.LinkLatencyMs.Unhealthy, reach.Error ?? "the daemon didn't answer"),
-            { } ms => HealthResult.Graded(HealthCheck.LinkLatencyMs, Thresholds, ms, at, DaemonLink, reach.Error),
-        });
+            var reach = await ReachDaemon(ct).ConfigureAwait(false);
+            var at = Clock();
+            results.Add(reach.Ms switch
+            {
+                null => new HealthResult(LatencyCheck, DaemonLink, "component", null, "ms", HealthGrade.Unhealthy, at,
+                    Thresholds.LinkLatencyMs.Degraded, Thresholds.LinkLatencyMs.Unhealthy, reach.Error ?? "the daemon didn't answer"),
+                { } ms => HealthResult.Graded(HealthCheck.LinkLatencyMs, Thresholds, ms, at, DaemonLink, reach.Error),
+            });
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException and not OperationCanceledException)
+        {
+            results.Add(new HealthResult(LatencyCheck, DaemonLink, "component", null, "ms", HealthGrade.Degraded, Clock(),
+                Thresholds.LinkLatencyMs.Degraded, Thresholds.LinkLatencyMs.Unhealthy, "no reading: " + ex.Message));
+        }
 
         if (ReadTicketDb is { } readDb)
         {
-            TicketDbRead read;
-            try { read = await readDb(ct).ConfigureAwait(false); }
-            catch (Exception ex) when (ex is not OutOfMemoryException and not OperationCanceledException) { read = new(null, ex.Message); }
-            var readAt = Clock();
-            results.Add(read.Ms switch
+            try
             {
-                null => new HealthResult(LatencyCheck, TicketDbLink, "datastore", null, "ms", HealthGrade.Unhealthy, readAt,
-                    Thresholds.LinkLatencyMs.Degraded, Thresholds.LinkLatencyMs.Unhealthy, read.Error ?? "the ticket database didn't answer"),
-                { } ms => HealthResult.Graded(HealthCheck.LinkLatencyMs, Thresholds, ms, readAt, TicketDbLink, read.Error) with { ComponentType = "datastore" },
-            });
+                var read = await readDb(ct).ConfigureAwait(false);
+                var readAt = Clock();
+                results.Add(read.Ms switch
+                {
+                    null => new HealthResult(LatencyCheck, TicketDbLink, "datastore", null, "ms", HealthGrade.Unhealthy, readAt,
+                        Thresholds.LinkLatencyMs.Degraded, Thresholds.LinkLatencyMs.Unhealthy, read.Error ?? "the ticket database didn't answer"),
+                    { } ms => HealthResult.Graded(HealthCheck.LinkLatencyMs, Thresholds, ms, readAt, TicketDbLink, read.Error) with { ComponentType = "datastore" },
+                });
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException and not OperationCanceledException)
+            {
+                results.Add(new HealthResult(LatencyCheck, TicketDbLink, "datastore", null, "ms", HealthGrade.Degraded, Clock(),
+                    Thresholds.LinkLatencyMs.Degraded, Thresholds.LinkLatencyMs.Unhealthy, "no reading: " + ex.Message));
+            }
         }
 
         if (Tick is { } tick) results.Add(TickResult(tick));
