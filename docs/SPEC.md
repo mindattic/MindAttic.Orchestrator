@@ -26,7 +26,7 @@ limits.
 - Logins, people and organizations: per-CLI logins, orgs, members, move, rebalance, lock.
 - Ticket allocation: `/allocate`, the workspace queue, dispatch rules, suites on main, repo windows and guards.
 - Hosted terminals (TermHost), the team gateway and team wall, the remote host VM, the phone layout.
-- The dashboard: per-login views, agent board, inbox, plans, reminders, roadmap page, settings in Vault.
+- The dashboard: per-login views, agent board, inbox, plans, reminders, a Roadmap entry that opens Tickets Desktop's roadmap, settings in Vault.
 - Watching and machine safety: stuck/stale detection, resource ownership, RAM and disk floors, health probes.
 - Install, setup, redeploy, data and backups, drift and duplication audit.
 - Roles and named agents with mail; milestones with evidence checks.
@@ -212,7 +212,9 @@ Approved leaf tasks are worked around the clock by subagents in each repo's own 
 ### E8-E12. Other built epics
 - **E8 Roles and named agents, agent mail** (roadmap phase 1) — M.ORCH-T1740 — built
 - **E9 Goals and milestones** (roadmap phase 9: checks, forecast, steward, inbox) — M.ORCH-T1682 — built
-- **E10 Roadmap page and assigned branches** — M.ORCH-T2380 — built
+- **E10 Roadmap page and assigned branches** — M.ORCH-T2380 — built; the page moved to Tickets Desktop (M.ORCH-T2525,
+  M.TIX-T540..T542): the sidebar's Roadmap row and the Dashboard menu's item run `MindAttic.Tickets.Desktop.exe --roadmap`.
+  Assigned-branch dispatch (M.ORCH-T2397) stays here.
 - **E11 Top menu and Launcher functions in the dashboard** — M.ORCH-T1972 — built
 - **E12 Sidebar panels** — M.ORCH-T2170 — built
 
@@ -363,3 +365,4 @@ Open tickets filed after the last spec pass, listed under their parent until the
 | 2026-11-30 | MAT-T462 single-source pass: 4 renamed; bucket E16 "Loose ends" (M.ORCH-T2353) dissolved into E14 and E15; 2 requires added (MS-109 waits on week-run evidence T2359, MS-110 on polish 2.0 T2501); 0 platform re-points | MAT-T464 |
 | 2026-11-30 | MAT-T477 owner story for Relay adoption | MAT-T477 |
 | 2026-11-30 | MAT-T478 spec drift repaired: 12 open tickets filed after the spec listed in section 4 | MAT-T478 |
+| 2026-11-30 | The Roadmap belongs to Tickets (the plan's owner): RoadmapPage, RoadmapViewModel, RoadmapTree, RoadmapSource and the six Roadmap settings removed; the Roadmap entry opens Tickets Desktop's roadmap | M.ORCH-T2525 |

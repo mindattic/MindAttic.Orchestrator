@@ -137,6 +137,10 @@ Limits:
   taken. Main lines are fetched first.
 - `check` runs only build and exists checks. Other kinds (sign-off) are recorded only by `accept`.
 - The daemon also runs the checks and forecasts on its own tick; the inbox shows additions and growth waiting on you.
+- The Roadmap (every repo's active milestone, epics, features and stories with progress) lives in Tickets Desktop, which
+  owns the plan (M.ORCH-T2525). The dashboard's sidebar Roadmap row and the Dashboard menu's Roadmap item start
+  `MindAttic.Tickets.Desktop.exe --root <workspace> --roadmap`, which opens it where it was left (or hands that to the
+  Tickets Desktop already open); `TicketsDesktop.OpenRoadmap(target, options)` opens it at a repo or ticket.
 
 ## Branches
 

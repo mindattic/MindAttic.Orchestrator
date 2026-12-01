@@ -98,11 +98,8 @@ public partial class MainWindow : Window
         // Its drive and RAM bars, the sidebar's This PC panel since M.ORCH-T2177, likewise: this machine's, not the shown login's.
         HostStatsBars.DataContext = model;
         PhoneStatus.DataContext = model;
-        // The Roadmap (M.ORCH-T2384): its sidebar row and its page are the global login's tab's, which reads every repo.
+        // The Roadmap's sidebar row opens it in Tickets Desktop (M.ORCH-T2525).
         RoadmapPanel.DataContext = model;
-        RoadmapHost.DataContext = model;
-        RoadmapHost.Children.Add(new Views.RoadmapPage());
-        Loaded += (_, _) => model.Roadmap.Load();
         // The sidebar's panel order and collapsed panels, as last left (M.ORCH-T2179).
         AttachSidebarPanels();
         Root.SizeChanged += (_, _) => SizeTerminalRow();
@@ -559,13 +556,12 @@ public partial class MainWindow : Window
     /// instead of waiting for the next timed read. A burst (a sync, an import) is read once, after it, at background priority;
     /// the open tickets' own move (claimed, closed) follows with the snapshot the daemon builds for it within seconds. The changed
     /// tickets alone are re-read into the process's <see cref="MindAttic.Tickets.Data.TicketCache"/> first, off the UI thread
-    /// (M.ORCH-T2400), and only then do the Roadmap and the Queue rebuild, from its snapshot rather than reading every ticket
-    /// again (M.ORCH-T2401); a changed link also has the Roadmap read the links once.
+    /// (M.ORCH-T2400), and only then does the Queue rebuild, from its snapshot rather than reading every ticket again
+    /// (M.ORCH-T2401).
     /// </summary>
     private void OnTicketChange(Status.TicketBusEvent change)
     {
         if (!string.IsNullOrWhiteSpace(change.Id)) changedTickets.Add(change.Id);
-        if (change.Event == Status.TicketEvents.Linked) model.Roadmap.LinksChanged();
         if (queueReloadQueued) return;
         queueReloadQueued = true;
         Dispatcher.InvokeAsync(() =>
@@ -581,8 +577,6 @@ public partial class MainWindow : Window
                 catch (Exception ex) when (ex is not OutOfMemoryException) { OrchestratorLog.For("TicketBus").Error(ex, "Re-reading {Count} pushed tickets failed", ids.Length); }
             }).ContinueWith(_ =>
             {
-                // The Roadmap reads again once the burst is over (M.ORCH-T2388), its own debounce from the Vault.
-                model.Roadmap.ScheduleLoad();
                 try { model.ReloadTicketQueues(); }
                 catch (Exception ex) when (ex is not OutOfMemoryException) { OrchestratorLog.For("TicketBus").Error(ex, "Reloading the Queue for {Ticket:l} failed", change.Id); }
             }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.FromCurrentSynchronizationContext());
@@ -613,7 +607,7 @@ public partial class MainWindow : Window
     private void UpdateTerminalsCover()
     {
         var shown = Shown;
-        var covered = shown.IsLoginsOpen || shown.IsUserSettingsOpen || shown.IsInboxOpen || shown.IsPlansOpen || model.IsRoadmapShown || RenameTabModal.IsOpen || CloseCliModal.IsOpen || model.IsLoading || model.IsOrgEmpty;
+        var covered = shown.IsLoginsOpen || shown.IsUserSettingsOpen || shown.IsInboxOpen || shown.IsPlansOpen || RenameTabModal.IsOpen || CloseCliModal.IsOpen || model.IsLoading || model.IsOrgEmpty;
         TerminalPanesHost.Visibility = covered ? Visibility.Hidden : Visibility.Visible;
     }
 
@@ -628,7 +622,7 @@ public partial class MainWindow : Window
         Dispatcher.InvokeAsync(() =>
         {
             var shown = Shown;
-            if (!IsActive || shown.IsLoginsOpen || shown.IsUserSettingsOpen || shown.IsInboxOpen || shown.IsPlansOpen || model.IsRoadmapShown || RenameTabModal.IsOpen || CloseCliModal.IsOpen
+            if (!IsActive || shown.IsLoginsOpen || shown.IsUserSettingsOpen || shown.IsInboxOpen || shown.IsPlansOpen || RenameTabModal.IsOpen || CloseCliModal.IsOpen
                 || TerminalPanesHost.Visibility != Visibility.Visible) return;
             if (model.AllTerminals.SelectedPane?.Control is not { IsVisible: true } terminal) return;
             var focused = Keyboard.FocusedElement as DependencyObject;
@@ -657,8 +651,7 @@ public partial class MainWindow : Window
     private void OnShownChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (sender != Shown) return;
-        if (e.PropertyName is nameof(MainViewModel.IsLoginsOpen) or nameof(MainViewModel.IsUserSettingsOpen) or nameof(MainViewModel.IsInboxOpen) or nameof(MainViewModel.IsPlansOpen)
-            or nameof(MainViewModel.IsRoadmapShown))
+        if (e.PropertyName is nameof(MainViewModel.IsLoginsOpen) or nameof(MainViewModel.IsUserSettingsOpen) or nameof(MainViewModel.IsInboxOpen) or nameof(MainViewModel.IsPlansOpen))
         {
             UpdateTerminalsCover();
             SizeTerminalRow();
@@ -683,8 +676,6 @@ public partial class MainWindow : Window
     {
         try
         {
-            // The Roadmap covers the body (M.ORCH-T2384): the terminal keeps its size under it, sized again when it closes.
-            if (model.IsRoadmapShown) return;
             var shows = TerminalFrame.IsVisible;
             AgentsBody.VerticalScrollBarVisibility = shows ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
             if (!shows) return;

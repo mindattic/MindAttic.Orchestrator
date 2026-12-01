@@ -944,11 +944,6 @@ public sealed class OrchestratorVaultSettings
     [SettingIgnore]
     public List<string> SidebarCollapsedPanels { get; set; } = [];
 
-    /// <summary>Where the Roadmap page was left: the selected repo, then each level's selected ticket. UI state the dashboard
-    /// saves as blocks are picked, so it's kept out of the manifest.</summary>
-    [SettingIgnore]
-    public List<string> RoadmapSelection { get; set; } = [];
-
     /// <summary>The gap below each login's whole tree node in the sidebar, so one person's section visibly ends before the
     /// next one's colour stripe begins.</summary>
     [Setting("Login tree section gutter (px)", Group = "Dashboard", Order = 30,
@@ -956,37 +951,6 @@ public sealed class OrchestratorVaultSettings
             "tree sidebar, so one person's section visibly ends before the next one's colour stripe begins.")]
     [SettingRange(0, 40)]
     public double LoginTreeGutterPx { get; set; } = OrchestratorSettings.DefaultLoginTreeGutterPx;
-
-    /// <summary>The width of one Roadmap column.</summary>
-    [Setting("Roadmap column width (px)", Group = "Roadmap", Order = 1,
-        Help = "The width of one of the Roadmap page's drill-down columns: the repo list, and each list of epics, features, " +
-            "stories and tasks opened from it.")]
-    [SettingRange(200, 1200)]
-    public double RoadmapColumnWidthPx { get; set; } = OrchestratorSettings.DefaultRoadmapColumnWidthPx;
-
-    /// <summary>How many description lines a Roadmap row shows.</summary>
-    [Setting("Roadmap description lines", Group = "Roadmap", Order = 2,
-        Help = "How many lines of a ticket's description each Roadmap row shows before the rest is trimmed.")]
-    [SettingRange(0, 40)]
-    public int RoadmapDescriptionLines { get; set; } = OrchestratorSettings.DefaultRoadmapDescriptionLines;
-
-    /// <summary>How many days a closed epic stays on the Roadmap.</summary>
-    [Setting("Roadmap closed epics kept (days)", Group = "Roadmap", Order = 3,
-        Help = "How many days a closed epic stays on the Roadmap after it closed, so finished work stays visible for a while.")]
-    [SettingRange(0, 365)]
-    public int RoadmapClosedEpicDays { get; set; } = OrchestratorSettings.DefaultRoadmapClosedEpicDays;
-
-    /// <summary>How long the Roadmap waits after a ticket change before reading the tickets again.</summary>
-    [Setting("Roadmap refresh delay (ms)", Group = "Roadmap", Order = 4,
-        Help = "How long the Roadmap waits after a ticket change before it reads the tickets again, so a burst of changes reads once.")]
-    [SettingRange(0, 60000)]
-    public int RoadmapRefreshDebounceMs { get; set; } = OrchestratorSettings.DefaultRoadmapRefreshDebounceMs;
-
-    /// <summary>What a task being worked on counts toward its parents' percent.</summary>
-    [Setting("Roadmap credit for a task being worked on", Group = "Roadmap", Order = 5,
-        Help = "What an open task someone is working on counts toward its parents' percent on the Roadmap; a closed task counts 1 and an untouched one 0.")]
-    [SettingRange(0, 1)]
-    public double RoadmapWorkingCredit { get; set; } = OrchestratorSettings.DefaultRoadmapWorkingCredit;
 
     /// <summary>How often the daemon asks the ticket database whether anything changed.</summary>
     [Setting("Ticket change check every (s)", Group = "Scheduler", Order = 116,
@@ -1514,7 +1478,6 @@ public sealed class OrchestratorVaultSettings
         TreeMenuLayout = s.TreeMenuLayout,
         SidebarPanelOrder = [.. s.SidebarPanelOrder ?? []],
         SidebarCollapsedPanels = [.. s.SidebarCollapsedPanels ?? []],
-        RoadmapSelection = [.. s.RoadmapSelection ?? []],
         TabBlinkTokens = s.TabBlinkTokens,
         UnitTokenBudget = s.UnitTokenBudget,
         FirstLoadWaitSeconds = s.FirstLoadWaitSeconds,
@@ -1533,11 +1496,6 @@ public sealed class OrchestratorVaultSettings
         AutoTabNameMaxChars = s.AutoTabNameMaxChars,
         CliTooltipDelayMs = s.CliTooltipDelayMs,
         LoginTreeGutterPx = s.LoginTreeGutterPx,
-        RoadmapColumnWidthPx = s.RoadmapColumnWidthPx,
-        RoadmapDescriptionLines = s.RoadmapDescriptionLines,
-        RoadmapClosedEpicDays = s.RoadmapClosedEpicDays,
-        RoadmapRefreshDebounceMs = s.RoadmapRefreshDebounceMs,
-        RoadmapWorkingCredit = s.RoadmapWorkingCredit,
         TicketFeedPollSeconds = s.TicketFeedPollSeconds,
         PlansFolder = s.PlansFolder,
         PlanSummaryMaxChars = s.PlanSummaryMaxChars,
@@ -1756,7 +1714,6 @@ public sealed class OrchestratorVaultSettings
         TreeMenuLayout = TreeMenuLayout,
         SidebarPanelOrder = [.. SidebarPanelOrder ?? []],
         SidebarCollapsedPanels = [.. SidebarCollapsedPanels ?? []],
-        RoadmapSelection = [.. RoadmapSelection ?? []],
         TabBlinkTokens = TabBlinkTokens,
         UnitTokenBudget = UnitTokenBudget,
         FirstLoadWaitSeconds = FirstLoadWaitSeconds,
@@ -1775,11 +1732,6 @@ public sealed class OrchestratorVaultSettings
         AutoTabNameMaxChars = AutoTabNameMaxChars,
         CliTooltipDelayMs = CliTooltipDelayMs,
         LoginTreeGutterPx = LoginTreeGutterPx,
-        RoadmapColumnWidthPx = RoadmapColumnWidthPx,
-        RoadmapDescriptionLines = RoadmapDescriptionLines,
-        RoadmapClosedEpicDays = RoadmapClosedEpicDays,
-        RoadmapRefreshDebounceMs = RoadmapRefreshDebounceMs,
-        RoadmapWorkingCredit = RoadmapWorkingCredit,
         TicketFeedPollSeconds = TicketFeedPollSeconds,
         PlansFolder = string.IsNullOrWhiteSpace(PlansFolder) ? s.PlansFolder : PlansFolder,
         PlanSummaryMaxChars = PlanSummaryMaxChars,

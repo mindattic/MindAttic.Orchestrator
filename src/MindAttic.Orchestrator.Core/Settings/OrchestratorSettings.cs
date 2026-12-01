@@ -388,10 +388,6 @@ public sealed record OrchestratorSettings
     /// ("tickets.pending"). Empty (the default) is every panel expanded. UI state the dashboard saves itself, not a tunable.</summary>
     public List<string> SidebarCollapsedPanels { get; init; } = [];
 
-    /// <summary>Where the Roadmap page was left (M.ORCH-T2388): the selected repo, then the selected ticket of each level under
-    /// it. Empty is nothing selected. UI state the dashboard saves itself, not a tunable.</summary>
-    public List<string> RoadmapSelection { get; init; } = [];
-
     /// <summary>The gap below each login's whole tree node (its header and, expanded, its open panes) in the sidebar
     /// (M.ORCH-T1824, the owner's mockup): enough that one person's section visibly ends before the next one's colour
     /// stripe begins, instead of the old 2px row gap every sibling row already had.</summary>
@@ -399,39 +395,6 @@ public sealed record OrchestratorSettings
 
     /// <summary>The default <see cref="LoginTreeGutterPx"/>.</summary>
     public const double DefaultLoginTreeGutterPx = 10;
-
-    /// <summary>The width of one of the Roadmap page's drill-down columns: the repo list, then one list per opened ticket
-    /// (M.ORCH-T2394).</summary>
-    public double RoadmapColumnWidthPx { get; init; } = DefaultRoadmapColumnWidthPx;
-
-    /// <summary>The default <see cref="RoadmapColumnWidthPx"/>.</summary>
-    public const double DefaultRoadmapColumnWidthPx = 420;
-
-    /// <summary>How many lines of a ticket's description a Roadmap row shows before it's trimmed (M.ORCH-T2394).</summary>
-    public int RoadmapDescriptionLines { get; init; } = DefaultRoadmapDescriptionLines;
-
-    /// <summary>The default <see cref="RoadmapDescriptionLines"/>.</summary>
-    public const int DefaultRoadmapDescriptionLines = 6;
-
-    /// <summary>How many days a closed epic stays on the Roadmap after it closed (M.ORCH-T2382).</summary>
-    public int RoadmapClosedEpicDays { get; init; } = DefaultRoadmapClosedEpicDays;
-
-    /// <summary>The default <see cref="RoadmapClosedEpicDays"/>.</summary>
-    public const int DefaultRoadmapClosedEpicDays = 14;
-
-    /// <summary>How long the Roadmap waits after a ticket change before it reads the tickets again, so a burst reads once
-    /// (M.ORCH-T2382).</summary>
-    public int RoadmapRefreshDebounceMs { get; init; } = DefaultRoadmapRefreshDebounceMs;
-
-    /// <summary>The default <see cref="RoadmapRefreshDebounceMs"/>.</summary>
-    public const int DefaultRoadmapRefreshDebounceMs = 2000;
-
-    /// <summary>What an open task someone is working on counts toward its parents' percent on the Roadmap, a closed one
-    /// counting 1 (M.ORCH-T2382).</summary>
-    public double RoadmapWorkingCredit { get; init; } = DefaultRoadmapWorkingCredit;
-
-    /// <summary>The default <see cref="RoadmapWorkingCredit"/>.</summary>
-    public const double DefaultRoadmapWorkingCredit = 0.5;
 
     /// <summary>How often the daemon reads the ticket database's change version, reading its change feed only when it moved
     /// (M.ORCH-T2401).</summary>

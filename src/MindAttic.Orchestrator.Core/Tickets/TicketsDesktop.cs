@@ -50,15 +50,29 @@ public static partial class TicketsDesktop
     internal static IReadOnlyList<string> Arguments(string ticketId, string workspaceRoot) =>
         ["--root", workspaceRoot, "--ticket", ticketId.ToUpperInvariant()];
 
+    /// <summary>What Tickets Desktop is started with to open its Roadmap (M.ORCH-T2525, M.TIX-T542) at a repo or ticket
+    /// <paramref name="target"/>, or where it was left when null.</summary>
+    internal static IReadOnlyList<string> RoadmapArguments(string? target, string workspaceRoot) =>
+        target is null ? ["--root", workspaceRoot, "--roadmap"] : ["--root", workspaceRoot, "--roadmap", target];
+
     /// <summary>Opens <paramref name="ticketId"/> in Tickets Desktop; returns why it couldn't, or null once it's started.</summary>
-    public static string? Open(string? ticketId, OrchestratorOptions options)
+    public static string? Open(string? ticketId, OrchestratorOptions options) =>
+        IsTicketId(ticketId) ? Start(Arguments(ticketId!, options.WorkspaceRoot), options) : $"Not a ticket id: {ticketId}";
+
+    /// <summary>Opens the Roadmap, which lives in Tickets Desktop, at the repo or ticket <paramref name="target"/> (null: where it
+    /// was left); returns why it couldn't, or null once it's started. A running Tickets Desktop is handed the target.</summary>
+    public static string? OpenRoadmap(string? target, OrchestratorOptions options) =>
+        target is not null && (target.Length > 64 || !target.All(c => char.IsLetterOrDigit(c) || c is '.' or '-' or '_'))
+            ? $"Not a repo or ticket id: {target}"
+            : Start(RoadmapArguments(target, options.WorkspaceRoot), options);
+
+    private static string? Start(IReadOnlyList<string> arguments, OrchestratorOptions options)
     {
-        if (!IsTicketId(ticketId)) return $"Not a ticket id: {ticketId}";
         if (!File.Exists(options.TicketsDesktopExe))
             return $"Tickets Desktop not found at {options.TicketsDesktopExe} (run MindAttic.Tickets/run.ps1).";
 
         var psi = new ProcessStartInfo(options.TicketsDesktopExe) { UseShellExecute = false };
-        foreach (var a in Arguments(ticketId!, options.WorkspaceRoot)) psi.ArgumentList.Add(a);
+        foreach (var a in arguments) psi.ArgumentList.Add(a);
         try
         {
             // Outside the caller's job (M.ORCH-T1691): a ticket opened by a command run in a hosted CLI stays open when that CLI ends.
