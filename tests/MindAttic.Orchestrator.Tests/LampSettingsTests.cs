@@ -85,6 +85,9 @@ public sealed class LampSettingsTests
         Case("maxAgentDelaySeconds", s => s with { MaxAgentDelaySeconds = 120 }, 120, v => v.MaxAgentDelaySeconds = 30, 30, s => s.MaxAgentDelaySeconds),
         Case("agentAbort", s => s with { AgentAbort = false }, false, v => v.AgentAbort = true, true, s => s.AgentAbort),
         Case("agentAbortAfterMinutes", s => s with { AgentAbortAfterMinutes = 7 }, 7, v => v.AgentAbortAfterMinutes = 12, 12, s => s.AgentAbortAfterMinutes),
+        Case("headroomPerSubagentPercent", s => s with { HeadroomPerSubagentPercent = 3 }, 3d, v => v.HeadroomPerSubagentPercent = 5, 5d, s => s.HeadroomPerSubagentPercent),
+        Case("burstMarginFromPercent", s => s with { BurstMarginFromPercent = 96 }, 96d, v => v.BurstMarginFromPercent = 90, 90d, s => s.BurstMarginFromPercent),
+        Case("stopBurstMarginPercent", s => s with { StopBurstMarginPercent = 2 }, 2d, v => v.StopBurstMarginPercent = 4, 4d, s => s.StopBurstMarginPercent),
         // Scheduler
         Case("allocate", s => s with { Allocate = false }, false, v => v.Allocate = true, true, s => s.Allocate),
         Case("maxConcurrentSessions", s => s with { MaxConcurrentSessions = 6 }, 6, v => v.MaxConcurrentSessions = 9, 9, s => s.MaxConcurrentSessions),
@@ -207,6 +210,13 @@ public sealed class LampSettingsTests
             s => s.UtilizationMinSpacingSeconds),
         Case("syncTimeoutSeconds", s => s with { SyncTimeoutSeconds = 120 }, 120d, v => v.SyncTimeoutSeconds = 300, 300d, s => s.SyncTimeoutSeconds),
         Case("refreshMinGapSeconds", s => s with { RefreshMinGapSeconds = 10 }, 10d, v => v.RefreshMinGapSeconds = 5, 5d, s => s.RefreshMinGapSeconds),
+        // Assigned branches' tasks and their feature test gate (M.ORCH-T2397/M.ORCH-T2398)
+        Case("assignedDispatchEnabled", s => s with { AssignedDispatchEnabled = false }, false, v => v.AssignedDispatchEnabled = true, true, s => s.AssignedDispatchEnabled),
+        Case("assignedDispatchMaxPerLogin", s => s with { AssignedDispatchMaxPerLogin = 10 }, 10d, v => v.AssignedDispatchMaxPerLogin = 4, 4d, s => s.AssignedDispatchMaxPerLogin),
+        Case("assignedDispatchCheckSeconds", s => s with { AssignedDispatchCheckSeconds = 60 }, 60d, v => v.AssignedDispatchCheckSeconds = 30, 30d, s => s.AssignedDispatchCheckSeconds),
+        Case("featureGateCheckSeconds", s => s with { FeatureGateCheckSeconds = 60 }, 60d, v => v.FeatureGateCheckSeconds = 30, 30d, s => s.FeatureGateCheckSeconds),
+        Case("featureGateTimeoutMinutes", s => s with { FeatureGateTimeoutMinutes = 90 }, 90d, v => v.FeatureGateTimeoutMinutes = 45, 45d, s => s.FeatureGateTimeoutMinutes),
+        Case("ticketFeedPollSeconds", s => s with { TicketFeedPollSeconds = 3 }, 3, v => v.TicketFeedPollSeconds = 10, 10, s => s.TicketFeedPollSeconds),
         // The remote host's work-branch builds (M.ORCH-T1501)
         Case("remoteBranchBuilds", s => s with { RemoteBranchBuilds = true }, true, v => v.RemoteBranchBuilds = false, false, s => s.RemoteBranchBuilds),
         Case("branchBuildsMaxRunning", s => s with { BranchBuildsMaxRunning = 2 }, 2d, v => v.BranchBuildsMaxRunning = 4, 4d, s => s.BranchBuildsMaxRunning),
