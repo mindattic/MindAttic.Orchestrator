@@ -1897,9 +1897,10 @@ INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALU
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'GridGame.Unity', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 9456194);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'Prose', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 15333346);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'SpaceGod.Unreal', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 1055690);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', '(workspace root)', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 60974738);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'Gadfly', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 996289);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', '(workspace root)', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 61053323);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'Gadfly', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 1113044);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'GridGame.Unity', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 190556);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'MindAttic.Orchestrator', 'Claude', '2544fa20-81fb-425b-9d08-f32c585a9205/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 73441);
 
 -- ticket_costs
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('00437c54-780b-4060-a0d9-d212cfac52c0', 'M.ORCH-T794', 'fix', 'MindAttic.Orchestrator', 5118, '2026-10-24T17:35:04.649Z', 1, 'opus');
@@ -7488,7 +7489,7 @@ INSERT INTO settings (name, value) VALUES ('RoadmapClosedEpicDays', '14');
 INSERT INTO settings (name, value) VALUES ('RoadmapColumnWidthPx', '420');
 INSERT INTO settings (name, value) VALUES ('RoadmapDescriptionLines', '6');
 INSERT INTO settings (name, value) VALUES ('RoadmapRefreshDebounceMs', '2000');
-INSERT INTO settings (name, value) VALUES ('RoadmapSelection', '["MindAttic.Orchestrator"]');
+INSERT INTO settings (name, value) VALUES ('RoadmapSelection', '["MindAttic.Webcam"]');
 INSERT INTO settings (name, value) VALUES ('RoadmapWorkingCredit', '0.5');
 INSERT INTO settings (name, value) VALUES ('ScratchLeaseHours', '48');
 INSERT INTO settings (name, value) VALUES ('SessionTempPruneMinutes', '10');
@@ -41532,7 +41533,9 @@ INSERT INTO state (name, value) VALUES ('owner-inbox-alerted', '{
     "milestone-addition|MS-166/DW-T17": "2026-11-30T19:32:07.7300981Z",
     "milestone-addition|MS-166/DW-T18": "2026-11-30T19:32:07.7300981Z",
     "milestone-growth|MS-26|\u002B25/1": "2026-11-30T20:14:57.8530081Z",
-    "approval|DNHA-T32": "2026-12-01T02:59:17.0787523Z"
+    "approval|DNHA-T32": "2026-12-01T02:59:17.0787523Z",
+    "approval|MAT-T483": "2026-12-01T03:02:58.131233Z",
+    "approval|MAT-T484": "2026-12-01T03:05:10.0843832Z"
   }
 }');
 INSERT INTO state (name, value) VALUES ('pace-alarm-walls', '[
@@ -42031,7 +42034,7 @@ INSERT INTO state (name, value) VALUES ('vault-settings', '{
   "sidebarPanelOrder": [],
   "sidebarCollapsedPanels": [],
   "roadmapSelection": [
-    "MindAttic.Orchestrator"
+    "MindAttic.Webcam"
   ],
   "loginTreeGutterPx": 10,
   "roadmapColumnWidthPx": 420,
