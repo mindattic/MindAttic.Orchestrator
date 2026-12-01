@@ -4685,7 +4685,8 @@ public static class AgentGate
     /// <summary>Adds <paramref name="hookEvent"/> to the JSON hook file at <paramref name="path"/> (created fresh if
     /// missing), reusing <see cref="AddHook"/>'s idempotent merge; null when already wired in or the file is
     /// someone else's unreadable JSON. A file with comments is edited in place so they survive, or, when that can't be
-    /// done reliably, left alone with a note saying how to add the hook by hand (M.ORCH-T442).</summary>
+    /// done reliably (including an odd "hooks" shape <see cref="AddHook"/> won't touch, M.ORCH-T2298), left alone
+    /// with a note saying how to add the hook by hand (M.ORCH-T442).</summary>
     private static string? MergeJsonHook(string path, string hookEvent, string scriptName, string command, int timeout)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -4695,7 +4696,12 @@ public static class AgentGate
         catch (JsonException) { return null; }
         if (root is null) return null;
         try { if (!AddHook(root, hookEvent, scriptName, command, timeout)) return null; }
-        catch (InvalidDataException e) { return $"{Path.GetFileName(path)}: {e.Message}"; }
+        catch (InvalidDataException e)
+        {
+            return text is not null && CommentedHookSplice.HasComments(text)
+                ? CommentedHookSplice.ByHand(Path.GetFileName(path), hookEvent, scriptName, command, timeout)
+                : $"{Path.GetFileName(path)}: {e.Message}";
+        }
         if (text is not null && CommentedHookSplice.HasComments(text))
         {
             if (CommentedHookSplice.Splice(text, root, hookEvent, scriptName, command, timeout) is not { } spliced)
