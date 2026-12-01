@@ -55,8 +55,8 @@ public sealed class BranchBuildsTests
         Tick(b, Now);
         Assert.That(built, Is.EquivalentTo(new[]
         {
-            Path.Combine(dir, "wt", "A", "branch-M.ORCH-T1", "A.slnx"),
-            Path.Combine(dir, "wt", "A", "branch-M.ORCH-T2", "A.slnx"),
+            Path.Combine(BranchBuilds.TreeOf(Path.Combine(dir, "wt"), "A", "work/M.ORCH-T1"), "A.slnx"),
+            Path.Combine(BranchBuilds.TreeOf(Path.Combine(dir, "wt"), "A", "work/M.ORCH-T2"), "A.slnx"),
         }));
         var lines = Tick(b, Now.AddSeconds(1)); // the finished builds are recorded
         Assert.That(lines.Where(l => l.Warn).Select(l => l.Text), Has.Some.Contain("fails to build"));
