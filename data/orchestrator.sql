@@ -1909,7 +1909,7 @@ INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALU
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'MindAttic.Telemetry', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 320283);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'MindAttic.Tickets', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 194771);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'Unstuck', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 165684);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', '(workspace root)', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 1724809);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', '(workspace root)', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 1750028);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'JellyFinPoster', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 698455);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'MindAttic.Browser', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 741003);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'MindAttic.Helpers', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 336476);
@@ -41911,7 +41911,9 @@ INSERT INTO state (name, value) VALUES ('owner-inbox-alerted', '{
     "approval|AMN2-T30": "2026-12-01T08:54:18.6759073Z",
     "approval|M.TIX-T637": "2026-12-01T09:17:40.037252Z",
     "approval|GAI-T74": "2026-12-01T09:32:26.2427393Z",
-    "approval|DW-T22": "2026-12-01T09:33:34.9702247Z"
+    "approval|DW-T22": "2026-12-01T09:33:34.9702247Z",
+    "approval|M.SCHD-T131": "2026-12-01T11:17:53.6541982Z",
+    "approval|M.SCHD-T132": "2026-12-01T11:17:53.6541982Z"
   }
 }');
 INSERT INTO state (name, value) VALUES ('pace-alarm-walls', '[
