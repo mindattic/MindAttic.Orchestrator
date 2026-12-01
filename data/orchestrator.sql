@@ -1911,8 +1911,8 @@ INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALU
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'MindAttic.Telemetry', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 320283);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'MindAttic.Tickets', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 194771);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'Unstuck', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 165684);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', '(workspace root)', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 5521343);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', '(workspace root)', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 14444085);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', '(workspace root)', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 6137227);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', '(workspace root)', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 14803455);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'JellyFinPoster', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 698455);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'MindAttic.Browser', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 741003);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'MindAttic.Helpers', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 336476);
@@ -2599,8 +2599,11 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a17e5a4377beea6e3', 'M.TIX-T569', 'fix', '(workspace root)', 42674, '2026-12-01T19:57:54.801Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a18f2a6a468a7e25f', 'M.TIX-T558', 'fix', '(workspace root)', 86283, '2026-12-01T19:40:40.927Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a19a4713131f61e2b', 'M.ORCH-T2368', 'fix', '(workspace root)', 79918, '2026-12-01T18:44:19.716Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a19b5546b9442075f', 'M.TIX-T574', 'fix', '(workspace root)', 61804, '2026-12-01T20:08:32.93Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a1ec52c3700c03c2e', 'M.ORCH-T2531', 'fix', '(workspace root)', 153311, '2026-12-01T19:02:40.41Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a244f31e8f9a76e36', 'GAD-T973', 'fix', '(workspace root)', 58560, '2026-12-01T19:07:07.593Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a25cd08ad23a5dca7', 'M.TIX-T696', 'fix', '(workspace root)', 98413, '2026-12-01T20:09:53.733Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a25e707bf2afa19c1', 'M.TIX-T694', 'fix', '(workspace root)', 88045, '2026-12-01T20:04:48.304Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a3199c4f0fd98d3d0', 'M.ORCH-T2372', 'fix', '(workspace root)', 70294, '2026-12-01T18:46:14.948Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a33f6da2790cec6c9', 'M.ORCH-T2389', 'fix', '(workspace root)', 63219, '2026-12-01T18:51:42.378Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a357ce35f291fc774', 'GAD-T1005', 'fix', '(workspace root)', 97256, '2026-12-01T19:35:29.863Z', 0, 'sonnet');
@@ -2612,11 +2615,12 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a4b81dfa2100e456e', 'GAD-T1002', 'fix', '(workspace root)', 88441, '2026-12-01T19:27:17.607Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a4e3f22d1fb4f89ce', 'GAD-T1008', 'fix', '(workspace root)', 99369, '2026-12-01T19:40:10.863Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a4ea34206d2eb5822', 'M.TIX-T562', 'fix', '(workspace root)', 62257, '2026-12-01T19:52:19.944Z', 0, 'sonnet');
-INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a533e0762f9abf043', 'M.TIX-T692', 'fix', '(workspace root)', 91853, '2026-12-01T19:59:16.635Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a533e0762f9abf043', 'M.TIX-T692', 'fix', '(workspace root)', 93675, '2026-12-01T19:59:29.718Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a5437cc4a30c46776', 'TUT-T302', 'fix', '(workspace root)', 164274, '2026-12-01T19:13:03.467Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a57c9117413f9f0b9', 'M.SCHD-T91', 'fix', '(workspace root)', 48885, '2026-12-01T18:56:30.232Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a5e9097cbf566615c', 'GAD-T996', 'fix', '(workspace root)', 81439, '2026-12-01T19:19:26.003Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a5f4d47f89d348888', 'GAD-T1003', 'fix', '(workspace root)', 63952, '2026-12-01T19:32:27.096Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a64b7cff8b6bada42', 'M.TIX-T572', 'fix', '(workspace root)', 44818, '2026-12-01T20:02:17.627Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a66996e81bf4c86f8', 'GAD-T970', 'fix', '(workspace root)', 68314, '2026-12-01T19:00:09.006Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a66cfa8217a329d14', 'M.ORCH-T2374', 'fix', '(workspace root)', 91163, '2026-12-01T18:53:53.636Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a68df401b4434c325', 'M.ORCH-T2530', 'fix', '(workspace root)', 88583, '2026-12-01T19:02:23.61Z', 0, 'sonnet');
@@ -2627,6 +2631,7 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a7c6ae4fd13d220ae', 'M.TIX-T559', 'fix', '(workspace root)', 97896, '2026-12-01T19:47:52.603Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a82d9e23cd12c1c7c', 'GAD-T1007', 'fix', '(workspace root)', 95694, '2026-12-01T19:42:10.788Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a875ad8d67e8530b7', 'M.ORCH-T2373', 'fix', '(workspace root)', 94266, '2026-12-01T18:51:52.652Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a892dbf1f7e25bc85', 'M.TIX-T571', 'fix', '(workspace root)', 55740, '2026-12-01T20:02:23.309Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a8ad3b8698842ea6b', 'M.CAPT-T244', 'fix', '(workspace root)', 85076, '2026-12-01T18:41:34.082Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a8b4521a72c551cb3', 'M.TIX-T567', 'fix', '(workspace root)', 47560, '2026-12-01T19:57:05.587Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a97eaccc50ef15ad7', 'M.TIX-T566', 'fix', '(workspace root)', 89404, '2026-12-01T19:53:54.146Z', 0, 'sonnet');
@@ -2638,15 +2643,18 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-ab78111aefd999d60', 'M.ORCH-T2391', 'fix', '(workspace root)', 40226, '2026-12-01T18:50:40.77Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-ab887c34cd697c6d3', 'GAD-T1013', 'fix', '(workspace root)', 88255, '2026-12-01T19:40:56.316Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-ac03a008635f51795', 'GAD-T974', 'fix', '(workspace root)', 92579, '2026-12-01T19:10:52.205Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-ac27ee4fc46158ecd', 'M.TIX-T575', 'fix', '(workspace root)', 84391, '2026-12-01T20:10:17.301Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-ac3876061fd1a5be7', 'GAD-T972', 'fix', '(workspace root)', 45371, '2026-12-01T19:06:43.746Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-acf580101dd50d19d', 'M.TIX-T573', 'fix', '(workspace root)', 45786, '2026-12-01T20:02:38.282Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-acfdcabc28c5cf46e', 'M.TIX-T560', 'fix', '(workspace root)', 97739, '2026-12-01T19:47:19.245Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-ad378993d82a2e738', 'M.ORCH-T2371', 'fix', '(workspace root)', 81688, '2026-12-01T18:45:54.834Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-adb483263bc57b8dd', 'M.TIX-T561', 'fix', '(workspace root)', 77754, '2026-12-01T19:48:08.897Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-addcbeb5ab3ae61e8', 'GAD-T999', 'fix', '(workspace root)', 90955, '2026-12-01T19:25:09.543Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-adfdc3820070269d0', 'GAD-T1000', 'fix', '(workspace root)', 92853, '2026-12-01T19:26:51.351Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-ae2da6311320c95e6', 'GAD-T1004', 'fix', '(workspace root)', 52140, '2026-12-01T19:32:23.028Z', 0, 'sonnet');
-INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-ae60eaa0907a80be6', 'M.TIX-T570', 'fix', '(workspace root)', 88361, '2026-12-01T19:59:13.52Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-ae60eaa0907a80be6', 'M.TIX-T570', 'fix', '(workspace root)', 91191, '2026-12-01T19:59:35.599Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-ae735ac1b7e4990c2', 'GAD-T998', 'fix', '(workspace root)', 92547, '2026-12-01T19:20:19.983Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-aec933ddf92b17f60', 'M.TIX-T576', 'fix', '(workspace root)', 68777, '2026-12-01T20:09:10.359Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-aef06022f529afefe', 'GAD-T994', 'fix', '(workspace root)', 60577, '2026-12-01T19:17:21.35Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-af18f9503afc35b18', 'GAD-T1006', 'fix', '(workspace root)', 67632, '2026-12-01T19:33:52.58Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-afbbf80ece696ba01', 'GAD-T1012', 'fix', '(workspace root)', 90103, '2026-12-01T19:33:18.935Z', 0, 'sonnet');
@@ -7029,7 +7037,7 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('ed92e10c-6499-4acb-8226-42ef4abdeb1b/agent-ac0ae4cccf189e8bf', 'M.COMP-T117', 'fix', 'MindAttic.Orchestrator', 86674, '2026-11-02T14:30:01.154Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('eda188a9-e423-4922-adff-557d7f2948c8/agent-a3f92fc8cbe59358e', 'GAM-T102', '', '(workspace root)', 126298, '2026-12-01T18:55:36.24Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('eda188a9-e423-4922-adff-557d7f2948c8/agent-a7d0196e89699970c', 'DNHA-T40', '', '(workspace root)', 661153, '2026-12-01T19:58:00.638Z', 0, 'sonnet');
-INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('eda188a9-e423-4922-adff-557d7f2948c8/agent-ad91847ec6a29fc39', 'DNHA-T46', 'read', '(workspace root)', 227109, '2026-12-01T19:59:12.729Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('eda188a9-e423-4922-adff-557d7f2948c8/agent-ad91847ec6a29fc39', 'DNHA-T46', 'read', '(workspace root)', 374039, '2026-12-01T20:10:13.541Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('eda91022-6573-4df8-8cb6-c35cc3d59e66', 'RB-T206', 'chore', 'REA.Bloodlines', 34207, '2026-10-26T07:43:09.414Z', 1, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('ee923b3d-97ef-4a2e-a598-a6fa4d2d9e47', 'M.ORCH-T591', 'fix', 'MindAttic.Orchestrator', 9257, '2026-10-21T19:29:09.662Z', 1, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('eeb80046-ce99-4c34-8103-56be4fd27ead', 'M.TIX-T176', 'feature', 'MindAttic.Tickets', 119907, '2026-11-27T23:16:50.995Z', 1, 'sonnet');
@@ -7674,11 +7682,10 @@ INSERT INTO assignments (position, ticket_id, repo, directory, provider, started
 INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (44, 'GAD-T1014', 'Gadfly', 'D:\Projects\MindAttic\Gadfly', 'Claude', '2026-12-01T19:42:33.3748283Z', 1, NULL, NULL, NULL, 57864, '26dc11ae-1b27-44ec-9cbd-a4d788ac8040', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
 INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (45, 'M.TIX-T563', 'MindAttic.Tickets', 'D:\Projects\MindAttic\MindAttic.Tickets', 'Claude', '2026-12-01T19:48:49.8397489Z', 1, NULL, NULL, NULL, 57864, '26dc11ae-1b27-44ec-9cbd-a4d788ac8040', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
 INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (46, 'M.PSST-T84', 'MindAttic.Psst', 'D:\Projects\MindAttic\MindAttic.Psst', 'Claude', '2026-12-01T19:49:15.6009577Z', 1, NULL, NULL, NULL, 32436, 'eda188a9-e423-4922-adff-557d7f2948c8', NULL, NULL, 'pdftransferjr@mindattic.com', NULL, NULL);
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (47, 'M.LOGS-T69', 'MindAttic.Log', 'D:\Projects\MindAttic\MindAttic.Log', 'Claude', '2026-12-01T19:51:32.2057699Z', 1, NULL, NULL, NULL, 32436, 'eda188a9-e423-4922-adff-557d7f2948c8', NULL, NULL, 'pdftransferjr@mindattic.com', NULL, NULL);
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (48, 'M.PSST-T87', 'MindAttic.Psst', 'D:\Projects\MindAttic\MindAttic.Psst', 'Claude', '2026-12-01T19:53:55.5968859Z', 1, NULL, NULL, NULL, 32436, 'eda188a9-e423-4922-adff-557d7f2948c8', NULL, NULL, 'pdftransferjr@mindattic.com', NULL, NULL);
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (49, 'M.TIX-T692', 'MindAttic.Tickets', 'D:\Projects\MindAttic\MindAttic.Tickets', 'Claude', '2026-12-01T19:54:53.9962781Z', 1, NULL, NULL, NULL, 57864, '26dc11ae-1b27-44ec-9cbd-a4d788ac8040', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (50, 'M.TIX-T570', 'MindAttic.Tickets', 'D:\Projects\MindAttic\MindAttic.Tickets', 'Claude', '2026-12-01T19:54:53.9962781Z', 1, NULL, NULL, NULL, 57864, '26dc11ae-1b27-44ec-9cbd-a4d788ac8040', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (51, 'DNHA-T46', 'Dissertation.NestedHierarchyAbstraction', 'D:\Projects\MindAttic\Dissertation.NestedHierarchyAbstraction', 'Claude', '2026-12-01T19:55:42.9151995Z', 1, NULL, NULL, NULL, 32436, 'eda188a9-e423-4922-adff-557d7f2948c8', NULL, NULL, 'pdftransferjr@mindattic.com', NULL, NULL);
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (47, 'M.TIX-T692', 'MindAttic.Tickets', 'D:\Projects\MindAttic\MindAttic.Tickets', 'Claude', '2026-12-01T19:54:53.9962781Z', 1, NULL, NULL, NULL, 57864, '26dc11ae-1b27-44ec-9cbd-a4d788ac8040', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (48, 'DNHA-T46', 'Dissertation.NestedHierarchyAbstraction', 'D:\Projects\MindAttic\Dissertation.NestedHierarchyAbstraction', 'Claude', '2026-12-01T19:55:42.9151995Z', 1, NULL, NULL, NULL, 32436, 'eda188a9-e423-4922-adff-557d7f2948c8', NULL, NULL, 'pdftransferjr@mindattic.com', NULL, NULL);
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (49, 'M.TIX-T694', 'MindAttic.Tickets', 'D:\Projects\MindAttic\MindAttic.Tickets', 'Claude', '2026-12-01T19:59:53.9556015Z', 1, NULL, NULL, NULL, 57864, '26dc11ae-1b27-44ec-9cbd-a4d788ac8040', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (50, 'M.TIX-T696', 'MindAttic.Tickets', 'D:\Projects\MindAttic\MindAttic.Tickets', 'Claude', '2026-12-01T20:05:04.2956909Z', 1, NULL, NULL, NULL, 57864, '26dc11ae-1b27-44ec-9cbd-a4d788ac8040', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
 
 -- organizations
 
@@ -36197,7 +36204,15 @@ INSERT INTO state (name, value) VALUES ('limits', '[
   }
 ]');
 INSERT INTO state (name, value) VALUES ('login-locks', '{
-  "Locks": [],
+  "Locks": [
+    {
+      "Email": "ohleo199@mindattic.com",
+      "Name": "Erin",
+      "Reason": "manual",
+      "SinceUtc": "2026-12-01T20:07:39.7315277Z",
+      "By": "you"
+    }
+  ],
   "Log": [
     {
       "AtUtc": "2026-11-24T19:14:03.9875569Z",
@@ -36238,6 +36253,10 @@ INSERT INTO state (name, value) VALUES ('login-locks', '{
     {
       "AtUtc": "2026-12-01T19:53:10.5550203Z",
       "Text": "Erin (ohleo199@mindattic.com) unlocked by you."
+    },
+    {
+      "AtUtc": "2026-12-01T20:07:39.7315277Z",
+      "Text": "Erin (ohleo199@mindattic.com) locked by you."
     }
   ],
   "UnlockedInWeek": [
@@ -42029,7 +42048,10 @@ INSERT INTO state (name, value) VALUES ('owner-inbox-alerted', '{
     "approval|M.LOGS-T76": "2026-12-01T17:50:45.9388297Z",
     "approval|M.VALT-T242": "2026-12-01T19:50:33.396994Z",
     "approval|M.VALT-T243": "2026-12-01T19:50:33.396994Z",
-    "approval|M.VALT-T244": "2026-12-01T19:50:33.396994Z"
+    "approval|M.VALT-T244": "2026-12-01T19:50:33.396994Z",
+    "approval|M.ORCH-T2532": "2026-12-01T20:09:56.7567723Z",
+    "approval|M.ORCH-T2533": "2026-12-01T20:09:56.7567723Z",
+    "approval|M.ORCH-T2534": "2026-12-01T20:09:56.7567723Z"
   }
 }');
 INSERT INTO state (name, value) VALUES ('pace-alarm-walls', '[
