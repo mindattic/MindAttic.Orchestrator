@@ -146,11 +146,16 @@ public sealed class TimelapseCapture : IDisposable
         var width = (int)Math.Ceiling(content.ActualWidth * dpi.DpiScaleX);
         var height = (int)Math.Ceiling(content.ActualHeight * dpi.DpiScaleY);
         var bitmap = new RenderTargetBitmap(width, height, dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
-        var background = new DrawingVisual();
-        using (var dc = background.RenderOpen())
-            dc.DrawRectangle(window.Background ?? Brushes.Black, null, new Rect(0, 0, content.ActualWidth, content.ActualHeight));
-        bitmap.Render(background);
-        bitmap.Render(content);
+        // A minimized (or otherwise not composited) window's content renders blank if bitmap.Render(content) draws it
+        // directly: a VisualBrush snapshot of it does not have that problem, so the content is drawn through one.
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            var bounds = new Rect(0, 0, content.ActualWidth, content.ActualHeight);
+            dc.DrawRectangle(window.Background ?? Brushes.Black, null, bounds);
+            dc.DrawRectangle(new VisualBrush(content), null, bounds);
+        }
+        bitmap.Render(visual);
         bitmap.Freeze();
         return bitmap;
     }
