@@ -77,10 +77,17 @@ public sealed class StatusAggregatorTests
     private void TurnsAreToday() =>
         now = DateTime.Today.AddDays(-1).AddHours(12).ToUniversalTime();
 
+    /// <summary>No real git/GitHub calls against the fake repo folders under <see cref="ws"/>: those run on the thread
+    /// pool and were still holding "ws\A" open when TearDown tried to delete it (M.ORCH-T2528).</summary>
+    private static RepoLocalWorkReader NoLocalWork() => new() { ReadRepo = (_, _) => new RepoLocalWork(0, 0, 0, 0, DateTime.UtcNow) };
+    private static RepoGitHubReader NoGitHubStanding() => new() { ReadSlug = _ => null, Token = () => null };
+
     private StatusAggregator Aggregator() => new(new OrchestratorOptions { WorkspaceRoot = ws, ClaudeProjectsDir = projects, TranscriptCache = null }, store)
     {
         ScanHosts = () => hosts,
         OtherProviders = new ProviderLogReader(Path.Combine(dir, "codex"), Path.Combine(dir, "gemini")),
+        LocalWork = NoLocalWork(),
+        GitHubStanding = NoGitHubStanding(),
     };
 
     [Test]
