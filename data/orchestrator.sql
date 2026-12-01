@@ -1908,10 +1908,10 @@ INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALU
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'Unstuck', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 165684);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', '(workspace root)', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 68431);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'JellyFinPoster', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 698455);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'MindAttic.Browser', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 605696);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'MindAttic.Browser', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 631548);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'MindAttic.Helpers', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 336476);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'MindAttic.Telemetry', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 68643);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'MindAttic.Tickets', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 412298);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'MindAttic.Tickets', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 496618);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'Unstuck', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 5901);
 
 -- ticket_costs
@@ -7279,7 +7279,7 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('faac573f-9871-499e-b921-54256635418f', 'M.ORCH-T2336', 'fix', 'MindAttic.Orchestrator', 14317, '2026-11-27T09:03:07.708Z', 1, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('facfb962-efa9-445d-aff7-67252a0f51fe', 'GE-T10', 'feature', 'GTFO.EZ', 133135, '2026-10-15T09:00:29.513Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('fb211e55-c707-49fa-a260-2991aafc573e/agent-a2cd3b6de11d20ed8', 'M.BRWS-T10', '', 'MindAttic.Browser', 410364, '2026-12-01T06:49:23.961Z', 0, 'sonnet');
-INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('fb211e55-c707-49fa-a260-2991aafc573e/agent-a38fef863aa84c7cd', 'M.BRWS-T9', '', 'MindAttic.Browser', 57824, '2026-12-01T06:55:20.09Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('fb211e55-c707-49fa-a260-2991aafc573e/agent-a38fef863aa84c7cd', 'M.BRWS-T9', '', 'MindAttic.Browser', 76979, '2026-12-01T07:05:55.812Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('fb466df6-31eb-4144-82ad-139946bcbadd/agent-ab4369e84215cde6f', 'M.SCHD-T42', '', 'MindAttic.Scheduler', 202535, '2026-11-19T22:42:10.359Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('fb466df6-31eb-4144-82ad-139946bcbadd/agent-acaf52fa9085a5214', 'M.SCHD-T42', '', 'MindAttic.Scheduler', 154774, '2026-11-19T22:42:39.266Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('fb98ff00-8878-4a14-b8d8-56b5088f0d17', 'M.ORCH-T731', 'fix', 'MindAttic.Orchestrator', 26227, '2026-10-23T20:21:38.697Z', 1, 'opus');
@@ -7620,19 +7620,19 @@ INSERT INTO roles (name, brief, model, effort, tools, takes, source, updated_utc
 -- state
 INSERT INTO state (name, value) VALUES ('api-failovers', '[]');
 INSERT INTO state (name, value) VALUES ('audit', '{
-  "RanUtc": "2026-11-30T06:58:09.1024859Z",
-  "Took": "00:02:56.9650386",
-  "ReposScanned": 106,
-  "FilesScanned": 13477,
+  "RanUtc": "2026-12-01T07:01:22.7746237Z",
+  "Took": "00:03:02.9039351",
+  "ReposScanned": 108,
+  "FilesScanned": 13548,
   "Drift": [
     {
       "File": "AGENTS.md",
       "Repo": "MindAttic.Agency",
       "Path": "D:\\Projects\\MindAttic\\MindAttic.Agency\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.004048582995951417,
       "IsCustom": true
     },
@@ -7641,9 +7641,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Unity.Rea.Incognito",
       "Path": "D:\\Projects\\MindAttic\\Unity.Rea.Incognito\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.023255813953488372,
       "IsCustom": true
     },
@@ -7652,9 +7652,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Dissertation.SyntheticExchangeTheory",
       "Path": "D:\\Projects\\MindAttic\\Dissertation.SyntheticExchangeTheory\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.02564102564102564,
       "IsCustom": true
     },
@@ -7663,9 +7663,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "GridGame.Unity",
       "Path": "D:\\Projects\\MindAttic\\GridGame.Unity\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.02857142857142857,
       "IsCustom": true
     },
@@ -7674,9 +7674,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Mods.MechWarrior5.SaveEditor",
       "Path": "D:\\Projects\\MindAttic\\Mods.MechWarrior5.SaveEditor\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.029411764705882353,
       "IsCustom": true
     },
@@ -7685,9 +7685,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Unity.Rea.Overworld",
       "Path": "D:\\Projects\\MindAttic\\Unity.Rea.Overworld\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.04081632653061224,
       "IsCustom": true
     },
@@ -7696,9 +7696,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Unity.Rea.ProjectVania",
       "Path": "D:\\Projects\\MindAttic\\Unity.Rea.ProjectVania\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.04081632653061224,
       "IsCustom": true
     },
@@ -7707,9 +7707,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "TownWalker",
       "Path": "D:\\Projects\\MindAttic\\TownWalker\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.043478260869565216,
       "IsCustom": true
     },
@@ -7718,9 +7718,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Unity.Rea.Hare",
       "Path": "D:\\Projects\\MindAttic\\Unity.Rea.Hare\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.05128205128205128,
       "IsCustom": true
     },
@@ -7729,9 +7729,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Unity.Eve",
       "Path": "D:\\Projects\\MindAttic\\Unity.Eve\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.07272727272727272,
       "IsCustom": true
     },
@@ -7740,9 +7740,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "UnityRonin",
       "Path": "D:\\Projects\\MindAttic\\UnityRonin\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.07547169811320754,
       "IsCustom": true
     },
@@ -7751,9 +7751,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Unreal.Eve",
       "Path": "D:\\Projects\\MindAttic\\Unreal.Eve\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.0784313725490196,
       "IsCustom": true
     },
@@ -7762,9 +7762,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "AssetForge",
       "Path": "D:\\Projects\\MindAttic\\AssetForge\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.08,
       "IsCustom": true
     },
@@ -7773,9 +7773,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "MindAttic.Export",
       "Path": "D:\\Projects\\MindAttic\\MindAttic.Export\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.10526315789473684,
       "IsCustom": true
     },
@@ -7784,9 +7784,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Corobs",
       "Path": "D:\\Projects\\MindAttic\\Corobs\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.11764705882352941,
       "IsCustom": true
     },
@@ -7795,9 +7795,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Prose",
       "Path": "D:\\Projects\\MindAttic\\Prose\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.11764705882352941,
       "IsCustom": true
     },
@@ -7806,9 +7806,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "MindAttic.Media.Viewer",
       "Path": "D:\\Projects\\MindAttic\\MindAttic.Media.Viewer\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.125,
       "IsCustom": true
     },
@@ -7817,9 +7817,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "RusNet",
       "Path": "D:\\Projects\\MindAttic\\RusNet\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.14814814814814814,
       "IsCustom": true
     },
@@ -7828,9 +7828,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Auto.MidjourneyNav",
       "Path": "D:\\Projects\\MindAttic\\Auto.MidjourneyNav\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.15384615384615385,
       "IsCustom": true
     },
@@ -7839,9 +7839,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Auto.GamePlay",
       "Path": "D:\\Projects\\MindAttic\\Auto.GamePlay\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.17647058823529413,
       "IsCustom": true
     },
@@ -7850,9 +7850,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Auto.WebNav",
       "Path": "D:\\Projects\\MindAttic\\Auto.WebNav\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.18181818181818182,
       "IsCustom": true
     },
@@ -7861,9 +7861,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "KdpPublish",
       "Path": "D:\\Projects\\MindAttic\\KdpPublish\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.18181818181818182,
       "IsCustom": true
     },
@@ -7872,9 +7872,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Unity.Rea.Chain",
       "Path": "D:\\Projects\\MindAttic\\Unity.Rea.Chain\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.18181818181818182,
       "IsCustom": true
     },
@@ -7883,9 +7883,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Unity.Rea.QuickDuel",
       "Path": "D:\\Projects\\MindAttic\\Unity.Rea.QuickDuel\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.18867924528301888,
       "IsCustom": true
     },
@@ -7894,9 +7894,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Dissertation.Tools",
       "Path": "D:\\Projects\\MindAttic\\Dissertation.Tools\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.19047619047619047,
       "IsCustom": true
     },
@@ -7905,9 +7905,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "MindAttic.Web",
       "Path": "D:\\Projects\\MindAttic\\MindAttic.Web\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.21052631578947367,
       "IsCustom": true
     },
@@ -7916,9 +7916,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Unity.Rea.Ricochet",
       "Path": "D:\\Projects\\MindAttic\\Unity.Rea.Ricochet\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.2222222222222222,
       "IsCustom": true
     },
@@ -7927,9 +7927,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "GridGame.Studio",
       "Path": "D:\\Projects\\MindAttic\\GridGame.Studio\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.23529411764705882,
       "IsCustom": true
     },
@@ -7938,9 +7938,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "KnowYourMech",
       "Path": "D:\\Projects\\MindAttic\\KnowYourMech\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.25,
       "IsCustom": true
     },
@@ -7949,9 +7949,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "MindPuck.Unreal",
       "Path": "D:\\Projects\\MindAttic\\MindPuck.Unreal\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.2608695652173913,
       "IsCustom": true
     },
@@ -7960,9 +7960,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Unreal.Playground",
       "Path": "D:\\Projects\\MindAttic\\Unreal.Playground\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.2727272727272727,
       "IsCustom": true
     },
@@ -7971,9 +7971,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "JobHunt",
       "Path": "D:\\Projects\\MindAttic\\JobHunt\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.2857142857142857,
       "IsCustom": true
     },
@@ -7982,9 +7982,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Mods.RogueTrader.Overwatch",
       "Path": "D:\\Projects\\MindAttic\\Mods.RogueTrader.Overwatch\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.3333333333333333,
       "IsCustom": false
     },
@@ -7993,9 +7993,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "MindAttic.Docs.Wiki",
       "Path": "D:\\Projects\\MindAttic\\MindAttic.Docs.Wiki\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.36363636363636365,
       "IsCustom": false
     },
@@ -8015,9 +8015,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Android.Emulator.Suite",
       "Path": "D:\\Projects\\MindAttic\\Android.Emulator.Suite\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.4,
       "IsCustom": false
     },
@@ -8026,9 +8026,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "IdiotProof",
       "Path": "D:\\Projects\\MindAttic\\IdiotProof\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.4,
       "IsCustom": false
     },
@@ -8037,9 +8037,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Prose.Wiki.GLMZ",
       "Path": "D:\\Projects\\MindAttic\\Prose.Wiki.GLMZ\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.4,
       "IsCustom": false
     },
@@ -8048,9 +8048,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "REA.Bloodlines",
       "Path": "D:\\Projects\\MindAttic\\REA.Bloodlines\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.4,
       "IsCustom": false
     },
@@ -8059,8 +8059,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "RusNet",
       "Path": "D:\\Projects\\MindAttic\\RusNet\\CLAUDE.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md",
-      "CanonicalCount": 39,
-      "Total": 62,
+      "CanonicalCount": 40,
+      "Total": 63,
       "Variants": 8,
       "Similarity": 0.4,
       "IsCustom": false
@@ -8070,9 +8070,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Mods.GTFO.EZ",
       "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.43478260869565216,
       "IsCustom": false
     },
@@ -8081,9 +8081,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "SpaceGod.Unreal",
       "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unreal\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.43478260869565216,
       "IsCustom": false
     },
@@ -8092,9 +8092,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "SpaceGod.Studio",
       "Path": "D:\\Projects\\MindAttic\\SpaceGod.Studio\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.4444444444444444,
       "IsCustom": false
     },
@@ -8103,9 +8103,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Mods.RogueTrader.Shared",
       "Path": "D:\\Projects\\MindAttic\\Mods.RogueTrader.Shared\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.45454545454545453,
       "IsCustom": false
     },
@@ -8114,9 +8114,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "SpaceGod.Unity.CSharp",
       "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.45454545454545453,
       "IsCustom": false
     },
@@ -8147,9 +8147,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Mods.RogueTrader.Brevity",
       "Path": "D:\\Projects\\MindAttic\\Mods.RogueTrader.Brevity\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.5,
       "IsCustom": false
     },
@@ -8158,8 +8158,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "AssetForge",
       "Path": "D:\\Projects\\MindAttic\\AssetForge\\CLAUDE.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md",
-      "CanonicalCount": 39,
-      "Total": 62,
+      "CanonicalCount": 40,
+      "Total": 63,
       "Variants": 8,
       "Similarity": 0.5,
       "IsCustom": false
@@ -8169,8 +8169,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Corobs",
       "Path": "D:\\Projects\\MindAttic\\Corobs\\CLAUDE.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md",
-      "CanonicalCount": 39,
-      "Total": 62,
+      "CanonicalCount": 40,
+      "Total": 63,
       "Variants": 8,
       "Similarity": 0.5,
       "IsCustom": false
@@ -8180,8 +8180,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Dissertation.SyntheticExchangeTheory",
       "Path": "D:\\Projects\\MindAttic\\Dissertation.SyntheticExchangeTheory\\CLAUDE.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md",
-      "CanonicalCount": 39,
-      "Total": 62,
+      "CanonicalCount": 40,
+      "Total": 63,
       "Variants": 8,
       "Similarity": 0.5,
       "IsCustom": false
@@ -8191,8 +8191,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "MindAttic.Export",
       "Path": "D:\\Projects\\MindAttic\\MindAttic.Export\\CLAUDE.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md",
-      "CanonicalCount": 39,
-      "Total": 62,
+      "CanonicalCount": 40,
+      "Total": 63,
       "Variants": 8,
       "Similarity": 0.5,
       "IsCustom": false
@@ -8202,8 +8202,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Unity.Rea.QuickDuel",
       "Path": "D:\\Projects\\MindAttic\\Unity.Rea.QuickDuel\\CLAUDE.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md",
-      "CanonicalCount": 39,
-      "Total": 62,
+      "CanonicalCount": 40,
+      "Total": 63,
       "Variants": 8,
       "Similarity": 0.5,
       "IsCustom": false
@@ -8213,9 +8213,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "SpaceGod.Unreal.Cpp",
       "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unreal.Cpp\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.5263157894736842,
       "IsCustom": false
     },
@@ -8224,9 +8224,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "SpaceGod.Unreal.CSharp",
       "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unreal.CSharp\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.5263157894736842,
       "IsCustom": false
     },
@@ -8246,9 +8246,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Automata",
       "Path": "D:\\Projects\\MindAttic\\Automata\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.5555555555555556,
       "IsCustom": false
     },
@@ -8257,9 +8257,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Unity.Cursory",
       "Path": "D:\\Projects\\MindAttic\\Unity.Cursory\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.5555555555555556,
       "IsCustom": false
     },
@@ -8268,9 +8268,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Mods.GTFO.EZ.AbsurdItems",
       "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.AbsurdItems\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.5882352941176471,
       "IsCustom": false
     },
@@ -8279,9 +8279,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Mods.GTFO.EZ.AbsurdMoves",
       "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.AbsurdMoves\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.5882352941176471,
       "IsCustom": false
     },
@@ -8290,9 +8290,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Mods.GTFO.EZ.AbsurdWeapons",
       "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.AbsurdWeapons\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.5882352941176471,
       "IsCustom": false
     },
@@ -8301,9 +8301,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Unreal.SpaceGod",
       "Path": "D:\\Projects\\MindAttic\\Unreal.SpaceGod\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.5882352941176471,
       "IsCustom": false
     },
@@ -8312,8 +8312,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "SpaceGod.Unity.CSharp",
       "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\CLAUDE.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md",
-      "CanonicalCount": 39,
-      "Total": 62,
+      "CanonicalCount": 40,
+      "Total": 63,
       "Variants": 8,
       "Similarity": 0.6,
       "IsCustom": false
@@ -8323,8 +8323,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "SpaceGod.Unreal",
       "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unreal\\CLAUDE.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md",
-      "CanonicalCount": 39,
-      "Total": 62,
+      "CanonicalCount": 40,
+      "Total": 63,
       "Variants": 8,
       "Similarity": 0.6,
       "IsCustom": false
@@ -8334,8 +8334,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "SpaceGod.Unreal.Cpp",
       "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unreal.Cpp\\CLAUDE.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md",
-      "CanonicalCount": 39,
-      "Total": 62,
+      "CanonicalCount": 40,
+      "Total": 63,
       "Variants": 8,
       "Similarity": 0.6,
       "IsCustom": false
@@ -8345,8 +8345,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "SpaceGod.Unreal.CSharp",
       "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unreal.CSharp\\CLAUDE.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md",
-      "CanonicalCount": 39,
-      "Total": 62,
+      "CanonicalCount": 40,
+      "Total": 63,
       "Variants": 8,
       "Similarity": 0.6,
       "IsCustom": false
@@ -8356,8 +8356,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "TownWalker",
       "Path": "D:\\Projects\\MindAttic\\TownWalker\\CLAUDE.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md",
-      "CanonicalCount": 39,
-      "Total": 62,
+      "CanonicalCount": 40,
+      "Total": 63,
       "Variants": 8,
       "Similarity": 0.6,
       "IsCustom": false
@@ -8367,8 +8367,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Unity.Rea.Chain",
       "Path": "D:\\Projects\\MindAttic\\Unity.Rea.Chain\\CLAUDE.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md",
-      "CanonicalCount": 39,
-      "Total": 62,
+      "CanonicalCount": 40,
+      "Total": 63,
       "Variants": 8,
       "Similarity": 0.6,
       "IsCustom": false
@@ -8378,8 +8378,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Unity.SpaceGod",
       "Path": "D:\\Projects\\MindAttic\\Unity.SpaceGod\\CLAUDE.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md",
-      "CanonicalCount": 39,
-      "Total": 62,
+      "CanonicalCount": 40,
+      "Total": 63,
       "Variants": 8,
       "Similarity": 0.6,
       "IsCustom": false
@@ -8389,8 +8389,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Unreal.SpaceGod",
       "Path": "D:\\Projects\\MindAttic\\Unreal.SpaceGod\\CLAUDE.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md",
-      "CanonicalCount": 39,
-      "Total": 62,
+      "CanonicalCount": 40,
+      "Total": 63,
       "Variants": 8,
       "Similarity": 0.6,
       "IsCustom": false
@@ -8400,10 +8400,21 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "MindAttic.Web",
       "Path": "D:\\Projects\\MindAttic\\MindAttic.Web\\CLAUDE.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md",
-      "CanonicalCount": 39,
-      "Total": 62,
+      "CanonicalCount": 40,
+      "Total": 63,
       "Variants": 8,
       "Similarity": 0.6,
+      "IsCustom": false
+    },
+    {
+      "File": "AGENTS.md",
+      "Repo": "MindAttic.Docs",
+      "Path": "D:\\Projects\\MindAttic\\MindAttic.Docs\\AGENTS.md",
+      "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
+      "Similarity": 0.625,
       "IsCustom": false
     },
     {
@@ -8411,9 +8422,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "MindAttic.Orchestrator",
       "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.625,
       "IsCustom": false
     },
@@ -8422,9 +8433,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Mods.Cyberpunk2077.ShootDodge",
       "Path": "D:\\Projects\\MindAttic\\Mods.Cyberpunk2077.ShootDodge\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.625,
       "IsCustom": false
     },
@@ -8433,9 +8444,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Unity.SpaceGod",
       "Path": "D:\\Projects\\MindAttic\\Unity.SpaceGod\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.625,
       "IsCustom": false
     },
@@ -8444,9 +8455,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "MindAttic.Webcam",
       "Path": "D:\\Projects\\MindAttic\\MindAttic.Webcam\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.6666666666666666,
       "IsCustom": false
     },
@@ -8455,9 +8466,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "MindPuck.Web",
       "Path": "D:\\Projects\\MindAttic\\MindPuck.Web\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.7692307692307693,
       "IsCustom": false
     },
@@ -8466,9 +8477,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Mods.RogueTrader.TakeTurns",
       "Path": "D:\\Projects\\MindAttic\\Mods.RogueTrader.TakeTurns\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 45,
-      "Total": 103,
-      "Variants": 59,
+      "CanonicalCount": 46,
+      "Total": 105,
+      "Variants": 60,
       "Similarity": 0.8,
       "IsCustom": false
     },
@@ -8477,8 +8488,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "GridGame.Unity",
       "Path": "D:\\Projects\\MindAttic\\GridGame.Unity\\CLAUDE.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md",
-      "CanonicalCount": 39,
-      "Total": 62,
+      "CanonicalCount": 40,
+      "Total": 63,
       "Variants": 8,
       "Similarity": 0.8,
       "IsCustom": false
@@ -8488,8 +8499,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Unity.Eve",
       "Path": "D:\\Projects\\MindAttic\\Unity.Eve\\CLAUDE.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md",
-      "CanonicalCount": 39,
-      "Total": 62,
+      "CanonicalCount": 40,
+      "Total": 63,
       "Variants": 8,
       "Similarity": 0.8,
       "IsCustom": false
@@ -8499,8 +8510,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Unity.Rea.Incognito",
       "Path": "D:\\Projects\\MindAttic\\Unity.Rea.Incognito\\CLAUDE.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md",
-      "CanonicalCount": 39,
-      "Total": 62,
+      "CanonicalCount": 40,
+      "Total": 63,
       "Variants": 8,
       "Similarity": 0.8,
       "IsCustom": false
@@ -8510,8 +8521,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Unity.Rea.Overworld",
       "Path": "D:\\Projects\\MindAttic\\Unity.Rea.Overworld\\CLAUDE.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md",
-      "CanonicalCount": 39,
-      "Total": 62,
+      "CanonicalCount": 40,
+      "Total": 63,
       "Variants": 8,
       "Similarity": 0.8,
       "IsCustom": false
@@ -8521,8 +8532,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Unity.Rea.ProjectVania",
       "Path": "D:\\Projects\\MindAttic\\Unity.Rea.ProjectVania\\CLAUDE.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md",
-      "CanonicalCount": 39,
-      "Total": 62,
+      "CanonicalCount": 40,
+      "Total": 63,
       "Variants": 8,
       "Similarity": 0.8,
       "IsCustom": false
@@ -8532,8 +8543,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Unreal.Eve",
       "Path": "D:\\Projects\\MindAttic\\Unreal.Eve\\CLAUDE.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md",
-      "CanonicalCount": 39,
-      "Total": 62,
+      "CanonicalCount": 40,
+      "Total": 63,
       "Variants": 8,
       "Similarity": 0.8,
       "IsCustom": false
@@ -8543,8 +8554,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Android.Emulator.Suite",
       "Path": "D:\\Projects\\MindAttic\\Android.Emulator.Suite\\CLAUDE.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md",
-      "CanonicalCount": 39,
-      "Total": 62,
+      "CanonicalCount": 40,
+      "Total": 63,
       "Variants": 8,
       "Similarity": 0.8,
       "IsCustom": false
@@ -8554,8 +8565,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "GridGame.Studio",
       "Path": "D:\\Projects\\MindAttic\\GridGame.Studio\\CLAUDE.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md",
-      "CanonicalCount": 39,
-      "Total": 62,
+      "CanonicalCount": 40,
+      "Total": 63,
       "Variants": 8,
       "Similarity": 0.8,
       "IsCustom": false
@@ -8632,112 +8643,126 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "File": "CLAUDE.md",
       "Repo": "Auto.WebNav",
       "HaveIt": 36,
-      "Eligible": 52,
+      "Eligible": 54,
       "ExamplePath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md"
     },
     {
       "File": "CLAUDE.md",
       "Repo": "Automata",
       "HaveIt": 36,
-      "Eligible": 52,
+      "Eligible": 54,
       "ExamplePath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md"
     },
     {
       "File": "CLAUDE.md",
       "Repo": "Formicarium",
       "HaveIt": 36,
-      "Eligible": 52,
+      "Eligible": 54,
+      "ExamplePath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md"
+    },
+    {
+      "File": "CLAUDE.md",
+      "Repo": "JellyFinPoster",
+      "HaveIt": 36,
+      "Eligible": 54,
       "ExamplePath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md"
     },
     {
       "File": "CLAUDE.md",
       "Repo": "JobHunt",
       "HaveIt": 36,
-      "Eligible": 52,
+      "Eligible": 54,
       "ExamplePath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md"
     },
     {
       "File": "CLAUDE.md",
       "Repo": "JoyceFit",
       "HaveIt": 36,
-      "Eligible": 52,
+      "Eligible": 54,
       "ExamplePath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md"
     },
     {
       "File": "CLAUDE.md",
       "Repo": "KdpPublish",
       "HaveIt": 36,
-      "Eligible": 52,
+      "Eligible": 54,
       "ExamplePath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md"
     },
     {
       "File": "CLAUDE.md",
       "Repo": "KnowYourMech",
       "HaveIt": 36,
-      "Eligible": 52,
+      "Eligible": 54,
       "ExamplePath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md"
     },
     {
       "File": "CLAUDE.md",
       "Repo": "MindAttic.Cryptography",
       "HaveIt": 36,
-      "Eligible": 52,
+      "Eligible": 54,
       "ExamplePath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md"
     },
     {
       "File": "CLAUDE.md",
       "Repo": "MindAttic.Orchestrator",
       "HaveIt": 36,
-      "Eligible": 52,
+      "Eligible": 54,
+      "ExamplePath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md"
+    },
+    {
+      "File": "CLAUDE.md",
+      "Repo": "MindAttic.Telemetry",
+      "HaveIt": 36,
+      "Eligible": 54,
       "ExamplePath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md"
     },
     {
       "File": "CLAUDE.md",
       "Repo": "Mods.GTFO.EZ",
       "HaveIt": 36,
-      "Eligible": 52,
+      "Eligible": 54,
       "ExamplePath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md"
     },
     {
       "File": "CLAUDE.md",
       "Repo": "Mods.GTFO.EZ.AbsurdItems",
       "HaveIt": 36,
-      "Eligible": 52,
+      "Eligible": 54,
       "ExamplePath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md"
     },
     {
       "File": "CLAUDE.md",
       "Repo": "Mods.GTFO.EZ.AbsurdMoves",
       "HaveIt": 36,
-      "Eligible": 52,
+      "Eligible": 54,
       "ExamplePath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md"
     },
     {
       "File": "CLAUDE.md",
       "Repo": "Mods.GTFO.EZ.AbsurdWeapons",
       "HaveIt": 36,
-      "Eligible": 52,
+      "Eligible": 54,
       "ExamplePath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md"
     },
     {
       "File": "CLAUDE.md",
       "Repo": "Mods.RogueTrader.Brevity",
       "HaveIt": 36,
-      "Eligible": 52,
+      "Eligible": 54,
       "ExamplePath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md"
     },
     {
       "File": "CLAUDE.md",
       "Repo": "REA.Bloodlines",
       "HaveIt": 36,
-      "Eligible": 52,
+      "Eligible": 54,
       "ExamplePath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md"
     },
     {
       "File": "CLAUDE.md",
       "Repo": "Unreal.Playground",
       "HaveIt": 36,
-      "Eligible": 52,
+      "Eligible": 54,
       "ExamplePath": "D:\\Projects\\MindAttic\\Auto.GamePlay\\CLAUDE.md"
     }
   ],
@@ -9337,6 +9362,59 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
+          "Repo": "Mods.GTFO.EZ",
+          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ\\external\\GTFO.EZ.Shared\\InfiniteToggles.cs",
+          "Lines": 352
+        },
+        {
+          "Repo": "Mods.GTFO.EZ.AbsurdItems",
+          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.AbsurdItems\\external\\GTFO.EZ.Shared\\InfiniteToggles.cs",
+          "Lines": 352
+        },
+        {
+          "Repo": "Mods.GTFO.EZ.AbsurdMoves",
+          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.AbsurdMoves\\external\\GTFO.EZ.Shared\\InfiniteToggles.cs",
+          "Lines": 352
+        },
+        {
+          "Repo": "Mods.GTFO.EZ.AbsurdWeapons",
+          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.AbsurdWeapons\\external\\GTFO.EZ.Shared\\InfiniteToggles.cs",
+          "Lines": 352
+        },
+        {
+          "Repo": "Mods.GTFO.EZ.Shared",
+          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.Shared\\InfiniteToggles.cs",
+          "Lines": 352
+        }
+      ],
+      "Identical": true,
+      "Similarity": 1,
+      "SharedLines": 352,
+      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
+      "RepoCount": 5
+    },
+    {
+      "Files": [
+        {
+          "Repo": "Dissertation.SyntheticExchangeTheory",
+          "Path": "D:\\Projects\\MindAttic\\Dissertation.SyntheticExchangeTheory\\scripts\\figures\\build_figures.py",
+          "Lines": 844
+        },
+        {
+          "Repo": "Dissertations",
+          "Path": "D:\\Projects\\MindAttic\\Dissertations\\SyntheticExchangeTheory\\scripts\\figures\\build_figures.py",
+          "Lines": 844
+        }
+      ],
+      "Identical": true,
+      "Similarity": 1,
+      "SharedLines": 844,
+      "SuggestedHome": "a shared Python package",
+      "RepoCount": 2
+    },
+    {
+      "Files": [
+        {
           "Repo": "MindAttic.Orchestrator",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\HookScriptTests.cs",
           "Lines": 2174
@@ -9550,35 +9628,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "SharedLines": 468,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 3
-    },
-    {
-      "Files": [
-        {
-          "Repo": "Mods.GTFO.EZ",
-          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ\\external\\GTFO.EZ.Shared\\InfiniteToggles.cs",
-          "Lines": 348
-        },
-        {
-          "Repo": "Mods.GTFO.EZ.AbsurdItems",
-          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.AbsurdItems\\external\\GTFO.EZ.Shared\\InfiniteToggles.cs",
-          "Lines": 348
-        },
-        {
-          "Repo": "Mods.GTFO.EZ.AbsurdMoves",
-          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.AbsurdMoves\\external\\GTFO.EZ.Shared\\InfiniteToggles.cs",
-          "Lines": 348
-        },
-        {
-          "Repo": "Mods.GTFO.EZ.AbsurdWeapons",
-          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.AbsurdWeapons\\external\\GTFO.EZ.Shared\\InfiniteToggles.cs",
-          "Lines": 348
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 348,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 4
     },
     {
       "Files": [
@@ -11697,40 +11746,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "Mods.GTFO.EZ",
-          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ\\external\\GTFO.EZ.Shared\\KitLoot.cs",
-          "Lines": 121
-        },
-        {
-          "Repo": "Mods.GTFO.EZ.AbsurdItems",
-          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.AbsurdItems\\external\\GTFO.EZ.Shared\\KitLoot.cs",
-          "Lines": 121
-        },
-        {
-          "Repo": "Mods.GTFO.EZ.AbsurdMoves",
-          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.AbsurdMoves\\external\\GTFO.EZ.Shared\\KitLoot.cs",
-          "Lines": 121
-        },
-        {
-          "Repo": "Mods.GTFO.EZ.AbsurdWeapons",
-          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.AbsurdWeapons\\external\\GTFO.EZ.Shared\\KitLoot.cs",
-          "Lines": 121
-        },
-        {
-          "Repo": "Mods.GTFO.EZ.Shared",
-          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.Shared\\KitLoot.cs",
-          "Lines": 121
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 121,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 5
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Tests\\Core.Tests\\InterstellarCruiseTests.cs",
           "Lines": 302
@@ -12163,6 +12178,25 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "SharedLines": 175,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 3
+    },
+    {
+      "Files": [
+        {
+          "Repo": "Dissertation.SyntheticExchangeTheory",
+          "Path": "D:\\Projects\\MindAttic\\Dissertation.SyntheticExchangeTheory\\scripts\\figures\\svg.py",
+          "Lines": 261
+        },
+        {
+          "Repo": "Dissertations",
+          "Path": "D:\\Projects\\MindAttic\\Dissertations\\SyntheticExchangeTheory\\scripts\\figures\\svg.py",
+          "Lines": 261
+        }
+      ],
+      "Identical": true,
+      "Similarity": 1,
+      "SharedLines": 261,
+      "SuggestedHome": "a shared Python package",
+      "RepoCount": 2
     },
     {
       "Files": [
@@ -15048,6 +15082,25 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
+          "Repo": "Dissertation.SyntheticExchangeTheory",
+          "Path": "D:\\Projects\\MindAttic\\Dissertation.SyntheticExchangeTheory\\scripts\\figures\\place_figures.py",
+          "Lines": 172
+        },
+        {
+          "Repo": "Dissertations",
+          "Path": "D:\\Projects\\MindAttic\\Dissertations\\SyntheticExchangeTheory\\scripts\\figures\\place_figures.py",
+          "Lines": 172
+        }
+      ],
+      "Identical": true,
+      "Similarity": 1,
+      "SharedLines": 172,
+      "SuggestedHome": "a shared Python package",
+      "RepoCount": 2
+    },
+    {
+      "Files": [
+        {
           "Repo": "MindAttic.Components",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components\\dotnet\\tests\\MindAttic.Components.Wpf.Tests\\SharedPiecesTests.cs",
           "Lines": 172
@@ -15179,25 +15232,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       ],
       "Identical": false,
       "Similarity": 0.9853801169590644,
-      "SharedLines": 342,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "Mods.GTFO.EZ",
-          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ\\external\\GTFO.EZ.Shared\\InfiniteToggles.cs",
-          "Lines": 348
-        },
-        {
-          "Repo": "Mods.GTFO.EZ.Shared",
-          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.Shared\\InfiniteToggles.cs",
-          "Lines": 352
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9825072886297376,
       "SharedLines": 342,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
@@ -17155,6 +17189,45 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
+          "Repo": "MindAttic.Agency",
+          "Path": "D:\\Projects\\MindAttic\\MindAttic.Agency\\shared\\templates\\run.ps1",
+          "Lines": 46
+        },
+        {
+          "Repo": "Mods.RogueTrader.Brevity",
+          "Path": "D:\\Projects\\MindAttic\\Mods.RogueTrader.Brevity\\run.ps1",
+          "Lines": 46
+        },
+        {
+          "Repo": "Unity.Cursory",
+          "Path": "D:\\Projects\\MindAttic\\Unity.Cursory\\run.ps1",
+          "Lines": 46
+        },
+        {
+          "Repo": "Unity.Rea.ProjectVania",
+          "Path": "D:\\Projects\\MindAttic\\Unity.Rea.ProjectVania\\run.ps1",
+          "Lines": 46
+        },
+        {
+          "Repo": "Unity.Rea.QuickDuel",
+          "Path": "D:\\Projects\\MindAttic\\Unity.Rea.QuickDuel\\run.ps1",
+          "Lines": 46
+        },
+        {
+          "Repo": "Unity.Rea.Ricochet",
+          "Path": "D:\\Projects\\MindAttic\\Unity.Rea.Ricochet\\run.ps1",
+          "Lines": 46
+        }
+      ],
+      "Identical": true,
+      "Similarity": 1,
+      "SharedLines": 46,
+      "SuggestedHome": "MindAttic.Deploy or mindattic-agent-standard",
+      "RepoCount": 6
+    },
+    {
+      "Files": [
+        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Tests\\Core.Tests\\PatrolWingTests.cs",
           "Lines": 138
@@ -17399,6 +17472,40 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "SharedLines": 90,
       "SuggestedHome": "MindAttic.Components (web/Blazor)",
       "RepoCount": 3
+    },
+    {
+      "Files": [
+        {
+          "Repo": "Mods.GTFO.EZ",
+          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ\\external\\GTFO.EZ.Shared\\GameSounds.cs",
+          "Lines": 54
+        },
+        {
+          "Repo": "Mods.GTFO.EZ.AbsurdItems",
+          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.AbsurdItems\\external\\GTFO.EZ.Shared\\GameSounds.cs",
+          "Lines": 54
+        },
+        {
+          "Repo": "Mods.GTFO.EZ.AbsurdMoves",
+          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.AbsurdMoves\\external\\GTFO.EZ.Shared\\GameSounds.cs",
+          "Lines": 54
+        },
+        {
+          "Repo": "Mods.GTFO.EZ.AbsurdWeapons",
+          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.AbsurdWeapons\\external\\GTFO.EZ.Shared\\GameSounds.cs",
+          "Lines": 54
+        },
+        {
+          "Repo": "Mods.GTFO.EZ.Shared",
+          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.Shared\\GameSounds.cs",
+          "Lines": 54
+        }
+      ],
+      "Identical": true,
+      "Similarity": 1,
+      "SharedLines": 54,
+      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
+      "RepoCount": 5
     },
     {
       "Files": [
@@ -18870,40 +18977,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Agency",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Agency\\shared\\templates\\run.ps1",
-          "Lines": 46
-        },
-        {
-          "Repo": "Unity.Cursory",
-          "Path": "D:\\Projects\\MindAttic\\Unity.Cursory\\run.ps1",
-          "Lines": 46
-        },
-        {
-          "Repo": "Unity.Rea.ProjectVania",
-          "Path": "D:\\Projects\\MindAttic\\Unity.Rea.ProjectVania\\run.ps1",
-          "Lines": 46
-        },
-        {
-          "Repo": "Unity.Rea.QuickDuel",
-          "Path": "D:\\Projects\\MindAttic\\Unity.Rea.QuickDuel\\run.ps1",
-          "Lines": 46
-        },
-        {
-          "Repo": "Unity.Rea.Ricochet",
-          "Path": "D:\\Projects\\MindAttic\\Unity.Rea.Ricochet\\run.ps1",
-          "Lines": 46
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 46,
-      "SuggestedHome": "MindAttic.Deploy or mindattic-agent-standard",
-      "RepoCount": 5
-    },
-    {
-      "Files": [
-        {
           "Repo": "MindAttic.Components",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components\\unity\\com.mindattic.components.unity\\Runtime\\Controls\\MaToast.cs",
           "Lines": 115
@@ -19306,6 +19379,40 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "SharedLines": 110,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
+    },
+    {
+      "Files": [
+        {
+          "Repo": "Mods.GTFO.EZ",
+          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ\\external\\GTFO.EZ.Shared\\HostValues.cs",
+          "Lines": 44
+        },
+        {
+          "Repo": "Mods.GTFO.EZ.AbsurdItems",
+          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.AbsurdItems\\external\\GTFO.EZ.Shared\\HostValues.cs",
+          "Lines": 44
+        },
+        {
+          "Repo": "Mods.GTFO.EZ.AbsurdMoves",
+          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.AbsurdMoves\\external\\GTFO.EZ.Shared\\HostValues.cs",
+          "Lines": 44
+        },
+        {
+          "Repo": "Mods.GTFO.EZ.AbsurdWeapons",
+          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.AbsurdWeapons\\external\\GTFO.EZ.Shared\\HostValues.cs",
+          "Lines": 44
+        },
+        {
+          "Repo": "Mods.GTFO.EZ.Shared",
+          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.Shared\\HostValues.cs",
+          "Lines": 44
+        }
+      ],
+      "Identical": true,
+      "Similarity": 1,
+      "SharedLines": 44,
+      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
+      "RepoCount": 5
     },
     {
       "Files": [
@@ -20214,7 +20321,7 @@ INSERT INTO state (name, value) VALUES ('audit', '{
         {
           "Repo": "MindAttic.Orchestrator",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Settings\\OrchestratorVaultSettings.cs",
-          "Lines": 1366
+          "Lines": 1331
         },
         {
           "Repo": "MindAttic.Orchestrator.SIDEBAR",
@@ -21416,6 +21523,45 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "SharedLines": 44,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 4
+    },
+    {
+      "Files": [
+        {
+          "Repo": "Dissertation.ElenchusAtScale",
+          "Path": "D:\\Projects\\MindAttic\\Dissertation.ElenchusAtScale\\scripts\\export.ps1",
+          "Lines": 35
+        },
+        {
+          "Repo": "Dissertation.NestedHierarchyAbstraction",
+          "Path": "D:\\Projects\\MindAttic\\Dissertation.NestedHierarchyAbstraction\\scripts\\export.ps1",
+          "Lines": 35
+        },
+        {
+          "Repo": "Dissertation.SyntheticExchangeTheory",
+          "Path": "D:\\Projects\\MindAttic\\Dissertation.SyntheticExchangeTheory\\scripts\\export.ps1",
+          "Lines": 35
+        },
+        {
+          "Repo": "Dissertation.Tools",
+          "Path": "D:\\Projects\\MindAttic\\Dissertation.Tools\\template\\scripts\\export.ps1",
+          "Lines": 35
+        },
+        {
+          "Repo": "Dissertations",
+          "Path": "D:\\Projects\\MindAttic\\Dissertations\\Tools\\template\\scripts\\export.ps1",
+          "Lines": 35
+        },
+        {
+          "Repo": "Dissertations",
+          "Path": "D:\\Projects\\MindAttic\\Dissertations\\NestedHierarchyAbstraction\\scripts\\export.ps1",
+          "Lines": 35
+        }
+      ],
+      "Identical": true,
+      "Similarity": 1,
+      "SharedLines": 35,
+      "SuggestedHome": "MindAttic.Deploy or mindattic-agent-standard",
+      "RepoCount": 5
     },
     {
       "Files": [
@@ -22795,6 +22941,25 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Similarity": 0.9294871794871795,
       "SharedLines": 150,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
+      "RepoCount": 2
+    },
+    {
+      "Files": [
+        {
+          "Repo": "Dissertation.SyntheticExchangeTheory",
+          "Path": "D:\\Projects\\MindAttic\\Dissertation.SyntheticExchangeTheory\\research\\experiment-design\\power.py",
+          "Lines": 74
+        },
+        {
+          "Repo": "Dissertations",
+          "Path": "D:\\Projects\\MindAttic\\Dissertations\\SyntheticExchangeTheory\\research\\experiment-design\\power.py",
+          "Lines": 74
+        }
+      ],
+      "Identical": true,
+      "Similarity": 1,
+      "SharedLines": 74,
+      "SuggestedHome": "a shared Python package",
       "RepoCount": 2
     },
     {
@@ -24935,6 +25100,25 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
+          "Repo": "Dissertation.SyntheticExchangeTheory",
+          "Path": "D:\\Projects\\MindAttic\\Dissertation.SyntheticExchangeTheory\\.claude\\hooks\\quickload-on-do.ps1",
+          "Lines": 56
+        },
+        {
+          "Repo": "Dissertations",
+          "Path": "D:\\Projects\\MindAttic\\Dissertations\\SyntheticExchangeTheory\\.claude\\hooks\\quickload-on-do.ps1",
+          "Lines": 56
+        }
+      ],
+      "Identical": true,
+      "Similarity": 1,
+      "SharedLines": 56,
+      "SuggestedHome": "mindattic-agent-standard",
+      "RepoCount": 2
+    },
+    {
+      "Files": [
+        {
           "Repo": "IdeaCms",
           "Path": "D:\\Projects\\MindAttic\\IdeaCms\\src\\IdeaCms.Blazor\\Components\\UiUx\\UserTimeout.razor",
           "Lines": 28
@@ -25250,6 +25434,25 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
+          "Repo": "Dissertation.Tools",
+          "Path": "D:\\Projects\\MindAttic\\Dissertation.Tools\\scripts\\Measure-Words.ps1",
+          "Lines": 54
+        },
+        {
+          "Repo": "Dissertations",
+          "Path": "D:\\Projects\\MindAttic\\Dissertations\\Tools\\scripts\\Measure-Words.ps1",
+          "Lines": 54
+        }
+      ],
+      "Identical": true,
+      "Similarity": 1,
+      "SharedLines": 54,
+      "SuggestedHome": "MindAttic.Deploy or mindattic-agent-standard",
+      "RepoCount": 2
+    },
+    {
+      "Files": [
+        {
           "Repo": "MindAttic.Components",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components\\web\\themes\\Spring\\spring.js",
           "Lines": 54
@@ -25451,30 +25654,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "SharedLines": 53,
       "SuggestedHome": "MindAttic.Deploy or mindattic-agent-standard",
       "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "Dissertation.ElenchusAtScale",
-          "Path": "D:\\Projects\\MindAttic\\Dissertation.ElenchusAtScale\\scripts\\export.ps1",
-          "Lines": 35
-        },
-        {
-          "Repo": "Dissertation.SyntheticExchangeTheory",
-          "Path": "D:\\Projects\\MindAttic\\Dissertation.SyntheticExchangeTheory\\scripts\\export.ps1",
-          "Lines": 35
-        },
-        {
-          "Repo": "Dissertation.Tools",
-          "Path": "D:\\Projects\\MindAttic\\Dissertation.Tools\\template\\scripts\\export.ps1",
-          "Lines": 35
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 35,
-      "SuggestedHome": "MindAttic.Deploy or mindattic-agent-standard",
-      "RepoCount": 3
     },
     {
       "Files": [
@@ -26899,6 +27078,40 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
+          "Repo": "Mods.GTFO.EZ",
+          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ\\external\\GTFO.EZ.Shared\\ConfigDefaults.cs",
+          "Lines": 18
+        },
+        {
+          "Repo": "Mods.GTFO.EZ.AbsurdItems",
+          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.AbsurdItems\\external\\GTFO.EZ.Shared\\ConfigDefaults.cs",
+          "Lines": 18
+        },
+        {
+          "Repo": "Mods.GTFO.EZ.AbsurdMoves",
+          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.AbsurdMoves\\external\\GTFO.EZ.Shared\\ConfigDefaults.cs",
+          "Lines": 18
+        },
+        {
+          "Repo": "Mods.GTFO.EZ.AbsurdWeapons",
+          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.AbsurdWeapons\\external\\GTFO.EZ.Shared\\ConfigDefaults.cs",
+          "Lines": 18
+        },
+        {
+          "Repo": "Mods.GTFO.EZ.Shared",
+          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.Shared\\ConfigDefaults.cs",
+          "Lines": 18
+        }
+      ],
+      "Identical": true,
+      "Similarity": 1,
+      "SharedLines": 18,
+      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
+      "RepoCount": 5
+    },
+    {
+      "Files": [
+        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Tests\\Core.Tests\\DriftingRoundsTests.cs",
           "Lines": 45
@@ -27785,6 +27998,25 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
+          "Repo": "Dissertation.Tools",
+          "Path": "D:\\Projects\\MindAttic\\Dissertation.Tools\\scripts\\New-AcademicProject.ps1",
+          "Lines": 40
+        },
+        {
+          "Repo": "Dissertations",
+          "Path": "D:\\Projects\\MindAttic\\Dissertations\\Tools\\scripts\\New-AcademicProject.ps1",
+          "Lines": 40
+        }
+      ],
+      "Identical": true,
+      "Similarity": 1,
+      "SharedLines": 40,
+      "SuggestedHome": "MindAttic.Deploy or mindattic-agent-standard",
+      "RepoCount": 2
+    },
+    {
+      "Files": [
+        {
           "Repo": "MindAttic.Components",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components\\web\\components\\UserTimeout\\user-timeout.js",
           "Lines": 40
@@ -28649,7 +28881,7 @@ INSERT INTO state (name, value) VALUES ('audit', '{
         {
           "Repo": "MindAttic.Orchestrator",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Settings\\OrchestratorSettings.cs",
-          "Lines": 389
+          "Lines": 378
         },
         {
           "Repo": "MindAttic.Orchestrator.SIDEBAR",
@@ -29561,6 +29793,25 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Similarity": 0.6436781609195402,
       "SharedLines": 61,
       "SuggestedHome": "MindAttic.Components (web/Blazor)",
+      "RepoCount": 2
+    },
+    {
+      "Files": [
+        {
+          "Repo": "Dissertation.Tools",
+          "Path": "D:\\Projects\\MindAttic\\Dissertation.Tools\\scripts\\Export-Manuscript.ps1",
+          "Lines": 30
+        },
+        {
+          "Repo": "Dissertations",
+          "Path": "D:\\Projects\\MindAttic\\Dissertations\\Tools\\scripts\\Export-Manuscript.ps1",
+          "Lines": 30
+        }
+      ],
+      "Identical": true,
+      "Similarity": 1,
+      "SharedLines": 30,
+      "SuggestedHome": "MindAttic.Deploy or mindattic-agent-standard",
       "RepoCount": 2
     },
     {
@@ -32812,25 +33063,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Files": [
         {
           "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Tickets\\TicketsDesktop.cs",
-          "Lines": 32
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Tickets\\TicketsDesktop.cs",
-          "Lines": 31
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8846153846153846,
-      "SharedLines": 28,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\TerminalEndedPruneTests.cs",
           "Lines": 44
         },
@@ -32863,6 +33095,25 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Similarity": 0.7931034482758621,
       "SharedLines": 28,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
+      "RepoCount": 2
+    },
+    {
+      "Files": [
+        {
+          "Repo": "Dissertation.Tools",
+          "Path": "D:\\Projects\\MindAttic\\Dissertation.Tools\\scripts\\Publish-Exports.ps1",
+          "Lines": 59
+        },
+        {
+          "Repo": "Dissertations",
+          "Path": "D:\\Projects\\MindAttic\\Dissertations\\Tools\\scripts\\Publish-Exports.ps1",
+          "Lines": 38
+        }
+      ],
+      "Identical": false,
+      "Similarity": 0.696969696969697,
+      "SharedLines": 28,
+      "SuggestedHome": "MindAttic.Deploy or mindattic-agent-standard",
       "RepoCount": 2
     },
     {
@@ -33220,6 +33471,25 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
+          "Repo": "Dissertation.Tools",
+          "Path": "D:\\Projects\\MindAttic\\Dissertation.Tools\\scripts\\Academic.Common.ps1",
+          "Lines": 39
+        },
+        {
+          "Repo": "Dissertations",
+          "Path": "D:\\Projects\\MindAttic\\Dissertations\\Tools\\scripts\\Academic.Common.ps1",
+          "Lines": 29
+        }
+      ],
+      "Identical": false,
+      "Similarity": 0.7916666666666666,
+      "SharedLines": 24,
+      "SuggestedHome": "MindAttic.Deploy or mindattic-agent-standard",
+      "RepoCount": 2
+    },
+    {
+      "Files": [
+        {
           "Repo": "MindAttic.Orchestrator",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Settings\\ExportedState.cs",
           "Lines": 33
@@ -33264,6 +33534,30 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "SharedLines": 24,
       "SuggestedHome": "MindAttic.Deploy or mindattic-agent-standard",
       "RepoCount": 4
+    },
+    {
+      "Files": [
+        {
+          "Repo": "Dissertation.ElenchusAtScale",
+          "Path": "D:\\Projects\\MindAttic\\Dissertation.ElenchusAtScale\\scripts\\export.ps1",
+          "Lines": 35
+        },
+        {
+          "Repo": "Dissertations",
+          "Path": "D:\\Projects\\MindAttic\\Dissertations\\SyntheticExchangeTheory\\scripts\\export.ps1",
+          "Lines": 36
+        },
+        {
+          "Repo": "Dissertations",
+          "Path": "D:\\Projects\\MindAttic\\Dissertations\\ElenchusAtScale\\scripts\\export.ps1",
+          "Lines": 36
+        }
+      ],
+      "Identical": false,
+      "Similarity": 0.6333333333333333,
+      "SharedLines": 24,
+      "SuggestedHome": "MindAttic.Deploy or mindattic-agent-standard",
+      "RepoCount": 2
     },
     {
       "Files": [
@@ -33515,6 +33809,25 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Similarity": 0.7272727272727273,
       "SharedLines": 21,
       "SuggestedHome": "MindAttic.Components (WPF)",
+      "RepoCount": 2
+    },
+    {
+      "Files": [
+        {
+          "Repo": "MindAttic.Orchestrator",
+          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Tickets\\TicketsDesktop.cs",
+          "Lines": 39
+        },
+        {
+          "Repo": "MindAttic.Orchestrator.SIDEBAR",
+          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Tickets\\TicketsDesktop.cs",
+          "Lines": 31
+        }
+      ],
+      "Identical": false,
+      "Similarity": 0.6153846153846154,
+      "SharedLines": 21,
+      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
     {
@@ -33835,25 +34148,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "SharedLines": 13,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "Mods.GTFO.EZ.AbsurdMoves",
-          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.AbsurdMoves\\src\\GTFO.EZ.AbsurdMoves\\ConfigMigrations.cs",
-          "Lines": 19
-        },
-        {
-          "Repo": "Mods.GTFO.EZ.AbsurdWeapons",
-          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.AbsurdWeapons\\src\\GTFO.EZ.AbsurdWeapons\\ConfigMigrations.cs",
-          "Lines": 43
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.5714285714285714,
-      "SharedLines": 13,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
     }
   ]
 }');
@@ -33866,41 +34160,14 @@ INSERT INTO state (name, value) VALUES ('health-alerts', '{
 INSERT INTO state (name, value) VALUES ('health-lines', '{
   "Lines": {
     "RamFreeGb": {
-      "Degraded": 3.7525,
-      "Unhealthy": 1.7525,
-      "Reason": "p10 of 360 readings is 3.95 GB, past the configured degraded line 4 GB; moved 5% past it",
-      "At": "2026-12-01T06:56:51.455739\u002B00:00",
+      "Degraded": 3.6479999999999997,
+      "Unhealthy": 1.6479999999999997,
+      "Reason": "p10 of 360 readings is 3.84 GB, past the configured degraded line 4 GB; moved 5% past it",
+      "At": "2026-12-01T07:07:04.6420648\u002B00:00",
       "Basis": 360
     }
   },
   "Changes": [
-    {
-      "At": "2026-11-29T21:06:50.4604044\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 91.665,
-      "FromUnhealthy": 97,
-      "ToDegraded": 91.77000000000001,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 87.4 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T21:11:14.5774621\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 91.77000000000001,
-      "FromUnhealthy": 97,
-      "ToDegraded": 91.98,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 87.6 %, past the configured degraded line 80 %; moved 5% past it"
-    },
-    {
-      "At": "2026-11-29T21:13:14.8374273\u002B00:00",
-      "Check": "CommitPercent",
-      "FromDegraded": 91.98,
-      "FromUnhealthy": 97,
-      "ToDegraded": 92.08500000000001,
-      "ToUnhealthy": 97,
-      "Reason": "p90 of 360 readings is 87.7 %, past the configured degraded line 80 %; moved 5% past it"
-    },
     {
       "At": "2026-11-29T21:16:41.0134298\u002B00:00",
       "Check": "CommitPercent",
@@ -35673,6 +35940,33 @@ INSERT INTO state (name, value) VALUES ('health-lines', '{
       "ToDegraded": 3.7525,
       "ToUnhealthy": 1.7525,
       "Reason": "p10 of 360 readings is 3.95 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-01T07:06:00.8004151\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.7525,
+      "FromUnhealthy": 1.7525,
+      "ToDegraded": 3.7239999999999998,
+      "ToUnhealthy": 1.7239999999999998,
+      "Reason": "p10 of 360 readings is 3.92 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-01T07:06:32.1318999\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.7239999999999998,
+      "FromUnhealthy": 1.7239999999999998,
+      "ToDegraded": 3.686,
+      "ToUnhealthy": 1.686,
+      "Reason": "p10 of 360 readings is 3.88 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-01T07:07:04.6420648\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.686,
+      "FromUnhealthy": 1.686,
+      "ToDegraded": 3.6479999999999997,
+      "ToUnhealthy": 1.6479999999999997,
+      "Reason": "p10 of 360 readings is 3.84 GB, past the configured degraded line 4 GB; moved 5% past it"
     }
   ]
 }');
