@@ -1914,7 +1914,7 @@ INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALU
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'MindAttic.Telemetry', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 320283);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'MindAttic.Tickets', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 194771);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'Unstuck', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 165684);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', '(workspace root)', 'Claude', '1a3ae0a8-1412-43d4-a4b9-278387ae4d00/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 9971795);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', '(workspace root)', 'Claude', '1a3ae0a8-1412-43d4-a4b9-278387ae4d00/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 10032427);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', '(workspace root)', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 16469126);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', '(workspace root)', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 17174730);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'Gadfly', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 4474488);
@@ -2034,7 +2034,7 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a831e8414f7fd983b', 'GG-T2372', 'feature', 'GridGame.Unity', 93767, '2026-12-01T22:52:19.389Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a86a6ca8b9f24d071', 'GG-T2387', 'feature', '(workspace root)', 89167, '2026-12-02T01:31:32.301Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a86d1ddcad8a5cd94', 'GG-T2368', 'feature', 'GridGame.Unity', 55415, '2026-12-01T22:30:27.115Z', 0, 'opus');
-INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a87d204fb79b4630e', 'GG-T2391', 'feature', '(workspace root)', 84676, '2026-12-02T02:48:25.6Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a87d204fb79b4630e', 'GG-T2391', 'feature', '(workspace root)', 89296, '2026-12-02T02:52:17.036Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a8915d36f89f055cf', 'GG-T2385', 'feature', 'GridGame.Unity', 86007, '2026-12-01T23:10:38.39Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a8db02abae2e70baa', 'GG-T2360', 'feature', '(workspace root)', 91924, '2026-12-01T22:16:06.62Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a8edbb1c0794a39a2', 'GG-T2374', 'feature', 'GridGame.Unity', 88095, '2026-12-01T22:52:42.991Z', 0, 'opus');
@@ -2054,6 +2054,7 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-ad4d640e7c44a4b16', 'GG-T1570', 'chore', 'GridGame.Unity', 110176, '2026-12-01T22:40:07.908Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-ad730ba7999945ca3', 'GG-T2352', 'feature', '(workspace root)', 72795, '2026-12-01T21:51:54.917Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-ad82c5dbd0a34b898', 'GG-T2063', 'feature', '(workspace root)', 89917, '2026-12-01T21:19:19.138Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-ada152b8b7f19ec6c', 'GG-T2392', 'feature', '(workspace root)', 50061, '2026-12-02T02:55:44.96Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-ada79713cec2aaf01', 'GG-T2378', 'feature', 'GridGame.Unity', 95135, '2026-12-01T22:58:24.936Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-adc3fb63bc4fff5a0', 'GG-T2366', 'feature', '(workspace root)', 90541, '2026-12-01T22:11:31.487Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-adeeaa647afee8e4c', 'GG-T2365', 'feature', '(workspace root)', 74080, '2026-12-01T22:08:27.463Z', 0, 'opus');
@@ -7991,6 +7992,7 @@ INSERT INTO assignments (position, ticket_id, repo, directory, provider, started
 INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (78, 'GG-T2389', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-02T01:58:29.9412601Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'opus', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
 INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (79, 'GG-T2390', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-02T02:13:24.5760606Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'opus', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
 INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (80, 'GG-T2391', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-02T02:45:22.5802114Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'opus', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (81, 'GG-T2392', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-02T02:52:56.2844309Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'opus', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
 
 -- organizations
 
@@ -34558,23 +34560,14 @@ INSERT INTO state (name, value) VALUES ('health-alerts', '{
 INSERT INTO state (name, value) VALUES ('health-lines', '{
   "Lines": {
     "RamFreeGb": {
-      "Degraded": 2.6409999999999996,
+      "Degraded": 2.603,
       "Unhealthy": 1,
-      "Reason": "p10 of 360 readings is 2.78 GB, past the configured degraded line 4 GB; moved 5% past it",
-      "At": "2026-12-02T02:49:48.0221876\u002B00:00",
+      "Reason": "p10 of 360 readings is 2.74 GB, past the configured degraded line 4 GB; moved 5% past it",
+      "At": "2026-12-02T02:55:56.0666213\u002B00:00",
       "Basis": 360
     }
   },
   "Changes": [
-    {
-      "At": "2026-11-30T16:19:31.5357582\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 1.9189999999999998,
-      "FromUnhealthy": 1,
-      "ToDegraded": 1.9,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 2 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
     {
       "At": "2026-11-30T16:20:01.7513313\u002B00:00",
       "Check": "RamFreeGb",
@@ -36365,6 +36358,15 @@ INSERT INTO state (name, value) VALUES ('health-lines', '{
       "ToDegraded": 2.6409999999999996,
       "ToUnhealthy": 1,
       "Reason": "p10 of 360 readings is 2.78 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T02:55:56.0666213\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.6409999999999996,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.603,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.74 GB, past the configured degraded line 4 GB; moved 5% past it"
     }
   ]
 }');
@@ -37216,7 +37218,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "MindAttic.Tickets": {
-    "Head": "0fb6850bd4924d1411d8d21365c26ee8db89f5c7",
+    "Head": "202d00534f6a3652e7fc63c3626b73ea3fcec5a4",
     "Ok": true
   },
   "ThinkTank": {
@@ -37228,7 +37230,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "MindAttic.Orchestrator": {
-    "Head": "617ad40525ba0bc446537dd61fa8cef91dd82423",
+    "Head": "67e0953f659806a8c24bc7408f45719e422d4bec",
     "Ok": true
   },
   "OpenCredentials": {
