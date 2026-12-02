@@ -1927,7 +1927,7 @@ INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALU
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'Unstuck', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 5901);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-02', '(workspace root)', 'Claude', '1a3ae0a8-1412-43d4-a4b9-278387ae4d00/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 1543064);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-02', '(workspace root)', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 0);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-02', '(workspace root)', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 45467397);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-02', '(workspace root)', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 45589048);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-02', 'Gadfly', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 748708);
 
 -- ticket_costs
@@ -35091,7 +35091,44 @@ INSERT INTO state (name, value) VALUES ('owner-inbox-alerted', '{
     "orphaned|MAT-T485": "2026-12-02T19:36:49.1552593Z",
     "orphaned|GG-T2392": "2026-12-02T19:42:31.2870131Z",
     "approval|M.ORCH-T2538": "2026-12-02T21:53:41.0542522Z",
-    "approval|M.ORCH-T2539": "2026-12-02T22:13:56.6802589Z"
+    "approval|M.ORCH-T2539": "2026-12-02T22:13:56.6802589Z",
+    "approval|M.ORCH-T2540": "2026-12-02T22:45:02.83895Z",
+    "approval|M.ORCH-T2541": "2026-12-02T22:45:02.83895Z",
+    "approval|M.ORCH-T2542": "2026-12-02T22:45:02.83895Z",
+    "approval|M.ORCH-T2544": "2026-12-02T22:46:07.8705933Z",
+    "approval|M.ORCH-T2545": "2026-12-02T22:46:07.8705933Z",
+    "approval|M.ORCH-T2546": "2026-12-02T22:46:07.8705933Z",
+    "approval|M.ORCH-T2547": "2026-12-02T22:46:07.8705933Z",
+    "approval|M.ORCH-T2548": "2026-12-02T22:46:07.8705933Z",
+    "approval|M.ORCH-T2549": "2026-12-02T22:46:07.8705933Z",
+    "approval|M.ORCH-T2550": "2026-12-02T22:47:08.6654533Z",
+    "approval|M.ORCH-T2551": "2026-12-02T22:47:08.6654533Z",
+    "approval|M.ORCH-T2552": "2026-12-02T22:47:08.6654533Z",
+    "approval|M.ORCH-T2553": "2026-12-02T22:47:08.6654533Z",
+    "approval|M.ORCH-T2554": "2026-12-02T22:47:08.6654533Z",
+    "approval|M.ORCH-T2555": "2026-12-02T22:47:08.6654533Z",
+    "approval|M.ORCH-T2556": "2026-12-02T22:47:08.6654533Z",
+    "approval|M.ORCH-T2557": "2026-12-02T22:47:08.6654533Z",
+    "approval|M.ORCH-T2558": "2026-12-02T22:47:08.6654533Z",
+    "approval|M.ORCH-T2559": "2026-12-02T22:47:08.6654533Z",
+    "approval|M.ORCH-T2560": "2026-12-02T22:47:08.6654533Z",
+    "approval|M.ORCH-T2561": "2026-12-02T22:48:27.5848973Z",
+    "approval|M.ORCH-T2562": "2026-12-02T22:48:27.5848973Z",
+    "approval|M.ORCH-T2563": "2026-12-02T22:48:27.5848973Z",
+    "approval|M.ORCH-T2564": "2026-12-02T22:48:27.5848973Z",
+    "approval|M.ORCH-T2565": "2026-12-02T22:48:27.5848973Z",
+    "approval|M.ORCH-T2566": "2026-12-02T22:48:27.5848973Z",
+    "approval|M.ORCH-T2567": "2026-12-02T22:48:27.5848973Z",
+    "approval|M.ORCH-T2568": "2026-12-02T22:48:27.5848973Z",
+    "approval|M.ORCH-T2569": "2026-12-02T22:48:27.5848973Z",
+    "approval|M.ORCH-T2570": "2026-12-02T22:48:27.5848973Z",
+    "approval|M.ORCH-T2571": "2026-12-02T22:48:27.5848973Z",
+    "approval|M.ORCH-T2572": "2026-12-02T22:48:27.5848973Z",
+    "approval|M.ORCH-T2573": "2026-12-02T22:48:27.5848973Z",
+    "approval|M.ORCH-T2574": "2026-12-02T22:48:27.5848973Z",
+    "approval|M.ORCH-T2575": "2026-12-02T22:48:27.5848973Z",
+    "approval|M.ORCH-T2576": "2026-12-02T22:48:27.5848973Z",
+    "approval|M.ORCH-T2577": "2026-12-02T22:48:27.5848973Z"
   }
 }');
 INSERT INTO state (name, value) VALUES ('pace-alarm-walls', '[
