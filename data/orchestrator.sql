@@ -11,7 +11,7 @@ INSERT INTO members (email, name, role, tier, status, joined_at, updated_at, ali
 INSERT INTO members (email, name, role, tier, status, joined_at, updated_at, alias) VALUES ('ohleo199@mindattic.com', 'Erin', 'member', 'premium', 'active', 1792771886.302, 1795632599.6453776, 'Erin');
 INSERT INTO members (email, name, role, tier, status, joined_at, updated_at, alias) VALUES ('pdftransferjr@mindattic.com', 'Jordan', 'admin', 'premium', 'active', 1792771887.249, 1795632597.5988386, 'Jordan');
 INSERT INTO members (email, name, role, tier, status, joined_at, updated_at, alias) VALUES ('ryandebraal@gmail.com', 'Ryan', 'admin', 'premium', 'active', 1795633340.487, 1795662472.8669937, 'Ultra');
-INSERT INTO members (email, name, role, tier, status, joined_at, updated_at, alias) VALUES ('ryandebraal@mindattic.com', 'Ryan', 'primary-owner', 'premium', 'active', 1792771885.463, 1796019673.81057, 'Ryan');
+INSERT INTO members (email, name, role, tier, status, joined_at, updated_at, alias) VALUES ('ryandebraal@mindattic.com', 'Ryan', 'primary-owner', 'premium', 'active', 1792771885.463, 1796192909.6585753, 'Ryan');
 INSERT INTO members (email, name, role, tier, status, joined_at, updated_at, alias) VALUES ('shampoo1232@mindattic.com', 'Amy', 'member', 'premium', 'active', 1792771885.882, 1795632595.8876479, 'Amy');
 
 -- usage_samples
@@ -1319,6 +1319,10 @@ INSERT INTO pace_ledger (end_utc, account, start_utc, grade, why, peak_percent, 
 INSERT INTO pace_ledger (end_utc, account, start_utc, grade, why, peak_percent, final_percent, fresh, samples, minutes_at_target, limit_hit_utc, weekly_hit_utc, held, held_minutes, refused, prompts_answered, exempt, gaps) VALUES ('2026-12-02T01:20:00Z', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', '2026-12-01T20:20:00Z', 'Under', 'ended at 23%', 23, 23, 4349255, 74, 0, NULL, NULL, 0, 0, 0, 0, 0, '[]');
 INSERT INTO pace_ledger (end_utc, account, start_utc, grade, why, peak_percent, final_percent, fresh, samples, minutes_at_target, limit_hit_utc, weekly_hit_utc, held, held_minutes, refused, prompts_answered, exempt, gaps) VALUES ('2026-12-02T02:10:00Z', '1a3ae0a8-1412-43d4-a4b9-278387ae4d00/96142256-0cfd-4191-90f1-9c7987cb184a', '2026-12-01T21:10:00Z', 'Under', 'ended at 49%', 49, 49, 9894916, 83, 0, NULL, NULL, 825, 156.5, 0, 0, 0, '[]');
 INSERT INTO pace_ledger (end_utc, account, start_utc, grade, why, peak_percent, final_percent, fresh, samples, minutes_at_target, limit_hit_utc, weekly_hit_utc, held, held_minutes, refused, prompts_answered, exempt, gaps) VALUES ('2026-12-02T05:30:00Z', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', '2026-12-02T00:30:00Z', 'Under', 'ended at 3%', 3, 3, 347275, 60, 0, NULL, NULL, 0, 0, 0, 0, 1, '[]');
+INSERT INTO pace_ledger (end_utc, account, start_utc, grade, why, peak_percent, final_percent, fresh, samples, minutes_at_target, limit_hit_utc, weekly_hit_utc, held, held_minutes, refused, prompts_answered, exempt, gaps) VALUES ('2026-12-02T06:20:00Z', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', '2026-12-02T01:20:00Z', 'Under', 'ended at 7%', 7, 7, 764699, 65, 0, NULL, NULL, 17, 1.6, 0, 0, 0, '[]');
+INSERT INTO pace_ledger (end_utc, account, start_utc, grade, why, peak_percent, final_percent, fresh, samples, minutes_at_target, limit_hit_utc, weekly_hit_utc, held, held_minutes, refused, prompts_answered, exempt, gaps) VALUES ('2026-12-02T07:10:00Z', '1a3ae0a8-1412-43d4-a4b9-278387ae4d00/96142256-0cfd-4191-90f1-9c7987cb184a', '2026-12-02T02:10:00Z', 'Blind', 'Claude''s meter unseen for 1h while 817.1k were spent', 9, 9, 2091309, 11, 0, NULL, NULL, 12, 1.3, 0, 0, 0, '[{"FromUtc":"2026-12-02T04:14:57Z","ToUtc":"2026-12-02T06:14:40Z","Fresh":817083,"Length":"01:59:43"}]');
+INSERT INTO pace_ledger (end_utc, account, start_utc, grade, why, peak_percent, final_percent, fresh, samples, minutes_at_target, limit_hit_utc, weekly_hit_utc, held, held_minutes, refused, prompts_answered, exempt, gaps) VALUES ('2026-12-02T11:20:00Z', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', '2026-12-02T06:20:00Z', 'Blind', 'Claude''s meter unseen for 17m while 9.7k were spent', 2, 2, 258210, 23, 0, NULL, NULL, 7, 1.2, 0, 0, 0, '[{"FromUtc":"2026-12-02T06:49:47Z","ToUtc":"2026-12-02T07:07:34Z","Fresh":9745,"Length":"00:17:47"}]');
+INSERT INTO pace_ledger (end_utc, account, start_utc, grade, why, peak_percent, final_percent, fresh, samples, minutes_at_target, limit_hit_utc, weekly_hit_utc, held, held_minutes, refused, prompts_answered, exempt, gaps) VALUES ('2026-12-02T12:10:00Z', '1a3ae0a8-1412-43d4-a4b9-278387ae4d00/96142256-0cfd-4191-90f1-9c7987cb184a', '2026-12-02T07:10:00Z', 'Blind', 'Claude''s meter unseen for 45m while 162.6k were spent', 1, 1, 162608, 16, 0, NULL, NULL, 4, 1.4, 0, 0, 0, '[{"FromUtc":"2026-12-02T07:10:00Z","ToUtc":"2026-12-02T07:55:46Z","Fresh":162608,"Length":"00:45:46"}]');
 
 -- usage_history
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-10-07', 'GTFO.EZ', 'Claude', NULL, NULL, 3524458);
@@ -1849,66 +1853,57 @@ INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALU
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-24', 'MindAttic.Orchestrator', 'Claude', '2544fa20-81fb-425b-9d08-f32c585a9205/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 16578074);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-24', 'SpaceGod.Unreal', 'Claude', '1a3ae0a8-1412-43d4-a4b9-278387ae4d00/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 160623);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-24', 'SpaceGod.Unreal', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 9884876);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-25', '(workspace root)', 'Claude', '1a3ae0a8-1412-43d4-a4b9-278387ae4d00/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 4910552);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-25', '(workspace root)', 'Claude', '1a3ae0a8-1412-43d4-a4b9-278387ae4d00/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 4965751);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-25', '(workspace root)', 'Claude', '2544fa20-81fb-425b-9d08-f32c585a9205/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 765689);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-25', '(workspace root)', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 1465395);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-25', '(workspace root)', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 2274511);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-25', '(workspace root)', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 22736308);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-25', '(workspace root)', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 18850563);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-25', 'Gadfly', 'Claude', '1a3ae0a8-1412-43d4-a4b9-278387ae4d00/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 4375023);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-25', 'GridGame.Unity', 'Claude', '1a3ae0a8-1412-43d4-a4b9-278387ae4d00/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 55199);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-25', 'GridGame.Unity', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 16576052);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-25', 'MindAttic.Orchestrator', 'Claude', '1a3ae0a8-1412-43d4-a4b9-278387ae4d00/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 1945989);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-25', 'MindAttic.Orchestrator', 'Claude', '2544fa20-81fb-425b-9d08-f32c585a9205/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 1919919);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-25', 'MindAttic.Orchestrator', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 47830);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-25', 'SpaceGod.Unreal', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 21270913);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-26', '(workspace root)', 'Claude', '1a3ae0a8-1412-43d4-a4b9-278387ae4d00/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 4459680);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-26', '(workspace root)', 'Claude', '1a3ae0a8-1412-43d4-a4b9-278387ae4d00/96142256-0cfd-4191-90f1-9c7987cb184a', '2026-11-26T22:00:00Z', 26638313);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-26', '(workspace root)', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 3595250);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-26', '(workspace root)', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', '2026-11-26T22:00:00Z', 2322641);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-26', '(workspace root)', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 3653833);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-26', '(workspace root)', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', '2026-11-26T22:00:00Z', 5938486);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-26', '(workspace root)', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 3335672);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-26', '(workspace root)', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', '2026-11-26T22:00:00Z', 8137573);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-26', 'Android.Emulator.Suite', 'Claude', '1a3ae0a8-1412-43d4-a4b9-278387ae4d00/96142256-0cfd-4191-90f1-9c7987cb184a', '2026-11-26T22:00:00Z', 8804);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-26', 'Automata', 'Claude', '1a3ae0a8-1412-43d4-a4b9-278387ae4d00/96142256-0cfd-4191-90f1-9c7987cb184a', '2026-11-26T22:00:00Z', 15689);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-26', 'Gadfly', 'Claude', '1a3ae0a8-1412-43d4-a4b9-278387ae4d00/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 2230650);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-26', 'Gadfly', 'Claude', '1a3ae0a8-1412-43d4-a4b9-278387ae4d00/96142256-0cfd-4191-90f1-9c7987cb184a', '2026-11-26T22:00:00Z', 4186083);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-26', 'GridGame.Unity', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 3335672);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-26', 'GridGame.Unity', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', '2026-11-26T22:00:00Z', 8137573);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-26', 'MindAttic.Agency', 'Claude', '1a3ae0a8-1412-43d4-a4b9-278387ae4d00/96142256-0cfd-4191-90f1-9c7987cb184a', '2026-11-26T22:00:00Z', 18932);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-26', 'MindAttic.Components', 'Claude', '1a3ae0a8-1412-43d4-a4b9-278387ae4d00/96142256-0cfd-4191-90f1-9c7987cb184a', '2026-11-26T22:00:00Z', 22813);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-26', 'MindAttic.Launcher', 'Claude', '1a3ae0a8-1412-43d4-a4b9-278387ae4d00/96142256-0cfd-4191-90f1-9c7987cb184a', '2026-11-26T22:00:00Z', 24166);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-26', 'MindAttic.Orchestrator', 'Claude', '1a3ae0a8-1412-43d4-a4b9-278387ae4d00/96142256-0cfd-4191-90f1-9c7987cb184a', '2026-11-26T22:00:00Z', 30680);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-26', 'MindAttic.Orchestrator', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', '2026-11-26T22:00:00Z', 6642846);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-26', 'SpaceGod.Studio', 'Claude', '1a3ae0a8-1412-43d4-a4b9-278387ae4d00/96142256-0cfd-4191-90f1-9c7987cb184a', '2026-11-26T22:00:00Z', 79291);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-26', 'SpaceGod.Unreal', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 58583);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-26', 'SpaceGod.Unreal', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', '2026-11-26T22:00:00Z', 3615845);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-26', 'Tutor', 'Claude', '1a3ae0a8-1412-43d4-a4b9-278387ae4d00/96142256-0cfd-4191-90f1-9c7987cb184a', '2026-11-26T22:00:00Z', 38309);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-26', 'Unity.Rea.Hare', 'Claude', '1a3ae0a8-1412-43d4-a4b9-278387ae4d00/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 33328);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-27', '(workspace root)', 'Claude', '1a3ae0a8-1412-43d4-a4b9-278387ae4d00/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 7987328);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-27', '(workspace root)', 'Claude', '2544fa20-81fb-425b-9d08-f32c585a9205/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 9194897);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-27', '(workspace root)', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 9236068);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-27', '(workspace root)', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 5239005);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-27', '(workspace root)', 'Claude', '2544fa20-81fb-425b-9d08-f32c585a9205/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 22230163);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-27', '(workspace root)', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 12685933);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-27', '(workspace root)', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 25229208);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-27', 'Gadfly', 'Claude', '1a3ae0a8-1412-43d4-a4b9-278387ae4d00/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 856754);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-27', 'Gadfly', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 55606);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-27', 'GridGame.Unity', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 104737);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-27', 'GridGame.Unity', 'Claude', '2544fa20-81fb-425b-9d08-f32c585a9205/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 13035266);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-27', 'GridGame.Unity', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 25229208);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-27', 'MindAttic.Orchestrator', 'Claude', '1a3ae0a8-1412-43d4-a4b9-278387ae4d00/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 27553);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-27', 'MindAttic.Orchestrator', 'Claude', '2544fa20-81fb-425b-9d08-f32c585a9205/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 1578828);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-27', 'MindAttic.Orchestrator', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 35322);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-27', 'MindAttic.Tickets', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 936118);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-27', 'MindAttic.Tickets', 'Claude', '2544fa20-81fb-425b-9d08-f32c585a9205/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 5988419);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-27', 'MindAttic.Tickets', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 387744);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-27', 'SpaceGod.Unreal', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 5134268);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-27', 'SpaceGod.Unreal', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 3449865);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', '(workspace root)', 'Claude', '2544fa20-81fb-425b-9d08-f32c585a9205/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 947583);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', '(workspace root)', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 800131);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', '(workspace root)', 'Claude', '2544fa20-81fb-425b-9d08-f32c585a9205/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 27006456);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', '(workspace root)', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 9624717);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'Gadfly', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 3559410);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'GridGame.Unity', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 800131);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'GridGame.Unity', 'Claude', '2544fa20-81fb-425b-9d08-f32c585a9205/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 26058873);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'Prose', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 5809915);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-28', 'SpaceGod.Unreal', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 9624717);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', '(workspace root)', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 9456194);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', '(workspace root)', 'Claude', '2544fa20-81fb-425b-9d08-f32c585a9205/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 9892383);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'GridGame.Unity', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 9456194);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', '(workspace root)', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 1055690);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'Prose', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 15333346);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-29', 'SpaceGod.Unreal', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 1055690);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', '(workspace root)', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 190556);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', '(workspace root)', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 64293710);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'Gadfly', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 1234111);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'GridGame.Unity', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 190556);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'JellyFinPoster', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 117053);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'MindAttic.Helpers', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 128586);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'MindAttic.Orchestrator', 'Claude', '2544fa20-81fb-425b-9d08-f32c585a9205/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 78303);
@@ -1930,9 +1925,10 @@ INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALU
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'RusNet', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 16498);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'Tutor', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 68858);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'Unstuck', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 5901);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-02', '(workspace root)', 'Claude', '1a3ae0a8-1412-43d4-a4b9-278387ae4d00/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 27307);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-02', '(workspace root)', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 257520);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-02', 'Gadfly', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 244183);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-02', '(workspace root)', 'Claude', '1a3ae0a8-1412-43d4-a4b9-278387ae4d00/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 1543064);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-02', '(workspace root)', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 0);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-02', '(workspace root)', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 44759240);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-02', 'Gadfly', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 748708);
 
 -- ticket_costs
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('00437c54-780b-4060-a0d9-d212cfac52c0', 'M.ORCH-T794', 'fix', 'MindAttic.Orchestrator', 5118, '2026-10-24T17:35:04.649Z', 1, 'opus');
@@ -2001,9 +1997,11 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a09b54f162f7a331f', 'GG-T2356', 'feature', 'GridGame.Unity', 65427, '2026-12-01T22:37:22.006Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a1053dfaaec9f77a9', 'GG-T2350', 'feature', '(workspace root)', 66343, '2026-12-01T21:52:41.259Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a1878f9521d52ff30', 'GG-T2362', 'feature', '(workspace root)', 94296, '2026-12-01T22:10:28.392Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a1a9e2bf92adefee0', 'U.RICO-T243', 'fix', '(workspace root)', 86067, '2026-12-02T06:59:12.602Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a1c13b9cadab7b0e4', 'GG-T2359', 'feature', '(workspace root)', 50564, '2026-12-01T22:09:38.568Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a1d53d5a3d8675702', 'GG-T2080', 'feature', 'GridGame.Unity', 87432, '2026-12-01T22:40:40.899Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a1e8355c873c0620f', 'GG-T2382', 'chore', 'GridGame.Unity', 93107, '2026-12-01T23:02:51.806Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a22694aad52ce2a17', 'U.RICO-T244', 'fix', '(workspace root)', 89000, '2026-12-02T07:09:26.132Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a22d6200f3d9698a6', 'GG-T2373', 'feature', 'GridGame.Unity', 101674, '2026-12-01T22:52:23.543Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a233dc6c6bb8ba9cc', 'GG-T2388', 'feature', '(workspace root)', 133063, '2026-12-02T01:58:07.571Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a24dce2ed9c2f275b', 'GG-T2354', 'feature', '(workspace root)', 87154, '2026-12-01T21:54:33.862Z', 0, 'opus');
@@ -2012,6 +2010,7 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a27aaf9d9d9584c03', 'GG-T2384', 'chore', 'GridGame.Unity', 98486, '2026-12-01T23:07:12.106Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a292a1988c3c65c9b', 'GG-T2390', 'feature', '(workspace root)', 120611, '2026-12-02T02:45:07.044Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a31cf77b83dcb353d', 'GG-T2381', 'feature', 'GridGame.Unity', 95242, '2026-12-01T22:58:10.826Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a34d35bb50afd29b4', 'U.RICO-T239', 'fix', '(workspace root)', 88646, '2026-12-02T06:45:42.373Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a35f11299f60f94dc', 'GG-T2231', 'chore', '(workspace root)', 62094, '2026-12-01T21:20:29.608Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a389b94fda7d1c0a1', 'GG-T2235', 'chore', '(workspace root)', 54812, '2026-12-01T21:20:56.347Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a3c3804f4e35b7981', 'GG-T2083', 'feature', 'GridGame.Unity', 95331, '2026-12-01T23:16:06.893Z', 0, 'opus');
@@ -2028,9 +2027,13 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a63ceb67a30706f97', 'GG-T2377', 'feature', 'GridGame.Unity', 84828, '2026-12-01T22:47:21.267Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a65f768cd6b8e0975', 'GG-T2380', 'chore', 'GridGame.Unity', 91744, '2026-12-01T22:56:38.654Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a67d720aa2e6f2165', 'GG-T1571', 'chore', '(workspace root)', 84057, '2026-12-01T21:30:31.136Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a6adc0064e5a6365e', 'U.RICO-T167', 'fix', '(workspace root)', 95558, '2026-12-02T06:12:28.091Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a6c3c49b1df12d7ce', 'GG-T2379', 'feature', 'GridGame.Unity', 76747, '2026-12-01T22:57:23.61Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a6de2f4d52821cba2', 'U.RICO-T236', 'fix', '(workspace root)', 95714, '2026-12-02T06:13:25.04Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a6e1fbffd2f76a814', 'GG-T2344', 'feature', '(workspace root)', 98780, '2026-12-01T21:56:07.19Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a6e8a90faeb847b25', 'GG-T2357', 'feature', '(workspace root)', 58304, '2026-12-01T22:10:57.993Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a71340a8c3f563fcc', 'U.RICO-T238', 'fix', '(workspace root)', 105783, '2026-12-02T06:22:50.124Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a71c00672931d623f', 'U.RICO-T173', 'fix', '(workspace root)', 89269, '2026-12-02T06:08:54.993Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a73806a9d339f28fe', 'GG-T2348', 'feature', '(workspace root)', 96756, '2026-12-01T21:56:41.281Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a781c0295072c8e92', 'GG-T2077', 'feature', '(workspace root)', 97928, '2026-12-01T21:24:32.391Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a787792fb2db7fd08', 'GG-T2227', 'chore', '(workspace root)', 33795, '2026-12-01T21:18:13.118Z', 0, 'opus');
@@ -2040,16 +2043,21 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a86d1ddcad8a5cd94', 'GG-T2368', 'feature', 'GridGame.Unity', 55415, '2026-12-01T22:30:27.115Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a87d204fb79b4630e', 'GG-T2391', 'feature', '(workspace root)', 89296, '2026-12-02T02:52:17.036Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a8915d36f89f055cf', 'GG-T2385', 'feature', 'GridGame.Unity', 86007, '2026-12-01T23:10:38.39Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a8afae72d5ceac537', 'U.RICO-T242', 'fix', '(workspace root)', 103086, '2026-12-02T06:54:33.472Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a8db02abae2e70baa', 'GG-T2360', 'feature', '(workspace root)', 91924, '2026-12-01T22:16:06.62Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a8edbb1c0794a39a2', 'GG-T2374', 'feature', 'GridGame.Unity', 88095, '2026-12-01T22:52:42.991Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a92c61db26b9d0f14', 'GG-T2067', 'feature', '(workspace root)', 41770, '2026-12-01T21:51:13.627Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a962e1d3af814d64b', 'U.RICO-T245', 'fix', '(workspace root)', 76603, '2026-12-02T07:24:42.526Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-a9e72bbbfc656e739', 'GG-T2363', 'feature', '(workspace root)', 53553, '2026-12-01T22:10:04.226Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-aa1640e105eed2465', 'GG-T2079', 'feature', 'GridGame.Unity', 92568, '2026-12-01T22:40:39.459Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-aa3cfde40aa348593', 'GG-T2367', 'feature', '(workspace root)', 76127, '2026-12-01T22:13:27.247Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-aa4e5b09a73b4df0a', 'GG-T2383', 'feature', 'GridGame.Unity', 95547, '2026-12-01T23:06:44.997Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-aa7ac58caf5d5a67f', 'GG-T2168', 'feature', '(workspace root)', 94975, '2026-12-01T21:30:48.069Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-aa8536cc867533947', 'U.RICO-T237', 'feature', '(workspace root)', 152643, '2026-12-02T06:44:42.167Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-aaa764b2b60174acf', 'GG-T2355', 'feature', 'GridGame.Unity', 98056, '2026-12-01T22:33:09.516Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-aab8faf8602b45d00', 'GG-T2349', 'feature', '(workspace root)', 88893, '2026-12-01T21:53:56.048Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-ab2a2a40ce711037a', 'U.RICO-T174', 'feature', '(workspace root)', 175072, '2026-12-02T06:44:46.729Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-ab3fde47b027abf43', 'GG-T2392', 'feature', '(workspace root)', 69216, '2026-12-02T07:28:40.056Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-ab55d5330c247d425', 'GG-T2082', 'feature', 'GridGame.Unity', 89759, '2026-12-01T22:59:54.001Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-ab72a1d1e2614652f', 'GG-T2371', 'chore', 'GridGame.Unity', 85262, '2026-12-01T22:48:12.058Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-ab88633dd7e7ea88c', 'GG-T2392', 'feature', '(workspace root)', 55556, '2026-12-02T04:46:00.657Z', 0, 'opus');
@@ -2061,7 +2069,9 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-ad82c5dbd0a34b898', 'GG-T2063', 'feature', '(workspace root)', 89917, '2026-12-01T21:19:19.138Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-ada152b8b7f19ec6c', 'GG-T2392', 'feature', '(workspace root)', 50061, '2026-12-02T02:55:44.96Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-ada79713cec2aaf01', 'GG-T2378', 'feature', 'GridGame.Unity', 95135, '2026-12-01T22:58:24.936Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-adaed80f713c8dd47', 'U.RICO-T240', 'feature', '(workspace root)', 50515, '2026-12-02T06:46:57.522Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-adc3fb63bc4fff5a0', 'GG-T2366', 'feature', '(workspace root)', 90541, '2026-12-01T22:11:31.487Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-ade34d12231afb00d', 'U.RICO-T241', 'fix', '(workspace root)', 95428, '2026-12-02T06:50:23.733Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-adee33679c71f56b3', 'GG-T2392', 'feature', '(workspace root)', 57424, '2026-12-02T03:49:02.737Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-adeeaa647afee8e4c', 'GG-T2365', 'feature', '(workspace root)', 74080, '2026-12-01T22:08:27.463Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0396d5ba-9d15-4b3a-bd18-6a76b9193c3a/agent-ae67d86c8ffff36f2', 'GG-T2370', 'feature', 'GridGame.Unity', 81747, '2026-12-01T22:37:57.191Z', 0, 'opus');
@@ -2270,8 +2280,9 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0c21a065-51aa-414d-b6e5-fb65b1e27c3c/agent-a10097c41987fce58', 'GAD-T962', 'feature', 'Gadfly', 81385, '2026-12-01T21:16:49.274Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0c21a065-51aa-414d-b6e5-fb65b1e27c3c/agent-a205278cda5bc3d1b', 'TUT-T72', 'chore', 'Gadfly', 56387, '2026-12-02T01:06:28.943Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0c21a065-51aa-414d-b6e5-fb65b1e27c3c/agent-a2611b3bda9ff8b69', 'TUT-T78', 'chore', 'Gadfly', 90367, '2026-12-02T01:14:57.351Z', 0, 'sonnet');
-INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0c21a065-51aa-414d-b6e5-fb65b1e27c3c/agent-a2ee18831c3053c95', 'JH-T33', 'feature', 'Gadfly', 60413, '2026-12-02T06:03:32.105Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0c21a065-51aa-414d-b6e5-fb65b1e27c3c/agent-a2ee18831c3053c95', 'JH-T33', 'feature', 'Gadfly', 86625, '2026-12-02T06:08:44.447Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0c21a065-51aa-414d-b6e5-fb65b1e27c3c/agent-a3af4bb3acdce4898', 'TUT-T140', 'chore', 'Gadfly', 184571, '2026-12-02T00:55:39.783Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0c21a065-51aa-414d-b6e5-fb65b1e27c3c/agent-a3be8ddd2884156bf', 'JH-T35', 'feature', 'Gadfly', 126731, '2026-12-02T06:42:14.336Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0c21a065-51aa-414d-b6e5-fb65b1e27c3c/agent-a427e63987dff91ea', 'GAD-T670', 'interview', 'Gadfly', 51743, '2026-12-01T21:15:18.286Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0c21a065-51aa-414d-b6e5-fb65b1e27c3c/agent-a43467221617d8cf5', 'TUT-T143', 'chore', 'Gadfly', 52527, '2026-12-02T00:41:39.099Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0c21a065-51aa-414d-b6e5-fb65b1e27c3c/agent-a438e5f1416d76d89', 'TUT-T182', 'feature', 'Gadfly', 97199, '2026-12-02T01:20:29.286Z', 0, 'opus');
@@ -2281,10 +2292,10 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0c21a065-51aa-414d-b6e5-fb65b1e27c3c/agent-a5dfadb4cfab7445f', 'TUT-T67', 'chore', 'Gadfly', 111499, '2026-12-02T01:15:03.001Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0c21a065-51aa-414d-b6e5-fb65b1e27c3c/agent-a68bfe697e020f7f1', 'GAD-T664', 'chore', 'Gadfly', 63337, '2026-12-01T21:11:59.993Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0c21a065-51aa-414d-b6e5-fb65b1e27c3c/agent-a6ef8450803740918', 'GAD-T1013', 'line', 'Gadfly', 28208, '2026-12-02T00:44:49.269Z', 0, 'sonnet');
-INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0c21a065-51aa-414d-b6e5-fb65b1e27c3c/agent-a72b5c78ef8280d29', 'JH-T7', 'chore', 'Gadfly', 41894, '2026-12-02T06:03:24.532Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0c21a065-51aa-414d-b6e5-fb65b1e27c3c/agent-a72b5c78ef8280d29', 'JH-T7', 'chore', 'Gadfly', 44172, '2026-12-02T06:04:23.896Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0c21a065-51aa-414d-b6e5-fb65b1e27c3c/agent-a7d84401f55d8e248', 'TUT-T309', 'fix', 'Gadfly', 166478, '2026-12-02T01:25:08.873Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0c21a065-51aa-414d-b6e5-fb65b1e27c3c/agent-a7e46f8d9c1e3391c', 'TUT-T151', 'chore', 'Gadfly', 89788, '2026-12-02T00:46:23.114Z', 0, 'sonnet');
-INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0c21a065-51aa-414d-b6e5-fb65b1e27c3c/agent-a88b5e46930365021', 'JH-T4', 'chore', 'Gadfly', 89005, '2026-12-02T06:02:58.134Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0c21a065-51aa-414d-b6e5-fb65b1e27c3c/agent-a88b5e46930365021', 'JH-T4', 'chore', 'Gadfly', 112100, '2026-12-02T06:06:53.047Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0c21a065-51aa-414d-b6e5-fb65b1e27c3c/agent-a8920812abb28b3ee', 'TUT-T74', 'chore', 'Gadfly', 144301, '2026-12-02T01:15:57.667Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0c21a065-51aa-414d-b6e5-fb65b1e27c3c/agent-a8bf30d75f4b49d69', 'TUT-T181', 'feature', 'Gadfly', 93961, '2026-12-02T01:12:25.027Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0c21a065-51aa-414d-b6e5-fb65b1e27c3c/agent-a927248e80fabbce0', 'TUT-T144', 'chore', 'Gadfly', 116904, '2026-12-02T01:14:32.817Z', 0, 'sonnet');
@@ -2293,6 +2304,7 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0c21a065-51aa-414d-b6e5-fb65b1e27c3c/agent-a9943f49af014fed8', 'TUT-T178', 'fix', 'Gadfly', 126365, '2026-12-02T01:15:04.561Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0c21a065-51aa-414d-b6e5-fb65b1e27c3c/agent-a9bddd0efef787bdd', 'TUT-T73', 'chore', 'Gadfly', 94008, '2026-12-02T01:11:07.893Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0c21a065-51aa-414d-b6e5-fb65b1e27c3c/agent-a9f0c88c928126042', 'TUT-T146', 'chore', 'Gadfly', 182258, '2026-12-02T00:53:53.698Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0c21a065-51aa-414d-b6e5-fb65b1e27c3c/agent-aa4175d9450438313', 'JH-T34', 'feature', 'Gadfly', 56196, '2026-12-02T06:14:26.399Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0c21a065-51aa-414d-b6e5-fb65b1e27c3c/agent-aa7b08798653da79e', 'TUT-T177', 'fix', 'Gadfly', 207400, '2026-12-02T01:17:18.675Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0c21a065-51aa-414d-b6e5-fb65b1e27c3c/agent-ab10544d2d4c40f28', 'TUT-T184', 'feature', 'Gadfly', 79104, '2026-12-02T04:49:21.087Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0c21a065-51aa-414d-b6e5-fb65b1e27c3c/agent-ab2a9de5d9852dafe', 'TUT-T179', 'fix', 'Gadfly', 85672, '2026-12-02T03:50:43.756Z', 0, 'sonnet');
@@ -2302,8 +2314,9 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0c21a065-51aa-414d-b6e5-fb65b1e27c3c/agent-ad12c2c15465996d1', 'GAD-T614', 'feature', 'Gadfly', 30258, '2026-12-01T21:13:01.586Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0c21a065-51aa-414d-b6e5-fb65b1e27c3c/agent-adea75b3c3ad4b51b', 'GAD-T1022', 'fix', 'Gadfly', 178274, '2026-12-02T00:47:07.107Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0c21a065-51aa-414d-b6e5-fb65b1e27c3c/agent-ae2d550acacbdf581', 'TUT-T308', 'fix', 'Gadfly', 54680, '2026-12-02T01:19:21.972Z', 0, 'sonnet');
-INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0c21a065-51aa-414d-b6e5-fb65b1e27c3c/agent-ae5694c9aceedce4c', 'JH-T14', 'docs', 'Gadfly', 58613, '2026-12-02T06:03:34.072Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0c21a065-51aa-414d-b6e5-fb65b1e27c3c/agent-ae5694c9aceedce4c', 'JH-T14', 'docs', 'Gadfly', 78449, '2026-12-02T06:07:45.357Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0c21a065-51aa-414d-b6e5-fb65b1e27c3c/agent-ae64fa2c5837464ab', 'GAD-T1010', 'fix', 'Gadfly', 98988, '2026-12-01T21:19:49.564Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0c21a065-51aa-414d-b6e5-fb65b1e27c3c/agent-ae7c7e5616e591e20', 'JH-T97', 'fix', 'Gadfly', 172567, '2026-12-02T06:51:51.313Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0c21a065-51aa-414d-b6e5-fb65b1e27c3c/agent-aef7d82e300597b1e', 'TUT-T142', 'chore', 'Gadfly', 56407, '2026-12-02T00:40:04.26Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0c21a065-51aa-414d-b6e5-fb65b1e27c3c/agent-af51fbba64eab0f47', 'TUT-T184', 'feature', 'Gadfly', 76339, '2026-12-02T01:18:34.476Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('0c21a065-51aa-414d-b6e5-fb65b1e27c3c/agent-af71ec79e85b7b0b5', 'TUT-T145', 'chore', 'Gadfly', 52860, '2026-12-02T00:41:52.188Z', 0, 'sonnet');
@@ -2676,6 +2689,163 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1d5e6ae3-3c9b-4bae-ae6e-bc30eaa0754e/agent-a96b6b6021fb51ca6', 'PRS-T1034', '', 'Prose', 216983, '2026-11-19T06:43:38.414Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1d5e6ae3-3c9b-4bae-ae6e-bc30eaa0754e/agent-aded855cd6317178c', 'PRS-T1035', '', 'Prose', 370214, '2026-11-19T06:46:21.772Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1dbcec43-447a-4441-904c-46325d76da01', 'M.ORCH-T1425', 'fix', 'MindAttic.Orchestrator', 11988, '2026-11-11T07:46:44.355Z', 1, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65', 'PRS-T1476', 'chore', '(workspace root)', 4907639, '2026-12-02T16:12:38.453Z', 1, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a003963c92bda6f87', 'PRS-T1490', 'docs', 'Prose', 84975, '2026-12-02T10:38:13.942Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a02e9929cabfb2d54', 'PRS-T1451', 'chore', 'Prose', 71803, '2026-12-02T09:35:45.698Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a02eedf58e19230aa', 'PRS-T1125', 'chore', 'Prose', 82330, '2026-12-02T11:07:00.604Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a0579a4c6abadffd3', 'PRS-T1419', 'fix', 'Prose', 106920, '2026-12-02T10:42:55.355Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a0cfab74efc4d0cb2', 'PRS-T1429', 'chore', 'Prose', 94218, '2026-12-02T15:20:10.441Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a0d33aa1eca2b8175', 'PRS-T1168', 'chore', 'Prose', 77051, '2026-12-02T10:13:21.705Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a0e11e986b65fec9c', 'PRS-T1439', 'chore', 'Prose', 283885, '2026-12-02T08:22:22.973Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a0f55b0590fefc72c', 'PRS-T1433', 'chore', 'Prose', 103099, '2026-12-02T09:58:39.674Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a127defb66d68de9e', 'PRS-T1426', 'chore', 'Prose', 105690, '2026-12-02T10:28:44.278Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a132a2013ce245ae7', 'PRS-T1460', 'fix', 'Prose', 40242, '2026-12-02T09:44:46.977Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a138e208232aa2ac5', 'PRS-T1455', 'feature', 'Prose', 31278, '2026-12-02T07:57:16.404Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a155d1bea3028f5f4', 'PRS-T1502', 'chore', 'Prose', 262200, '2026-12-02T13:48:38.001Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a189f574f09ff53b4', 'PRS-T1523', 'chore', 'Prose', 96884, '2026-12-02T15:10:17.57Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a18fa513491939868', 'PRS-T1481', 'chore', 'Prose', 104861, '2026-12-02T10:09:01.308Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a1981c911d93a2299', 'PRS-T1477', 'fix', 'Prose', 60382, '2026-12-02T09:48:52.368Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a1a810bd72e514fce', 'PRS-T1493', 'chore', 'Prose', 170106, '2026-12-02T10:50:13.165Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a1ac1d3e1c46f3b24', 'PRS-T1466', 'chore', 'Prose', 99865, '2026-12-02T10:13:32.42Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a1caca4c34c22789e', 'PRS-T1455', 'feature', 'Prose', 104533, '2026-12-02T09:01:51.941Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a1e4703e197c44d65', 'PRS-T1457', 'fix', 'Prose', 62833, '2026-12-02T08:40:50.649Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a1e9e1c645e4bcc02', 'PRS-T1427', 'chore', 'Prose', 173211, '2026-12-02T14:25:10.31Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a1f0c1da0a5c84d9f', 'PRS-T1504', 'chore', 'Prose', 117622, '2026-12-02T10:57:55.809Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a27aa520b1eb84a9b', 'PRS-T1505', 'chore', 'Prose', 81088, '2026-12-02T14:04:39.664Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a29e62fe47ee3ec61', 'PRS-T1479', 'chore', 'Prose', 113738, '2026-12-02T10:01:26.448Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a2a3144f7bc206d3d', 'PRS-T1467', 'fix', 'Prose', 91623, '2026-12-02T09:35:22.939Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a2a9cb141a368bab2', 'PRS-T1514', 'chore', 'Prose', 190262, '2026-12-02T14:41:20.334Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a2befed15cf5c7487', 'PRS-T1495', 'chore', 'Prose', 115780, '2026-12-02T10:48:01.815Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a2dee6ed39dc77506', 'PRS-T1436', 'chore', 'Prose', 87274, '2026-12-02T07:55:20.841Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a2e2ee228977ba570', 'PRS-T1527', 'chore', 'Prose', 51935, '2026-12-02T15:24:12.123Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a2e8138c8f4930ee1', 'PRS-T1286', 'docs', 'Prose', 112575, '2026-12-02T07:24:16.47Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a2efd1b949a7934cf', 'PRS-T1260', '', 'Prose', 342061, '2026-12-02T06:44:48.56Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a2f1a567318b8584b', 'PRS-T1448', 'chore', 'Prose', 91279, '2026-12-02T09:50:45.637Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a2f883bc22cd719fe', 'PRS-T1496', 'chore', 'Prose', 100098, '2026-12-02T10:40:32.824Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a3195b9d8207dcc9c', 'PRS-T1418', 'docs', 'Prose', 110089, '2026-12-02T10:22:04.398Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a338e06828c88bf7d', 'PRS-T1517', 'chore', 'Prose', 59980, '2026-12-02T14:45:11.549Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a35f4fba40adc5acc', 'PRS-T1485', 'chore', 'Prose', 92643, '2026-12-02T10:14:28.355Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a391a1703c627fcca', 'PRS-T1519', '', 'Prose', 41618, '2026-12-02T15:06:55.495Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a397ba75ce67e5ea2', 'PRS-T1522', 'chore', 'Prose', 114069, '2026-12-02T15:05:18.094Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a3cad41f3f24fa02d', 'PRS-T1438', 'chore', 'Prose', 124984, '2026-12-02T07:58:29.255Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a3d04746b6c917db8', 'PRS-T1431', 'chore', 'Prose', 61295, '2026-12-02T15:51:15.855Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a4275b9c1b8cb2ee8', 'PRS-T1509', 'chore', 'Prose', 69273, '2026-12-02T14:11:15.748Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a46114707fecd2e21', 'PRS-T1422', 'chore', 'Prose', 101792, '2026-12-02T07:44:14.381Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a464243403437ed00', 'PRS-T1497', 'chore', 'Prose', 93467, '2026-12-02T10:47:03.991Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a47351c7b206432e8', 'PRS-T1269', 'chore', 'Prose', 98940, '2026-12-02T07:46:05.283Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a4cfeb6a627fe792e', 'PRS-T1492', 'chore', 'Prose', 60825, '2026-12-02T11:03:14.294Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a4dcff174524a0231', 'PRS-T1498', 'chore', 'Prose', 69875, '2026-12-02T10:35:59.83Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a50618258be1396cc', 'PRS-T1456', 'feature', 'Prose', 103580, '2026-12-02T09:14:46.724Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a50d37703a5bc81ec', 'PRS-T1264', 'chore', 'Prose', 90274, '2026-12-02T07:49:43.892Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a50eb6debb9149f61', 'PRS-T1505', 'chore', 'Prose', 66681, '2026-12-02T10:46:52.126Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a523ca3f0edc2ae0b', 'PRS-T1476', 'chore', 'Prose', 45263, '2026-12-02T09:42:45.88Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a533c9bc451ce5d49', 'PRS-T1454', 'feature', 'Prose', 242035, '2026-12-02T08:40:55.055Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a5463916ac450cd42', 'PRS-T1407', 'opus', 'Prose', 88929, '2026-12-02T07:55:14.578Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a58328d7032e3d068', 'PRS-T1268', 'chore', 'Prose', 88300, '2026-12-02T07:43:14.679Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a5867fcb7710f4d34', 'PRS-T1459', 'fix', 'Prose', 63160, '2026-12-02T09:34:04.497Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a59f2648c4ef45092', 'PRS-T1435', 'chore', 'Prose', 103726, '2026-12-02T07:56:20.402Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a5a2fa9030184ca9a', 'PRS-T1446', 'chore', 'Prose', 129887, '2026-12-02T09:58:44.416Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a5a30cfb53d256d1e', 'PRS-T1512', 'fix', 'Prose', 60526, '2026-12-02T14:20:32.656Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a5c54b5ae93aec01c', 'PRS-T1174', 'chore', 'Prose', 100660, '2026-12-02T08:56:57.366Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a5e6f6079922c4be3', 'PRS-T1174', 'chore', 'Prose', 46847, '2026-12-02T07:56:30.008Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a6215cfe1498df503', 'PRS-T1464', 'chore', 'Prose', 76218, '2026-12-02T09:51:33.894Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a648da4b2b0eea309', 'PRS-T1528', 'chore', 'Prose', 91197, '2026-12-02T15:46:23.692Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a65a9a13ac427fec8', 'PRS-T1425', 'chore', 'Prose', 138155, '2026-12-02T07:55:42.265Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a6923a31bac34388d', 'PRS-T1466', 'chore', 'Prose', 117103, '2026-12-02T09:33:35.321Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a69e0deb738376e0d', 'PRS-T1449', 'chore', 'Prose', 134338, '2026-12-02T08:48:51.583Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a6a880f6b676c56ae', 'PRS-T1461', 'fix', 'Prose', 49514, '2026-12-02T09:50:34.121Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a7012513f809555ec', 'PRS-T1524', 'chore', 'Prose', 113795, '2026-12-02T15:10:39.281Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a71c722ab8c3774d7', 'PRS-T1450', 'chore', 'Prose', 98352, '2026-12-02T08:39:52.003Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a723f7221fe328566', 'PRS-T1215', 'chore', 'Prose', 107871, '2026-12-02T07:38:58.416Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a75c6f226266c8959', 'PRS-T1267', 'chore', 'Prose', 103912, '2026-12-02T07:51:48.189Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a76a8f05a94663225', 'PRS-T1452', 'chore', 'Prose', 119244, '2026-12-02T08:43:47.605Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a77035a6e7ea78e11', 'PRS-T1525', 'chore', 'Prose', 48458, '2026-12-02T15:12:54.743Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a776408872a271aa3', 'PRS-T1468', 'docs', 'Prose', 37202, '2026-12-02T09:17:49.125Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a77662ef9ba273c06', 'PRS-T1480', 'chore', 'Prose', 104289, '2026-12-02T10:11:55.857Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a791dd4f162d38e87', 'PRS-T1458', 'fix', 'Prose', 57895, '2026-12-02T08:51:24.475Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a7a276e767f417fcb', 'PRS-T1508', 'chore', 'Prose', 96560, '2026-12-02T11:19:44.866Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a7c16ca95dce1bccb', 'PRS-T1488', 'chore', 'Prose', 92581, '2026-12-02T10:26:46.836Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a7c30d6c7a18e6118', 'PRS-T1428', 'chore', 'Prose', 101432, '2026-12-02T14:45:07.418Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a7c96d6939f5f0c8c', 'PRS-T1286', 'docs', 'Prose', 90838, '2026-12-02T08:43:22.476Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a7fc941bcfd8d98ee', 'PRS-T1430', 'chore', 'Prose', 174332, '2026-12-02T15:38:16.082Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a83712183304ae4f4', 'PRS-T1065', '', 'Prose', 297760, '2026-12-02T07:09:52.362Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a83c7b561254cc0ba', 'PRS-T1483', 'chore', 'Prose', 91479, '2026-12-02T10:08:53.078Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a83ee83aea4859a28', 'PRS-T1428', 'chore', 'Prose', 126150, '2026-12-02T14:55:09.623Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a859207229c70a463', 'PRS-T1442', 'fix', 'Prose', 112269, '2026-12-02T08:19:02.4Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a85b0f642372f38bb', 'PRS-T1186', 'chore', 'Prose', 96139, '2026-12-02T10:06:40.76Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a877739735a59569d', 'PRS-T1487', 'chore', 'Prose', 103595, '2026-12-02T10:40:26.742Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a88bc57d27204f9f6', 'PRS-T1491', 'chore', 'Prose', 118877, '2026-12-02T10:50:47.194Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a89e52501cdc9a7c8', 'PRS-T1469', 'docs', 'Prose', 56278, '2026-12-02T09:27:28.135Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a8dd919ea1f56d7f6', 'PRS-T1475', 'chore', 'Prose', 76200, '2026-12-02T09:48:20.604Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a934e913e48fa53ff', 'PRS-T1500', 'chore', 'Prose', 103010, '2026-12-02T14:19:48.489Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a9363814a40c80a34', 'PRS-T1434', 'chore', 'Prose', 100112, '2026-12-02T07:53:52.015Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a94fde7b1306fab5a', 'PRS-T1475', 'chore', 'Prose', 62494, '2026-12-02T10:28:20.416Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a95c8d025207006a1', 'PRS-T1185', '', 'Prose', 138710, '2026-12-02T07:07:23.837Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a9adab7ead72a9a0f', 'PRS-T1494', 'chore', 'Prose', 295575, '2026-12-02T10:57:34.583Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a9e6f60f39fe20bc8', 'PRS-T1478', 'chore', 'Prose', 89716, '2026-12-02T09:56:44.705Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-a9ff0ac8d921ab35f', 'PRS-T1486', 'chore', 'Prose', 178827, '2026-12-02T10:40:53.654Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-aa5647c79b7b247a8', 'PRS-T1415', 'feature', 'Prose', 57379, '2026-12-02T07:48:23.798Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-aa6b0a56ffed0923e', 'PRS-T1505', 'chore', 'Prose', 159410, '2026-12-02T13:55:55.752Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-aa6f96042fcf03c9a', 'PRS-T1445', 'chore', 'Prose', 91489, '2026-12-02T09:58:20.416Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-aaaaedf74195079a3', 'PRS-T1442', 'fix', 'Prose', 89251, '2026-12-02T09:27:38.11Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-aac4ac71d83010d53', 'PRS-T1510', 'chore', 'Prose', 54115, '2026-12-02T14:06:29.901Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-aaf57432040337f4c', 'PRS-T911', 'fix', 'Prose', 89644, '2026-12-02T07:51:48.138Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-ab05c131c9556b337', 'PRS-T1516', 'chore', 'Prose', 125275, '2026-12-02T14:46:16.683Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-ab05d5aec483900d9', 'PRS-T1515', 'chore', 'Prose', 90554, '2026-12-02T14:29:17.351Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-ab0cca8450ec9b5a8', 'PRS-T1471', 'fix', 'Prose', 47290, '2026-12-02T09:18:33.042Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-ab2873c06a871b0e7', 'PRS-T1447', 'chore', 'Prose', 137419, '2026-12-02T09:55:24.063Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-ab2e05dad7f951d94', 'PRS-T1520', 'chore', 'Prose', 105573, '2026-12-02T14:53:17.397Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-ab3004e6a8a3f4661', 'PRS-T1517', 'chore', 'Prose', 60842, '2026-12-02T14:41:40.258Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-ab4374b9230d06d80', 'PRS-T1503', 'chore', 'Prose', 86379, '2026-12-02T11:16:56.924Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-ab51233bef63e13e0', 'PRS-T1489', 'chore', 'Prose', 97164, '2026-12-02T10:27:02.354Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-ab751e9a03702b46a', 'PRS-T1421', 'chore', 'Prose', 56400, '2026-12-02T07:37:00.597Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-abcb93b751707bda4', 'PRS-T1059', '', 'Prose', 163335, '2026-12-02T06:28:58.524Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-ac0f97da2b88d0197', 'PRS-T1407', 'feature', 'Prose', 61332, '2026-12-02T07:19:39.584Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-ac1633236b5a00e67', 'PRS-T1482', 'chore', 'Prose', 88674, '2026-12-02T10:09:02.934Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-ac4696fa04955b374', 'PRS-T1492', 'chore', 'Prose', 93780, '2026-12-02T14:24:52.565Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-ac538533cc7256bde', 'PRS-T1125', 'chore', 'Prose', 70763, '2026-12-02T14:12:24.388Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-ac80e3f2b26b20e3b', 'PRS-T1113', 'docs', 'Prose', 65081, '2026-12-02T10:29:26.893Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-ac869f07369f59346', 'PRS-T1423', 'chore', 'Prose', 71859, '2026-12-02T07:38:42.147Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-acad5e6110ae76260', 'PRS-T1508', '', 'Prose', 96758, '2026-12-02T15:00:09.685Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-acd45f39910592c92', 'PRS-T1134', 'chore', 'Prose', 227589, '2026-12-02T07:35:36.143Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-acdecff15b5c82b90', 'PRS-T1513', 'chore', 'Prose', 76872, '2026-12-02T14:18:47.266Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-acf560aaa84bc6893', 'PRS-T1263', 'chore', 'Prose', 110419, '2026-12-02T07:53:43.286Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-ad0989d6313dec268', 'PRS-T1465', 'docs', 'Prose', 97848, '2026-12-02T08:53:19.058Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-ad0a000807839ff5d', 'PRS-T1441', '', 'Prose', 85529, '2026-12-02T08:39:17.6Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-ad2c580f1c781b5e1', 'PRS-T1270', 'chore', 'Prose', 86619, '2026-12-02T07:44:56.193Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-ad30340f0db601be7', 'PRS-T1189', 'chore', 'Prose', 106278, '2026-12-02T10:18:26.554Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-ad3469e9802be9eaa', 'PRS-T1463', 'fix', 'Prose', 91575, '2026-12-02T08:55:30.524Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-ad55e00771ad84932', 'PRS-T1472', 'chore', 'Prose', 97607, '2026-12-02T09:33:57.191Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-ad5ed56f4b53e3cc5', 'PRS-T1471', 'fix', 'Prose', 110169, '2026-12-02T10:05:20.675Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-ad6fd3a8989811c40', 'PRS-T1443', 'fix', 'Prose', 85435, '2026-12-02T08:21:43.573Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-ad8b49f6ab58ac07f', 'PRS-T1470', 'fix', 'Prose', 85079, '2026-12-02T09:31:43.581Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-ad9267040859a5d00', 'PRS-T1499', 'fix', 'Prose', 312425, '2026-12-02T13:58:59.26Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-adaea7928dc9a54d6', 'PRS-T1420', 'fix', 'Prose', 96432, '2026-12-02T10:37:56.961Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-ade255dcff2af9607', 'PRS-T1513', 'chore', 'Prose', 119489, '2026-12-02T14:47:38.525Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-aded729f75b2fdb28', 'PRS-T1462', 'fix', 'Prose', 88549, '2026-12-02T08:44:36.017Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-adefecfc7483c1e77', 'PRS-T1474', 'fix', 'Prose', 75257, '2026-12-02T09:49:02.764Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-ae10ef2b083237125', 'PRS-T1518', 'chore', 'Prose', 107532, '2026-12-02T14:55:23.458Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-ae1a272d12910e59c', 'PRS-T1414', 'feature', 'Prose', 66905, '2026-12-02T07:40:52.413Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-ae45beccc35698486', 'PRS-T1501', 'chore', 'Prose', 112419, '2026-12-02T10:50:15.455Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-ae6417d806891023f', 'PRS-T1508', 'chore', 'Prose', 108555, '2026-12-02T14:09:24.851Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-ae6f723f24dd1c46d', 'PRS-T1424', 'chore', 'Prose', 125443, '2026-12-02T07:52:13.354Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-ae996c99b45c7aacb', 'PRS-T1453', 'chore', 'Prose', 105129, '2026-12-02T08:41:26.255Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-aed4d443442371c2d', 'PRS-T1444', 'fix', 'Prose', 142285, '2026-12-02T08:20:07.212Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-aef1a53699b34440e', 'PRS-T1451', 'chore', 'Prose', 57168, '2026-12-02T08:30:54.116Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-aef85634fcb750edb', 'PRS-T1484', 'fix', 'Prose', 144750, '2026-12-02T10:23:47.997Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-af0cf9a60e7c423b9', 'PRS-T1521', 'chore', 'Prose', 125099, '2026-12-02T15:01:49.041Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-af14883fa13b3043e', 'PRS-T1473', 'fix', 'Prose', 95356, '2026-12-02T09:52:05.914Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-af198f62042558381', 'PRS-T1506', 'chore', 'Prose', 97450, '2026-12-02T11:12:24.773Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-af1b5a9d9a6b82b27', 'PRS-T1456', 'feature', 'Prose', 34779, '2026-12-02T07:56:29.465Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-af2b9814d092de52c', 'PRS-T1507', 'chore', 'Prose', 127868, '2026-12-02T11:19:45.189Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-af3fca4e9e740d789', 'PRS-T1500', 'chore', 'Prose', 134573, '2026-12-02T10:58:24.385Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-af44d8376dc1bec81', 'PRS-T1266', 'chore', 'Prose', 90797, '2026-12-02T07:49:37.175Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-af6ff207be367d665', 'PRS-T1440', '', 'Prose', 89237, '2026-12-02T08:53:20.166Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-af851e6c8b86423b4', 'PRS-T1509', 'chore', 'Prose', 35132, '2026-12-02T11:18:01.615Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-af8ad1585685be88d', 'PRS-T1504', 'chore', 'Prose', 92051, '2026-12-02T14:10:33.284Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-af91e142bc0632b8a', 'PRS-T1437', 'chore', 'Prose', 87581, '2026-12-02T07:56:09.531Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-aff8237f7a7a6cfc6', 'PRS-T1413', 'feature', 'Prose', 101814, '2026-12-02T07:32:29.695Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e099152-d7c9-4c90-a86e-13a88e2c3f65/agent-affca2b37e3cae2ab', 'PRS-T1167', 'chore', 'Prose', 81728, '2026-12-02T10:11:57.953Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e587025-9e86-40d5-affd-eb7ec36636e5', 'M.ORCH-T1696', 'fix', 'MindAttic.Orchestrator', 28840, '2026-11-17T06:04:08.277Z', 1, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e6b9429-db7b-4a76-b10f-f9b9f02aa23c', 'U.OVW-T5', 'chore', 'Unity.Overworld', 20322, '2026-10-23T22:55:26.477Z', 1, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('1e6ceacd-792e-461a-bfd8-88fc47637868', 'FOR-T18', 'docs', 'Formicarium', 15443, '2026-10-21T18:11:29.82Z', 1, 'sonnet');
@@ -2774,13 +2944,14 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a4b8d5d77eb20d30e', 'M.VALT-T205', 'feature', '(workspace root)', 93066, '2026-12-01T22:28:27.144Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a4d2b40c182980b32', 'M.TIX-T656', 'fix', '(workspace root)', 82667, '2026-12-01T21:46:00.813Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a4e3f22d1fb4f89ce', 'GAD-T1008', 'fix', '(workspace root)', 99369, '2026-12-01T19:40:10.863Z', 0, 'sonnet');
-INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a4e9364ebfd37d530', 'M.CAPT-T48', 'fix', '(workspace root)', 73463, '2026-12-02T06:03:35.477Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a4e9364ebfd37d530', 'M.CAPT-T48', 'fix', '(workspace root)', 81218, '2026-12-02T06:05:19.307Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a4ea34206d2eb5822', 'M.TIX-T562', 'fix', '(workspace root)', 62257, '2026-12-01T19:52:19.944Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a532b541fb8e51b1c', 'PL-T80', 'fix', '(workspace root)', 61650, '2026-12-01T22:09:44.171Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a533e0762f9abf043', 'M.TIX-T692', 'fix', '(workspace root)', 93675, '2026-12-01T19:59:29.718Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a5437cc4a30c46776', 'TUT-T302', 'fix', '(workspace root)', 164274, '2026-12-01T19:13:03.467Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a562957a1a61d60cd', 'M.TIX-T605', 'fix', '(workspace root)', 63706, '2026-12-01T20:54:23.861Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a57c9117413f9f0b9', 'M.SCHD-T91', 'fix', '(workspace root)', 48885, '2026-12-01T18:56:30.232Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a5b35b27d9c61ff54', 'AUT-T60', 'fix', '(workspace root)', 225960, '2026-12-02T06:36:38.519Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a5e9097cbf566615c', 'GAD-T996', 'fix', '(workspace root)', 81439, '2026-12-01T19:19:26.003Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a5f36d9e479ecdc30', 'M.TIX-T586', 'fix', '(workspace root)', 60898, '2026-12-01T20:26:33.115Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-a5f4d47f89d348888', 'GAD-T1003', 'fix', '(workspace root)', 63952, '2026-12-01T19:32:27.096Z', 0, 'sonnet');
@@ -2828,6 +2999,7 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-aafeb2dc6f5cb3443', 'M.TIX-T665', 'fix', '(workspace root)', 54080, '2026-12-01T22:05:23.742Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-ab00085be1416006d', 'M.ORCH-T2529', 'fix', '(workspace root)', 106817, '2026-12-01T21:06:28.665Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-ab189351f36509e01', 'M.TIX-T588', 'fix', '(workspace root)', 83494, '2026-12-01T20:30:29.307Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-ab1f96d7b4a2ae738', 'M.TIX-T716', 'fix', '(workspace root)', 43742, '2026-12-02T07:23:55.686Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-ab3784154c12620da', 'TUT-T188', 'fix', '(workspace root)', 91033, '2026-12-01T19:00:02.302Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-ab3a4a824c5bc7a18', 'GAD-T969', 'fix', '(workspace root)', 73495, '2026-12-01T19:00:16.127Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-ab41a20c9f316b17f', 'M.TIX-T579', 'fix', '(workspace root)', 46196, '2026-12-01T20:20:03.249Z', 0, 'sonnet');
@@ -2837,9 +3009,12 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-ab9d9814688bc3113', 'M.TIX-T659', 'fix', '(workspace root)', 45929, '2026-12-01T21:54:37.171Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-aba6d3806584b2f70', 'M.TIX-T662', 'fix', '(workspace root)', 50701, '2026-12-01T21:59:59.145Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-abba90f2f0c687702', 'M.EXPT-T34', 'fix', '(workspace root)', 129140, '2026-12-02T05:39:24.382Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-abce0193ea83f6224', 'M.TIX-T715', 'fix', '(workspace root)', 69290, '2026-12-02T06:51:56.709Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-abf1c477628809be9', 'FOR-T44', 'fix', '(workspace root)', 76047, '2026-12-02T05:00:52.703Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-abfb35b34a25acf26', 'M.TIX-T717', 'fix', '(workspace root)', 72777, '2026-12-02T07:09:00.069Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-ac03a008635f51795', 'GAD-T974', 'fix', '(workspace root)', 92579, '2026-12-01T19:10:52.205Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-ac0820b8ae2ef7841', 'M.TIX-T580', 'fix', '(workspace root)', 48912, '2026-12-01T20:20:28.618Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-ac0e7ebfcdbc4f8aa', 'UM-T120', 'fix', '(workspace root)', 125558, '2026-12-02T07:23:51.425Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-ac2608bc811112865', 'M.TIX-T661', 'fix', '(workspace root)', 40497, '2026-12-01T21:57:06.636Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-ac27ee4fc46158ecd', 'M.TIX-T575', 'fix', '(workspace root)', 88337, '2026-12-01T20:10:44.997Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('26dc11ae-1b27-44ec-9cbd-a4d788ac8040/agent-ac3876061fd1a5be7', 'GAD-T972', 'fix', '(workspace root)', 45371, '2026-12-01T19:06:43.746Z', 0, 'sonnet');
@@ -6113,6 +6288,11 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('a156b633-7b8c-4996-8fef-6eff6a929e7d/agent-afbae636fdd561506', 'GAD-T510', '', 'Gadfly', 85746, '2026-11-22T20:41:09.86Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('a161be04-0cf5-4976-a312-431ff54cfc4d', 'GG-T28', 'chore', 'GridGameGaiden', 116043, '2026-10-16T01:47:39.865Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('a2590332-8249-4baa-835a-0e2036031e70', 'M.ORCH-T847', 'chore', 'MindAttic.Orchestrator', 42578, '2026-10-26T03:01:08.007Z', 1, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('a26196ae-dd44-41c8-8050-23e9b688e124/agent-a067e1f49695d437b', 'US-T1109', '', '(workspace root)', 395705, '2026-12-02T08:23:32.086Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('a26196ae-dd44-41c8-8050-23e9b688e124/agent-a35302066b8f43bb5', 'US-T1087', '', '(workspace root)', 131262, '2026-12-02T07:00:02.676Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('a26196ae-dd44-41c8-8050-23e9b688e124/agent-a58d089506338f2f2', 'US-T1003', '', '(workspace root)', 111238, '2026-12-02T07:15:15.174Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('a26196ae-dd44-41c8-8050-23e9b688e124/agent-a736f6ac1b52e8d5d', 'US-T1099', '', '(workspace root)', 74313, '2026-12-02T07:37:24.757Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('a26196ae-dd44-41c8-8050-23e9b688e124/agent-a9568e0fe2b0a6e05', 'US-T897', '', '(workspace root)', 291342, '2026-12-02T06:33:12.314Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('a3a3a74a-e986-4c10-ab99-820001ddf0a3', 'M.DPLY-T3', 'chore', 'MindAttic.Deploy', 94337, '2026-10-16T01:53:16.766Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('a4a33f7b-c63b-4b78-a58b-ac731eded8b0/agent-a0fea105d6b586e9b', 'U.SPC-T307', 'fix', 'UnitySpace', 44775, '2026-10-20T21:54:08.07Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('a4a33f7b-c63b-4b78-a58b-ac731eded8b0/agent-a369a8fe23f6cf85c', 'U.SPC-T310', 'fix', 'UnitySpace', 517071, '2026-10-20T23:02:20.22Z', 0, 'opus');
@@ -6201,6 +6381,17 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b318ffee-d91c-438b-975b-d4971b80260b/agent-acb55d513c56140cc', 'GAD-T380', '', 'Gadfly', 425738, '2026-11-22T14:16:18.223Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b3f56723-429e-4917-ac64-fb061cc9a2f7', 'U.RICO-T38', 'chore', 'Unity.Ricochet', 35753, '2026-10-26T05:08:14.431Z', 1, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b40c01b3-561f-4f66-bbdf-51f563dd7341', 'MAT-T158', 'fix', 'MindAttic.Agency', 20198, '2026-12-02T00:57:27.694Z', 1, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b42d9b0d-fb21-4dae-88d3-c915f8a7a699/agent-a0d305575294ba49a', 'M.TIX-T728', 'fix', '(workspace root)', 119948, '2026-12-02T18:37:10.212Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b42d9b0d-fb21-4dae-88d3-c915f8a7a699/agent-a589176dcb8bc1bf9', 'M.TIX-T733', 'fix', '(workspace root)', 112770, '2026-12-02T19:05:09.315Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b42d9b0d-fb21-4dae-88d3-c915f8a7a699/agent-a7d47fa8fd264c08d', 'M.TIX-T727', 'feature', '(workspace root)', 91370, '2026-12-02T18:24:46.414Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b42d9b0d-fb21-4dae-88d3-c915f8a7a699/agent-a932f0d016d2c4416', 'M.TIX-T724', 'fix', '(workspace root)', 46385, '2026-12-02T18:27:10.717Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b42d9b0d-fb21-4dae-88d3-c915f8a7a699/agent-a996a29cf46b2b66d', 'M.TIX-T732', 'fix', '(workspace root)', 92355, '2026-12-02T18:56:53.757Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b42d9b0d-fb21-4dae-88d3-c915f8a7a699/agent-a9b9edc447970e75d', 'M.TIX-T418', 'fix', '(workspace root)', 91794, '2026-12-02T18:53:56.478Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b42d9b0d-fb21-4dae-88d3-c915f8a7a699/agent-aa638a356579d93f7', 'M.TIX-T417', 'fix', '(workspace root)', 92227, '2026-12-02T18:51:25.37Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b42d9b0d-fb21-4dae-88d3-c915f8a7a699/agent-aa705b41285008a7c', 'M.TIX-T421', 'fix', '(workspace root)', 146285, '2026-12-02T18:32:14.344Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b42d9b0d-fb21-4dae-88d3-c915f8a7a699/agent-abb03a86c0f26ff5b', 'M.TIX-T726', 'feature', '(workspace root)', 96776, '2026-12-02T18:19:51.769Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b42d9b0d-fb21-4dae-88d3-c915f8a7a699/agent-ad9c041408937857c', 'M.TIX-T689', 'fix', '(workspace root)', 92933, '2026-12-02T18:52:19.993Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b42d9b0d-fb21-4dae-88d3-c915f8a7a699/agent-af5247b4f86dde3dd', 'M.TIX-T419', 'fix', '(workspace root)', 84494, '2026-12-02T18:49:13.538Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b4b53ca8-20ef-43fa-8a06-0410b550846b', 'USS-T38', 'feature', 'UnitySolarSystem', 332571, '2026-10-15T11:15:54.182Z', 1, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b4f905df-df24-43a0-8c0a-374980a89873', 'M.TIX-T179', 'chore', 'MindAttic.Tickets', 134296, '2026-11-27T23:23:08.611Z', 1, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('b6555e92-208c-40e1-97f9-9c2a416e26cb', 'GG-T21', 'chore', 'GridGameGaiden', 236676, '2026-10-16T02:25:11.71Z', 0, 'sonnet');
@@ -7239,6 +7430,112 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e291c505-c650-46d2-be12-86baf55371d6', 'GAD-T245', 'fix', 'Gadfly', 57164, '2026-11-21T21:25:01.125Z', 1, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2ba99f7-1c6a-40eb-86ce-d1c9393396c7', 'AUT-T46', 'fix', 'Automata', 15689, '2026-11-26T17:03:52.424Z', 1, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e3c39b-4ca7-482b-8f3a-144a5bc43033', 'U.EVE-T28', 'fix', 'Unity.Eve', 4271, '2026-10-25T07:01:37.32Z', 1, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd', 'PRS-T1498', 'chore', '(workspace root)', 6082553, '2026-12-02T17:58:41.022Z', 1, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a00f885470dd29d52', 'U.VAN-T78', 'fix', '(workspace root)', 151226, '2026-12-02T14:57:43.92Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a07621477acaceaa3', 'UQD-T131', 'fix', '(workspace root)', 211259, '2026-12-02T14:21:18.075Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a0b2df982c565c7e1', 'ET-T30', 'feature', '(workspace root)', 116877, '2026-12-02T15:16:58.751Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a1696420edbada909', 'U.VAN-T79', 'fix', '(workspace root)', 89595, '2026-12-02T14:48:40.202Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a19b60c37cfb1815d', 'U.VAN-T81', 'fix', '(workspace root)', 117792, '2026-12-02T15:01:57.421Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a1b78de665070d185', 'U.OVW-T142', 'fix', '(workspace root)', 206966, '2026-12-02T13:50:17.158Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a217fbf8bd013b162', 'M.LNCH-T150', 'chore', '(workspace root)', 56362, '2026-12-02T15:36:43.607Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a26ac4fb28b785c6f', 'U.HARE-T262', 'fix', '(workspace root)', 65504, '2026-12-02T10:03:47.059Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a28cc3bb04fa1fad3', 'U.OVW-T144', 'fix', '(workspace root)', 107196, '2026-12-02T14:09:20.735Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a2965e31391106b5c', 'M.CAPT-T50', 'fix', '(workspace root)', 91602, '2026-12-02T10:19:32.813Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a2a3b55cc0b4feb55', 'GGS-T47', 'fix', '(workspace root)', 56174, '2026-12-02T10:14:44.213Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a2a78fea9719b3571', 'U.VAN-T77', 'fix', '(workspace root)', 102081, '2026-12-02T14:45:55.677Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a2cbfbeb0df54007d', 'M.COMP-T299', 'chore', '(workspace root)', 107733, '2026-12-02T16:40:20.037Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a2e2fc26053ca8ab7', 'UNR-T186', 'feature', '(workspace root)', 139013, '2026-12-02T17:53:21.122Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a30c2e7495e671233', 'UM-T125', 'fix', '(workspace root)', 158176, '2026-12-02T09:05:59.032Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a351f2da6cf638dd1', 'GGS-T75', 'fix', '(workspace root)', 100023, '2026-12-02T17:27:08.352Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a3f4ed2adf02aba1f', 'M.CAPT-T51', 'fix', '(workspace root)', 73706, '2026-12-02T10:17:34.651Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a452b5431bb11b017', 'M.LNCH-T75', 'fix', '(workspace root)', 78117, '2026-12-02T09:43:58.277Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a47489c707b00a2c9', 'COR-T61', 'chore', '(workspace root)', 34364, '2026-12-02T16:13:18.782Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a47841fb419394582', 'U.HARE-T255', 'fix', '(workspace root)', 124287, '2026-12-02T09:15:54.062Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a48cc63c9599efd16', 'U.INC-T95', 'fix', '(workspace root)', 86960, '2026-12-02T13:58:42.596Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a4a26dc161d9deaa8', 'GGS-T73', 'fix', '(workspace root)', 123518, '2026-12-02T17:20:28.667Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a4a2dac67f60ce2bc', 'PRS-T1498', 'chore', '(workspace root)', 255402, '2026-12-02T14:16:48.862Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a4cc595ac83694a99', 'U.OVW-T145', 'fix', '(workspace root)', 104540, '2026-12-02T15:00:59.608Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a4df6194b3f919852', 'IDEA-T49', 'fix', '(workspace root)', 49444, '2026-12-02T09:38:01.116Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a5193c827692d062f', 'M.COMP-T255', 'chore', '(workspace root)', 124094, '2026-12-02T16:20:46.651Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a545ab626f2e639e9', 'M.COMP-T119', 'fix', '(workspace root)', 84024, '2026-12-02T10:21:58.202Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a57503e16d36e03de', 'M.VALT-T262', 'fix', '(workspace root)', 246112, '2026-12-02T16:09:43.551Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a581d334a1db87782', 'M.COMP-T293', 'fix', '(workspace root)', 106582, '2026-12-02T09:47:31.862Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a5f888182ced88a0f', 'TUT-T315', 'fix', '(workspace root)', 53489, '2026-12-02T15:54:36.581Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a5fbb444295a9d0ec', 'IDEA-T38', 'fix', '(workspace root)', 112278, '2026-12-02T10:21:26.162Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a61f8baaef4d0f30e', 'UM-T124', 'fix', '(workspace root)', 135717, '2026-12-02T09:01:54.773Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a62b0fc5c8d269b49', 'M.COMP-T296', 'fix', '(workspace root)', 73469, '2026-12-02T09:58:25.891Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a65c595230cc7e032', 'M.COMP-T298', 'chore', '(workspace root)', 160184, '2026-12-02T16:29:23.754Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a692ab04f20054e94', 'GGS-T78', 'fix', '(workspace root)', 38362, '2026-12-02T17:30:55.284Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a70fe02560fff558e', 'U.CHN-T182', 'fix', '(workspace root)', 91034, '2026-12-02T08:43:43.943Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a714e5e0108bce5b9', 'U.HARE-T123', 'fix', '(workspace root)', 105280, '2026-12-02T14:34:01.755Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a71df45ef377fa9e9', 'U.OVW-T146', 'fix', '(workspace root)', 65290, '2026-12-02T15:04:35.258Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a746bd6a5aec0c86e', 'M.CAPT-T52', 'fix', '(workspace root)', 54890, '2026-12-02T10:16:11.23Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a78887637da248990', 'AWN2-T51', 'fix', '(workspace root)', 69483, '2026-12-02T09:38:58.997Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a79c5a94914793389', 'UM-T126', 'fix', '(workspace root)', 91691, '2026-12-02T09:03:36.419Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a7b63214395df99be', 'UM-T123', 'fix', '(workspace root)', 91310, '2026-12-02T08:55:36.105Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a7bb4f5b81c32b0d8', 'M.CAPT-T49', 'fix', '(workspace root)', 54321, '2026-12-02T09:38:34.705Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a7c6ed1e91ee85614', 'U.INC-T96', 'fix', '(workspace root)', 83351, '2026-12-02T14:04:15.83Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a7d376d3c70dec16b', 'M.LEGN-T26', 'fix', '(workspace root)', 138906, '2026-12-02T09:50:02.718Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a7ea36cf27f6b0c96', 'U.INC-T94', 'fix', '(workspace root)', 118177, '2026-12-02T13:50:06.524Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a7f5fa79f4c345138', 'KP-T54', 'fix', '(workspace root)', 63040, '2026-12-02T09:40:19.11Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a804cadbe7dade158', 'UM-T127', 'fix', 'Unity.Rea.Hare', 91706, '2026-12-02T09:06:47.664Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a81c6e43db7be439f', 'IDEA-T104', 'fix', '(workspace root)', 71132, '2026-12-02T10:17:34.658Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a8283865a47f3f150', 'UM-T128', 'fix', '(workspace root)', 55029, '2026-12-02T09:10:40.342Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a842cbb716ee691f8', 'M.LNCH-T96', 'fix', '(workspace root)', 81550, '2026-12-02T10:20:41.801Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a85021e8e17a8846f', 'U.HARE-T264', 'fix', '(workspace root)', 73606, '2026-12-02T10:05:55.842Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a886545b44c0ba0f6', 'UNR-T185', 'feature', '(workspace root)', 116823, '2026-12-02T17:41:45.658Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a90736eb5887e9abf', 'AWN2-T52', 'fix', '(workspace root)', 71746, '2026-12-02T09:39:00.684Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a986a07fb559b64b8', 'M.COMP-T295', 'fix', '(workspace root)', 90109, '2026-12-02T09:52:13.838Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a9af66558e1e91dfa', 'M.COMP-T300', 'chore', '(workspace root)', 106862, '2026-12-02T16:44:22.747Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a9d8ff8cd7caf99d0', 'UM-T127', 'fix', '(workspace root)', 63001, '2026-12-02T09:11:21.707Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-a9ed9470bd9be936f', 'TUT-T318', 'fix', '(workspace root)', 83242, '2026-12-02T16:15:40.447Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-aa1a5f1feb185ea63', 'CS-T19', 'fix', '(workspace root)', 32783, '2026-12-02T15:08:11.466Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-aa396bfa6836f4546', 'IDEA-T218', 'fix', '(workspace root)', 121275, '2026-12-02T14:40:32.559Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-aa3b839406f8ff507', 'U.VAN-T44', 'fix', '(workspace root)', 105947, '2026-12-02T14:27:53.149Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-aa3e59e4fe15110f4', 'U.VAN-T37', '', '(workspace root)', 75809, '2026-12-02T14:57:15.784Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-aa677f6e76a70a6aa', 'PRS-T1511', 'chore', '(workspace root)', 48107, '2026-12-02T14:03:54.135Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-aaa8bc87803e7e3a2', 'U.HARE-T261', 'fix', '(workspace root)', 43191, '2026-12-02T09:59:27.019Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-aac02fd58ca5dee85', 'U.VAN-T80', 'fix', '(workspace root)', 98555, '2026-12-02T14:49:52.705Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-aad2d1d00b4a0e34b', 'UQD-T130', 'fix', '(workspace root)', 95163, '2026-12-02T13:59:24.238Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-aaf7fb9aea3de8500', 'U.CHN-T115', 'fix', '(workspace root)', 101940, '2026-12-02T08:04:07.587Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-ab23367e241653baf', 'M.CAPT-T47', 'fix', '(workspace root)', 148338, '2026-12-02T10:31:03.695Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-ab44053cba066e136', 'MIN-T8', 'feature', '(workspace root)', 110091, '2026-12-02T15:34:50.107Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-ab57a1ce50c010081', 'FOR-T40', 'feature', '(workspace root)', 57719, '2026-12-02T16:58:00.009Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-ab7161094c19f186a', 'UQD-T100', 'fix', '(workspace root)', 188499, '2026-12-02T13:49:37.167Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-ab7405c79f21db44c', 'MIN-T18', 'fix', '(workspace root)', 169872, '2026-12-02T15:50:05.185Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-ab88984222e354917', 'M.LNCH-T146', 'chore', '(workspace root)', 37661, '2026-12-02T16:13:01.89Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-ab89c10a60b46928c', 'IP-T667', 'fix', '(workspace root)', 93416, '2026-12-02T10:21:15.296Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-abaa0eb067c22752e', 'M.COMP-T191', 'fix', '(workspace root)', 113871, '2026-12-02T10:22:46.829Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-abacdc327a00a87c0', 'M.VALT-T257', 'fix', '(workspace root)', 94557, '2026-12-02T15:58:38.617Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-abc8b0e120d1374bf', 'M.BRWS-T81', 'fix', '(workspace root)', 76355, '2026-12-02T16:03:19.453Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-abf41983f04a6916a', 'M.COMP-T301', 'chore', '(workspace root)', 152696, '2026-12-02T16:51:38.321Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-ac8977e5e7ef775f1', 'M.COMP-T198', 'fix', '(workspace root)', 93348, '2026-12-02T09:40:03.166Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-aca153a0239618f91', 'IP-T645', 'fix', '(workspace root)', 135638, '2026-12-02T10:24:01.268Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-aca89aeee707ce2a4', 'GGS-T35', 'feature', '(workspace root)', 122171, '2026-12-02T17:09:49.825Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-acb75b53b116d7ea6', 'U.HARE-T253', 'fix', '(workspace root)', 88763, '2026-12-02T08:44:22.484Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-ad23a6acb8ad07134', 'U.OVW-T145', 'fix', '(workspace root)', 82746, '2026-12-02T14:13:02.071Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-ad69e808a942e7a6a', 'U.HARE-T260', 'fix', '(workspace root)', 147855, '2026-12-02T10:07:02.422Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-ad8f9c90d647238f2', 'U.OVW-T105', 'fix', '(workspace root)', 105173, '2026-12-02T10:46:12.24Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-adc58f4138793f140', 'UNR-T142', 'feature', '(workspace root)', 106840, '2026-12-02T17:35:46.599Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-adce2582e68514c02', 'U.OVW-T143', 'fix', '(workspace root)', 107909, '2026-12-02T14:03:15.839Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-ade02173ee90f6ba3', 'IDEA-T89', 'feature', '(workspace root)', 89281, '2026-12-02T15:30:57.487Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-ade7ea24ca68934b2', 'IDEA-T214', 'fix', '(workspace root)', 62471, '2026-12-02T10:25:15.863Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-adf22eabd0846c40c', 'U.HARE-T257', 'fix', '(workspace root)', 195815, '2026-12-02T09:53:33.502Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-adfe4f3106ca8d54b', 'UM-T119', 'fix', '(workspace root)', 173674, '2026-12-02T08:21:02.424Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-ae3dab0d65612ccb0', 'IDEA-T90', 'chore', '(workspace root)', 49248, '2026-12-02T16:34:52.043Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-ae57da5ca81ab3ec3', 'U.HARE-T254', 'fix', '(workspace root)', 172834, '2026-12-02T09:06:17.925Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-ae6bad86d0d82fda6', 'UM-T121', 'fix', '(workspace root)', 91620, '2026-12-02T08:47:33.97Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-ae91348a395be36d1', 'U.CHN-T183', 'fix', '(workspace root)', 84980, '2026-12-02T08:50:01.614Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-ae9892604ffe33203', 'U.VAN-T82', 'fix', '(workspace root)', 73123, '2026-12-02T15:06:27.972Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-aebdf1e8e4448a8f4', 'UM-T122', 'fix', '(workspace root)', 121412, '2026-12-02T09:00:58.571Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-aec6598885aba7389', 'M.COMP-T297', 'fix', '(workspace root)', 60251, '2026-12-02T15:09:38.276Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-aed16159814b509de', 'U.INC-T59', 'fix', '(workspace root)', 88135, '2026-12-02T11:17:48.51Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-aeea3ff3d94118363', 'M.COMP-T294', 'fix', '(workspace root)', 38674, '2026-12-02T10:01:40.639Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-af36841b10d280032', 'M.CAPT-T53', 'fix', '(workspace root)', 110152, '2026-12-02T10:23:06.578Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-af37985e228f08077', 'M.COMP-T292', 'fix', '(workspace root)', 72836, '2026-12-02T09:45:22.059Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-af5e765bf44c7b237', 'U.HARE-T133', 'fix', '(workspace root)', 89693, '2026-12-02T07:59:44.154Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-af723a14934e3cf29', 'U.HARE-T263', 'fix', '(workspace root)', 90287, '2026-12-02T10:04:04.034Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e2e68c6a-8b43-40e6-8687-149916e97efd/agent-afeb4fbb8f8cf62c8', 'U.VAN-T76', 'fix', '(workspace root)', 157045, '2026-12-02T14:44:01.338Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e312143d-5d79-4ec4-84d6-1da06a4944ed', 'U.SPC-T29', 'chore', 'UnitySolarSystem', 43459, '2026-10-15T09:54:26.893Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e3a783cb-464f-4dad-b7fc-d60aac35c008', 'SS-T91', 'chore', 'Prose', 232583, '2026-10-15T19:48:48.447Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('e4584685-15bf-4183-a6a9-236732441d16', 'M.ORCH-T725', 'fix', 'MindAttic.Orchestrator', 18117, '2026-10-23T20:23:15.97Z', 1, 'opus');
@@ -7667,6 +7964,8 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('fa4f658f-7443-46ad-8e75-118bace3c29e/agent-af597899062341caf', 'U.RICO-T111', 'feature', 'Unity.Rea.Chain', 49564, '2026-11-03T03:37:15.847Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('fa5f7470-6166-4c23-8566-2888d7039173', 'U.INC-T20', 'chore', 'Unity.Incognito', 24771, '2026-10-24T01:13:53.044Z', 1, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('faac573f-9871-499e-b921-54256635418f', 'M.ORCH-T2336', 'fix', 'MindAttic.Orchestrator', 14317, '2026-11-27T09:03:07.708Z', 1, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('fac916d6-29e2-4ba4-bd9c-c6aed942d2ff/agent-a9eed36c7052e4fa9', 'MPU-T10', 'feature', '(workspace root)', 78899, '2026-12-02T07:36:33.505Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('fac916d6-29e2-4ba4-bd9c-c6aed942d2ff/agent-aa33804368057d6a3', 'MPU-T14', 'docs', '(workspace root)', 64152, '2026-12-02T07:39:32.865Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('facfb962-efa9-445d-aff7-67252a0f51fe', 'GE-T10', 'feature', 'GTFO.EZ', 133135, '2026-10-15T09:00:29.513Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('fb211e55-c707-49fa-a260-2991aafc573e/agent-a2cd3b6de11d20ed8', 'M.BRWS-T10', '', 'MindAttic.Browser', 410364, '2026-12-01T06:49:23.961Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('fb211e55-c707-49fa-a260-2991aafc573e/agent-a38fef863aa84c7cd', 'M.BRWS-T9', '', 'MindAttic.Browser', 150765, '2026-12-01T07:21:44.797Z', 0, 'sonnet');
@@ -7969,82 +8268,71 @@ INSERT INTO assignments (position, ticket_id, repo, directory, provider, started
 INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (5, 'M.AUTH-T17', 'MindAttic.Authentication', 'D:\Projects\MindAttic\MindAttic.Authentication', 'Claude', '2026-10-21T18:11:08.4360905Z', 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
 INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (6, 'M.LEGN-T20', 'MindAttic.Legion', 'D:\Projects\MindAttic\MindAttic.Legion', 'Claude', '2026-10-21T18:11:21.0757047Z', 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
 INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (7, 'OC-T20', 'OpenCredentials', 'D:\Projects\MindAttic\OpenCredentials', 'Claude', '2026-10-21T18:11:23.174772Z', 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (8, 'PRS-T792', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-11-05T18:34:06.8588118Z', 1, NULL, NULL, NULL, 67308, '4f9789de-5d51-49bc-bab2-f41d9979ffef', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, NULL);
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (9, 'G.EZ-T143', 'Mods.GTFO.EZ', 'D:\Projects\MindAttic\Mods.GTFO.EZ', 'Claude', '2026-11-26T22:19:09.5265892Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (10, 'PRS-T1167', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-11-26T22:57:37.6887309Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (11, 'PRS-T1168', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-11-27T00:07:19.3454972Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (12, 'PRS-T1210', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-11-27T01:06:44.6423242Z', 1, NULL, NULL, NULL, 73420, '8b26624c-b794-4842-a4ae-87041419b1a9', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (13, 'PRS-T1215', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-11-27T06:53:36.2091083Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (14, 'IP-T634', 'IdiotProof', 'D:\Projects\MindAttic\IdiotProof', 'Claude', '2026-11-27T08:18:11.8800225Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'opus', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (15, 'AES-T13', 'Android.Emulator.Suite', 'D:\Projects\MindAttic\Android.Emulator.Suite', 'Claude', '2026-11-27T08:18:11.8800225Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'opus', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (16, 'U.RICO-T62', 'Unity.Rea.Ricochet', 'D:\Projects\MindAttic\Unity.Rea.Ricochet', 'Claude', '2026-11-27T08:18:11.8800225Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (17, 'M.ORCH-T2335', 'MindAttic.Orchestrator', 'D:\Projects\MindAttic\MindAttic.Orchestrator', 'Claude', '2026-11-27T08:37:30.6231451Z', 1, NULL, NULL, NULL, 73420, '8b26624c-b794-4842-a4ae-87041419b1a9', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (18, 'PRS-T1156', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-11-27T08:56:07.2569094Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (19, 'PRS-T1155', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-11-27T08:56:50.9195031Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (20, 'PRS-T1264', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-11-27T09:03:01.8886624Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (21, 'PRS-T1267', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-11-27T09:03:21.9224775Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (22, 'PRS-T1263', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-11-27T09:03:42.5161708Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (23, 'M.TIX-T405', 'MindAttic.Tickets', 'D:\Projects\MindAttic\MindAttic.Tickets', 'Claude', '2026-11-27T21:37:53.5235701Z', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'ryandebraal@mindattic.com', 'agt-88ec9a8cd1974a43', NULL);
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (24, 'M.TIX-T178', 'MindAttic.Tickets', 'D:\Projects\MindAttic\MindAttic.Tickets', 'Claude', '2026-11-27T21:59:52.4331858Z', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'shampoo1232@mindattic.com', 'agt-92b6168367074db2', NULL);
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (25, 'US-T941', 'SpaceGod.Unreal', 'D:\Projects\MindAttic\SpaceGod.Unreal', 'Claude', '2026-11-28T05:27:12.6780237Z', 1, NULL, NULL, NULL, 10428, '8d2ff281-74c9-48b3-a594-4d03cd0f05d5', 'sonnet', NULL, 'ryandebraal@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (26, 'PL-T71', 'ProcessLogger', 'D:\Projects\MindAttic\ProcessLogger', 'Claude', '2026-12-01T16:40:24.5619548Z', 1, NULL, NULL, NULL, 32436, 'eda188a9-e423-4922-adff-557d7f2948c8', NULL, NULL, 'pdftransferjr@mindattic.com', NULL, NULL);
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (27, 'M.TIX-T563', 'MindAttic.Tickets', 'D:\Projects\MindAttic\MindAttic.Tickets', 'Claude', '2026-12-01T19:48:49.8397489Z', 1, NULL, NULL, NULL, 57864, '26dc11ae-1b27-44ec-9cbd-a4d788ac8040', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (28, 'M.PSST-T84', 'MindAttic.Psst', 'D:\Projects\MindAttic\MindAttic.Psst', 'Claude', '2026-12-01T19:49:15.6009577Z', 1, NULL, NULL, NULL, 32436, 'eda188a9-e423-4922-adff-557d7f2948c8', NULL, NULL, 'pdftransferjr@mindattic.com', NULL, NULL);
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (29, 'M.TIX-T692', 'MindAttic.Tickets', 'D:\Projects\MindAttic\MindAttic.Tickets', 'Claude', '2026-12-01T19:54:53.9962781Z', 1, NULL, NULL, NULL, 57864, '26dc11ae-1b27-44ec-9cbd-a4d788ac8040', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (30, 'DNHA-T46', 'Dissertation.NestedHierarchyAbstraction', 'D:\Projects\MindAttic\Dissertation.NestedHierarchyAbstraction', 'Claude', '2026-12-01T19:55:42.9151995Z', 1, NULL, NULL, NULL, 32436, 'eda188a9-e423-4922-adff-557d7f2948c8', NULL, NULL, 'pdftransferjr@mindattic.com', NULL, NULL);
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (31, 'M.TIX-T694', 'MindAttic.Tickets', 'D:\Projects\MindAttic\MindAttic.Tickets', 'Claude', '2026-12-01T19:59:53.9556015Z', 1, NULL, NULL, NULL, 57864, '26dc11ae-1b27-44ec-9cbd-a4d788ac8040', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (32, 'M.TIX-T696', 'MindAttic.Tickets', 'D:\Projects\MindAttic\MindAttic.Tickets', 'Claude', '2026-12-01T20:05:04.2956909Z', 1, NULL, NULL, NULL, 57864, '26dc11ae-1b27-44ec-9cbd-a4d788ac8040', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (33, 'M.TIX-T707', 'MindAttic.Tickets', 'D:\Projects\MindAttic\MindAttic.Tickets', 'Claude', '2026-12-01T20:10:55.7927257Z', 1, NULL, NULL, NULL, 57864, '26dc11ae-1b27-44ec-9cbd-a4d788ac8040', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (34, 'M.TIX-T706', 'MindAttic.Tickets', 'D:\Projects\MindAttic\MindAttic.Tickets', 'Claude', '2026-12-01T20:33:26.8500837Z', 1, NULL, NULL, NULL, 32436, 'eda188a9-e423-4922-adff-557d7f2948c8', NULL, NULL, 'pdftransferjr@mindattic.com', NULL, NULL);
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (35, 'GAD-T664', 'Gadfly', 'D:\Projects\MindAttic\Gadfly', 'Claude', '2026-12-01T21:10:52.6987456Z', 1, NULL, NULL, NULL, 30008, '0c21a065-51aa-414d-b6e5-fb65b1e27c3c', 'sonnet', NULL, 'ryandebraal@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (36, 'GAD-T670', 'Gadfly', 'D:\Projects\MindAttic\Gadfly', 'Claude', '2026-12-01T21:12:08.4248129Z', 1, NULL, NULL, NULL, 30008, '0c21a065-51aa-414d-b6e5-fb65b1e27c3c', 'opus', NULL, 'ryandebraal@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (37, 'GAD-T614', 'Gadfly', 'D:\Projects\MindAttic\Gadfly', 'Claude', '2026-12-01T21:12:08.4248129Z', 1, NULL, NULL, NULL, 30008, '0c21a065-51aa-414d-b6e5-fb65b1e27c3c', 'opus', NULL, 'ryandebraal@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (38, 'GG-T2086', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-01T21:14:28.5448381Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'opus', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (39, 'GG-T2150', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-01T21:14:28.5448381Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'opus', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (40, 'GG-T2235', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-01T21:14:28.5448381Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (41, 'GG-T2231', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-01T21:14:28.5448381Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (42, 'GG-T2227', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-01T21:14:28.5448381Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'opus', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (43, 'GG-T1602', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-01T21:47:06.4638781Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (44, 'M.RLY-T40', 'MindAttic.Relay', 'D:\Projects\MindAttic\MindAttic.Relay', 'Claude', '2026-12-01T22:20:51.3862178Z', 1, NULL, NULL, NULL, 57864, '26dc11ae-1b27-44ec-9cbd-a4d788ac8040', 'opus', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (45, 'M.RLY-T171', 'MindAttic.Relay', 'D:\Projects\MindAttic\MindAttic.Relay', 'Claude', '2026-12-01T22:25:23.9964536Z', 1, NULL, NULL, NULL, 57864, '26dc11ae-1b27-44ec-9cbd-a4d788ac8040', 'opus', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (46, 'UE-T59', 'Unreal.Eve', 'D:\Projects\MindAttic\Unreal.Eve', 'Claude', '2026-12-01T22:28:38.4723992Z', 1, NULL, NULL, NULL, 57864, '26dc11ae-1b27-44ec-9cbd-a4d788ac8040', 'opus', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (47, 'GG-T1570', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-01T22:38:23.9081088Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (48, 'GG-T2371', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-01T22:43:42.0681934Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (49, 'UE-T67', 'Unreal.Eve', 'D:\Projects\MindAttic\Unreal.Eve', 'Claude', '2026-12-01T22:44:46.2143831Z', 1, NULL, NULL, NULL, 57864, '26dc11ae-1b27-44ec-9cbd-a4d788ac8040', 'opus', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (50, 'GG-T2380', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-01T22:53:09.1397966Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (51, 'GG-T2382', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-01T22:58:40.5402441Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (52, 'GG-T2384', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-01T23:03:01.3357106Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (53, 'GG-T2083', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-01T23:13:42.0335306Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'opus', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (54, 'MAT-T137', 'MindAttic.Agency', 'D:\Projects\MindAttic\MindAttic.Agency', 'Claude', '2026-12-02T00:51:16.2809961Z', 1, NULL, NULL, NULL, 12796, '8f9931bf-2f32-47aa-8543-272b81570b74', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (55, 'MAT-T107', 'MindAttic.Agency', 'D:\Projects\MindAttic\MindAttic.Agency', 'Claude', '2026-12-02T00:54:51.701209Z', 1, NULL, NULL, NULL, 12796, '8f9931bf-2f32-47aa-8543-272b81570b74', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (56, 'MAT-T485', 'MindAttic.Agency', 'D:\Projects\MindAttic\MindAttic.Agency', 'Claude', '2026-12-02T01:07:54.3311311Z', 1, NULL, NULL, NULL, 12796, '8f9931bf-2f32-47aa-8543-272b81570b74', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (57, 'GG-T2387', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-02T01:27:24.3170166Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'opus', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (58, 'RTO-T106', 'Mods.RogueTrader.Overwatch', 'D:\Projects\MindAttic\Mods.RogueTrader.Overwatch', 'Claude', '2026-12-02T01:28:29.3152381Z', 1, NULL, NULL, NULL, 13704, 'fc37a03d-67bf-443f-8d26-83ba2c1eed9c', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (59, 'RTO-T107', 'Mods.RogueTrader.Overwatch', 'D:\Projects\MindAttic\Mods.RogueTrader.Overwatch', 'Claude', '2026-12-02T01:31:35.5435185Z', 1, NULL, NULL, NULL, 13704, 'fc37a03d-67bf-443f-8d26-83ba2c1eed9c', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (60, 'GG-T2388', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-02T01:32:01.0578695Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'opus', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (61, 'RTO-T170', 'Mods.RogueTrader.Overwatch', 'D:\Projects\MindAttic\Mods.RogueTrader.Overwatch', 'Claude', '2026-12-02T01:34:49.194753Z', 1, NULL, NULL, NULL, 13704, 'fc37a03d-67bf-443f-8d26-83ba2c1eed9c', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (62, 'RTO-T173', 'Mods.RogueTrader.Overwatch', 'D:\Projects\MindAttic\Mods.RogueTrader.Overwatch', 'Claude', '2026-12-02T01:42:55.4326146Z', 1, NULL, NULL, NULL, 13704, 'fc37a03d-67bf-443f-8d26-83ba2c1eed9c', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (63, 'RTO-T174', 'Mods.RogueTrader.Overwatch', 'D:\Projects\MindAttic\Mods.RogueTrader.Overwatch', 'Claude', '2026-12-02T01:49:01.7106004Z', 1, NULL, NULL, NULL, 13704, 'fc37a03d-67bf-443f-8d26-83ba2c1eed9c', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (64, 'GG-T2389', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-02T01:58:29.9412601Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'opus', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (65, 'GG-T2390', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-02T02:13:24.5760606Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'opus', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (66, 'GG-T2391', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-02T02:45:22.5802114Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'opus', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (67, 'GG-T2392', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-02T02:52:56.2844309Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'opus', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (68, 'RTO-T175', 'Mods.RogueTrader.Overwatch', 'D:\Projects\MindAttic\Mods.RogueTrader.Overwatch', 'Claude', '2026-12-02T03:51:16.5029105Z', 1, NULL, NULL, NULL, 13704, 'fc37a03d-67bf-443f-8d26-83ba2c1eed9c', NULL, NULL, 'ryandebraal@gmail.com', NULL, NULL);
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (69, 'M.VALT-T209', 'MindAttic.Vault', 'D:\Projects\MindAttic\MindAttic.Vault', 'Claude', '2026-12-02T04:00:40.1327186Z', 1, NULL, NULL, NULL, 32376, '77afedd1-c0ab-48e8-9e0e-4dc2fd4c780c', 'opus', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (70, 'RTO-T177', 'Mods.RogueTrader.Overwatch', 'D:\Projects\MindAttic\Mods.RogueTrader.Overwatch', 'Claude', '2026-12-02T04:03:07.4076263Z', 1, NULL, NULL, NULL, 13704, 'fc37a03d-67bf-443f-8d26-83ba2c1eed9c', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (71, 'M.VALT-T251', 'MindAttic.Vault', 'D:\Projects\MindAttic\MindAttic.Vault', 'Claude', '2026-12-02T04:05:15.501226Z', 1, NULL, NULL, NULL, 32376, '77afedd1-c0ab-48e8-9e0e-4dc2fd4c780c', 'opus', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (72, 'M.VALT-T254', 'MindAttic.Vault', 'D:\Projects\MindAttic\MindAttic.Vault', 'Claude', '2026-12-02T04:10:45.5744067Z', 1, NULL, NULL, NULL, 32376, '77afedd1-c0ab-48e8-9e0e-4dc2fd4c780c', 'opus', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (73, 'RTO-T178', 'Mods.RogueTrader.Overwatch', 'D:\Projects\MindAttic\Mods.RogueTrader.Overwatch', 'Claude', '2026-12-02T04:12:18.2967571Z', 1, NULL, NULL, NULL, 13704, 'fc37a03d-67bf-443f-8d26-83ba2c1eed9c', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (74, 'PRS-T1405', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-12-02T04:48:19.0574008Z', 1, NULL, NULL, NULL, 57864, '26dc11ae-1b27-44ec-9cbd-a4d788ac8040', 'opus', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (75, 'US-T946', 'SpaceGod.Unreal', 'D:\Projects\MindAttic\SpaceGod.Unreal', 'Claude', '2026-12-02T04:50:57.1882441Z', 1, NULL, NULL, NULL, 57864, '26dc11ae-1b27-44ec-9cbd-a4d788ac8040', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (76, 'M.RLY-T67', 'MindAttic.Relay', 'D:\Projects\MindAttic\MindAttic.Relay', 'Claude', '2026-12-02T05:06:24.2368429Z', 1, NULL, NULL, NULL, 25568, '929ccc5a-6fec-45f6-bb22-62f5686ea1e2', 'opus', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (77, 'UM-T94', 'Unity.Multiplayer', 'D:\Projects\MindAttic\Unity.Multiplayer', 'Claude', '2026-12-02T05:11:49.0556225Z', 1, NULL, NULL, NULL, 57864, '26dc11ae-1b27-44ec-9cbd-a4d788ac8040', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (78, 'U.RICO-T167', 'Unity.Rea.Ricochet', 'D:\Projects\MindAttic\Unity.Rea.Ricochet', 'Claude', '2026-12-02T05:58:44.8944797Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (79, 'JH-T4', 'JobHunt', 'D:\Projects\MindAttic\JobHunt', 'Claude', '2026-12-02T05:59:46.9025507Z', 1, NULL, NULL, NULL, 30008, '0c21a065-51aa-414d-b6e5-fb65b1e27c3c', 'sonnet', NULL, 'ryandebraal@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (80, 'JH-T7', 'JobHunt', 'D:\Projects\MindAttic\JobHunt', 'Claude', '2026-12-02T05:59:46.9025507Z', 1, NULL, NULL, NULL, 30008, '0c21a065-51aa-414d-b6e5-fb65b1e27c3c', 'sonnet', NULL, 'ryandebraal@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (81, 'JH-T33', 'JobHunt', 'D:\Projects\MindAttic\JobHunt', 'Claude', '2026-12-02T05:59:46.9025507Z', 1, NULL, NULL, NULL, 30008, '0c21a065-51aa-414d-b6e5-fb65b1e27c3c', 'opus', NULL, 'ryandebraal@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (82, 'JH-T14', 'JobHunt', 'D:\Projects\MindAttic\JobHunt', 'Claude', '2026-12-02T05:59:46.9025507Z', 1, NULL, NULL, NULL, 30008, '0c21a065-51aa-414d-b6e5-fb65b1e27c3c', 'sonnet', NULL, 'ryandebraal@mindattic.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (83, 'M.CAPT-T48', 'MindAttic.Media.Capture', 'D:\Projects\MindAttic\MindAttic.Media.Capture', 'Claude', '2026-12-02T06:00:05.2487792Z', 1, NULL, NULL, NULL, 57864, '26dc11ae-1b27-44ec-9cbd-a4d788ac8040', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (8, 'G.EZ-T143', 'Mods.GTFO.EZ', 'D:\Projects\MindAttic\Mods.GTFO.EZ', 'Claude', '2026-11-26T22:19:09.5265892Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (9, 'PRS-T1210', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-11-27T01:06:44.6423242Z', 1, NULL, NULL, NULL, 73420, '8b26624c-b794-4842-a4ae-87041419b1a9', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (10, 'IP-T634', 'IdiotProof', 'D:\Projects\MindAttic\IdiotProof', 'Claude', '2026-11-27T08:18:11.8800225Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'opus', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (11, 'AES-T13', 'Android.Emulator.Suite', 'D:\Projects\MindAttic\Android.Emulator.Suite', 'Claude', '2026-11-27T08:18:11.8800225Z', 1, NULL, NULL, NULL, 28368, '9aa417dc-00ec-48db-aaea-59ffddf8b7f3', 'opus', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (12, 'M.ORCH-T2335', 'MindAttic.Orchestrator', 'D:\Projects\MindAttic\MindAttic.Orchestrator', 'Claude', '2026-11-27T08:37:30.6231451Z', 1, NULL, NULL, NULL, 73420, '8b26624c-b794-4842-a4ae-87041419b1a9', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (13, 'M.TIX-T405', 'MindAttic.Tickets', 'D:\Projects\MindAttic\MindAttic.Tickets', 'Claude', '2026-11-27T21:37:53.5235701Z', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'ryandebraal@mindattic.com', 'agt-88ec9a8cd1974a43', NULL);
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (14, 'M.TIX-T178', 'MindAttic.Tickets', 'D:\Projects\MindAttic\MindAttic.Tickets', 'Claude', '2026-11-27T21:59:52.4331858Z', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'shampoo1232@mindattic.com', 'agt-92b6168367074db2', NULL);
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (15, 'US-T941', 'SpaceGod.Unreal', 'D:\Projects\MindAttic\SpaceGod.Unreal', 'Claude', '2026-11-28T05:27:12.6780237Z', 1, NULL, NULL, NULL, 10428, '8d2ff281-74c9-48b3-a594-4d03cd0f05d5', 'sonnet', NULL, 'ryandebraal@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (16, 'PL-T71', 'ProcessLogger', 'D:\Projects\MindAttic\ProcessLogger', 'Claude', '2026-12-01T16:40:24.5619548Z', 1, NULL, NULL, NULL, 32436, 'eda188a9-e423-4922-adff-557d7f2948c8', NULL, NULL, 'pdftransferjr@mindattic.com', NULL, NULL);
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (17, 'M.TIX-T563', 'MindAttic.Tickets', 'D:\Projects\MindAttic\MindAttic.Tickets', 'Claude', '2026-12-01T19:48:49.8397489Z', 1, NULL, NULL, NULL, 57864, '26dc11ae-1b27-44ec-9cbd-a4d788ac8040', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (18, 'M.PSST-T84', 'MindAttic.Psst', 'D:\Projects\MindAttic\MindAttic.Psst', 'Claude', '2026-12-01T19:49:15.6009577Z', 1, NULL, NULL, NULL, 32436, 'eda188a9-e423-4922-adff-557d7f2948c8', NULL, NULL, 'pdftransferjr@mindattic.com', NULL, NULL);
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (19, 'M.TIX-T692', 'MindAttic.Tickets', 'D:\Projects\MindAttic\MindAttic.Tickets', 'Claude', '2026-12-01T19:54:53.9962781Z', 1, NULL, NULL, NULL, 57864, '26dc11ae-1b27-44ec-9cbd-a4d788ac8040', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (20, 'DNHA-T46', 'Dissertation.NestedHierarchyAbstraction', 'D:\Projects\MindAttic\Dissertation.NestedHierarchyAbstraction', 'Claude', '2026-12-01T19:55:42.9151995Z', 1, NULL, NULL, NULL, 32436, 'eda188a9-e423-4922-adff-557d7f2948c8', NULL, NULL, 'pdftransferjr@mindattic.com', NULL, NULL);
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (21, 'M.TIX-T694', 'MindAttic.Tickets', 'D:\Projects\MindAttic\MindAttic.Tickets', 'Claude', '2026-12-01T19:59:53.9556015Z', 1, NULL, NULL, NULL, 57864, '26dc11ae-1b27-44ec-9cbd-a4d788ac8040', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (22, 'M.TIX-T696', 'MindAttic.Tickets', 'D:\Projects\MindAttic\MindAttic.Tickets', 'Claude', '2026-12-01T20:05:04.2956909Z', 1, NULL, NULL, NULL, 57864, '26dc11ae-1b27-44ec-9cbd-a4d788ac8040', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (23, 'M.TIX-T706', 'MindAttic.Tickets', 'D:\Projects\MindAttic\MindAttic.Tickets', 'Claude', '2026-12-01T20:33:26.8500837Z', 1, NULL, NULL, NULL, 32436, 'eda188a9-e423-4922-adff-557d7f2948c8', NULL, NULL, 'pdftransferjr@mindattic.com', NULL, NULL);
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (24, 'GAD-T664', 'Gadfly', 'D:\Projects\MindAttic\Gadfly', 'Claude', '2026-12-01T21:10:52.6987456Z', 1, NULL, NULL, NULL, 30008, '0c21a065-51aa-414d-b6e5-fb65b1e27c3c', 'sonnet', NULL, 'ryandebraal@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (25, 'GAD-T670', 'Gadfly', 'D:\Projects\MindAttic\Gadfly', 'Claude', '2026-12-01T21:12:08.4248129Z', 1, NULL, NULL, NULL, 30008, '0c21a065-51aa-414d-b6e5-fb65b1e27c3c', 'opus', NULL, 'ryandebraal@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (26, 'GAD-T614', 'Gadfly', 'D:\Projects\MindAttic\Gadfly', 'Claude', '2026-12-01T21:12:08.4248129Z', 1, NULL, NULL, NULL, 30008, '0c21a065-51aa-414d-b6e5-fb65b1e27c3c', 'opus', NULL, 'ryandebraal@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (27, 'GG-T2086', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-01T21:14:28.5448381Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'opus', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (28, 'GG-T2150', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-01T21:14:28.5448381Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'opus', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (29, 'GG-T2235', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-01T21:14:28.5448381Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (30, 'GG-T2231', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-01T21:14:28.5448381Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (31, 'GG-T2227', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-01T21:14:28.5448381Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'opus', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (32, 'GG-T1602', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-01T21:47:06.4638781Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (33, 'M.RLY-T40', 'MindAttic.Relay', 'D:\Projects\MindAttic\MindAttic.Relay', 'Claude', '2026-12-01T22:20:51.3862178Z', 1, NULL, NULL, NULL, 57864, '26dc11ae-1b27-44ec-9cbd-a4d788ac8040', 'opus', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (34, 'GG-T1570', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-01T22:38:23.9081088Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (35, 'GG-T2371', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-01T22:43:42.0681934Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (36, 'GG-T2380', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-01T22:53:09.1397966Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (37, 'GG-T2382', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-01T22:58:40.5402441Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (38, 'GG-T2384', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-01T23:03:01.3357106Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (39, 'GG-T2083', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-01T23:13:42.0335306Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'opus', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (40, 'MAT-T137', 'MindAttic.Agency', 'D:\Projects\MindAttic\MindAttic.Agency', 'Claude', '2026-12-02T00:51:16.2809961Z', 1, NULL, NULL, NULL, 12796, '8f9931bf-2f32-47aa-8543-272b81570b74', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (41, 'MAT-T107', 'MindAttic.Agency', 'D:\Projects\MindAttic\MindAttic.Agency', 'Claude', '2026-12-02T00:54:51.701209Z', 1, NULL, NULL, NULL, 12796, '8f9931bf-2f32-47aa-8543-272b81570b74', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (42, 'MAT-T485', 'MindAttic.Agency', 'D:\Projects\MindAttic\MindAttic.Agency', 'Claude', '2026-12-02T01:07:54.3311311Z', 1, NULL, NULL, NULL, 12796, '8f9931bf-2f32-47aa-8543-272b81570b74', 'sonnet', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (43, 'GG-T2387', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-02T01:27:24.3170166Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'opus', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (44, 'RTO-T106', 'Mods.RogueTrader.Overwatch', 'D:\Projects\MindAttic\Mods.RogueTrader.Overwatch', 'Claude', '2026-12-02T01:28:29.3152381Z', 1, NULL, NULL, NULL, 13704, 'fc37a03d-67bf-443f-8d26-83ba2c1eed9c', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (45, 'RTO-T107', 'Mods.RogueTrader.Overwatch', 'D:\Projects\MindAttic\Mods.RogueTrader.Overwatch', 'Claude', '2026-12-02T01:31:35.5435185Z', 1, NULL, NULL, NULL, 13704, 'fc37a03d-67bf-443f-8d26-83ba2c1eed9c', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (46, 'GG-T2388', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-02T01:32:01.0578695Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'opus', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (47, 'RTO-T170', 'Mods.RogueTrader.Overwatch', 'D:\Projects\MindAttic\Mods.RogueTrader.Overwatch', 'Claude', '2026-12-02T01:34:49.194753Z', 1, NULL, NULL, NULL, 13704, 'fc37a03d-67bf-443f-8d26-83ba2c1eed9c', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (48, 'RTO-T173', 'Mods.RogueTrader.Overwatch', 'D:\Projects\MindAttic\Mods.RogueTrader.Overwatch', 'Claude', '2026-12-02T01:42:55.4326146Z', 1, NULL, NULL, NULL, 13704, 'fc37a03d-67bf-443f-8d26-83ba2c1eed9c', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (49, 'RTO-T174', 'Mods.RogueTrader.Overwatch', 'D:\Projects\MindAttic\Mods.RogueTrader.Overwatch', 'Claude', '2026-12-02T01:49:01.7106004Z', 1, NULL, NULL, NULL, 13704, 'fc37a03d-67bf-443f-8d26-83ba2c1eed9c', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (50, 'GG-T2389', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-02T01:58:29.9412601Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'opus', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (51, 'GG-T2390', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-02T02:13:24.5760606Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'opus', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (52, 'GG-T2391', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-02T02:45:22.5802114Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'opus', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (53, 'GG-T2392', 'GridGame.Unity', 'D:\Projects\MindAttic\GridGame.Unity', 'Claude', '2026-12-02T02:52:56.2844309Z', 1, NULL, NULL, NULL, 33748, '0396d5ba-9d15-4b3a-bd18-6a76b9193c3a', 'opus', NULL, 'ohleo199@mindattic.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (54, 'RTO-T175', 'Mods.RogueTrader.Overwatch', 'D:\Projects\MindAttic\Mods.RogueTrader.Overwatch', 'Claude', '2026-12-02T03:51:16.5029105Z', 1, NULL, NULL, NULL, 13704, 'fc37a03d-67bf-443f-8d26-83ba2c1eed9c', NULL, NULL, 'ryandebraal@gmail.com', NULL, NULL);
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (55, 'M.VALT-T209', 'MindAttic.Vault', 'D:\Projects\MindAttic\MindAttic.Vault', 'Claude', '2026-12-02T04:00:40.1327186Z', 1, NULL, NULL, NULL, 32376, '77afedd1-c0ab-48e8-9e0e-4dc2fd4c780c', 'opus', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (56, 'RTO-T177', 'Mods.RogueTrader.Overwatch', 'D:\Projects\MindAttic\Mods.RogueTrader.Overwatch', 'Claude', '2026-12-02T04:03:07.4076263Z', 1, NULL, NULL, NULL, 13704, 'fc37a03d-67bf-443f-8d26-83ba2c1eed9c', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (57, 'M.VALT-T251', 'MindAttic.Vault', 'D:\Projects\MindAttic\MindAttic.Vault', 'Claude', '2026-12-02T04:05:15.501226Z', 1, NULL, NULL, NULL, 32376, '77afedd1-c0ab-48e8-9e0e-4dc2fd4c780c', 'opus', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (58, 'PRS-T1405', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-12-02T04:48:19.0574008Z', 1, NULL, NULL, NULL, 57864, '26dc11ae-1b27-44ec-9cbd-a4d788ac8040', 'opus', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (59, 'M.RLY-T67', 'MindAttic.Relay', 'D:\Projects\MindAttic\MindAttic.Relay', 'Claude', '2026-12-02T05:06:24.2368429Z', 1, NULL, NULL, NULL, 25568, '929ccc5a-6fec-45f6-bb22-62f5686ea1e2', 'opus', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (60, 'PRS-T1215', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-12-02T07:32:45.8352575Z', 1, NULL, NULL, NULL, 58412, '1e099152-d7c9-4c90-a86e-13a88e2c3f65', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (61, 'PRS-T1174', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-12-02T07:54:30.3919384Z', 1, NULL, NULL, NULL, 58412, '1e099152-d7c9-4c90-a86e-13a88e2c3f65', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (62, 'PRS-T1472', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-12-02T09:14:57.307904Z', 1, NULL, NULL, NULL, 58412, '1e099152-d7c9-4c90-a86e-13a88e2c3f65', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (63, 'M.LEGN-T26', 'MindAttic.Legion', 'D:\Projects\MindAttic\MindAttic.Legion', 'Claude', '2026-12-02T09:30:48.7603851Z', 1, NULL, NULL, NULL, 61304, 'e2e68c6a-8b43-40e6-8687-149916e97efd', NULL, NULL, 'ryandebraal@gmail.com', NULL, NULL);
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (64, 'PRS-T1476', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-12-02T09:39:30.597662Z', 1, NULL, NULL, NULL, 58412, '1e099152-d7c9-4c90-a86e-13a88e2c3f65', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (65, 'PRS-T1475', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-12-02T09:39:30.597662Z', 1, NULL, NULL, NULL, 58412, '1e099152-d7c9-4c90-a86e-13a88e2c3f65', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (66, 'PRS-T1189', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-12-02T10:07:07.1709033Z', 1, NULL, NULL, NULL, 58412, '1e099152-d7c9-4c90-a86e-13a88e2c3f65', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (67, 'PRS-T1488', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-12-02T10:23:41.7885024Z', 1, NULL, NULL, NULL, 58412, '1e099152-d7c9-4c90-a86e-13a88e2c3f65', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (68, 'PRS-T1492', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-12-02T10:26:47.7692479Z', 1, NULL, NULL, NULL, 58412, '1e099152-d7c9-4c90-a86e-13a88e2c3f65', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (69, 'PRS-T1431', 'Prose', 'D:\Projects\MindAttic\Prose', 'Claude', '2026-12-02T15:46:42.2549006Z', 1, NULL, NULL, NULL, NULL, NULL, 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (70, 'M.TIX-T421', 'MindAttic.Tickets', 'D:\Projects\MindAttic\MindAttic.Tickets', 'Claude', '2026-12-02T18:27:35.8806709Z', 1, NULL, NULL, NULL, 44548, 'b42d9b0d-fb21-4dae-88d3-c915f8a7a699', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (71, 'M.TIX-T728', 'MindAttic.Tickets', 'D:\Projects\MindAttic\MindAttic.Tickets', 'Claude', '2026-12-02T18:32:41.13554Z', 1, NULL, NULL, NULL, 44548, 'b42d9b0d-fb21-4dae-88d3-c915f8a7a699', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (72, 'M.TIX-T729', 'MindAttic.Tickets', 'D:\Projects\MindAttic\MindAttic.Tickets', 'Claude', '2026-12-02T18:37:25.9669773Z', 1, NULL, NULL, NULL, 44548, 'b42d9b0d-fb21-4dae-88d3-c915f8a7a699', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
 
 -- organizations
 
@@ -8072,20 +8360,20 @@ INSERT INTO roles (name, brief, model, effort, tools, takes, source, updated_utc
 -- state
 INSERT INTO state (name, value) VALUES ('api-failovers', '[]');
 INSERT INTO state (name, value) VALUES ('audit', '{
-  "RanUtc": "2026-12-01T07:01:22.7746237Z",
-  "Took": "00:03:02.9039351",
-  "ReposScanned": 108,
-  "FilesScanned": 13548,
+  "RanUtc": "2026-12-02T07:07:15.5015793Z",
+  "Took": "00:05:00.8422325",
+  "ReposScanned": 107,
+  "FilesScanned": 13196,
   "Drift": [
     {
       "File": "AGENTS.md",
       "Repo": "MindAttic.Agency",
       "Path": "D:\\Projects\\MindAttic\\MindAttic.Agency\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
-      "Similarity": 0.004048582995951417,
+      "Similarity": 0.003590664272890485,
       "IsCustom": true
     },
     {
@@ -8093,8 +8381,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Unity.Rea.Incognito",
       "Path": "D:\\Projects\\MindAttic\\Unity.Rea.Incognito\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.023255813953488372,
       "IsCustom": true
@@ -8104,10 +8392,10 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Dissertation.SyntheticExchangeTheory",
       "Path": "D:\\Projects\\MindAttic\\Dissertation.SyntheticExchangeTheory\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
-      "Similarity": 0.02564102564102564,
+      "Similarity": 0.02531645569620253,
       "IsCustom": true
     },
     {
@@ -8115,8 +8403,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "GridGame.Unity",
       "Path": "D:\\Projects\\MindAttic\\GridGame.Unity\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.02857142857142857,
       "IsCustom": true
@@ -8126,8 +8414,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Mods.MechWarrior5.SaveEditor",
       "Path": "D:\\Projects\\MindAttic\\Mods.MechWarrior5.SaveEditor\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.029411764705882353,
       "IsCustom": true
@@ -8137,8 +8425,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Unity.Rea.Overworld",
       "Path": "D:\\Projects\\MindAttic\\Unity.Rea.Overworld\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.04081632653061224,
       "IsCustom": true
@@ -8148,8 +8436,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Unity.Rea.ProjectVania",
       "Path": "D:\\Projects\\MindAttic\\Unity.Rea.ProjectVania\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.04081632653061224,
       "IsCustom": true
@@ -8159,8 +8447,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "TownWalker",
       "Path": "D:\\Projects\\MindAttic\\TownWalker\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.043478260869565216,
       "IsCustom": true
@@ -8170,8 +8458,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Unity.Rea.Hare",
       "Path": "D:\\Projects\\MindAttic\\Unity.Rea.Hare\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.05128205128205128,
       "IsCustom": true
@@ -8181,8 +8469,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Unity.Eve",
       "Path": "D:\\Projects\\MindAttic\\Unity.Eve\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.07272727272727272,
       "IsCustom": true
@@ -8192,21 +8480,10 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "UnityRonin",
       "Path": "D:\\Projects\\MindAttic\\UnityRonin\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.07547169811320754,
-      "IsCustom": true
-    },
-    {
-      "File": "AGENTS.md",
-      "Repo": "Unreal.Eve",
-      "Path": "D:\\Projects\\MindAttic\\Unreal.Eve\\AGENTS.md",
-      "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
-      "Variants": 60,
-      "Similarity": 0.0784313725490196,
       "IsCustom": true
     },
     {
@@ -8214,10 +8491,21 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "AssetForge",
       "Path": "D:\\Projects\\MindAttic\\AssetForge\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
-      "Similarity": 0.08,
+      "Similarity": 0.07692307692307693,
+      "IsCustom": true
+    },
+    {
+      "File": "AGENTS.md",
+      "Repo": "Unreal.Eve",
+      "Path": "D:\\Projects\\MindAttic\\Unreal.Eve\\AGENTS.md",
+      "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
+      "CanonicalCount": 45,
+      "Total": 104,
+      "Variants": 60,
+      "Similarity": 0.0784313725490196,
       "IsCustom": true
     },
     {
@@ -8225,8 +8513,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "MindAttic.Export",
       "Path": "D:\\Projects\\MindAttic\\MindAttic.Export\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.10526315789473684,
       "IsCustom": true
@@ -8236,8 +8524,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Corobs",
       "Path": "D:\\Projects\\MindAttic\\Corobs\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.11764705882352941,
       "IsCustom": true
@@ -8247,8 +8535,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Prose",
       "Path": "D:\\Projects\\MindAttic\\Prose\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.11764705882352941,
       "IsCustom": true
@@ -8258,8 +8546,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "MindAttic.Media.Viewer",
       "Path": "D:\\Projects\\MindAttic\\MindAttic.Media.Viewer\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.125,
       "IsCustom": true
@@ -8269,8 +8557,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "RusNet",
       "Path": "D:\\Projects\\MindAttic\\RusNet\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.14814814814814814,
       "IsCustom": true
@@ -8280,8 +8568,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Auto.MidjourneyNav",
       "Path": "D:\\Projects\\MindAttic\\Auto.MidjourneyNav\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.15384615384615385,
       "IsCustom": true
@@ -8291,8 +8579,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Auto.GamePlay",
       "Path": "D:\\Projects\\MindAttic\\Auto.GamePlay\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.17647058823529413,
       "IsCustom": true
@@ -8302,8 +8590,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Auto.WebNav",
       "Path": "D:\\Projects\\MindAttic\\Auto.WebNav\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.18181818181818182,
       "IsCustom": true
@@ -8313,8 +8601,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "KdpPublish",
       "Path": "D:\\Projects\\MindAttic\\KdpPublish\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.18181818181818182,
       "IsCustom": true
@@ -8324,8 +8612,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Unity.Rea.Chain",
       "Path": "D:\\Projects\\MindAttic\\Unity.Rea.Chain\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.18181818181818182,
       "IsCustom": true
@@ -8335,8 +8623,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Unity.Rea.QuickDuel",
       "Path": "D:\\Projects\\MindAttic\\Unity.Rea.QuickDuel\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.18867924528301888,
       "IsCustom": true
@@ -8346,8 +8634,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Dissertation.Tools",
       "Path": "D:\\Projects\\MindAttic\\Dissertation.Tools\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.19047619047619047,
       "IsCustom": true
@@ -8357,8 +8645,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "MindAttic.Web",
       "Path": "D:\\Projects\\MindAttic\\MindAttic.Web\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.21052631578947367,
       "IsCustom": true
@@ -8368,8 +8656,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Unity.Rea.Ricochet",
       "Path": "D:\\Projects\\MindAttic\\Unity.Rea.Ricochet\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.2222222222222222,
       "IsCustom": true
@@ -8379,8 +8667,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "GridGame.Studio",
       "Path": "D:\\Projects\\MindAttic\\GridGame.Studio\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.23529411764705882,
       "IsCustom": true
@@ -8390,8 +8678,19 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "KnowYourMech",
       "Path": "D:\\Projects\\MindAttic\\KnowYourMech\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
+      "Variants": 60,
+      "Similarity": 0.25,
+      "IsCustom": true
+    },
+    {
+      "File": "AGENTS.md",
+      "Repo": "Mods.GTFO.EZ.AbsurdItems",
+      "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.AbsurdItems\\AGENTS.md",
+      "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.25,
       "IsCustom": true
@@ -8401,8 +8700,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "MindPuck.Unreal",
       "Path": "D:\\Projects\\MindAttic\\MindPuck.Unreal\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.2608695652173913,
       "IsCustom": true
@@ -8412,8 +8711,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Unreal.Playground",
       "Path": "D:\\Projects\\MindAttic\\Unreal.Playground\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.2727272727272727,
       "IsCustom": true
@@ -8423,8 +8722,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "JobHunt",
       "Path": "D:\\Projects\\MindAttic\\JobHunt\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.2857142857142857,
       "IsCustom": true
@@ -8434,21 +8733,10 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Mods.RogueTrader.Overwatch",
       "Path": "D:\\Projects\\MindAttic\\Mods.RogueTrader.Overwatch\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.3333333333333333,
-      "IsCustom": false
-    },
-    {
-      "File": "AGENTS.md",
-      "Repo": "MindAttic.Docs.Wiki",
-      "Path": "D:\\Projects\\MindAttic\\MindAttic.Docs.Wiki\\AGENTS.md",
-      "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
-      "Variants": 60,
-      "Similarity": 0.36363636363636365,
       "IsCustom": false
     },
     {
@@ -8467,8 +8755,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Android.Emulator.Suite",
       "Path": "D:\\Projects\\MindAttic\\Android.Emulator.Suite\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.4,
       "IsCustom": false
@@ -8478,8 +8766,19 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "IdiotProof",
       "Path": "D:\\Projects\\MindAttic\\IdiotProof\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
+      "Variants": 60,
+      "Similarity": 0.4,
+      "IsCustom": false
+    },
+    {
+      "File": "AGENTS.md",
+      "Repo": "MindAttic.Docs.Wiki",
+      "Path": "D:\\Projects\\MindAttic\\MindAttic.Docs.Wiki\\AGENTS.md",
+      "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.4,
       "IsCustom": false
@@ -8489,8 +8788,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Prose.Wiki.GLMZ",
       "Path": "D:\\Projects\\MindAttic\\Prose.Wiki.GLMZ\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.4,
       "IsCustom": false
@@ -8500,8 +8799,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "REA.Bloodlines",
       "Path": "D:\\Projects\\MindAttic\\REA.Bloodlines\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.4,
       "IsCustom": false
@@ -8522,8 +8821,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Mods.GTFO.EZ",
       "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.43478260869565216,
       "IsCustom": false
@@ -8533,8 +8832,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "SpaceGod.Unreal",
       "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unreal\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.43478260869565216,
       "IsCustom": false
@@ -8544,8 +8843,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "SpaceGod.Studio",
       "Path": "D:\\Projects\\MindAttic\\SpaceGod.Studio\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.4444444444444444,
       "IsCustom": false
@@ -8555,8 +8854,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Mods.RogueTrader.Shared",
       "Path": "D:\\Projects\\MindAttic\\Mods.RogueTrader.Shared\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.45454545454545453,
       "IsCustom": false
@@ -8566,8 +8865,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "SpaceGod.Unity.CSharp",
       "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.45454545454545453,
       "IsCustom": false
@@ -8578,8 +8877,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Path": "D:\\Projects\\MindAttic\\JobHunt\\.claude/hooks\\quickload-on-do.ps1",
       "CanonicalPath": "D:\\Projects\\MindAttic\\GridGame.Unity\\.claude/hooks\\quickload-on-do.ps1",
       "CanonicalCount": 5,
-      "Total": 12,
-      "Variants": 5,
+      "Total": 11,
+      "Variants": 4,
       "Similarity": 0.45714285714285713,
       "IsCustom": false
     },
@@ -8599,8 +8898,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Mods.RogueTrader.Brevity",
       "Path": "D:\\Projects\\MindAttic\\Mods.RogueTrader.Brevity\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.5,
       "IsCustom": false
@@ -8665,8 +8964,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "SpaceGod.Unreal.Cpp",
       "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unreal.Cpp\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.5263157894736842,
       "IsCustom": false
@@ -8676,8 +8975,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "SpaceGod.Unreal.CSharp",
       "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unreal.CSharp\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.5263157894736842,
       "IsCustom": false
@@ -8698,8 +8997,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Automata",
       "Path": "D:\\Projects\\MindAttic\\Automata\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.5555555555555556,
       "IsCustom": false
@@ -8709,21 +9008,10 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Unity.Cursory",
       "Path": "D:\\Projects\\MindAttic\\Unity.Cursory\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.5555555555555556,
-      "IsCustom": false
-    },
-    {
-      "File": "AGENTS.md",
-      "Repo": "Mods.GTFO.EZ.AbsurdItems",
-      "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.AbsurdItems\\AGENTS.md",
-      "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
-      "Variants": 60,
-      "Similarity": 0.5882352941176471,
       "IsCustom": false
     },
     {
@@ -8731,8 +9019,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Mods.GTFO.EZ.AbsurdMoves",
       "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.AbsurdMoves\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.5882352941176471,
       "IsCustom": false
@@ -8742,8 +9030,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Mods.GTFO.EZ.AbsurdWeapons",
       "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.AbsurdWeapons\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.5882352941176471,
       "IsCustom": false
@@ -8753,8 +9041,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Unreal.SpaceGod",
       "Path": "D:\\Projects\\MindAttic\\Unreal.SpaceGod\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.5882352941176471,
       "IsCustom": false
@@ -8863,8 +9151,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "MindAttic.Docs",
       "Path": "D:\\Projects\\MindAttic\\MindAttic.Docs\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.625,
       "IsCustom": false
@@ -8874,8 +9162,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "MindAttic.Orchestrator",
       "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.625,
       "IsCustom": false
@@ -8885,8 +9173,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Mods.Cyberpunk2077.ShootDodge",
       "Path": "D:\\Projects\\MindAttic\\Mods.Cyberpunk2077.ShootDodge\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.625,
       "IsCustom": false
@@ -8896,8 +9184,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Unity.SpaceGod",
       "Path": "D:\\Projects\\MindAttic\\Unity.SpaceGod\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.625,
       "IsCustom": false
@@ -8907,8 +9195,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "MindAttic.Webcam",
       "Path": "D:\\Projects\\MindAttic\\MindAttic.Webcam\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.6666666666666666,
       "IsCustom": false
@@ -8918,8 +9206,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "MindPuck.Web",
       "Path": "D:\\Projects\\MindAttic\\MindPuck.Web\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.7692307692307693,
       "IsCustom": false
@@ -8929,8 +9217,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Repo": "Mods.RogueTrader.TakeTurns",
       "Path": "D:\\Projects\\MindAttic\\Mods.RogueTrader.TakeTurns\\AGENTS.md",
       "CanonicalPath": "D:\\Projects\\MindAttic\\Cursory\\AGENTS.md",
-      "CanonicalCount": 46,
-      "Total": 105,
+      "CanonicalCount": 45,
+      "Total": 104,
       "Variants": 60,
       "Similarity": 0.8,
       "IsCustom": false
@@ -9029,8 +9317,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Path": "D:\\Projects\\MindAttic\\Dissertation.SyntheticExchangeTheory\\.claude/hooks\\quickload-on-do.ps1",
       "CanonicalPath": "D:\\Projects\\MindAttic\\GridGame.Unity\\.claude/hooks\\quickload-on-do.ps1",
       "CanonicalCount": 5,
-      "Total": 12,
-      "Variants": 5,
+      "Total": 11,
+      "Variants": 4,
       "Similarity": 0.8620689655172413,
       "IsCustom": false
     },
@@ -9040,8 +9328,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Path": "D:\\Projects\\MindAttic\\Auto.WebNav\\.claude/hooks\\quickload-on-do.ps1",
       "CanonicalPath": "D:\\Projects\\MindAttic\\GridGame.Unity\\.claude/hooks\\quickload-on-do.ps1",
       "CanonicalCount": 5,
-      "Total": 12,
-      "Variants": 5,
+      "Total": 11,
+      "Variants": 4,
       "Similarity": 0.8735632183908046,
       "IsCustom": false
     },
@@ -9051,8 +9339,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Path": "D:\\Projects\\MindAttic\\IdiotProof\\.claude/hooks\\quickload-on-do.ps1",
       "CanonicalPath": "D:\\Projects\\MindAttic\\GridGame.Unity\\.claude/hooks\\quickload-on-do.ps1",
       "CanonicalCount": 5,
-      "Total": 12,
-      "Variants": 5,
+      "Total": 11,
+      "Variants": 4,
       "Similarity": 0.8735632183908046,
       "IsCustom": false
     },
@@ -9062,8 +9350,8 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Path": "D:\\Projects\\MindAttic\\KdpPublish\\.claude/hooks\\quickload-on-do.ps1",
       "CanonicalPath": "D:\\Projects\\MindAttic\\GridGame.Unity\\.claude/hooks\\quickload-on-do.ps1",
       "CanonicalCount": 5,
-      "Total": 12,
-      "Variants": 5,
+      "Total": 11,
+      "Variants": 4,
       "Similarity": 0.8735632183908046,
       "IsCustom": false
     },
@@ -9073,20 +9361,9 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Path": "D:\\Projects\\MindAttic\\OpenCredentials\\.claude/hooks\\quickload-on-do.ps1",
       "CanonicalPath": "D:\\Projects\\MindAttic\\GridGame.Unity\\.claude/hooks\\quickload-on-do.ps1",
       "CanonicalCount": 5,
-      "Total": 12,
-      "Variants": 5,
+      "Total": 11,
+      "Variants": 4,
       "Similarity": 0.8735632183908046,
-      "IsCustom": false
-    },
-    {
-      "File": ".claude/hooks/quickload-on-do.ps1",
-      "Repo": "ProcessLogger",
-      "Path": "D:\\Projects\\MindAttic\\ProcessLogger\\.claude/hooks\\quickload-on-do.ps1",
-      "CanonicalPath": "D:\\Projects\\MindAttic\\GridGame.Unity\\.claude/hooks\\quickload-on-do.ps1",
-      "CanonicalCount": 5,
-      "Total": 12,
-      "Variants": 5,
-      "Similarity": 0.9257142857142857,
       "IsCustom": false
     }
   ],
@@ -9472,35 +9749,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Agency",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Agency\\shared\\hooks\\context-gate.py",
-          "Lines": 2570
-        },
-        {
-          "Repo": "MindAttic.Agency",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Agency\\shared\\hooks\\pace-gate.py",
-          "Lines": 1695
-        },
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Setup\\AgentGate.cs",
-          "Lines": 3687
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Setup\\AgentGate.cs",
-          "Lines": 2688
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.6102423768569195,
-      "SharedLines": 2327,
-      "SuggestedHome": "a shared Python package",
-      "RepoCount": 3
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Assets\\UnitySpace\\Runtime\\UnitySpaceApp.Coop.cs",
           "Lines": 775
@@ -9598,6 +9846,30 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "SharedLines": 743,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 3
+    },
+    {
+      "Files": [
+        {
+          "Repo": "MindAttic.Agency",
+          "Path": "D:\\Projects\\MindAttic\\MindAttic.Agency\\shared\\hooks\\context-gate.py",
+          "Lines": 2594
+        },
+        {
+          "Repo": "MindAttic.Agency",
+          "Path": "D:\\Projects\\MindAttic\\MindAttic.Agency\\shared\\hooks\\pace-gate.py",
+          "Lines": 1695
+        },
+        {
+          "Repo": "MindAttic.Orchestrator",
+          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Setup\\AgentGate.cs",
+          "Lines": 3693
+        }
+      ],
+      "Identical": false,
+      "Similarity": 0.7825311942959001,
+      "SharedLines": 2167,
+      "SuggestedHome": "a shared Python package",
+      "RepoCount": 2
     },
     {
       "Files": [
@@ -9814,40 +10086,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "Mods.GTFO.EZ",
-          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ\\external\\GTFO.EZ.Shared\\InfiniteToggles.cs",
-          "Lines": 352
-        },
-        {
-          "Repo": "Mods.GTFO.EZ.AbsurdItems",
-          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.AbsurdItems\\external\\GTFO.EZ.Shared\\InfiniteToggles.cs",
-          "Lines": 352
-        },
-        {
-          "Repo": "Mods.GTFO.EZ.AbsurdMoves",
-          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.AbsurdMoves\\external\\GTFO.EZ.Shared\\InfiniteToggles.cs",
-          "Lines": 352
-        },
-        {
-          "Repo": "Mods.GTFO.EZ.AbsurdWeapons",
-          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.AbsurdWeapons\\external\\GTFO.EZ.Shared\\InfiniteToggles.cs",
-          "Lines": 352
-        },
-        {
-          "Repo": "Mods.GTFO.EZ.Shared",
-          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.Shared\\InfiniteToggles.cs",
-          "Lines": 352
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 352,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 5
-    },
-    {
-      "Files": [
-        {
           "Repo": "Dissertation.SyntheticExchangeTheory",
           "Path": "D:\\Projects\\MindAttic\\Dissertation.SyntheticExchangeTheory\\scripts\\figures\\build_figures.py",
           "Lines": 844
@@ -9862,25 +10100,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Similarity": 1,
       "SharedLines": 844,
       "SuggestedHome": "a shared Python package",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\HookScriptTests.cs",
-          "Lines": 2174
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\HookScriptTests.cs",
-          "Lines": 1844
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9100383982446517,
-      "SharedLines": 1664,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
     {
@@ -10056,6 +10275,35 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "SharedLines": 731,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
+    },
+    {
+      "Files": [
+        {
+          "Repo": "Mods.GTFO.EZ",
+          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ\\external\\GTFO.EZ.Shared\\InfiniteToggles.cs",
+          "Lines": 352
+        },
+        {
+          "Repo": "Mods.GTFO.EZ.AbsurdItems",
+          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.AbsurdItems\\external\\GTFO.EZ.Shared\\InfiniteToggles.cs",
+          "Lines": 352
+        },
+        {
+          "Repo": "Mods.GTFO.EZ.AbsurdMoves",
+          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.AbsurdMoves\\external\\GTFO.EZ.Shared\\InfiniteToggles.cs",
+          "Lines": 352
+        },
+        {
+          "Repo": "Mods.GTFO.EZ.AbsurdWeapons",
+          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.AbsurdWeapons\\external\\GTFO.EZ.Shared\\InfiniteToggles.cs",
+          "Lines": 352
+        }
+      ],
+      "Identical": true,
+      "Similarity": 1,
+      "SharedLines": 352,
+      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
+      "RepoCount": 4
     },
     {
       "Files": [
@@ -10421,25 +10669,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "SharedLines": 401,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 3
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\BroadcastMaskingTests.cs",
-          "Lines": 598
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\BroadcastMaskingTests.cs",
-          "Lines": 598
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 598,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
     },
     {
       "Files": [
@@ -11087,25 +11316,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\GatewayTests.cs",
-          "Lines": 421
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\GatewayTests.cs",
-          "Lines": 421
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 421,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "MindAttic.Components",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components\\dotnet\\tests\\MindAttic.Components.Wpf.Tests\\MaSettingsFormTests.cs",
           "Lines": 410
@@ -11215,25 +11425,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Identical": true,
       "Similarity": 1,
       "SharedLines": 402,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\AllocateTests.cs",
-          "Lines": 848
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\AllocateTests.cs",
-          "Lines": 846
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9500594530321046,
-      "SharedLines": 804,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
@@ -11902,20 +12093,20 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\BillingTests.cs",
-          "Lines": 333
+          "Repo": "MindAttic.Docs.Wiki",
+          "Path": "D:\\Projects\\MindAttic\\MindAttic.Docs.Wiki\\engine\\md2wiki.py",
+          "Lines": 673
         },
         {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\BillingTests.cs",
-          "Lines": 333
+          "Repo": "Prose",
+          "Path": "D:\\Projects\\MindAttic\\Prose\\tools\\wiki\\md2wiki.py",
+          "Lines": 673
         }
       ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 333,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
+      "Identical": false,
+      "Similarity": 0.9910179640718563,
+      "SharedLines": 667,
+      "SuggestedHome": "a shared Python package",
       "RepoCount": 2
     },
     {
@@ -12117,25 +12308,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\StatusAggregatorTests.cs",
-          "Lines": 676
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\StatusAggregatorTests.cs",
-          "Lines": 644
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9761904761904762,
-      "SharedLines": 620,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Assets\\UnitySpace\\Core\\Combat\\Collisions.cs",
           "Lines": 205
@@ -12156,25 +12328,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "SharedLines": 205,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 3
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Docs.Wiki",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Docs.Wiki\\theme\\cyberspace.js",
-          "Lines": 307
-        },
-        {
-          "Repo": "Prose.Wiki.GLMZ",
-          "Path": "D:\\Projects\\MindAttic\\Prose.Wiki.GLMZ\\theme\\cyberspace.js",
-          "Lines": 307
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 307,
-      "SuggestedHome": "MindAttic.Components (web/Blazor)",
-      "RepoCount": 2
     },
     {
       "Files": [
@@ -12566,25 +12719,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Identical": true,
       "Similarity": 1,
       "SharedLines": 266,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\JsonStoreTests.cs",
-          "Lines": 263
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\JsonStoreTests.cs",
-          "Lines": 263
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 263,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
@@ -13324,25 +13458,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\SnapshotFileTests.cs",
-          "Lines": 230
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\SnapshotFileTests.cs",
-          "Lines": 230
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 230,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Assets\\UnitySpace\\Core\\Economy\\Charters.cs",
           "Lines": 153
@@ -13363,25 +13478,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "SharedLines": 153,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 3
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\SubagentActivityTests.cs",
-          "Lines": 227
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\SubagentActivityTests.cs",
-          "Lines": 227
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 227,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
     },
     {
       "Files": [
@@ -13797,25 +13893,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Docs.Wiki",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Docs.Wiki\\theme\\cyberspace.css",
-          "Lines": 212
-        },
-        {
-          "Repo": "Prose.Wiki.GLMZ",
-          "Path": "D:\\Projects\\MindAttic\\Prose.Wiki.GLMZ\\theme\\cyberspace.css",
-          "Lines": 212
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 212,
-      "SuggestedHome": "MindAttic.Components (web/Blazor)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Assets\\UnitySpace\\Core\\RenderLod.cs",
           "Lines": 141
@@ -13917,25 +13994,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "SharedLines": 139,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 3
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\TerminalPanesTests.cs",
-          "Lines": 686
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\TerminalPanesTests.cs",
-          "Lines": 512
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8102766798418972,
-      "SharedLines": 415,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
     },
     {
       "Files": [
@@ -14308,25 +14366,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\AllocateHoldsTests.cs",
-          "Lines": 197
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\AllocateHoldsTests.cs",
-          "Lines": 197
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 197,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unreal.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unreal.CSharp\\CSharp\\Script\\ManagedUnrealSpaceGodCSharp\\UnityCompat\\UnityMaterials.cs",
           "Lines": 197
@@ -14433,25 +14472,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "SharedLines": 129,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 3
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\UsageReportTests.cs",
-          "Lines": 192
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\UsageReportTests.cs",
-          "Lines": 192
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 192,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
     },
     {
       "Files": [
@@ -14710,44 +14730,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\AccountDirsTests.cs",
-          "Lines": 514
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\AccountDirsTests.cs",
-          "Lines": 475
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.7965738758029979,
-      "SharedLines": 377,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\RateLimitStatusWriterTests.cs",
-          "Lines": 188
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\RateLimitStatusWriterTests.cs",
-          "Lines": 188
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 188,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Tests\\Core.Tests\\EnergyWeaponsTests.cs",
           "Lines": 188
@@ -14761,25 +14743,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Identical": true,
       "Similarity": 1,
       "SharedLines": 188,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\ContextCyclerTests.cs",
-          "Lines": 445
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\ContextCyclerTests.cs",
-          "Lines": 443
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8509174311926605,
-      "SharedLines": 376,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
@@ -14956,44 +14919,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Identical": true,
       "Similarity": 1,
       "SharedLines": 184,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\OrgCommandTests.cs",
-          "Lines": 184
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\OrgCommandTests.cs",
-          "Lines": 184
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 184,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\ProviderLogReaderTests.cs",
-          "Lines": 183
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\ProviderLogReaderTests.cs",
-          "Lines": 183
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 183,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
@@ -15191,25 +15116,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Daemon.cs",
-          "Lines": 805
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Daemon.cs",
-          "Lines": 604
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.5926544240400667,
-      "SharedLines": 360,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "MindAttic.Components",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components\\dotnet\\src\\MindAttic.Components.Wpf\\Controls\\MaSecretBox.cs",
           "Lines": 179
@@ -15223,25 +15129,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Identical": true,
       "Similarity": 1,
       "SharedLines": 179,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\LampSettingsTests.cs",
-          "Lines": 568
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\LampSettingsTests.cs",
-          "Lines": 393
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9072164948453608,
-      "SharedLines": 357,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
@@ -15318,25 +15205,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Identical": true,
       "Similarity": 1,
       "SharedLines": 177,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\HookMarkTests.cs",
-          "Lines": 375
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\HookMarkTests.cs",
-          "Lines": 369
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9560439560439561,
-      "SharedLines": 353,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
@@ -15424,25 +15292,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\AuditTests.cs",
-          "Lines": 174
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\AuditTests.cs",
-          "Lines": 174
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 174,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Tests\\Core.Tests\\JumpGateTests.cs",
           "Lines": 174
@@ -15492,25 +15341,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "SharedLines": 87,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 4
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\MainlineTestsTests.cs",
-          "Lines": 404
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\MainlineTestsTests.cs",
-          "Lines": 375
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9397260273972603,
-      "SharedLines": 348,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
     },
     {
       "Files": [
@@ -15572,82 +15402,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\TeamWallTests.cs",
-          "Lines": 172
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\TeamWallTests.cs",
-          "Lines": 172
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 172,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\CliCommandTests.cs",
-          "Lines": 391
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\CliCommandTests.cs",
-          "Lines": 361
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.952247191011236,
-      "SharedLines": 344,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Setup\\CommentedHookSplice.cs",
-          "Lines": 171
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Setup\\CommentedHookSplice.cs",
-          "Lines": 171
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 171,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\prototypes\\T923-relay\\TermHostStub\\Host.cs",
-          "Lines": 171
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\prototypes\\T923-relay\\TermHostStub\\Host.cs",
-          "Lines": 171
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 171,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Assets\\UnitySpace\\Core\\Combat\\SpinalMounts.cs",
           "Lines": 114
@@ -15668,63 +15422,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "SharedLines": 114,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 3
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Gateway\\StreamMasker.cs",
-          "Lines": 349
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Gateway\\StreamMasker.cs",
-          "Lines": 347
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9853801169590644,
-      "SharedLines": 342,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Wpf\\ViewModels\\TerminalsViewModel.cs",
-          "Lines": 974
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Wpf\\ViewModels\\TerminalsViewModel.cs",
-          "Lines": 578
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.5881326352530541,
-      "SharedLines": 342,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\OrchestratorServerTests.cs",
-          "Lines": 170
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\OrchestratorServerTests.cs",
-          "Lines": 170
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 170,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
     },
     {
       "Files": [
@@ -15819,25 +15516,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Identical": true,
       "Similarity": 1,
       "SharedLines": 169,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\PacerTests.cs",
-          "Lines": 371
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\PacerTests.cs",
-          "Lines": 357
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9431818181818182,
-      "SharedLines": 337,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
@@ -15998,63 +15676,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\AgentGateRemovalTests.cs",
-          "Lines": 167
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\AgentGateRemovalTests.cs",
-          "Lines": 167
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 167,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\GlobalFallbackTests.cs",
-          "Lines": 167
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\GlobalFallbackTests.cs",
-          "Lines": 167
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 167,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\OrphanWatchTests.cs",
-          "Lines": 167
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\OrphanWatchTests.cs",
-          "Lines": 167
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 167,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Tests\\Core.Tests\\BeltMiningTests.cs",
           "Lines": 167
@@ -16081,25 +15702,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
         {
           "Repo": "MindAttic.Components.SIDEBAR",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components.SIDEBAR\\unity\\com.mindattic.components.unity\\Tests\\Runtime\\ModalAndFeedbackTests.cs",
-          "Lines": 165
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 165,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\ClaudeAccountTests.cs",
-          "Lines": 165
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\ClaudeAccountTests.cs",
           "Lines": 165
         }
       ],
@@ -16160,25 +15762,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\GatewayAclTests.cs",
-          "Lines": 339
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\GatewayAclTests.cs",
-          "Lines": 339
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.975975975975976,
-      "SharedLines": 330,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "MindAttic.Components",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components\\unity\\com.mindattic.components.unity\\Tests\\Runtime\\ConstructionTests.cs",
           "Lines": 164
@@ -16217,25 +15800,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\AccountRosterTests.cs",
-          "Lines": 164
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\AccountRosterTests.cs",
-          "Lines": 164
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 164,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Tests\\Core.Tests\\GunneryTests.cs",
           "Lines": 164
@@ -16249,25 +15813,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Identical": true,
       "Similarity": 1,
       "SharedLines": 164,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Cli\\SchedulingCommands.cs",
-          "Lines": 896
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Cli\\SchedulingCommands.cs",
-          "Lines": 466
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.7006507592190889,
-      "SharedLines": 328,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
@@ -16365,18 +15910,18 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\TranscriptReaderTests.cs",
-          "Lines": 349
+          "Repo": "Mods.GTFO.EZ",
+          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ\\external\\GTFO.EZ.Shared\\InfiniteToggles.cs",
+          "Lines": 352
         },
         {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\TranscriptReaderTests.cs",
-          "Lines": 330
+          "Repo": "Mods.GTFO.EZ.Shared",
+          "Path": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ.Shared\\InfiniteToggles.cs",
+          "Lines": 345
         }
       ],
       "Identical": false,
-      "Similarity": 1,
+      "Similarity": 0.9352941176470588,
       "SharedLines": 323,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
@@ -16416,25 +15961,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Identical": true,
       "Similarity": 1,
       "SharedLines": 161,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\ClaudeMeterProbeTests.cs",
-          "Lines": 354
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\ClaudeMeterProbeTests.cs",
-          "Lines": 326
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9875389408099688,
-      "SharedLines": 322,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
@@ -16580,25 +16106,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\TicketCostTests.cs",
-          "Lines": 159
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\TicketCostTests.cs",
-          "Lines": 159
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 159,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Tests\\Core.Tests\\PolitiesTests.cs",
           "Lines": 159
@@ -16612,25 +16119,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Identical": true,
       "Similarity": 1,
       "SharedLines": 159,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Budget\\UsageReport.cs",
-          "Lines": 353
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Budget\\UsageReport.cs",
-          "Lines": 348
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9037900874635568,
-      "SharedLines": 315,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
@@ -16713,25 +16201,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Identical": true,
       "Similarity": 1,
       "SharedLines": 155,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\DaemonSafetyTests.cs",
-          "Lines": 358
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\DaemonSafetyTests.cs",
-          "Lines": 355
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8739255014326648,
-      "SharedLines": 310,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
@@ -16895,25 +16364,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\PaceLedgerTests.cs",
-          "Lines": 366
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\PaceLedgerTests.cs",
-          "Lines": 315
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9867986798679867,
-      "SharedLines": 304,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Bench\\CSharp\\src\\Digest.cs",
           "Lines": 101
@@ -17004,25 +16454,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Identical": true,
       "Similarity": 1,
       "SharedLines": 151,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\OrchestratorHistoryTests.cs",
-          "Lines": 150
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\OrchestratorHistoryTests.cs",
-          "Lines": 150
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 150,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
@@ -17245,25 +16676,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Settings\\OrchestratorDb.cs",
-          "Lines": 495
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Settings\\OrchestratorDb.cs",
-          "Lines": 383
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.7592592592592593,
-      "SharedLines": 292,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "GridGame.Unity",
           "Path": "D:\\Projects\\MindAttic\\GridGame.Unity\\.claude\\hooks\\quickload-on-do.ps1",
           "Lines": 58
@@ -17294,63 +16706,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "SharedLines": 58,
       "SuggestedHome": "mindattic-agent-standard",
       "RepoCount": 5
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Budget\\BudgetCalculator.cs",
-          "Lines": 372
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Budget\\BudgetCalculator.cs",
-          "Lines": 324
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.890282131661442,
-      "SharedLines": 289,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\StatusAggregator.cs",
-          "Lines": 453
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\StatusAggregator.cs",
-          "Lines": 406
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.7082294264339152,
-      "SharedLines": 289,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\LimitWakerTests.cs",
-          "Lines": 144
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\LimitWakerTests.cs",
-          "Lines": 144
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 144,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
     },
     {
       "Files": [
@@ -17479,25 +16834,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Scheduling\\Allocate.cs",
-          "Lines": 642
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Scheduling\\Allocate.cs",
-          "Lines": 476
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.6008492569002123,
-      "SharedLines": 288,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Assets\\UnitySpace\\Core\\Rendering\\RenderPipelineProfiles.cs",
           "Lines": 95
@@ -17522,25 +16858,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\OrganizationsTests.cs",
-          "Lines": 142
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\OrganizationsTests.cs",
-          "Lines": 142
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 142,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Assets\\UnitySpace\\Runtime\\UnitySpaceApp.Embodiment.cs",
           "Lines": 306
@@ -17553,25 +16870,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       ],
       "Identical": false,
       "Similarity": 0.936026936026936,
-      "SharedLines": 283,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Cli\\Program.cs",
-          "Lines": 479
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Cli\\Program.cs",
-          "Lines": 374
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.7533875338753387,
       "SharedLines": 283,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
@@ -17599,25 +16897,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "SharedLines": 94,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 3
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Settings\\JsonStore.cs",
-          "Lines": 324
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Settings\\JsonStore.cs",
-          "Lines": 312
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8990228013029316,
-      "SharedLines": 281,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
     },
     {
       "Files": [
@@ -17761,25 +17040,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Audit\\DuplicationAudit.cs",
-          "Lines": 137
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Audit\\DuplicationAudit.cs",
-          "Lines": 137
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 137,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Tests\\Core.Tests\\HighwayTests.cs",
           "Lines": 137
@@ -17879,25 +17139,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Identical": true,
       "Similarity": 1,
       "SharedLines": 136,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.TermHost\\TermSession.cs",
-          "Lines": 441
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.TermHost\\TermSession.cs",
-          "Lines": 398
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.6793893129770993,
-      "SharedLines": 272,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
@@ -18005,63 +17246,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\UnderTargetTests.cs",
-          "Lines": 134
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\UnderTargetTests.cs",
-          "Lines": 134
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 134,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Budget\\AccountRoster.cs",
-          "Lines": 134
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Budget\\AccountRoster.cs",
-          "Lines": 134
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 134,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Status\\StatusStream.cs",
-          "Lines": 283
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Status\\StatusStream.cs",
-          "Lines": 280
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9563636363636364,
-      "SharedLines": 268,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "IdiotProof",
           "Path": "D:\\Projects\\MindAttic\\IdiotProof\\IdiotProof.Hub\\HubTray.cs",
           "Lines": 272
@@ -18101,25 +17285,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "SharedLines": 265,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 3
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\BudgetReportedPathTests.cs",
-          "Lines": 132
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\BudgetReportedPathTests.cs",
-          "Lines": 132
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 132,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
     },
     {
       "Files": [
@@ -18224,25 +17389,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Similarity": 1,
       "SharedLines": 131,
       "SuggestedHome": "MindAttic.Components (web/Blazor)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\AllocateWakerTests.cs",
-          "Lines": 131
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\AllocateWakerTests.cs",
-          "Lines": 131
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 131,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
     {
@@ -18363,25 +17509,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\TicketReplayTests.cs",
-          "Lines": 130
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\TicketReplayTests.cs",
-          "Lines": 130
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 130,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Tests\\Core.Tests\\LocalTrafficTests.cs",
           "Lines": 130
@@ -18395,25 +17522,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Identical": true,
       "Similarity": 1,
       "SharedLines": 130,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\ReminderTests.cs",
-          "Lines": 264
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\ReminderTests.cs",
-          "Lines": 270
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9845559845559846,
-      "SharedLines": 260,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
@@ -18465,25 +17573,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
         {
           "Repo": "MindAttic.Components.SIDEBAR",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components.SIDEBAR\\dotnet\\src\\MindAttic.Components.Wpf\\Controls\\MaMessageBox.cs",
-          "Lines": 129
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 129,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Tickets\\TicketReplay.cs",
-          "Lines": 129
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Tickets\\TicketReplay.cs",
           "Lines": 129
         }
       ],
@@ -18592,25 +17681,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\MoveLocksTests.cs",
-          "Lines": 127
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\MoveLocksTests.cs",
-          "Lines": 127
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 127,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "MindAttic.Components",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components\\web\\themes\\Winter\\winter.js",
           "Lines": 126
@@ -18707,25 +17777,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\ProcessHelperTests.cs",
-          "Lines": 124
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\ProcessHelperTests.cs",
-          "Lines": 124
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 124,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Tests\\Core.Tests\\NearestStarsTests.cs",
           "Lines": 124
@@ -18745,44 +17796,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Activity\\TranscriptReader.cs",
-          "Lines": 427
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Activity\\TranscriptReader.cs",
-          "Lines": 367
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.6722222222222223,
-      "SharedLines": 247,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Sessions\\AccountRebalancer.cs",
-          "Lines": 320
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Sessions\\AccountRebalancer.cs",
-          "Lines": 316
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.7717041800643086,
-      "SharedLines": 245,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "MindAttic.Components",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components\\unity\\tests\\Core.Tests\\HudTests.cs",
           "Lines": 122
@@ -18790,44 +17803,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
         {
           "Repo": "MindAttic.Components.SIDEBAR",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components.SIDEBAR\\unity\\tests\\Core.Tests\\HudTests.cs",
-          "Lines": 122
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 122,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\HeadlessScreenTests.cs",
-          "Lines": 122
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\HeadlessScreenTests.cs",
-          "Lines": 122
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 122,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\LandOnMainTests.cs",
-          "Lines": 122
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\LandOnMainTests.cs",
           "Lines": 122
         }
       ],
@@ -18915,25 +17890,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Identical": true,
       "Similarity": 1,
       "SharedLines": 121,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Wpf\\ViewModels\\MainViewModel.Phases.cs",
-          "Lines": 407
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Wpf\\ViewModels\\MainViewModel.Phases.cs",
-          "Lines": 358
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.6685552407932012,
-      "SharedLines": 241,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
@@ -19098,44 +18054,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "SharedLines": 79,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 3
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\ReportedLimitTests.cs",
-          "Lines": 118
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\ReportedLimitTests.cs",
-          "Lines": 118
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 118,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\TermReplayTests.cs",
-          "Lines": 118
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\TermReplayTests.cs",
-          "Lines": 118
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 118,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
     },
     {
       "Files": [
@@ -19505,25 +18423,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\DashboardViewModelTests.cs",
-          "Lines": 250
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\DashboardViewModelTests.cs",
-          "Lines": 245
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9375,
-      "SharedLines": 230,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Tests\\Core.Tests\\GateBreakerTests.cs",
           "Lines": 114
@@ -19537,44 +18436,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Identical": true,
       "Similarity": 1,
       "SharedLines": 114,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\AgentGateTests.cs",
-          "Lines": 245
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\AgentGateTests.cs",
-          "Lines": 242
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9367088607594937,
-      "SharedLines": 227,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\ClaimOwnerTests.cs",
-          "Lines": 113
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\ClaimOwnerTests.cs",
-          "Lines": 113
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 113,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
@@ -19606,44 +18467,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "SharedLines": 56,
       "SuggestedHome": "mindattic-agent-standard",
       "RepoCount": 4
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Budget\\ClaudeAccount.cs",
-          "Lines": 112
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Budget\\ClaudeAccount.cs",
-          "Lines": 112
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 112,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Cli\\LoginCommand.cs",
-          "Lines": 112
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Cli\\LoginCommand.cs",
-          "Lines": 112
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 112,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
     },
     {
       "Files": [
@@ -19936,44 +18759,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\CliHelperTests.cs",
-          "Lines": 109
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\CliHelperTests.cs",
-          "Lines": 109
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 109,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Sessions\\MoveLocks.cs",
-          "Lines": 109
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Sessions\\MoveLocks.cs",
-          "Lines": 109
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 109,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Tests\\Core.Tests\\DisplaySettingsTests.cs",
           "Lines": 109
@@ -20018,25 +18803,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "SharedLines": 218,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 3
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\TermRegistryTests.cs",
-          "Lines": 231
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\TermRegistryTests.cs",
-          "Lines": 221
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9814814814814815,
-      "SharedLines": 217,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
     },
     {
       "Files": [
@@ -20265,44 +19031,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Term\\TermSessions.cs",
-          "Lines": 106
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Term\\TermSessions.cs",
-          "Lines": 106
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 106,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Wpf\\BuildWorkspaceWindow.cs",
-          "Lines": 105
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Wpf\\BuildWorkspaceWindow.cs",
-          "Lines": 105
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 105,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Assets\\UnitySpace\\Core\\LunarTheory.cs",
           "Lines": 70
@@ -20323,25 +19051,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "SharedLines": 70,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 3
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\ContextCyclerMarksTests.cs",
-          "Lines": 226
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\ContextCyclerMarksTests.cs",
-          "Lines": 214
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9808612440191388,
-      "SharedLines": 210,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
     },
     {
       "Files": [
@@ -20413,120 +19122,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Billing\\BillingSwitch.cs",
-          "Lines": 220
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Billing\\BillingSwitch.cs",
-          "Lines": 217
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9481132075471698,
-      "SharedLines": 206,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\TabStatusTests.cs",
-          "Lines": 320
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\TabStatusTests.cs",
-          "Lines": 271
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.7556390977443609,
-      "SharedLines": 206,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\FallbackViewersTests.cs",
-          "Lines": 213
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\FallbackViewersTests.cs",
-          "Lines": 212
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.966183574879227,
-      "SharedLines": 205,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\SchedulerTests.cs",
-          "Lines": 255
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\SchedulerTests.cs",
-          "Lines": 240
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.851063829787234,
-      "SharedLines": 205,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Wpf\\ViewModels\\MainViewModel.cs",
-          "Lines": 420
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Wpf\\ViewModels\\MainViewModel.cs",
-          "Lines": 323
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.6289308176100629,
-      "SharedLines": 205,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\GitHubIntakeTests.cs",
-          "Lines": 102
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\GitHubIntakeTests.cs",
-          "Lines": 102
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 102,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Assets\\UnitySpace\\Runtime\\Rendering\\Materials.cs",
           "Lines": 51
@@ -20585,25 +19180,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\WeeklyStopTests.cs",
-          "Lines": 101
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\WeeklyStopTests.cs",
-          "Lines": 101
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 101,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unreal.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unreal.CSharp\\CSharp\\Script\\ManagedUnrealSpaceGodCSharp\\UnityCompat\\ProceduralAsteroids.cs",
           "Lines": 101
@@ -20623,25 +19199,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\LoginPickerTests.cs",
-          "Lines": 214
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\LoginPickerTests.cs",
-          "Lines": 205
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.98,
-      "SharedLines": 201,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "MindAttic.Components",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components\\unity\\com.mindattic.components.unity\\Tests\\Runtime\\HudWidgetTests.cs",
           "Lines": 100
@@ -20655,82 +19212,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Identical": true,
       "Similarity": 1,
       "SharedLines": 100,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\RefreshWaiterTests.cs",
-          "Lines": 100
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\RefreshWaiterTests.cs",
-          "Lines": 100
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 100,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Term\\TermHostInstalls.cs",
-          "Lines": 100
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Term\\TermHostInstalls.cs",
-          "Lines": 100
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 100,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "Unity.Shared",
-          "Path": "D:\\Projects\\MindAttic\\Unity.Shared\\unity\\com.mindattic.unity.shared\\Runtime\\Core\\Json\\JsonObject.cs",
-          "Lines": 100
-        },
-        {
-          "Repo": "Unreal.SpaceGod",
-          "Path": "D:\\Projects\\MindAttic\\Unreal.SpaceGod\\Builds\\Snap\\ext\\Unity.Shared\\unity\\com.mindattic.unity.shared\\Runtime\\Core\\Json\\JsonObject.cs",
-          "Lines": 100
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 100,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\LeaseTests.cs",
-          "Lines": 219
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\LeaseTests.cs",
-          "Lines": 212
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9420289855072463,
-      "SharedLines": 200,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
@@ -20767,63 +19248,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "SharedLines": 200,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 5
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Settings\\OrchestratorVaultSettings.cs",
-          "Lines": 1331
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Settings\\OrchestratorVaultSettings.cs",
-          "Lines": 342
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.5786350148367952,
-      "SharedLines": 200,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Budget\\ClaudeMeterProbe.cs",
-          "Lines": 308
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Budget\\ClaudeMeterProbe.cs",
-          "Lines": 263
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.751937984496124,
-      "SharedLines": 199,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\ScreenUsageTests.cs",
-          "Lines": 99
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\ScreenUsageTests.cs",
-          "Lines": 99
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 99,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
     },
     {
       "Files": [
@@ -20928,25 +19352,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Sessions\\WebSocketFrameStream.cs",
-          "Lines": 98
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Sessions\\WebSocketFrameStream.cs",
-          "Lines": 98
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 98,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Assets\\UnitySpace\\Core\\Combat\\PilotTuning.cs",
           "Lines": 65
@@ -20967,25 +19372,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "SharedLines": 65,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 3
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\prototypes\\T923-relay\\TermHostStub\\Ring.cs",
-          "Lines": 97
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\prototypes\\T923-relay\\TermHostStub\\Ring.cs",
-          "Lines": 97
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 97,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
     },
     {
       "Files": [
@@ -21022,44 +19408,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Identical": true,
       "Similarity": 1,
       "SharedLines": 97,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\LoginScopeTests.cs",
-          "Lines": 212
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\LoginScopeTests.cs",
-          "Lines": 219
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9130434782608695,
-      "SharedLines": 194,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Sessions\\AccountDirs.cs",
-          "Lines": 265
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Sessions\\AccountDirs.cs",
-          "Lines": 216
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8957345971563981,
-      "SharedLines": 194,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
@@ -21111,25 +19459,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
         {
           "Repo": "MindAttic.Components.SIDEBAR",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components.SIDEBAR\\dotnet\\src\\MindAttic.Components.Wpf\\Controls\\AddressBar.xaml.cs",
-          "Lines": 96
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 96,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\DiskWatchTests.cs",
-          "Lines": 96
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\DiskWatchTests.cs",
           "Lines": 96
         }
       ],
@@ -21203,25 +19532,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Identical": false,
       "Similarity": 0.8193832599118943,
       "SharedLines": 191,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\TermHostInstallsTests.cs",
-          "Lines": 95
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\TermHostInstallsTests.cs",
-          "Lines": 95
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 95,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
@@ -21482,25 +19792,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Gateway\\TermBridge.cs",
-          "Lines": 222
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Gateway\\TermBridge.cs",
-          "Lines": 210
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8829268292682927,
-      "SharedLines": 186,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "MindAttic.Components",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components\\dotnet\\tests\\MindAttic.Components.Wpf.Tests\\MaSecretBoxTests.cs",
           "Lines": 194
@@ -21513,25 +19804,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       ],
       "Identical": false,
       "Similarity": 0.9523809523809523,
-      "SharedLines": 185,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Term.Wpf\\RelayConnection.cs",
-          "Lines": 402
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Term.Wpf\\RelayConnection.cs",
-          "Lines": 259
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.7086614173228346,
       "SharedLines": 185,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
@@ -21611,25 +19883,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Sessions\\LoginPicker.cs",
-          "Lines": 91
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Sessions\\LoginPicker.cs",
-          "Lines": 91
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 91,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Tests\\Core.Tests\\BuriedBridgeTests.cs",
           "Lines": 91
@@ -21692,44 +19945,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Gateway\\GatewayApp.cs",
-          "Lines": 509
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Gateway\\GatewayApp.cs",
-          "Lines": 296
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.6082474226804123,
-      "SharedLines": 182,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\LimitCalibrationTests.cs",
-          "Lines": 90
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\LimitCalibrationTests.cs",
-          "Lines": 90
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 90,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Assets\\UnitySpace\\Runtime\\Views\\DebrisFields.cs",
           "Lines": 45
@@ -21760,25 +19975,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "SharedLines": 45,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 4
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Sessions\\AllocateWaker.cs",
-          "Lines": 187
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Sessions\\AllocateWaker.cs",
-          "Lines": 187
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9615384615384616,
-      "SharedLines": 180,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
     },
     {
       "Files": [
@@ -21845,25 +20041,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\AccountSwitchTests.cs",
-          "Lines": 180
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\AccountSwitchTests.cs",
-          "Lines": 180
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9885714285714285,
-      "SharedLines": 178,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "MindAttic.Components",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components\\dotnet\\tests\\MindAttic.Components.Wpf.Tests\\MaTabStripTests.cs",
           "Lines": 290
@@ -21876,25 +20053,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       ],
       "Identical": false,
       "Similarity": 0.9251336898395722,
-      "SharedLines": 178,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\DispatcherTests.cs",
-          "Lines": 229
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\DispatcherTests.cs",
-          "Lines": 200
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8871794871794871,
       "SharedLines": 178,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
@@ -21922,25 +20080,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "SharedLines": 59,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 3
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\TermGrantsTests.cs",
-          "Lines": 88
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\TermGrantsTests.cs",
-          "Lines": 88
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 88,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
     },
     {
       "Files": [
@@ -22037,25 +20176,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Budget\\WeeklyPacing.cs",
-          "Lines": 87
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Budget\\WeeklyPacing.cs",
-          "Lines": 87
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 87,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Assets\\UnitySpace\\Core\\Combat\\RaidDoctrine.cs",
           "Lines": 58
@@ -22127,25 +20247,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Identical": true,
       "Similarity": 1,
       "SharedLines": 86,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\LoginTokensTests.cs",
-          "Lines": 191
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\LoginTokensTests.cs",
-          "Lines": 198
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8978494623655914,
-      "SharedLines": 172,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
@@ -22238,25 +20339,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Settings\\OrchestratorHistory.cs",
-          "Lines": 211
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Settings\\OrchestratorHistory.cs",
-          "Lines": 194
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.873015873015873,
-      "SharedLines": 170,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "MindAttic.Components",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components\\web\\components\\ThemeToggle\\theme-toggle.js",
           "Lines": 56
@@ -22319,25 +20401,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\WeeklyResetTests.cs",
-          "Lines": 84
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\WeeklyResetTests.cs",
-          "Lines": 84
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 84,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Assets\\UnitySpace\\Core\\Embodiment\\HelmControls.cs",
           "Lines": 56
@@ -22362,25 +20425,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\WeeklyAllowanceTests.cs",
-          "Lines": 181
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\WeeklyAllowanceTests.cs",
-          "Lines": 179
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9310344827586207,
-      "SharedLines": 167,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "MindAttic.Components",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components\\unity\\com.mindattic.components.unity\\Editor\\PrefabBuilder.cs",
           "Lines": 83
@@ -22394,120 +20438,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Identical": true,
       "Similarity": 1,
       "SharedLines": 83,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Term\\TermBus.cs",
-          "Lines": 83
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Term\\TermBus.cs",
-          "Lines": 83
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 83,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Wpf\\TeamWallTile.cs",
-          "Lines": 211
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Wpf\\TeamWallTile.cs",
-          "Lines": 184
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8994413407821229,
-      "SharedLines": 166,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Sessions\\LoginTokens.cs",
-          "Lines": 207
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Sessions\\LoginTokens.cs",
-          "Lines": 194
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8518518518518519,
-      "SharedLines": 166,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Cli\\OrgCommands.cs",
-          "Lines": 291
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Cli\\OrgCommands.cs",
-          "Lines": 214
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.7703349282296651,
-      "SharedLines": 166,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\LibraryOnlyXamlTests.cs",
-          "Lines": 207
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\LibraryOnlyXamlTests.cs",
-          "Lines": 191
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8602150537634409,
-      "SharedLines": 165,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Scheduling\\MainlineTests.cs",
-          "Lines": 323
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Scheduling\\MainlineTests.cs",
-          "Lines": 268
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.6083650190114068,
-      "SharedLines": 165,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
@@ -22598,44 +20528,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
         {
           "Repo": "MindAttic.Components.SIDEBAR",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components.SIDEBAR\\unity\\com.mindattic.components.unity\\Runtime\\Controls\\MaCodeDisplay.cs",
-          "Lines": 81
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 81,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\SingleInstanceTests.cs",
-          "Lines": 81
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\SingleInstanceTests.cs",
-          "Lines": 81
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 81,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Reminders\\ReminderTime.cs",
-          "Lines": 81
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Reminders\\ReminderTime.cs",
           "Lines": 81
         }
       ],
@@ -22835,44 +20727,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\ModelChoiceTests.cs",
-          "Lines": 171
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\ModelChoiceTests.cs",
-          "Lines": 171
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.927710843373494,
-      "SharedLines": 159,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\StatusBusTests.cs",
-          "Lines": 79
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\StatusBusTests.cs",
-          "Lines": 79
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 79,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Tests\\Core.Tests\\SurfaceAndWeatherTests.cs",
           "Lines": 79
@@ -22911,25 +20765,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.TermViewer\\ViewerWindow.cs",
-          "Lines": 278
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.TermViewer\\ViewerWindow.cs",
-          "Lines": 220
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.7069767441860465,
-      "SharedLines": 157,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "MindAttic.Components",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components\\unity\\com.mindattic.components.unity\\Editor\\MaGameObjectMenu.cs",
           "Lines": 78
@@ -22937,25 +20772,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
         {
           "Repo": "MindAttic.Components.SIDEBAR",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components.SIDEBAR\\unity\\com.mindattic.components.unity\\Editor\\MaGameObjectMenu.cs",
-          "Lines": 78
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 78,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\prototypes\\T923-relay\\RelayViewer\\MainWindow.cs",
-          "Lines": 78
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\prototypes\\T923-relay\\RelayViewer\\MainWindow.cs",
           "Lines": 78
         }
       ],
@@ -23126,25 +20942,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Budget\\WeeklyAllowance.cs",
-          "Lines": 77
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Budget\\WeeklyAllowance.cs",
-          "Lines": 77
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 77,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Tests\\Core.Tests\\PilotAimTests.cs",
           "Lines": 77
@@ -23158,25 +20955,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Identical": true,
       "Similarity": 1,
       "SharedLines": 77,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Budget\\ScreenUsage.cs",
-          "Lines": 165
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Budget\\ScreenUsage.cs",
-          "Lines": 166
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.925,
-      "SharedLines": 153,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
@@ -23197,25 +20975,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Similarity": 1,
       "SharedLines": 76,
       "SuggestedHome": "MindAttic.Components (web/Blazor)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Gateway\\GatewayTokens.cs",
-          "Lines": 76
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Gateway\\GatewayTokens.cs",
-          "Lines": 76
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 76,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
     {
@@ -23255,39 +21014,20 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\LibraryControlsTests.cs",
-          "Lines": 181
+          "Repo": "MindAttic.Docs.Wiki",
+          "Path": "D:\\Projects\\MindAttic\\MindAttic.Docs.Wiki\\engine\\wikiapi.py",
+          "Lines": 156
         },
         {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\LibraryControlsTests.cs",
-          "Lines": 198
+          "Repo": "Prose",
+          "Path": "D:\\Projects\\MindAttic\\Prose\\tools\\wiki\\wikiapi.py",
+          "Lines": 155
         }
       ],
       "Identical": false,
-      "Similarity": 0.8295454545454546,
-      "SharedLines": 151,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Wpf\\ViewModels\\MainViewModel.Assigned.cs",
-          "Lines": 223
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Wpf\\ViewModels\\MainViewModel.Assigned.cs",
-          "Lines": 203
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.7373737373737373,
-      "SharedLines": 151,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
+      "Similarity": 0.98,
+      "SharedLines": 152,
+      "SuggestedHome": "a shared Python package",
       "RepoCount": 2
     },
     {
@@ -23307,25 +21047,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Similarity": 1,
       "SharedLines": 75,
       "SuggestedHome": "MindAttic.Components (web/Blazor)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\prototypes\\T923-relay\\RelayViewer\\RelayConnection.cs",
-          "Lines": 75
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\prototypes\\T923-relay\\RelayViewer\\RelayConnection.cs",
-          "Lines": 75
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 75,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
     {
@@ -23375,25 +21096,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "SharedLines": 50,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 3
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.TermViewer\\RemoteViewer.cs",
-          "Lines": 166
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.TermViewer\\RemoteViewer.cs",
-          "Lines": 161
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9294871794871795,
-      "SharedLines": 150,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
     },
     {
       "Files": [
@@ -23474,44 +21176,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\StatusStreamTests.cs",
-          "Lines": 74
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\StatusStreamTests.cs",
-          "Lines": 74
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 74,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Wpf\\TeamWallWindow.cs",
-          "Lines": 304
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Wpf\\TeamWallWindow.cs",
-          "Lines": 218
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.6713615023474179,
-      "SharedLines": 148,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "MindAttic.Components",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components\\web\\themes\\Sakura\\sakura.js",
           "Lines": 73
@@ -23569,25 +21233,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Reminders\\ReminderSender.cs",
-          "Lines": 73
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Reminders\\ReminderSender.cs",
-          "Lines": 73
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 73,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "MindAttic.Launcher",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Launcher\\tools\\codex.ps1",
           "Lines": 216
@@ -23602,25 +21247,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Similarity": 0.6682464454976303,
       "SharedLines": 146,
       "SuggestedHome": "MindAttic.Deploy or mindattic-agent-standard",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Activity\\SubagentActivity.cs",
-          "Lines": 151
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Activity\\SubagentActivity.cs",
-          "Lines": 151
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.952054794520548,
-      "SharedLines": 144,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
     {
@@ -23677,25 +21303,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Identical": true,
       "Similarity": 1,
       "SharedLines": 71,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\TranscriptReaderSkipsTests.cs",
-          "Lines": 164
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\TranscriptReaderSkipsTests.cs",
-          "Lines": 146
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9716312056737588,
-      "SharedLines": 142,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
@@ -23783,25 +21390,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.TermHost\\Replay\\Ring.cs",
-          "Lines": 70
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.TermHost\\Replay\\Ring.cs",
-          "Lines": 70
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 70,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unreal.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unreal.CSharp\\CSharp\\Script\\ManagedUnrealSpaceGodCSharp\\Runtime\\Input\\InputDevice.cs",
           "Lines": 70
@@ -23826,101 +21414,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "Unity.Shared",
-          "Path": "D:\\Projects\\MindAttic\\Unity.Shared\\unity\\com.mindattic.unity.shared\\Runtime\\Core\\Profiles\\CommonSettings.cs",
-          "Lines": 70
-        },
-        {
-          "Repo": "Unreal.SpaceGod",
-          "Path": "D:\\Projects\\MindAttic\\Unreal.SpaceGod\\Builds\\Snap\\ext\\Unity.Shared\\unity\\com.mindattic.unity.shared\\Runtime\\Core\\Profiles\\CommonSettings.cs",
-          "Lines": 70
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 70,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\AccountRebalancerTests.cs",
-          "Lines": 190
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\AccountRebalancerTests.cs",
-          "Lines": 143
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9782608695652174,
-      "SharedLines": 140,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Cli\\GatewayAclCommands.cs",
-          "Lines": 152
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Cli\\GatewayAclCommands.cs",
-          "Lines": 152
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9183673469387755,
-      "SharedLines": 140,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Sessions\\ContextCycler.cs",
-          "Lines": 279
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Sessions\\ContextCycler.cs",
-          "Lines": 252
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.5487804878048781,
-      "SharedLines": 140,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Term\\TermProtocol.cs",
-          "Lines": 152
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Term\\TermProtocol.cs",
-          "Lines": 145
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9571428571428572,
-      "SharedLines": 139,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Tests\\Core.Tests\\VoidBaseTests.cs",
           "Lines": 69
@@ -23934,101 +21427,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Identical": true,
       "Similarity": 1,
       "SharedLines": 69,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\BillingCommandTests.cs",
-          "Lines": 68
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\BillingCommandTests.cs",
-          "Lines": 68
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 68,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\MemberProfileSyncTests.cs",
-          "Lines": 68
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\MemberProfileSyncTests.cs",
-          "Lines": 68
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 68,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\PlanningTests.cs",
-          "Lines": 68
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\PlanningTests.cs",
-          "Lines": 68
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 68,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\TicketWorkingTests.cs",
-          "Lines": 68
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\TicketWorkingTests.cs",
-          "Lines": 68
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 68,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Wpf\\ViewModels\\MainViewModel.Orgs.cs",
-          "Lines": 68
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Wpf\\ViewModels\\MainViewModel.Orgs.cs",
-          "Lines": 68
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 68,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
@@ -24141,25 +21539,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Budget\\Pacer.cs",
-          "Lines": 282
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Budget\\Pacer.cs",
-          "Lines": 200
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.6717948717948717,
-      "SharedLines": 136,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "MindAttic.Components",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components\\dotnet\\src\\MindAttic.Components.Wpf\\Controls\\MaLineChart.cs",
           "Lines": 188
@@ -24217,63 +21596,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\UtilizationSeriesTests.cs",
-          "Lines": 67
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\UtilizationSeriesTests.cs",
-          "Lines": 67
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 67,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Wpf\\TerminalKeyboard.cs",
-          "Lines": 67
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Wpf\\TerminalKeyboard.cs",
-          "Lines": 67
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 67,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Gateway\\GatewayOptions.cs",
-          "Lines": 67
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Gateway\\GatewayOptions.cs",
-          "Lines": 67
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 67,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Tests\\Core.Tests\\EconomyTests.cs",
           "Lines": 67
@@ -24306,101 +21628,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Identical": true,
       "Similarity": 1,
       "SharedLines": 67,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Wpf\\ViewModels\\MainViewModel.LoginCards.cs",
-          "Lines": 280
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Wpf\\ViewModels\\MainViewModel.LoginCards.cs",
-          "Lines": 146
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9148936170212766,
-      "SharedLines": 134,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Wpf\\VirtualizedList.cs",
-          "Lines": 168
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Wpf\\VirtualizedList.cs",
-          "Lines": 164
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8113207547169812,
-      "SharedLines": 134,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Scheduling\\Scheduler.cs",
-          "Lines": 263
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Scheduling\\Scheduler.cs",
-          "Lines": 223
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.591743119266055,
-      "SharedLines": 134,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\TermMultiViewerTests.cs",
-          "Lines": 149
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\TermMultiViewerTests.cs",
-          "Lines": 137
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9696969696969697,
-      "SharedLines": 133,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\InstallerTests.cs",
-          "Lines": 228
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\InstallerTests.cs",
-          "Lines": 138
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9624060150375939,
-      "SharedLines": 133,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
@@ -24440,25 +21667,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Similarity": 1,
       "SharedLines": 66,
       "SuggestedHome": "MindAttic.Components (web/Blazor)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Cli\\LedgerCommand.cs",
-          "Lines": 66
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Cli\\LedgerCommand.cs",
-          "Lines": 66
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 66,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
     {
@@ -24550,25 +21758,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\DeployScriptTests.cs",
-          "Lines": 148
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\DeployScriptTests.cs",
-          "Lines": 135
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9615384615384616,
-      "SharedLines": 130,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Assets\\UnitySpace\\Runtime\\CaptureEvents.cs",
           "Lines": 135
@@ -24581,25 +21770,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       ],
       "Identical": false,
       "Similarity": 0.9615384615384616,
-      "SharedLines": 130,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Sessions\\FallbackViewers.cs",
-          "Lines": 234
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Sessions\\FallbackViewers.cs",
-          "Lines": 194
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.6613756613756614,
       "SharedLines": 130,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
@@ -24703,82 +21873,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Scheduling\\OrphanWatch.cs",
-          "Lines": 156
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Scheduling\\OrphanWatch.cs",
-          "Lines": 147
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8732394366197183,
-      "SharedLines": 129,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Wpf\\ViewModels\\Palette.cs",
-          "Lines": 64
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Wpf\\ViewModels\\Palette.cs",
-          "Lines": 64
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 64,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Status\\StatusInbox.cs",
-          "Lines": 64
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Status\\StatusInbox.cs",
-          "Lines": 64
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 64,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\prototypes\\T923-relay\\TermHostStub\\Native.cs",
-          "Lines": 64
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\prototypes\\T923-relay\\TermHostStub\\Native.cs",
-          "Lines": 64
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 64,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Tests\\Core.Tests\\AlliedBoardingTests.cs",
           "Lines": 64
@@ -24817,44 +21911,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Similarity": 0.7935483870967742,
       "SharedLines": 128,
       "SuggestedHome": "a shared Python package",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Audit\\ConventionAudit.cs",
-          "Lines": 63
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Audit\\ConventionAudit.cs",
-          "Lines": 63
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 63,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Cli\\GatewayCommand.cs",
-          "Lines": 63
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Cli\\GatewayCommand.cs",
-          "Lines": 63
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 63,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
     {
@@ -24926,44 +21982,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Identical": true,
       "Similarity": 1,
       "SharedLines": 63,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Billing\\ClaudeKeyChoice.cs",
-          "Lines": 138
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Billing\\ClaudeKeyChoice.cs",
-          "Lines": 134
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9302325581395349,
-      "SharedLines": 125,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Cli\\OrgsCommands.cs",
-          "Lines": 155
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Cli\\OrgsCommands.cs",
-          "Lines": 155
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8,
-      "SharedLines": 125,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
@@ -25047,101 +22065,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Term\\TermGatewayTokens.cs",
-          "Lines": 61
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Term\\TermGatewayTokens.cs",
-          "Lines": 61
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 61,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Tickets\\TicketWorking.cs",
-          "Lines": 61
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Tickets\\TicketWorking.cs",
-          "Lines": 61
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 61,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\TabSwitchTests.cs",
-          "Lines": 146
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\TabSwitchTests.cs",
-          "Lines": 169
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.841726618705036,
-      "SharedLines": 122,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\BudgetTests.cs",
-          "Lines": 203
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\BudgetTests.cs",
-          "Lines": 125
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9666666666666667,
-      "SharedLines": 121,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Sessions\\BusyClis.cs",
-          "Lines": 225
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Sessions\\BusyClis.cs",
-          "Lines": 194
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.6137566137566137,
-      "SharedLines": 121,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "MindAttic.Components",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components\\unity\\com.mindattic.components.unity\\Tests\\Runtime\\ThemeTests.cs",
           "Lines": 60
@@ -25149,44 +22072,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
         {
           "Repo": "MindAttic.Components.SIDEBAR",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components.SIDEBAR\\unity\\com.mindattic.components.unity\\Tests\\Runtime\\ThemeTests.cs",
-          "Lines": 60
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 60,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Tickets\\TicketQueue.cs",
-          "Lines": 60
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Tickets\\TicketQueue.cs",
-          "Lines": 60
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 60,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Budget\\TicketCosts.cs",
-          "Lines": 60
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Budget\\TicketCosts.cs",
           "Lines": 60
         }
       ],
@@ -25219,63 +22104,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "SharedLines": 40,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 3
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Sessions\\TeamWall.cs",
-          "Lines": 126
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Sessions\\TeamWall.cs",
-          "Lines": 125
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.95,
-      "SharedLines": 119,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\WorkspaceBootstrapTests.cs",
-          "Lines": 126
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\WorkspaceBootstrapTests.cs",
-          "Lines": 126
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9421487603305785,
-      "SharedLines": 119,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\FormattingTests.cs",
-          "Lines": 59
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\FormattingTests.cs",
-          "Lines": 59
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 59,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
     },
     {
       "Files": [
@@ -25317,25 +22145,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Identical": true,
       "Similarity": 1,
       "SharedLines": 59,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Sessions\\AccountMove.cs",
-          "Lines": 132
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Sessions\\AccountMove.cs",
-          "Lines": 132
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.889763779527559,
-      "SharedLines": 118,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
@@ -25600,63 +22409,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\QuietHoursTests.cs",
-          "Lines": 56
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\QuietHoursTests.cs",
-          "Lines": 56
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 56,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\ResetCrossingTests.cs",
-          "Lines": 56
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\ResetCrossingTests.cs",
-          "Lines": 56
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 56,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Budget\\UsageCutoff.cs",
-          "Lines": 56
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Budget\\UsageCutoff.cs",
-          "Lines": 56
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 56,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unreal.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unreal.CSharp\\CSharp\\Script\\ManagedUnrealSpaceGodCSharp\\Runtime\\Bridge\\UnrealHost.cs",
           "Lines": 56
@@ -25669,25 +22421,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
         {
           "Repo": "Unreal.SpaceGod",
           "Path": "D:\\Projects\\MindAttic\\Unreal.SpaceGod\\Builds\\Snap\\CSharp\\Script\\ManagedUnrealSpaceGodCSharp\\Runtime\\Bridge\\UnrealHost.cs",
-          "Lines": 56
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 56,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "Unity.Shared",
-          "Path": "D:\\Projects\\MindAttic\\Unity.Shared\\unity\\com.mindattic.unity.shared\\Runtime\\Core\\Profiles\\Profiles.cs",
-          "Lines": 56
-        },
-        {
-          "Repo": "Unreal.SpaceGod",
-          "Path": "D:\\Projects\\MindAttic\\Unreal.SpaceGod\\Builds\\Snap\\ext\\Unity.Shared\\unity\\com.mindattic.unity.shared\\Runtime\\Core\\Profiles\\Profiles.cs",
           "Lines": 56
         }
       ],
@@ -25829,25 +22562,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Sessions\\SessionStates.cs",
-          "Lines": 55
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Sessions\\SessionStates.cs",
-          "Lines": 55
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 55,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "MindAttic.Components",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components\\dotnet\\src\\MindAttic.Components.Wpf\\Controls\\MaModal.cs",
           "Lines": 139
@@ -25861,25 +22575,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Identical": false,
       "Similarity": 0.860655737704918,
       "SharedLines": 110,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Wpf\\ViewModels\\RepoTileViewModel.cs",
-          "Lines": 128
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Wpf\\ViewModels\\RepoTileViewModel.cs",
-          "Lines": 119
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9122807017543859,
-      "SharedLines": 109,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
@@ -25943,25 +22638,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.TermHost\\AutoReplies.cs",
-          "Lines": 54
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.TermHost\\AutoReplies.cs",
-          "Lines": 54
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 54,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Assets\\UnitySpace\\Core\\Combat\\PilotAim.cs",
           "Lines": 36
@@ -25982,63 +22658,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "SharedLines": 36,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 3
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\SessionRestoreTests.cs",
-          "Lines": 122
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\SessionRestoreTests.cs",
-          "Lines": 112
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9626168224299065,
-      "SharedLines": 108,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\UtilizationChartLayoutTests.cs",
-          "Lines": 124
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\UtilizationChartLayoutTests.cs",
-          "Lines": 137
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.865546218487395,
-      "SharedLines": 108,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\ProcessReaperTests.cs",
-          "Lines": 237
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\ProcessReaperTests.cs",
-          "Lines": 116
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.918918918918919,
-      "SharedLines": 107,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
     },
     {
       "Files": [
@@ -26134,25 +22753,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Setup\\AgentGateRemoval.cs",
-          "Lines": 119
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Setup\\AgentGateRemoval.cs",
-          "Lines": 114
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9174311926605505,
-      "SharedLines": 105,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "MindAttic.Components",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components\\unity\\com.mindattic.components.unity\\Runtime\\Menus\\MaBackRouter.cs",
           "Lines": 52
@@ -26160,25 +22760,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
         {
           "Repo": "MindAttic.Components.SIDEBAR",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components.SIDEBAR\\unity\\com.mindattic.components.unity\\Runtime\\Menus\\MaBackRouter.cs",
-          "Lines": 52
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 52,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Gateway\\GatewayCertificates.cs",
-          "Lines": 52
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Gateway\\GatewayCertificates.cs",
           "Lines": 52
         }
       ],
@@ -26220,63 +22801,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Similarity": 1,
       "SharedLines": 52,
       "SuggestedHome": "mindattic-agent-standard",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\AgentAbortTests.cs",
-          "Lines": 129
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\AgentAbortTests.cs",
-          "Lines": 104
-        }
-      ],
-      "Identical": false,
-      "Similarity": 1,
-      "SharedLines": 104,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\AccountMoveTests.cs",
-          "Lines": 122
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\AccountMoveTests.cs",
-          "Lines": 108
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9611650485436893,
-      "SharedLines": 104,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Budget\\PaceLedger.cs",
-          "Lines": 166
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Budget\\PaceLedger.cs",
-          "Lines": 148
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.6923076923076923,
-      "SharedLines": 104,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
     {
@@ -26336,25 +22860,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "SharedLines": 103,
       "SuggestedHome": "MindAttic.Components (web/Blazor)",
       "RepoCount": 3
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\NotifierTests.cs",
-          "Lines": 51
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\NotifierTests.cs",
-          "Lines": 51
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 51,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
     },
     {
       "Files": [
@@ -26425,44 +22930,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Identical": true,
       "Similarity": 1,
       "SharedLines": 51,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Scheduling\\Dispatcher.cs",
-          "Lines": 186
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Scheduling\\Dispatcher.cs",
-          "Lines": 154
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.6510067114093959,
-      "SharedLines": 102,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Cli\\AccountsCommand.cs",
-          "Lines": 123
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Cli\\AccountsCommand.cs",
-          "Lines": 121
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8275862068965517,
-      "SharedLines": 101,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
@@ -26555,25 +23022,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\StateBusTests.cs",
-          "Lines": 144
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\StateBusTests.cs",
-          "Lines": 109
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9134615384615384,
-      "SharedLines": 100,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "MindAttic.Components",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components\\web\\components\\Button\\button.css",
           "Lines": 33
@@ -26622,6 +23070,25 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
+          "Repo": "MindAttic.Docs.Wiki",
+          "Path": "D:\\Projects\\MindAttic\\MindAttic.Docs.Wiki\\engine\\sync-docs-wiki.ps1",
+          "Lines": 128
+        },
+        {
+          "Repo": "Prose",
+          "Path": "D:\\Projects\\MindAttic\\Prose\\tools\\wiki\\sync-docs-wiki.ps1",
+          "Lines": 124
+        }
+      ],
+      "Identical": false,
+      "Similarity": 0.7899159663865546,
+      "SharedLines": 99,
+      "SuggestedHome": "MindAttic.Deploy or mindattic-agent-standard",
+      "RepoCount": 2
+    },
+    {
+      "Files": [
+        {
           "Repo": "MindAttic.Components",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components\\web\\components\\Tag\\tag.js",
           "Lines": 49
@@ -26654,63 +23121,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Identical": true,
       "Similarity": 1,
       "SharedLines": 49,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Scheduling\\DiffReview.cs",
-          "Lines": 114
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Scheduling\\DiffReview.cs",
-          "Lines": 113
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8611111111111112,
-      "SharedLines": 98,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\OpenTicketSourceTests.cs",
-          "Lines": 152
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\OpenTicketSourceTests.cs",
-          "Lines": 115
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8454545454545455,
-      "SharedLines": 98,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Budget\\AccountPacer.cs",
-          "Lines": 236
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Budget\\AccountPacer.cs",
-          "Lines": 175
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.5470588235294118,
-      "SharedLines": 98,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
@@ -26803,44 +23213,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\UsageHistoryTests.cs",
-          "Lines": 48
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\UsageHistoryTests.cs",
-          "Lines": 48
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 48,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Scheduling\\Redelegation.cs",
-          "Lines": 48
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Scheduling\\Redelegation.cs",
-          "Lines": 48
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 48,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Assets\\UnitySpace\\Core\\Combat\\BoardingCommand.cs",
           "Lines": 32
@@ -26865,82 +23237,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\TicketPinsTests.cs",
-          "Lines": 118
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\TicketPinsTests.cs",
-          "Lines": 110
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8666666666666667,
-      "SharedLines": 96,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\ApiKeyPersonTests.cs",
-          "Lines": 95
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\ApiKeyPersonTests.cs",
-          "Lines": 96
-        }
-      ],
-      "Identical": false,
-      "Similarity": 1,
-      "SharedLines": 95,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Setup\\SingleInstance.cs",
-          "Lines": 102
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Setup\\SingleInstance.cs",
-          "Lines": 100
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9473684210526315,
-      "SharedLines": 95,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Sessions\\SessionRestore.cs",
-          "Lines": 137
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Sessions\\SessionRestore.cs",
-          "Lines": 117
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8035714285714286,
-      "SharedLines": 95,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "MindAttic.Components",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components\\dotnet\\tests\\MindAttic.Components.Tokens.Tests\\MaPaletteTests.cs",
           "Lines": 47
@@ -26948,63 +23244,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
         {
           "Repo": "MindAttic.Components.SIDEBAR",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components.SIDEBAR\\dotnet\\tests\\MindAttic.Components.Tokens.Tests\\MaPaletteTests.cs",
-          "Lines": 47
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 47,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.TermViewer\\Program.cs",
-          "Lines": 47
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.TermViewer\\Program.cs",
-          "Lines": 47
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 47,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Budget\\PacePlan.cs",
-          "Lines": 47
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Budget\\PacePlan.cs",
-          "Lines": 47
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 47,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Cli\\BroadcastCommand.cs",
-          "Lines": 47
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Cli\\BroadcastCommand.cs",
           "Lines": 47
         }
       ],
@@ -27036,38 +23275,19 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\TermHostTests.cs",
-          "Lines": 103
+          "Repo": "Unity.Shared",
+          "Path": "D:\\Projects\\MindAttic\\Unity.Shared\\unity\\com.mindattic.unity.shared\\Runtime\\Core\\Json\\JsonObject.cs",
+          "Lines": 102
         },
         {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\TermHostTests.cs",
-          "Lines": 98
+          "Repo": "Unreal.SpaceGod",
+          "Path": "D:\\Projects\\MindAttic\\Unreal.SpaceGod\\Builds\\Snap\\ext\\Unity.Shared\\unity\\com.mindattic.unity.shared\\Runtime\\Core\\Json\\JsonObject.cs",
+          "Lines": 100
         }
       ],
       "Identical": false,
-      "Similarity": 0.956989247311828,
+      "Similarity": 0.9368421052631579,
       "SharedLines": 94,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\BusyClisTests.cs",
-          "Lines": 108
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\BusyClisTests.cs",
-          "Lines": 93
-        }
-      ],
-      "Identical": false,
-      "Similarity": 1,
-      "SharedLines": 93,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
@@ -27086,63 +23306,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       ],
       "Identical": false,
       "Similarity": 0.9263157894736842,
-      "SharedLines": 93,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\TerminalTabPickerTests.cs",
-          "Lines": 104
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\TerminalTabPickerTests.cs",
-          "Lines": 113
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8888888888888888,
-      "SharedLines": 93,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Sessions\\TermGrants.cs",
-          "Lines": 113
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Sessions\\TermGrants.cs",
-          "Lines": 113
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8148148148148148,
-      "SharedLines": 93,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Budget\\PaceLedgerWatch.cs",
-          "Lines": 125
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Budget\\PaceLedgerWatch.cs",
-          "Lines": 120
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.7652173913043478,
       "SharedLines": 93,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
@@ -27226,82 +23389,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\TerminalCopyTests.cs",
-          "Lines": 46
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\TerminalCopyTests.cs",
-          "Lines": 46
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 46,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Wpf\\Themes\\Spacing.xaml",
-          "Lines": 46
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Wpf\\Themes\\Spacing.xaml",
-          "Lines": 46
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 46,
-      "SuggestedHome": "MindAttic.Components (WPF)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Term\\TermWatchers.cs",
-          "Lines": 46
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Term\\TermWatchers.cs",
-          "Lines": 46
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 46,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Status\\SnapshotFigures.cs",
-          "Lines": 46
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Status\\SnapshotFigures.cs",
-          "Lines": 46
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 46,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "Unity.Shared",
           "Path": "D:\\Projects\\MindAttic\\Unity.Shared\\unity\\com.mindattic.unity.shared\\Runtime\\Core\\Profiles\\RgbColor.cs",
           "Lines": 46
@@ -27321,82 +23408,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Sessions\\LimitWaker.cs",
-          "Lines": 105
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Sessions\\LimitWaker.cs",
-          "Lines": 103
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8877551020408163,
-      "SharedLines": 92,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Activity\\ProviderLogReader.cs",
-          "Lines": 120
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Activity\\ProviderLogReader.cs",
-          "Lines": 113
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8055555555555556,
-      "SharedLines": 92,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Settings\\OrchestratorServer.cs",
-          "Lines": 195
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Settings\\OrchestratorServer.cs",
-          "Lines": 133
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.6796875,
-      "SharedLines": 92,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Setup\\WorkspaceBootstrap.cs",
-          "Lines": 94
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Setup\\WorkspaceBootstrap.cs",
-          "Lines": 104
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9662921348314607,
-      "SharedLines": 91,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "MindAttic.Components",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components\\dotnet\\tests\\MindAttic.Components.Wpf.Tests\\MaBadgeTests.cs",
           "Lines": 104
@@ -27409,25 +23420,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       ],
       "Identical": false,
       "Similarity": 0.9555555555555556,
-      "SharedLines": 91,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Sessions\\GatewaySupervisor.cs",
-          "Lines": 97
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Sessions\\GatewaySupervisor.cs",
-          "Lines": 97
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9347826086956522,
       "SharedLines": 91,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
@@ -27468,63 +23460,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Similarity": 1,
       "SharedLines": 45,
       "SuggestedHome": "MindAttic.Components (web/Blazor)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\LauncherRespawnTests.cs",
-          "Lines": 45
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\LauncherRespawnTests.cs",
-          "Lines": 45
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 45,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.TermHost\\ViewerLink.cs",
-          "Lines": 45
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.TermHost\\ViewerLink.cs",
-          "Lines": 45
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 45,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Settings\\Sql.cs",
-          "Lines": 45
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Settings\\Sql.cs",
-          "Lines": 45
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 45,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
     {
@@ -27602,25 +23537,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Budget\\AccountSwitch.cs",
-          "Lines": 97
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Budget\\AccountSwitch.cs",
-          "Lines": 96
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9340659340659341,
-      "SharedLines": 90,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "MindAttic.Components",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components\\dotnet\\src\\MindAttic.Components.Wpf\\Controls\\MaSpinner.cs",
           "Lines": 128
@@ -27652,25 +23568,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       ],
       "Identical": false,
       "Similarity": 0.85,
-      "SharedLines": 90,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Status\\StateBus.cs",
-          "Lines": 114
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Status\\StateBus.cs",
-          "Lines": 108
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8252427184466019,
       "SharedLines": 90,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
@@ -27726,82 +23623,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\OrchestratorDbBusyRetryTests.cs",
-          "Lines": 44
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\OrchestratorDbBusyRetryTests.cs",
-          "Lines": 44
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 44,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\WeeklyUtilizationSeriesTests.cs",
-          "Lines": 44
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\WeeklyUtilizationSeriesTests.cs",
-          "Lines": 44
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 44,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Reminders\\Reminder.cs",
-          "Lines": 44
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Reminders\\Reminder.cs",
-          "Lines": 44
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 44,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Budget\\UsageHistory.cs",
-          "Lines": 44
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Budget\\UsageHistory.cs",
-          "Lines": 44
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 44,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Tests\\Core.Tests\\ShipLodTests.cs",
           "Lines": 44
@@ -27815,25 +23636,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Identical": true,
       "Similarity": 1,
       "SharedLines": 44,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Sessions\\Organizations.cs",
-          "Lines": 103
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Sessions\\Organizations.cs",
-          "Lines": 102
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.845360824742268,
-      "SharedLines": 87,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
@@ -27897,82 +23699,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\StatusInboxTests.cs",
-          "Lines": 43
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\StatusInboxTests.cs",
-          "Lines": 43
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 43,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\TerminalRenameTests.cs",
-          "Lines": 43
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\TerminalRenameTests.cs",
-          "Lines": 43
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 43,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Wpf\\ViewModels\\MainViewModel.AppBus.cs",
-          "Lines": 43
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Wpf\\ViewModels\\MainViewModel.AppBus.cs",
-          "Lines": 43
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 43,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Billing\\BillingMode.cs",
-          "Lines": 43
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Billing\\BillingMode.cs",
-          "Lines": 43
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 43,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Tests\\Core.Tests\\ControlsHelpTests.cs",
           "Lines": 43
@@ -28016,82 +23742,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\MemberRosterTests.cs",
-          "Lines": 165
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\MemberRosterTests.cs",
-          "Lines": 115
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.7363636363636363,
-      "SharedLines": 86,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\AgentBoardTests.cs",
-          "Lines": 100
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\AgentBoardTests.cs",
-          "Lines": 85
-        }
-      ],
-      "Identical": false,
-      "Similarity": 1,
-      "SharedLines": 85,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Term\\TermGatewayAcl.cs",
-          "Lines": 100
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Term\\TermGatewayAcl.cs",
-          "Lines": 95
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8888888888888888,
-      "SharedLines": 85,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Scheduling\\AgentAbort.cs",
-          "Lines": 181
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Scheduling\\AgentAbort.cs",
-          "Lines": 134
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.6201550387596899,
-      "SharedLines": 85,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "MindAttic.Components",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components\\web\\components\\PageScrollbar\\page-scrollbar.css",
           "Lines": 42
@@ -28118,63 +23768,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
         {
           "Repo": "MindAttic.Components.SIDEBAR",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components.SIDEBAR\\unity\\com.mindattic.components.unity\\Runtime\\Core\\Motion\\Motion.cs",
-          "Lines": 42
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 42,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\LoaderTests.cs",
-          "Lines": 42
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\LoaderTests.cs",
-          "Lines": 42
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 42,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Term\\TermGateway.cs",
-          "Lines": 42
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Term\\TermGateway.cs",
-          "Lines": 42
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 42,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Sessions\\BackgroundAgent.cs",
-          "Lines": 42
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Sessions\\BackgroundAgent.cs",
           "Lines": 42
         }
       ],
@@ -28227,63 +23820,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "SharedLines": 21,
       "SuggestedHome": "MindAttic.Deploy or mindattic-agent-standard",
       "RepoCount": 4
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Docs.Wiki",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Docs.Wiki\\deploy.py",
-          "Lines": 160
-        },
-        {
-          "Repo": "Prose.Wiki.GLMZ",
-          "Path": "D:\\Projects\\MindAttic\\Prose.Wiki.GLMZ\\deploy.py",
-          "Lines": 139
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.5895522388059702,
-      "SharedLines": 84,
-      "SuggestedHome": "a shared Python package",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\AccountsViewTests.cs",
-          "Lines": 115
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\AccountsViewTests.cs",
-          "Lines": 102
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8041237113402062,
-      "SharedLines": 83,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Cli\\PlanningCommands.cs",
-          "Lines": 162
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Cli\\PlanningCommands.cs",
-          "Lines": 118
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.6902654867256637,
-      "SharedLines": 83,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
     },
     {
       "Files": [
@@ -28345,44 +23881,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Sessions\\Foreground.cs",
-          "Lines": 41
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Sessions\\Foreground.cs",
-          "Lines": 41
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 41,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Cli\\AuditCommand.cs",
-          "Lines": 41
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Cli\\AuditCommand.cs",
-          "Lines": 41
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 41,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unreal.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unreal.CSharp\\CSharp\\Script\\ManagedUnrealSpaceGodCSharp\\UnityCompat\\Png.cs",
           "Lines": 41
@@ -28427,25 +23925,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "SharedLines": 27,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 3
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Sessions\\CliMarks.cs",
-          "Lines": 153
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Sessions\\CliMarks.cs",
-          "Lines": 106
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.7524752475247525,
-      "SharedLines": 81,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
     },
     {
       "Files": [
@@ -28545,120 +24024,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\AuditNewsTests.cs",
-          "Lines": 40
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\AuditNewsTests.cs",
-          "Lines": 40
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 40,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\CliRosterTests.cs",
-          "Lines": 40
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\CliRosterTests.cs",
-          "Lines": 40
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 40,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\PendingMovesTests.cs",
-          "Lines": 40
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\PendingMovesTests.cs",
-          "Lines": 40
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 40,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\WatchdogTests.cs",
-          "Lines": 40
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\WatchdogTests.cs",
-          "Lines": 40
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 40,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Wpf\\ViewModels\\PendingMoves.cs",
-          "Lines": 40
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Wpf\\ViewModels\\PendingMoves.cs",
-          "Lines": 40
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 40,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Reminders\\PsstClient.cs",
-          "Lines": 40
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Reminders\\PsstClient.cs",
-          "Lines": 40
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 40,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Assets\\UnitySpace\\Runtime\\ActiveProfile.cs",
           "Lines": 20
@@ -28693,77 +24058,20 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Budget\\MemberProfileSync.cs",
-          "Lines": 86
+          "Repo": "MindAttic.Docs.Wiki",
+          "Path": "D:\\Projects\\MindAttic\\MindAttic.Docs.Wiki\\deploy.py",
+          "Lines": 231
         },
         {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Budget\\MemberProfileSync.cs",
-          "Lines": 86
+          "Repo": "Prose.Wiki.GLMZ",
+          "Path": "D:\\Projects\\MindAttic\\Prose.Wiki.GLMZ\\deploy.py",
+          "Lines": 139
         }
       ],
       "Identical": false,
-      "Similarity": 0.9259259259259259,
+      "Similarity": 0.5597014925373134,
       "SharedLines": 80,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\PacerHelperTests.cs",
-          "Lines": 132
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\PacerHelperTests.cs",
-          "Lines": 108
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.7281553398058253,
-      "SharedLines": 80,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Budget\\ReportedUsage.cs",
-          "Lines": 91
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Budget\\ReportedUsage.cs",
-          "Lines": 91
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8604651162790697,
-      "SharedLines": 79,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\DashboardAlignmentTests.cs",
-          "Lines": 98
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\DashboardAlignmentTests.cs",
-          "Lines": 110
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.7956989247311828,
-      "SharedLines": 79,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
+      "SuggestedHome": "a shared Python package",
       "RepoCount": 2
     },
     {
@@ -28826,44 +24134,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Budget\\WeeklyUtilizationSeries.cs",
-          "Lines": 39
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Budget\\WeeklyUtilizationSeries.cs",
-          "Lines": 39
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 39,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Cli\\PaceWatchCommand.cs",
-          "Lines": 39
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Cli\\PaceWatchCommand.cs",
-          "Lines": 39
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 39,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unreal",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unreal\\Cpp\\Source\\SpaceGodCore\\SpaceGodCore.Build.cs",
           "Lines": 26
@@ -28903,63 +24173,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\AppBusTests.cs",
-          "Lines": 103
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\AppBusTests.cs",
-          "Lines": 82
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.948051948051948,
-      "SharedLines": 78,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Cli\\GatewayRemoteCommands.cs",
-          "Lines": 90
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Cli\\GatewayRemoteCommands.cs",
-          "Lines": 89
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8690476190476191,
-      "SharedLines": 78,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\ViewModelTests.cs",
-          "Lines": 149
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\ViewModelTests.cs",
-          "Lines": 96
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8021978021978022,
-      "SharedLines": 78,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Assets\\UnitySpace\\Editor\\ProjectSetup.cs",
           "Lines": 106
@@ -28992,101 +24205,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Identical": false,
       "Similarity": 0.5625,
       "SharedLines": 77,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\PacePlanTests.cs",
-          "Lines": 38
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\PacePlanTests.cs",
-          "Lines": 38
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 38,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\ProjectionOverflowTests.cs",
-          "Lines": 38
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\ProjectionOverflowTests.cs",
-          "Lines": 38
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 38,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Wpf\\TerminalPaste.cs",
-          "Lines": 38
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Wpf\\TerminalPaste.cs",
-          "Lines": 38
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 38,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.TermHost\\Replay\\HeadlessScreen.cs",
-          "Lines": 82
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.TermHost\\Replay\\HeadlessScreen.cs",
-          "Lines": 81
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9342105263157895,
-      "SharedLines": 76,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Term\\TermBroadcast.cs",
-          "Lines": 82
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Term\\TermBroadcast.cs",
-          "Lines": 82
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.922077922077922,
-      "SharedLines": 76,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
@@ -29198,158 +24316,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\BriefingTests.cs",
-          "Lines": 37
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\BriefingTests.cs",
-          "Lines": 37
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 37,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Tickets\\QueueImport.cs",
-          "Lines": 37
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Tickets\\QueueImport.cs",
-          "Lines": 37
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 37,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Sessions\\CliRoster.cs",
-          "Lines": 37
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Sessions\\CliRoster.cs",
-          "Lines": 37
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 37,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Activity\\DiskWatch.cs",
-          "Lines": 90
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Activity\\DiskWatch.cs",
-          "Lines": 79
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9324324324324325,
-      "SharedLines": 74,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Gateway\\GatewayGrants.cs",
-          "Lines": 140
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Gateway\\GatewayGrants.cs",
-          "Lines": 84
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8734177215189873,
-      "SharedLines": 74,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.TermHost\\Replay\\ModeTracker.cs",
-          "Lines": 87
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.TermHost\\Replay\\ModeTracker.cs",
-          "Lines": 85
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8625,
-      "SharedLines": 74,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Sessions\\TerminalPanes.cs",
-          "Lines": 128
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Sessions\\TerminalPanes.cs",
-          "Lines": 100
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.7157894736842105,
-      "SharedLines": 73,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Settings\\OrchestratorSettings.cs",
-          "Lines": 378
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Settings\\OrchestratorSettings.cs",
-          "Lines": 129
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.5483870967741935,
-      "SharedLines": 73,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "MindAttic.Components",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components\\web\\components\\VideoEmbed\\video-embed.css",
           "Lines": 36
@@ -29388,96 +24354,20 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Gateway\\GatewayAudit.cs",
-          "Lines": 36
+          "Repo": "MindAttic.Docs.Wiki",
+          "Path": "D:\\Projects\\MindAttic\\MindAttic.Docs.Wiki\\theme\\cyberspace.js",
+          "Lines": 91
         },
         {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Gateway\\GatewayAudit.cs",
-          "Lines": 36
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 36,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Audit\\AuditRunner.cs",
-          "Lines": 36
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Audit\\AuditRunner.cs",
-          "Lines": 36
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 36,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\prototypes\\T923-relay\\TermHostStub\\Program.cs",
-          "Lines": 36
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\prototypes\\T923-relay\\TermHostStub\\Program.cs",
-          "Lines": 36
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 36,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Sessions\\LoginLook.cs",
-          "Lines": 129
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Sessions\\LoginLook.cs",
-          "Lines": 96
+          "Repo": "Prose.Wiki.GLMZ",
+          "Path": "D:\\Projects\\MindAttic\\Prose.Wiki.GLMZ\\theme\\cyberspace.js",
+          "Lines": 307
         }
       ],
       "Identical": false,
-      "Similarity": 0.7362637362637363,
+      "Similarity": 0.7790697674418605,
       "SharedLines": 72,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\QueueOrderTests.cs",
-          "Lines": 136
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\QueueOrderTests.cs",
-          "Lines": 76
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9295774647887324,
-      "SharedLines": 71,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
+      "SuggestedHome": "MindAttic.Components (web/Blazor)",
       "RepoCount": 2
     },
     {
@@ -29559,25 +24449,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Wpf\\ViewModels\\MainViewModel.Report.cs",
-          "Lines": 35
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Wpf\\ViewModels\\MainViewModel.Report.cs",
-          "Lines": 35
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 35,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unreal.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unreal.CSharp\\CSharp\\Script\\UnrealSpaceGodCSharp.RuntimeGlue\\TraceChannel.cs",
           "Lines": 35
@@ -29596,25 +24467,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Identical": true,
       "Similarity": 1,
       "SharedLines": 35,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Sessions\\OwnLogins.cs",
-          "Lines": 81
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Sessions\\OwnLogins.cs",
-          "Lines": 78
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8904109589041096,
-      "SharedLines": 70,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
@@ -29641,25 +24493,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "SharedLines": 23,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 3
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Scheduling\\UnderTarget.cs",
-          "Lines": 76
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Scheduling\\UnderTarget.cs",
-          "Lines": 75
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9142857142857143,
-      "SharedLines": 69,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
     },
     {
       "Files": [
@@ -29745,44 +24578,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Sessions\\HostSessionScanner.cs",
-          "Lines": 98
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Sessions\\HostSessionScanner.cs",
-          "Lines": 82
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8051948051948052,
-      "SharedLines": 67,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Budget\\LimitCalibration.cs",
-          "Lines": 91
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Budget\\LimitCalibration.cs",
-          "Lines": 85
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.775,
-      "SharedLines": 67,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "MindAttic.Components",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components\\web\\tools\\vendor.ps1",
           "Lines": 33
@@ -29809,25 +24604,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
         {
           "Repo": "MindAttic.Components.SIDEBAR",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components.SIDEBAR\\unity\\com.mindattic.components.unity\\Tests\\Runtime\\ButtonContrastTests.cs",
-          "Lines": 33
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 33,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\ProcessPathTests.cs",
-          "Lines": 33
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\ProcessPathTests.cs",
           "Lines": 33
         }
       ],
@@ -29902,44 +24678,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Sessions\\TermLauncher.cs",
-          "Lines": 143
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Sessions\\TermLauncher.cs",
-          "Lines": 93
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.6931818181818182,
-      "SharedLines": 66,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\ThemeChoiceTests.cs",
-          "Lines": 98
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\ThemeChoiceTests.cs",
-          "Lines": 103
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.6559139784946236,
-      "SharedLines": 66,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Assets\\UnitySpace\\Runtime\\Input\\InputDevice.cs",
           "Lines": 93
@@ -29985,44 +24723,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
         {
           "Repo": "MindAttic.Components.SIDEBAR",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components.SIDEBAR\\unity\\com.mindattic.components.unity\\Runtime\\Controls\\MaSpinner.cs",
-          "Lines": 32
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 32,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\SubagentShareTests.cs",
-          "Lines": 32
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\SubagentShareTests.cs",
-          "Lines": 32
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 32,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Status\\StatusEnvelope.cs",
-          "Lines": 32
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Status\\StatusEnvelope.cs",
           "Lines": 32
         }
       ],
@@ -30107,25 +24807,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Wpf\\TerminalFocus.cs",
-          "Lines": 67
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Wpf\\TerminalFocus.cs",
-          "Lines": 64
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9830508474576272,
-      "SharedLines": 63,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "MindAttic.Components",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components\\dotnet\\src\\MindAttic.Components.Wpf\\Mvvm\\ZoomLevel.cs",
           "Lines": 31
@@ -30133,44 +24814,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
         {
           "Repo": "MindAttic.Components.SIDEBAR",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components.SIDEBAR\\dotnet\\src\\MindAttic.Components.Wpf\\Mvvm\\ZoomLevel.cs",
-          "Lines": 31
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 31,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\ExtractionPrunerTests.cs",
-          "Lines": 31
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\ExtractionPrunerTests.cs",
-          "Lines": 31
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 31,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Formatting.cs",
-          "Lines": 31
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Formatting.cs",
           "Lines": 31
         }
       ],
@@ -30422,82 +25065,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Tickets\\TicketActivityFeed.cs",
-          "Lines": 81
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Tickets\\TicketActivityFeed.cs",
-          "Lines": 77
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.7638888888888888,
-      "SharedLines": 60,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Activity\\MachineHealth.cs",
-          "Lines": 90
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Activity\\MachineHealth.cs",
-          "Lines": 65
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9,
-      "SharedLines": 59,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Cli\\DbCommands.cs",
-          "Lines": 69
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Cli\\DbCommands.cs",
-          "Lines": 65
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9,
-      "SharedLines": 59,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Cli\\RemindCommand.cs",
-          "Lines": 110
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Cli\\RemindCommand.cs",
-          "Lines": 74
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.782608695652174,
-      "SharedLines": 59,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unreal.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unreal.CSharp\\tools\\race.ps1",
           "Lines": 67
@@ -30522,44 +25089,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\UsageCutoffTests.cs",
-          "Lines": 79
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\UsageCutoffTests.cs",
-          "Lines": 78
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.7397260273972602,
-      "SharedLines": 59,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\NativeImportTests.cs",
-          "Lines": 29
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\NativeImportTests.cs",
-          "Lines": 29
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 29,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Tests\\Core.Tests\\TargetStickinessTests.cs",
           "Lines": 29
@@ -30573,25 +25102,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Identical": true,
       "Similarity": 1,
       "SharedLines": 29,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\HostSessionScannerTests.cs",
-          "Lines": 70
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\HostSessionScannerTests.cs",
-          "Lines": 58
-        }
-      ],
-      "Identical": false,
-      "Similarity": 1,
-      "SharedLines": 58,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
@@ -30617,20 +25127,20 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Status\\AppBusHub.cs",
-          "Lines": 241
+          "Repo": "MindAttic.Docs.Wiki",
+          "Path": "D:\\Projects\\MindAttic\\MindAttic.Docs.Wiki\\theme\\cyberspace.css",
+          "Lines": 71
         },
         {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Status\\AppBusHub.cs",
-          "Lines": 89
+          "Repo": "Prose.Wiki.GLMZ",
+          "Path": "D:\\Projects\\MindAttic\\Prose.Wiki.GLMZ\\theme\\cyberspace.css",
+          "Lines": 212
         }
       ],
       "Identical": false,
-      "Similarity": 0.6309523809523809,
+      "Similarity": 0.803030303030303,
       "SharedLines": 58,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
+      "SuggestedHome": "MindAttic.Components (web/Blazor)",
       "RepoCount": 2
     },
     {
@@ -30712,151 +25222,18 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Wpf\\DashboardWindow.cs",
-          "Lines": 28
+          "Repo": "Unity.Shared",
+          "Path": "D:\\Projects\\MindAttic\\Unity.Shared\\unity\\com.mindattic.unity.shared\\Runtime\\Core\\Profiles\\CommonSettings.cs",
+          "Lines": 70
         },
         {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Wpf\\DashboardWindow.cs",
-          "Lines": 28
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 28,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Sessions\\TerminalTabPicker.cs",
-          "Lines": 28
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Sessions\\TerminalTabPicker.cs",
-          "Lines": 28
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 28,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Audit\\AuditModel.cs",
-          "Lines": 28
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Audit\\AuditModel.cs",
-          "Lines": 28
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 28,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Cli\\MoveCommand.cs",
-          "Lines": 28
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Cli\\MoveCommand.cs",
-          "Lines": 28
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 28,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\prototypes\\T923-relay\\TermHostStub\\Protocol.cs",
-          "Lines": 28
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\prototypes\\T923-relay\\TermHostStub\\Protocol.cs",
-          "Lines": 28
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 28,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\MatchingTests.cs",
-          "Lines": 56
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\MatchingTests.cs",
-          "Lines": 63
+          "Repo": "Unreal.SpaceGod",
+          "Path": "D:\\Projects\\MindAttic\\Unreal.SpaceGod\\Builds\\Snap\\ext\\Unity.Shared\\unity\\com.mindattic.unity.shared\\Runtime\\Core\\Profiles\\CommonSettings.cs",
+          "Lines": 70
         }
       ],
       "Identical": false,
-      "Similarity": 1,
-      "SharedLines": 56,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Cli\\UsageReportCommand.cs",
-          "Lines": 60
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Cli\\UsageReportCommand.cs",
-          "Lines": 58
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9433962264150944,
-      "SharedLines": 55,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Sessions\\LoginBoard.cs",
-          "Lines": 74
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Sessions\\LoginBoard.cs",
-          "Lines": 71
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.7575757575757576,
+      "Similarity": 0.7692307692307693,
       "SharedLines": 55,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
@@ -30871,25 +25248,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
         {
           "Repo": "MindAttic.Components.SIDEBAR",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components.SIDEBAR\\dotnet\\tests\\MindAttic.Components.Wpf.Tests\\OffScreenWindow.cs",
-          "Lines": 27
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 27,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\PaceWatchCommandTests.cs",
-          "Lines": 27
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\PaceWatchCommandTests.cs",
           "Lines": 27
         }
       ],
@@ -31045,63 +25403,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\LoopDetectorTests.cs",
-          "Lines": 26
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\LoopDetectorTests.cs",
-          "Lines": 26
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 26,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\StoreFaults.cs",
-          "Lines": 26
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\StoreFaults.cs",
-          "Lines": 26
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 26,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Wpf\\TerminalCopy.cs",
-          "Lines": 26
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Wpf\\TerminalCopy.cs",
-          "Lines": 26
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 26,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Tests\\Core.Tests\\PitchRollContinuityTests.cs",
           "Lines": 26
@@ -31145,44 +25446,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Gateway\\Program.cs",
-          "Lines": 78
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Gateway\\Program.cs",
-          "Lines": 69
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.734375,
-      "SharedLines": 52,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\SessionTempPrunerTests.cs",
-          "Lines": 166
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\SessionTempPrunerTests.cs",
-          "Lines": 79
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.6351351351351351,
-      "SharedLines": 52,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unreal",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unreal\\tools\\race.ps1",
           "Lines": 64
@@ -31202,30 +25465,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Similarity": 0.5932203389830508,
       "SharedLines": 52,
       "SuggestedHome": "MindAttic.Deploy or mindattic-agent-standard",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.TermHost\\Native.cs",
-          "Lines": 60
-        },
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\prototypes\\T923-relay\\TermHostStub\\Native.cs",
-          "Lines": 64
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.TermHost\\Native.cs",
-          "Lines": 78
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.576271186440678,
-      "SharedLines": 52,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
     {
@@ -31282,44 +25521,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Identical": true,
       "Similarity": 1,
       "SharedLines": 25,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Sessions\\TermHostKill.cs",
-          "Lines": 25
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Sessions\\TermHostKill.cs",
-          "Lines": 25
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 25,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Model.cs",
-          "Lines": 119
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Model.cs",
-          "Lines": 86
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.5555555555555556,
-      "SharedLines": 50,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
@@ -31421,120 +25622,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\StartRequestTests.cs",
-          "Lines": 24
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\StartRequestTests.cs",
-          "Lines": 24
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 24,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Wpf\\ViewModels\\MainViewModel.Terminal.cs",
-          "Lines": 24
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Wpf\\ViewModels\\MainViewModel.Terminal.cs",
-          "Lines": 24
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 24,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Cli\\BillingCommand.cs",
-          "Lines": 58
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Cli\\BillingCommand.cs",
-          "Lines": 64
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8113207547169812,
-      "SharedLines": 48,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Wpf\\SessionRestore.cs",
-          "Lines": 104
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Wpf\\SessionRestore.cs",
-          "Lines": 85
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.5375,
-      "SharedLines": 48,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\AgentActivityTextTests.cs",
-          "Lines": 61
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\AgentActivityTextTests.cs",
-          "Lines": 61
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.7777777777777778,
-      "SharedLines": 47,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Gateway\\SecretMasker.cs",
-          "Lines": 74
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Gateway\\SecretMasker.cs",
-          "Lines": 72
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.6268656716417911,
-      "SharedLines": 47,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "MindAttic.Components",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components\\unity\\com.mindattic.components.unity\\Runtime\\Core\\Menus\\FocusTrapModel.cs",
           "Lines": 23
@@ -31580,44 +25667,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
         {
           "Repo": "MindAttic.Components.SIDEBAR",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components.SIDEBAR\\dotnet\\src\\MindAttic.Components.Wpf\\Controls\\Settings\\MaFieldEditorRegistry.cs",
-          "Lines": 23
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 23,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Briefing.cs",
-          "Lines": 23
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Briefing.cs",
-          "Lines": 23
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 23,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\ProcessPath.cs",
-          "Lines": 23
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\ProcessPath.cs",
           "Lines": 23
         }
       ],
@@ -31684,25 +25733,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Sessions\\ProcessTree.cs",
-          "Lines": 61
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Sessions\\ProcessTree.cs",
-          "Lines": 51
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8913043478260869,
-      "SharedLines": 46,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Assets\\UnitySpace\\Core\\Session\\ISession.cs",
           "Lines": 15
@@ -31723,25 +25753,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "SharedLines": 15,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 3
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\MachineHealthTests.cs",
-          "Lines": 53
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\MachineHealthTests.cs",
-          "Lines": 45
-        }
-      ],
-      "Identical": false,
-      "Similarity": 1,
-      "SharedLines": 45,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
     },
     {
       "Files": [
@@ -31779,139 +25790,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Similarity": 1,
       "SharedLines": 22,
       "SuggestedHome": "MindAttic.Components (web/Blazor)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\OrchestratorDbPerTest.cs",
-          "Lines": 22
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\OrchestratorDbPerTest.cs",
-          "Lines": 22
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 22,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\VaultIsolation.cs",
-          "Lines": 22
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\VaultIsolation.cs",
-          "Lines": 22
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 22,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Gateway\\GatewayLog.cs",
-          "Lines": 22
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Gateway\\GatewayLog.cs",
-          "Lines": 22
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 22,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Setup\\ExtractionPruner.cs",
-          "Lines": 22
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Setup\\ExtractionPruner.cs",
-          "Lines": 22
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 22,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Settings\\OrchestratorSettingsManifest.cs",
-          "Lines": 22
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Settings\\OrchestratorSettingsManifest.cs",
-          "Lines": 22
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 22,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Billing\\BillingText.cs",
-          "Lines": 22
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Billing\\BillingText.cs",
-          "Lines": 22
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 22,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Wpf\\ViewModels\\QueueViewModels.cs",
-          "Lines": 44
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Wpf\\ViewModels\\QueueViewModels.cs",
-          "Lines": 59
-        }
-      ],
-      "Identical": false,
-      "Similarity": 1,
-      "SharedLines": 44,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
     {
@@ -31979,56 +25857,13 @@ INSERT INTO state (name, value) VALUES ('audit', '{
           "Repo": "MindAttic.Web",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Web\\Hyperspace\\.claude\\hooks\\quickload-on-do.ps1",
           "Lines": 56
-        },
-        {
-          "Repo": "ProcessLogger",
-          "Path": "D:\\Projects\\MindAttic\\ProcessLogger\\.claude\\hooks\\quickload-on-do.ps1",
-          "Lines": 57
         }
       ],
       "Identical": false,
       "Similarity": 0.5098039215686274,
       "SharedLines": 44,
       "SuggestedHome": "mindattic-agent-standard",
-      "RepoCount": 6
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.TermHost\\HostOptions.cs",
-          "Lines": 97
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.TermHost\\HostOptions.cs",
-          "Lines": 83
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.5,
-      "SharedLines": 44,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\ClosedTicketSourceTests.cs",
-          "Lines": 67
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\ClosedTicketSourceTests.cs",
-          "Lines": 43
-        }
-      ],
-      "Identical": false,
-      "Similarity": 1,
-      "SharedLines": 43,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
+      "RepoCount": 5
     },
     {
       "Files": [
@@ -32047,63 +25882,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Similarity": 1,
       "SharedLines": 21,
       "SuggestedHome": "MindAttic.Components (web/Blazor)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.TermHost\\HostLog.cs",
-          "Lines": 21
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.TermHost\\HostLog.cs",
-          "Lines": 21
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 21,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Sessions\\CliNudges.cs",
-          "Lines": 21
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Sessions\\CliNudges.cs",
-          "Lines": 21
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 21,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Sessions\\OrgRouting.cs",
-          "Lines": 21
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Sessions\\OrgRouting.cs",
-          "Lines": 21
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 21,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
     {
@@ -32181,63 +25959,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Sessions\\GatewayTokenReminders.cs",
-          "Lines": 48
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Sessions\\GatewayTokenReminders.cs",
-          "Lines": 48
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8604651162790697,
-      "SharedLines": 42,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\TestWindowHygieneTests.cs",
-          "Lines": 54
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\TestWindowHygieneTests.cs",
-          "Lines": 51
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8043478260869565,
-      "SharedLines": 42,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Gateway\\GatewayBroadcast.cs",
-          "Lines": 132
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Gateway\\GatewayBroadcast.cs",
-          "Lines": 75
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.5285714285714286,
-      "SharedLines": 42,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "MindAttic.Export",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Export\\MindAttic.Export.Tests\\Migrated\\ProseInlineTests.cs",
           "Lines": 41
@@ -32250,25 +25971,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       ],
       "Identical": false,
       "Similarity": 1,
-      "SharedLines": 41,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Wpf\\ViewModels\\TabBlinker.cs",
-          "Lines": 49
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Wpf\\ViewModels\\TabBlinker.cs",
-          "Lines": 49
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8181818181818182,
       "SharedLines": 41,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
@@ -32293,44 +25995,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       ],
       "Identical": false,
       "Similarity": 0.75,
-      "SharedLines": 41,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Cli\\ReportCommand.cs",
-          "Lines": 63
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Cli\\ReportCommand.cs",
-          "Lines": 54
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.7346938775510204,
-      "SharedLines": 41,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Activity\\AgentBoard.cs",
-          "Lines": 73
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Activity\\AgentBoard.cs",
-          "Lines": 66
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.5901639344262295,
       "SharedLines": 41,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
@@ -32375,44 +26039,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Identical": true,
       "Similarity": 1,
       "SharedLines": 20,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Gateway\\VaultSecrets.cs",
-          "Lines": 43
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Gateway\\VaultSecrets.cs",
-          "Lines": 43
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9210526315789473,
-      "SharedLines": 40,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\TicketsDesktopTests.cs",
-          "Lines": 58
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\TicketsDesktopTests.cs",
-          "Lines": 55
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.7,
-      "SharedLines": 40,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
@@ -32476,25 +26102,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\AfterChangeTests.cs",
-          "Lines": 19
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\AfterChangeTests.cs",
-          "Lines": 19
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 19,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "MindAttic.Components",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components\\dotnet\\tests\\MindAttic.Components.Wpf.Tests\\DropdownMenuTests.cs",
           "Lines": 69
@@ -32507,44 +26114,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       ],
       "Identical": false,
       "Similarity": 0.9166666666666666,
-      "SharedLines": 38,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Status\\AppBus.cs",
-          "Lines": 95
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Status\\AppBus.cs",
-          "Lines": 52
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.7021276595744681,
-      "SharedLines": 38,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Settings\\OrchestratorMigration.cs",
-          "Lines": 57
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Settings\\OrchestratorMigration.cs",
-          "Lines": 55
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.66,
       "SharedLines": 38,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
@@ -32571,25 +26140,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Sessions\\TermPaneFile.cs",
-          "Lines": 56
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Sessions\\TermPaneFile.cs",
-          "Lines": 49
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.7272727272727273,
-      "SharedLines": 37,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "MindAttic.Components",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components\\unity\\com.mindattic.components.unity\\Runtime\\Theming\\ThemeProvider.cs",
           "Lines": 18
@@ -32597,44 +26147,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
         {
           "Repo": "MindAttic.Components.SIDEBAR",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components.SIDEBAR\\unity\\com.mindattic.components.unity\\Runtime\\Theming\\ThemeProvider.cs",
-          "Lines": 18
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 18,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Settings\\GatewaySettings.cs",
-          "Lines": 18
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Settings\\GatewaySettings.cs",
-          "Lines": 18
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 18,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Cli\\ShowCommand.cs",
-          "Lines": 18
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Cli\\ShowCommand.cs",
           "Lines": 18
         }
       ],
@@ -32713,25 +26225,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Identical": true,
       "Similarity": 1,
       "SharedLines": 18,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Billing\\ApiKeyPerson.cs",
-          "Lines": 46
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Billing\\ApiKeyPerson.cs",
-          "Lines": 43
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8157894736842105,
-      "SharedLines": 36,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
@@ -32848,63 +26341,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\PacingCommandSettingsTests.cs",
-          "Lines": 17
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\PacingCommandSettingsTests.cs",
-          "Lines": 17
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 17,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\RepoMatcher.cs",
-          "Lines": 17
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\RepoMatcher.cs",
-          "Lines": 17
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 17,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Setup\\StartRequest.cs",
-          "Lines": 17
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Setup\\StartRequest.cs",
-          "Lines": 17
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 17,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "MindAttic.Launcher",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Launcher\\.claude\\hooks\\inject-digest.ps1",
           "Lines": 40
@@ -32924,25 +26360,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\MockupCommandTests.cs",
-          "Lines": 45
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\MockupCommandTests.cs",
-          "Lines": 46
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.725,
-      "SharedLines": 34,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unreal",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unreal\\Cpp\\Intermediate\\IsoUS-T146\\tools\\bench.ps1",
           "Lines": 67
@@ -32957,101 +26374,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Similarity": 0.6444444444444445,
       "SharedLines": 34,
       "SuggestedHome": "MindAttic.Deploy or mindattic-agent-standard",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\DashboardWindowTests.cs",
-          "Lines": 44
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\DashboardWindowTests.cs",
-          "Lines": 44
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.717948717948718,
-      "SharedLines": 33,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\BuildWorkspaceWindowTests.cs",
-          "Lines": 16
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\BuildWorkspaceWindowTests.cs",
-          "Lines": 16
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 16,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\OffScreenWindow.cs",
-          "Lines": 16
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\OffScreenWindow.cs",
-          "Lines": 16
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 16,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Scheduling\\QuietHours.cs",
-          "Lines": 16
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Scheduling\\QuietHours.cs",
-          "Lines": 16
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 16,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Reminders\\PsstAlerts.cs",
-          "Lines": 16
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Reminders\\PsstAlerts.cs",
-          "Lines": 16
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 16,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
     {
@@ -33081,44 +26403,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Wpf\\TerminalClip.cs",
-          "Lines": 47
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Wpf\\TerminalClip.cs",
-          "Lines": 45
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.675,
-      "SharedLines": 32,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Scheduling\\ModelChoice.cs",
-          "Lines": 39
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Scheduling\\ModelChoice.cs",
-          "Lines": 38
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.7878787878787878,
-      "SharedLines": 31,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "IdeaCms",
           "Path": "D:\\Projects\\MindAttic\\IdeaCms\\src\\IdeaCms.Blazor\\wwwroot\\js\\user-timeout.js",
           "Lines": 39
@@ -33133,25 +26417,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Similarity": 0.7647058823529411,
       "SharedLines": 31,
       "SuggestedHome": "MindAttic.Components (web/Blazor)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Settings\\GatewayRemote.cs",
-          "Lines": 57
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Settings\\GatewayRemote.cs",
-          "Lines": 51
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.5652173913043478,
-      "SharedLines": 31,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
     {
@@ -33190,63 +26455,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Similarity": 1,
       "SharedLines": 15,
       "SuggestedHome": "MindAttic.Components (web/Blazor)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\SourceTextTests.cs",
-          "Lines": 15
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\SourceTextTests.cs",
-          "Lines": 15
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 15,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Wpf\\App.xaml",
-          "Lines": 15
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Wpf\\App.xaml",
-          "Lines": 15
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 15,
-      "SuggestedHome": "MindAttic.Components (WPF)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Tickets\\GitHubIntake.cs",
-          "Lines": 15
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Tickets\\GitHubIntake.cs",
-          "Lines": 15
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 15,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
     {
@@ -33324,44 +26532,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Budget\\WeeklyReset.cs",
-          "Lines": 35
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Budget\\WeeklyReset.cs",
-          "Lines": 35
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8333333333333334,
-      "SharedLines": 30,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Wpf\\Opener.cs",
-          "Lines": 30
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Wpf\\Opener.cs",
-          "Lines": 30
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.96,
-      "SharedLines": 29,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "MindAttic.Psst",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Psst\\.claude\\hooks\\inject-digest.ps1",
           "Lines": 48
@@ -33400,101 +26570,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\RelayReconnectTests.cs",
-          "Lines": 14
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\RelayReconnectTests.cs",
-          "Lines": 14
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 14,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Wpf\\TicketText.cs",
-          "Lines": 14
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Wpf\\TicketText.cs",
-          "Lines": 14
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 14,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Notifier.cs",
-          "Lines": 14
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Notifier.cs",
-          "Lines": 14
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 14,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Scheduling\\SubagentShare.cs",
-          "Lines": 14
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Scheduling\\SubagentShare.cs",
-          "Lines": 14
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 14,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Audit\\AuditDiff.cs",
-          "Lines": 14
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Audit\\AuditDiff.cs",
-          "Lines": 14
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 14,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "SpaceGod.Unity.CSharp",
           "Path": "D:\\Projects\\MindAttic\\SpaceGod.Unity.CSharp\\Assets\\UnitySpace\\Runtime\\EngineSettings.cs",
           "Lines": 14
@@ -33508,44 +26583,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Identical": true,
       "Similarity": 1,
       "SharedLines": 14,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\TerminalEndedPruneTests.cs",
-          "Lines": 44
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\TerminalEndedPruneTests.cs",
-          "Lines": 32
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8518518518518519,
-      "SharedLines": 28,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Term.Wpf\\RelayInput.cs",
-          "Lines": 34
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Term.Wpf\\RelayInput.cs",
-          "Lines": 37
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.7931034482758621,
-      "SharedLines": 28,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
@@ -33566,25 +26603,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Similarity": 0.696969696969697,
       "SharedLines": 28,
       "SuggestedHome": "MindAttic.Deploy or mindattic-agent-standard",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\CoolOffTests.cs",
-          "Lines": 52
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\CoolOffTests.cs",
-          "Lines": 42
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.6216216216216216,
-      "SharedLines": 28,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
     {
@@ -33621,44 +26639,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       ],
       "Identical": false,
       "Similarity": 0.88,
-      "SharedLines": 27,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Wpf\\ViewModels\\MainViewModel.Show.cs",
-          "Lines": 31
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Wpf\\ViewModels\\MainViewModel.Show.cs",
-          "Lines": 31
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8461538461538461,
-      "SharedLines": 27,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.TermHost\\Replay\\ReplayScreen.cs",
-          "Lines": 39
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.TermHost\\Replay\\ReplayScreen.cs",
-          "Lines": 33
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.7857142857142857,
       "SharedLines": 27,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
@@ -33790,63 +26770,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Cli\\ClisCommand.cs",
-          "Lines": 48
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Cli\\ClisCommand.cs",
-          "Lines": 31
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.7692307692307693,
-      "SharedLines": 25,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Wpf\\TicketsApp.cs",
-          "Lines": 34
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Wpf\\TicketsApp.cs",
-          "Lines": 32
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.7407407407407407,
-      "SharedLines": 25,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\RefreshWaiter.cs",
-          "Lines": 40
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\RefreshWaiter.cs",
-          "Lines": 40
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.5714285714285714,
-      "SharedLines": 25,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "MindAttic.Components",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components\\web\\themes\\Matrix\\matrix.css",
           "Lines": 12
@@ -33885,44 +26808,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Settings\\StoreChanges.cs",
-          "Lines": 12
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Settings\\StoreChanges.cs",
-          "Lines": 12
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 12,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Activity\\LoopDetector.cs",
-          "Lines": 12
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Activity\\LoopDetector.cs",
-          "Lines": 12
-        }
-      ],
-      "Identical": true,
-      "Similarity": 1,
-      "SharedLines": 12,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "Dissertation.Tools",
           "Path": "D:\\Projects\\MindAttic\\Dissertation.Tools\\scripts\\Academic.Common.ps1",
           "Lines": 39
@@ -33937,25 +26822,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Similarity": 0.7916666666666666,
       "SharedLines": 24,
       "SuggestedHome": "MindAttic.Deploy or mindattic-agent-standard",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Settings\\ExportedState.cs",
-          "Lines": 33
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Settings\\ExportedState.cs",
-          "Lines": 32
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.7037037037037037,
-      "SharedLines": 24,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
     {
@@ -34014,25 +26880,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Scheduling\\OrgReach.cs",
-          "Lines": 42
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Scheduling\\OrgReach.cs",
-          "Lines": 41
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.5277777777777778,
-      "SharedLines": 24,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "Unreal.Eve",
           "Path": "D:\\Projects\\MindAttic\\Unreal.Eve\\tools\\find-engine.ps1",
           "Lines": 29
@@ -34076,25 +26923,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Term\\TermSessionRecord.cs",
-          "Lines": 38
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Term\\TermSessionRecord.cs",
-          "Lines": 34
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.6206896551724138,
-      "SharedLines": 23,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "MindAttic.Launcher",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Launcher\\MindAttic.Launcher\\Services\\AppDataBackupService.cs",
           "Lines": 39
@@ -34107,44 +26935,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       ],
       "Identical": false,
       "Similarity": 0.5294117647058824,
-      "SharedLines": 23,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Cli\\MockupCommand.cs",
-          "Lines": 39
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Cli\\MockupCommand.cs",
-          "Lines": 51
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.5294117647058824,
-      "SharedLines": 23,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "Automata",
-          "Path": "D:\\Projects\\MindAttic\\Automata\\Automata.Core\\Operator\\Tools\\GetPageStatusTool.cs",
-          "Lines": 40
-        },
-        {
-          "Repo": "Prose",
-          "Path": "D:\\Projects\\MindAttic\\Prose\\src\\Prose.Core\\Services\\Operator\\KdpTools\\GetPageStatusTool.cs",
-          "Lines": 57
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.5142857142857142,
       "SharedLines": 23,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
@@ -34171,82 +26961,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Wpf\\ThemeChoice.cs",
-          "Lines": 23
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Wpf\\ThemeChoice.cs",
-          "Lines": 23
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9444444444444444,
-      "SharedLines": 22,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Budget\\CutoffAlerts.cs",
-          "Lines": 32
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Budget\\CutoffAlerts.cs",
-          "Lines": 31
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.6538461538461539,
-      "SharedLines": 22,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\OrchestratorLog.cs",
-          "Lines": 32
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\OrchestratorLog.cs",
-          "Lines": 22
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.9411764705882353,
-      "SharedLines": 21,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\ExportedStateTests.cs",
-          "Lines": 24
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\ExportedStateTests.cs",
-          "Lines": 24
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.8421052631578947,
-      "SharedLines": 21,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "MindAttic.Components",
           "Path": "D:\\Projects\\MindAttic\\MindAttic.Components\\dotnet\\src\\MindAttic.Components.Wpf\\Controls\\AddressBar.xaml",
           "Lines": 27
@@ -34261,120 +26975,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "Similarity": 0.7272727272727273,
       "SharedLines": 21,
       "SuggestedHome": "MindAttic.Components (WPF)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Tickets\\TicketsDesktop.cs",
-          "Lines": 39
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Tickets\\TicketsDesktop.cs",
-          "Lines": 31
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.6153846153846154,
-      "SharedLines": 21,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.TermHost\\Program.cs",
-          "Lines": 31
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.TermHost\\Program.cs",
-          "Lines": 27
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.6818181818181818,
-      "SharedLines": 20,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\tests\\MindAttic.Orchestrator.Tests\\TempDirs.cs",
-          "Lines": 24
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\tests\\MindAttic.Orchestrator.Tests\\TempDirs.cs",
-          "Lines": 23
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.7222222222222222,
-      "SharedLines": 18,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Wpf\\WeeklyUtilizationChartData.cs",
-          "Lines": 31
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Wpf\\WeeklyUtilizationChartData.cs",
-          "Lines": 23
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.7222222222222222,
-      "SharedLines": 18,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Wpf\\ViewModels\\MainViewModel.Billing.cs",
-          "Lines": 25
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Wpf\\ViewModels\\MainViewModel.Billing.cs",
-          "Lines": 50
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.65,
-      "SharedLines": 18,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Scheduling\\TicketActivity.cs",
-          "Lines": 23
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Scheduling\\TicketActivity.cs",
-          "Lines": 23
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.6666666666666666,
-      "SharedLines": 17,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
     },
     {
@@ -34418,25 +27018,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Wpf\\UtilizationChartData.cs",
-          "Lines": 38
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Wpf\\UtilizationChartData.cs",
-          "Lines": 29
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.5,
-      "SharedLines": 17,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "Automata",
           "Path": "D:\\Projects\\MindAttic\\Automata\\Automata.Core\\Operator\\IToolCallingLlm.cs",
           "Lines": 19
@@ -34461,25 +27042,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
     {
       "Files": [
         {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Wpf\\ViewModels\\LauncherRespawn.cs",
-          "Lines": 22
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Wpf\\ViewModels\\LauncherRespawn.cs",
-          "Lines": 22
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.6470588235294118,
-      "SharedLines": 16,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
           "Repo": "GridGame.Unity",
           "Path": "D:\\Projects\\MindAttic\\GridGame.Unity\\Assets\\Convergence\\App\\Services\\Fonts.cs",
           "Lines": 54
@@ -34492,25 +27054,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       ],
       "Identical": false,
       "Similarity": 0.6111111111111112,
-      "SharedLines": 16,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Activity\\ToolCallText.cs",
-          "Lines": 59
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Activity\\ToolCallText.cs",
-          "Lines": 27
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.5,
       "SharedLines": 16,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
@@ -34562,44 +27105,6 @@ INSERT INTO state (name, value) VALUES ('audit', '{
       "SharedLines": 15,
       "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
       "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Activity\\TicketAttribution.cs",
-          "Lines": 43
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Activity\\TicketAttribution.cs",
-          "Lines": 19
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.6428571428571429,
-      "SharedLines": 14,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
-    },
-    {
-      "Files": [
-        {
-          "Repo": "MindAttic.Orchestrator",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator\\src\\MindAttic.Orchestrator.Core\\Billing\\OrchestratorKeys.cs",
-          "Lines": 25
-        },
-        {
-          "Repo": "MindAttic.Orchestrator.SIDEBAR",
-          "Path": "D:\\Projects\\MindAttic\\MindAttic.Orchestrator.SIDEBAR\\src\\MindAttic.Orchestrator.Core\\Billing\\OrchestratorKeys.cs",
-          "Lines": 16
-        }
-      ],
-      "Identical": false,
-      "Similarity": 0.7272727272727273,
-      "SharedLines": 13,
-      "SuggestedHome": "MindAttic.Helpers (or a new shared package)",
-      "RepoCount": 2
     }
   ]
 }');
@@ -34612,500 +27117,14 @@ INSERT INTO state (name, value) VALUES ('health-alerts', '{
 INSERT INTO state (name, value) VALUES ('health-lines', '{
   "Lines": {
     "RamFreeGb": {
-      "Degraded": 2.071,
+      "Degraded": 2.1185,
       "Unhealthy": 1,
-      "Reason": "p10 of 360 readings is 2.18 GB, past the configured degraded line 4 GB; moved 5% past it",
-      "At": "2026-12-02T05:13:12.3733215\u002B00:00",
+      "Reason": "p10 of 360 readings is 2.23 GB, past the configured degraded line 4 GB; moved 5% past it",
+      "At": "2026-12-02T21:32:30.6884948\u002B00:00",
       "Basis": 360
     }
   },
   "Changes": [
-    {
-      "At": "2026-11-30T20:32:01.0448442\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 1.615,
-      "FromUnhealthy": 1,
-      "ToDegraded": 1.634,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 1.72 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T20:33:07.9855612\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 1.634,
-      "FromUnhealthy": 1,
-      "ToDegraded": 1.7005,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 1.79 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T20:34:15.4037229\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 1.7005,
-      "FromUnhealthy": 1,
-      "ToDegraded": 1.7195,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 1.81 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T20:37:08.2446181\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 1.7195,
-      "FromUnhealthy": 1,
-      "ToDegraded": 1.7385,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 1.83 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T20:38:50.3916648\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 1.7385,
-      "FromUnhealthy": 1,
-      "ToDegraded": 1.7575,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 1.85 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T20:39:22.7889194\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 1.7575,
-      "FromUnhealthy": 1,
-      "ToDegraded": 1.7765,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 1.87 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T20:43:59.9076628\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 1.7765,
-      "FromUnhealthy": 1,
-      "ToDegraded": 1.8239999999999998,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 1.92 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T20:47:11.313299\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 1.8239999999999998,
-      "FromUnhealthy": 1,
-      "ToDegraded": 1.8524999999999998,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 1.95 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T20:47:50.9462688\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 1.8524999999999998,
-      "FromUnhealthy": 1,
-      "ToDegraded": 1.9094999999999998,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 2.01 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T20:48:52.7455882\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 1.9094999999999998,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.014,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 2.12 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T20:49:28.0626647\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.014,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.128,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 2.24 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T20:49:58.7328618\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.128,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.2135,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 2.33 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T20:51:21.5810813\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.2135,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.2515,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 2.37 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T20:52:03.7009279\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.2515,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.28,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 2.4 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T20:52:40.9227552\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.28,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.4699999999999998,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 2.6 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T20:53:37.6756972\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.4699999999999998,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.5174999999999996,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 2.65 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T20:54:54.3835926\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.5174999999999996,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.5745,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 2.71 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T20:55:52.7428456\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.5745,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.6409999999999996,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 2.78 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T20:56:24.627763\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.6409999999999996,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.6599999999999997,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 2.8 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T20:57:01.7670061\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.6599999999999997,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.698,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 2.84 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T20:58:44.8925401\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.698,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.755,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 2.9 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T20:59:46.2547952\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.755,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.7835,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 2.93 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T21:01:16.9013037\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.7835,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.8025,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 2.95 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T21:01:51.765604\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.8025,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.8689999999999998,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 3.02 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T21:02:26.9467495\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.8689999999999998,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.907,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 3.06 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T21:02:57.4547987\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.907,
-      "FromUnhealthy": 1,
-      "ToDegraded": 3.0305,
-      "ToUnhealthy": 1.0305,
-      "Reason": "p10 of 360 readings is 3.19 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T21:03:32.0188417\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.0305,
-      "FromUnhealthy": 1.0305,
-      "ToDegraded": 3.0494999999999997,
-      "ToUnhealthy": 1.0494999999999997,
-      "Reason": "p10 of 360 readings is 3.21 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T21:04:02.1047759\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.0494999999999997,
-      "FromUnhealthy": 1.0494999999999997,
-      "ToDegraded": 3.0875,
-      "ToUnhealthy": 1.0875,
-      "Reason": "p10 of 360 readings is 3.25 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T21:18:56.4014014\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.0875,
-      "FromUnhealthy": 1.0875,
-      "ToDegraded": 3.1065,
-      "ToUnhealthy": 1.1065,
-      "Reason": "p10 of 360 readings is 3.27 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T21:19:30.9730969\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.1065,
-      "FromUnhealthy": 1.1065,
-      "ToDegraded": 3.1254999999999997,
-      "ToUnhealthy": 1.1254999999999997,
-      "Reason": "p10 of 360 readings is 3.29 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T21:22:50.845255\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.1254999999999997,
-      "FromUnhealthy": 1.1254999999999997,
-      "ToDegraded": 3.1445,
-      "ToUnhealthy": 1.1444999999999999,
-      "Reason": "p10 of 360 readings is 3.31 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T21:23:58.8593931\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.1445,
-      "FromUnhealthy": 1.1444999999999999,
-      "ToDegraded": 3.2395,
-      "ToUnhealthy": 1.2395,
-      "Reason": "p10 of 360 readings is 3.41 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T21:24:33.8252899\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.2395,
-      "FromUnhealthy": 1.2395,
-      "ToDegraded": 3.2775,
-      "ToUnhealthy": 1.2774999999999999,
-      "Reason": "p10 of 360 readings is 3.45 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T21:25:05.3166523\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.2775,
-      "FromUnhealthy": 1.2774999999999999,
-      "ToDegraded": 3.3534999999999995,
-      "ToUnhealthy": 1.3534999999999995,
-      "Reason": "p10 of 360 readings is 3.53 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T21:26:29.2816417\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.3534999999999995,
-      "FromUnhealthy": 1.3534999999999995,
-      "ToDegraded": 3.3819999999999997,
-      "ToUnhealthy": 1.3819999999999997,
-      "Reason": "p10 of 360 readings is 3.56 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T21:43:19.4244062\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.3819999999999997,
-      "FromUnhealthy": 1.3819999999999997,
-      "ToDegraded": 3.401,
-      "ToUnhealthy": 1.4009999999999998,
-      "Reason": "p10 of 360 readings is 3.58 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T21:44:23.2594236\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.401,
-      "FromUnhealthy": 1.4009999999999998,
-      "ToDegraded": 3.42,
-      "ToUnhealthy": 1.42,
-      "Reason": "p10 of 360 readings is 3.6 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T22:10:00.4451221\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.42,
-      "FromUnhealthy": 1.42,
-      "ToDegraded": 3.4484999999999997,
-      "ToUnhealthy": 1.4484999999999997,
-      "Reason": "p10 of 360 readings is 3.63 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T22:11:18.5376137\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.4484999999999997,
-      "FromUnhealthy": 1.4484999999999997,
-      "ToDegraded": 3.5244999999999997,
-      "ToUnhealthy": 1.5244999999999997,
-      "Reason": "p10 of 360 readings is 3.71 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T22:15:19.937884\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.5244999999999997,
-      "FromUnhealthy": 1.5244999999999997,
-      "ToDegraded": 3.5625,
-      "ToUnhealthy": 1.5625,
-      "Reason": "p10 of 360 readings is 3.75 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T22:15:54.1389173\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.5625,
-      "FromUnhealthy": 1.5625,
-      "ToDegraded": 3.6955,
-      "ToUnhealthy": 1.6955,
-      "Reason": "p10 of 360 readings is 3.89 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T22:19:20.686534\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.6955,
-      "FromUnhealthy": 1.6955,
-      "ToDegraded": 4,
-      "ToUnhealthy": 2,
-      "Reason": "p10 of 360 readings is 4 GB, inside the configured degraded line 4 GB"
-    },
-    {
-      "At": "2026-12-01T06:45:57.3234857\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 4,
-      "FromUnhealthy": 2,
-      "ToDegraded": 3.7715,
-      "ToUnhealthy": 1.7715,
-      "Reason": "p10 of 360 readings is 3.97 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-12-01T06:56:51.455739\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.7715,
-      "FromUnhealthy": 1.7715,
-      "ToDegraded": 3.7525,
-      "ToUnhealthy": 1.7525,
-      "Reason": "p10 of 360 readings is 3.95 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-12-01T07:06:00.8004151\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.7525,
-      "FromUnhealthy": 1.7525,
-      "ToDegraded": 3.7239999999999998,
-      "ToUnhealthy": 1.7239999999999998,
-      "Reason": "p10 of 360 readings is 3.92 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-12-01T07:06:32.1318999\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.7239999999999998,
-      "FromUnhealthy": 1.7239999999999998,
-      "ToDegraded": 3.686,
-      "ToUnhealthy": 1.686,
-      "Reason": "p10 of 360 readings is 3.88 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-12-01T07:07:04.6420648\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.686,
-      "FromUnhealthy": 1.686,
-      "ToDegraded": 3.6479999999999997,
-      "ToUnhealthy": 1.6479999999999997,
-      "Reason": "p10 of 360 readings is 3.84 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-12-01T07:07:54.3210951\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.6479999999999997,
-      "FromUnhealthy": 1.6479999999999997,
-      "ToDegraded": 3.61,
-      "ToUnhealthy": 1.6099999999999999,
-      "Reason": "p10 of 360 readings is 3.8 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-12-01T07:14:49.0170214\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.61,
-      "FromUnhealthy": 1.6099999999999999,
-      "ToDegraded": 3.5909999999999997,
-      "ToUnhealthy": 1.5909999999999997,
-      "Reason": "p10 of 360 readings is 3.78 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-12-01T07:27:04.9909824\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.5909999999999997,
-      "FromUnhealthy": 1.5909999999999997,
-      "ToDegraded": 3.5625,
-      "ToUnhealthy": 1.5625,
-      "Reason": "p10 of 360 readings is 3.75 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-12-01T07:30:04.820004\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.5625,
-      "FromUnhealthy": 1.5625,
-      "ToDegraded": 3.4675,
-      "ToUnhealthy": 1.4674999999999998,
-      "Reason": "p10 of 360 readings is 3.65 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-12-01T07:32:06.1623247\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.4675,
-      "FromUnhealthy": 1.4674999999999998,
-      "ToDegraded": 3.4484999999999997,
-      "ToUnhealthy": 1.4484999999999997,
-      "Reason": "p10 of 360 readings is 3.63 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-12-01T07:33:42.2848506\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.4484999999999997,
-      "FromUnhealthy": 1.4484999999999997,
-      "ToDegraded": 3.4294999999999995,
-      "ToUnhealthy": 1.4294999999999995,
-      "Reason": "p10 of 360 readings is 3.61 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-12-01T07:35:14.0274386\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.4294999999999995,
-      "FromUnhealthy": 1.4294999999999995,
-      "ToDegraded": 3.4105,
-      "ToUnhealthy": 1.4104999999999999,
-      "Reason": "p10 of 360 readings is 3.59 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
     {
       "At": "2026-12-01T07:36:19.6583615\u002B00:00",
       "Check": "RamFreeGb",
@@ -36419,6 +28438,492 @@ INSERT INTO state (name, value) VALUES ('health-lines', '{
       "ToDegraded": 2.071,
       "ToUnhealthy": 1,
       "Reason": "p10 of 360 readings is 2.18 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T08:23:39.8390017\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.071,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.0425,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.15 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T08:43:43.1931242\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.0425,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.0235,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.13 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T09:44:59.4900185\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.0235,
+      "FromUnhealthy": 1,
+      "ToDegraded": 1.9854999999999998,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.09 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T10:40:49.128576\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 1.9854999999999998,
+      "FromUnhealthy": 1,
+      "ToDegraded": 1.9569999999999999,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.06 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T16:37:14.5531871\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 1.9569999999999999,
+      "FromUnhealthy": 1,
+      "ToDegraded": 1.9854999999999998,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.09 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T16:43:51.5818106\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 1.9854999999999998,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.0235,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.13 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T16:52:17.2310387\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.0235,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.0425,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.15 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T17:36:35.1861583\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.0425,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.071,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.18 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T17:51:05.0967539\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.071,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.09,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.2 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T18:01:51.4391536\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.09,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.1945,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.31 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T18:04:02.1880859\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.1945,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.2135,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.33 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T18:55:09.1982202\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.2135,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.2325,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.35 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T18:55:58.4429192\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.2325,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.2609999999999997,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.38 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T18:58:51.6545863\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.2609999999999997,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.2325,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.35 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T19:10:26.8895238\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.2325,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.2609999999999997,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.38 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T19:13:07.7099403\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.2609999999999997,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.299,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.42 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T19:16:10.0921759\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.299,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.375,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.5 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T19:17:11.4282356\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.375,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.4034999999999997,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.53 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T19:18:32.8225422\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.4034999999999997,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.4414999999999996,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.57 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T19:21:01.5416131\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.4414999999999996,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.4604999999999997,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.59 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T19:23:18.8706698\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.4604999999999997,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.5174999999999996,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.65 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T19:25:29.4600563\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.5174999999999996,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.5364999999999998,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.67 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T19:30:14.411923\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.5364999999999998,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.565,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.7 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T19:31:21.9210663\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.565,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.584,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.72 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T19:33:36.8817932\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.584,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.6125,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.75 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T19:36:46.0750275\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.6125,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.6409999999999996,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.78 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T19:57:32.9576928\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.6409999999999996,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.6694999999999998,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.81 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T19:58:42.4607432\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.6694999999999998,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.7075,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.85 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T19:59:51.9782285\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.7075,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.7359999999999998,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.88 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T20:02:35.4388296\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.7359999999999998,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.755,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.9 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T20:09:19.3901615\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.755,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.774,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.92 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T20:42:31.2905739\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.774,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.755,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.9 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T20:46:10.6915917\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.755,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.7359999999999998,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.88 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T20:47:07.3057102\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.7359999999999998,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.7075,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.85 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T20:48:12.7530687\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.7075,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.6694999999999998,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.81 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T20:49:22.8063815\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.6694999999999998,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.6505,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.79 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T20:51:53.6603204\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.6505,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.6315,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.77 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T20:54:05.024065\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.6315,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.584,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.72 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T20:55:02.8832288\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.584,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.565,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.7 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T20:58:39.8703078\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.565,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.546,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.68 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T21:02:35.6156798\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.546,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.527,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.66 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T21:04:41.4978161\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.527,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.4985,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.63 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T21:08:10.2322523\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.4985,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.4604999999999997,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.59 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T21:09:12.7105453\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.4604999999999997,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.4414999999999996,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.57 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T21:11:22.8447747\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.4414999999999996,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.375,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.5 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T21:13:39.6935155\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.375,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.3465000000000003,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.47 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T21:14:40.267194\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.3465000000000003,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.318,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.44 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T21:15:49.8126273\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.318,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.299,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.42 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T21:17:07.3825388\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.299,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.2609999999999997,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.38 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T21:20:00.9157589\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.2609999999999997,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.242,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.36 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T21:23:26.1437789\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.242,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.2135,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.33 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T21:25:13.8005116\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.2135,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.1849999999999996,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.3 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T21:30:21.5442193\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.1849999999999996,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.166,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.28 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T21:32:30.6884948\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.166,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.1185,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.23 GB, past the configured degraded line 4 GB; moved 5% past it"
     }
   ]
 }');
@@ -36670,8 +29175,8 @@ INSERT INTO state (name, value) VALUES ('login-locks', '{
 }');
 INSERT INTO state (name, value) VALUES ('mainline-tests', '{
   "Automata": {
-    "Tested": "1488a86fd766911fa5bfdb0bcfd92cc142ca8d78",
-    "Green": "1488a86fd766911fa5bfdb0bcfd92cc142ca8d78"
+    "Tested": "b3b2ddbf4451dd6a716cabb2226a29854b023539",
+    "Green": "b3b2ddbf4451dd6a716cabb2226a29854b023539"
   },
   "AutoWebNav": {
     "Tested": "dcd257b4640d3ae97fa2ae0fb306234feec90d7d",
@@ -36682,20 +29187,20 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
     "Green": "a05c145024acfe337cf2b5aef684c9be0d694471"
   },
   "Formicarium": {
-    "Tested": "9e1822f0c225e0b5cf9d0cc6d25806d77c010849",
-    "Green": "9e1822f0c225e0b5cf9d0cc6d25806d77c010849"
+    "Tested": "43d26d0afa2644f7e07fe4c7cf64d19c06735e05",
+    "Green": "43d26d0afa2644f7e07fe4c7cf64d19c06735e05"
   },
   "Gadfly": {
     "Tested": "0ce5ceb97a1f1a219c864495f07525271d0d08fc",
     "Green": "0ce5ceb97a1f1a219c864495f07525271d0d08fc"
   },
   "IdiotProof": {
-    "Tested": "921ba93f0290c61fa38ea80fe7b75c4b1945c599",
-    "Green": "921ba93f0290c61fa38ea80fe7b75c4b1945c599"
+    "Tested": "970d768ced284559c3c46bddee55518a590acecb",
+    "Green": "970d768ced284559c3c46bddee55518a590acecb"
   },
   "JobHunt": {
-    "Tested": "dc90ed1bb90cdc89fffc57636721b0899ac3c578",
-    "Green": "dc90ed1bb90cdc89fffc57636721b0899ac3c578"
+    "Tested": "dac17f11b85e4c9019b2b676c92c3619dbf4e5f2",
+    "Green": "dac17f11b85e4c9019b2b676c92c3619dbf4e5f2"
   },
   "MediaButler": {
     "Tested": "08cdbc49bd04385c916120c6436e1e3bcd6aea90",
@@ -36706,24 +29211,24 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
     "Green": "6d1c36275ce6cc5c20c300a0384525ec7848e53e"
   },
   "MindAttic.Browser": {
-    "Tested": "c07886f3633818ad8a8bfd1adf791f3ea002d1f2",
-    "Green": "c07886f3633818ad8a8bfd1adf791f3ea002d1f2"
+    "Tested": "b9101e44f44926ff6a6640a2f03a711366625216",
+    "Green": "b9101e44f44926ff6a6640a2f03a711366625216"
   },
   "MindAttic.Capture": {
     "Tested": "a89ba68e51dbd27d8429a617f2516fdcb2b9955a",
     "Green": "635abd3d8851820d13751acb08d80e89f34ba5f9"
   },
   "MindAttic.Components": {
-    "Tested": "c707aa743c6f77f1ab05318aa2400f8a03a38c4d",
-    "Green": "c707aa743c6f77f1ab05318aa2400f8a03a38c4d"
+    "Tested": "37bab3b4118ac161f245d754a07508808347ed1a",
+    "Green": "37bab3b4118ac161f245d754a07508808347ed1a"
   },
   "MindAttic.Deploy": {
-    "Tested": "ca5e4a61be2e032c00b78b8b10d31b008fc50e4e",
-    "Green": "ca5e4a61be2e032c00b78b8b10d31b008fc50e4e"
+    "Tested": "9dc29ede0b2667c3f1afb2aee9bcff630883c687",
+    "Green": "9dc29ede0b2667c3f1afb2aee9bcff630883c687"
   },
   "MindAttic.Export": {
-    "Tested": "c201ac299adc3d0266eec37df4dbb27c2ffbc5a2",
-    "Green": "c201ac299adc3d0266eec37df4dbb27c2ffbc5a2"
+    "Tested": "113af901db9cce22d9d57a0df4c82b3756e9fb07",
+    "Green": "113af901db9cce22d9d57a0df4c82b3756e9fb07"
   },
   "MindAttic.Helpers": {
     "Tested": "34c2741ee4522ccd26365d211a09d970b2ce4861",
@@ -36734,12 +29239,12 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
     "Green": "1d6046c6356b14c58df52b754a19289919a878ae"
   },
   "MindAttic.Launcher": {
-    "Tested": "55d3f58af8ea4e52cedcc3ed4f82549316a85f51",
-    "Green": "55d3f58af8ea4e52cedcc3ed4f82549316a85f51"
+    "Tested": "61cf3a618668d82f8cdc3f0045de073cc0118e2b",
+    "Green": "61cf3a618668d82f8cdc3f0045de073cc0118e2b"
   },
   "MindAttic.Legion": {
-    "Tested": "5c3ce3d07bf4c3502d359b77bbc77287065a6f54",
-    "Green": "5c3ce3d07bf4c3502d359b77bbc77287065a6f54"
+    "Tested": "0b9b7b23ad8df6e267fae39fac267c6d1401e982",
+    "Green": "0b9b7b23ad8df6e267fae39fac267c6d1401e982"
   },
   "MindAttic.Log": {
     "Tested": "df10012214b8842cf7af5ba5726f84346d8b579f",
@@ -36750,8 +29255,8 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
     "Green": "3a029ca015439bb5a7f1892542593315b4bcc3a1"
   },
   "MindAttic.Orchestrator": {
-    "Tested": "ab3458a32df73361a5e813f80e5a025d176b7c53",
-    "Green": "ab3458a32df73361a5e813f80e5a025d176b7c53"
+    "Tested": "011bbed021f234cf16dcc6c4e58d3c39773a2a1b",
+    "Green": "011bbed021f234cf16dcc6c4e58d3c39773a2a1b"
   },
   "MindAttic.Psst": {
     "Tested": "8fba4008654e6e62f8d3db2b3bab9816b1ce4857",
@@ -36762,11 +29267,11 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
     "Green": "c1c2279bfb719fbb5a3f1e296b17e1fcd7762bef"
   },
   "MindAttic.Tickets": {
-    "Tested": "013baca896edea487cae6c6661011d24d0a7fcb0",
-    "Green": "b1559a29c44056ee6351a126cd79358fa2d06e75"
+    "Tested": "b472720bb251dc3965b039e52f8656778c29cdbc",
+    "Green": "b472720bb251dc3965b039e52f8656778c29cdbc"
   },
   "MindAttic.Vault": {
-    "Tested": "c638855485747a115cb45a1b9abedf71ad2c0c29",
+    "Tested": "acb833f3f6ae202331362b47e9d949a356251473",
     "Green": "8111a0ea2faf68b1576f27ab083f1a30991d8b62"
   },
   "OpenCredentials": {
@@ -36774,20 +29279,20 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
     "Green": "9f72ce3a86a2b4e203516cdd4c02b95b0941ac33"
   },
   "ProcessLogger": {
-    "Tested": "6061f94e2e1f09db17f73efedd690cf225c0a3c2",
-    "Green": "a7ec2699d5e31401dc5e18922cbaa14982b278b2"
+    "Tested": "c25e5ce14980ff20ecbd0094cbedacf5ca52e8d6",
+    "Green": "c25e5ce14980ff20ecbd0094cbedacf5ca52e8d6"
   },
   "TaxRateCollector": {
     "Tested": "a5140656db9b9f6913e3672a4d4c461ecd81cca4",
     "Green": "a5140656db9b9f6913e3672a4d4c461ecd81cca4"
   },
   "ThinkTank": {
-    "Tested": "4c8f143b7c570e2bd050a3bdac022e34c0fd3ad6",
-    "Green": "4c8f143b7c570e2bd050a3bdac022e34c0fd3ad6"
+    "Tested": "9884ba8450a047f11d56c293b9461743c864c865",
+    "Green": "9884ba8450a047f11d56c293b9461743c864c865"
   },
   "Tutor": {
-    "Tested": "9959ee6d56056a5d1dfc8ebac63f77db5b9410f0",
-    "Green": "37cddad2f99a320f9141a3d466801cb805d8f9c4"
+    "Tested": "061d7ecf7223e80a2b6b6a9bdffeec5095df3419",
+    "Green": "061d7ecf7223e80a2b6b6a9bdffeec5095df3419"
   },
   "Unity.GridGame": {
     "Tested": "0223132d1fd651281201d57401151b833fd53fa8"
@@ -36933,8 +29438,8 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
     "Tested": "c005e95af8d045aec4fc8bc0819d5f16eb7500f0"
   },
   "MindAttic.Relay": {
-    "Tested": "9b4427ba39b3f219884ca7f5c0b0f5602a7611f8",
-    "Green": "9b4427ba39b3f219884ca7f5c0b0f5602a7611f8"
+    "Tested": "820d21e4a811a4c18cbfdf049a0573da9ca694a5",
+    "Green": "820d21e4a811a4c18cbfdf049a0573da9ca694a5"
   },
   "AutoGamePlay": {
     "Tested": "abaff25cd6a38023dab0aefac72bcccc33441ed2",
@@ -36950,8 +29455,8 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
     "Tested": "ac10f4db9f08df61a40b3421dbddb4bb9ca987f7"
   },
   "Unity.Rea.QuickDuel": {
-    "Tested": "79c4bc1ff0a23c7aea08c5e0c745f1576d93e1a4",
-    "Green": "79c4bc1ff0a23c7aea08c5e0c745f1576d93e1a4"
+    "Tested": "311fb35c77b510e1aeb45156ee4909cace08445b",
+    "Green": "311fb35c77b510e1aeb45156ee4909cace08445b"
   },
   "Unity.Rea.Hare": {
     "Tested": "da39a879915c4d4cbd792b111f51cfa8bda02302"
@@ -36960,8 +29465,8 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
     "Tested": "4cbc27044b84359bb39913b96ddbce310f5b691c"
   },
   "Unity.Rea.Ricochet": {
-    "Tested": "afda7156ab12b27c55b5074ddab072d73e91ad26",
-    "Green": "afda7156ab12b27c55b5074ddab072d73e91ad26"
+    "Tested": "a32bf2ac5d735fd0b83c1af292bce2767531a35c",
+    "Green": "a32bf2ac5d735fd0b83c1af292bce2767531a35c"
   },
   "Cyberpunk2077.WebSlinger": {
     "Tested": "ec7f6f063767beb3e699794b46cbe0c3aa1c4dc9"
@@ -36976,8 +29481,8 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
     "Tested": "5fa438626e39fe6d5823e3b6dd881bd6065f9af7"
   },
   "IdeaCms": {
-    "Tested": "cff6da95f8b180f7f71f5d952dff562ae570df62",
-    "Green": "cff6da95f8b180f7f71f5d952dff562ae570df62"
+    "Tested": "9823d2a75a651433463d300aa7ff1f9dd97b7a0b",
+    "Green": "9823d2a75a651433463d300aa7ff1f9dd97b7a0b"
   },
   "Mods.GTFO.EZ.AbsurdItems": {
     "Tested": "9656a663e6275dca6b99609dee2fd7b8ce1330fb"
@@ -37023,8 +29528,8 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
     "Tested": "106a8dccff1e95bc0340918f24896896dc6c37dc"
   },
   "MindAttic.Components.SIDEBAR": {
-    "Tested": "c707aa743c6f77f1ab05318aa2400f8a03a38c4d",
-    "Green": "c707aa743c6f77f1ab05318aa2400f8a03a38c4d"
+    "Tested": "37bab3b4118ac161f245d754a07508808347ed1a",
+    "Green": "37bab3b4118ac161f245d754a07508808347ed1a"
   },
   "MindAttic.Orchestrator.SIDEBAR": {
     "Tested": "019d961da1080cedc6e05c28d1d60c1fcfffde91",
@@ -37151,8 +29656,8 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
     "Tested": "c2d8507496148d0d231a03a1a0af756b3fede8c3"
   },
   "GridGame.Studio": {
-    "Tested": "e2c4c26e5b282c221dae98ee4d3b8d81493d2e5a",
-    "Green": "e2c4c26e5b282c221dae98ee4d3b8d81493d2e5a"
+    "Tested": "7c48e2841220e8a3e7a6e564597a7f3de8411f84",
+    "Green": "7c48e2841220e8a3e7a6e564597a7f3de8411f84"
   },
   "SpaceGod.Studio": {
     "Tested": "68b8f6bc5d584f6a16f83dee6cdcd382425e203c",
@@ -37168,8 +29673,8 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
     "Tested": "c0ce48403026f15a3e21e1d03248f17807c23761"
   },
   "Auto.WebNav": {
-    "Tested": "d11c6106e42463136a4bb9784e1567d9f1602098",
-    "Green": "d11c6106e42463136a4bb9784e1567d9f1602098"
+    "Tested": "6b2ad20b199830405b1c4d89bd155b8b867fa211",
+    "Green": "6b2ad20b199830405b1c4d89bd155b8b867fa211"
   },
   "Hardware.ChiMesh": {
     "Tested": "e25ded6c4a26b527be5ae9559aac38342d7e8303"
@@ -37210,8 +29715,8 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
     "Green": "6752c8dc0fd5e1c5302efe34704a2ad2e78ff92b"
   },
   "MindAttic.Media.Capture": {
-    "Tested": "7b8316052cd7a9ace9cb8cc9fb10313a4209e30e",
-    "Green": "7b8316052cd7a9ace9cb8cc9fb10313a4209e30e"
+    "Tested": "e06315cb36b14dda7140cf48fdc1f9f11933fdf1",
+    "Green": "e06315cb36b14dda7140cf48fdc1f9f11933fdf1"
   },
   "Flashcards.Mechs": {
     "Tested": "9dc87587aa9c82bc7305efb8eeb3367f8d49cb8c"
@@ -37234,6 +29739,15 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
   },
   "Dissertation.NestedHierarchyAbstraction": {
     "Tested": "801302d11b2d527d68e1469943c74653da366f0b"
+  },
+  "Convergence.Game": {
+    "Tested": "145e560b52fd8406a220cba26e1b2e823f4d4719"
+  },
+  "Convergence.Studio": {
+    "Tested": "7c48e2841220e8a3e7a6e564597a7f3de8411f84"
+  },
+  "SpaceGod.Game": {
+    "Tested": "b8b21964f831f4eb225597b25b7f17531b9a4fdb"
   }
 }');
 INSERT INTO state (name, value) VALUES ('milestone-builds', '{
@@ -37254,7 +29768,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "IdeaCms": {
-    "Head": "f3fc8629520b3409a1ac761c67b9a46cbed1140c",
+    "Head": "e6baab25d82d23233c9403e4fdede1b511ddad77",
     "Ok": true
   },
   "MindAttic.Components": {
@@ -37262,7 +29776,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "Tutor": {
-    "Head": "969f0521a20ef92735fea817e6d63511c2a30408",
+    "Head": "4287d750c82c6ac421d6a9063df9120722ab387c",
     "Ok": true
   },
   "REA.Bloodlines": {
@@ -37270,7 +29784,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "MindAttic.Tickets": {
-    "Head": "125bbb5f5d182f4f7e6332433ce1eccffae2961a",
+    "Head": "5e9cb02bda911233f10b936da639c2e177f7b811",
     "Ok": true
   },
   "ThinkTank": {
@@ -37282,7 +29796,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "MindAttic.Orchestrator": {
-    "Head": "2a55e062ac8a8c55bace5cf473e9d478656dedc4",
+    "Head": "011bbed021f234cf16dcc6c4e58d3c39773a2a1b",
     "Ok": true
   },
   "OpenCredentials": {
@@ -37294,7 +29808,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "MindAttic.Vault": {
-    "Head": "4066a5e966ca446978d0b4f527b97e381108bf5c",
+    "Head": "acb833f3f6ae202331362b47e9d949a356251473",
     "Ok": true
   },
   "MindAttic.Authentication": {
@@ -37358,7 +29872,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "Formicarium": {
-    "Head": "78f2cde432f3ba68fd7dd4462df64e6524248aa8",
+    "Head": "aaf884bca40e0fce209267d79e8c1d3f5e7f33f7",
     "Ok": true
   },
   "MindAttic.Helpers": {
@@ -37404,15 +29918,19 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
   "AssetForge": {
     "Head": "d91af79f63d880a38338039a71b1de2eed215feb",
     "Ok": true
+  },
+  "MindAttic.Relay": {
+    "Head": "820d21e4a811a4c18cbfdf049a0573da9ca694a5",
+    "Ok": true
   }
 }');
 INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-9": {
     "FirstProjectedUtc": "2026-12-10T03:33:03.4149034Z",
     "FirstAtUtc": "2026-11-27T09:49:15.5973864Z",
-    "LatestProjectedUtc": "2026-12-13T14:57:00.6224687Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
-    "AtRisk": true,
+    "LatestProjectedUtc": "2026-12-08T16:36:56.0814956Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
+    "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-10T03:33:03.4149034Z",
       "FirstAtUtc": "2026-11-27T09:49:15.5973864Z"
@@ -37421,8 +29939,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-1": {
     "FirstProjectedUtc": "2026-12-05T20:35:28.6176978Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-06T20:39:56.7116914Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-05T07:07:06.1511367Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-05T20:35:28.6176978Z",
@@ -37432,8 +29950,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-7": {
     "FirstProjectedUtc": "2026-11-27T16:54:59.2203852Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-02T08:51:40.2881511Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-03T00:56:01.6050654Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-11-27T16:54:59.2203852Z",
@@ -37443,8 +29961,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-8": {
     "FirstProjectedUtc": "2027-11-25T15:06:40.7972544Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-01-06T10:40:56.8344506Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-31T21:12:29.8964801Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-11-25T15:06:40.7972544Z",
@@ -37454,8 +29972,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-10": {
     "FirstProjectedUtc": "2026-12-05T16:55:22.1238677Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-10T03:21:08.4368511Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-07T15:36:40.7746505Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-05T16:55:22.1238677Z",
@@ -37465,8 +29983,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-11": {
     "FirstProjectedUtc": "2026-12-07T08:27:38.7795916Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-04T03:58:12.5742628Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-04T20:09:04.3367636Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-07T08:27:38.7795916Z",
@@ -37476,8 +29994,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-12": {
     "FirstProjectedUtc": "2026-12-08T10:57:19.0128087Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-11T15:35:30.4680548Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-11T15:16:54.4190398Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-08T10:57:19.0128087Z",
@@ -37487,8 +30005,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-13": {
     "FirstProjectedUtc": "2027-01-06T19:18:05.8281791Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-01-05T08:15:28.2700313Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2027-01-07T17:10:31.129988Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-01-06T19:18:05.8281791Z",
@@ -37498,8 +30016,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-14": {
     "FirstProjectedUtc": "2026-11-28T01:56:27.5118897Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-02T12:01:07.287727Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-03T04:35:24.3943142Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-11-28T01:56:27.5118897Z",
@@ -37509,8 +30027,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-15": {
     "FirstProjectedUtc": "2026-12-16T12:09:41.0211915Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-03T14:13:28.435886Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-04T03:40:06.5302417Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-16T12:09:41.0211915Z",
@@ -37520,8 +30038,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-16": {
     "FirstProjectedUtc": "2026-11-30T15:41:18.9468173Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-05T06:50:17.8365278Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-05T08:10:31.6272208Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-11-30T15:41:18.9468173Z",
@@ -37531,8 +30049,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-17": {
     "FirstProjectedUtc": "2027-04-17T09:12:16.6393235Z",
     "FirstAtUtc": "2026-11-29T20:28:23.3308476Z",
-    "LatestProjectedUtc": "2026-12-03T05:29:13.7555729Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-03T22:35:34.5793166Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-04-17T09:12:16.6393235Z",
@@ -37542,8 +30060,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-18": {
     "FirstProjectedUtc": "2027-02-16T03:46:40.1993136Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-01-07T13:06:25.39887Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2027-01-10T00:40:18.6244061Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2027-02-16T03:46:40.1993136Z",
@@ -37553,8 +30071,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-19": {
     "FirstProjectedUtc": "2026-12-06T10:02:32.428408Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-08T19:38:34.159548Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-09T19:28:07.4497624Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-06T10:02:32.428408Z",
@@ -37564,8 +30082,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-20": {
     "FirstProjectedUtc": "2026-12-06T01:58:18.1419818Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-05T11:39:17.4240083Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-05T20:58:28.7430506Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-06T01:58:18.1419818Z",
@@ -37575,8 +30093,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-21": {
     "FirstProjectedUtc": "2026-12-16T16:00:16.3956802Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-21T02:05:18.1630777Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-22T16:39:49.2043773Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-16T16:00:16.3956802Z",
@@ -37586,8 +30104,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-22": {
     "FirstProjectedUtc": "2026-12-03T05:50:28.0653416Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-10T20:59:31.4785298Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-06T14:56:31.0100912Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-03T05:50:28.0653416Z",
@@ -37597,8 +30115,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-23": {
     "FirstProjectedUtc": "2026-11-28T06:28:00.7968649Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-02T21:12:32.2061443Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-03T14:30:15.7542192Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-11-28T06:28:00.7968649Z",
@@ -37608,8 +30126,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-24": {
     "FirstProjectedUtc": "2026-12-28T04:42:43.3588614Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-01-02T00:59:02.5767733Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2027-01-04T05:55:49.888361Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-28T04:42:43.3588614Z",
@@ -37619,8 +30137,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-25": {
     "FirstProjectedUtc": "2026-11-30T00:11:20.0811111Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-05T10:48:52.6683829Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-05T18:44:46.3880624Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-11-30T00:11:20.0811111Z",
@@ -37630,8 +30148,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-26": {
     "FirstProjectedUtc": "2026-12-01T09:46:26.5914697Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-05T13:33:07.954249Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-06T05:50:43.886946Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-01T09:46:26.5914697Z",
@@ -37641,8 +30159,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-27": {
     "FirstProjectedUtc": "2026-11-30T23:44:24.2968468Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-03T12:30:09.8667418Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-04T05:55:05.242206Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-11-30T23:44:24.2968468Z",
@@ -37652,8 +30170,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-28": {
     "FirstProjectedUtc": "2026-12-15T00:58:54.1316418Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-17T09:45:16.9620187Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-18T19:54:18.6779928Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-15T00:58:54.1316418Z",
@@ -37663,8 +30181,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-29": {
     "FirstProjectedUtc": "2026-12-06T12:22:53.9607054Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-10T11:16:47.0061769Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-11T13:05:28.0705759Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-06T12:22:53.9607054Z",
@@ -37674,9 +30192,9 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-30": {
     "FirstProjectedUtc": "2026-12-27T17:10:57.2353955Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-31T22:33:34.012354Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
-    "AtRisk": false,
+    "LatestProjectedUtc": "2027-01-03T02:10:56.1411519Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
+    "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-27T17:10:57.2353955Z",
       "FirstAtUtc": "2026-11-27T10:49:31.4570448Z"
@@ -37685,8 +30203,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-31": {
     "FirstProjectedUtc": "2026-12-03T18:08:59.3275345Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-13T20:53:06.3962955Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-15T02:47:03.4663685Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-03T18:08:59.3275345Z",
@@ -37707,8 +30225,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-33": {
     "FirstProjectedUtc": "2026-12-11T20:42:35.1610213Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-09T01:06:35.9314968Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-10T01:12:35.1215988Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-11T20:42:35.1610213Z",
@@ -37718,8 +30236,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-34": {
     "FirstProjectedUtc": "2027-01-15T18:31:06.7995423Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-31T06:42:16.8737023Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2027-01-02T09:31:59.8928265Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-01-15T18:31:06.7995423Z",
@@ -37740,8 +30258,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-36": {
     "FirstProjectedUtc": "2026-12-02T09:11:40.9912945Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-10T03:21:08.4368511Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-08T10:10:14.9531116Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-02T09:11:40.9912945Z",
@@ -37751,8 +30269,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-37": {
     "FirstProjectedUtc": "2027-02-02T16:57:08.7422688Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-01-04T05:49:59.7056119Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-09T19:28:07.4497624Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-02-02T16:57:08.7422688Z",
@@ -37762,8 +30280,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-38": {
     "FirstProjectedUtc": "2026-11-30T19:31:54.3213059Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-02T15:29:30.4049346Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-03T07:53:47.4244266Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-11-30T19:31:54.3213059Z",
@@ -37773,9 +30291,9 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-39": {
     "FirstProjectedUtc": "2026-12-18T23:20:45.7883164Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-22T00:44:16.93258Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
-    "AtRisk": true,
+    "LatestProjectedUtc": "2026-12-18T17:31:36.3568035Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
+    "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-18T23:20:45.7883164Z",
       "FirstAtUtc": "2026-11-27T10:49:31.4570448Z"
@@ -37784,8 +30302,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-40": {
     "FirstProjectedUtc": "2027-04-17T09:12:16.6393235Z",
     "FirstAtUtc": "2026-11-29T20:28:23.3308476Z",
-    "LatestProjectedUtc": "2026-12-18T17:27:51.2393219Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-20T05:12:11.1746436Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-04-17T09:12:16.6393235Z",
@@ -37795,8 +30313,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-41": {
     "FirstProjectedUtc": "2027-04-10T23:04:46.0274928Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-01-15T06:04:45.3498053Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-18T17:31:36.3568035Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2027-04-10T23:04:46.0274928Z",
@@ -37806,9 +30324,9 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-42": {
     "FirstProjectedUtc": "2026-12-10T21:39:02.9140895Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-14T05:21:48.9303338Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
-    "AtRisk": true,
+    "LatestProjectedUtc": "2026-12-11T09:53:21.8689749Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
+    "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-10T21:39:02.9140895Z",
       "FirstAtUtc": "2026-11-27T10:49:31.4570448Z"
@@ -37817,8 +30335,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-43": {
     "FirstProjectedUtc": "2027-01-02T23:03:56.8404521Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-25T00:48:18.4719054Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-26T20:07:29.9086589Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-01-02T23:03:56.8404521Z",
@@ -37828,8 +30346,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-44": {
     "FirstProjectedUtc": "2027-10-28T07:54:33.0465599Z",
     "FirstAtUtc": "2026-11-30T19:30:58.9218624Z",
-    "LatestProjectedUtc": "2027-05-09T18:14:16.049416Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2027-05-18T08:43:44.5646079Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2027-10-28T07:54:33.0465599Z",
@@ -37839,8 +30357,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-45": {
     "FirstProjectedUtc": "2026-12-02T12:58:32.008359Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-06T16:06:53.4589303Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-06T01:31:33.9243263Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-02T12:58:32.008359Z",
@@ -37850,8 +30368,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-46": {
     "FirstProjectedUtc": "2026-12-08T15:50:47.6712487Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-11T19:42:35.6988734Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-12T23:08:44.9421506Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-08T15:50:47.6712487Z",
@@ -37861,8 +30379,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-47": {
     "FirstProjectedUtc": "2026-12-15T09:15:33.3997712Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-04T20:30:51.3276384Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-05T15:34:29.9598099Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-15T09:15:33.3997712Z",
@@ -37872,9 +30390,9 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-48": {
     "FirstProjectedUtc": "2026-12-10T21:39:02.9140895Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-10T03:21:08.4368511Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
-    "AtRisk": true,
+    "LatestProjectedUtc": "2026-12-09T04:19:59.9512847Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
+    "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-10T21:39:02.9140895Z",
       "FirstAtUtc": "2026-11-27T10:49:31.4570448Z"
@@ -37883,8 +30401,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-49": {
     "FirstProjectedUtc": "2027-08-23T11:20:00.5979408Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-28T15:17:08.319096Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-12T02:57:54.9441804Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-08-23T11:20:00.5979408Z",
@@ -37905,8 +30423,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-51": {
     "FirstProjectedUtc": "2027-01-28T07:49:20.1594508Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-01-02T00:59:02.5767733Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-30T14:56:14.8995248Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-01-28T07:49:20.1594508Z",
@@ -37916,8 +30434,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-52": {
     "FirstProjectedUtc": "2026-12-06T20:48:11.4769761Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-04T17:29:39.4917047Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-05T12:24:13.5315574Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-06T20:48:11.4769761Z",
@@ -37938,8 +30456,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-54": {
     "FirstProjectedUtc": "2027-03-21T00:46:33.7407824Z",
     "FirstAtUtc": "2026-11-29T21:25:10.4156425Z",
-    "LatestProjectedUtc": "2027-02-06T06:34:16.6381919Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2027-02-10T05:52:29.7990497Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2027-03-21T00:46:33.7407824Z",
@@ -37949,8 +30467,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-55": {
     "FirstProjectedUtc": "2027-06-30T16:01:54.7697616Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-24T05:35:14.0614186Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-25T23:56:39.9106887Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2027-06-30T16:01:54.7697616Z",
@@ -37960,8 +30478,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-56": {
     "FirstProjectedUtc": "2027-01-13T12:42:51.5567015Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-23T08:26:51.2098831Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-25T01:44:44.9129215Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2027-01-13T12:42:51.5567015Z",
@@ -37982,8 +30500,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-58": {
     "FirstProjectedUtc": "2027-02-09T10:21:54.4707912Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-12T14:14:29.2375571Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-09T19:28:07.4497624Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-02-09T10:21:54.4707912Z",
@@ -38015,8 +30533,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-61": {
     "FirstProjectedUtc": "2026-11-30T21:36:04.1383383Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-06T06:09:54.6423275Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-07T02:54:41.5889088Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-11-30T21:36:04.1383383Z",
@@ -38026,8 +30544,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-62": {
     "FirstProjectedUtc": "2026-12-12T09:31:13.0759834Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-13T05:20:28.4172253Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-14T10:27:42.4385985Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-12T09:31:13.0759834Z",
@@ -38037,8 +30555,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-63": {
     "FirstProjectedUtc": "2026-12-20T23:46:11.5068731Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-20T17:01:42.6552768Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-06T08:13:26.2081353Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-20T23:46:11.5068731Z",
@@ -38048,8 +30566,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-64": {
     "FirstProjectedUtc": "2026-12-24T08:28:34.3711344Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-02T20:56:59.9116836Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-03T13:37:41.2148337Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-24T08:28:34.3711344Z",
@@ -38059,8 +30577,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-65": {
     "FirstProjectedUtc": "2026-12-07T01:24:53.9263625Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-09T10:03:22.467413Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-10T10:36:14.94824Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-07T01:24:53.9263625Z",
@@ -38070,8 +30588,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-66": {
     "FirstProjectedUtc": "2027-03-07T03:21:23.3251399Z",
     "FirstAtUtc": "2026-11-29T21:25:10.4156425Z",
-    "LatestProjectedUtc": "2026-12-18T01:36:34.1006703Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-19T12:33:14.9263182Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-03-07T03:21:23.3251399Z",
@@ -38103,8 +30621,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-69": {
     "FirstProjectedUtc": "2027-05-07T20:43:48.9415824Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-04T09:56:39.9018706Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-05T04:28:32.4609263Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-05-07T20:43:48.9415824Z",
@@ -38114,8 +30632,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-70": {
     "FirstProjectedUtc": "2026-12-05T12:31:14.3312716Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-04T20:30:51.3276383Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-05T07:44:24.6664803Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-05T12:31:14.3312716Z",
@@ -38125,8 +30643,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-71": {
     "FirstProjectedUtc": "2027-07-10T04:07:57.0659224Z",
     "FirstAtUtc": "2026-11-29T21:25:10.4156425Z",
-    "LatestProjectedUtc": "2027-03-17T21:51:24.957288Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2027-03-23T20:48:44.6985746Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-07-10T04:07:57.0659224Z",
@@ -38136,8 +30654,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-72": {
     "FirstProjectedUtc": "2027-06-12T09:17:36.2346374Z",
     "FirstAtUtc": "2026-11-29T21:25:10.4156425Z",
-    "LatestProjectedUtc": "2027-03-11T07:18:33.570772Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2027-03-16T22:19:22.2153205Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2027-06-12T09:17:36.2346374Z",
@@ -38147,8 +30665,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-73": {
     "FirstProjectedUtc": "2026-12-18T14:07:20.8895437Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-07T01:21:48.456477Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-05T17:05:18.7096577Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-18T14:07:20.8895437Z",
@@ -38158,8 +30676,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-74": {
     "FirstProjectedUtc": "2026-12-19T20:52:03.8854527Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-11T00:29:31.2883866Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-12T02:57:54.9441804Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-19T20:52:03.8854527Z",
@@ -38180,9 +30698,9 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-76": {
     "FirstProjectedUtc": "2026-12-13T06:37:11.9947445Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-19T13:16:57.6626365Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
-    "AtRisk": true,
+    "LatestProjectedUtc": "2026-12-10T09:20:34.3233669Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
+    "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-13T06:37:11.9947445Z",
       "FirstAtUtc": "2026-11-27T10:49:31.4570448Z"
@@ -38191,8 +30709,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-77": {
     "FirstProjectedUtc": "2026-12-14T06:21:25.7783508Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-06T03:02:57.6687451Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-05T22:58:28.292399Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-14T06:21:25.7783508Z",
@@ -38202,8 +30720,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-78": {
     "FirstProjectedUtc": "2027-01-11T06:54:36.3138607Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-11T21:37:54.1399221Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-13T01:09:49.9419477Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2027-01-11T06:54:36.3138607Z",
@@ -38213,8 +30731,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-79": {
     "FirstProjectedUtc": "2027-02-07T08:31:02.4938549Z",
     "FirstAtUtc": "2026-11-29T21:25:10.4156425Z",
-    "LatestProjectedUtc": "2026-12-10T03:21:08.4368511Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-11T04:45:59.9464132Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2027-02-07T08:31:02.4938549Z",
@@ -38224,8 +30742,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-80": {
     "FirstProjectedUtc": "2026-12-18T23:20:45.7883164Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-08T19:38:34.159548Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-09T19:28:07.4497624Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-18T23:20:45.7883164Z",
@@ -38246,8 +30764,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-82": {
     "FirstProjectedUtc": "2027-02-02T16:57:08.7422688Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-01-04T05:49:59.7056119Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-12T23:08:44.9421506Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-02-02T16:57:08.7422688Z",
@@ -38257,9 +30775,9 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-83": {
     "FirstProjectedUtc": "2027-04-03T22:11:44.1564249Z",
     "FirstAtUtc": "2026-11-29T21:25:10.4156425Z",
-    "LatestProjectedUtc": "2026-12-21T02:05:18.1630777Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
-    "AtRisk": true,
+    "LatestProjectedUtc": "2026-12-15T04:57:38.2700712Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
+    "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-04-03T22:11:44.1564249Z",
       "FirstAtUtc": "2026-11-29T21:25:10.4156425Z"
@@ -38268,8 +30786,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-84": {
     "FirstProjectedUtc": "2027-02-20T15:23:10.6849951Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-21T12:32:31.4413095Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-23T03:38:27.6098665Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-02-20T15:23:10.6849951Z",
@@ -38279,8 +30797,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-85": {
     "FirstProjectedUtc": "2026-12-08T23:31:58.420226Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2026-12-13T02:13:56.8214112Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-11T15:16:54.4190398Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-08T23:31:58.420226Z",
@@ -38290,8 +30808,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-86": {
     "FirstProjectedUtc": "2027-02-02T16:57:08.7422688Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-01-04T05:49:59.7056119Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-18T11:34:50.5538301Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-02-02T16:57:08.7422688Z",
@@ -38301,8 +30819,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-87": {
     "FirstProjectedUtc": "2027-02-21T05:56:12.9094974Z",
     "FirstAtUtc": "2026-11-29T21:25:10.4156425Z",
-    "LatestProjectedUtc": "2026-12-15T10:11:25.546064Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-16T17:57:29.9330165Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2027-02-21T05:56:12.9094974Z",
@@ -38312,8 +30830,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-88": {
     "FirstProjectedUtc": "2027-04-17T19:36:54.5720674Z",
     "FirstAtUtc": "2026-11-29T21:25:10.4156425Z",
-    "LatestProjectedUtc": "2027-02-06T06:34:16.6381919Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-12T23:08:44.9421506Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-04-17T19:36:54.5720674Z",
@@ -38323,8 +30841,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-89": {
     "FirstProjectedUtc": "2027-03-08T08:00:57.3848807Z",
     "FirstAtUtc": "2026-11-27T10:49:31.4570448Z",
-    "LatestProjectedUtc": "2027-02-10T16:16:10.8958693Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2027-02-14T20:52:04.7878858Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": true,
     "Baseline": {
       "FirstProjectedUtc": "2027-03-08T08:00:57.3848807Z",
@@ -38334,8 +30852,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-90": {
     "FirstProjectedUtc": "2027-04-17T09:12:16.6393235Z",
     "FirstAtUtc": "2026-11-29T20:28:23.3308476Z",
-    "LatestProjectedUtc": "2026-12-07T11:55:59.8822447Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-07T11:58:19.9553443Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-04-17T09:12:16.6393235Z",
@@ -38345,8 +30863,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-91": {
     "FirstProjectedUtc": "2026-12-16T17:15:10.9935625Z",
     "FirstAtUtc": "2026-12-01T09:39:05.1303292Z",
-    "LatestProjectedUtc": "2026-12-17T07:29:23.0850685Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-18T17:31:36.3568035Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-16T17:15:10.9935625Z",
@@ -38356,8 +30874,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-164": {
     "FirstProjectedUtc": "2027-03-07T14:39:54.5591359Z",
     "FirstAtUtc": "2026-12-01T16:49:59.319892Z",
-    "LatestProjectedUtc": "2026-12-05T06:16:15.7206547Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-06T01:49:13.8049332Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-03-07T14:39:54.5591359Z",
@@ -38367,8 +30885,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-165": {
     "FirstProjectedUtc": "2027-05-02T06:23:43.1197979Z",
     "FirstAtUtc": "2026-11-30T20:31:58.5933165Z",
-    "LatestProjectedUtc": "2026-12-07T04:00:21.312919Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-08T01:50:46.8289489Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2027-05-02T06:23:43.1197979Z",
@@ -38378,8 +30896,8 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
   "MS-166": {
     "FirstProjectedUtc": "2026-12-21T14:38:57.8738042Z",
     "FirstAtUtc": "2026-12-01T10:39:35.1495217Z",
-    "LatestProjectedUtc": "2026-12-11T15:35:30.4680548Z",
-    "LatestAtUtc": "2026-12-02T05:05:42.773032Z",
+    "LatestProjectedUtc": "2026-12-12T18:49:17.0854428Z",
+    "LatestAtUtc": "2026-12-02T20:58:44.9665083Z",
     "AtRisk": false,
     "Baseline": {
       "FirstProjectedUtc": "2026-12-21T14:38:57.8738042Z",
@@ -38390,388 +30908,373 @@ INSERT INTO state (name, value) VALUES ('milestone-forecasts', '{
 INSERT INTO state (name, value) VALUES ('milestone-steward', '{
   "MS-9": {
     "State": "active",
-    "AtUtc": "2026-12-01T10:39:40.719105Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-1": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-7": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-8": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-10": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-11": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-12": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-13": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-14": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-15": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-16": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-17": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-18": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-19": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-20": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-21": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-22": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-23": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-24": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-25": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-26": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-27": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-28": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-29": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-30": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-31": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-32": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-33": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-34": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-35": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-36": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-37": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-38": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-39": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-40": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-41": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-42": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-43": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-44": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-45": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-46": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-47": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-48": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-49": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-50": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-51": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-52": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-53": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-54": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-55": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-56": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-57": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-58": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-59": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-60": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-61": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-62": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-63": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-64": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-65": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-66": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-67": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-68": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-69": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-70": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-71": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-72": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-73": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-74": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-75": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-76": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-77": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-78": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-79": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-80": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-81": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-82": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-83": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-84": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-85": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-86": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-87": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-88": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-89": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-90": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-91": {
     "State": "active",
-    "AtUtc": "2026-12-01T11:51:29.1210828Z"
+    "AtUtc": "2026-12-02T14:54:30.2783294Z"
   },
   "MS-164": {
     "State": "active",
-    "AtUtc": "2026-12-01T19:51:52.7170673Z"
+    "AtUtc": "2026-12-02T19:58:13.7046768Z"
   },
   "MS-165": {
     "State": "active",
-    "AtUtc": "2026-12-01T19:51:52.7170673Z"
+    "AtUtc": "2026-12-02T19:58:13.7046768Z"
   },
   "MS-166": {
     "State": "active",
-    "AtUtc": "2026-12-01T19:51:52.7170673Z"
+    "AtUtc": "2026-12-02T19:58:13.7046768Z"
   }
 }');
 INSERT INTO state (name, value) VALUES ('orphaned-tickets', '[
-  {
-    "TicketId": "PRS-T792",
-    "Repo": "Prose",
-    "Directory": "D:\\Projects\\MindAttic\\Prose",
-    "FirstSeenUtc": "2026-11-06T02:41:03.8433323Z",
-    "State": "orphaned",
-    "Deaths": 1,
-    "Redispatches": 0,
-    "DeadStartedUtc": "2026-11-05T18:34:06.8588118Z",
-    "Why": "redispatching orphaned tickets is off (settings --orphan-redispatches); start it again yourself",
-    "Cli": 67308,
-    "Ahead": 0,
-    "Uncommitted": [],
-    "Open": true
-  },
   {
     "TicketId": "GAD-T664",
     "Repo": "Gadfly",
     "Directory": "D:\\Projects\\MindAttic\\Gadfly",
     "FirstSeenUtc": "2026-11-23T18:36:15.0023155Z",
     "State": "orphaned",
-    "Deaths": 3,
+    "Deaths": 4,
     "Redispatches": 0,
-    "DeadStartedUtc": "2026-11-30T01:58:08.9553485Z",
+    "DeadStartedUtc": "2026-12-01T21:10:52.6987456Z",
     "Why": "redispatching orphaned tickets is off (settings --orphan-redispatches); start it again yourself",
-    "Cli": 17064,
+    "Cli": 30008,
     "Ahead": 0,
     "Uncommitted": [],
     "Open": true
@@ -38782,11 +31285,11 @@ INSERT INTO state (name, value) VALUES ('orphaned-tickets', '[
     "Directory": "D:\\Projects\\MindAttic\\Gadfly",
     "FirstSeenUtc": "2026-11-23T18:36:15.0023155Z",
     "State": "orphaned",
-    "Deaths": 3,
+    "Deaths": 4,
     "Redispatches": 0,
-    "DeadStartedUtc": "2026-11-30T01:41:56.348979Z",
+    "DeadStartedUtc": "2026-12-01T21:12:08.4248129Z",
     "Why": "redispatching orphaned tickets is off (settings --orphan-redispatches); start it again yourself",
-    "Cli": 17064,
+    "Cli": 30008,
     "Ahead": 0,
     "Uncommitted": [],
     "Open": true
@@ -38837,51 +31340,6 @@ INSERT INTO state (name, value) VALUES ('orphaned-tickets', '[
     "Open": true
   },
   {
-    "TicketId": "U.RICO-T62",
-    "Repo": "Unity.Rea.Ricochet",
-    "Directory": "D:\\Projects\\MindAttic\\Unity.Rea.Ricochet",
-    "FirstSeenUtc": "2026-11-27T09:04:45.5803402Z",
-    "State": "orphaned",
-    "Deaths": 1,
-    "Redispatches": 0,
-    "DeadStartedUtc": "2026-11-27T08:18:11.8800225Z",
-    "Why": "redispatching orphaned tickets is off (settings --orphan-redispatches); start it again yourself",
-    "Cli": 28368,
-    "Ahead": 0,
-    "Uncommitted": [],
-    "Open": true
-  },
-  {
-    "TicketId": "PRS-T1168",
-    "Repo": "Prose",
-    "Directory": "D:\\Projects\\MindAttic\\Prose",
-    "FirstSeenUtc": "2026-11-27T09:04:45.5803402Z",
-    "State": "orphaned",
-    "Deaths": 1,
-    "Redispatches": 0,
-    "DeadStartedUtc": "2026-11-27T00:07:19.3454972Z",
-    "Why": "redispatching orphaned tickets is off (settings --orphan-redispatches); start it again yourself",
-    "Cli": 28368,
-    "Ahead": 0,
-    "Uncommitted": [],
-    "Open": true
-  },
-  {
-    "TicketId": "PRS-T1167",
-    "Repo": "Prose",
-    "Directory": "D:\\Projects\\MindAttic\\Prose",
-    "FirstSeenUtc": "2026-11-27T09:04:45.5803402Z",
-    "State": "orphaned",
-    "Deaths": 1,
-    "Redispatches": 0,
-    "DeadStartedUtc": "2026-11-26T22:57:37.6887309Z",
-    "Why": "redispatching orphaned tickets is off (settings --orphan-redispatches); start it again yourself",
-    "Cli": 28368,
-    "Ahead": 0,
-    "Uncommitted": [],
-    "Open": true
-  },
-  {
     "TicketId": "G.EZ-T143",
     "Repo": "Mods.GTFO.EZ",
     "Directory": "D:\\Projects\\MindAttic\\Mods.GTFO.EZ",
@@ -38902,86 +31360,11 @@ INSERT INTO state (name, value) VALUES ('orphaned-tickets', '[
     "Directory": "D:\\Projects\\MindAttic\\Gadfly",
     "FirstSeenUtc": "2026-11-27T09:04:45.5803402Z",
     "State": "orphaned",
-    "Deaths": 2,
+    "Deaths": 3,
     "Redispatches": 0,
-    "DeadStartedUtc": "2026-11-30T01:39:01.4500905Z",
+    "DeadStartedUtc": "2026-12-01T21:12:08.4248129Z",
     "Why": "redispatching orphaned tickets is off (settings --orphan-redispatches); start it again yourself",
-    "Cli": 17064,
-    "Ahead": 0,
-    "Uncommitted": [],
-    "Open": true
-  },
-  {
-    "TicketId": "PRS-T1264",
-    "Repo": "Prose",
-    "Directory": "D:\\Projects\\MindAttic\\Prose",
-    "FirstSeenUtc": "2026-11-27T09:13:12.3217331Z",
-    "State": "orphaned",
-    "Deaths": 1,
-    "Redispatches": 0,
-    "DeadStartedUtc": "2026-11-27T09:03:01.8886624Z",
-    "Why": "redispatching orphaned tickets is off (settings --orphan-redispatches); start it again yourself",
-    "Cli": 28368,
-    "Ahead": 0,
-    "Uncommitted": [],
-    "Open": true
-  },
-  {
-    "TicketId": "PRS-T1267",
-    "Repo": "Prose",
-    "Directory": "D:\\Projects\\MindAttic\\Prose",
-    "FirstSeenUtc": "2026-11-27T09:13:39.4519704Z",
-    "State": "orphaned",
-    "Deaths": 1,
-    "Redispatches": 0,
-    "DeadStartedUtc": "2026-11-27T09:03:21.9224775Z",
-    "Why": "redispatching orphaned tickets is off (settings --orphan-redispatches); start it again yourself",
-    "Cli": 28368,
-    "Ahead": 0,
-    "Uncommitted": [],
-    "Open": true
-  },
-  {
-    "TicketId": "PRS-T1263",
-    "Repo": "Prose",
-    "Directory": "D:\\Projects\\MindAttic\\Prose",
-    "FirstSeenUtc": "2026-11-27T09:13:53.5168169Z",
-    "State": "orphaned",
-    "Deaths": 1,
-    "Redispatches": 0,
-    "DeadStartedUtc": "2026-11-27T09:03:42.5161708Z",
-    "Why": "redispatching orphaned tickets is off (settings --orphan-redispatches); start it again yourself",
-    "Cli": 28368,
-    "Ahead": 0,
-    "Uncommitted": [],
-    "Open": true
-  },
-  {
-    "TicketId": "PRS-T1156",
-    "Repo": "Prose",
-    "Directory": "D:\\Projects\\MindAttic\\Prose",
-    "FirstSeenUtc": "2026-11-27T09:18:35.7304585Z",
-    "State": "orphaned",
-    "Deaths": 1,
-    "Redispatches": 0,
-    "DeadStartedUtc": "2026-11-27T08:56:07.2569094Z",
-    "Why": "redispatching orphaned tickets is off (settings --orphan-redispatches); start it again yourself",
-    "Cli": 28368,
-    "Ahead": 0,
-    "Uncommitted": [],
-    "Open": true
-  },
-  {
-    "TicketId": "PRS-T1155",
-    "Repo": "Prose",
-    "Directory": "D:\\Projects\\MindAttic\\Prose",
-    "FirstSeenUtc": "2026-11-27T09:18:35.7304585Z",
-    "State": "orphaned",
-    "Deaths": 1,
-    "Redispatches": 0,
-    "DeadStartedUtc": "2026-11-27T08:56:50.9195031Z",
-    "Why": "redispatching orphaned tickets is off (settings --orphan-redispatches); start it again yourself",
-    "Cli": 28368,
+    "Cli": 30008,
     "Ahead": 0,
     "Uncommitted": [],
     "Open": true
@@ -39050,11 +31433,11 @@ INSERT INTO state (name, value) VALUES ('orphaned-tickets', '[
     "Directory": "D:\\Projects\\MindAttic\\GridGame.Unity",
     "FirstSeenUtc": "2026-11-29T04:15:53.2548247Z",
     "State": "orphaned",
-    "Deaths": 1,
+    "Deaths": 2,
     "Redispatches": 0,
-    "DeadStartedUtc": "2026-11-29T00:20:28.1439536Z",
+    "DeadStartedUtc": "2026-12-01T21:14:28.5448381Z",
     "Why": "redispatching orphaned tickets is off (settings --orphan-redispatches); start it again yourself",
-    "Cli": 70628,
+    "Cli": 33748,
     "Ahead": 0,
     "Uncommitted": [],
     "Open": true
@@ -39065,11 +31448,220 @@ INSERT INTO state (name, value) VALUES ('orphaned-tickets', '[
     "Directory": "D:\\Projects\\MindAttic\\GridGame.Unity",
     "FirstSeenUtc": "2026-11-29T04:15:53.2548247Z",
     "State": "orphaned",
+    "Deaths": 2,
+    "Redispatches": 0,
+    "DeadStartedUtc": "2026-12-01T21:14:28.5448381Z",
+    "Why": "redispatching orphaned tickets is off (settings --orphan-redispatches); start it again yourself",
+    "Cli": 33748,
+    "Ahead": 0,
+    "Uncommitted": [],
+    "Open": true
+  },
+  {
+    "TicketId": "RTO-T107",
+    "Repo": "Mods.RogueTrader.Overwatch",
+    "Directory": "D:\\Projects\\MindAttic\\Mods.RogueTrader.Overwatch",
+    "FirstSeenUtc": "2026-12-02T07:35:50.180411Z",
+    "State": "orphaned",
     "Deaths": 1,
     "Redispatches": 0,
-    "DeadStartedUtc": "2026-11-29T00:20:28.1439536Z",
+    "DeadStartedUtc": "2026-12-02T01:31:35.5435185Z",
     "Why": "redispatching orphaned tickets is off (settings --orphan-redispatches); start it again yourself",
-    "Cli": 70628,
+    "Cli": 13704,
+    "Ahead": 0,
+    "Uncommitted": [],
+    "Open": true
+  },
+  {
+    "TicketId": "MAT-T137",
+    "Repo": "MindAttic.Agency",
+    "Directory": "D:\\Projects\\MindAttic\\MindAttic.Agency",
+    "FirstSeenUtc": "2026-12-02T07:35:50.180411Z",
+    "State": "orphaned",
+    "Deaths": 1,
+    "Redispatches": 0,
+    "DeadStartedUtc": "2026-12-02T00:51:16.2809961Z",
+    "Why": "redispatching orphaned tickets is off (settings --orphan-redispatches); start it again yourself",
+    "Cli": 12796,
+    "Ahead": 0,
+    "Uncommitted": [],
+    "Open": true
+  },
+  {
+    "TicketId": "MAT-T107",
+    "Repo": "MindAttic.Agency",
+    "Directory": "D:\\Projects\\MindAttic\\MindAttic.Agency",
+    "FirstSeenUtc": "2026-12-02T07:35:50.180411Z",
+    "State": "orphaned",
+    "Deaths": 1,
+    "Redispatches": 0,
+    "DeadStartedUtc": "2026-12-02T00:54:51.701209Z",
+    "Why": "redispatching orphaned tickets is off (settings --orphan-redispatches); start it again yourself",
+    "Cli": 12796,
+    "Ahead": 0,
+    "Uncommitted": [],
+    "Open": true
+  },
+  {
+    "TicketId": "GG-T1602",
+    "Repo": "GridGame.Unity",
+    "Directory": "D:\\Projects\\MindAttic\\GridGame.Unity",
+    "FirstSeenUtc": "2026-12-02T07:35:50.180411Z",
+    "State": "orphaned",
+    "Deaths": 1,
+    "Redispatches": 0,
+    "DeadStartedUtc": "2026-12-01T21:47:06.4638781Z",
+    "Why": "redispatching orphaned tickets is off (settings --orphan-redispatches); start it again yourself",
+    "Cli": 33748,
+    "Ahead": 0,
+    "Uncommitted": [],
+    "Open": true
+  },
+  {
+    "TicketId": "GG-T2235",
+    "Repo": "GridGame.Unity",
+    "Directory": "D:\\Projects\\MindAttic\\GridGame.Unity",
+    "FirstSeenUtc": "2026-12-02T07:35:50.180411Z",
+    "State": "orphaned",
+    "Deaths": 1,
+    "Redispatches": 0,
+    "DeadStartedUtc": "2026-12-01T21:14:28.5448381Z",
+    "Why": "redispatching orphaned tickets is off (settings --orphan-redispatches); start it again yourself",
+    "Cli": 33748,
+    "Ahead": 0,
+    "Uncommitted": [],
+    "Open": true
+  },
+  {
+    "TicketId": "GG-T2231",
+    "Repo": "GridGame.Unity",
+    "Directory": "D:\\Projects\\MindAttic\\GridGame.Unity",
+    "FirstSeenUtc": "2026-12-02T07:35:50.180411Z",
+    "State": "orphaned",
+    "Deaths": 1,
+    "Redispatches": 0,
+    "DeadStartedUtc": "2026-12-01T21:14:28.5448381Z",
+    "Why": "redispatching orphaned tickets is off (settings --orphan-redispatches); start it again yourself",
+    "Cli": 33748,
+    "Ahead": 0,
+    "Uncommitted": [],
+    "Open": true
+  },
+  {
+    "TicketId": "GG-T2227",
+    "Repo": "GridGame.Unity",
+    "Directory": "D:\\Projects\\MindAttic\\GridGame.Unity",
+    "FirstSeenUtc": "2026-12-02T07:35:50.180411Z",
+    "State": "orphaned",
+    "Deaths": 1,
+    "Redispatches": 0,
+    "DeadStartedUtc": "2026-12-01T21:14:28.5448381Z",
+    "Why": "redispatching orphaned tickets is off (settings --orphan-redispatches); start it again yourself",
+    "Cli": 33748,
+    "Ahead": 0,
+    "Uncommitted": [],
+    "Open": true
+  },
+  {
+    "TicketId": "GG-T2384",
+    "Repo": "GridGame.Unity",
+    "Directory": "D:\\Projects\\MindAttic\\GridGame.Unity",
+    "FirstSeenUtc": "2026-12-02T07:35:50.180411Z",
+    "State": "orphaned",
+    "Deaths": 1,
+    "Redispatches": 0,
+    "DeadStartedUtc": "2026-12-01T23:03:01.3357106Z",
+    "Why": "redispatching orphaned tickets is off (settings --orphan-redispatches); start it again yourself",
+    "Cli": 33748,
+    "Ahead": 0,
+    "Uncommitted": [],
+    "Open": true
+  },
+  {
+    "TicketId": "MAT-T485",
+    "Repo": "MindAttic.Agency",
+    "Directory": "D:\\Projects\\MindAttic\\MindAttic.Agency",
+    "FirstSeenUtc": "2026-12-02T07:35:50.180411Z",
+    "State": "orphaned",
+    "Deaths": 1,
+    "Redispatches": 0,
+    "DeadStartedUtc": "2026-12-02T01:07:54.3311311Z",
+    "Why": "redispatching orphaned tickets is off (settings --orphan-redispatches); start it again yourself",
+    "Cli": 12796,
+    "Ahead": 0,
+    "Uncommitted": [],
+    "Open": true
+  },
+  {
+    "TicketId": "GG-T2392",
+    "Repo": "GridGame.Unity",
+    "Directory": "D:\\Projects\\MindAttic\\GridGame.Unity",
+    "FirstSeenUtc": "2026-12-02T07:42:23.018835Z",
+    "State": "orphaned",
+    "Deaths": 1,
+    "Redispatches": 0,
+    "DeadStartedUtc": "2026-12-02T02:52:56.2844309Z",
+    "Why": "redispatching orphaned tickets is off (settings --orphan-redispatches); start it again yourself",
+    "Cli": 33748,
+    "Ahead": 0,
+    "Uncommitted": [],
+    "Open": true
+  },
+  {
+    "TicketId": "PRS-T1431",
+    "Repo": "Prose",
+    "Directory": "D:\\Projects\\MindAttic\\Prose",
+    "FirstSeenUtc": "2026-12-02T16:22:58.915385Z",
+    "State": "orphaned",
+    "Deaths": 1,
+    "Redispatches": 0,
+    "DeadStartedUtc": "2026-12-02T15:46:42.2549006Z",
+    "Why": "redispatching orphaned tickets is off (settings --orphan-redispatches); start it again yourself",
+    "Ahead": 0,
+    "Uncommitted": [],
+    "Open": true
+  },
+  {
+    "TicketId": "M.LEGN-T26",
+    "Repo": "MindAttic.Legion",
+    "Directory": "D:\\Projects\\MindAttic\\MindAttic.Legion",
+    "FirstSeenUtc": "2026-12-02T17:59:01.7896653Z",
+    "State": "orphaned",
+    "Deaths": 1,
+    "Redispatches": 0,
+    "DeadStartedUtc": "2026-12-02T09:30:48.7603851Z",
+    "Why": "redispatching orphaned tickets is off (settings --orphan-redispatches); start it again yourself",
+    "Cli": 61304,
+    "Ahead": 0,
+    "Uncommitted": [],
+    "Open": true
+  },
+  {
+    "TicketId": "PRS-T1476",
+    "Repo": "Prose",
+    "Directory": "D:\\Projects\\MindAttic\\Prose",
+    "FirstSeenUtc": "2026-12-02T17:59:01.7896653Z",
+    "State": "orphaned",
+    "Deaths": 1,
+    "Redispatches": 0,
+    "DeadStartedUtc": "2026-12-02T09:39:30.597662Z",
+    "Why": "redispatching orphaned tickets is off (settings --orphan-redispatches); start it again yourself",
+    "Cli": 58412,
+    "Ahead": 0,
+    "Uncommitted": [],
+    "Open": true
+  },
+  {
+    "TicketId": "PRS-T1475",
+    "Repo": "Prose",
+    "Directory": "D:\\Projects\\MindAttic\\Prose",
+    "FirstSeenUtc": "2026-12-02T17:59:01.7896653Z",
+    "State": "orphaned",
+    "Deaths": 1,
+    "Redispatches": 0,
+    "DeadStartedUtc": "2026-12-02T09:39:30.597662Z",
+    "Why": "redispatching orphaned tickets is off (settings --orphan-redispatches); start it again yourself",
+    "Cli": 58412,
     "Ahead": 0,
     "Uncommitted": [],
     "Open": true
@@ -42415,7 +35007,89 @@ INSERT INTO state (name, value) VALUES ('owner-inbox-alerted', '{
     "milestone-growth|MS-26|\u002B37/1": "2026-12-02T04:19:49.7280938Z",
     "approval|U.RICO-T233": "2026-12-02T06:03:07.3113805Z",
     "approval|U.RICO-T234": "2026-12-02T06:03:07.3113805Z",
-    "approval|U.RICO-T235": "2026-12-02T06:03:07.3113805Z"
+    "approval|U.RICO-T235": "2026-12-02T06:03:07.3113805Z",
+    "waiting-on-owner|U.RICO-T164": "2026-12-02T06:08:28.6569443Z",
+    "waiting-on-owner|U.RICO-T62": "2026-12-02T06:08:28.6569443Z",
+    "waiting-on-owner|M.RLY-T171": "2026-12-02T06:48:50.0218496Z",
+    "waiting-on-owner|M.TIX-T707": "2026-12-02T06:48:50.0218496Z",
+    "waiting-on-owner|UE-T59": "2026-12-02T06:48:50.0218496Z",
+    "waiting-on-owner|UE-T67": "2026-12-02T06:48:50.0218496Z",
+    "waiting-on-owner|US-T946": "2026-12-02T06:48:50.0218496Z",
+    "approval|US-T1088": "2026-12-02T06:56:32.7056305Z",
+    "approval|US-T1089": "2026-12-02T06:56:32.7056305Z",
+    "approval|US-T1090": "2026-12-02T06:56:32.7056305Z",
+    "approval|US-T1091": "2026-12-02T06:56:32.7056305Z",
+    "approval|US-T1092": "2026-12-02T06:56:32.7056305Z",
+    "approval|US-T1093": "2026-12-02T06:56:32.7056305Z",
+    "approval|US-T1094": "2026-12-02T07:02:14.521539Z",
+    "waiting-on-owner|US-T1098": "2026-12-02T07:36:10.0080096Z",
+    "waiting-on-owner|US-T1129": "2026-12-02T07:36:10.0080096Z",
+    "approval|US-T1123": "2026-12-02T07:36:10.0080096Z",
+    "approval|US-T1142": "2026-12-02T07:36:10.0080096Z",
+    "approval|US-T1143": "2026-12-02T07:36:10.0080096Z",
+    "approval|US-T1144": "2026-12-02T07:36:10.0080096Z",
+    "approval|M.LEGN-T147": "2026-12-02T07:48:53.5462003Z",
+    "approval|M.LEGN-T148": "2026-12-02T07:48:53.5462003Z",
+    "approval|M.LEGN-T149": "2026-12-02T07:48:53.5462003Z",
+    "approval|MAT-T503": "2026-12-02T09:34:08.9953075Z",
+    "approval|MAT-T504": "2026-12-02T09:34:08.9953075Z",
+    "approval|M.LEGN-T150": "2026-12-02T09:51:44.8352814Z",
+    "waiting-on-owner|PRS-T1261": "2026-12-02T10:05:52.0749848Z",
+    "waiting-on-owner|PRS-T1415": "2026-12-02T10:05:52.0749848Z",
+    "approval|IDEA-T215": "2026-12-02T10:23:16.6631495Z",
+    "approval|IDEA-T216": "2026-12-02T10:23:16.6631495Z",
+    "approval|M.CAPT-T316": "2026-12-02T10:40:51.3913652Z",
+    "approval|M.CAPT-T317": "2026-12-02T10:40:51.3913652Z",
+    "milestone-growth|MS-41|\u002B11/0": "2026-12-02T13:57:20.510369Z",
+    "milestone-growth|MS-41|\u002B12/0": "2026-12-02T14:02:47.3643729Z",
+    "waiting-on-owner|PRS-T1526": "2026-12-02T15:12:04.0663069Z",
+    "waiting-on-owner|PRS-T792": "2026-12-02T15:14:28.3912495Z",
+    "approval|M.BRWS-T82": "2026-12-02T15:59:47.3563524Z",
+    "approval|M.BRWS-T83": "2026-12-02T15:59:47.3563524Z",
+    "approval|GGS-T75": "2026-12-02T17:21:05.6811486Z",
+    "approval|GGS-T76": "2026-12-02T17:21:05.6811486Z",
+    "approval|GGS-T77": "2026-12-02T17:21:05.6811486Z",
+    "approval|GGS-T78": "2026-12-02T17:28:40.2848602Z",
+    "approval|GGS-T79": "2026-12-02T17:28:40.2848602Z",
+    "approval|DNHA-T47": "2026-12-02T18:04:03.3648189Z",
+    "approval|DNHA-T48": "2026-12-02T18:04:03.3648189Z",
+    "approval|DNHA-T49": "2026-12-02T18:04:03.3648189Z",
+    "approval|M.TIX-T731": "2026-12-02T18:38:13.2766506Z",
+    "approval|GGS-T81": "2026-12-02T18:48:49.2945172Z",
+    "approval|GG-T2394": "2026-12-02T18:48:49.2945172Z",
+    "approval|GG-T2395": "2026-12-02T18:48:49.2945172Z",
+    "approval|MAT-T505": "2026-12-02T19:08:34.1204975Z",
+    "approval|MAT-T506": "2026-12-02T19:08:34.1204975Z",
+    "approval|MAT-T507": "2026-12-02T19:08:34.1204975Z",
+    "approval|MAT-T508": "2026-12-02T19:08:34.1204975Z",
+    "approval|MAT-T509": "2026-12-02T19:08:34.1204975Z",
+    "approval|MAT-T510": "2026-12-02T19:08:34.1204975Z",
+    "approval|MAT-T511": "2026-12-02T19:08:34.1204975Z",
+    "approval|MAT-T512": "2026-12-02T19:10:29.9232799Z",
+    "approval|MAT-T513": "2026-12-02T19:10:29.9232799Z",
+    "approval|MAT-T514": "2026-12-02T19:10:29.9232799Z",
+    "approval|MAT-T515": "2026-12-02T19:10:29.9232799Z",
+    "approval|MAT-T516": "2026-12-02T19:10:29.9232799Z",
+    "approval|MAT-T517": "2026-12-02T19:10:29.9232799Z",
+    "approval|MAT-T518": "2026-12-02T19:10:29.9232799Z",
+    "approval|MAT-T519": "2026-12-02T19:10:29.9232799Z",
+    "approval|MAT-T520": "2026-12-02T19:10:29.9232799Z",
+    "approval|MAT-T521": "2026-12-02T19:10:29.9232799Z",
+    "approval|MAT-T522": "2026-12-02T19:10:29.9232799Z",
+    "approval|MAT-T523": "2026-12-02T19:10:29.9232799Z",
+    "approval|MAT-T524": "2026-12-02T19:10:29.9232799Z",
+    "approval|MAT-T525": "2026-12-02T19:10:29.9232799Z",
+    "approval|M.ORCH-T2537": "2026-12-02T19:10:29.9232799Z",
+    "orphaned|RTO-T107": "2026-12-02T19:36:49.1552593Z",
+    "orphaned|MAT-T137": "2026-12-02T19:36:49.1552593Z",
+    "orphaned|MAT-T107": "2026-12-02T19:36:49.1552593Z",
+    "orphaned|GG-T1602": "2026-12-02T19:36:49.1552593Z",
+    "orphaned|GG-T2235": "2026-12-02T19:36:49.1552593Z",
+    "orphaned|GG-T2231": "2026-12-02T19:36:49.1552593Z",
+    "orphaned|GG-T2227": "2026-12-02T19:36:49.1552593Z",
+    "orphaned|GG-T2384": "2026-12-02T19:36:49.1552593Z",
+    "orphaned|MAT-T485": "2026-12-02T19:36:49.1552593Z",
+    "orphaned|GG-T2392": "2026-12-02T19:42:31.2870131Z"
   }
 }');
 INSERT INTO state (name, value) VALUES ('pace-alarm-walls', '[
@@ -42633,17 +35307,22 @@ INSERT INTO state (name, value) VALUES ('reminders', '[
     "Text": "M.ORCH-T1811: owner steps - re-invite honey@ and waffle@mindattic.com (claude.ai Settings \u003E Organization \u003E Members), sign each in via private window, run their tokens out, then remove them and reduce Total seats BEFORE the renewal date. See ticket note. Renewal date still unknown: tell the Orchestrator.",
     "DueUtc": "2026-12-02T15:00:00Z",
     "CreatedUtc": "2026-11-22T22:04:37.8014334Z",
+    "SentUtc": "2026-12-02T15:00:12.6951746Z",
     "Failures": 0,
-    "Pending": true,
+    "Pending": false,
     "ToLabel": "you",
     "Message": "Reminder: M.ORCH-T1811: owner steps - re-invite honey@ and waffle@mindattic.com (claude.ai Settings \u003E Organization \u003E Members), sign each in via private window, run their tokens out, then remove them and reduce Total seats BEFORE the renewal date. See ticket note. Renewal date still unknown: tell the Orchestrator."
   }
 ]');
 INSERT INTO state (name, value) VALUES ('requeued', '{
-  "GAD-T804": "2026-11-27T07:01:24.9829700Z",
-  "M.PSST-T13": "2026-11-26T16:11:54.4492179Z",
-  "IDEA-T17": "2026-11-26T16:13:33.1057869Z",
-  "GAD-T793": "2026-11-26T19:34:54.2947814Z"
+  "PRS-T1442": "2026-12-02T08:12:18.1471083Z",
+  "PRS-T1466": "2026-12-02T09:26:23.8617712Z",
+  "PRS-T1498": "2026-12-02T10:35:35.1002344Z",
+  "PRS-T1505": "2026-12-02T10:46:39.7487104Z",
+  "PRS-T1125": "2026-12-02T11:06:02.9010974Z",
+  "PRS-T1509": "2026-12-02T11:17:43.3087697Z",
+  "PRS-T1513": "2026-12-02T14:17:30.4670240Z",
+  "PRS-T1517": "2026-12-02T14:41:25.0565241Z"
 }');
 INSERT INTO state (name, value) VALUES ('usage-cutoff-alerts', '{
   "Alerted": {
