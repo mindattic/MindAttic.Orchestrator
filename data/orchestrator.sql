@@ -1915,7 +1915,7 @@ INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALU
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'MindAttic.Tickets', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 194771);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-11-30', 'Unstuck', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 165684);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', '(workspace root)', 'Claude', '1a3ae0a8-1412-43d4-a4b9-278387ae4d00/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 10191421);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', '(workspace root)', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 18595162);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', '(workspace root)', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 18792562);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', '(workspace root)', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 17174730);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'Gadfly', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 4614011);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'JellyFinPoster', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 698455);
@@ -5166,9 +5166,11 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('77afedd1-c0ab-48e8-9e0e-4dc2fd4c780c/agent-a62851f2b7f776011', 'M.VALT-T208', 'feature', '(workspace root)', 86707, '2026-12-02T04:05:21.36Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('77afedd1-c0ab-48e8-9e0e-4dc2fd4c780c/agent-a6dcbb0a642357ef0', 'M.VALT-T156', 'chore', '(workspace root)', 89778, '2026-12-02T01:48:26.807Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('77afedd1-c0ab-48e8-9e0e-4dc2fd4c780c/agent-a7acac17617233afb', 'M.VALT-T207', 'feature', '(workspace root)', 90737, '2026-12-02T01:42:12.066Z', 0, 'opus');
-INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('77afedd1-c0ab-48e8-9e0e-4dc2fd4c780c/agent-a8f60ce6cb18c30f7', 'M.VALT-T255', 'feature', '(workspace root)', 25935, '2026-12-02T04:16:43.422Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('77afedd1-c0ab-48e8-9e0e-4dc2fd4c780c/agent-a8f60ce6cb18c30f7', 'M.VALT-T255', 'feature', '(workspace root)', 67465, '2026-12-02T04:20:29.114Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('77afedd1-c0ab-48e8-9e0e-4dc2fd4c780c/agent-a9fe36610cdf4ffa2', 'M.VALT-T252', 'feature', '(workspace root)', 46579, '2026-12-02T04:12:43.353Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('77afedd1-c0ab-48e8-9e0e-4dc2fd4c780c/agent-aa0b0ac1f614f3f66', 'M.VALT-T138', '', 'MindAttic.Vault', 57590, '2026-12-02T03:58:00.789Z', 0, 'sonnet');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('77afedd1-c0ab-48e8-9e0e-4dc2fd4c780c/agent-aad0f8b1624e24750', 'M.VALT-T211', 'feature', '(workspace root)', 73137, '2026-12-02T04:25:53.79Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('77afedd1-c0ab-48e8-9e0e-4dc2fd4c780c/agent-aad108eda7bcbca59', 'M.VALT-T212', 'docs', '(workspace root)', 78463, '2026-12-02T04:26:56.247Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('77afedd1-c0ab-48e8-9e0e-4dc2fd4c780c/agent-ac3db3f39d832d15f', 'M.VALT-T251', 'feature', '(workspace root)', 87218, '2026-12-02T04:10:02.277Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('77afedd1-c0ab-48e8-9e0e-4dc2fd4c780c/agent-acb248d802ee6a515', 'M.VALT-T13', 'docs', '(workspace root)', 68238, '2026-12-02T04:00:55.814Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('77afedd1-c0ab-48e8-9e0e-4dc2fd4c780c/agent-ad54951c8d941dcd3', 'M.VALT-T136', 'docs', '(workspace root)', 106238, '2026-12-02T01:50:04.972Z', 0, 'sonnet');
@@ -8009,11 +8011,10 @@ INSERT INTO assignments (position, ticket_id, repo, directory, provider, started
 INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (75, 'M.VALT-T209', 'MindAttic.Vault', 'D:\Projects\MindAttic\MindAttic.Vault', 'Claude', '2026-12-02T04:00:40.1327186Z', 1, NULL, NULL, NULL, 32376, '77afedd1-c0ab-48e8-9e0e-4dc2fd4c780c', 'opus', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
 INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (76, 'RTO-T177', 'Mods.RogueTrader.Overwatch', 'D:\Projects\MindAttic\Mods.RogueTrader.Overwatch', 'Claude', '2026-12-02T04:03:07.4076263Z', 1, NULL, NULL, NULL, 13704, 'fc37a03d-67bf-443f-8d26-83ba2c1eed9c', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
 INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (77, 'M.VALT-T251', 'MindAttic.Vault', 'D:\Projects\MindAttic\MindAttic.Vault', 'Claude', '2026-12-02T04:05:15.501226Z', 1, NULL, NULL, NULL, 32376, '77afedd1-c0ab-48e8-9e0e-4dc2fd4c780c', 'opus', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (78, 'M.VALT-T210', 'MindAttic.Vault', 'D:\Projects\MindAttic\MindAttic.Vault', 'Claude', '2026-12-02T04:05:53.1870407Z', 1, NULL, NULL, NULL, 32376, '77afedd1-c0ab-48e8-9e0e-4dc2fd4c780c', 'opus', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (79, 'M.VALT-T253', 'MindAttic.Vault', 'D:\Projects\MindAttic\MindAttic.Vault', 'Claude', '2026-12-02T04:08:43.1770293Z', 1, NULL, NULL, NULL, 32376, '77afedd1-c0ab-48e8-9e0e-4dc2fd4c780c', 'opus', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (80, 'M.VALT-T254', 'MindAttic.Vault', 'D:\Projects\MindAttic\MindAttic.Vault', 'Claude', '2026-12-02T04:10:45.5744067Z', 1, NULL, NULL, NULL, 32376, '77afedd1-c0ab-48e8-9e0e-4dc2fd4c780c', 'opus', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (81, 'RTO-T178', 'Mods.RogueTrader.Overwatch', 'D:\Projects\MindAttic\Mods.RogueTrader.Overwatch', 'Claude', '2026-12-02T04:12:18.2967571Z', 1, NULL, NULL, NULL, 13704, 'fc37a03d-67bf-443f-8d26-83ba2c1eed9c', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
-INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (82, 'M.VALT-T255', 'MindAttic.Vault', 'D:\Projects\MindAttic\MindAttic.Vault', 'Claude', '2026-12-02T04:16:09.0253344Z', 1, NULL, NULL, NULL, 32376, '77afedd1-c0ab-48e8-9e0e-4dc2fd4c780c', 'opus', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (78, 'M.VALT-T254', 'MindAttic.Vault', 'D:\Projects\MindAttic\MindAttic.Vault', 'Claude', '2026-12-02T04:10:45.5744067Z', 1, NULL, NULL, NULL, 32376, '77afedd1-c0ab-48e8-9e0e-4dc2fd4c780c', 'opus', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (79, 'RTO-T178', 'Mods.RogueTrader.Overwatch', 'D:\Projects\MindAttic\Mods.RogueTrader.Overwatch', 'Claude', '2026-12-02T04:12:18.2967571Z', 1, NULL, NULL, NULL, 13704, 'fc37a03d-67bf-443f-8d26-83ba2c1eed9c', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (80, 'M.VALT-T211', 'MindAttic.Vault', 'D:\Projects\MindAttic\MindAttic.Vault', 'Claude', '2026-12-02T04:21:39.0290228Z', 1, NULL, NULL, NULL, 32376, '77afedd1-c0ab-48e8-9e0e-4dc2fd4c780c', 'opus', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
+INSERT INTO assignments (position, ticket_id, repo, directory, provider, started_utc, worktree, pilot, pilot_started_utc, log, cli, cli_session, model, reviewed_utc, account, agent, role) VALUES (81, 'M.VALT-T212', 'MindAttic.Vault', 'D:\Projects\MindAttic\MindAttic.Vault', 'Claude', '2026-12-02T04:26:06.5623404Z', 1, NULL, NULL, NULL, 32376, '77afedd1-c0ab-48e8-9e0e-4dc2fd4c780c', 'sonnet', NULL, 'ryandebraal@gmail.com', NULL, 'implementer');
 
 -- organizations
 
@@ -34581,41 +34582,14 @@ INSERT INTO state (name, value) VALUES ('health-alerts', '{
 INSERT INTO state (name, value) VALUES ('health-lines', '{
   "Lines": {
     "RamFreeGb": {
-      "Degraded": 2.2515,
+      "Degraded": 2.147,
       "Unhealthy": 1,
-      "Reason": "p10 of 360 readings is 2.37 GB, past the configured degraded line 4 GB; moved 5% past it",
-      "At": "2026-12-02T04:15:36.4763927\u002B00:00",
+      "Reason": "p10 of 360 readings is 2.26 GB, past the configured degraded line 4 GB; moved 5% past it",
+      "At": "2026-12-02T04:26:29.8475991\u002B00:00",
       "Basis": 360
     }
   },
   "Changes": [
-    {
-      "At": "2026-11-30T20:25:29.4886738\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 1.4915,
-      "FromUnhealthy": 1,
-      "ToDegraded": 1.5105,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 1.59 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T20:26:42.2711742\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 1.5105,
-      "FromUnhealthy": 1,
-      "ToDegraded": 1.539,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 1.62 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-11-30T20:27:13.355431\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 1.539,
-      "FromUnhealthy": 1,
-      "ToDegraded": 1.5579999999999998,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 1.64 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
     {
       "At": "2026-11-30T20:28:19.6903021\u002B00:00",
       "Check": "RamFreeGb",
@@ -36388,6 +36362,33 @@ INSERT INTO state (name, value) VALUES ('health-lines', '{
       "ToDegraded": 2.2515,
       "ToUnhealthy": 1,
       "Reason": "p10 of 360 readings is 2.37 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T04:21:31.4212203\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.2515,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.2039999999999997,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.32 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T04:24:24.4201687\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.2039999999999997,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.1849999999999996,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.3 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T04:26:29.8475991\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.1849999999999996,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.147,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.26 GB, past the configured degraded line 4 GB; moved 5% past it"
     }
   ]
 }');
@@ -36655,8 +36656,8 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
     "Green": "9e1822f0c225e0b5cf9d0cc6d25806d77c010849"
   },
   "Gadfly": {
-    "Tested": "2100de49715445f430915df2cce27f1774970500",
-    "Green": "1ee27e8063357ed46ee4b2e498fe5b01207c8b39"
+    "Tested": "0ce5ceb97a1f1a219c864495f07525271d0d08fc",
+    "Green": "0ce5ceb97a1f1a219c864495f07525271d0d08fc"
   },
   "IdiotProof": {
     "Tested": "921ba93f0290c61fa38ea80fe7b75c4b1945c599",
@@ -36683,8 +36684,8 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
     "Green": "635abd3d8851820d13751acb08d80e89f34ba5f9"
   },
   "MindAttic.Components": {
-    "Tested": "480d033cc15a8b72662e823819007d2798cf4754",
-    "Green": "480d033cc15a8b72662e823819007d2798cf4754"
+    "Tested": "c707aa743c6f77f1ab05318aa2400f8a03a38c4d",
+    "Green": "c707aa743c6f77f1ab05318aa2400f8a03a38c4d"
   },
   "MindAttic.Deploy": {
     "Tested": "ca5e4a61be2e032c00b78b8b10d31b008fc50e4e",
@@ -36992,8 +36993,8 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
     "Tested": "106a8dccff1e95bc0340918f24896896dc6c37dc"
   },
   "MindAttic.Components.SIDEBAR": {
-    "Tested": "480d033cc15a8b72662e823819007d2798cf4754",
-    "Green": "480d033cc15a8b72662e823819007d2798cf4754"
+    "Tested": "c707aa743c6f77f1ab05318aa2400f8a03a38c4d",
+    "Green": "c707aa743c6f77f1ab05318aa2400f8a03a38c4d"
   },
   "MindAttic.Orchestrator.SIDEBAR": {
     "Tested": "019d961da1080cedc6e05c28d1d60c1fcfffde91",
@@ -42395,7 +42396,8 @@ INSERT INTO state (name, value) VALUES ('owner-inbox-alerted', '{
     "milestone-growth|MS-26|\u002B32/1": "2026-12-02T01:03:03.4401271Z",
     "milestone-growth|MS-26|\u002B33/1": "2026-12-02T04:05:28.4846134Z",
     "milestone-growth|MS-26|\u002B35/1": "2026-12-02T04:08:33.8560404Z",
-    "milestone-growth|MS-26|\u002B36/1": "2026-12-02T04:11:33.3420318Z"
+    "milestone-growth|MS-26|\u002B36/1": "2026-12-02T04:11:33.3420318Z",
+    "milestone-growth|MS-26|\u002B37/1": "2026-12-02T04:19:49.7280938Z"
   }
 }');
 INSERT INTO state (name, value) VALUES ('pace-alarm-walls', '[
