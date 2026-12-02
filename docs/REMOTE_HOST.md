@@ -54,7 +54,9 @@ It asks for one UAC prompt, your GitHub sign-in (browser), the Windows password 
 as an LSA secret by Sysinternals Autologon), and the Claude sign-ins. Then it:
 
 - gives the workspace a `D:` (a blank extra disk, else `C:\MindAttic-D` mapped as `D:` at every boot, since
-  `D:\Projects\MindAttic` is built into every app);
+  `D:\Projects\MindAttic` is built into every app), and an `R:` the same way (a second blank disk, else
+  `C:\MindAttic-R` mapped as `R:`), since `deploy-lib.ps1`'s `R:\MindAttic\Apps` and `TempRoot`'s `R:\Temp` are built
+  into the deploy and member-temp tooling too (M.ORCH-T2537);
 - installs git, the GitHub CLI, the .NET 10 SDK, Node.js, Python 3, PowerShell 7, Windows Terminal and Claude Code;
 - installs SQL Server 2025 Developer as `localhost` (unless a SQL Server is already there; you and Administrators are
   sysadmin), SQL Server 2025 LocalDB and SQL Server Management Studio 22 (M.ORCH-T1486; `-SkipSql` skips them), then

@@ -95,6 +95,7 @@ $null = New-Item -ItemType Directory -Force -Path $LogDir
 $Log = Join-Path $LogDir 'setup-host.log'
 $GatewayPort = 7443
 $DFolder = 'C:\MindAttic-D'
+$RFolder = 'C:\MindAttic-R'
 $Apps = 'C:\Apps'
 $Feed = 'C:\LocalNuGet'
 $CoreRepos = @('MindAttic.Vault', 'MindAttic.Tickets', 'MindAttic.Launcher', 'MindAttic.Scheduler', 'MindAttic.Orchestrator')
@@ -323,6 +324,29 @@ function Ensure-DDrive {
     }
 }
 
+# R: for the deploy folder and member temp (deploy-lib.ps1's R:\MindAttic\Apps, TempRoot's R:\Temp, M.ORCH-T2537): the
+# same pattern as Ensure-DDrive, one step later, so a second spare disk becomes R: and a lone one is split between the
+# two by folder instead (never a hardcoded assumption that R: already exists).
+function Ensure-RDrive {
+    if (Test-Path 'R:\') { Say 'R: is there.'; return }
+
+    $raw = Get-Disk | Where-Object { $_.PartitionStyle -eq 'RAW' -and -not $_.IsBoot -and -not $_.IsSystem } | Select-Object -First 1
+    if ($raw) {
+        Say "Formatting the blank disk $($raw.Number) ($([math]::Round($raw.Size / 1GB)) GB) as R:."
+        Initialize-Disk -Number $raw.Number -PartitionStyle GPT
+        New-Partition -DiskNumber $raw.Number -UseMaximumSize -DriveLetter R | Format-Volume -FileSystem NTFS -NewFileSystemLabel 'Apps' -Confirm:$false | Out-Null
+        return
+    }
+    # No spare disk left: R: is C:\MindAttic-R, mapped by Windows at every boot (a persistent subst), same as D:'s fallback.
+    $null = New-Item -ItemType Directory -Force -Path $RFolder
+    $key = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\DOS Devices'
+    $want = "\??\$RFolder"
+    if ((Get-ItemProperty -Path $key -Name 'R:' -ErrorAction SilentlyContinue).'R:' -ne $want) {
+        Set-ItemProperty -Path $key -Name 'R:' -Value $want
+        Say "R: will be $RFolder at every boot (no spare disk to give it)."
+    }
+}
+
 function Grant-UserModify([string]$path) {
     $null = New-Item -ItemType Directory -Force -Path $path
     if ($ForUser) { & icacls $path /grant "${ForUser}:(OI)(CI)M" /T /C /Q | Out-Null }
@@ -432,6 +456,7 @@ function Ensure-DevEnvironment {
 function Invoke-AdminPhase {
     Step 'Administrator part'
     Ensure-DDrive
+    Ensure-RDrive
 
     Step 'Tools (winget)'
     Ensure-Winget
@@ -453,6 +478,7 @@ function Invoke-AdminPhase {
     Grant-UserModify $Apps
     Grant-UserModify $Feed
     if (Test-Path $DFolder) { Grant-UserModify $DFolder }
+    if (Test-Path $RFolder) { Grant-UserModify $RFolder }
     if ($Kit -and (Test-Path (Join-Path $Kit 'LocalNuGet'))) {
         $copied = 0
         foreach ($pkg in Get-ChildItem (Join-Path $Kit 'LocalNuGet') -Filter *.nupkg) {
@@ -622,6 +648,11 @@ function Ensure-Workspace($manifest) {
         Say "D: mapped to $DFolder for this sign-in (Windows maps it at every boot from now on)."
     }
     if (-not (Test-Path 'D:\')) { Fail 'There is no D: drive. Run this script again (it maps one), or add a second disk.' }
+    if (-not (Test-Path 'R:\') -and (Test-Path $RFolder)) {
+        & subst R: $RFolder
+        Say "R: mapped to $RFolder for this sign-in (Windows maps it at every boot from now on)."
+    }
+    if (-not (Test-Path 'R:\')) { Fail 'There is no R: drive. Run this script again (it maps one), or add a second disk.' }
     $root = if ($RootRemote) { $RootRemote } elseif ($manifest.RootRemote) { $manifest.RootRemote } else { 'https://github.com/mindattic/codex-standard.git' }
     $parent = Split-Path $Workspace -Parent
     $null = New-Item -ItemType Directory -Force -Path $parent
