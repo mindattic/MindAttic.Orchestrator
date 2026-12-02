@@ -1808,7 +1808,10 @@ public static class AgentGate
                     r = r.strip(" \t.,;:'\"`()[]<>")
                     if r and r.lower() not in [n.lower() for n in names]:
                         names.append(r)
-                if names:
+                if len(names) == 1 and names[0].lower() == "on":
+                    set_cli_mark("crossrepo", pid, "all")
+                    CROSSREPO_NOTE[0] = "/crossrepo: this CLI may work any repo."
+                elif names:
                     set_cli_mark("crossrepo", pid, ",".join(names))
                     import fnmatch
                     def known(n):
