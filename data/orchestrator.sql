@@ -34560,23 +34560,14 @@ INSERT INTO state (name, value) VALUES ('health-alerts', '{
 INSERT INTO state (name, value) VALUES ('health-lines', '{
   "Lines": {
     "RamFreeGb": {
-      "Degraded": 2.603,
+      "Degraded": 2.5745,
       "Unhealthy": 1,
-      "Reason": "p10 of 360 readings is 2.74 GB, past the configured degraded line 4 GB; moved 5% past it",
-      "At": "2026-12-02T03:09:01.0255557\u002B00:00",
+      "Reason": "p10 of 360 readings is 2.71 GB, past the configured degraded line 4 GB; moved 5% past it",
+      "At": "2026-12-02T03:11:36.7119538\u002B00:00",
       "Basis": 360
     }
   },
   "Changes": [
-    {
-      "At": "2026-11-30T16:21:19.3109027\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 1.8619999999999999,
-      "FromUnhealthy": 1,
-      "ToDegraded": 1.8335,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 1.93 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
     {
       "At": "2026-11-30T16:21:55.0331168\u002B00:00",
       "Check": "RamFreeGb",
@@ -36367,6 +36358,15 @@ INSERT INTO state (name, value) VALUES ('health-lines', '{
       "ToDegraded": 2.603,
       "ToUnhealthy": 1,
       "Reason": "p10 of 360 readings is 2.74 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T03:11:36.7119538\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.603,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.5745,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.71 GB, past the configured degraded line 4 GB; moved 5% past it"
     }
   ]
 }');
@@ -37218,7 +37218,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "MindAttic.Tickets": {
-    "Head": "0bbca5f8387ddeb7a83be0d8c4c71eb93d61a261",
+    "Head": "c31b3a5d6ae75f649fa05dc3785edcb4d87660ca",
     "Ok": true
   },
   "ThinkTank": {
@@ -37230,7 +37230,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "MindAttic.Orchestrator": {
-    "Head": "76d3bba82b3257ce9229e977a825e72295d3be72",
+    "Head": "d5903dae3e9f748590ddb7b229318bf886f58b67",
     "Ok": true
   },
   "OpenCredentials": {
