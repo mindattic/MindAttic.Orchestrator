@@ -34420,17 +34420,16 @@ INSERT INTO state (name, value) VALUES ('health-alerts', '{
   "Alerted": {}
 }');
 INSERT INTO state (name, value) VALUES ('health-lines', '{
-  "Lines": {},
+  "Lines": {
+    "RamFreeGb": {
+      "Degraded": 3.7905,
+      "Unhealthy": 1.7905000000000002,
+      "Reason": "p10 of 360 readings is 3.99 GB, past the configured degraded line 4 GB; moved 5% past it",
+      "At": "2026-12-02T00:02:03.759948\u002B00:00",
+      "Basis": 360
+    }
+  },
   "Changes": [
-    {
-      "At": "2026-11-30T15:37:58.9532737\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.477,
-      "FromUnhealthy": 1.4769999999999999,
-      "ToDegraded": 3.4579999999999997,
-      "ToUnhealthy": 1.4579999999999997,
-      "Reason": "p10 of 360 readings is 3.64 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
     {
       "At": "2026-11-30T15:39:35.8911993\u002B00:00",
       "Check": "RamFreeGb",
@@ -36221,6 +36220,15 @@ INSERT INTO state (name, value) VALUES ('health-lines', '{
       "ToDegraded": 4,
       "ToUnhealthy": 2,
       "Reason": "p10 of 360 readings is 4.98 GB, inside the configured degraded line 4 GB"
+    },
+    {
+      "At": "2026-12-02T00:02:03.759948\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 4,
+      "FromUnhealthy": 2,
+      "ToDegraded": 3.7905,
+      "ToUnhealthy": 1.7905000000000002,
+      "Reason": "p10 of 360 readings is 3.99 GB, past the configured degraded line 4 GB; moved 5% past it"
     }
   ]
 }');
