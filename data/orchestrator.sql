@@ -34422,23 +34422,14 @@ INSERT INTO state (name, value) VALUES ('health-alerts', '{
 INSERT INTO state (name, value) VALUES ('health-lines', '{
   "Lines": {
     "RamFreeGb": {
-      "Degraded": 3.7905,
-      "Unhealthy": 1.7905000000000002,
-      "Reason": "p10 of 360 readings is 3.99 GB, past the configured degraded line 4 GB; moved 5% past it",
-      "At": "2026-12-02T00:02:03.759948\u002B00:00",
+      "Degraded": 3.7525,
+      "Unhealthy": 1.7525,
+      "Reason": "p10 of 360 readings is 3.95 GB, past the configured degraded line 4 GB; moved 5% past it",
+      "At": "2026-12-02T00:17:17.0574144\u002B00:00",
       "Basis": 360
     }
   },
   "Changes": [
-    {
-      "At": "2026-11-30T15:39:35.8911993\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.4579999999999997,
-      "FromUnhealthy": 1.4579999999999997,
-      "ToDegraded": 3.401,
-      "ToUnhealthy": 1.4009999999999998,
-      "Reason": "p10 of 360 readings is 3.58 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
     {
       "At": "2026-11-30T15:40:11.5746893\u002B00:00",
       "Check": "RamFreeGb",
@@ -36229,6 +36220,15 @@ INSERT INTO state (name, value) VALUES ('health-lines', '{
       "ToDegraded": 3.7905,
       "ToUnhealthy": 1.7905000000000002,
       "Reason": "p10 of 360 readings is 3.99 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T00:17:17.0574144\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 3.7905,
+      "FromUnhealthy": 1.7905000000000002,
+      "ToDegraded": 3.7525,
+      "ToUnhealthy": 1.7525,
+      "Reason": "p10 of 360 readings is 3.95 GB, past the configured degraded line 4 GB; moved 5% past it"
     }
   ]
 }');
@@ -36561,7 +36561,7 @@ INSERT INTO state (name, value) VALUES ('mainline-tests', '{
     "Green": "c1c2279bfb719fbb5a3f1e296b17e1fcd7762bef"
   },
   "MindAttic.Tickets": {
-    "Tested": "620bcf0497ad2f09e7d570646b488b2b24ef56c2",
+    "Tested": "013baca896edea487cae6c6661011d24d0a7fcb0",
     "Green": "b1559a29c44056ee6351a126cd79358fa2d06e75"
   },
   "MindAttic.Vault": {
