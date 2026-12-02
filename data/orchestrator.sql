@@ -1927,7 +1927,7 @@ INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALU
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'Unstuck', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 5901);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-02', '(workspace root)', 'Claude', '1a3ae0a8-1412-43d4-a4b9-278387ae4d00/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 1543064);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-02', '(workspace root)', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 0);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-02', '(workspace root)', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 44821237);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-02', '(workspace root)', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 44954464);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-02', 'Gadfly', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 748708);
 
 -- ticket_costs
@@ -27117,23 +27117,14 @@ INSERT INTO state (name, value) VALUES ('health-alerts', '{
 INSERT INTO state (name, value) VALUES ('health-lines', '{
   "Lines": {
     "RamFreeGb": {
-      "Degraded": 2.09,
+      "Degraded": 2.071,
       "Unhealthy": 1,
-      "Reason": "p10 of 360 readings is 2.2 GB, past the configured degraded line 4 GB; moved 5% past it",
-      "At": "2026-12-02T21:41:55.4249224\u002B00:00",
+      "Reason": "p10 of 360 readings is 2.18 GB, past the configured degraded line 4 GB; moved 5% past it",
+      "At": "2026-12-02T21:56:02.7193585\u002B00:00",
       "Basis": 360
     }
   },
   "Changes": [
-    {
-      "At": "2026-12-01T07:40:23.9771938\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 3.3914999999999997,
-      "FromUnhealthy": 1.3914999999999997,
-      "ToDegraded": 3.3724999999999996,
-      "ToUnhealthy": 1.3724999999999996,
-      "Reason": "p10 of 360 readings is 3.55 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
     {
       "At": "2026-12-01T07:40:55.201988\u002B00:00",
       "Check": "RamFreeGb",
@@ -28924,6 +28915,15 @@ INSERT INTO state (name, value) VALUES ('health-lines', '{
       "ToDegraded": 2.09,
       "ToUnhealthy": 1,
       "Reason": "p10 of 360 readings is 2.2 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-02T21:56:02.7193585\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 2.09,
+      "FromUnhealthy": 1,
+      "ToDegraded": 2.071,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 2.18 GB, past the configured degraded line 4 GB; moved 5% past it"
     }
   ]
 }');
@@ -35089,7 +35089,8 @@ INSERT INTO state (name, value) VALUES ('owner-inbox-alerted', '{
     "orphaned|GG-T2227": "2026-12-02T19:36:49.1552593Z",
     "orphaned|GG-T2384": "2026-12-02T19:36:49.1552593Z",
     "orphaned|MAT-T485": "2026-12-02T19:36:49.1552593Z",
-    "orphaned|GG-T2392": "2026-12-02T19:42:31.2870131Z"
+    "orphaned|GG-T2392": "2026-12-02T19:42:31.2870131Z",
+    "approval|M.ORCH-T2538": "2026-12-02T21:53:41.0542522Z"
   }
 }');
 INSERT INTO state (name, value) VALUES ('pace-alarm-walls', '[
