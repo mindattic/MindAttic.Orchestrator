@@ -97,11 +97,13 @@ internal static class TicketsRunner
     }
 
     /// <summary>Starts a CLI here for a member's client (hub phase 2, M.ORCH-T1641): <c>orchestrator start &lt;repo&gt; --account
-    /// &lt;login&gt;</c>, nothing else of the orchestrator CLI. The caller checked the repo's shape and that the login is theirs.</summary>
-    public static async Task<(int ExitCode, string Output)> RunStartAsync(string repo, string login, CancellationToken ct)
+    /// &lt;login&gt;</c>, nothing else of the orchestrator CLI. The caller checked the repo's shape and that the login is theirs.
+    /// A mesh peer's start (M.ORCH-T2616) adds <c>--peer &lt;machine&gt;</c>.</summary>
+    public static async Task<(int ExitCode, string Output)> RunStartAsync(string repo, string login, CancellationToken ct, string? peer = null)
     {
         if (OrchestratorExe() is not { } exe) return (127, "The orchestrator CLI isn't installed on the host (MindAttic.Orchestrator's run.ps1 installs it).");
-        return await RunExeAsync(exe, "orchestrator", ["start", repo, "--account", login], null, ct).ConfigureAwait(false);
+        string[] args = peer is null ? ["start", repo, "--account", login] : ["start", repo, "--account", login, "--peer", peer];
+        return await RunExeAsync(exe, "orchestrator", args, null, ct).ConfigureAwait(false);
     }
 
     /// <summary>Runs <c>orchestrator mesh admit &lt;machine&gt; --nonce &lt;nonce&gt;</c> here (M.ORCH-T2589), the joiner's peer key on its

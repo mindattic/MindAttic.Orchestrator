@@ -48,6 +48,21 @@ that login is signed in on that PC.
 Only the login's email address and the signed-in flag leave a PC. The grid refreshes every `MeshDashboardReadSeconds`
 (30 by default).
 
+**Start and stop CLIs on another PC (M.ORCH-T2616).** Each PC's gateway takes a start or a stop from another mesh PC
+through its peer key, with no hub policy needed:
+
+- `POST /sessions` `{ repo, login }` runs that PC's own `orchestrator start <repo> --account <login> --peer <asking PC>`.
+  It goes through the same checks as a local start there: login locks, the CLIs-per-login limit, the memory and disk
+  guards. On top of those, it refuses a login not signed in on that PC (nobody is there for a browser sign-in) and a repo
+  whose pin names another PC or login. A roster repo not cloned there yet is cloned by the Launcher's `host --path`.
+- `DELETE /sessions/{id}` ends that CLI's TermHost.
+- The receiving PC's gateway audit log records every remote start, stop and refusal as `peer <asking PC>: ...`.
+- A PC whose Orchestrator predates remote starts answers 404. The asking PC then says "update that machine" and does not
+  fail. The mesh protocol number is unchanged.
+
+The dashboard's controls for this (+ Add and the menu on another PC's group in the sidebar, opening a remote CLI as a
+tab) are a follow-up ticket. Until it lands, the server side is all that exists.
+
 ### What the indicators mean
 
 | Indicator | Where | Meaning |

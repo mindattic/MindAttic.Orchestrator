@@ -44,6 +44,16 @@ public sealed class MeshPinsTests
     }
 
     [Test]
+    public void A_remote_start_is_refused_only_where_its_repos_pin_forbids_it()
+    {
+        MeshPins.Pin[] pins = [Pin("repo", "MindAttic.Orchestrator", "Alpha", "ryan@x.com"), Pin("ticket", "M.ORCH-T1", "Beta", null)];
+        Assert.That(MeshPins.StartRefusal(pins, "mindattic.orchestrator", "alpha", "RYAN@x.com"), Is.Null);
+        Assert.That(MeshPins.StartRefusal(pins, "MindAttic.Orchestrator", "beta", "ryan@x.com"), Does.Contain("pinned to machine Alpha"));
+        Assert.That(MeshPins.StartRefusal(pins, "MindAttic.Orchestrator", "alpha", "amy@x.com"), Is.Not.Null);
+        Assert.That(MeshPins.StartRefusal(pins, "MindAttic.Tickets", "beta", "amy@x.com"), Is.Null, "a ticket's pin never blocks a CLI start");
+    }
+
+    [Test]
     public void A_machine_and_login_pin_needs_both()
     {
         var pin = Pin("ticket", "M.ORCH-T1", "alpha", "ryan@x.com");

@@ -80,6 +80,17 @@ public sealed partial class MeshPins(MeshConfig config, int connectTimeoutSecond
         return $"{what} is pinned to {Describe(pin)} (orchestrator pin); it's never worked anywhere else";
     }
 
+    /// <summary>Why a CLI may not start in <paramref name="repo"/> on <paramref name="machine"/>'s <paramref name="login"/>
+    /// (M.ORCH-T2616, a start another mesh machine asked for): the repo's pin names another machine or login. Null when it doesn't.</summary>
+    public static string? StartRefusal(IEnumerable<Pin> pins, string repo, string machine, string? login)
+    {
+        var pin = pins.FirstOrDefault(p => p.Kind == RepoKind && string.Equals(p.Target, repo, StringComparison.OrdinalIgnoreCase));
+        if (pin is null) return null;
+        var wrongMachine = pin.Machine is { } m && !string.Equals(m, machine, StringComparison.OrdinalIgnoreCase);
+        var wrongLogin = pin.Login is { } l && !string.Equals(l, login?.Trim(), StringComparison.OrdinalIgnoreCase);
+        return wrongMachine || wrongLogin ? $"{pin.Target} is pinned to {Describe(pin)} (orchestrator pin); no CLI starts in it anywhere else" : null;
+    }
+
     /// <summary>"machine X, login Y", or whichever of them the pin names.</summary>
     public static string Describe(Pin pin) => string.Join(", ", new[]
     {

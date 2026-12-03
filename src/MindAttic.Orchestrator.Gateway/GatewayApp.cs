@@ -424,28 +424,33 @@ internal static class GatewayApp
                     AuditRefusal(g, "", RemoteOf(http), TokenRefusal(http));
                     return Results.Unauthorized();
                 }
-                if (g.Grants.Hub is not { } hub) return Results.NotFound();
+                // A mesh peer (M.ORCH-T2616) starts CLIs on any machine of the owner's, hub policy or not.
+                var peer = PeerOf(who);
+                var hub = g.Grants.Hub;
+                if (hub is null && peer is null) return Results.NotFound();
                 var from = RemoteOf(http);
                 var isOwner = IsOwner(g, who.Subject);
+                var by = peer is null ? "" : $"peer {peer}: ";
                 IResult Refuse(string why, int status = StatusCodes.Status403Forbidden)
                 {
-                    g.Log.Write($"start for {who.Subject} from {from} refused: {why}");
-                    g.Audit.Write(Record(g, TermGatewayAudit.Refused, who.Subject, "", "none", from, detail: "start: " + why));
+                    g.Log.Write($"start for {who.Subject} {by}from {from} refused: {why}");
+                    g.Audit.Write(Record(g, TermGatewayAudit.Refused, who.Subject, "", "none", from, detail: $"start: {by}{why}"));
                     return Results.Json(new TicketsResponse(1, $"The host refused it: {why}."), statusCode: status);
                 }
                 if (!GatewayScopes.CanInteract(who.Scope)) return Refuse("starting a CLI needs an interact token");
                 if (!isOwner && !g.Grants.IsActiveMember(who.Subject)) return Refuse("only active org members start CLIs here");
                 var repo = request?.Repo?.Trim();
                 if (!HubNames.IsRepo(repo)) return Results.BadRequest();
+                if (peer is not null && string.IsNullOrWhiteSpace(request!.Login)) return Results.BadRequest();
                 var login = TermMemberKeys.Normalize(request!.Login is { Length: > 0 } l ? l : who.Subject);
                 if (login.Length is 0 or > 256 || !login.Contains('@', StringComparison.Ordinal)) return Results.BadRequest();
                 if (!isOwner && !g.Grants.LoginsOf(who.Subject).Contains(login)) return Refuse("members start CLIs only on their own logins");
-                var plan = isOwner ? TermLaunchPlan.Host : hub.PlanLaunch(who.Subject);
+                var plan = peer is not null ? TermLaunchPlan.Host with { Peer = peer } : isOwner ? TermLaunchPlan.Host : hub!.PlanLaunch(who.Subject);
                 if (plan.Kind == TermLaunchKind.Refused) return Refuse(plan.Why ?? "not allowed");
-                g.Log.Write($"start {repo} on {login} for {who.Subject} from {from} ({plan.Kind})");
+                g.Log.Write($"start {repo} on {login} for {who.Subject} {by}from {from} ({plan.Kind})");
                 var result = await g.Launcher.StartAsync(repo!, login, plan, http.RequestAborted).ConfigureAwait(false);
                 g.Audit.Write(Record(g, TermGatewayAudit.Start, who.Subject, "", GatewayScopes.Interact, from,
-                    detail: $"{repo} on {login}: {(result.Ok ? "started" : result.NotSupported ? "not supported" : "failed")}"));
+                    detail: $"{by}{repo} on {login}: {(result.Ok ? "started" : result.NotSupported ? "not supported" : "failed")}"));
                 return Results.Json(new TicketsResponse(result.Ok ? 0 : 1, result.Output),
                     statusCode: result.Ok ? StatusCodes.Status200OK : result.NotSupported ? StatusCodes.Status501NotImplemented : StatusCodes.Status502BadGateway);
             }
@@ -465,8 +470,10 @@ internal static class GatewayApp
                     AuditRefusal(g, TermProtocol.Sanitize(id), RemoteOf(http), TokenRefusal(http));
                     return Results.Unauthorized();
                 }
-                if (g.Grants.Hub is null) return Results.NotFound();
+                var peer = PeerOf(who);
+                if (g.Grants.Hub is null && peer is null) return Results.NotFound();
                 var from = RemoteOf(http);
+                var by = peer is null ? "" : $"peer {peer}: ";
                 var session = g.Sessions.Get(id);
                 // Only the machine owner or the member who owns the CLI, either with an interact token (M.ORCH-T2304); anyone else can't tell it's there.
                 var mine = session is not null && GatewayScopes.CanInteract(who.Scope) && (IsOwner(g, who.Subject)
@@ -475,13 +482,13 @@ internal static class GatewayApp
                 if (!mine)
                 {
                     g.Audit.Write(Record(g, TermGatewayAudit.Refused, who.Subject, TermProtocol.Sanitize(id), "none", from,
-                        detail: session is null ? "stop: no such session" : "stop: not their CLI"));
+                        detail: by + (session is null ? "stop: no such session" : "stop: not their CLI")));
                     return Results.NotFound();
                 }
                 var result = g.Launcher.Stop(session!);
-                g.Log.Write($"stop {session!.Id} for {who.Subject} from {from}: {(result.Ok ? "stopped" : result.Output)}");
+                g.Log.Write($"stop {session!.Id} for {who.Subject} {by}from {from}: {(result.Ok ? "stopped" : result.Output)}");
                 g.Audit.Write(Record(g, TermGatewayAudit.Stop, who.Subject, session.Id, GatewayScopes.Interact, from,
-                    detail: result.Ok ? "stopped" : result.NotSupported ? "not supported" : "failed"));
+                    detail: by + (result.Ok ? "stopped" : result.NotSupported ? "not supported" : "failed")));
                 return Results.Json(new TicketsResponse(result.Ok ? 0 : 1, result.Output),
                     statusCode: result.Ok ? StatusCodes.Status200OK : result.NotSupported ? StatusCodes.Status501NotImplemented : StatusCodes.Status409Conflict);
             }
@@ -542,6 +549,10 @@ internal static class GatewayApp
     /// <summary>Whether <paramref name="subject"/> is the machine owner.</summary>
     private static bool IsOwner(GatewayServices g, string subject) =>
         string.Equals(subject.Trim(), g.Options.Owner.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The mesh machine behind a peer-scoped token (M.ORCH-T2616), its name as its peer key was minted for; null for any other token.</summary>
+    private static string? PeerOf(GatewayPrincipal who) =>
+        who.Scope == GatewayScopes.Peer && !string.IsNullOrWhiteSpace(who.Peer) ? who.Peer.Trim() : null;
 
     /// <summary>
     /// What <paramref name="subject"/> holding a <paramref name="scope"/> token may do with <paramref name="s"/> as asked

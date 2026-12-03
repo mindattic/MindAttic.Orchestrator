@@ -333,6 +333,65 @@ public sealed partial class GatewayTests
         Assert.That(listed, Does.Contain("\"access\":\"interact\"").And.Not.Contain("\"consent\""));
     }
 
+    // ── a mesh peer starting and stopping CLIs here (M.ORCH-T2616) ──────────────
+
+    private const string Omni = "omni";
+
+    private sealed class LivePeer(string peer) : IPeerKeys
+    {
+        public string? Match(string? presented) => null;
+        public bool IsLive(string name) => name == peer;
+    }
+
+    [Test]
+    public async Task A_mesh_peer_starts_a_cli_here_without_a_hub_policy_and_names_itself_to_the_launcher()
+    {
+        using var dir = new TempDir();
+        TermGatewayAudit.WriteAcl(Acl(), dir.Path);
+        await using var gateway = await HubGateway.StartAsync(dir.Path);
+        using var peer = gateway.PeerHttp(Omni);
+
+        var started = await peer.PostAsync("/sessions", Json($"{{\"repo\":\"MindAttic.Orchestrator\",\"login\":\"{Sam}\"}}"));
+        Assert.That(started.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(gateway.Launcher.Started, Is.EqualTo(new[] { ("MindAttic.Orchestrator", Sam, TermLaunchKind.HostUser) }));
+        Assert.That(gateway.Launcher.Peers, Is.EqualTo(new[] { Omni }), "the start runs as orchestrator start --peer omni");
+        Assert.That((await peer.PostAsync("/sessions", Json("{\"repo\":\"MindAttic.Orchestrator\"}"))).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest),
+            "a peer names the login it starts on");
+    }
+
+    [Test]
+    public async Task A_mesh_peer_stops_a_cli_here_without_a_hub_policy()
+    {
+        using var dir = new TempDir();
+        TermGatewayAudit.WriteAcl(Acl(), dir.Path);
+        await using var gateway = await HubGateway.StartAsync(dir.Path);
+        using var peer = gateway.PeerHttp(Omni);
+        Assert.That((await peer.DeleteAsync("/sessions/s1")).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(gateway.Launcher.Stopped, Is.EqualTo(new[] { "s1" }));
+    }
+
+    [Test]
+    public async Task A_revoked_mesh_peer_starts_nothing()
+    {
+        using var dir = new TempDir();
+        TermGatewayAudit.WriteAcl(Acl(), dir.Path);
+        await using var gateway = await HubGateway.StartAsync(dir.Path);
+        using var peer = gateway.PeerHttp("snowcrash");
+        Assert.That((await peer.PostAsync("/sessions", Json($"{{\"repo\":\"MindAttic.Orchestrator\",\"login\":\"{Sam}\"}}"))).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+        Assert.That(gateway.Launcher.Started, Is.Empty);
+    }
+
+    [Test]
+    public void An_older_peer_without_remote_starts_says_to_update_that_machine()
+    {
+        var (code, output) = Sessions.GatewayClient.PeerAnswer("omni", 404, "", "start", stop: false);
+        Assert.That(code, Is.EqualTo(1));
+        Assert.That(output, Does.Contain("update that machine"));
+        Assert.That(Sessions.GatewayClient.PeerAnswer("omni", 502, "{\"exitCode\":1,\"output\":\"MindAttic.X is pinned to machine snowcrash\"}", "start", stop: false).Output,
+            Does.Contain("pinned"), "a refusal's own reason comes through");
+        Assert.That(Sessions.GatewayClient.PeerAnswer("omni", 200, "{\"exitCode\":0,\"output\":\"Started\"}", "start", stop: false).ExitCode, Is.EqualTo(0));
+    }
+
     /// <summary>A gateway on a TestServer for hub phase 2: the ACL from a snapshot in a folder (the real <see cref="AclGrants"/>),
     /// session "s1" on Sam's login, a recording launcher, and every session running as Sam's account.</summary>
     private sealed class HubGateway : IAsyncDisposable
@@ -358,6 +417,7 @@ public sealed partial class GatewayTests
                 Watchers = new WatcherBoard(null, null),
                 SessionAccounts = new FixedAccount(SamAccount),
                 Launcher = gateway.Launcher,
+                PeerKeys = new LivePeer(Omni),
             };
             var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = [], EnvironmentName = "Testing" });
             builder.WebHost.UseTestServer();
@@ -373,6 +433,14 @@ public sealed partial class GatewayTests
             return http;
         }
 
+        /// <summary>A mesh peer's client: the owner's subject, scope peer, minted for <paramref name="peer"/>'s key.</summary>
+        public System.Net.Http.HttpClient PeerHttp(string peer)
+        {
+            var http = app.GetTestServer().CreateClient();
+            http.DefaultRequestHeaders.Authorization = new("Bearer", Services.Tokens.Issue(Owner, GatewayScopes.Peer, TimeSpan.FromMinutes(5), peer).Token);
+            return http;
+        }
+
         public async ValueTask DisposeAsync()
         {
             await app.StopAsync();
@@ -384,10 +452,11 @@ public sealed partial class GatewayTests
     {
         public List<(string Repo, string Login, TermLaunchKind Kind)> Started { get; } = [];
         public List<string> Stopped { get; } = [];
+        public List<string?> Peers { get; } = [];
 
         public Task<LaunchResult> StartAsync(string repo, string login, TermLaunchPlan plan, CancellationToken ct)
         {
-            lock (Started) Started.Add((repo, login, plan.Kind));
+            lock (Started) { Started.Add((repo, login, plan.Kind)); Peers.Add(plan.Peer); }
             return Task.FromResult(new LaunchResult(true, "started"));
         }
 

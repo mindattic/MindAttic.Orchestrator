@@ -191,7 +191,7 @@ internal sealed class OrchestratorLauncher(MemberSessionLauncher? members = null
             return await members.StartAsync(repo, login, plan.Account, ct).ConfigureAwait(false);
         }
         if (plan.Kind != TermLaunchKind.HostUser) return new LaunchResult(false, plan.Why ?? "Not started.");
-        var (code, output) = await TicketsRunner.RunStartAsync(repo, login, ct).ConfigureAwait(false);
+        var (code, output) = await TicketsRunner.RunStartAsync(repo, login, ct, plan.Peer).ConfigureAwait(false);
         return new LaunchResult(code == 0, output);
     }
 

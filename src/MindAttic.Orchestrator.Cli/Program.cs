@@ -410,6 +410,10 @@ internal sealed class StartCommand : Command<StartCommand.Settings>
         [CommandOption("--new")]
         [Description("Open a new CLI even when its login is at the CLIs-per-login limit (settings MaxClisPerLogin).")]
         public bool New { get; init; }
+
+        [CommandOption("--peer <MACHINE>")]
+        [Description("The mesh machine that asked for this start through the gateway (M.ORCH-T2616): never signs a login in here, refuses a repo pinned elsewhere, and clones a roster repo not on this machine yet.")]
+        public string? Peer { get; init; }
     }
 
     /// <summary>Where per-CLI logins' folders are; tests point it elsewhere (never the real ~/.claude-accounts).</summary>
@@ -424,9 +428,19 @@ internal sealed class StartCommand : Command<StartCommand.Settings>
     public override int Execute(CommandContext context, Settings settings)
     {
         var options = OrchestratorOptions.Load();
-        var repo = new MindAttic.Tickets.Workspace(options.WorkspaceRoot).Find(settings.Repo);
+        var found = new MindAttic.Tickets.Workspace(options.WorkspaceRoot).Find(settings.Repo);
+        var repo = found is null ? null : new { found.Name, found.Path };
+        // Another mesh machine's start (M.ORCH-T2616) may name a roster repo not cloned here: the Launcher's host --path clones it.
+        if (repo is null && settings.Peer is not null
+            && ProjectRoster.LoadTaggedAsync().GetAwaiter().GetResult().FirstOrDefault(p => p.NotCloned && p.Name.Equals(settings.Repo, StringComparison.OrdinalIgnoreCase)) is { } roster)
+            repo = new { roster.Name, roster.Path };
         if (repo is null) { AnsiConsole.MarkupLine($"[red]No repo named {Markup.Escape(settings.Repo)}.[/]"); return 1; }
         if (Ctx.Provider(settings.Provider) is not { } provider) return 1;
+        if (settings.Peer is not null && PeerRefusal(repo.Name, settings.Account, dirs: DirsOverride?.Invoke() ?? new AccountDirs()) is { } refused)
+        {
+            AnsiConsole.MarkupLine($"[red]{Markup.Escape(refused)}. Not started.[/]");
+            return 1;
+        }
         if (settings.Resume is not null && provider != "Claude")
         {
             AnsiConsole.MarkupLine($"[red]--resume resumes a Claude conversation: {Markup.Escape(provider)} has none.[/]");
@@ -478,6 +492,20 @@ internal sealed class StartCommand : Command<StartCommand.Settings>
         AnsiConsole.MarkupLine($"{(settings.Resume is null ? "Started" : "Resumed")} [bold]{provider}[/] in {Markup.Escape(repo.Name)}" +
             (email is null ? "" : $" on {Markup.Escape(email)}'s own login") + $" as agent {Markup.Escape(started.AgentId ?? "?")}.");
         return 0;
+    }
+
+    /// <summary>Why another mesh machine's start (M.ORCH-T2616) can't go ahead here before the local checks run: it names no login, or
+    /// one not signed in here as itself (nobody is at this machine for a browser sign-in), or the repo is pinned to another machine or
+    /// login. Pins are read when the shared database answers; a claim checks them again.</summary>
+    internal static string? PeerRefusal(string repo, string? account, AccountDirs dirs)
+    {
+        if (AccountDirs.Normalize(account) is not { } email) return "a start from another mesh machine names its login (--account)";
+        var dir = dirs.For(email);
+        if (!dir.SignedIn || (dir.SignedInEmail is { } other && !other.Equals(dir.Email, StringComparison.OrdinalIgnoreCase)))
+            return $"{email} isn't signed in on this machine; sign it in here first (orchestrator login --account {email})";
+        if (MindAttic.Orchestrator.Mesh.MeshPins.For(Ctx.Settings) is not { } mesh) return null;
+        try { return MindAttic.Orchestrator.Mesh.MeshPins.StartRefusal(mesh.All(), repo, mesh.Machine, email); }
+        catch (Exception ex) when (ex is Microsoft.Data.SqlClient.SqlException or InvalidOperationException) { return null; }
     }
 
     /// <summary>The per-CLI login (M.ORCH-T559) a tab is started on, brought up to date; null (said in red) when it can't be.</summary>

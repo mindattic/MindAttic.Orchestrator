@@ -356,12 +356,44 @@ public sealed class GatewayClient : IDisposable
         };
     }
 
+    /// <summary>Starts a CLI on this mesh peer (M.ORCH-T2616) in <paramref name="repo"/> on <paramref name="login"/>, through its peer
+    /// key: the peer runs its own <c>orchestrator start --peer</c>, with its own checks. Exit 0 and its output when it started; 1 and why
+    /// (its refusal, or "update that machine" for a peer from before remote starts). Never throws but on cancellation.</summary>
+    public async Task<(int ExitCode, string Output)> StartOnPeerAsync(string repo, string login, CancellationToken ct)
+    {
+        var (code, text) = await SendRawAsync(HttpMethod.Post, "/sessions", new { repo, login }, ct).ConfigureAwait(false);
+        return PeerAnswer(Remote.Name, code, text, "start", stop: false);
+    }
+
+    /// <summary>Ends CLI <paramref name="sessionId"/> on this mesh peer (M.ORCH-T2616). Comes back as <see cref="StartOnPeerAsync"/> does.</summary>
+    public async Task<(int ExitCode, string Output)> StopOnPeerAsync(string sessionId, CancellationToken ct)
+    {
+        var (code, text) = await SendRawAsync(HttpMethod.Delete, "/sessions/" + Uri.EscapeDataString(sessionId.Trim()), null, ct).ConfigureAwait(false);
+        return PeerAnswer(Remote.Name, code, text, "stop", stop: true);
+    }
+
+    /// <summary>A peer's answer to a remote start or stop as an exit code and a line: a start answered 404 comes from a peer whose
+    /// gateway predates remote starts (it only knew the hub's), so it says to update that machine rather than failing obscurely.</summary>
+    internal static (int ExitCode, string Output) PeerAnswer(string machine, int code, string text, string what, bool stop)
+    {
+        if (code < 0) return (1, text);
+        if (code == 404 && !stop)
+            return (1, $"{machine}'s Orchestrator is older than this one and can't start CLIs for other mesh machines: update that machine (orchestrator machine pull, then run.ps1 there).");
+        if (code == 404) return (1, $"No CLI with that id on {machine} (it may have ended already).");
+        return HubAnswer(code, text, what);
+    }
+
     private async Task<(int ExitCode, string Output)> SendHubAsync(HttpMethod method, string route, object? body, string what, CancellationToken ct)
     {
         var (code, text) = await SendRawAsync(method, route, body, ct).ConfigureAwait(false);
         if (code < 0) return (1, text);
         if (code == 404 && method != HttpMethod.Delete) return (1, "The host doesn't let members start CLIs (its owner hasn't turned on HubMemberSessions, or its Orchestrator is older than this PC's).");
         if (code == 404) return (1, "No CLI of yours with that id on the host.");
+        return HubAnswer(code, text, what);
+    }
+
+    private static (int ExitCode, string Output) HubAnswer(int code, string text, string what)
+    {
         try
         {
             using var doc = JsonDocument.Parse(text);
