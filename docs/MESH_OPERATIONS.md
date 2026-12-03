@@ -26,15 +26,20 @@ character other than a to z and 0 to 9 turned into an underscore.
   approval. The login gets data rights only (M.ORCH-T2604): `db_datareader`, `db_datawriter` and `EXECUTE` in
   `MindAttic.Mesh` (and no writes to `mesh_schema`), the same in `MindAttic.Tickets` plus `VIEW DEFINITION` and `VIEW
   CHANGE TRACKING` on `dbo`. Never `db_owner`: no node can change the schema or drop the row-ownership triggers.
-- The schema is the owner's step. After the apps are installed, setup runs `orchestrator mesh schema --check` with this
-  PC's own login. When the schema is behind this build, or the login is still `db_owner` (made before M.ORCH-T2604),
-  setup sends `orchestrator mesh schema --print`'s T-SQL and the login's rights to the server through `tailscale ssh`
-  (the same browser check, temp file and `sqlcmd -i` as the login itself) and runs them as the server's administrator,
-  which also drops `db_owner` from that login. Run setup-node.ps1 again on each PC to take its old login down, and after
-  an Orchestrator update whose mesh schema changed: until then that PC's mesh features stop with a message naming
-  setup-node, rather than trying DDL.
-- A Tickets schema upgrade, `tickets repo rename` and an ID reassignment change the Tickets schema or lift its checks,
-  so on the shared database they need the server's administrator connection, not a node login.
+- The schema is the owner's step, for both shared databases. After the apps are installed, setup runs
+  `orchestrator mesh schema --check` and `tickets db schema --check` with this PC's own login (exit 0 current, 2 when the
+  step is due, 3 when the database doesn't answer). For each database whose schema is behind this build, or whose login
+  is still `db_owner` (made before M.ORCH-T2604), setup takes `orchestrator mesh schema --print` or
+  `tickets db schema --print` (M.TIX-T739: the whole Tickets schema, its guard triggers, system-versioned tables and
+  change tracking included, as idempotent T-SQL), and sends it with the login's rights to the server through
+  `tailscale ssh` (the same browser check, temp file and `sqlcmd -i` as the login itself), where they run as the
+  server's administrator; that also drops `db_owner` from the login. Run setup-node.ps1 again on each PC to take its old
+  login down, and after an Orchestrator or Tickets update whose schema changed: until then that PC's mesh features, and
+  every tickets command (the schema check runs when the database opens), stop with a message naming setup-node.ps1
+  rather than trying DDL.
+- `tickets repos rename`, `tickets repos recode`, `tickets ticket reassign` and `tickets ticket correct` lift the Tickets guard
+  triggers or foreign-key checks, which is DDL. On the shared database a node login refuses them with the same message
+  naming setup-node.ps1; run them as a login that owns the database (the server's administrator).
 - The rig's login keeps `dbcreator` (given by hand, never by setup) for the throwaway `MindAttic.Mesh.Test.<guid>` and
   `MindAttic.Tickets.Test-*` databases its tests make: the maker owns each, so tests keep full rights there.
 - The password is random and is made on the PC. It is stored only in

@@ -83,6 +83,7 @@ $GatewayPort = 7443
 $CoreRepos = @('MindAttic.Vault', 'MindAttic.Tickets', 'MindAttic.Launcher', 'MindAttic.Orchestrator')
 $OrchestratorCli = 'C:\Apps\MindAttic.Orchestrator\Cli\orchestrator.exe'
 $OrchestratorExe = 'C:\Apps\MindAttic.Orchestrator\MindAttic.Orchestrator.Desktop.exe'
+$TicketsCli = Join-Path $env:USERPROFILE '.dotnet\tools\tickets.exe'
 $Tailscale = Join-Path $env:ProgramFiles 'Tailscale\tailscale.exe'
 $Machine = ($env:COMPUTERNAME.ToLowerInvariant() -replace '[^a-z0-9]', '_')
 $Summary = New-Object System.Collections.Generic.List[string]
@@ -413,22 +414,38 @@ function Ensure-NodeApps {
     Done 'Apps: MindAttic.Tickets, MindAttic.Orchestrator and MindAttic.Launcher deployed.'
 }
 
-# The owner step (M.ORCH-T2604): node logins hold data rights only, so the shared mesh database's schema and its row-ownership
-# triggers are made and upgraded here, as the server's administrator through Tailscale SSH, with the T-SQL this build prints
-# (orchestrator mesh schema --print); then this machine's login gets its data rights and loses db_owner if it had it. Asked
-# first with this machine's own login (mesh schema --check), so a node already current costs no SSH.
+# One shared database's part of the owner step: asks $cli's schema command (`<words> --check`, with this machine's own login)
+# whether its schema is behind or the login is still db_owner, and if so returns its `--print` T-SQL to run in $database;
+# $null when nothing is due or it couldn't be asked (said so).
+function Get-DueSchemaSql([string]$cli, [string[]]$words, [string]$database) {
+    $name = "$([IO.Path]::GetFileNameWithoutExtension($cli)) $($words -join ' ')"
+    if (-not (Test-Path $cli)) { Say "$cli isn't installed; run this again with -Redeploy." 'Yellow'; return $null }
+    Get-NativeOutput { & $cli @words --help } | Out-Null
+    if ($LASTEXITCODE -ne 0) { Say "This build has no ``$name`` yet; run this again with -Redeploy to update it." 'Yellow'; return $null }
+    $why = Get-NativeOutput { & $cli @words --check } -ShowStderr
+    $check = $LASTEXITCODE
+    if ($check -eq 0) { return $null }
+    if ($check -ne 2) { Say "Couldn't check $database (``$name --check`` exit $check); run this again once it answers." 'Yellow'; return $null }
+    Say "${database}: $($why -join ' ')" 'Yellow'
+    $schema = Get-NativeOutput { & $cli @words --print }
+    if ($LASTEXITCODE -ne 0 -or -not $schema) { Fail "$name --print failed (exit $LASTEXITCODE)." }
+    "USE [$database];`nGO`n" + ($schema -join "`n") + "`nGO"
+}
+
+# The owner step (M.ORCH-T2604, M.TIX-T739): node logins hold data rights only, so the shared mesh and ticket databases' schemas
+# (the mesh's row-ownership triggers, the tickets' guard triggers, versioning and change tracking) are made and upgraded here,
+# as the server's administrator through Tailscale SSH, with the T-SQL each build prints (orchestrator mesh schema --print,
+# tickets db schema --print); then this machine's login gets its data rights and loses db_owner if it had it. Each is asked
+# first with this machine's own login (--check), so a node already current costs no SSH.
 function Ensure-MeshSchema {
     Step 'Shared database schema and rights'
-    Get-NativeOutput { & $OrchestratorCli mesh schema --help } | Out-Null
-    if ($LASTEXITCODE -ne 0) { Say 'This Orchestrator build has no `orchestrator mesh schema` yet; run this again with -Redeploy to update it.' 'Yellow'; return }
-    $why = Get-NativeOutput { & $OrchestratorCli mesh schema --check } -ShowStderr
-    $check = $LASTEXITCODE
-    if ($check -eq 0) { Done 'Shared database: schema current; this machine''s login holds data rights only.'; return }
-    if ($check -ne 2) { Say "Couldn't check the shared database (exit $check); run this again once it answers." 'Yellow'; return }
-    Say "$($why -join ' ') Applying the schema on $Server as its administrator." 'Yellow'
-    $schema = Get-NativeOutput { & $OrchestratorCli mesh schema --print }
-    if ($LASTEXITCODE -ne 0 -or -not $schema) { Fail "orchestrator mesh schema --print failed (exit $LASTEXITCODE)." }
-    $sql = "USE [MindAttic.Mesh];`nGO`n" + ($schema -join "`n") + "`nGO`n" + (Get-NodeRightsSql "mesh_$Machine")
+    $due = @(
+        Get-DueSchemaSql $OrchestratorCli @('mesh', 'schema') 'MindAttic.Mesh'
+        Get-DueSchemaSql $TicketsCli @('db', 'schema') 'MindAttic.Tickets'
+    ) | Where-Object { $_ }
+    if (-not $due) { Done 'Shared database: schemas current (or not checked, as said above); this machine''s login holds data rights only.'; return }
+    Say "Applying the schema on $Server as its administrator." 'Yellow'
+    $sql = ($due -join "`n") + "`n" + (Get-NodeRightsSql "mesh_$Machine")
     $exit = Invoke-ServerSql $sql $null
     if ($exit -ne 0) { Fail "Couldn't apply the schema on $Server (exit $exit). Check that 'tailscale ssh root@$Server' works from here, then run this again." }
     Done "Shared database: schema applied on $Server; mesh_$Machine holds data rights only."
