@@ -91,6 +91,12 @@ The backup key's authorised entry carries a forced command. That command takes o
 that database up and streams the `.bak` to standard output. The key can do nothing else. Because no Tailscale SSH
 browser check is involved, the Scheduler can run the pull unattended.
 
+The forced command is `/usr/local/sbin/mesh-backup-stream` on the server (root, mode 0700); the repo keeps a copy with
+no secrets at `tools\server\mesh-backup-stream`. It reads the `sa` password from `/etc/gadfly/env` with `grep` (that
+file cannot be sourced) and hands it to `sqlcmd` in the `SQLCMDPASSWORD` environment variable, not with `-P`, so the
+password never appears in `ps`. To change it, edit the repo copy and install it on the server as root with the same
+owner and mode.
+
 On the pulling PC:
 
 - The private key is `%USERPROFILE%\.ssh\mesh-backup`. Without it the script logs `FAIL no backup key` and exits 1.
