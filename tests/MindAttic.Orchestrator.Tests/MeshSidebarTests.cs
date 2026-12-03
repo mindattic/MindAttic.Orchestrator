@@ -166,7 +166,14 @@ public sealed class MeshSidebarTests
         Assert.That(pc.IsStale, Is.False);
         Assert.That(pc.Opacity, Is.EqualTo(1.0));
         Assert.That(pc.RamUsedPercent, Is.EqualTo(25.0).Within(0.01));
-        Assert.That(pc.RamText, Is.EqualTo("RAM 25%"));
+        Assert.That(pc.RamText, Is.EqualTo("RAM 24.0 GB (75%) Free"));
+    }
+
+    [Test]
+    public void The_ram_row_reads_free_gb_and_free_percent()
+    {
+        Assert.That(MainViewModel.RamFreeLine(31.34, 5), Is.EqualTo("RAM 31.3 GB (5%) Free"));
+        Assert.That(MainViewModel.RamFreeLine(-1, 120), Is.EqualTo("RAM 0.0 GB (100%) Free"));
     }
 
     [Test]

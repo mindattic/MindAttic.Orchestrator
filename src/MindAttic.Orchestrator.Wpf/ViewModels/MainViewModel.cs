@@ -492,7 +492,7 @@ public sealed partial class MainViewModel : ObservableObject
             (Snapshot, SchedulePlan, IReadOnlyDictionary<string, string>)? planned = null;
             var globalTab = tab;
             ScopedViews? views = null;
-            var (next, tabs, nextOrgs, driveReads, ramPercent, allocatePausedNow) = await BuiltAfterChanges(() => Task.Run(() =>
+            var (next, tabs, nextOrgs, driveReads, ram, allocatePausedNow) = await BuiltAfterChanges(() => Task.Run(() =>
             {
                 var built = aggregator.Refresh();
                 // Each login's name and color, read with the snapshot, off the UI thread; and the organization's members, so
@@ -517,7 +517,7 @@ public sealed partial class MainViewModel : ObservableObject
                 var driveReads = DiskWatch.FixedRoots()
                     .Select(root => (Root: root, FreeGb: DiskWatch.Read([root]) is [{ } drive, ..] ? drive.FreeGb : 0, UsedPercent: DiskWatch.UsedPercent(root)))
                     .ToList();
-                var ramUtilizationPercent = MachineHealth.RamUtilizationPercent();
+                var ram = MachineHealth.Ram();
                 // The master switch for /allocate (M.ORCH-T1491): only a setting that was read and is off shows the banner.
                 var paused = store.TryLoadSettings(out var settingsNow) && !settingsNow.Allocate;
                 // Members whose until date has passed (M.ORCH-T1401): kept on the tree, marked lapsed (only disabled hides one, M.ORCH-T1952).
@@ -541,13 +541,13 @@ public sealed partial class MainViewModel : ObservableObject
                 var loginTabsRead = LoginScope.Tabs(built, dirs, members, hasKey, lapsed);
                 // Each tab's view, cut here rather than on the UI thread (M.ORCH-T2195).
                 views = CutViews(built, loginTabsRead, globalTab, orgDirectory);
-                return (built, loginTabsRead, orgDirectory, driveReads, ramUtilizationPercent, paused);
+                return (built, loginTabsRead, orgDirectory, driveReads, ram, paused);
             }), () => localChanges);
             precomputedPlan = planned;
             ApplyTabs(next, tabs, nextOrgs, views);
             // The memory guard's level (M.ORCH-T1498): the daemon's, stepped, as the snapshot's pace carries it; else this process's own.
             // And the disk floor's hold (M.ORCH-T1692): the daemon's, as the snapshot's pace carries it; else this process's own.
-            SetHostStats(driveReads, ramPercent, next.Pace?.Memory ?? MemoryGuard.Shared.Last, allocatePausedNow, next.Pace?.Disk ?? DiskGuard.Shared.Last);
+            SetHostStats(driveReads, ram, next.Pace?.Memory ?? MemoryGuard.Shared.Last, allocatePausedNow, next.Pace?.Disk ?? DiskGuard.Shared.Last);
             ApplyInbox();
             ApplyPlans();
             // What a pushed snapshot's figures are laid over until the next read (M.ORCH-T872).

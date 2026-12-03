@@ -60,10 +60,16 @@ public sealed partial class MainViewModel
     }
 
     private double? ramUtilizationPercent;
+    private double? ramFreeGb;
 
-    /// <summary>Physical RAM in use right now, Windows' own reading: "RAM 62%". Empty before the first read, or when
-    /// Windows can't say.</summary>
-    public string RamUtilizationText => ramUtilizationPercent is { } p ? $"RAM {p.ToString("0", CultureInfo.InvariantCulture)}%" : "";
+    /// <summary>Physical RAM free right now, Windows' own reading (M.ORCH-T2686): "RAM 31.3 GB (5%) Free". Empty before the
+    /// first read, or when Windows can't say.</summary>
+    public string RamUtilizationText => ramUtilizationPercent is { } p && ramFreeGb is { } free ? RamFreeLine(free, 100 - p) : "";
+
+    /// <summary>A Resources RAM row's words, this machine's or another mesh machine's: free GB to one decimal and free percent
+    /// whole, "RAM 31.3 GB (5%) Free" (M.ORCH-T2686).</summary>
+    internal static string RamFreeLine(double freeGb, double freePercent) =>
+        $"RAM {Math.Max(0, freeGb).ToString("0.0", CultureInfo.InvariantCulture)} GB ({Math.Clamp(freePercent, 0, 100).ToString("0", CultureInfo.InvariantCulture)}%) Free";
 
     /// <summary>RAM's own usage bar (M.ORCH-T1875, beside the menu bar's "RAM" label, upper left).</summary>
     public double RamUsedPercent => Math.Max(0, ramUtilizationPercent ?? 0);
@@ -209,12 +215,13 @@ public sealed partial class MainViewModel
     /// made once and reused for the dashboard's whole life, so it was never otherwise disposed.</summary>
     internal void DisposeConsentClient() => consentClient?.Dispose();
 
-    private void SetHostStats(IReadOnlyList<(string Root, double FreeGb, double? UsedPercent)> drives, double? ramPercent, MemoryState? memoryNow = null, bool allocatePausedNow = false, DiskHold? diskHoldNow = null)
+    private void SetHostStats(IReadOnlyList<(string Root, double FreeGb, double? UsedPercent)> drives, (double UsedPercent, double FreeGb)? ram, MemoryState? memoryNow = null, bool allocatePausedNow = false, DiskHold? diskHoldNow = null)
     {
         ShowConsentToasts();
         ApplyMesh();
         ShowDrives([.. drives.Select(d => new DriveStatusViewModel(d.Root, d.FreeGb, d.UsedPercent))]);
-        ramUtilizationPercent = ramPercent;
+        ramUtilizationPercent = ram?.UsedPercent;
+        ramFreeGb = ram?.FreeGb;
         memory = memoryNow;
         allocatePaused = allocatePausedNow;
         diskHold = diskHoldNow;

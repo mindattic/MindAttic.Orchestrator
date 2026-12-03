@@ -43,8 +43,8 @@ public sealed record MeshSidebarPc(MeshStats.Row Row, string? Stale)
     public double? RamPercent => Row.RamTotal > 0 ? 100.0 * Row.RamUsed / Row.RamTotal : null;
     public double RamUsedPercent => Math.Max(0, RamPercent ?? 0);
     public System.Windows.Media.Brush RamUsedBrush => MainViewModel.BandBrush(RamPercent);
-    public string RamText => RamPercent is { } p ? $"RAM {p:0}%" : "";
-    public string RamToolTip => Row.RamTotal > 0 ? $"Physical RAM in use: {Row.RamUsed / Gb:0.0} of {Row.RamTotal / Gb:0.0} GB." : "RAM not reported.";
+    public string RamText => RamPercent is { } p ? MainViewModel.RamFreeLine((Row.RamTotal - Row.RamUsed) / Gb, 100 - p) : "";
+    public string RamToolTip => Row.RamTotal > 0 ? $"Physical RAM free: {(Row.RamTotal - Row.RamUsed) / Gb:0.0} of {Row.RamTotal / Gb:0.0} GB; the bar shows the share in use." : "RAM not reported.";
     public bool IsStale => Stale is not null;
     public double Opacity => IsStale ? 0.5 : 1.0;
     public string Why => Stale ?? "";

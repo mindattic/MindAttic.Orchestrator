@@ -147,6 +147,14 @@ public static partial class MachineHealth
         return GlobalMemoryStatusEx(ref mem) ? mem.dwMemoryLoad : null;
     }
 
+    /// <summary>Physical RAM in use (dwMemoryLoad, as <see cref="RamUtilizationPercent"/>) and free (ullAvailPhys, GB) from one
+    /// read, for the dashboard's Resources RAM row (M.ORCH-T2686). Null when Windows can't say.</summary>
+    public static (double UsedPercent, double FreeGb)? Ram()
+    {
+        var mem = new MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>() };
+        return GlobalMemoryStatusEx(ref mem) ? (mem.dwMemoryLoad, mem.ullAvailPhys / (1024.0 * 1024 * 1024)) : null;
+    }
+
     /// <summary>Installed physical RAM in GB, as Windows reports it: the denominator for a per-process figure's own
     /// percent-of-total (M.ORCH-T1876, a CLI/Launcher tab's RAM tooltip). Null when Windows can't say.</summary>
     public static double? TotalPhysGb()
