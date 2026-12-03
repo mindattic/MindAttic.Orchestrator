@@ -1,0 +1,9 @@
+# Log backups of the shared databases (M.ORCH-T2634). Installed as /etc/systemd/system/mesh-backup-log.service.
+[Unit]
+Description=MindAttic mesh: log backups of MindAttic.Tickets and MindAttic.Mesh
+After=mssql-server.service
+Requisite=mssql-server.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/mesh-backup-log

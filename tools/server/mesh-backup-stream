@@ -2,14 +2,59 @@
 # Forced command for the rig's mesh-backup key (M.ORCH-T2594): back up one shared database and stream the .bak to stdout.
 # Installed on the server as /usr/local/sbin/mesh-backup-stream (root:root, 0700). The sa password travels to sqlcmd in
 # SQLCMDPASSWORD, never on the command line, so ps does not show it (M.ORCH-T2629).
+#
+# Commands (M.ORCH-T2634):
+#   tickets | mesh               a fresh COPY_ONLY full backup, streamed as a .bak
+#   logs <tickets|mesh> [since]  a tar of that database's log backups (mesh-backup-log) stamped after <since>
+#                                (yyyyMMdd-HHmmss, UTC)
+#   counts <tickets|mesh>        "schema.table|rows" for every user table, for the rig's restore test
+#   config <minutes> <days>      sets the log backup interval and the days log backups are kept
 set -euo pipefail
-case "${SSH_ORIGINAL_COMMAND:-}" in
-  tickets) DB='MindAttic.Tickets' ;;
-  mesh)    DB='MindAttic.Mesh' ;;
-  *) echo "usage: tickets|mesh" >&2; exit 2 ;;
+LOGDIR=/var/opt/mssql/backup/log
+CONF=/etc/mindattic/mesh-backup.conf
+read -r MODE ARG1 ARG2 EXTRA <<< "${SSH_ORIGINAL_COMMAND:-}" || true
+usage() { echo "usage: tickets|mesh | logs tickets|mesh [yyyyMMdd-HHmmss] | counts tickets|mesh | config <minutes> <days>" >&2; exit 2; }
+db_of() { case "${1:-}" in tickets) echo 'MindAttic.Tickets' ;; mesh) echo 'MindAttic.Mesh' ;; *) usage ;; esac; }
+sql_login() {
+  SQLCMDPASSWORD=$(grep -E '^ConnectionStrings__Gadfly=' /etc/gadfly/env | sed -E 's/.*Password=([^;]*).*/\1/')
+  export SQLCMDPASSWORD
+}
+[ -z "${EXTRA:-}" ] || usage
+case "${MODE:-}" in
+  tickets|mesh)
+    [ -z "${ARG1:-}" ] || usage
+    DB=$(db_of "$MODE")
+    OUT="/var/opt/mssql/backup/${DB}-nightly.bak"
+    sql_login
+    /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -Q "BACKUP DATABASE [$DB] TO DISK = N'$OUT' WITH INIT, CHECKSUM, COPY_ONLY" >&2
+    cat "$OUT"
+    ;;
+  logs)
+    db_of "$ARG1" > /dev/null
+    SINCE=${ARG2:-00000000-000000}
+    [[ "$SINCE" =~ ^[0-9]{8}-[0-9]{6}$ ]] || usage
+    mapfile -t FILES < <(find "$LOGDIR" -maxdepth 1 -name "$ARG1-*.trn" -printf '%f\n' 2>/dev/null \
+      | grep -E "^$ARG1-[0-9]{8}-[0-9]{6}\.trn$" | sort | awk -v s="$ARG1-$SINCE.trn" '$0 > s')
+    if [ ${#FILES[@]} -eq 0 ]; then tar -cf - -T /dev/null; else tar -C "$LOGDIR" -cf - "${FILES[@]}"; fi
+    ;;
+  counts)
+    [ -z "${ARG2:-}" ] || usage
+    DB=$(db_of "$ARG1")
+    sql_login
+    /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -d "$DB" -h -1 -W -s '|' -Q "SET NOCOUNT ON;
+      SELECT s.name + '.' + t.name, SUM(p.rows) FROM sys.tables t JOIN sys.schemas s ON s.schema_id = t.schema_id
+      JOIN sys.partitions p ON p.object_id = t.object_id AND p.index_id IN (0, 1) WHERE t.is_ms_shipped = 0
+      GROUP BY s.name, t.name ORDER BY 1"
+    ;;
+  config)
+    [[ "${ARG1:-}" =~ ^[0-9]+$ && "${ARG2:-}" =~ ^[0-9]+$ ]] || usage
+    (( ARG1 >= 1 && ARG1 <= 1440 && ARG2 >= 1 && ARG2 <= 365 )) || usage
+    NEW=$(printf 'LOG_MINUTES=%s\nKEEP_DAYS=%s\n' "$ARG1" "$ARG2")
+    if [ "$(cat "$CONF" 2>/dev/null)" != "$NEW" ]; then
+      install -d -m 0755 "$(dirname "$CONF")"
+      printf '%s\n' "$NEW" > "$CONF.tmp" && mv "$CONF.tmp" "$CONF"
+      echo "config: log backups every $ARG1 min, kept $ARG2 days" >&2
+    fi
+    ;;
+  *) usage ;;
 esac
-OUT="/var/opt/mssql/backup/${DB}-nightly.bak"
-SQLCMDPASSWORD=$(grep -E '^ConnectionStrings__Gadfly=' /etc/gadfly/env | sed -E 's/.*Password=([^;]*).*/\1/')
-export SQLCMDPASSWORD
-/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -Q "BACKUP DATABASE [$DB] TO DISK = N'$OUT' WITH INIT, CHECKSUM, COPY_ONLY" >&2
-cat "$OUT"

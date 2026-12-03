@@ -68,34 +68,62 @@ character other than a to z and 0 to 9 turned into an underscore.
   is the only way back in. Setup says so when it does.
 - One login per PC means one can be dropped without touching the others. `orchestrator mesh remove <machine>` drops it.
 
-## Nightly backups
+## Backups
 
-The PC that holds the backups (the rig) pulls a fresh native backup of each database every night.
+Both shared databases use the FULL recovery model (since 2026-12-03, M.ORCH-T2634). The server backs each one's
+transaction log up every 15 minutes, and the PC that holds the backups (the rig) pulls those log backups every 15 minutes
+and a fresh full backup of each database every night.
+
+**Recovery point (RPO).** If the server's disk survives, nothing older than one log interval (15 minutes) is lost: restore
+the full and the server's own log backups. If the server is lost with its disk, the rig has everything up to its last
+log pull, so at most about 30 minutes (one log interval plus one pull interval) is lost. Before 2026-12-03 the RPO was up
+to 24 hours.
 
 | Item | Value |
 | --- | --- |
-| Scheduler job | `MindAttic.Orchestrator.Mesh.Backup` |
-| Time | 03:15 daily |
-| Script | `tools\mesh-backup-pull.ps1` |
-| Destination | `R:\Backup\MindAttic\mesh` |
-| Files | `tickets-<yyyyMMdd-HHmmss>.bak` and `mesh-<yyyyMMdd-HHmmss>.bak` |
+| Log backups (server) | `mesh-backup-log.timer` checks every minute; `/usr/local/sbin/mesh-backup-log` backs a database's log up once the interval has passed |
+| Log interval | `meshLogBackupMinutes` in the rig's Orchestrator `settings.json` (default 15), pushed to the server's `/etc/mindattic/mesh-backup.conf` by every pull |
+| Log files (server) | `/var/opt/mssql/backup/log/<tickets\|mesh>-<yyyyMMdd-HHmmss>.trn` (UTC stamps), kept `MeshBackupKeepDays` |
+| Scheduler jobs (rig) | `Orchestrator.Mesh.Backup` 03:15 daily; `Orchestrator.Mesh.LogPull` every 15 minutes; `Orchestrator.Mesh.RestoreTest` 04:00 daily |
+| Scripts (rig) | `tools\mesh-backup-pull.ps1` (`-LogsOnly` for the frequent pull), `tools\mesh-restore-test.ps1` |
+| Destination | `R:\Backup\MindAttic\mesh` (full backups), its `log` subfolder (log backups) |
+| Files | `tickets-<yyyyMMdd-HHmmss>.bak` and `mesh-<yyyyMMdd-HHmmss>.bak` (rig local time); `log\<db>-<stamp>.trn` (UTC) |
 | Log | `mesh-backup.log` in the destination folder |
-| Retention | `MeshBackupKeepDays` (Vault setting, default 14 days) |
+| Retention | `MeshBackupKeepDays` (Vault setting, default 14 days), on the rig and on the server |
 
-The job is registered in MindAttic.Scheduler, not in this repo. The script is what it runs.
+The jobs are defined in MindAttic.Scheduler's `jobs.json`, not in this repo. The scripts are what they run.
+
+**Log growth.** In FULL recovery the log is reused only after a log backup. While the timer runs, the log stays at about
+what 15 minutes of writes need. If log backups stop, the log grows until the server's disk is full (about 27 GB free on
+2026-12-03) and the database stops taking writes. The restore test fails, and alerts, when the newest pulled log backup
+is more than two hours old, which is the warning; `journalctl -t mesh-backup-log` on the server shows why.
+
+If the log chain breaks (a database is switched to SIMPLE and back, or a log backup file is lost on the server),
+`mesh-backup-log` takes a base full backup (`<db>-base-<stamp>.bak` in the same folder) and starts a new chain. A gap in
+the pulled chain shows as `RESTORE FAIL ... log chain broken` until the next nightly full.
 
 ### How the pull works
 
 The server runs a second `sshd` that listens only on its tailnet address, on port 2222, with key authentication only.
-The backup key's authorised entry carries a forced command. That command takes one word, `tickets` or `mesh`, backs
-that database up and streams the `.bak` to standard output. The key can do nothing else. Because no Tailscale SSH
-browser check is involved, the Scheduler can run the pull unattended.
+The backup key's authorised entry carries a forced command. It understands only these requests; the key can do nothing
+else:
+
+| Request | Does |
+| --- | --- |
+| `tickets` or `mesh` | Backs that database up (`COPY_ONLY`, so the log chain is untouched) and streams the `.bak` to standard output. |
+| `logs <db> [stamp]` | Streams a tar of that database's log backups stamped after `stamp` (`yyyyMMdd-HHmmss`, UTC). |
+| `counts <db>` | Prints `schema.table\|rows` for every table, for the restore test. |
+| `config <minutes> <days>` | Sets the log interval (1 to 1440) and the days log backups are kept (1 to 365). |
+
+Because no Tailscale SSH browser check is involved, the Scheduler can run the pulls unattended.
 
 The forced command is `/usr/local/sbin/mesh-backup-stream` on the server (root, mode 0700); the repo keeps a copy with
 no secrets at `tools\server\mesh-backup-stream`. It reads the `sa` password from `/etc/gadfly/env` with `grep` (that
 file cannot be sourced) and hands it to `sqlcmd` in the `SQLCMDPASSWORD` environment variable, not with `-P`, so the
 password never appears in `ps`. To change it, edit the repo copy and install it on the server as root with the same
-owner and mode.
+owner and mode. The log backup script and its systemd units are kept the same way: `tools\server\mesh-backup-log`
+(`/usr/local/sbin`, root, 0700), `mesh-backup-log.service` and `mesh-backup-log.timer` (`/etc/systemd/system`; after
+changing them run `systemctl daemon-reload`). They only connect with `sqlcmd`; SQL Server writes the files as `mssql`.
 
 On the pulling PC:
 
@@ -104,35 +132,74 @@ On the pulling PC:
 - A file under 1 MB or a non-zero exit counts as a failure; the partial file is deleted.
 - When a local SQL Server (`MSSQLSERVER`) is installed, each file is checked with `RESTORE VERIFYONLY ... WITH
   CHECKSUM`. Without one the log says "not verified".
-- After the pulls, `.bak` files older than the retention are deleted and logged as `pruned`.
-- The exit code is the number of failures, so the Scheduler shows a failed night.
+- Every run first sends `config` with the log interval and retention, then pulls each database's log backups stamped
+  after the newest one already in `log\` and unpacks them with Windows' `tar`.
+- After the pulls, `.bak` and `.trn` files older than the retention are deleted and logged as `pruned`.
+- The exit code is the number of failures, so the Scheduler shows a failed night. With `-LogsOnly` only failures are
+  logged, so the 15-minute pull does not fill the log.
 
 Run it by hand:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\mesh-backup-pull.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\mesh-backup-pull.ps1 -LogsOnly
 ```
 
 Parameters, all optional: `-Server` (default `mindattic-01`), `-Port` (2222), `-Key`, `-Dest`, `-KeepDays` (default
-from the Vault setting `MeshBackupKeepDays`, else 14).
+from the Vault setting `MeshBackupKeepDays`, else 14), `-LogMinutes` (default from `meshLogBackupMinutes` in
+`settings.json`, else 15), `-LogsOnly`.
+
+### Nightly restore test
+
+`tools\mesh-restore-test.ps1` (job `Orchestrator.Mesh.RestoreTest`, 04:00) proves the backups restore. For each database:
+
+1. Pulls the newest log backups (`mesh-backup-pull.ps1 -LogsOnly`; `-NoPull` skips it).
+2. Restores the newest pulled full into `MindAttic.RestoreTest.Tickets` or `MindAttic.RestoreTest.Mesh` on the rig's
+   local SQL Server, with `NORECOVERY` and `CHECKSUM`, then applies every pulled log backup after it in order (a log
+   that ends before the full is skipped; a gap fails), then recovers. The script refuses to restore or drop any other
+   name, so the rig's read-only `MindAttic.Tickets` rollback copy is never touched.
+3. Runs `DBCC CHECKDB` (VERIFYONLY only checks the file, not the data's structure).
+4. Compares every table's row count with the live server (`counts` request). The copy is as of its newest log backup,
+   so up to `-RowSlack` rows (25) or `-RowSlackPercent` (2) per table count as a match; a missing table never does.
+5. Drops the scratch database and writes `RESTORE OK` or `RESTORE FAIL` with the reason to `mesh-backup.log`.
+
+It also fails when the newest pulled log backup is older than `-LogStaleMinutes` (120). On any failure it sends a text
+and mail through Psst (`psst --silent test "Mesh restore test FAILED: ..."`, the same owner Psst alerts reach); if
+`psst` is not on the PATH it logs `RESTORE alert not sent`. The exit code is the number of failures. `-NoAlert` skips
+Psst for a run by hand:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\mesh-restore-test.ps1 -NoAlert
+```
 
 The repo's own `tickets db sync` dump (`data/Tickets.sql` in the Tickets repo, committed to git) is a further copy of
 the tickets.
 
 ## Restore
 
-A restore was tested on 2026-12-02: a pulled `.bak` was restored with `RESTORE` on a SQL Server and the data read back.
-SQL Server backups restore across Windows and Linux, so the target can be either.
+The nightly restore test (above) restores both databases every night; `RESTORE OK` lines in `mesh-backup.log` show the
+newest that worked. SQL Server backups restore across Windows and Linux, so the target can be either.
 
-1. Pick the newest good file in `R:\Backup\MindAttic\mesh` (the log says which were verified).
-2. On the target SQL Server run, for each database, a `RESTORE DATABASE` from that file. To replace an existing
-   database add `WITH REPLACE`. If the target's file paths differ from the source's, add `MOVE` clauses for the data
-   and log files (`RESTORE FILELISTONLY` lists the logical names).
+1. Pick the newest full in `R:\Backup\MindAttic\mesh` that a `RESTORE OK` line names, and the `.trn` files in `log\`
+   after it. If the server's disk survived, its own `/var/opt/mssql/backup/log` may hold newer log backups: copy them
+   off first (they are what makes the 15-minute RPO).
+2. On the target SQL Server restore each database's full `WITH NORECOVERY`, then each log after it in stamp order
+   `WITH NORECOVERY` (one that "is too early to apply" is skipped), then recover. To replace an existing database add
+   `REPLACE` to the full. If the target's file paths differ from the source's, add `MOVE` clauses for the data and log
+   files (`RESTORE FILELISTONLY` lists the logical names).
 
    ```sql
-   RESTORE DATABASE [MindAttic.Tickets] FROM DISK = N'<path-to>\tickets-<stamp>.bak' WITH REPLACE, STATS = 10;
-   RESTORE DATABASE [MindAttic.Mesh]    FROM DISK = N'<path-to>\mesh-<stamp>.bak'    WITH REPLACE, STATS = 10;
+   RESTORE DATABASE [MindAttic.Tickets] FROM DISK = N'<path-to>\tickets-<stamp>.bak' WITH NORECOVERY, REPLACE, STATS = 10;
+   RESTORE LOG [MindAttic.Tickets] FROM DISK = N'<path-to>\log\tickets-<utc-stamp>.trn' WITH NORECOVERY;  -- each, in order
+   RESTORE DATABASE [MindAttic.Tickets] WITH RECOVERY;
+   -- the same for [MindAttic.Mesh] with mesh-<stamp>.bak and log\mesh-*.trn
    ```
+
+   **Both databases to one point.** The two are backed up separately, so restore them to the same moment: give the
+   last `RESTORE LOG` of each the same `STOPAT = '<yyyy-mm-ddThh:mm:ss>'` (server time, UTC), a time both databases'
+   log backups cover. A claim written to Mesh and its ticket change written to Tickets a moment apart can still fall on
+   either side of that time; marked transactions (`STOPATMARK`) would make the point exact and are not built yet
+   (M.ORCH-T2642). After a restore, let each PC renew its claims (see "Outage behaviour") before trusting claim state.
 
 3. Recreate the per-machine logins if the server is new. A restored database keeps its users, but a login that is
    missing from the new server leaves each user orphaned. Re-run `setup-node.ps1` on each PC that lacks a
@@ -264,7 +331,8 @@ settings.
 | Mesh re-pair, minutes (`MeshRepairMinutes`) | 30 | When a peer refuses this PC's peer key, the daemon pairs with it again on its own, at most once this often per peer. Range 1 to 1440. |
 | Mesh pace stale, seconds (`MeshPaceStaleSeconds`) | 120 | A PC's published burn older than this stops counting toward cluster pace; a PC whose own read is older paces alone. Range 10 to 3600. |
 | Mesh offline pace margin, % (`MeshOfflinePaceMarginPercent`) | 3 | Points below each cutoff at which a PC that cannot read the cluster stops new work. Range 0 to 50. |
-| Mesh backups kept, days (`MeshBackupKeepDays`) | 14 | Days of pulled `.bak` files `tools\mesh-backup-pull.ps1` keeps. Range 1 to 365. |
+| Mesh backups kept, days (`MeshBackupKeepDays`) | 14 | Days of pulled `.bak` and `.trn` files `tools\mesh-backup-pull.ps1` keeps, and of log backups the server keeps. Range 1 to 365. |
+| Log backup interval, minutes (`meshLogBackupMinutes` in `settings.json`) | 15 | How often the server backs each database's log up; pushed to the server by every pull. Range 1 to 1440. Not on the Vault page yet (M.ORCH-T2642): set it in the rig's `settings.json`. |
 | Mesh dashboard read, seconds (`MeshDashboardReadSeconds`) | 30 | How often the dashboard reads the shared server for the logins grid and the outage banner. Range 5 to 3600. |
 | Keyboard handoff, seconds (`InputHandoffSeconds`, Gateway group) | 2 | How long a keyboard holder must be idle before another viewer's keys take it. Applies to CLIs started after the change. Range 0 to 3600. |
 
@@ -338,6 +406,9 @@ No PC's own clock decides anything, so a PC's wrong clock cannot steal or keep a
 | Backup log shows `FAIL no backup key` | The key `%USERPROFILE%\.ssh\mesh-backup` is missing on the pulling PC. |
 | Backup log shows `FAIL` with a size | The forced command or the server's sshd on port 2222 did not answer. Check the server is up and the backup `sshd` is running. |
 | Backup log shows `VERIFY FAILED` | The file is damaged. Do not use it; the next night's pull replaces it. Keep an older verified file. |
+| Backup log shows `RESTORE FAIL ... newest log backup is N min old` | Server log backups stopped (`systemctl status mesh-backup-log.timer`, `journalctl -t mesh-backup-log`) or the rig's `Orchestrator.Mesh.LogPull` job is not running. Fix it soon: in FULL recovery the server's log grows until log backups resume. |
+| Backup log shows `RESTORE FAIL ... log chain broken` | A log backup is missing between the full and a later one. The next nightly full starts a clean set; check nothing deleted files in `/var/opt/mssql/backup/log`. |
+| Backup log shows `RESTORE FAIL ... row counts differ` | The restored copy and the live server differ by more than the slack. Rerun by hand right after a `-LogsOnly` pull; if it persists, compare the named tables. |
 | Setup log | `R:\MindAttic\Setup\setup-node.log` (first run: `C:\MindAttic-Setup\setup-node.log` until D: and R: exist). |
 | Mesh clock offset alert, seconds (`MeshClockOffsetAlertSeconds`) | 5 | How far this PC's clock may be off the shared database's, or the gap may jump between two reads, before it warns. See "Clocks". Range 1 to 3600. |
 | "a clock stepped" or "clock is ... off the shared database's" | Run `w32tm /resync` on the PC; on the server read `journalctl -t mesh-clock` and `chronyc tracking`. Timing stays correct (it is on the database clock), but find out why. |

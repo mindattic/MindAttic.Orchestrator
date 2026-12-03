@@ -1,0 +1,11 @@
+# Every minute; mesh-backup-log itself waits LOG_MINUTES between a database's log backups (M.ORCH-T2634).
+# Installed as /etc/systemd/system/mesh-backup-log.timer; enable with systemctl enable --now mesh-backup-log.timer.
+[Unit]
+Description=MindAttic mesh: log backups, checked every minute
+
+[Timer]
+OnCalendar=*-*-* *:*:30
+Persistent=false
+
+[Install]
+WantedBy=timers.target

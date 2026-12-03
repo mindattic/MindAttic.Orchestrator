@@ -11,17 +11,24 @@
     involved, so the Scheduler can run this unattended. Every pulled file is checked with RESTORE VERIFYONLY against the
     local SQL Server when one is installed.
 
+    It also pulls the server's log backups (M.ORCH-T2634) into the log subfolder, every one stamped after the newest
+    already here, and sets the server's log backup interval (-LogMinutes, by default the setting meshLogBackupMinutes,
+    else 15) and how long the server keeps them (-KeepDays). -LogsOnly skips the full backups, for the frequent pull.
+
     The server is found by its tailnet name (MagicDNS); no address is written here (this repo is public).
 
 .EXAMPLE
     powershell -NoProfile -ExecutionPolicy Bypass -File tools\mesh-backup-pull.ps1
+    powershell -NoProfile -ExecutionPolicy Bypass -File tools\mesh-backup-pull.ps1 -LogsOnly
 #>
 param(
     [string]$Server = 'mindattic-01',
     [int]$Port = 2222,
     [string]$Key = (Join-Path $env:USERPROFILE '.ssh\mesh-backup'),
     [string]$Dest,
-    [int]$KeepDays = 14
+    [int]$KeepDays = 14,
+    [int]$LogMinutes = 15,
+    [switch]$LogsOnly
 )
 $ErrorActionPreference = 'Stop'
 # Default: Backup\MindAttic\mesh under the Temp folder chosen at setup (R:\Backup\MindAttic\mesh on the rig), resolved by
@@ -31,28 +38,61 @@ if (-not $Dest) {
     $temp = if (Test-Path $paths) { . $paths; Get-MindAtticTemp } elseif ($env:MINDATTIC_TEMP) { $env:MINDATTIC_TEMP } else { 'R:\' }
     $Dest = Join-Path $temp 'Backup\MindAttic\mesh'
 }
-# The Vault setting MeshBackupKeepDays, as the Orchestrator writes it to its settings.json, unless -KeepDays was given.
-if (-not $PSBoundParameters.ContainsKey('KeepDays')) {
-    $settings = Join-Path $env:LOCALAPPDATA 'MindAttic\Orchestrator\settings.json'
-    try {
-        $days = (Get-Content $settings -Raw -EA Stop | ConvertFrom-Json).meshBackupKeepDays
-        if ($days -is [ValueType] -and [int]$days -ge 1) { $KeepDays = [int]$days }
-    }
-    catch { }
+# The Vault settings MeshBackupKeepDays and MeshLogBackupMinutes, as the Orchestrator writes them to its settings.json,
+# unless given as parameters.
+$settings = Join-Path $env:LOCALAPPDATA 'MindAttic\Orchestrator\settings.json'
+try { $saved = Get-Content $settings -Raw -EA Stop | ConvertFrom-Json } catch { $saved = $null }
+if ($saved -and -not $PSBoundParameters.ContainsKey('KeepDays') -and $saved.meshBackupKeepDays -is [ValueType] -and [int]$saved.meshBackupKeepDays -ge 1) {
+    $KeepDays = [int]$saved.meshBackupKeepDays
 }
-New-Item -ItemType Directory -Force $Dest | Out-Null
+if ($saved -and -not $PSBoundParameters.ContainsKey('LogMinutes') -and $saved.meshLogBackupMinutes -is [ValueType] -and [int]$saved.meshLogBackupMinutes -ge 1) {
+    $LogMinutes = [int]$saved.meshLogBackupMinutes
+}
+$logDir = Join-Path $Dest 'log'
+New-Item -ItemType Directory -Force $logDir | Out-Null
 $log = Join-Path $Dest 'mesh-backup.log'
 function Log($text) { $line = '{0:yyyy-MM-dd HH:mm:ss}  {1}' -f (Get-Date), $text; Add-Content -Path $log -Value $line; Write-Host $line }
+function Invoke-Forced([string]$Command, [string]$OutFile, [string]$ErrFile) {
+    # cmd redirection keeps the stream binary-clean (PowerShell 5.1 would re-encode it).
+    cmd /c "ssh -p $Port -i `"$Key`" -o BatchMode=yes -o ConnectTimeout=30 -o StrictHostKeyChecking=accept-new root@$Server $Command > `"$OutFile`" 2> `"$ErrFile`""
+    $LASTEXITCODE
+}
 
 if (-not (Test-Path $Key)) { Log "FAIL no backup key at $Key (see docs/MESH_OPERATIONS.md)"; exit 1 }
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $failed = 0
+
+$err = Join-Path $Dest "config-$stamp.err"
+if ((Invoke-Forced "config $LogMinutes $KeepDays" 'NUL' $err) -ne 0) {
+    $failed++; Log ("FAIL config: {0}" -f ((Get-Content $err -EA SilentlyContinue) -join ' '))
+}
+elseif (Get-Content $err -EA SilentlyContinue) { Log ((Get-Content $err) -join ' ') }
+Remove-Item $err -EA SilentlyContinue
+
+# Log backups, stamped in UTC by the server: ask for every one after the newest already here.
+$tar = Join-Path $env:SystemRoot 'System32\tar.exe'
+foreach ($db in 'tickets', 'mesh') {
+    $newest = Get-ChildItem $logDir -Filter "$db-*.trn" | Where-Object { $_.Name -match "^$db-(\d{8}-\d{6})\.trn$" } |
+        Sort-Object Name | Select-Object -Last 1
+    $since = if ($newest) { $newest.Name.Substring($db.Length + 1, 15) } else { '00000000-000000' }
+    $pack = Join-Path $Dest "$db-logs-$stamp.tar"
+    $err = Join-Path $Dest "$db-logs-$stamp.err"
+    $code = Invoke-Forced "logs $db $since" $pack $err
+    $count = 0
+    if ($code -eq 0) {
+        $names = @(& $tar -tf $pack 2>$null)
+        if ($LASTEXITCODE -eq 0 -and $names.Count) { & $tar -xf $pack -C $logDir 2>$null; $code = $LASTEXITCODE; $count = $names.Count }
+    }
+    if ($code -ne 0) { $failed++; Log ("FAIL {0} logs: exit {1}: {2}" -f $db, $code, ((Get-Content $err -EA SilentlyContinue) -join ' ')) }
+    elseif (-not $LogsOnly) { Log ("OK   {0} logs: {1} new" -f $db, $count) }
+    Remove-Item $pack, $err -EA SilentlyContinue
+}
+if ($LogsOnly) { exit $failed }
+
 foreach ($db in 'tickets', 'mesh') {
     $file = Join-Path $Dest "$db-$stamp.bak"
     $err = Join-Path $Dest "$db-$stamp.err"
-    # cmd redirection keeps the stream binary-clean (PowerShell 5.1 would re-encode it).
-    cmd /c "ssh -p $Port -i `"$Key`" -o BatchMode=yes -o ConnectTimeout=30 -o StrictHostKeyChecking=accept-new root@$Server $db > `"$file`" 2> `"$err`""
-    $code = $LASTEXITCODE
+    $code = Invoke-Forced $db $file $err
     $size = if (Test-Path $file) { (Get-Item $file).Length } else { 0 }
     if ($code -ne 0 -or $size -lt 1MB) {
         $failed++
@@ -76,4 +116,7 @@ foreach ($db in 'tickets', 'mesh') {
 
 Get-ChildItem $Dest -Filter '*.bak' | Where-Object { $_.Name -match '^(tickets|mesh)-\d{8}-\d{6}\.bak$' -and $_.LastWriteTime -lt (Get-Date).AddDays(-$KeepDays) } |
     ForEach-Object { Remove-Item $_.FullName; Log "pruned $($_.Name)" }
+$old = @(Get-ChildItem $logDir -Filter '*.trn' | Where-Object { $_.Name -match '^(tickets|mesh)-\d{8}-\d{6}\.trn$' -and $_.LastWriteTime -lt (Get-Date).AddDays(-$KeepDays) })
+$old | Remove-Item
+if ($old.Count) { Log "pruned $($old.Count) log backups" }
 exit $failed
