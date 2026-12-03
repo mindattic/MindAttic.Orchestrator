@@ -10,6 +10,13 @@ public sealed record RosterProject(string Name, string Path, string? RepoUrl)
     /// <summary>The project's SQLite database files from the Launcher's settings (its <c>sqliteDatabases</c>), absolute or relative
     /// to <see cref="Path"/>: where a backup's SQLite dumps go back to (M.ORCH-T2052). Empty when none are listed.</summary>
     public IReadOnlyList<string> SqliteDatabases { get; init; } = [];
+
+    /// <summary>A roster repo tagged on GitHub with no folder on this machine yet (M.ORCH-T2617): opening it starts its CLI
+    /// through the Launcher's <c>host --path</c>, which clones it there first (M.LNCH-T235).</summary>
+    public bool NotCloned { get; init; }
+
+    /// <summary>How the picker names it: its name, with <see cref="ProjectRoster.NotClonedNote"/> when <see cref="NotCloned"/>.</summary>
+    public string Label => NotCloned ? $"{Name} ({ProjectRoster.NotClonedNote})" : Name;
 }
 
 /// <summary>A row of the project tree menu: a branch of dot-named projects sharing a segment, or a project.</summary>
@@ -63,14 +70,67 @@ public static class ProjectRoster
     public static IReadOnlyList<RosterProject> Filter(IReadOnlyList<RosterProject> projects, IReadOnlySet<string>? tagged) =>
         tagged is null ? projects : projects.Where(p => GitHubFullName(p.RepoUrl) is { } full && tagged.Contains(full)).ToList();
 
-    /// <summary>The roster as the Launcher shows it: <see cref="Load"/> filtered by the repos tagged <see cref="Topic"/>.</summary>
+    /// <summary>The roster as the Launcher shows it: <see cref="Load"/> filtered by the repos tagged <see cref="Topic"/>, then
+    /// the setup owner's tagged repos not on this machine yet (<see cref="WithNotCloned"/>), the way its Open Project offers them.</summary>
     public static async Task<IReadOnlyList<RosterProject>> LoadTaggedAsync(CancellationToken ct = default)
     {
         var projects = Load();
         var token = TokenStore.ForBucket("GitHub").Get("github");
         if (string.IsNullOrWhiteSpace(token)) return projects;
-        try { return Filter(projects, await FetchTaggedAsync(token, Http.Value, ct).ConfigureAwait(false)); }
+        try
+        {
+            var tagged = await FetchTaggedAsync(token, Http.Value, ct).ConfigureAwait(false);
+            var (owner, workspace) = ReadSetup();
+            return WithNotCloned(Filter(projects, tagged), projects, tagged, owner, workspace, Directory.Exists);
+        }
         catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or TaskCanceledException or JsonException) { return projects; }
+    }
+
+    /// <summary>How the picker marks a repo not on this machine yet; the Launcher's own words (MissingRepoClone.NotClonedNote).</summary>
+    public const string NotClonedNote = "not on this machine yet";
+
+    /// <summary>The machine's setup (M.ORCH-T2612): <c>%LOCALAPPDATA%\MindAttic\Setup\setup.json</c>, <c>{GitHubOwner, Topic, Workspace}</c>,
+    /// the Launcher's SetupConfig.</summary>
+    public static string SetupPath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MindAttic", "Setup", "setup.json");
+
+    /// <summary>The setup's GitHub owner and workspace from <paramref name="path"/> (default <see cref="SetupPath"/>); a missing
+    /// field, or an unreadable file, falls back to mindattic and the workspace root, as the Launcher's own SetupConfig does.</summary>
+    internal static (string Owner, string Workspace) ReadSetup(string? path = null)
+    {
+        string? owner = null, workspace = null;
+        try
+        {
+            var file = path ?? SetupPath;
+            if (File.Exists(file))
+            {
+                using var doc = JsonDocument.Parse(File.ReadAllText(file));
+                owner = Property(doc.RootElement, "gitHubOwner") is { ValueKind: JsonValueKind.String } o ? o.GetString() : null;
+                workspace = Property(doc.RootElement, "workspace") is { ValueKind: JsonValueKind.String } w ? w.GetString() : null;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
+        return (string.IsNullOrWhiteSpace(owner) ? "mindattic" : owner.Trim(),
+            (string.IsNullOrWhiteSpace(workspace) ? MindAttic.Tickets.Workspace.DefaultRoot : workspace.Trim()).TrimEnd('\\', '/'));
+    }
+
+    /// <summary>
+    /// <paramref name="roster"/> plus <paramref name="owner"/>'s repos in <paramref name="tagged"/> that <paramref name="registered"/>
+    /// (the Launcher's settings, unfiltered) doesn't hold and that have no folder at <c>{workspace}\{name}</c>, each marked
+    /// <see cref="RosterProject.NotCloned"/> (M.ORCH-T2617): the same placeholders the Launcher's MissingRepoClone.NotCloned
+    /// makes, so the path the Orchestrator passes to <c>host --path</c> is the one the Launcher clones into.
+    /// </summary>
+    internal static IReadOnlyList<RosterProject> WithNotCloned(IReadOnlyList<RosterProject> roster, IReadOnlyList<RosterProject> registered,
+        IReadOnlySet<string> tagged, string owner, string workspace, Func<string, bool> folderExists)
+    {
+        var known = registered.Select(p => GitHubFullName(p.RepoUrl)).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var missing = tagged
+            .Where(full => full.Split('/') is [var o, { Length: > 0 }] && o.Equals(owner, StringComparison.OrdinalIgnoreCase))
+            .Where(full => !known.Contains(full))
+            .Select(full => (Full: full, Name: full[(full.IndexOf('/') + 1)..]))
+            .Select(r => new RosterProject(r.Name, Path.Combine(workspace, r.Name), $"https://github.com/{r.Full}") { NotCloned = true })
+            .Where(p => !folderExists(p.Path));
+        return Sorted(roster.Concat(missing));
     }
 
     private static readonly Lazy<HttpClient> Http = new(() =>
@@ -81,7 +141,8 @@ public static class ProjectRoster
         return client;
     });
 
-    /// <summary>The lower-cased owner/repo of every unarchived repo the token sees that carries <see cref="Topic"/>.</summary>
+    /// <summary>The owner/repo of every unarchived repo the token sees that carries <see cref="Topic"/>, in GitHub's own casing
+    /// (a not-yet-cloned repo's folder is named from it), in a case-insensitive set.</summary>
     internal static async Task<IReadOnlySet<string>> FetchTaggedAsync(string token, HttpClient http, CancellationToken ct)
     {
         const int pageSize = 100;
@@ -102,7 +163,7 @@ public static class ProjectRoster
                 if (!repo.TryGetProperty("full_name", out var full) || full.GetString() is not { } name) continue;
                 if (repo.TryGetProperty("topics", out var topics) && topics.ValueKind == JsonValueKind.Array
                     && topics.EnumerateArray().Any(t => string.Equals(t.GetString(), Topic, StringComparison.OrdinalIgnoreCase)))
-                    result.Add(name.ToLowerInvariant());
+                    result.Add(name);
             }
             if (count < pageSize) return result;
         }
@@ -127,6 +188,15 @@ public static class ProjectRoster
     /// that branch's children (the Launcher's ProjectTree, every level at once).
     /// </summary>
     public static IReadOnlyList<ProjectNode> Tree(IReadOnlyList<RosterProject> projects) => Level(projects.Select(p => (p, p.Name.Split('.'))).ToList(), []);
+
+    /// <summary><paramref name="tree"/> without its <see cref="RosterProject.NotCloned"/> leaves: only repos with a folder here,
+    /// for what reads or commits a project's working tree (M.ORCH-T2617).</summary>
+    public static IReadOnlyList<ProjectNode> OnThisMachine(IReadOnlyList<ProjectNode> tree)
+    {
+        static IEnumerable<RosterProject> Leaves(IEnumerable<ProjectNode> nodes) =>
+            nodes.SelectMany<ProjectNode, RosterProject>(n => n switch { ProjectLeaf l => [l.Project], ProjectBranch b => Leaves(b.Children), _ => [] });
+        return Tree(Leaves(tree).Where(p => !p.NotCloned).ToList());
+    }
 
     private static List<ProjectNode> Level(List<(RosterProject Project, string[] Segments)> under, List<string> path)
     {

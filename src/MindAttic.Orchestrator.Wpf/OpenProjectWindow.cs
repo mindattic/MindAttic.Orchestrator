@@ -167,7 +167,7 @@ internal sealed class OpenProjectWindow : Window
             : allProjects;
         noProjects.Text = allProjects.Count == 0 ? "No projects on the Launcher's roster" : "No repo matches that filter";
         noProjects.Visibility = filtered.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        var projectRoots = MaTreeNode.GroupByDelimiter(filtered, p => p.Name);
+        var projectRoots = MaTreeNode.GroupByDelimiter(filtered, p => p.Label);
         Prepare(projectRoots);
         ObservableCollection<MaTreeNode> roots = [generalPromptNode, launcherNode, divider, .. projectRoots];
         projectTree.ItemsSource = roots;
@@ -210,7 +210,7 @@ internal sealed class OpenProjectWindow : Window
     {
         var source = e.OriginalSource as DependencyObject;
         while (source is not null and not MaTreeItem) source = VisualTreeHelper.GetParent(source);
-        if (source is not MaTreeItem { DataContext: MaTreeNode { IsLeaf: true, Tag: RosterProject project } }) return;
+        if (source is not MaTreeItem { DataContext: MaTreeNode { IsLeaf: true, Tag: RosterProject { NotCloned: false } project } }) return;
         e.Handled = true;
         CommitProjectWindow.Show(this, project);
     }

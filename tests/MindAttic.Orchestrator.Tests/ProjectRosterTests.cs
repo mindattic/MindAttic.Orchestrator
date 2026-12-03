@@ -31,6 +31,43 @@ public sealed class ProjectRosterTests
     }
 
     [Test]
+    public void Tagged_repos_not_on_this_machine_join_the_roster_marked_so()
+    {
+        // M.ORCH-T2617: the same placeholders the Launcher's MissingRepoClone makes, at {workspace}\{name}.
+        var registered = new[] { P("A", "https://github.com/mindattic/A.git"), P("Old", "https://github.com/mindattic/Old") };
+        var roster = ProjectRoster.Filter(registered, new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "mindattic/A" });
+        var tagged = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            { "mindattic/A", "mindattic/Old", "mindattic/MindAttic.New", "mindattic/OnDisk", "someone-else/Theirs" };
+
+        var all = ProjectRoster.WithNotCloned(roster, registered, tagged, "MindAttic", @"D:\W", path => path == @"D:\W\OnDisk");
+
+        Assert.That(all.Select(p => p.Name), Is.EqualTo(new[] { "A", "MindAttic.New" }),
+            "registered repos aren't repeated, another owner's aren't offered, and a folder already there isn't 'not on this machine'");
+        var added = all[1];
+        Assert.That((added.Path, added.RepoUrl, added.NotCloned), Is.EqualTo((@"D:\W\MindAttic.New", "https://github.com/mindattic/MindAttic.New", true)));
+        Assert.That(added.Label, Is.EqualTo($"MindAttic.New ({ProjectRoster.NotClonedNote})"));
+        Assert.That(all[0].Label, Is.EqualTo("A"));
+
+        var onDisk = ProjectRoster.OnThisMachine(ProjectRoster.Tree(all));
+        Assert.That(onDisk.Select(n => n.Label), Is.EqualTo(new[] { "A" }), "nothing to commit or read in a repo that isn't here");
+    }
+
+    [Test]
+    public void The_setup_names_the_owner_and_workspace_else_the_defaults()
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"setup-{Guid.NewGuid():N}.json");
+        try
+        {
+            File.WriteAllText(file, """{ "GitHubOwner": "acme", "Topic": "wip", "Workspace": "E:\\Work\\" }""");
+            Assert.That(ProjectRoster.ReadSetup(file), Is.EqualTo(("acme", @"E:\Work")));
+            File.WriteAllText(file, "not json");
+            Assert.That(ProjectRoster.ReadSetup(file).Owner, Is.EqualTo("mindattic"));
+            Assert.That(ProjectRoster.ReadSetup(file + ".missing").Workspace, Is.EqualTo(MindAttic.Tickets.Workspace.DefaultRoot.TrimEnd('\\', '/')));
+        }
+        finally { File.Delete(file); }
+    }
+
+    [Test]
     public void The_wip_filter_keeps_tagged_remotes_and_no_filter_keeps_everything()
     {
         var projects = new[]

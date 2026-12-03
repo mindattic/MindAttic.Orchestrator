@@ -40,7 +40,7 @@ internal sealed class CommitProjectsWindow : Window
         SetResourceReference(ForegroundProperty, "MaText");
 
         var list = new StackPanel();
-        foreach (var node in tree) list.Children.Add(Node(node, null, 0));
+        foreach (var node in ProjectRoster.OnThisMachine(tree)) list.Children.Add(Node(node, null, 0));
         var scroll = new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
 
         message.SetResourceReference(StyleProperty, "MaTextArea");

@@ -51,6 +51,53 @@ public sealed class SessionControlTests
     };
 
     [Test]
+    public void A_repo_not_on_this_machine_starts_its_pane_in_the_workspace_and_still_passes_its_folder_to_host_path()
+    {
+        // M.ORCH-T2617: CreateProcess refuses a missing working directory, so the Launcher's clone-on-open never ran.
+        var workspace = Path.Combine(Path.GetTempPath(), $"ws-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(workspace);
+        try
+        {
+            var missing = Path.Combine(workspace, "NotHereYet");
+            var control = new SessionControl(new OrchestratorOptions { LauncherExe = @"C:\L\MindAttic.Launcher.exe", WorkspaceRoot = workspace })
+            {
+                Look = _ => new LoginLook("w", "RD", "#112233"),
+                RepoNames = () => [],
+            };
+            var request = control.RepoPaneRequest("NotHereYet", missing, "Claude", null, null, "who@example.com");
+            Assert.That(request.Directory, Is.EqualTo(workspace));
+            var command = request.Command!.ToList();
+            Assert.That(command[command.IndexOf("--path") + 1], Is.EqualTo(missing), "the Launcher clones it into the repo's own folder");
+
+            Directory.CreateDirectory(missing);
+            Assert.That(control.RepoPaneRequest("NotHereYet", missing, "Claude", null, null, null).Directory, Is.EqualTo(missing), "once cloned it starts there");
+        }
+        finally { Directory.Delete(workspace, recursive: true); }
+    }
+
+    [Test]
+    public void With_no_workspace_a_missing_repo_folder_falls_back_to_its_nearest_existing_parent()
+    {
+        var parent = Path.Combine(Path.GetTempPath(), $"p-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(parent);
+        try
+        {
+            var missing = Path.Combine(parent, "a", "b");
+            Assert.That(SessionControl.PaneDirectory(missing, Path.Combine(parent, "no-workspace")), Is.EqualTo(parent));
+            Assert.That(SessionControl.PaneDirectory(parent, null), Is.EqualTo(parent));
+        }
+        finally { Directory.Delete(parent, recursive: true); }
+    }
+
+    [Test]
+    public void The_launchers_clone_failure_reads_as_that_on_an_ended_pane()
+    {
+        Assert.That(SessionControl.EndedText(SessionControl.CloneFailedExitCode), Does.Contain("couldn't clone"));
+        Assert.That(SessionControl.EndedText(0), Is.EqualTo("ended"));
+        Assert.That(SessionControl.EndedText(null), Is.EqualTo("ended"));
+    }
+
+    [Test]
     public void RepoPaneRequest_carries_the_callers_agent_id_instead_of_minting_one()
     {
         var request = Control().RepoPaneRequest("Repo T1", @"D:\Repo", "Claude", null, null, "who@example.com", "agt-given");

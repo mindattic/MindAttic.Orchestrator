@@ -865,7 +865,7 @@ public sealed partial class MainViewModel
         {
             if (projectsLoading is { } roster) { try { await roster; } catch (Exception ex) when (ex is not OutOfMemoryException) { } }
             if (ProjectTree is not { } tree) return;
-            var paths = Leaves(tree).Select(p => p.Path).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var paths = Leaves(tree).Where(p => !p.NotCloned).Select(p => p.Path).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             Parallel.ForEach(paths, new ParallelOptions { MaxDegreeOfParallelism = 6 }, p => ProjectChanges[p] = ProjectCommit.ChangedFiles(p));
             changesReadUtc = DateTime.UtcNow;
         });

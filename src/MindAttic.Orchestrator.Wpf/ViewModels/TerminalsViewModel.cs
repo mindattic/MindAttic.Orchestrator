@@ -51,7 +51,7 @@ public sealed class TerminalPaneViewModel : ObservableObject
     internal TerminalPaneViewModel(PaneRequest request, TermSessionRecord session) : this(request, hosted: true)
     {
         Attach(session);
-        if (session.Exited) Ended = true;
+        if (session.Exited) { ExitCode = session.ExitCode; Ended = true; }
     }
 
     /// <summary>Windows Terminal's default Campbell scheme (shared with the standalone TermViewer, M.ORCH-T960).</summary>
@@ -348,10 +348,15 @@ public sealed class TerminalPaneViewModel : ObservableObject
             if (!Set(ref ended, value)) return;
             EndedAtUtc = value ? DateTime.UtcNow : null;
             if (value) SetPresumed(null);
+            else exitCode = null;
             Raise(nameof(StateText));
             RaiseBadges();
         }
     }
+
+    /// <summary>Its CLI's exit code once it has ended, when the host said; null before then or when unknown (M.ORCH-T2617).</summary>
+    public int? ExitCode { get => exitCode; internal set { if (Set(ref exitCode, value)) Raise(nameof(StateText)); } }
+    private int? exitCode;
 
     /// <summary>When this tab last became <see cref="Ended"/> (M.ORCH-T1177): what <see cref="TerminalsViewModel.PruneEnded"/>
     /// measures a long-idle, ended tab's age against; null while it's live, cleared again on <see cref="Revive"/>.</summary>
@@ -370,7 +375,7 @@ public sealed class TerminalPaneViewModel : ObservableObject
 
     /// <summary>What the pane's state line says: parked, ended, input not sent, reconnecting or another viewer typing; empty
     /// when none applies.</summary>
-    public string StateText => Parked ? "parked: show it to resume" : Ended ? "ended" : InputNotSent ? "not sent, reconnecting" : Reconnecting ? "reconnecting" : TypingText;
+    public string StateText => Parked ? "parked: show it to resume" : Ended ? SessionControl.EndedText(ExitCode) : InputNotSent ? "not sent, reconnecting" : Reconnecting ? "reconnecting" : TypingText;
 
     /// <summary>Set while this CLI itself is between logins (M.ORCH-T1884's own same-login reorder, past its 500ms
     /// threshold, <see cref="SetReorderPending"/>); the other half of <see cref="IsMoving"/>.</summary>
@@ -746,7 +751,15 @@ public sealed class TerminalPaneViewModel : ObservableObject
     {
         var relay = new RelayTerminal(Campbell);
         // A relay replaced since (a revive, or a parked tab resumed, M.ORCH-T2073) never ends the tab it no longer draws.
-        relay.Exited += _ => { if (!ReferenceEquals(Relay, relay)) return; hostEnded = true; Ended = true; };
+        relay.Exited += code =>
+        {
+            if (!ReferenceEquals(Relay, relay)) return;
+            if (code == SessionControl.CloneFailedExitCode)
+                OrchestratorLog.For("Terminals").Warning("{Title:l}: the Launcher couldn't clone {Repo:l} (exit {Code})", Title, Request.Repo ?? "", code);
+            ExitCode = code;
+            hostEnded = true;
+            Ended = true;
+        };
         relay.ReconnectingChanged += on =>
         {
             if (on && !Reconnecting && !killRequested) OrchestratorLog.For("Terminals").Information("{Title:l}: lost its TermHost's pipe; reconnecting", Title);
