@@ -294,6 +294,21 @@ public sealed class TermRegistryTests
     }
 
     [Test]
+    public void Host_options_go_before_the_command_so_the_command_line_stays_one_argument()
+    {
+        // M.ORCH-T2668: --input-handoff appended after "--" became part of the command, and no CLI could start.
+        var spec = new TermLaunchSpec { CommandLine = "powershell.exe -NoLogo -EncodedCommand abc", Directory = @"D:\Projects\Repo" };
+
+        var args = TermLauncher.Arguments(spec, "abc123", ["--input-handoff", "2"]);
+
+        Assert.That(args.TakeLast(2), Is.EqualTo(new[] { "--", "powershell.exe -NoLogo -EncodedCommand abc" }));
+        var options = HostOptions.Parse(args, out var error);
+        Assert.That(error, Is.Null);
+        Assert.That(options!.InputHandoff, Is.EqualTo(TimeSpan.FromSeconds(2)));
+        Assert.That(options.Command, Is.EqualTo(new[] { "powershell.exe -NoLogo -EncodedCommand abc" }));
+    }
+
+    [Test]
     public void The_launch_arguments_carry_the_command_line_as_one_argument_and_no_environment()
     {
         var spec = new TermLaunchSpec

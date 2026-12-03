@@ -153,7 +153,7 @@ public static class TermLauncher
             // The host's own folder, never the CLI's: the launch holds no handle on a repo or worktree.
             WorkingDirectory = Path.GetDirectoryName(host) ?? AppContext.BaseDirectory,
         };
-        foreach (var arg in Arguments(spec, id).Concat(HandoffArguments())) psi.ArgumentList.Add(arg);
+        foreach (var arg in Arguments(spec, id, HandoffArguments())) psi.ArgumentList.Add(arg);
         foreach (var (key, value) in spec.Environment)
         {
             if (value is null) psi.Environment.Remove(key);
@@ -291,7 +291,7 @@ public static class TermLauncher
             Verb = "runas",
             WorkingDirectory = Path.GetDirectoryName(host) ?? AppContext.BaseDirectory,
         };
-        foreach (var arg in Arguments(spec, id).Concat(HandoffArguments())) psi.ArgumentList.Add(arg);
+        foreach (var arg in Arguments(spec, id, HandoffArguments())) psi.ArgumentList.Add(arg);
         return psi;
     }
 
@@ -310,7 +310,9 @@ public static class TermLauncher
         return ["--input-handoff", Math.Clamp(seconds, 0, 3600).ToString(System.Globalization.CultureInfo.InvariantCulture)];
     }
 
-    internal static IReadOnlyList<string> Arguments(TermLaunchSpec spec, string id)
+    /// <param name="hostOptions">More host options (e.g. <c>--input-handoff</c>), placed before the <c>--</c>: anything after it is the
+    /// CLI's own command line, so an option appended there became part of the command and the CLI couldn't start (M.ORCH-T2668).</param>
+    internal static IReadOnlyList<string> Arguments(TermLaunchSpec spec, string id, IEnumerable<string>? hostOptions = null)
     {
         var args = new List<string> { "--launch", "--id", id };
         if (!string.IsNullOrWhiteSpace(spec.Directory)) args.AddRange(["--cwd", spec.Directory]);
@@ -320,6 +322,7 @@ public static class TermLauncher
         if (spec.Linger is { } linger) args.AddRange(["--linger", ((int)Math.Max(0, linger.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture)]);
         if (spec.IsMenu) args.Add("--menu");
         if (spec.Unlisted) args.Add("--unlisted");
+        if (hostOptions is not null) args.AddRange(hostOptions);
         // One argument: the host runs a single argument with a space in it as a whole command line.
         if (!string.IsNullOrWhiteSpace(spec.CommandLine)) args.AddRange(["--", spec.CommandLine]);
         return args;
