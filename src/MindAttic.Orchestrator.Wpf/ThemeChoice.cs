@@ -50,7 +50,7 @@ public static class ThemeChoice
             // LoadSettingsToChange: a settings row that can't be read is never saved over with defaults for the sake of a theme.
             var settings = store.LoadSettingsToChange();
             if (settings.Theme == theme.ToString()) return true;
-            store.SaveSettings(settings with { Theme = theme.ToString() });
+            store.UpdateSettings(s => s with { Theme = theme.ToString() });
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)

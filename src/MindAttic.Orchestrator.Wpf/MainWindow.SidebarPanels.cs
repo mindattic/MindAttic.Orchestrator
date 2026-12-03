@@ -79,7 +79,7 @@ public partial class MainWindow
             var settings = store.LoadSettingsToChange();
             var newOrder = order?.ToList() ?? settings.SidebarPanelOrder;
             if (newOrder.SequenceEqual(settings.SidebarPanelOrder) && collapsed.SequenceEqual(settings.SidebarCollapsedPanels)) return true;
-            store.SaveSettings(settings with { SidebarPanelOrder = newOrder, SidebarCollapsedPanels = [.. collapsed] });
+            store.UpdateSettings(s => s with { SidebarPanelOrder = newOrder, SidebarCollapsedPanels = [.. collapsed] });
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)

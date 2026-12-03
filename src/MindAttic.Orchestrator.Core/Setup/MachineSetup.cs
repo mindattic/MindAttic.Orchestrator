@@ -104,7 +104,6 @@ public sealed partial class MachineSetup(Action<string> say, string? workspaceRo
 
         // The client's own store now: never the checkout's copy (OrchestratorDb.StatePath).
         var store = new JsonStore();
-        var s = store.LoadSettingsToChange();
         var remote = new GatewayRemote
         {
             Name = MachineRole.HostRemoteName,
@@ -115,8 +114,7 @@ public sealed partial class MachineSetup(Action<string> say, string? workspaceRo
             SealedMemberKey = memberKey is null ? null : GatewayRemotes.Seal(memberKey),
             Member = memberEmail,
         };
-        var remotes = s.Gateway.Remotes.Where(r => !string.Equals(r.Name, remote.Name, StringComparison.OrdinalIgnoreCase)).Append(remote).ToList();
-        store.SaveSettings(s with { Gateway = s.Gateway with { Remotes = remotes } });
+        Mesh.MeshJoin.Keep(store, remote);
         say($"The dashboard now opens {hostName}'s Team Wall ({url}).");
         InstallTicketsShim(orchestratorExe);
 
@@ -153,11 +151,15 @@ public sealed partial class MachineSetup(Action<string> say, string? workspaceRo
     {
         new MachineRole { Role = MachineRoleKind.Host }.Save();
         var store = new JsonStore();
-        var s = store.LoadSettingsToChange();
-        var names = s.Gateway.DevCertNames.Concat(MachineNames()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        var gateway = s.Gateway with { Enabled = true, Bind = bind, Port = port ?? s.Gateway.Port, DevCertNames = names };
-        store.SaveSettings(s with { Gateway = gateway });
-        say($"Gateway on: https://{bind}:{gateway.Port}, certificate for {string.Join(", ", names)}.");
+        var machineNames = MachineNames();
+        GatewaySettings gateway = new();
+        store.UpdateSettings(s =>
+        {
+            var names = s.Gateway.DevCertNames.Concat(machineNames).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            gateway = s.Gateway with { Enabled = true, Bind = bind, Port = port ?? s.Gateway.Port, DevCertNames = names };
+            return s with { Gateway = gateway };
+        });
+        say($"Gateway on: https://{bind}:{gateway.Port}, certificate for {string.Join(", ", gateway.DevCertNames)}.");
         OpenFirewall(gateway.Port);
         // The gateway lists only shared sessions; on the owner's own host every CLI is the owner's to watch from the PC.
         if (TermBroadcast.Update(b => b with { ShareAll = true }) is null) say("Couldn't turn on sharing every session (orchestrator broadcast share all).");

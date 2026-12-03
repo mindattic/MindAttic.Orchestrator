@@ -29,7 +29,7 @@ internal sealed class MeshServeCommand : Command
         var changed = NeedsChange(s.Gateway, g, TermGateway.Running(), ip);
         if (changed)
         {
-            store.SaveSettings(s with { Gateway = g });
+            store.UpdateSettings(cur => cur with { Gateway = cur.Gateway with { Enabled = true, Bind = ip, DevCertNames = names } });
             GatewayAcl.Publish();
             AnsiConsole.MarkupLine($"[green]Gateway on[/] at {Markup.Escape(ip)}:{g.Port}; waiting for the daemon to start it.");
         }
@@ -204,10 +204,14 @@ internal sealed class MeshRemoveCommand : Command<MeshRemoveCommand.Settings>
 
         var revoked = TermPeerKeys.Revoke(machine, DateTime.UtcNow);
         var store = Ctx.Store();
-        var local = store.LoadSettingsToChange();
-        var remotes = local.Gateway.Remotes.Where(r => !string.Equals(r.Name, machine, StringComparison.OrdinalIgnoreCase)).ToList();
-        if (remotes.Count != local.Gateway.Remotes.Count) store.SaveSettings(local with { Gateway = local.Gateway with { Remotes = remotes } });
-        AnsiConsole.MarkupLine($"[green]Here:[/] {(revoked ? "revoked its key" : "it held no live key")}{(remotes.Count != local.Gateway.Remotes.Count ? ", removed its remote" : "")}.");
+        var dropped = false;
+        store.UpdateSettings(local =>
+        {
+            var remotes = local.Gateway.Remotes.Where(r => !string.Equals(r.Name, machine, StringComparison.OrdinalIgnoreCase)).ToList();
+            dropped = remotes.Count != local.Gateway.Remotes.Count;
+            return dropped ? local with { Gateway = local.Gateway with { Remotes = remotes } } : local;
+        });
+        AnsiConsole.MarkupLine($"[green]Here:[/] {(revoked ? "revoked its key" : "it held no live key")}{(dropped ? ", removed its remote" : "")}.");
 
         if (!DropLogin(sql))
         {

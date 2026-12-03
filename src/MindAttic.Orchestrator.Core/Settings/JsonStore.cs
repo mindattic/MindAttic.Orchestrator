@@ -208,7 +208,18 @@ public sealed class JsonStore
     /// (the daemon's allocate, a dashboard's Dispatch, the CLI) waits for this one and is never dropped. A value that isn't
     /// readable JSON, or an old file that can't be read in, throws rather than having an empty one saved over it.
     /// </summary>
-    public void Update<T>(string name, Action<T> change) where T : new()
+    public void Update<T>(string name, Action<T> change) where T : new() => Change<T>(name, value =>
+    {
+        change(value);
+        return value;
+    });
+
+    /// <summary>Changes the settings as they read now, in one write transaction (<see cref="Update{T}"/>), so a caller that changes
+    /// only its own fields never saves back a stale copy over what another process kept meanwhile, such as a mesh peer remote
+    /// <see cref="Mesh.MeshJoin.Keep"/> added (M.ORCH-T2603). Unreadable settings throw rather than being saved over.</summary>
+    public void UpdateSettings(Func<OrchestratorSettings, OrchestratorSettings> change) => Change(SettingsName, change);
+
+    private void Change<T>(string name, Func<T, T> change) where T : new()
     {
         Guard(() =>
         {
@@ -222,7 +233,7 @@ public sealed class JsonStore
                 // LAMP (M.ORCH-T1308): the change is made to the settings as they read, the Vault's values over the row's.
                 if (name == SettingsName && Vault is not null && value is OrchestratorSettings row)
                     value = (T)(object)Overlay(row, ReadSynced(connection, tx), out _);
-                change(value);
+                value = change(value);
                 Write(connection, tx, name, JsonSerializer.SerializeToNode(value, Options));
                 if (name == SettingsName && value is OrchestratorSettings changed) WriteVault(connection, tx, changed);
             });

@@ -1173,7 +1173,8 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
             AnsiConsole.MarkupLine($"[red]The settings in {Markup.Escape(store.Describe(JsonStore.SettingsName))} couldn't be read, so nothing was saved over them. Fix or remove {Markup.Escape(Path.Combine(store.Directory, "settings.json"))} if it's still there, and try again.[/]");
             return 1;
         }
-        if (changed) store.SaveSettings(s);
+        // This command never sets the gateway: the one as it reads now, so a peer remote kept meanwhile isn't dropped (M.ORCH-T2603).
+        if (changed) store.UpdateSettings(cur => s with { Gateway = cur.Gateway });
         // Only once it's saved: a later option refused, or a settings.json that can't be written over, saves nothing.
         if (settings.Notify is not null && s.NotifyUrl is { } url)
         {

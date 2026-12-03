@@ -584,6 +584,11 @@ and migration come first. There is no authority machine and no failover to build
   nonce goes out, and starts that pairing itself whatever the names sort as (only the refused side knows its key is
   dead). It re-pairs one peer at most once per `MeshRepairMinutes` (a Vault setting, default 30), and clears the peer
   from the row once paired; the peer's `Admit` replaces the key it held on the valid nonce.
+- **Settings saves keep peer remotes (M.ORCH-T2603).** `JsonStore.UpdateSettings` changes the settings as they read inside
+  one write transaction, as `MeshJoin.Keep` does. The dashboard's theme, sidebar layout and workspace folder, `orchestrator
+  gateway`, `gateway remote add|remove`, `mesh serve`, `mesh remove`, `orchestrator settings`, the budget options, the API
+  credit and `MachineSetup`'s connect and host steps all go through it, changing only their own fields, so none saves a
+  copy read earlier over a peer remote the pairer or `mesh admit` kept meanwhile.
 - **Lost peer on every dashboard (M.ORCH-T2567).** `Mesh/MeshPeers.cs` reads members, lapsed claims and `recovered_at` in one
   go on the database clock. The Team Wall reads it off the UI thread on each refresh: an unreachable gateway keeps the tiles
   it had, greyed and paused, labelled "LAPTOP unreachable since 14:02" (its mesh heartbeat, or when the wall first lost it),

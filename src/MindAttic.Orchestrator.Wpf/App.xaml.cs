@@ -463,11 +463,15 @@ public partial class App : Application
         // Saved as the orchestrator's own override of Vault Global's workspace root (M.ORCH-T1328).
         try
         {
-            var settings = OrchestratorVaultSettings.WithWorkspaceRoot(store.LoadSettingsToChange(), folder, store.LoadGlobal());
-            // The worktree root beside it, unless one was chosen (M.ORCH-T1558): the default names a D: drive a new PC may lack.
-            if (string.Equals(settings.WorktreeRoot, new OrchestratorSettings().WorktreeRoot, StringComparison.OrdinalIgnoreCase))
-                settings = settings with { WorktreeRoot = Path.Combine(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(folder)) ?? folder, Path.GetFileName(Path.TrimEndingDirectorySeparator(folder)) + ".worktrees") };
-            store.SaveSettings(settings);
+            var global = store.LoadGlobal();
+            store.UpdateSettings(current =>
+            {
+                var settings = OrchestratorVaultSettings.WithWorkspaceRoot(current, folder, global);
+                // The worktree root beside it, unless one was chosen (M.ORCH-T1558): the default names a D: drive a new PC may lack.
+                if (string.Equals(settings.WorktreeRoot, new OrchestratorSettings().WorktreeRoot, StringComparison.OrdinalIgnoreCase))
+                    settings = settings with { WorktreeRoot = Path.Combine(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(folder)) ?? folder, Path.GetFileName(Path.TrimEndingDirectorySeparator(folder)) + ".worktrees") };
+                return settings;
+            });
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {

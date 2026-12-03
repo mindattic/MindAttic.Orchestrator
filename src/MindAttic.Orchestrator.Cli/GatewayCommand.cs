@@ -78,7 +78,8 @@ internal sealed class GatewayCommand : Command<GatewayCommand.Settings>
         }
         if (g != s.Gateway)
         {
-            store.SaveSettings(s with { Gateway = g });
+            // Only the gateway's own fields: the remotes as they read now, so a peer kept meanwhile isn't dropped (M.ORCH-T2603).
+            store.UpdateSettings(cur => cur with { Gateway = g with { Remotes = cur.Gateway.Remotes } });
             AnsiConsole.MarkupLine("[green]Saved.[/] [grey]The daemon starts, restarts or stops the gateway within a tick.[/]");
             // Its ACL ready before it starts (M.ORCH-T934); the owner may have changed with these settings.
             if (g.Enabled) GatewayAcl.Publish();

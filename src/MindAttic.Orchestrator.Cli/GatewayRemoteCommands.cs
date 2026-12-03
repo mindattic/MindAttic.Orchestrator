@@ -77,11 +77,14 @@ internal sealed class GatewayRemoteAddCommand : Command<GatewayRemoteAddCommand.
             SealedPeerKey = peerKey is null ? null : GatewayRemotes.Seal(peerKey),
         };
         var store = Ctx.Store();
-        var s = store.LoadSettingsToChange();
-        var remotes = s.Gateway.Remotes.Where(r => !string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase)).ToList();
-        var replaced = remotes.Count != s.Gateway.Remotes.Count;
-        remotes.Add(remote);
-        store.SaveSettings(s with { Gateway = s.Gateway with { Remotes = remotes } });
+        var replaced = false;
+        store.UpdateSettings(s =>
+        {
+            var remotes = s.Gateway.Remotes.Where(r => !string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase)).ToList();
+            replaced = remotes.Count != s.Gateway.Remotes.Count;
+            remotes.Add(remote);
+            return s with { Gateway = s.Gateway with { Remotes = remotes } };
+        });
         AnsiConsole.MarkupLine($"[green]{(replaced ? "Replaced" : "Added")}[/] {Markup.Escape(name)} ({Markup.Escape(remote.Who)}) at {Markup.Escape(url)}" +
                                (pin is null ? ", trusting Windows' certificate checks." : ", pinned."));
         AnsiConsole.MarkupLine("[grey]The dashboard's Team Wall picks it up on its next look.[/]");
@@ -112,10 +115,14 @@ internal sealed class GatewayRemoteRemoveCommand : Command<GatewayRemoteRemoveCo
     public override int Execute(CommandContext context, Settings settings)
     {
         var store = Ctx.Store();
-        var s = store.LoadSettingsToChange();
-        var remotes = s.Gateway.Remotes.Where(r => !string.Equals(r.Name, settings.Name.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
-        if (remotes.Count == s.Gateway.Remotes.Count) { AnsiConsole.MarkupLine($"[yellow]No gateway is called {Markup.Escape(settings.Name)}.[/]"); return 1; }
-        store.SaveSettings(s with { Gateway = s.Gateway with { Remotes = remotes } });
+        var removed = false;
+        store.UpdateSettings(s =>
+        {
+            var remotes = s.Gateway.Remotes.Where(r => !string.Equals(r.Name, settings.Name.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+            removed = remotes.Count != s.Gateway.Remotes.Count;
+            return removed ? s with { Gateway = s.Gateway with { Remotes = remotes } } : s;
+        });
+        if (!removed) { AnsiConsole.MarkupLine($"[yellow]No gateway is called {Markup.Escape(settings.Name)}.[/]"); return 1; }
         AnsiConsole.MarkupLine($"[green]Removed[/] {Markup.Escape(settings.Name.Trim())}.");
         return 0;
     }

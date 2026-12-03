@@ -26,8 +26,8 @@ public static class ApiCredit
     {
         if (usd < 0 || double.IsNaN(usd) || double.IsInfinity(usd))
             throw new ArgumentOutOfRangeException(nameof(usd), usd, "a starting credit is a non-negative amount of US dollars");
-        // LoadSettingsToChange: a settings row that can't be read is never saved over with defaults (bughunt 2026-10-27).
-        store.SaveSettings(store.LoadSettingsToChange() with
+        // UpdateSettings: a settings row that can't be read is never saved over with defaults (bughunt 2026-10-27).
+        store.UpdateSettings(s => s with
         {
             ApiCreditUsd = usd > 0 ? usd : null,
             ApiCreditSinceUtc = usd > 0 ? nowUtc : null,
