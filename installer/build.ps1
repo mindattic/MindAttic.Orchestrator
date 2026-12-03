@@ -30,7 +30,7 @@ if (-not $iscc) { throw 'Inno Setup 7 or 6 (ISCC.exe) is not installed: winget i
 foreach ($file in $payload) {
     if (-not (Test-Path $file)) { throw "$file is missing." }
     $ips = Select-String -Path $file -Pattern '\b(?:\d{1,3}\.){3}\d{1,3}\b' -AllMatches |
-        ForEach-Object { $_.Matches.Value } | Where-Object { $_ -notin '127.0.0.1', '0.0.0.0' }
+        ForEach-Object { $_.Matches.Value } | Where-Object { $_ -notin '127.0.0.1', '0.0.0.0', '100.64.0.0' } # 100.64.0.0/10: Tailscale's published CGNAT range, the same on every tailnet
     if ($ips) { throw "$file holds an IP address ($(@($ips)[0])); the installer is public, so it can't ship one." }
 }
 
