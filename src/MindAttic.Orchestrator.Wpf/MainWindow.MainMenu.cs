@@ -124,8 +124,7 @@ public partial class MainWindow
         return item;
     }
 
-    /// <summary>Dashboard &gt; About (M.ORCH-T2402): the version and whether this is a Debug or Release build, since the
-    /// title bar no longer carries the version.</summary>
+    /// <summary>Dashboard &gt; About (M.ORCH-T2402): the version and whether this is a Debug or Release build.</summary>
     private void ShowAbout() =>
         MaMessageBox.Show(this, AboutText(typeof(MainWindow).Assembly.GetName().Version), "About", MessageBoxButton.OK, MessageBoxImage.Information);
 
