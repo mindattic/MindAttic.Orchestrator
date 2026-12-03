@@ -226,6 +226,15 @@ public sealed partial class MainViewModel : ObservableObject
         if (TicketsApp.OpenOrFocus(aggregator.Options) is { } error)
             Toasts.Insert(0, new ToastViewModel("Couldn't open Tickets Desktop", error, Palette.Over, null));
     }
+
+    private ICommand? showRoadmapCommand;
+
+    /// <summary>The Dashboard menu's Roadmap item: the Roadmap lives in Tickets Desktop (M.ORCH-T2618), opened where it was left.</summary>
+    public ICommand ShowRoadmapCommand => Root.showRoadmapCommand ??= new RelayCommand(() =>
+    {
+        if (MindAttic.Orchestrator.Tickets.TicketsDesktop.OpenRoadmap(null, aggregator.Options) is { } error)
+            Toasts.Insert(0, new ToastViewModel("Couldn't open the Roadmap in Tickets Desktop", error, Palette.Over, null));
+    });
     /// <summary>Closes the toast passed.</summary>
     public ICommand DismissToastCommand { get; }
     /// <summary>Closes the toast passed and goes where it points: the CLI's own tab, else the repo's detail.</summary>

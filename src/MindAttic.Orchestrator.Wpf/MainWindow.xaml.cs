@@ -100,8 +100,6 @@ public partial class MainWindow : Window
         // The other mesh machines' Users groups (M.ORCH-T2613) are read by the global login's tab, like the host readouts.
         MeshMachineGroups.DataContext = model;
         PhoneStatus.DataContext = model;
-        // The Roadmap's sidebar row opens it in Tickets Desktop (M.ORCH-T2525).
-        RoadmapPanel.DataContext = model;
         // The sidebar's panel order and collapsed panels, as last left (M.ORCH-T2179).
         AttachSidebarPanels();
         Root.SizeChanged += (_, _) => SizeTerminalRow();

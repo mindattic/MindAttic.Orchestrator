@@ -524,7 +524,7 @@ public sealed class OrchestratorVaultSettings
 
     /// <summary>On (the default): each task of a branch the owner assigned to a user starts in its own CLI tab on their login.</summary>
     [Setting("Start assigned branches' tasks", Group = "Scheduler", Order = 106,
-        Help = "On (the default): when you assign a branch on the Roadmap to a user, each of its open tasks starts in its own CLI tab on that user's login, one per task, while they're signed in and their pace has room.")]
+        Help = "On (the default): when you assign a branch on Tickets Desktop's Roadmap to a user, each of its open tasks starts in its own CLI tab on that user's login, one per task, while they're signed in and their pace has room.")]
     public bool AssignedDispatchEnabled { get; set; } = true;
 
     /// <summary>The most assigned-branch task CLIs open at once on one user's login.</summary>

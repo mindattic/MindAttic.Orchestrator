@@ -23,14 +23,14 @@ public sealed class SidebarTicketsTests
     public void The_sidebar_has_no_tickets_panel()
     {
         // Since M.ORCH-T2176 the sidebar is an MaPanelGroup of titled panels, each with a stable PanelKey. Its Tickets panel
-        // (Active, Pending, Top priority cards) is gone (M.ORCH-T2202): the Queue tabs list the tickets. The Roadmap panel
-        // (M.ORCH-T2384) opens Tickets Desktop's roadmap (M.ORCH-T2525).
+        // (Active, Pending, Top priority cards) is gone (M.ORCH-T2202): the Queue tabs list the tickets. The Roadmap panel is
+        // gone too (M.ORCH-T2618): the Roadmap lives in Tickets Desktop, opened from the Dashboard menu.
         var doc = Window();
         var top = Named(doc, "TopRow");
         Assert.That(top.Name.LocalName, Is.EqualTo("MaPanelGroup"));
         var keys = top.Elements().Where(e => e.Name.LocalName == "MaPanel")
             .Select(p => p.Attributes().SingleOrDefault(a => a.Name.LocalName == "MaPanelGroup.PanelKey")?.Value).ToList();
-        Assert.That(keys, Is.EqualTo(new[] { "roadmap", "orgs", "users", "host" }));
+        Assert.That(keys, Is.EqualTo(new[] { "orgs", "users", "host" }));
         Assert.That((string?)Named(doc, "LoginTabScroller").Attribute("MaxHeight"), Does.Contain("Converters.Share").And.Contain("ElementName=TopRow"),
             "the logins are capped");
     }

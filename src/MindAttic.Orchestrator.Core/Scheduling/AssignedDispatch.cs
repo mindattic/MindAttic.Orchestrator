@@ -5,7 +5,7 @@ using MindAttic.Tickets.Data;
 namespace MindAttic.Orchestrator.Scheduling;
 
 /// <summary>
-/// A branch the owner assigned to a user (the Roadmap's Assign to…, M.ORCH-T2395) is worked by that user's login, one CLI per
+/// A branch the owner assigned to a user (Tickets Desktop's Roadmap, Assign to…, M.ORCH-T2395, M.ORCH-T2618) is worked by that user's login, one CLI per
 /// task (M.ORCH-T2397). Every <see cref="OrchestratorSettings.AssignedDispatchCheckSeconds"/>, each open, approved, unclaimed
 /// leaf assigned to someone and under a container labelled <see cref="GateLabel"/> (the mark a branch assign leaves) is started
 /// in a new tab in its repo's checkout on main on its assignee's login (<see cref="Dispatcher"/>), at most

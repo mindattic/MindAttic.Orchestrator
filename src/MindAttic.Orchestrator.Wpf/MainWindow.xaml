@@ -147,13 +147,6 @@
             <Thickness x:Key="MaPanelInset">0,6,0,10</Thickness>
         </Border.Resources>
         <mc:MaPanelGroup x:Name="TopRow">
-        <!-- Roadmap (M.ORCH-T2525): the roadmap lives in Tickets Desktop; this row opens it there (TicketsDesktop.OpenRoadmap). -->
-        <mc:MaPanel x:Name="RoadmapPanel" Title="Roadmap" IsCollapsible="True" mc:MaPanelGroup.PanelKey="roadmap" mc:MaPanelGroup.IsDraggable="True">
-            <Button Style="{StaticResource MaTextButton}" Command="{Binding ShowRoadmapCommand}" HorizontalContentAlignment="Left"
-                    Padding="{StaticResource SpaceHSVXS}" Margin="0" Content="All repos"
-                    mc:MaCallout.ToolTip="Open every repo's milestone, epics, features and tasks in Tickets Desktop"
-                    AutomationProperties.Name="Roadmap, all repos: opens in Tickets Desktop" />
-        </mc:MaPanel>
         <!-- Organizations above people (M.ORCH-T655): one pill per org (orchestrator orgs add), shown once there's a second,
              with how many of its people's repos need you; the person tabs below are the chosen org's. Kept on the global login's
              tab (MainWindow.xaml.cs), which holds every org, like the person strip under it; the panel shows and hides with it. -->
