@@ -551,8 +551,7 @@ and migration come first. There is no authority machine and no failover to build
   does the same here, and drops `mesh_<machine>` through `tailscale ssh root@<Server>` or prints the T-SQL. A peer token
   carries its peer's name (`TermGatewayTokenPayload.Peer`), and every request and open stream checks that peer still has a
   live key, so a removed machine is cut off on its next request.
-- Not yet done: existing members pairing with new rows on their own (M.ORCH-T2592; it belongs in the daemon's lease pass),
-  the machine x login grid (M.ORCH-T2593).
+- Not yet done: existing members pairing with new rows on their own (M.ORCH-T2592; it belongs in the daemon's lease pass).
 
 - **Cluster-wide pacing (M.ORCH-T2570, M.ORCH-T2571, M.ORCH-T2572).** `Mesh/MeshBurn.cs` creates `mesh_burn` and, on a
   background pass started from the pace tick, publishes this machine's row per login (newest meter reading, tokens per
@@ -563,6 +562,20 @@ and migration come first. There is no authority machine and no failover to build
   this machine's read older than `MeshPaceStaleSeconds` it paces alone: allowance divided by the machines last seen on the
   login, stopped `MeshOfflinePaceMarginPercent` (default 3) points below each cutoff (only the weekly one for Ultra). The
   usage report's notes carry each login's cluster total and every machine's share. No mesh config: nothing changes.
+
+- **Logins per machine (M.ORCH-T2593).** `Mesh/MeshLogins.cs` creates `mesh_logins` (machine, login, signed_in, published)
+  and the daemon (`MeshLogins.Keeper`, every `ClaimLeaseMinutes / 3` on a background task) replaces this machine's rows with
+  every `~/.claude-accounts` login's email and whether its own member is signed in there. Only the email and the flag leave
+  the machine; a test checks nothing else from the Claude home is sent. The dashboard's accounts panel reads every
+  `MeshDashboardReadSeconds` (default 30) off the UI thread and shows the machine x login grid: "Signed in", a Sign in button
+  for a login missing on this machine, and for one missing on another machine the command to run there.
+- **Shared database unreachable (M.ORCH-T2566, reduced).** Claims are refused everywhere while it's down (`MeshLeases.Claim`
+  and the lease pass), running work carries on, the daemon logs the outage once, and on recovery each machine renews its own
+  claims and sets `recovered_at`, which the claim statement honours (no lapsed claim requeued before `ClaimOrphanGraceMinutes`
+  after it). The dashboard's menu bar shows "Shared database unreachable since HH:MM - no new tickets" from its own
+  background read. Backups: `tools/mesh-backup-pull.ps1` pulls both databases nightly, verified, kept `MeshBackupKeepDays`
+  (default 14; M.ORCH-T2594). Not yet done: the Tickets CLI serving reads from its `data/Tickets.db` copy while the server
+  is down (today it reads the copy only while it is known current, M.TIX-T734).
 
 ## Owner decisions (2026-12-02)
 

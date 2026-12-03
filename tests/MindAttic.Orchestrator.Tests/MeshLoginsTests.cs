@@ -24,6 +24,28 @@ public sealed class MeshLoginsGridTests
     }
 
     [Test]
+    public void Only_a_login_missing_on_this_machine_gets_a_sign_in_button()
+    {
+        var grid = MeshLogins.Grid.From([new("rig", "a@x.com", true), new("laptop", "b@x.com", true)], ["rig", "laptop"]);
+        var rows = MindAttic.Orchestrator.Wpf.ViewModels.MainViewModel.MeshRows(grid, "RIG", _ => new MindAttic.Components.Wpf.Mvvm.RelayCommand(() => { }));
+
+        var cells = rows.SelectMany(r => r.Cells).ToDictionary(c => (c.Machine, c.Login));
+        Assert.That(cells[("rig", "a@x.com")].Text, Is.EqualTo("Signed in"));
+        Assert.That(cells[("rig", "b@x.com")].ShowButton, Is.True, "missing here: a button");
+        Assert.That(cells[("rig", "b@x.com")].SignIn, Is.Not.Null);
+        Assert.That(cells[("laptop", "a@x.com")].ShowButton, Is.False, "missing on another machine: guidance only");
+        Assert.That(cells[("laptop", "a@x.com")].ToolTip, Does.Contain("orchestrator login --account a@x.com").And.Contain("LAPTOP"));
+    }
+
+    [Test]
+    public void The_unreachable_banner_names_since_when_and_clears_once_back()
+    {
+        Assert.That(MindAttic.Orchestrator.Wpf.ViewModels.MainViewModel.MeshDownLine(new DateTime(2026, 12, 2, 14, 2, 0)),
+            Is.EqualTo("Shared database unreachable since 14:02 - no new tickets"));
+        Assert.That(MindAttic.Orchestrator.Wpf.ViewModels.MainViewModel.MeshDownLine(null), Is.Empty);
+    }
+
+    [Test]
     public void A_machine_publishes_the_email_and_a_flag_and_nothing_from_the_claude_home()
     {
         Assert.That(typeof(MeshLogins.Local).GetProperties().Select(p => p.Name).Order(), Is.EqualTo(new[] { "Login", "SignedIn" }),

@@ -36,6 +36,7 @@ public sealed partial class MainViewModel
         if (settings is null || MeshConfig.Load() is not { } config)
         {
             meshGridRead = null;
+            Interlocked.Exchange(ref meshDownSinceTicks, 0);
             return;
         }
         if ((meshReadTask is not null && !meshReadTask.IsCompleted) ||
@@ -52,9 +53,32 @@ public sealed partial class MainViewModel
             var members = new MeshMembers(config, timeoutSeconds).List().Select(m => m.Machine);
             meshMachineRead = config.Machine;
             meshGridRead = MeshLogins.Grid.From(rows, members);
+            Interlocked.Exchange(ref meshDownSinceTicks, 0);
         }
-        catch (Exception ex) when (ex is Microsoft.Data.SqlClient.SqlException or InvalidOperationException) { }
+        catch (Exception ex) when (ex is Microsoft.Data.SqlClient.SqlException or InvalidOperationException)
+        {
+            Interlocked.CompareExchange(ref meshDownSinceTicks, DateTime.Now.Ticks, 0);
+        }
     }
+
+    // ── Shared database unreachable (M.ORCH-T2566, docs/MESH_ARCHITECTURE.md f) ──
+    // The same background read: the first one that fails starts the banner's clock, the next one that lands clears it.
+
+    private long meshDownSinceTicks;
+    private DateTime? meshDownSince;
+
+    /// <summary>The menu bar's banner while the shared mesh database can't be reached: since when, and that no ticket is claimed
+    /// anywhere meanwhile. Empty while it answers, and outside a mesh.</summary>
+    public string MeshDownText => MeshDownLine(meshDownSince);
+
+    internal static string MeshDownLine(DateTime? since) => since is { } s ? $"Shared database unreachable since {s:HH:mm} - no new tickets" : "";
+
+    /// <summary>What the banner's tooltip says: what stops, what carries on, and what happens once it's back.</summary>
+    public string MeshDownToolTip => meshDownSince is null ? ""
+        : "The mesh's shared database (MindAttic.Mesh and MindAttic.Tickets on the shared server) isn't answering. No machine claims, files or closes a " +
+          "ticket until it's back; running CLIs carry on, commits and pushes still work, the tickets CLI reads from its Tickets.db copy, and each login " +
+          "is paced on the offline fallback. Once it's back, each machine renews its own claims first and sets recovered_at, so no lapsed claim " +
+          "is requeued before the grace after that.";
 
     private IReadOnlyList<string> meshMachines = [];
     private IReadOnlyList<MeshLoginRow> meshLoginRows = [];
@@ -78,6 +102,14 @@ public sealed partial class MainViewModel
 
     private void ApplyMesh()
     {
+        var downTicks = Interlocked.Read(ref meshDownSinceTicks);
+        DateTime? downSince = downTicks == 0 ? null : new DateTime(downTicks, DateTimeKind.Local);
+        if (meshDownSince != downSince)
+        {
+            meshDownSince = downSince;
+            Raise(nameof(MeshDownText));
+            Raise(nameof(MeshDownToolTip));
+        }
         var grid = meshGridRead;
         var machines = grid?.Machines.Select(m => m.ToUpperInvariant()).ToList() ?? [];
         var rows = grid is null ? [] : MeshRows(grid, meshMachineRead, login => new RelayCommand(async () => await SignInOwnAsync(login)));
