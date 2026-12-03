@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
 using MindAttic.Orchestrator.Azure;
-using MindAttic.Orchestrator.Backup;
 
 namespace MindAttic.Orchestrator.Health;
 
@@ -98,14 +97,42 @@ public sealed record AzureSqlListing(IReadOnlyList<AzureSqlDatabase> Databases, 
 /// <c>kickstart.ps1 -ListDatabases</c>. <c>az sql server list</c>, then <c>az sql db list</c> per server (master skipped),
 /// run directly through <see cref="IProcessRunner"/> rather than through the script, because the script's document carries
 /// no auto-pause delay and a PowerShell hop per probe run is cost for nothing. It shares the existing az plumbing instead of
-/// adding its own: <see cref="AzureBlobUpload.ResolveAz"/> finds az.cmd and <see cref="Kickstart.NeedsLogin"/> recognises a
+/// adding its own: <see cref="ResolveAz"/> finds az.cmd and <see cref="Kickstart.NeedsLogin"/> recognises a
 /// missing sign-in. Read-only in Azure; blocks for as long as az takes (seconds per server), so run it off the UI thread.
 /// Never throws.
 /// </summary>
 public sealed class AzureSqlProbe(IProcessRunner? runner = null, Func<string?>? resolveAz = null)
 {
     private readonly IProcessRunner runner = runner ?? ProcessRunner.Default;
-    private readonly Func<string?> resolveAz = resolveAz ?? AzureBlobUpload.ResolveAz;
+    private readonly Func<string?> resolveAz = resolveAz ?? ResolveAz;
+
+    /// <summary>
+    /// Full path of the Azure CLI (az.cmd on Windows) from the process, user and machine PATH with PATHEXT, as cmd.exe would find
+    /// it (CreateProcess alone never finds a .cmd shim), or null when it isn't installed.
+    /// </summary>
+    public static string? ResolveAz()
+    {
+        var extensions = (Environment.GetEnvironmentVariable("PATHEXT") ?? ".COM;.EXE;.BAT;.CMD")
+            .Split(';', StringSplitOptions.RemoveEmptyEntries);
+        var dirs = new[]
+            {
+                Environment.GetEnvironmentVariable("PATH"),
+                Environment.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.User),
+                Environment.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.Machine)
+            }
+            .SelectMany(p => (p ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            .Select(Environment.ExpandEnvironmentVariables)
+            .Distinct(StringComparer.OrdinalIgnoreCase);
+        foreach (var dir in dirs)
+            foreach (var ext in extensions)
+            {
+                string candidate;
+                try { candidate = Path.Combine(dir, "az" + ext); }
+                catch (ArgumentException) { continue; } // a malformed PATH entry mustn't abort the search
+                if (File.Exists(candidate)) return candidate;
+            }
+        return null;
+    }
 
     /// <summary>How long each az call may run.</summary>
     public TimeSpan AzTimeout { get; init; } = TimeSpan.FromMinutes(2);

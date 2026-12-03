@@ -57,13 +57,6 @@ public partial class MainWindow
                 menu.Items.Add(ProviderMenu(providers));
                 menu.Items.Add(ModelMenu(providers));
                 break;
-            case "Launcher":
-                menu.Items.Add(MenuCommand("", "Run Launcher", shown.RunLauncherCommand));
-                menu.Items.Add(MenuAction("", "Bootstrap this machine…", () => ToolbarBootstrapButton_Click(button, e)));
-                break;
-            case "Backup":
-                menu.Items.Add(MenuAction("", "Backup & Restore…", () => ToolbarBackupRestoreButton_Click(button, e)));
-                break;
             case "Shells":
                 menu.Items.Add(MenuAction("", "Command Prompt (Admin)", () => OpenAdminShell("cmd.exe")));
                 menu.Items.Add(MenuAction("", "PowerShell (Admin)", () => OpenAdminShell("powershell.exe")));

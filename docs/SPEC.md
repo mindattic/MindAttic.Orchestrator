@@ -204,7 +204,8 @@ Approved leaf tasks are worked around the clock by subagents in each repo's own 
 
 #### F7.2 Data and backups — M.ORCH-T2471 — built
 - **S7.2.1 Orchestrator database** — M.ORCH-T2472 — built
-- **S7.2.2 Backup and restore** — M.ORCH-T1983 — built (its Azure parts are removed by M.ORCH-T2421)
+- **S7.2.2 Backup and restore** — M.ORCH-T1983 — removed by M.ORCH-T2677 (with the Bootstrap window): backing up and
+  bootstrapping a machine belong to other apps, not the Orchestrator; the mesh backups (MESH_OPERATIONS.md) stay
 
 #### F7.3 Audit — M.ORCH-T2473 — built
 - **S7.3.1 Drift and duplication audit** — M.ORCH-T2474 — built

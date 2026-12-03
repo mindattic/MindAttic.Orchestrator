@@ -69,7 +69,7 @@ public sealed class SettingsModalTests
 
         var bar = Named(doc, "MainMenuBar");
         var labels = bar.Elements(P + "Button").ToList();
-        Assert.That(labels.Select(b => (string?)b.Attribute("Tag")), Is.EqualTo(new[] { "Dashboard", "Projects", "Git", "Settings", "Launcher", "Backup", "Shells" }));
+        Assert.That(labels.Select(b => (string?)b.Attribute("Tag")), Is.EqualTo(new[] { "Dashboard", "Projects", "Git", "Settings", "Shells" }));
         Assert.That(labels.All(b => (string?)b.Attribute("Click") == "MainMenu_Click"), Is.True);
 
         var menu = File.ReadAllText(Path.Combine(RepoRoot(), "src", "MindAttic.Orchestrator.Wpf", "MainWindow.MainMenu.cs"));
@@ -82,7 +82,7 @@ public sealed class SettingsModalTests
         Assert.That(dashboard, Does.Contain("MenuCommand(\"\", \"Settings\", model.OpenSettingsCommand)"));
 
         // Model selection lives under Settings alone (M.ORCH-T2106): its Provider and Model submenus, no combo in the Add modal.
-        var settings = menu[menu.IndexOf("case \"Settings\":", StringComparison.Ordinal)..menu.IndexOf("case \"Launcher\":", StringComparison.Ordinal)];
+        var settings = menu[menu.IndexOf("case \"Settings\":", StringComparison.Ordinal)..menu.IndexOf("case \"Shells\":", StringComparison.Ordinal)];
         Assert.That(settings, Does.Contain("ProviderMenu(providers)").And.Contain("ModelMenu(providers)"));
         var add = File.ReadAllText(Path.Combine(RepoRoot(), "src", "MindAttic.Orchestrator.Wpf", "OpenProjectWindow.cs"));
         Assert.That(add, Does.Not.Contain("ComboBox"));

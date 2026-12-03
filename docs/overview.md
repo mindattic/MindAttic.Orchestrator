@@ -457,12 +457,6 @@ Health lines (graded by the probes, [docs/HEALTH.md](HEALTH.md)):
 | `--health-failure-threshold <N>` | 2 | unhealthy results in a row before a check alerts (1 to 100) |
 | `--health-success-threshold <N>` | 1 | results in a row back out of unhealthy before the recovery alert (1 to 100) |
 
-Backup:
-
-| Option | Default | Effect |
-| --- | --- | --- |
-| `--backup-keep <N>` | 30 | local backup folders kept after each Backup & Restore backup (0 to 10000; `0` keeps every one) |
-
 ## Configuration
 
 All of the orchestrator's state lives in the repo's `data/orchestrator.db` (SQLite, committed with a readable `data/orchestrator.sql` dump; `MINDATTIC_ORCHESTRATOR_DB` overrides, else every process and hook, a worktree's too, uses the main checkout's copy under the default workspace, or a machine-local `orchestrator.db` in `%APPDATA%\MindAttic\MindAttic.Orchestrator` when there's no checkout there). Settings are the `settings` table, one row per setting; assignments the `assignments` table, one row each; learned limits, reminders, the last audit, the pace alarms, limit wakes and allocate's holds are rows of `state` (what changes every tick, the holds, the stale claims and when the dashboard was last seen, is left out of the dump so it doesn't make a commit every sync). Each change is one transaction, so the daemon, the dashboard, the CLI and the hooks (Python's `sqlite3`) read and write at once with no `.lock` files; the JSON files these replaced (`settings.json`, `assignments.json`, `limits.json`, `reminders.json`, `audit.json` and the rest) are read in the first time each is used and kept beside it as `.bak`. No secrets go in it: keys and tokens stay in MindAttic.Vault (M.ORCH-T524). The history lives there too: Claude's meter readings (`usage_samples`, kept a week), the pace ledger (`pace_ledger`), usage by day (`usage_history`) and ticket costs (`ticket_costs`); the JSON files these replaced (`usage-samples.json`, `pace-ledger.jsonl`, `usage-history.json`, `ticket-costs.json`) are read in on the first run and kept beside it as `.bak`. Change them with `orchestrator settings` and `orchestrator budget`, or in MindAttic.Vault.Desktop's Orchestrator tab (the dashboard's cog), which holds every app-level setting (LAMP, M.ORCH-T1308: the Vault file is overlaid on the `settings` table, and the daemon copies a Vault edit into the table for the hooks).

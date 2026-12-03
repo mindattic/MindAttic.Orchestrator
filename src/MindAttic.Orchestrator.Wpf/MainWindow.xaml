@@ -124,8 +124,6 @@
             <Button Style="{StaticResource MaTextButton}" Content="Projects" Tag="Projects" Click="MainMenu_Click" Background="Transparent" Padding="10,4" Margin="0" AutomationProperties.Name="Projects menu" />
             <Button Style="{StaticResource MaTextButton}" Content="Git" Tag="Git" Click="MainMenu_Click" Background="Transparent" Padding="10,4" Margin="0" AutomationProperties.Name="Git menu" />
             <Button Style="{StaticResource MaTextButton}" Content="Settings" Tag="Settings" Click="MainMenu_Click" Background="Transparent" Padding="10,4" Margin="0" AutomationProperties.Name="Settings menu" />
-            <Button Style="{StaticResource MaTextButton}" Content="Launcher" Tag="Launcher" Click="MainMenu_Click" Background="Transparent" Padding="10,4" Margin="0" AutomationProperties.Name="Launcher menu" />
-            <Button Style="{StaticResource MaTextButton}" Content="Backup &amp; Restore" Tag="Backup" Click="MainMenu_Click" Background="Transparent" Padding="10,4" Margin="0" AutomationProperties.Name="Backup and Restore menu" />
             <Button Style="{StaticResource MaTextButton}" Content="Shells" Tag="Shells" Click="MainMenu_Click" Background="Transparent" Padding="10,4" Margin="0" AutomationProperties.Name="Shells menu" />
         </StackPanel>
         <!-- Top-aligned with a star middle row (M.ORCH-T1431): the tools sit right under the last login, and a list too long for

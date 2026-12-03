@@ -520,7 +520,7 @@ public sealed partial class MachineSetup(Action<string> say, string? workspaceRo
             var fresh = mirror + ".tmp";
             File.Copy(source, fresh, overwrite: true);
             // The old mirror's WAL and shared-memory index would otherwise be replayed over the fresh copy and corrupt it.
-            foreach (var sidecar in Backup.SqliteRestore.Sidecars)
+            foreach (var sidecar in new[] { "-wal", "-shm", "-journal" })
                 if (File.Exists(mirror + sidecar)) File.Delete(mirror + sidecar);
             File.Move(fresh, mirror, overwrite: true);
             File.WriteAllText(stamp, File.GetLastWriteTimeUtc(mirror).Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture));
