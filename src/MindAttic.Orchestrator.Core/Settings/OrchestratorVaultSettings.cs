@@ -243,6 +243,18 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 1440)]
     public int MeshServerDownAlertMinutes { get; set; } = 10;
 
+    /// <summary>Minutes a mesh claim's CLI may show no progress before its lease stops being renewed (M.ORCH-T2633).</summary>
+    [Setting("Mesh lease progress window (minutes)", Group = "Scheduler", Order = 11,
+        Help = "Minutes the CLI working a mesh-claimed ticket may show no progress (transcript output, hook or tool events, a commit naming the ticket) before its daemon stops renewing the lease and reports it stalled. A CLI that only thinks quietly for a while keeps its claim; 0 renews regardless.")]
+    [SettingRange(0, 1440)]
+    public int MeshLeaseProgressMinutes { get; set; } = 45;
+
+    /// <summary>Hours after which a mesh claim's lease is no longer renewed, progress or not (M.ORCH-T2633).</summary>
+    [Setting("Mesh max lease age (hours)", Group = "Scheduler", Order = 11,
+        Help = "Hours after a ticket's work started that its mesh lease is no longer renewed, even while its CLI shows progress, so no claim is held forever. 0 sets no cap.")]
+    [SettingRange(0, 168)]
+    public int MeshMaxLeaseHours { get; set; } = 12;
+
     /// <summary>Seconds <c>orchestrator mesh serve</c> waits for the gateway to come up on its Tailscale address (M.ORCH-T2588).</summary>
     [Setting("Mesh serve wait (seconds)", Group = "Scheduler", Order = 11,
         Help = "Seconds orchestrator mesh serve waits for the daemon to start the gateway on this machine's Tailscale address before it records the gateway's URL and certificate pin in the mesh.")]
@@ -1441,6 +1453,8 @@ public sealed class OrchestratorVaultSettings
         ClaimOrphanGraceMinutes = s.ClaimOrphanGraceMinutes,
         MeshConnectTimeoutSeconds = s.MeshConnectTimeoutSeconds,
         MeshServerDownAlertMinutes = s.MeshServerDownAlertMinutes,
+        MeshLeaseProgressMinutes = s.MeshLeaseProgressMinutes,
+        MeshMaxLeaseHours = s.MeshMaxLeaseHours,
         MeshServeWaitSeconds = s.MeshServeWaitSeconds,
         MeshJoinNonceMinutes = s.MeshJoinNonceMinutes,
         MeshJoinTimeoutSeconds = s.MeshJoinTimeoutSeconds,
@@ -1698,6 +1712,8 @@ public sealed class OrchestratorVaultSettings
         ClaimOrphanGraceMinutes = ClaimOrphanGraceMinutes,
         MeshConnectTimeoutSeconds = MeshConnectTimeoutSeconds,
         MeshServerDownAlertMinutes = MeshServerDownAlertMinutes,
+        MeshLeaseProgressMinutes = MeshLeaseProgressMinutes,
+        MeshMaxLeaseHours = MeshMaxLeaseHours,
         MeshServeWaitSeconds = MeshServeWaitSeconds,
         MeshJoinNonceMinutes = MeshJoinNonceMinutes,
         MeshJoinTimeoutSeconds = MeshJoinTimeoutSeconds,

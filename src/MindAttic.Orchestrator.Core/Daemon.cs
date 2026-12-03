@@ -524,7 +524,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                 if (wakeLease.TryAcquire()) SyncWorking(options.WorkspaceRoot, plan);
                 tick.Lap("who works the tickets");
                 // M.ORCH-T2565: this machine's claims in the shared mesh database renewed, or released once no CLI here works them.
-                if (wakeLease.TryAcquire()) KeepMeshLeases(s);
+                if (wakeLease.TryAcquire()) KeepMeshLeases(s, snapshot);
                 tick.Lap("mesh leases");
                 RunMainlineTests(mainTests, testsLease, snapshot, s, options.WorkspaceRoot);
                 tick.Lap("main-line tests");
@@ -717,10 +717,12 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
 
     /// <summary>Renews, releases and fills in this machine's claims in the shared mesh database (M.ORCH-T2565); nothing without
     /// a mesh config.</summary>
-    private void KeepMeshLeases(OrchestratorSettings settings)
+    private void KeepMeshLeases(OrchestratorSettings settings, Snapshot snapshot)
     {
-        foreach (var (warn, line) in meshLeases.Tick(settings, store.LoadAssignments, DateTime.UtcNow, typeof(Daemon).Assembly.GetName().Version?.ToString()))
+        foreach (var (warn, line) in meshLeases.Tick(settings, store.LoadAssignments, DateTime.UtcNow, typeof(Daemon).Assembly.GetName().Version?.ToString(),
+                     Mesh.LeaseProgress.For(settings, snapshot)))
             Say(warn ? LogEventLevel.Warning : LogEventLevel.Information, line);
+        ReportMeshStalls(meshLeases.Stalled);
         ReportMeshDown(settings, meshLeases.DownSinceUtc, DateTime.UtcNow);
         meshLogins.Tick(settings, DateTime.UtcNow);
         foreach (var (warn, line) in meshStats.Tick(settings, DateTime.UtcNow))
@@ -729,6 +731,23 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
             refusedPeers: () => Mesh.MeshJoin.Refused(store), repairedPeer: machine => Mesh.MeshJoin.ClearRefused(store, machine));
         foreach (var (warn, line) in meshPairer.Tick(settings, DateTime.UtcNow))
             Say(warn ? LogEventLevel.Warning : LogEventLevel.Information, line);
+    }
+
+    // The tickets a stalled-lease alert was raised for (M.ORCH-T2633): one alert per stall.
+    private readonly HashSet<string> meshStallsAlerted = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Alerts once for each mesh claim whose lease stopped renewing for want of progress or past the lease cap
+    /// (M.ORCH-T2633); a stall that ends may alert again if it comes back. True when it alerted.</summary>
+    internal bool ReportMeshStalls(IReadOnlyList<(string Ticket, string Why)> stalled)
+    {
+        meshStallsAlerted.IntersectWith(stalled.Select(s => s.Ticket));
+        var alerted = false;
+        foreach (var (ticket, why) in stalled.Where(s => meshStallsAlerted.Add(s.Ticket)))
+        {
+            Alert("Mesh lease stalled", $"{ticket}: {why}. Its lease is no longer renewed, so it lapses and the ticket goes back out after the orphan grace.");
+            alerted = true;
+        }
+        return alerted;
     }
 
     // The outage start the down alert was last raised for (M.ORCH-T2625): one alert and one text per outage.

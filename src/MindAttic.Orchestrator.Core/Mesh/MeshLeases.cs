@@ -111,12 +111,14 @@ public static class MeshLeases
     /// reached (each connect waits at most <c>MeshConnectTimeoutSeconds</c>) never stalls the tick. The local assignments are read
     /// inside the pass, after the held claims, and a claim granted within the last pass interval is never released: a claim path
     /// records its local assignment before the mesh grants it, so neither can look orphaned. The outage mark lives in
-    /// <paramref name="outageFile"/> when given, so a daemon restarted mid-outage still sets <c>recovered_at</c>.</summary>
+    /// <paramref name="outageFile"/> when given, so a daemon restarted mid-outage still sets <c>recovered_at</c>. A claim whose CLI
+    /// shows no progress, or that is past the lease cap, is no longer renewed and is reported stalled (M.ORCH-T2633, <see cref="LeaseProgress"/>).</summary>
     public sealed class Keeper(Func<OrchestratorSettings, MeshClaims?>? meshFor = null, Func<int, string, bool>? nudge = null, string? outageFile = null)
     {
         private readonly object gate = new();
         private readonly List<(bool, string)> pending = [];
         private readonly HashSet<string> told = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, string> stalled = new(StringComparer.OrdinalIgnoreCase);
         private Task? pass;
         private DateTime last = DateTime.MinValue;
         private bool down = outageFile is not null && File.Exists(outageFile);
@@ -142,13 +144,14 @@ public static class MeshLeases
 
         /// <summary>Starts a pass when one is due and none is running, and hands back the log lines finished passes left:
         /// (warning, text). Never waits on the shared database; <paramref name="assignments"/> is read inside the pass.</summary>
-        public IReadOnlyList<(bool Warn, string Line)> Tick(OrchestratorSettings settings, Func<IReadOnlyList<Assignment>> assignments, DateTime nowUtc, string? version)
+        public IReadOnlyList<(bool Warn, string Line)> Tick(OrchestratorSettings settings, Func<IReadOnlyList<Assignment>> assignments, DateTime nowUtc, string? version,
+            Func<Assignment, string?>? stall = null)
         {
             if ((meshFor ?? (s => MeshClaims.For(s)))(settings) is { } mesh && (pass is null || pass.IsCompleted)
                 && nowUtc - last >= TimeSpan.FromMinutes(mesh.LeaseMinutes / 3.0))
             {
                 last = nowUtc;
-                pass = Task.Run(() => Pass(mesh, assignments, version));
+                pass = Task.Run(() => Pass(mesh, assignments, version, stall));
             }
             lock (gate)
             {
@@ -162,11 +165,21 @@ public static class MeshLeases
         public void Wait() => pass?.Wait();
 
         /// <summary>One pass, run synchronously; its lines are also queued for the next <see cref="Tick"/>.</summary>
-        public IReadOnlyList<(bool Warn, string Line)> Pass(MeshClaims mesh, IReadOnlyList<Assignment> assignments, string? version) =>
-            Pass(mesh, () => assignments, version);
+        public IReadOnlyList<(bool Warn, string Line)> Pass(MeshClaims mesh, IReadOnlyList<Assignment> assignments, string? version,
+            Func<Assignment, string?>? stall = null) =>
+            Pass(mesh, () => assignments, version, stall);
 
-        /// <summary>One pass, run synchronously, reading the local assignments only after the held claims.</summary>
-        public IReadOnlyList<(bool Warn, string Line)> Pass(MeshClaims mesh, Func<IReadOnlyList<Assignment>> loadAssignments, string? version)
+        /// <summary>The claims this machine holds whose leases stopped renewing for want of progress or past the lease cap
+        /// (M.ORCH-T2633), with why; the lease lapses and the ticket goes back out after the orphan grace.</summary>
+        public IReadOnlyList<(string Ticket, string Why)> Stalled
+        {
+            get { lock (gate) return [.. stalled.Select(p => (p.Key, p.Value))]; }
+        }
+
+        /// <summary>One pass, run synchronously, reading the local assignments only after the held claims. A held claim whose
+        /// assignment <paramref name="stall"/> gives a reason for is neither renewed nor released (M.ORCH-T2633): its lease lapses.</summary>
+        public IReadOnlyList<(bool Warn, string Line)> Pass(MeshClaims mesh, Func<IReadOnlyList<Assignment>> loadAssignments, string? version,
+            Func<Assignment, string?>? stall = null)
         {
             var lines = new List<(bool, string)>();
             var moved = new Dictionary<int, List<string>>();
@@ -176,19 +189,31 @@ public static class MeshLeases
                 IReadOnlyList<Assignment> assignments;
                 try { assignments = loadAssignments(); }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return lines; }
+                var stalls = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var h in held)
                 {
                     if (h.Ticket.StartsWith(DumpCommitPrefix, StringComparison.OrdinalIgnoreCase)) continue;
-                    var mine = assignments.Any(a => a.TicketId.Equals(h.Ticket, StringComparison.OrdinalIgnoreCase) &&
+                    var mine = assignments.FirstOrDefault(a => a.TicketId.Equals(h.Ticket, StringComparison.OrdinalIgnoreCase) &&
                         ((h.Cli is { } c && a.Cli == c) || (h.Session is { } s && a.CliSession == s) || (h.Cli is null && h.Session is null)));
-                    if (!mine && h.Fresh) continue;
-                    if (!mine) mesh.Release(h.Ticket, h.Generation);
+                    if (mine is null && h.Fresh) continue;
+                    if (mine is null) mesh.Release(h.Ticket, h.Generation);
+                    else if (stall?.Invoke(mine) is { } why) stalls[h.Ticket] = why;
                     else if (!mesh.Renew(h.Ticket, h.Generation))
                         lines.Add((true, $"mesh: lost the lease on {h.Ticket}; it was granted elsewhere, so this machine's work on it can't close it (commit or drop it)"));
                 }
                 var known = held.Select(h => h.Ticket).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 foreach (var a in assignments.Where(a => a.IsClaim && !known.Contains(a.TicketId)))
                 {
+                    // A stalled claim isn't taken again here; once another machine holds it, the claim below tells its CLI so.
+                    if (stall?.Invoke(a) is { } why)
+                    {
+                        var owner = mesh.Holder(a.TicketId)?.Machine;
+                        if (owner is null || owner.Equals(mesh.Machine, StringComparison.OrdinalIgnoreCase))
+                        {
+                            stalls[a.TicketId] = why;
+                            continue;
+                        }
+                    }
                     var grant = mesh.Claim(a.TicketId, a.Repo, a.Cli, a.CliSession, a.Account);
                     if (grant.Granted) continue;
                     if (grant.Refused is { } refused)
@@ -204,6 +229,15 @@ public static class MeshLeases
                         if (!moved.TryGetValue(pid, out var list)) moved[pid] = list = [];
                         list.Add(MovedPrompt(a.TicketId, grant.Holder));
                     }
+                }
+                lock (gate)
+                {
+                    foreach (var (ticket, why) in stalls.Where(p => !stalled.ContainsKey(p.Key)))
+                        lines.Add((true, $"mesh: {ticket} stalled: {why}; its lease is no longer renewed, so it lapses and the ticket goes back out after the orphan grace"));
+                    foreach (var ticket in stalled.Keys.Where(t => !stalls.ContainsKey(t)))
+                        lines.Add((false, $"mesh: {ticket} is no longer stalled (progress again, or its claim ended)"));
+                    stalled.Clear();
+                    foreach (var p in stalls) stalled[p.Key] = p.Value;
                 }
                 mesh.Heartbeat(version);
                 if (down)

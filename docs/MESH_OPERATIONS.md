@@ -234,6 +234,22 @@ When a PC cannot reach the shared server (waits `MeshConnectTimeoutSeconds`, 5 s
 
 Not built yet: the Tickets CLI serving reads from its local `data/Tickets.db` copy while the server is down.
 
+### Stalled leases
+
+A claim's lease follows the CLI working it, not just the daemon (M.ORCH-T2633), so a hung CLI under a live daemon can't
+hold a ticket forever. The daemon renews a claim only while its CLI shows progress within `MeshLeaseProgressMinutes`
+(45 by default): a write to a transcript working the ticket (output, tool calls and hook events all land there), an event
+from one of its subagents, a background agent's log, or a commit naming the ticket. A Launcher tab that is merely open is
+not progress. No claim is renewed past `MeshMaxLeaseHours` (12 by default) after its work started, progress or not.
+
+A claim that stops renewing is reported stalled: a warning in the daemon log and a "Mesh lease stalled" alert, once per
+stall. The lease then lapses and the ticket goes back out after `ClaimOrphanGraceMinutes`; if another PC takes it, the
+stalled CLI is told its ticket moved. If the CLI shows progress again before then, renewal simply resumes.
+
+The defaults are generous on purpose. A CLI can think quietly, or wait on a long build, for many minutes with nothing
+written; 45 minutes of total silence is well past that. Twelve hours is longer than any one ticket should take. Set
+either to 0 to turn that check off.
+
 ### Claim retries
 
 When a claim's answer is lost after the request went out (a timeout), the claim is sent again up to
@@ -347,6 +363,8 @@ settings.
 | Mesh orphan grace, minutes (`ClaimOrphanGraceMinutes`) | 30 | Minutes past a lapsed lease, or past recovery from an outage, before the ticket can be claimed again. Range 0 to 10080. |
 | Mesh connect timeout, seconds (`MeshConnectTimeoutSeconds`) | 5 | How long any mesh connection waits to reach the shared server before calling it unreachable. Range 1 to 120. |
 | Mesh server down alert, minutes (`MeshServerDownAlertMinutes`) | 10 | How long the shared server must stay unreachable before the daemon raises an urgent alert and texts `PsstAlertTo`, once per outage. Range 1 to 1440. |
+| Mesh lease progress window, minutes (`MeshLeaseProgressMinutes`) | 45 | How long a claim's CLI may show no progress before its lease stops renewing and it is reported stalled. 0 renews regardless. Range 0 to 1440. |
+| Mesh max lease age, hours (`MeshMaxLeaseHours`) | 12 | Hours after a ticket's work started that its lease is no longer renewed, progress or not. 0 sets no cap. Range 0 to 168. |
 | Mesh serve wait, seconds (`MeshServeWaitSeconds`) | 60 | How long `orchestrator mesh serve` waits for the daemon to start the gateway. Range 5 to 600. |
 | Mesh join nonce, minutes (`MeshJoinNonceMinutes`) | 10 | How long the join nonce a PC writes on its member row stays good. Range 1 to 1440. |
 | Mesh join timeout, seconds (`MeshJoinTimeoutSeconds`) | 30 | How long a joining PC waits for each peer to admit it. Range 5 to 300. |

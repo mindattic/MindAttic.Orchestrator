@@ -275,6 +275,14 @@ public sealed record OrchestratorSettings
     /// <summary>Minutes the shared mesh database stays unreachable before the daemon alerts and texts the owner (M.ORCH-T2625).</summary>
     public int MeshServerDownAlertMinutes { get; init; } = 10;
 
+    /// <summary>Minutes a mesh claim's CLI may show no progress (transcript output, hook or tool events, a commit naming the ticket)
+    /// before its daemon stops renewing the lease and reports it stalled (M.ORCH-T2633); 0 renews regardless.</summary>
+    public int MeshLeaseProgressMinutes { get; init; } = 45;
+
+    /// <summary>Hours after its assignment started that a mesh claim's lease is no longer renewed, progress or not (M.ORCH-T2633);
+    /// 0 sets no cap.</summary>
+    public int MeshMaxLeaseHours { get; init; } = 12;
+
     /// <summary>Seconds <c>orchestrator mesh serve</c> waits for the gateway to come up on its Tailscale address (M.ORCH-T2588).</summary>
     public int MeshServeWaitSeconds { get; init; } = 60;
 
