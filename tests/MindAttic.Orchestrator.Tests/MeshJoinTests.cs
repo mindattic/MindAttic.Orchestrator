@@ -134,6 +134,38 @@ public sealed class MeshJoinTests
     }
 
     [Test]
+    public async Task The_daemons_pairer_pairs_with_a_new_live_member_and_logs_a_lost_one()
+    {
+        using var alphaGateway = new TempDir();
+        using var betaGateway = new TempDir();
+        new MeshMembers(alpha! with { Machine = "gamma" }).Serve("https://100.64.0.3:7443", null);
+        MeshTestDb.Exec(alpha!, "UPDATE dbo.mesh_members SET last_seen = DATEADD(SECOND, -700, SYSUTCDATETIME()) WHERE machine = N'gamma';");
+        List<GatewayRemote> onAlpha = [], onBeta = [];
+        var pairer = new MeshLeases.Pairer(onBeta.Add, gatewayDirectory: betaGateway.Path);
+
+        var lines = await pairer.Pass(Beta, onBeta, Direct(Alpha, alphaGateway.Path, onAlpha), 600);
+        Assert.That(onBeta.Select(r => r.Name), Is.EqualTo(new[] { "alpha" }), "M.ORCH-T2592: the live member is paired, the lost one isn't");
+        Assert.That(lines.Select(l => l.Line), Has.Some.StartsWith("mesh: GAMMA unreachable since "));
+        Assert.That(lines.Select(l => l.Line), Has.Some.EqualTo("mesh: paired with alpha; its CLIs show on the Team Wall"));
+
+        var again = await pairer.Pass(Beta, onBeta, Direct(Alpha, alphaGateway.Path, onAlpha), 600);
+        Assert.That(again, Is.Empty, "nothing new: no pairing, and the lost member is logged once");
+    }
+
+    [Test]
+    public async Task A_member_on_another_protocol_is_neither_paired_nor_admitted()
+    {
+        using var gateway = new TempDir();
+        MeshTestDb.Exec(alpha!, $"UPDATE dbo.mesh_members SET protocol = {MeshClaims.Protocol + 1} WHERE machine = N'alpha';");
+        List<GatewayRemote> kept = [];
+        Assert.That(await MeshJoin.PairAsync(Beta, kept, false, Direct(Alpha, gateway.Path, []), kept.Add, gateway.Path, CancellationToken.None), Is.Empty);
+
+        var nonce = Alpha.NewJoinNonce();
+        Assert.That(MeshJoin.Admit(Beta, "alpha", nonce, TermPeerKeys.Prefix + "x", 10, gateway.Path, DateTime.UtcNow, out _, out _),
+            Does.StartWith("ALPHA needs update"), "M.ORCH-T2568");
+    }
+
+    [Test]
     public void WithRemote_replaces_a_remote_of_the_same_name()
     {
         var first = new GatewayRemote { Name = "beta", Url = "https://100.64.0.2:7443" };

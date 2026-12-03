@@ -195,4 +195,87 @@ public static class MeshLeases
             return lines;
         }
     }
+
+    /// <summary>The daemon's pairing pass (M.ORCH-T2592): every <c>MeshPairCheckSeconds</c> it reads <c>mesh_members</c>, logs each
+    /// member that went quiet past <c>MeshPeerStaleSeconds</c> (and its return), and pairs with every live member on this protocol that
+    /// has a gateway and isn't a peer remote here yet, as <c>orchestrator mesh join</c> does, so a new machine shows on every Team Wall
+    /// without a manual step. Only once this machine's own row carries its gateway URL (<c>orchestrator mesh serve</c>), since a peer
+    /// admits nobody it can't reach back. Like <see cref="Keeper"/>, the pass runs on a background task, never on the daemon's tick.</summary>
+    public sealed class Pairer(Action<GatewayRemote> keep, Func<OrchestratorSettings, MeshMembers?>? membersFor = null, MeshJoin.JoinCall? call = null,
+        string? gatewayDirectory = null)
+    {
+        private readonly object gate = new();
+        private readonly List<(bool, string)> pending = [];
+        private readonly HashSet<string> lost = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, string> refused = new(StringComparer.OrdinalIgnoreCase);
+        private Task? pass;
+        private DateTime last = DateTime.MinValue;
+
+        /// <summary>Starts a pass when one is due and none is running, and hands back the lines finished passes left.</summary>
+        public IReadOnlyList<(bool Warn, string Line)> Tick(OrchestratorSettings settings, DateTime nowUtc)
+        {
+            if ((pass is null || pass.IsCompleted) && nowUtc - last >= TimeSpan.FromSeconds(Math.Max(1, settings.MeshPairCheckSeconds))
+                && (membersFor ?? (s => MeshConfig.Load() is { } c ? new MeshMembers(c, s.MeshConnectTimeoutSeconds) : null))(settings) is { } members)
+            {
+                last = nowUtc;
+                var remotes = settings.Gateway.Remotes.ToList();
+                var joinCall = call ?? MeshJoin.Http(TimeSpan.FromSeconds(Math.Max(1, settings.MeshJoinTimeoutSeconds)));
+                pass = Task.Run(() => Pass(members, remotes, joinCall, settings.MeshPeerStaleSeconds));
+            }
+            lock (gate)
+            {
+                var lines = pending.ToList();
+                pending.Clear();
+                return lines;
+            }
+        }
+
+        /// <summary>Waits for a running pass (tests and shutdown).</summary>
+        public void Wait() => pass?.Wait();
+
+        /// <summary>One pass; its lines are also queued for the next <see cref="Tick"/>.</summary>
+        public async Task<IReadOnlyList<(bool Warn, string Line)>> Pass(MeshMembers members, IReadOnlyList<GatewayRemote> remotes, MeshJoin.JoinCall joinCall, int staleSeconds)
+        {
+            var lines = new List<(bool, string)>();
+            try
+            {
+                var rows = members.List();
+                var now = rows.FirstOrDefault(r => string.Equals(r.Machine, members.Machine, StringComparison.OrdinalIgnoreCase))?.LastSeen ?? DateTime.UtcNow;
+                foreach (var r in rows.Where(r => !string.Equals(r.Machine, members.Machine, StringComparison.OrdinalIgnoreCase)))
+                {
+                    var stale = MeshCompat.IsStale(r.LastSeen, now, staleSeconds);
+                    if (stale && lost.Add(r.Machine)) lines.Add((true, $"mesh: {MeshPeers.Unreachable(r.Machine, DateTime.SpecifyKind(r.LastSeen, DateTimeKind.Utc))}"));
+                    else if (!stale && lost.Remove(r.Machine)) lines.Add((false, $"mesh: {r.Machine.ToUpperInvariant()} is back"));
+                }
+                if (rows.FirstOrDefault(r => string.Equals(r.Machine, members.Machine, StringComparison.OrdinalIgnoreCase)) is { GatewayUrl: { Length: > 0 } })
+                {
+                    var results = await MeshJoin.PairAsync(members, remotes, false, joinCall, keep, gatewayDirectory, CancellationToken.None,
+                        m => !MeshCompat.IsStale(m.LastSeen, now, staleSeconds)).ConfigureAwait(false);
+                    foreach (var p in results)
+                    {
+                        if (p.Ok)
+                        {
+                            refused.Remove(p.Machine);
+                            lines.Add((false, $"mesh: paired with {p.Machine}; its CLIs show on the Team Wall"));
+                        }
+                        else if (!refused.TryGetValue(p.Machine, out var was) || was != p.Problem)
+                        {
+                            refused[p.Machine] = p.Problem ?? "";
+                            lines.Add((true, $"mesh: {p.Machine} refused pairing or didn't answer: {p.Problem}"));
+                        }
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is SqlException or InvalidOperationException)
+            {
+                // The lease pass reports the shared database being unreachable; pairing waits for the next look.
+            }
+            catch (Exception ex)
+            {
+                lines.Add((true, $"mesh: the pairing pass failed ({ex.GetType().Name}: {ex.Message.Split('\n')[0].Trim()})"));
+            }
+            lock (gate) pending.AddRange(lines);
+            return lines;
+        }
+    }
 }

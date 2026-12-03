@@ -551,7 +551,21 @@ and migration come first. There is no authority machine and no failover to build
   does the same here, and drops `mesh_<machine>` through `tailscale ssh root@<Server>` or prints the T-SQL. A peer token
   carries its peer's name (`TermGatewayTokenPayload.Peer`), and every request and open stream checks that peer still has a
   live key, so a removed machine is cut off on its next request.
-- Not yet done: existing members pairing with new rows on their own (M.ORCH-T2592; it belongs in the daemon's lease pass).
+- **Pairing on its own (M.ORCH-T2592).** The daemon's `MeshLeases.Pairer`, every `MeshPairCheckSeconds` (a Vault setting,
+  default 300) on a background task, reads `mesh_members`, logs each member quiet past `MeshPeerStaleSeconds` ("LAPTOP
+  unreachable since 14:02") and its return, and, once this machine's own row carries its gateway URL, runs the same
+  `MeshJoin.PairAsync` as `orchestrator mesh join` for every live member not yet kept as a peer remote. A refusal is logged
+  once per distinct problem; the next look tries again.
+- **Lost peer on every dashboard (M.ORCH-T2567).** `Mesh/MeshPeers.cs` reads members, lapsed claims and `recovered_at` in one
+  go on the database clock. The Team Wall reads it off the UI thread on each refresh: an unreachable gateway keeps the tiles
+  it had, greyed and paused, labelled "LAPTOP unreachable since 14:02" (its mesh heartbeat, or when the wall first lost it),
+  and they go live again on the first look that reaches it. The header lists lost members no gateway here shows, and each
+  orphaned claim with when it requeues (the later of expiry and `recovered_at`, plus `ClaimOrphanGraceMinutes`).
+- **Version skew (M.ORCH-T2568).** `TermGateway.MeshProtocol` (1) is in `/health` and on `mesh_members`; `Mesh/MeshCompat.cs`
+  takes the mesh's protocol as the newest a member seen within `MeshPeerStaleSeconds` speaks. A machine behind it gets no
+  claims (`MeshClaims.Claim` refuses with "LAPTOP needs update", before any row is touched); `/mesh/join` admits and
+  `PairAsync` pairs only on one protocol; `MeshBurn.Read` leaves out rows of machines on another protocol, so pacing never
+  sums across a skew. Watch and interact are untouched. Every Team Wall shows "LAPTOP needs update" on that machine's chip.
 
 - **Cluster-wide pacing (M.ORCH-T2570, M.ORCH-T2571, M.ORCH-T2572).** `Mesh/MeshBurn.cs` creates `mesh_burn` and, on a
   background pass started from the pace tick, publishes this machine's row per login (newest meter reading, tokens per

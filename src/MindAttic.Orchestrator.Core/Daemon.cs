@@ -716,7 +716,17 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         foreach (var (warn, line) in meshLeases.Tick(settings, now, DateTime.UtcNow, typeof(Daemon).Assembly.GetName().Version?.ToString()))
             Say(warn ? LogEventLevel.Warning : LogEventLevel.Information, line);
         meshLogins.Tick(settings, DateTime.UtcNow);
+        meshPairer ??= new(remote =>
+        {
+            var s = store.LoadSettingsToChange();
+            store.SaveSettings(s with { Gateway = Mesh.MeshJoin.WithRemote(s.Gateway, remote) });
+        });
+        foreach (var (warn, line) in meshPairer.Tick(settings, DateTime.UtcNow))
+            Say(warn ? LogEventLevel.Warning : LogEventLevel.Information, line);
     }
+
+    // M.ORCH-T2592: pairs with new mesh members on its own, and logs members that went quiet.
+    private Mesh.MeshLeases.Pairer? meshPairer;
 
     // M.ORCH-T2593: which logins are signed in here, for every dashboard's machine x login grid.
     private readonly Mesh.MeshLogins.Keeper meshLogins = new();

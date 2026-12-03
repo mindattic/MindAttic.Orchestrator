@@ -55,10 +55,11 @@ public static class MeshJoin
     /// <paramref name="again"/>, so running it twice changes nothing. A refused or unreachable peer's fresh key is revoked again.
     /// </summary>
     public static async Task<IReadOnlyList<Paired>> PairAsync(MeshMembers members, IReadOnlyList<GatewayRemote> remotes, bool again, JoinCall call,
-        Action<GatewayRemote> keep, string? gatewayDirectory, CancellationToken ct)
+        Action<GatewayRemote> keep, string? gatewayDirectory, CancellationToken ct, Func<MeshMembers.Member, bool>? only = null)
     {
         var due = members.List()
             .Where(m => !string.Equals(m.Machine, members.Machine, StringComparison.OrdinalIgnoreCase) && GatewayRemotes.NormalizeUrl(m.GatewayUrl) is not null)
+            .Where(m => only is null || only(m))
             .Where(m => MeshCompat.Compatible(m.Protocol))
             .Where(m => again || !remotes.Any(r => r.SealedPeerKey is not null && string.Equals(r.Name, m.Machine, StringComparison.OrdinalIgnoreCase)))
             .ToList();
