@@ -798,7 +798,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
     // M.ORCH-T2593: which logins are signed in here, for every dashboard's machine x login grid.
     private readonly Mesh.MeshLogins.Keeper meshLogins = new();
 
-    // M.ORCH-T2615: this machine's drives and RAM, for every other dashboard's This PC panel.
+    // M.ORCH-T2615: this machine's drives and RAM, for every other dashboard's Resources panel.
     private readonly Mesh.MeshStats.Keeper meshStats = new();
 
     // M.ORCH-T2638: warns when this machine's clock is off, or steps against, the shared database's.

@@ -6,9 +6,9 @@ using MindAttic.Orchestrator.Settings;
 namespace MindAttic.Orchestrator.Mesh;
 
 /// <summary>
-/// Each mesh machine's This PC reading (M.ORCH-T2615): one <c>mesh_machine_stats</c> row per machine with its fixed drives (letter,
+/// Each mesh machine's Resources reading (M.ORCH-T2615): one <c>mesh_machine_stats</c> row per machine with its fixed drives (letter,
 /// free, size, label, as JSON) and its RAM in use and installed, stamped by the database's clock. The daemon publishes its own row;
-/// every dashboard reads them all into each other machine's This PC panel. A machine writes only its own row (<see cref="MeshOwners"/>).
+/// every dashboard reads them all into each other machine's Resources panel. A machine writes only its own row (<see cref="MeshOwners"/>).
 /// On a shared database older than <see cref="SchemaVersion"/> nothing is published or read, and <see cref="MeshSchema.Behind"/> says so.
 /// </summary>
 public sealed class MeshStats(MeshConfig config, int connectTimeoutSeconds = 0)
@@ -42,7 +42,7 @@ public sealed class MeshStats(MeshConfig config, int connectTimeoutSeconds = 0)
 
     private const double Gb = 1024.0 * 1024 * 1024;
 
-    /// <summary>This machine's reading: every fixed, ready drive and its RAM, as the local This PC panel reads them.</summary>
+    /// <summary>This machine's reading: every fixed, ready drive and its RAM, as the local Resources panel reads them.</summary>
     public static (IReadOnlyList<Drive> Drives, long RamUsed, long RamTotal) Here()
     {
         var drives = new List<Drive>();
@@ -172,7 +172,7 @@ public sealed class MeshStats(MeshConfig config, int connectTimeoutSeconds = 0)
                 said = behind;
                 if (behind is not null) lock (gate) pending.Add((true, $"mesh: {behind}; " + (published
                     ? "repo and ticket pins (M.ORCH-T2624) aren't set or enforced until then"
-                    : "this machine's name, This PC and pins aren't shared until then")));
+                    : "this machine's name, Resources and pins aren't shared until then")));
             }
             catch (Exception ex) when (ex is SqlException or InvalidOperationException or IOException or UnauthorizedAccessException) { }
         }

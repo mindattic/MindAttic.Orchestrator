@@ -143,7 +143,7 @@ public sealed class MeshSchemaTests
     }
 }
 
-/// <summary>M.ORCH-T2615, in a throwaway database: a machine publishes its display name and This PC, and every machine reads them.</summary>
+/// <summary>M.ORCH-T2615, in a throwaway database: a machine publishes its display name and Resources, and every machine reads them.</summary>
 [Category("Mesh")]
 public sealed class MeshStatsTests
 {

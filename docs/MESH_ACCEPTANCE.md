@@ -21,7 +21,7 @@ never run it: several steps need a person at each machine.
      `orchestrator node install <laptop> --workspace <folder> --temp <folder> --logins <emails>`; sign the Claude logins
      in on the laptop.
 
-   *Pass:* both dashboards show both machines: "<Rig>\Users", "<Rig>\This PC", "<Laptop>\Users", "<Laptop>\This PC".
+   *Pass:* both dashboards show both machines: "<Rig>\Users", "<Rig>\Resources", "<Laptop>\Users", "<Laptop>\Resources".
 2. **Control the other machine.** From the rig's sidebar, under "<Laptop>\Users": **+ Add** a CLI in a repo, open it
    with **Open as a tab here**, type into it, then **Stop** it. Do the same from the laptop to the rig. Type into one CLI
    from both machines at once.

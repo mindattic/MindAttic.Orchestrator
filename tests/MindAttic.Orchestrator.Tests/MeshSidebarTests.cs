@@ -142,14 +142,14 @@ public sealed class MeshSidebarTests
     {
         var omni = Named(new Dictionary<string, string?> { ["omni"] = "OmNi" }, [OmniPc]).Single();
         Assert.That(omni.UsersTitle, Is.EqualTo("OmNi\\Users"));
-        Assert.That(omni.ThisPcTitle, Is.EqualTo("OmNi\\This PC"));
-        Assert.That(MeshSidebar.ThisPcTitle("SnowCrash"), Is.EqualTo("SnowCrash\\This PC"));
+        Assert.That(omni.ResourcesTitle, Is.EqualTo("OmNi\\Resources"));
+        Assert.That(MeshSidebar.ResourcesTitle("SnowCrash"), Is.EqualTo("SnowCrash\\Resources"));
     }
 
     [Test]
     public void Without_a_display_name_the_key_is_title_cased()
     {
-        Assert.That(Named(new Dictionary<string, string?> { ["omni"] = null }, null).Single().ThisPcTitle, Is.EqualTo("Omni\\This PC"));
+        Assert.That(Named(new Dictionary<string, string?> { ["omni"] = null }, null).Single().ResourcesTitle, Is.EqualTo("Omni\\Resources"));
         Assert.That(Named(null, null).Single().UsersTitle, Is.EqualTo("Omni\\Users"));
     }
 
@@ -177,7 +177,7 @@ public sealed class MeshSidebarTests
         var pc = Named(null, [OmniPc with { AgeSeconds = 720 }], staleSeconds: 600).Single().Pc!;
         Assert.That(pc.IsStale, Is.True);
         Assert.That(pc.Opacity, Is.LessThan(1.0));
-        Assert.That(pc.Why, Is.EqualTo("Omni's This PC is 12 min old"));
+        Assert.That(pc.Why, Is.EqualTo("Omni's Resources reading is 12 min old"));
         Assert.That(MeshSidebar.Stale("Omni", 30, 600), Is.Null);
         Assert.That(MeshSidebar.Stale("Omni", 99999, 0), Is.Null, "0 never greys");
     }

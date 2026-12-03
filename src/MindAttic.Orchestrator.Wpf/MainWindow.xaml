@@ -79,7 +79,7 @@
              shown. Everything else - the chosen terminal, the 5-hour chart right after it, the stats, the 5-hour chart and
              Tickets - lives in AgentsBody (row 3), one scrolling panel, so scrolling down past the terminal reaches the rest.
              The status bar (row 5) stays its own fixed footer, as it always was, with this host's held-work notices at its
-             right end (its drive and RAM bars are the sidebar's This PC panel, M.ORCH-T2177). Row 4 is empty since the icon strip that sat there (M.ORCH-T1872) went (M.ORCH-T2101). -->
+             right end (its drive and RAM bars are the sidebar's Resources panel, M.ORCH-T2177). Row 4 is empty since the icon strip that sat there (M.ORCH-T1872) went (M.ORCH-T2101). -->
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -133,13 +133,13 @@
         <Border x:Name="Sidebar" Style="{StaticResource MaSidePane}" Grid.Row="1" Grid.RowSpan="4" Grid.Column="0" MinWidth="170"
                 BorderBrush="{DynamicResource MaChromeBorder}" BorderThickness="0,0,1,0" Padding="12,0,12,8"
                 AutomationProperties.Name="People and window tools">
-        <!-- The sidebar's sections are titled MaPanels in an MaPanelGroup (M.ORCH-T2176): Organizations, Users, This PC
+        <!-- The sidebar's sections are titled MaPanels in an MaPanelGroup (M.ORCH-T2176): Organizations, Users, Resources
              (M.ORCH-T2177), then Tickets,
              each collapsible and drag-reorderable by its header's grip, each with a stable PanelKey for the saved order and
              collapse state. Users takes its desired height; Tickets fills whatever height is left and scrolls on its own
              (M.ORCH-T1439), and only while expanded, so a collapsed Tickets shrinks to its header. The window tools' own row
              (M.ORCH-T1431) moved up into the window's menu bar (M.ORCH-T1499). One left edge (M.ORCH-T2178): MaPanelInset is
-             re-keyed here with no left step, so every panel's header row, rule and content (org pills, login rows, This PC
+             re-keyed here with no left step, so every panel's header row, rule and content (org pills, login rows, Resources
              bars, the nested ticket panels' headers and cards, which take MaPanelNestedInset's 0) start at the same x; the
              first header's own top margin is the sidebar's top gap. -->
         <Border.Resources>
@@ -868,9 +868,9 @@
                             </ItemsControl>
                         </StackPanel>
                     </mc:MaPanel>
-                    <!-- That machine's This PC (M.ORCH-T2615): the drives and RAM it publishes to mesh_machine_stats, in the same rows
+                    <!-- That machine's Resources (M.ORCH-T2615): the drives and RAM it publishes to mesh_machine_stats, in the same rows
                          as this machine's panel below; greyed, with its age, once older than MeshPeerStaleSeconds. -->
-                    <mc:MaPanel Title="{Binding ThisPcTitle}" IsCollapsible="True" Opacity="{Binding Pc.Opacity}"
+                    <mc:MaPanel Title="{Binding ResourcesTitle}" IsCollapsible="True" Opacity="{Binding Pc.Opacity}"
                                 Visibility="{Binding HasPc, Converter={StaticResource Visible}}">
                         <StackPanel DataContext="{Binding Pc}" Grid.IsSharedSizeScope="True" AutomationProperties.Name="That machine's disk and RAM use">
                             <TextBlock Text="{Binding Why}" Style="{StaticResource MaMutedText}" FontSize="11" TextWrapping="Wrap"
@@ -915,12 +915,12 @@
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <!-- This PC (M.ORCH-T2177, out of the status bar where M.ORCH-T1499/M.ORCH-T1875/M.ORCH-T2101 had them): one row per
+        <!-- Resources (M.ORCH-T2177, out of the status bar where M.ORCH-T1499/M.ORCH-T1875/M.ORCH-T2101 had them): one row per
              fixed drive (M.ORCH-T2169), then RAM, each a label, a bar stretching to the panel's width, then the free space or
              the memory guard's level. The labels share one column and the texts another (HostStatsBars is their shared size
              scope), so every bar starts and ends at the same x. The global login's tab's in code-behind
              (HostStatsBars.DataContext = model), so it is this machine's reading whichever login is shown. -->
-        <mc:MaPanel Title="{Binding HereThisPcTitle}" IsCollapsible="True" mc:MaPanelGroup.PanelKey="host" mc:MaPanelGroup.IsDraggable="True">
+        <mc:MaPanel Title="{Binding HereResourcesTitle}" IsCollapsible="True" mc:MaPanelGroup.PanelKey="host" mc:MaPanelGroup.IsDraggable="True">
         <StackPanel x:Name="HostStatsBars" Grid.IsSharedSizeScope="True" AutomationProperties.Name="This machine's disk and RAM use">
             <ItemsControl Style="{StaticResource MaList}" ItemsSource="{Binding Drives}">
                 <ItemsControl.ItemTemplate>
@@ -1244,7 +1244,7 @@
         <Border x:Name="StatusBar" Grid.Row="5" Grid.ColumnSpan="2" Style="{StaticResource MaStatusBar}">
             <DockPanel>
                 <!-- This host's own status at the app's lower right (M.ORCH-T2101, the owner's request; in the icon strip before it
-                     went): the held-work notices; the drive and RAM bars moved to the sidebar's This PC panel (M.ORCH-T2177).
+                     went): the held-work notices; the drive and RAM bars moved to the sidebar's Resources panel (M.ORCH-T2177).
                      The global login's tab's in code-behind (HostStatus.DataContext = model). The phone layout hides the status
                      bar and says the same in its touch bar's wrapped line (PhoneStatus, M.ORCH-T1570). -->
                 <StackPanel x:Name="HostStatus" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"

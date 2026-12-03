@@ -89,9 +89,9 @@ public sealed partial class MainViewModel
     /// <summary>The Users panel's title: this computer's name over its own logins, "SnowCrash\Users", in a mesh or not.</summary>
     public string HereUsersTitle => MeshSidebar.UsersTitle(hereName.Value);
 
-    /// <summary>The This PC panel's title, "SnowCrash\This PC": its drives and RAM are this machine's; each other
+    /// <summary>The Resources panel's title, "SnowCrash\Resources": its drives and RAM are this machine's; each other
     /// machine's is under its own group (M.ORCH-T2615).</summary>
-    public string HereThisPcTitle => MeshSidebar.ThisPcTitle(hereName.Value);
+    public string HereResourcesTitle => MeshSidebar.ResourcesTitle(hereName.Value);
 
     /// <summary>Every other mesh machine's Users group, in name order after this machine's own; empty outside a mesh.</summary>
     public IReadOnlyList<MeshSidebarMachine> MeshSidebarMachines => meshSidebarMachines;
@@ -221,7 +221,7 @@ public sealed partial class MainViewModel
     // The same background read: the first one that fails starts the banner's clock, the next one that lands clears it.
 
     // ── Shared schema behind this build (M.ORCH-T2615) ──
-    // The node runs on it without the newer features (display names, other machines' This PC) until the owner step updates it.
+    // The node runs on it without the newer features (display names, other machines' Resources) until the owner step updates it.
 
     private volatile string? meshSchemaRead;
     private string meshSchemaText = "";
