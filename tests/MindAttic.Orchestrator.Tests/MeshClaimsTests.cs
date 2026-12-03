@@ -5,19 +5,44 @@ using NUnit.Framework;
 namespace MindAttic.Orchestrator.Tests;
 
 /// <summary>M.ORCH-T2565: exactly-once claims in the shared mesh database, run against the real SQL Server this machine's mesh
-/// config names (ignored when it has none). Each test uses its own ticket ids and deletes its rows after.</summary>
+/// config names (ignored when it has none), in a throwaway database made for the run and dropped after, never the live
+/// MindAttic.Mesh. Each test uses its own ticket ids and deletes its rows after.</summary>
 [Category("Mesh")]
 public sealed class MeshClaimsTests
 {
     private MeshConfig config = null!;
+    private string? throwaway;
     private readonly List<string> tickets = [];
 
-    [SetUp]
-    public void SetUp()
+    [OneTimeSetUp]
+    public void OneTimeSetUp()
     {
         var c = MeshConfig.Load();
         if (c is null) Assert.Ignore("No mesh config on this machine (" + MeshConfig.FilePath + ").");
-        config = c!;
+        var name = "MindAttic.Mesh.Test." + Guid.NewGuid().ToString("N")[..8];
+        try
+        {
+            using var master = new SqlConnection(new SqlConnectionStringBuilder(c!.ConnectionString) { InitialCatalog = "master" }.ConnectionString);
+            master.Open();
+            using var command = master.CreateCommand();
+            command.CommandText = $"CREATE DATABASE [{name}];";
+            command.ExecuteNonQuery();
+        }
+        catch (SqlException ex) { Assert.Ignore("Can't create a throwaway mesh test database: " + ex.Message); }
+        throwaway = name;
+        config = c! with { ConnectionString = new SqlConnectionStringBuilder(c!.ConnectionString) { InitialCatalog = name }.ConnectionString };
+    }
+
+    [OneTimeTearDown]
+    public void OneTimeTearDown()
+    {
+        if (throwaway is null) return;
+        SqlConnection.ClearAllPools();
+        using var master = new SqlConnection(new SqlConnectionStringBuilder(config.ConnectionString) { InitialCatalog = "master" }.ConnectionString);
+        master.Open();
+        using var command = master.CreateCommand();
+        command.CommandText = $"ALTER DATABASE [{throwaway}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{throwaway}];";
+        command.ExecuteNonQuery();
     }
 
     [TearDown]
@@ -101,6 +126,18 @@ public sealed class MeshClaimsTests
         Assert.That(rig.Release(ticket, stale.Generation), Is.False);
         Assert.That(rig.MayClose(ticket, stale.Generation), Is.False, "a stale generation can't close");
         Assert.That(laptop.MayClose(ticket, fresh.Generation), Is.True);
+    }
+
+    [Test]
+    public void The_commit_gate_close_check_refuses_another_machine_or_another_cli_here()
+    {
+        var ticket = Ticket();
+        var rig = Peer("test-rig");
+        Assert.That(rig.CloseRefusal(ticket, "s1"), Is.Null, "never claimed: closes freely");
+        Assert.That(rig.Claim(ticket, "Repo", 1, "s1", null).Granted, Is.True);
+        Assert.That(rig.CloseRefusal(ticket, "s1"), Is.Null, "the holding session closes it");
+        Assert.That(rig.CloseRefusal(ticket, "s2"), Does.Contain("another CLI on this machine"));
+        Assert.That(Peer("test-laptop").CloseRefusal(ticket, "s1"), Does.Contain("claimed on test-rig"));
     }
 
     [Test]

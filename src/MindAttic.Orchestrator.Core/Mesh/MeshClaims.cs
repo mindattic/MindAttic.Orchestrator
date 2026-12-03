@@ -142,6 +142,28 @@ public sealed class MeshClaims(MeshConfig config, int leaseMinutes, int graceMin
         return row.Generation == generation && (row.Machine is null || string.Equals(row.Machine, config.Machine, StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>Why the Claude session <paramref name="session"/> on this machine may not close <paramref name="ticket"/>, or null
+    /// when it may (M.ORCH-T2585, the commit gate's close check): refused while another machine holds the claim, or another CLI
+    /// here does (its session differs). Never claimed, released, or no session to compare: null.</summary>
+    public string? CloseRefusal(string ticket, string? session)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT holder, cli, session FROM dbo.mesh_claims WHERE ticket = @t;";
+        command.Parameters.AddWithValue("@t", ticket.ToUpperInvariant());
+        using var reader = command.ExecuteReader();
+        if (!reader.Read() || reader.IsDBNull(0)) return null;
+        var holder = reader.GetString(0);
+        var cli = reader.IsDBNull(1) ? (int?)null : reader.GetInt32(1);
+        var held = reader.IsDBNull(2) ? null : reader.GetString(2);
+        var who = cli is { } c ? $" (CLI {c})" : "";
+        if (!string.Equals(holder, config.Machine, StringComparison.OrdinalIgnoreCase))
+            return $"{ticket.ToUpperInvariant()} is claimed on {holder}{who}; only the machine holding the claim closes it";
+        if (session is { Length: > 0 } && held is { Length: > 0 } && !string.Equals(session, held, StringComparison.OrdinalIgnoreCase))
+            return $"{ticket.ToUpperInvariant()} is claimed by another CLI on this machine{who}, session {held}; only that CLI closes it";
+        return null;
+    }
+
     /// <summary>Every claim this machine holds, for its daemon to renew or release.</summary>
     public IReadOnlyList<Held> HeldHere()
     {
