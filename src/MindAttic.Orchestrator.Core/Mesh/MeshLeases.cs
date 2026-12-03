@@ -120,9 +120,25 @@ public static class MeshLeases
         private Task? pass;
         private DateTime last = DateTime.MinValue;
         private bool down = outageFile is not null && File.Exists(outageFile);
+        private DateTime? downSince = OutageSince(outageFile);
 
         /// <summary>The default outage mark, beside this machine's mesh config.</summary>
         public static string OutageFilePath => Path.Combine(Path.GetDirectoryName(MeshConfig.FilePath)!, "outage.flag");
+
+        /// <summary>When the passes first found the shared database unreachable (UTC), kept across a daemon restart through the outage
+        /// mark; null while it answers.</summary>
+        public DateTime? DownSinceUtc { get { lock (gate) return downSince; } }
+
+        private static DateTime? OutageSince(string? file)
+        {
+            if (file is null || !File.Exists(file)) return null;
+            try
+            {
+                return DateTime.TryParse(File.ReadAllText(file).Trim(), null, System.Globalization.DateTimeStyles.RoundtripKind, out var at)
+                    ? at.ToUniversalTime() : File.GetLastWriteTimeUtc(file);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return DateTime.UtcNow; }
+        }
 
         /// <summary>Starts a pass when one is due and none is running, and hands back the log lines finished passes left:
         /// (warning, text). Never waits on the shared database; <paramref name="assignments"/> is read inside the pass.</summary>
@@ -216,6 +232,8 @@ public static class MeshLeases
 
         private void SetDown(bool value)
         {
+            lock (gate)
+                if (value != downSince.HasValue) downSince = value ? DateTime.UtcNow : null;
             if (down == value && (outageFile is null || File.Exists(outageFile) == value)) return;
             down = value;
             if (outageFile is null) return;

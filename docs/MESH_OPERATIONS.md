@@ -148,10 +148,63 @@ When a PC cannot reach the shared server (waits `MeshConnectTimeoutSeconds`, 5 s
   `MeshOfflinePaceMarginPercent` points below each cutoff.
 - The daemon logs the outage once. The dashboard's menu bar shows "Shared database unreachable since HH:MM - no new
   tickets".
+- After `MeshServerDownAlertMinutes` (10 by default) the daemon raises an urgent "Shared database down" alert and texts
+  `PsstAlertTo` through Psst, once per outage. When the server answers again it alerts and texts that it is back.
 - On recovery each PC renews its own claims first and then sets `recovered_at`. A lapsed claim is not requeued until
   `ClaimOrphanGraceMinutes` after `recovered_at`.
 
 Not built yet: the Tickets CLI serving reads from its local `data/Tickets.db` copy while the server is down.
+
+## SQL Server down on the shared server
+
+### The 2026-12-03 incident
+
+At 06:16 UTC on 2026-12-03 unattended-upgrades updated packages and needrestart restarted `mssql-server`. SQL Server
+crash-looped with "Unable to set persistent hive root" (errno 13) and systemd gave up after three tries. The cause was
+`/var/opt/mssql/.system/system/lsa.hiv` and `security.hiv`, owned by root. At 00:17 UTC an agent had run
+`/opt/mssql/bin/sqlservr --version` as root over SSH to compare versions. Any run of `sqlservr` boots its platform layer,
+which rewrites the instance's `.system` hives as the user running it, even for `--version`. The running instance kept
+working until the next restart. The fix was `chown -R mssql:mssql /var/opt/mssql` and a start.
+
+Nothing in the repos runs `sqlservr` as root. `setup-node.ps1` (`Invoke-ServerSql`) and the backup forced command
+(`mesh-backup-stream`) only connect with `sqlcmd` over TCP, and SQL Server itself writes the files as `mssql`.
+
+### The rule
+
+Never run `/opt/mssql/bin/sqlservr` as root. For its version use `dpkg -s mssql-server | grep Version` or
+`SELECT @@VERSION`. If you must run it, run `sudo -u mssql /opt/mssql/bin/sqlservr ...`. `mssql-conf` switches to `mssql`
+itself and is safe as root.
+
+### The drop-in
+
+[`tools/server/mssql-server.service.d/mindattic.conf`](../tools/server/mssql-server.service.d/mindattic.conf) is
+installed on the server as `/etc/systemd/system/mssql-server.service.d/mindattic.conf`:
+
+- `ExecStartPre=+/bin/chown -R mssql:mssql /var/opt/mssql` runs as root before every start, so a restart always finds
+  the instance's files owned by `mssql`, even after a mistake like the one above.
+- `Restart=on-failure`, `RestartSec=10`, `StartLimitIntervalSec=600`, `StartLimitBurst=10`: up to ten tries in ten
+  minutes, 10 s apart, instead of the package's three in two minutes.
+
+Unattended upgrades and needrestart are left as they are. A restart is safe with the drop-in in place.
+
+To install or update it:
+
+```bash
+mkdir -p /etc/systemd/system/mssql-server.service.d
+cp mindattic.conf /etc/systemd/system/mssql-server.service.d/
+systemctl daemon-reload
+systemctl show mssql-server -p DropInPaths -p ExecStartPre -p StartLimitBurst
+```
+
+### How to recover
+
+1. `systemctl status mssql-server` and `journalctl -u mssql-server -n 50`. Look for errno 13 or "hive".
+2. `find /var/opt/mssql -not -user mssql` lists files owned by anyone else. Back them up, then
+   `chown -R mssql:mssql /var/opt/mssql`.
+3. `systemctl reset-failed mssql-server && systemctl start mssql-server`.
+4. Check both databases are online: `SELECT name, state_desc FROM sys.databases` must show `MindAttic.Tickets` and
+   `MindAttic.Mesh` as `ONLINE`. From a PC, `tickets ticket list` must answer.
+5. Crash dumps land in `/var/opt/mssql/log/core.sqlservr.*`. Delete them once the cause is known; they are large.
 
 ## Revoke a lost laptop
 
@@ -195,6 +248,7 @@ settings.
 | Mesh claim lease, minutes (`ClaimLeaseMinutes`) | 10 | How long a claim lasts. The claiming PC's daemon renews it every third of this. Range 1 to 1440. |
 | Mesh orphan grace, minutes (`ClaimOrphanGraceMinutes`) | 30 | Minutes past a lapsed lease, or past recovery from an outage, before the ticket can be claimed again. Range 0 to 10080. |
 | Mesh connect timeout, seconds (`MeshConnectTimeoutSeconds`) | 5 | How long any mesh connection waits to reach the shared server before calling it unreachable. Range 1 to 120. |
+| Mesh server down alert, minutes (`MeshServerDownAlertMinutes`) | 10 | How long the shared server must stay unreachable before the daemon raises an urgent alert and texts `PsstAlertTo`, once per outage. Range 1 to 1440. |
 | Mesh serve wait, seconds (`MeshServeWaitSeconds`) | 60 | How long `orchestrator mesh serve` waits for the daemon to start the gateway. Range 5 to 600. |
 | Mesh join nonce, minutes (`MeshJoinNonceMinutes`) | 10 | How long the join nonce a PC writes on its member row stays good. Range 1 to 1440. |
 | Mesh join timeout, seconds (`MeshJoinTimeoutSeconds`) | 30 | How long a joining PC waits for each peer to admit it. Range 5 to 300. |

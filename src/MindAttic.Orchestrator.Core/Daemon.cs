@@ -721,6 +721,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
     {
         foreach (var (warn, line) in meshLeases.Tick(settings, store.LoadAssignments, DateTime.UtcNow, typeof(Daemon).Assembly.GetName().Version?.ToString()))
             Say(warn ? LogEventLevel.Warning : LogEventLevel.Information, line);
+        ReportMeshDown(settings, meshLeases.DownSinceUtc, DateTime.UtcNow);
         meshLogins.Tick(settings, DateTime.UtcNow);
         foreach (var (warn, line) in meshStats.Tick(settings, DateTime.UtcNow))
             Say(warn ? LogEventLevel.Warning : LogEventLevel.Information, line);
@@ -728,6 +729,43 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
             refusedPeers: () => Mesh.MeshJoin.Refused(store), repairedPeer: machine => Mesh.MeshJoin.ClearRefused(store, machine));
         foreach (var (warn, line) in meshPairer.Tick(settings, DateTime.UtcNow))
             Say(warn ? LogEventLevel.Warning : LogEventLevel.Information, line);
+    }
+
+    // The outage start the down alert was last raised for (M.ORCH-T2625): one alert and one text per outage.
+    private DateTime? meshDownAlerted;
+
+    /// <summary>The shared mesh database unreachable for <see cref="OrchestratorSettings.MeshServerDownAlertMinutes"/> or longer
+    /// (M.ORCH-T2625): an urgent alert, and a Psst text to <see cref="OrchestratorSettings.PsstAlertTo"/> on its own thread, once per
+    /// outage; its return is texted too once the outage was. True when it alerted.</summary>
+    internal bool ReportMeshDown(OrchestratorSettings settings, DateTime? downSinceUtc, DateTime nowUtc)
+    {
+        var to = settings.PsstAlertTo is { Length: > 0 } t && !string.IsNullOrWhiteSpace(t) ? t : null;
+        if (downSinceUtc is not { } since)
+        {
+            if (meshDownAlerted is null) return false;
+            meshDownAlerted = null;
+            const string back = "The shared mesh database answers again; claims are renewed and new tickets go out.";
+            Say(LogEventLevel.Information, $"mesh: {back}");
+            Alert("Shared database back", back);
+            if (to is not null)
+            {
+                psstAlerts ??= new Reminders.PsstAlerts(new Reminders.PsstClient(Runner), (level, line) => Say(level, line));
+                psstAlerts.Send("mesh-down|back", to, $"Orchestrator: {back}", "the shared database is back");
+            }
+            return false;
+        }
+        if (meshDownAlerted == since || nowUtc - since < TimeSpan.FromMinutes(Math.Max(1, settings.MeshServerDownAlertMinutes))) return false;
+        meshDownAlerted = since;
+        var text = $"The shared mesh database has been unreachable since {since.ToLocalTime():HH:mm} ({(int)(nowUtc - since).TotalMinutes} min): " +
+            "no machine claims or closes a ticket until it's back. See docs/MESH_OPERATIONS.md, \"SQL Server down on the shared server\".";
+        Say(LogEventLevel.Warning, $"mesh: {text}");
+        Alert("Shared database down", text, urgent: true);
+        if (to is not null)
+        {
+            psstAlerts ??= new Reminders.PsstAlerts(new Reminders.PsstClient(Runner), (level, line) => Say(level, line));
+            psstAlerts.Send("mesh-down|down", to, $"Orchestrator: {text}", "the shared database is down");
+        }
+        return true;
     }
 
     // M.ORCH-T2592: pairs with new mesh members on its own, and logs members that went quiet.

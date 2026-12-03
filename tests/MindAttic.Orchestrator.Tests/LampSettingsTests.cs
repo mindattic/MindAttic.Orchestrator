@@ -317,6 +317,7 @@ public sealed class LampSettingsTests
         Case("claimLeaseMinutes", s => s with { ClaimLeaseMinutes = 20 }, 20, v => v.ClaimLeaseMinutes = 15, 15, s => s.ClaimLeaseMinutes),
         Case("claimOrphanGraceMinutes", s => s with { ClaimOrphanGraceMinutes = 45 }, 45, v => v.ClaimOrphanGraceMinutes = 60, 60, s => s.ClaimOrphanGraceMinutes),
         Case("meshConnectTimeoutSeconds", s => s with { MeshConnectTimeoutSeconds = 8 }, 8, v => v.MeshConnectTimeoutSeconds = 12, 12, s => s.MeshConnectTimeoutSeconds),
+        Case("meshServerDownAlertMinutes", s => s with { MeshServerDownAlertMinutes = 20 }, 20, v => v.MeshServerDownAlertMinutes = 5, 5, s => s.MeshServerDownAlertMinutes),
         Case("meshServeWaitSeconds", s => s with { MeshServeWaitSeconds = 90 }, 90, v => v.MeshServeWaitSeconds = 45, 45, s => s.MeshServeWaitSeconds),
         Case("meshJoinNonceMinutes", s => s with { MeshJoinNonceMinutes = 15 }, 15, v => v.MeshJoinNonceMinutes = 20, 20, s => s.MeshJoinNonceMinutes),
         Case("meshJoinTimeoutSeconds", s => s with { MeshJoinTimeoutSeconds = 40 }, 40, v => v.MeshJoinTimeoutSeconds = 25, 25, s => s.MeshJoinTimeoutSeconds),

@@ -237,6 +237,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 120)]
     public int MeshConnectTimeoutSeconds { get; set; } = 5;
 
+    /// <summary>Minutes the shared mesh database stays unreachable before the daemon alerts and texts the owner (M.ORCH-T2625).</summary>
+    [Setting("Mesh server down alert (minutes)", Group = "Scheduler", Order = 11,
+        Help = "Minutes the shared mesh database must stay unreachable before the daemon raises an urgent alert and texts the Psst alert number, once per outage. Shorter outages only show the dashboard banner.")]
+    [SettingRange(1, 1440)]
+    public int MeshServerDownAlertMinutes { get; set; } = 10;
+
     /// <summary>Seconds <c>orchestrator mesh serve</c> waits for the gateway to come up on its Tailscale address (M.ORCH-T2588).</summary>
     [Setting("Mesh serve wait (seconds)", Group = "Scheduler", Order = 11,
         Help = "Seconds orchestrator mesh serve waits for the daemon to start the gateway on this machine's Tailscale address before it records the gateway's URL and certificate pin in the mesh.")]
@@ -1416,6 +1422,7 @@ public sealed class OrchestratorVaultSettings
         InputHandoffSeconds = s.InputHandoffSeconds,
         ClaimOrphanGraceMinutes = s.ClaimOrphanGraceMinutes,
         MeshConnectTimeoutSeconds = s.MeshConnectTimeoutSeconds,
+        MeshServerDownAlertMinutes = s.MeshServerDownAlertMinutes,
         MeshServeWaitSeconds = s.MeshServeWaitSeconds,
         MeshJoinNonceMinutes = s.MeshJoinNonceMinutes,
         MeshJoinTimeoutSeconds = s.MeshJoinTimeoutSeconds,
@@ -1669,6 +1676,7 @@ public sealed class OrchestratorVaultSettings
         InputHandoffSeconds = InputHandoffSeconds,
         ClaimOrphanGraceMinutes = ClaimOrphanGraceMinutes,
         MeshConnectTimeoutSeconds = MeshConnectTimeoutSeconds,
+        MeshServerDownAlertMinutes = MeshServerDownAlertMinutes,
         MeshServeWaitSeconds = MeshServeWaitSeconds,
         MeshJoinNonceMinutes = MeshJoinNonceMinutes,
         MeshJoinTimeoutSeconds = MeshJoinTimeoutSeconds,

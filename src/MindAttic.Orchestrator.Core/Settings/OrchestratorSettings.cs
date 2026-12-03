@@ -272,6 +272,9 @@ public sealed record OrchestratorSettings
     /// <summary>Seconds the daemon's background mesh pass waits to reach the shared database (M.ORCH-T2581).</summary>
     public int MeshConnectTimeoutSeconds { get; init; } = 5;
 
+    /// <summary>Minutes the shared mesh database stays unreachable before the daemon alerts and texts the owner (M.ORCH-T2625).</summary>
+    public int MeshServerDownAlertMinutes { get; init; } = 10;
+
     /// <summary>Seconds <c>orchestrator mesh serve</c> waits for the gateway to come up on its Tailscale address (M.ORCH-T2588).</summary>
     public int MeshServeWaitSeconds { get; init; } = 60;
 
