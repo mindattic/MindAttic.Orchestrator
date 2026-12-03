@@ -80,6 +80,7 @@ internal sealed class RemoteViewerWindow : Window
     private RemoteSessionInfo info;
     private volatile bool listed = true;
     private RelayTerminal? relay;
+    private string typing = "";
     private int? exitCode;
 
     public RemoteViewerWindow(GatewayClient client, RemoteSessionInfo info, bool interactive)
@@ -97,6 +98,8 @@ internal sealed class RemoteViewerWindow : Window
         var item = new MenuItem { Header = "_Session" };
         item.Items.Add(Item("_Copy", "Ctrl+C", Copy));
         if (interactive) item.Items.Add(Item("_Paste", "Ctrl+V", Paste));
+        // One keyboard per CLI (M.ORCH-T2558): takes it now rather than after the holder's idle handoff.
+        if (interactive) item.Items.Add(Item("_Take keyboard", null, () => relay?.Connection?.TakeSize()));
         item.Items.Add(new Separator());
         item.Items.Add(Item("_Reattach", null, Attach));
         item.Items.Add(Item("Close (their CLI keeps running)", null, Close));
@@ -161,7 +164,7 @@ internal sealed class RemoteViewerWindow : Window
     private void UpdateTitle()
     {
         var text = string.IsNullOrWhiteSpace(info.Title) ? info.Repo ?? info.Id : info.Title.Trim();
-        Title = $"{client.Remote.Who}: {text}" + (exitCode is { } c ? $" (exited {c})" : "");
+        Title = $"{client.Remote.Who}: {text}" + (exitCode is { } c ? $" (exited {c})" : "") + (typing.Length > 0 ? $" - {typing}" : "");
     }
 
     private void Attach()
@@ -174,6 +177,7 @@ internal sealed class RemoteViewerWindow : Window
             UpdateTitle();
             status.Text = $"Their CLI exited with {code}.";
         };
+        r.OtherTyping += text => { typing = text; UpdateTitle(); };
         r.Detached += why => status.Text = $"Detached: {why}. Session > Reattach tries again.";
         r.ReconnectingChanged += reconnecting => status.Text = reconnecting ? "Reconnecting…" : $"Through {client.Remote.Name}'s gateway";
         host.Child = r;

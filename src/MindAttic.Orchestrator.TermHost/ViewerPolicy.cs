@@ -6,13 +6,15 @@ namespace MindAttic.Orchestrator.TermHost;
 /// Who may type and who owns the size when several viewers share one session (M.ORCH-T930, spike section 3, "Resize ownership
 /// with several viewers"). Pure bookkeeping, no I/O: the session calls it under its lock and acts on what it returns.
 /// <list type="bullet">
-/// <item>Input from interactive viewers is merged (tmux semantics); from read-only viewers it is dropped.</item>
-/// <item>The size belongs to the interactive viewer that last sent input or TakeSize. The first interactive viewer to connect
-/// takes it while nobody has used it (M.ORCH-T2281). Read-only viewers never do.</item>
+/// <item>One keyboard per session (docs/MESH_ARCHITECTURE.md c, M.ORCH-T2558): the size's owner holds it. Another interactive
+/// viewer's input is dropped while the holder typed within the input handoff (the Vault's InputHandoffSeconds); past it, the
+/// input is delivered and the keyboard passes to that viewer. TakeSize ("Take keyboard") takes it at once. Read-only viewers'
+/// input is always dropped.</item>
+/// <item>The size belongs to the interactive viewer that holds the keyboard: the last to send input or TakeSize. The first
+/// interactive viewer to connect takes it while nobody has used it (M.ORCH-T2281). Read-only viewers never do.</item>
 /// <item>Each viewer's Resize is kept as the size it would show; it applies at once only from the owner, and the rest's
 /// apply when they take the size.</item>
 /// <item>When the owner leaves, the interactive viewer that was active most recently takes over.</item>
-/// <item>Input from two viewers within <see cref="TermProtocol.TypingWindow"/> of each other is a collision: both are told.</item>
 /// </list>
 /// </summary>
 internal sealed class ViewerPolicy
@@ -23,6 +25,7 @@ internal sealed class ViewerPolicy
         public ushort Cols, Rows;
         public DateTime LastInput = DateTime.MinValue;
         public long Active;
+        public string Label = "";
     }
 
     private readonly Dictionary<long, Entry> viewers = [];
@@ -46,6 +49,9 @@ internal sealed class ViewerPolicy
 
     public bool IsInteractive(long id) => viewers.TryGetValue(id, out var e) && e.Interactive;
 
+    /// <summary>The machine of the viewer holding the keyboard (M.ORCH-T2558); null while nobody holds it.</summary>
+    public string? HolderLabel => Owner is { } id && viewers.TryGetValue(id, out var e) ? e.Label : null;
+
     // M.ORCH-T2281: the owner got the size only by joining first, never by typing, TakeSize or a hand-over.
     private bool ownerByJoin;
 
@@ -53,10 +59,10 @@ internal sealed class ViewerPolicy
     /// joined and connected after this one (M.ORCH-T2281: ids follow the order viewers connected, while their Hellos are read
     /// side by side, so the first to connect can join second; it still takes the size, as nobody has used it yet). A 0x0 Hello
     /// (the gateway's watcher, even at protocol 1) never takes it.</summary>
-    public bool Join(long id, bool interactive, ushort cols, ushort rows)
+    public bool Join(long id, bool interactive, ushort cols, ushort rows, string label = "")
     {
         (cols, rows) = Clamp(cols, rows);
-        viewers[id] = new Entry { Interactive = interactive, Cols = cols, Rows = rows, Active = ++clock };
+        viewers[id] = new Entry { Interactive = interactive, Cols = cols, Rows = rows, Active = ++clock, Label = label };
         if (!interactive || cols == 0 || rows == 0) return false;
         if (Owner is { } owner && !(ownerByJoin && id < owner)) return false;
         Owner = id;
@@ -77,29 +83,35 @@ internal sealed class ViewerPolicy
     /// <summary>What to do with one Input frame.</summary>
     /// <param name="Accept">Write it to the CLI (false: a read-only or unknown viewer's, dropped).</param>
     /// <param name="OwnerChanged">The sender took the size: apply <see cref="OwnerSize"/> and tell every viewer.</param>
-    /// <param name="Colliding">The viewers (the sender among them) that sent input within the typing window of each other.</param>
-    public readonly record struct InputVerdict(bool Accept, bool OwnerChanged, IReadOnlyList<long> Colliding);
+    /// <param name="Held">Dropped because another viewer holds the keyboard and typed within the handoff.</param>
+    public readonly record struct InputVerdict(bool Accept, bool OwnerChanged, bool Held = false);
 
-    /// <summary>One Input frame from <paramref name="id"/> at <paramref name="now"/>.</summary>
-    public InputVerdict Input(long id, DateTime now)
+    /// <summary>One Input frame from <paramref name="id"/> at <paramref name="now"/>, with the default handoff.</summary>
+    public InputVerdict Input(long id, DateTime now) => Input(id, now, TimeSpan.FromSeconds(TermProtocol.DefaultInputHandoffSeconds));
+
+    /// <summary>One Input frame from <paramref name="id"/> at <paramref name="now"/>: delivered when it holds the keyboard or the
+    /// holder has been idle for <paramref name="handoff"/> (the keyboard then passes to it), dropped otherwise.</summary>
+    public InputVerdict Input(long id, DateTime now, TimeSpan handoff)
     {
-        if (!viewers.TryGetValue(id, out var sender) || !sender.Interactive) return new(false, false, []);
-        var others = viewers.Where(v => v.Key != id && v.Value.Interactive && now - v.Value.LastInput <= TermProtocol.TypingWindow)
-            .Select(v => v.Key).ToList();
+        if (!viewers.TryGetValue(id, out var sender) || !sender.Interactive) return new(false, false);
+        if (Owner is { } holder && holder != id && viewers.TryGetValue(holder, out var held) && held.Interactive && now - held.LastInput < handoff)
+            return new(false, false, Held: true);
         sender.LastInput = now;
         sender.Active = ++clock;
         var changed = Owner != id;
         Owner = id;
         ownerByJoin = false;
-        if (others.Count > 0) others.Insert(0, id);
-        return new(true, changed, others);
+        return new(true, changed);
     }
 
-    /// <summary>An explicit TakeSize from <paramref name="id"/>. True when the owner changed; a read-only viewer never takes it.</summary>
-    public bool TakeSize(long id)
+    /// <summary>An explicit TakeSize ("Take keyboard", M.ORCH-T2558) from <paramref name="id"/>: it holds the keyboard at once, and
+    /// with <paramref name="now"/> it counts as having just typed, so the previous holder's next keys wait out the handoff. True
+    /// when the owner changed; a read-only viewer never takes it.</summary>
+    public bool TakeSize(long id, DateTime? now = null)
     {
         if (!viewers.TryGetValue(id, out var e) || !e.Interactive) return false;
         e.Active = ++clock;
+        if (now is { } at) e.LastInput = at;
         ownerByJoin = false;
         if (Owner == id) return false;
         Owner = id;

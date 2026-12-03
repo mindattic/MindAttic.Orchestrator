@@ -34,8 +34,10 @@ public enum TermFrameKind : byte
     /// <summary>UTF-8 text: the window title (the CLI's last OSC 0/2, else the host's <c>--title</c>).</summary>
     Title = 7,
 
-    /// <summary>Empty (protocol 2): this viewer and another sent input within <see cref="TermProtocol.TypingWindow"/> of each
-    /// other. A viewer may show "another viewer is typing" for that long (M.ORCH-T930).</summary>
+    /// <summary>Who holds the keyboard (M.ORCH-T2558, <see cref="TermProtocol.Holder"/>): u8 1 when it is this viewer, then the
+    /// holder's machine name, UTF-8. Sent to every protocol 2 viewer when the holder changes, and to a viewer whose keys were
+    /// dropped because another holds it. An older host sent it empty when two viewers typed within
+    /// <see cref="TermProtocol.TypingWindow"/> of each other (M.ORCH-T930).</summary>
     Typing = 8,
 
     /// <summary>u8: 1 when the owner paused the broadcast of this session, 0 when it resumed (M.ORCH-T935). Only the team gateway
@@ -160,6 +162,37 @@ public static class TermProtocol
 
     /// <summary>Two viewers' input this close together makes the host send each a <see cref="TermFrameKind.Typing"/> frame.</summary>
     public static readonly TimeSpan TypingWindow = TimeSpan.FromSeconds(2);
+
+    /// <summary>The default for how long the keyboard holder must be idle before another viewer's keys take it (M.ORCH-T2558); the
+    /// Vault's InputHandoffSeconds sets it, through the host's <c>--input-handoff</c>.</summary>
+    public const int DefaultInputHandoffSeconds = 2;
+
+    /// <summary>A Typing frame's payload (M.ORCH-T2558): whether the receiving viewer holds the keyboard, and the holder's machine.</summary>
+    public static byte[] Holder(bool yours, string holder) => [yours ? (byte)1 : (byte)0, .. Encoding.UTF8.GetBytes(LogSafeId(holder))];
+
+    /// <summary>A Typing frame's holder; null for an older host's empty "another viewer typed" notice.</summary>
+    public static (bool Yours, string Holder)? ReadHolder(ReadOnlySpan<byte> payload) =>
+        payload.Length == 0 ? null : (payload[0] == 1, LogSafeId(Encoding.UTF8.GetString(payload[1..])));
+
+    /// <summary>The machine a viewer id names (M.ORCH-T2558): what comes before its first '/', as <see cref="ViewerIdOn"/> writes
+    /// it; <paramref name="fallback"/> (the host's own machine) for an id without one.</summary>
+    public static string MachineOf(string? viewerId, string fallback)
+    {
+        var id = LogSafeId(viewerId);
+        var slash = id.IndexOf('/');
+        return slash > 0 ? id[..slash] : fallback;
+    }
+
+    /// <summary>What a viewer shows for a Typing frame (M.ORCH-T2558): "" when it holds the keyboard, "Keyboard taken by X" when it
+    /// held it until now (<paramref name="wasHeld"/>), "Typing: X" otherwise, and an older host's notice for an empty frame.</summary>
+    public static string KeyboardText((bool Yours, string Holder)? holder, bool wasHeld) =>
+        holder is not { } h ? OtherTypingText : h.Yours ? "" : wasHeld ? $"Keyboard taken by {h.Holder}" : $"Typing: {h.Holder}";
+
+    /// <summary>An older host's Typing notice, shown for <see cref="TypingWindow"/>.</summary>
+    public const string OtherTypingText = "another viewer is typing";
+
+    /// <summary>A viewer id that names this machine, so every viewer of a session can show whose keyboard it is.</summary>
+    public static string ViewerIdOn(string id) => Environment.MachineName + "/" + id;
 
     /// <summary>The protocol a host of <see cref="Version"/> speaks with a viewer that opened with <paramref name="viewerProtocol"/>:
     /// that one when this build speaks it, else null (the host answers with its own and closes).</summary>

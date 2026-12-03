@@ -214,7 +214,7 @@ public sealed class OrchestratorVaultSettings
     public int StaleAfterHours { get; set; } = 12;
 
     /// <summary>Seconds the keyboard holder of a shared CLI must be idle before another viewer's keys take it (M.ORCH-T2558).</summary>
-    [Setting("Keyboard handoff (seconds)", Group = "Terminals", Order = 50,
+    [Setting("Keyboard handoff (seconds)", Group = "Gateway", Order = 90,
         Help = "When several machines view one CLI, the last to type holds its keyboard. Another viewer's keys are dropped until the holder has been idle this many seconds; then they take it. Take keyboard takes it at once. Applies to CLIs started after the change.")]
     [SettingRange(0, 3600)]
     public int InputHandoffSeconds { get; set; } = Term.TermProtocol.DefaultInputHandoffSeconds;

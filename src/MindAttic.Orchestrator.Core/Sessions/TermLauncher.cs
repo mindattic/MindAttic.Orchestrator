@@ -153,7 +153,7 @@ public static class TermLauncher
             // The host's own folder, never the CLI's: the launch holds no handle on a repo or worktree.
             WorkingDirectory = Path.GetDirectoryName(host) ?? AppContext.BaseDirectory,
         };
-        foreach (var arg in Arguments(spec, id)) psi.ArgumentList.Add(arg);
+        foreach (var arg in Arguments(spec, id).Concat(HandoffArguments())) psi.ArgumentList.Add(arg);
         foreach (var (key, value) in spec.Environment)
         {
             if (value is null) psi.Environment.Remove(key);
@@ -291,7 +291,7 @@ public static class TermLauncher
             Verb = "runas",
             WorkingDirectory = Path.GetDirectoryName(host) ?? AppContext.BaseDirectory,
         };
-        foreach (var arg in Arguments(spec, id)) psi.ArgumentList.Add(arg);
+        foreach (var arg in Arguments(spec, id).Concat(HandoffArguments())) psi.ArgumentList.Add(arg);
         return psi;
     }
 
@@ -299,6 +299,16 @@ public static class TermLauncher
     /// <summary>The agent id (M.ORCH-T1743) <paramref name="spec"/> hands its host, for a record built here; null for none.</summary>
     private static string? AgentOf(TermLaunchSpec spec) =>
         spec.Environment.TryGetValue(AgentIds.EnvVar, out var agent) ? AgentIds.Normalize(agent) : null;
+
+    /// <summary><c>--input-handoff</c> with the Vault's InputHandoffSeconds (M.ORCH-T2558), read as each host starts; none when the
+    /// settings can't be read, so the host keeps its default.</summary>
+    private static IEnumerable<string> HandoffArguments()
+    {
+        int seconds;
+        try { seconds = new Settings.JsonStore().LoadSettings().InputHandoffSeconds; }
+        catch (Exception) { return []; }
+        return ["--input-handoff", Math.Clamp(seconds, 0, 3600).ToString(System.Globalization.CultureInfo.InvariantCulture)];
+    }
 
     internal static IReadOnlyList<string> Arguments(TermLaunchSpec spec, string id)
     {

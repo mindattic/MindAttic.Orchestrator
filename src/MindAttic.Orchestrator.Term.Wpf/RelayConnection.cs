@@ -93,8 +93,10 @@ public sealed class RelayConnection(string name, Func<CancellationToken, Task<St
     /// doesn't own it should show the session at that size and letterbox.</summary>
     public event Action<ushort, ushort, bool>? SizeChanged;
 
-    /// <summary>This viewer and another typed within two seconds of each other (M.ORCH-T930).</summary>
-    public event Action? OtherTyping;
+    /// <summary>Who holds the keyboard changed (M.ORCH-T2558): the text to show (<see cref="TermProtocol.KeyboardText"/>), "" when
+    /// this viewer holds it.</summary>
+    public event Action<string>? OtherTyping;
+    private bool heldKeyboard;
 
     /// <summary>Whether this viewer owns the session's size: true until a protocol 2 host says otherwise.</summary>
     public bool OwnsSize { get; private set; } = true;
@@ -545,7 +547,7 @@ public sealed class RelayConnection(string name, Func<CancellationToken, Task<St
                 sizeUnsent = false;
                 // Queued under the gate that set the link, so the Hello is the first frame this link carries.
                 outbox.Writer.TryWrite((p, TermProtocol.Frame(TermFrameKind.Hello,
-                    TermProtocol.Hello(protocol, (ushort)(cols > 0 ? cols : 120), (ushort)(rows > 0 ? rows : 30), interactive, viewerId ?? ViewerId))));
+                    TermProtocol.Hello(protocol, (ushort)(cols > 0 ? cols : 120), (ushort)(rows > 0 ? rows : 30), interactive, TermProtocol.ViewerIdOn(viewerId ?? ViewerId)))));
             }
 
             while (!closed)
@@ -603,7 +605,10 @@ public sealed class RelayConnection(string name, Func<CancellationToken, Task<St
                         Post(() => SizeChanged?.Invoke(size.Cols, size.Rows, owned));
                         break;
                     case TermFrameKind.Typing:
-                        Post(() => OtherTyping?.Invoke());
+                        var holder = TermProtocol.ReadHolder(payload);
+                        var keyboard = TermProtocol.KeyboardText(holder, heldKeyboard);
+                        if (holder is { } h) heldKeyboard = h.Yours;
+                        Post(() => OtherTyping?.Invoke(keyboard));
                         break;
                     case TermFrameKind.Paused when payload.Length > 0 && payload[0] != 0:
                         // From the team gateway only (M.ORCH-T935): nothing follows until the owner resumes, which clears the screen.

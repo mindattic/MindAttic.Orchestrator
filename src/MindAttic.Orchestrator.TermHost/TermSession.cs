@@ -485,7 +485,7 @@ internal sealed class TermSession
                 return;
             }
             bool owns;
-            lock (gate) owns = policy.Join(mine.Id, h.Interactive, h.Cols, h.Rows);
+            lock (gate) owns = policy.Join(mine.Id, h.Interactive, h.Cols, h.Rows, TermProtocol.MachineOf(h.ViewerId, Environment.MachineName));
             log.Write($"viewer {mine.Id} connected: protocol {agreed}, {(h.Interactive ? "interactive" : "read-only")}" +
                       (h.ViewerId.Length > 0 ? $", id {TermProtocol.LogSafeId(h.ViewerId)}" : "") + (owns ? ", owns the size" : ""));
             // The owner's size first, so the replay below is taken at it. Read from the policy, not this Hello (M.ORCH-T2281): an
@@ -493,6 +493,10 @@ internal sealed class TermSession
             // stale ApplySize here would resize the session to a viewer that no longer owns it.
             if (owns) ApplyOwnerSize(ownerChanged: true);
             if (Attach(mine)) _ = Task.Run(() => Nudge(mine));
+            // Who holds the keyboard now (M.ORCH-T2558), so a viewer that joins mid-session shows it before anyone types.
+            lock (gate)
+                if (mine.Protocol >= TermProtocol.MultiViewer && policy.HolderLabel is { } holder)
+                    mine.Post(TermFrameKind.Typing, TermProtocol.Holder(policy.Owner == mine.Id, holder));
             await ReadViewerAsync(pipe, mine).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is IOException or EndOfStreamException or ObjectDisposedException or InvalidDataException or OperationCanceledException) { }
@@ -625,7 +629,7 @@ internal sealed class TermSession
                     break;
                 case TermFrameKind.TakeSize:
                     bool took;
-                    lock (gate) took = policy.TakeSize(link.Id);
+                    lock (gate) took = policy.TakeSize(link.Id, DateTime.UtcNow);
                     if (took)
                     {
                         log.Write($"viewer {link.Id} took the size");
@@ -641,15 +645,16 @@ internal sealed class TermSession
         }
     }
 
-    /// <summary>One Input frame (M.ORCH-T930): dropped from a read-only viewer; from an interactive one it makes that viewer the
-    /// size's owner (its size applied first) and is written to the CLI, merged with everyone else's. Viewers typing within
-    /// <see cref="TermProtocol.TypingWindow"/> of each other are each sent Typing. The terminal's own replies and focus reports
+    /// <summary>One Input frame (M.ORCH-T930): dropped from a read-only viewer. From an interactive one it is written to the CLI
+    /// when that viewer holds the keyboard or the holder has been idle for <see cref="HostOptions.InputHandoff"/> (M.ORCH-T2558),
+    /// and makes it the holder and the size's owner (its size applied first); otherwise it is dropped and the viewer is told who
+    /// holds the keyboard (at most once a second). The terminal's own replies and focus reports
     /// (<see cref="AutoReplies"/>, M.ORCH-T993) are not typing: they pass only from the size's owner (or from anyone while nobody
     /// owns it), so the CLI gets one answer per query and the owner's focus, and they never move the ownership.</summary>
     private void OnInput(ViewerLink link, byte[] payload)
     {
         var typed = AutoReplies.Strip(payload, out var hasReplies);
-        var verdict = new ViewerPolicy.InputVerdict(false, false, []);
+        var verdict = new ViewerPolicy.InputVerdict(false, false);
         byte[] write;
         lock (gate)
         {
@@ -659,19 +664,20 @@ internal sealed class TermSession
                 link.InputDropLogged = true;
                 return;
             }
-            if (typed.Length > 0) verdict = policy.Input(link.Id, DateTime.UtcNow);
-            // After any typing in this frame the sender owns the size, so its replies here pass with it.
-            write = !hasReplies || policy.Owner is null || policy.Owner == link.Id ? payload : typed;
-            if (verdict.Colliding.Count > 0)
+            if (typed.Length > 0) verdict = policy.Input(link.Id, DateTime.UtcNow, options.InputHandoff);
+            if (verdict.Held)
             {
                 var now = DateTime.UtcNow;
-                foreach (var v in viewers.ToArray())
+                if (link.Protocol >= TermProtocol.MultiViewer && now - link.LastTyping >= TypingThrottle)
                 {
-                    if (v.Protocol < TermProtocol.MultiViewer || !verdict.Colliding.Contains(v.Id) || now - v.LastTyping < TypingThrottle) continue;
-                    v.LastTyping = now;
-                    if (!v.Post(TermFrameKind.Typing, [])) Drop(v);
+                    link.LastTyping = now;
+                    if (!link.Post(TermFrameKind.Typing, TermProtocol.Holder(false, policy.HolderLabel ?? ""))) Drop(link);
                 }
+                // Keys from a viewer that doesn't hold the keyboard go nowhere, nor do its terminal's replies.
+                return;
             }
+            // After any typing in this frame the sender owns the size, so its replies here pass with it.
+            write = !hasReplies || policy.Owner is null || policy.Owner == link.Id ? payload : typed;
         }
         if (verdict.OwnerChanged)
         {
@@ -715,6 +721,18 @@ internal sealed class TermSession
         lock (gate) wanted = policy.OwnerSize;
         if (wanted is { } w) ApplySize(w.Cols, w.Rows, ownerChanged);
         else if (ownerChanged) lock (gate) BroadcastSize();
+        if (ownerChanged) lock (gate) BroadcastHolder();
+    }
+
+    /// <summary>Called under <see cref="gate"/>: tells every protocol 2 viewer who holds the keyboard now (M.ORCH-T2558).</summary>
+    private void BroadcastHolder()
+    {
+        if (policy.HolderLabel is not { } holder) return;
+        for (var i = viewers.Count - 1; i >= 0; i--)
+        {
+            var v = viewers[i];
+            if (v.Protocol >= TermProtocol.MultiViewer && !v.Post(TermFrameKind.Typing, TermProtocol.Holder(policy.Owner == v.Id, holder))) Drop(v);
+        }
     }
 
     /// <summary>

@@ -125,28 +125,104 @@ public sealed class TermMultiViewerTests
     }
 
     [Test]
-    public void Input_from_every_interactive_viewer_is_merged()
+    public void Keys_from_a_viewer_that_doesnt_hold_the_keyboard_are_dropped_within_the_handoff()
     {
         var policy = new ViewerPolicy();
-        policy.Join(1, true, 120, 30);
-        policy.Join(2, true, 80, 24);
-        Assert.That(policy.Input(1, T0).Accept, Is.True);
-        Assert.That(policy.Input(2, T0.AddMilliseconds(10)).Accept, Is.True);
-        Assert.That(policy.Input(1, T0.AddMilliseconds(20)).Accept, Is.True);
+        policy.Join(1, true, 120, 30, "RIG");
+        policy.Join(2, true, 80, 24, "LAPTOP");
+        var handoff = TimeSpan.FromSeconds(2);
+
+        Assert.That(policy.Input(1, T0, handoff).Accept, Is.True);
+        var held = policy.Input(2, T0.AddSeconds(1), handoff);
+        Assert.That(held.Accept, Is.False, "viewer 1 typed a second ago: it still holds the keyboard");
+        Assert.That(held.Held, Is.True);
+        Assert.That(policy.Owner, Is.EqualTo(1), "a dropped key moves nothing");
+        Assert.That(policy.HolderLabel, Is.EqualTo("RIG"));
+        Assert.That(policy.Input(1, T0.AddSeconds(1.5), handoff).Accept, Is.True, "the holder keeps typing");
     }
 
     [Test]
-    public void Two_viewers_typing_within_two_seconds_collide()
+    public void The_keyboard_passes_to_the_next_typist_once_the_holder_is_idle_for_the_handoff()
+    {
+        var policy = new ViewerPolicy();
+        policy.Join(1, true, 120, 30, "RIG");
+        policy.Join(2, true, 80, 24, "LAPTOP");
+        var handoff = TimeSpan.FromSeconds(2);
+
+        policy.Input(1, T0, handoff);
+        var taken = policy.Input(2, T0.AddSeconds(2), handoff);
+        Assert.That(taken.Accept, Is.True);
+        Assert.That(taken.OwnerChanged, Is.True, "the size follows the keyboard");
+        Assert.That(policy.HolderLabel, Is.EqualTo("LAPTOP"));
+        Assert.That(policy.Input(1, T0.AddSeconds(3), handoff).Held, Is.True, "now the rig waits its turn");
+    }
+
+    [Test]
+    public void The_handoff_is_a_setting()
     {
         var policy = new ViewerPolicy();
         policy.Join(1, true, 120, 30);
         policy.Join(2, true, 80, 24);
-        policy.Join(3, false, 80, 24);
+        policy.Input(1, T0, TimeSpan.FromSeconds(10));
+        Assert.That(policy.Input(2, T0.AddSeconds(5), TimeSpan.FromSeconds(10)).Accept, Is.False);
+        Assert.That(policy.Input(2, T0.AddSeconds(5), TimeSpan.FromSeconds(3)).Accept, Is.True);
+    }
 
-        Assert.That(policy.Input(1, T0).Colliding, Is.Empty);
-        Assert.That(policy.Input(1, T0.AddSeconds(1)).Colliding, Is.Empty, "one viewer typing alone never collides");
-        Assert.That(policy.Input(2, T0.AddSeconds(2.5)).Colliding, Is.EquivalentTo(new long[] { 2, 1 }));
-        Assert.That(policy.Input(2, T0.AddSeconds(5)).Colliding, Is.Empty, "viewer 1 last typed more than two seconds before");
+    [Test]
+    public void Take_keyboard_takes_it_at_once_and_holds_it_through_the_handoff()
+    {
+        var policy = new ViewerPolicy();
+        policy.Join(1, true, 120, 30, "RIG");
+        policy.Join(2, true, 80, 24, "LAPTOP");
+        var handoff = TimeSpan.FromSeconds(2);
+
+        policy.Input(1, T0, handoff);
+        Assert.That(policy.TakeSize(2, T0.AddSeconds(0.5)), Is.True, "taken while the rig was mid-typing");
+        Assert.That(policy.HolderLabel, Is.EqualTo("LAPTOP"));
+        Assert.That(policy.Input(1, T0.AddSeconds(1), handoff).Held, Is.True, "the previous holder's keys now wait");
+        Assert.That(policy.TakeSize(3, T0), Is.False, "an unknown viewer takes nothing");
+    }
+
+    [Test]
+    public void A_read_only_viewer_never_holds_the_keyboard()
+    {
+        var policy = new ViewerPolicy();
+        policy.Join(1, false, 80, 24, "PHONE");
+        Assert.That(policy.Input(1, T0).Accept, Is.False);
+        Assert.That(policy.TakeSize(1, T0), Is.False);
+        Assert.That(policy.HolderLabel, Is.Null);
+    }
+
+    [Test]
+    public void The_holder_payload_names_the_machine_and_whether_it_is_yours()
+    {
+        Assert.That(TermProtocol.ReadHolder(TermProtocol.Holder(true, "RIG")), Is.EqualTo((true, "RIG")));
+        Assert.That(TermProtocol.ReadHolder(TermProtocol.Holder(false, "LAPTOP")), Is.EqualTo((false, "LAPTOP")));
+        Assert.That(TermProtocol.ReadHolder([]), Is.Null, "an older host's empty notice");
+        Assert.That(TermProtocol.KeyboardText((false, "RIG"), wasHeld: false), Is.EqualTo("Typing: RIG"));
+        Assert.That(TermProtocol.KeyboardText((false, "LAPTOP"), wasHeld: true), Is.EqualTo("Keyboard taken by LAPTOP"));
+        Assert.That(TermProtocol.KeyboardText((true, "RIG"), wasHeld: false), Is.Empty);
+        Assert.That(TermProtocol.KeyboardText(null, wasHeld: false), Is.EqualTo(TermProtocol.OtherTypingText));
+    }
+
+    [Test]
+    public void A_viewer_id_names_its_machine_before_the_slash()
+    {
+        Assert.That(TermProtocol.MachineOf("LAPTOP/wall-12", "RIG"), Is.EqualTo("LAPTOP"));
+        Assert.That(TermProtocol.MachineOf("dashboard-12", "RIG"), Is.EqualTo("RIG"), "an id without a machine is this host's own");
+        Assert.That(TermProtocol.MachineOf(null, "RIG"), Is.EqualTo("RIG"));
+        Assert.That(TermProtocol.ViewerIdOn("wall-1"), Is.EqualTo(Environment.MachineName + "/wall-1"));
+    }
+
+    [Test]
+    public void The_host_takes_the_handoff_as_an_argument_and_keeps_it_when_detaching()
+    {
+        var options = HostOptions.Parse(["--input-handoff", "7", "--", "cmd"], out var error);
+        Assert.That(error, Is.Null);
+        Assert.That(options!.InputHandoff, Is.EqualTo(TimeSpan.FromSeconds(7)));
+        Assert.That(options.DetachedArguments(), Does.Contain("--input-handoff").And.Contain("7"));
+        Assert.That(HostOptions.Parse(["--input-handoff", "-1"], out error), Is.Null);
+        Assert.That(HostOptions.Parse([], out _)!.InputHandoff, Is.EqualTo(TimeSpan.FromSeconds(TermProtocol.DefaultInputHandoffSeconds)));
     }
 
     [Test]

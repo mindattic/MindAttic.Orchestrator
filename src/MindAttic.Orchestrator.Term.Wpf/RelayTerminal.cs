@@ -215,8 +215,8 @@ public sealed class RelayTerminal : UserControl, IDisposable
     /// live stream is back.</summary>
     public event Action<bool>? ReconnectingChanged;
 
-    /// <summary>Another viewer of the same CLI typed within two seconds of this one (M.ORCH-T930).</summary>
-    public event Action? OtherTyping;
+    /// <summary>Who holds the keyboard changed (M.ORCH-T2558): the text to show, "" when this viewer holds it.</summary>
+    public event Action<string>? OtherTyping;
 
     /// <summary>Keys or a paste were dropped, not sent, because the link is down and being attached again (M.ORCH-T979). On the
     /// UI thread.</summary>
@@ -311,7 +311,7 @@ public sealed class RelayTerminal : UserControl, IDisposable
         connection.Reconnecting += _ => ReconnectingChanged?.Invoke(true);
         connection.Attached += () => ReconnectingChanged?.Invoke(false);
         connection.SizeChanged += (c, r, owned) => _ = FollowSizeAsync(connection, c, r, owned);
-        connection.OtherTyping += () => OtherTyping?.Invoke();
+        connection.OtherTyping += text => OtherTyping?.Invoke(text);
         connection.InputDropped += () => InputDropped?.Invoke();
         // Each live chunk to whoever reads the screen (M.ORCH-T1118), on the reader's thread.
         connection.OutputTap = text => OutputTap?.Invoke(text);

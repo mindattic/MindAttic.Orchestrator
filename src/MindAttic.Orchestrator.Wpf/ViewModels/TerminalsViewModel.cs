@@ -27,7 +27,7 @@ namespace MindAttic.Orchestrator.Wpf.ViewModels;
 public sealed class TerminalPaneViewModel : ObservableObject
 {
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<FrameworkElement, TerminalPaneViewModel> ByControl = new();
-    private bool isSelected, ended, hostEnded, killRequested, reconnecting, otherTyping, inputNotSent;
+    private bool isSelected, ended, hostEnded, killRequested, reconnecting, inputNotSent;
     private System.Windows.Threading.DispatcherTimer? typingTimer, notSentTimer;
     private string? pipeName;
     private TermModes localModes;
@@ -360,15 +360,17 @@ public sealed class TerminalPaneViewModel : ObservableObject
     /// <summary>Its relay dropped while the host lives and is attaching again (M.ORCH-T966).</summary>
     public bool Reconnecting { get => reconnecting; internal set { if (Set(ref reconnecting, value)) Raise(nameof(StateText)); } }
 
-    /// <summary>Another viewer of this CLI typed within two seconds of this one (M.ORCH-T930); clears two seconds after the last.</summary>
-    public bool OtherTyping { get => otherTyping; private set { if (Set(ref otherTyping, value)) Raise(nameof(StateText)); } }
+    /// <summary>Who holds this CLI's keyboard when another machine does (M.ORCH-T2558), "Typing: RIG" or "Keyboard taken by
+    /// LAPTOP"; empty while this viewer holds it.</summary>
+    public string TypingText { get => typingText; private set { if (Set(ref typingText, value)) Raise(nameof(StateText)); } }
+    private string typingText = "";
 
     /// <summary>Keys or a paste were just dropped because the relay is reconnecting (M.ORCH-T979); clears after a few seconds.</summary>
     public bool InputNotSent { get => inputNotSent; private set { if (Set(ref inputNotSent, value)) Raise(nameof(StateText)); } }
 
     /// <summary>What the pane's state line says: parked, ended, input not sent, reconnecting or another viewer typing; empty
     /// when none applies.</summary>
-    public string StateText => Parked ? "parked: show it to resume" : Ended ? "ended" : InputNotSent ? "not sent, reconnecting" : Reconnecting ? "reconnecting" : OtherTyping ? "another viewer is typing" : "";
+    public string StateText => Parked ? "parked: show it to resume" : Ended ? "ended" : InputNotSent ? "not sent, reconnecting" : Reconnecting ? "reconnecting" : TypingText;
 
     /// <summary>Set while this CLI itself is between logins (M.ORCH-T1884's own same-login reorder, past its 500ms
     /// threshold, <see cref="SetReorderPending"/>); the other half of <see cref="IsMoving"/>.</summary>
@@ -619,19 +621,21 @@ public sealed class TerminalPaneViewModel : ObservableObject
         notSentTimer.Start();
     }
 
-    /// <summary>Shows the "another viewer is typing" hint for <see cref="TermProtocol.TypingWindow"/>. On the UI thread.</summary>
-    private void ShowOtherTyping()
+    /// <summary>Shows who holds the keyboard (M.ORCH-T2558) until it changes, or an older host's "another viewer is typing" hint
+    /// for <see cref="TermProtocol.TypingWindow"/>. On the UI thread.</summary>
+    private void ShowOtherTyping(string text)
     {
-        OtherTyping = true;
+        TypingText = text;
+        typingTimer?.Stop();
+        if (text != TermProtocol.OtherTypingText) return;
         typingTimer ??= NewTypingTimer();
-        typingTimer.Stop();
         typingTimer.Start();
     }
 
     private System.Windows.Threading.DispatcherTimer NewTypingTimer()
     {
         var timer = new System.Windows.Threading.DispatcherTimer { Interval = TermProtocol.TypingWindow };
-        timer.Tick += (_, _) => { timer.Stop(); OtherTyping = false; };
+        timer.Tick += (_, _) => { timer.Stop(); TypingText = ""; };
         return timer;
     }
 

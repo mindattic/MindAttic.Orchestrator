@@ -42,7 +42,7 @@ internal sealed class TeamWallTile : Border, IDisposable
     private readonly TextBlock activityText = new() { Foreground = Brushes.Silver, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, FontSize = 11 };
     private readonly TextBlock activityAge = new() { Foreground = Brushes.Gray, VerticalAlignment = VerticalAlignment.Center, FontSize = 11, Margin = new Thickness(6, 0, 8, 0) };
     private RelayTerminal? relay;
-    private string link = "";
+    private string link = "", typing = "";
     private ushort cols, rows;
     private int? exitCode;
     private bool disposed;
@@ -236,7 +236,7 @@ internal sealed class TeamWallTile : Border, IDisposable
             brush = DownBrush;
         }
         else if (relay is null) { text = "paused"; brush = DownBrush; }
-        else if (link == "live") { text = "live"; brush = LiveBrush; }
+        else if (link == "live") { text = typing.Length > 0 ? typing : "live"; brush = LiveBrush; }
         else if (link.StartsWith("ended", StringComparison.Ordinal)) { text = "ended"; brush = DownBrush; }
         else { text = link.Length > 0 ? link : "connecting"; brush = WaitBrush; }
         state.Text = text;
@@ -253,6 +253,7 @@ internal sealed class TeamWallTile : Border, IDisposable
             var r = new RelayTerminal(TerminalThemes.Campbell) { FontPoints = 6, Focusable = false };
             r.SessionSizeChanged += (c, rw) => { cols = c; rows = rw; Fit(); };
             r.Exited += code => { exitCode = code; ShowState(); };
+            r.OtherTyping += text => { typing = text; ShowState(); };
             r.Detached += why => { link = "ended: " + why; ShowState(); };
             r.ReconnectingChanged += reconnecting => { link = reconnecting ? "reconnecting" : "live"; ShowState(); };
             // The renderer is an HWND: a click on it never reaches WPF, but it takes focus, which opens the pop-out, unless the tile
