@@ -1300,18 +1300,16 @@
                                 AutomationProperties.Name="Logins signed in on each mesh machine">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="Login" Width="240" FontWeight="SemiBold" Style="{StaticResource MaMutedText}" />
-                            <ItemsControl ItemsSource="{Binding MeshMachines}">
-                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl ItemsSource="{Binding MeshMachines}" Style="{StaticResource MaTileList}" mc:MaList.Spacing="0" mc:MaList.RowSpacing="0">
                                 <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" Width="110" FontWeight="SemiBold" Style="{StaticResource MaMutedText}" /></DataTemplate></ItemsControl.ItemTemplate>
                             </ItemsControl>
                         </StackPanel>
-                        <ItemsControl ItemsSource="{Binding MeshLoginRows}">
+                        <ItemsControl ItemsSource="{Binding MeshLoginRows}" Style="{StaticResource MaList}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <StackPanel Orientation="Horizontal" Margin="{StaticResource SpaceTS}">
                                         <TextBlock Text="{Binding Login}" Width="240" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                        <ItemsControl ItemsSource="{Binding Cells}">
-                                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                        <ItemsControl ItemsSource="{Binding Cells}" Style="{StaticResource MaTileList}" mc:MaList.Spacing="0" mc:MaList.RowSpacing="0">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
                                                     <Grid Width="110" mc:MaCallout.ToolTip="{Binding ToolTip}">

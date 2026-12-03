@@ -132,7 +132,7 @@ public sealed class TermHostTests
         var args = options.DetachedArguments();
 
         Assert.That(args, Does.Not.Contain("--launch").And.Not.Contain("--env").And.Not.Contain("TOKEN=secret"));
-        Assert.That(args, Is.EqualTo(new[] { "--id", "s1", "--env-prepared", "--linger", "600", "--title", "T", "--", "claude" }));
+        Assert.That(args, Is.EqualTo(new[] { "--id", "s1", "--env-prepared", "--linger", "600", "--input-handoff", "2", "--title", "T", "--", "claude" }));
         Assert.That(HostOptions.Parse(args, out _)!.EnvPrepared, Is.True);
     }
 
