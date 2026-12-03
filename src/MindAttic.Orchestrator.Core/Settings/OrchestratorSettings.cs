@@ -287,6 +287,9 @@ public sealed record OrchestratorSettings
     /// <summary>Points below each cutoff new work stops at while the cluster's burn can't be read (M.ORCH-T2571).</summary>
     public int MeshOfflinePaceMarginPercent { get; init; } = 3;
 
+    /// <summary>Days of pulled shared database backups <c>tools\mesh-backup-pull.ps1</c> keeps (M.ORCH-T2594).</summary>
+    public int MeshBackupKeepDays { get; init; } = 14;
+
     /// <summary>The provider dispatched tickets run on when a dispatch names none: "Claude" (the default), "Codex", "Gemini" or "Kimi".</summary>
     public string DefaultProvider { get; init; } = "Claude";
 

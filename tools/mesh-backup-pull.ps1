@@ -2,7 +2,8 @@
 <#
 .SYNOPSIS
     Nightly backup of the mesh's shared databases (M.ORCH-T2594): pulls a fresh native backup of MindAttic.Tickets and
-    MindAttic.Mesh from the shared server over the tailnet and keeps the last -KeepDays days on this machine.
+    MindAttic.Mesh from the shared server over the tailnet and keeps the last -KeepDays days on this machine (by default
+    the Vault setting MeshBackupKeepDays from the Orchestrator's settings.json, else 14).
 
 .DESCRIPTION
     The shared server runs a key-only sshd on its tailnet address (port 2222) whose only command, forced for this
@@ -23,6 +24,15 @@ param(
     [int]$KeepDays = 14
 )
 $ErrorActionPreference = 'Stop'
+# The Vault setting MeshBackupKeepDays, as the Orchestrator writes it to its settings.json, unless -KeepDays was given.
+if (-not $PSBoundParameters.ContainsKey('KeepDays')) {
+    $settings = Join-Path $env:LOCALAPPDATA 'MindAttic\Orchestrator\settings.json'
+    try {
+        $days = (Get-Content $settings -Raw -EA Stop | ConvertFrom-Json).meshBackupKeepDays
+        if ($days -is [ValueType] -and [int]$days -ge 1) { $KeepDays = [int]$days }
+    }
+    catch { }
+}
 New-Item -ItemType Directory -Force $Dest | Out-Null
 $log = Join-Path $Dest 'mesh-backup.log'
 function Log($text) { $line = '{0:yyyy-MM-dd HH:mm:ss}  {1}' -f (Get-Date), $text; Add-Content -Path $log -Value $line; Write-Host $line }

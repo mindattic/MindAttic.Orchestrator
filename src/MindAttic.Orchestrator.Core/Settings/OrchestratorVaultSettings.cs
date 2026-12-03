@@ -267,6 +267,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(0, 50)]
     public int MeshOfflinePaceMarginPercent { get; set; } = 3;
 
+    /// <summary>Days of pulled shared database backups <c>tools\mesh-backup-pull.ps1</c> keeps (M.ORCH-T2594).</summary>
+    [Setting("Mesh backups kept (days)", Group = "Scheduler", Order = 11,
+        Help = "Days the nightly pull of the shared Tickets and Mesh database backups (tools\\mesh-backup-pull.ps1) keeps on this machine; older .bak files are deleted after each pull.")]
+    [SettingRange(1, 365)]
+    public int MeshBackupKeepDays { get; set; } = 14;
+
     /// <summary>Context fill at which a session is wrapped up and cycled.</summary>
     [Setting("Cycle context at (%)", Group = "Scheduler", Order = 12, Help = "Context fill at which a session is wrapped up and cycled.")]
     [SettingRange(10, 95)]
@@ -1389,6 +1395,7 @@ public sealed class OrchestratorVaultSettings
         MeshJoinTimeoutSeconds = s.MeshJoinTimeoutSeconds,
         MeshPaceStaleSeconds = s.MeshPaceStaleSeconds,
         MeshOfflinePaceMarginPercent = s.MeshOfflinePaceMarginPercent,
+        MeshBackupKeepDays = s.MeshBackupKeepDays,
         ContextCyclePercent = s.ContextCyclePercent,
         OrphanRedispatches = s.OrphanRedispatches,
         OrphanQuietMinutes = s.OrphanQuietMinutes,
@@ -1636,6 +1643,7 @@ public sealed class OrchestratorVaultSettings
         MeshJoinTimeoutSeconds = MeshJoinTimeoutSeconds,
         MeshPaceStaleSeconds = MeshPaceStaleSeconds,
         MeshOfflinePaceMarginPercent = MeshOfflinePaceMarginPercent,
+        MeshBackupKeepDays = MeshBackupKeepDays,
         ContextCyclePercent = ContextCyclePercent,
         OrphanRedispatches = OrphanRedispatches,
         OrphanQuietMinutes = OrphanQuietMinutes,
