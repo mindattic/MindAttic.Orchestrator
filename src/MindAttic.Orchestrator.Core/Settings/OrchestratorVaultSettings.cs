@@ -237,6 +237,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 120)]
     public int MeshConnectTimeoutSeconds { get; set; } = 5;
 
+    /// <summary>Seconds <c>orchestrator mesh serve</c> waits for the gateway to come up on its Tailscale address (M.ORCH-T2588).</summary>
+    [Setting("Mesh serve wait (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds orchestrator mesh serve waits for the daemon to start the gateway on this machine's Tailscale address before it records the gateway's URL and certificate pin in the mesh.")]
+    [SettingRange(5, 600)]
+    public int MeshServeWaitSeconds { get; set; } = 60;
+
     /// <summary>Seconds a machine's published burn counts toward the cluster pace (M.ORCH-T2571).</summary>
     [Setting("Mesh pace stale (seconds)", Group = "Scheduler", Order = 11,
         Help = "Seconds a machine's published meter reading, burn and subagents count toward a login's cluster pace. A machine quiet for longer stops counting; this machine paces alone, more cautiously, while its own read of the shared database is older than this.")]
@@ -1366,6 +1372,7 @@ public sealed class OrchestratorVaultSettings
         InputHandoffSeconds = s.InputHandoffSeconds,
         ClaimOrphanGraceMinutes = s.ClaimOrphanGraceMinutes,
         MeshConnectTimeoutSeconds = s.MeshConnectTimeoutSeconds,
+        MeshServeWaitSeconds = s.MeshServeWaitSeconds,
         MeshPaceStaleSeconds = s.MeshPaceStaleSeconds,
         MeshOfflinePaceMarginPercent = s.MeshOfflinePaceMarginPercent,
         ContextCyclePercent = s.ContextCyclePercent,
@@ -1610,6 +1617,7 @@ public sealed class OrchestratorVaultSettings
         InputHandoffSeconds = InputHandoffSeconds,
         ClaimOrphanGraceMinutes = ClaimOrphanGraceMinutes,
         MeshConnectTimeoutSeconds = MeshConnectTimeoutSeconds,
+        MeshServeWaitSeconds = MeshServeWaitSeconds,
         MeshPaceStaleSeconds = MeshPaceStaleSeconds,
         MeshOfflinePaceMarginPercent = MeshOfflinePaceMarginPercent,
         ContextCyclePercent = ContextCyclePercent,

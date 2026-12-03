@@ -283,7 +283,8 @@ function Ensure-Gateway {
     $settings = Join-Path $env:LOCALAPPDATA 'MindAttic\Orchestrator\settings.json'
     $gw = try { (Get-Content $settings -Raw | ConvertFrom-Json).Gateway } catch { $null }
     if ($gw -and $gw.Enabled -and $gw.Bind -and $gw.Bind -ne '127.0.0.1') { Done "Gateway: already on at $($gw.Bind), left as it is."; return }
-    & $OrchestratorCli gateway on --bind $script:TailscaleIp *>> $Log
+    & $OrchestratorCli mesh serve --help *> $null
+    if ($LASTEXITCODE -eq 0) { & $OrchestratorCli mesh serve *>> $Log } else { & $OrchestratorCli gateway on --bind $script:TailscaleIp *>> $Log }
     if ($LASTEXITCODE -ne 0) { Say "The gateway didn't start (exit $LASTEXITCODE); see $Log." 'Yellow' } else { Done "Gateway: on at https://${script:TailscaleIp}:$GatewayPort and loopback." }
 }
 
@@ -296,7 +297,7 @@ function Ensure-Dashboard {
 
 function Ensure-Mesh {
     Step 'Mesh'
-    & $OrchestratorCli mesh --help *> $null
+    & $OrchestratorCli mesh join --help *> $null
     if ($LASTEXITCODE -ne 0) { Done 'Mesh: this build has no `orchestrator mesh join` yet; this machine is registered by its daemon and joins once it does (run this again after updating).'; return }
     & $OrchestratorCli mesh join *>> $Log
     if ($LASTEXITCODE -ne 0) { Say "mesh join failed (exit $LASTEXITCODE); see $Log. Run this again to retry." 'Yellow' } else { Done 'Mesh: joined; every peer''s Team Wall shows this machine.' }
@@ -314,8 +315,8 @@ Ensure-LocalPackages
 Ensure-NodeLogin
 Ensure-NodeApps
 Ensure-Hooks
-Ensure-Gateway
 Ensure-Dashboard
+Ensure-Gateway
 Ensure-Mesh
 
 Step 'Done'

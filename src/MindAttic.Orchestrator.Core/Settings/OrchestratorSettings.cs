@@ -272,6 +272,9 @@ public sealed record OrchestratorSettings
     /// <summary>Seconds the daemon's background mesh pass waits to reach the shared database (M.ORCH-T2581).</summary>
     public int MeshConnectTimeoutSeconds { get; init; } = 5;
 
+    /// <summary>Seconds <c>orchestrator mesh serve</c> waits for the gateway to come up on its Tailscale address (M.ORCH-T2588).</summary>
+    public int MeshServeWaitSeconds { get; init; } = 60;
+
     /// <summary>Seconds a machine's published burn counts toward a login's cluster pace (M.ORCH-T2571).</summary>
     public int MeshPaceStaleSeconds { get; init; } = 120;
 
