@@ -1,5 +1,6 @@
 using Microsoft.Data.SqlClient;
 using MindAttic.Orchestrator.Scheduling;
+using MindAttic.Orchestrator.Sessions;
 using MindAttic.Orchestrator.Settings;
 
 namespace MindAttic.Orchestrator.Mesh;
@@ -57,21 +58,55 @@ public static class MeshLeases
         return $"{repoPath}: merging origin/{mainline} conflicts with local commits; left as it was";
     }
 
+    /// <summary>The nudge kind a CLI is told its ticket moved to another machine under.</summary>
+    public const string MovedKind = "mesh-moved";
+
+    /// <summary>What a CLI whose claim on <paramref name="ticket"/> went to <paramref name="machine"/> is told.</summary>
+    public static string MovedPrompt(string ticket, string machine) =>
+        $"{ticket}: this ticket moved to {machine.ToUpperInvariant()}; commit or drop your work. This machine no longer holds its mesh claim, so its close is refused here.";
+
     /// <summary>The daemon's lease keeper: every <c>ClaimLeaseMinutes / 3</c> it renews each claim this machine holds whose
     /// local assignment still stands, releases the rest, claims any local assignment the mesh doesn't have yet (made on a path
     /// that doesn't ask the mesh), and records this machine on <c>mesh_members</c>. After an outage it renews first, then sets
-    /// <c>recovered_at</c>.</summary>
-    public sealed class Keeper(Func<OrchestratorSettings, MeshClaims?>? meshFor = null)
+    /// <c>recovered_at</c>. A CLI whose ticket was granted to another machine is told so in its session (a nudge, as the other
+    /// daemon messages are). The pass runs on a background task, never on the daemon's tick: a shared database that can't be
+    /// reached (each connect waits at most <c>MeshConnectTimeoutSeconds</c>) never stalls the tick.</summary>
+    public sealed class Keeper(Func<OrchestratorSettings, MeshClaims?>? meshFor = null, Func<int, string, bool>? nudge = null)
     {
+        private readonly object gate = new();
+        private readonly List<(bool, string)> pending = [];
+        private readonly HashSet<string> told = new(StringComparer.OrdinalIgnoreCase);
+        private Task? pass;
         private DateTime last = DateTime.MinValue;
         private bool down;
 
-        /// <summary>Lines for the daemon's log: (warning, text).</summary>
+        /// <summary>Starts a pass when one is due and none is running, and hands back the log lines finished passes left:
+        /// (warning, text). Never waits on the shared database.</summary>
         public IReadOnlyList<(bool Warn, string Line)> Tick(OrchestratorSettings settings, IReadOnlyList<Assignment> assignments, DateTime nowUtc, string? version)
         {
+            if ((meshFor ?? (s => MeshClaims.For(s)))(settings) is { } mesh && (pass is null || pass.IsCompleted)
+                && nowUtc - last >= TimeSpan.FromMinutes(mesh.LeaseMinutes / 3.0))
+            {
+                last = nowUtc;
+                var snapshot = assignments.ToList();
+                pass = Task.Run(() => Pass(mesh, snapshot, version));
+            }
+            lock (gate)
+            {
+                var lines = pending.ToList();
+                pending.Clear();
+                return lines;
+            }
+        }
+
+        /// <summary>Waits for a running pass (tests and shutdown).</summary>
+        public void Wait() => pass?.Wait();
+
+        /// <summary>One pass, run synchronously; its lines are also queued for the next <see cref="Tick"/>.</summary>
+        public IReadOnlyList<(bool Warn, string Line)> Pass(MeshClaims mesh, IReadOnlyList<Assignment> assignments, string? version)
+        {
             var lines = new List<(bool, string)>();
-            if ((meshFor ?? (s => MeshClaims.For(s)))(settings) is not { } mesh) return lines;
-            if (nowUtc - last <TimeSpan.FromMinutes(mesh.LeaseMinutes / 3.0)) return lines;
+            var moved = new Dictionary<int, List<string>>();
             try
             {
                 var held = mesh.HeldHere();
@@ -85,8 +120,18 @@ public static class MeshLeases
                 }
                 var known = held.Select(h => h.Ticket).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 foreach (var a in assignments.Where(a => a.IsClaim && !known.Contains(a.TicketId)))
-                    if (Claim(mesh, a.TicketId, a.Repo, a.Cli, a.CliSession, a.Account) is { } refused)
-                        lines.Add((true, $"mesh: {refused}; this machine's claim on it isn't exclusive"));
+                {
+                    var grant = mesh.Claim(a.TicketId, a.Repo, a.Cli, a.CliSession, a.Account);
+                    if (grant.Granted) continue;
+                    var holder = grant.Holder ?? "another machine";
+                    lines.Add((true, $"mesh: {a.TicketId} is claimed on {holder}; this machine's claim on it isn't exclusive"));
+                    if (a.Cli is { } pid && grant.Holder is not null && !grant.Holder.Equals(mesh.Machine, StringComparison.OrdinalIgnoreCase)
+                        && told.Add($"{a.TicketId}|{pid}|{grant.Generation}"))
+                    {
+                        if (!moved.TryGetValue(pid, out var list)) moved[pid] = list = [];
+                        list.Add(MovedPrompt(a.TicketId, grant.Holder));
+                    }
+                }
                 mesh.Heartbeat(version);
                 if (down)
                 {
@@ -94,14 +139,21 @@ public static class MeshLeases
                     lines.Add((false, "mesh: the shared database is back; claims renewed and recovered_at set, so no lapsed claim requeues before the grace"));
                 }
                 down = false;
-                last = nowUtc;
             }
             catch (Exception ex) when (ex is SqlException or InvalidOperationException)
             {
                 if (!down) lines.Add((true, $"mesh: the shared database is unreachable ({ex.Message.Split('\n')[0].Trim()}); no new claims until it's back, running work carries on"));
                 down = true;
-                last = nowUtc;
             }
+            catch (Exception ex)
+            {
+                lines.Add((true, $"mesh: the lease pass failed ({ex.GetType().Name}: {ex.Message.Split('\n')[0].Trim()})"));
+            }
+            var leave = nudge ?? ((pid, text) => CliNudges.Leave(new ContextCycler().Directory, pid, MovedKind, text));
+            foreach (var (pid, texts) in moved)
+                if (leave(pid, string.Join(Environment.NewLine, texts)))
+                    lines.Add((false, $"mesh: told CLI {pid} its ticket moved: {string.Join("; ", texts)}"));
+            lock (gate) pending.AddRange(lines);
             return lines;
         }
     }

@@ -118,4 +118,44 @@ public sealed class MeshClaimsTests
         }
         Assert.That(Peer("test-laptop", grace: 30).Claim(ticket, "Repo", 2, "s2", null).Granted, Is.False, "orphaned, but inside the grace");
     }
+
+    [Test]
+    public void A_cli_whose_ticket_moved_is_told_once_in_its_session()
+    {
+        var ticket = Ticket();
+        Assert.That(Peer("test-laptop").Claim(ticket, "Repo", 2, "s2", null).Granted, Is.True);
+        var told = new List<(int Pid, string Text)>();
+        var keeper = new MeshLeases.Keeper(nudge: (pid, text) => { told.Add((pid, text)); return true; });
+        var local = new Settings.Assignment(ticket, "Repo", "D:\\Repo", "Claude", DateTime.UtcNow, Worktree: true) { Cli = 4242, CliSession = "s1" };
+        var rig = Peer("test-keeper");
+        try
+        {
+            keeper.Pass(rig, [local], "test");
+            keeper.Pass(rig, [local], "test");
+        }
+        finally
+        {
+            using var connection = new SqlConnection(config.ConnectionString);
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "DELETE FROM dbo.mesh_members WHERE machine = N'test-keeper';";
+            command.ExecuteNonQuery();
+        }
+        Assert.That(told, Has.Count.EqualTo(1));
+        Assert.That(told[0].Pid, Is.EqualTo(4242));
+        Assert.That(told[0].Text, Does.Contain("moved to TEST-LAPTOP").And.Contain("commit or drop your work"));
+    }
+
+    [Test]
+    public void The_keeper_tick_never_waits_on_an_unreachable_database()
+    {
+        var unreachable = new MeshClaims(config with { ConnectionString = "Server=tcp:192.0.2.1,1433;Connect Timeout=3;Encrypt=False" }, 10, 30, 3);
+        var keeper = new MeshLeases.Keeper(meshFor: _ => unreachable);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var lines = keeper.Tick(new Settings.OrchestratorSettings(), [], DateTime.UtcNow, "test");
+        Assert.That(watch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(1)), "the pass runs off the tick");
+        Assert.That(lines, Is.Empty);
+        keeper.Wait();
+        Assert.That(keeper.Tick(new Settings.OrchestratorSettings(), [], DateTime.UtcNow, "test"), Has.Some.Matches<(bool Warn, string Line)>(l => l.Warn && l.Line.Contains("unreachable")));
+    }
 }

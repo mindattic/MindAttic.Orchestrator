@@ -503,6 +503,12 @@ and migration come first. There is no authority machine and no failover to build
   after an outage once its own claims are renewed. `MeshClaims.MayClose` is the fenced close check. Not yet done: the close
   itself in the Tickets CLI running in one cross-database transaction with that check, and the commit gate
   (mindattic-agent-standard `commit-gate.py`, which reads `ticket_work`) asking `mesh_claims`.
+- **Off the tick, and the moved-ticket message (M.ORCH-T2581, part).** The daemon's lease pass runs on a background task:
+  the tick only starts a pass when one is due and none is running, and logs what finished passes left, so an unreachable
+  shared database never stalls the tick. Every mesh connection waits at most `MeshConnectTimeoutSeconds` (a Vault setting,
+  default 5) to connect. When a local claim's ticket is held by another machine, the claiming CLI is told in its session,
+  once per grant, through the same nudge file the other daemon messages use (`nudge-<pid>-mesh-moved.txt`): "this ticket
+  moved to LAPTOP; commit or drop your work".
 - **Pull before work (M.ORCH-T2569, part).** Every ticket handed out by `next --claim` or `claim` has its checkout brought
   up to date first (`MeshLeases.SyncCheckout`): fetch, fast-forward, or on a clean tree with local commits a merge
   (aborted on conflict). Uncommitted work is never touched. The `dump_commit` lease is not built yet.

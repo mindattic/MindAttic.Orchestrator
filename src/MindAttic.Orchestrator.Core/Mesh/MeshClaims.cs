@@ -12,7 +12,7 @@ namespace MindAttic.Orchestrator.Mesh;
 /// A lapsed lease frees the ticket only after <see cref="GraceMinutes"/> more, counted from the later of the lease's expiry and
 /// <c>recovered_at</c> (set when the database comes back after an outage, when no holder could have renewed).
 /// </summary>
-public sealed class MeshClaims(MeshConfig config, int leaseMinutes, int graceMinutes)
+public sealed class MeshClaims(MeshConfig config, int leaseMinutes, int graceMinutes, int connectTimeoutSeconds = 0)
 {
     /// <summary>The mesh protocol this build speaks, recorded on <c>mesh_members</c> (M.ORCH-T2568 refuses claims across a skew).</summary>
     public const int Protocol = 1;
@@ -29,13 +29,17 @@ public sealed class MeshClaims(MeshConfig config, int leaseMinutes, int graceMin
 
     /// <summary>Built from this machine's mesh config and its Vault settings; null when it isn't in a mesh.</summary>
     public static MeshClaims? For(Settings.OrchestratorSettings settings, MeshConfig? config = null) =>
-        (config ?? MeshConfig.Load()) is { } c ? new MeshClaims(c, settings.ClaimLeaseMinutes, settings.ClaimOrphanGraceMinutes) : null;
+        (config ?? MeshConfig.Load()) is { } c
+            ? new MeshClaims(c, settings.ClaimLeaseMinutes, settings.ClaimOrphanGraceMinutes, settings.MeshConnectTimeoutSeconds)
+            : null;
 
     private static readonly ConcurrentDictionary<string, bool> Ready = new(StringComparer.Ordinal);
 
     private SqlConnection Open()
     {
-        var connection = new SqlConnection(config.ConnectionString);
+        var connection = new SqlConnection(connectTimeoutSeconds > 0
+            ? new SqlConnectionStringBuilder(config.ConnectionString) { ConnectTimeout = connectTimeoutSeconds }.ConnectionString
+            : config.ConnectionString);
         connection.Open();
         if (!Ready.ContainsKey(config.ConnectionString))
         {

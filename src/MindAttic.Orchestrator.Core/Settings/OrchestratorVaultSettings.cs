@@ -213,6 +213,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(0, 100000)]
     public int StaleAfterHours { get; set; } = 12;
 
+    /// <summary>Seconds the keyboard holder of a shared CLI must be idle before another viewer's keys take it (M.ORCH-T2558).</summary>
+    [Setting("Keyboard handoff (seconds)", Group = "Terminals", Order = 50,
+        Help = "When several machines view one CLI, the last to type holds its keyboard. Another viewer's keys are dropped until the holder has been idle this many seconds; then they take it. Take keyboard takes it at once. Applies to CLIs started after the change.")]
+    [SettingRange(0, 3600)]
+    public int InputHandoffSeconds { get; set; } = Term.TermProtocol.DefaultInputHandoffSeconds;
+
     /// <summary>Minutes a mesh claim's lease lasts (M.ORCH-T2565); the claimant's daemon renews it every third of that.</summary>
     [Setting("Mesh claim lease (minutes)", Group = "Scheduler", Order = 11,
         Help = "Minutes a ticket claim in the shared mesh database lasts before it must be renewed. The claiming machine's daemon renews it every third of this.")]
@@ -224,6 +230,12 @@ public sealed class OrchestratorVaultSettings
         Help = "Minutes after a machine stops renewing a claim (asleep, offline) before another machine may take the ticket. Also counted from when the shared database comes back after an outage.")]
     [SettingRange(0, 10080)]
     public int ClaimOrphanGraceMinutes { get; set; } = 30;
+
+    /// <summary>Seconds the daemon's background mesh pass waits to reach the shared database (M.ORCH-T2581).</summary>
+    [Setting("Mesh connect timeout (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds the daemon's background lease pass waits to reach the shared mesh database before calling it unreachable. The pass runs off the daemon's tick, so an unreachable database never stalls the tick.")]
+    [SettingRange(1, 120)]
+    public int MeshConnectTimeoutSeconds { get; set; } = 5;
 
     /// <summary>Context fill at which a session is wrapped up and cycled.</summary>
     [Setting("Cycle context at (%)", Group = "Scheduler", Order = 12, Help = "Context fill at which a session is wrapped up and cycled.")]
@@ -1339,7 +1351,9 @@ public sealed class OrchestratorVaultSettings
         AllocateHandMinutes = s.AllocateHandMinutes,
         StaleAfterHours = s.StaleAfterHours,
         ClaimLeaseMinutes = s.ClaimLeaseMinutes,
+        InputHandoffSeconds = s.InputHandoffSeconds,
         ClaimOrphanGraceMinutes = s.ClaimOrphanGraceMinutes,
+        MeshConnectTimeoutSeconds = s.MeshConnectTimeoutSeconds,
         ContextCyclePercent = s.ContextCyclePercent,
         OrphanRedispatches = s.OrphanRedispatches,
         OrphanQuietMinutes = s.OrphanQuietMinutes,
@@ -1579,7 +1593,9 @@ public sealed class OrchestratorVaultSettings
         AllocateHandMinutes = AllocateHandMinutes,
         StaleAfterHours = StaleAfterHours,
         ClaimLeaseMinutes = ClaimLeaseMinutes,
+        InputHandoffSeconds = InputHandoffSeconds,
         ClaimOrphanGraceMinutes = ClaimOrphanGraceMinutes,
+        MeshConnectTimeoutSeconds = MeshConnectTimeoutSeconds,
         ContextCyclePercent = ContextCyclePercent,
         OrphanRedispatches = OrphanRedispatches,
         OrphanQuietMinutes = OrphanQuietMinutes,

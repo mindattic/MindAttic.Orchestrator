@@ -259,12 +259,18 @@ public sealed record OrchestratorSettings
     /// goes back in the queue as stale. 0 keeps assignments until the ticket closes or is released.</summary>
     public int StaleAfterHours { get; init; } = 12;
 
+    /// <summary>Seconds the keyboard holder of a shared CLI must be idle before another viewer's keys take it (M.ORCH-T2558).</summary>
+    public int InputHandoffSeconds { get; init; } = Term.TermProtocol.DefaultInputHandoffSeconds;
+
     /// <summary>Minutes a claim in the shared mesh database lasts (M.ORCH-T2565); the claimant's daemon renews it every third of that.</summary>
     public int ClaimLeaseMinutes { get; init; } = 10;
 
     /// <summary>Minutes past a lapsed mesh lease, or past the shared database's recovery from an outage, before its ticket can be
     /// claimed again (M.ORCH-T2565).</summary>
     public int ClaimOrphanGraceMinutes { get; init; } = 30;
+
+    /// <summary>Seconds the daemon's background mesh pass waits to reach the shared database (M.ORCH-T2581).</summary>
+    public int MeshConnectTimeoutSeconds { get; init; } = 5;
 
     /// <summary>The provider dispatched tickets run on when a dispatch names none: "Claude" (the default), "Codex", "Gemini" or "Kimi".</summary>
     public string DefaultProvider { get; init; } = "Claude";
