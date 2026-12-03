@@ -118,8 +118,10 @@ public sealed class MeshLab : IDisposable
         return command.ExecuteScalar();
     }
 
-    /// <summary>A ticket id no other test uses.</summary>
-    public static string Ticket(string tag = "") => "EMU.MESH-T" + tag + Guid.NewGuid().ToString("N")[..10].ToUpperInvariant();
+    /// <summary>A ticket id no other test uses, in the real shape (<c>E.MESH&lt;TAG&gt;-T&lt;digits&gt;</c>) so pins and claims
+    /// read it as a ticket, not a repo name (M.ORCH-T2685).</summary>
+    public static string Ticket(string tag = "") =>
+        "E.MESH" + tag.ToUpperInvariant() + "-T" + Random.Shared.NextInt64(100_000_000_000, 999_999_999_999);
 
     public void Dispose()
     {
