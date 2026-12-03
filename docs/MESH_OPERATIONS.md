@@ -228,6 +228,13 @@ When a PC cannot reach the shared server (waits `MeshConnectTimeoutSeconds`, 5 s
 
 Not built yet: the Tickets CLI serving reads from its local `data/Tickets.db` copy while the server is down.
 
+### Claim retries
+
+When a claim's answer is lost after the request went out (a timeout), the claim is sent again up to
+`MeshClaimRetries` times (default 2) under the same client request ID (`mesh_claims.request_id`, M.ORCH-T2637). The
+database takes a retry carrying the ID it already holds as the same holder's claim, so a claim that did land keeps its
+generation.
+
 ## SQL Server down on the shared server
 
 ### The 2026-12-03 incident
@@ -325,6 +332,7 @@ settings.
 | Mesh serve wait, seconds (`MeshServeWaitSeconds`) | 60 | How long `orchestrator mesh serve` waits for the daemon to start the gateway. Range 5 to 600. |
 | Mesh join nonce, minutes (`MeshJoinNonceMinutes`) | 10 | How long the join nonce a PC writes on its member row stays good. Range 1 to 1440. |
 | Mesh join timeout, seconds (`MeshJoinTimeoutSeconds`) | 30 | How long a joining PC waits for each peer to admit it. Range 5 to 300. |
+| Mesh claim retries (`MeshClaimRetries`) | 2 | Times a claim whose answer was lost is sent again under its request ID. Range 0 to 10. |
 | Mesh peer stale, seconds (`MeshPeerStaleSeconds`) | 600 | Silence after which a PC counts as lost, and after which its protocol stops counting. Range 60 to 86400. |
 | Mesh pair check, seconds (`MeshPairCheckSeconds`) | 300 | How often the daemon looks for a new member to pair with. Range 30 to 86400. |
 | Mesh pair yield, seconds (`MeshPairYieldSeconds`) | 900 | Of two unpaired PCs the lower name pairs; the other waits this long for it, then pairs itself. Range 60 to 86400. |

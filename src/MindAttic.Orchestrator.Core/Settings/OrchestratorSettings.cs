@@ -284,6 +284,9 @@ public sealed record OrchestratorSettings
     /// <summary>Seconds <c>orchestrator mesh join</c> waits for each peer's <c>/mesh/join</c> to answer (M.ORCH-T2590).</summary>
     public int MeshJoinTimeoutSeconds { get; init; } = 30;
 
+    /// <summary>Times a mesh claim whose answer was lost is sent again under its request ID (M.ORCH-T2637).</summary>
+    public int MeshClaimRetries { get; init; } = 2;
+
     /// <summary>Seconds after its last heartbeat a mesh member counts as lost: greyed on every dashboard, its protocol no longer the mesh's (M.ORCH-T2567, M.ORCH-T2568).</summary>
     public int MeshPeerStaleSeconds { get; init; } = 600;
 

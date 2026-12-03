@@ -261,6 +261,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(5, 300)]
     public int MeshJoinTimeoutSeconds { get; set; } = 30;
 
+    /// <summary>Times a mesh claim whose answer was lost is sent again under its request ID (M.ORCH-T2637).</summary>
+    [Setting("Mesh claim retries", Group = "Scheduler", Order = 11,
+        Help = "Times a ticket claim is sent again when the shared database's answer was lost after the request went out (a timeout). The retry carries the same request ID, so a claim that did land keeps its generation.")]
+    [SettingRange(0, 10)]
+    public int MeshClaimRetries { get; set; } = 2;
+
     [Setting("Mesh peer stale (seconds)", Group = "Scheduler", Order = 11,
         Help = "Seconds after its last heartbeat a mesh machine counts as lost: every dashboard greys its tiles and labels them unreachable since then, and a newer protocol it spoke no longer counts as the mesh's.")]
     [SettingRange(60, 86400)]
@@ -1426,6 +1432,7 @@ public sealed class OrchestratorVaultSettings
         MeshServeWaitSeconds = s.MeshServeWaitSeconds,
         MeshJoinNonceMinutes = s.MeshJoinNonceMinutes,
         MeshJoinTimeoutSeconds = s.MeshJoinTimeoutSeconds,
+        MeshClaimRetries = s.MeshClaimRetries,
         MeshPeerStaleSeconds = s.MeshPeerStaleSeconds,
         MeshPairCheckSeconds = s.MeshPairCheckSeconds,
         MeshPairYieldSeconds = s.MeshPairYieldSeconds,
@@ -1680,6 +1687,7 @@ public sealed class OrchestratorVaultSettings
         MeshServeWaitSeconds = MeshServeWaitSeconds,
         MeshJoinNonceMinutes = MeshJoinNonceMinutes,
         MeshJoinTimeoutSeconds = MeshJoinTimeoutSeconds,
+        MeshClaimRetries = MeshClaimRetries,
         MeshPeerStaleSeconds = MeshPeerStaleSeconds,
         MeshPairCheckSeconds = MeshPairCheckSeconds,
         MeshPairYieldSeconds = MeshPairYieldSeconds,
