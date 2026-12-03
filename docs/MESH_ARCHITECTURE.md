@@ -177,6 +177,14 @@ rejected this for three reasons, and the owner's choice answers each:
   `mesh_members`, each written by its own machine, so neither side trusts on first use. Each side stores the other as a
   gateway remote of kind `peer` with `SealedPeerKey`. Existing members check `mesh_members` periodically and pair with
   new rows on their own, so every Team Wall shows every machine.
+  *Row ownership is the database's to enforce* (M.ORCH-T2600): every node login is `db_owner`, so a trigger on
+  `mesh_members`, `mesh_burn` and `mesh_logins` fails any insert or update of machine X's row unless `ORIGINAL_LOGIN()`
+  is `mesh_X` (or the caller is a sysadmin or the database's owner). The one exception is clearing another machine's
+  join nonce, which is how a member spends it: a nonce admits once and a replayed one fails. Because only X's login can
+  have written X's nonce, a valid one proves the caller is X, so admission may replace a key X already held (a
+  reinstalled machine, or a key the other side replaced). Of two unpaired machines only the one whose name sorts lower
+  starts pairing; the other waits `MeshPairYieldSeconds` for it first, so the two never mint keys at each other at once.
+  Residual: a `db_owner` can still drop the trigger; closing that means node logins below `db_owner`.
 - **Gateway exposure.** On a mesh peer the gateway binds to the machine's Tailscale 100.x address (plus loopback), never
   to every network. The default for non-mesh machines stays `127.0.0.1`
   (src/MindAttic.Orchestrator.Core/Settings/GatewaySettings.cs:14).
@@ -558,6 +566,15 @@ and migration come first. There is no authority machine and no failover to build
   unreachable since 14:02") and its return, and, once this machine's own row carries its gateway URL, runs the same
   `MeshJoin.PairAsync` as `orchestrator mesh join` for every live member not yet kept as a peer remote. A refusal is logged
   once per distinct problem; the next look tries again.
+- **Row ownership and single-use nonces (M.ORCH-T2600).** `Mesh/MeshOwners.cs` adds `dbo.mesh_caller()`
+  (`ORIGINAL_LOGIN()`), `dbo.mesh_caller_is_admin()` (sysadmin or database owner) and the triggers `mesh_members_owner`,
+  `mesh_burn_owner` and `mesh_logins_owner`, each made only when missing and run with every schema check. Another login
+  may only set `join_nonce` and `join_nonce_at` to null on a row. `MeshMembers.SpendNonce` checks the nonce in constant time
+  and clears it with a conditional update; `MeshJoin.Admit` spends it last, after every other check, and may then replace
+  the caller's key. `PairAsync` writes a fresh nonce for each peer. The pairer pairs on its own only with members whose
+  name sorts above this machine's, or that stayed unpaired `MeshPairYieldSeconds` (a Vault setting, default 900). The
+  rig login `mesh_snowcrash` keeps writing the `snowcrash` rows. Tests (`MeshOwnersTests`) run as one SQL login that owns
+  its throwaway database, so they swap the two caller functions for a session value to stand in for other machines.
 - **Lost peer on every dashboard (M.ORCH-T2567).** `Mesh/MeshPeers.cs` reads members, lapsed claims and `recovered_at` in one
   go on the database clock. The Team Wall reads it off the UI thread on each refresh: an unreachable gateway keeps the tiles
   it had, greyed and paused, labelled "LAPTOP unreachable since 14:02" (its mesh heartbeat, or when the wall first lost it),

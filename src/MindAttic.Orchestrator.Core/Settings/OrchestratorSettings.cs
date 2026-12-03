@@ -287,6 +287,9 @@ public sealed record OrchestratorSettings
     /// <summary>Seconds between the daemon's looks for new mesh members to pair with (M.ORCH-T2592).</summary>
     public int MeshPairCheckSeconds { get; init; } = 300;
 
+    /// <summary>Seconds a machine waits for a member whose name sorts lower to pair with it before it pairs itself (M.ORCH-T2600).</summary>
+    public int MeshPairYieldSeconds { get; init; } = 900;
+
     /// <summary>Seconds a machine's published burn counts toward a login's cluster pace (M.ORCH-T2571).</summary>
     public int MeshPaceStaleSeconds { get; init; } = 120;
 

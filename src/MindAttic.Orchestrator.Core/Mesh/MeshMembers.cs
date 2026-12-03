@@ -39,6 +39,7 @@ public sealed class MeshMembers(MeshConfig config, int connectTimeoutSeconds = 0
             {
                 Exec(connection, MeshClaims.Schema);
                 Exec(connection, Schema);
+                Exec(connection, MeshOwners.Schema);
                 Ready[config.ConnectionString] = true;
             }
             return connection;
@@ -94,6 +95,20 @@ public sealed class MeshMembers(MeshConfig config, int connectTimeoutSeconds = 0
         var expected = Encoding.ASCII.GetBytes(stored);
         var given = Encoding.ASCII.GetBytes(nonce.Trim());
         return expected.Length == given.Length && CryptographicOperations.FixedTimeEquals(expected, given);
+    }
+
+    /// <summary>Spends <paramref name="nonce"/> (M.ORCH-T2600): true only when it <see cref="NonceMatches"/> and this call is the one
+    /// that cleared it from <paramref name="machine"/>'s row, so a nonce admits once and a replayed one fails. Clearing a nonce is the
+    /// one change <see cref="MeshOwners"/> lets another machine's login make to a row.</summary>
+    public bool SpendNonce(string machine, string? nonce, int windowMinutes)
+    {
+        if (!NonceMatches(machine, nonce, windowMinutes)) return false;
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE dbo.mesh_members SET join_nonce = NULL, join_nonce_at = NULL WHERE machine = @m AND join_nonce = @n;";
+        command.Parameters.AddWithValue("@m", machine.Trim());
+        command.Parameters.AddWithValue("@n", nonce!.Trim());
+        return command.ExecuteNonQuery() == 1;
     }
 
     /// <summary><paramref name="machine"/>'s row, or null when it isn't a member.</summary>

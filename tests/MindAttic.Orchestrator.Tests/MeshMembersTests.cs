@@ -107,6 +107,17 @@ public sealed class MeshMembersTests
     }
 
     [Test]
+    public void A_nonce_is_spent_once()
+    {
+        var members = new MeshMembers(config!);
+        var nonce = members.NewJoinNonce();
+        Assert.That(members.SpendNonce("alpha", nonce[..^1] + (nonce[^1] == '0' ? '1' : '0'), 10), Is.False);
+        Assert.That(members.SpendNonce("alpha", nonce, 10), Is.True);
+        Assert.That(members.SpendNonce("alpha", nonce, 10), Is.False, "M.ORCH-T2600: a replayed nonce fails");
+        Assert.That(members.NonceMatches("alpha", nonce, 10), Is.False);
+    }
+
+    [Test]
     public void Remove_deletes_the_row()
     {
         var members = new MeshMembers(config!);

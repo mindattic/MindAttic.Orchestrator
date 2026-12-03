@@ -27,6 +27,9 @@ public static class MeshJoin
             return $"{who} has no gateway URL on its mesh_members row (orchestrator mesh serve there writes it)";
         if (!MeshCompat.Compatible(row.Protocol))
             return $"{MeshCompat.NeedsUpdate(who)}: it speaks mesh protocol {row.Protocol} and this machine {MeshClaims.Protocol}; machines pair only on one protocol";
+        // Only mesh_<who> can write who's row (MeshOwners), so a nonce found there proves the caller is who: it may replace the key
+        // who held, which is how a reinstalled machine or a stale key pairs again. Spent here, so it admits once.
+        if (!members.SpendNonce(who, nonce, windowMinutes)) return $"the nonce on {who}'s mesh_members row was already used; join again";
         keyForCaller = TermPeerKeys.Mint(who, nowUtc, gatewayDirectory);
         remote = PeerRemote(row, peerKeyForYou);
         return null;
@@ -50,7 +53,7 @@ public static class MeshJoin
 
     /// <summary>
     /// Pairs this machine with every other member that has a gateway URL (<c>orchestrator mesh join</c>, M.ORCH-T2590): writes a fresh
-    /// join nonce on its own row, mints each peer a key to this machine's gateway, presents it at the peer's <c>/mesh/join</c> and keeps
+    /// join nonce on its own row for each peer (the peer spends it, M.ORCH-T2600), mints each peer a key to this machine's gateway, presents it at the peer's <c>/mesh/join</c> and keeps
     /// the peer as a peer remote with the key it answers. A member on another mesh protocol is skipped (M.ORCH-T2568). A member already kept as a peer remote is left alone unless
     /// <paramref name="again"/>, so running it twice changes nothing. A refused or unreachable peer's fresh key is revoked again.
     /// </summary>
@@ -59,15 +62,15 @@ public static class MeshJoin
     {
         var due = members.List()
             .Where(m => !string.Equals(m.Machine, members.Machine, StringComparison.OrdinalIgnoreCase) && GatewayRemotes.NormalizeUrl(m.GatewayUrl) is not null)
-            .Where(m => only is null || only(m))
             .Where(m => MeshCompat.Compatible(m.Protocol))
             .Where(m => again || !remotes.Any(r => r.SealedPeerKey is not null && string.Equals(r.Name, m.Machine, StringComparison.OrdinalIgnoreCase)))
+            .Where(m => only is null || only(m))
             .ToList();
         if (due.Count == 0) return [];
-        var nonce = members.NewJoinNonce();
         var results = new List<Paired>();
         foreach (var peer in due)
         {
+            var nonce = members.NewJoinNonce();
             var keyForPeer = TermPeerKeys.Mint(peer.Machine, DateTime.UtcNow, gatewayDirectory);
             string? key, problem;
             try { (key, problem) = await call(peer, members.Machine, nonce, keyForPeer, ct).ConfigureAwait(false); }

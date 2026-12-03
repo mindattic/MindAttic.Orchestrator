@@ -46,7 +46,7 @@ public sealed class MeshLogins(MeshConfig config, int connectTimeoutSeconds = 0)
             : config.ConnectionString);
         connection.Open();
         using var command = connection.CreateCommand();
-        command.CommandText = Schema;
+        command.CommandText = Schema + "\n" + MeshOwners.Schema;
         command.ExecuteNonQuery();
         return connection;
     }

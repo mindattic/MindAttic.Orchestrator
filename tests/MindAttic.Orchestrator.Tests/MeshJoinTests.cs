@@ -64,6 +64,34 @@ public sealed class MeshJoinTests
     }
 
     [Test]
+    public void A_nonce_admits_once_and_a_fresh_one_replaces_the_key()
+    {
+        using var gateway = new TempDir();
+        var nonce = Beta.NewJoinNonce();
+        Assert.That(MeshJoin.Admit(Alpha, "beta", nonce, TermPeerKeys.Prefix + "x", 10, gateway.Path, DateTime.UtcNow, out var first, out _), Is.Null);
+        Assert.That(MeshJoin.Admit(Alpha, "beta", nonce, TermPeerKeys.Prefix + "y", 10, gateway.Path, DateTime.UtcNow, out var replayed, out _),
+            Does.Contain("nonce"), "a spent nonce is refused");
+        Assert.That(replayed, Is.Null);
+
+        Assert.That(MeshJoin.Admit(Alpha, "beta", Beta.NewJoinNonce(), TermPeerKeys.Prefix + "z", 10, gateway.Path, DateTime.UtcNow, out var second, out _), Is.Null,
+            "a machine that proves itself with a fresh nonce pairs again (reinstall, stale key)");
+        TermPeerKeys.TryRead(gateway.Path, out var keys);
+        Assert.That(TermPeerKeys.Match(keys, second), Is.EqualTo("beta"));
+        Assert.That(TermPeerKeys.Match(keys, first), Is.Null, "the key it held before is replaced");
+    }
+
+    [Test]
+    public void Of_two_unpaired_machines_the_lower_name_pairs_and_the_other_waits_its_yield()
+    {
+        var at = new DateTime(2026, 12, 2, 12, 0, 0);
+        var pairer = new MeshLeases.Pairer(_ => { });
+        Assert.That(pairer.Initiates("alpha", "beta", at, 900), Is.True);
+        Assert.That(pairer.Initiates("beta", "alpha", at, 900), Is.False);
+        Assert.That(pairer.Initiates("beta", "alpha", at.AddSeconds(899), 900), Is.False);
+        Assert.That(pairer.Initiates("beta", "alpha", at.AddSeconds(900), 900), Is.True, "alpha never came, so beta pairs itself");
+    }
+
+    [Test]
     public void A_mismatched_nonce_is_refused_and_mints_nothing()
     {
         using var gateway = new TempDir();

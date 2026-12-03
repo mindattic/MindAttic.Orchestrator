@@ -48,7 +48,7 @@ public sealed class MeshBurn(MeshConfig config, int connectTimeoutSeconds = 0)
             : config.ConnectionString);
         connection.Open();
         using var command = connection.CreateCommand();
-        command.CommandText = MeshClaims.Schema + Schema;
+        command.CommandText = MeshClaims.Schema + Schema + "\n" + MeshOwners.Schema;
         command.ExecuteNonQuery();
         return connection;
     }

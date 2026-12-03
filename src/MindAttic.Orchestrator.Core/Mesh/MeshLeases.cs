@@ -244,6 +244,7 @@ public static class MeshLeases
         private readonly List<(bool, string)> pending = [];
         private readonly HashSet<string> lost = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, string> refused = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, DateTime> waiting = new(StringComparer.OrdinalIgnoreCase);
         private Task? pass;
         private DateTime last = DateTime.MinValue;
 
@@ -256,7 +257,7 @@ public static class MeshLeases
                 last = nowUtc;
                 var remotes = settings.Gateway.Remotes.ToList();
                 var joinCall = call ?? MeshJoin.Http(TimeSpan.FromSeconds(Math.Max(1, settings.MeshJoinTimeoutSeconds)));
-                pass = Task.Run(() => Pass(members, remotes, joinCall, settings.MeshPeerStaleSeconds));
+                pass = Task.Run(() => Pass(members, remotes, joinCall, settings.MeshPeerStaleSeconds, settings.MeshPairYieldSeconds));
             }
             lock (gate)
             {
@@ -270,7 +271,8 @@ public static class MeshLeases
         public void Wait() => pass?.Wait();
 
         /// <summary>One pass; its lines are also queued for the next <see cref="Tick"/>.</summary>
-        public async Task<IReadOnlyList<(bool Warn, string Line)>> Pass(MeshMembers members, IReadOnlyList<GatewayRemote> remotes, MeshJoin.JoinCall joinCall, int staleSeconds)
+        public async Task<IReadOnlyList<(bool Warn, string Line)>> Pass(MeshMembers members, IReadOnlyList<GatewayRemote> remotes, MeshJoin.JoinCall joinCall, int staleSeconds,
+            int yieldSeconds = 0)
         {
             var lines = new List<(bool, string)>();
             try
@@ -286,7 +288,8 @@ public static class MeshLeases
                 if (rows.FirstOrDefault(r => string.Equals(r.Machine, members.Machine, StringComparison.OrdinalIgnoreCase)) is { GatewayUrl: { Length: > 0 } })
                 {
                     var results = await MeshJoin.PairAsync(members, remotes, false, joinCall, keep, gatewayDirectory, CancellationToken.None,
-                        m => !MeshCompat.IsStale(m.LastSeen, now, staleSeconds)).ConfigureAwait(false);
+                        m => !MeshCompat.IsStale(m.LastSeen, now, staleSeconds) && Initiates(members.Machine, m.Machine, now, yieldSeconds)).ConfigureAwait(false);
+                    foreach (var p in results.Where(p => p.Ok)) waiting.Remove(p.Machine);
                     foreach (var p in results)
                     {
                         if (p.Ok)
@@ -312,6 +315,17 @@ public static class MeshLeases
             }
             lock (gate) pending.AddRange(lines);
             return lines;
+        }
+
+        /// <summary>Whether this machine starts pairing with <paramref name="peer"/> (M.ORCH-T2600): of two unpaired machines only the
+        /// one whose name sorts lower does, so they never mint keys at each other at once and leave one direction with a replaced key.
+        /// The other waits <paramref name="yieldSeconds"/> (by the database's clock) from when it first found the peer unpaired, then
+        /// pairs itself, in case the lower one already holds it as a peer remote and so never will.</summary>
+        internal bool Initiates(string self, string peer, DateTime dbNow, int yieldSeconds)
+        {
+            if (string.Compare(self, peer, StringComparison.OrdinalIgnoreCase) < 0) return true;
+            if (!waiting.TryGetValue(peer, out var since)) waiting[peer] = since = dbNow;
+            return dbNow - since >= TimeSpan.FromSeconds(Math.Max(0, yieldSeconds));
         }
     }
 }

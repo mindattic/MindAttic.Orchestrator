@@ -47,6 +47,8 @@ public sealed class MeshClaims(MeshConfig config, int leaseMinutes, int graceMin
             if (!Ready.ContainsKey(config.ConnectionString))
             {
                 Exec(connection, Schema);
+                Exec(connection, MeshMembers.Schema);
+                Exec(connection, MeshOwners.Schema);
                 Ready[config.ConnectionString] = true;
             }
             return connection;
