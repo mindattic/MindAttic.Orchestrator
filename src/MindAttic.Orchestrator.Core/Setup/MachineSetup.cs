@@ -277,6 +277,7 @@ public sealed partial class MachineSetup(Action<string> say, string? workspaceRo
 
         var script = Path.Combine(OrchestratorRepo, "setup-host.ps1");
         CopyIfExists(script, Path.Combine(folder, "setup-host.ps1"));
+        CopyIfExists(Path.Combine(OrchestratorRepo, "setup-common.ps1"), Path.Combine(folder, "setup-common.ps1"));
         // The dev environment setup-host installs (M.ORCH-T1489), and the one file to double-click on the new machine.
         CopyIfExists(Path.Combine(OrchestratorRepo, DevEnvironmentManifest), Path.Combine(folder, DevEnvironmentManifest));
         File.WriteAllText(Path.Combine(folder, SetupLauncher),

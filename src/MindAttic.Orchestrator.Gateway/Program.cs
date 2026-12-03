@@ -94,6 +94,10 @@ try
         k.AddServerHeader = false;
         k.Limits.MaxConcurrentConnections = 256;
         k.Listen(options.BindAddress!, options.Port, listen => listen.UseHttps(certificate));
+        // A mesh node binds its Tailscale address (M.ORCH-T2559): the local dashboard and CLIs still reach it on loopback, and no
+        // other network does.
+        if (!System.Net.IPAddress.IsLoopback(options.BindAddress!) && !options.BindAddress!.Equals(System.Net.IPAddress.Any) && !options.BindAddress.Equals(System.Net.IPAddress.IPv6Any))
+            k.Listen(System.Net.IPAddress.Loopback, options.Port, listen => listen.UseHttps(certificate));
     });
     var app = GatewayApp.Build(builder, services);
     app.Lifetime.ApplicationStarted.Register(() =>

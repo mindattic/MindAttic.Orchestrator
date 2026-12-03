@@ -15,6 +15,20 @@ overrides it.
 | host (the VM) | the daemon, every CLI, the gateway on the network | yes: it's the one writer |
 | client (your PC) | nothing: no daemon, no pace hooks, no gateway; the dashboard is the host's Team Wall | never |
 
+## Adding a full machine to the mesh: one click
+
+To add a machine that runs its own CLIs (not a viewer), use the mesh instead (docs/MESH_ARCHITECTURE.md, M.ORCH-T2559).
+On the new Windows 11 PC, install Tailscale and sign it in on your account, then either double-click `Setup-Node.cmd` in
+a copy of this repo, or paste into PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/mindattic/MindAttic.Orchestrator/main/setup-node.ps1 | iex
+```
+
+It asks for one UAC prompt, your GitHub sign-in and Tailscale SSH's browser check (which approves the machine's own SQL
+login on the shared database box), and does the rest. Last, sign each Claude login in on that machine by hand. Running
+it again repairs a half-finished node, and running it on a machine that already has everything changes nothing there.
+
 ## Moving to a VM: three steps
 
 ### 1. On your PC: hand off
