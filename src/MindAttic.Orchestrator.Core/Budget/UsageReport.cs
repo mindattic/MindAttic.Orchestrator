@@ -280,13 +280,23 @@ public sealed record UsageReport
     {
         if (!c.Online)
             return $"{name} across the mesh: the shared database can't be read, so this machine paces it alone ({c.Subagents} subagents here" +
-                (c.Allowance is { } own ? $", room for {own}" : "") + ", stopping short of its cutoffs)";
+                (c.Allowance is { } own ? $", room for {own}" : "") + $", stopping {MarginText(c) ?? "short of its cutoffs"})";
         var machines = string.Join("; ", c.Machines.Select(m =>
             $"{m.Machine} {Formatting.Tokens((long)Math.Round(m.TokensPerMinute))}/min, {m.Subagents} subagent{(m.Subagents == 1 ? "" : "s")}" +
             (m.Allowance is { } a ? $", share {a}" : "")));
         return $"{name} across the mesh: {Formatting.Tokens((long)Math.Round(c.TokensPerMinute))}/min, {c.Subagents} subagent{(c.Subagents == 1 ? "" : "s")}" +
-            (c.Allowance is { } total ? $" of {total} allowed" : "") + $" ({machines})";
+            (c.Allowance is { } total ? $" of {total} allowed" : "") + $" ({machines})" +
+            (MarginText(c) is { } margin ? $"; offline it would stop {margin}" : "");
     }
+
+    /// <summary>The derived offline margins (M.ORCH-T2636) as "N points short of the 5-hour cutoff, M of the weekly"; null when unknown.</summary>
+    private static string? MarginText(Mesh.MeshPace.ClusterUsage c) => (c.FiveHourMarginPercent, c.WeekMarginPercent) switch
+    {
+        ({ } f, { } w) => $"{f:0.#} points short of the 5-hour cutoff, {w:0.#} of the weekly",
+        ({ } f, null) => $"{f:0.#} points short of the 5-hour cutoff",
+        (null, { } w) => $"{w:0.#} points short of the weekly cutoff",
+        _ => null,
+    };
 
     /// <summary>Each login's meter probe trouble from its <see cref="AccountPacer.ProbeStateName"/> row: why it isn't asking, or
     /// that its last asks failed.</summary>

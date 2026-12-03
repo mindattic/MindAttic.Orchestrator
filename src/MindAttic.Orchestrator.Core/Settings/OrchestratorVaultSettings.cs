@@ -299,9 +299,9 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(10, 3600)]
     public int MeshPaceStaleSeconds { get; set; } = 120;
 
-    /// <summary>Points below each cutoff a machine stops new work at while it can't read the cluster's burn (M.ORCH-T2571).</summary>
-    [Setting("Mesh offline pace margin (%)", Group = "Scheduler", Order = 11,
-        Help = "While the shared mesh database can't be read, each login is paced locally with its allowance divided by the machines last seen running it, and new work stops this many points below its 5-hour and weekly cutoffs.")]
+    /// <summary>The fewest points below each cutoff a machine stops new work at while it can't read the cluster's burn (M.ORCH-T2571, M.ORCH-T2636).</summary>
+    [Setting("Mesh offline pace margin, least (%)", Group = "Scheduler", Order = 11,
+        Help = "While the shared mesh database can't be read, each login is paced locally with its allowance divided by the machines last seen running it, and new work stops short of its 5-hour and weekly cutoffs by a margin worked out from what the login's machines can spend before the next reading: their peak burn this window times the stale time plus the meter's reading interval. The margin is never less than this many points.")]
     [SettingRange(0, 50)]
     public int MeshOfflinePaceMarginPercent { get; set; } = 3;
 
@@ -316,6 +316,12 @@ public sealed class OrchestratorVaultSettings
         Help = "Seconds between the dashboard's reads of the shared mesh database: which logins are signed in on which machine, and whether the database answers at all. Each read runs off the UI thread.")]
     [SettingRange(5, 3600)]
     public int MeshDashboardReadSeconds { get; set; } = 30;
+
+    /// <summary>The most points below each cutoff the derived offline margin stops new work at (M.ORCH-T2636).</summary>
+    [Setting("Mesh offline pace margin, most (%)", Group = "Scheduler", Order = 11,
+        Help = "The derived offline pacing margin is never more than this many points below each cutoff. A login whose window limit isn't known yet, while it spends, stops this far short.")]
+    [SettingRange(0, 50)]
+    public int MeshOfflinePaceMarginMaxPercent { get; set; } = 15;
 
     /// <summary>Context fill at which a session is wrapped up and cycled.</summary>
     [Setting("Cycle context at (%)", Group = "Scheduler", Order = 12, Help = "Context fill at which a session is wrapped up and cycled.")]
@@ -1460,6 +1466,7 @@ public sealed class OrchestratorVaultSettings
         MeshClockOffsetAlertSeconds = s.MeshClockOffsetAlertSeconds,
         RiskyFiles = [.. s.RiskyFiles ?? []],
         // The orchestrator's own overrides of Vault Global's values (M.ORCH-T1328), never the resolved ones.
+        MeshOfflinePaceMarginMaxPercent = s.MeshOfflinePaceMarginMaxPercent,
         PsstAlertTo = AlertOverrideOf(s),
         NotifyUrl = s.NotifyUrl,
         DiskWarnGb = s.DiskWarnGb,
@@ -1718,6 +1725,7 @@ public sealed class OrchestratorVaultSettings
         DiskWarnGb = DiskWarnGb,
         MeshClockOffsetAlertSeconds = MeshClockOffsetAlertSeconds,
         DiskCriticalGb = DiskCriticalGb,
+        MeshOfflinePaceMarginMaxPercent = MeshOfflinePaceMarginMaxPercent,
         DiskCleanupGb = DiskCleanupGb,
         DiskHoldGb = DiskHoldGb,
         DiskHoldResumeMarginGb = DiskHoldResumeMarginGb,

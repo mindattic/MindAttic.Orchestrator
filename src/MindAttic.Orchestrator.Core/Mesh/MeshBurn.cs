@@ -151,7 +151,8 @@ public sealed class MeshBurn(MeshConfig config, int connectTimeoutSeconds = 0)
     {
         private readonly object gate = new();
         private readonly Dictionary<string, Row> reported = new(StringComparer.OrdinalIgnoreCase);
-        private readonly Dictionary<string, int> machinesSeen = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, string[]> machinesSeen = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<(string Login, string Machine), MeshPace.Peak> peaks = new(LoginMachine.Instance);
         private Snapshot? last;
         private DateTime lastReadUtc = DateTime.MinValue;
         private Task? pass;
@@ -201,7 +202,14 @@ public sealed class MeshBurn(MeshConfig config, int connectTimeoutSeconds = 0)
                 {
                     (last, lastReadUtc, Down) = (snapshot, DateTime.UtcNow, null);
                     foreach (var g in MeshPace.Fresh(snapshot, staleSeconds).GroupBy(r => r.Login, StringComparer.OrdinalIgnoreCase))
-                        machinesSeen[g.Key] = g.Select(r => r.Machine).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+                    {
+                        machinesSeen[g.Key] = [.. g.Select(r => r.Machine).Distinct(StringComparer.OrdinalIgnoreCase)];
+                        // Each machine's peak burn in the login's running windows, for the offline margin (M.ORCH-T2636).
+                        var reading = MeshPace.NewestReading(g);
+                        foreach (var r in g)
+                            peaks[(g.Key, r.Machine)] = MeshPace.Raise(peaks.GetValueOrDefault((g.Key, r.Machine)), r.Machine, r.TokensPerMinute,
+                                reading?.FiveHour?.ResetUtc, reading?.Week?.ResetUtc);
+                    }
                 }
             }
             catch (Exception ex) when (ex is SqlException or InvalidOperationException)
@@ -217,14 +225,25 @@ public sealed class MeshBurn(MeshConfig config, int connectTimeoutSeconds = 0)
             if (machine is not { } me) return null;
             lock (gate)
             {
-                var seen = machinesSeen.TryGetValue(login, out var n) ? n : 1;
+                string[] machines = machinesSeen.TryGetValue(login, out var m) ? m : [];
+                var seen = Math.Max(1, machines.Length);
+                var loginPeaks = machines.Select(x => peaks.GetValueOrDefault((login, x))).OfType<MeshPace.Peak>().ToList();
                 if (last is null || nowUtc - lastReadUtc > TimeSpan.FromSeconds(settings.MeshPaceStaleSeconds))
-                    return new MeshPace.View(false, me, [], seen);
+                    return new MeshPace.View(false, me, [], seen, loginPeaks);
                 var others = MeshPace.Fresh(last, settings.MeshPaceStaleSeconds)
                     .Where(r => r.Login.Equals(login, StringComparison.OrdinalIgnoreCase) && !r.Machine.Equals(me, StringComparison.OrdinalIgnoreCase))
                     .ToList();
-                return new MeshPace.View(true, me, others, seen);
+                return new MeshPace.View(true, me, others, seen, loginPeaks);
             }
+        }
+
+        private sealed class LoginMachine : IEqualityComparer<(string Login, string Machine)>
+        {
+            public static readonly LoginMachine Instance = new();
+            public bool Equals((string Login, string Machine) a, (string Login, string Machine) b) =>
+                StringComparer.OrdinalIgnoreCase.Equals(a.Login, b.Login) && StringComparer.OrdinalIgnoreCase.Equals(a.Machine, b.Machine);
+            public int GetHashCode((string Login, string Machine) k) =>
+                HashCode.Combine(StringComparer.OrdinalIgnoreCase.GetHashCode(k.Login), StringComparer.OrdinalIgnoreCase.GetHashCode(k.Machine));
         }
     }
 }

@@ -10,15 +10,60 @@ namespace MindAttic.Orchestrator.Mesh;
 public static class MeshPace
 {
     /// <summary>What the pacer knows of one login across the mesh: <see cref="Online"/> with the other machines' fresh rows, or
-    /// offline with only how many machines were last seen running it.</summary>
-    public sealed record View(bool Online, string Machine, IReadOnlyList<MeshBurn.Row> Others, int MachinesLastSeen);
+    /// offline with only how many machines were last seen running it. <see cref="Peaks"/> holds each machine's highest burn seen in
+    /// the login's running windows (M.ORCH-T2636), this machine's included.</summary>
+    public sealed record View(bool Online, string Machine, IReadOnlyList<MeshBurn.Row> Others, int MachinesLastSeen,
+        IReadOnlyList<Peak>? Peaks = null);
+
+    /// <summary>One machine's highest tokens per minute on a login in its running 5-hour and weekly windows, each tagged with the
+    /// window's reset it was seen in (M.ORCH-T2636).</summary>
+    public sealed record Peak(string Machine, DateTime? FiveHourResetUtc, double FiveHourPerMinute, DateTime? WeekResetUtc, double WeekPerMinute);
 
     /// <summary>One machine's part of a login's cluster usage, for the dashboard (M.ORCH-T2572).</summary>
     public sealed record MachineShare(string Machine, double TokensPerMinute, int Subagents, int Demand, int? Allowance);
 
     /// <summary>A login's cluster total and each machine's share of it (M.ORCH-T2572); null <see cref="Online"/> = false when this
-    /// machine paced it alone because the shared database couldn't be read.</summary>
-    public sealed record ClusterUsage(bool Online, double TokensPerMinute, int Subagents, int? Allowance, IReadOnlyList<MachineShare> Machines);
+    /// machine paced it alone because the shared database couldn't be read. <see cref="FiveHourMarginPercent"/> and
+    /// <see cref="WeekMarginPercent"/> are the derived offline margins (M.ORCH-T2636): the points short of each cutoff this machine
+    /// stops at while it can't read the cluster.</summary>
+    public sealed record ClusterUsage(bool Online, double TokensPerMinute, int Subagents, int? Allowance, IReadOnlyList<MachineShare> Machines)
+    {
+        public double? FiveHourMarginPercent { get; init; }
+        public double? WeekMarginPercent { get; init; }
+    }
+
+    /// <summary>A reset this much later than the one a peak was seen in starts a new window; the meter's reset times jitter by less.</summary>
+    private static readonly TimeSpan NewWindowAfter = TimeSpan.FromMinutes(1);
+
+    /// <summary><paramref name="peak"/> raised by a burn of <paramref name="tokensPerMinute"/> seen now: a window that reset since
+    /// starts over from it; an unknown reset keeps the window it had.</summary>
+    public static Peak Raise(Peak? peak, string machine, double tokensPerMinute, DateTime? fiveHourResetUtc, DateTime? weekResetUtc)
+    {
+        var tpm = Math.Max(0, tokensPerMinute);
+        static bool Same(DateTime? had, DateTime? now) => now is not { } n || (had is { } h && n - h < NewWindowAfter);
+        if (peak is null) return new(machine, fiveHourResetUtc, tpm, weekResetUtc, tpm);
+        var five = Same(peak.FiveHourResetUtc, fiveHourResetUtc)
+            ? (peak.FiveHourResetUtc, Math.Max(peak.FiveHourPerMinute, tpm)) : (fiveHourResetUtc, tpm);
+        var week = Same(peak.WeekResetUtc, weekResetUtc)
+            ? (peak.WeekResetUtc, Math.Max(peak.WeekPerMinute, tpm)) : (weekResetUtc, tpm);
+        return new(machine, five.Item1, five.Item2, week.Item1, week.Item2);
+    }
+
+    /// <summary>
+    /// The offline margin for one login window (M.ORCH-T2636), in points of the window: while this machine can't read the cluster,
+    /// every machine on the login may keep spending at up to its peak burn until the meter's next reading shows it, so the most the
+    /// window can move unseen is the sum of the peaks times <paramref name="horizonSeconds"/> (the stale time plus the meter's
+    /// reading interval), over the window's limit. Clamped to [<paramref name="minPercent"/>, <paramref name="maxPercent"/>]; with
+    /// burn but no known limit, the most.
+    /// </summary>
+    public static double Margin(IEnumerable<double> peakTokensPerMinute, long? windowTokens, double horizonSeconds, double minPercent, double maxPercent)
+    {
+        var floor = Math.Max(0, minPercent);
+        var cap = Math.Max(floor, maxPercent);
+        var unseen = peakTokensPerMinute.Sum(t => Math.Max(0, t)) * Math.Max(0, horizonSeconds) / 60;
+        if (unseen <= 0) return floor;
+        return windowTokens is > 0 and var limit ? Math.Clamp(unseen / limit * 100, floor, cap) : cap;
+    }
 
     /// <summary>The rows published within <paramref name="staleSeconds"/> of the database's clock at the read: a machine quiet
     /// for longer stops counting.</summary>
@@ -95,18 +140,21 @@ public static class MeshPace
 
     /// <summary>
     /// This machine's pace on a login while the cluster's burn can't be read: its allowance divided by the machines last seen
-    /// running the login, and new work stopped <paramref name="marginPercent"/> points below each cutoff (a login with no 5-hour
-    /// window, the Ultra login, has only its weekly one). Errs toward stopping early, never toward passing a cutoff.
+    /// running the login, and new work stopped <paramref name="marginPercent"/> points below the 5-hour cutoff and
+    /// <paramref name="weekMarginPercent"/> (the same when null) below the weekly one (a login with no 5-hour window, the Ultra login,
+    /// has only its weekly one). Errs toward stopping early, never toward passing a cutoff.
     /// </summary>
     public static Pace Offline(Pace pace, int machinesLastSeen, double? fiveHourPercent, double fiveHourStop, double? weekPercent,
-        double weekStop, double marginPercent)
+        double weekStop, double marginPercent, double? weekMarginPercent = null)
     {
         var machines = Math.Max(1, machinesLastSeen);
         if (pace.SubagentAllowance is { } a && machines > 1) pace = pace with { SubagentAllowance = a / machines };
-        var margin = Math.Max(0, marginPercent);
-        var fiveOver = fiveHourPercent is { } f && f >= fiveHourStop - margin;
-        var weekOver = weekPercent is { } w && w >= weekStop - margin;
+        var fiveMargin = Math.Max(0, marginPercent);
+        var weekMargin = Math.Max(0, weekMarginPercent ?? marginPercent);
+        var fiveOver = fiveHourPercent is { } f && f >= fiveHourStop - fiveMargin;
+        var weekOver = weekPercent is { } w && w >= weekStop - weekMargin;
         if (pace.Stop || !(fiveOver || weekOver)) return pace;
+        var margin = fiveOver ? fiveMargin : weekMargin;
         var which = fiveOver ? $"its 5-hour window at {fiveHourPercent:0}% (cutoff {fiveHourStop:0}%)" : $"its week at {weekPercent:0}% (cutoff {weekStop:0}%)";
         return pace with
         {
@@ -114,7 +162,7 @@ public static class MeshPace
             SessionCap = 0,
             SubagentAllowance = 0,
             Stop = true,
-            Note = $"The shared mesh database can't be read, so this machine paces alone and stops {margin:0} points early: {which}.",
+            Note = $"The shared mesh database can't be read, so this machine paces alone and stops {margin:0.#} points early: {which}.",
             AgentNote = "The mesh's usage can't be read and this login is near its cutoff: finish the current step and stop.",
         };
     }

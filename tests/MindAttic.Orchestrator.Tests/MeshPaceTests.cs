@@ -127,6 +127,63 @@ public sealed class MeshPaceTests
     }
 
     [Test]
+    public void Margin_IsThePeaksSummedOverTheHorizon_AsPointsOfTheWindow()
+    {
+        // (40k + 60k)/min x 360 s / 60 = 600k unseen; over a 10M window = 6 points
+        Assert.That(MeshPace.Margin([40_000, 60_000], 10_000_000, 360, 3, 15), Is.EqualTo(6).Within(1e-9));
+    }
+
+    [Test]
+    public void Margin_IsClampedToTheFloorAndCap()
+    {
+        Assert.That(MeshPace.Margin([1_000], 10_000_000, 360, 3, 15), Is.EqualTo(3));
+        Assert.That(MeshPace.Margin([1_000_000], 10_000_000, 360, 3, 15), Is.EqualTo(15));
+        Assert.That(MeshPace.Margin([], 10_000_000, 360, 3, 15), Is.EqualTo(3));
+        Assert.That(MeshPace.Margin([1_000_000], 10_000_000, 360, 5, 2), Is.EqualTo(5), "a cap under the floor gives way to the floor");
+    }
+
+    [Test]
+    public void Margin_WithBurnButNoKnownLimit_IsTheCap()
+    {
+        Assert.That(MeshPace.Margin([500], null, 360, 3, 15), Is.EqualTo(15));
+        Assert.That(MeshPace.Margin([0], null, 360, 3, 15), Is.EqualTo(3));
+    }
+
+    [Test]
+    public void Raise_KeepsTheHighestBurnInAWindow_AndStartsOverWhenItResets()
+    {
+        var five = Now.AddHours(2);
+        var week = Now.AddDays(3);
+        var peak = MeshPace.Raise(null, "rig", 100, five, week);
+        peak = MeshPace.Raise(peak, "rig", 40, five.AddSeconds(5), week);
+        Assert.That((peak.FiveHourPerMinute, peak.WeekPerMinute), Is.EqualTo((100d, 100d)));
+        peak = MeshPace.Raise(peak, "rig", 40, five.AddHours(5), week);
+        Assert.That((peak.FiveHourPerMinute, peak.WeekPerMinute), Is.EqualTo((40d, 100d)));
+        peak = MeshPace.Raise(peak, "rig", 70, null, null);
+        Assert.That((peak.FiveHourPerMinute, peak.WeekPerMinute), Is.EqualTo((70d, 100d)), "an unknown reset keeps the window");
+    }
+
+    [Test]
+    public void Offline_StopsEachWindowAtItsOwnMargin()
+    {
+        Assert.That(MeshPace.Offline(Paced(4), 1, 92, 98, 77, 90, 5, 12).Stop, Is.False);
+        Assert.That(MeshPace.Offline(Paced(4), 1, 93, 98, 77.9, 90, 5, 12).Stop, Is.True);
+        var week = MeshPace.Offline(Paced(4), 1, 50, 98, 78, 90, 5, 12);
+        Assert.That(week.Stop, Is.True);
+        Assert.That(week.Note, Does.Contain("12 points early"));
+    }
+
+    [Test]
+    public void UsageReport_ShowsTheDerivedOfflineMargin()
+    {
+        var (_, usage) = MeshPace.Online(Paced(8), new MeshPace.View(true, "rig", [Row("laptop", 10, 1, 1)], 2), 3, 3);
+        var line = UsageReport.ClusterText("Ryan", usage with { FiveHourMarginPercent = 4.5, WeekMarginPercent = 3 });
+        Assert.That(line, Does.Contain("4.5 points short of the 5-hour cutoff, 3 of the weekly"));
+        var offline = UsageReport.ClusterText("Ryan", new MeshPace.ClusterUsage(false, 0, 2, 1, []) { FiveHourMarginPercent = 6, WeekMarginPercent = 3 });
+        Assert.That(offline, Does.Contain("stopping 6 points short"));
+    }
+
+    [Test]
     public void Online_UltraWeeklyOnlyPace_IsSplitLikeAnyOther()
     {
         var weekly = Paced(5) with { Governing = "week" };

@@ -299,15 +299,17 @@ public sealed class AccountPacer
         // shared database unreadable, this machine's slice of it and a stop short of each cutoff (M.ORCH-T2571).
         var demand = subagents + active;
         Orchestrator.Mesh.MeshPace.ClusterUsage? cluster = null;
+        var (fiveMargin, weekMargin) = mesh is null ? (0d, 0d) : OfflineMargins(mesh, pace.RecentPerHour / 60, budget, settings);
         if (mesh is { Online: true })
             (pace, cluster) = Orchestrator.Mesh.MeshPace.Online(pace, mesh, subagents, demand);
         else if (mesh is not null)
         {
             pace = Orchestrator.Mesh.MeshPace.Offline(pace, mesh.MachinesLastSeen, ReportedUsage.Usable(reported?.FiveHour, now)?.Percent,
                 Pacer.StopPercent(settings, week), ReportedUsage.Usable(reported?.Week, now)?.Percent, settings.WeeklyStopPercent,
-                settings.MeshOfflinePaceMarginPercent);
+                fiveMargin, weekMargin);
             cluster = new(false, pace.RecentPerHour / 60, subagents, pace.SubagentAllowance, []);
         }
+        if (cluster is not null) cluster = cluster with { FiveHourMarginPercent = fiveMargin, WeekMarginPercent = weekMargin };
         // Short of RAM, nothing new starts, whatever the windows allow (M.ORCH-T1494).
         pace = Pacer.CapByMemory(pace, Activity.MemoryGuard.Shared.Observe(settings, now), settings);
         // Under the disk floor even after a self-cleanup, nothing new starts either (M.ORCH-T1679): the pace carries why.
@@ -333,6 +335,25 @@ public sealed class AccountPacer
         // The weekly chart (M.ORCH-T1403): the same samples the 5-hour chart reads, against the login's own weekly stop.
         var weeklyUtilization = WeeklyUtilizationSeries.Build(samples, budget, settings.WeeklyStopPercent, now);
         return new AccountPace(dir.Email, dir.Directory, state.Account, budget, pace, utilization, active) { WeeklyUtilization = weeklyUtilization, Cluster = cluster };
+    }
+
+    /// <summary>The offline margins on a login's 5-hour and weekly windows (M.ORCH-T2636, <see cref="Orchestrator.Mesh.MeshPace.Margin"/>):
+    /// each machine last seen on it at its peak burn in that window (this machine at least at its burn now), for the stale time
+    /// plus the meter's reading interval, over the window's limit; a peak-relative 5-hour limit counts as unknown.</summary>
+    internal static (double FiveHour, double Week) OfflineMargins(Orchestrator.Mesh.MeshPace.View mesh, double localPerMinute, BudgetStatus budget,
+        OrchestratorSettings settings)
+    {
+        var peaks = (mesh.Peaks ?? []).ToList();
+        if (!peaks.Any(p => p.Machine.Equals(mesh.Machine, StringComparison.OrdinalIgnoreCase)))
+            peaks.Add(new(mesh.Machine, null, localPerMinute, null, localPerMinute));
+        double Mine(Orchestrator.Mesh.MeshPace.Peak p, double peak) =>
+            p.Machine.Equals(mesh.Machine, StringComparison.OrdinalIgnoreCase) ? Math.Max(peak, localPerMinute) : peak;
+        var horizon = settings.MeshPaceStaleSeconds + ClaudeMeterProbe.StaleAfter.TotalSeconds;
+        var five = Orchestrator.Mesh.MeshPace.Margin(peaks.Select(p => Mine(p, p.FiveHourPerMinute)), budget.BlockLimitIsPeak ? null : budget.BlockLimit,
+            horizon, settings.MeshOfflinePaceMarginPercent, settings.MeshOfflinePaceMarginMaxPercent);
+        var week = Orchestrator.Mesh.MeshPace.Margin(peaks.Select(p => Mine(p, p.WeekPerMinute)), budget.WeeklyLimit,
+            horizon, settings.MeshOfflinePaceMarginPercent, settings.MeshOfflinePaceMarginMaxPercent);
+        return (five, week);
     }
 
     /// <summary>

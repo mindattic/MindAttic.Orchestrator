@@ -306,7 +306,8 @@ public sealed record OrchestratorSettings
     /// <summary>Seconds a machine's published burn counts toward a login's cluster pace (M.ORCH-T2571).</summary>
     public int MeshPaceStaleSeconds { get; init; } = 120;
 
-    /// <summary>Points below each cutoff new work stops at while the cluster's burn can't be read (M.ORCH-T2571).</summary>
+    /// <summary>The fewest points below each cutoff new work stops at while the cluster's burn can't be read (M.ORCH-T2571); the
+    /// margin itself is derived from the login's peak burn per window (M.ORCH-T2636, <see cref="Mesh.MeshPace.Margin"/>).</summary>
     public int MeshOfflinePaceMarginPercent { get; init; } = 3;
 
     /// <summary>Days of pulled shared database backups <c>tools\mesh-backup-pull.ps1</c> keeps (M.ORCH-T2594).</summary>
@@ -317,6 +318,9 @@ public sealed record OrchestratorSettings
 
     /// <summary>The provider dispatched tickets run on when a dispatch names none: "Claude" (the default), "Codex", "Gemini" or "Kimi".</summary>
     public string DefaultProvider { get; init; } = "Claude";
+    /// <summary>The most points below each cutoff the derived offline margin stops new work at (M.ORCH-T2636).</summary>
+    public int MeshOfflinePaceMarginMaxPercent { get; init; } = 15;
+
 
     /// <summary>Where the tools' own clean worktrees of origin/main live (MainlineTests' main-tests, deploy, /test's verify-main),
     /// outside the workspace root so they never show up as repos of their own. Tickets got a worktree each here before
