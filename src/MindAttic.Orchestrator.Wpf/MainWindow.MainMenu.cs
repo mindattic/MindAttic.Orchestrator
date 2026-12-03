@@ -64,10 +64,6 @@ public partial class MainWindow
             case "Backup":
                 menu.Items.Add(MenuAction("", "Backup & Restore…", () => ToolbarBackupRestoreButton_Click(button, e)));
                 break;
-            case "Azure":
-                menu.Items.Add(MenuAction("", "Kickstart web apps…", OpenKickstart));
-                menu.Items.Add(MenuAction("", "Export Azure SQL DB…", OpenAzureExport));
-                break;
             case "Shells":
                 menu.Items.Add(MenuAction("", "Command Prompt (Admin)", () => OpenAdminShell("cmd.exe")));
                 menu.Items.Add(MenuAction("", "PowerShell (Admin)", () => OpenAdminShell("powershell.exe")));

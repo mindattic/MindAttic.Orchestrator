@@ -1866,14 +1866,6 @@ public partial class MainWindow : Window
         catch (Exception ex) when (ex is not OutOfMemoryException) { OrchestratorLog.For("Dashboard").Error(ex, "Opening Discover Projects failed; contained"); }
     }
 
-    private void OpenAzureExport()
-    {
-        var root = OrchestratorOptions.Load().WorkspaceRoot;
-        if (string.IsNullOrWhiteSpace(root)) return;
-        try { new AzureExportWindow(root) { Owner = this }.Show(); }
-        catch (Exception ex) when (ex is not OutOfMemoryException) { OrchestratorLog.For("Dashboard").Error(ex, "Opening Azure export failed; contained"); }
-    }
-
     /// <summary>The toolbar's Bootstrap button (M.ORCH-T2053): opens <see cref="BootstrapWindow"/> at the workspace root.</summary>
     private void ToolbarBootstrapButton_Click(object sender, RoutedEventArgs e)
     {
@@ -1890,14 +1882,6 @@ public partial class MainWindow : Window
         if (string.IsNullOrWhiteSpace(root)) return;
         try { new BackupRestoreWindow(root) { Owner = this }.Show(); }
         catch (Exception ex) when (ex is not OutOfMemoryException) { OrchestratorLog.For("Dashboard").Error(ex, "Opening Backup & Restore failed; contained"); }
-    }
-
-    private void OpenKickstart()
-    {
-        var root = OrchestratorOptions.Load().WorkspaceRoot;
-        if (string.IsNullOrWhiteSpace(root)) return;
-        try { new KickstartWindow(root) { Owner = this }.Show(); }
-        catch (Exception ex) when (ex is not OutOfMemoryException) { OrchestratorLog.For("Dashboard").Error(ex, "Opening Kickstart failed; contained"); }
     }
 
     /// <summary>Starts <paramref name="exe"/> with Verb=runas (the UAC prompt) in the workspace root, like Launcher's own admin-shell items.</summary>

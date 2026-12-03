@@ -69,7 +69,7 @@ public sealed class SettingsModalTests
 
         var bar = Named(doc, "MainMenuBar");
         var labels = bar.Elements(P + "Button").ToList();
-        Assert.That(labels.Select(b => (string?)b.Attribute("Tag")), Is.EqualTo(new[] { "Dashboard", "Projects", "Git", "Settings", "Launcher", "Backup", "Azure", "Shells" }));
+        Assert.That(labels.Select(b => (string?)b.Attribute("Tag")), Is.EqualTo(new[] { "Dashboard", "Projects", "Git", "Settings", "Launcher", "Backup", "Shells" }));
         Assert.That(labels.All(b => (string?)b.Attribute("Click") == "MainMenu_Click"), Is.True);
 
         var menu = File.ReadAllText(Path.Combine(RepoRoot(), "src", "MindAttic.Orchestrator.Wpf", "MainWindow.MainMenu.cs"));
