@@ -130,10 +130,22 @@ function Ensure-Tailscale {
     Done "Tailscale: $($state.Self.DNSName.TrimEnd('.')) at $script:TailscaleIp"
 }
 
+# Whether the administrator part has anything left to do. On a machine that already has everything (the rig, or any
+# node on a second run) it doesn't, so no UAC prompt appears (M.ORCH-T2597).
+function Test-AdminWork {
+    if (-not (Test-Path 'D:\') -or -not (Test-Path 'R:\')) { return $true }
+    if ((Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -ErrorAction SilentlyContinue).LongPathsEnabled -ne 1) { return $true }
+    foreach ($c in 'git', 'gh', 'dotnet', 'node', 'python') { if (-not (Has $c)) { return $true } }
+    if (-not (Test-Path $Feed)) { return $true }
+    if (-not (Get-NetFirewallRule -DisplayName 'MindAttic Orchestrator gateway (Tailscale)' -ErrorAction SilentlyContinue)) { return $true }
+    return $false
+}
+
 function Invoke-AdminPart {
     $self = $PSCommandPath
     $adminArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$self`" -AdminPhase -ForUser `"$env:USERDOMAIN\$env:USERNAME`""
     if (Test-Admin) { Invoke-AdminPhase; return }
+    if (-not (Test-AdminWork)) { Step 'Administrator part'; Done 'Administrator part: nothing to do (drives, long paths, tools and firewall rule are in place).'; return }
     Say 'Asking for administrator rights once (a UAC prompt).' 'Yellow'
     $p = Start-Process powershell.exe -Verb RunAs -ArgumentList $adminArgs -Wait -PassThru
     if ($p.ExitCode -ne 0) { Fail "The administrator part failed (exit $($p.ExitCode)); see $Log." }
@@ -192,9 +204,40 @@ function Ensure-NodeWorkspace {
 
 # The apps build against packages in C:\LocalNuGet. A machine that has none packs the library repos into it; a library whose
 # own dependencies aren't packed yet fails and is retried on the next pass.
+# The shared server keeps a copy of the package feed (M.ORCH-T2597): a node that has packages adds the ones the server
+# lacks, and a fresh node copies the server's before falling back to packing. Both go through Tailscale SSH, which the
+# login step needs anyway. tar runs under cmd so the stream stays binary (PowerShell 5.1 would re-encode a pipe).
+$ServerFeed = '/var/opt/mindattic/nuget'
+function Get-ServerFeedNames {
+    $names = & $Tailscale ssh "root@$Server" "mkdir -p $ServerFeed && cd $ServerFeed && find . -type f | sed 's#^\./##'" 2>$null
+    if ($LASTEXITCODE -ne 0) { return $null }
+    @($names | Where-Object { $_ })
+}
+function Publish-LocalPackages {
+    $server = Get-ServerFeedNames
+    if ($null -eq $server) { Say "  couldn't reach $Server to share the package feed; skipped." 'Yellow'; return }
+    $local = @(Get-ChildItem $Feed -Recurse -File | ForEach-Object { $_.FullName.Substring($Feed.Length + 1).Replace('\', '/') })
+    $missing = @($local | Where-Object { $server -notcontains $_ })
+    if (-not $missing.Count) { Say "  the server's package feed is up to date ($($local.Count) files)."; return }
+    $list = Join-Path $env:TEMP 'mindattic-feed-upload.txt'
+    [IO.File]::WriteAllLines($list, $missing)
+    cmd /c "tar -C `"$Feed`" -cf - -T `"$list`" | `"$Tailscale`" ssh root@$Server `"tar -C $ServerFeed -xf -`""
+    if ($LASTEXITCODE -eq 0) { Say "  shared $($missing.Count) package file(s) with $Server." } else { Say "  sharing the package feed with $Server failed (exit $LASTEXITCODE)." 'Yellow' }
+    Remove-Item $list -ErrorAction SilentlyContinue
+}
+function Get-ServerPackages {
+    $server = Get-ServerFeedNames
+    if (-not $server -or -not $server.Count) { return $false }
+    $null = New-Item -ItemType Directory -Force -Path $Feed
+    Say "  copying $($server.Count) package file(s) from $Server"
+    cmd /c "`"$Tailscale`" ssh root@$Server `"tar -C $ServerFeed -cf - .`" | tar -C `"$Feed`" -xf -"
+    return ($LASTEXITCODE -eq 0 -and (Get-ChildItem $Feed -Filter *.nupkg -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1))
+}
+
 function Ensure-LocalPackages {
     Step 'Local packages'
-    if (Get-ChildItem $Feed -Filter *.nupkg -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1) { Say "$Feed has packages."; return }
+    if (Get-ChildItem $Feed -Filter *.nupkg -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1) { Say "$Feed has packages."; Publish-LocalPackages; return }
+    if (Get-ServerPackages) { Done "Local packages: $(@(Get-ChildItem $Feed -Filter *.nupkg -Recurse).Count) copied from $Server."; return }
     $list = Join-Path $Workspace 'docs\workspace-repos.json'
     $libs = @((Get-Content $list -Raw | ConvertFrom-Json).Repos | Where-Object { $_.Kind -eq 'library' } | ForEach-Object { Join-Path $Workspace $_.Name } |
         Where-Object { Get-ChildItem $_ -Filter *.sln* -ErrorAction SilentlyContinue | Select-Object -First 1 })
