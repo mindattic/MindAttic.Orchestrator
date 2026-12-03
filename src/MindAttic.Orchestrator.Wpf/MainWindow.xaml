@@ -847,6 +847,11 @@
                                                                     Width="22" Height="18" FontSize="10" VerticalAlignment="Center" Command="{Binding Stop}"
                                                                     Visibility="{Binding CanStop, Converter={StaticResource Visible}}"
                                                                     mc:MaCallout.ToolTip="{Binding StopToolTip}" AutomationProperties.Name="{Binding StopToolTip}" />
+                                                            <!-- Open as a tab here (M.ORCH-T2656): streamed through that machine's gateway, as the pop-out is. -->
+                                                            <Button DockPanel.Dock="Right" Style="{StaticResource MaToolButton}" Content="&#xE8A7;" Margin="4,-2,0,-2"
+                                                                    Width="22" Height="18" FontSize="10" VerticalAlignment="Center" Command="{Binding OpenHere}"
+                                                                    Visibility="{Binding CanOpenHere, Converter={StaticResource Visible}}"
+                                                                    mc:MaCallout.ToolTip="{Binding OpenHereToolTip}" AutomationProperties.Name="{Binding OpenHereToolTip}" />
                                                             <Button Style="{StaticResource MaToolButton}" Content="{Binding Title}" Command="{Binding Open}"
                                                                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
                                                                     mc:MaCallout.ToolTip="{Binding ToolTip}" AutomationProperties.Name="{Binding ToolTip}" />

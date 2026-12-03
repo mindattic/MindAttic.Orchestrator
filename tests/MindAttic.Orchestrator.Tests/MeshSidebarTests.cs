@@ -217,4 +217,32 @@ public sealed class MeshSidebarTests
             Is.EqualTo("Couldn't start Foo: The host refused it: login not signed in."));
         Assert.That(MeshSidebar.SaidLine(true, "Foo", 1, ""), Is.EqualTo("Couldn't stop Foo."));
     }
+
+    // ── Open as a tab here (M.ORCH-T2656) ───────────────────────────────────
+
+    private static IReadOnlyList<MeshSidebarMachine> Openable(bool online, int protocol = 2) =>
+        MeshSidebar.Remotes("snowcrash", "SnowCrash", ["omni"], [new("omni", "ryan@x.com", true)], [],
+            [new("omni", "Omni", online, online ? null : "down", online ? [Cli("omni", "a", "ryan@x.com") with { Protocol = protocol }] : [])],
+            _ => null, _ => null, openHere: _ => Noop);
+
+    [Test]
+    public void Open_here_is_offered_for_a_streamable_cli_while_its_gateway_answers()
+    {
+        Assert.That(Openable(online: true).Single().Logins.Single().Clis.Single().CanOpenHere, Is.True);
+        Assert.That(Openable(online: true, protocol: 1).Single().Logins.Single().Clis.Single().CanOpenHere, Is.False,
+            "a one-viewer host would be taken from its owner's own tab");
+        Assert.That(Openable(online: false).Single().Logins.Single().Clis, Is.Empty);
+        Assert.That(MeshSidebar.Same(Openable(true), Openable(true, protocol: 1)), Is.False);
+    }
+
+    [Test]
+    public void A_remote_tab_is_named_for_its_machine_and_runs_in_no_folder_here()
+    {
+        var request = MeshSidebar.TabRequest(Cli("omni", "a", "Ryan@x.com") with { Repo = "MindAttic.Tickets" }, "Omni");
+        Assert.That(request.Title, Is.EqualTo("Omni: MindAttic.Tickets"));
+        Assert.That(request.CustomName, Is.EqualTo("Omni: MindAttic.Tickets"));
+        Assert.That(request.Login, Is.EqualTo("ryan@x.com"), "it goes on its login's page here");
+        Assert.That(System.IO.Directory.Exists(request.Directory), Is.False);
+        Assert.That(MeshSidebar.TabRequest(Cli("omni", "a", null) with { Title = null }, "Omni").Repo, Is.EqualTo("a"));
+    }
 }

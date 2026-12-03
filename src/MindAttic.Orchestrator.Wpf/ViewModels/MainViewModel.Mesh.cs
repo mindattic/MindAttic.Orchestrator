@@ -169,6 +169,33 @@ public sealed partial class MainViewModel
         ApplyMeshSidebar();
     }
 
+    /// <summary>Opens another mesh machine's CLI as a tab of this dashboard (M.ORCH-T2656), streamed through that machine's gateway on
+    /// this machine's peer key, as the Team Wall's pop-out is; it attaches again while that gateway still lists the CLI at the last
+    /// sidebar read. A machine with no gateway paired here says so under the login instead.</summary>
+    private void OpenPeerTab(Sessions.WallSession session, string machineName)
+    {
+        try
+        {
+            if (GatewayRemotes.Find(Store.LoadSettings().Gateway, session.Gateway) is not { } remote)
+            {
+                meshSaid[MeshSidebar.SaidKey(session.Gateway, session.Login ?? "")] = $"Couldn't open {session.Repo ?? session.Id} here: no gateway to {machineName} is paired here.";
+                ApplyMeshSidebar();
+                return;
+            }
+            var client = new Sessions.GatewayClient(remote, () => GatewayRemotes.Find(Store.LoadSettings().Gateway, remote.Name),
+                () => MeshJoin.NoteRefused(Store, remote.Name));
+            var id = session.Id;
+            var key = session.Key;
+            var watch = !session.CanInteract;
+            Root.AllTerminals.OpenRemote(session, MeshSidebar.TabRequest(session, machineName), ct => client.ConnectAsync(id, watch, ct),
+                () => meshSidebarRead?.Sources.Any(s => s.Online && s.Sessions.Any(x => x.Key == key)) == true, client);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            OrchestratorLog.For("Dashboard").Error(ex, "Opening {Key:l} as a tab failed; contained", session.Key);
+        }
+    }
+
     private void ApplyMeshSidebar()
     {
         var read = meshSidebarRead;
@@ -179,7 +206,9 @@ public sealed partial class MainViewModel
                 add: (machine, login) => new RelayCommand(() => PickPeerRepo?.Invoke(machine, MeshSidebar.Name(machine, meshMachineRead, hereName.Value,
                     read.DisplayNames.TryGetValue(machine, out var display) ? display : null), login)),
                 stop: session => new RelayCommand(async () => await StopOnPeerAsync(session.Gateway, session)),
-                said: meshSaid);
+                said: meshSaid,
+                openHere: session => new RelayCommand(() => OpenPeerTab(session, MeshSidebar.Name(session.Gateway, meshMachineRead, hereName.Value,
+                    read.DisplayNames.TryGetValue(session.Gateway, out var display) ? display : null))));
         if (MeshSidebar.Same(groups, meshSidebarMachines)) return;
         meshSidebarMachines = groups;
         Raise(nameof(MeshSidebarMachines));

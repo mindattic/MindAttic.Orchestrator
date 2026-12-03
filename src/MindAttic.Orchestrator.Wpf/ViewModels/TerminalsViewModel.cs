@@ -54,6 +54,28 @@ public sealed class TerminalPaneViewModel : ObservableObject
         if (session.Exited) { ExitCode = session.ExitCode; Ended = true; }
     }
 
+    /// <summary>Another mesh machine's CLI as a tab here (M.ORCH-T2656): its relay streams through that machine's gateway
+    /// (<paramref name="connect"/>), typeable only when the grant allows it and while this viewer holds the keyboard, and attaches
+    /// again while <paramref name="alive"/> (the gateway still lists it). <paramref name="link"/>, the gateway client, goes with
+    /// the tab. Closing the tab only lets go of the stream; the CLI runs on there.</summary>
+    internal TerminalPaneViewModel(PaneRequest request, WallSession remote, Func<CancellationToken, Task<System.IO.Stream>> connect,
+        Func<bool> alive, IDisposable? link) : this(request, hosted: true)
+    {
+        Remote = remote;
+        remoteLink = link;
+        Relay!.OutputTap = null;
+        Relay.AttachLink(remote.Key, connect, remote.Protocol, () => !killRequested && alive(), interactive: remote.CanInteract,
+            viewer: $"tab-{Environment.ProcessId}");
+    }
+
+    private readonly IDisposable? remoteLink;
+
+    /// <summary>The other mesh machine's CLI this tab streams (M.ORCH-T2656); null for this machine's own.</summary>
+    public WallSession? Remote { get; }
+
+    /// <summary>Whether it streams another mesh machine's CLI: no TermHost here, never restored, parked or undocked.</summary>
+    public bool IsRemote => Remote is not null;
+
     /// <summary>Windows Terminal's default Campbell scheme (shared with the standalone TermViewer, M.ORCH-T960).</summary>
     internal static TerminalTheme Campbell => TerminalThemes.Campbell;
 
@@ -940,6 +962,7 @@ public sealed class TerminalPaneViewModel : ObservableObject
                 local.DisconnectConPTYTerm();
                 TerminalView.DisposeWindows(local);
             }
+            remoteLink?.Dispose();
         }
         catch (Exception ex) { OrchestratorLog.For("Terminals").Error(ex, "Disposing a closed terminal failed; contained"); }
     }
@@ -1008,7 +1031,7 @@ public sealed class TerminalsViewModel : ObservableObject
     /// False when it wasn't closed now.</summary>
     internal bool CloseAsked(TerminalPaneViewModel pane)
     {
-        if (!pane.Ended && !pane.HasExited && ConfirmCloseEnabled && ConfirmClose is { } confirm && !confirm(pane)) return false;
+        if (!pane.Ended && !pane.HasExited && !pane.IsRemote && ConfirmCloseEnabled && ConfirmClose is { } confirm && !confirm(pane)) return false;
         Close(pane);
         return true;
     }
@@ -1237,6 +1260,23 @@ public sealed class TerminalsViewModel : ObservableObject
         Opened?.Invoke(pane);
         if (hosted) _ = StartHostedAsync(pane);
         return null;
+    }
+
+    /// <summary>Opens another mesh machine's CLI <paramref name="session"/> as a tab here (M.ORCH-T2656) and brings it up; one
+    /// already open on it is brought up instead (and <paramref name="link"/> let go). Nothing starts or ends on that machine.</summary>
+    internal TerminalPaneViewModel OpenRemote(WallSession session, PaneRequest request, Func<CancellationToken, Task<System.IO.Stream>> connect,
+        Func<bool> alive, IDisposable? link)
+    {
+        if (Panes.FirstOrDefault(p => !p.Ended && p.Remote?.Key == session.Key) is { } open)
+        {
+            link?.Dispose();
+            Opened?.Invoke(open);
+            return open;
+        }
+        var pane = new TerminalPaneViewModel(request with { Order = Interlocked.Increment(ref nextOrder) }, session, connect, alive, link);
+        Panes.Add(pane);
+        Opened?.Invoke(pane);
+        return pane;
     }
 
     /// <summary>Starts <paramref name="pane"/>'s CLI under a TermHost off the UI thread, then attaches the tab, or falls back to

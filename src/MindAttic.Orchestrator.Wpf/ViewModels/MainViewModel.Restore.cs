@@ -18,7 +18,8 @@ public sealed partial class MainViewModel
     {
         var all = Root.AllTerminals;
         // A parked tab (M.ORCH-T2073) is a conversation still to resume: kept, on its parked session, with no host to reattach.
-        var panes = all.Panes.Where(p => !p.Ended || p.Parked).ToList();
+        // Another mesh machine's CLI (M.ORCH-T2656) is that machine's to keep: a restore here would start a fresh local CLI instead.
+        var panes = all.Panes.Where(p => (!p.Ended || p.Parked) && !p.IsRemote).ToList();
         // Each CLI's /allocate and /crossrepo, so the autosave carries them too (M.ORCH-T2071). A CLI Quick Save All wound down
         // keeps the marks it had then until /allocate is on again, so the newer autosave never loses what the save state had.
         var cycler = new ContextCycler();

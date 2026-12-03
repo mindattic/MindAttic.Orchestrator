@@ -1568,7 +1568,7 @@ public partial class MainWindow : Window
             rename.Click += (_, _) => OpenRenameTab(pane);
             menu.Items.Add(rename);
             menu.Items.Add(PaneColorMenu(pane)); // Change Color (M.ORCH-T1594)
-            if (pane.IsHosted)
+            if (pane.IsHosted && !pane.IsRemote)
             {
                 var undock = DropdownItem("", "Undock");
                 undock.ToolTip = "Drop this tab but keep its CLI running headless; Dock (on the Launcher's tab) or /dock brings it back";

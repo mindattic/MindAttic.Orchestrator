@@ -6,11 +6,14 @@ namespace MindAttic.Orchestrator.Wpf.ViewModels;
 
 /// <summary>One CLI another mesh machine's gateway lists, under its login in the sidebar (M.ORCH-T2613); <see cref="Open"/> pops it
 /// out through the peer path the Team Wall uses (TeamWall.PopOut), interactive when the grant allows it; <see cref="Stop"/> ends it
-/// on that machine through its peer key (M.ORCH-T2627), after a confirm.</summary>
-public sealed record MeshSidebarCli(WallSession Session, ICommand? Open, ICommand? Stop = null)
+/// on that machine through its peer key (M.ORCH-T2627), after a confirm; <see cref="OpenHere"/> opens it as a tab of this dashboard,
+/// streamed through the same gateway (M.ORCH-T2656).</summary>
+public sealed record MeshSidebarCli(WallSession Session, ICommand? Open, ICommand? Stop = null, ICommand? OpenHere = null)
 {
     public bool CanStop => Stop is not null;
     public string StopToolTip => $"End {Title} on the machine it runs on";
+    public bool CanOpenHere => OpenHere is not null;
+    public string OpenHereToolTip => $"Open {Title} as a tab here" + (Session.CanInteract ? "" : " (watch only)");
     public string Title => !string.IsNullOrWhiteSpace(Session.Title) ? Session.Title! : !string.IsNullOrWhiteSpace(Session.Repo) ? Session.Repo! : Session.Id;
     public string ToolTip => (Session.CanInteract ? "Open and type into " : "Watch ") + $"{Title} ({Session.State})";
 }
@@ -81,6 +84,19 @@ public static class MeshSidebar
         return $"Couldn't {(stop ? "stop" : "start")} {what}" + (why.Length > 0 ? ": " + why : ".");
     }
 
+    /// <summary>The tab another machine's CLI opens as here (M.ORCH-T2656): named "Omni: Repo", on the login it runs on there, in no
+    /// folder of this machine's, so nothing here takes it for one of its own CLIs (a General Prompt, a Launcher).</summary>
+    public static PaneRequest TabRequest(WallSession session, string machineName)
+    {
+        var what = !string.IsNullOrWhiteSpace(session.Repo) ? session.Repo! : !string.IsNullOrWhiteSpace(session.Title) ? session.Title! : session.Id;
+        return new($"{machineName}: {what}", $"{machineName}:{what}")
+        {
+            Repo = what,
+            Email = session.Login,
+            CustomName = $"{machineName}: {what}",
+        };
+    }
+
     /// <summary>"SnowCrash\This PC".</summary>
     public static string ThisPcTitle(string name) => name + "\\This PC";
 
@@ -103,13 +119,14 @@ public static class MeshSidebar
     /// The same login may be under several machines. Each machine's <paramref name="stats"/> row, when it has one, is its This PC,
     /// stale once older than <paramref name="staleSeconds"/>; <paramref name="displayNames"/> are the members' own names.
     /// <para>Remote controls (M.ORCH-T2627), only on a machine whose paired gateway answers: <paramref name="add"/> (machine, login) for
-    /// each login signed in there, <paramref name="stop"/> for each CLI; <paramref name="said"/> holds each login's last answer by
+    /// each login signed in there, <paramref name="stop"/> and <paramref name="openHere"/> (M.ORCH-T2656) for each CLI; <paramref name="said"/> holds each login's last answer by
     /// <see cref="SaidKey"/>.</para></summary>
     public static IReadOnlyList<MeshSidebarMachine> Remotes(string? here, string hereName, IEnumerable<string> members,
         IReadOnlyList<MeshLogins.Row> rows, IReadOnlyList<MeshPeers.Peer> peers, IReadOnlyList<WallSource> sources,
         Func<string, MainViewModel?> tabOf, Func<WallSession, ICommand?> open,
         IReadOnlyDictionary<string, string?>? displayNames = null, IReadOnlyList<MeshStats.Row>? stats = null, int staleSeconds = 0,
-        Func<string, string, ICommand?>? add = null, Func<WallSession, ICommand?>? stop = null, IReadOnlyDictionary<string, string>? said = null)
+        Func<string, string, ICommand?>? add = null, Func<WallSession, ICommand?>? stop = null, IReadOnlyDictionary<string, string>? said = null,
+        Func<WallSession, ICommand?>? openHere = null)
     {
         var machines = members.Concat(rows.Select(r => r.Machine))
             .Where(m => !string.IsNullOrWhiteSpace(m) && (here is null || !m.Equals(here, StringComparison.OrdinalIgnoreCase)))
@@ -134,7 +151,7 @@ public static class MeshSidebar
                 .Select(login => new MeshSidebarLogin(login, login.Length == 0 ? null : tabOf(login), [.. sessions
                     .Where(s => (s.Login ?? "").Equals(login, StringComparison.OrdinalIgnoreCase))
                     .OrderBy(s => s.StartedUtc)
-                    .Select(s => new MeshSidebarCli(s, open(s), online ? stop?.Invoke(s) : null))],
+                    .Select(s => new MeshSidebarCli(s, open(s), online ? stop?.Invoke(s) : null, online && s.Streamable ? openHere?.Invoke(s) : null))],
                     online && login.Length > 0 && signedIn.Contains(login, StringComparer.OrdinalIgnoreCase) ? add?.Invoke(machine, login) : null,
                     said is not null && said.TryGetValue(SaidKey(machine, login), out var line) ? line : null))
                 .ToList();
@@ -157,5 +174,5 @@ public static class MeshSidebar
             && p.First.Pc?.Key == p.Second.Pc?.Key
             && p.First.Logins.Count == p.Second.Logins.Count && p.First.Logins.Zip(p.Second.Logins).All(l => l.First.Login == l.Second.Login
                 && ReferenceEquals(l.First.Tab, l.Second.Tab) && l.First.CanAdd == l.Second.CanAdd && l.First.Said == l.Second.Said
-                && l.First.Clis.Select(c => (c.Session.Key, c.Title, c.Session.State, c.CanStop)).SequenceEqual(l.Second.Clis.Select(c => (c.Session.Key, c.Title, c.Session.State, c.CanStop)))));
+                && l.First.Clis.Select(c => (c.Session.Key, c.Title, c.Session.State, c.CanStop, c.CanOpenHere)).SequenceEqual(l.Second.Clis.Select(c => (c.Session.Key, c.Title, c.Session.State, c.CanStop, c.CanOpenHere)))));
 }
