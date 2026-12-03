@@ -21,7 +21,8 @@ internal static class GatewayScopes
 }
 
 /// <summary>A validated token's holder.</summary>
-internal sealed record GatewayPrincipal(string Subject, string Scope, DateTime ExpiresUtc);
+/// <param name="Peer">The mesh peer a peer token was minted for (M.ORCH-T2591): every request checks its key is still live.</param>
+internal sealed record GatewayPrincipal(string Subject, string Scope, DateTime ExpiresUtc, string? Peer = null);
 
 /// <summary>
 /// Short-lived bearer tokens (M.ORCH-T933): <c>v1.&lt;payload&gt;.&lt;signature&gt;</c>, both base64url, the payload a small JSON
@@ -40,8 +41,8 @@ internal sealed class GatewayTokens(Func<byte[]> signingKeyNow, Func<DateTime>? 
     /// <param name="signingKey">A fixed key (a test, or a one-off command).</param>
     public GatewayTokens(byte[] signingKey, Func<DateTime>? clock = null) : this(() => signingKey, clock) { }
 
-    public (string Token, DateTime ExpiresUtc) Issue(string subject, string scope, TimeSpan lifetime) =>
-        TermGatewayTokens.Issue(signingKeyNow(), subject, scope, lifetime, now());
+    public (string Token, DateTime ExpiresUtc) Issue(string subject, string scope, TimeSpan lifetime, string? peer = null) =>
+        TermGatewayTokens.Issue(signingKeyNow(), subject, scope, lifetime, now(), peer: peer);
 
     /// <summary>The token's holder; null when it is malformed, forged, expired, not yet valid or lived too long.</summary>
     public GatewayPrincipal? Validate(string? token)
@@ -62,7 +63,7 @@ internal sealed class GatewayTokens(Func<byte[]> signingKeyNow, Func<DateTime>? 
             var expires = DateTimeOffset.FromUnixTimeSeconds(p.Exp).UtcDateTime;
             var longest = p.Kind == TermGatewayTokens.MemberKind ? TermGatewayTokens.MaxLifetime(p.Kind) : TimeSpan.FromMinutes(GatewayOptions.MaxTokenMinutes);
             if (issued > at + Skew || expires <= at - Skew || expires - issued > longest) return null;
-            return new GatewayPrincipal(p.Sub, p.Scope, expires);
+            return new GatewayPrincipal(p.Sub, p.Scope, expires, string.IsNullOrWhiteSpace(p.Peer) ? null : TermPeerKeys.Normalize(p.Peer));
         }
         catch (Exception ex) when (ex is JsonException or FormatException or ArgumentException) { return null; }
     }

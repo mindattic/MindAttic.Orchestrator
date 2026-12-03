@@ -22,6 +22,13 @@ public sealed partial class GatewayTests
             Key = peerKeyForYou;
             return Task.FromResult((exit, output));
         }
+
+        public List<string> Removed { get; } = [];
+        public Task<bool> RemoveAsync(string machine, CancellationToken ct)
+        {
+            Removed.Add(machine);
+            return Task.FromResult(true);
+        }
     }
 
     private const string JoinBody = $$"""{"machine":"laptop","nonce":"ABCDEF0123","peerKeyForYou":"{{TermPeerKeys.Prefix}}for-you"}""";
@@ -82,6 +89,45 @@ public sealed partial class GatewayTests
         var response = await http.PostAsync("/mesh/join", Json("""{"machine":"lap top","nonce":"zz","peerKeyForYou":"nope"}"""));
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
         Assert.That(mesh.Admitted, Is.Zero);
+    }
+
+    [Test]
+    public async Task A_peer_token_names_its_peer_and_stops_the_moment_its_key_is_revoked()
+    {
+        var peers = new OnePeer(PeerKeyText, "laptop");
+        await using var gateway = await TestGateway.StartAsync(peerKeys: peers);
+        using var http = gateway.Server.CreateClient();
+        var token = await MintAsync(http, $"{{\"peerKey\":\"{PeerKeyText}\"}}");
+        Assert.That(gateway.Services.Tokens.Validate(token)?.Peer, Is.EqualTo("laptop"));
+        http.DefaultRequestHeaders.Authorization = new("Bearer", token);
+        Assert.That((await http.GetAsync("/sessions")).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        peers.Revoked = true;
+        Assert.That((await http.GetAsync("/sessions")).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized), "not after its 60-minute token");
+    }
+
+    [Test]
+    public async Task Mesh_remove_takes_the_owners_or_a_peers_token_only()
+    {
+        var mesh = new FakeMeshJoin("42", "42");
+        await using var gateway = await TestGateway.StartAsync(meshJoin: mesh, peerKeys: new OnePeer(PeerKeyText, "laptop"));
+        using var http = gateway.Server.CreateClient();
+        var body = """{"machine":"desk"}""";
+        Assert.That((await http.PostAsync("/mesh/remove", Json(body))).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+        http.DefaultRequestHeaders.Authorization = new("Bearer", gateway.Token(GatewayScopes.Watch));
+        Assert.That((await http.PostAsync("/mesh/remove", Json(body))).StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+        http.DefaultRequestHeaders.Authorization = new("Bearer", gateway.Services.Tokens.Issue(Owner, GatewayScopes.Peer, TimeSpan.FromMinutes(5), "laptop").Token);
+        Assert.That((await http.PostAsync("/mesh/remove", Json(body))).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(mesh.Removed, Is.EqualTo(new[] { "desk" }));
+    }
+
+    [Test]
+    public void The_drop_login_script_names_only_a_valid_machine()
+    {
+        Assert.That(MindAttic.Orchestrator.Mesh.MeshJoin.DropLoginSql("desk'; DROP DATABASE x; --"), Is.Null);
+        var sql = MindAttic.Orchestrator.Mesh.MeshJoin.DropLoginSql("desk");
+        Assert.That(sql, Does.Contain("DROP LOGIN [mesh_desk]"));
+        Assert.That(sql, Does.Contain("USE [MindAttic.Mesh]").And.Contain("USE [MindAttic.Tickets]"));
+        Assert.That(sql, Does.Not.Contain("\""), "it goes inside a double-quoted shell argument");
     }
 
     [Test]

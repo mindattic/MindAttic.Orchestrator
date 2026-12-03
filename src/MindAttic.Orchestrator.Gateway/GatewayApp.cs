@@ -120,6 +120,8 @@ internal sealed record TokenResponse(
 /// <item><c>POST /mesh/join</c>: <c>{ machine, nonce, peerKeyForYou }</c> from a new mesh machine (M.ORCH-T2589), unauthenticated
 /// but throttled like <c>/auth/token</c>: admitted only when Tailscale whois puts the caller under this machine's own Tailscale user
 /// and the nonce is the one on its <c>mesh_members</c> row; <c>{ peerKey }</c> back, the key minted for it.</item>
+/// <item><c>POST /mesh/remove</c>: <c>{ machine }</c> with the owner's or a peer's token (M.ORCH-T2591): revokes that machine's peer
+/// key here and drops its peer remote; its tokens stop working on the next request.</item>
 /// <item><c>POST /tickets</c>: <c>{ args, directory? }</c> runs the tickets CLI here for the owner's own client (M.ORCH-T1479):
 /// the owner's interact token, <c>{ exitCode, output }</c> back; or an active org member's interact token for
 /// <see cref="MemberTickets"/>' allowlist, run as them and audited per member (hub phase 1, M.ORCH-T1640).</item>
@@ -175,7 +177,7 @@ internal static class GatewayApp
                 if (!g.Throttle.TryBegin(from, out var attempt)) return TypedResults.StatusCode(StatusCodes.Status429TooManyRequests);
                 if (request is null) return TypedResults.BadRequest();
                 string subject;
-                string? forcedScope = null;
+                string? forcedScope = null, peerName = null;
                 if (GatewayKeys.Matches(g.OwnerKey, request.OwnerKey)) subject = g.Options.Owner;
                 else if (string.IsNullOrEmpty(request.OwnerKey) && !string.IsNullOrWhiteSpace(request.PeerKey))
                 {
@@ -190,6 +192,7 @@ internal static class GatewayApp
                     g.Log.Write($"peer key of {peer} presented from {from}");
                     subject = g.Options.Owner;
                     forcedScope = GatewayScopes.Peer;
+                    peerName = peer;
                 }
                 else if (string.IsNullOrEmpty(request.OwnerKey) && !string.IsNullOrWhiteSpace(request.MemberKey))
                 {
@@ -220,7 +223,7 @@ internal static class GatewayApp
                 var scope = forcedScope ?? (request.Scope is null ? GatewayScopes.Interact : request.Scope.ToLowerInvariant());
                 if (!GatewayScopes.IsValid(scope)) return TypedResults.BadRequest();
                 var minutes = Math.Clamp(request.Minutes ?? g.Options.TokenMinutes, 1, GatewayOptions.MaxTokenMinutes);
-                var (token, expires) = g.Tokens.Issue(subject, scope, TimeSpan.FromMinutes(minutes));
+                var (token, expires) = g.Tokens.Issue(subject, scope, TimeSpan.FromMinutes(minutes), peerName);
                 g.Log.Write($"token issued to {subject} ({scope}, {minutes} min) for {from}");
                 if (!ReferenceEquals(subject, g.Options.Owner)) g.MemberKeys.Seen(subject);
                 return TypedResults.Ok(new TokenResponse(token, subject, scope, expires));
@@ -262,6 +265,27 @@ internal static class GatewayApp
             catch (Exception ex)
             {
                 g.Log.Error(ex, "a mesh join failed; contained");
+                return Results.StatusCode(StatusCodes.Status500InternalServerError);
+            }
+        });
+
+        app.MapPost("/mesh/remove", async (MeshRemoveRequest? request, HttpContext http) =>
+        {
+            try
+            {
+                var from = RemoteOf(http);
+                if (Authenticate(http, g) is not { } who) { AuditRefusal(g, "", from, TokenRefusal(http)); return Results.Unauthorized(); }
+                // orchestrator mesh remove on any of the owner's machines (M.ORCH-T2591): only the owner's own tokens, a peer's included.
+                if (!IsOwner(g, who.Subject) || !GatewayScopes.CanInteract(who.Scope)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+                if (request?.Machine is not { Length: > 0 and <= 40 } machine || !machine.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_'))
+                    return Results.BadRequest();
+                var revoked = await g.MeshJoin.RemoveAsync(machine, http.RequestAborted).ConfigureAwait(false);
+                g.Log.Write($"mesh peer {machine} removed at the request of {who.Peer ?? who.Subject} from {from}{(revoked ? "" : " (it held no live key here)")}");
+                return Results.Json(new { revoked });
+            }
+            catch (Exception ex)
+            {
+                g.Log.Error(ex, "a mesh remove failed; contained");
                 return Results.StatusCode(StatusCodes.Status500InternalServerError);
             }
         });
@@ -646,6 +670,7 @@ internal static class GatewayApp
             var refused = p is null ? "bad or expired token"
                 : !string.Equals(p.Subject.Trim(), who.Subject.Trim(), StringComparison.OrdinalIgnoreCase) ? "another member's token"
                 : IsRevokedMember(g, p.Subject) ? "their member key was revoked"
+                : IsRevokedPeer(g, p) ? "its mesh peer key was revoked"
                 : Access(g, p.Subject, p.Scope, session, requestedMode).Access < access ? "less access than the stream has"
                 : null;
             if (refused is not null)
@@ -687,6 +712,11 @@ internal static class GatewayApp
                         // machine revoke (hub phase 1, M.ORCH-T1640): closed with 1008 like any revoked access.
                         endedWhy = "access revoked";
                         why = "revoked: their member key was revoked";
+                    }
+                    else if (IsRevokedPeer(g, holder))
+                    {
+                        endedWhy = "access revoked";
+                        why = "revoked: its mesh peer key was revoked";
                     }
                     else
                     {
@@ -778,7 +808,11 @@ internal static class GatewayApp
     /// <summary>The bearer token's holder, or null. Only the Authorization header is read: a token in a URL would land in logs. A
     /// member whose key was revoked (hub phase 1, M.ORCH-T1640) is refused, whatever token they hold.</summary>
     internal static GatewayPrincipal? Authenticate(HttpContext http, GatewayServices g) =>
-        BearerToken(http) is { } token && g.Tokens.Validate(token) is { } p && !IsRevokedMember(g, p.Subject) ? p : null;
+        BearerToken(http) is { } token && g.Tokens.Validate(token) is { } p && !IsRevokedMember(g, p.Subject) && !IsRevokedPeer(g, p) ? p : null;
+
+    /// <summary>Whether <paramref name="principal"/> is a mesh peer's token whose key was revoked (<c>orchestrator mesh remove</c>,
+    /// M.ORCH-T2591): cut off at once, not when its 60-minute token runs out.</summary>
+    private static bool IsRevokedPeer(GatewayServices g, GatewayPrincipal principal) => principal.Peer is { } peer && !g.PeerKeys.IsLive(peer);
 
     /// <summary>Whether <paramref name="subject"/> is a member <c>orchestrator machine revoke</c> cut off; never the owner.</summary>
     private static bool IsRevokedMember(GatewayServices g, string subject) =>

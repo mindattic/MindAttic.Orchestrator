@@ -15,7 +15,9 @@ public sealed partial class GatewayTests
 {
     private sealed class OnePeer(string key, string peer) : IPeerKeys
     {
-        public string? Match(string? presented) => presented == key ? peer : null;
+        public bool Revoked { get; set; }
+        public string? Match(string? presented) => presented == key && !Revoked ? peer : null;
+        public bool IsLive(string name) => name == peer && !Revoked;
     }
 
     private const string PeerKeyText = TermPeerKeys.Prefix + "laptop-key";

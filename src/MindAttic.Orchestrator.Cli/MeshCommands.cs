@@ -1,5 +1,6 @@
 using Microsoft.Data.SqlClient;
 using MindAttic.Orchestrator.Mesh;
+using MindAttic.Orchestrator.Sessions;
 using MindAttic.Orchestrator.Settings;
 using MindAttic.Orchestrator.Term;
 using Spectre.Console;
@@ -159,5 +160,89 @@ internal sealed class MeshJoinCommand : Command<MeshJoinCommand.Settings>
         var store = Ctx.Store();
         var s = store.LoadSettingsToChange();
         store.SaveSettings(s with { Gateway = MeshJoin.WithRemote(s.Gateway, remote) });
+    }
+}
+
+/// <summary>
+/// <c>orchestrator mesh remove &lt;machine&gt;</c> (docs/MESH_ARCHITECTURE.md b, M.ORCH-T2591), on any machine of the mesh: deletes the
+/// machine's <c>mesh_members</c> row, has every reachable peer revoke its key and drop its remote (<c>/mesh/remove</c>), does the same
+/// here, then drops its SQL login <c>mesh_&lt;machine&gt;</c> on the database box through <c>tailscale ssh root@&lt;box&gt;</c>, or
+/// prints the T-SQL to run there. Its peer tokens stop working on their next request everywhere its key was revoked.
+/// </summary>
+internal sealed class MeshRemoveCommand : Command<MeshRemoveCommand.Settings>
+{
+    public sealed class Settings : CommandSettings
+    {
+        [CommandArgument(0, "<MACHINE>")]
+        public string Machine { get; init; } = "";
+    }
+
+    public override int Execute(CommandContext context, Settings settings)
+    {
+        if (MeshConfig.Load() is not { } config) { AnsiConsole.MarkupLine("[red]This machine isn't in a mesh.[/]"); return 1; }
+        var machine = settings.Machine.Trim();
+        if (MeshJoin.DropLoginSql(machine) is not { } sql) { AnsiConsole.MarkupLine("[red]A machine name is 1 to 40 letters, digits, dots, dashes or underscores.[/]"); return 1; }
+        if (string.Equals(machine, config.Machine, StringComparison.OrdinalIgnoreCase)) { AnsiConsole.MarkupLine("[red]Remove a machine from another one of the mesh, not from itself.[/]"); return 1; }
+        var s = Ctx.Settings;
+        var problems = 0;
+
+        try { AnsiConsole.MarkupLine(new MeshMembers(config, s.MeshConnectTimeoutSeconds).Remove(machine) ? $"[green]Deleted[/] {Markup.Escape(machine)}'s mesh_members row." : $"[grey]{Markup.Escape(machine)} had no mesh_members row.[/]"); }
+        catch (SqlException ex) { problems++; AnsiConsole.MarkupLine($"[yellow]The shared database didn't answer ({Markup.Escape(ex.Message)}); its row stays until this runs again.[/]"); }
+
+        foreach (var peer in s.Gateway.Remotes.Where(r => r.SealedPeerKey is not null && !string.Equals(r.Name, machine, StringComparison.OrdinalIgnoreCase)))
+        {
+            using var client = new GatewayClient(peer);
+            var (exit, output) = client.RemovePeerAsync(machine, CancellationToken.None).GetAwaiter().GetResult();
+            if (exit != 0) problems++;
+            AnsiConsole.MarkupLine($"{(exit == 0 ? "[green]" : "[yellow]")}{Markup.Escape(peer.Name)}:[/] {Markup.Escape(output)}");
+        }
+
+        var revoked = TermPeerKeys.Revoke(machine, DateTime.UtcNow);
+        var store = Ctx.Store();
+        var local = store.LoadSettingsToChange();
+        var remotes = local.Gateway.Remotes.Where(r => !string.Equals(r.Name, machine, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (remotes.Count != local.Gateway.Remotes.Count) store.SaveSettings(local with { Gateway = local.Gateway with { Remotes = remotes } });
+        AnsiConsole.MarkupLine($"[green]Here:[/] {(revoked ? "revoked its key" : "it held no live key")}{(remotes.Count != local.Gateway.Remotes.Count ? ", removed its remote" : "")}.");
+
+        if (!DropLogin(sql))
+        {
+            problems++;
+            AnsiConsole.MarkupLine("[yellow]Its SQL login wasn't dropped from here. On the database box run:[/]");
+            Console.WriteLine(sql);
+        }
+        return problems == 0 ? 0 : 2;
+    }
+
+    /// <summary>Runs <paramref name="sql"/> on the database box named in this machine's mesh config (<c>Server</c>) through
+    /// <c>tailscale ssh</c>, with the box's own administrator connection, as setup-node.ps1 makes a login. False when it can't.</summary>
+    private static bool DropLogin(string sql)
+    {
+        string? server = null;
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(MeshConfig.FilePath));
+            if (doc.RootElement.TryGetProperty("Server", out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String) server = v.GetString();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { }
+        if (string.IsNullOrWhiteSpace(server) || !GatewayRemotes.IsValidName(server) || TermTailscale.Exe() is not { } tailscale) return false;
+        var bash = string.Join('\n',
+            "set -e",
+            "CS=$(grep -m1 '^ConnectionStrings__Gadfly=' /etc/gadfly/env)",
+            "USR=$(printf '%s' \"$CS\" | sed -E 's/.*(User ID|UID)=([^;]*).*/\\2/I')",
+            "export SQLCMDPASSWORD=$(printf '%s' \"$CS\" | sed -E 's/.*Password=([^;]*).*/\\1/I')",
+            "SQLCMD=$(command -v sqlcmd || ls /opt/mssql-tools18/bin/sqlcmd /opt/mssql-tools/bin/sqlcmd 2>/dev/null | head -1)",
+            $"\"$SQLCMD\" -S \"$(tailscale ip -4 | head -1),1433\" -U \"$USR\" -C -b -Q \"{sql}\"");
+        var b64 = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(bash));
+        AnsiConsole.MarkupLine($"Dropping its SQL login on {Markup.Escape(server)} through Tailscale SSH (approve the browser check if one opens).");
+        try
+        {
+            var psi = new System.Diagnostics.ProcessStartInfo(tailscale) { UseShellExecute = false };
+            foreach (var a in new[] { "ssh", "root@" + server, $"echo {b64} | base64 -d | bash" }) psi.ArgumentList.Add(a);
+            using var p = System.Diagnostics.Process.Start(psi);
+            if (p is null) return false;
+            p.WaitForExit();
+            return p.ExitCode == 0;
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { return false; }
     }
 }

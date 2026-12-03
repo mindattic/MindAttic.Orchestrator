@@ -112,6 +112,13 @@ internal static class TicketsRunner
         return await RunExeAsync(exe, "orchestrator", ["mesh", "admit", machine, "--nonce", nonce], null, ct, peerKeyForYou).ConfigureAwait(false);
     }
 
+    /// <summary>Runs <c>orchestrator gateway remote remove &lt;machine&gt;</c> here (M.ORCH-T2591): a removed mesh peer's remote goes.</summary>
+    public static async Task<(int ExitCode, string Output)> RunRemoteRemoveAsync(string machine, CancellationToken ct)
+    {
+        if (OrchestratorExe() is not { } exe) return (127, "The orchestrator CLI isn't installed here (MindAttic.Orchestrator's run.ps1 installs it).");
+        return await RunExeAsync(exe, "orchestrator", ["gateway", "remote", "remove", machine], null, ct).ConfigureAwait(false);
+    }
+
     private static async Task<(int ExitCode, string Output)> RunExeAsync(string exe, string name, IReadOnlyList<string> args, string? relativeDirectory, CancellationToken ct,
         string? input = null)
     {

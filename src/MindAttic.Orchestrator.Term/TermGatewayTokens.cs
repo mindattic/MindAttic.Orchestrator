@@ -45,7 +45,7 @@ public static class TermGatewayTokens
     /// <summary>A token for <paramref name="subject"/> with <paramref name="scope"/>, living <paramref name="lifetime"/> from
     /// <paramref name="nowUtc"/>: at most <see cref="MaxMinutes"/>, or <see cref="MemberDays"/> for a <paramref name="member"/> token.</summary>
     public static (string Token, DateTime ExpiresUtc) Issue(byte[] signingKey, string subject, string scope, TimeSpan lifetime, DateTime nowUtc,
-        bool member = false)
+        bool member = false, string? peer = null)
     {
         if (string.IsNullOrWhiteSpace(subject)) throw new ArgumentException("A token needs a subject.", nameof(subject));
         if (!IsScope(scope)) throw new ArgumentException($"Unknown scope {scope}.", nameof(scope));
@@ -54,7 +54,7 @@ public static class TermGatewayTokens
         if (lifetime <= TimeSpan.Zero || lifetime > max) lifetime = max;
         var expires = nowUtc + lifetime;
         var payload = new TermGatewayTokenPayload(subject.Trim(), scope.ToLowerInvariant(), ToUnix(nowUtc), ToUnix(expires),
-            Convert.ToHexString(RandomNumberGenerator.GetBytes(8)), kind);
+            Convert.ToHexString(RandomNumberGenerator.GetBytes(8)), kind, string.IsNullOrWhiteSpace(peer) ? null : TermPeerKeys.Normalize(peer));
         var body = Prefix + Base64Url(JsonSerializer.SerializeToUtf8Bytes(payload));
         return (body + "." + Base64Url(Sign(signingKey, body)), DateTimeOffset.FromUnixTimeSeconds(payload.Exp).UtcDateTime);
     }
@@ -126,11 +126,13 @@ public static class TermGatewayTokens
 }
 
 /// <summary>A token's payload: subject, scope, issued and expires (Unix seconds), a random id, and its kind (null for a session
-/// token, <see cref="TermGatewayTokens.MemberKind"/> for a member token).</summary>
+/// token, <see cref="TermGatewayTokens.MemberKind"/> for a member token), and for a mesh peer's token the peer it was minted for (M.ORCH-T2591),
+/// so the gateway cuts it off the moment that peer's key is revoked.</summary>
 public sealed record TermGatewayTokenPayload(
     [property: JsonPropertyName("sub")] string Sub,
     [property: JsonPropertyName("scope")] string Scope,
     [property: JsonPropertyName("iat")] long Iat,
     [property: JsonPropertyName("exp")] long Exp,
     [property: JsonPropertyName("jti")] string Jti,
-    [property: JsonPropertyName("kind"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Kind = null);
+    [property: JsonPropertyName("kind"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Kind = null,
+    [property: JsonPropertyName("peer"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Peer = null);

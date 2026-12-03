@@ -104,6 +104,20 @@ public static class MeshJoin
         return response.IsSuccessStatusCode ? (Field("peerKey"), null) : (null, $"{(int)response.StatusCode}: {Field("error") ?? response.ReasonPhrase}");
     };
 
+    /// <summary>The T-SQL that drops <paramref name="machine"/>'s own SQL login, <c>mesh_&lt;machine&gt;</c>, and its users in the mesh and
+    /// tickets databases (<c>orchestrator mesh remove</c>, M.ORCH-T2591), ending its open sessions first. Null for a name that isn't
+    /// one (<see cref="GatewayRemotes.IsValidName"/>), so nothing else can reach the script.</summary>
+    public static string? DropLoginSql(string machine)
+    {
+        if (!GatewayRemotes.IsValidName(machine)) return null;
+        var login = "mesh_" + machine.Trim();
+        string DropUser(string db) => $"USE [{db}]; IF USER_ID(N'{login}') IS NOT NULL DROP USER [{login}];";
+        return "DECLARE @k NVARCHAR(MAX) = N''; " +
+               $"SELECT @k += N'KILL ' + CAST(session_id AS NVARCHAR(10)) + N';' FROM sys.dm_exec_sessions WHERE login_name = N'{login}'; EXEC(@k); " +
+               DropUser("MindAttic.Mesh") + " " + DropUser("MindAttic.Tickets") + " " +
+               $"USE [master]; IF SUSER_ID(N'{login}') IS NOT NULL DROP LOGIN [{login}];";
+    }
+
     /// <summary><paramref name="settings"/> with <paramref name="remote"/> in place of any remote of its name.</summary>
     public static GatewaySettings WithRemote(GatewaySettings settings, GatewayRemote remote) => settings with
     {

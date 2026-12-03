@@ -11,6 +11,9 @@ internal sealed record MeshJoinRequest(
     [property: JsonPropertyName("nonce")] string? Nonce,
     [property: JsonPropertyName("peerKeyForYou")] string? PeerKeyForYou);
 
+/// <summary><c>POST /mesh/remove</c>'s body (M.ORCH-T2591): the machine to cut off.</summary>
+internal sealed record MeshRemoveRequest([property: JsonPropertyName("machine")] string? Machine);
+
 /// <summary><c>POST /mesh/join</c>'s answer: the peer key this machine minted for the joiner.</summary>
 internal sealed record MeshJoinResponse([property: JsonPropertyName("peerKey")] string PeerKey);
 
@@ -26,6 +29,10 @@ internal interface IMeshJoin
 
     /// <summary>Admits <paramref name="machine"/>: exit 0 with the key minted for it as the output's last line, else why not.</summary>
     Task<(int ExitCode, string Output)> AdmitAsync(string machine, string nonce, string peerKeyForYou, CancellationToken ct);
+
+    /// <summary>Cuts <paramref name="machine"/> off here (M.ORCH-T2591): revokes its peer key and drops its peer remote. False when it
+    /// held no live key.</summary>
+    Task<bool> RemoveAsync(string machine, CancellationToken ct);
 }
 
 /// <summary>No mesh: every join is refused.</summary>
@@ -36,16 +43,24 @@ internal sealed class NoMeshJoin : IMeshJoin
     public string? UserOf(string address) => null;
     public Task<(int ExitCode, string Output)> AdmitAsync(string machine, string nonce, string peerKeyForYou, CancellationToken ct) =>
         Task.FromResult((2, "this gateway isn't a mesh node"));
+    public Task<bool> RemoveAsync(string machine, CancellationToken ct) => Task.FromResult(false);
 }
 
 /// <summary>The real one: the local tailscaled through its CLI, and <c>orchestrator mesh admit</c>, which holds the shared database
 /// connection and the settings the joiner is kept in.</summary>
-internal sealed class TailscaleMeshJoin : IMeshJoin
+internal sealed class TailscaleMeshJoin(string dataDir) : IMeshJoin
 {
     public string? SelfUser() => TermTailscale.SelfUserId();
     public string? UserOf(string address) => TermTailscale.WhoisUserId(address);
     public Task<(int ExitCode, string Output)> AdmitAsync(string machine, string nonce, string peerKeyForYou, CancellationToken ct) =>
         TicketsRunner.RunMeshAdmitAsync(machine, nonce, peerKeyForYou, ct);
+
+    public async Task<bool> RemoveAsync(string machine, CancellationToken ct)
+    {
+        var revoked = TermPeerKeys.Revoke(machine, DateTime.UtcNow, dataDir);
+        await TicketsRunner.RunRemoteRemoveAsync(machine, ct).ConfigureAwait(false);
+        return revoked;
+    }
 }
 
 /// <summary>The checks <c>/mesh/join</c> makes before it admits anyone.</summary>

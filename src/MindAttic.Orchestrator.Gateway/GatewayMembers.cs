@@ -115,6 +115,9 @@ internal interface IPeerKeys
 {
     /// <summary>The peer whose live key <paramref name="presented"/> is, or null.</summary>
     string? Match(string? presented);
+
+    /// <summary>Whether <paramref name="peer"/> still holds a live key (M.ORCH-T2591): its tokens stop working the moment it doesn't.</summary>
+    bool IsLive(string peer);
 }
 
 /// <summary>No peer keys: a gateway outside a mesh.</summary>
@@ -122,6 +125,7 @@ internal sealed class NoPeerKeys : IPeerKeys
 {
     public static readonly NoPeerKeys Instance = new();
     public string? Match(string? presented) => null;
+    public bool IsLive(string peer) => false;
 }
 
 /// <summary><c>peers.json</c> in the gateway's data folder (<see cref="TermPeerKeys"/>), read again when it changes (looked at at most
@@ -134,6 +138,9 @@ internal sealed class PeerKeysFile(string directory) : IPeerKeys
     private DateTime stamp = DateTime.MinValue, checkedUtc = DateTime.MinValue;
 
     public string? Match(string? presented) => TermPeerKeys.Match(Current(), presented);
+
+    public bool IsLive(string peer) =>
+        Current()?.Keys.Any(k => k is not null && k.IsLive && TermPeerKeys.Normalize(k.Peer) == TermPeerKeys.Normalize(peer)) == true;
 
     private TermPeerKeyFile? Current()
     {

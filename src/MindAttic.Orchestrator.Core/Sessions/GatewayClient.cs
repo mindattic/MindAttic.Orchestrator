@@ -334,6 +334,20 @@ public sealed class GatewayClient : IDisposable
         };
     }
 
+    /// <summary>Asks this mesh peer's gateway to cut <paramref name="machine"/> off (<c>orchestrator mesh remove</c>, M.ORCH-T2591):
+    /// exit 0 when it did, 1 and why otherwise.</summary>
+    public async Task<(int ExitCode, string Output)> RemovePeerAsync(string machine, CancellationToken ct)
+    {
+        var (code, body) = await SendRawAsync(HttpMethod.Post, "/mesh/remove", new { machine }, ct).ConfigureAwait(false);
+        return code switch
+        {
+            200 => (0, body.Contains("\"revoked\":true", StringComparison.Ordinal) ? "revoked its key" : "it held no live key there"),
+            404 => (1, "its Orchestrator is older than this one (no /mesh/remove)"),
+            < 0 => (1, body),
+            _ => (1, $"it answered {code}"),
+        };
+    }
+
     private async Task<(int ExitCode, string Output)> SendHubAsync(HttpMethod method, string route, object? body, string what, CancellationToken ct)
     {
         var (code, text) = await SendRawAsync(method, route, body, ct).ConfigureAwait(false);
