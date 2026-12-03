@@ -11,8 +11,8 @@
       MindAttic.Orchestrator\   the dashboard (self-contained Desktop exe) with the headless
                                 MindAttic.Orchestrator.Daemon.exe beside it, Cli\, and TermHost\, Gateway\, TermViewer\ each in
                                 its <version>-<yyyyMMddHHmmss>\ folder, published from this checkout as run.ps1 publishes them
-      MindAttic.Launcher\       the deployed Launcher's Release build (R:\MindAttic\Apps\MindAttic.Launcher\Release since
-                                M.LNCH-T145; OrchestratorOptions.LauncherExe), which starts every CLI
+      MindAttic.Launcher\       the deployed Launcher (<Release folder>\MindAttic.Launcher, R:\Apps on the rig,
+                                MAT-T550; OrchestratorOptions.LauncherExe), which starts every CLI
       Tickets\                  the installed tickets tool (dotnet tool store), run through a tickets.cmd shim
       install.ps1, Install.cmd  put each where the apps look for it and open the dashboard, whose Welcome window does the rest
 
@@ -82,7 +82,8 @@ foreach ($part in 'TermHost', 'Gateway', 'TermViewer') {
     Invoke-Publish $project (Join-Path $app "$part\$version-$stamp") @('/p:DebugType=None')
 }
 
-$launcher = 'R:\MindAttic\Apps\MindAttic.Launcher\Release'
+. (Join-Path $workspace 'mindattic-agent-standard\shared\paths.ps1')
+$launcher = Join-Path (Get-MindAtticRelease) 'MindAttic.Launcher'
 if (-not (Test-Path (Join-Path $launcher 'MindAttic.Launcher.exe'))) { throw "No deployed Launcher at $launcher (run MindAttic.Launcher\run.ps1 -Redeploy)." }
 Write-Host "Copying the Launcher from $launcher" -ForegroundColor Cyan
 robocopy $launcher (Join-Path $stage 'MindAttic.Launcher') /E /NFL /NDL /NJH /NJS /NP /XF run.bat repo.path *.pdb *.stale-* | Out-Null

@@ -29,8 +29,10 @@ First it asks two questions, each answered with a full folder path: the workspac
 it; default `D:\Projects\MindAttic\` when that exists, otherwise `\Projects\MindAttic\` on the drive with the most free
 space) and the Temp and Cache folder (default `R:\` when there is one, otherwise `MindAttic-Temp\` on the workspace's
 drive). A folder that isn't there is created. The answers are kept in `%LOCALAPPDATA%\MindAttic\Setup\setup.json` and set
-as the user environment variables `MINDATTIC_WORKSPACE` and `MINDATTIC_TEMP` (each ending in `\`). A rerun doesn't ask
-again: `-ChooseFolders` asks again, and `-Workspace` / `-TempFolder` answer without asking. A machine that already has
+as the user environment variables `MINDATTIC_WORKSPACE` and `MINDATTIC_TEMP` (each ending in `\`). The Release folder,
+where every app's one deployed Release build goes (default `<Temp and Cache folder>\Apps`, MAT-T550), is kept beside them
+as `ReleaseFolder` and `MINDATTIC_RELEASE`. A rerun doesn't ask again: `-ChooseFolders` asks again, and `-Workspace` /
+`-TempFolder` / `-ReleaseFolder` answer without asking. A machine that already has
 `D:\Projects\MindAttic` and `R:` isn't asked. Then it
 asks for one UAC prompt, your GitHub sign-in and Tailscale SSH's browser check (which approves the machine's own SQL
 login on the shared database box), and does the rest. Last, sign each Claude login in on that machine by hand. Running

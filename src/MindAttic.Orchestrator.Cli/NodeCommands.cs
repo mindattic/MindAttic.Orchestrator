@@ -40,6 +40,9 @@ internal sealed class NodeInstallCommand : Command<NodeInstallCommand.Settings>
         [CommandOption("--temp <folder>")]
         public string? Temp { get; init; }
 
+        [CommandOption("--release <folder>")]
+        public string? Release { get; init; }
+
         [CommandOption("--github-owner <owner>")]
         public string? GitHubOwner { get; init; }
 
@@ -127,6 +130,7 @@ internal static class NodeInstall
         if (s.User is { } u && !User.IsMatch(u)) return $"'{u}' isn't a Windows user name.";
         if (s.Workspace is { } w && !Folder.IsMatch(w)) return $"--workspace '{w}' isn't a full folder path (like E:\\Projects\\MindAttic\\).";
         if (s.Temp is { } t && !Folder.IsMatch(t)) return $"--temp '{t}' isn't a full folder path (like E:\\MindAttic-Temp\\).";
+        if (s.Release is { } r && !Folder.IsMatch(r)) return $"--release '{r}' isn't a full folder path (like E:\\MindAttic-Temp\\Apps\\).";
         if (s.GitHubOwner is { } o && !Regex.IsMatch(o, @"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$")) return $"'{o}' isn't a GitHub account name.";
         if (s.Topic is { } p && !Regex.IsMatch(p, "^[a-z0-9][a-z0-9-]{0,49}$")) return $"'{p}' isn't a GitHub topic (lowercase letters, digits and hyphens).";
         if (SplitLogins(s.Logins).FirstOrDefault(e => !Email.IsMatch(e)) is { } bad) return $"'{bad}' isn't an email.";
@@ -187,6 +191,7 @@ internal static class NodeInstall
         var args = new StringBuilder(" -NonInteractive");
         if (s.Workspace is { } w) args.Append(" -Workspace ").Append(Quote(w));
         if (s.Temp is { } t) args.Append(" -TempFolder ").Append(Quote(t));
+        if (s.Release is { } r) args.Append(" -ReleaseFolder ").Append(Quote(r));
         if (s.GitHubOwner is { } o) args.Append(" -GitHubOwner ").Append(Quote(o));
         if (s.Topic is { } p) args.Append(" -Topic ").Append(Quote(p));
         if (SplitLogins(s.Logins) is { Count: > 0 } logins) args.Append(" -Logins ").Append(string.Join(",", logins.Select(Quote)));

@@ -67,8 +67,8 @@ public sealed record OrchestratorOptions
     public string? TranscriptCache { get; init; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MindAttic", "MindAttic.Orchestrator", "transcripts.cache.json");
 
-    /// <summary>The deployed Launcher (see MindAttic.Launcher/run.ps1): its Release build under R:\MindAttic\Apps since
-    /// M.LNCH-T145. <see cref="Load"/>/<see cref="TryLoad"/> take it from the Vault setting
+    /// <summary>The deployed Launcher (see MindAttic.Launcher/run.ps1): its one Release build in the setup's Release folder
+    /// (R:\Apps\MindAttic.Launcher on the rig, MAT-T550). <see cref="Load"/>/<see cref="TryLoad"/> take it from the Vault setting
     /// (<see cref="Settings.OrchestratorSettings.LauncherExe"/>, M.ORCH-T2285), which defaults to the same path.</summary>
     public string LauncherExe { get; init; } = Settings.OrchestratorSettings.DefaultLauncherExe;
 

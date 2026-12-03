@@ -344,8 +344,8 @@ public sealed record OrchestratorSettings
     /// warns when the user, machine or SYSTEM TEMP isn't under it. A root that doesn't exist leaves TEMP alone.</summary>
     public string TempRoot { get; init; } = Term.TempRoot.Default;
 
-    /// <summary>The deployed Launcher's Release build under the setup's apps folder (M.LNCH-T145 moved it from C:\Apps to
-    /// R:\MindAttic\Apps on the rig).</summary>
+    /// <summary>The deployed Launcher: its one Release build in the setup's Release folder (R:\Apps\MindAttic.Launcher on the
+    /// rig, MAT-T550).</summary>
     public static string DefaultLauncherExe => Term.SetupConfig.Current.ReleaseExe("MindAttic.Launcher", "MindAttic.Launcher.exe");
 
     /// <summary>The Launcher exe every dashboard tab, Launcher menu and hidden commit runs (M.ORCH-T2285,

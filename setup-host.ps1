@@ -58,6 +58,9 @@
     The workspace folder (every repo is a folder inside it), a full path, without asking.
 .PARAMETER TempFolder
     The Temp and Cache folder, a full path, without asking.
+.PARAMETER ReleaseFolder
+    The Release folder, where every app's deployed Release build goes, a full path, without asking (default
+    <TempFolder>\Apps).
 .PARAMETER RootRemote
     The workspace root repo. Default: the kit's, else https://github.com/mindattic/codex-standard.git.
 .PARAMETER Bind
@@ -85,13 +88,14 @@
 .PARAMETER TempDrive
     Older form of -TempFolder: R: means R:\, another drive <drive>:\MindAttic-R\.
 .PARAMETER ChooseFolders
-    Ask the two folder questions again, though they were answered before (-ChooseDrives works too).
+    Ask the three folder questions again, though they were answered before (-ChooseDrives works too).
 #>
 [CmdletBinding()]
 param(
     [string]$Kit,
     [string]$Workspace,
     [string]$TempFolder,
+    [string]$ReleaseFolder,
     [string]$RootRemote,
     [string]$Bind = '0.0.0.0',
     [switch]$SkipAutoLogon,
@@ -180,6 +184,7 @@ function Get-ScriptArgs {
     if ($Databases) { $a += "-Databases `"$Databases`"" }
     if ($Workspace) { $a += "-Workspace `"$($Workspace.TrimEnd('\'))`"" }
     if ($TempFolder) { $a += "-TempFolder `"$($TempFolder.TrimEnd('\'))`"" }
+    if ($ReleaseFolder) { $a += "-ReleaseFolder `"$($ReleaseFolder.TrimEnd('\'))`"" }
     if ($RootRemote) { $a += "-RootRemote `"$RootRemote`"" }
     if ($Bind -ne '0.0.0.0') { $a += "-Bind `"$Bind`"" }
     # Only one given on the command line: the default is resolved afresh by each run (the desktop icon's takes the workspace's).

@@ -42,7 +42,7 @@ Compression=lzma2
 SolidCompression=yes
 
 [Messages]
-WelcomeLabel2=This sets up this computer as a MindAttic Orchestrator mesh node and joins it to your existing mesh.%n%nYou choose the workspace folder, the Temp and Cache folder, the GitHub account and topic of your repos, and the Claude logins this computer should have. Setup then installs git, the GitHub CLI, .NET, Python and Node.js, clones the workspace, deploys Vault, Tickets, the Orchestrator and the Launcher, makes this computer's own login on the shared database, starts the dashboard and joins the mesh.%n%nNo password is asked for or stored here: Tailscale, GitHub and each Claude login are signed in through your browser. It is safe to run again: every step checks first and does only what is missing.
+WelcomeLabel2=This sets up this computer as a MindAttic Orchestrator mesh node and joins it to your existing mesh.%n%nYou choose the workspace folder, the Temp and Cache folder, the Release folder (where the apps are deployed), the GitHub account and topic of your repos, and the Claude logins this computer should have. Setup then installs git, the GitHub CLI, .NET, Python and Node.js, clones the workspace, deploys Vault, Tickets, the Orchestrator and the Launcher, makes this computer's own login on the shared database, starts the dashboard and joins the mesh.%n%nNo password is asked for or stored here: Tailscale, GitHub and each Claude login are signed in through your browser. It is safe to run again: every step checks first and does only what is missing.
 ReadyLabel1=Setup is ready to make this computer a mesh node.
 ReadyLabel2b=Click Install to start. A console window shows setup's progress; leave it open until it closes by itself.
 FinishedHeadingLabel=Mesh node setup finished
@@ -68,6 +68,7 @@ var
   TailscaleLabel: TNewStaticText;
   LoginRunPage: TOutputMsgWizardPage;
   DefaultTemp: String;
+  DefaultRelease: String;
   SetupExitCode: Integer;
   SetupRan: Boolean;
   LogPath: String;
@@ -80,6 +81,12 @@ end;
 function TempFolder: String;
 begin
   Result := AddBackslash(Trim(FolderPage.Values[1]));
+end;
+
+{ Where every app's one deployed Release build goes, <Release folder>\<repo> (MAT-T550); default <Temp and Cache>\Apps. }
+function ReleaseFolder: String;
+begin
+  Result := AddBackslash(Trim(FolderPage.Values[2]));
 end;
 
 function InstallerDir: String;
@@ -224,14 +231,18 @@ var
   Top: Integer;
 begin
   FolderPage := CreateInputDirPage(wpWelcome, 'Folders',
-    'Where the workspace and the Temp and Cache folder go.',
+    'Where the workspace, the Temp and Cache folder and the Release folder go.',
     'The workspace holds every repo, one folder each. Temp and Cache holds logs, build output and caches, and can be ' +
-    'a fast or scratch drive. Missing folders are created.', False, '');
+    'a fast or scratch drive. The Release folder holds every app''s one deployed Release build, the Orchestrator''s too. ' +
+    'Missing folders are created.', False, '');
   FolderPage.Add('Workspace folder:');
   FolderPage.Add('Temp and Cache folder:');
+  FolderPage.Add('Release folder:');
   FolderPage.Values[0] := DefaultWorkspace;
   DefaultTemp := TempDefaultFor(FolderPage.Values[0]);
   FolderPage.Values[1] := DefaultTemp;
+  DefaultRelease := DefaultTemp + 'Apps\';
+  FolderPage.Values[2] := DefaultRelease;
 
   GitHubPage := CreateInputQueryPage(FolderPage.ID, 'GitHub',
     'Where the workspace and its repos come from.',
@@ -308,16 +319,23 @@ begin
   Result := True;
   if CurPageID = FolderPage.ID then
   begin
-    if not IsFullFolder(Trim(FolderPage.Values[0])) or not IsFullFolder(Trim(FolderPage.Values[1])) then
+    if not IsFullFolder(Trim(FolderPage.Values[0])) or not IsFullFolder(Trim(FolderPage.Values[1])) or
+       not IsFullFolder(Trim(FolderPage.Values[2])) then
     begin
-      MsgBox('Give both folders as full paths, like D:\Projects\MindAttic\.', mbError, MB_OK);
+      MsgBox('Give every folder as a full path, like D:\Projects\MindAttic\.', mbError, MB_OK);
       Result := False;
       Exit;
     end;
     if (FolderPage.Values[1] = DefaultTemp) and not DirExists('R:\') then
       FolderPage.Values[1] := TempDefaultFor(Workspace);
+    { A Release folder left at its default follows the Temp and Cache folder. }
+    if FolderPage.Values[2] = DefaultRelease then
+      FolderPage.Values[2] := TempFolder + 'Apps\';
     FolderPage.Values[0] := Workspace;
     FolderPage.Values[1] := TempFolder;
+    FolderPage.Values[2] := ReleaseFolder;
+    DefaultTemp := FolderPage.Values[1];
+    DefaultRelease := DefaultTemp + 'Apps\';
   end
   else if CurPageID = GitHubPage.ID then
   begin
@@ -385,6 +403,7 @@ begin
   Result :=
     'Workspace folder:' + NewLine + Space + Workspace + NewLine + NewLine +
     'Temp and Cache folder:' + NewLine + Space + TempFolder + NewLine + NewLine +
+    'Release folder:' + NewLine + Space + ReleaseFolder + NewLine + NewLine +
     'GitHub account and roster topic:' + NewLine + Space + GitHubPage.Values[0] + ' / ' + GitHubPage.Values[1] + NewLine + NewLine +
     'Claude logins (signed in after setup):' + NewLine + Logins + NewLine +
     'Setup runs from:' + NewLine + Space + InstallerDir + '\setup-node.ps1' + NewLine + NewLine +
@@ -437,7 +456,7 @@ var
   Params: String;
 begin
   Params := '-NoProfile -ExecutionPolicy Bypass -File ' + Quote(InstallerDir + '\setup-node.ps1') +
-    ' -Workspace ' + Quote(Workspace) + ' -TempFolder ' + Quote(TempFolder) +
+    ' -Workspace ' + Quote(Workspace) + ' -TempFolder ' + Quote(TempFolder) + ' -ReleaseFolder ' + Quote(ReleaseFolder) +
     ' -GitHubOwner ' + Quote(GitHubPage.Values[0]) + ' -Topic ' + Quote(GitHubPage.Values[1]);
   WizardForm.StatusLabel.Caption := 'Setting up this computer as a mesh node. Progress is in the console window.';
   WizardForm.FilenameLabel.Caption := 'The log is under ' + TempFolder + 'MindAttic\Setup\ (C:\MindAttic-Setup\ until that folder is ready).';

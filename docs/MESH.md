@@ -160,7 +160,11 @@ You need a Windows 11 PC, an internet connection, and the owner's Tailscale and 
    own fixed drives. Setup adds the trailing `\`, creates a folder that isn't there and shows both back. It keeps them
    in `%LOCALAPPDATA%\MindAttic\Setup\setup.json` as `Workspace` and `TempFolder`, and sets them as the user
    environment variables `MINDATTIC_WORKSPACE` and `MINDATTIC_TEMP`, each ending in `\`. Those variables are what the
-   other repos read (M.ORCH-T2619). A rerun only shows the answers. Answers an older setup kept in `drives.json` are
+   other repos read (M.ORCH-T2619). A third folder, the **Release folder**, is where every app's one deployed Release
+   build goes, `<Release folder>\<repo>` (MAT-T550; the Orchestrator installs there too). Its default is
+   `<Temp and Cache folder>\Apps` (`R:\Apps` on the rig); it is asked with the other two, passed as `-ReleaseFolder`
+   (`--release` to `orchestrator node install`, a page of its own in the installer's Folders step), kept as
+   `ReleaseFolder` and set as `MINDATTIC_RELEASE`. A rerun only shows the answers. Answers an older setup kept in `drives.json` are
    carried over. A PC that already has `D:\Projects\MindAttic` and an R: isn't asked at all.
    Until every repo reads those variables, some still expect `D:\Projects\MindAttic` and `R:\`. On a PC with no D:,
    setup makes a hidden `<workspace drive>:\MindAttic-D` folder that Windows maps as D: at every boot. Inside it,

@@ -156,7 +156,7 @@ function Set-DriveFolders {
 }
 
 function Read-FolderChoice([string]$question, [string]$default) {
-    if ($NonInteractive) { Fail "-NonInteractive: '$question' has no answer; pass it (-Workspace / -TempFolder, or --workspace / --temp to orchestrator node install)." }
+    if ($NonInteractive) { Fail "-NonInteractive: '$question' has no answer; pass it (-Workspace / -TempFolder / -ReleaseFolder, or --workspace / --temp to orchestrator node install)." }
     Say ''
     Say $question 'Cyan'
     while ($true) {
@@ -234,19 +234,39 @@ function Resolve-SetupFolders([switch]$ChooseFolders) {
         Set-Variable -Name $name -Scope Script -Value $value
     }
 
+    # The Release folder (MAT-T550): every deployed app's one flat Release build, <Release folder>\<repo>. Default <Temp>\Apps.
+    $release = $null
+    if ($script:ReleaseFolder) {
+        $release = ConvertTo-SetupFolder $script:ReleaseFolder
+        if (-not $release) { Fail "'$($script:ReleaseFolder)' isn't a full folder path on one of this machine's fixed drives (like R:\Apps\)." }
+    } else {
+        if ("$($savedSetup.ReleaseFolder)") {
+            $release = ConvertTo-SetupFolder "$($savedSetup.ReleaseFolder)"
+            if (-not $release) { Say "The Release folder chosen before ($($savedSetup.ReleaseFolder)) isn't on this machine's fixed drives any more; asking again." 'Yellow' }
+        }
+        $default = if ($release) { $release } else { "$($script:TempFolder)Apps\" }
+        if ($ChooseFolders -or ($asked -and -not $release)) {
+            $release = Read-FolderChoice 'Release folder (every app''s deployed Release build)' $default
+        } elseif (-not $release) { $release = $default }
+    }
+    $script:ReleaseFolder = $release
+
     Ensure-SetupFolder $script:Workspace
     Ensure-SetupFolder $script:TempFolder
+    Ensure-SetupFolder $script:ReleaseFolder
     Set-DriveFolders
     $merged = [ordered]@{}
     if ($savedSetup) { $savedSetup.PSObject.Properties | ForEach-Object { $merged[$_.Name] = $_.Value } }
     $merged['Workspace'] = $script:Workspace
     $merged['TempFolder'] = $script:TempFolder
+    $merged['ReleaseFolder'] = $script:ReleaseFolder
     $null = New-Item -ItemType Directory -Force -Path (Split-Path $SetupFile -Parent)
     [IO.File]::WriteAllText($SetupFile, ($merged | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
     Set-UserVariable 'MINDATTIC_WORKSPACE' $script:Workspace
     Set-UserVariable 'MINDATTIC_TEMP' $script:TempFolder
+    Set-UserVariable 'MINDATTIC_RELEASE' $script:ReleaseFolder
     $how = if ($asked) { 'kept' } else { 'from the options, saved answers or defaults; kept' }
-    Say "Workspace $($script:Workspace), Temp and Cache $($script:TempFolder) ($how in $SetupFile; -ChooseFolders to change)." 'Green'
+    Say "Workspace $($script:Workspace), Temp and Cache $($script:TempFolder), Release $($script:ReleaseFolder) ($how in $SetupFile; -ChooseFolders to change)." 'Green'
 }
 
 # Which GitHub account the workspace comes from and which topic marks its roster (M.ORCH-T2612), asked in the user part

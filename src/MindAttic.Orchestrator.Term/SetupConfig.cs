@@ -4,13 +4,14 @@ namespace MindAttic.Orchestrator.Term;
 
 /// <summary>
 /// The folders and roster the machine's setup chose (M.ORCH-T2620, M.ORCH-T2623): the user environment variables
-/// <c>MINDATTIC_WORKSPACE</c> / <c>MINDATTIC_TEMP</c>, then <c>%LOCALAPPDATA%\MindAttic\Setup\setup.json</c>
-/// <c>{GitHubOwner, Topic, Workspace, TempFolder}</c>, then mindattic / wip / <c>D:\Projects\MindAttic</c> / <c>R:\</c>; the same
+/// <c>MINDATTIC_WORKSPACE</c> / <c>MINDATTIC_TEMP</c> / <c>MINDATTIC_RELEASE</c>, then <c>%LOCALAPPDATA%\MindAttic\Setup\setup.json</c>
+/// <c>{GitHubOwner, Topic, Workspace, TempFolder, ReleaseFolder}</c>, then mindattic / wip / <c>D:\Projects\MindAttic</c> /
+/// <c>R:\</c> / <c>&lt;TempFolder&gt;\Apps</c>; the same
 /// order as mindattic-agent-standard's <c>shared\paths.ps1</c> and the Launcher's SetupConfig. Folders come back without a
 /// trailing separator, except a drive root. Every default path the Orchestrator has (temp, backups, deployed apps, worktrees)
 /// is built from these. Lives in Term so the Gateway and TermHost, which never load Core, share it.
 /// </summary>
-public sealed record SetupConfig(string GitHubOwner, string Topic, string Workspace, string TempFolder)
+public sealed record SetupConfig(string GitHubOwner, string Topic, string Workspace, string TempFolder, string ReleaseFolder)
 {
     public const string DefaultOwner = "mindattic";
     public const string DefaultTopic = "wip";
@@ -18,6 +19,7 @@ public sealed record SetupConfig(string GitHubOwner, string Topic, string Worksp
     public const string DefaultTempFolder = @"R:\";
     public const string WorkspaceVariable = "MINDATTIC_WORKSPACE";
     public const string TempVariable = "MINDATTIC_TEMP";
+    public const string ReleaseVariable = "MINDATTIC_RELEASE";
 
     /// <summary><c>%LOCALAPPDATA%\MindAttic\Setup\setup.json</c>.</summary>
     public static string DefaultPath => Path.Combine(
@@ -28,18 +30,18 @@ public sealed record SetupConfig(string GitHubOwner, string Topic, string Worksp
     /// <summary>This machine's setup, read once per process.</summary>
     public static SetupConfig Current => current.Value;
 
-    /// <summary>Where deployed apps live: <c>&lt;TempFolder&gt;\MindAttic\Apps</c>.</summary>
-    public string AppsRoot => Path.Combine(TempFolder, "MindAttic", "Apps");
+    /// <summary>The deployed copy of <paramref name="repo"/>: one flat Release build, <c>&lt;ReleaseFolder&gt;\&lt;repo&gt;</c> (MAT-T550).</summary>
+    public string AppDir(string repo) => Path.Combine(ReleaseFolder, repo);
 
-    /// <summary>The Release build of <paramref name="repo"/>'s <paramref name="exe"/> under <see cref="AppsRoot"/>.</summary>
-    public string ReleaseExe(string repo, string exe) => Path.Combine(AppsRoot, repo, "Release", exe);
+    /// <summary><paramref name="repo"/>'s deployed <paramref name="exe"/>, in <see cref="AppDir"/>.</summary>
+    public string ReleaseExe(string repo, string exe) => Path.Combine(AppDir(repo), exe);
 
     /// <summary>Where worktrees go: a sibling of the workspace named <c>&lt;workspace&gt;.worktrees</c>.</summary>
     public string WorktreeRoot => Workspace.TrimEnd('\\', '/') + ".worktrees";
 
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
-    private sealed record Raw(string? GitHubOwner, string? Topic, string? Workspace, string? TempFolder);
+    private sealed record Raw(string? GitHubOwner, string? Topic, string? Workspace, string? TempFolder, string? ReleaseFolder);
 
     /// <summary>Reads <paramref name="path"/> (default <see cref="DefaultPath"/>); an unreadable or malformed file is the defaults.
     /// <paramref name="environment"/> looks up the environment variables (default: the process environment).</summary>
@@ -54,11 +56,13 @@ public sealed record SetupConfig(string GitHubOwner, string Topic, string Worksp
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
 
+        var temp = NormalizeFolder(FirstSet(environment(TempVariable), raw?.TempFolder) ?? DefaultTempFolder);
         return new SetupConfig(
             OrDefault(raw?.GitHubOwner, DefaultOwner),
             OrDefault(raw?.Topic, DefaultTopic),
             NormalizeFolder(FirstSet(environment(WorkspaceVariable), raw?.Workspace) ?? DefaultWorkspace),
-            NormalizeFolder(FirstSet(environment(TempVariable), raw?.TempFolder) ?? DefaultTempFolder));
+            temp,
+            NormalizeFolder(FirstSet(environment(ReleaseVariable), raw?.ReleaseFolder) ?? Path.Combine(temp, "Apps")));
     }
 
     /// <summary>Trims and drops the trailing separator, except on a drive root (<c>R:\</c>).</summary>

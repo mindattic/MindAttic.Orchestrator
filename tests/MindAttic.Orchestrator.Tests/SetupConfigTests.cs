@@ -15,8 +15,8 @@ public sealed class SetupConfigTests
     [TearDown]
     public void TearDown() => File.Delete(file);
 
-    private static Func<string, string?> Env(string? workspace = null, string? temp = null) =>
-        name => name == SetupConfig.WorkspaceVariable ? workspace : name == SetupConfig.TempVariable ? temp : null;
+    private static Func<string, string?> Env(string? workspace = null, string? temp = null, string? release = null) =>
+        name => name == SetupConfig.WorkspaceVariable ? workspace : name == SetupConfig.TempVariable ? temp : name == SetupConfig.ReleaseVariable ? release : null;
 
     [Test]
     public void No_file_and_no_variables_is_todays_defaults()
@@ -24,7 +24,7 @@ public sealed class SetupConfigTests
         var c = SetupConfig.Load(file, Env());
         Assert.That((c.GitHubOwner, c.Topic, c.Workspace, c.TempFolder),
             Is.EqualTo(("mindattic", "wip", @"D:\Projects\MindAttic", @"R:\")));
-        Assert.That((c.AppsRoot, c.WorktreeRoot), Is.EqualTo((@"R:\MindAttic\Apps", @"D:\Projects\MindAttic.worktrees")));
+        Assert.That((c.ReleaseFolder, c.WorktreeRoot), Is.EqualTo((@"R:\Apps", @"D:\Projects\MindAttic.worktrees")));
     }
 
     [Test]
@@ -34,7 +34,7 @@ public sealed class SetupConfigTests
         var c = SetupConfig.Load(file, Env());
         Assert.That((c.GitHubOwner, c.Topic, c.Workspace, c.TempFolder), Is.EqualTo(("acme", "active", @"E:\Work", @"T:\Scratch")));
         Assert.That(c.ReleaseExe("MindAttic.Launcher", "MindAttic.Launcher.exe"),
-            Is.EqualTo(@"T:\Scratch\MindAttic\Apps\MindAttic.Launcher\Release\MindAttic.Launcher.exe"));
+            Is.EqualTo(@"T:\Scratch\Apps\MindAttic.Launcher\MindAttic.Launcher.exe"));
     }
 
     [Test]
@@ -49,7 +49,15 @@ public sealed class SetupConfigTests
     public void A_malformed_file_is_the_defaults()
     {
         File.WriteAllText(file, "not json");
-        Assert.That(SetupConfig.Load(file, Env()), Is.EqualTo(new SetupConfig("mindattic", "wip", @"D:\Projects\MindAttic", @"R:\")));
+        Assert.That(SetupConfig.Load(file, Env()), Is.EqualTo(new SetupConfig("mindattic", "wip", @"D:\Projects\MindAttic", @"R:\", @"R:\Apps")));
+    }
+
+    [Test]
+    public void The_release_folder_comes_from_the_environment_then_the_file()
+    {
+        File.WriteAllText(file, """{ "TempFolder": "T:\\", "ReleaseFolder": "E:\\Deployed\\" }""");
+        Assert.That(SetupConfig.Load(file, Env()).ReleaseFolder, Is.EqualTo(@"E:\Deployed"));
+        Assert.That(SetupConfig.Load(file, Env(release: @"Q:\Apps\")).AppDir("MindAttic.Orchestrator"), Is.EqualTo(@"Q:\Apps\MindAttic.Orchestrator"));
     }
 
     [TestCase(@"R:", @"R:\")]

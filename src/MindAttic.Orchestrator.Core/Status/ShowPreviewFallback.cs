@@ -13,7 +13,7 @@ public static class ShowPreviewFallback
 {
     private static readonly Serilog.ILogger log = OrchestratorLog.For("Preview");
 
-    /// <summary>Where run.ps1 deploys MindAttic.Media.Viewer's Release build, under the setup's apps folder.</summary>
+    /// <summary>Where run.ps1 deploys MindAttic.Media.Viewer's Release build, in the setup's Release folder.</summary>
     public static string ViewerExe => Term.SetupConfig.Current.ReleaseExe("MindAttic.Media.Viewer", "MindAttic.Media.Viewer.exe");
 
     private static readonly HashSet<string> MediaExtensions = new(StringComparer.OrdinalIgnoreCase)

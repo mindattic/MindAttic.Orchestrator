@@ -16,6 +16,9 @@
          full path; a folder that isn't there is created. The answers are kept in
          %LOCALAPPDATA%\MindAttic\Setup\setup.json as Workspace and TempFolder (drives.json's older drive answers are
          carried over) and set as the user environment variables MINDATTIC_WORKSPACE and MINDATTIC_TEMP, each ending in \.
+         A third, the Release folder, is where every app's one deployed Release build goes (<Release folder>\<repo>,
+         MAT-T550; default <Temp and Cache folder>\Apps): kept as ReleaseFolder and set as MINDATTIC_RELEASE. It is asked
+         alongside the other two when they are asked.
          A rerun doesn't ask; a machine that already has D:\Projects\MindAttic and R: isn't asked either.
       1b. Two more: the GitHub account the workspace comes from and the topic that marks its repos (mindattic and wip
          by default). Kept in %LOCALAPPDATA%\MindAttic\Setup\setup.json as {GitHubOwner, Topic, Workspace}, which the
@@ -54,6 +57,9 @@
     The workspace folder (every repo is a folder inside it), a full path, without asking.
 .PARAMETER TempFolder
     The Temp and Cache folder, a full path, without asking.
+.PARAMETER ReleaseFolder
+    The Release folder, where every app's deployed Release build goes, a full path, without asking (default
+    <TempFolder>\Apps).
 .PARAMETER Server
     The shared SQL Server's Tailscale machine name.
 .PARAMETER GitHubOwner
@@ -74,7 +80,7 @@
 .PARAMETER TempDrive
     Older form of -TempFolder: R: means R:\, another drive <drive>:\MindAttic-R\.
 .PARAMETER ChooseFolders
-    Ask the two folder questions again, though they were answered before (-ChooseDrives works too).
+    Ask the three folder questions again, though they were answered before (-ChooseDrives works too).
 .PARAMETER NonInteractive
     Never ask: a question with no answer (an option, a saved answer or a machine that already has the workspace) stops
     setup with a message naming the option. `orchestrator node install` runs setup this way over SSH (M.ORCH-T2628); the
@@ -86,6 +92,7 @@
 param(
     [string]$Workspace,
     [string]$TempFolder,
+    [string]$ReleaseFolder,
     [string]$Server = 'mindattic-01',
     [string]$GitHubOwner,
     [string]$Topic,
