@@ -27145,23 +27145,14 @@ INSERT INTO state (name, value) VALUES ('health-alerts', '{
 INSERT INTO state (name, value) VALUES ('health-lines', '{
   "Lines": {
     "RamFreeGb": {
-      "Degraded": 1.8335,
+      "Degraded": 1.8144999999999998,
       "Unhealthy": 1,
-      "Reason": "p10 of 360 readings is 1.93 GB, past the configured degraded line 4 GB; moved 5% past it",
-      "At": "2026-12-03T03:46:53.8800987\u002B00:00",
+      "Reason": "p10 of 360 readings is 1.91 GB, past the configured degraded line 4 GB; moved 5% past it",
+      "At": "2026-12-03T04:01:42.4199881\u002B00:00",
       "Basis": 360
     }
   },
   "Changes": [
-    {
-      "At": "2026-12-01T07:55:42.8551963\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.983,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.964,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 3.12 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
     {
       "At": "2026-12-01T08:00:22.5982947\u002B00:00",
       "Check": "RamFreeGb",
@@ -28952,6 +28943,15 @@ INSERT INTO state (name, value) VALUES ('health-lines', '{
       "ToDegraded": 1.8335,
       "ToUnhealthy": 1,
       "Reason": "p10 of 360 readings is 1.93 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-03T04:01:42.4199881\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 1.8335,
+      "FromUnhealthy": 1,
+      "ToDegraded": 1.8144999999999998,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 1.91 GB, past the configured degraded line 4 GB; moved 5% past it"
     }
   ]
 }');
@@ -29812,7 +29812,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "MindAttic.Tickets": {
-    "Head": "6835781ccb3afd9d976d4af962070686b2252499",
+    "Head": "43d4842f43e5ff23806a93c7bce9f76c288f6a03",
     "Ok": true
   },
   "ThinkTank": {
@@ -29824,7 +29824,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "MindAttic.Orchestrator": {
-    "Head": "5f76581475471cc7f85a36f0baf5b84afa18eaa2",
+    "Head": "abd6f8bab5a726b259877c2d25b9bc58e6a88d2a",
     "Ok": true
   },
   "OpenCredentials": {
