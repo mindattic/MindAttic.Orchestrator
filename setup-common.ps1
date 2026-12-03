@@ -285,7 +285,9 @@ function Install-App([string]$repo, [string]$script = 'run.ps1') {
     $path = Join-Path (Join-Path $Workspace $repo) $script
     if (-not (Test-Path $path)) { Say "  $repo has no $script; skipped." 'Yellow'; return }
     Say "  $repo ($script)..."
-    Invoke-Logged { powershell -NoProfile -ExecutionPolicy Bypass -File $path }
+    # run.ps1 with no arguments opens its interactive menu, which would wait forever for a key (M.ORCH-T2610).
+    $runArgs = if ($script -eq 'run.ps1') { @('-Redeploy') } else { @() }
+    Invoke-Logged { powershell -NoProfile -ExecutionPolicy Bypass -File $path @runArgs }
     if ($LASTEXITCODE -ne 0) { Fail "$repo's $script failed (exit $LASTEXITCODE); the log is $Log." }
 }
 
