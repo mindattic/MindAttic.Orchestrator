@@ -166,10 +166,13 @@ public sealed class MeshStats(MeshConfig config, int connectTimeoutSeconds = 0)
             try
             {
                 var (drives, used, total) = (here ?? Here)();
-                var behind = mesh.Publish(drives, used, total) ? null : MeshSchema.Behind(mesh.Key);
+                var published = mesh.Publish(drives, used, total);
+                var behind = MeshSchema.Behind(mesh.Key);
                 if (behind == said) return;
                 said = behind;
-                if (behind is not null) lock (gate) pending.Add((true, $"mesh: {behind}; this machine's name and This PC aren't shared until then"));
+                if (behind is not null) lock (gate) pending.Add((true, $"mesh: {behind}; " + (published
+                    ? "repo and ticket pins (M.ORCH-T2624) aren't set or enforced until then"
+                    : "this machine's name, This PC and pins aren't shared until then")));
             }
             catch (Exception ex) when (ex is SqlException or InvalidOperationException or IOException or UnauthorizedAccessException) { }
         }

@@ -18,10 +18,11 @@ namespace MindAttic.Orchestrator.Mesh;
 public static class MeshSchema
 {
     /// <summary>The schema this build needs; one more with every change to <see cref="Script"/>.</summary>
-    public const int Version = 2;
+    public const int Version = 3;
 
     /// <summary>The oldest schema this build still runs on: version 2 (M.ORCH-T2615) only adds <c>mesh_members.display_name</c>
-    /// and <c>mesh_machine_stats</c>, which a node on an older database goes without.</summary>
+    /// and <c>mesh_machine_stats</c>, and version 3 (M.ORCH-T2624) <c>mesh_pins</c>, which a node on an older database goes
+    /// without (no pins are set or enforced there).</summary>
     public const int Required = 1;
 
     /// <summary>The one line a node whose shared database is behind this build shows and logs.</summary>
@@ -47,6 +48,7 @@ public static class MeshSchema
         yield return Exec(MeshBurn.Schema);
         yield return Exec(MeshLogins.Schema);
         yield return Exec(MeshStats.Schema);
+        yield return Exec(MeshPins.Schema);
         foreach (var t in OrchestratorServer.Tables.Where(t => MeshOrgTables.Tables.Contains(t.Table))) yield return OrgTable(t);
         yield return Exec(MeshOwners.Schema);
         yield return "IF OBJECT_ID(N'dbo.mesh_schema') IS NULL CREATE TABLE dbo.mesh_schema (version INT NOT NULL);";

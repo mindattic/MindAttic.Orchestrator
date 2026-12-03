@@ -655,14 +655,15 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
         IReadOnlyDictionary<int, DateTime>? onSince = null, Func<int, string?>? loginOf = null,
         IReadOnlyList<LoginRoom>? logins = null, Func<QueueItem, LoginRoom, string?>? redelegate = null, string? login = null,
         bool canFallBack = false, OrgRouting? orgs = null, MachineTopology? topology = null, Func<QueueItem, string?>? scratchFor = null,
-        Func<string, string, IReadOnlyList<string>>? openPrerequisites = null, Func<QueueItem, string?>? meshClaim = null)
+        Func<string, string, IReadOnlyList<string>>? openPrerequisites = null, Func<QueueItem, string?>? meshClaim = null,
+        Func<QueueItem, bool>? meshPinnedElsewhere = null)
     {
         // Org dispatch (M.ORCH-T753): an org's tickets go only to its own members' logins; with one org, nothing changes.
         orgs ??= OrgRouting.Load(store, settings);
         openPrerequisites ??= OpenPrerequisites;
         var (handed, why) = NextHere(plan, settings, store, repos, count, claim, nowUtc, mainlineOf, unthrottled, self,
             pilotRunning, stillOpen, cli, pilots, cliRunning, onSince, loginOf, login, orgs, topology ?? MachineTopology.Current, scratchFor,
-            openPrerequisites, meshClaim);
+            openPrerequisites, meshClaim, meshPinnedElsewhere);
         // Weekly-aware pacing (M.ORCH-T666): what this CLI's login can't fit goes to a login that can, else the fallback login, so
         // no ticket waits on a full account. Only for a claim (a dry run hands nothing out), and never for a /pacing off CLI,
         // whose own room isn't held to.
@@ -773,7 +774,8 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
         string? self, Func<Assignment, bool>? pilotRunning, Func<string, string, bool>? stillOpen,
         int? cli, IReadOnlyDictionary<int, IReadOnlyList<string>>? pilots, Func<int, bool>? cliRunning,
         IReadOnlyDictionary<int, DateTime>? onSince, Func<int, string?>? loginOf, string? login, OrgRouting orgs, MachineTopology topology,
-        Func<QueueItem, string?>? scratchFor, Func<string, string, IReadOnlyList<string>> openPrerequisites, Func<QueueItem, string?>? meshClaim)
+        Func<QueueItem, string?>? scratchFor, Func<string, string, IReadOnlyList<string>> openPrerequisites, Func<QueueItem, string?>? meshClaim,
+        Func<QueueItem, bool>? meshPinnedElsewhere = null)
     {
         cliRunning ??= ContextCycler.IsClaude;
         stillOpen ??= StillOpen;
@@ -815,10 +817,15 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
         bool GivenUp(QueueItem q) => orphans.TryGetValue(q.Id, out var r) && r.State == OrphanRecord.NeedsYou;
         // A pinned ticket (M.ORCH-T668) is only its user's: on another login it waits for them, never handed on from here.
         // Another org's ticket (M.ORCH-T753) is only its members' logins': it waits for them, never handed to this login.
-        bool Workable(QueueItem q) => Free(q) && TicketPins.MayTake(q, login) && orgs.MayTake(q, login) && !GivenUp(q);
+        // A mesh pin (M.ORCH-T2624) keeps a repo's or ticket's work on its machine and login: skipped here, refused at the claim.
+        bool PinnedAway(QueueItem q) => meshPinnedElsewhere?.Invoke(q) == true;
+        bool Workable(QueueItem q) => Free(q) && TicketPins.MayTake(q, login) && orgs.MayTake(q, login) && !GivenUp(q) && !PinnedAway(q);
         var open = plan.Queue.Where(q => Named(q.Repo) && Workable(q)).ToList();
         if (open.Count == 0)
         {
+            var pinnedAway = plan.Queue.Count(q => Named(q.Repo) && Free(q) && !GivenUp(q) && PinnedAway(q));
+            if (pinnedAway > 0 && plan.Queue.Count(q => Named(q.Repo) && Free(q) && !GivenUp(q)) == pinnedAway)
+                return ([], $"nothing else is ready here: {pinnedAway} pinned to another machine or login wait for it (orchestrator pins)");
             bool Skipped(string repo) => settings.AllocateSkip.Contains(repo, StringComparer.OrdinalIgnoreCase);
             var skipped = plan.Queue.Where(q => Named(q.Repo) && Skipped(q.Repo)).Select(q => q.Repo).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             var waiting = plan.AwaitingApproval.Count(q => Named(q.Repo) && !Skipped(q.Repo));

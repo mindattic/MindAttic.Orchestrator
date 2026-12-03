@@ -217,6 +217,31 @@ digits, dots, dashes or underscores. If a step cannot finish, the command says w
 
 For a lost or stolen laptop see "Revoke a lost laptop" in [Mesh operations](MESH_OPERATIONS.md).
 
+## Pin work to a machine or a login
+
+You decide which PC and which login works a repo or a ticket (M.ORCH-T2624):
+
+```powershell
+orchestrator pin MindAttic.Orchestrator --machine desk-pc            # the repo's work only on desk-pc
+orchestrator pin M.ORCH-T123 --login ryan@example.com                # this ticket only on that login, any PC
+orchestrator pin M.ORCH-T124 --machine laptop --login amy@example.com
+orchestrator pins                                                    # every pin, who set it and when
+orchestrator unpin M.ORCH-T123
+```
+
+- A ticket ID pins that ticket; anything else is a repo name. A ticket's own pin overrides its repo's.
+- The shared database refuses a pinned ticket's claim to any other PC or login, whichever path asks: `/allocate`'s
+  `next --claim`, `orchestrator claim`, the daemon's lease pass. `/allocate` also skips pinned work it can't have, so it
+  isn't asked for again and again ("N pinned to another machine or login wait for it"). Starting a pinned ticket from the
+  dashboard on the wrong PC is refused; with no login chosen it opens on the pinned login, or waits until that login is
+  signed in on this PC.
+- A pin to a login refuses a claim whose login isn't known.
+- A pin applies to new claims. Work already claimed elsewhere when you pin it carries on until it is released.
+- In the dashboard, right-click a CLI tab and use **Pin to...** to pin its repo or its ticket to this PC, its login, or
+  both, or to unpin. A pin already set shows a pin mark and what it is pinned to.
+- Any PC can set or clear any pin, so a pin to a PC that is switched off can still be cleared from another.
+- Pins need shared schema version 3. On an older schema `pin` says to run setup-node.ps1 and nothing is pinned.
+
 ## Commands
 
 | Command | What it does |
@@ -225,6 +250,9 @@ For a lost or stolen laptop see "Revoke a lost laptop" in [Mesh operations](MESH
 | `orchestrator mesh join [--again]` | Pairs this PC with every other member. `--again` pairs anew with members already paired (each gets a new key). |
 | `orchestrator mesh remove <machine>` | Removes a machine, as above. |
 | `orchestrator login [email]` | Signs a Claude login in on this PC. |
+| `orchestrator pin <repo\|ticket-id> [--machine NAME] [--login EMAIL]` | Pins a repo's or a ticket's work to a PC and/or a login, as above. |
+| `orchestrator unpin <repo\|ticket-id>` | Clears its pin. |
+| `orchestrator pins` | Lists every pin. |
 | `orchestrator may-close <ID> --session <sid>` | Used by the commit gate. Exit 2 refuses a close while another PC, or another CLI here, holds the ticket. |
 
 `mesh admit` also exists but is run by the gateway, not by you.

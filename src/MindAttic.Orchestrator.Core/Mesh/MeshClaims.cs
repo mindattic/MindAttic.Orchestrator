@@ -87,6 +87,9 @@ public sealed class MeshClaims(MeshConfig config, int leaseMinutes, int graceMin
         using var connection = Open();
         if (MeshCompat.ClaimRefusal(config.Machine, Protocol, NewestProtocol(connection)) is { } refused)
             return new(false, 0, null, null, null, refused);
+        // M.ORCH-T2624: a ticket pinned (itself or by its repo) to another machine or login is never granted here.
+        if (MeshPins.RefusalOn(connection, config.ConnectionString, ticket, repo, config.Machine, login) is { } pinned)
+            return new(false, 0, null, null, null, pinned);
         using var command = connection.CreateCommand();
         command.CommandText = """
             DECLARE @now DATETIME2 = SYSUTCDATETIME();

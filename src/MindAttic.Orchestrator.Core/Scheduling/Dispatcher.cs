@@ -60,6 +60,20 @@ public sealed class Dispatcher(SessionControl sessions, JsonStore store)
         if (orgs.Active && !item.IsPinned && provider == Providers.Claude && login?.Email is { } chosen && orgs.OrgOfLogin(chosen) != orgId)
             return new Result(false, $"{item.Id} is {orgs.NameOf(orgId)}'s: it starts only on its members' logins, not {chosen} ({orgs.NameOf(orgs.OrgOfLogin(chosen))}). " +
                 "orchestrator orgs repo moves a repo to another org.", null);
+        // A mesh pin (M.ORCH-T2624) keeps the ticket on its machine and login: refused elsewhere, opened on the pinned login here.
+        if (provider == Providers.Claude && (MeshPin ?? MeshPinNow)(item) is { } pinned)
+        {
+            if (Mesh.MeshPins.Refusal(pinned.Pin with { Login = null }, item.Id, pinned.Machine, null) is { } elsewhere)
+                return new Result(false, $"{elsewhere}.", null);
+            if (pinned.Pin.Login is { } pinLogin)
+            {
+                if (login is not null && !TicketPins.Same(login.Email ?? (login.ConfigDir is null ? GlobalEmail() : null), pinLogin))
+                    return new Result(false, $"{Mesh.MeshPins.Refusal(pinned.Pin, item.Id, pinned.Machine, login.Email)}.", null);
+                login ??= (PinnedLogin ?? LoginOf)(pinLogin);
+                if (login is null)
+                    return new Result(false, $"{item.Id} is pinned to login {pinLogin}, which isn't signed in on this machine: it waits for it.", null);
+            }
+        }
         // The repo's own checkout, on main (M.ORCH-T1122): no worktree, no branch. The title names the ticket, which is how a
         // tab in a checkout other agents share is told apart from theirs (OrphanWatch).
         var directory = item.RepoPath;
@@ -182,6 +196,11 @@ public sealed class Dispatcher(SessionControl sessions, JsonStore store)
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
+
+    /// <summary>Seam: the mesh pin governing a ticket and this machine's mesh name (M.ORCH-T2624); null reads the shared database.</summary>
+    internal Func<QueueItem, (Mesh.MeshPins.Pin Pin, string Machine)?>? MeshPin { get; init; }
+
+    private (Mesh.MeshPins.Pin Pin, string Machine)? MeshPinNow(QueueItem item) => Mesh.MeshPins.PinOf(store.LoadSettings(), item.Id, item.Repo);
 
     /// <summary>Seam: the orgs and the repos' orgs (M.ORCH-T753); null reads them from the store.</summary>
     internal Func<OrgRouting>? Orgs { get; init; }

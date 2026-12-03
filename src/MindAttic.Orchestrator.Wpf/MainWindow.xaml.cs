@@ -1577,6 +1577,7 @@ public partial class MainWindow : Window
                 menu.IsOpen = true;
                 return;
             }
+            if (await PinMenuAsync(agent) is { } pin) menu.Items.Add(pin); // Pin to... (M.ORCH-T2624)
             var targets = await tab.MoveTargetsAsync(agent.OwnLogin);
             if (targets.Count == 0)
             {
