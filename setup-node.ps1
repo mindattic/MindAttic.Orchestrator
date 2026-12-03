@@ -202,9 +202,11 @@ function Ensure-NodeWorkspace {
     $names = if ($CoreOnly) { $CoreRepos } else {
         @($CoreRepos) + @(Get-NativeOutput { gh repo list mindattic --topic wip --limit 1000 --json name --jq '.[].name' }) | Select-Object -Unique
     }
+    # The workspace root repo carries the wip topic too, but it is the workspace itself, not a repo inside it.
+    $rootName = ("$(Get-NativeOutput { git -C $Workspace remote get-url origin })".Trim() -replace '\.git$', '' -split '[/\\]')[-1]
     $cloned = 0
     foreach ($name in $names) {
-        if (-not $name -or (Test-Path (Join-Path $Workspace "$name\.git"))) { continue }
+        if (-not $name -or $name -eq $rootName -or (Test-Path (Join-Path $Workspace $name))) { continue }
         Say "  cloning $name"
         Invoke-Logged { powershell -NoProfile -ExecutionPolicy Bypass -File $clone -Repo $name -WorkspaceRoot $Workspace -NoRestartLauncher }
         if ($LASTEXITCODE -ne 0) { Say "  $name didn't clone (see $Log); run this again to retry." 'Yellow' } else { $cloned++ }
@@ -221,13 +223,14 @@ $ServerFeed = '/var/opt/mindattic/nuget'
 function Get-ServerFeedNames {
     $names = Get-NativeOutput -ShowStderr { & $Tailscale ssh "root@$Server" "mkdir -p $ServerFeed && cd $ServerFeed && find . -type f | sed 's#^\./##'" }
     if ($LASTEXITCODE -ne 0) { return $null }
-    @($names | Where-Object { $_ })
+    # The comma keeps an empty feed an empty array: PowerShell would unroll @() to $null, which means "unreachable".
+    , [string[]]@($names | Where-Object { $_ })
 }
 function Publish-LocalPackages {
-    $server = Get-ServerFeedNames
-    if ($null -eq $server) { Say "  couldn't reach $Server to share the package feed; skipped." 'Yellow'; return }
+    $remoteNames = Get-ServerFeedNames
+    if ($null -eq $remoteNames) { Say "  couldn't reach $Server to share the package feed; skipped." 'Yellow'; return }
     $local = @(Get-ChildItem $Feed -Recurse -File | ForEach-Object { $_.FullName.Substring($Feed.Length + 1).Replace('\', '/') })
-    $missing = @($local | Where-Object { $server -notcontains $_ })
+    $missing = @($local | Where-Object { $remoteNames -notcontains $_ })
     if (-not $missing.Count) { Say "  the server's package feed is up to date ($($local.Count) files)."; return }
     $list = Join-Path $env:TEMP 'mindattic-feed-upload.txt'
     [IO.File]::WriteAllLines($list, $missing)
@@ -236,10 +239,10 @@ function Publish-LocalPackages {
     Remove-Item $list -ErrorAction SilentlyContinue
 }
 function Get-ServerPackages {
-    $server = Get-ServerFeedNames
-    if (-not $server -or -not $server.Count) { return $false }
+    $remoteNames = Get-ServerFeedNames
+    if (-not $remoteNames -or -not $remoteNames.Count) { return $false }
     $null = New-Item -ItemType Directory -Force -Path $Feed
-    Say "  copying $($server.Count) package file(s) from $Server"
+    Say "  copying $($remoteNames.Count) package file(s) from $Server"
     cmd /c "`"$Tailscale`" ssh root@$Server `"tar -C $ServerFeed -cf - .`" | tar -C `"$Feed`" -xf -"
     return ($LASTEXITCODE -eq 0 -and (Get-ChildItem $Feed -Filter *.nupkg -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1))
 }
