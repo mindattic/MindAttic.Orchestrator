@@ -99,13 +99,17 @@ public sealed class GatewayClient : IDisposable
     private volatile string? mintProblem;
 
     private readonly Func<GatewayRemote?>? latest;
+    private readonly Action? peerKeyRefused;
 
     /// <param name="latest">This remote as the settings hold it now (read again each time), so an open stream can send the
     /// gateway the fresh token the member was given since (M.ORCH-T1041); null: streams last only as long as this token.</param>
-    public GatewayClient(GatewayRemote remote, Func<GatewayRemote?>? latest = null)
+    /// <param name="peerKeyRefused">Called when the gateway answers 401 to this machine's peer key, once per refusal in a row, so the
+    /// daemon can pair with that peer again (M.ORCH-T2602).</param>
+    public GatewayClient(GatewayRemote remote, Func<GatewayRemote?>? latest = null, Action? peerKeyRefused = null)
     {
         Remote = remote;
         this.latest = latest;
+        this.peerKeyRefused = peerKeyRefused;
         token = GatewayRemotes.Token(remote);
         ownerKey = GatewayRemotes.OwnerKey(remote);
         // An org member's own key to the central host (hub phase 1, M.ORCH-T1640): minted with like the owner key, never both.
@@ -164,6 +168,7 @@ public sealed class GatewayClient : IDisposable
             using var response = await http.SendAsync(request, bounded.Token).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
+                var before = mintProblem;
                 mintProblem = memberKey is not null ? response.StatusCode switch
                 {
                     HttpStatusCode.Unauthorized => "it refused your member key (revoked, replaced by a newer invite, or you're no longer an active member: ask the host's owner for a new orchestrator machine invite)",
@@ -180,6 +185,9 @@ public sealed class GatewayClient : IDisposable
                     HttpStatusCode.TooManyRequests => "it's refusing owner keys from here for a while (too many wrong ones)",
                     var code => $"it answered {(int)code} to the owner key",
                 };
+                if (peerKey is not null && response.StatusCode == HttpStatusCode.Unauthorized && before != mintProblem)
+                    try { peerKeyRefused?.Invoke(); }
+                    catch (Exception) { }
                 return;
             }
             using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false));

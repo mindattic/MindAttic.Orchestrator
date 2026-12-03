@@ -714,7 +714,8 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         foreach (var (warn, line) in meshLeases.Tick(settings, store.LoadAssignments, DateTime.UtcNow, typeof(Daemon).Assembly.GetName().Version?.ToString()))
             Say(warn ? LogEventLevel.Warning : LogEventLevel.Information, line);
         meshLogins.Tick(settings, DateTime.UtcNow);
-        meshPairer ??= new(remote => Mesh.MeshJoin.Keep(store, remote));
+        meshPairer ??= new(remote => Mesh.MeshJoin.Keep(store, remote),
+            refusedPeers: () => Mesh.MeshJoin.Refused(store), repairedPeer: machine => Mesh.MeshJoin.ClearRefused(store, machine));
         foreach (var (warn, line) in meshPairer.Tick(settings, DateTime.UtcNow))
             Say(warn ? LogEventLevel.Warning : LogEventLevel.Information, line);
     }

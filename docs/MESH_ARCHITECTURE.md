@@ -184,6 +184,8 @@ rejected this for three reasons, and the owner's choice answers each:
   have written X's nonce, a valid one proves the caller is X, so admission may replace a key X already held (a
   reinstalled machine, or a key the other side replaced). Of two unpaired machines only the one whose name sorts lower
   starts pairing; the other waits `MeshPairYieldSeconds` for it first, so the two never mint keys at each other at once.
+  A machine whose peer key a member refuses (401) pairs with that member again on its own, whatever the names, at most
+  once per `MeshRepairMinutes` (M.ORCH-T2602).
   Residual: a `db_owner` can still drop the trigger; closing that means node logins below `db_owner`.
 - **Gateway exposure.** On a mesh peer the gateway binds to the machine's Tailscale 100.x address (plus loopback), never
   to every network. The default for non-mesh machines stays `127.0.0.1`
@@ -575,6 +577,13 @@ and migration come first. There is no authority machine and no failover to build
   name sorts above this machine's, or that stayed unpaired `MeshPairYieldSeconds` (a Vault setting, default 900). The
   rig login `mesh_snowcrash` keeps writing the `snowcrash` rows. Tests (`MeshOwnersTests`) run as one SQL login that owns
   its throwaway database, so they swap the two caller functions for a session value to stand in for other machines.
+- **Self-healing re-pair (M.ORCH-T2602).** The Team Wall's `GatewayClient` runs in the dashboard, not the daemon, so when
+  a peer answers 401 to this machine's peer key at `/auth/token` it records the peer (once per refusal in a row) in the
+  machine-local state row `mesh-refused-peers` (`MeshJoin.NoteRefused`, volatile, never in the dump). The daemon's
+  `Pairer` reads it on each pass, drops each refused peer from the remotes it hands `PairAsync` so a fresh single-use
+  nonce goes out, and starts that pairing itself whatever the names sort as (only the refused side knows its key is
+  dead). It re-pairs one peer at most once per `MeshRepairMinutes` (a Vault setting, default 30), and clears the peer
+  from the row once paired; the peer's `Admit` replaces the key it held on the valid nonce.
 - **Lost peer on every dashboard (M.ORCH-T2567).** `Mesh/MeshPeers.cs` reads members, lapsed claims and `recovered_at` in one
   go on the database clock. The Team Wall reads it off the UI thread on each refresh: an unreachable gateway keeps the tiles
   it had, greyed and paused, labelled "LAPTOP unreachable since 14:02" (its mesh heartbeat, or when the wall first lost it),

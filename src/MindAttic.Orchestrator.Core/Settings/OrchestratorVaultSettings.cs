@@ -270,6 +270,11 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(60, 86400)]
     public int MeshPairYieldSeconds { get; set; } = 900;
 
+    [Setting("Mesh re-pair (minutes)", Group = "Scheduler", Order = 11,
+        Help = "When a peer refuses this machine's peer key (it was paired again, or its key replaced), the daemon pairs with it again on its own, at most once this often per peer.")]
+    [SettingRange(1, 1440)]
+    public int MeshRepairMinutes { get; set; } = 30;
+
     /// <summary>Seconds a machine's published burn counts toward the cluster pace (M.ORCH-T2571).</summary>
     [Setting("Mesh pace stale (seconds)", Group = "Scheduler", Order = 11,
         Help = "Seconds a machine's published meter reading, burn and subagents count toward a login's cluster pace. A machine quiet for longer stops counting; this machine paces alone, more cautiously, while its own read of the shared database is older than this.")]
@@ -1417,6 +1422,7 @@ public sealed class OrchestratorVaultSettings
         MeshPeerStaleSeconds = s.MeshPeerStaleSeconds,
         MeshPairCheckSeconds = s.MeshPairCheckSeconds,
         MeshPairYieldSeconds = s.MeshPairYieldSeconds,
+        MeshRepairMinutes = s.MeshRepairMinutes,
         MeshPaceStaleSeconds = s.MeshPaceStaleSeconds,
         MeshOfflinePaceMarginPercent = s.MeshOfflinePaceMarginPercent,
         MeshBackupKeepDays = s.MeshBackupKeepDays,
@@ -1669,6 +1675,7 @@ public sealed class OrchestratorVaultSettings
         MeshPeerStaleSeconds = MeshPeerStaleSeconds,
         MeshPairCheckSeconds = MeshPairCheckSeconds,
         MeshPairYieldSeconds = MeshPairYieldSeconds,
+        MeshRepairMinutes = MeshRepairMinutes,
         MeshPaceStaleSeconds = MeshPaceStaleSeconds,
         MeshOfflinePaceMarginPercent = MeshOfflinePaceMarginPercent,
         MeshBackupKeepDays = MeshBackupKeepDays,

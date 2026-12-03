@@ -174,6 +174,8 @@ settings.
 | Mesh join timeout, seconds (`MeshJoinTimeoutSeconds`) | 30 | How long a joining PC waits for each peer to admit it. Range 5 to 300. |
 | Mesh peer stale, seconds (`MeshPeerStaleSeconds`) | 600 | Silence after which a PC counts as lost, and after which its protocol stops counting. Range 60 to 86400. |
 | Mesh pair check, seconds (`MeshPairCheckSeconds`) | 300 | How often the daemon looks for a new member to pair with. Range 30 to 86400. |
+| Mesh pair yield, seconds (`MeshPairYieldSeconds`) | 900 | Of two unpaired PCs the lower name pairs; the other waits this long for it, then pairs itself. Range 60 to 86400. |
+| Mesh re-pair, minutes (`MeshRepairMinutes`) | 30 | When a peer refuses this PC's peer key, the daemon pairs with it again on its own, at most once this often per peer. Range 1 to 1440. |
 | Mesh pace stale, seconds (`MeshPaceStaleSeconds`) | 120 | A PC's published burn older than this stops counting toward cluster pace; a PC whose own read is older paces alone. Range 10 to 3600. |
 | Mesh offline pace margin, % (`MeshOfflinePaceMarginPercent`) | 3 | Points below each cutoff at which a PC that cannot read the cluster stops new work. Range 0 to 50. |
 | Mesh backups kept, days (`MeshBackupKeepDays`) | 14 | Days of pulled `.bak` files `tools\mesh-backup-pull.ps1` keeps. Range 1 to 365. |

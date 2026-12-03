@@ -236,10 +236,13 @@ public static class MeshLeases
     /// member that went quiet past <c>MeshPeerStaleSeconds</c> (and its return), and pairs with every live member on this protocol that
     /// has a gateway and isn't a peer remote here yet, as <c>orchestrator mesh join</c> does, so a new machine shows on every Team Wall
     /// without a manual step. Only once this machine's own row carries its gateway URL (<c>orchestrator mesh serve</c>), since a peer
-    /// admits nobody it can't reach back. Like <see cref="Keeper"/>, the pass runs on a background task, never on the daemon's tick.</summary>
+    /// admits nobody it can't reach back. Like <see cref="Keeper"/>, the pass runs on a background task, never on the daemon's tick.
+    /// A peer that refused this machine's peer key (<paramref name="refusedPeers"/>, M.ORCH-T2602) is paired again with a fresh nonce,
+    /// at most once every <c>MeshRepairMinutes</c>, and <paramref name="repairedPeer"/> is told once it is.</summary>
     public sealed class Pairer(Action<GatewayRemote> keep, Func<OrchestratorSettings, MeshMembers?>? membersFor = null, MeshJoin.JoinCall? call = null,
-        string? gatewayDirectory = null)
+        string? gatewayDirectory = null, Func<IReadOnlyList<string>>? refusedPeers = null, Action<string>? repairedPeer = null)
     {
+        private readonly Dictionary<string, DateTime> repairedAt = new(StringComparer.OrdinalIgnoreCase);
         private readonly object gate = new();
         private readonly List<(bool, string)> pending = [];
         private readonly HashSet<string> lost = new(StringComparer.OrdinalIgnoreCase);
@@ -257,7 +260,7 @@ public static class MeshLeases
                 last = nowUtc;
                 var remotes = settings.Gateway.Remotes.ToList();
                 var joinCall = call ?? MeshJoin.Http(TimeSpan.FromSeconds(Math.Max(1, settings.MeshJoinTimeoutSeconds)));
-                pass = Task.Run(() => Pass(members, remotes, joinCall, settings.MeshPeerStaleSeconds, settings.MeshPairYieldSeconds));
+                pass = Task.Run(() => Pass(members, remotes, joinCall, settings.MeshPeerStaleSeconds, settings.MeshPairYieldSeconds, settings.MeshRepairMinutes));
             }
             lock (gate)
             {
@@ -272,7 +275,7 @@ public static class MeshLeases
 
         /// <summary>One pass; its lines are also queued for the next <see cref="Tick"/>.</summary>
         public async Task<IReadOnlyList<(bool Warn, string Line)>> Pass(MeshMembers members, IReadOnlyList<GatewayRemote> remotes, MeshJoin.JoinCall joinCall, int staleSeconds,
-            int yieldSeconds = 0)
+            int yieldSeconds = 0, int repairMinutes = 30)
         {
             var lines = new List<(bool, string)>();
             try
@@ -287,12 +290,27 @@ public static class MeshLeases
                 }
                 if (rows.FirstOrDefault(r => string.Equals(r.Machine, members.Machine, StringComparison.OrdinalIgnoreCase)) is { GatewayUrl: { Length: > 0 } })
                 {
-                    var results = await MeshJoin.PairAsync(members, remotes, false, joinCall, keep, gatewayDirectory, CancellationToken.None,
-                        m => !MeshCompat.IsStale(m.LastSeen, now, staleSeconds) && Initiates(members.Machine, m.Machine, now, yieldSeconds)).ConfigureAwait(false);
+                    // A peer that refused this machine's key leaves the remotes PairAsync sees, so it pairs again with a fresh nonce;
+                    // the refusing side starts it whatever the names, as only it knows its key is dead.
+                    var refusing = refusedPeers?.Invoke() ?? [];
+                    var repairing = refusing
+                        .Where(n => !repairedAt.TryGetValue(n, out var at) || now - at >= TimeSpan.FromMinutes(Math.Max(1, repairMinutes)))
+                        .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                    foreach (var n in repairing) repairedAt[n] = now;
+                    var kept = remotes.Where(r => !repairing.Contains(r.Name)).ToList();
+                    var results = await MeshJoin.PairAsync(members, kept, false, joinCall, keep, gatewayDirectory, CancellationToken.None,
+                        m => !MeshCompat.IsStale(m.LastSeen, now, staleSeconds)
+                             && (repairing.Contains(m.Machine) || Initiates(members.Machine, m.Machine, now, yieldSeconds))).ConfigureAwait(false);
                     foreach (var p in results.Where(p => p.Ok)) waiting.Remove(p.Machine);
                     foreach (var p in results)
                     {
-                        if (p.Ok)
+                        if (p.Ok && refusing.Contains(p.Machine, StringComparer.OrdinalIgnoreCase))
+                        {
+                            refused.Remove(p.Machine);
+                            repairedPeer?.Invoke(p.Machine);
+                            lines.Add((false, $"mesh: paired with {p.Machine} again; it had refused this machine's peer key"));
+                        }
+                        else if (p.Ok)
                         {
                             refused.Remove(p.Machine);
                             lines.Add((false, $"mesh: paired with {p.Machine}; its CLIs show on the Team Wall"));

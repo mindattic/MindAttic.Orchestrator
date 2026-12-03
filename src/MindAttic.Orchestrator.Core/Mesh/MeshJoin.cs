@@ -140,4 +140,32 @@ public static class MeshJoin
             s.Gateway.Remotes.RemoveAll(r => string.Equals(r.Name, remote.Name, StringComparison.OrdinalIgnoreCase));
             s.Gateway.Remotes.Add(remote);
         });
+
+    /// <summary>The state row naming the peers that refused this machine's peer key (M.ORCH-T2602): written by whichever process
+    /// minted at them (the dashboard's Team Wall), read by the daemon's <see cref="MeshLeases.Pairer"/>, which pairs with them again.</summary>
+    public const string RefusedStateName = "mesh-refused-peers";
+
+    /// <summary>Records that <paramref name="machine"/> refused this machine's peer key. Never throws: a store that can't be
+    /// written now only delays the re-pairing to the next refusal.</summary>
+    public static void NoteRefused(Settings.JsonStore store, string machine)
+    {
+        try
+        {
+            store.Update<List<string>>(RefusedStateName, names =>
+            {
+                if (!names.Contains(machine, StringComparer.OrdinalIgnoreCase)) names.Add(machine);
+            });
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or System.Data.Common.DbException or UnauthorizedAccessException) { }
+    }
+
+    /// <summary>The peers that refused this machine's peer key and aren't paired again yet.</summary>
+    public static IReadOnlyList<string> Refused(Settings.JsonStore store) => store.Load<List<string>>(RefusedStateName);
+
+    /// <summary>Forgets <paramref name="machine"/>'s refusal once it is paired again.</summary>
+    public static void ClearRefused(Settings.JsonStore store, string machine)
+    {
+        try { store.Update<List<string>>(RefusedStateName, names => names.RemoveAll(n => string.Equals(n, machine, StringComparison.OrdinalIgnoreCase))); }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or System.Data.Common.DbException or UnauthorizedAccessException) { }
+    }
 }

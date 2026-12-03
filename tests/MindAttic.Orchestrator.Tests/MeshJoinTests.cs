@@ -181,6 +181,28 @@ public sealed class MeshJoinTests
     }
 
     [Test]
+    public async Task A_peer_that_refused_this_machines_key_is_paired_again_at_most_once_per_repair_window()
+    {
+        using var alphaGateway = new TempDir();
+        using var betaGateway = new TempDir();
+        List<GatewayRemote> onAlpha = [], onBeta = [];
+        await MeshJoin.PairAsync(Beta, onBeta, false, Direct(Alpha, alphaGateway.Path, onAlpha), onBeta.Add, betaGateway.Path, CancellationToken.None);
+        var stale = onBeta.Single();
+        List<string> refusing = ["alpha"], cleared = [];
+        var pairer = new MeshLeases.Pairer(onBeta.Add, gatewayDirectory: betaGateway.Path, refusedPeers: () => refusing, repairedPeer: cleared.Add);
+
+        var lines = await pairer.Pass(Beta, [stale], Direct(Alpha, alphaGateway.Path, onAlpha), 600, yieldSeconds: 900, repairMinutes: 30);
+        Assert.That(lines.Select(l => l.Line), Has.Some.EqualTo("mesh: paired with alpha again; it had refused this machine's peer key"),
+            "M.ORCH-T2602: beta sorts above alpha, yet the refused side pairs again at once");
+        Assert.That(cleared, Is.EqualTo(new[] { "alpha" }));
+        Assert.That(GatewayRemotes.PeerKey(onBeta.Last()), Is.Not.EqualTo(GatewayRemotes.PeerKey(stale)), "a fresh key from alpha");
+
+        var again = await pairer.Pass(Beta, [stale], Direct(Alpha, alphaGateway.Path, onAlpha), 600, yieldSeconds: 900, repairMinutes: 30);
+        Assert.That(again, Is.Empty, "within MeshRepairMinutes the same peer isn't paired again");
+        Assert.That(onBeta, Has.Count.EqualTo(2));
+    }
+
+    [Test]
     public async Task A_member_on_another_protocol_is_neither_paired_nor_admitted()
     {
         using var gateway = new TempDir();

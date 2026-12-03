@@ -728,7 +728,8 @@ public sealed class OrchestratorDb(string path)
          Budget.AccountPacer.ProbeStateName, // each login's meter probe: its asks and what came of them (M.ORCH-T659)
          Budget.PacePlan.StateName, // each login's windows, planned against actual end percent (M.ORCH-T669)
          Sessions.ProcessReaper.SeenStore.StateName, // this machine's processes seen under an agent, rewritten as they come and go (M.ORCH-T1678)
-         Health.DaemonTick.StateName]; // the daemon's tick timing, written at each tick's start and end for the links probe (M.ORCH-T2032)
+         Health.DaemonTick.StateName, // the daemon's tick timing, written at each tick's start and end for the links probe (M.ORCH-T2032)
+         Mesh.MeshJoin.RefusedStateName]; // the peers that refused this machine's peer key, for the daemon to pair again (M.ORCH-T2602)
 
     /// <summary>Every table, with the order the dump lists its rows in: by key, so a change shows up as a few lines in its diff.</summary>
     private static readonly (string Table, string Order, string Where)[] Tables =
