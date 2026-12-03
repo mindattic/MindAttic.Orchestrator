@@ -2,6 +2,7 @@ using System.Windows.Input;
 using MindAttic.Components.Wpf.Mvvm;
 using MindAttic.Orchestrator.Mesh;
 using MindAttic.Orchestrator.Settings;
+using Sessions = MindAttic.Orchestrator.Sessions;
 
 namespace MindAttic.Orchestrator.Wpf.ViewModels;
 
@@ -36,29 +37,96 @@ public sealed partial class MainViewModel
         if (settings is null || MeshConfig.Load() is not { } config)
         {
             meshGridRead = null;
+            meshSidebarRead = null;
             Interlocked.Exchange(ref meshDownSinceTicks, 0);
             return;
         }
         if ((meshReadTask is not null && !meshReadTask.IsCompleted) ||
             DateTime.UtcNow - meshReadUtc < TimeSpan.FromSeconds(Math.Max(1, settings.MeshDashboardReadSeconds))) return;
         meshReadUtc = DateTime.UtcNow;
-        meshReadTask = Task.Run(() => ReadMesh(config, settings.MeshConnectTimeoutSeconds));
+        meshReadTask = Task.Run(() => ReadMesh(config, settings));
     }
 
-    private void ReadMesh(MeshConfig config, int timeoutSeconds)
+    private void ReadMesh(MeshConfig config, OrchestratorSettings settings)
     {
+        var timeoutSeconds = settings.MeshConnectTimeoutSeconds;
         try
         {
             var rows = new MeshLogins(config, timeoutSeconds).Read();
-            var members = new MeshMembers(config, timeoutSeconds).List().Select(m => m.Machine);
+            var mesh = new MeshMembers(config, timeoutSeconds);
+            var members = mesh.List().Select(m => m with { LastSeen = DateTime.SpecifyKind(m.LastSeen, DateTimeKind.Utc) }).ToList();
+            var now = DateTime.SpecifyKind(mesh.DbNow(), DateTimeKind.Utc);
+            var peers = MeshPeers.Build(config.Machine, members, [], now, settings.MeshPeerStaleSeconds, 0, null).Peers;
             meshMachineRead = config.Machine;
-            meshGridRead = MeshLogins.Grid.From(rows, members);
+            meshGridRead = MeshLogins.Grid.From(rows, members.Select(m => m.Machine));
+            meshSidebarRead = new(rows, [.. members.Select(m => m.Machine)], peers, ReadPeerGateways(settings));
             Interlocked.Exchange(ref meshDownSinceTicks, 0);
         }
         catch (Exception ex) when (ex is Microsoft.Data.SqlClient.SqlException or InvalidOperationException)
         {
             Interlocked.CompareExchange(ref meshDownSinceTicks, DateTime.Now.Ticks, 0);
         }
+    }
+
+    // ── The sidebar's per-machine Users groups (M.ORCH-T2613) ───────────────
+    // The same background read also asks every peer gateway the Team Wall merges for its sessions, so the sidebar can list each other
+    // machine's CLIs under its logins; opening one goes through the Team Wall's pop-out (the peer path, one keyboard holder).
+
+    private sealed record MeshSidebarRead(IReadOnlyList<MeshLogins.Row> Rows, IReadOnlyList<string> Members,
+        IReadOnlyList<MeshPeers.Peer> Peers, IReadOnlyList<Sessions.WallSource> Sources);
+
+    private volatile MeshSidebarRead? meshSidebarRead;
+    private IReadOnlyList<MeshSidebarMachine> meshSidebarMachines = [];
+    private static readonly Lazy<string> hereName = new(MeshSidebar.HereName);
+
+    /// <summary>The Users panel's title: this computer's name over its own logins, "SnowCrash\Users", in a mesh or not.</summary>
+    public string HereUsersTitle => MeshSidebar.UsersTitle(hereName.Value);
+
+    /// <summary>The This PC panel's title, "SnowCrash\This PC": its drives and RAM are this machine's (other machines don't publish theirs).</summary>
+    public string HereThisPcTitle => hereName.Value + "\\This PC";
+
+    /// <summary>Every other mesh machine's Users group, in name order after this machine's own; empty outside a mesh.</summary>
+    public IReadOnlyList<MeshSidebarMachine> MeshSidebarMachines => meshSidebarMachines;
+
+    public bool HasMeshSidebarMachines => meshSidebarMachines.Count > 0;
+
+    private static IReadOnlyList<Sessions.WallSource> ReadPeerGateways(OrchestratorSettings settings)
+    {
+        var remotes = settings.Gateway.Remotes.Where(r => GatewayRemotes.IsValidName(r.Name)).ToList();
+        if (remotes.Count == 0) return [];
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(Math.Max(1, settings.MeshConnectTimeoutSeconds)));
+        return Task.WhenAll(remotes.Select(r => ReadPeerGatewayAsync(r, cts.Token))).GetAwaiter().GetResult();
+    }
+
+    private static async Task<Sessions.WallSource> ReadPeerGatewayAsync(GatewayRemote remote, CancellationToken ct)
+    {
+        try
+        {
+            using var client = new Sessions.GatewayClient(remote);
+            var listing = await client.ListAsync(ct).ConfigureAwait(false);
+            return listing.Online
+                ? new(remote.Name, remote.Who, true, null, [.. listing.Sessions.Select(s => Sessions.TeamWall.FromRemote(remote, s))])
+                : new(remote.Name, remote.Who, false, listing.Problem, []);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return new(remote.Name, remote.Who, false, ex.Message.Split('\n')[0].Trim(), []);
+        }
+    }
+
+    private MainViewModel? OrgTabFor(string login) =>
+        OrgTabs.FirstOrDefault(t => t.ScopeEmail is { } email && email.Equals(login, StringComparison.OrdinalIgnoreCase));
+
+    private void ApplyMeshSidebar()
+    {
+        var read = meshSidebarRead;
+        var groups = read is null ? []
+            : MeshSidebar.Remotes(meshMachineRead, hereName.Value, read.Members, read.Rows, read.Peers, read.Sources, OrgTabFor,
+                session => new RelayCommand(() => Sessions.TeamWall.PopOut(session, session.CanInteract)));
+        if (MeshSidebar.Same(groups, meshSidebarMachines)) return;
+        meshSidebarMachines = groups;
+        Raise(nameof(MeshSidebarMachines));
+        Raise(nameof(HasMeshSidebarMachines));
     }
 
     // ── Shared database unreachable (M.ORCH-T2566, docs/MESH_ARCHITECTURE.md f) ──
@@ -110,6 +178,7 @@ public sealed partial class MainViewModel
             Raise(nameof(MeshDownText));
             Raise(nameof(MeshDownToolTip));
         }
+        ApplyMeshSidebar();
         var grid = meshGridRead;
         var machines = grid?.Machines.Select(m => m.ToUpperInvariant()).ToList() ?? [];
         var rows = grid is null ? [] : MeshRows(grid, meshMachineRead, login => new RelayCommand(async () => await SignInOwnAsync(login)));

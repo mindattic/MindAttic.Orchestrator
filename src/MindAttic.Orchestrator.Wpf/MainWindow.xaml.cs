@@ -97,6 +97,8 @@ public partial class MainWindow : Window
         HostStatus.DataContext = model;
         // Its drive and RAM bars, the sidebar's This PC panel since M.ORCH-T2177, likewise: this machine's, not the shown login's.
         HostStatsBars.DataContext = model;
+        // The other mesh machines' Users groups (M.ORCH-T2613) are read by the global login's tab, like the host readouts.
+        MeshMachineGroups.DataContext = model;
         PhoneStatus.DataContext = model;
         // The Roadmap's sidebar row opens it in Tickets Desktop (M.ORCH-T2525).
         RoadmapPanel.DataContext = model;

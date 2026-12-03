@@ -178,7 +178,7 @@
         </mc:MaPanel>
         <!-- The org-wide login actions (Add login, Sign in all, Report) moved from here into Settings' Logins tab (M.ORCH-T804). -->
         <!-- Users: the flat login strip or the login tree, whichever TreeMenuLayout shows, each capped at half the sidebar. -->
-        <mc:MaPanel Title="Users" IsCollapsible="True" mc:MaPanelGroup.PanelKey="users" mc:MaPanelGroup.IsDraggable="True">
+        <mc:MaPanel Title="{Binding HereUsersTitle}" IsCollapsible="True" mc:MaPanelGroup.PanelKey="users" mc:MaPanelGroup.IsDraggable="True">
         <Grid>
         <!-- A vertical sidebar (M.ORCH-T1431, in place of M.ORCH-T822's horizontal scroller and its < > arrows): one row per
              login, each as wide as the column (the strip's own TabPanel stretches them, so no code-behind sizing any more). -->
@@ -802,12 +802,63 @@
         </ScrollViewer>
         </Grid>
         </mc:MaPanel>
+        <!-- Every other mesh machine's Users (M.ORCH-T2613): "Omni\Users", the logins signed in there (mesh_logins) with the login's
+             own usage bars (a login's usage is shared, wherever it signs in), and under each its CLIs from that machine's peer
+             gateway, as the Team Wall lists them; a click opens one through the Team Wall's pop-out (the peer path). A lost machine,
+             one on another mesh protocol or one whose gateway doesn't answer is greyed with why. Empty outside a mesh. -->
+        <ItemsControl x:Name="MeshMachineGroups" Style="{StaticResource MaList}" ItemsSource="{Binding MeshSidebarMachines}"
+                      Visibility="{Binding HasMeshSidebarMachines, Converter={StaticResource Visible}}"
+                      AutomationProperties.Name="Other mesh machines, each with its signed-in logins and their CLIs">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type vm:MeshSidebarMachine}">
+                    <mc:MaPanel Title="{Binding UsersTitle}" IsCollapsible="True"
+                                Opacity="{Binding Opacity}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Why}" Style="{StaticResource MaMutedText}" FontSize="11" TextWrapping="Wrap"
+                                       Visibility="{Binding Why, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
+                            <ItemsControl Style="{StaticResource MaList}" ItemsSource="{Binding Logins}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:MeshSidebarLogin}">
+                                        <StackPanel Margin="0,2,0,2">
+                                            <DockPanel>
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
+                                                            Visibility="{Binding HasUsage, Converter={StaticResource Visible}}">
+                                                    <TextBlock Text="{Binding Tab.UsageSigmaLabel}" Style="{StaticResource MaMutedText}" FontSize="10" VerticalAlignment="Center" />
+                                                    <ProgressBar Style="{StaticResource MaProgressBar}" Width="28" Height="5" VerticalAlignment="Center"
+                                                                 Margin="{StaticResource SpaceLXS}" Value="{Binding Tab.WeeklyLimitPercent, Mode=OneWay}"
+                                                                 Foreground="{Binding Tab.WeeklyLimitBrush}" />
+                                                    <TextBlock Text="{Binding Tab.UsageLambdaLabel}" Style="{StaticResource MaMutedText}" FontSize="10" VerticalAlignment="Center" Margin="{StaticResource SpaceLS}" />
+                                                    <ProgressBar Style="{StaticResource MaProgressBar}" Width="28" Height="5" VerticalAlignment="Center"
+                                                                 Margin="{StaticResource SpaceLXS}" Value="{Binding Tab.FiveHourLimitPercent, Mode=OneWay}"
+                                                                 Foreground="{Binding Tab.FiveHourLimitBrush}" />
+                                                </StackPanel>
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                                           mc:MaCallout.ToolTip="{Binding Login}" />
+                                            </DockPanel>
+                                            <ItemsControl Style="{StaticResource MaList}" ItemsSource="{Binding Clis}" Margin="{StaticResource SpaceLS}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate DataType="{x:Type vm:MeshSidebarCli}">
+                                                        <Button Style="{StaticResource MaToolButton}" Content="{Binding Title}" Command="{Binding Open}"
+                                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                                                mc:MaCallout.ToolTip="{Binding ToolTip}" AutomationProperties.Name="{Binding ToolTip}" />
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </mc:MaPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
         <!-- This PC (M.ORCH-T2177, out of the status bar where M.ORCH-T1499/M.ORCH-T1875/M.ORCH-T2101 had them): one row per
              fixed drive (M.ORCH-T2169), then RAM, each a label, a bar stretching to the panel's width, then the free space or
              the memory guard's level. The labels share one column and the texts another (HostStatsBars is their shared size
              scope), so every bar starts and ends at the same x. The global login's tab's in code-behind
              (HostStatsBars.DataContext = model), so it is this machine's reading whichever login is shown. -->
-        <mc:MaPanel Title="This PC" IsCollapsible="True" mc:MaPanelGroup.PanelKey="host" mc:MaPanelGroup.IsDraggable="True">
+        <mc:MaPanel Title="{Binding HereThisPcTitle}" IsCollapsible="True" mc:MaPanelGroup.PanelKey="host" mc:MaPanelGroup.IsDraggable="True">
         <StackPanel x:Name="HostStatsBars" Grid.IsSharedSizeScope="True" AutomationProperties.Name="This machine's disk and RAM use">
             <ItemsControl Style="{StaticResource MaList}" ItemsSource="{Binding Drives}">
                 <ItemsControl.ItemTemplate>
