@@ -405,52 +405,6 @@ To update a node, pull the repos on it and run setup again with `-Redeploy`:
 `-Redeploy` runs `run.ps1` of MindAttic.Vault, MindAttic.Tickets, MindAttic.Orchestrator and MindAttic.Launcher again.
 Without it, setup skips apps that are installed (Vault is deployed on its own when only it is missing).
 
-## Vault settings
-
-Every number is a Vault setting (Scheduler group, except where noted). Change one in the Vault app or the dashboard's
-settings.
-
-| Setting (Vault property) | Default | Meaning |
-| --- | --- | --- |
-| Mesh claim lease, minutes (`ClaimLeaseMinutes`) | 10 | How long a claim lasts. The claiming PC's daemon renews it every third of this. Range 1 to 1440. |
-| Mesh orphan grace, minutes (`ClaimOrphanGraceMinutes`) | 30 | Minutes past a lapsed lease, or past recovery from an outage, before the ticket can be claimed again. Range 0 to 10080. |
-| Mesh connect timeout, seconds (`MeshConnectTimeoutSeconds`) | 5 | How long any mesh connection waits to reach the shared server before calling it unreachable. Range 1 to 120. |
-| Mesh server down alert, minutes (`MeshServerDownAlertMinutes`) | 10 | How long the shared server must stay unreachable before the daemon raises an urgent alert and texts `PsstAlertTo`, once per outage. Range 1 to 1440. |
-| Mesh lease progress window, minutes (`MeshLeaseProgressMinutes`) | 45 | How long a claim's CLI may show no progress before its lease stops renewing and it is reported stalled. 0 renews regardless. Range 0 to 1440. |
-| Mesh max lease age, hours (`MeshMaxLeaseHours`) | 12 | Hours after a ticket's work started that its lease is no longer renewed, progress or not. 0 sets no cap. Range 0 to 168. |
-| Mesh serve wait, seconds (`MeshServeWaitSeconds`) | 60 | How long `orchestrator mesh serve` waits for the daemon to start the gateway. Range 5 to 600. |
-| Mesh join nonce, minutes (`MeshJoinNonceMinutes`) | 10 | How long the join nonce a PC writes on its member row stays good. Range 1 to 1440. |
-| Mesh join timeout, seconds (`MeshJoinTimeoutSeconds`) | 30 | How long a joining PC waits for each peer to admit it. Range 5 to 300. |
-| Mesh claim retries (`MeshClaimRetries`) | 2 | Times a claim whose answer was lost is sent again under its request ID. Range 0 to 10. |
-| Mesh peer stale, seconds (`MeshPeerStaleSeconds`) | 600 | Silence after which a PC counts as lost, and after which its protocol stops counting. Range 60 to 86400. |
-| Mesh pair check, seconds (`MeshPairCheckSeconds`) | 300 | How often the daemon looks for a new member to pair with. Range 30 to 86400. |
-| Mesh pair yield, seconds (`MeshPairYieldSeconds`) | 900 | Of two unpaired PCs the lower name pairs; the other waits this long for it, then pairs itself. Range 60 to 86400. |
-| Mesh re-pair, minutes (`MeshRepairMinutes`) | 30 | When a peer refuses this PC's peer key, the daemon pairs with it again on its own, at most once this often per peer. Range 1 to 1440. |
-| Mesh pace stale, seconds (`MeshPaceStaleSeconds`) | 120 | A PC's published burn older than this stops counting toward cluster pace; a PC whose own read is older paces alone. Range 10 to 3600. |
-| Mesh offline pace margin, % (`MeshOfflinePaceMarginPercent`) | 3 | Points below each cutoff at which a PC that cannot read the cluster stops new work. Range 0 to 50. |
-| Mesh backups kept, days (`MeshBackupKeepDays`) | 14 | Days of pulled `.bak` and `.trn` files `tools\mesh-backup-pull.ps1` keeps, and of log backups the server keeps. Range 1 to 365. |
-| Log backup interval, minutes (`meshLogBackupMinutes` in `settings.json`) | 15 | How often the server backs each database's log up; pushed to the server by every pull. Range 1 to 1440. Not on the Vault page yet (M.ORCH-T2642): set it in the rig's `settings.json`. |
-| Mesh dashboard read, seconds (`MeshDashboardReadSeconds`) | 30 | How often the dashboard reads the shared server for the logins grid and the outage banner. Range 5 to 3600. |
-| Keyboard handoff, seconds (`InputHandoffSeconds`, Gateway group) | 2 | How long a keyboard holder must be idle before another viewer's keys take it. Applies to CLIs started after the change. Range 0 to 3600. |
-
-The mesh's connection itself is not a Vault setting. It is in `%APPDATA%\MindAttic\Mesh\database.json` on each PC
-(`SqlServer`, `Machine`, `Server`, `ServerAddress`), written by setup in plain text (see "Per-machine SQL logins"). With
-no such file the PC is a mesh of one.
-`MINDATTIC_MESH_CHECK_SECS` (default 15) bounds how long the commit gate waits for `orchestrator may-close` before it
-allows the close with a warning in `mesh-close.log`.
-
-## Troubleshooting
-
-| Symptom | Check |
-| --- | --- |
-| Setup stops at Tailscale | Install Tailscale and sign it in on the owner's account, then run setup again. |
-| "`mindattic-01` isn't on this tailnet" | The PC is on another tailnet, or the server is offline in the Tailscale admin console. `tailscale ip -4 mindattic-01` must answer. |
-| "Couldn't make the SQL login" | `tailscale ssh root@mindattic-01` must work from the PC and the browser check must be approved. Run setup again. |
-| `mesh serve` exits 2: gateway isn't serving | The dashboard or daemon is not running. Start it and run the command again. |
-| `mesh serve` or `mesh join` exits 1 | No mesh config on this PC, or Tailscale is down, or the gateway is not on the Tailscale address. Run `orchestrator mesh serve` first. |
-| `mesh join` exits 3 or "shared database didn't answer" | The server or the link is down, or this PC's login is wrong. Check "Outage behaviour". |
-| `mesh join` exits 2: a peer refused | The peer checks that you are on its own Tailscale user, that your join nonce is fresh (`MeshJoinNonceMinutes`) and that the protocols match. Run `orchestrator mesh join --again`. |
-| A PC is greyed out | No heartbeat for `MeshPeerStaleSeconds`. Is it asleep, offline or off? The daemon logs "unreachable since" and its return. |
 ## Rolling upgrade
 
 Two numbers move independently. The **mesh protocol** (`TermGateway.MeshProtocol`, on each member row) is what PCs say to
@@ -497,7 +451,55 @@ No PC's own clock decides anything, so a PC's wrong clock cannot steal or keep a
   `MeshClockOffsetAlertSeconds` off it (once, until it comes back) or the gap jumps by more than that between two reads (a
   step on either side). Fix a PC's time with `w32tm /resync`.
 
+## Vault settings
+
+Every number is a Vault setting (Scheduler group, except where noted). Change one in the Vault app or the dashboard's
+settings.
+
+| Setting (Vault property) | Default | Meaning |
+| --- | --- | --- |
+| Mesh claim lease, minutes (`ClaimLeaseMinutes`) | 10 | How long a claim lasts. The claiming PC's daemon renews it every third of this. Range 1 to 1440. |
+| Mesh orphan grace, minutes (`ClaimOrphanGraceMinutes`) | 30 | Minutes past a lapsed lease, or past recovery from an outage, before the ticket can be claimed again. Range 0 to 10080. |
+| Mesh connect timeout, seconds (`MeshConnectTimeoutSeconds`) | 5 | How long any mesh connection waits to reach the shared server before calling it unreachable. Range 1 to 120. |
+| Mesh server down alert, minutes (`MeshServerDownAlertMinutes`) | 10 | How long the shared server must stay unreachable before the daemon raises an urgent alert and texts `PsstAlertTo`, once per outage. Range 1 to 1440. |
+| Mesh lease progress window, minutes (`MeshLeaseProgressMinutes`) | 45 | How long a claim's CLI may show no progress before its lease stops renewing and it is reported stalled. 0 renews regardless. Range 0 to 1440. |
+| Mesh max lease age, hours (`MeshMaxLeaseHours`) | 12 | Hours after a ticket's work started that its lease is no longer renewed, progress or not. 0 sets no cap. Range 0 to 168. |
+| Mesh serve wait, seconds (`MeshServeWaitSeconds`) | 60 | How long `orchestrator mesh serve` waits for the daemon to start the gateway. Range 5 to 600. |
+| Mesh join nonce, minutes (`MeshJoinNonceMinutes`) | 10 | How long the join nonce a PC writes on its member row stays good. Range 1 to 1440. |
+| Mesh clock offset alert, seconds (`MeshClockOffsetAlertSeconds`) | 5 | How far this PC's clock may be off the shared database's, or the gap may jump between two reads, before it warns. See "Clocks". Range 1 to 3600. |
+| Mesh join timeout, seconds (`MeshJoinTimeoutSeconds`) | 30 | How long a joining PC waits for each peer to admit it. Range 5 to 300. |
+| Mesh claim retries (`MeshClaimRetries`) | 2 | Times a claim whose answer was lost is sent again under its request ID. Range 0 to 10. |
+| Mesh peer stale, seconds (`MeshPeerStaleSeconds`) | 600 | Silence after which a PC counts as lost, and after which its protocol stops counting. Range 60 to 86400. |
+| Mesh pair check, seconds (`MeshPairCheckSeconds`) | 300 | How often the daemon looks for a new member to pair with. Range 30 to 86400. |
+| Mesh pair yield, seconds (`MeshPairYieldSeconds`) | 900 | Of two unpaired PCs the lower name pairs; the other waits this long for it, then pairs itself. Range 60 to 86400. |
+| Mesh re-pair, minutes (`MeshRepairMinutes`) | 30 | When a peer refuses this PC's peer key, the daemon pairs with it again on its own, at most once this often per peer. Range 1 to 1440. |
+| Mesh pace stale, seconds (`MeshPaceStaleSeconds`) | 120 | A PC's published burn older than this stops counting toward cluster pace; a PC whose own read is older paces alone. Range 10 to 3600. |
+| Mesh offline pace margin, % (`MeshOfflinePaceMarginPercent`) | 3 | Points below each cutoff at which a PC that cannot read the cluster stops new work. Range 0 to 50. |
+| Mesh backups kept, days (`MeshBackupKeepDays`) | 14 | Days of pulled `.bak` and `.trn` files `tools\mesh-backup-pull.ps1` keeps, and of log backups the server keeps. Range 1 to 365. |
+| Log backup interval, minutes (`meshLogBackupMinutes` in `settings.json`) | 15 | How often the server backs each database's log up; pushed to the server by every pull. Range 1 to 1440. Not on the Vault page yet (M.ORCH-T2642): set it in the rig's `settings.json`. |
+| Mesh dashboard read, seconds (`MeshDashboardReadSeconds`) | 30 | How often the dashboard reads the shared server for the logins grid and the outage banner. Range 5 to 3600. |
+| Keyboard handoff, seconds (`InputHandoffSeconds`, Gateway group) | 2 | How long a keyboard holder must be idle before another viewer's keys take it. Applies to CLIs started after the change. Range 0 to 3600. |
+
+The mesh's connection itself is not a Vault setting. It is in `%APPDATA%\MindAttic\Mesh\database.json` on each PC
+(`SqlServer`, `Machine`, `Server`, `ServerAddress`), written by setup in plain text (see "Per-machine SQL logins"). With
+no such file the PC is a mesh of one.
+`MINDATTIC_MESH_CHECK_SECS` (default 15) bounds how long the commit gate waits for `orchestrator may-close` before it
+allows the close with a warning in `mesh-close.log`.
+
+## Troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| Setup stops at Tailscale | Install Tailscale and sign it in on the owner's account, then run setup again. |
+| "`mindattic-01` isn't on this tailnet" | The PC is on another tailnet, or the server is offline in the Tailscale admin console. `tailscale ip -4 mindattic-01` must answer. |
+| "Couldn't make the SQL login" | `tailscale ssh root@mindattic-01` must work from the PC and the browser check must be approved. Run setup again. |
+| `mesh serve` exits 2: gateway isn't serving | The dashboard or daemon is not running. Start it and run the command again. |
+| `mesh serve` or `mesh join` exits 1 | No mesh config on this PC, or Tailscale is down, or the gateway is not on the Tailscale address. Run `orchestrator mesh serve` first. |
+| `mesh join` exits 3 or "shared database didn't answer" | The server or the link is down, or this PC's login is wrong. Check "Outage behaviour". |
+| `mesh join` exits 2: a peer refused | The peer checks that you are on its own Tailscale user, that your join nonce is fresh (`MeshJoinNonceMinutes`) and that the protocols match. Run `orchestrator mesh join --again`. |
+| A PC is greyed out | No heartbeat for `MeshPeerStaleSeconds`. Is it asleep, offline or off? The daemon logs "unreachable since" and its return. |
 | "needs update" on a PC | Protocol skew. Re-run setup there with `-Redeploy`. |
+| "a clock stepped" or "clock is ... off the shared database's" | Run `w32tm /resync` on the PC; on the server read `journalctl -t mesh-clock` and `chronyc tracking`. Timing stays correct (it is on the database clock), but find out why. |
 | A ticket stays claimed by a PC that is gone | It requeues `ClaimOrphanGraceMinutes` after its lease lapsed (and after any recovery). To free it now, remove the PC with `orchestrator mesh remove`. |
 | Commit gate says another PC holds the ticket | Another PC or CLI claimed it. Work another ticket, or wait for its lease to lapse. |
 | Backup log shows `FAIL no backup key` | The key `%USERPROFILE%\.ssh\mesh-backup` is missing on the pulling PC. |
@@ -507,5 +509,3 @@ No PC's own clock decides anything, so a PC's wrong clock cannot steal or keep a
 | Backup log shows `RESTORE FAIL ... log chain broken` | A log backup is missing between the full and a later one. The next nightly full starts a clean set; check nothing deleted files in `/var/opt/mssql/backup/log`. |
 | Backup log shows `RESTORE FAIL ... row counts differ` | The restored copy and the live server differ by more than the slack. Rerun by hand right after a `-LogsOnly` pull; if it persists, compare the named tables. |
 | Setup log | `R:\MindAttic\Setup\setup-node.log` (first run: `C:\MindAttic-Setup\setup-node.log` until D: and R: exist). |
-| Mesh clock offset alert, seconds (`MeshClockOffsetAlertSeconds`) | 5 | How far this PC's clock may be off the shared database's, or the gap may jump between two reads, before it warns. See "Clocks". Range 1 to 3600. |
-| "a clock stepped" or "clock is ... off the shared database's" | Run `w32tm /resync` on the PC; on the server read `journalctl -t mesh-clock` and `chronyc tracking`. Timing stays correct (it is on the database clock), but find out why. |

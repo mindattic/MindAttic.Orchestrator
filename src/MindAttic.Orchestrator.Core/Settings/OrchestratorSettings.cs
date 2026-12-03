@@ -289,6 +289,10 @@ public sealed record OrchestratorSettings
     /// <summary>Minutes a join nonce on <c>mesh_members</c> stays good for a peer's <c>/mesh/join</c> (M.ORCH-T2589).</summary>
     public int MeshJoinNonceMinutes { get; init; } = 10;
 
+    /// <summary>Seconds of skew between this machine's clock and the shared database's, or of a jump in it between two checks,
+    /// that make <see cref="Mesh.MeshClock"/> warn (M.ORCH-T2638).</summary>
+    public int MeshClockOffsetAlertSeconds { get; init; } = 5;
+
     /// <summary>Seconds <c>orchestrator mesh join</c> waits for each peer's <c>/mesh/join</c> to answer (M.ORCH-T2590).</summary>
     public int MeshJoinTimeoutSeconds { get; init; } = 30;
 
@@ -297,10 +301,6 @@ public sealed record OrchestratorSettings
 
     /// <summary>Seconds after its last heartbeat a mesh member counts as lost: greyed on every dashboard, its protocol no longer the mesh's (M.ORCH-T2567, M.ORCH-T2568).</summary>
     public int MeshPeerStaleSeconds { get; init; } = 600;
-    /// <summary>Seconds of skew between this machine's clock and the shared database's, or of a jump in it between two checks,
-    /// that make <see cref="Mesh.MeshClock"/> warn (M.ORCH-T2638).</summary>
-    public int MeshClockOffsetAlertSeconds { get; init; } = 5;
-
 
     /// <summary>Seconds between the daemon's looks for new mesh members to pair with (M.ORCH-T2592).</summary>
     public int MeshPairCheckSeconds { get; init; } = 300;
@@ -318,6 +318,9 @@ public sealed record OrchestratorSettings
     /// margin itself is derived from the login's peak burn per window (M.ORCH-T2636, <see cref="Mesh.MeshPace.Margin"/>).</summary>
     public int MeshOfflinePaceMarginPercent { get; init; } = 3;
 
+    /// <summary>The most points below each cutoff the derived offline margin stops new work at (M.ORCH-T2636).</summary>
+    public int MeshOfflinePaceMarginMaxPercent { get; init; } = 15;
+
     /// <summary>Days of pulled shared database backups <c>tools\mesh-backup-pull.ps1</c> keeps (M.ORCH-T2594).</summary>
     public int MeshBackupKeepDays { get; init; } = 14;
 
@@ -330,9 +333,6 @@ public sealed record OrchestratorSettings
 
     /// <summary>The provider dispatched tickets run on when a dispatch names none: "Claude" (the default), "Codex", "Gemini" or "Kimi".</summary>
     public string DefaultProvider { get; init; } = "Claude";
-    /// <summary>The most points below each cutoff the derived offline margin stops new work at (M.ORCH-T2636).</summary>
-    public int MeshOfflinePaceMarginMaxPercent { get; init; } = 15;
-
 
     /// <summary>Where the tools' own clean worktrees of origin/main live (MainlineTests' main-tests, deploy, /test's verify-main),
     /// outside the workspace root so they never show up as repos of their own. Tickets got a worktree each here before

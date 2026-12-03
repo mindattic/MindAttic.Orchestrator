@@ -267,6 +267,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 1440)]
     public int MeshJoinNonceMinutes { get; set; } = 10;
 
+    /// <summary>Seconds of clock skew, or of a jump in it, that make <see cref="Mesh.MeshClock"/> alert (M.ORCH-T2638).</summary>
+    [Setting("Mesh clock offset alert (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds this machine's clock may differ from the shared database's clock, or the difference may jump between two checks (a clock step), before the daemon warns. Mesh leases, nonces and staleness all run on the database clock; keep the server's mesh-clock-check limit the same.")]
+    [SettingRange(1, 3600)]
+    public int MeshClockOffsetAlertSeconds { get; set; } = 5;
+
     /// <summary>Seconds <c>orchestrator mesh join</c> waits for each peer's <c>/mesh/join</c> to answer (M.ORCH-T2590).</summary>
     [Setting("Mesh join timeout (seconds)", Group = "Scheduler", Order = 11,
         Help = "Seconds a machine joining the mesh waits for each peer's gateway to admit it (the peer checks Tailscale and the shared database first).")]
@@ -278,12 +284,6 @@ public sealed class OrchestratorVaultSettings
         Help = "Times a ticket claim is sent again when the shared database's answer was lost after the request went out (a timeout). The retry carries the same request ID, so a claim that did land keeps its generation.")]
     [SettingRange(0, 10)]
     public int MeshClaimRetries { get; set; } = 2;
-
-    /// <summary>Seconds of clock skew, or of a jump in it, that make <see cref="Mesh.MeshClock"/> alert (M.ORCH-T2638).</summary>
-    [Setting("Mesh clock offset alert (seconds)", Group = "Scheduler", Order = 11,
-        Help = "Seconds this machine's clock may differ from the shared database's clock, or the difference may jump between two checks (a clock step), before the daemon warns. Mesh leases, nonces and staleness all run on the database clock; keep the server's mesh-clock-check limit the same.")]
-    [SettingRange(1, 3600)]
-    public int MeshClockOffsetAlertSeconds { get; set; } = 5;
 
     [Setting("Mesh peer stale (seconds)", Group = "Scheduler", Order = 11,
         Help = "Seconds after its last heartbeat a mesh machine counts as lost: every dashboard greys its tiles and labels them unreachable since then, and a newer protocol it spoke no longer counts as the mesh's.")]
@@ -317,6 +317,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(0, 50)]
     public int MeshOfflinePaceMarginPercent { get; set; } = 3;
 
+    /// <summary>The most points below each cutoff the derived offline margin stops new work at (M.ORCH-T2636).</summary>
+    [Setting("Mesh offline pace margin, most (%)", Group = "Scheduler", Order = 11,
+        Help = "The derived offline pacing margin is never more than this many points below each cutoff. A login whose window limit isn't known yet, while it spends, stops this far short.")]
+    [SettingRange(0, 50)]
+    public int MeshOfflinePaceMarginMaxPercent { get; set; } = 15;
+
     /// <summary>Days of pulled shared database backups <c>tools\mesh-backup-pull.ps1</c> keeps (M.ORCH-T2594).</summary>
     [Setting("Mesh backups kept (days)", Group = "Scheduler", Order = 11,
         Help = "Days the nightly pull of the shared Tickets and Mesh database backups (tools\\mesh-backup-pull.ps1) keeps on this machine; older .bak files are deleted after each pull.")]
@@ -334,12 +340,6 @@ public sealed class OrchestratorVaultSettings
         Help = "Seconds after the dashboard last read the shared mesh database and the other machines' gateways before each other machine's group in the sidebar is greyed and labelled stale with how old it is (the shared database or a gateway stopped answering, so what it shows is a copy). 0 never labels it.")]
     [SettingRange(0, 86400)]
     public int MeshMirrorStaleSeconds { get; set; } = 120;
-
-    /// <summary>The most points below each cutoff the derived offline margin stops new work at (M.ORCH-T2636).</summary>
-    [Setting("Mesh offline pace margin, most (%)", Group = "Scheduler", Order = 11,
-        Help = "The derived offline pacing margin is never more than this many points below each cutoff. A login whose window limit isn't known yet, while it spends, stops this far short.")]
-    [SettingRange(0, 50)]
-    public int MeshOfflinePaceMarginMaxPercent { get; set; } = 15;
 
     /// <summary>Context fill at which a session is wrapped up and cycled.</summary>
     [Setting("Cycle context at (%)", Group = "Scheduler", Order = 12, Help = "Context fill at which a session is wrapped up and cycled.")]
@@ -1463,6 +1463,7 @@ public sealed class OrchestratorVaultSettings
         MeshMaxLeaseHours = s.MeshMaxLeaseHours,
         MeshServeWaitSeconds = s.MeshServeWaitSeconds,
         MeshJoinNonceMinutes = s.MeshJoinNonceMinutes,
+        MeshClockOffsetAlertSeconds = s.MeshClockOffsetAlertSeconds,
         MeshJoinTimeoutSeconds = s.MeshJoinTimeoutSeconds,
         MeshClaimRetries = s.MeshClaimRetries,
         MeshPeerStaleSeconds = s.MeshPeerStaleSeconds,
@@ -1471,6 +1472,7 @@ public sealed class OrchestratorVaultSettings
         MeshRepairMinutes = s.MeshRepairMinutes,
         MeshPaceStaleSeconds = s.MeshPaceStaleSeconds,
         MeshOfflinePaceMarginPercent = s.MeshOfflinePaceMarginPercent,
+        MeshOfflinePaceMarginMaxPercent = s.MeshOfflinePaceMarginMaxPercent,
         MeshBackupKeepDays = s.MeshBackupKeepDays,
         MeshDashboardReadSeconds = s.MeshDashboardReadSeconds,
         MeshMirrorStaleSeconds = s.MeshMirrorStaleSeconds,
@@ -1484,10 +1486,8 @@ public sealed class OrchestratorVaultSettings
         AutoLogin = s.AutoLogin,
         RebalanceLogins = s.RebalanceLogins,
         ReviewDiffLines = s.ReviewDiffLines,
-        MeshClockOffsetAlertSeconds = s.MeshClockOffsetAlertSeconds,
         RiskyFiles = [.. s.RiskyFiles ?? []],
         // The orchestrator's own overrides of Vault Global's values (M.ORCH-T1328), never the resolved ones.
-        MeshOfflinePaceMarginMaxPercent = s.MeshOfflinePaceMarginMaxPercent,
         PsstAlertTo = AlertOverrideOf(s),
         NotifyUrl = s.NotifyUrl,
         DiskWarnGb = s.DiskWarnGb,
@@ -1723,6 +1723,7 @@ public sealed class OrchestratorVaultSettings
         MeshMaxLeaseHours = MeshMaxLeaseHours,
         MeshServeWaitSeconds = MeshServeWaitSeconds,
         MeshJoinNonceMinutes = MeshJoinNonceMinutes,
+        MeshClockOffsetAlertSeconds = MeshClockOffsetAlertSeconds,
         MeshJoinTimeoutSeconds = MeshJoinTimeoutSeconds,
         MeshClaimRetries = MeshClaimRetries,
         MeshPeerStaleSeconds = MeshPeerStaleSeconds,
@@ -1731,6 +1732,7 @@ public sealed class OrchestratorVaultSettings
         MeshRepairMinutes = MeshRepairMinutes,
         MeshPaceStaleSeconds = MeshPaceStaleSeconds,
         MeshOfflinePaceMarginPercent = MeshOfflinePaceMarginPercent,
+        MeshOfflinePaceMarginMaxPercent = MeshOfflinePaceMarginMaxPercent,
         MeshBackupKeepDays = MeshBackupKeepDays,
         MeshDashboardReadSeconds = MeshDashboardReadSeconds,
         MeshMirrorStaleSeconds = MeshMirrorStaleSeconds,
@@ -1747,9 +1749,7 @@ public sealed class OrchestratorVaultSettings
         RiskyFiles = [.. RiskyFiles ?? []],
         NotifyUrl = string.IsNullOrWhiteSpace(NotifyUrl) ? null : NotifyUrl,
         DiskWarnGb = DiskWarnGb,
-        MeshClockOffsetAlertSeconds = MeshClockOffsetAlertSeconds,
         DiskCriticalGb = DiskCriticalGb,
-        MeshOfflinePaceMarginMaxPercent = MeshOfflinePaceMarginMaxPercent,
         DiskCleanupGb = DiskCleanupGb,
         DiskHoldGb = DiskHoldGb,
         DiskHoldResumeMarginGb = DiskHoldResumeMarginGb,
