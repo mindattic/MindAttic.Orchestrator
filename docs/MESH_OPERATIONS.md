@@ -57,9 +57,9 @@ character other than a to z and 0 to 9 turned into an underscore.
   mesh connection.
 - The password goes to the server on `tailscale ssh`'s standard input and into an owner-only temp file there that
   `sqlcmd -i` reads and that is then deleted, so it is on no command line on either machine and never in the setup log.
-- The connection strings say `Trust Server Certificate=True`. They connect by tailnet address, which the server's
-  certificate does not name, and the traffic already runs inside Tailscale's WireGuard tunnel, which authenticates both
-  ends and encrypts it. TLS is still on (`Encrypt=True`).
+- The connection strings pin the server's own certificate (M.ORCH-T2635): `Encrypt=Mandatory`, `Trust Server
+  Certificate=False`, `Server Certificate=%APPDATA%\MindAttic\Mesh\server-cert.pem`. SqlClient accepts only that exact
+  certificate, whatever name or address the PC connects by. See "The server's certificate".
 - Setup never overwrites a `database.json` that already holds a connection. If both hold one it changes nothing. If only
   one does, it writes the missing one, reusing the password the other holds. If the Tickets file points at a different
   SQL Server, setup stops rather than repoint this PC's tickets: move them first (`tickets db server migrate`, never
@@ -67,6 +67,33 @@ character other than a to z and 0 to 9 turned into an underscore.
 - An existing login's password is reset only when no file on the PC holds it: it is stored nowhere else, so a new one
   is the only way back in. Setup says so when it does.
 - One login per PC means one can be dropped without touching the others. `orchestrator mesh remove <machine>` drops it.
+
+## The server's certificate
+
+SQL Server on `mindattic-01` presents a self-signed certificate of its own, made once by
+[`tools/server/mesh-sql-tls`](../tools/server/mesh-sql-tls) (installed as `/usr/local/sbin/mesh-sql-tls`, root, 0700).
+The key and certificate are in `/var/opt/mssql/tls` (`mssql.key` 0600, `mssql.pem`), owned by `mssql`, so the
+drop-in's `chown` before every start keeps them readable. The certificate names the server's short tailnet name, its
+MagicDNS name and its tailnet IPv4, and is good for 3650 days unless the script is given another number. Without a
+certificate configured, SQL Server makes a new one at every start, which no PC could pin.
+
+Each PC pins it: `setup-node.ps1` (step "Shared server certificate") copies `mssql.pem` over `tailscale ssh` and runs
+`orchestrator mesh tls --cert <file> --apply`. That connects with the PC's own login accepting only that certificate,
+and only on a match copies it to `%APPDATA%\MindAttic\Mesh\server-cert.pem` and pins it in both `database.json` files
+(the Tickets one only when it names the same server). Until the server presents the certificate, nothing changes and
+the connections stay encrypted but unverified, so setup is safe to run in any order.
+
+To turn it on, or to replace the certificate:
+
+1. On the server, as root: `mesh-sql-tls`. It makes the pair once (an existing pair is kept; delete both files first to
+   replace it) and sets `network.tlscert` and `network.tlskey` with `mssql-conf`. It never restarts SQL Server.
+2. Restart SQL Server at a quiet moment: `systemctl restart mssql-server`. Until then it presents its old certificate.
+   PCs not yet pinned keep working across the restart; after a *replacement* every pinned PC fails until step 3.
+3. On each PC run `setup-node.ps1` again. A PC already pinned to the certificate the server presents is left alone.
+
+A PC whose pinned certificate the server no longer presents says so: "The shared server's TLS certificate isn't the one
+this machine pinned". If you replaced it, run setup there again; if you didn't, something between the PC and the server
+is not the server.
 
 ## Backups
 

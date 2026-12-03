@@ -44,7 +44,7 @@ internal sealed class MeshServeCommand : Command
         try { new MeshMembers(config, s.MeshConnectTimeoutSeconds).Serve(url, GatewayRemotes.NormalizePin(running.CertSha256)); }
         catch (SqlException ex)
         {
-            AnsiConsole.MarkupLine($"[red]The shared database didn't answer: {Markup.Escape(ex.Message)}[/]");
+            AnsiConsole.MarkupLine($"[red]{Markup.Escape(MeshTls.Explain(ex, config.ConnectionString))}[/]");
             return 3;
         }
         catch (MeshSchemaException ex) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(ex.Message)}[/]"); return 3; }
@@ -108,7 +108,7 @@ internal sealed class MeshAdmitCommand : Command<MeshAdmitCommand.Settings>
             refusal = MeshJoin.Admit(new MeshMembers(config, s.MeshConnectTimeoutSeconds), settings.Machine, settings.Nonce, peerKey, s.MeshJoinNonceMinutes,
                 null, DateTime.UtcNow, out key, out remote);
         }
-        catch (SqlException ex) { Console.Error.WriteLine("The shared database didn't answer: " + ex.Message); return 3; }
+        catch (SqlException ex) { Console.Error.WriteLine(MeshTls.Explain(ex, config.ConnectionString)); return 3; }
         catch (MeshSchemaException ex) { Console.Error.WriteLine(ex.Message); return 3; }
         if (refusal is not null || key is null || remote is null) { Console.Error.WriteLine(refusal ?? "refused"); return 2; }
         MeshJoin.Keep(store, remote);
@@ -153,7 +153,7 @@ internal sealed class MeshJoinCommand : Command<MeshJoinCommand.Settings>
         }
         catch (SqlException ex)
         {
-            AnsiConsole.MarkupLine($"[red]The shared database didn't answer: {Markup.Escape(ex.Message)}[/]");
+            AnsiConsole.MarkupLine($"[red]{Markup.Escape(MeshTls.Explain(ex, config.ConnectionString))}[/]");
             return 3;
         }
         catch (MeshSchemaException ex) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(ex.Message)}[/]"); return 3; }
@@ -208,7 +208,7 @@ internal sealed class MeshSchemaCommand : Command<MeshSchemaCommand.Settings>
             connection.Open();
             state = MeshSchema.Read(connection);
         }
-        catch (SqlException ex) { Console.Error.WriteLine("The shared database didn't answer: " + ex.Message); return 3; }
+        catch (SqlException ex) { Console.Error.WriteLine(MeshTls.Explain(ex, config.ConnectionString)); return 3; }
         if (OwnerStepDue(state) is { } why) { Console.WriteLine(why); return 2; }
         Console.WriteLine($"Schema version {state.Version}, this login holds data rights only.");
         return 0;
@@ -219,6 +219,68 @@ internal sealed class MeshSchemaCommand : Command<MeshSchemaCommand.Settings>
         state.Version < MeshSchema.Version ? $"The schema is version {state.Version}; this build needs {MeshSchema.Version}."
         : state.DbOwner ? "This machine's login is db_owner; node logins get data rights only."
         : null;
+}
+
+/// <summary>
+/// <c>orchestrator mesh tls --cert &lt;file&gt; [--apply]</c> (hidden, M.ORCH-T2635): setup-node.ps1's certificate step. Connects to
+/// the shared server with this machine's own login, accepting only the certificate in <c>--cert</c>; with <c>--apply</c> and a
+/// match, copies it to <see cref="MeshTls.CertFile"/> and pins it in the mesh connection and in the Tickets one when that names
+/// the same server. Nothing changes until the server presents that certificate, so running it before the server's restart is
+/// harmless. Exit 0 verified, 2 the server presents another certificate, 3 it didn't answer, 1 no mesh or no file.
+/// </summary>
+internal sealed class MeshTlsCommand : Command<MeshTlsCommand.Settings>
+{
+    public sealed class Settings : CommandSettings
+    {
+        [CommandOption("--cert <FILE>")]
+        public string? Cert { get; init; }
+
+        [CommandOption("--apply")]
+        public bool Apply { get; init; }
+    }
+
+    public override int Execute(CommandContext context, Settings settings)
+    {
+        if (MeshConfig.Load() is not { } config) { Console.Error.WriteLine("This machine isn't in a mesh."); return 1; }
+        var cert = settings.Cert is { Length: > 0 } c ? Path.GetFullPath(c) : MeshTls.CertFile;
+        if (!File.Exists(cert)) { Console.Error.WriteLine($"No certificate file at {cert}."); return 1; }
+        var timeout = Ctx.Settings.MeshConnectTimeoutSeconds;
+        var pinned = MeshTls.Pinned(config.ConnectionString, cert);
+        try
+        {
+            using var connection = new SqlConnection(timeout > 0 ? new SqlConnectionStringBuilder(pinned) { ConnectTimeout = timeout }.ConnectionString : pinned);
+            connection.Open();
+        }
+        catch (SqlException ex) when (MeshTls.IsCertificateFailure(ex))
+        {
+            Console.Error.WriteLine("The shared server doesn't present that certificate yet (it loads its certificate when SQL Server starts): " + ex.Message);
+            return 2;
+        }
+        catch (SqlException ex) { Console.Error.WriteLine("The shared database didn't answer: " + ex.Message); return 3; }
+        if (!settings.Apply) { Console.WriteLine("The shared server presents that certificate."); return 0; }
+
+        if (!string.Equals(cert, MeshTls.CertFile, StringComparison.OrdinalIgnoreCase)) File.Copy(cert, MeshTls.CertFile, overwrite: true);
+        var changed = new List<string>();
+        if (Environment.GetEnvironmentVariable(MeshConfig.EnvVar) is not { Length: > 0 } && MeshTls.PinFile(MeshConfig.FilePath, MeshTls.CertFile))
+            changed.Add(MeshConfig.FilePath);
+        if (TicketsConnection() is { } tickets && MeshTls.SameServer(tickets, config.ConnectionString) && MeshTls.PinFile(MeshTls.TicketsFile, MeshTls.CertFile))
+            changed.Add(MeshTls.TicketsFile);
+        Console.WriteLine(changed.Count > 0
+            ? $"Pinned the shared server's certificate ({MeshTls.CertFile}) in {string.Join(" and ", changed)}."
+            : "The shared server's certificate is pinned already.");
+        return 0;
+    }
+
+    private static string? TicketsConnection()
+    {
+        try
+        {
+            if (!File.Exists(MeshTls.TicketsFile)) return null;
+            using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(MeshTls.TicketsFile));
+            return doc.RootElement.TryGetProperty("SqlServer", out var s) && s.ValueKind == System.Text.Json.JsonValueKind.String ? s.GetString() : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { return null; }
+    }
 }
 
 /// <summary>

@@ -428,9 +428,8 @@ function Get-NodeRightsSql([string]$login) {
 # check is the owner saying yes). The admin password never leaves the server; this machine's password never leaves this machine
 # and never appears on a command line or in the log. It is kept in plain text in the two database.json files under this
 # user's %APPDATA%, protected by the Windows user account only (not encrypted); the login reaches only the two shared
-# databases, over the tailnet. Trust Server Certificate=True because the connection is by tailnet address, which the
-# server's certificate doesn't name, and the traffic already runs inside Tailscale's WireGuard tunnel, which authenticates
-# both ends and encrypts it; TLS on top is kept (Encrypt=True) but its name check would only fail.
+# databases, over the tailnet. They are written with Trust Server Certificate=True; Ensure-ServerCertificate then pins the
+# server's own certificate in both once the server presents it (M.ORCH-T2635).
 # A database.json that already holds a connection is never overwritten, and an existing login's password is reset only
 # when no file on this machine holds it (it is stored nowhere else, so a new one is the only way in).
 function Ensure-NodeLogin {
@@ -533,6 +532,41 @@ function Ensure-MeshSchema {
     Done "Shared database: schema applied on $Server; mesh_$Machine holds data rights only."
 }
 
+# The shared server's certificate, pinned (M.ORCH-T2635): the server's own certificate (tools/server/mesh-sql-tls, in
+# /var/opt/mssql/tls) is copied here through Tailscale SSH (public half only), and `orchestrator mesh tls --apply` connects
+# with this machine's login accepting only that certificate; on a match it pins it in both database.json files (Trust
+# Server Certificate=False, Server Certificate=<file>). Until the server presents it (it loads its certificate when SQL
+# Server starts) nothing changes and the connections stay encrypted but unverified, so this is safe to run at any time.
+function Ensure-ServerCertificate {
+    Step "Shared server certificate"
+    $meshFile = Join-Path $env:APPDATA 'MindAttic\Mesh\database.json'
+    if (-not (Test-Path $meshFile)) { Done 'Server certificate: no mesh connection here to pin it in.'; return }
+    if (-not (Test-Path $OrchestratorCli)) { Say "$OrchestratorCli isn't installed; run this again with -Redeploy." 'Yellow'; return }
+    Get-NativeOutput { & $OrchestratorCli mesh tls --help } | Out-Null
+    if ($LASTEXITCODE -ne 0) { Say 'This build has no `orchestrator mesh tls` yet; run this again with -Redeploy to pin the server''s certificate.' 'Yellow'; return }
+    if ((Get-Content $meshFile -Raw) -match 'Server ?Certificate=') {
+        Get-NativeOutput { & $OrchestratorCli mesh tls } | Out-Null
+        if ($LASTEXITCODE -eq 0) { Done "Server certificate: pinned, and $Server presents it."; return }
+        Say "$Server doesn't present the certificate this machine pinned; fetching its current one." 'Yellow'
+    }
+    $pem = @(Get-NativeOutput { & $Tailscale ssh "root@$Server" cat /var/opt/mssql/tls/mssql.pem } -ShowStderr)
+    if ($LASTEXITCODE -ne 0 -or -not ($pem -match 'BEGIN CERTIFICATE')) {
+        Say "$Server has no certificate of its own yet (tools/server/mesh-sql-tls makes one). The connections stay encrypted, certificate not verified." 'Yellow'
+        return
+    }
+    $cert = Join-Path $env:TEMP "mindattic-server-cert-$([guid]::NewGuid().ToString('N')).pem"
+    try {
+        [IO.File]::WriteAllText($cert, (($pem -join "`n") + "`n"), (New-Object Text.UTF8Encoding $false))
+        $out = Get-NativeOutput { & $OrchestratorCli mesh tls --cert $cert --apply } -ShowStderr
+        $exit = $LASTEXITCODE
+    } finally { Remove-Item $cert -Force -ErrorAction SilentlyContinue }
+    switch ($exit) {
+        0 { Done "Server certificate: $($out -join ' ')" }
+        2 { Say "$Server has its certificate but SQL Server hasn't started with it yet (restart it at a quiet moment, then run this again). The connections stay as they are." 'Yellow' }
+        default { Say "Couldn't check $Server's certificate (``orchestrator mesh tls`` exit $exit); run this again once it answers." 'Yellow' }
+    }
+}
+
 function Ensure-Hooks {
     Step 'Agent standard hooks'
     $file = Join-Path $Workspace 'mindattic-agent-standard\install-hooks.ps1'
@@ -591,6 +625,7 @@ Ensure-LocalPackages
 Ensure-NodeLogin
 Ensure-NodeApps
 Ensure-MeshSchema
+Ensure-ServerCertificate
 Ensure-Hooks
 Ensure-Dashboard
 Ensure-Gateway
