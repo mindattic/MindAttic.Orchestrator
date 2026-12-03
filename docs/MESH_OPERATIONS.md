@@ -39,7 +39,7 @@ character other than a to z and 0 to 9 turned into an underscore.
   rather than trying DDL.
 - Schema versions (`dbo.mesh_schema`): 1 is the claims, members, burn, logins and organization tables with their
   row-ownership triggers; 2 (M.ORCH-T2615) adds `mesh_members.display_name` and `mesh_machine_stats` (each PC's drives
-  and RAM for the Resources panel, its own row only); 3 (M.ORCH-T2624) adds `mesh_pins` (kind `repo` or `ticket`, target,
+  and RAM for its pane's Resources section, its own row only); 3 (M.ORCH-T2624) adds `mesh_pins` (kind `repo` or `ticket`, target,
   machine, login, `set_by`, `set_at` on the database's clock). `mesh_pins` has no row-ownership trigger on purpose: a pin
   says where work goes rather than what a PC reports about itself, so any PC may set or clear any pin, and a pin to a PC
   that is away stays clearable. A PC whose build is newer than the schema keeps running on any version from 1 up,

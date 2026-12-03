@@ -30,7 +30,7 @@ public sealed class SidebarTicketsTests
         Assert.That(top.Name.LocalName, Is.EqualTo("MaPanelGroup"));
         var keys = top.Elements().Where(e => e.Name.LocalName == "MaPanel")
             .Select(p => p.Attributes().SingleOrDefault(a => a.Name.LocalName == "MaPanelGroup.PanelKey")?.Value).ToList();
-        Assert.That(keys, Is.EqualTo(new[] { "orgs", "users", "host" }));
+        Assert.That(keys, Is.EqualTo(new[] { "orgs", "machine" }), "this machine's Users and Resources are one pane (M.ORCH-T2674)");
         Assert.That((string?)Named(doc, "LoginTabScroller").Attribute("MaxHeight"), Does.Contain("Converters.Share").And.Contain("ElementName=TopRow"),
             "the logins are capped");
     }

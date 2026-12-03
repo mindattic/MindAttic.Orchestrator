@@ -86,14 +86,11 @@ public sealed partial class MainViewModel
     private IReadOnlyList<MeshSidebarMachine> meshSidebarMachines = [];
     private static readonly Lazy<string> hereName = new(MeshSidebar.HereName);
 
-    /// <summary>The Users panel's title: this computer's name over its own logins, "SnowCrash\Users", in a mesh or not.</summary>
-    public string HereUsersTitle => MeshSidebar.UsersTitle(hereName.Value);
+    /// <summary>This machine's sidebar pane's title (M.ORCH-T2674): its name, "SnowCrash", in a mesh or not; the pane holds its
+    /// Users and Resources, as each other machine's pane holds that machine's.</summary>
+    public string HereName => hereName.Value;
 
-    /// <summary>The Resources panel's title, "SnowCrash\Resources": its drives and RAM are this machine's; each other
-    /// machine's is under its own group (M.ORCH-T2615).</summary>
-    public string HereResourcesTitle => MeshSidebar.ResourcesTitle(hereName.Value);
-
-    /// <summary>Every other mesh machine's Users group, in name order after this machine's own; empty outside a mesh.</summary>
+    /// <summary>Every other mesh machine's pane, in name order after this machine's own; empty outside a mesh.</summary>
     public IReadOnlyList<MeshSidebarMachine> MeshSidebarMachines => meshSidebarMachines;
 
     public bool HasMeshSidebarMachines => meshSidebarMachines.Count > 0;

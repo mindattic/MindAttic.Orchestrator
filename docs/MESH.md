@@ -60,8 +60,9 @@ through its peer key, with no hub policy needed:
 - A PC whose Orchestrator predates remote starts answers 404. The asking PC then says "update that machine" and does not
   fail. The mesh protocol number is unchanged.
 
-**In the dashboard (M.ORCH-T2627).** Under another PC's `<Name>\Users` group in the sidebar, while its paired gateway
-answers:
+**In the dashboard (M.ORCH-T2627).** The sidebar has one pane per PC, titled with its name ("SnowCrash", "Omni"; M.ORCH-T2674), this PC's
+first: collapsible and dragged as a whole, with a plain **Users** heading over its logins and a plain **Resources** heading
+over its drives and RAM. Under another PC's **Users** heading, while its paired gateway answers:
 
 - Each login signed in there has **+ Add**. It opens the repo picker with this PC's roster, cloned here or not (a PC can't
   list its own repos to another yet); each ticked repo is started there on that login. A repo that PC hasn't cloned is
@@ -70,7 +71,7 @@ answers:
   Team Wall's pop-out, interactive when the grant allows it (one keyboard holder at a time).
 - The PC's answer to the last start or stop stays under the login: "Started Foo.", or its refusal and why (not signed in
   there, pinned elsewhere, the memory guard, "update that machine").
-- The other PCs' groups always sit right after this PC's own Users panel, wherever it is dragged.
+- The other PCs' panes always sit right after this PC's own pane, wherever it is dragged.
 
 ### What the indicators mean
 

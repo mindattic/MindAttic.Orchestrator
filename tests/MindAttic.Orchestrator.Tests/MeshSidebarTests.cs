@@ -20,9 +20,8 @@ public sealed class MeshSidebarTests
         MeshSidebar.Remotes("snowcrash", "SnowCrash", members, rows, peers ?? [], sources ?? [], _ => null, _ => null);
 
     [Test]
-    public void Titles_name_the_machine_over_its_users()
+    public void Panes_are_titled_with_the_machines_name()
     {
-        Assert.That(MeshSidebar.UsersTitle("SnowCrash"), Is.EqualTo("SnowCrash\\Users"));
         Assert.That(MeshSidebar.Name("snowcrash", "snowcrash", "SnowCrash"), Is.EqualTo("SnowCrash"), "this machine keeps its own casing");
         Assert.That(MeshSidebar.Name("omni", "snowcrash", "SnowCrash"), Is.EqualTo("Omni"), "a lower-case mesh key is raised");
         Assert.That(MeshSidebar.Name("OmniBook", "snowcrash", "SnowCrash"), Is.EqualTo("OmniBook"), "a key kept in casing stays");
@@ -42,7 +41,7 @@ public sealed class MeshSidebarTests
 
         Assert.That(groups.Select(g => g.Name), Is.EqualTo(new[] { "Attic", "Kiosk", "Omni" }), "this machine is the dashboard's own tree");
         var omni = groups.Single(g => g.Machine == "omni");
-        Assert.That(omni.UsersTitle, Is.EqualTo("Omni\\Users"));
+        Assert.That(omni.Name, Is.EqualTo("Omni"), "one pane per machine, titled with its name (M.ORCH-T2674)");
         Assert.That(omni.Logins.Select(l => l.Login), Is.EqualTo(new[] { "ryan@x.com" }), "only the logins signed in there");
     }
 
@@ -141,16 +140,15 @@ public sealed class MeshSidebarTests
     public void A_published_display_name_titles_the_machine_and_its_this_pc()
     {
         var omni = Named(new Dictionary<string, string?> { ["omni"] = "OmNi" }, [OmniPc]).Single();
-        Assert.That(omni.UsersTitle, Is.EqualTo("OmNi\\Users"));
-        Assert.That(omni.ResourcesTitle, Is.EqualTo("OmNi\\Resources"));
-        Assert.That(MeshSidebar.ResourcesTitle("SnowCrash"), Is.EqualTo("SnowCrash\\Resources"));
+        Assert.That(omni.Name, Is.EqualTo("OmNi"));
+        Assert.That(omni.HasPc, Is.True);
     }
 
     [Test]
     public void Without_a_display_name_the_key_is_title_cased()
     {
-        Assert.That(Named(new Dictionary<string, string?> { ["omni"] = null }, null).Single().ResourcesTitle, Is.EqualTo("Omni\\Resources"));
-        Assert.That(Named(null, null).Single().UsersTitle, Is.EqualTo("Omni\\Users"));
+        Assert.That(Named(new Dictionary<string, string?> { ["omni"] = null }, null).Single().Name, Is.EqualTo("Omni"));
+        Assert.That(Named(null, null).Single().Name, Is.EqualTo("Omni"));
     }
 
     [Test]

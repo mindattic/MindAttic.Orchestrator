@@ -31,8 +31,8 @@ public sealed record MeshSidebarLogin(string Login, MainViewModel? Tab, IReadOnl
     public string SaidText => Said ?? "";
 }
 
-/// <summary>Another mesh machine's Resources panel (M.ORCH-T2615): its drives and RAM as it last published them to
-/// <c>mesh_machine_stats</c>, in the same rows the local panel shows. <see cref="Stale"/> greys it and says how old it is.</summary>
+/// <summary>Another mesh machine's Resources section (M.ORCH-T2615): its drives and RAM as it last published them to
+/// <c>mesh_machine_stats</c>, in the same rows this machine's pane shows. <see cref="Stale"/> greys it and says how old it is.</summary>
 public sealed record MeshSidebarPc(MeshStats.Row Row, string? Stale)
 {
     private const double Gb = 1024.0 * 1024 * 1024;
@@ -51,30 +51,27 @@ public sealed record MeshSidebarPc(MeshStats.Row Row, string? Stale)
     internal string Key => $"{Row.RamUsed}|{Row.RamTotal}|{Stale}|" + string.Join(",", Row.Drives.Select(d => $"{d.Letter}:{d.Free}/{d.Size}"));
 }
 
-/// <summary>Another mesh machine's group in the sidebar: "Omni\Users", its signed-in logins and their CLIs, and under it
-/// "Omni\Resources" when it publishes one (<see cref="Pc"/>). <see cref="Problem"/> greys it (lost, on another protocol, or its
-/// gateway not answering) and says why; <see cref="Note"/> only explains. <see cref="Mirror"/> (M.ORCH-T2655) says the whole group is
-/// a stale copy, and how old, once this dashboard hasn't read the mesh for a while.</summary>
+/// <summary>Another mesh machine's pane in the sidebar, titled <see cref="Name"/> ("Omni", M.ORCH-T2674): under a Users heading its
+/// signed-in logins and their CLIs, and under a Resources heading its drives and RAM when it publishes them (<see cref="Pc"/>).
+/// <see cref="Problem"/> greys it (lost, on another protocol, or its gateway not answering) and says why; <see cref="Note"/> only
+/// explains. <see cref="Mirror"/> (M.ORCH-T2655) says the whole pane is a stale copy, and how old, once this dashboard hasn't read the
+/// mesh for a while.</summary>
 public sealed record MeshSidebarMachine(string Machine, string Name, string? Problem, string? Note, IReadOnlyList<MeshSidebarLogin> Logins,
     MeshSidebarPc? Pc = null, string? Mirror = null)
 {
     public bool IsMirrorStale => Mirror is not null;
     public string MirrorText => Mirror ?? "";
-    public string UsersTitle => MeshSidebar.UsersTitle(Name);
-    public string ResourcesTitle => MeshSidebar.ResourcesTitle(Name);
     public bool HasPc => Pc is not null;
     public bool IsDimmed => Problem is not null;
     public double Opacity => IsDimmed || IsMirrorStale ? 0.65 : 1.0;
     public string Why => Problem ?? Note ?? "";
 }
 
-/// <summary>The sidebar's per-machine grouping (M.ORCH-T2613): this machine's Users first (the dashboard's own tree), then one group
-/// per other mesh machine built from <c>mesh_logins</c>, <c>mesh_members</c> and the peer gateways' session lists.</summary>
+/// <summary>The sidebar's per-machine panes (M.ORCH-T2613, one per machine since M.ORCH-T2674): this machine's first (the dashboard's
+/// own tree), then one per other mesh machine built from <c>mesh_logins</c>, <c>mesh_members</c> and the peer gateways' session
+/// lists.</summary>
 public static class MeshSidebar
 {
-    /// <summary>"SnowCrash\Users".</summary>
-    public static string UsersTitle(string name) => name + "\\Users";
-
     /// <summary>The key a login's last remote start or stop answer is kept under: its machine and login.</summary>
     public static string SaidKey(string machine, string login) => machine.ToLowerInvariant() + "|" + login.ToLowerInvariant();
 
@@ -100,9 +97,6 @@ public static class MeshSidebar
         };
     }
 
-    /// <summary>"SnowCrash\Resources".</summary>
-    public static string ResourcesTitle(string name) => name + "\\Resources";
-
     /// <summary>This computer's name in its own casing (the DNS host name keeps it; Environment.MachineName is upper case).</summary>
     public static string HereName() => MeshMembers.HereDisplayName();
 
@@ -119,7 +113,7 @@ public static class MeshSidebar
 
     /// <summary>Every mesh machine but <paramref name="here"/>, by name: the members and any machine with <c>mesh_logins</c> rows. A
     /// machine's logins are those signed in there and any its gateway lists a CLI for; a CLI with no login goes under "Unknown login".
-    /// The same login may be under several machines. Each machine's <paramref name="stats"/> row, when it has one, is its Resources panel,
+    /// The same login may be under several machines. Each machine's <paramref name="stats"/> row, when it has one, is its Resources section,
     /// stale once older than <paramref name="staleSeconds"/>; <paramref name="displayNames"/> are the members' own names.
     /// <para>A peer whose heartbeat is stale is lost only when its gateway doesn't answer either; it is cut off from the shared
     /// database while its gateway answers, and not marked lost at all while <paramref name="selfLate"/> (M.ORCH-T2640).</para>

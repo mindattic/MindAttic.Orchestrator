@@ -133,8 +133,8 @@
         <Border x:Name="Sidebar" Style="{StaticResource MaSidePane}" Grid.Row="1" Grid.RowSpan="4" Grid.Column="0" MinWidth="170"
                 BorderBrush="{DynamicResource MaChromeBorder}" BorderThickness="0,0,1,0" Padding="12,0,12,8"
                 AutomationProperties.Name="People and window tools">
-        <!-- The sidebar's sections are titled MaPanels in an MaPanelGroup (M.ORCH-T2176): Organizations, Users, Resources
-             (M.ORCH-T2177), then Tickets,
+        <!-- The sidebar's sections are titled MaPanels in an MaPanelGroup (M.ORCH-T2176): Organizations, then one pane per
+             machine (M.ORCH-T2674) holding its Users and Resources (M.ORCH-T2177),
              each collapsible and drag-reorderable by its header's grip, each with a stable PanelKey for the saved order and
              collapse state. Users takes its desired height; Tickets fills whatever height is left and scrolls on its own
              (M.ORCH-T1439), and only while expanded, so a collapsed Tickets shrinks to its header. The window tools' own row
@@ -169,8 +169,14 @@
         </ListBox>
         </mc:MaPanel>
         <!-- The org-wide login actions (Add login, Sign in all, Report) moved from here into Settings' Logins tab (M.ORCH-T804). -->
+        <!-- This machine's one pane (M.ORCH-T2674), titled with its name ("SnowCrash") in a mesh or not, draggable and collapsible
+             as a whole: a plain "Users" heading over its logins, then a plain "Resources" heading over its drives and RAM. Neither
+             heading collapses or moves on its own. Its PanelKey "machine" took over the old "users" and "host" keys
+             (MainWindow.SidebarPanels MigrateSidebarLayout). -->
+        <mc:MaPanel Title="{Binding HereName}" IsCollapsible="True" mc:MaPanelGroup.PanelKey="machine" mc:MaPanelGroup.IsDraggable="True">
+        <StackPanel>
+        <TextBlock Text="Users" Style="{StaticResource MaMutedText}" FontWeight="SemiBold" Margin="{StaticResource SpaceBXS}" />
         <!-- Users: the flat login strip or the login tree, whichever TreeMenuLayout shows, each capped at half the sidebar. -->
-        <mc:MaPanel Title="{Binding HereUsersTitle}" IsCollapsible="True" mc:MaPanelGroup.PanelKey="users" mc:MaPanelGroup.IsDraggable="True">
         <Grid>
         <!-- A vertical sidebar (M.ORCH-T1431, in place of M.ORCH-T822's horizontal scroller and its < > arrows): one row per
              login, each as wide as the column (the strip's own TabPanel stretches them, so no code-behind sizing any more). -->
@@ -793,20 +799,73 @@
         </ItemsControl>
         </ScrollViewer>
         </Grid>
+        <TextBlock Text="Resources" Style="{StaticResource MaMutedText}" FontWeight="SemiBold" Margin="{StaticResource SpaceTSBXS}" />
+        <!-- Resources (M.ORCH-T2177, out of the status bar where M.ORCH-T1499/M.ORCH-T1875/M.ORCH-T2101 had them): one row per
+             fixed drive (M.ORCH-T2169), then RAM, each a label, a bar stretching to the panel's width, then the free space or
+             the memory guard's level. The labels share one column and the texts another (HostStatsBars is their shared size
+             scope), so every bar starts and ends at the same x. The global login's tab's in code-behind
+             (HostStatsBars.DataContext = model), so it is this machine's reading whichever login is shown. -->
+        <StackPanel x:Name="HostStatsBars" Grid.IsSharedSizeScope="True" AutomationProperties.Name="This machine's disk and RAM use">
+            <ItemsControl Style="{StaticResource MaList}" ItemsSource="{Binding Drives}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:DriveStatusViewModel}">
+                        <Grid Margin="0,1">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="HostLabel" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="HostText" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding Label}" Style="{StaticResource MaMutedText}" FontSize="10" VerticalAlignment="Center" />
+                            <ProgressBar Grid.Column="1" Style="{StaticResource MaProgressBar}" Height="5" VerticalAlignment="Center"
+                                         Margin="{StaticResource SpaceLS}" Value="{Binding UsedPercent, Mode=OneWay}"
+                                         Foreground="{Binding UsedBrush}" mc:MaCallout.ToolTip="{Binding ToolTip}" />
+                            <TextBlock Grid.Column="2" Text="{Binding FreeText}" VerticalAlignment="Center" Style="{StaticResource MaMutedText}" Margin="{StaticResource SpaceLS}"
+                                       mc:MaCallout.ToolTip="{Binding ToolTip}" AutomationProperties.Name="{Binding SpokenText}"
+                                       Visibility="{Binding FreeText, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Grid Margin="0,1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="HostLabel" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="HostText" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="RAM" Style="{StaticResource MaMutedText}" FontSize="10" VerticalAlignment="Center" />
+                <ProgressBar Grid.Column="1" Style="{StaticResource MaProgressBar}" Height="5" VerticalAlignment="Center"
+                             Margin="{StaticResource SpaceLS}" Value="{Binding RamUsedPercent, Mode=OneWay}"
+                             Foreground="{Binding RamUsedBrush}" mc:MaCallout.ToolTip="{Binding RamToolTip}" />
+                <!-- The memory guard's level (M.ORCH-T1498): muted while ok, MaWarn while it holds new work, MaBad once it sheds
+                     subagents or refuses tool calls; one of the three shows, the tooltip says what's held. -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock x:Name="RamUtilizationText" Text="{Binding RamCalmText}" VerticalAlignment="Center" Style="{StaticResource MaMutedText}" Margin="{StaticResource SpaceLS}"
+                               mc:MaCallout.ToolTip="{Binding RamToolTip}" AutomationProperties.Name="{Binding RamCalmText}"
+                               Visibility="{Binding RamCalmText, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
+                    <TextBlock x:Name="RamWarnText" Text="{Binding RamWarnText}" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource MaWarn}" Margin="{StaticResource SpaceLS}"
+                               mc:MaCallout.ToolTip="{Binding RamToolTip}" AutomationProperties.Name="{Binding RamToolTip}"
+                               Visibility="{Binding RamWarnText, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
+                    <TextBlock x:Name="RamBadText" Text="{Binding RamBadText}" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource MaBad}" Margin="{StaticResource SpaceLS}"
+                               mc:MaCallout.ToolTip="{Binding RamToolTip}" AutomationProperties.Name="{Binding RamToolTip}"
+                               Visibility="{Binding RamBadText, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+        </StackPanel>
         </mc:MaPanel>
-        <!-- Every other mesh machine's Users (M.ORCH-T2613): "Omni\Users", the logins signed in there (mesh_logins) with the login's
+        <!-- Every other mesh machine's pane (M.ORCH-T2613, one pane each since M.ORCH-T2674): titled with its name ("Omni"), a plain
+             "Users" heading over the logins signed in there (mesh_logins) with the login's
              own usage bars (a login's usage is shared, wherever it signs in), and under each its CLIs from that machine's peer
              gateway, as the Team Wall lists them; a click opens one through the Team Wall's pop-out (the peer path). A lost machine,
              one on another mesh protocol or one whose gateway doesn't answer is greyed with why. Empty outside a mesh. Each login has
-             + Add and each CLI a Stop (M.ORCH-T2627); the whole list stays right after this machine's Users wherever it is dragged
+             + Add and each CLI a Stop (M.ORCH-T2627); the whole list stays right after this machine's pane wherever it is dragged
              (MainWindow.SidebarPanels KeepAfter). -->
         <ItemsControl x:Name="MeshMachineGroups" Style="{StaticResource MaList}" ItemsSource="{Binding MeshSidebarMachines}"
                       Visibility="{Binding HasMeshSidebarMachines, Converter={StaticResource Visible}}"
                       AutomationProperties.Name="Other mesh machines, each with its signed-in logins and their CLIs">
             <ItemsControl.ItemTemplate>
                 <DataTemplate DataType="{x:Type vm:MeshSidebarMachine}">
-                    <StackPanel>
-                    <mc:MaPanel Title="{Binding UsersTitle}" IsCollapsible="True"
+                    <mc:MaPanel Title="{Binding Name}" IsCollapsible="True"
                                 Opacity="{Binding Opacity}">
                         <StackPanel>
                             <TextBlock Text="{Binding Why}" Style="{StaticResource MaMutedText}" FontSize="11" TextWrapping="Wrap"
@@ -814,6 +873,7 @@
                             <!-- A stale copy (M.ORCH-T2655): the shared database or the gateways stopped answering, so this is the last read. -->
                             <TextBlock Text="{Binding MirrorText}" Style="{StaticResource MaMutedText}" FontSize="11" TextWrapping="Wrap"
                                        Visibility="{Binding MirrorText, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
+                            <TextBlock Text="Users" Style="{StaticResource MaMutedText}" FontWeight="SemiBold" Margin="{StaticResource SpaceBXS}" />
                             <ItemsControl Style="{StaticResource MaList}" ItemsSource="{Binding Logins}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate DataType="{x:Type vm:MeshSidebarLogin}">
@@ -866,13 +926,11 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                        </StackPanel>
-                    </mc:MaPanel>
-                    <!-- That machine's Resources (M.ORCH-T2615): the drives and RAM it publishes to mesh_machine_stats, in the same rows
-                         as this machine's panel below; greyed, with its age, once older than MeshPeerStaleSeconds. -->
-                    <mc:MaPanel Title="{Binding ResourcesTitle}" IsCollapsible="True" Opacity="{Binding Pc.Opacity}"
-                                Visibility="{Binding HasPc, Converter={StaticResource Visible}}">
-                        <StackPanel DataContext="{Binding Pc}" Grid.IsSharedSizeScope="True" AutomationProperties.Name="That machine's disk and RAM use">
+                            <!-- That machine's Resources (M.ORCH-T2615): the drives and RAM it publishes to mesh_machine_stats, in the same
+                                 rows as this machine's pane; this section alone greyed, with its age, once older than MeshPeerStaleSeconds. -->
+                            <StackPanel Visibility="{Binding HasPc, Converter={StaticResource Visible}}">
+                            <TextBlock Text="Resources" Style="{StaticResource MaMutedText}" FontWeight="SemiBold" Margin="{StaticResource SpaceTSBXS}" />
+                            <StackPanel DataContext="{Binding Pc}" Opacity="{Binding Opacity}" Grid.IsSharedSizeScope="True" AutomationProperties.Name="That machine's disk and RAM use">
                             <TextBlock Text="{Binding Why}" Style="{StaticResource MaMutedText}" FontSize="11" TextWrapping="Wrap"
                                        Visibility="{Binding Why, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
                             <ItemsControl Style="{StaticResource MaList}" ItemsSource="{Binding Drives}">
@@ -909,65 +967,13 @@
                                            mc:MaCallout.ToolTip="{Binding RamToolTip}" AutomationProperties.Name="{Binding RamToolTip}"
                                            Visibility="{Binding RamText, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
                             </Grid>
+                            </StackPanel>
+                            </StackPanel>
                         </StackPanel>
                     </mc:MaPanel>
-                    </StackPanel>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <!-- Resources (M.ORCH-T2177, out of the status bar where M.ORCH-T1499/M.ORCH-T1875/M.ORCH-T2101 had them): one row per
-             fixed drive (M.ORCH-T2169), then RAM, each a label, a bar stretching to the panel's width, then the free space or
-             the memory guard's level. The labels share one column and the texts another (HostStatsBars is their shared size
-             scope), so every bar starts and ends at the same x. The global login's tab's in code-behind
-             (HostStatsBars.DataContext = model), so it is this machine's reading whichever login is shown. -->
-        <mc:MaPanel Title="{Binding HereResourcesTitle}" IsCollapsible="True" mc:MaPanelGroup.PanelKey="host" mc:MaPanelGroup.IsDraggable="True">
-        <StackPanel x:Name="HostStatsBars" Grid.IsSharedSizeScope="True" AutomationProperties.Name="This machine's disk and RAM use">
-            <ItemsControl Style="{StaticResource MaList}" ItemsSource="{Binding Drives}">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate DataType="{x:Type vm:DriveStatusViewModel}">
-                        <Grid Margin="0,1">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="HostLabel" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="HostText" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="{Binding Label}" Style="{StaticResource MaMutedText}" FontSize="10" VerticalAlignment="Center" />
-                            <ProgressBar Grid.Column="1" Style="{StaticResource MaProgressBar}" Height="5" VerticalAlignment="Center"
-                                         Margin="{StaticResource SpaceLS}" Value="{Binding UsedPercent, Mode=OneWay}"
-                                         Foreground="{Binding UsedBrush}" mc:MaCallout.ToolTip="{Binding ToolTip}" />
-                            <TextBlock Grid.Column="2" Text="{Binding FreeText}" VerticalAlignment="Center" Style="{StaticResource MaMutedText}" Margin="{StaticResource SpaceLS}"
-                                       mc:MaCallout.ToolTip="{Binding ToolTip}" AutomationProperties.Name="{Binding SpokenText}"
-                                       Visibility="{Binding FreeText, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
-                        </Grid>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <Grid Margin="0,1">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" SharedSizeGroup="HostLabel" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" SharedSizeGroup="HostText" />
-                </Grid.ColumnDefinitions>
-                <TextBlock Text="RAM" Style="{StaticResource MaMutedText}" FontSize="10" VerticalAlignment="Center" />
-                <ProgressBar Grid.Column="1" Style="{StaticResource MaProgressBar}" Height="5" VerticalAlignment="Center"
-                             Margin="{StaticResource SpaceLS}" Value="{Binding RamUsedPercent, Mode=OneWay}"
-                             Foreground="{Binding RamUsedBrush}" mc:MaCallout.ToolTip="{Binding RamToolTip}" />
-                <!-- The memory guard's level (M.ORCH-T1498): muted while ok, MaWarn while it holds new work, MaBad once it sheds
-                     subagents or refuses tool calls; one of the three shows, the tooltip says what's held. -->
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock x:Name="RamUtilizationText" Text="{Binding RamCalmText}" VerticalAlignment="Center" Style="{StaticResource MaMutedText}" Margin="{StaticResource SpaceLS}"
-                               mc:MaCallout.ToolTip="{Binding RamToolTip}" AutomationProperties.Name="{Binding RamCalmText}"
-                               Visibility="{Binding RamCalmText, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
-                    <TextBlock x:Name="RamWarnText" Text="{Binding RamWarnText}" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource MaWarn}" Margin="{StaticResource SpaceLS}"
-                               mc:MaCallout.ToolTip="{Binding RamToolTip}" AutomationProperties.Name="{Binding RamToolTip}"
-                               Visibility="{Binding RamWarnText, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
-                    <TextBlock x:Name="RamBadText" Text="{Binding RamBadText}" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource MaBad}" Margin="{StaticResource SpaceLS}"
-                               mc:MaCallout.ToolTip="{Binding RamToolTip}" AutomationProperties.Name="{Binding RamToolTip}"
-                               Visibility="{Binding RamBadText, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
-                </StackPanel>
-            </Grid>
-        </StackPanel>
-        </mc:MaPanel>
         </mc:MaPanelGroup>
         </Border>
 
