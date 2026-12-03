@@ -516,7 +516,11 @@ and migration come first. There is no authority machine and no failover to build
   moved to LAPTOP; commit or drop your work".
 - **Pull before work (M.ORCH-T2569, part).** Every ticket handed out by `next --claim` or `claim` has its checkout brought
   up to date first (`MeshLeases.SyncCheckout`): fetch, fast-forward, or on a clean tree with local commits a merge
-  (aborted on conflict). Uncommitted work is never touched. The `dump_commit` lease is not built yet.
+  (aborted on conflict). Uncommitted work is never touched. In a mesh the daemon's `data/orchestrator.db` sync takes the
+  repo's `dump_commit` lease first (`MeshLeases.TakeDumpCommit`, a `mesh_claims` row keyed `DUMP_COMMIT:<repo>` that the
+  lease pass leaves alone) and releases it after the push; refused or unreachable, it stages nothing and tries again
+  next interval. Not yet done: the committed file and dump holding the shared tables only, and `tickets db sync` taking
+  the same lease.
 
 ## Owner decisions (2026-12-02)
 

@@ -1420,6 +1420,16 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         orchestratorDbTriedUtc = nowUtc;
         string[] files = [Settings.OrchestratorDb.RelativePath, Settings.OrchestratorDb.DumpRelativePath];
         ProcessResult Git(params string[] args) => Runner.Run("git", ["-C", repo, .. args], SyncTimeout);
+        // M.ORCH-T2569: in a mesh one machine at a time commits the file, holding the dump_commit lease; without it, nothing is staged.
+        var mesh = Mesh.MeshClaims.For(tunables);
+        var dumpKey = Mesh.MeshLeases.DumpCommitKey(Path.GetFileName(Path.TrimEndingDirectorySeparator(repo)));
+        long? lease = null;
+        string? refused = null;
+        if (mesh is not null && (lease = Mesh.MeshLeases.TakeDumpCommit(mesh, dumpKey, out refused)) is null)
+        {
+            Say(LogEventLevel.Information, $"orchestrator db sync skipped: {refused}");
+            return;
+        }
         try
         {
             var head = Git("show", "HEAD:" + Settings.OrchestratorDb.DumpRelativePath);
@@ -1457,6 +1467,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
             Push(retry: false);
         }
         catch (System.ComponentModel.Win32Exception ex) { Say(LogEventLevel.Warning, $"couldn't run git for the orchestrator db sync: {ex.Message}"); }
+        finally { if (mesh is not null && lease is { } held) Mesh.MeshLeases.ReleaseDumpCommit(mesh, dumpKey, held); }
         // Only a push that lands counts the dump as synced (M.ORCH-T538): a failed one is tried again on the next try.
         void Push(bool retry)
         {

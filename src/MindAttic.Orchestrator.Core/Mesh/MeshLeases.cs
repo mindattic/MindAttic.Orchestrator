@@ -34,6 +34,37 @@ public static class MeshLeases
         }
     }
 
+    /// <summary>The <c>mesh_claims</c> key prefix of a repo's <c>dump_commit</c> lease (M.ORCH-T2569): not a ticket, so the
+    /// daemon's lease pass neither releases nor renews it.</summary>
+    public const string DumpCommitPrefix = "DUMP_COMMIT:";
+
+    public static string DumpCommitKey(string repo) => DumpCommitPrefix + repo;
+
+    /// <summary>Takes the <c>dump_commit</c> lease <paramref name="key"/> before this machine stages and commits a shared database
+    /// dump (M.ORCH-T2569, docs/MESH_ARCHITECTURE.md f): its generation when granted, else null with why (another machine is
+    /// committing it, or the shared database is unreachable, when nothing may be committed).</summary>
+    public static long? TakeDumpCommit(MeshClaims mesh, string key, out string? refused)
+    {
+        try
+        {
+            var grant = mesh.Claim(key, null, null, null, null);
+            refused = grant.Granted ? null : $"{key} is held by {grant.Holder ?? "another machine"}";
+            return grant.Granted ? grant.Generation : null;
+        }
+        catch (Exception ex) when (ex is SqlException or InvalidOperationException)
+        {
+            refused = $"the shared mesh database is unreachable ({ex.Message.Split('\n')[0].Trim()}), so {key} can't be taken";
+            return null;
+        }
+    }
+
+    /// <summary>Gives the <c>dump_commit</c> lease back once its commit landed or failed; an unreachable database lets it lapse.</summary>
+    public static void ReleaseDumpCommit(MeshClaims mesh, string key, long generation)
+    {
+        try { mesh.Release(key, generation); }
+        catch (Exception ex) when (ex is SqlException or InvalidOperationException) { }
+    }
+
     /// <summary>
     /// Brings <paramref name="repoPath"/>'s checkout up to date with origin's main line before a claimed ticket's work starts
     /// (M.ORCH-T2569: every machine pulls latest before taking on a ticket). Fetch, then a fast-forward; when the checkout has
@@ -112,6 +143,7 @@ public static class MeshLeases
                 var held = mesh.HeldHere();
                 foreach (var h in held)
                 {
+                    if (h.Ticket.StartsWith(DumpCommitPrefix, StringComparison.OrdinalIgnoreCase)) continue;
                     var mine = assignments.Any(a => a.TicketId.Equals(h.Ticket, StringComparison.OrdinalIgnoreCase) &&
                         ((h.Cli is { } c && a.Cli == c) || (h.Session is { } s && a.CliSession == s) || (h.Cli is null && h.Session is null)));
                     if (!mine) mesh.Release(h.Ticket, h.Generation);
