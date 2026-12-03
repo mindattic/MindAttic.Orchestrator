@@ -37,13 +37,19 @@ internal sealed class OpenProjectWindow : Window
     private readonly MaTreeNode divider = MaTreeNode.Divider();
     private readonly HashSet<RosterProject> checkedProjects = [];
     private IReadOnlyList<RosterProject> allProjects = [];
+    private readonly bool projectsOnly;
 
     /// <summary>The Launcher provider key General Prompt and projects open on: the Settings menu's Provider pick, this run.</summary>
     internal static string ProviderKey { get; set; } = MindAttic.Orchestrator.Providers.Claude;
 
-    internal OpenProjectWindow(IReadOnlyList<ProjectNode> tree, Action<string> generalPrompt, Action runLauncher, Action<RosterProject, string> openProject)
+    /// <summary>With no <paramref name="generalPrompt"/> (M.ORCH-T2627: another mesh machine's "+ Add") it lists only the projects, by
+    /// name (whether one is cloned is that machine's business, which clones it on open), under <paramref name="title"/> and
+    /// <paramref name="hintText"/>.</summary>
+    internal OpenProjectWindow(IReadOnlyList<ProjectNode> tree, Action<string>? generalPrompt, Action? runLauncher, Action<RosterProject, string> openProject,
+        string? title = null, string? hintText = null)
     {
-        Title = "Open Project";
+        projectsOnly = generalPrompt is null;
+        Title = title ?? "Open Project";
         Width = 460;
         Height = 620;
         MinWidth = 360;
@@ -90,7 +96,7 @@ internal sealed class OpenProjectWindow : Window
         };
 
         add.SetResourceReference(StyleProperty, "MaPrimaryButton");
-        add.ToolTip = "Opens every ticked item above on this login";
+        add.ToolTip = projectsOnly ? "Starts a CLI in every ticked repo above" : "Opens every ticked item above on this login";
         add.Click += (_, _) =>
         {
             var projects = allProjects.Where(checkedProjects.Contains).ToList();
@@ -98,8 +104,8 @@ internal sealed class OpenProjectWindow : Window
             var launcher = launcherNode.IsChecked;
             if (!prompt && !launcher && projects.Count == 0) return;
             Close();
-            if (prompt) generalPrompt(ProviderKey);
-            if (launcher) runLauncher();
+            if (prompt) generalPrompt?.Invoke(ProviderKey);
+            if (launcher) runLauncher?.Invoke();
             foreach (var project in projects) openProject(project, ProviderKey);
         };
         var cancel = new Button { Content = "_Cancel", IsCancel = true };
@@ -126,7 +132,7 @@ internal sealed class OpenProjectWindow : Window
             finally { refresh.IsEnabled = true; }
         };
 
-        var hint = new TextBlock { Text = "Tick what to open for this login, then Add.", TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        var hint = new TextBlock { Text = hintText ?? "Tick what to open for this login, then Add.", TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         hint.SetResourceReference(StyleProperty, "MaMutedText");
 
         // The filter sits in this header, outside the scrollable tree below (M.ORCH-T2243): docked to the window's top, not
@@ -167,9 +173,9 @@ internal sealed class OpenProjectWindow : Window
             : allProjects;
         noProjects.Text = allProjects.Count == 0 ? "No projects on the Launcher's roster" : "No repo matches that filter";
         noProjects.Visibility = filtered.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        var projectRoots = MaTreeNode.GroupByDelimiter(filtered, p => p.Label);
+        var projectRoots = MaTreeNode.GroupByDelimiter(filtered, p => projectsOnly ? p.Name : p.Label);
         Prepare(projectRoots);
-        ObservableCollection<MaTreeNode> roots = [generalPromptNode, launcherNode, divider, .. projectRoots];
+        ObservableCollection<MaTreeNode> roots = projectsOnly ? [.. projectRoots] : [generalPromptNode, launcherNode, divider, .. projectRoots];
         projectTree.ItemsSource = roots;
     }
 
@@ -208,6 +214,7 @@ internal sealed class OpenProjectWindow : Window
     /// (Save/Cancel) that commits and pushes it, without ticking it.</summary>
     private void OnTreeRightClick(object sender, MouseButtonEventArgs e)
     {
+        if (projectsOnly) return;
         var source = e.OriginalSource as DependencyObject;
         while (source is not null and not MaTreeItem) source = VisualTreeHelper.GetParent(source);
         if (source is not MaTreeItem { DataContext: MaTreeNode { IsLeaf: true, Tag: RosterProject { NotCloned: false } project } }) return;

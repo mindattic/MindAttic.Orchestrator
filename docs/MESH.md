@@ -60,8 +60,17 @@ through its peer key, with no hub policy needed:
 - A PC whose Orchestrator predates remote starts answers 404. The asking PC then says "update that machine" and does not
   fail. The mesh protocol number is unchanged.
 
-The dashboard's controls for this (+ Add and the menu on another PC's group in the sidebar, opening a remote CLI as a
-tab) are a follow-up ticket. Until it lands, the server side is all that exists.
+**In the dashboard (M.ORCH-T2627).** Under another PC's `<Name>\Users` group in the sidebar, while its paired gateway
+answers:
+
+- Each login signed in there has **+ Add**. It opens the repo picker with this PC's roster, cloned here or not (a PC can't
+  list its own repos to another yet); each ticked repo is started there on that login. A repo that PC hasn't cloned is
+  cloned there.
+- Each CLI there has a **Stop** (an x, after a confirm) that ends it on that PC; a click on the CLI opens it through the
+  Team Wall's pop-out, interactive when the grant allows it (one keyboard holder at a time).
+- The PC's answer to the last start or stop stays under the login: "Started Foo.", or its refusal and why (not signed in
+  there, pinned elsewhere, the memory guard, "update that machine").
+- The other PCs' groups always sit right after this PC's own Users panel, wherever it is dragged.
 
 ### What the indicators mean
 

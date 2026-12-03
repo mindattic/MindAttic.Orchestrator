@@ -123,13 +123,63 @@ public sealed partial class MainViewModel
     private MainViewModel? OrgTabFor(string login) =>
         OrgTabs.FirstOrDefault(t => t.ScopeEmail is { } email && email.Equals(login, StringComparison.OrdinalIgnoreCase));
 
+    // ── Starting and stopping CLIs on another mesh machine (M.ORCH-T2627) ────
+    // Through that machine's gateway and this machine's peer key (GatewayClient.StartOnPeerAsync / StopOnPeerAsync, M.ORCH-T2616); the
+    // machine runs its own checks and its answer (a refusal and why) stays under the login until the next start or stop there.
+
+    private readonly Dictionary<string, string> meshSaid = new(StringComparer.Ordinal);
+
+    /// <summary>Opens the repo picker for another machine's "+ Add" (machine, its name, login); set by the window.</summary>
+    internal Action<string, string, string>? PickPeerRepo { get; set; }
+
+    /// <summary>Starts a CLI in <paramref name="repo"/> on <paramref name="login"/> on mesh machine <paramref name="machine"/>.</summary>
+    internal Task StartOnPeerAsync(string machine, string login, string repo) =>
+        OnPeerAsync(machine, login, false, repo, (client, ct) => client.StartOnPeerAsync(repo, login, ct));
+
+    private async Task StopOnPeerAsync(string machine, Sessions.WallSession session)
+    {
+        var title = !string.IsNullOrWhiteSpace(session.Title) ? session.Title! : session.Repo ?? session.Id;
+        if (MindAttic.Components.Wpf.Controls.MaMessageBox.Show(System.Windows.Application.Current?.MainWindow,
+                $"End {title} on {MeshSidebar.Name(machine, meshMachineRead, hereName.Value)}? Its CLI closes there.", "Stop CLI?",
+                System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question) != System.Windows.MessageBoxResult.Yes) return;
+        await OnPeerAsync(machine, session.Login ?? "", true, title, (client, ct) => client.StopOnPeerAsync(session.Id, ct));
+    }
+
+    private async Task OnPeerAsync(string machine, string login, bool stop, string what,
+        Func<Sessions.GatewayClient, CancellationToken, Task<(int ExitCode, string Output)>> call)
+    {
+        var key = MeshSidebar.SaidKey(machine, login);
+        meshSaid[key] = (stop ? "Stopping " : "Starting ") + what + "...";
+        ApplyMeshSidebar();
+        (int ExitCode, string Output) answer;
+        try
+        {
+            var remote = GatewayRemotes.Find(Store.LoadSettings().Gateway, machine);
+            if (remote is null) answer = (1, $"no gateway to {machine} is paired here");
+            else
+            {
+                using var client = new Sessions.GatewayClient(remote, () => GatewayRemotes.Find(Store.LoadSettings().Gateway, remote.Name),
+                    () => MeshJoin.NoteRefused(Store, remote.Name));
+                answer = await call(client, CancellationToken.None);
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { answer = (1, ex.Message); }
+        meshSaid[key] = MeshSidebar.SaidLine(stop, what, answer.ExitCode, answer.Output);
+        meshReadUtc = DateTime.MinValue;
+        ApplyMeshSidebar();
+    }
+
     private void ApplyMeshSidebar()
     {
         var read = meshSidebarRead;
         var groups = read is null ? []
             : MeshSidebar.Remotes(meshMachineRead, hereName.Value, read.Members, read.Rows, read.Peers, read.Sources, OrgTabFor,
                 session => new RelayCommand(() => Sessions.TeamWall.PopOut(session, session.CanInteract)),
-                read.DisplayNames, read.Stats, read.StaleSeconds);
+                read.DisplayNames, read.Stats, read.StaleSeconds,
+                add: (machine, login) => new RelayCommand(() => PickPeerRepo?.Invoke(machine, MeshSidebar.Name(machine, meshMachineRead, hereName.Value,
+                    read.DisplayNames.TryGetValue(machine, out var display) ? display : null), login)),
+                stop: session => new RelayCommand(async () => await StopOnPeerAsync(session.Gateway, session)),
+                said: meshSaid);
         if (MeshSidebar.Same(groups, meshSidebarMachines)) return;
         meshSidebarMachines = groups;
         Raise(nameof(MeshSidebarMachines));

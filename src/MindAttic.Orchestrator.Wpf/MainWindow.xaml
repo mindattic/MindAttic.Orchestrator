@@ -797,7 +797,9 @@
         <!-- Every other mesh machine's Users (M.ORCH-T2613): "Omni\Users", the logins signed in there (mesh_logins) with the login's
              own usage bars (a login's usage is shared, wherever it signs in), and under each its CLIs from that machine's peer
              gateway, as the Team Wall lists them; a click opens one through the Team Wall's pop-out (the peer path). A lost machine,
-             one on another mesh protocol or one whose gateway doesn't answer is greyed with why. Empty outside a mesh. -->
+             one on another mesh protocol or one whose gateway doesn't answer is greyed with why. Empty outside a mesh. Each login has
+             + Add and each CLI a Stop (M.ORCH-T2627); the whole list stays right after this machine's Users wherever it is dragged
+             (MainWindow.SidebarPanels KeepAfter). -->
         <ItemsControl x:Name="MeshMachineGroups" Style="{StaticResource MaList}" ItemsSource="{Binding MeshSidebarMachines}"
                       Visibility="{Binding HasMeshSidebarMachines, Converter={StaticResource Visible}}"
                       AutomationProperties.Name="Other mesh machines, each with its signed-in logins and their CLIs">
@@ -825,15 +827,30 @@
                                                                  Margin="{StaticResource SpaceLXS}" Value="{Binding Tab.FiveHourLimitPercent, Mode=OneWay}"
                                                                  Foreground="{Binding Tab.FiveHourLimitBrush}" />
                                                 </StackPanel>
+                                                <!-- + Add (M.ORCH-T2627): start a CLI on this login on that machine, through its gateway's peer key. -->
+                                                <Button DockPanel.Dock="Right" Style="{StaticResource MaToolButton}" Content="+ Add" FontFamily="Segoe UI" FontSize="12"
+                                                        Width="56" Margin="{StaticResource SpaceLS}" VerticalAlignment="Center" Command="{Binding Add}"
+                                                        Visibility="{Binding CanAdd, Converter={StaticResource Visible}}"
+                                                        mc:MaCallout.ToolTip="{Binding AddToolTip}" AutomationProperties.Name="{Binding AddToolTip}" />
                                                 <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                                                            mc:MaCallout.ToolTip="{Binding Login}" />
                                             </DockPanel>
+                                            <!-- That machine's answer to the last start or stop here: done, or its refusal and why. -->
+                                            <TextBlock Text="{Binding SaidText}" Style="{StaticResource MaMutedText}" FontSize="11" TextWrapping="Wrap"
+                                                       Visibility="{Binding SaidText, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
                                             <ItemsControl Style="{StaticResource MaList}" ItemsSource="{Binding Clis}" Margin="{StaticResource SpaceLS}">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate DataType="{x:Type vm:MeshSidebarCli}">
-                                                        <Button Style="{StaticResource MaToolButton}" Content="{Binding Title}" Command="{Binding Open}"
-                                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                                                                mc:MaCallout.ToolTip="{Binding ToolTip}" AutomationProperties.Name="{Binding ToolTip}" />
+                                                        <DockPanel>
+                                                            <!-- Stop (M.ORCH-T2627): ends the CLI on its machine, after a confirm. -->
+                                                            <Button DockPanel.Dock="Right" Style="{StaticResource MaToolButton}" Content="&#xE711;" Margin="8,-2,0,-2"
+                                                                    Width="22" Height="18" FontSize="10" VerticalAlignment="Center" Command="{Binding Stop}"
+                                                                    Visibility="{Binding CanStop, Converter={StaticResource Visible}}"
+                                                                    mc:MaCallout.ToolTip="{Binding StopToolTip}" AutomationProperties.Name="{Binding StopToolTip}" />
+                                                            <Button Style="{StaticResource MaToolButton}" Content="{Binding Title}" Command="{Binding Open}"
+                                                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                                                    mc:MaCallout.ToolTip="{Binding ToolTip}" AutomationProperties.Name="{Binding ToolTip}" />
+                                                        </DockPanel>
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>

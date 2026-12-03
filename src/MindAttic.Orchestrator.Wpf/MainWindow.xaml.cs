@@ -99,6 +99,7 @@ public partial class MainWindow : Window
         HostStatsBars.DataContext = model;
         // The other mesh machines' Users groups (M.ORCH-T2613) are read by the global login's tab, like the host readouts.
         MeshMachineGroups.DataContext = model;
+        model.PickPeerRepo = ShowPeerRepoWindow;
         PhoneStatus.DataContext = model;
         // The sidebar's panel order and collapsed panels, as last left (M.ORCH-T2179).
         AttachSidebarPanels();
@@ -1509,6 +1510,21 @@ public partial class MainWindow : Window
             { Owner = this }.Show();
         }
         catch (Exception ex) when (ex is not OutOfMemoryException) { OrchestratorLog.For("Dashboard").Error(ex, "Opening the Open Project window failed; contained"); }
+    }
+
+    /// <summary>Another mesh machine's "+ Add" under one of its logins (M.ORCH-T2627): the roster's repos, cloned here or not (that
+    /// machine can't list its own; one it hasn't cloned is cloned there on open), each ticked one started there on that login.</summary>
+    private void ShowPeerRepoWindow(string machine, string name, string login)
+    {
+        _ = MainViewModel.RefreshProjectsAsync(DashboardTimings.ProjectsRefresh);
+        try
+        {
+            new OpenProjectWindow(MainViewModel.ProjectTree ?? [], generalPrompt: null, runLauncher: null,
+                openProject: (project, provider) => _ = model.StartOnPeerAsync(machine, login, project.Name),
+                title: $"Start on {name}", hintText: $"Tick the repos to start a CLI in on {login} on {name}, then Add. {name} clones any it doesn't have.")
+            { Owner = this }.Show();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { OrchestratorLog.For("Dashboard").Error(ex, "Opening the remote Add window failed; contained"); }
     }
 
     /// <summary>The flat CLI tab strip's own "more" button (M.ORCH-T1793, TerminalMoreButton): the exact same menu a

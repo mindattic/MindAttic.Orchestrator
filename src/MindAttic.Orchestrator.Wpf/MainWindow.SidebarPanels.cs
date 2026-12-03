@@ -14,7 +14,29 @@ namespace MindAttic.Orchestrator.Wpf;
 /// </summary>
 public partial class MainWindow
 {
-    private void AttachSidebarPanels() => AttachSidebarPanels(TopRow, model.Store);
+    private void AttachSidebarPanels()
+    {
+        AttachSidebarPanels(TopRow, model.Store);
+        KeepAfter(TopRow, MeshMachineGroups, "users");
+    }
+
+    /// <summary>Keeps <paramref name="follower"/>, a fixed item of <paramref name="group"/>, right after the panel keyed
+    /// <paramref name="leaderKey"/> (M.ORCH-T2627): the other mesh machines' groups go wherever this machine's Users is dragged,
+    /// at start (the saved order) and after every move.</summary>
+    internal static void KeepAfter(MaPanelGroup group, object follower, string leaderKey)
+    {
+        void Place()
+        {
+            var leader = group.Items.OfType<MaPanel>().FirstOrDefault(p => MaPanelGroup.GetPanelKey(p) == leaderKey);
+            if (leader is null || !group.Items.Contains(follower)) return;
+            var at = group.Items.IndexOf(leader) + 1;
+            if (at < group.Items.Count && ReferenceEquals(group.Items[at], follower)) return;
+            group.Items.Remove(follower);
+            group.Items.Insert(group.Items.IndexOf(leader) + 1, follower);
+        }
+        Place();
+        group.OrderChanged += (_, _) => Place();
+    }
 
     /// <summary>Applies the saved order and collapsed panels to <paramref name="group"/>, then saves each change the user
     /// makes, one write per action however many panels it touched.</summary>

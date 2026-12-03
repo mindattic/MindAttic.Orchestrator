@@ -169,4 +169,52 @@ public sealed class MeshSidebarTests
         Assert.That(MeshSidebar.Same(Named(null, [OmniPc]), Named(null, [OmniPc with { RamUsed = 9L << 30 }])), Is.False);
         Assert.That(MeshSidebar.Same(Named(null, [OmniPc]), Named(new Dictionary<string, string?> { ["omni"] = "OMNI" }, [OmniPc])), Is.False);
     }
+
+    // ── Remote controls (M.ORCH-T2627) ──────────────────────────────────────
+
+    private static readonly System.Windows.Input.ICommand Noop = new MindAttic.Components.Wpf.Mvvm.RelayCommand(() => { });
+
+    private static IReadOnlyList<MeshSidebarMachine> Controlled(bool online, IReadOnlyDictionary<string, string>? said = null) =>
+        MeshSidebar.Remotes("snowcrash", "SnowCrash", ["omni"], [new("omni", "ryan@x.com", true)], [],
+            [new("omni", "Omni", online, online ? null : "down", online ? [Cli("omni", "a", "ryan@x.com"), Cli("omni", "b", "amy@x.com")] : [])],
+            _ => null, _ => null, add: (_, _) => Noop, stop: _ => Noop, said: said);
+
+    [Test]
+    public void Add_is_offered_for_a_login_signed_in_there_and_stop_for_each_cli_while_its_gateway_answers()
+    {
+        var omni = Controlled(online: true).Single();
+        var ryan = omni.Logins.Single(l => l.Login == "ryan@x.com");
+        var amy = omni.Logins.Single(l => l.Login == "amy@x.com");
+        Assert.That(ryan.CanAdd, Is.True);
+        Assert.That(amy.CanAdd, Is.False, "amy only has a CLI there, she isn't signed in");
+        Assert.That(omni.Logins.SelectMany(l => l.Clis).All(c => c.CanStop), Is.True);
+    }
+
+    [Test]
+    public void No_remote_controls_while_its_gateway_is_down()
+    {
+        var omni = Controlled(online: false).Single();
+        Assert.That(omni.Logins.Single().CanAdd, Is.False);
+    }
+
+    [Test]
+    public void A_logins_last_answer_shows_under_it_and_a_new_one_redraws()
+    {
+        var said = new Dictionary<string, string> { [MeshSidebar.SaidKey("Omni", "Ryan@x.com")] = "Couldn't start Foo: pinned to Attic" };
+        var omni = Controlled(online: true, said).Single();
+        Assert.That(omni.Logins.Single(l => l.Login == "ryan@x.com").SaidText, Is.EqualTo("Couldn't start Foo: pinned to Attic"));
+        Assert.That(omni.Logins.Single(l => l.Login == "amy@x.com").SaidText, Is.Empty);
+        Assert.That(MeshSidebar.Same(Controlled(true, said), Controlled(true)), Is.False);
+        Assert.That(MeshSidebar.Same(Controlled(true, said), Controlled(true, said)), Is.True);
+    }
+
+    [Test]
+    public void Said_lines_say_what_was_done_or_the_machines_reason()
+    {
+        Assert.That(MeshSidebar.SaidLine(false, "Foo", 0, "started"), Is.EqualTo("Started Foo."));
+        Assert.That(MeshSidebar.SaidLine(true, "Foo", 0, ""), Is.EqualTo("Stopped Foo."));
+        Assert.That(MeshSidebar.SaidLine(false, "Foo", 1, "The host refused it:\n login not signed in.\n"),
+            Is.EqualTo("Couldn't start Foo: The host refused it: login not signed in."));
+        Assert.That(MeshSidebar.SaidLine(true, "Foo", 1, ""), Is.EqualTo("Couldn't stop Foo."));
+    }
 }
