@@ -97,8 +97,8 @@ param(
     [string]$DevEnvironment,
     [switch]$SkipDevEnvironment,
     [switch]$FormatBlankDisk,
-    [ValidatePattern('^[A-Za-z]:?$')][string]$InstallDrive,
-    [ValidatePattern('^[A-Za-z]:?$')][string]$TempDrive,
+    [string]$InstallDrive,
+    [string]$TempDrive,
     [switch]$ChooseDrives,
     # Internal: the elevated half this script starts for itself, and the run that resumes after a restart.
     [switch]$AdminPhase,
@@ -142,6 +142,9 @@ $SseiExprVersion = '17.0.1000.7'
 $SseiExprUrl = 'https://download.microsoft.com/download/7ab8f535-7eb8-4b16-82eb-eca0fa2d38f3/SQL2025-SSEI-Expr.exe'
 
 . (Join-Path $PSScriptRoot 'setup-common.ps1')
+# Checked here, not with [ValidatePattern] on the parameters: that attribute stays on the variable, and setup clears it
+# when nothing was chosen, which the pattern would refuse (M.ORCH-T2608).
+foreach ($d in @($InstallDrive, $TempDrive) | Where-Object { $_ }) { if ($d -notmatch '^[A-Za-z]:?$') { throw "'$d' isn't a drive letter (use e.g. -InstallDrive E)." } }
 if ($InstallDrive) { $InstallDrive = $InstallDrive.Substring(0, 1).ToUpperInvariant() }
 if ($TempDrive) { $TempDrive = $TempDrive.Substring(0, 1).ToUpperInvariant() }
 Set-DriveFolders

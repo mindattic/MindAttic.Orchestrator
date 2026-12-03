@@ -63,8 +63,8 @@ param(
     [switch]$CoreOnly,
     [switch]$Redeploy,
     [switch]$FormatBlankDisk,
-    [ValidatePattern('^[A-Za-z]:?$')][string]$InstallDrive,
-    [ValidatePattern('^[A-Za-z]:?$')][string]$TempDrive,
+    [string]$InstallDrive,
+    [string]$TempDrive,
     [switch]$ChooseDrives,
     # Internal: the elevated half this script starts for itself.
     [switch]$AdminPhase,
@@ -92,6 +92,9 @@ if (-not (Test-Path $common)) { Invoke-WebRequest "$RawBase/setup-common.ps1" -O
 $Log = Join-Path $LogDir 'setup-node.log'
 $DFolder = 'C:\MindAttic-D'
 $RFolder = 'C:\MindAttic-R'
+# Checked here, not with [ValidatePattern] on the parameters: that attribute stays on the variable, and setup clears it
+# when nothing was chosen, which the pattern would refuse (M.ORCH-T2608).
+foreach ($d in @($InstallDrive, $TempDrive) | Where-Object { $_ }) { if ($d -notmatch '^[A-Za-z]:?$') { throw "'$d' isn't a drive letter (use e.g. -InstallDrive E)." } }
 if ($InstallDrive) { $InstallDrive = $InstallDrive.Substring(0, 1).ToUpperInvariant() }
 if ($TempDrive) { $TempDrive = $TempDrive.Substring(0, 1).ToUpperInvariant() }
 Set-DriveFolders
