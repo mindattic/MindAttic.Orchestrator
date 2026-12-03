@@ -280,7 +280,9 @@ public sealed class MeshEmulatorDbTests
                 Assert.That(lines.Where(l => l.Warn), Is.Empty, $"{sims[i]}: {string.Join("; ", lines.Select(l => l.Line))}");
                 Assert.That(sims[i].Claims.Holder(tickets[i])!.Value.Expires, Is.GreaterThan(before!.Value.AddSeconds(-60)), "renewed");
             }
-            // Machine 1's takeover of ticket 0 has no assignment there: its next pass releases it.
+            // Machine 1's takeover of ticket 0 has no assignment there: its next pass releases it, but only once the grant is older
+            // than the keeper's fresh window (lease minutes x 20 seconds, M.ORCH-T2598: a claim path records its assignment after the grant).
+            lab.Advance(TimeSpan.FromMinutes(5));
             new MeshLeases.Keeper(nudge: (_, _) => true).Pass(sims[1].Claims, [], "emu");
             Assert.That(sims[0].Claims.Holder(tickets[0])!.Value.Machine, Is.Null);
         }

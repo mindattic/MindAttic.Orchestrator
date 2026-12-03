@@ -290,7 +290,8 @@ public sealed class MeshEmulatorLogicTests
                 foreach (var (p, k) in live) Assert.That(TermPeerKeys.Match(file, k), Is.EqualTo(TermPeerKeys.Normalize(p)));
                 foreach (var k in dead) Assert.That(TermPeerKeys.Match(file, k), Is.Null, "a replaced or revoked key fails at once");
                 Assert.That(TermPeerKeys.Match(file, "mk1_" + rng.Next()), Is.Null);
-                Assert.That(File.ReadAllText(TermPeerKeys.KeysPath(dir)), Does.Not.Contain(live.Values.FirstOrDefault() ?? "\u0001"), "only hashes on disk");
+                var onDisk = File.ReadAllText(TermPeerKeys.KeysPath(dir));
+                foreach (var k in live.Values.Concat(dead)) Assert.That(onDisk, Does.Not.Contain(k), "only hashes on disk");
             }
         }
         finally { Directory.Delete(dir, true); }
