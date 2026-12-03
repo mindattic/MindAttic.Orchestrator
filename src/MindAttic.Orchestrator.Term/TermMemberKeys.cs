@@ -234,7 +234,7 @@ public static class TermMemberKeys
         finally { if (owned) mutex.ReleaseMutex(); }
     }
 
-    private static bool WriteAtomic(string path, string text)
+    internal static bool WriteAtomic(string path, string text)
     {
         var temp = path + "." + Guid.NewGuid().ToString("N")[..8] + ".tmp";
         try

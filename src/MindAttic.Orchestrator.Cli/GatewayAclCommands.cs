@@ -228,7 +228,7 @@ internal sealed class GatewayTokenCommand : Command<GatewayTokenCommand.Settings
 
     public override int Execute(CommandContext context, Settings settings)
     {
-        if (settings.Scope is { } sc && !TermGatewayTokens.IsScope(sc)) { AnsiConsole.MarkupLine("[red]--scope is watch or interact.[/]"); return 1; }
+        if (settings.Scope is { } sc && sc.ToLowerInvariant() is not (TermGatewayTokens.Watch or TermGatewayTokens.Interact)) { AnsiConsole.MarkupLine("[red]--scope is watch or interact.[/]"); return 1; }
         if (settings.Minutes is < 1 or > TermGatewayTokens.MaxMinutes) { AnsiConsole.MarkupLine($"[red]--minutes is 1 to {TermGatewayTokens.MaxMinutes}.[/]"); return 1; }
         if (GatewayAcl.Member(settings.Who) is not { } email) return 1;
         var gateway = Ctx.Store().LoadSettings().Gateway;

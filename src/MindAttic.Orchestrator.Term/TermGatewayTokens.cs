@@ -17,6 +17,10 @@ public static class TermGatewayTokens
     public const string Prefix = "v1.";
     /// <summary>The scopes a token can carry: watch (read-only) or interact (may type).</summary>
     public const string Watch = "watch", Interact = "interact";
+
+    /// <summary>A mesh peer's scope (M.ORCH-T2556): the owner's own other machine, which may list, watch, type into and start CLIs
+    /// like an interact token, but not run <c>/branches</c>, <c>/tickets</c> or the owner-key administration.</summary>
+    public const string Peer = "peer";
     /// <summary>The file names, in the gateway's folder, of the token signing key and the owner key.</summary>
     public const string SigningKeyFile = "signing.key", OwnerKeyFile = "owner.key";
 
@@ -31,8 +35,9 @@ public static class TermGatewayTokens
     /// <summary>The payload kind of a member token.</summary>
     public const string MemberKind = "member";
 
-    /// <summary>Whether <paramref name="scope"/> is a known scope (<see cref="Watch"/> or <see cref="Interact"/>, any case).</summary>
-    public static bool IsScope(string? scope) => scope?.ToLowerInvariant() is Watch or Interact;
+    /// <summary>Whether <paramref name="scope"/> is a known scope (<see cref="Watch"/>, <see cref="Interact"/> or <see cref="Peer"/>,
+    /// any case).</summary>
+    public static bool IsScope(string? scope) => scope?.ToLowerInvariant() is Watch or Interact or Peer;
 
     /// <summary>The longest <paramref name="kind"/> of token may live.</summary>
     public static TimeSpan MaxLifetime(string? kind) => kind == MemberKind ? TimeSpan.FromDays(MemberDays) : TimeSpan.FromMinutes(MaxMinutes);

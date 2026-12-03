@@ -110,6 +110,50 @@ internal sealed class MemberKeysFile : IMemberKeys
     }
 }
 
+/// <summary>The mesh peers' keys to this gateway (M.ORCH-T2556): which peer a presented key is.</summary>
+internal interface IPeerKeys
+{
+    /// <summary>The peer whose live key <paramref name="presented"/> is, or null.</summary>
+    string? Match(string? presented);
+}
+
+/// <summary>No peer keys: a gateway outside a mesh.</summary>
+internal sealed class NoPeerKeys : IPeerKeys
+{
+    public static readonly NoPeerKeys Instance = new();
+    public string? Match(string? presented) => null;
+}
+
+/// <summary><c>peers.json</c> in the gateway's data folder (<see cref="TermPeerKeys"/>), read again when it changes (looked at at most
+/// once every <see cref="MemberKeysFile.Recheck"/>), so a peer admitted or removed applies with no restart. A file that can't be read
+/// just now keeps the last good list; one that isn't JSON matches no key. Never holds or logs a key.</summary>
+internal sealed class PeerKeysFile(string directory) : IPeerKeys
+{
+    private readonly System.Threading.Lock gate = new();
+    private TermPeerKeyFile? file;
+    private DateTime stamp = DateTime.MinValue, checkedUtc = DateTime.MinValue;
+
+    public string? Match(string? presented) => TermPeerKeys.Match(Current(), presented);
+
+    private TermPeerKeyFile? Current()
+    {
+        lock (gate)
+        {
+            var at = DateTime.UtcNow;
+            if (at - checkedUtc < MemberKeysFile.Recheck) return file;
+            checkedUtc = at;
+            DateTime written;
+            try { written = File.Exists(TermPeerKeys.KeysPath(directory)) ? File.GetLastWriteTimeUtc(TermPeerKeys.KeysPath(directory)) : DateTime.MinValue; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return file; }
+            if (written == stamp && file is not null) return file;
+            if (!TermPeerKeys.TryRead(directory, out var read)) return file;
+            stamp = written;
+            file = read;
+            return file;
+        }
+    }
+}
+
 /// <summary>
 /// What a member's token may run through <c>POST /tickets</c> (hub phase 1, M.ORCH-T1640; docs/research/hub-and-spoke.md §3.4):
 /// <c>tickets ticket show|list|new|note|close</c>, and close only on a ticket one of their logins works or is assigned. Every other

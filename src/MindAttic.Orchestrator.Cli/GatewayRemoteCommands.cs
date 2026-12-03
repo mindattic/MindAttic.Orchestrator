@@ -2,11 +2,12 @@ using System.ComponentModel;
 using System.Globalization;
 using MindAttic.Orchestrator.Sessions;
 using MindAttic.Orchestrator.Settings;
+using MindAttic.Orchestrator.Term;
 using Spectre.Console;
 using Spectre.Console.Cli;
 
 /// <summary>
-/// <c>orchestrator gateway remote add &lt;name&gt; &lt;url&gt; --pin &lt;sha256&gt; [--person &lt;who&gt;] [--token &lt;token&gt;]</c>
+/// <c>orchestrator gateway remote add &lt;name&gt; &lt;url&gt; --pin &lt;sha256&gt; [--person &lt;who&gt;] [--token &lt;token&gt; | --peer-key &lt;key&gt;]</c>
 /// (M.ORCH-T936): adds a teammate's gateway to the Team Wall, or replaces the one of that name. The token is the one the teammate
 /// issued for this member (<c>orchestrator gateway token &lt;who&gt;</c> on their machine, M.ORCH-T934); it is asked for, hidden,
 /// when <c>--token</c> is left out (<c>--token -</c> reads it from standard input), and kept DPAPI-sealed for this Windows user.
@@ -35,6 +36,10 @@ internal sealed class GatewayRemoteAddCommand : Command<GatewayRemoteAddCommand.
         [CommandOption("--token <TOKEN>")]
         [Description("The token they issued you; \"-\" reads it from standard input. Asked for, hidden, when left out.")]
         public string? Token { get; init; }
+
+        [CommandOption("--peer-key <KEY>")]
+        [Description("Instead of a token: the mesh peer key that gateway minted for this machine (pk1_…; \"-\" reads it from standard input). The link then mints its own tokens and never lapses.")]
+        public string? PeerKey { get; init; }
     }
 
     public override int Execute(CommandContext context, Settings settings)
@@ -48,12 +53,18 @@ internal sealed class GatewayRemoteAddCommand : Command<GatewayRemoteAddCommand.
             pin = GatewayRemotes.NormalizePin(settings.Pin);
             if (pin is null) { AnsiConsole.MarkupLine("[red]--pin is the certificate's SHA-256: 64 hex characters.[/]"); return 1; }
         }
-        var token = ReadToken(settings.Token);
-        if (string.IsNullOrWhiteSpace(token)) { AnsiConsole.MarkupLine("[red]No token given: pass --token <token>, or --token - to read it from standard input.[/]"); return 1; }
-        if (GatewayRemotes.ExpiresUtc(token) is not { } expires)
-            AnsiConsole.MarkupLine("[yellow]That doesn't look like a gateway token (v1.…); kept anyway.[/]");
-        else if (expires <= DateTime.UtcNow)
-            AnsiConsole.MarkupLine("[yellow]That token has already expired; ask for a new one.[/]");
+        var peerKey = settings.PeerKey is null ? null : settings.PeerKey == "-" ? Console.In.ReadLine()?.Trim() : settings.PeerKey.Trim();
+        if (settings.PeerKey is not null && (peerKey is null || !peerKey.StartsWith(TermPeerKeys.Prefix, StringComparison.Ordinal)))
+        { AnsiConsole.MarkupLine($"[red]A peer key starts with {TermPeerKeys.Prefix}.[/]"); return 1; }
+        var token = peerKey is null ? ReadToken(settings.Token) : null;
+        if (peerKey is null && string.IsNullOrWhiteSpace(token)) { AnsiConsole.MarkupLine("[red]No token given: pass --token <token>, or --token - to read it from standard input.[/]"); return 1; }
+        if (token is not null)
+        {
+            if (GatewayRemotes.ExpiresUtc(token) is not { } expires)
+                AnsiConsole.MarkupLine("[yellow]That doesn't look like a gateway token (v1.…); kept anyway.[/]");
+            else if (expires <= DateTime.UtcNow)
+                AnsiConsole.MarkupLine("[yellow]That token has already expired; ask for a new one.[/]");
+        }
 
         var name = settings.Name.Trim();
         var remote = new GatewayRemote
@@ -62,7 +73,8 @@ internal sealed class GatewayRemoteAddCommand : Command<GatewayRemoteAddCommand.
             Person = string.IsNullOrWhiteSpace(settings.Person) ? null : settings.Person.Trim(),
             Url = url,
             CertSha256 = pin,
-            SealedToken = GatewayRemotes.Seal(token),
+            SealedToken = token is null ? null : GatewayRemotes.Seal(token),
+            SealedPeerKey = peerKey is null ? null : GatewayRemotes.Seal(peerKey),
         };
         var store = Ctx.Store();
         var s = store.LoadSettingsToChange();
@@ -133,6 +145,7 @@ internal sealed class GatewayRemoteListCommand : Command<GatewayRemoteListComman
         {
             using var client = new GatewayClient(r);
             var tokenText = !client.HasToken ? "[red]none here[/]"
+                : client.SelfRenewing ? "[green]self-renewing[/]"
                 : client.TokenExpiresUtc is { } exp
                     ? exp <= DateTime.UtcNow ? "[red]expired[/]" : "expires " + exp.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)
                     : "kept";

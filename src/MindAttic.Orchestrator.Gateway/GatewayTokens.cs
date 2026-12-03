@@ -10,10 +10,14 @@ internal static class GatewayScopes
 {
     public const string Watch = TermGatewayTokens.Watch;
     public const string Interact = TermGatewayTokens.Interact;
+    public const string Peer = TermGatewayTokens.Peer;
 
     public static bool IsValid(string? scope) => TermGatewayTokens.IsScope(scope);
 
-    public static GatewayAccess ToAccess(string scope) => scope == Interact ? GatewayAccess.Interact : GatewayAccess.Watch;
+    /// <summary>Whether a <paramref name="scope"/> token may type and start CLIs: interact, or a mesh peer's (M.ORCH-T2556).</summary>
+    public static bool CanInteract(string? scope) => scope is Interact or Peer;
+
+    public static GatewayAccess ToAccess(string scope) => CanInteract(scope) ? GatewayAccess.Interact : GatewayAccess.Watch;
 }
 
 /// <summary>A validated token's holder.</summary>

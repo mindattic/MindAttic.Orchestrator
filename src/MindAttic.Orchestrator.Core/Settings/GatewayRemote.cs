@@ -38,6 +38,11 @@ public sealed record GatewayRemote
     /// they are the member's own, never the owner's.</summary>
     public string? SealedMemberKey { get; init; }
 
+    /// <summary>A mesh peer's key to this gateway (docs/MESH_ARCHITECTURE.md b, M.ORCH-T2556), DPAPI-sealed for this Windows user and
+    /// base64: like <see cref="SealedOwnerKey"/>, this machine mints fresh 60-minute tokens with it so the link never lapses, but they
+    /// carry the <c>peer</c> scope, never the owner key's administration. Revoked on its own, without touching the owner key.</summary>
+    public string? SealedPeerKey { get; init; }
+
     /// <summary>The member <see cref="SealedMemberKey"/> is for (their email), as the host invited them.</summary>
     public string? Member { get; init; }
 
@@ -94,6 +99,9 @@ public static class GatewayRemotes
 
     /// <summary>The remote's member key in the clear (hub phase 1), or null when it has none or it can't be unsealed here.</summary>
     public static string? MemberKey(GatewayRemote remote) => Unseal(remote.SealedMemberKey);
+
+    /// <summary>The remote's mesh peer key in the clear (M.ORCH-T2556), or null when it has none or it can't be unsealed here.</summary>
+    public static string? PeerKey(GatewayRemote remote) => Unseal(remote.SealedPeerKey);
 
     private static string? Unseal(string? sealedText)
     {

@@ -49,6 +49,9 @@ internal sealed class GatewayServices
     /// none, so only the owner key mints a token.</summary>
     public IMemberKeys MemberKeys { get; init; } = NoMemberKeys.Instance;
 
+    /// <summary>The mesh peers' keys (M.ORCH-T2556): <c>peers.json</c>, reread as it changes. The default has none.</summary>
+    public IPeerKeys PeerKeys { get; init; } = NoPeerKeys.Instance;
+
     /// <summary>The session owners' consents to other members' interact grants (hub phase 2, M.ORCH-T1641), in memory.</summary>
     public GatewayConsents Consents { get; init; } = new();
 
@@ -84,7 +87,8 @@ internal sealed record TokenRequest(
     [property: JsonPropertyName("ownerKey")] string? OwnerKey,
     [property: JsonPropertyName("scope")] string? Scope,
     [property: JsonPropertyName("minutes")] int? Minutes,
-    [property: JsonPropertyName("memberKey")] string? MemberKey = null);
+    [property: JsonPropertyName("memberKey")] string? MemberKey = null,
+    [property: JsonPropertyName("peerKey")] string? PeerKey = null);
 
 /// <summary><c>POST /tickets</c>'s body: the tickets CLI's arguments, and the folder (relative to the workspace root) it was
 /// typed in, which picks the repo a command without <c>--repo</c> means.</summary>
@@ -108,7 +112,8 @@ internal sealed record TokenResponse(
 /// <item><c>GET /health</c>: unauthenticated liveness, <c>{ ok, version }</c>.</item>
 /// <item><c>POST /auth/token</c>: <c>{ ownerKey, scope?, minutes? }</c> to a short-lived bearer token; five wrong keys from one
 /// address in five minutes and it answers 429 until they age out. <c>{ memberKey, ... }</c> instead (hub phase 1, M.ORCH-T1640):
-/// an active org member's own key, from <c>orchestrator machine invite</c>, to a token whose subject is their email.</item>
+/// an active org member's own key, from <c>orchestrator machine invite</c>, to a token whose subject is their email. <c>{ peerKey, ... }</c>
+/// (M.ORCH-T2556): a mesh peer's key, to an owner token with scope <c>peer</c>.</item>
 /// <item><c>POST /tickets</c>: <c>{ args, directory? }</c> runs the tickets CLI here for the owner's own client (M.ORCH-T1479):
 /// the owner's interact token, <c>{ exitCode, output }</c> back; or an active org member's interact token for
 /// <see cref="MemberTickets"/>' allowlist, run as them and audited per member (hub phase 1, M.ORCH-T1640).</item>
@@ -164,7 +169,22 @@ internal static class GatewayApp
                 if (!g.Throttle.TryBegin(from, out var attempt)) return TypedResults.StatusCode(StatusCodes.Status429TooManyRequests);
                 if (request is null) return TypedResults.BadRequest();
                 string subject;
+                string? forcedScope = null;
                 if (GatewayKeys.Matches(g.OwnerKey, request.OwnerKey)) subject = g.Options.Owner;
+                else if (string.IsNullOrEmpty(request.OwnerKey) && !string.IsNullOrWhiteSpace(request.PeerKey))
+                {
+                    // One of the owner's own mesh peers (docs/MESH_ARCHITECTURE.md b, M.ORCH-T2556): its token's subject is the owner,
+                    // but its scope is always peer, which never reaches /branches, /tickets or the owner-key administration.
+                    if (g.PeerKeys.Match(request.PeerKey) is not { } peer)
+                    {
+                        g.Log.Write($"token refused: unknown or revoked peer key from {from}");
+                        AuditRefusal(g, "", from.ToString(), "unknown or revoked peer key");
+                        return TypedResults.Unauthorized();
+                    }
+                    g.Log.Write($"peer key of {peer} presented from {from}");
+                    subject = g.Options.Owner;
+                    forcedScope = GatewayScopes.Peer;
+                }
                 else if (string.IsNullOrEmpty(request.OwnerKey) && !string.IsNullOrWhiteSpace(request.MemberKey))
                 {
                     // An org member's own key (hub phase 1, M.ORCH-T1640): its token is theirs, never the owner's, and only while they
@@ -191,7 +211,7 @@ internal static class GatewayApp
                     return TypedResults.Unauthorized();
                 }
                 g.Throttle.Succeeded(from, attempt);
-                var scope = request.Scope is null ? GatewayScopes.Interact : request.Scope.ToLowerInvariant();
+                var scope = forcedScope ?? (request.Scope is null ? GatewayScopes.Interact : request.Scope.ToLowerInvariant());
                 if (!GatewayScopes.IsValid(scope)) return TypedResults.BadRequest();
                 var minutes = Math.Clamp(request.Minutes ?? g.Options.TokenMinutes, 1, GatewayOptions.MaxTokenMinutes);
                 var (token, expires) = g.Tokens.Issue(subject, scope, TimeSpan.FromMinutes(minutes));
@@ -349,7 +369,7 @@ internal static class GatewayApp
                     g.Audit.Write(Record(g, TermGatewayAudit.Refused, who.Subject, "", "none", from, detail: "start: " + why));
                     return Results.Json(new TicketsResponse(1, $"The host refused it: {why}."), statusCode: status);
                 }
-                if (who.Scope != GatewayScopes.Interact) return Refuse("starting a CLI needs an interact token");
+                if (!GatewayScopes.CanInteract(who.Scope)) return Refuse("starting a CLI needs an interact token");
                 if (!isOwner && !g.Grants.IsActiveMember(who.Subject)) return Refuse("only active org members start CLIs here");
                 var repo = request?.Repo?.Trim();
                 if (!HubNames.IsRepo(repo)) return Results.BadRequest();
@@ -385,7 +405,7 @@ internal static class GatewayApp
                 var from = RemoteOf(http);
                 var session = g.Sessions.Get(id);
                 // Only the machine owner or the member who owns the CLI, either with an interact token (M.ORCH-T2304); anyone else can't tell it's there.
-                var mine = session is not null && who.Scope == GatewayScopes.Interact && (IsOwner(g, who.Subject)
+                var mine = session is not null && GatewayScopes.CanInteract(who.Scope) && (IsOwner(g, who.Subject)
                     || (g.Grants.IsActiveMember(who.Subject)
                         && g.Grants.Decide(who.Subject, session, g.SessionAccounts.AccountOf(session)).SessionOwner == TermMemberKeys.Normalize(who.Subject)));
                 if (!mine)
@@ -437,7 +457,7 @@ internal static class GatewayApp
                     return Results.Unauthorized();
                 }
                 if (g.Grants.Hub is null) return Results.NotFound();
-                if (who.Scope != GatewayScopes.Interact) return Results.StatusCode(StatusCodes.Status403Forbidden);
+                if (!GatewayScopes.CanInteract(who.Scope)) return Results.StatusCode(StatusCodes.Status403Forbidden);
                 if (answer?.Allow is not { } allow || id.Length is 0 or > 64) return Results.BadRequest();
                 // Only the session's owner answers, and only while the request waits: an unknown, lapsed or someone else's is 404.
                 if (g.Consents.Answer(id, who.Subject, allow) is not { } answered) return Results.NotFound();

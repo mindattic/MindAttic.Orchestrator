@@ -512,7 +512,7 @@ public sealed partial class GatewayTests
         /// <param name="audit">Where audit records go; nowhere by default.</param>
         /// <param name="session">The session in place of the default "s1".</param>
         public static async Task<TestGateway> StartAsync(IGatewayGrants? grants = null, IGatewayAudit? audit = null, TimeSpan? auditInterval = null,
-            TermSessionRecord? session = null, GatewayTokens? tokens = null, ISessionSource? sessions = null)
+            TermSessionRecord? session = null, GatewayTokens? tokens = null, ISessionSource? sessions = null, IPeerKeys? peerKeys = null)
         {
             var gateway = session is null ? new TestGateway() : new TestGateway { Session = session };
             gateway.Services = new GatewayServices
@@ -528,6 +528,7 @@ public sealed partial class GatewayTests
                 AuditInterval = auditInterval ?? TimeSpan.FromSeconds(10),
                 Broadcast = gateway.Broadcast,
                 Watchers = gateway.Watchers,
+                PeerKeys = peerKeys ?? NoPeerKeys.Instance,
             };
             var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = [], EnvironmentName = "Testing" });
             builder.WebHost.UseTestServer();
