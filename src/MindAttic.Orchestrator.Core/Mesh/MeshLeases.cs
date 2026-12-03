@@ -47,6 +47,15 @@ public static class MeshLeases
 
     public static string DumpCommitKey(string repo) => DumpCommitPrefix + repo;
 
+    /// <summary>The <c>mesh_claims</c> key prefix of a MindAttic.Scheduler mesh job's lease (M.ORCH-T2675, the Scheduler's
+    /// docs/MESH_JOBS.md): not a ticket, so the lease pass neither releases nor renews it; the Scheduler's run wrapper renews and
+    /// finishes it.</summary>
+    public const string SchedulerJobPrefix = "SCHED_JOB:";
+
+    /// <summary>Whether <paramref name="key"/> is a lease the mesh holds for something other than a ticket.</summary>
+    public static bool IsNonTicketKey(string key) =>
+        key.StartsWith(DumpCommitPrefix, StringComparison.OrdinalIgnoreCase) || key.StartsWith(SchedulerJobPrefix, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Takes the <c>dump_commit</c> lease <paramref name="key"/> before this machine stages and commits a shared database
     /// dump (M.ORCH-T2569, docs/MESH_ARCHITECTURE.md f): its generation when granted, else null with why (another machine is
     /// committing it, or the shared database is unreachable, when nothing may be committed).</summary>
@@ -192,7 +201,7 @@ public static class MeshLeases
                 var stalls = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var h in held)
                 {
-                    if (h.Ticket.StartsWith(DumpCommitPrefix, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (IsNonTicketKey(h.Ticket)) continue;
                     var mine = assignments.FirstOrDefault(a => a.TicketId.Equals(h.Ticket, StringComparison.OrdinalIgnoreCase) &&
                         ((h.Cli is { } c && a.Cli == c) || (h.Session is { } s && a.CliSession == s) || (h.Cli is null && h.Session is null)));
                     if (mine is null && h.Fresh) continue;

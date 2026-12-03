@@ -92,7 +92,8 @@ public static class MeshPeers
         connection.Open();
         using var command = connection.CreateCommand();
         command.CommandText = """
-            SELECT ticket, holder, cli, expires FROM dbo.mesh_claims WHERE holder IS NOT NULL AND expires IS NOT NULL AND ticket NOT LIKE N'DUMP[_]COMMIT:%';
+            SELECT ticket, holder, cli, expires FROM dbo.mesh_claims WHERE holder IS NOT NULL AND expires IS NOT NULL
+                AND ticket NOT LIKE N'DUMP[_]COMMIT:%' AND ticket NOT LIKE N'SCHED[_]JOB:%';
             SELECT SYSUTCDATETIME(), (SELECT value_utc FROM dbo.mesh_state WHERE name = N'recovered_at');
             """;
         var claims = new List<Claim>();

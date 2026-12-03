@@ -221,6 +221,24 @@ public sealed class MeshEmulatorDbTests
     }
 
     [Test]
+    public void The_lease_keeper_ignores_scheduler_job_leases()
+    {
+        var m = lab.Machine("sj-keeper");
+        var key = MeshLeases.SchedulerJobPrefix + "EMU.JOB" + Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
+        var g = m.Claims.Claim(key, "MindAttic.Scheduler", null, null, null);
+        Assert.That(g.Granted, Is.True);
+        new MeshLeases.Keeper(nudge: (_, _) => true).Pass(m.Claims, [], "emu");
+        Assert.That(m.Claims.Holder(key)!.Value.Machine, Is.EqualTo("sj-keeper"), "the Scheduler renews and finishes its own job leases");
+        Assert.That(m.Claims.Holder(key)!.Value.Generation, Is.EqualTo(g.Generation));
+    }
+
+    [TestCase("DUMP_COMMIT:MindAttic.Tickets", true)]
+    [TestCase("SCHED_JOB:TICKETS.RECONCILE", true)]
+    [TestCase("sched_job:tickets.reconcile", true)]
+    [TestCase("M.ORCH-T1", false)]
+    public void Non_ticket_keys_are_known(string key, bool expected) => Assert.That(MeshLeases.IsNonTicketKey(key), Is.EqualTo(expected));
+
+    [Test]
     public void A_partitioned_machine_claims_nothing_and_the_rest_carry_on()
     {
         var t = MeshLab.Ticket();
