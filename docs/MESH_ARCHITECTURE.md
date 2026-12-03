@@ -508,8 +508,8 @@ and migration come first. There is no authority machine and no failover to build
   settles CLIs on one machine), then ask the mesh; refused there, or with the database unreachable, the local claim is
   undone and the ticket isn't handed out. The daemon (`MeshLeases.Keeper`) renews every `ClaimLeaseMinutes / 3`, releases
   rows no local claim stands behind, claims local claims made on paths that don't ask the mesh, and sets `recovered_at`
-  after an outage once its own claims are renewed. `MeshClaims.MayClose` is the fenced close check. Not yet done: the close
-  itself in the Tickets CLI running in one cross-database transaction with that check.
+  after an outage once its own claims are renewed. `MeshClaims.MayClose` is the fenced close check. The Tickets CLI's close
+  makes the same check in one cross-database transaction (M.ORCH-T2584, MindAttic.Tickets 9fda60d).
 - **Commit gate asks the mesh (M.ORCH-T2585).** `commit-gate.py`'s close check (mindattic-agent-standard, wired by
   `install-hooks.ps1`), when this machine has a mesh config, runs `orchestrator may-close <ID> --session <sid>`
   (`MeshClaims.CloseRefusal`): exit 2 refuses the close while another machine, or another CLI here (a different
@@ -533,9 +533,26 @@ and migration come first. There is no authority machine and no failover to build
 - **One-click node setup (M.ORCH-T2559, part).** `setup-node.ps1` (double-click `Setup-Node.cmd`, or the
   `irm .../setup-node.ps1 | iex` line in docs/REMOTE_HOST.md) checks Tailscale, installs the tools, maps D: and R:
   (`setup-common.ps1`, shared with `setup-host.ps1`), clones the workspace through `clone-repo.ps1`, makes the machine's
-  SQL login through `tailscale ssh`, deploys Tickets, Orchestrator and Launcher, installs the hooks and turns the gateway
-  on bound to the Tailscale address; the gateway adds loopback itself. Not yet done: the mesh-join endpoint and key
-  exchange (T2560), peers pairing from `mesh_members` (T2561), the login-per-machine view (T2562).
+  SQL login through `tailscale ssh`, deploys Tickets, Orchestrator and Launcher, installs the hooks, starts the dashboard,
+  then runs `orchestrator mesh serve` (or, on an older build, `gateway on --bind <100.x>`) and `orchestrator mesh join`.
+- **Serve and join (M.ORCH-T2588, T2589, T2590).** `Mesh/MeshMembers.cs` adds `gateway_url`, `gateway_pin`, `join_nonce`
+  and `join_nonce_at` to `mesh_members` (`MeshClaims.cs` is untouched). `orchestrator mesh serve` adds the MagicDNS name and
+  100.x address to the dev certificate, turns the gateway on bound to the Tailscale address, waits up to
+  `MeshServeWaitSeconds` for the daemon to start it, and writes its `https://100.x:port` URL and pin on its own row
+  (`Term/TermTailscale.cs` asks the local tailscaled through its CLI). `orchestrator mesh join [--again]` refreshes that
+  row, writes a fresh nonce on it, and for every other member with a gateway mints it a peer key and calls its
+  `POST /mesh/join` (`GatewayMesh.cs`), TLS-pinned with the pin from that member's own row, within `MeshJoinTimeoutSeconds`.
+  The member checks `tailscale whois` puts the caller under its own Tailscale user, then runs the hidden
+  `orchestrator mesh admit` (the gateway has no database connection), which checks the nonce against the caller's row
+  within `MeshJoinNonceMinutes`, mints a key back and keeps the caller as a peer remote; the joiner keeps the member the
+  same way. Members already kept as peers are skipped unless `--again`; a refused join revokes the fresh key.
+- **Remove and immediate revocation (M.ORCH-T2591).** `orchestrator mesh remove <machine>` deletes its row, calls
+  `POST /mesh/remove` on every peer remote (owner or peer token only; that gateway revokes the key and drops the remote),
+  does the same here, and drops `mesh_<machine>` through `tailscale ssh root@<Server>` or prints the T-SQL. A peer token
+  carries its peer's name (`TermGatewayTokenPayload.Peer`), and every request and open stream checks that peer still has a
+  live key, so a removed machine is cut off on its next request.
+- Not yet done: existing members pairing with new rows on their own (M.ORCH-T2592; it belongs in the daemon's lease pass),
+  the machine x login grid (M.ORCH-T2593).
 
 - **Cluster-wide pacing (M.ORCH-T2570, M.ORCH-T2571, M.ORCH-T2572).** `Mesh/MeshBurn.cs` creates `mesh_burn` and, on a
   background pass started from the pace tick, publishes this machine's row per login (newest meter reading, tokens per
