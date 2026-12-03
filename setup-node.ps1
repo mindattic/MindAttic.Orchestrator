@@ -99,11 +99,11 @@ function Invoke-AdminPhase {
     Ensure-RDrive -FormatBlankDisk:$FormatBlankDisk
     Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -Value 1 -Type DWord
     Ensure-Winget
-    Install-Package 'Git.Git' 'git'
-    Install-Package 'GitHub.cli' 'GitHub CLI'
-    Install-Package 'Microsoft.DotNet.SDK.10' '.NET 10 SDK'
-    Install-Package 'OpenJS.NodeJS.LTS' 'Node.js LTS'
-    Install-Package 'Python.Python.3.13' 'Python 3' '/quiet InstallAllUsers=1 PrependPath=1 Include_launcher=1'
+    Install-Package 'Git.Git' 'git' -tool 'git'
+    Install-Package 'GitHub.cli' 'GitHub CLI' -tool 'gh'
+    Install-Package 'Microsoft.DotNet.SDK.10' '.NET 10 SDK' -tool 'dotnet'
+    Install-Package 'OpenJS.NodeJS.LTS' 'Node.js LTS' -tool 'node'
+    Install-Package 'Python.Python.3.13' 'Python 3' '/quiet InstallAllUsers=1 PrependPath=1 Include_launcher=1' -tool 'python'
     $null = New-Item -ItemType Directory -Force -Path $Feed
     if ($ForUser) { & icacls $Feed /grant "${ForUser}:(OI)(CI)M" /T /C /Q | Out-Null }
     $rule = 'MindAttic Orchestrator gateway (Tailscale)'
@@ -145,7 +145,7 @@ function Ensure-Tailscale {
 function Test-AdminWork {
     if (-not (Test-Path 'D:\') -or -not (Test-Path 'R:\')) { return $true }
     if ((Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -ErrorAction SilentlyContinue).LongPathsEnabled -ne 1) { return $true }
-    foreach ($c in 'git', 'gh', 'dotnet', 'node', 'python') { if (-not (Has $c)) { return $true } }
+    foreach ($c in 'git', 'gh', 'dotnet', 'node', 'python') { if (-not (Test-Tool $c)) { return $true } }
     if (-not (Test-Path $Feed)) { return $true }
     if (-not (Get-NetFirewallRule -DisplayName 'MindAttic Orchestrator gateway (Tailscale)' -ErrorAction SilentlyContinue)) { return $true }
     return $false

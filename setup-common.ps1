@@ -62,7 +62,29 @@ function Ensure-Winget {
     if (-not (Has 'winget')) { Fail 'winget (App Installer) is not available. Install "App Installer" from the Microsoft Store, then run this again.' }
 }
 
-function Install-Package([string]$id, [string]$name, [string]$override) {
+# Whether a tool works on this machine, by what it does rather than which winget package put it there (M.ORCH-T2608): a
+# machine whose .NET SDK, Python or Node came from somewhere else needs nothing installed, and its own is never replaced.
+function Test-Tool([string]$tool) {
+    switch ($tool) {
+        'dotnet' { if (-not (Has 'dotnet')) { return $false }; return [bool](@(Get-NativeOutput { dotnet --list-sdks }) -match '^10\.') }
+        'python' {
+            # The Windows Store's python.exe alias (under WindowsApps) only opens the Store, so it doesn't count.
+            foreach ($py in @(Get-Command python -All -CommandType Application -ErrorAction SilentlyContinue | Where-Object { $_.Source -notlike '*\WindowsApps\*' })) {
+                $exe = $py.Source
+                if ("$(Get-NativeOutput { & $exe --version })" -match '^Python 3\.') { return $true }
+            }
+            return $false
+        }
+        default {
+            if (-not (Has $tool)) { return $false }
+            Get-NativeOutput { & $tool --version } | Out-Null
+            return $LASTEXITCODE -eq 0
+        }
+    }
+}
+
+function Install-Package([string]$id, [string]$name, [string]$override, [string]$tool) {
+    if ($tool -and (Test-Tool $tool)) { Say "$name works already."; return }
     $listed = Get-NativeOutput { winget list --id $id -e --accept-source-agreements } | Out-String
     if ($LASTEXITCODE -eq 0 -and $listed -match [regex]::Escape($id)) { Say "$name is installed."; return }
     Say "Installing $name ($id)..."

@@ -359,11 +359,11 @@ function Invoke-AdminPhase {
 
     Step 'Tools (winget)'
     Ensure-Winget
-    Install-Package 'Git.Git' 'git'
-    Install-Package 'GitHub.cli' 'GitHub CLI'
-    Install-Package 'Microsoft.DotNet.SDK.10' '.NET 10 SDK'
-    Install-Package 'OpenJS.NodeJS.LTS' 'Node.js LTS'
-    Install-Package 'Python.Python.3.13' 'Python 3' '/quiet InstallAllUsers=1 PrependPath=1 Include_launcher=1'
+    Install-Package 'Git.Git' 'git' -tool 'git'
+    Install-Package 'GitHub.cli' 'GitHub CLI' -tool 'gh'
+    Install-Package 'Microsoft.DotNet.SDK.10' '.NET 10 SDK' -tool 'dotnet'
+    Install-Package 'OpenJS.NodeJS.LTS' 'Node.js LTS' -tool 'node'
+    Install-Package 'Python.Python.3.13' 'Python 3' '/quiet InstallAllUsers=1 PrependPath=1 Include_launcher=1' -tool 'python'
     Install-Package 'Microsoft.PowerShell' 'PowerShell 7'
     Install-Package 'Microsoft.WindowsTerminal' 'Windows Terminal'
     Update-PathFromRegistry
