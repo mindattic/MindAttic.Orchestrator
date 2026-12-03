@@ -6,25 +6,30 @@
 
 .DESCRIPTION
     A wrapper over the shared deploy-lib.ps1 (Invoke-AppRun). run.bat beside it, and the shortcuts' launcher
-    C:\Apps\MindAttic.Orchestrator\run.bat, are deploy-lib's Write-RunBat and open the same menu on a double-click:
-      1) Redeploy     builds the dashboard and its headless daemon to R:\MindAttic\Apps\MindAttic.Orchestrator\{Debug,Release}
-                      Debug   framework-dependent (the dev/test copy; it runs as itself and never installs)
-                      Release self-contained single files, MindAttic.Orchestrator.Desktop.exe and MindAttic.Orchestrator.Daemon.exe
-                      (the drag-and-drop app), then installs them as a double-click would (below)
-      2) Run Debug    R:\...\Debug\MindAttic.Orchestrator.Desktop.exe; extra arguments pass through
-      3) Run Release  R:\...\Release\MindAttic.Orchestrator.Desktop.exe: the installed copy is this build, so it opens that
+    <Release folder>\MindAttic.Orchestrator\run.bat, are deploy-lib's Write-RunBat and open the same menu on a double-click.
+    Like every app, the Orchestrator has one deployed copy, its Release build in <Release folder>\MindAttic.Orchestrator
+    (R:\Apps on the rig, MAT-T550, M.ORCH-T2669):
+      1) Redeploy     builds the dashboard and its headless daemon Release (self-contained single files,
+                      MindAttic.Orchestrator.Desktop.exe and MindAttic.Orchestrator.Daemon.exe) into a stage in the Temp
+                      folder, <Temp folder>\MindAttic\Stage\MindAttic.Orchestrator, then installs them as a double-click would (below)
+      2) Run Debug    builds Debug and runs it from the repo's bin folder; extra arguments pass through. Debug is never deployed
+      3) Run Release  the staged MindAttic.Orchestrator.Desktop.exe: the installed copy is this build, so it opens that
     Picks combine: 13 is Deploy & Run.
 
     The app installs itself: MindAttic.Orchestrator.Desktop.exe is one self-contained file that installs to
-    C:\Apps\MindAttic.Orchestrator (or per-user Programs), registers its logon daemon, makes Start menu and desktop shortcuts
+    <Release folder>\MindAttic.Orchestrator (or per-user Programs), registers its logon daemon, makes Start menu and desktop shortcuts
     (to the run.bat launcher there) and opens. The Release PostBuild does what the old run.ps1 did after publishing:
-      - publishes the orchestrator CLI to C:\Apps\MindAttic.Orchestrator\Cli.staging and swaps it into Cli\ file by file
+      - publishes the orchestrator CLI to <install>\Cli.staging and swaps it into Cli\ file by file
         (a running orchestrator.exe is renamed aside, never fails the deploy, M.ORCH-T765);
       - publishes TermHost, Gateway and TermViewer side by side, each into its own <part>\<version>\ folder; nothing stops a
         TermHost, so every hosted CLI survives (M.ORCH-T932, M.ORCH-T1944);
       - runs `MindAttic.Orchestrator.Desktop.exe --install` from the Release folder: it stops the running dashboard and daemon
         by their exact paths and the daemon restarts from the new build;
-      - writes the MindAttic Vault settings manifest (--write-settings-manifest, M.ORCH-T1308).
+      - writes the MindAttic Vault settings manifest (--write-settings-manifest, M.ORCH-T1308);
+      - moves a machine off the old install, C:\Apps\MindAttic.Orchestrator (M.ORCH-T2669): before installing it stops the
+        dashboard, daemon and gateway running from there (never a TermHost or TermViewer, so running CLIs keep going); after,
+        it points the user PATH's Cli entry, every scheduled task and shortcut that ran from there at the new install, and
+        starts the dashboard again if it stopped one. The old folder is left for the owner to delete.
 
     The busy gate (M.ORCH-T873, M.ORCH-T1007): installing restarts the dashboard, and every unhosted CLI its Terminals panels
     run loses its state. So before anything is installed, `orchestrator busy` must say every other Claude CLI on this machine
@@ -46,7 +51,7 @@
     their installed copies stay as they are (M.ORCH-T1323). The busy gate still runs, since installing restarts the dashboard.
 
 .PARAMETER LauncherOnly
-    Only (re)write the shortcuts' launcher, C:\Apps\MindAttic.Orchestrator\run.bat, and exit: nothing is fetched, built,
+    Only (re)write the shortcuts' launcher, <Release folder>\MindAttic.Orchestrator\run.bat, and exit: nothing is fetched, built,
     stopped or installed. Every other run rewrites it too.
 
 .PARAMETER IgnoreBusyClis
@@ -120,7 +125,11 @@ function Get-MainCheckout {
 }
 
 $mainCheckout = Get-MainCheckout
-$appDir       = 'C:\Apps\MindAttic.Orchestrator'
+# The one install (M.ORCH-T2669): <Release folder>\MindAttic.Orchestrator. The Release build is staged in the Temp folder
+# (deploy-lib's deploy folder for it), never under the Release folder, so there is no second copy of the app.
+$appDir       = Join-Path (Get-MindAtticRelease) 'MindAttic.Orchestrator'
+$stageRoot    = Join-Path (Get-MindAtticTemp) 'MindAttic\Stage'
+$oldAppDir    = 'C:\Apps\MindAttic.Orchestrator'
 $cliOut       = Join-Path $appDir 'Cli'
 $cliExe       = Join-Path $cliOut 'orchestrator.exe'
 $cliStage     = Join-Path $appDir 'Cli.staging'
@@ -142,7 +151,7 @@ $failed       = $false
 $treeReady    = $false
 
 # ── The shortcuts' launcher (MAT-T67, MAT-T298) ─────────────────────────────
-# The app points its desktop and Start menu shortcuts at C:\Apps\MindAttic.Orchestrator\run.bat when it's there
+# The app points its desktop and Start menu shortcuts at <install>\run.bat when it's there
 # (Installer.ShortcutTarget): deploy-lib's standard run.bat, carrying the main checkout's run.ps1 by full path, so a
 # double-click opens this menu. Rewritten only when it differs (cmd reads a running batch file by offset).
 function Write-Launcher {
@@ -299,7 +308,7 @@ function Copy-Published([string]$from, [string]$to) {
     }
 }
 
-# The newest installed exe of a side-by-side part, under C:\Apps\MindAttic.Orchestrator\<Name>\<version>\ (TermHost M.ORCH-T932,
+# The newest installed exe of a side-by-side part, under <install>\<Name>\<version>\ (TermHost M.ORCH-T932,
 # Gateway M.ORCH-T967), or $null. Folders are named <major.minor.patch>-<yyyyMMddHHmmss>, so the newest sorts last by version,
 # then stamp (TermHostInstalls.Newest and GatewayInstalls.Newest do the same).
 function Get-NewestInstalled([string]$Name, [string]$ExeName) {
@@ -444,6 +453,72 @@ function Install-StagedCli {
     }
 }
 
+# ── Moving off the old install, C:\Apps\MindAttic.Orchestrator (M.ORCH-T2669) ─
+# Stops the dashboard, daemon and gateway that run from the old folder, so the daemon (single-instance) and the gateway start
+# again from the new install. Never a TermHost or TermViewer: running CLIs and open viewers keep their old folder. Returns
+# whether a dashboard was stopped, so it can be started again from the new install.
+function Stop-OldInstall {
+    if (-not (Test-Path -LiteralPath $oldAppDir) -or (Test-SamePath $oldAppDir $appDir)) { return $false }
+    $dashboard = @(Get-Process -Name 'MindAttic.Orchestrator.Desktop' -ErrorAction SilentlyContinue |
+        Where-Object { $_.Path -and $_.Path.StartsWith("$oldAppDir\", [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0
+    foreach ($name in 'MindAttic.Orchestrator.Desktop', 'MindAttic.Orchestrator', 'MindAttic.Orchestrator.Daemon', 'MindAttic.Orchestrator.Gateway') {
+        Stop-From $name "$oldAppDir\"
+    }
+    Write-Host "Stopped the dashboard, daemon and gateway running from the old $oldAppDir (TermHosts there keep running)." -ForegroundColor Cyan
+    return $dashboard
+}
+
+function Test-SamePath([string]$a, [string]$b) {
+    [string]::Equals([IO.Path]::GetFullPath($a).TrimEnd('\'), [IO.Path]::GetFullPath($b).TrimEnd('\'), [StringComparison]::OrdinalIgnoreCase)
+}
+
+# Points what still runs from the old folder at the new install: the user PATH's Cli entry, every scheduled task and the
+# Start menu and desktop shortcuts. The old folder itself is left for the owner to delete once the new install is verified.
+function Move-OldInstallPointers {
+    if (-not (Test-Path -LiteralPath $oldAppDir) -or (Test-SamePath $oldAppDir $appDir)) { return }
+    $repoint = { param([string]$p) if ($p -and $p.StartsWith("$oldAppDir\", [StringComparison]::OrdinalIgnoreCase)) { $appDir + $p.Substring($oldAppDir.Length) } elseif ($p -and (Test-SamePath $p $oldAppDir)) { $appDir } else { $p } }
+    $newCli = Join-Path $appDir 'Cli'
+    $parts = @(([Environment]::GetEnvironmentVariable('Path', 'User') -split ';') | Where-Object { $_ })
+    $moved = @($parts | ForEach-Object { & $repoint $_.TrimEnd('\') })
+    if (-not ($moved | Where-Object { Test-SamePath $_ $newCli })) { $moved += $newCli }
+    $moved = @($moved | Select-Object -Unique)
+    if (($moved -join ';') -ne ($parts -join ';')) {
+        [Environment]::SetEnvironmentVariable('Path', ($moved -join ';'), 'User')
+        Write-Host "User PATH: the orchestrator CLI is now $newCli" -ForegroundColor Green
+    }
+    foreach ($task in @(Get-ScheduledTask -ErrorAction SilentlyContinue)) {
+        $actions = @($task.Actions)
+        if (-not ($actions | Where-Object { "$($_.Execute)".Trim('"').StartsWith("$oldAppDir\", [StringComparison]::OrdinalIgnoreCase) })) { continue }
+        $new = foreach ($a in $actions) {
+            $exe = "$($a.Execute)".Trim('"')
+            $spec = @{ Execute = (& $repoint $exe) }
+            if ($a.Arguments) { $spec.Argument = $a.Arguments }
+            if ($a.WorkingDirectory) { $spec.WorkingDirectory = (& $repoint $a.WorkingDirectory) }
+            New-ScheduledTaskAction @spec
+        }
+        try {
+            Set-ScheduledTask -TaskPath $task.TaskPath -TaskName $task.TaskName -Action $new -ErrorAction Stop | Out-Null
+            Write-Host "Scheduled task $($task.TaskPath)$($task.TaskName) now runs $($new[0].Execute)" -ForegroundColor Green
+        } catch { Write-Host "Couldn't repoint the scheduled task $($task.TaskPath)$($task.TaskName): $($_.Exception.Message)" -ForegroundColor Yellow }
+    }
+    try {
+        $shell = New-Object -ComObject WScript.Shell
+        foreach ($lnk in @(Get-ChildItem -LiteralPath ([Environment]::GetFolderPath('Programs')), ([Environment]::GetFolderPath('DesktopDirectory')),
+                ([Environment]::GetFolderPath('Startup')) -Filter *.lnk -Recurse -ErrorAction SilentlyContinue)) {
+            $link = $shell.CreateShortcut($lnk.FullName)
+            $target = & $repoint $link.TargetPath
+            if ($target -eq $link.TargetPath) { continue }
+            $link.TargetPath = $target
+            $link.WorkingDirectory = & $repoint $link.WorkingDirectory
+            $icon = $link.IconLocation -split ',', 2
+            if ($icon.Count -eq 2) { $link.IconLocation = (& $repoint $icon[0]) + ',' + $icon[1] }
+            $link.Save()
+            Write-Host "Shortcut $($lnk.FullName) now opens $target" -ForegroundColor Green
+        }
+    } catch { Write-Host "Couldn't repoint the shortcuts: $($_.Exception.Message)" -ForegroundColor Yellow }
+    Write-Host "The old $oldAppDir is left as it is (TermHosts started from it keep running); delete it once the new install is verified." -ForegroundColor DarkYellow
+}
+
 # ── PreBuild, before each config's build ────────────────────────────────────
 # The build tree first. Then: Publish-AppConfig stops whatever runs from the deploy folder before swapping the new build in, so a
 # dashboard run from there (Run Debug, or a Release copy that didn't hand over) passes the busy gate first, like an install.
@@ -539,6 +614,7 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
         # Without Run Release the installer starts a dashboard it stopped again (M.ORCH-T1030); with it, the menu's Run Release
         # opens it (the Release exe hands over to the installed copy, which is this build).
         if ($RunRelease) { $installArgs += '--no-dashboard-restart' }
+        $oldDashboardStopped = Stop-OldInstall
         # The installer checks again, just before it stops anything, and exits 3 when a CLI started working since (M.ORCH-T873).
         while ($true) {
             $exitCode = Invoke-Installer $artifact $installArgs
@@ -550,7 +626,11 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
             }
         }
         $installed = Find-Installed
-        if ($exitCode -eq 0 -and $installed) { Write-Host "Installed $installed" -ForegroundColor Green }
+        if ($exitCode -eq 0 -and $installed) {
+            Write-Host "Installed $installed" -ForegroundColor Green
+            Move-OldInstallPointers
+            if ($oldDashboardStopped -and -not $RunRelease) { Start-Outliving $installed }
+        }
         else { Write-Host 'Install FAILED; see its log, %APPDATA%\MindAttic\Logging\MindAttic.Orchestrator\MindAttic.Log.db (MindAttic.Log.Reader opens it).' -ForegroundColor Red; $script:failed = $true }
     } elseif (-not $script:failed) {
         Write-Host 'MindAttic.Orchestrator is up to date.' -ForegroundColor DarkGray
@@ -586,5 +666,5 @@ $Override = @{
     PostBuild = { param($Config, $Out) Invoke-PostBuild $Config $Out }
 }
 
-Invoke-AppRun -Repo $mainCheckout -RepoName 'MindAttic.Orchestrator' -Redeploy:$Redeploy -RunDebug:$RunDebug -RunRelease:$RunRelease `
-    -DryRun:$DryRun -AppArgs $AppArgs -Override $Override
+Invoke-AppRun -Repo $mainCheckout -RepoName 'MindAttic.Orchestrator' -AppsRoot $stageRoot -Redeploy:$Redeploy -RunDebug:$RunDebug `
+    -RunRelease:$RunRelease -DryRun:$DryRun -AppArgs $AppArgs -Override $Override

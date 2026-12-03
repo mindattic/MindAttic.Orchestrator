@@ -55,9 +55,6 @@ Source: "{#SourceDir}\enable-mesh-install.ps1"; DestDir: "{localappdata}\MindAtt
 Source: "{#SourceDir}\enable-mesh-install.cmd"; DestDir: "{localappdata}\MindAttic\Setup\installer"; Flags: ignoreversion
 
 [Code]
-const
-  OrchestratorCli = 'C:\Apps\MindAttic.Orchestrator\Cli\orchestrator.exe';
-
 var
   FolderPage: TInputDirWizardPage;
   GitHubPage: TInputQueryWizardPage;
@@ -87,6 +84,12 @@ end;
 function ReleaseFolder: String;
 begin
   Result := AddBackslash(Trim(FolderPage.Values[2]));
+end;
+
+{ The Orchestrator installs into the Release folder, like every app (M.ORCH-T2669). }
+function OrchestratorCli: String;
+begin
+  Result := ReleaseFolder + 'MindAttic.Orchestrator\Cli\orchestrator.exe';
 end;
 
 function InstallerDir: String;

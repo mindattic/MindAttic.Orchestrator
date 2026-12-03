@@ -84,17 +84,22 @@ From source (needs the .NET 10 SDK):
 
 ```powershell
 .\run.ps1                       # the shared run menu (run.bat opens it too): 1) Redeploy  2) Run Debug  3) Run Release; 13 = Deploy & Run
-.\run.ps1 -Redeploy             # build origin/main to R:\MindAttic\Apps\MindAttic.Orchestrator\{Debug,Release}, then install the Release build as a double-click would
+.\run.ps1 -Redeploy             # build origin/main Release into a stage in the Temp folder, then install it into <Release folder>\MindAttic.Orchestrator as a double-click would
 .\run.ps1 -Redeploy -RunRelease # same, then open the dashboard
 dotnet run --project src/MindAttic.Orchestrator.Wpf   # a dev build: never installs itself
 ```
 
-Redeploy (MAT-T298) builds Debug (framework-dependent, runs as itself) and Release (the self-contained drag-and-drop exe and its
-daemon). After the Release build it publishes the CLI to `C:\Apps\MindAttic.Orchestrator\Cli`, adds new TermHost, Gateway and
+Redeploy (MAT-T298) builds Release only (the self-contained drag-and-drop exe and its daemon), staged in
+`<Temp folder>\MindAttic\Stage\MindAttic.Orchestrator`; Debug is never deployed, Run Debug runs it from the repo. The one
+installed copy is `<Release folder>\MindAttic.Orchestrator` (`R:\Apps\MindAttic.Orchestrator` on the rig, MAT-T550,
+M.ORCH-T2669). After the build it publishes the CLI to its `Cli\`, adds new TermHost, Gateway and
 TermViewer version folders beside the old ones, and runs `--install`. Nothing installs while another Claude CLI is still working:
 `orchestrator busy` decides, and `-WaitForIdle` or `-IgnoreBusyClis` change that. A TermHost is never stopped, so hosted CLIs
 survive. `-UiOnly` installs only the dashboard, and `-LauncherOnly` only rewrites the shortcuts' launcher,
-`C:\Apps\MindAttic.Orchestrator\run.bat`.
+`<install>\run.bat`. A machine still installed in the old `C:\Apps\MindAttic.Orchestrator` moves on its next redeploy: the
+dashboard, daemon and gateway running from there are stopped (TermHosts keep running), the user PATH's Cli entry, the
+scheduled tasks and the shortcuts that ran from there are pointed at the new install, and the old folder is left to delete
+by hand.
 
 What you should see: the dashboard's repo tiles fill in, the token budget tile shows the current 5-hour percent and pace, and `orchestrator budget` prints the same from a terminal.
 
@@ -236,7 +241,7 @@ Setup, step by step: [docs/TAILSCALE.md](TAILSCALE.md).
 
 There's no setup step. `MindAttic.Orchestrator.Desktop.exe` is one self-contained file: drop it anywhere and double-click it. The first run:
 
-1. copies itself to `C:\Apps\MindAttic.Orchestrator` (per-user `%LOCALAPPDATA%\Programs` if `C:\Apps` isn't writable) and hands over to that copy;
+1. copies itself to `<Release folder>\MindAttic.Orchestrator` (per-user `%LOCALAPPDATA%\Programs` if the Release folder isn't writable) and hands over to that copy;
 2. if the workspace (default `D:\Projects\MindAttic`) is missing or empty, the Welcome window (M.ORCH-T1545) offers **start an empty one** (any folder, for your own repos: no MindAttic access needed, M.ORCH-T1557), or asks: **build one** (pick an empty folder; it clones the workspace root repo, `mindattic/codex-standard`, then every repo listed in its `docs\workspace-repos.json`, four at a time, with a progress window) or **point at one that's already here**. Repos that fail (offline, no access) are listed with the `git clone` line that retries each;
 3. starts the daemon (the same exe with `--daemon`: headless, no window) if it isn't running. Starting it at logon and keeping it running is [MindAttic.Scheduler](../../MindAttic.Scheduler)'s `Orchestrator.Daemon` job; the exe registers no scheduled task of its own (M.ORCH-T475);
 4. makes Start menu and desktop shortcuts, then opens the dashboard, which scans every repo and learns your limits from the last month of transcripts.
@@ -247,7 +252,7 @@ The daemon is what makes budgets and pacing always on: it keeps `~/.claude/rl-st
 
 ## Commands
 
-The same core drives a CLI, deployed as `orchestrator.exe` in `C:\Apps\MindAttic.Orchestrator\Cli` (or `dotnet run --project src/MindAttic.Orchestrator.Cli -- <command>`):
+The same core drives a CLI, deployed as `orchestrator.exe` in `<Release folder>\MindAttic.Orchestrator\Cli` (or `dotnet run --project src/MindAttic.Orchestrator.Cli -- <command>`):
 
 | Command | |
 | --- | --- |

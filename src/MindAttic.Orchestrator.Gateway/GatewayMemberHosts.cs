@@ -310,7 +310,7 @@ internal sealed class MemberAwarePipeConnector(IPipeConnector inner, TermMemberH
 internal static class GatewayTermHost
 {
     /// <summary>The Orchestrator's install folder, where the side-by-side TermHost versions live.</summary>
-    public const string InstallDir = @"C:\Apps\MindAttic.Orchestrator";
+    public static string InstallDir => SetupConfig.Current.OrchestratorDir;
 
     /// <summary><c>MINDATTIC_TERMHOST</c> when it names a file, else the newest installed TermHost, else null.</summary>
     public static string? Find()

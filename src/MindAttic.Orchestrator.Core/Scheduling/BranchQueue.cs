@@ -133,7 +133,7 @@ public static class BranchQueue
     /// <summary>The installed orchestrator CLI, else the one running now when it is the CLI; null when neither.</summary>
     public static string? OrchestratorExe()
     {
-        const string installed = @"C:\Apps\MindAttic.Orchestrator\Cli\orchestrator.exe";
+        var installed = Term.SetupConfig.Current.OrchestratorCli;
         if (File.Exists(installed)) return installed;
         return Environment.ProcessPath is { } self && Path.GetFileName(self).Equals("orchestrator.exe", StringComparison.OrdinalIgnoreCase) ? self : null;
     }

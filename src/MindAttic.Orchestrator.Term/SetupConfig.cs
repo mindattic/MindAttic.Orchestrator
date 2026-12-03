@@ -36,6 +36,13 @@ public sealed record SetupConfig(string GitHubOwner, string Topic, string Worksp
     /// <summary><paramref name="repo"/>'s deployed <paramref name="exe"/>, in <see cref="AppDir"/>.</summary>
     public string ReleaseExe(string repo, string exe) => Path.Combine(AppDir(repo), exe);
 
+    /// <summary>Where the Orchestrator installs itself, its side-by-side TermHost, Gateway and TermViewer versions and its
+    /// <c>Cli\</c> included: <c>&lt;ReleaseFolder&gt;\MindAttic.Orchestrator</c> (M.ORCH-T2669; it was <c>C:\Apps\MindAttic.Orchestrator</c>).</summary>
+    public string OrchestratorDir => AppDir("MindAttic.Orchestrator");
+
+    /// <summary>The installed orchestrator CLI, <c>&lt;OrchestratorDir&gt;\Cli\orchestrator.exe</c>.</summary>
+    public string OrchestratorCli => Path.Combine(OrchestratorDir, "Cli", "orchestrator.exe");
+
     /// <summary>Where worktrees go: a sibling of the workspace named <c>&lt;workspace&gt;.worktrees</c>.</summary>
     public string WorktreeRoot => Workspace.TrimEnd('\\', '/') + ".worktrees";
 

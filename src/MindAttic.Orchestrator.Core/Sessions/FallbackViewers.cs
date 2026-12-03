@@ -133,7 +133,7 @@ public sealed class FallbackViewers
 {
     /// <summary>The TermViewer executable's file name.</summary>
     public const string ExeName = TermViewerInstalls.ExeName;
-    /// <summary>The folder under the install dir its versions are deployed to (<c>C:\Apps\MindAttic.Orchestrator\TermViewer\&lt;version&gt;\</c>).</summary>
+    /// <summary>The folder under the install dir its versions are deployed to (<c>&lt;Release folder&gt;\MindAttic.Orchestrator\TermViewer\&lt;version&gt;\</c>).</summary>
     public const string FolderName = TermViewerInstalls.FolderName;
     /// <summary>A dev override: the full path of the TermViewer exe to start.</summary>
     public const string ExeVariable = "MINDATTIC_TERMVIEWER";

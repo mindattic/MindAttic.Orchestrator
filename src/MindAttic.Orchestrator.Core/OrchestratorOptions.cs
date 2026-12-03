@@ -23,11 +23,11 @@ public sealed record OrchestratorOptions
         return options with { LauncherExe = exe, LauncherRunCopies = true };
     }
 
-    /// <summary>Where release.ps1's installer puts the Launcher when the default's drive is missing (M.ORCH-T2285): under C:\Apps,
-    /// else per-user Programs.</summary>
+    /// <summary>Where release.ps1's installer puts the Launcher when no Release folder was chosen and there is no R: drive
+    /// (M.ORCH-T2285, M.ORCH-T2669): under C:\Apps, else per-user Programs.</summary>
     private static IEnumerable<string> InstalledLauncherFallbacks()
     {
-        const string relative = @"MindAttic.Launcher\Release\MindAttic.Launcher.exe";
+        const string relative = @"MindAttic.Launcher\MindAttic.Launcher.exe";
         yield return Path.Combine(@"C:\Apps", relative);
         yield return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", relative);
     }

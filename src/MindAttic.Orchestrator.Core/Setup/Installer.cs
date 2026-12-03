@@ -35,8 +35,9 @@ public sealed class Installer
     /// dashboard's way to retire one an older build left hidden in the tray (M.ORCH-T183), which has no window to close.</summary>
     public static string DashboardExitEvent(int pid) => $@"Local\MindAttic.Orchestrator.Dashboard.Exit.{pid}";
 
-    /// <summary>The house install folder, used when it is writable or already holds the install.</summary>
-    public static readonly string PreferredDir = @"C:\Apps\MindAttic.Orchestrator";
+    /// <summary>The install folder in the setup's Release folder (<c>R:\Apps\MindAttic.Orchestrator</c> on the rig, M.ORCH-T2669), used
+    /// when it is writable or already holds the install.</summary>
+    public static readonly string PreferredDir = Term.SetupConfig.Current.OrchestratorDir;
     /// <summary>The per-user Programs folder, used when the preferred one is not writable.</summary>
     public static readonly string FallbackDir = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "MindAttic.Orchestrator");
@@ -54,7 +55,7 @@ public sealed class Installer
     /// <summary>Full path of the installed headless daemon exe (M.ORCH-T1943), whether or not it is there yet.</summary>
     public string InstalledDaemonExe => Path.Combine(InstallDir, DaemonExeName);
 
-    /// <summary>The house folder (C:\Apps) when it's writable or already holds the install; otherwise per-user Programs.</summary>
+    /// <summary>The Release folder's (M.ORCH-T2669) when it's writable or already holds the install; otherwise per-user Programs.</summary>
     internal static string ChooseInstallDir(string preferred, string fallback)
     {
         foreach (var name in new[] { ExeName, LegacyExeName })
@@ -77,8 +78,7 @@ public sealed class Installer
     /// A dev or test build never installs itself on a double-click: bin\Debug, bin\Release, obj, anything
     /// inside a git checkout or worktree (a repo's artifacts folder, a worktree's publish), a *.worktrees
     /// folder, or the temp folder (an agent's scratch copy). Only <c>--install</c> installs those. Nor does a
-    /// framework-dependent build (its <c>.dll</c> beside it, like the run menu's Debug deploy under
-    /// R:\MindAttic\Apps\MindAttic.Orchestrator\Debug, MAT-T298): installing copies the exe alone.
+    /// framework-dependent build (its <c>.dll</c> beside it, like a Debug build in bin): installing copies the exe alone.
     /// </summary>
     public static bool IsDevBuild(string exePath) => IsDevBuild(exePath, Path.GetTempPath());
 

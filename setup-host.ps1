@@ -127,8 +127,6 @@ $RFolder = 'C:\MindAttic-R'
 $Apps = 'C:\Apps'
 $Feed = 'C:\LocalNuGet'
 $CoreRepos = @('MindAttic.Vault', 'MindAttic.Tickets', 'MindAttic.Launcher', 'MindAttic.Scheduler', 'MindAttic.Orchestrator')
-$OrchestratorCli = Join-Path $Apps 'MindAttic.Orchestrator\Cli\orchestrator.exe'
-$OrchestratorExe = Join-Path $Apps 'MindAttic.Orchestrator\MindAttic.Orchestrator.Desktop.exe'
 $SqlDir = Join-Path $LogDir 'sql'
 $StateFile = Join-Path $LogDir 'state.json'
 $ResumeFile = Join-Path $LogDir 'resume.cmd'
@@ -703,6 +701,9 @@ if (Test-Admin) {
 }
 
 Resolve-SetupFolders -ChooseFolders:$ChooseFolders
+# The Orchestrator installs into the Release folder, like every app (M.ORCH-T2669).
+$OrchestratorCli = Join-Path $ReleaseFolder 'MindAttic.Orchestrator\Cli\orchestrator.exe'
+$OrchestratorExe = Join-Path $ReleaseFolder 'MindAttic.Orchestrator\MindAttic.Orchestrator.Desktop.exe'
 
 # Any restart from here on (setup's own, or yours) carries on at the next sign-in, until setup is done.
 Set-ResumeAtSignIn

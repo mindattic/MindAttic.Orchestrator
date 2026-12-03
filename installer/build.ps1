@@ -8,17 +8,22 @@
     version.ps1. The repo is public, so the build stops if the payload holds an IPv4 address. With -Publish it uploads
     the exe as an asset of the GitHub release installer-v<version> (made when missing).
 .PARAMETER OutputDir
-    Where the exe goes. Default R:\MindAttic\Apps\MindAttic.Orchestrator\Installer.
+    Where the exe goes. Default <Release folder>\MindAttic.Orchestrator\Installer (R:\Apps on the rig): the installer
+    artifact beside the one installed Orchestrator, not a second copy of the app.
 .PARAMETER Publish
     Upload the exe to a GitHub release with gh.
 #>
 [CmdletBinding()]
 param(
-    [string]$OutputDir = 'R:\MindAttic\Apps\MindAttic.Orchestrator\Installer',
+    [string]$OutputDir,
     [switch]$Publish
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
+if (-not $OutputDir) {
+    . (Join-Path (Split-Path $repo -Parent) 'mindattic-agent-standard\shared\paths.ps1')
+    $OutputDir = Join-Path (Get-MindAtticRelease) 'MindAttic.Orchestrator\Installer'
+}
 $iss = Join-Path $PSScriptRoot 'MindAttic-Orchestrator-Setup.iss'
 $payload = 'setup-node.ps1', 'setup-common.ps1', 'Setup-Node.cmd', 'enable-mesh-install.ps1', 'enable-mesh-install.cmd' | ForEach-Object { Join-Path $repo $_ }
 

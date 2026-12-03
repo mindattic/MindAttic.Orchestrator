@@ -54,7 +54,7 @@ internal static class TicketsRunner
     public static string? OrchestratorExe()
     {
         if (Environment.GetEnvironmentVariable("MINDATTIC_ORCHESTRATOR") is { Length: > 0 } set && File.Exists(set)) return set;
-        const string installed = @"C:\Apps\MindAttic.Orchestrator\Cli\orchestrator.exe";
+        var installed = Term.SetupConfig.Current.OrchestratorCli;
         if (File.Exists(installed)) return installed;
         return OnPath("orchestrator.exe");
     }

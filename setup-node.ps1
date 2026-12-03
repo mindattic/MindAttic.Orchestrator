@@ -144,8 +144,6 @@ Set-DriveFolders
 $Feed = 'C:\LocalNuGet'
 $GatewayPort = 7443
 $CoreRepos = @('MindAttic.Vault', 'MindAttic.Tickets', 'MindAttic.Launcher', 'MindAttic.Orchestrator')
-$OrchestratorCli = 'C:\Apps\MindAttic.Orchestrator\Cli\orchestrator.exe'
-$OrchestratorExe = 'C:\Apps\MindAttic.Orchestrator\MindAttic.Orchestrator.Desktop.exe'
 $TicketsCli = Join-Path $env:USERPROFILE '.dotnet\tools\tickets.exe'
 $VaultExe = Join-Path $env:LOCALAPPDATA 'MindAttic\Vault.Desktop\MindAttic.Vault.Desktop.Wpf.exe'
 $Tailscale = Join-Path $env:ProgramFiles 'Tailscale\tailscale.exe'
@@ -621,6 +619,9 @@ function Ensure-Mesh {
 Say "MindAttic mesh node setup on $env:COMPUTERNAME as $env:USERDOMAIN\$env:USERNAME" 'Cyan'
 Ensure-Tailscale
 Resolve-SetupFolders -ChooseFolders:$ChooseFolders
+# The Orchestrator installs into the Release folder, like every app (M.ORCH-T2669).
+$OrchestratorCli = Join-Path $ReleaseFolder 'MindAttic.Orchestrator\Cli\orchestrator.exe'
+$OrchestratorExe = Join-Path $ReleaseFolder 'MindAttic.Orchestrator\MindAttic.Orchestrator.Desktop.exe'
 Resolve-SetupSource
 Invoke-AdminPart
 Mount-MappedDrives

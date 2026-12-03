@@ -314,7 +314,7 @@ public sealed partial class MachineSetup(Action<string> say, string? workspaceRo
     /// </summary>
     private void InstallTicketsShim(string orchestratorExe)
     {
-        var installed = Path.Combine(@"C:\Apps\MindAttic.Orchestrator\Cli", "orchestrator.exe");
+        var installed = Term.SetupConfig.Current.OrchestratorCli;
         var exe = File.Exists(installed) ? installed : orchestratorExe;
         Directory.CreateDirectory(ShimDirectory);
         File.WriteAllText(Path.Combine(ShimDirectory, "tickets.cmd"), $"@\"{exe}\" machine tickets -- %*\r\n@exit /b %ERRORLEVEL%\r\n", new UTF8Encoding(false));

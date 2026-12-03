@@ -3620,7 +3620,7 @@ public static class AgentGate
             # machine, past the old 6s, so the cheap count always stood and nagged).
             try:
                 import shutil, subprocess
-                exe = os.environ.get("MINDATTIC_ORCHESTRATOR") or shutil.which("orchestrator") or r"C:\Apps\MindAttic.Orchestrator\Cli\orchestrator.exe"
+                exe = os.environ.get("MINDATTIC_ORCHESTRATOR") or shutil.which("orchestrator") or os.path.join(os.environ.get("MINDATTIC_RELEASE") or r"R:\Apps", "MindAttic.Orchestrator", "Cli", "orchestrator.exe")
                 if not Path(exe).exists():
                     return None
                 env = dict(os.environ)

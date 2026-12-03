@@ -287,7 +287,7 @@ the host, by hand:
    ```
 
    (`MINDATTIC_MEMBER_TERMS` moves the `member-terms` root, for the gateway's user, if `%ProgramData%` won't do.) Give
-   the account read and execute on the Orchestrator's install folder, `C:\Apps\MindAttic.Orchestrator`, too, if it
+   the account read and execute on the Orchestrator's install folder, `<Release folder>\MindAttic.Orchestrator`, too, if it
    hasn't got it (standard users usually have).
 5. Record the mapping and store the account's password for the gateway, as the host's user (not elevated):
    `orchestrator machine isolate erin erin-cli --password`. It asks for the password twice without echo and keeps it in

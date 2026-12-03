@@ -183,10 +183,13 @@ public sealed class DeployScriptTests
     [Test]
     public void Deploy_runs_on_the_shared_run_menu_and_installs_only_past_the_busy_gate()
     {
-        // MAT-T298: run.ps1 is deploy-lib.ps1's Invoke-AppRun (1 Redeploy, 2 Run Debug, 3 Run Release) with the deploy folders under
-        // R:\MindAttic\Apps\MindAttic.Orchestrator; the install, its busy gate and the side-by-side parts live in the Release PostBuild.
+        // MAT-T298: run.ps1 is deploy-lib.ps1's Invoke-AppRun (1 Redeploy, 2 Run Debug, 3 Run Release); the install, its busy gate and
+        // the side-by-side parts live in the Release PostBuild. M.ORCH-T2669: the Release build is staged in the Temp folder and
+        // installed into <Release folder>\MindAttic.Orchestrator, the one copy.
         var script = File.ReadAllText(DeployScript());
-        Assert.That(script, Does.Contain("Invoke-AppRun -Repo $mainCheckout -RepoName 'MindAttic.Orchestrator'"));
+        Assert.That(script, Does.Contain("Invoke-AppRun -Repo $mainCheckout -RepoName 'MindAttic.Orchestrator' -AppsRoot $stageRoot"));
+        Assert.That(script, Does.Contain("$appDir       = Join-Path (Get-MindAtticRelease) 'MindAttic.Orchestrator'"));
+        Assert.That(script, Does.Not.Contain("$appDir       = 'C:\\Apps"), "no install under C:\\Apps");
         Assert.That(script, Does.Contain("PostBuild = { param($Config, $Out) Invoke-PostBuild $Config $Out }"));
         Assert.That(script, Does.Contain("Write-RunBat -Repo $mainCheckout -Path (Join-Path $appDir 'run.bat')"), "the shortcuts' launcher is the standard run.bat");
         Assert.That(script, Does.Not.Contain("choice /c"), "no hand-rolled launcher menu");

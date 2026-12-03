@@ -88,7 +88,7 @@ public sealed partial class Daemon
             if (exe is null)
             {
                 if (!probeExeMissingSaid)
-                    Say(LogEventLevel.Warning, "health probes: no orchestrator CLI to run them (not installed in C:\\Apps\\MindAttic.Orchestrator\\Cli); the dashboard gets no fresh reports");
+                    Say(LogEventLevel.Warning, "health probes: no orchestrator CLI to run them (not installed in the Orchestrator's Cli folder); the dashboard gets no fresh reports");
                 probeExeMissingSaid = true;
                 continue;
             }

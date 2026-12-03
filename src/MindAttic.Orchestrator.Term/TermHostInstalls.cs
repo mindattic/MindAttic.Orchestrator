@@ -27,7 +27,7 @@ public static class TermHostInstalls
         public string Exe => Path.Combine(Directory, ExeFile);
     }
 
-    /// <summary>The folder that holds the versions, under the app's install dir (<c>C:\Apps\MindAttic.Orchestrator</c>).</summary>
+    /// <summary>The folder that holds the versions, under the app's install dir (<c>&lt;Release folder&gt;\MindAttic.Orchestrator</c>, <see cref="SetupConfig.OrchestratorDir"/>).</summary>
     public static string Root(string installDir) => Path.Combine(installDir, FolderName);
 
     /// <summary>The folder name for a build: <c>1.0.0-20261026153000</c>.</summary>
