@@ -1,0 +1,89 @@
+using Microsoft.Data.SqlClient;
+using MindAttic.Orchestrator.Settings;
+
+namespace MindAttic.Orchestrator.Mesh;
+
+/// <summary>
+/// What every dashboard shows about the other machines of the mesh (M.ORCH-T2567, docs/MESH_ARCHITECTURE.md f): which are lost (no
+/// heartbeat for <c>MeshPeerStaleSeconds</c>), which need an update (M.ORCH-T2568), and the orphaned claims, whose lease stopped
+/// being renewed, with when each returns to the queue. Read in one go on the database's clock; the dashboard calls it off its UI thread.
+/// </summary>
+public static class MeshPeers
+{
+    /// <summary>One other machine: when it was last seen (UTC), whether it is lost, and whether it speaks another protocol.</summary>
+    public sealed record Peer(string Machine, int Protocol, DateTime LastSeenUtc, bool Lost, bool NeedsUpdate)
+    {
+        /// <summary>"LAPTOP unreachable since 14:02", "LAPTOP needs update", or null for a peer that is fine.</summary>
+        public string? Label => Lost ? Unreachable(Machine, LastSeenUtc) : NeedsUpdate ? MeshCompat.NeedsUpdate(Machine) : null;
+    }
+
+    /// <summary>A claim whose holder stopped renewing it: the ticket requeues at <see cref="FreesUtc"/>.</summary>
+    public sealed record Orphan(string Ticket, string Machine, int? Cli, DateTime ExpiredUtc, DateTime FreesUtc)
+    {
+        public string Label => $"{Ticket} orphaned on {Machine.ToUpperInvariant()}" + (Cli is { } c ? $" (CLI {c})" : "") + $", requeues {FreesUtc.ToLocalTime():HH:mm}";
+    }
+
+    /// <summary>A claim row as read: its holder and when its lease runs out.</summary>
+    public sealed record Claim(string Ticket, string Machine, int? Cli, DateTime? ExpiresUtc);
+
+    /// <summary>The mesh as a dashboard shows it.</summary>
+    public sealed record Snapshot(IReadOnlyList<Peer> Peers, IReadOnlyList<Orphan> Orphans, DateTime DbNowUtc)
+    {
+        public Peer? Find(string machine) => Peers.FirstOrDefault(p => string.Equals(p.Machine, machine, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>"LAPTOP unreachable since 14:02" (local time).</summary>
+    public static string Unreachable(string machine, DateTime sinceUtc) => $"{machine.ToUpperInvariant()} unreachable since {sinceUtc.ToLocalTime():HH:mm}";
+
+    /// <summary>The pure part: every member but <paramref name="self"/> as a peer, and every lapsed claim (expired before
+    /// <paramref name="nowUtc"/>) as an orphan freed <paramref name="graceMinutes"/> after the later of its expiry and
+    /// <paramref name="recoveredUtc"/>, as <see cref="MeshClaims.Claim"/> frees it.</summary>
+    public static Snapshot Build(string self, IReadOnlyList<MeshMembers.Member> members, IReadOnlyList<Claim> claims, DateTime nowUtc,
+        int staleSeconds, int graceMinutes, DateTime? recoveredUtc)
+    {
+        var newest = MeshCompat.Newest(members, nowUtc, staleSeconds);
+        var peers = members
+            .Where(m => !string.Equals(m.Machine, self, StringComparison.OrdinalIgnoreCase))
+            .Select(m => new Peer(m.Machine, m.Protocol, m.LastSeen, MeshCompat.IsStale(m.LastSeen, nowUtc, staleSeconds), m.Protocol < newest))
+            .ToList();
+        var orphans = claims
+            .Where(c => c.ExpiresUtc is { } e && e < nowUtc)
+            .Select(c => new Orphan(c.Ticket, c.Machine, c.Cli, c.ExpiresUtc!.Value,
+                (recoveredUtc is { } r && r > c.ExpiresUtc ? r : c.ExpiresUtc.Value).AddMinutes(Math.Max(0, graceMinutes))))
+            .OrderBy(o => o.FreesUtc)
+            .ToList();
+        return new(peers, orphans, nowUtc);
+    }
+
+    /// <summary>Reads the mesh for a dashboard; null when this machine isn't in a mesh. Throws <see cref="SqlException"/> when the
+    /// shared database can't be reached.</summary>
+    public static Snapshot? Read(OrchestratorSettings settings, MeshConfig? config = null)
+    {
+        if ((config ?? MeshConfig.Load()) is not { } c) return null;
+        var members = new MeshMembers(c, settings.MeshConnectTimeoutSeconds).List();
+        using var connection = new SqlConnection(settings.MeshConnectTimeoutSeconds > 0
+            ? new SqlConnectionStringBuilder(c.ConnectionString) { ConnectTimeout = settings.MeshConnectTimeoutSeconds }.ConnectionString
+            : c.ConnectionString);
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT ticket, holder, cli, expires FROM dbo.mesh_claims WHERE holder IS NOT NULL AND expires IS NOT NULL AND ticket NOT LIKE N'DUMP[_]COMMIT:%';
+            SELECT SYSUTCDATETIME(), (SELECT value_utc FROM dbo.mesh_state WHERE name = N'recovered_at');
+            """;
+        var claims = new List<Claim>();
+        DateTime now;
+        DateTime? recovered;
+        using (var reader = command.ExecuteReader())
+        {
+            while (reader.Read())
+                claims.Add(new(reader.GetString(0), reader.GetString(1), reader.IsDBNull(2) ? null : reader.GetInt32(2),
+                    DateTime.SpecifyKind(reader.GetDateTime(3), DateTimeKind.Utc)));
+            reader.NextResult();
+            reader.Read();
+            now = DateTime.SpecifyKind(reader.GetDateTime(0), DateTimeKind.Utc);
+            recovered = reader.IsDBNull(1) ? null : DateTime.SpecifyKind(reader.GetDateTime(1), DateTimeKind.Utc);
+        }
+        var utcMembers = members.Select(m => m with { LastSeen = DateTime.SpecifyKind(m.LastSeen, DateTimeKind.Utc) }).ToList();
+        return Build(c.Machine, utcMembers, claims, now, settings.MeshPeerStaleSeconds, settings.ClaimOrphanGraceMinutes, recovered);
+    }
+}

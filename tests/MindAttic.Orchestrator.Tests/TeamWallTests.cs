@@ -79,15 +79,33 @@ public sealed class TeamWallTests
     }
 
     [Test]
-    public void An_offline_gateway_shows_as_offline_with_why_and_contributes_no_tiles()
+    public void An_offline_gateway_shows_as_offline_with_why_and_keeps_its_tiles_greyed_since_it_was_lost()
     {
+        var lost = T0.AddMinutes(30);
         var first = TeamWall.Merge([], [Online(TeamWall.LocalGateway, Tile(TeamWall.LocalGateway, "mine")), Online("jordan", Tile("jordan", "a"))]);
-        var second = TeamWall.Merge(first.Tiles, [Online(TeamWall.LocalGateway, Tile(TeamWall.LocalGateway, "mine")), Offline("jordan", "it didn't answer in time")]);
-        Assert.That(Keys(second), Is.EqualTo(new[] { "(local)/mine" }));
+        var second = TeamWall.Merge(first.Tiles, [Online(TeamWall.LocalGateway, Tile(TeamWall.LocalGateway, "mine")), Offline("jordan", "it didn't answer in time")],
+            nowUtc: lost);
+        Assert.That(Keys(second), Is.EqualTo(new[] { "(local)/mine", "jordan/a" }));
+        Assert.That(second.Tiles.Single(t => t.Gateway == "jordan").LostSinceUtc, Is.EqualTo(lost));
+        Assert.That(second.Tiles.Single(t => t.IsLocal).LostSinceUtc, Is.Null);
         var jordan = second.Gateways.Single(g => g.Gateway == "jordan");
         Assert.That(jordan.Online, Is.False);
         Assert.That(jordan.Problem, Is.EqualTo("it didn't answer in time"));
-        Assert.That(jordan.Sessions, Is.Zero);
+        Assert.That(jordan.LostSinceUtc, Is.EqualTo(lost));
+
+        var third = TeamWall.Merge(second.Tiles, [Offline("jordan")], nowUtc: lost.AddMinutes(5));
+        Assert.That(third.Tiles.Single().LostSinceUtc, Is.EqualTo(lost), "M.ORCH-T2567: the first time it was lost stays the label");
+    }
+
+    [Test]
+    public void A_lost_gateway_is_labelled_with_its_mesh_heartbeat_and_comes_back_live()
+    {
+        var seen = T0.AddMinutes(12);
+        var first = TeamWall.Merge([], [Online("laptop", Tile("laptop", "a"))]);
+        var lost = TeamWall.Merge(first.Tiles, [new WallSource("laptop", "laptop", false, "no answer", [], seen)], nowUtc: T0.AddMinutes(40));
+        Assert.That(lost.Tiles.Single().LostSinceUtc, Is.EqualTo(seen));
+        var back = TeamWall.Merge(lost.Tiles, [Online("laptop", Tile("laptop", "a"))]);
+        Assert.That(back.Tiles.Single().LostSinceUtc, Is.Null);
     }
 
     [Test]

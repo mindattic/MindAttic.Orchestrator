@@ -6,6 +6,7 @@ using System.Windows.Shapes;
 using System.Windows.Threading;
 using MindAttic.Components.Wpf.Controls;
 using MindAttic.Orchestrator.Activity;
+using MindAttic.Orchestrator.Mesh;
 using MindAttic.Orchestrator.Sessions;
 using MindAttic.Orchestrator.Settings;
 using MindAttic.Orchestrator.Term;
@@ -57,6 +58,7 @@ internal sealed class TeamWallWindow : Window
     private OrchestratorSettings? settings;
     private IReadOnlyList<WallSession> all = [];
     private IReadOnlyList<WallGateway> gateways = [];
+    private MeshPeers.Snapshot? mesh;
     private volatile HashSet<string> listed = new(StringComparer.Ordinal);
     private int page;
     private bool refreshing, closed;
@@ -221,9 +223,14 @@ internal sealed class TeamWallWindow : Window
             SyncClients(remotes);
             var local = Task.Run(LocalSource, ct);
             var looks = clients.Values.Select(c => RemoteSourceAsync(c, ct)).ToList();
+            var meshLook = Task.Run(() => MeshSource(settings), ct);
             var sources = new List<WallSource> { await local.ConfigureAwait(true) };
             sources.AddRange(await Task.WhenAll(looks).ConfigureAwait(true));
+            mesh = await meshLook.ConfigureAwait(true);
             if (closed) return;
+            // A remote that is a mesh member is labelled from its heartbeat (M.ORCH-T2567) and its protocol (M.ORCH-T2568).
+            if (mesh is { } m)
+                sources = [.. sources.Select(s => m.Find(s.Gateway) is { } peer ? s with { LastSeenUtc = peer.LastSeenUtc, Notice = peer.NeedsUpdate ? peer.Label : null } : s)];
             // Settings order for the remotes, after this machine's own.
             var order = remotes.Select((r, i) => (r.Name, i)).ToDictionary(x => x.Name, x => x.i, StringComparer.OrdinalIgnoreCase);
             sources = [.. sources.OrderBy(s => s.Gateway == TeamWall.LocalGateway ? -1 : order.GetValueOrDefault(s.Gateway, int.MaxValue))];
@@ -236,6 +243,13 @@ internal sealed class TeamWallWindow : Window
         catch (OperationCanceledException) { }
         catch (Exception ex) { log.Error(ex, "Refreshing the Team Wall failed; contained"); }
         finally { refreshing = false; }
+    }
+
+    /// <summary>The mesh's other machines and orphaned claims, or null outside a mesh or while its database can't be reached.</summary>
+    private static MeshPeers.Snapshot? MeshSource(OrchestratorSettings settings)
+    {
+        try { return MeshPeers.Read(settings); }
+        catch (Exception ex) when (ex is Microsoft.Data.SqlClient.SqlException or InvalidOperationException) { return null; }
     }
 
     private static WallSource LocalSource()
@@ -335,7 +349,8 @@ internal sealed class TeamWallWindow : Window
                 // Moving a tile to another cell keeps it in the same parent: its renderer's HWND is never torn down.
                 Grid.SetColumn(tile, i % columns);
                 Grid.SetRow(tile, i / columns);
-                if (streaming.Contains(s.Key)) tile.Resume();
+                if (s.LostSinceUtc is { } since) tile.Pause(MeshPeers.Unreachable(s.Gateway, since) + ": its CLIs show again once it answers.");
+                else if (streaming.Contains(s.Key)) tile.Resume();
                 else tile.Pause(!visible ? "Paused while the wall is minimized."
                     : !s.Streamable ? "Its terminal host serves one viewer at a time (protocol 1), so watching it would take it from its owner's tab."
                     : "Paused: more tiles than stream at once.");
@@ -452,8 +467,9 @@ internal sealed class TeamWallWindow : Window
             var label = g.Gateway == TeamWall.LocalGateway ? "This machine" : g.Person;
             var text = new TextBlock
             {
-                Text = g.Online ? $"{label}: {g.Sessions}" : $"{label}: offline",
-                Foreground = g.Online ? Brushes.Gainsboro : Brushes.Gray, VerticalAlignment = VerticalAlignment.Center,
+                Text = (g.Online ? $"{label}: {g.Sessions}" : g.LostSinceUtc is { } since ? MeshPeers.Unreachable(g.Gateway, since) : $"{label}: offline")
+                    + (g.Notice is { } notice ? $" ({notice})" : ""),
+                Foreground = g.Notice is not null ? NoticeBrush : g.Online ? Brushes.Gainsboro : Brushes.Gray, VerticalAlignment = VerticalAlignment.Center,
             };
             var chip = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 18, 0) };
             chip.Children.Add(dot);
@@ -462,7 +478,20 @@ internal sealed class TeamWallWindow : Window
                 : $"{label} (gateway {g.Gateway}) is offline: {g.Problem}";
             chips.Children.Add(chip);
         }
+        // Mesh machines no gateway here shows (lost or behind on protocol), and claims stranded on a lost machine (M.ORCH-T2567).
+        var shown = gateways.Select(g => g.Gateway).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var peer in mesh?.Peers ?? [])
+            if (!shown.Contains(peer.Machine) && peer.Label is { } peerLabel)
+                chips.Children.Add(new TextBlock { Text = peerLabel, Foreground = peer.Lost ? Brushes.Gray : NoticeBrush, Margin = new Thickness(0, 0, 18, 0), VerticalAlignment = VerticalAlignment.Center });
+        foreach (var orphan in mesh?.Orphans ?? [])
+            chips.Children.Add(new TextBlock
+            {
+                Text = orphan.Label, Foreground = NoticeBrush, Margin = new Thickness(0, 0, 18, 0), VerticalAlignment = VerticalAlignment.Center,
+                ToolTip = $"Its lease ran out at {orphan.ExpiredUtc.ToLocalTime():HH:mm}; the ticket returns to the queue at {orphan.FreesUtc.ToLocalTime():HH:mm} unless {orphan.Machine} renews it first.",
+            });
     }
+
+    private static readonly Brush NoticeBrush = new SolidColorBrush(Color.FromRgb(0xE0, 0xB0, 0x4C));
 
     private void Shutdown()
     {

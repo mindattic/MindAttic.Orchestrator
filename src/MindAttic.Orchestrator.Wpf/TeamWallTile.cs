@@ -230,7 +230,13 @@ internal sealed class TeamWallTile : Border, IDisposable
     {
         string text;
         Brush brush;
-        if (exitCode is not null || Session.State == TermSessionStates.Exited)
+        Opacity = Session.LostSinceUtc is null ? 1 : 0.45;
+        if (Session.LostSinceUtc is { } since)
+        {
+            text = Mesh.MeshPeers.Unreachable(Session.Gateway, since);
+            brush = DownBrush;
+        }
+        else if (exitCode is not null || Session.State == TermSessionStates.Exited)
         {
             text = (exitCode ?? Session.ExitCode) is { } code ? $"exited {code}" : "exited";
             brush = DownBrush;

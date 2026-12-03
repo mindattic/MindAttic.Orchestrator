@@ -50,6 +50,10 @@ public sealed record WallSession
     /// per the ExcludeLauncherFromTeamWall setting.</summary>
     public bool IsMenu { get; init; }
 
+    /// <summary>Set while its machine is unreachable (M.ORCH-T2567): the last time it was seen, from the mesh's heartbeat or else when
+    /// the wall first lost it. The tile stays, greyed and labelled, and comes back on its own once a look reaches the machine again.</summary>
+    public DateTime? LostSinceUtc { get; init; }
+
     /// <summary>Whether it's one of this machine's own sessions.</summary>
     public bool IsLocal => Gateway == TeamWall.LocalGateway;
 
@@ -58,11 +62,14 @@ public sealed record WallSession
     public bool Streamable => Protocol >= TermProtocol.MultiViewer;
 }
 
-/// <summary>What one look at a source (this machine, or a remote gateway) found.</summary>
-public sealed record WallSource(string Gateway, string Person, bool Online, string? Problem, IReadOnlyList<WallSession> Sessions);
+/// <summary>What one look at a source (this machine, or a remote gateway) found; <paramref name="LastSeenUtc"/> is its mesh heartbeat
+/// (M.ORCH-T2567) and <paramref name="Notice"/> a mesh label such as "LAPTOP needs update" (M.ORCH-T2568), when it is a mesh member.</summary>
+public sealed record WallSource(string Gateway, string Person, bool Online, string? Problem, IReadOnlyList<WallSession> Sessions,
+    DateTime? LastSeenUtc = null, string? Notice = null);
 
-/// <summary>A source's line in the wall's header: online with how many CLIs, or offline with why.</summary>
-public sealed record WallGateway(string Gateway, string Person, bool Online, string? Problem, int Sessions);
+/// <summary>A source's line in the wall's header: online with how many CLIs, or offline with why, since when (<paramref name="LostSinceUtc"/>)
+/// and how many of its tiles are kept greyed; <paramref name="Notice"/> carries a mesh label.</summary>
+public sealed record WallGateway(string Gateway, string Person, bool Online, string? Problem, int Sessions, DateTime? LostSinceUtc = null, string? Notice = null);
 
 /// <summary>The wall after a merge: its tiles in order, and every source's state.</summary>
 public sealed record WallLayout(IReadOnlyList<WallSession> Tiles, IReadOnlyList<WallGateway> Gateways);
@@ -136,13 +143,14 @@ public static class TeamWall
     /// configured);</item>
     /// <item>within a source, a tile already on the wall keeps its place, so the grid doesn't reshuffle on every look, and a new
     /// one goes after them, oldest first; each tile takes the source's latest title, state and size;</item>
-    /// <item>an offline source contributes no tiles (its streams can't run), only its header line with why; a source no longer
+    /// <item>an offline source keeps the tiles it had on the last look, marked <see cref="WallSession.LostSinceUtc"/> (its streams can't
+    /// run; M.ORCH-T2567), and its header line says why and since when; a source no longer
     /// configured disappears; a session a source lists twice counts once;</item>
     /// <item><paramref name="excludeLauncher"/> (the ExcludeLauncherFromTeamWall setting, M.ORCH-T1256) leaves out every
     /// <see cref="WallSession.IsMenu"/> tile, local and remote alike; a gateway's header count still reflects what's left.</item>
     /// </list>
     /// </summary>
-    public static WallLayout Merge(IReadOnlyList<WallSession> previous, IReadOnlyList<WallSource> sources, bool excludeLauncher = false)
+    public static WallLayout Merge(IReadOnlyList<WallSession> previous, IReadOnlyList<WallSource> sources, bool excludeLauncher = false, DateTime? nowUtc = null)
     {
         var place = new Dictionary<string, int>(StringComparer.Ordinal);
         for (var i = 0; i < previous.Count; i++) place.TryAdd(previous[i].Key, i);
@@ -154,7 +162,10 @@ public static class TeamWall
             if (!seenSources.Add(source.Gateway)) continue;
             if (!source.Online)
             {
-                gateways.Add(new WallGateway(source.Gateway, source.Person, false, source.Problem, 0));
+                var stranded = previous.Where(s => string.Equals(s.Gateway, source.Gateway, StringComparison.OrdinalIgnoreCase)).ToList();
+                var since = source.LastSeenUtc ?? stranded.Select(s => s.LostSinceUtc).FirstOrDefault(s => s is not null) ?? nowUtc ?? DateTime.UtcNow;
+                tiles.AddRange(stranded.Select(s => s with { LostSinceUtc = since }));
+                gateways.Add(new WallGateway(source.Gateway, source.Person, false, source.Problem, stranded.Count, since, source.Notice));
                 continue;
             }
             var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -168,7 +179,7 @@ public static class TeamWall
                 .ThenBy(s => s.Id, StringComparer.Ordinal)
                 .ToList();
             tiles.AddRange(mine);
-            gateways.Add(new WallGateway(source.Gateway, source.Person, true, null, mine.Count));
+            gateways.Add(new WallGateway(source.Gateway, source.Person, true, null, mine.Count, Notice: source.Notice));
         }
         return new WallLayout(tiles, gateways);
     }
