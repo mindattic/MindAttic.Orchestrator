@@ -171,15 +171,37 @@ public sealed class OrchestratorDb(string path)
             WriteDataIf(change);
             return;
         }
-        WithBusyRetry(() =>
+        var changed = WithBusyRetry(() =>
         {
             using var connection = Mesh.MeshOrgTables.Open(mesh, this);
             using var tx = connection.BeginTransaction();
             Mesh.MeshOrgTables.Lock(connection, tx);
-            var changed = change(connection, tx);
+            var c = change(connection, tx);
             CommitChange(tx);
-            return changed;
+            return c;
         });
+        if (changed)
+            try { WriteSharedDump(); }
+            catch (Exception ex) when (ex is DbException or IOException or UnauthorizedAccessException) { }
+    }
+
+    /// <summary>What the dump holds in a mesh (M.ORCH-T2586): the shared tables alone, each machine's own staying out of what's
+    /// committed. <c>mesh_members</c> without its last-seen time, which changes with every lease pass.</summary>
+    private static readonly (string Table, string Order, string Where)[] SharedDumpTables =
+        [("members", "email", ""), ("organizations", "id", ""), ("org_members", "provider, login", ""), ("mesh_members", "machine", "")];
+
+    private const string SharedDumpHeader =
+        "-- MindAttic.Orchestrator shared tables dump (a mesh's organization tables and membership; each machine's own tables aren't committed in a mesh).\n";
+
+    /// <summary>In a mesh, rewrites the dump from the shared tables (<see cref="SharedDumpTables"/>, M.ORCH-T2586). False,
+    /// writing nothing, when this machine isn't in a mesh. Throws <see cref="DbException"/> when the shared database can't be
+    /// reached.</summary>
+    public bool WriteSharedDump()
+    {
+        if (MeshShare is not { } mesh) return false;
+        using var connection = Mesh.MeshOrgTables.Open(mesh, this);
+        WriteDump(Dump(connection, null, SharedDumpTables, SharedDumpHeader));
+        return true;
     }
 
     /// <summary>A transaction on <paramref name="connection"/> (SQL Server) holding the orchestrator's write lock.</summary>
@@ -198,6 +220,8 @@ public sealed class OrchestratorDb(string path)
     /// </summary>
     private void WriteCommittedDump(DbConnection connection, Func<DbTransaction> begin)
     {
+        // In a mesh the dump holds only the shared tables (WriteSharedDump, M.ORCH-T2586).
+        if (MeshShare is not null) return;
         try
         {
             BeforeCommittedDump?.Invoke();
@@ -727,7 +751,12 @@ public sealed class OrchestratorDb(string path)
 
     /// <summary>The columns the dump lists for <paramref name="table"/>: all of them, but <c>state</c>'s write time, which
     /// changes with every write where only the name and value are history worth a diff.</summary>
-    private static string Columns(string table) => table == "state" ? "name, value" : "*";
+    private static string Columns(string table) => table switch
+    {
+        "state" => "name, value",
+        "mesh_members" => "machine, CAST(protocol AS bigint) AS protocol, version, key_fingerprint, CONVERT(nvarchar(33), joined, 126) AS joined",
+        _ => "*",
+    };
 
     /// <summary>How long a connection waits for another process's write before giving up with SQLITE_BUSY; tests shorten it.
     /// Microsoft.Data.Sqlite also retries a busy command until its own timeout (30 s by default), so that's held to the same.</summary>
@@ -762,9 +791,12 @@ public sealed class OrchestratorDb(string path)
     }
 
     /// <summary>A readable, deterministic SQL dump of the whole database (one INSERT per row, in key order), committed beside it.</summary>
-    public static string Dump(DbConnection connection, DbTransaction? tx = null)
+    public static string Dump(DbConnection connection, DbTransaction? tx = null) =>
+        Dump(connection, tx, Tables, "-- MindAttic.Orchestrator database dump (written with every change; the .db file is the store).\n");
+
+    private static string Dump(DbConnection connection, DbTransaction? tx, (string Table, string Order, string Where)[] tables, string header)
     {
-        var sb = new StringBuilder("-- MindAttic.Orchestrator database dump (written with every change; the .db file is the store).\n");
+        var sb = new StringBuilder(header);
         static string Select((string Table, string Order, string Where) t) => $"SELECT {Columns(t.Table)} FROM {t.Table}{t.Where} ORDER BY {t.Order};";
         // SQL Server answers every table in one round trip (M.ORCH-T1748), its result sets in the tables' order: a dump is
         // written inside each write's transaction, holding the write lock, and across a network twelve round trips are slow.
@@ -773,12 +805,12 @@ public sealed class OrchestratorDb(string path)
         if (batch is not null)
         {
             batch.Transaction = tx;
-            batch.CommandText = string.Join("\n", Tables.Select(Select));
+            batch.CommandText = string.Join("\n", tables.Select(Select));
             all = batch.ExecuteReader();
         }
         using var allReader = all;
         var first = true;
-        foreach (var t in Tables)
+        foreach (var t in tables)
         {
             var table = t.Table;
             sb.Append("\n-- ").Append(table).Append('\n');

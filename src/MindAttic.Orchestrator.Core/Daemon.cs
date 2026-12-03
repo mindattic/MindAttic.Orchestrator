@@ -1413,12 +1413,22 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         var sql = Path.Combine(repo, Settings.OrchestratorDb.DumpRelativePath.Replace('/', Path.DirectorySeparatorChar));
         if (!final && nowUtc - orchestratorDbTriedUtc < OrchestratorSettings.SecondsSpan(tunables.OrchestratorDbSyncMinutes * 60) || !File.Exists(db) || !File.Exists(sql)) return;
         if (!string.Equals(Path.GetFullPath(dbPath), Path.GetFullPath(db), StringComparison.OrdinalIgnoreCase)) return;
+        // M.ORCH-T2586: in a mesh only the shared tables are committed, the dump read afresh from the shared database; never the .db.
+        bool shared;
+        try { shared = new Settings.OrchestratorDb(dbPath).WriteSharedDump(); }
+        catch (Exception ex) when (ex is System.Data.Common.DbException or IOException or UnauthorizedAccessException)
+        {
+            orchestratorDbTriedUtc = nowUtc;
+            Say(LogEventLevel.Warning, $"orchestrator db sync: couldn't read the shared tables: {ex.Message}");
+            return;
+        }
+        if (shared) orchestratorDbTriedUtc = nowUtc;
         string dump;
         try { dump = File.ReadAllText(sql); }
         catch (IOException) { return; }
         if (dump == orchestratorDbSynced) return;
         orchestratorDbTriedUtc = nowUtc;
-        string[] files = [Settings.OrchestratorDb.RelativePath, Settings.OrchestratorDb.DumpRelativePath];
+        string[] files = shared ? [Settings.OrchestratorDb.DumpRelativePath] : [Settings.OrchestratorDb.RelativePath, Settings.OrchestratorDb.DumpRelativePath];
         ProcessResult Git(params string[] args) => Runner.Run("git", ["-C", repo, .. args], SyncTimeout);
         // M.ORCH-T2569: in a mesh one machine at a time commits the file, holding the dump_commit lease; without it, nothing is staged.
         var mesh = Mesh.MeshClaims.For(tunables);

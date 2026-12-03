@@ -85,4 +85,19 @@ public sealed class MeshOrgTablesTests
         MemberRoster.Remove(new OrchestratorDb(Machine("laptop")), "laptop@example.com");
         Assert.That(MemberRoster.Load(Joined("laptop")).Select(m => m.Email), Does.Contain("laptop@example.com"), "copied once, not again");
     }
+
+    /// <summary>M.ORCH-T2586: in a mesh the dump holds the shared tables only, and a write to the machine's own tables leaves it.</summary>
+    [Test]
+    public void InAMeshTheDumpHoldsOnlyTheSharedTables()
+    {
+        var db = Joined("dumper");
+        MemberRoster.Add(db, "dumped@example.com", "Dumped", MemberRoster.Roles[^1], MemberRoster.Tiers[^1], null, DateTime.UtcNow);
+        var dump = File.ReadAllText(db.DumpPath);
+        Assert.That(dump, Does.Contain("dumped@example.com"));
+        Assert.That(dump, Does.Contain("\n-- members\n").And.Contain("\n-- organizations\n").And.Contain("\n-- org_members\n").And.Contain("\n-- mesh_members\n"));
+        Assert.That(dump, Does.Not.Contain("\n-- accounts\n").And.Not.Contain("\n-- state\n").And.Not.Contain("\n-- settings\n"));
+
+        db.SaveState("mesh-dump-test", "{}");
+        Assert.That(File.ReadAllText(db.DumpPath), Is.EqualTo(dump), "the machine's own writes don't rewrite the dump in a mesh");
+    }
 }
