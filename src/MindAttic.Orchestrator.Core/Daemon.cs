@@ -164,7 +164,15 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
             ReportStatusFile(statusFile);
             return snapshot;
         }
-        var beside = StartOffTickRefresh(refresher, () => RefreshNow(), cancel);
+        // The team gateway is also kept in step beside a long tick (M.ORCH-T2614): a tick runs minutes (main-line tests, db syncs),
+        // and a gateway turned on meanwhile (setup-node.ps1 writes the settings just after it starts the daemon) waited for the
+        // next one, so `mesh serve` timed out with nothing listening. Only settings that read; its own trouble contained.
+        void GatewayBeside()
+        {
+            try { if (store.TryLoadSettings(out var side)) gateway.Tick(side.Gateway, DateTime.UtcNow); }
+            catch (Exception ex) { Say(LogEventLevel.Warning, $"team gateway: {ex.Message}"); }
+        }
+        var beside = StartOffTickRefresh(refresher, () => { RefreshNow(); GatewayBeside(); }, cancel);
         // Subscribed only once setup can no longer throw (every tick below is caught), so a Run that fails and is restarted
         // (M.ORCH-T1615) never leaves a handler on a disposed status stream behind.
         ClaudeMeterProbe.ReadingLanded += OnReading;

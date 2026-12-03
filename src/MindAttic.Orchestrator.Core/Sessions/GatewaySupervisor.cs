@@ -43,6 +43,14 @@ public sealed class GatewaySupervisor(Action<LogEventLevel, string> say)
     /// newer install or an exit, backing off while it fails.</summary>
     public void Tick(GatewaySettings settings, DateTime nowUtc)
     {
+        // The tick and the refresh beside a long tick (M.ORCH-T2614) both call this; one at a time.
+        lock (gate) TickLocked(settings, nowUtc);
+    }
+
+    private readonly object gate = new();
+
+    private void TickLocked(GatewaySettings settings, DateTime nowUtc)
+    {
         var running = TermGateway.Running(StatusDirectory);
         if (!settings.Enabled)
         {
