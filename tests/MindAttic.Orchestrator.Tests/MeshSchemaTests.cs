@@ -60,7 +60,9 @@ public sealed class MeshSchemaTests
 
     private SqlConnection AsNode()
     {
-        var connection = new SqlConnection(config!.ConnectionString);
+        // Not pooled: a pooled connection that ran EXECUTE AS USER ... WITHOUT LOGIN is reset into the next caller of the same
+        // string, and that reset fails ("the session is in the kill state") on the owner's Exec that follows.
+        var connection = new SqlConnection(new SqlConnectionStringBuilder(config!.ConnectionString) { Pooling = false }.ConnectionString);
         connection.Open();
         Run(connection, "EXECUTE AS USER = N'mesh_node';");
         return connection;
