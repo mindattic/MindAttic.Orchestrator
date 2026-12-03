@@ -31,9 +31,15 @@ public static class MeshLeases
         }
         catch (Exception ex) when (ex is SqlException or InvalidOperationException)
         {
-            return $"the shared mesh database is unreachable ({ex.Message.Split('\n')[0].Trim()}), so no ticket is claimed on any machine until it's back";
+            return $"{Unreachable} ({ex.Message.Split('\n')[0].Trim()}), so no ticket is claimed on any machine until it's back";
         }
     }
+
+    private const string Unreachable = "the shared mesh database is unreachable";
+
+    /// <summary>Whether a <see cref="Claim"/> refusal is the shared database being unreachable, when asking again for another
+    /// ticket would only wait out the connect timeout once more.</summary>
+    public static bool IsUnreachable(string refusal) => refusal.StartsWith(Unreachable, StringComparison.Ordinal);
 
     /// <summary>The <c>mesh_claims</c> key prefix of a repo's <c>dump_commit</c> lease (M.ORCH-T2569): not a ticket, so the
     /// daemon's lease pass neither releases nor renews it.</summary>
@@ -102,26 +108,31 @@ public static class MeshLeases
     /// that doesn't ask the mesh), and records this machine on <c>mesh_members</c>. After an outage it renews first, then sets
     /// <c>recovered_at</c>. A CLI whose ticket was granted to another machine is told so in its session (a nudge, as the other
     /// daemon messages are). The pass runs on a background task, never on the daemon's tick: a shared database that can't be
-    /// reached (each connect waits at most <c>MeshConnectTimeoutSeconds</c>) never stalls the tick.</summary>
-    public sealed class Keeper(Func<OrchestratorSettings, MeshClaims?>? meshFor = null, Func<int, string, bool>? nudge = null)
+    /// reached (each connect waits at most <c>MeshConnectTimeoutSeconds</c>) never stalls the tick. The local assignments are read
+    /// inside the pass, after the held claims, and a claim granted within the last pass interval is never released: a claim path
+    /// records its local assignment before the mesh grants it, so neither can look orphaned. The outage mark lives in
+    /// <paramref name="outageFile"/> when given, so a daemon restarted mid-outage still sets <c>recovered_at</c>.</summary>
+    public sealed class Keeper(Func<OrchestratorSettings, MeshClaims?>? meshFor = null, Func<int, string, bool>? nudge = null, string? outageFile = null)
     {
         private readonly object gate = new();
         private readonly List<(bool, string)> pending = [];
         private readonly HashSet<string> told = new(StringComparer.OrdinalIgnoreCase);
         private Task? pass;
         private DateTime last = DateTime.MinValue;
-        private bool down;
+        private bool down = outageFile is not null && File.Exists(outageFile);
+
+        /// <summary>The default outage mark, beside this machine's mesh config.</summary>
+        public static string OutageFilePath => Path.Combine(Path.GetDirectoryName(MeshConfig.FilePath)!, "outage.flag");
 
         /// <summary>Starts a pass when one is due and none is running, and hands back the log lines finished passes left:
-        /// (warning, text). Never waits on the shared database.</summary>
-        public IReadOnlyList<(bool Warn, string Line)> Tick(OrchestratorSettings settings, IReadOnlyList<Assignment> assignments, DateTime nowUtc, string? version)
+        /// (warning, text). Never waits on the shared database; <paramref name="assignments"/> is read inside the pass.</summary>
+        public IReadOnlyList<(bool Warn, string Line)> Tick(OrchestratorSettings settings, Func<IReadOnlyList<Assignment>> assignments, DateTime nowUtc, string? version)
         {
             if ((meshFor ?? (s => MeshClaims.For(s)))(settings) is { } mesh && (pass is null || pass.IsCompleted)
                 && nowUtc - last >= TimeSpan.FromMinutes(mesh.LeaseMinutes / 3.0))
             {
                 last = nowUtc;
-                var snapshot = assignments.ToList();
-                pass = Task.Run(() => Pass(mesh, snapshot, version));
+                pass = Task.Run(() => Pass(mesh, assignments, version));
             }
             lock (gate)
             {
@@ -135,18 +146,26 @@ public static class MeshLeases
         public void Wait() => pass?.Wait();
 
         /// <summary>One pass, run synchronously; its lines are also queued for the next <see cref="Tick"/>.</summary>
-        public IReadOnlyList<(bool Warn, string Line)> Pass(MeshClaims mesh, IReadOnlyList<Assignment> assignments, string? version)
+        public IReadOnlyList<(bool Warn, string Line)> Pass(MeshClaims mesh, IReadOnlyList<Assignment> assignments, string? version) =>
+            Pass(mesh, () => assignments, version);
+
+        /// <summary>One pass, run synchronously, reading the local assignments only after the held claims.</summary>
+        public IReadOnlyList<(bool Warn, string Line)> Pass(MeshClaims mesh, Func<IReadOnlyList<Assignment>> loadAssignments, string? version)
         {
             var lines = new List<(bool, string)>();
             var moved = new Dictionary<int, List<string>>();
             try
             {
-                var held = mesh.HeldHere();
+                var held = mesh.HeldHere(mesh.LeaseMinutes * 20);
+                IReadOnlyList<Assignment> assignments;
+                try { assignments = loadAssignments(); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return lines; }
                 foreach (var h in held)
                 {
                     if (h.Ticket.StartsWith(DumpCommitPrefix, StringComparison.OrdinalIgnoreCase)) continue;
                     var mine = assignments.Any(a => a.TicketId.Equals(h.Ticket, StringComparison.OrdinalIgnoreCase) &&
                         ((h.Cli is { } c && a.Cli == c) || (h.Session is { } s && a.CliSession == s) || (h.Cli is null && h.Session is null)));
+                    if (!mine && h.Fresh) continue;
                     if (!mine) mesh.Release(h.Ticket, h.Generation);
                     else if (!mesh.Renew(h.Ticket, h.Generation))
                         lines.Add((true, $"mesh: lost the lease on {h.Ticket}; it was granted elsewhere, so this machine's work on it can't close it (commit or drop it)"));
@@ -176,12 +195,12 @@ public static class MeshLeases
                     mesh.MarkRecovered();
                     lines.Add((false, "mesh: the shared database is back; claims renewed and recovered_at set, so no lapsed claim requeues before the grace"));
                 }
-                down = false;
+                SetDown(false);
             }
             catch (Exception ex) when (ex is SqlException or InvalidOperationException)
             {
                 if (!down) lines.Add((true, $"mesh: the shared database is unreachable ({ex.Message.Split('\n')[0].Trim()}); no new claims until it's back, running work carries on"));
-                down = true;
+                SetDown(true);
             }
             catch (Exception ex)
             {
@@ -193,6 +212,23 @@ public static class MeshLeases
                     lines.Add((false, $"mesh: told CLI {pid} its ticket moved: {string.Join("; ", texts)}"));
             lock (gate) pending.AddRange(lines);
             return lines;
+        }
+
+        private void SetDown(bool value)
+        {
+            if (down == value && (outageFile is null || File.Exists(outageFile) == value)) return;
+            down = value;
+            if (outageFile is null) return;
+            try
+            {
+                if (value)
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(outageFile)!);
+                    File.WriteAllText(outageFile, DateTime.UtcNow.ToString("O"));
+                }
+                else File.Delete(outageFile);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
     }
 
@@ -240,7 +276,7 @@ public static class MeshLeases
             try
             {
                 var rows = members.List();
-                var now = rows.FirstOrDefault(r => string.Equals(r.Machine, members.Machine, StringComparison.OrdinalIgnoreCase))?.LastSeen ?? DateTime.UtcNow;
+                var now = members.DbNow();
                 foreach (var r in rows.Where(r => !string.Equals(r.Machine, members.Machine, StringComparison.OrdinalIgnoreCase)))
                 {
                     var stale = MeshCompat.IsStale(r.LastSeen, now, staleSeconds);

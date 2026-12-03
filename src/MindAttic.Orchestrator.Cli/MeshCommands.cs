@@ -26,7 +26,7 @@ internal sealed class MeshServeCommand : Command
             if (name is { Length: > 0 } && !names.Contains(name, StringComparer.OrdinalIgnoreCase)) names.Add(name);
         var g = s.Gateway with { Enabled = true, Bind = ip, DevCertNames = names };
         var changedUtc = DateTime.UtcNow;
-        var changed = g != s.Gateway;
+        var changed = NeedsChange(s.Gateway, g, TermGateway.Running(), ip);
         if (changed)
         {
             store.SaveSettings(s with { Gateway = g });
@@ -51,6 +51,16 @@ internal sealed class MeshServeCommand : Command
         return 0;
     }
 
+    /// <summary>Whether <c>mesh serve</c> has to save <paramref name="wanted"/> (and so restart the gateway): never while a gateway
+    /// already serves <paramref name="ip"/> with a certificate (bound to it or to every address), which peers pin by its fingerprint;
+    /// otherwise only when the settings differ by content (a record compares its lists by reference).</summary>
+    internal static bool NeedsChange(GatewaySettings current, GatewaySettings wanted, TermGatewayStatus? running, string ip)
+    {
+        if (running is { } r && !string.IsNullOrEmpty(r.CertSha256) && (r.Bind == ip || r.Bind is "0.0.0.0" or "*" or "::")) return false;
+        return current with { DevCertNames = wanted.DevCertNames } != wanted
+            || !current.DevCertNames.SequenceEqual(wanted.DevCertNames, StringComparer.OrdinalIgnoreCase);
+    }
+
     /// <summary>The gateway once it serves on <paramref name="ip"/> (started after <paramref name="sinceUtc"/> when its settings just
     /// changed, so the restarted one with the new certificate), or null after <paramref name="wait"/>.</summary>
     internal static TermGatewayStatus? WaitForGateway(string ip, DateTime? sinceUtc, TimeSpan wait)
@@ -58,7 +68,7 @@ internal sealed class MeshServeCommand : Command
         var until = DateTime.UtcNow + wait;
         while (true)
         {
-            if (TermGateway.Running() is { } r && r.Bind == ip && !string.IsNullOrEmpty(r.CertSha256)
+            if (TermGateway.Running() is { } r && (r.Bind == ip || r.Bind is "0.0.0.0" or "*" or "::") && !string.IsNullOrEmpty(r.CertSha256)
                 && (sinceUtc is null || r.ProcessStartUtc >= sinceUtc.Value.AddSeconds(-2))) return r;
             if (DateTime.UtcNow >= until) return null;
             Thread.Sleep(1000);
@@ -99,7 +109,7 @@ internal sealed class MeshAdmitCommand : Command<MeshAdmitCommand.Settings>
         }
         catch (SqlException ex) { Console.Error.WriteLine("The shared database didn't answer: " + ex.Message); return 3; }
         if (refusal is not null || key is null || remote is null) { Console.Error.WriteLine(refusal ?? "refused"); return 2; }
-        store.SaveSettings(s with { Gateway = MeshJoin.WithRemote(s.Gateway, remote) });
+        MeshJoin.Keep(store, remote);
         Console.WriteLine(key);
         return 0;
     }
@@ -155,12 +165,7 @@ internal sealed class MeshJoinCommand : Command<MeshJoinCommand.Settings>
     }
 
     /// <summary>Keeps <paramref name="remote"/> in this machine's settings, read fresh so a concurrent change isn't lost.</summary>
-    internal static void Keep(GatewayRemote remote)
-    {
-        var store = Ctx.Store();
-        var s = store.LoadSettingsToChange();
-        store.SaveSettings(s with { Gateway = MeshJoin.WithRemote(s.Gateway, remote) });
-    }
+    internal static void Keep(GatewayRemote remote) => MeshJoin.Keep(Ctx.Store(), remote);
 }
 
 /// <summary>

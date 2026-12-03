@@ -32,14 +32,22 @@ public sealed class MeshMembers(MeshConfig config, int connectTimeoutSeconds = 0
         var connection = new SqlConnection(connectTimeoutSeconds > 0
             ? new SqlConnectionStringBuilder(config.ConnectionString) { ConnectTimeout = connectTimeoutSeconds }.ConnectionString
             : config.ConnectionString);
-        connection.Open();
-        if (!Ready.ContainsKey(config.ConnectionString))
+        try
         {
-            Exec(connection, MeshClaims.Schema);
-            Exec(connection, Schema);
-            Ready[config.ConnectionString] = true;
+            connection.Open();
+            if (!Ready.ContainsKey(config.ConnectionString))
+            {
+                Exec(connection, MeshClaims.Schema);
+                Exec(connection, Schema);
+                Ready[config.ConnectionString] = true;
+            }
+            return connection;
         }
-        return connection;
+        catch
+        {
+            connection.Dispose();
+            throw;
+        }
     }
 
     /// <summary>Writes this machine's gateway URL and certificate pin on its own row (made when it has none yet).</summary>
@@ -93,6 +101,16 @@ public sealed class MeshMembers(MeshConfig config, int connectTimeoutSeconds = 0
 
     /// <summary>Every member, this machine included, by name.</summary>
     public IReadOnlyList<Member> List() => Read("", null);
+
+    /// <summary>The database's clock (UTC, unspecified kind as <c>last_seen</c> reads): what staleness is judged against, so no
+    /// machine's own clock or its own last heartbeat matters.</summary>
+    public DateTime DbNow()
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT SYSUTCDATETIME();";
+        return (DateTime)command.ExecuteScalar()!;
+    }
 
     /// <summary>Deletes <paramref name="machine"/>'s row; false when it had none.</summary>
     public bool Remove(string machine)

@@ -704,23 +704,16 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         lastWorkingFailure = failure;
     }
 
-    private readonly Mesh.MeshLeases.Keeper meshLeases = new();
+    private readonly Mesh.MeshLeases.Keeper meshLeases = new(outageFile: Mesh.MeshLeases.Keeper.OutageFilePath);
 
     /// <summary>Renews, releases and fills in this machine's claims in the shared mesh database (M.ORCH-T2565); nothing without
     /// a mesh config.</summary>
     private void KeepMeshLeases(OrchestratorSettings settings)
     {
-        IReadOnlyList<Assignment> now;
-        try { now = store.LoadAssignments(); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return; }
-        foreach (var (warn, line) in meshLeases.Tick(settings, now, DateTime.UtcNow, typeof(Daemon).Assembly.GetName().Version?.ToString()))
+        foreach (var (warn, line) in meshLeases.Tick(settings, store.LoadAssignments, DateTime.UtcNow, typeof(Daemon).Assembly.GetName().Version?.ToString()))
             Say(warn ? LogEventLevel.Warning : LogEventLevel.Information, line);
         meshLogins.Tick(settings, DateTime.UtcNow);
-        meshPairer ??= new(remote =>
-        {
-            var s = store.LoadSettingsToChange();
-            store.SaveSettings(s with { Gateway = Mesh.MeshJoin.WithRemote(s.Gateway, remote) });
-        });
+        meshPairer ??= new(remote => Mesh.MeshJoin.Keep(store, remote));
         foreach (var (warn, line) in meshPairer.Tick(settings, DateTime.UtcNow))
             Say(warn ? LogEventLevel.Warning : LogEventLevel.Information, line);
     }

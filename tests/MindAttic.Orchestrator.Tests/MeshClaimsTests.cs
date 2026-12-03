@@ -189,10 +189,61 @@ public sealed class MeshClaimsTests
         var unreachable = new MeshClaims(config with { ConnectionString = "Server=tcp:192.0.2.1,1433;Connect Timeout=3;Encrypt=False" }, 10, 30, 3);
         var keeper = new MeshLeases.Keeper(meshFor: _ => unreachable);
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        var lines = keeper.Tick(new Settings.OrchestratorSettings(), [], DateTime.UtcNow, "test");
+        var lines = keeper.Tick(new Settings.OrchestratorSettings(), () => [], DateTime.UtcNow, "test");
         Assert.That(watch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(1)), "the pass runs off the tick");
         Assert.That(lines, Is.Empty);
         keeper.Wait();
-        Assert.That(keeper.Tick(new Settings.OrchestratorSettings(), [], DateTime.UtcNow, "test"), Has.Some.Matches<(bool Warn, string Line)>(l => l.Warn && l.Line.Contains("unreachable")));
+        Assert.That(keeper.Tick(new Settings.OrchestratorSettings(), () => [], DateTime.UtcNow, "test"), Has.Some.Matches<(bool Warn, string Line)>(l => l.Warn && l.Line.Contains("unreachable")));
+    }
+
+    [Test]
+    public void A_claim_granted_within_the_pass_interval_is_never_released_for_want_of_a_local_assignment()
+    {
+        var ticket = Ticket();
+        var rig = Peer("test-fresh");
+        Assert.That(rig.Claim(ticket, "Repo", 7, "s7", null).Granted, Is.True);
+        Assert.That(rig.HeldHere(rig.LeaseMinutes * 20).Single(h => h.Ticket == ticket).Fresh, Is.True);
+        Assert.That(rig.HeldHere().Single(h => h.Ticket == ticket).Fresh, Is.False, "no window, nothing fresh");
+        new MeshLeases.Keeper(nudge: (_, _) => true).Pass(rig, [], "test");
+        Assert.That(rig.Holder(ticket)?.Machine, Is.EqualTo("test-fresh"), "the local claim the snapshot missed keeps its mesh grant");
+    }
+
+    [Test]
+    public void The_keeper_reads_the_local_assignments_inside_the_pass()
+    {
+        var ticket = Ticket();
+        var rig = Peer("test-reread");
+        var reads = 0;
+        var local = new Settings.Assignment(ticket, "Repo", "D:\\Repo", "Claude", DateTime.UtcNow, Worktree: true) { Cli = 77, CliSession = "s77" };
+        new MeshLeases.Keeper(nudge: (_, _) => true).Pass(rig, () => { reads++; return [local]; }, "test");
+        Assert.That(reads, Is.EqualTo(1));
+        Assert.That(rig.Holder(ticket)?.Machine, Is.EqualTo("test-reread"), "a local claim the mesh didn't have is claimed there");
+    }
+
+    [Test]
+    public void A_daemon_restarted_mid_outage_still_marks_the_recovery()
+    {
+        var file = Path.Combine(Path.GetTempPath(), "mesh-outage-" + Guid.NewGuid().ToString("N") + ".flag");
+        try
+        {
+            var unreachable = new MeshClaims(config with { ConnectionString = "Server=tcp:192.0.2.1,1433;Connect Timeout=3;Encrypt=False" }, 10, 30, 3);
+            new MeshLeases.Keeper(nudge: (_, _) => true, outageFile: file).Pass(unreachable, [], "test");
+            Assert.That(File.Exists(file), Is.True, "the outage is marked on disk");
+            var restarted = new MeshLeases.Keeper(nudge: (_, _) => true, outageFile: file);
+            var lines = restarted.Pass(Peer("test-outage"), [], "test");
+            Assert.That(lines, Has.Some.Matches<(bool Warn, string Line)>(l => l.Line.Contains("recovered_at set")));
+            Assert.That(File.Exists(file), Is.False);
+        }
+        finally { File.Delete(file); }
+    }
+
+    [Test]
+    public void A_claim_refused_for_an_unreachable_database_says_so()
+    {
+        var unreachable = new MeshClaims(config with { ConnectionString = "Server=tcp:192.0.2.1,1433;Connect Timeout=3;Encrypt=False" }, 10, 30, 3);
+        var why = MeshLeases.Claim(unreachable, Ticket(), "Repo", 1, "s1", null);
+        Assert.That(why, Is.Not.Null);
+        Assert.That(MeshLeases.IsUnreachable(why!), Is.True);
+        Assert.That(MeshLeases.IsUnreachable("T-1 is claimed on LAPTOP"), Is.False);
     }
 }

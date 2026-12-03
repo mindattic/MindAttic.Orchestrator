@@ -127,4 +127,14 @@ public static class MeshJoin
     {
         Remotes = [.. settings.Remotes.Where(r => !string.Equals(r.Name, remote.Name, StringComparison.OrdinalIgnoreCase)), remote],
     };
+
+    /// <summary>Keeps <paramref name="remote"/> in <paramref name="store"/>'s settings as one read-modify-write in the store's own
+    /// transaction (<see cref="Settings.JsonStore.Update{T}"/>), so the pairer, <c>mesh admit</c>, <c>mesh join</c> and the dashboard
+    /// saving at once don't lose each other's changes.</summary>
+    public static void Keep(Settings.JsonStore store, GatewayRemote remote) =>
+        store.Update<Settings.OrchestratorSettings>(Settings.JsonStore.SettingsName, s =>
+        {
+            s.Gateway.Remotes.RemoveAll(r => string.Equals(r.Name, remote.Name, StringComparison.OrdinalIgnoreCase));
+            s.Gateway.Remotes.Add(remote);
+        });
 }

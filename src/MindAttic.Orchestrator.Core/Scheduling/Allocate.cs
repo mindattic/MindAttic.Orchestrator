@@ -974,6 +974,7 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
                 store.UpdateAssignments(all => all.RemoveAll(a => a.TicketId == item.Id && a.Cli == cli && a.CliSession == self));
                 meshWhy = meshRefused;
                 claimedElsewhere++;
+                if (Mesh.MeshLeases.IsUnreachable(meshRefused)) break;
                 continue;
             }
             // Who works it, for Tickets Desktop's link back (M.ORCH-T766): best effort, never holds up the claim.

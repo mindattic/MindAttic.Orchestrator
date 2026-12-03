@@ -20,8 +20,9 @@ public sealed class MeshClaims(MeshConfig config, int leaseMinutes, int graceMin
     /// <summary>A grant: <see cref="Granted"/> with its lease <see cref="Generation"/>, or who holds it (<see cref="Holder"/>).</summary>
     public sealed record Grant(bool Granted, long Generation, string? Holder, int? HolderCli, DateTime? Expires, string? Refused = null);
 
-    /// <summary>One claim row this machine holds.</summary>
-    public sealed record Held(string Ticket, int? Cli, string? Session, long Generation, DateTime? Expires);
+    /// <summary>One claim row this machine holds; <see cref="Fresh"/> when it was granted within the window
+    /// <see cref="HeldHere"/> was asked about, by the database's clock.</summary>
+    public sealed record Held(string Ticket, int? Cli, string? Session, long Generation, DateTime? Expires, bool Fresh = false);
 
     public string Machine => config.Machine;
     public int LeaseMinutes { get; } = Math.Max(1, leaseMinutes);
@@ -40,13 +41,21 @@ public sealed class MeshClaims(MeshConfig config, int leaseMinutes, int graceMin
         var connection = new SqlConnection(connectTimeoutSeconds > 0
             ? new SqlConnectionStringBuilder(config.ConnectionString) { ConnectTimeout = connectTimeoutSeconds }.ConnectionString
             : config.ConnectionString);
-        connection.Open();
-        if (!Ready.ContainsKey(config.ConnectionString))
+        try
         {
-            Exec(connection, Schema);
-            Ready[config.ConnectionString] = true;
+            connection.Open();
+            if (!Ready.ContainsKey(config.ConnectionString))
+            {
+                Exec(connection, Schema);
+                Ready[config.ConnectionString] = true;
+            }
+            return connection;
         }
-        return connection;
+        catch
+        {
+            connection.Dispose();
+            throw;
+        }
     }
 
     internal const string Schema = """
@@ -166,18 +175,24 @@ public sealed class MeshClaims(MeshConfig config, int leaseMinutes, int graceMin
         return null;
     }
 
-    /// <summary>Every claim this machine holds, for its daemon to renew or release.</summary>
-    public IReadOnlyList<Held> HeldHere()
+    /// <summary>Every claim this machine holds, for its daemon to renew or release; each granted within the last
+    /// <paramref name="freshSeconds"/> (the database's clock) is marked <see cref="Held.Fresh"/>.</summary>
+    public IReadOnlyList<Held> HeldHere(int freshSeconds = 0)
     {
         using var connection = Open();
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT ticket, cli, session, generation, expires FROM dbo.mesh_claims WHERE holder = @m;";
+        command.CommandText = """
+            SELECT ticket, cli, session, generation, expires,
+                CASE WHEN granted >= DATEADD(SECOND, -@fresh, SYSUTCDATETIME()) THEN 1 ELSE 0 END
+            FROM dbo.mesh_claims WHERE holder = @m;
+            """;
         command.Parameters.AddWithValue("@m", config.Machine);
+        command.Parameters.AddWithValue("@fresh", Math.Max(0, freshSeconds));
         var rows = new List<Held>();
         using var reader = command.ExecuteReader();
         while (reader.Read())
             rows.Add(new(reader.GetString(0), reader.IsDBNull(1) ? null : reader.GetInt32(1), reader.IsDBNull(2) ? null : reader.GetString(2),
-                reader.GetInt64(3), reader.IsDBNull(4) ? null : reader.GetDateTime(4)));
+                reader.GetInt64(3), reader.IsDBNull(4) ? null : reader.GetDateTime(4), freshSeconds > 0 && reader.GetInt32(5) == 1));
         return rows;
     }
 
