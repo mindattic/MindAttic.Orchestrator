@@ -647,8 +647,8 @@ to authenticated remote viewers over a WebSocket. Like TermHost, it references o
 
 ```
 orchestrator gateway on                                  # 127.0.0.1:7443, self-signed dev certificate
-orchestrator gateway --bind 100.101.102.103              # listen on this machine's Tailscale address
-orchestrator gateway --dev-cert-names ryan-pc.tail1234.ts.net,100.101.102.103
+orchestrator gateway --bind <tailscale-ip>              # listen on this machine's Tailscale address
+orchestrator gateway --dev-cert-names ryan-pc.tail1234.ts.net,<tailscale-ip>
 orchestrator gateway --cert-thumbprint <hex>             # or --cert-path <file.pfx>; "none" clears either
 orchestrator gateway                                     # shows the settings, whether it runs, and its certificate pin
 orchestrator gateway off

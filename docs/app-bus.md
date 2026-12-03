@@ -177,7 +177,7 @@ attaches to a hosted session or detaches from it, and once as it starts and as i
 The dashboard's Terminals tab uses it to show the owner a "being watched" banner on that CLI.
 
 ```json
-{"event":"attached","watcher":{"connection":"51234-3","sessionId":"73ff73abb9c6","viewer":"ryand","mode":"watch","from":"100.101.102.7","sinceUtc":"2026-10-26T17:02:11.5Z"},"watchers":[{"connection":"51234-3","sessionId":"73ff73abb9c6","viewer":"ryand","mode":"watch","from":"100.101.102.7","sinceUtc":"2026-10-26T17:02:11.5Z"}],"gatewayPid":51234}
+{"event":"attached","watcher":{"connection":"51234-3","sessionId":"73ff73abb9c6","viewer":"ryand","mode":"watch","from":"<tailscale-ip>","sinceUtc":"2026-10-26T17:02:11.5Z"},"watchers":[{"connection":"51234-3","sessionId":"73ff73abb9c6","viewer":"ryand","mode":"watch","from":"<tailscale-ip>","sinceUtc":"2026-10-26T17:02:11.5Z"}],"gatewayPid":51234}
 ```
 
 | Field | Meaning |

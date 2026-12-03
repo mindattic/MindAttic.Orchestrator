@@ -213,6 +213,15 @@ prints one `orchestrator machine connect ...` line. Run that line on the PC, and
 Wall. From then on, `orchestrator machine pull` brings the agents' newest code to the PC. See
 [docs/REMOTE_HOST.md](REMOTE_HOST.md).
 
+## The mesh: several machines, one Orchestrator
+
+Every Windows 11 PC can be a peer that runs its own daemon, dashboard and CLIs, with one ticket database shared over
+Tailscale (M.ORCH-T2540). Tickets are claimed by exactly one machine through a renewing lease, each login is paced on
+its cluster-wide burn, and you can type into any machine's CLI from any other. Add a PC with one click: double-click
+`Setup-Node.cmd`. Remove one with `orchestrator mesh remove <machine>`. The user guide is
+[docs/MESH.md](MESH.md), the operator runbook is [docs/MESH_OPERATIONS.md](MESH_OPERATIONS.md) and the design record is
+[docs/MESH_ARCHITECTURE.md](MESH_ARCHITECTURE.md).
+
 ## From your phone
 
 Reach the PC from anywhere with Tailscale and Remote Desktop (Microsoft's **Windows App Mobile**, formerly Remote Desktop, microphone redirected; Tailscale only connects the phone to
@@ -608,6 +617,9 @@ on the right model, across repos).
 
 - [docs/SPEC.md](SPEC.md): the complete product specification and release sequence (MAT-T365).
 - [docs/RELEASE.md](RELEASE.md): the active milestone's charter.
+- [docs/MESH.md](MESH.md): the mesh user guide: what it is, adding and removing a machine, the logins grid, outages, FAQ (M.ORCH-T2582).
+- [docs/MESH_OPERATIONS.md](MESH_OPERATIONS.md): the mesh operator runbook: the shared server, SQL logins, backups and restore, revoking a lost laptop, every mesh Vault setting (M.ORCH-T2582).
+- [docs/MESH_ARCHITECTURE.md](MESH_ARCHITECTURE.md): the mesh design record, decisions and what is built so far (M.ORCH-T2543).
 - [docs/ORCHESTRATION.md](ORCHESTRATION.md): how the measure, pace and steer loop works, and what happens when something fails.
 - [docs/USER_STORIES.md](USER_STORIES.md): every ticket, open and closed (a view generated from the ticket database).
 - [docs/FEATURES.md](FEATURES.md): the team gateway, broadcast, milestones, branches, named agents, mail, inbox, health probes, dock/undock/quickload-all and pace-watch: what each is for, its commands, defaults and limits (M.ORCH-T2150).

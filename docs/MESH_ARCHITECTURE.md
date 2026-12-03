@@ -99,8 +99,9 @@ The first `mesh invite` no longer founds an authority. It only starts the member
 **The new single point of failure is the Hetzner box and the internet link to it.** If either is down, no machine can
 claim a ticket or write the ticket database. f says what each machine still does then, and how the box is backed up.
 
-**Recommended host (the owner confirms).** A Hetzner Cloud **Linux** server in a US location (Ashburn or Hillsboro, to
-keep latency down from the owner's machines), running **SQL Server Express for Linux**: free, no Windows licence, about
+**Host (decided by the owner, 2026-12-02).** The server is Gadfly's existing Hetzner Cloud **Linux** box in Falkenstein,
+shared rather than a second server: "pick the same location that gadfly is running off; share a server". It is reached
+by its tailnet name `mindattic-01`. The design below was written for a recommended **SQL Server Express for Linux**: free, no Windows licence, about
 $5 to $15 a month at the sizes that fit. The owner rejected a Windows server at about $257 a month as too costly, so
 Windows is not proposed. Express caps each database at 10 GB of data (the log is not counted). On 2026-12-02 on the
 rig's localhost the data in MindAttic.Tickets is 262 MB used and in MindAttic.Orchestrator 33 MB (read-only query), so
@@ -465,7 +466,7 @@ and migration come first. There is no authority machine and no failover to build
 | --- | --- | --- | --- |
 | c, b (link) | Type into a peer's CLI M.ORCH-T2544 (under M.ORCH-T2539) | T2556 self-renewing peer link, T2557 interact from every wall surface, T2558 input ownership | 1 |
 | b | Plug a machine into the mesh M.ORCH-T2546 (under M.ORCH-T2545) | T2559 serve this machine, T2560 join both ways, T2561 find peers, T2562 confirm per-machine logins | 1 |
-| a | Provision the shared database (owner-assisted ops, new ticket, see below) | Hetzner Cloud Linux in Ashburn or Hillsboro, SQL Server Express, Tailscale-only bind and firewalls, per-machine SQL logins, backups | 1, first |
+| a | Provision the shared database (owner-assisted ops, new ticket, see below) | Hetzner Cloud Linux (Gadfly's existing box in Falkenstein, shared), SQL Server, Tailscale-only bind and firewalls, per-machine SQL logins, backups | 1, first |
 | a | Exactly-once claims M.ORCH-T2548 (under M.ORCH-T2547) | T2563 membership record and split store (shared tables on the Hetzner server, rest local), T2564 tickets CLI on every machine points at the shared server, T2565 claim leases as atomic conditional UPDATEs, with the post-outage rule | 1 |
 | f | The mesh survives a lost machine M.ORCH-T2549 | T2567 lost peer, T2568 version skew, T2569 many machines on main (and the revised `data/orchestrator.db` rule) | 1 |
 | f | (same story) | T2566 database unreachable and backup/restore | 1 (reduced) |
@@ -474,7 +475,7 @@ and migration come first. There is no authority machine and no failover to build
 | h | Rig and laptop work as one M.ORCH-T2555 (under M.ORCH-T2554) | T2577 acceptance checklist | 1 (checklist steps 1-9), extended in 2 |
 
 **Tickets this design changes.**
-- **New: provision the shared ticket database.** Owner-assisted ops item: Hetzner Cloud Linux server in a US location,
+- **New: provision the shared ticket database.** Owner-assisted ops item: Hetzner Cloud Linux server (Gadfly's existing box in Falkenstein, shared; owner decision 2026-12-02),
   SQL Server Express for Linux, Tailscale, `mssql-conf` bound to the 100.x address, firewalls, TLS, a SQL login per
   machine, nightly and log backups with a copy pulled to the rig, a documented restore. The owner confirms the host
   size and location and pays; an agent cannot do it alone. Everything else in milestone 1 waits on it.
@@ -600,7 +601,7 @@ and migration come first. There is no authority machine and no failover to build
    no authority machine; pacing is computed identically on every peer; the Hetzner box and the link to it are the new
    single point of failure, covered by "database unreachable" behaviour and by backups with a tested restore. The
    owner rejected a Windows server at about $257 a month, so the recommended host is a Linux Cloud server with SQL
-   Server Express (a, "Recommended host"). That host is a recommendation the owner confirms, not yet a decision.
+   Server Express (a, "Recommended host"). The owner then decided the host: Gadfly's existing Falkenstein box, shared (see the open questions below).
 2. **Logins: every login on every machine.** All Team Premium seats and the Ultra login go on each machine. The owner
    signs each one in by hand on each machine the first time (`orchestrator login`). Credentials are never copied
    between machines, because copying Claude OAuth files risks refresh-token rotation signing the other machine out.
@@ -616,8 +617,8 @@ and migration come first. There is no authority machine and no failover to build
 
 ### New open questions
 
-1. **Confirm the Hetzner host.** Cloud Linux in Ashburn or Hillsboro, SQL Server Express, about $5 to $15 a month: which
-   location, and which server size? Check the current price list when ordering.
+1. **Hetzner host: answered 2026-12-02.** The owner chose Gadfly's existing Falkenstein box and shares it ("pick the same
+   location that gadfly is running off; share a server"). It is `mindattic-01`; see docs/MESH_OPERATIONS.md.
 2. **Backup destination.** Is a nightly copy pulled to the rig over Tailscale enough, or should a second off-site copy
    (for example an owner-held cloud drive) be added? Hetzner's paid server backups are optional on top.
 3. **Outage tolerance.** The design stops new claims everywhere when the box is unreachable. Is that acceptable for an
