@@ -53,15 +53,18 @@ public sealed record MeshSidebarPc(MeshStats.Row Row, string? Stale)
 
 /// <summary>Another mesh machine's group in the sidebar: "Omni\Users", its signed-in logins and their CLIs, and under it
 /// "Omni\This PC" when it publishes one (<see cref="Pc"/>). <see cref="Problem"/> greys it (lost, on another protocol, or its
-/// gateway not answering) and says why; <see cref="Note"/> only explains.</summary>
+/// gateway not answering) and says why; <see cref="Note"/> only explains. <see cref="Mirror"/> (M.ORCH-T2655) says the whole group is
+/// a stale copy, and how old, once this dashboard hasn't read the mesh for a while.</summary>
 public sealed record MeshSidebarMachine(string Machine, string Name, string? Problem, string? Note, IReadOnlyList<MeshSidebarLogin> Logins,
-    MeshSidebarPc? Pc = null)
+    MeshSidebarPc? Pc = null, string? Mirror = null)
 {
+    public bool IsMirrorStale => Mirror is not null;
+    public string MirrorText => Mirror ?? "";
     public string UsersTitle => MeshSidebar.UsersTitle(Name);
     public string ThisPcTitle => MeshSidebar.ThisPcTitle(Name);
     public bool HasPc => Pc is not null;
     public bool IsDimmed => Problem is not null;
-    public double Opacity => IsDimmed ? 0.65 : 1.0;
+    public double Opacity => IsDimmed || IsMirrorStale ? 0.65 : 1.0;
     public string Why => Problem ?? Note ?? "";
 }
 
@@ -128,7 +131,7 @@ public static class MeshSidebar
         Func<string, MainViewModel?> tabOf, Func<WallSession, ICommand?> open,
         IReadOnlyDictionary<string, string?>? displayNames = null, IReadOnlyList<MeshStats.Row>? stats = null, int staleSeconds = 0,
         Func<string, string, ICommand?>? add = null, Func<WallSession, ICommand?>? stop = null, IReadOnlyDictionary<string, string>? said = null,
-        Func<WallSession, ICommand?>? openHere = null, bool selfLate = false)
+        Func<WallSession, ICommand?>? openHere = null, bool selfLate = false, string? mirror = null)
     {
         var machines = members.Concat(rows.Select(r => r.Machine))
             .Where(m => !string.IsNullOrWhiteSpace(m) && (here is null || !m.Equals(here, StringComparison.OrdinalIgnoreCase)))
@@ -167,7 +170,7 @@ public static class MeshSidebar
                 .ToList();
             var pc = stats?.FirstOrDefault(s => s.Machine.Equals(machine, StringComparison.OrdinalIgnoreCase)) is { } stat
                 ? new MeshSidebarPc(stat, Stale(name, stat.AgeSeconds, staleSeconds)) : null;
-            list.Add(new(machine, name, problem, note, logins, pc));
+            list.Add(new(machine, name, problem, note, logins, pc, mirror));
         }
         return list;
     }
@@ -175,12 +178,25 @@ public static class MeshSidebar
     /// <summary>Why a This PC reading <paramref name="ageSeconds"/> old is greyed ("Omni's This PC is 12 min old"), or null while
     /// it's within <paramref name="staleSeconds"/> (0: never stale).</summary>
     public static string? Stale(string name, int ageSeconds, int staleSeconds) =>
-        staleSeconds <= 0 || ageSeconds <= staleSeconds ? null
-        : $"{name}'s This PC is {(ageSeconds >= 7200 ? $"{ageSeconds / 3600} h" : ageSeconds >= 120 ? $"{ageSeconds / 60} min" : $"{ageSeconds} s")} old";
+        staleSeconds <= 0 || ageSeconds <= staleSeconds ? null : $"{name}'s This PC is {Age(ageSeconds)} old";
+
+    /// <summary>"12 s", "4 min", "3 h".</summary>
+    public static string Age(int seconds) => seconds >= 7200 ? $"{seconds / 3600} h" : seconds >= 120 ? $"{seconds / 60} min" : $"{seconds} s";
+
+    /// <summary>The stale-copy label every other machine's group carries once this dashboard's last good read of the mesh
+    /// (<paramref name="readUtc"/>) is older than <paramref name="staleSeconds"/> (M.ORCH-T2655): "Stale: as last read at 14:02, 4 min
+    /// ago". Null while fresh, before any read, or with 0 (never labelled).</summary>
+    public static string? Mirror(DateTime? readUtc, DateTime nowUtc, int staleSeconds)
+    {
+        if (readUtc is not { } read || staleSeconds <= 0) return null;
+        var age = (int)Math.Max(0, (nowUtc - read).TotalSeconds);
+        return age <= staleSeconds ? null : $"Stale: as last read at {read.ToLocalTime():HH:mm}, {Age(age)} ago";
+    }
 
     /// <summary>Whether two builds of the groups show the same thing, so an unchanged read doesn't redraw the sidebar.</summary>
     public static bool Same(IReadOnlyList<MeshSidebarMachine> a, IReadOnlyList<MeshSidebarMachine> b) =>
         a.Count == b.Count && a.Zip(b).All(p => p.First.Machine == p.Second.Machine && p.First.Name == p.Second.Name && p.First.Why == p.Second.Why
+            && p.First.Mirror == p.Second.Mirror
             && p.First.Pc?.Key == p.Second.Pc?.Key
             && p.First.Logins.Count == p.Second.Logins.Count && p.First.Logins.Zip(p.Second.Logins).All(l => l.First.Login == l.Second.Login
                 && ReferenceEquals(l.First.Tab, l.Second.Tab) && l.First.CanAdd == l.Second.CanAdd && l.First.Said == l.Second.Said

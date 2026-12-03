@@ -811,6 +811,9 @@
                         <StackPanel>
                             <TextBlock Text="{Binding Why}" Style="{StaticResource MaMutedText}" FontSize="11" TextWrapping="Wrap"
                                        Visibility="{Binding Why, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
+                            <!-- A stale copy (M.ORCH-T2655): the shared database or the gateways stopped answering, so this is the last read. -->
+                            <TextBlock Text="{Binding MirrorText}" Style="{StaticResource MaMutedText}" FontSize="11" TextWrapping="Wrap"
+                                       Visibility="{Binding MirrorText, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
                             <ItemsControl Style="{StaticResource MaList}" ItemsSource="{Binding Logins}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate DataType="{x:Type vm:MeshSidebarLogin}">

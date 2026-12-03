@@ -333,6 +333,7 @@ public sealed class LampSettingsTests
         Case("meshOfflinePaceMarginPercent", s => s with { MeshOfflinePaceMarginPercent = 5 }, 5, v => v.MeshOfflinePaceMarginPercent = 10, 10, s => s.MeshOfflinePaceMarginPercent),
         Case("meshBackupKeepDays", s => s with { MeshBackupKeepDays = 30 }, 30, v => v.MeshBackupKeepDays = 7, 7, s => s.MeshBackupKeepDays),
         Case("meshDashboardReadSeconds", s => s with { MeshDashboardReadSeconds = 45 }, 45, v => v.MeshDashboardReadSeconds = 10, 10, s => s.MeshDashboardReadSeconds),
+        Case("meshMirrorStaleSeconds", s => s with { MeshMirrorStaleSeconds = 300 }, 300, v => v.MeshMirrorStaleSeconds = 60, 60, s => s.MeshMirrorStaleSeconds),
         Case("meshOfflinePaceMarginMaxPercent", s => s with { MeshOfflinePaceMarginMaxPercent = 20 }, 20, v => v.MeshOfflinePaceMarginMaxPercent = 10, 10, s => s.MeshOfflinePaceMarginMaxPercent),
         // Folders
         Case("workspaceRoot", s => s with { WorkspaceRoot = @"E:\Work" }, @"E:\Work", v => v.WorkspaceRoot = @"F:\Repos", @"F:\Repos", s => s.WorkspaceRoot),

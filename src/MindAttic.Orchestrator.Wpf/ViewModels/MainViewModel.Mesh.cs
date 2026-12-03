@@ -63,7 +63,7 @@ public sealed partial class MainViewModel
             meshGridRead = MeshLogins.Grid.From(rows, members.Select(m => m.Machine));
             meshSidebarRead = new(rows, [.. members.Select(m => m.Machine)], peers, ReadPeerGateways(settings),
                 members.ToDictionary(m => m.Machine, m => m.DisplayName, StringComparer.OrdinalIgnoreCase), stats, settings.MeshPeerStaleSeconds,
-                MeshPeers.SelfLate(config.Machine, members, now, settings.MeshPeerStaleSeconds));
+                MeshPeers.SelfLate(config.Machine, members, now, settings.MeshPeerStaleSeconds), DateTime.UtcNow, settings.MeshMirrorStaleSeconds);
             meshSchemaRead = MeshSchema.Behind(config.ConnectionString);
             Interlocked.Exchange(ref meshDownSinceTicks, 0);
         }
@@ -80,7 +80,7 @@ public sealed partial class MainViewModel
     private sealed record MeshSidebarRead(IReadOnlyList<MeshLogins.Row> Rows, IReadOnlyList<string> Members,
         IReadOnlyList<MeshPeers.Peer> Peers, IReadOnlyList<Sessions.WallSource> Sources,
         IReadOnlyDictionary<string, string?> DisplayNames, IReadOnlyList<MeshStats.Row> Stats, int StaleSeconds,
-        bool SelfLate);
+        bool SelfLate, DateTime ReadUtc, int MirrorStaleSeconds);
 
     private volatile MeshSidebarRead? meshSidebarRead;
     private IReadOnlyList<MeshSidebarMachine> meshSidebarMachines = [];
@@ -208,7 +208,7 @@ public sealed partial class MainViewModel
                 add: (machine, login) => new RelayCommand(() => PickPeerRepo?.Invoke(machine, MeshSidebar.Name(machine, meshMachineRead, hereName.Value,
                     read.DisplayNames.TryGetValue(machine, out var display) ? display : null), login)),
                 stop: session => new RelayCommand(async () => await StopOnPeerAsync(session.Gateway, session)),
-                said: meshSaid, selfLate: read.SelfLate,
+                said: meshSaid, selfLate: read.SelfLate, mirror: MeshSidebar.Mirror(read.ReadUtc, DateTime.UtcNow, read.MirrorStaleSeconds),
                 openHere: session => new RelayCommand(() => OpenPeerTab(session, MeshSidebar.Name(session.Gateway, meshMachineRead, hereName.Value,
                     read.DisplayNames.TryGetValue(session.Gateway, out var display) ? display : null))));
         if (MeshSidebar.Same(groups, meshSidebarMachines)) return;

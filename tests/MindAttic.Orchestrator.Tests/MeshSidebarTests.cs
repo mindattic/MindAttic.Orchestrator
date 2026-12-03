@@ -238,6 +238,21 @@ public sealed class MeshSidebarTests
         Assert.That(MeshSidebar.SaidLine(true, "Foo", 1, ""), Is.EqualTo("Couldn't stop Foo."));
     }
 
+    // ── Stale mirror labels (M.ORCH-T2655) ──────────────────────────────────
+
+    [Test]
+    public void The_view_of_other_machines_is_labelled_stale_with_its_age_past_the_setting()
+    {
+        var read = new DateTime(2026, 12, 3, 9, 0, 0, DateTimeKind.Utc);
+        Assert.That(MeshSidebar.Mirror(read, read.AddSeconds(120), 120), Is.Null);
+        Assert.That(MeshSidebar.Mirror(read, read.AddMinutes(4), 120), Is.EqualTo($"Stale: as last read at {read.ToLocalTime():HH:mm}, 4 min ago"));
+        Assert.That(MeshSidebar.Mirror(read, read.AddHours(1), 0), Is.Null, "0 never labels it");
+        Assert.That(MeshSidebar.Mirror(null, read, 120), Is.Null);
+        var stale = MeshSidebar.Remotes("snowcrash", "SnowCrash", ["omni"], [], [], [], _ => null, _ => null, mirror: "Stale").Single();
+        Assert.That(stale.IsMirrorStale && stale.Opacity < 1, Is.True);
+        Assert.That(MeshSidebar.Same([stale], MeshSidebar.Remotes("snowcrash", "SnowCrash", ["omni"], [], [], [], _ => null, _ => null)), Is.False);
+    }
+
     // ── Open as a tab here (M.ORCH-T2656) ───────────────────────────────────
 
     private static IReadOnlyList<MeshSidebarMachine> Openable(bool online, int protocol = 2) =>
