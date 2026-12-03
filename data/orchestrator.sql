@@ -1927,7 +1927,7 @@ INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALU
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'Unstuck', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 5901);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-02', '(workspace root)', 'Claude', '1a3ae0a8-1412-43d4-a4b9-278387ae4d00/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 1543064);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-02', '(workspace root)', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 0);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-02', '(workspace root)', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 45948818);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-02', '(workspace root)', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 45982155);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-02', 'Gadfly', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 748708);
 
 -- ticket_costs
@@ -29786,7 +29786,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "MindAttic.Tickets": {
-    "Head": "5e9cb02bda911233f10b936da639c2e177f7b811",
+    "Head": "3b9015aee3eb7f9c035156f308d4fdb038a0e316",
     "Ok": true
   },
   "ThinkTank": {
@@ -29798,7 +29798,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "MindAttic.Orchestrator": {
-    "Head": "011bbed021f234cf16dcc6c4e58d3c39773a2a1b",
+    "Head": "5438f5530c13b90add7338183c4cbb47afaf9d29",
     "Ok": true
   },
   "OpenCredentials": {
@@ -29923,6 +29923,10 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
   },
   "MindAttic.Relay": {
     "Head": "820d21e4a811a4c18cbfdf049a0573da9ca694a5",
+    "Ok": true
+  },
+  "Convergence.Studio": {
+    "Head": "7c48e2841220e8a3e7a6e564597a7f3de8411f84",
     "Ok": true
   }
 }');
@@ -31664,6 +31668,21 @@ INSERT INTO state (name, value) VALUES ('orphaned-tickets', '[
     "DeadStartedUtc": "2026-12-02T09:39:30.597662Z",
     "Why": "redispatching orphaned tickets is off (settings --orphan-redispatches); start it again yourself",
     "Cli": 58412,
+    "Ahead": 0,
+    "Uncommitted": [],
+    "Open": true
+  },
+  {
+    "TicketId": "M.TIX-T729",
+    "Repo": "MindAttic.Tickets",
+    "Directory": "D:\\Projects\\MindAttic\\MindAttic.Tickets",
+    "FirstSeenUtc": "2026-12-03T00:14:48.7346044Z",
+    "State": "orphaned",
+    "Deaths": 1,
+    "Redispatches": 0,
+    "DeadStartedUtc": "2026-12-02T18:37:25.9669773Z",
+    "Why": "redispatching orphaned tickets is off (settings --orphan-redispatches); start it again yourself",
+    "Cli": 44548,
     "Ahead": 0,
     "Uncommitted": [],
     "Open": true
