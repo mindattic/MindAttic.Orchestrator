@@ -12,13 +12,13 @@ namespace MindAttic.Orchestrator.Mesh;
 /// A lapsed lease frees the ticket only after <see cref="GraceMinutes"/> more, counted from the later of the lease's expiry and
 /// <c>recovered_at</c> (set when the database comes back after an outage, when no holder could have renewed).
 /// </summary>
-public sealed class MeshClaims(MeshConfig config, int leaseMinutes, int graceMinutes, int connectTimeoutSeconds = 0)
+public sealed class MeshClaims(MeshConfig config, int leaseMinutes, int graceMinutes, int connectTimeoutSeconds = 0, int peerStaleSeconds = 600)
 {
     /// <summary>The mesh protocol this build speaks, recorded on <c>mesh_members</c> (M.ORCH-T2568 refuses claims across a skew).</summary>
-    public const int Protocol = 1;
+    public const int Protocol = Term.TermGateway.MeshProtocol;
 
     /// <summary>A grant: <see cref="Granted"/> with its lease <see cref="Generation"/>, or who holds it (<see cref="Holder"/>).</summary>
-    public sealed record Grant(bool Granted, long Generation, string? Holder, int? HolderCli, DateTime? Expires);
+    public sealed record Grant(bool Granted, long Generation, string? Holder, int? HolderCli, DateTime? Expires, string? Refused = null);
 
     /// <summary>One claim row this machine holds.</summary>
     public sealed record Held(string Ticket, int? Cli, string? Session, long Generation, DateTime? Expires);
@@ -30,7 +30,7 @@ public sealed class MeshClaims(MeshConfig config, int leaseMinutes, int graceMin
     /// <summary>Built from this machine's mesh config and its Vault settings; null when it isn't in a mesh.</summary>
     public static MeshClaims? For(Settings.OrchestratorSettings settings, MeshConfig? config = null) =>
         (config ?? MeshConfig.Load()) is { } c
-            ? new MeshClaims(c, settings.ClaimLeaseMinutes, settings.ClaimOrphanGraceMinutes, settings.MeshConnectTimeoutSeconds)
+            ? new MeshClaims(c, settings.ClaimLeaseMinutes, settings.ClaimOrphanGraceMinutes, settings.MeshConnectTimeoutSeconds, settings.MeshPeerStaleSeconds)
             : null;
 
     private static readonly ConcurrentDictionary<string, bool> Ready = new(StringComparer.Ordinal);
@@ -83,6 +83,8 @@ public sealed class MeshClaims(MeshConfig config, int leaseMinutes, int graceMin
     public Grant Claim(string ticket, string? repo, int? cli, string? session, string? login)
     {
         using var connection = Open();
+        if (MeshCompat.ClaimRefusal(config.Machine, Protocol, NewestProtocol(connection)) is { } refused)
+            return new(false, 0, null, null, null, refused);
         using var command = connection.CreateCommand();
         command.CommandText = """
             DECLARE @now DATETIME2 = SYSUTCDATETIME();
@@ -184,6 +186,22 @@ public sealed class MeshClaims(MeshConfig config, int leaseMinutes, int graceMin
     {
         using var connection = Open();
         return HolderOf(connection, ticket) is { } h ? (h.Machine, h.Cli, h.Generation, h.Expires) : null;
+    }
+
+    /// <summary>The newest mesh protocol any member seen within the stale window speaks (<see cref="MeshCompat"/>); this build's own
+    /// when none is newer.</summary>
+    public int NewestProtocol()
+    {
+        using var connection = Open();
+        return NewestProtocol(connection);
+    }
+
+    private int NewestProtocol(SqlConnection connection)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT MAX(protocol) FROM dbo.mesh_members WHERE last_seen >= DATEADD(SECOND, -@s, SYSUTCDATETIME());";
+        command.Parameters.AddWithValue("@s", Math.Max(1, peerStaleSeconds));
+        return command.ExecuteScalar() is int newest && newest > Protocol ? newest : Protocol;
     }
 
     /// <summary>Records this machine on <c>mesh_members</c> with its protocol and build, and when it was last seen.</summary>

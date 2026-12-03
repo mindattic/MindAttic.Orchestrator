@@ -112,7 +112,7 @@ internal sealed record TokenResponse(
 /// <summary>
 /// The gateway's HTTP surface (M.ORCH-T933):
 /// <list type="bullet">
-/// <item><c>GET /health</c>: unauthenticated liveness, <c>{ ok, version }</c>.</item>
+/// <item><c>GET /health</c>: unauthenticated liveness, <c>{ ok, version, protocol }</c> (protocol: the mesh protocol, M.ORCH-T2568).</item>
 /// <item><c>POST /auth/token</c>: <c>{ ownerKey, scope?, minutes? }</c> to a short-lived bearer token; five wrong keys from one
 /// address in five minutes and it answers 429 until they age out. <c>{ memberKey, ... }</c> instead (hub phase 1, M.ORCH-T1640):
 /// an active org member's own key, from <c>orchestrator machine invite</c>, to a token whose subject is their email. <c>{ peerKey, ... }</c>
@@ -166,7 +166,7 @@ internal static class GatewayApp
 
     private static void Map(WebApplication app, GatewayServices g)
     {
-        app.MapGet("/health", () => Results.Json(new { ok = true, version = Version }));
+        app.MapGet("/health", () => Results.Json(new { ok = true, version = Version, protocol = TermGateway.MeshProtocol }));
 
         app.MapPost("/auth/token", Results<Ok<TokenResponse>, UnauthorizedHttpResult, BadRequest, StatusCodeHttpResult> (TokenRequest? request, HttpContext http) =>
         {

@@ -255,6 +255,16 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(5, 300)]
     public int MeshJoinTimeoutSeconds { get; set; } = 30;
 
+    [Setting("Mesh peer stale (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds after its last heartbeat a mesh machine counts as lost: every dashboard greys its tiles and labels them unreachable since then, and a newer protocol it spoke no longer counts as the mesh's.")]
+    [SettingRange(60, 86400)]
+    public int MeshPeerStaleSeconds { get; set; } = 600;
+
+    [Setting("Mesh pair check (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds between the daemon's looks at the mesh's members for a new machine to pair with, as orchestrator mesh join does.")]
+    [SettingRange(30, 86400)]
+    public int MeshPairCheckSeconds { get; set; } = 300;
+
     /// <summary>Seconds a machine's published burn counts toward the cluster pace (M.ORCH-T2571).</summary>
     [Setting("Mesh pace stale (seconds)", Group = "Scheduler", Order = 11,
         Help = "Seconds a machine's published meter reading, burn and subagents count toward a login's cluster pace. A machine quiet for longer stops counting; this machine paces alone, more cautiously, while its own read of the shared database is older than this.")]
@@ -1393,6 +1403,8 @@ public sealed class OrchestratorVaultSettings
         MeshServeWaitSeconds = s.MeshServeWaitSeconds,
         MeshJoinNonceMinutes = s.MeshJoinNonceMinutes,
         MeshJoinTimeoutSeconds = s.MeshJoinTimeoutSeconds,
+        MeshPeerStaleSeconds = s.MeshPeerStaleSeconds,
+        MeshPairCheckSeconds = s.MeshPairCheckSeconds,
         MeshPaceStaleSeconds = s.MeshPaceStaleSeconds,
         MeshOfflinePaceMarginPercent = s.MeshOfflinePaceMarginPercent,
         MeshBackupKeepDays = s.MeshBackupKeepDays,
@@ -1641,6 +1653,8 @@ public sealed class OrchestratorVaultSettings
         MeshServeWaitSeconds = MeshServeWaitSeconds,
         MeshJoinNonceMinutes = MeshJoinNonceMinutes,
         MeshJoinTimeoutSeconds = MeshJoinTimeoutSeconds,
+        MeshPeerStaleSeconds = MeshPeerStaleSeconds,
+        MeshPairCheckSeconds = MeshPairCheckSeconds,
         MeshPaceStaleSeconds = MeshPaceStaleSeconds,
         MeshOfflinePaceMarginPercent = MeshOfflinePaceMarginPercent,
         MeshBackupKeepDays = MeshBackupKeepDays,

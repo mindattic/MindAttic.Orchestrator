@@ -59,6 +59,10 @@ public static class TermGateway
     /// <summary>The port the gateway listens on unless <c>--port</c> says otherwise.</summary>
     public const int DefaultPort = 7443;
 
+    /// <summary>The mesh protocol this build speaks, in <c>/health</c> and on <c>mesh_members</c> (M.ORCH-T2568). Bump it when a change
+    /// to the shared tables or the peer calls can't work with the previous build.</summary>
+    public const int MeshProtocol = 1;
+
     /// <summary><c>%LOCALAPPDATA%\MindAttic\MindAttic.Orchestrator\gateway</c>: the status, the keys, the dev certificate and the log.</summary>
     public static string DefaultDirectory { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MindAttic", "MindAttic.Orchestrator", "gateway");

@@ -25,6 +25,8 @@ public static class MeshJoin
         if (!members.NonceMatches(who, nonce, windowMinutes)) return $"the nonce isn't the one on {who}'s mesh_members row, or is older than {windowMinutes} minutes";
         if (members.Find(who) is not { } row || GatewayRemotes.NormalizeUrl(row.GatewayUrl) is null)
             return $"{who} has no gateway URL on its mesh_members row (orchestrator mesh serve there writes it)";
+        if (!MeshCompat.Compatible(row.Protocol))
+            return $"{MeshCompat.NeedsUpdate(who)}: it speaks mesh protocol {row.Protocol} and this machine {MeshClaims.Protocol}; machines pair only on one protocol";
         keyForCaller = TermPeerKeys.Mint(who, nowUtc, gatewayDirectory);
         remote = PeerRemote(row, peerKeyForYou);
         return null;
@@ -49,7 +51,7 @@ public static class MeshJoin
     /// <summary>
     /// Pairs this machine with every other member that has a gateway URL (<c>orchestrator mesh join</c>, M.ORCH-T2590): writes a fresh
     /// join nonce on its own row, mints each peer a key to this machine's gateway, presents it at the peer's <c>/mesh/join</c> and keeps
-    /// the peer as a peer remote with the key it answers. A member already kept as a peer remote is left alone unless
+    /// the peer as a peer remote with the key it answers. A member on another mesh protocol is skipped (M.ORCH-T2568). A member already kept as a peer remote is left alone unless
     /// <paramref name="again"/>, so running it twice changes nothing. A refused or unreachable peer's fresh key is revoked again.
     /// </summary>
     public static async Task<IReadOnlyList<Paired>> PairAsync(MeshMembers members, IReadOnlyList<GatewayRemote> remotes, bool again, JoinCall call,
@@ -57,6 +59,7 @@ public static class MeshJoin
     {
         var due = members.List()
             .Where(m => !string.Equals(m.Machine, members.Machine, StringComparison.OrdinalIgnoreCase) && GatewayRemotes.NormalizeUrl(m.GatewayUrl) is not null)
+            .Where(m => MeshCompat.Compatible(m.Protocol))
             .Where(m => again || !remotes.Any(r => r.SealedPeerKey is not null && string.Equals(r.Name, m.Machine, StringComparison.OrdinalIgnoreCase)))
             .ToList();
         if (due.Count == 0) return [];

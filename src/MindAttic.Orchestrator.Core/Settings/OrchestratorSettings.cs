@@ -281,6 +281,12 @@ public sealed record OrchestratorSettings
     /// <summary>Seconds <c>orchestrator mesh join</c> waits for each peer's <c>/mesh/join</c> to answer (M.ORCH-T2590).</summary>
     public int MeshJoinTimeoutSeconds { get; init; } = 30;
 
+    /// <summary>Seconds after its last heartbeat a mesh member counts as lost: greyed on every dashboard, its protocol no longer the mesh's (M.ORCH-T2567, M.ORCH-T2568).</summary>
+    public int MeshPeerStaleSeconds { get; init; } = 600;
+
+    /// <summary>Seconds between the daemon's looks for new mesh members to pair with (M.ORCH-T2592).</summary>
+    public int MeshPairCheckSeconds { get; init; } = 300;
+
     /// <summary>Seconds a machine's published burn counts toward a login's cluster pace (M.ORCH-T2571).</summary>
     public int MeshPaceStaleSeconds { get; init; } = 120;
 

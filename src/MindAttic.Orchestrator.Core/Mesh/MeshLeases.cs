@@ -25,6 +25,7 @@ public static class MeshLeases
         {
             var grant = mesh.Claim(ticket, repo, cli, session, login);
             if (grant.Granted) return null;
+            if (grant.Refused is { } refused) return refused;
             return $"{ticket} is claimed on {grant.Holder ?? "another machine"}" + (grant.HolderCli is { } c ? $" (CLI {c})" : "") +
                 (grant.Expires is { } e ? $", its lease running to {e.ToLocalTime():HH:mm}" : "");
         }
@@ -48,7 +49,7 @@ public static class MeshLeases
         try
         {
             var grant = mesh.Claim(key, null, null, null, null);
-            refused = grant.Granted ? null : $"{key} is held by {grant.Holder ?? "another machine"}";
+            refused = grant.Granted ? null : grant.Refused ?? $"{key} is held by {grant.Holder ?? "another machine"}";
             return grant.Granted ? grant.Generation : null;
         }
         catch (Exception ex) when (ex is SqlException or InvalidOperationException)
@@ -155,6 +156,11 @@ public static class MeshLeases
                 {
                     var grant = mesh.Claim(a.TicketId, a.Repo, a.Cli, a.CliSession, a.Account);
                     if (grant.Granted) continue;
+                    if (grant.Refused is { } refused)
+                    {
+                        if (told.Add($"{a.TicketId}|refused")) lines.Add((true, $"mesh: {a.TicketId}: {refused}"));
+                        continue;
+                    }
                     var holder = grant.Holder ?? "another machine";
                     lines.Add((true, $"mesh: {a.TicketId} is claimed on {holder}; this machine's claim on it isn't exclusive"));
                     if (a.Cli is { } pid && grant.Holder is not null && !grant.Holder.Equals(mesh.Machine, StringComparison.OrdinalIgnoreCase)

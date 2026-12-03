@@ -48,7 +48,7 @@ public sealed class MeshBurn(MeshConfig config, int connectTimeoutSeconds = 0)
             : config.ConnectionString);
         connection.Open();
         using var command = connection.CreateCommand();
-        command.CommandText = Schema;
+        command.CommandText = MeshClaims.Schema + Schema;
         command.ExecuteNonQuery();
         return connection;
     }
@@ -98,7 +98,8 @@ public sealed class MeshBurn(MeshConfig config, int connectTimeoutSeconds = 0)
         return Read(connection);
     }
 
-    /// <summary>Every machine's rows and the database's clock, in one query.</summary>
+    /// <summary>Every machine's rows and the database's clock, in one query. A machine on another mesh protocol (M.ORCH-T2568) is left
+    /// out: pacing is refused across a version skew, so each side paces without the other's rows.</summary>
     public Snapshot Read()
     {
         using var connection = Open();
@@ -110,8 +111,10 @@ public sealed class MeshBurn(MeshConfig config, int connectTimeoutSeconds = 0)
         using var command = connection.CreateCommand();
         command.CommandText = """
             SELECT machine, login, five_percent, five_reset, week_percent, week_reset, reading_utc, tokens_per_minute, subagents, demand,
-                published, SYSUTCDATETIME() FROM dbo.mesh_burn;
+                published, SYSUTCDATETIME() FROM dbo.mesh_burn b
+            WHERE NOT EXISTS (SELECT 1 FROM dbo.mesh_members m WHERE m.machine = b.machine AND m.protocol <> @p);
             """;
+        command.Parameters.AddWithValue("@p", MeshClaims.Protocol);
         var rows = new List<Row>();
         var now = DateTime.MinValue;
         using var reader = command.ExecuteReader();
