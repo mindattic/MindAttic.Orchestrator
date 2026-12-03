@@ -237,6 +237,18 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 120)]
     public int MeshConnectTimeoutSeconds { get; set; } = 5;
 
+    /// <summary>Seconds a machine's published burn counts toward the cluster pace (M.ORCH-T2571).</summary>
+    [Setting("Mesh pace stale (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds a machine's published meter reading, burn and subagents count toward a login's cluster pace. A machine quiet for longer stops counting; this machine paces alone, more cautiously, while its own read of the shared database is older than this.")]
+    [SettingRange(10, 3600)]
+    public int MeshPaceStaleSeconds { get; set; } = 120;
+
+    /// <summary>Points below each cutoff a machine stops new work at while it can't read the cluster's burn (M.ORCH-T2571).</summary>
+    [Setting("Mesh offline pace margin (%)", Group = "Scheduler", Order = 11,
+        Help = "While the shared mesh database can't be read, each login is paced locally with its allowance divided by the machines last seen running it, and new work stops this many points below its 5-hour and weekly cutoffs.")]
+    [SettingRange(0, 50)]
+    public int MeshOfflinePaceMarginPercent { get; set; } = 3;
+
     /// <summary>Context fill at which a session is wrapped up and cycled.</summary>
     [Setting("Cycle context at (%)", Group = "Scheduler", Order = 12, Help = "Context fill at which a session is wrapped up and cycled.")]
     [SettingRange(10, 95)]
@@ -1354,6 +1366,8 @@ public sealed class OrchestratorVaultSettings
         InputHandoffSeconds = s.InputHandoffSeconds,
         ClaimOrphanGraceMinutes = s.ClaimOrphanGraceMinutes,
         MeshConnectTimeoutSeconds = s.MeshConnectTimeoutSeconds,
+        MeshPaceStaleSeconds = s.MeshPaceStaleSeconds,
+        MeshOfflinePaceMarginPercent = s.MeshOfflinePaceMarginPercent,
         ContextCyclePercent = s.ContextCyclePercent,
         OrphanRedispatches = s.OrphanRedispatches,
         OrphanQuietMinutes = s.OrphanQuietMinutes,
@@ -1596,6 +1610,8 @@ public sealed class OrchestratorVaultSettings
         InputHandoffSeconds = InputHandoffSeconds,
         ClaimOrphanGraceMinutes = ClaimOrphanGraceMinutes,
         MeshConnectTimeoutSeconds = MeshConnectTimeoutSeconds,
+        MeshPaceStaleSeconds = MeshPaceStaleSeconds,
+        MeshOfflinePaceMarginPercent = MeshOfflinePaceMarginPercent,
         ContextCyclePercent = ContextCyclePercent,
         OrphanRedispatches = OrphanRedispatches,
         OrphanQuietMinutes = OrphanQuietMinutes,

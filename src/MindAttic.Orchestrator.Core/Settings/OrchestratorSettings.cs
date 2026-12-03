@@ -272,6 +272,12 @@ public sealed record OrchestratorSettings
     /// <summary>Seconds the daemon's background mesh pass waits to reach the shared database (M.ORCH-T2581).</summary>
     public int MeshConnectTimeoutSeconds { get; init; } = 5;
 
+    /// <summary>Seconds a machine's published burn counts toward a login's cluster pace (M.ORCH-T2571).</summary>
+    public int MeshPaceStaleSeconds { get; init; } = 120;
+
+    /// <summary>Points below each cutoff new work stops at while the cluster's burn can't be read (M.ORCH-T2571).</summary>
+    public int MeshOfflinePaceMarginPercent { get; init; } = 3;
+
     /// <summary>The provider dispatched tickets run on when a dispatch names none: "Claude" (the default), "Codex", "Gemini" or "Kimi".</summary>
     public string DefaultProvider { get; init; } = "Claude";
 

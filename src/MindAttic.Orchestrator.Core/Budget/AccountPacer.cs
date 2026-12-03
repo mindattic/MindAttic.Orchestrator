@@ -13,6 +13,9 @@ public sealed record AccountPace(string Email, string Directory, string? Account
 {
     /// <summary>This login's current week against its pace (M.ORCH-T1403), for the dashboard's weekly graph.</summary>
     public Utilization? WeeklyUtilization { get; init; }
+
+    /// <summary>In a mesh, this login's cluster total and each machine's share of it (M.ORCH-T2572); null outside one.</summary>
+    public Orchestrator.Mesh.MeshPace.ClusterUsage? Cluster { get; init; }
 }
 
 /// <summary>
@@ -46,6 +49,10 @@ public sealed class AccountPacer
 
     /// <summary>Whether a live Claude CLI runs on the login (by email) right now (M.ORCH-T1119); null counts every login as having one.</summary>
     public Func<string, bool>? CliOnLogin { get; init; }
+
+    /// <summary>The cluster's burn per login (M.ORCH-T2570, M.ORCH-T2571): published and read off the tick by the process
+    /// writing the statuses. Null, or no mesh config, paces each login on this machine alone, as before.</summary>
+    public Orchestrator.Mesh.MeshBurn.Keeper? Mesh { get; init; }
 
     /// <summary>Whether the login's tabs bill its long-lived token (<see cref="LoginTokens.TabEnv"/>: kept, unexpired and unsealable here),
     /// so none of its CLIs holds the folder's own sign-in (M.ORCH-T1119).</summary>
@@ -195,6 +202,7 @@ public sealed class AccountPacer
             var (own, allowedWhy) = WeeklyAllowances.Apply(allowed, dir.Email, UsageCutoffs.Apply(cutoffs, dir.Email, settings), nowUtc);
             result.Add(Pace(dir, state, mine, own, nowUtc, startOfTodayUtc, write, allowedWhy, LoginLocks.For(locks, dir.Email)));
         }
+        if (write) Mesh?.Tick(settings);
         return result;
     }
 
@@ -217,6 +225,10 @@ public sealed class AccountPacer
         var reported = ReportedUsage.Load(now, dir.UsagePath);
         if (Theirs(reported)) reported = null;
         if (state.Meter?.LastReading is { } probed && !Theirs(probed)) reported = ClaudeMeterProbe.Fresher(reported, probed, now);
+        // In a mesh (M.ORCH-T2571) the login's newest meter reading from any machine stands for it: the meter is account-wide.
+        var mesh = write ? Mesh?.View(dir.Email, settings, now) : null;
+        if (mesh is { Online: true } && Orchestrator.Mesh.MeshPace.NewestReading(mesh.Others) is { } elsewhere)
+            reported = ClaudeMeterProbe.Fresher(reported, elsewhere, now);
         var samples = state.Samples ??= LoadSamples(dir, state.Account);
         // The week's percent is kept with each reading, to learn how much of the week a 5-hour point costs (M.ORCH-T666).
         if (ReportedLimit.Record(samples, reported, events, now, withWeek: true) && write) SaveSamples(dir, state.Account, samples);
@@ -255,7 +267,9 @@ public sealed class AccountPacer
         // moved from), which could read a much heavier rate onto a fresh or lightly-spent login and make it look like not
         // even one more session fits when the window is barely touched.
         var ownTypicalPerSession = Pacer.TypicalPerSession(sessions.Select(s => s.Events), startOfTodayUtc.AddDays(-StatusAggregator.HistoryDays));
-        var pace = Pacer.Compute(budget, active, ownTypicalPerSession, settings, now, state.Writer.AgentDelay(now), subagents, week) with
+        // In a mesh the allowance is the cluster's, worked out on every machine's running subagents (M.ORCH-T2571), then split below.
+        var clusterSubagents = subagents + (mesh is { Online: true } ? mesh.Others.Sum(r => r.Subagents) : 0);
+        var pace = Pacer.Compute(budget, active, ownTypicalPerSession, settings, now, state.Writer.AgentDelay(now), clusterSubagents, week) with
         {
             SubagentsSeenThroughUtc = seenThrough,
             SubagentsByCli = state.Marks.AliveSubagents(now).Where(x => x.Cli is not null)
@@ -281,6 +295,19 @@ public sealed class AccountPacer
             pace = pace with { SubagentAllowance = Math.Max(1, Math.Min(settings.MaxConcurrentSessions, settings.MaxSubagents)), Subagents = subagents };
         // The room under the stop limits a burst of new subagents (M.ORCH-T959): they spend past the stop while it waits for a tool call.
         pace = Pacer.CapByStopHeadroom(pace, ReportedUsage.Usable(reported?.FiveHour, now)?.Percent, Pacer.StopPercent(settings, week), settings);
+        // The cluster's allowance split between the machines running this login by demand, the same on every peer; or, with the
+        // shared database unreadable, this machine's slice of it and a stop short of each cutoff (M.ORCH-T2571).
+        var demand = subagents + active;
+        Orchestrator.Mesh.MeshPace.ClusterUsage? cluster = null;
+        if (mesh is { Online: true })
+            (pace, cluster) = Orchestrator.Mesh.MeshPace.Online(pace, mesh, subagents, demand);
+        else if (mesh is not null)
+        {
+            pace = Orchestrator.Mesh.MeshPace.Offline(pace, mesh.MachinesLastSeen, ReportedUsage.Usable(reported?.FiveHour, now)?.Percent,
+                Pacer.StopPercent(settings, week), ReportedUsage.Usable(reported?.Week, now)?.Percent, settings.WeeklyStopPercent,
+                settings.MeshOfflinePaceMarginPercent);
+            cluster = new(false, pace.RecentPerHour / 60, subagents, pace.SubagentAllowance, []);
+        }
         // Short of RAM, nothing new starts, whatever the windows allow (M.ORCH-T1494).
         pace = Pacer.CapByMemory(pace, Activity.MemoryGuard.Shared.Observe(settings, now), settings);
         // Under the disk floor even after a self-cleanup, nothing new starts either (M.ORCH-T1679): the pace carries why.
@@ -299,10 +326,13 @@ public sealed class AccountPacer
             state.Meter?.Tick(ClaudeMeterProbe.SeenAt(reported, samples, now), events, now, samples: samples);
             if (state.Meter is { } probe) Observe(dir, state, probe, sessions.Count, events, now);
             if (settings.WeeklyAwarePacing) Plan(dir.Email, budget, week, now);
+            // This machine's burn on the login, for every peer's cluster pace (M.ORCH-T2570).
+            Mesh?.Report(new Orchestrator.Mesh.MeshBurn.Row(Mesh.Machine ?? "", dir.Email, reported?.FiveHour?.Percent, reported?.FiveHour?.ResetUtc,
+                reported?.Week?.Percent, reported?.Week?.ResetUtc, reported?.AtUtc, pace.RecentPerHour / 60, subagents, demand));
         }
         // The weekly chart (M.ORCH-T1403): the same samples the 5-hour chart reads, against the login's own weekly stop.
         var weeklyUtilization = WeeklyUtilizationSeries.Build(samples, budget, settings.WeeklyStopPercent, now);
-        return new AccountPace(dir.Email, dir.Directory, state.Account, budget, pace, utilization, active) { WeeklyUtilization = weeklyUtilization };
+        return new AccountPace(dir.Email, dir.Directory, state.Account, budget, pace, utilization, active) { WeeklyUtilization = weeklyUtilization, Cluster = cluster };
     }
 
     /// <summary>
