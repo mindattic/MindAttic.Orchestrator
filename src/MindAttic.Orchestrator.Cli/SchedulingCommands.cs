@@ -517,7 +517,7 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         public int? StaleHours { get; init; }
 
         [CommandOption("--disk-warn-gb <GB>")]
-        [Description("Free GB on the system or worktree drive under which the daemon alerts, naming what fills %TEMP% (default 20; 0 turns it off).")]
+        [Description("Free GB on any drive the work writes to (system, worktree, workspace, Temp, Release) under which the daemon alerts, naming what fills %TEMP% (default 20; 0 turns it off).")]
         public double? DiskWarnGb { get; init; }
 
         [CommandOption("--disk-critical-gb <GB>")]
@@ -529,7 +529,7 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         public double? DiskCleanupGb { get; init; }
 
         [CommandOption("--disk-hold-gb <GB>")]
-        [Description("The hard disk floor: free GB on the system or worktree drive under which no new work starts (tickets, CLIs, main-line tests, branch builds), once a self-cleanup has run and it's still under it; running work is never stopped (default 5; 0 turns it off).")]
+        [Description("The hard disk floor: free GB on any drive the work writes to (system, worktree, workspace, Temp, Release) under which no new work starts (tickets, CLIs, main-line tests, branch builds), once a self-cleanup has run and it's still under it; running work is never stopped (default 5; 0 turns it off).")]
         public double? DiskHoldGb { get; init; }
 
         [CommandOption("--disk-hold-resume-margin-gb <GB>")]

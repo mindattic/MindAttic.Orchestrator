@@ -5,7 +5,7 @@ using MindAttic.Orchestrator.Activity;
 
 namespace MindAttic.Orchestrator.Wpf.ViewModels;
 
-/// <summary>One fixed drive's own usage bar (M.ORCH-T2169, beside the menu bar's drive letters): every fixed, ready drive
+/// <summary>One drive's own usage bar (M.ORCH-T2169, beside the menu bar's drive letters): every ready local drive, fixed or removable (M.ORCH-T2687),
 /// found on this machine gets one, discovered anew each refresh rather than a fixed list, so a drive added or removed
 /// later just appears or disappears.</summary>
 public sealed class DriveStatusViewModel
@@ -41,14 +41,14 @@ public sealed class DriveStatusViewModel
 
 public sealed partial class MainViewModel
 {
-    // The menu bar's host readout (M.ORCH-T1499): this machine's own fixed drives' free space and RAM load, not any
+    // The menu bar's host readout (M.ORCH-T1499): this machine's own local drives' free space and RAM load, not any
     // login's: read once a refresh (RefreshAsync, every 5s) off the UI thread, alongside the snapshot build, then set
     // here on the root tab only. MainWindow.xaml binds the menu bar to the root tab's DataContext (like OrgStrip), so
     // these figures show the same regardless of which login tab is selected.
 
     private readonly ObservableCollection<DriveStatusViewModel> driveRows = [];
 
-    /// <summary>Every fixed, ready drive on this machine (M.ORCH-T2169): one bar each, discovered anew at every refresh
+    /// <summary>Every ready local drive on this machine, fixed or removable (M.ORCH-T2169, M.ORCH-T2687): one bar each, discovered anew at every refresh
     /// rather than from a fixed list, so a drive added or removed later just appears or disappears.</summary>
     public ObservableCollection<DriveStatusViewModel> Drives => driveRows;
 

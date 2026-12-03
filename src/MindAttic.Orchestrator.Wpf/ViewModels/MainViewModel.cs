@@ -510,11 +510,11 @@ public sealed partial class MainViewModel : ObservableObject
                 catch (Exception ex) when (ex is not OutOfMemoryException) { }
                 lastApiKey = hasKey;
                 lastApiKeyTail = keyTail;
-                // The menu bar's own host readout (M.ORCH-T1499): every fixed drive's free space and RAM load, not any
+                // The menu bar's own host readout (M.ORCH-T1499): every local drive's free space and RAM load, not any
                 // login's, reused from the same cheap stat calls the disk-space and memory alerts already read
-                // (M.ORCH-T471/M.ORCH-T1494). Each fixed, ready drive found anew (M.ORCH-T2169), not a fixed list, so one
+                // (M.ORCH-T471/M.ORCH-T1494). Each ready local drive, fixed or removable, found anew (M.ORCH-T2169, M.ORCH-T2687), not a fixed list, so one
                 // added or removed later just appears or disappears.
-                var driveReads = DiskWatch.FixedRoots()
+                var driveReads = DiskWatch.LocalRoots()
                     .Select(root => (Root: root, FreeGb: DiskWatch.Read([root]) is [{ } drive, ..] ? drive.FreeGb : 0, UsedPercent: DiskWatch.UsedPercent(root)))
                     .ToList();
                 var ram = MachineHealth.Ram();

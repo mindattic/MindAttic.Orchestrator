@@ -1375,7 +1375,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
     internal string TempDir { get; init; } = Path.GetTempPath();
 
     /// <summary>
-    /// Every tick, reads free space on the system drive and the worktree root's (a drive read is cheap). Below
+    /// Every tick, reads free space on every drive the work writes to (<see cref="Activity.DiskWatch.Roots"/>; a drive read is cheap). Below
     /// <see cref="OrchestratorSettings.DiskWarnGb"/> it alerts, naming what fills %TEMP%, so a runaway writer is caught while
     /// it's still writing (M.ORCH-T471); %TEMP% is only walked when there's an alert to send.
     /// </summary>

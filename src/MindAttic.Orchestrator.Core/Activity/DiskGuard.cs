@@ -25,8 +25,8 @@ public sealed record DiskHold(DriveFree Drive, double FloorGb, double ResumeGb)
 /// <summary>
 /// The hard disk floor (M.ORCH-T1679). Low disk used to alert only (<see cref="DiskWatch"/>) and prune ended sessions' temp
 /// (<see cref="DiskCleanup"/>), so enough queued work could still fill the drive. Under
-/// <see cref="OrchestratorSettings.DiskHoldGb"/> free on the system drive or the worktree root's (the drives
-/// <see cref="DiskWatch"/> reads), the same prune runs first; only if the drive is still under the floor is new work held:
+/// <see cref="OrchestratorSettings.DiskHoldGb"/> free on any drive the work writes to (the system drive, the worktree root's and the workspace, Temp and Release
+/// folders', M.ORCH-T2687: <see cref="DiskWatch.Roots"/>), the same prune runs first; only if the drive is still under the floor is new work held:
 /// /allocate hands out nothing, no new CLI opens, and the daemon's main-line tests and branch builds wait. Running work is
 /// never stopped or killed for disk. The hold lifts by itself once the drive is
 /// <see cref="OrchestratorSettings.DiskHoldResumeMarginGb"/> clear of the floor, so one hovering on it doesn't flap.

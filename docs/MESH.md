@@ -62,7 +62,8 @@ through its peer key, with no hub policy needed:
 
 **In the dashboard (M.ORCH-T2627).** The sidebar has one pane per PC, titled with its name ("SnowCrash", "Omni"; M.ORCH-T2674), this PC's
 first: collapsible and dragged as a whole, with a plain **Users** heading over its logins and a plain **Resources** heading
-over its drives and RAM (the RAM row reads what is free, "RAM 31.3 GB (5%) Free", while its bar fills with the share in use;
+over its drives and RAM (every ready fixed or removable drive, found anew each refresh, so a USB drive plugged in or pulled
+shows or goes without a restart, M.ORCH-T2687; the RAM row reads what is free, "RAM 31.3 GB (5%) Free", while its bar fills with the share in use;
 M.ORCH-T2686). Under another PC's **Users** heading, while its paired gateway answers:
 
 - Each login signed in there has **+ Add**. It opens the repo picker with this PC's roster, cloned here or not (a PC can't

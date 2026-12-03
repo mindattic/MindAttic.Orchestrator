@@ -10,7 +10,8 @@ public sealed record SpaceHog(string Path, long Bytes);
 public sealed record DiskEvent(HealthLevel Level, DriveFree Drive, bool Alert, bool Changed);
 
 /// <summary>
-/// Watches free space on the system drive and the worktree root's (M.ORCH-T471). Found live 2026-10-18: the drive filled to
+/// Watches free space on every drive the work writes to (<see cref="Roots"/>: the system drive, the worktree root's, and the
+/// workspace, Temp and Release folders', M.ORCH-T471/M.ORCH-T2687). Found live 2026-10-18: the drive filled to
 /// about 1 MB free overnight while allocate ran, and whatever wrote it was deleted before anyone could see what it was. Below
 /// <see cref="Settings.OrchestratorSettings.DiskWarnGb"/> you're alerted, urgently below
 /// <see cref="Settings.OrchestratorSettings.DiskCriticalGb"/>, with the biggest folders in %TEMP% and the biggest files under
@@ -26,9 +27,12 @@ public sealed class DiskWatch
     private double? alertedAtGb;
     private HealthLevel alertedLevel;
 
-    /// <summary>The drives to watch: the system drive and <paramref name="worktreeRoot"/>'s, once each.</summary>
-    public static IReadOnlyList<string> Roots(string? worktreeRoot)
+    /// <summary>The drives to watch, once each (M.ORCH-T2687): every drive the work writes to, the system drive,
+    /// <paramref name="worktreeRoot"/>'s, and <paramref name="setup"/>'s (default <see cref="Term.SetupConfig.Current"/>) workspace,
+    /// Temp and Release folders', plus %TEMP%'s. A drive that isn't plugged in or ready is left for <see cref="Read"/> to skip.</summary>
+    public static IReadOnlyList<string> Roots(string? worktreeRoot, Term.SetupConfig? setup = null)
     {
+        setup ??= Term.SetupConfig.Current;
         var roots = new List<string>();
         void Add(string? path)
         {
@@ -41,6 +45,10 @@ public sealed class DiskWatch
         }
         Add(Environment.GetFolderPath(Environment.SpecialFolder.Windows) is { Length: > 0 } win ? win : Environment.GetEnvironmentVariable("SystemDrive") + "\\");
         Add(worktreeRoot);
+        Add(setup.Workspace);
+        Add(setup.TempFolder);
+        Add(setup.ReleaseFolder);
+        Add(Path.GetTempPath());
         return roots;
     }
 
@@ -58,16 +66,24 @@ public sealed class DiskWatch
         return drives;
     }
 
-    /// <summary>Every fixed, ready drive's root on this machine (M.ORCH-T2169, the menu bar's per-drive bars): found anew
-    /// each read rather than a fixed list, so a drive added or removed later just appears or disappears.</summary>
-    public static IReadOnlyList<string> FixedRoots()
+    /// <summary>Every ready local drive's root on this machine (M.ORCH-T2169, the menu bar's per-drive bars): fixed and
+    /// removable (a USB stick or enclosure, M.ORCH-T2687), not CD-ROM, network or RAM disks. Found anew each read rather than
+    /// a fixed list, so a drive plugged in or removed later just appears or disappears; one that stops answering mid-read is
+    /// skipped.</summary>
+    public static IReadOnlyList<string> LocalRoots()
     {
         var roots = new List<string>();
-        foreach (var d in DriveInfo.GetDrives())
-            try { if (d.DriveType == DriveType.Fixed && d.IsReady) roots.Add(d.RootDirectory.FullName); }
+        DriveInfo[] drives;
+        try { drives = DriveInfo.GetDrives(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return roots; }
+        foreach (var d in drives)
+            try { if (IsLocal(d.DriveType) && d.IsReady) roots.Add(d.RootDirectory.FullName); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         return roots;
     }
+
+    /// <summary>Whether a drive of <paramref name="type"/> is one <see cref="LocalRoots"/> lists: fixed or removable.</summary>
+    internal static bool IsLocal(DriveType type) => type is DriveType.Fixed or DriveType.Removable;
 
     /// <summary>Percent of <paramref name="root"/>'s own capacity in use right now (M.ORCH-T1875, the menu bar's disk bar);
     /// null if it can't be read. Kept separate from <see cref="DriveFree"/> (a record other callers already construct

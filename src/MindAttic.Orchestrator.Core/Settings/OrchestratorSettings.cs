@@ -616,7 +616,7 @@ public sealed record OrchestratorSettings
     /// <summary>Hours between audits the daemon runs by itself (it alerts on anything new). 0 means only on demand.</summary>
     public int AuditEveryHours { get; init; } = 24;
 
-    /// <summary>Free GB on the system drive (or the <see cref="WorktreeRoot"/>'s drive) under which the daemon alerts with the
+    /// <summary>Free GB on any drive the work writes to (the system drive, the <see cref="WorktreeRoot"/>'s, and the workspace, Temp and Release folders') under which the daemon alerts with the
     /// biggest folders in %TEMP% and the biggest files agents left under %TEMP%\claude (M.ORCH-T471). 0 turns the watch off.</summary>
     public double DiskWarnGb { get; init; } = 20;
 
@@ -628,7 +628,7 @@ public sealed record OrchestratorSettings
     /// named. 0 turns it off.</summary>
     public double DiskCleanupGb { get; init; } = 30;
 
-    /// <summary>The hard disk floor (M.ORCH-T1679): free GB on the system drive (or the <see cref="WorktreeRoot"/>'s drive) under
+    /// <summary>The hard disk floor (M.ORCH-T1679): free GB on any drive the work writes to (the system drive, the <see cref="WorktreeRoot"/>'s, and the workspace, Temp and Release folders') under
     /// which no new work starts, once a self-cleanup has run and the drive is still under it (<see cref="Activity.DiskGuard"/>).
     /// Running work is never stopped for it. 0 turns the hold off.</summary>
     public double DiskHoldGb { get; init; } = 5;

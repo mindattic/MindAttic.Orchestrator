@@ -70,13 +70,41 @@ public sealed class DiskWatchTests
     }
 
     [Test]
-    public void The_watched_drives_are_the_system_drive_and_the_worktree_roots_once_each()
+    public void The_watched_drives_are_every_drive_the_work_writes_to_once_each()
     {
         var system = Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.Windows))!;
-        Assert.That(DiskWatch.Roots(Path.Combine(system, "worktrees")), Is.EqualTo(new[] { system }));
-        Assert.That(DiskWatch.Roots(null), Is.EqualTo(new[] { system }));
-        Assert.That(DiskWatch.Read(DiskWatch.Roots(null)), Has.Count.EqualTo(1));
+        var temp = Path.GetPathRoot(Path.GetTempPath())!;
+        var onSystem = new MindAttic.Orchestrator.Term.SetupConfig("o", "t", Path.Combine(system, "ws"), Path.Combine(system, "tmp"), Path.Combine(system, "apps"));
+        var expected = new[] { system, temp }.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        Assert.That(DiskWatch.Roots(Path.Combine(system, "worktrees"), onSystem), Is.EqualTo(expected));
+        Assert.That(DiskWatch.Roots(null, onSystem), Is.EqualTo(expected));
+        Assert.That(DiskWatch.Read(DiskWatch.Roots(null, onSystem)), Has.Count.EqualTo(expected.Length));
     }
+
+    [Test]
+    public void The_workspace_temp_and_release_drives_are_watched_and_one_not_plugged_in_is_skipped()
+    {
+        var system = Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.Windows))!;
+        var setup = new MindAttic.Orchestrator.Term.SetupConfig("o", "t", @"P:\Projects", @"Q:\", @"Q:\Apps");
+        var roots = DiskWatch.Roots(@"P:\Projects.worktrees", setup);
+        Assert.That(roots.Take(3), Is.EqualTo(new[] { system, @"P:\", @"Q:\" }));
+        Assert.That(roots, Is.Unique);
+        Assert.That(() => DiskWatch.Read([@"\\?\no-such-volume\", @"Z:\"]), Throws.Nothing);
+    }
+
+    [TestCase(DriveType.Fixed, true)]
+    [TestCase(DriveType.Removable, true)]
+    [TestCase(DriveType.CDRom, false)]
+    [TestCase(DriveType.Network, false)]
+    [TestCase(DriveType.Ram, false)]
+    [TestCase(DriveType.NoRootDirectory, false)]
+    [TestCase(DriveType.Unknown, false)]
+    public void The_resources_list_shows_fixed_and_removable_drives(DriveType type, bool shown) =>
+        Assert.That(DiskWatch.IsLocal(type), Is.EqualTo(shown));
+
+    [Test]
+    public void Every_listed_drive_is_ready_and_listing_never_throws() =>
+        Assert.That(DiskWatch.LocalRoots(), Has.All.Matches<string>(r => new DriveInfo(r).IsReady));
 
     private void Write(string relative, int bytes)
     {

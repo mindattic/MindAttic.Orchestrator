@@ -6,7 +6,7 @@ using MindAttic.Orchestrator.Settings;
 namespace MindAttic.Orchestrator.Mesh;
 
 /// <summary>
-/// Each mesh machine's Resources reading (M.ORCH-T2615): one <c>mesh_machine_stats</c> row per machine with its fixed drives (letter,
+/// Each mesh machine's Resources reading (M.ORCH-T2615): one <c>mesh_machine_stats</c> row per machine with its local drives (letter,
 /// free, size, label, as JSON) and its RAM in use and installed, stamped by the database's clock. The daemon publishes its own row;
 /// every dashboard reads them all into each other machine's Resources panel. A machine writes only its own row (<see cref="MeshOwners"/>).
 /// On a shared database older than <see cref="SchemaVersion"/> nothing is published or read, and <see cref="MeshSchema.Behind"/> says so.
@@ -16,7 +16,7 @@ public sealed class MeshStats(MeshConfig config, int connectTimeoutSeconds = 0)
     /// <summary>The schema version that has <c>mesh_machine_stats</c>.</summary>
     public const int SchemaVersion = 2;
 
-    /// <summary>One fixed drive: its letter ("C:"), free and total bytes, and its volume label.</summary>
+    /// <summary>One local drive (fixed or removable): its letter ("C:"), free and total bytes, and its volume label.</summary>
     public sealed record Drive(string Letter, long Free, long Size, string? Label);
 
     /// <summary>One machine's reading and how many seconds ago (the database's clock) it published it.</summary>
@@ -42,11 +42,11 @@ public sealed class MeshStats(MeshConfig config, int connectTimeoutSeconds = 0)
 
     private const double Gb = 1024.0 * 1024 * 1024;
 
-    /// <summary>This machine's reading: every fixed, ready drive and its RAM, as the local Resources panel reads them.</summary>
+    /// <summary>This machine's reading: every ready local drive (fixed or removable, M.ORCH-T2687) and its RAM, as the local Resources panel reads them.</summary>
     public static (IReadOnlyList<Drive> Drives, long RamUsed, long RamTotal) Here()
     {
         var drives = new List<Drive>();
-        foreach (var root in DiskWatch.FixedRoots())
+        foreach (var root in DiskWatch.LocalRoots())
         {
             try
             {

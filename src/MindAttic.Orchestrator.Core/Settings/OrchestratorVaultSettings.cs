@@ -423,8 +423,8 @@ public sealed class OrchestratorVaultSettings
     [UrlSetting]
     public string? NotifyUrl { get; set; }
 
-    /// <summary>Free GB on the system or worktree drive under which the daemon alerts.</summary>
-    [Setting("Disk warning (free GB)", Group = "Alerts", Order = 3, Help = "Free GB on the system or worktree drive under which the daemon alerts. 0 turns the watch off.")]
+    /// <summary>Free GB on any drive the work writes to (system, worktree, workspace, Temp, Release) under which the daemon alerts.</summary>
+    [Setting("Disk warning (free GB)", Group = "Alerts", Order = 3, Help = "Free GB on any drive the work writes to (system, worktree, workspace, Temp, Release) under which the daemon alerts. 0 turns the watch off.")]
     [SettingRange(0, 100000)]
     public double DiskWarnGb { get; set; } = 20;
 
@@ -438,8 +438,8 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(0, 100000)]
     public double DiskCleanupGb { get; set; } = 30;
 
-    /// <summary>The hard disk floor: free GB on the system or worktree drive under which no new work starts, once a self-cleanup has run and the drive is still under it.</summary>
-    [Setting("Disk floor: hold new work (free GB)", Group = "Alerts", Order = 5, Help = "Free GB on the system or worktree drive under which no new work starts (no tickets handed out, no new CLI, no main-line tests or branch builds), once a self-cleanup has run and the drive is still under it. Running work is never stopped. 0 turns the hold off.")]
+    /// <summary>The hard disk floor: free GB on any drive the work writes to (system, worktree, workspace, Temp, Release) under which no new work starts, once a self-cleanup has run and the drive is still under it.</summary>
+    [Setting("Disk floor: hold new work (free GB)", Group = "Alerts", Order = 5, Help = "Free GB on any drive the work writes to (system, worktree, workspace, Temp, Release) under which no new work starts (no tickets handed out, no new CLI, no main-line tests or branch builds), once a self-cleanup has run and the drive is still under it. Running work is never stopped. 0 turns the hold off.")]
     [SettingRange(0, 100000)]
     public double DiskHoldGb { get; set; } = 5;
 
