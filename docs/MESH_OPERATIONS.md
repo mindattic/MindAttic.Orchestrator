@@ -207,7 +207,13 @@ newest that worked. SQL Server backups restore across Windows and Linux, so the 
    A PC whose files are complete is left alone, so on a new server make its login by hand with the password from its
    `database.json`, or move its two files aside and run setup (that resets the login's password).
 4. If the new server has a different tailnet name, pass it to setup (`-Server <name>`) on every PC.
-5. When the server is back, each PC renews its own claims and records the recovery. See "Outage behaviour".
+5. Bump the restore epoch once, from any PC: `orchestrator mesh restore-epoch --bump` (M.ORCH-T2631). A restore
+   rewinds the claim generations, so a holder granted one in the lost window could otherwise match again. Every
+   generation carries its epoch in its high 32 bits. After the bump a claim made before it renews, releases and closes
+   nothing: each PC's daemon claims again, on its next pass, the work still running there, and that claim gets the new
+   epoch's generation. The bump also sets `recovered_at`, so a claim nobody takes back waits the grace before it
+   requeues. `orchestrator mesh restore-epoch` without `--bump` shows the epoch and when it was last bumped.
+6. When the server is back, each PC renews its own claims and records the recovery. See "Outage behaviour".
 
 Automatic failover of the database is not built. With one server the recovery is a restore.
 
