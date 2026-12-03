@@ -31,7 +31,7 @@
          interface only.
       3. GitHub sign-in (a browser page), git settings, Claude Code.
       4. The workspace: the root repo (it carries mindattic-agent-standard), then the core repos (Vault, Tickets,
-         Launcher, Orchestrator), each through mindattic-agent-standard\clone-repo.ps1. Every other repo tagged with the
+         Launcher, Orchestrator, Scheduler), each through mindattic-agent-standard\clone-repo.ps1. Every other repo tagged with the
          topic is cloned when first needed, or all of them now with -AllRepos.
       5. C:\LocalNuGet filled from the shared server's copy, or by cloning and packing the library repos, when it has no
          packages.
@@ -41,8 +41,9 @@
          reaches only the two shared databases, over the tailnet, with data rights only (never db_owner). An existing
          database.json is never overwritten: one that points at another server stops setup. The Orchestrator's own store
          stays SQLite.
-      7. MindAttic.Vault, MindAttic.Tickets, MindAttic.Orchestrator and MindAttic.Launcher deployed, each with its own
-         run.ps1; then the
+      7. MindAttic.Vault, MindAttic.Tickets, MindAttic.Orchestrator, MindAttic.Launcher and MindAttic.Scheduler deployed,
+         each with its own run.ps1, and the Scheduler's install.ps1 registering its jobs (every node runs them; each job's
+         scope says where it does work, M.SCHD-T150); then the
          owner step: the shared mesh schema and its row-ownership triggers applied as the server's administrator through
          `tailscale ssh` when this build needs it, and a login made before M.ORCH-T2604 taken down from db_owner.
       8. The agent standard's hooks (install-hooks.ps1).
@@ -143,7 +144,7 @@ if ($Topic -and -not (Test-GitHubTopic $Topic)) { throw "'$Topic' isn't a GitHub
 Set-DriveFolders
 $Feed = 'C:\LocalNuGet'
 $GatewayPort = 7443
-$CoreRepos = @('MindAttic.Vault', 'MindAttic.Tickets', 'MindAttic.Launcher', 'MindAttic.Orchestrator')
+$CoreRepos = @('MindAttic.Vault', 'MindAttic.Tickets', 'MindAttic.Launcher', 'MindAttic.Orchestrator', 'MindAttic.Scheduler')
 $TicketsCli = Join-Path $env:USERPROFILE '.dotnet\tools\tickets.exe'
 $VaultExe = Join-Path $env:LOCALAPPDATA 'MindAttic\Vault.Desktop\MindAttic.Vault.Desktop.Wpf.exe'
 $Tailscale = Join-Path $env:ProgramFiles 'Tailscale\tailscale.exe'
@@ -492,12 +493,17 @@ function Ensure-NodeLogin {
 function Ensure-NodeApps {
     Step 'Apps (each with its own run.ps1)'
     $vaultMissing = -not (Test-Path $VaultExe)
-    if ((Test-Path $OrchestratorCli) -and -not $Redeploy -and -not $vaultMissing) { Done 'Apps: installed already (-Redeploy runs their run.ps1 again).'; return }
-    $apps = if ($Redeploy -or -not (Test-Path $OrchestratorCli)) { @('MindAttic.Vault', 'MindAttic.Tickets', 'MindAttic.Orchestrator', 'MindAttic.Launcher') } else { @('MindAttic.Vault') }
+    $schedulerMissing = -not (Test-Path (Join-Path $script:ReleaseFolder 'MindAttic.Scheduler\mindattic-scheduler.exe'))
+    if ((Test-Path $OrchestratorCli) -and -not $Redeploy -and -not $vaultMissing -and -not $schedulerMissing) { Done 'Apps: installed already (-Redeploy runs their run.ps1 again).'; return }
+    $apps = if ($Redeploy -or -not (Test-Path $OrchestratorCli)) { @('MindAttic.Vault', 'MindAttic.Tickets', 'MindAttic.Orchestrator', 'MindAttic.Launcher', 'MindAttic.Scheduler') }
+        else { @(@('MindAttic.Vault') | Where-Object { $vaultMissing }) + @(@('MindAttic.Scheduler') | Where-Object { $schedulerMissing }) }
     foreach ($repo in $apps) { Install-App $repo }
     Update-PathFromRegistry
     if (-not (Test-Path $OrchestratorCli)) { Fail "The Orchestrator CLI isn't at $OrchestratorCli after its run.ps1." }
-    Done "Apps: $($apps -join ', ') deployed."
+    # M.ORCH-T2676 (M.SCHD-T150): every node runs the Scheduler's jobs; each job's scope in jobs.json decides whether it runs
+    # here (machine), only on its pin (pinned) or on one node per firing (mesh, through the shared mesh database).
+    if ($apps -contains 'MindAttic.Scheduler') { Install-App 'MindAttic.Scheduler' 'install.ps1' }
+    Done "Apps: $($apps -join ', ') deployed$(if ($apps -contains 'MindAttic.Scheduler') { '; the Scheduler''s jobs registered' })."
 }
 
 # One shared database's part of the owner step: asks $cli's schema command (`<words> --check`, with this machine's own login)
