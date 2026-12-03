@@ -275,7 +275,7 @@ function Read-KitManifest {
 
 function Grant-UserModify([string]$path) {
     $null = New-Item -ItemType Directory -Force -Path $path
-    if ($ForUser) { & icacls $path /grant "${ForUser}:(OI)(CI)M" /T /C /Q | Out-Null }
+    if ($ForUser) { Invoke-Logged { icacls $path /grant "${ForUser}:(OI)(CI)M" /T /C /Q } }
 }
 
 function Get-Download([string]$url, [string]$name) {
@@ -360,7 +360,7 @@ function Ensure-Sql {
     if ($script:RestartNeeded) { return }
     Install-Package 'Microsoft.SQLServerManagementStudio.22' 'SQL Server Management Studio 22'
     # The full instance reads the backups as its service account.
-    if ($Databases -and (Test-Path $Databases)) { & icacls $Databases /grant 'NT SERVICE\MSSQLSERVER:(OI)(CI)RX' /T /C /Q | Out-Null }
+    if ($Databases -and (Test-Path $Databases)) { Invoke-Logged { icacls $Databases /grant 'NT SERVICE\MSSQLSERVER:(OI)(CI)RX' /T /C /Q } }
 }
 
 # The dev environment (M.ORCH-T1489): every package in the manifest, each only if missing. Visual Studio's workloads go in
@@ -395,8 +395,8 @@ function Invoke-AdminPhase {
     Install-Package 'Microsoft.WindowsTerminal' 'Windows Terminal'
     Update-PathFromRegistry
     if (Has 'git') {
-        & git config --system core.longpaths true 2>$null
-        & git lfs install --system 2>$null | Out-Null
+        Invoke-Logged { git config --system core.longpaths true }
+        Invoke-Logged { git lfs install --system }
     }
     Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name 'LongPathsEnabled' -Value 1 -Type DWord
 
@@ -416,9 +416,9 @@ function Invoke-AdminPhase {
     else { Say 'No kit LocalNuGet folder: the MindAttic apps need it to build (orchestrator machine kit <folder> on your PC).' 'Yellow' }
 
     Step 'Always on'
-    & powercfg /change standby-timeout-ac 0 | Out-Null
-    & powercfg /change hibernate-timeout-ac 0 | Out-Null
-    & powercfg /hibernate off 2>$null | Out-Null
+    Invoke-Logged { powercfg /change standby-timeout-ac 0 }
+    Invoke-Logged { powercfg /change hibernate-timeout-ac 0 }
+    Invoke-Logged { powercfg /hibernate off }
     Say 'Never sleeps or hibernates.'
     try {
         Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name 'fDenyTSConnections' -Value 0
@@ -449,7 +449,7 @@ function Invoke-AdminPhase {
                 $secure = Read-Host "Windows password for $ForUser (for automatic sign-in after restarts; kept as an LSA secret)" -AsSecureString
                 $plain = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure))
                 $path = if ($tool -is [IO.FileInfo]) { $tool.FullName } else { $tool.Source }
-                & $path /accepteula $user $domain $plain | Out-Null
+                Get-NativeOutput { & $path /accepteula $user $domain $plain } | Out-Null
                 $plain = $null
                 Say "Signs in as $ForUser at boot."
             }
@@ -519,7 +519,7 @@ function Restore-Databases {
         $exe = Find-SqlLocalDb
         if (-not $exe) { Say 'LocalDB isn''t installed, so its backups wait.' 'Yellow' }
         else {
-            & $exe.FullName create MSSQLLocalDB -s 2>&1 | Out-Null # makes the default instance if it isn't there yet, and starts it
+            Invoke-Logged { & $exe.FullName create MSSQLLocalDB -s } # makes the default instance if it isn't there yet, and starts it
             Restore-Backups '(localdb)\MSSQLLocalDB' $local $env:USERPROFILE
         }
     }
@@ -527,17 +527,17 @@ function Restore-Databases {
 
 function Ensure-Identity($manifest) {
     Step 'git and GitHub'
-    if (-not (& git config --global user.name) -and $manifest.GitUserName) { & git config --global user.name $manifest.GitUserName }
-    if (-not (& git config --global user.email) -and $manifest.GitUserEmail) { & git config --global user.email $manifest.GitUserEmail }
-    & git config --global core.longpaths true
-    & git config --global pull.ff only
-    & gh auth status 2>$null | Out-Null
+    if (-not (Get-NativeOutput { git config --global user.name }) -and $manifest.GitUserName) { Invoke-Logged { git config --global user.name $manifest.GitUserName } }
+    if (-not (Get-NativeOutput { git config --global user.email }) -and $manifest.GitUserEmail) { Invoke-Logged { git config --global user.email $manifest.GitUserEmail } }
+    Invoke-Logged { git config --global core.longpaths true }
+    Invoke-Logged { git config --global pull.ff only }
+    Get-NativeOutput { gh auth status } | Out-Null
     if ($LASTEXITCODE -ne 0) {
         Say 'Sign in to GitHub (a browser page opens; use the account that can push to the mindattic repos).' 'Yellow'
         Invoke-Native 'gh auth login' { gh auth login --hostname github.com --git-protocol https --web }
     }
-    & gh auth setup-git | Out-Null
-    Say "GitHub: $((& gh api user --jq .login) 2>$null)"
+    Invoke-Logged { gh auth setup-git }
+    Say "GitHub: $(Get-NativeOutput { gh api user --jq .login })"
 }
 
 
@@ -598,7 +598,7 @@ function Ensure-Apps {
     $standard = Join-Path $Workspace 'mindattic-agent-standard'
     foreach ($s in 'install.ps1', 'install-commit-hooks.ps1') {
         $file = Join-Path $standard $s
-        if (Test-Path $file) { & powershell -NoProfile -ExecutionPolicy Bypass -File $file -WorkspaceRoot $Workspace *>> $Log; Say "  $s done." }
+        if (Test-Path $file) { Invoke-Logged { powershell -NoProfile -ExecutionPolicy Bypass -File $file -WorkspaceRoot $Workspace }; Say "  $s done." }
     }
 }
 
@@ -623,15 +623,16 @@ function Ensure-DesktopIcon {
 function Ensure-AllRepos {
     if ($CoreOnly) { return }
     Step 'Every other repo (orchestrator workspace build)'
-    & $OrchestratorCli workspace build $Workspace
+    Get-NativeOutput { & $OrchestratorCli workspace build $Workspace } -ShowStderr
     if ($LASTEXITCODE -ne 0) { Say 'Some repos failed to clone (listed above); run this script again to retry them.' 'Yellow' }
     $standard = Join-Path $Workspace 'mindattic-agent-standard\install-commit-hooks.ps1'
-    if (Test-Path $standard) { & powershell -NoProfile -ExecutionPolicy Bypass -File $standard -WorkspaceRoot $Workspace *>> $Log }
+    if (Test-Path $standard) { Invoke-Logged { powershell -NoProfile -ExecutionPolicy Bypass -File $standard -WorkspaceRoot $Workspace } }
 }
 
 function Become-Host {
     Step 'Host role'
-    $out = & $OrchestratorCli machine host --bind $Bind 2>&1 | Out-String
+    # stderr kept in $out as text (not shown through Say, which logs before the owner key is masked).
+    $out = & { $ErrorActionPreference = 'Continue'; & $OrchestratorCli machine host --bind $Bind 2>&1 | ForEach-Object { "$_" } } | Out-String
     Write-Host $out
     Add-Content -Path $Log -Value ($out -replace '--owner-key \S+', '--owner-key ***') -Encoding UTF8
     $line = ($out -split "`r?`n" | Where-Object { $_ -match 'orchestrator machine connect' } | Select-Object -First 1)
@@ -653,7 +654,7 @@ function Become-Host {
 function Ensure-Logins {
     if ($SkipLogins) { return }
     Step 'Claude sign-ins'
-    & claude auth status 2>$null | Out-Null
+    Get-NativeOutput { claude auth status } | Out-Null
     if ($LASTEXITCODE -ne 0) {
         Say 'Sign the global Claude login in (a browser page opens).' 'Yellow'
         & claude auth login
@@ -707,7 +708,7 @@ $adminExit = Invoke-AdminPart
 if ($adminExit -eq $RestartExitCode) {
     Step 'Restarting'
     Say 'Restarting in 60 seconds to finish installing. Setup carries on by itself after the sign-in (shutdown /a cancels).' 'Yellow'
-    & shutdown.exe /r /t 60 /c 'MindAttic host setup: restarting to finish installing; it carries on after sign-in.'
+    Invoke-Logged { shutdown.exe /r /t 60 /c 'MindAttic host setup: restarting to finish installing; it carries on after sign-in.' }
     exit 0
 }
 if ($adminExit -ne 0) { Fail "The administrator part failed (exit $adminExit); see $Log. Run this again to retry." }
