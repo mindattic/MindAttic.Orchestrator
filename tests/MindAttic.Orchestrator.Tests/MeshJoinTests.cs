@@ -92,6 +92,47 @@ public sealed class MeshJoinTests
         Assert.That(MeshJoin.Admit(Alpha, "beta", alphaNonce, TermPeerKeys.Prefix + "x", 10, gateway.Path, DateTime.UtcNow, out _, out _), Is.Not.Null);
     }
 
+    /// <summary>A join call that runs <paramref name="host"/>'s admission directly, as its gateway's /mesh/join would.</summary>
+    private static MeshJoin.JoinCall Direct(MeshMembers host, string hostGateway, List<GatewayRemote> hostRemotes) => (peer, machine, nonce, key, _) =>
+    {
+        var refusal = MeshJoin.Admit(host, machine, nonce, key, 10, hostGateway, DateTime.UtcNow, out var minted, out var remote);
+        if (remote is not null) hostRemotes.Add(remote);
+        return Task.FromResult((minted, refusal));
+    };
+
+    [Test]
+    public async Task Join_pairs_both_ways_and_running_it_again_changes_nothing()
+    {
+        using var alphaGateway = new TempDir();
+        using var betaGateway = new TempDir();
+        List<GatewayRemote> onAlpha = [], onBeta = [];
+        var results = await MeshJoin.PairAsync(Beta, onBeta, false, Direct(Alpha, alphaGateway.Path, onAlpha), onBeta.Add, betaGateway.Path, CancellationToken.None);
+        Assert.That(results, Has.Count.EqualTo(1));
+        Assert.That(results[0].Ok, Is.True, results[0].Problem);
+        Assert.That(onBeta.Single().Name, Is.EqualTo("alpha"));
+        Assert.That(onAlpha.Single().Name, Is.EqualTo("beta"));
+        TermPeerKeys.TryRead(alphaGateway.Path, out var alphaKeys);
+        Assert.That(TermPeerKeys.Match(alphaKeys, GatewayRemotes.PeerKey(onBeta[0])), Is.EqualTo("beta"));
+        TermPeerKeys.TryRead(betaGateway.Path, out var betaKeys);
+        Assert.That(TermPeerKeys.Match(betaKeys, GatewayRemotes.PeerKey(onAlpha[0])), Is.EqualTo("alpha"));
+
+        var again = await MeshJoin.PairAsync(Beta, onBeta, false, Direct(Alpha, alphaGateway.Path, onAlpha), onBeta.Add, betaGateway.Path, CancellationToken.None);
+        Assert.That(again, Is.Empty);
+        Assert.That(onBeta, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public async Task A_refused_join_keeps_nothing_and_revokes_the_fresh_key()
+    {
+        using var gateway = new TempDir();
+        List<GatewayRemote> kept = [];
+        MeshJoin.JoinCall refuse = (_, _, _, _, _) => Task.FromResult<(string?, string?)>((null, "403: refused"));
+        var results = await MeshJoin.PairAsync(Beta, kept, false, refuse, kept.Add, gateway.Path, CancellationToken.None);
+        Assert.That(results.Single().Ok, Is.False);
+        Assert.That(kept, Is.Empty);
+        Assert.That(TermPeerKeys.List(gateway.Path).All(k => !k.IsLive), Is.True);
+    }
+
     [Test]
     public void WithRemote_replaces_a_remote_of_the_same_name()
     {

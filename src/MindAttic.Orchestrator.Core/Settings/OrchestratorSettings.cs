@@ -278,6 +278,9 @@ public sealed record OrchestratorSettings
     /// <summary>Minutes a join nonce on <c>mesh_members</c> stays good for a peer's <c>/mesh/join</c> (M.ORCH-T2589).</summary>
     public int MeshJoinNonceMinutes { get; init; } = 10;
 
+    /// <summary>Seconds <c>orchestrator mesh join</c> waits for each peer's <c>/mesh/join</c> to answer (M.ORCH-T2590).</summary>
+    public int MeshJoinTimeoutSeconds { get; init; } = 30;
+
     /// <summary>Seconds a machine's published burn counts toward a login's cluster pace (M.ORCH-T2571).</summary>
     public int MeshPaceStaleSeconds { get; init; } = 120;
 

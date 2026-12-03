@@ -40,6 +40,70 @@ public static class MeshJoin
         SealedPeerKey = GatewayRemotes.Seal(peerKey),
     };
 
+    /// <summary>One machine <see cref="PairAsync"/> looked at: paired, or why not.</summary>
+    public sealed record Paired(string Machine, bool Ok, string? Problem);
+
+    /// <summary>Asks <paramref name="peer"/>'s gateway to admit this machine: the key it minted for this machine, or why not.</summary>
+    public delegate Task<(string? PeerKey, string? Problem)> JoinCall(MeshMembers.Member peer, string machine, string nonce, string keyForPeer, CancellationToken ct);
+
+    /// <summary>
+    /// Pairs this machine with every other member that has a gateway URL (<c>orchestrator mesh join</c>, M.ORCH-T2590): writes a fresh
+    /// join nonce on its own row, mints each peer a key to this machine's gateway, presents it at the peer's <c>/mesh/join</c> and keeps
+    /// the peer as a peer remote with the key it answers. A member already kept as a peer remote is left alone unless
+    /// <paramref name="again"/>, so running it twice changes nothing. A refused or unreachable peer's fresh key is revoked again.
+    /// </summary>
+    public static async Task<IReadOnlyList<Paired>> PairAsync(MeshMembers members, IReadOnlyList<GatewayRemote> remotes, bool again, JoinCall call,
+        Action<GatewayRemote> keep, string? gatewayDirectory, CancellationToken ct)
+    {
+        var due = members.List()
+            .Where(m => !string.Equals(m.Machine, members.Machine, StringComparison.OrdinalIgnoreCase) && GatewayRemotes.NormalizeUrl(m.GatewayUrl) is not null)
+            .Where(m => again || !remotes.Any(r => r.SealedPeerKey is not null && string.Equals(r.Name, m.Machine, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+        if (due.Count == 0) return [];
+        var nonce = members.NewJoinNonce();
+        var results = new List<Paired>();
+        foreach (var peer in due)
+        {
+            var keyForPeer = TermPeerKeys.Mint(peer.Machine, DateTime.UtcNow, gatewayDirectory);
+            string? key, problem;
+            try { (key, problem) = await call(peer, members.Machine, nonce, keyForPeer, ct).ConfigureAwait(false); }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or System.Text.Json.JsonException) { (key, problem) = (null, ex.Message); }
+            if (key is null || !key.StartsWith(TermPeerKeys.Prefix, StringComparison.Ordinal))
+            {
+                TermPeerKeys.Revoke(peer.Machine, DateTime.UtcNow, gatewayDirectory);
+                results.Add(new(peer.Machine, false, problem ?? "no peer key in its answer"));
+                continue;
+            }
+            keep(PeerRemote(peer, key));
+            results.Add(new(peer.Machine, true, null));
+        }
+        return results;
+    }
+
+    /// <summary>The real <see cref="JoinCall"/>: <c>POST /mesh/join</c> on the peer's gateway, its certificate checked against the pin
+    /// the peer wrote on its own row (Windows' checks when it wrote none), within <paramref name="timeout"/>.</summary>
+    public static JoinCall Http(TimeSpan timeout) => async (peer, machine, nonce, keyForPeer, ct) =>
+    {
+        var pin = GatewayRemotes.NormalizePin(peer.GatewayPin);
+        using var handler = new SocketsHttpHandler
+        {
+            ConnectTimeout = timeout,
+            SslOptions = new System.Net.Security.SslClientAuthenticationOptions
+            {
+                RemoteCertificateValidationCallback = (_, cert, _, errors) => Sessions.GatewayClient.PinMatches(cert, pin, errors),
+            },
+        };
+        using var http = new HttpClient(handler) { Timeout = timeout };
+        var body = System.Text.Json.JsonSerializer.Serialize(new { machine, nonce, peerKeyForYou = keyForPeer });
+        using var response = await http.PostAsync(GatewayRemotes.NormalizeUrl(peer.GatewayUrl) + "/mesh/join",
+            new StringContent(body, System.Text.Encoding.UTF8, "application/json"), ct).ConfigureAwait(false);
+        var text = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        using var doc = string.IsNullOrWhiteSpace(text) ? null : System.Text.Json.JsonDocument.Parse(text);
+        string? Field(string name) => doc?.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object && doc.RootElement.TryGetProperty(name, out var v)
+            && v.ValueKind == System.Text.Json.JsonValueKind.String ? v.GetString() : null;
+        return response.IsSuccessStatusCode ? (Field("peerKey"), null) : (null, $"{(int)response.StatusCode}: {Field("error") ?? response.ReasonPhrase}");
+    };
+
     /// <summary><paramref name="settings"/> with <paramref name="remote"/> in place of any remote of its name.</summary>
     public static GatewaySettings WithRemote(GatewaySettings settings, GatewayRemote remote) => settings with
     {

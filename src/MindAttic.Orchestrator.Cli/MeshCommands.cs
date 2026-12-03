@@ -103,3 +103,61 @@ internal sealed class MeshAdmitCommand : Command<MeshAdmitCommand.Settings>
         return 0;
     }
 }
+
+/// <summary>
+/// <c>orchestrator mesh join [--again]</c> (docs/MESH_ARCHITECTURE.md b, M.ORCH-T2590): pairs this machine with every other mesh member.
+/// Refreshes this machine's gateway URL and pin on its own <c>mesh_members</c> row, writes a fresh join nonce there, then for each
+/// member with a gateway calls its <c>/mesh/join</c> (pinned with the pin from that member's own row) and keeps it as a peer remote
+/// with the key it answers. Members already kept as peers are left alone unless <c>--again</c>. setup-node.ps1 runs it last.
+/// Exit 1: not ready (no mesh, or no gateway on Tailscale); 2: a peer refused or didn't answer; 3: the shared database didn't answer.
+/// </summary>
+internal sealed class MeshJoinCommand : Command<MeshJoinCommand.Settings>
+{
+    public sealed class Settings : CommandSettings
+    {
+        [CommandOption("--again")]
+        [System.ComponentModel.Description("Pair anew with members already kept as peers here (each gets a new key).")]
+        public bool Again { get; init; }
+    }
+
+    public override int Execute(CommandContext context, Settings settings)
+    {
+        if (MeshConfig.Load() is not { } config) { AnsiConsole.MarkupLine($"[red]This machine isn't in a mesh: no {Markup.Escape(MeshConfig.FilePath)} (setup-node.ps1 makes it).[/]"); return 1; }
+        var ip = TermTailscale.Ipv4();
+        if (ip is null || TermGateway.Running() is not { } running || !(running.Bind == ip || running.Bind is "0.0.0.0" or "*" or "::"))
+        {
+            AnsiConsole.MarkupLine("[red]The gateway isn't serving on this machine's Tailscale address: run orchestrator mesh serve first.[/]");
+            return 1;
+        }
+        var s = Ctx.Settings;
+        var members = new MeshMembers(config, s.MeshConnectTimeoutSeconds);
+        IReadOnlyList<MeshJoin.Paired> results;
+        try
+        {
+            members.Serve($"https://{ip}:{running.Port}", GatewayRemotes.NormalizePin(running.CertSha256));
+            results = MeshJoin.PairAsync(members, s.Gateway.Remotes, settings.Again, MeshJoin.Http(TimeSpan.FromSeconds(s.MeshJoinTimeoutSeconds)), Keep,
+                null, CancellationToken.None).GetAwaiter().GetResult();
+        }
+        catch (SqlException ex)
+        {
+            AnsiConsole.MarkupLine($"[red]The shared database didn't answer: {Markup.Escape(ex.Message)}[/]");
+            return 3;
+        }
+        if (results.Count == 0)
+        {
+            AnsiConsole.MarkupLine("[grey]Nothing to pair: every member with a gateway is a peer here already (--again pairs them anew).[/]");
+            return 0;
+        }
+        foreach (var r in results)
+            AnsiConsole.MarkupLine(r.Ok ? $"[green]Paired[/] with {Markup.Escape(r.Machine)}." : $"[yellow]{Markup.Escape(r.Machine)} refused or didn't answer:[/] {Markup.Escape(r.Problem ?? "")}");
+        return results.All(r => r.Ok) ? 0 : 2;
+    }
+
+    /// <summary>Keeps <paramref name="remote"/> in this machine's settings, read fresh so a concurrent change isn't lost.</summary>
+    internal static void Keep(GatewayRemote remote)
+    {
+        var store = Ctx.Store();
+        var s = store.LoadSettingsToChange();
+        store.SaveSettings(s with { Gateway = MeshJoin.WithRemote(s.Gateway, remote) });
+    }
+}

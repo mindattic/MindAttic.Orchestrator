@@ -249,6 +249,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 1440)]
     public int MeshJoinNonceMinutes { get; set; } = 10;
 
+    /// <summary>Seconds <c>orchestrator mesh join</c> waits for each peer's <c>/mesh/join</c> to answer (M.ORCH-T2590).</summary>
+    [Setting("Mesh join timeout (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds a machine joining the mesh waits for each peer's gateway to admit it (the peer checks Tailscale and the shared database first).")]
+    [SettingRange(5, 300)]
+    public int MeshJoinTimeoutSeconds { get; set; } = 30;
+
     /// <summary>Seconds a machine's published burn counts toward the cluster pace (M.ORCH-T2571).</summary>
     [Setting("Mesh pace stale (seconds)", Group = "Scheduler", Order = 11,
         Help = "Seconds a machine's published meter reading, burn and subagents count toward a login's cluster pace. A machine quiet for longer stops counting; this machine paces alone, more cautiously, while its own read of the shared database is older than this.")]
@@ -1380,6 +1386,7 @@ public sealed class OrchestratorVaultSettings
         MeshConnectTimeoutSeconds = s.MeshConnectTimeoutSeconds,
         MeshServeWaitSeconds = s.MeshServeWaitSeconds,
         MeshJoinNonceMinutes = s.MeshJoinNonceMinutes,
+        MeshJoinTimeoutSeconds = s.MeshJoinTimeoutSeconds,
         MeshPaceStaleSeconds = s.MeshPaceStaleSeconds,
         MeshOfflinePaceMarginPercent = s.MeshOfflinePaceMarginPercent,
         ContextCyclePercent = s.ContextCyclePercent,
@@ -1626,6 +1633,7 @@ public sealed class OrchestratorVaultSettings
         MeshConnectTimeoutSeconds = MeshConnectTimeoutSeconds,
         MeshServeWaitSeconds = MeshServeWaitSeconds,
         MeshJoinNonceMinutes = MeshJoinNonceMinutes,
+        MeshJoinTimeoutSeconds = MeshJoinTimeoutSeconds,
         MeshPaceStaleSeconds = MeshPaceStaleSeconds,
         MeshOfflinePaceMarginPercent = MeshOfflinePaceMarginPercent,
         ContextCyclePercent = ContextCyclePercent,
