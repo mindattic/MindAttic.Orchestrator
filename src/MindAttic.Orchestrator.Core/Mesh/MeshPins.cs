@@ -196,7 +196,8 @@ public sealed partial class MeshPins(MeshConfig config, int connectTimeoutSecond
         command.Parameters.AddWithValue("@l", (object?)login ?? DBNull.Value);
         command.Parameters.AddWithValue("@by", config.Machine);
         command.Parameters.AddWithValue("@h", hard);
-        command.Parameters.AddWithValue("@for", forMinutes is { } f ? Math.Max(1, f) : (object)DBNull.Value);
+        // Typed: a bare DBNull.Value is sent as nvarchar, which DATEADD rejects as its number argument.
+        command.Parameters.Add("@for", System.Data.SqlDbType.Int).Value = forMinutes is { } f ? Math.Max(1, f) : DBNull.Value;
         using var reader = command.ExecuteReader();
         DateTime at = DateTime.UtcNow;
         DateTime? expires = null;
