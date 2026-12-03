@@ -13,21 +13,28 @@
       1a. Two questions, before the UAC prompt: which drive holds the installation (used as D:) and which holds Temp and
          Cache (used as R:). The answers are kept in %LOCALAPPDATA%\MindAttic\Setup\drives.json, so a rerun doesn't ask;
          a machine that already has D: and R: isn't asked either.
+      1b. Two more: the GitHub account the workspace comes from and the topic that marks its repos (mindattic and wip
+         by default). Kept in %LOCALAPPDATA%\MindAttic\Setup\setup.json as {GitHubOwner, Topic, Workspace}, which the
+         Launcher reads to clone a repo when a CLI is first opened for it; a machine that already has the workspace
+         takes the defaults without asking.
       2. Administrator part (one UAC prompt): D: and R: (<chosen drive>:\MindAttic-D and -R mapped at every boot, unless
          the chosen drive is D: or R: itself, or a blank disk with -FormatBlankDisk), long paths, git,
          GitHub CLI, the .NET 10 SDK, Python 3, Node.js LTS (winget), and the gateway's port open on the Tailscale
          interface only.
       3. GitHub sign-in (a browser page), git settings, Claude Code.
-      4. The workspace: the root repo (it carries mindattic-agent-standard), then every repo tagged wip, each through
-         mindattic-agent-standard\clone-repo.ps1.
-      5. C:\LocalNuGet filled by packing the library repos, when it has no packages.
+      4. The workspace: the root repo (it carries mindattic-agent-standard), then the core repos (Vault, Tickets,
+         Launcher, Orchestrator), each through mindattic-agent-standard\clone-repo.ps1. Every other repo tagged with the
+         topic is cloned when first needed, or all of them now with -AllRepos.
+      5. C:\LocalNuGet filled from the shared server's copy, or by cloning and packing the library repos, when it has no
+         packages.
       6. This machine's own SQL login on the shared server (mesh_<machine>), made through `tailscale ssh` (Tailscale's
          browser check is the owner's approval); its random password stays only on this machine, in plain text in the two
          database.json files under %APPDATA%\MindAttic, protected by the Windows user account (not encrypted). The login
          reaches only the two shared databases, over the tailnet, with data rights only (never db_owner). An existing
          database.json is never overwritten: one that points at another server stops setup. The Orchestrator's own store
          stays SQLite.
-      7. MindAttic.Tickets, MindAttic.Orchestrator and MindAttic.Launcher deployed, each with its own run.ps1; then the
+      7. MindAttic.Vault, MindAttic.Tickets, MindAttic.Orchestrator and MindAttic.Launcher deployed, each with its own
+         run.ps1; then the
          owner step: the shared mesh schema and its row-ownership triggers applied as the server's administrator through
          `tailscale ssh` when this build needs it, and a login made before M.ORCH-T2604 taken down from db_owner.
       8. The agent standard's hooks (install-hooks.ps1).
@@ -41,10 +48,16 @@
     The workspace root. Leave it: D:\Projects\MindAttic is built into the apps.
 .PARAMETER Server
     The shared SQL Server's Tailscale machine name.
+.PARAMETER GitHubOwner
+    The GitHub account the workspace and its repos come from, without asking (default mindattic).
+.PARAMETER Topic
+    The GitHub topic that marks the repos to work on, without asking (default wip).
+.PARAMETER AllRepos
+    Clone every repo tagged with the topic now, not only the core repos.
 .PARAMETER CoreOnly
-    Clone only the core repos, not every repo tagged wip.
+    Clone only the core repos. This is the default now; kept so older command lines still run.
 .PARAMETER Redeploy
-    Run the three apps' run.ps1 even when they are installed already.
+    Run the four apps' run.ps1 even when they are installed already.
 .PARAMETER FormatBlankDisk
     Format a spare disk with no partitions as D: (and a second as R:). Without it D: and R: are folders mapped at every
     boot: a disk holding a filesystem Windows can't read also shows as blank, and formatting it would destroy it.
@@ -60,6 +73,9 @@
 param(
     [string]$Workspace = 'D:\Projects\MindAttic',
     [string]$Server = 'mindattic-01',
+    [string]$GitHubOwner,
+    [string]$Topic,
+    [switch]$AllRepos,
     [switch]$CoreOnly,
     [switch]$Redeploy,
     [switch]$FormatBlankDisk,
@@ -97,6 +113,9 @@ $RFolder = 'C:\MindAttic-R'
 foreach ($d in @($InstallDrive, $TempDrive) | Where-Object { $_ }) { if ($d -notmatch '^[A-Za-z]:?$') { throw "'$d' isn't a drive letter (use e.g. -InstallDrive E)." } }
 if ($InstallDrive) { $InstallDrive = $InstallDrive.Substring(0, 1).ToUpperInvariant() }
 if ($TempDrive) { $TempDrive = $TempDrive.Substring(0, 1).ToUpperInvariant() }
+if ($GitHubOwner -and -not (Test-GitHubOwner $GitHubOwner)) { throw "'$GitHubOwner' isn't a GitHub account name." }
+if ($Topic) { $Topic = $Topic.ToLowerInvariant() }
+if ($Topic -and -not (Test-GitHubTopic $Topic)) { throw "'$Topic' isn't a GitHub topic (lowercase letters, digits and hyphens)." }
 Set-DriveFolders
 $Feed = 'C:\LocalNuGet'
 $GatewayPort = 7443
@@ -104,6 +123,7 @@ $CoreRepos = @('MindAttic.Vault', 'MindAttic.Tickets', 'MindAttic.Launcher', 'Mi
 $OrchestratorCli = 'C:\Apps\MindAttic.Orchestrator\Cli\orchestrator.exe'
 $OrchestratorExe = 'C:\Apps\MindAttic.Orchestrator\MindAttic.Orchestrator.Desktop.exe'
 $TicketsCli = Join-Path $env:USERPROFILE '.dotnet\tools\tickets.exe'
+$VaultExe = Join-Path $env:LOCALAPPDATA 'MindAttic\Vault.Desktop\MindAttic.Vault.Desktop.Wpf.exe'
 $Tailscale = Join-Path $env:ProgramFiles 'Tailscale\tailscale.exe'
 $Machine = ($env:COMPUTERNAME.ToLowerInvariant() -replace '[^a-z0-9]', '_')
 $Summary = New-Object System.Collections.Generic.List[string]
@@ -208,6 +228,24 @@ function Ensure-GitHub {
     Done "GitHub: $login"
 }
 
+# Clones each named repo of $GitHubOwner that isn't in the workspace yet, through clone-repo.ps1; returns how many it cloned.
+function Install-WorkspaceRepos([string[]]$names) {
+    $clone = Join-Path $Workspace 'mindattic-agent-standard\clone-repo.ps1'
+    # The workspace root repo carries the roster topic too, but it is the workspace itself, not a repo inside it.
+    $rootName = ("$(Get-NativeOutput { git -C $Workspace remote get-url origin })".Trim() -replace '\.git$', '' -split '[/\\]')[-1]
+    $cloned = 0
+    foreach ($name in $names) {
+        if (-not $name -or $name -eq $rootName -or (Test-Path (Join-Path $Workspace $name))) { continue }
+        Say "  cloning $name"
+        Invoke-Logged { powershell -NoProfile -ExecutionPolicy Bypass -File $clone -Repo $name -Owner $GitHubOwner -WorkspaceRoot $Workspace -NoRestartLauncher }
+        if ($LASTEXITCODE -ne 0) { Say "  $name didn't clone (see $Log); run this again to retry." 'Yellow' } else { $cloned++ }
+    }
+    $cloned
+}
+
+# The workspace root and the core repos; every repo tagged with the roster topic only with -AllRepos. The rest are cloned
+# when first needed: the library repos when packages must be packed here, any other repo by the Launcher the first time a
+# CLI is opened for it (it reads setup.json, M.LNCH-T235).
 function Ensure-NodeWorkspace {
     Step "Workspace $Workspace"
     if (-not (Test-Path (Join-Path $Workspace '.git'))) {
@@ -216,22 +254,14 @@ function Ensure-NodeWorkspace {
         }
         $null = New-Item -ItemType Directory -Force -Path (Split-Path $Workspace -Parent)
         Say '  cloning the workspace root (with mindattic-agent-standard)'
-        Invoke-Native 'git clone (workspace root)' { git clone -q 'https://github.com/mindattic/codex-standard.git' $Workspace }
+        Invoke-Native 'git clone (workspace root)' { git clone -q "https://github.com/$GitHubOwner/codex-standard.git" $Workspace }
     }
-    $clone = Join-Path $Workspace 'mindattic-agent-standard\clone-repo.ps1'
-    $names = if ($CoreOnly) { $CoreRepos } else {
-        @($CoreRepos) + @(Get-NativeOutput { gh repo list mindattic --topic wip --limit 1000 --json name --jq '.[].name' }) | Select-Object -Unique
-    }
-    # The workspace root repo carries the wip topic too, but it is the workspace itself, not a repo inside it.
-    $rootName = ("$(Get-NativeOutput { git -C $Workspace remote get-url origin })".Trim() -replace '\.git$', '' -split '[/\\]')[-1]
-    $cloned = 0
-    foreach ($name in $names) {
-        if (-not $name -or $name -eq $rootName -or (Test-Path (Join-Path $Workspace $name))) { continue }
-        Say "  cloning $name"
-        Invoke-Logged { powershell -NoProfile -ExecutionPolicy Bypass -File $clone -Repo $name -WorkspaceRoot $Workspace -NoRestartLauncher }
-        if ($LASTEXITCODE -ne 0) { Say "  $name didn't clone (see $Log); run this again to retry." 'Yellow' } else { $cloned++ }
-    }
-    Done "Workspace: $cloned repo(s) cloned, $(@($names).Count) wanted."
+    $names = if ($AllRepos) {
+        @($CoreRepos) + @(Get-NativeOutput { gh repo list $GitHubOwner --topic $Topic --limit 1000 --json name --jq '.[].name' }) | Select-Object -Unique
+    } else { $CoreRepos }
+    $cloned = Install-WorkspaceRepos $names
+    $rest = if ($AllRepos) { '' } else { "; the other '$Topic' repos are cloned when first needed (-AllRepos clones them all now)" }
+    Done "Workspace: $cloned repo(s) cloned, $(@($names).Count) wanted$rest."
 }
 
 # The apps build against packages in C:\LocalNuGet. A machine that has none packs the library repos into it; a library whose
@@ -272,7 +302,10 @@ function Ensure-LocalPackages {
     if (Get-ChildItem $Feed -Filter *.nupkg -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1) { Say "$Feed has packages."; Publish-LocalPackages; return }
     if (Get-ServerPackages) { Done "Local packages: $(@(Get-ChildItem $Feed -Filter *.nupkg -Recurse).Count) copied from $Server."; return }
     $list = Join-Path $Workspace 'docs\workspace-repos.json'
-    $libs = @((Get-Content $list -Raw | ConvertFrom-Json).Repos | Where-Object { $_.Kind -eq 'library' } | ForEach-Object { Join-Path $Workspace $_.Name } |
+    $libNames = @((Get-Content $list -Raw | ConvertFrom-Json).Repos | Where-Object { $_.Kind -eq 'library' } | ForEach-Object { $_.Name })
+    Say '  no packages here or on the server: cloning the library repos to pack them'
+    $null = Install-WorkspaceRepos $libNames
+    $libs = @($libNames | ForEach-Object { Join-Path $Workspace $_ } |
         Where-Object { Get-ChildItem $_ -Filter *.sln* -ErrorAction SilentlyContinue | Select-Object -First 1 })
     for ($pass = 1; $pass -le 3 -and $libs.Count -gt 0; $pass++) {
         $left = @()
@@ -430,11 +463,13 @@ function Ensure-NodeLogin {
 
 function Ensure-NodeApps {
     Step 'Apps (each with its own run.ps1)'
-    if ((Test-Path $OrchestratorCli) -and -not $Redeploy) { Done 'Apps: installed already (-Redeploy runs their run.ps1 again).'; return }
-    foreach ($repo in 'MindAttic.Tickets', 'MindAttic.Orchestrator', 'MindAttic.Launcher') { Install-App $repo }
+    $vaultMissing = -not (Test-Path $VaultExe)
+    if ((Test-Path $OrchestratorCli) -and -not $Redeploy -and -not $vaultMissing) { Done 'Apps: installed already (-Redeploy runs their run.ps1 again).'; return }
+    $apps = if ($Redeploy -or -not (Test-Path $OrchestratorCli)) { @('MindAttic.Vault', 'MindAttic.Tickets', 'MindAttic.Orchestrator', 'MindAttic.Launcher') } else { @('MindAttic.Vault') }
+    foreach ($repo in $apps) { Install-App $repo }
     Update-PathFromRegistry
     if (-not (Test-Path $OrchestratorCli)) { Fail "The Orchestrator CLI isn't at $OrchestratorCli after its run.ps1." }
-    Done 'Apps: MindAttic.Tickets, MindAttic.Orchestrator and MindAttic.Launcher deployed.'
+    Done "Apps: $($apps -join ', ') deployed."
 }
 
 # One shared database's part of the owner step: asks $cli's schema command (`<words> --check`, with this machine's own login)
@@ -511,6 +546,7 @@ function Ensure-Mesh {
 Say "MindAttic mesh node setup on $env:COMPUTERNAME as $env:USERDOMAIN\$env:USERNAME" 'Cyan'
 Ensure-Tailscale
 Resolve-SetupDrives -ChooseDrives:$ChooseDrives
+Resolve-SetupSource
 Invoke-AdminPart
 Mount-MappedDrives
 Move-LogToR

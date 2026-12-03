@@ -191,6 +191,66 @@ function Resolve-SetupDrives([switch]$ChooseDrives) {
     Say "Drives: installation on $($script:InstallDrive):, Temp and Cache on $($script:TempDrive): (kept in $DrivesFile; -ChooseDrives to change)." 'Green'
 }
 
+# Which GitHub account the workspace comes from and which topic marks its roster (M.ORCH-T2612), asked in the user part
+# before the UAC prompt, like the drives. The answers are kept in $SetupFile as {GitHubOwner, Topic, Workspace}: the
+# Launcher reads that file to clone a repo the first time a CLI is opened for it (M.LNCH-T235). -GitHubOwner / -Topic
+# answer without asking; a machine that already has the workspace and no saved answers takes the defaults silently.
+$SetupFile = Join-Path $env:LOCALAPPDATA 'MindAttic\Setup\setup.json'
+$DefaultGitHubOwner = 'mindattic'
+$DefaultTopic = 'wip'
+
+function Test-GitHubOwner([string]$name) { $name -match '^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$' }
+function Test-GitHubTopic([string]$name) { $name -cmatch '^[a-z0-9][a-z0-9-]{0,49}$' }
+
+function Read-SetupAnswer([string]$question, [string]$default, [scriptblock]$valid) {
+    while ($true) {
+        $answer = try { Read-Host "  $question (Enter for $default)" } catch { Say "  No console to ask on; using $default." 'Yellow'; '' }
+        $answer = "$answer".Trim()
+        if (-not $answer) { return $default }
+        if (& $valid $answer) { return $answer }
+        Say "  '$answer' isn't valid there; try again." 'Yellow'
+    }
+}
+
+# Sets $script:GitHubOwner and $script:Topic and writes $SetupFile (other keys in it are kept).
+function Resolve-SetupSource {
+    Step 'GitHub account and roster topic'
+    $savedSetup = try { if (Test-Path $SetupFile) { Get-Content $SetupFile -Raw | ConvertFrom-Json } } catch { $null }
+    $savedOwner = if ($savedSetup -and (Test-GitHubOwner "$($savedSetup.GitHubOwner)")) { "$($savedSetup.GitHubOwner)" }
+    $savedTopic = if ($savedSetup -and (Test-GitHubTopic "$($savedSetup.Topic)")) { "$($savedSetup.Topic)" }
+    $hasWorkspace = Test-Path (Join-Path $Workspace '.git')
+    $asked = $false
+    if (-not $script:GitHubOwner) {
+        if ($savedOwner) { $script:GitHubOwner = $savedOwner }
+        elseif ($hasWorkspace) { $script:GitHubOwner = $DefaultGitHubOwner }
+        else {
+            Say ''
+            Say 'Which GitHub account holds the workspace and its repos?' 'Cyan'
+            $script:GitHubOwner = Read-SetupAnswer 'GitHub account' $DefaultGitHubOwner ${function:Test-GitHubOwner}
+            $asked = $true
+        }
+    }
+    if (-not $script:Topic) {
+        if ($savedTopic) { $script:Topic = $savedTopic }
+        elseif ($hasWorkspace) { $script:Topic = $DefaultTopic }
+        else {
+            Say ''
+            Say 'Which GitHub topic marks the repos to work on?' 'Cyan'
+            $script:Topic = (Read-SetupAnswer 'Topic' $DefaultTopic { param($t) Test-GitHubTopic $t.ToLowerInvariant() }).ToLowerInvariant()
+            $asked = $true
+        }
+    }
+    $merged = [ordered]@{}
+    if ($savedSetup) { $savedSetup.PSObject.Properties | ForEach-Object { $merged[$_.Name] = $_.Value } }
+    $merged['GitHubOwner'] = $script:GitHubOwner
+    $merged['Topic'] = $script:Topic
+    $merged['Workspace'] = $Workspace
+    $null = New-Item -ItemType Directory -Force -Path (Split-Path $SetupFile -Parent)
+    [IO.File]::WriteAllText($SetupFile, ($merged | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
+    $how = if ($asked) { 'kept' } else { 'from the options, saved answers or defaults; kept' }
+    Say "GitHub: $($script:GitHubOwner), roster topic '$($script:Topic)' ($how in $SetupFile; -GitHubOwner / -Topic to change)." 'Green'
+}
+
 function Ensure-DDrive([switch]$FormatBlankDisk) {
     $optical = Get-CimInstance Win32_Volume -Filter "DriveLetter='D:'" -ErrorAction SilentlyContinue
     if ($optical -and $optical.DriveType -eq 5) {

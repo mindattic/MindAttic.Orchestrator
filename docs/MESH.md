@@ -96,6 +96,10 @@ You need a Windows 11 PC, an internet connection, and the owner's Tailscale and 
    which Windows maps as D: (or R:) at every boot. Nothing is formatted. Setup remembers the answers in
    `%LOCALAPPDATA%\MindAttic\Setup\drives.json`, so a rerun only shows them. A PC that already has D: and R: isn't
    asked at all.
+   Then two more questions: the GitHub account the workspace comes from and the topic that marks the repos to work on
+   (press Enter for `mindattic` and `wip`). Setup keeps them in `%LOCALAPPDATA%\MindAttic\Setup\setup.json` as
+   `{GitHubOwner, Topic, Workspace}`; the Launcher reads that file to clone a repo the first time a CLI is opened for
+   it. A PC that already has the workspace takes the defaults without asking.
 4. Answer the three owner prompts:
    - **UAC.** One prompt, for the administrator part: the D: and R: drives (the folders on the chosen drives mapped at
      every boot, or a blank disk with `-FormatBlankDisk`), long paths, git, GitHub CLI, the .NET 10 SDK, Python 3, Node.js LTS, and a firewall rule that opens the
@@ -103,7 +107,8 @@ You need a Windows 11 PC, an internet connection, and the owner's Tailscale and 
    - **GitHub sign-in.** A browser page opens. Use the account that can push to the `mindattic` repos.
    - **Tailscale SSH browser check.** Setup makes this PC's own SQL login on the shared server through
      `tailscale ssh`. Tailscale asks you in a browser to approve it. Your approval is what authorises the login.
-5. Wait. Setup then clones the workspace, deploys MindAttic.Tickets, MindAttic.Orchestrator and MindAttic.Launcher,
+5. Wait. Setup then clones the workspace root and the four core repos (the other repos come when first needed),
+   deploys MindAttic.Vault, MindAttic.Tickets, MindAttic.Orchestrator and MindAttic.Launcher,
    installs the agent hooks, starts the dashboard, turns the gateway on bound to the Tailscale address, and joins the
    mesh. The log is `R:\MindAttic\Setup\setup-node.log`.
 6. **Sign in each Claude login by hand.** In the dashboard use a login's Sign in tab, or run
@@ -117,8 +122,11 @@ Options (pass them after the script or `Setup-Node.cmd`):
 
 | Option | Effect |
 | --- | --- |
-| `-CoreOnly` | Clone only the four core repos (Vault, Tickets, Launcher, Orchestrator), not every repo tagged `wip`. |
-| `-Redeploy` | Run the three apps' `run.ps1` again even when they are installed. Use it to update a node. |
+| `-GitHubOwner <account>` | The GitHub account the workspace and its repos come from, so setup doesn't ask. Default `mindattic`. |
+| `-Topic <topic>` | The GitHub topic that marks the repos to work on, so setup doesn't ask. Default `wip`. |
+| `-AllRepos` | Clone every repo tagged with the topic now. Without it setup clones only the four core repos (Vault, Tickets, Launcher, Orchestrator), the library repos when it has to pack packages, and the Launcher clones the rest when first needed. |
+| `-CoreOnly` | The default now; still accepted. |
+| `-Redeploy` | Run the four apps' `run.ps1` again even when they are installed. Use it to update a node. |
 | `-Server <name>` | The shared server's Tailscale name. Default `mindattic-01`. |
 | `-Workspace <path>` | The workspace root. Leave it: `D:\Projects\MindAttic` is built into the apps. |
 | `-FormatBlankDisk` | Format a spare disk with no partitions as D: (and a second as R:). Without it D: and R: are folders mapped at every boot, because a disk holding a filesystem Windows can't read also looks blank. |

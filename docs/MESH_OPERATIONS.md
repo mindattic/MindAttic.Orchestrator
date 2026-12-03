@@ -174,8 +174,8 @@ To update a node, pull the repos on it and run setup again with `-Redeploy`:
 .\Setup-Node.cmd -Redeploy
 ```
 
-`-Redeploy` runs `run.ps1` of MindAttic.Tickets, MindAttic.Orchestrator and MindAttic.Launcher again. Without it, setup
-skips apps that are installed.
+`-Redeploy` runs `run.ps1` of MindAttic.Vault, MindAttic.Tickets, MindAttic.Orchestrator and MindAttic.Launcher again.
+Without it, setup skips apps that are installed (Vault is deployed on its own when only it is missing).
 
 ## Vault settings
 
