@@ -130,7 +130,9 @@ internal sealed class NextCommand : Command<NextCommand.Settings>
                 orgs: MindAttic.Orchestrator.Sessions.OrgRouting.Load(store, orchestratorSettings, snapshot.GlobalEmail),
                 // M.ORCH-T1676: each claimed ticket gets its own scratch dir, in the resource ledger, named in its prompt as ORCH_SCRATCH.
                 scratchFor: item => MindAttic.Orchestrator.Activity.TicketScratch.Prepare(
-                    new MindAttic.Orchestrator.Activity.ResourceLedger(store.Db), orchestratorSettings, item.Id, DateTime.UtcNow));
+                    new MindAttic.Orchestrator.Activity.ResourceLedger(store.Db), orchestratorSettings, item.Id, DateTime.UtcNow),
+                // M.ORCH-T2565: in a mesh, each claim is also granted in the shared database, so no other machine's CLI takes it.
+                meshClaim: settings.Claim ? MindAttic.Orchestrator.Mesh.MeshLeases.ClaimFor(orchestratorSettings, cli, self, login) : null);
         }
         catch (IOException ex) when (ex.Message.Contains("stayed busy", StringComparison.Ordinal))
         {
@@ -141,6 +143,11 @@ internal sealed class NextCommand : Command<NextCommand.Settings>
         foreach (var d in all.Where(h => h.DelegatedTo is not null))
             Console.WriteLine($"=== {d.Item.Id} ({d.Item.Repo}) {d.Delegated}. A tab opened on {d.DelegatedTo!.Label} works it: it isn't this CLI's to start.");
         var handed = all.Where(h => h.DelegatedTo is null).ToList();
+        // M.ORCH-T2569: each claimed ticket's checkout is brought up to date with origin before its work starts, whichever
+        // machine it's worked on (never discarding local work).
+        if (settings.Claim)
+            foreach (var dir in handed.Where(h => h.Branch is null && h.Directory is not null).Select(h => h.Directory!).Distinct(StringComparer.OrdinalIgnoreCase))
+                Console.WriteLine("sync: " + MindAttic.Orchestrator.Mesh.MeshLeases.SyncCheckout(dir));
         foreach (var h in handed)
         {
             // M.ORCH-T1457: the ticket's friendly name (M.TIX-T313) when it has one, after the "=== ID (" the context gate reads.
@@ -252,6 +259,16 @@ internal sealed class ClaimCommand : Command<ClaimCommand.Settings>
         var result = NamedClaim.Claim(store, id, repo.Name, repo.Path, cli, self, login,
             MindAttic.Orchestrator.Sessions.ContextCycler.IsClaude, a => a.Pilot is { } p && MindAttic.Orchestrator.Sessions.BackgroundAgent.IsRunning(p, a.PilotStartedUtc), DateTime.UtcNow);
         if (!result.Claimed) { Console.Error.WriteLine(result.Message); return 1; }
+        // M.ORCH-T2565: in a mesh the claim is also granted in the shared database; refused there, this machine's claim is undone.
+        if (MindAttic.Orchestrator.Mesh.MeshClaims.For(store.LoadSettings()) is { } mesh &&
+            MindAttic.Orchestrator.Mesh.MeshLeases.Claim(mesh, id, repo.Name, cli, self, login) is { } refused)
+        {
+            store.UpdateAssignments(all => all.RemoveAll(a => a.TicketId.Equals(id, StringComparison.OrdinalIgnoreCase) && a.Cli == cli));
+            Console.Error.WriteLine(refused);
+            return 1;
+        }
+        // M.ORCH-T2569: the checkout brought up to date with origin before the work starts.
+        Console.WriteLine("sync: " + MindAttic.Orchestrator.Mesh.MeshLeases.SyncCheckout(repo.Path));
         // Who works it, for Tickets Desktop's link back, and kept by the daemon's sync now there's an assignment behind it.
         MindAttic.Orchestrator.Tickets.TicketWorking.Set(root, id, login, self);
         Console.WriteLine(result.Message);

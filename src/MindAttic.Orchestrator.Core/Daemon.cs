@@ -515,6 +515,9 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                 // daemon writes it, the one that wakes the CLIs.
                 if (wakeLease.TryAcquire()) SyncWorking(options.WorkspaceRoot, plan);
                 tick.Lap("who works the tickets");
+                // M.ORCH-T2565: this machine's claims in the shared mesh database renewed, or released once no CLI here works them.
+                if (wakeLease.TryAcquire()) KeepMeshLeases(s);
+                tick.Lap("mesh leases");
                 RunMainlineTests(mainTests, testsLease, snapshot, s, options.WorkspaceRoot);
                 tick.Lap("main-line tests");
                 RunMilestoneChecks(testsLease.TryAcquire(), mainTests.Running.Count > 0, snapshot, s, options.WorkspaceRoot);
@@ -699,6 +702,19 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         var failure = failed.Count == 0 ? null : string.Join("; ", failed);
         if (failure is not null && failure != lastWorkingFailure) Say(LogEventLevel.Warning, $"who works the tickets: {failure}");
         lastWorkingFailure = failure;
+    }
+
+    private readonly Mesh.MeshLeases.Keeper meshLeases = new();
+
+    /// <summary>Renews, releases and fills in this machine's claims in the shared mesh database (M.ORCH-T2565); nothing without
+    /// a mesh config.</summary>
+    private void KeepMeshLeases(OrchestratorSettings settings)
+    {
+        IReadOnlyList<Assignment> now;
+        try { now = store.LoadAssignments(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return; }
+        foreach (var (warn, line) in meshLeases.Tick(settings, now, DateTime.UtcNow, typeof(Daemon).Assembly.GetName().Version?.ToString()))
+            Say(warn ? LogEventLevel.Warning : LogEventLevel.Information, line);
     }
 
     private OrphanWatch? orphans;

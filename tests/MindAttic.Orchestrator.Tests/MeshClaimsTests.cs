@@ -1,0 +1,121 @@
+using Microsoft.Data.SqlClient;
+using MindAttic.Orchestrator.Mesh;
+using NUnit.Framework;
+
+namespace MindAttic.Orchestrator.Tests;
+
+/// <summary>M.ORCH-T2565: exactly-once claims in the shared mesh database, run against the real SQL Server this machine's mesh
+/// config names (ignored when it has none). Each test uses its own ticket ids and deletes its rows after.</summary>
+[Category("Mesh")]
+public sealed class MeshClaimsTests
+{
+    private MeshConfig config = null!;
+    private readonly List<string> tickets = [];
+
+    [SetUp]
+    public void SetUp()
+    {
+        var c = MeshConfig.Load();
+        if (c is null) Assert.Ignore("No mesh config on this machine (" + MeshConfig.FilePath + ").");
+        config = c!;
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        if (tickets.Count == 0) return;
+        using var connection = new SqlConnection(config.ConnectionString);
+        connection.Open();
+        foreach (var t in tickets)
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = "DELETE FROM dbo.mesh_claims WHERE ticket = @t;";
+            command.Parameters.AddWithValue("@t", t);
+            command.ExecuteNonQuery();
+        }
+    }
+
+    private string Ticket()
+    {
+        var id = "TEST.MESH-T" + Guid.NewGuid().ToString("N")[..12].ToUpperInvariant();
+        tickets.Add(id);
+        return id;
+    }
+
+    private MeshClaims Peer(string machine, int lease = 10, int grace = 30) => new(config with { Machine = machine }, lease, grace);
+
+    [Test]
+    public void Two_machines_claiming_at_once_grant_exactly_one()
+    {
+        for (var round = 0; round < 10; round++)
+        {
+            var ticket = Ticket();
+            var rig = Peer("test-rig");
+            var laptop = Peer("test-laptop");
+            rig.Holder(ticket); // schema ready before the race
+            using var start = new Barrier(2);
+            var grants = new MeshClaims.Grant[2];
+            Parallel.Invoke(
+                () => { start.SignalAndWait(); grants[0] = rig.Claim(ticket, "Repo", 1, "s1", null); },
+                () => { start.SignalAndWait(); grants[1] = laptop.Claim(ticket, "Repo", 2, "s2", null); });
+            Assert.That(grants.Count(g => g.Granted), Is.EqualTo(1), $"round {round}: exactly one machine holds {ticket}");
+            var winner = grants[0].Granted ? "test-rig" : "test-laptop";
+            Assert.That(rig.Holder(ticket)!.Value.Machine, Is.EqualTo(winner));
+        }
+    }
+
+    [Test]
+    public void A_live_lease_is_refused_to_another_machine_and_kept_by_its_holder()
+    {
+        var ticket = Ticket();
+        var rig = Peer("test-rig");
+        var first = rig.Claim(ticket, "Repo", 1, "s1", null);
+        Assert.That(first.Granted, Is.True);
+        var other = Peer("test-laptop").Claim(ticket, "Repo", 2, "s2", null);
+        Assert.That(other.Granted, Is.False);
+        Assert.That(other.Holder, Is.EqualTo("test-rig"));
+        Assert.That(rig.Renew(ticket, first.Generation), Is.True);
+        Assert.That(rig.Claim(ticket, "Repo", 1, "s1", null).Generation, Is.EqualTo(first.Generation), "its own claim refreshed, same generation");
+    }
+
+    [Test]
+    public void A_stale_generation_can_neither_renew_nor_close()
+    {
+        var ticket = Ticket();
+        // The rig's lease forced past its expiry with no grace, as a laptop's would be after sleeping past both.
+        var rig = Peer("test-rig", lease: 1, grace: 0);
+        var stale = rig.Claim(ticket, "Repo", 1, "s1", null);
+        using (var connection = new SqlConnection(config.ConnectionString))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "UPDATE dbo.mesh_claims SET expires = DATEADD(MINUTE, -5, SYSUTCDATETIME()) WHERE ticket = @t;";
+            command.Parameters.AddWithValue("@t", ticket);
+            command.ExecuteNonQuery();
+        }
+        var laptop = Peer("test-laptop", lease: 10, grace: 0);
+        var fresh = laptop.Claim(ticket, "Repo", 2, "s2", null);
+        Assert.That(fresh.Granted, Is.True, "lapsed past the grace: re-granted");
+        Assert.That(fresh.Generation, Is.GreaterThan(stale.Generation));
+        Assert.That(rig.Renew(ticket, stale.Generation), Is.False, "the stale holder is fenced");
+        Assert.That(rig.Release(ticket, stale.Generation), Is.False);
+        Assert.That(rig.MayClose(ticket, stale.Generation), Is.False, "a stale generation can't close");
+        Assert.That(laptop.MayClose(ticket, fresh.Generation), Is.True);
+    }
+
+    [Test]
+    public void A_lapsed_lease_inside_the_grace_is_not_requeued()
+    {
+        var ticket = Ticket();
+        Assert.That(Peer("test-rig", lease: 1).Claim(ticket, "Repo", 1, "s1", null).Granted, Is.True);
+        using (var connection = new SqlConnection(config.ConnectionString))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "UPDATE dbo.mesh_claims SET expires = DATEADD(MINUTE, -5, SYSUTCDATETIME()) WHERE ticket = @t;";
+            command.Parameters.AddWithValue("@t", ticket);
+            command.ExecuteNonQuery();
+        }
+        Assert.That(Peer("test-laptop", grace: 30).Claim(ticket, "Repo", 2, "s2", null).Granted, Is.False, "orphaned, but inside the grace");
+    }
+}

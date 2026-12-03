@@ -213,6 +213,18 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(0, 100000)]
     public int StaleAfterHours { get; set; } = 12;
 
+    /// <summary>Minutes a mesh claim's lease lasts (M.ORCH-T2565); the claimant's daemon renews it every third of that.</summary>
+    [Setting("Mesh claim lease (minutes)", Group = "Scheduler", Order = 11,
+        Help = "Minutes a ticket claim in the shared mesh database lasts before it must be renewed. The claiming machine's daemon renews it every third of this.")]
+    [SettingRange(1, 1440)]
+    public int ClaimLeaseMinutes { get; set; } = 10;
+
+    /// <summary>Minutes past a lapsed mesh lease before its ticket can be claimed again (M.ORCH-T2565).</summary>
+    [Setting("Mesh orphan grace (minutes)", Group = "Scheduler", Order = 11,
+        Help = "Minutes after a machine stops renewing a claim (asleep, offline) before another machine may take the ticket. Also counted from when the shared database comes back after an outage.")]
+    [SettingRange(0, 10080)]
+    public int ClaimOrphanGraceMinutes { get; set; } = 30;
+
     /// <summary>Context fill at which a session is wrapped up and cycled.</summary>
     [Setting("Cycle context at (%)", Group = "Scheduler", Order = 12, Help = "Context fill at which a session is wrapped up and cycled.")]
     [SettingRange(10, 95)]
@@ -1326,6 +1338,8 @@ public sealed class OrchestratorVaultSettings
         AllocateSkip = [.. s.AllocateSkip ?? []],
         AllocateHandMinutes = s.AllocateHandMinutes,
         StaleAfterHours = s.StaleAfterHours,
+        ClaimLeaseMinutes = s.ClaimLeaseMinutes,
+        ClaimOrphanGraceMinutes = s.ClaimOrphanGraceMinutes,
         ContextCyclePercent = s.ContextCyclePercent,
         OrphanRedispatches = s.OrphanRedispatches,
         OrphanQuietMinutes = s.OrphanQuietMinutes,
@@ -1564,6 +1578,8 @@ public sealed class OrchestratorVaultSettings
         AllocateSkip = [.. AllocateSkip ?? []],
         AllocateHandMinutes = AllocateHandMinutes,
         StaleAfterHours = StaleAfterHours,
+        ClaimLeaseMinutes = ClaimLeaseMinutes,
+        ClaimOrphanGraceMinutes = ClaimOrphanGraceMinutes,
         ContextCyclePercent = ContextCyclePercent,
         OrphanRedispatches = OrphanRedispatches,
         OrphanQuietMinutes = OrphanQuietMinutes,

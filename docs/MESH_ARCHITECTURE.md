@@ -486,6 +486,27 @@ and migration come first. There is no authority machine and no failover to build
 - **MAT-T530 "Add the laptop as a gateway remote"** (Agency). Superseded by M.ORCH-T2560, which does the same with a
   renewing peer key. Its status is unchanged by this revision.
 
+## Built so far
+
+- **Membership record (M.ORCH-T2563, part).** `Mesh/MeshConfig.cs` reads this machine's mesh connection and name from
+  `%APPDATA%\MindAttic\Mesh\database.json` (`SqlServer`, `Machine`; `MINDATTIC_MESH_SQLSERVER` overrides the connection).
+  No file means a mesh of one: every claim path behaves exactly as before. `mesh_members` gets one row per machine (protocol,
+  build, last seen) from the daemon's lease tick. Not yet done: moving the organization tables (`members`, `organizations`,
+  `org_members`) to the shared connection, which needs the Orchestrator store to open those three tables on a second
+  connection.
+- **Claim leases (M.ORCH-T2565).** `Mesh/MeshClaims.cs` creates `mesh_claims`, `mesh_members` and `mesh_state` in the
+  MindAttic.Mesh database and grants, renews, releases and fences claims with the statements in f, on the database clock.
+  `orchestrator next --claim` and `orchestrator claim` record the local claim first (under the assignments lock, which
+  settles CLIs on one machine), then ask the mesh; refused there, or with the database unreachable, the local claim is
+  undone and the ticket isn't handed out. The daemon (`MeshLeases.Keeper`) renews every `ClaimLeaseMinutes / 3`, releases
+  rows no local claim stands behind, claims local claims made on paths that don't ask the mesh, and sets `recovered_at`
+  after an outage once its own claims are renewed. `MeshClaims.MayClose` is the fenced close check. Not yet done: the close
+  itself in the Tickets CLI running in one cross-database transaction with that check, and the commit gate
+  (mindattic-agent-standard `commit-gate.py`, which reads `ticket_work`) asking `mesh_claims`.
+- **Pull before work (M.ORCH-T2569, part).** Every ticket handed out by `next --claim` or `claim` has its checkout brought
+  up to date first (`MeshLeases.SyncCheckout`): fetch, fast-forward, or on a clean tree with local commits a merge
+  (aborted on conflict). Uncommitted work is never touched. The `dump_commit` lease is not built yet.
+
 ## Owner decisions (2026-12-02)
 
 1. **The ticket database goes back on Hetzner, read/write from every computer.** In the owner's words: "Will need to put
