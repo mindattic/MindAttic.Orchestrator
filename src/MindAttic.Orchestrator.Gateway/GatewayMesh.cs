@@ -1,0 +1,78 @@
+using System.Net;
+using System.Text.Json.Serialization;
+using MindAttic.Orchestrator.Term;
+
+namespace MindAttic.Orchestrator.Gateway;
+
+/// <summary><c>POST /mesh/join</c>'s body (M.ORCH-T2589): the joiner's machine name, the nonce it wrote on its own
+/// <c>mesh_members</c> row, and the peer key it minted for this machine.</summary>
+internal sealed record MeshJoinRequest(
+    [property: JsonPropertyName("machine")] string? Machine,
+    [property: JsonPropertyName("nonce")] string? Nonce,
+    [property: JsonPropertyName("peerKeyForYou")] string? PeerKeyForYou);
+
+/// <summary><c>POST /mesh/join</c>'s answer: the peer key this machine minted for the joiner.</summary>
+internal sealed record MeshJoinResponse([property: JsonPropertyName("peerKey")] string PeerKey);
+
+/// <summary>What <c>/mesh/join</c> asks of this machine (docs/MESH_ARCHITECTURE.md b, M.ORCH-T2589): Tailscale whois for the caller
+/// and for itself, and the admission itself (nonce check, key minting, the joiner kept as a peer remote).</summary>
+internal interface IMeshJoin
+{
+    /// <summary>The Tailscale user this machine's node belongs to; null when Tailscale isn't up.</summary>
+    string? SelfUser();
+
+    /// <summary>The Tailscale user the node at <paramref name="address"/> belongs to; null when it isn't a node of this tailnet.</summary>
+    string? UserOf(string address);
+
+    /// <summary>Admits <paramref name="machine"/>: exit 0 with the key minted for it as the output's last line, else why not.</summary>
+    Task<(int ExitCode, string Output)> AdmitAsync(string machine, string nonce, string peerKeyForYou, CancellationToken ct);
+}
+
+/// <summary>No mesh: every join is refused.</summary>
+internal sealed class NoMeshJoin : IMeshJoin
+{
+    public static readonly NoMeshJoin Instance = new();
+    public string? SelfUser() => null;
+    public string? UserOf(string address) => null;
+    public Task<(int ExitCode, string Output)> AdmitAsync(string machine, string nonce, string peerKeyForYou, CancellationToken ct) =>
+        Task.FromResult((2, "this gateway isn't a mesh node"));
+}
+
+/// <summary>The real one: the local tailscaled through its CLI, and <c>orchestrator mesh admit</c>, which holds the shared database
+/// connection and the settings the joiner is kept in.</summary>
+internal sealed class TailscaleMeshJoin : IMeshJoin
+{
+    public string? SelfUser() => TermTailscale.SelfUserId();
+    public string? UserOf(string address) => TermTailscale.WhoisUserId(address);
+    public Task<(int ExitCode, string Output)> AdmitAsync(string machine, string nonce, string peerKeyForYou, CancellationToken ct) =>
+        TicketsRunner.RunMeshAdmitAsync(machine, nonce, peerKeyForYou, ct);
+}
+
+/// <summary>The checks <c>/mesh/join</c> makes before it admits anyone.</summary>
+internal static class GatewayMesh
+{
+    /// <summary>Why <paramref name="request"/> isn't even a join request, or null.</summary>
+    public static string? Malformed(MeshJoinRequest? request)
+    {
+        if (request is null) return "no body";
+        if (request.Machine is not { Length: > 0 and <= 40 } m || !m.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_')) return "bad machine name";
+        if (request.Nonce is not { Length: > 0 and <= 128 } n || !n.All(char.IsAsciiHexDigit)) return "bad nonce";
+        if (request.PeerKeyForYou is not { Length: <= 256 } k || !k.StartsWith(TermPeerKeys.Prefix, StringComparison.Ordinal)) return "bad peer key";
+        return null;
+    }
+
+    /// <summary>Why the caller at <paramref name="from"/> may not join, by Tailscale whois: it must be a node of the same Tailscale
+    /// user as this machine. Null when it may.</summary>
+    public static string? WhoisRefusal(IMeshJoin mesh, IPAddress from)
+    {
+        var address = from.IsIPv4MappedToIPv6 ? from.MapToIPv4() : from;
+        if (mesh.SelfUser() is not { } self) return "Tailscale isn't up on this machine";
+        if (mesh.UserOf(address.ToString()) is not { } caller) return $"{address} isn't a node of this tailnet";
+        return caller == self ? null : $"{address} belongs to another Tailscale user";
+    }
+
+    /// <summary>The peer key in <c>orchestrator mesh admit</c>'s output (its last line), or null.</summary>
+    public static string? MintedKey(string output) =>
+        output.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .LastOrDefault(l => l.StartsWith(TermPeerKeys.Prefix, StringComparison.Ordinal));
+}

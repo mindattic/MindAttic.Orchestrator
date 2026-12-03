@@ -64,3 +64,42 @@ internal sealed class MeshServeCommand : Command
         }
     }
 }
+
+/// <summary>
+/// <c>orchestrator mesh admit &lt;machine&gt; --nonce &lt;nonce&gt;</c> (M.ORCH-T2589): the gateway's <c>/mesh/join</c> runs it here
+/// once Tailscale whois says the caller is a node of this machine's own Tailscale user. The joiner's peer key for this machine comes
+/// on standard input, never the command line. It checks the nonce against the joiner's <c>mesh_members</c> row, mints a peer key for
+/// the joiner, keeps the joiner as a peer remote pinned from that row, and prints the minted key as its last line. Exit 2: refused;
+/// 3: the shared database didn't answer.
+/// </summary>
+internal sealed class MeshAdmitCommand : Command<MeshAdmitCommand.Settings>
+{
+    public sealed class Settings : CommandSettings
+    {
+        [CommandArgument(0, "<MACHINE>")]
+        public string Machine { get; init; } = "";
+
+        [CommandOption("--nonce <NONCE>")]
+        public string Nonce { get; init; } = "";
+    }
+
+    public override int Execute(CommandContext context, Settings settings)
+    {
+        if (MeshConfig.Load() is not { } config) { Console.Error.WriteLine("This machine isn't in a mesh."); return 2; }
+        var peerKey = Console.In.ReadLine()?.Trim() ?? "";
+        var store = Ctx.Store();
+        var s = store.LoadSettingsToChange();
+        string? refusal, key;
+        GatewayRemote? remote;
+        try
+        {
+            refusal = MeshJoin.Admit(new MeshMembers(config, s.MeshConnectTimeoutSeconds), settings.Machine, settings.Nonce, peerKey, s.MeshJoinNonceMinutes,
+                null, DateTime.UtcNow, out key, out remote);
+        }
+        catch (SqlException ex) { Console.Error.WriteLine("The shared database didn't answer: " + ex.Message); return 3; }
+        if (refusal is not null || key is null || remote is null) { Console.Error.WriteLine(refusal ?? "refused"); return 2; }
+        store.SaveSettings(s with { Gateway = MeshJoin.WithRemote(s.Gateway, remote) });
+        Console.WriteLine(key);
+        return 0;
+    }
+}

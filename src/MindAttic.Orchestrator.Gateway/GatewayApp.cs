@@ -52,6 +52,9 @@ internal sealed class GatewayServices
     /// <summary>The mesh peers' keys (M.ORCH-T2556): <c>peers.json</c>, reread as it changes. The default has none.</summary>
     public IPeerKeys PeerKeys { get; init; } = NoPeerKeys.Instance;
 
+    /// <summary>Admitting a new mesh machine at <c>POST /mesh/join</c> (M.ORCH-T2589); none by default.</summary>
+    public IMeshJoin MeshJoin { get; init; } = NoMeshJoin.Instance;
+
     /// <summary>The session owners' consents to other members' interact grants (hub phase 2, M.ORCH-T1641), in memory.</summary>
     public GatewayConsents Consents { get; init; } = new();
 
@@ -114,6 +117,9 @@ internal sealed record TokenResponse(
 /// address in five minutes and it answers 429 until they age out. <c>{ memberKey, ... }</c> instead (hub phase 1, M.ORCH-T1640):
 /// an active org member's own key, from <c>orchestrator machine invite</c>, to a token whose subject is their email. <c>{ peerKey, ... }</c>
 /// (M.ORCH-T2556): a mesh peer's key, to an owner token with scope <c>peer</c>.</item>
+/// <item><c>POST /mesh/join</c>: <c>{ machine, nonce, peerKeyForYou }</c> from a new mesh machine (M.ORCH-T2589), unauthenticated
+/// but throttled like <c>/auth/token</c>: admitted only when Tailscale whois puts the caller under this machine's own Tailscale user
+/// and the nonce is the one on its <c>mesh_members</c> row; <c>{ peerKey }</c> back, the key minted for it.</item>
 /// <item><c>POST /tickets</c>: <c>{ args, directory? }</c> runs the tickets CLI here for the owner's own client (M.ORCH-T1479):
 /// the owner's interact token, <c>{ exitCode, output }</c> back; or an active org member's interact token for
 /// <see cref="MemberTickets"/>' allowlist, run as them and audited per member (hub phase 1, M.ORCH-T1640).</item>
@@ -223,6 +229,40 @@ internal static class GatewayApp
             {
                 g.Log.Error(ex, "issuing a token failed; contained");
                 return TypedResults.StatusCode(StatusCodes.Status500InternalServerError);
+            }
+        });
+
+        app.MapPost("/mesh/join", async (MeshJoinRequest? request, HttpContext http) =>
+        {
+            try
+            {
+                var from = http.Connection.RemoteIpAddress ?? IPAddress.None;
+                if (!g.Throttle.TryBegin(from, out var attempt)) return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+                if (GatewayMesh.Malformed(request) is { } bad) { g.Log.Write($"mesh join from {from} refused: {bad}"); return Results.BadRequest(); }
+                // Two checks (docs/MESH_ARCHITECTURE.md b): Tailscale says the caller is a node of this machine's own Tailscale user,
+                // and the nonce is the one on the caller's own mesh_members row, which only that machine's SQL login could write.
+                if (GatewayMesh.WhoisRefusal(g.MeshJoin, from) is { } refused)
+                {
+                    g.Log.Write($"mesh join of {request!.Machine} from {from} refused: {refused}");
+                    AuditRefusal(g, "", from.ToString(), "mesh join: " + refused);
+                    return Results.Json(new { error = refused }, statusCode: StatusCodes.Status403Forbidden);
+                }
+                var (exit, output) = await g.MeshJoin.AdmitAsync(request!.Machine!, request.Nonce!, request.PeerKeyForYou!, http.RequestAborted).ConfigureAwait(false);
+                if (exit != 0 || GatewayMesh.MintedKey(output) is not { } key)
+                {
+                    var why = output.Trim() is { Length: > 0 } o ? o.Split('\n')[^1].Trim() : $"exit {exit}";
+                    g.Log.Write($"mesh join of {request.Machine} from {from} refused: {why}");
+                    AuditRefusal(g, "", from.ToString(), "mesh join: " + why);
+                    return Results.Json(new { error = why }, statusCode: StatusCodes.Status403Forbidden);
+                }
+                g.Throttle.Succeeded(from, attempt);
+                g.Log.Write($"mesh peer {request.Machine} admitted from {from}");
+                return Results.Json(new MeshJoinResponse(key));
+            }
+            catch (Exception ex)
+            {
+                g.Log.Error(ex, "a mesh join failed; contained");
+                return Results.StatusCode(StatusCodes.Status500InternalServerError);
             }
         });
 

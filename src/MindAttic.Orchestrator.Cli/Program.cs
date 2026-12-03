@@ -155,6 +155,7 @@ internal static class CliApp
             {
                 m.SetDescription("This machine in the mesh (docs/MESH_ARCHITECTURE.md b): serve its gateway to the other machines.");
                 m.AddCommand<MeshServeCommand>("serve").WithDescription("Turn the gateway on at this machine's Tailscale address and record its URL and certificate pin in mesh_members (M.ORCH-T2588).");
+                m.AddCommand<MeshAdmitCommand>("admit").IsHidden().WithDescription("The gateway's /mesh/join runs it (M.ORCH-T2589): admit <machine> --nonce <nonce>, the joiner's peer key on standard input; prints the key minted for it.");
             });
             config.AddCommand<BroadcastCommand>("broadcast").WithDescription("What the team gateway shows remote viewers (M.ORCH-T935), nothing by default: share|unshare|pause|resume <session|all>, mask|unmask <session>; without an action, every hosted session's choices and who is watching.");
             config.AddCommand<BillingCommand>("billing").WithDescription("Who every CLI bills (Claude Team or the Vault's API key) and each open CLI's own billing; team or api switches every CLI.");

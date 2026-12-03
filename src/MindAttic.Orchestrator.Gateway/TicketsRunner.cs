@@ -104,7 +104,16 @@ internal static class TicketsRunner
         return await RunExeAsync(exe, "orchestrator", ["start", repo, "--account", login], null, ct).ConfigureAwait(false);
     }
 
-    private static async Task<(int ExitCode, string Output)> RunExeAsync(string exe, string name, IReadOnlyList<string> args, string? relativeDirectory, CancellationToken ct)
+    /// <summary>Runs <c>orchestrator mesh admit &lt;machine&gt; --nonce &lt;nonce&gt;</c> here (M.ORCH-T2589), the joiner's peer key on its
+    /// standard input so it never shows on a command line.</summary>
+    public static async Task<(int ExitCode, string Output)> RunMeshAdmitAsync(string machine, string nonce, string peerKeyForYou, CancellationToken ct)
+    {
+        if (OrchestratorExe() is not { } exe) return (127, "The orchestrator CLI isn't installed here (MindAttic.Orchestrator's run.ps1 installs it).");
+        return await RunExeAsync(exe, "orchestrator", ["mesh", "admit", machine, "--nonce", nonce], null, ct, peerKeyForYou).ConfigureAwait(false);
+    }
+
+    private static async Task<(int ExitCode, string Output)> RunExeAsync(string exe, string name, IReadOnlyList<string> args, string? relativeDirectory, CancellationToken ct,
+        string? input = null)
     {
         var psi = new ProcessStartInfo(exe)
         {
@@ -115,6 +124,7 @@ internal static class TicketsRunner
         foreach (var a in args) psi.ArgumentList.Add(a);
         psi.Environment["NO_COLOR"] = "1";
         using var p = Process.Start(psi) ?? throw new InvalidOperationException($"{name} didn't start");
+        if (input is not null) await p.StandardInput.WriteLineAsync(input).ConfigureAwait(false);
         p.StandardInput.Close();
         // The limit covers reading the output too: a child of tickets still holding its stdout kept the reads (and the
         // request) waiting past it.

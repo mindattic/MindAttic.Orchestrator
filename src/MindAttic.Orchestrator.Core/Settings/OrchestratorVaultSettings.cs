@@ -243,6 +243,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(5, 600)]
     public int MeshServeWaitSeconds { get; set; } = 60;
 
+    /// <summary>Minutes a join nonce on <c>mesh_members</c> stays good for a peer's <c>/mesh/join</c> (M.ORCH-T2589).</summary>
+    [Setting("Mesh join nonce (minutes)", Group = "Scheduler", Order = 11,
+        Help = "Minutes the join nonce a machine writes on its own mesh_members row stays good: a peer admits it only with that nonce, written no longer ago than this.")]
+    [SettingRange(1, 1440)]
+    public int MeshJoinNonceMinutes { get; set; } = 10;
+
     /// <summary>Seconds a machine's published burn counts toward the cluster pace (M.ORCH-T2571).</summary>
     [Setting("Mesh pace stale (seconds)", Group = "Scheduler", Order = 11,
         Help = "Seconds a machine's published meter reading, burn and subagents count toward a login's cluster pace. A machine quiet for longer stops counting; this machine paces alone, more cautiously, while its own read of the shared database is older than this.")]
@@ -1373,6 +1379,7 @@ public sealed class OrchestratorVaultSettings
         ClaimOrphanGraceMinutes = s.ClaimOrphanGraceMinutes,
         MeshConnectTimeoutSeconds = s.MeshConnectTimeoutSeconds,
         MeshServeWaitSeconds = s.MeshServeWaitSeconds,
+        MeshJoinNonceMinutes = s.MeshJoinNonceMinutes,
         MeshPaceStaleSeconds = s.MeshPaceStaleSeconds,
         MeshOfflinePaceMarginPercent = s.MeshOfflinePaceMarginPercent,
         ContextCyclePercent = s.ContextCyclePercent,
@@ -1618,6 +1625,7 @@ public sealed class OrchestratorVaultSettings
         ClaimOrphanGraceMinutes = ClaimOrphanGraceMinutes,
         MeshConnectTimeoutSeconds = MeshConnectTimeoutSeconds,
         MeshServeWaitSeconds = MeshServeWaitSeconds,
+        MeshJoinNonceMinutes = MeshJoinNonceMinutes,
         MeshPaceStaleSeconds = MeshPaceStaleSeconds,
         MeshOfflinePaceMarginPercent = MeshOfflinePaceMarginPercent,
         ContextCyclePercent = ContextCyclePercent,
