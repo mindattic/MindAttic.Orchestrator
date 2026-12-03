@@ -276,9 +276,28 @@ spend can run past the cutoff between readings.
 - Cutoffs stay exactly as configured: 98% of the 5-hour window and 90% of the week by default, per member through
   `/org limit`. They are enforced on the cluster sum.
 - **If the shared database is unreachable**, a peer paces each login locally with the allowance divided by the number of
-  machines last seen running that login, and stops new work at the cutoff minus `MeshOfflinePaceMarginPercent` (a Vault
-  setting, default 3 points). It does this until it has read the database again within `MeshPaceStaleSeconds`.
-- The dashboard's usage shows each login's cluster total and every machine's share of it (M.ORCH-T2572).
+  machines last seen running that login, and stops new work at the cutoff minus a margin derived per login window
+  (M.ORCH-T2636, below). It does this until it has read the database again within `MeshPaceStaleSeconds`.
+- **The offline margin is derived, not fixed** (M.ORCH-T2636, `MeshPace.Margin`). For each of a login's windows (5-hour
+  and weekly):
+
+  `margin% = clamp( sum over the login's machines of peak_m x (MeshPaceStaleSeconds + meter interval) / 60 / window limit x 100,
+  MeshOfflinePaceMarginPercent, MeshOfflinePaceMarginMaxPercent )`
+
+  `peak_m` is machine m's highest published tokens per minute in that window (it starts over when the window's reset
+  moves); the machines are those last seen running the login, this one at least at its burn now. The meter interval is
+  `ClaudeMeterProbe.StaleAfter` (4 minutes), how long a spending login can go between meter readings. The window limit
+  is the learned 5-hour block limit (a peak-relative one counts as unknown) or the weekly limit. Basis: a peer that
+  can't read the cluster can't see what the others spend, and the others can't see it either; the most the window can
+  move before the meter shows it is every machine spending at its worst observed rate for the stale time plus one meter
+  interval. This is the bounded-counter / escrow view of a shared quota (distributed rate limiting; bounded counters):
+  each machine holds a slice it may spend without coordinating, and the margin is the sum of those unseen slices. The
+  floor is the old fixed margin (`MeshOfflinePaceMarginPercent`, default 3, still read under its old name); the cap is
+  `MeshOfflinePaceMarginMaxPercent` (default 15), also used when a login spends but its limit isn't known yet. The
+  provider's meter remains the authority on what was spent; peers are estimators, and the margin only bounds how far
+  their estimate can be behind it.
+- The dashboard's usage shows each login's cluster total and every machine's share of it (M.ORCH-T2572), and the derived
+  offline margin on each window (M.ORCH-T2636).
 
 **Why.** It reuses the pacer whole and changes only its inputs. Because the meter is already account-wide, the only new
 data is burn and subagent counts, which are small and summable. Computing on every peer removes the machine that
@@ -626,8 +645,10 @@ and migration come first. There is no authority machine and no failover to build
   reading from any machine is merged into the login's reading, `Pacer` runs on the summed subagents, and the allowance is
   split by demand with largest remainders, ties by machine id. Each peer writes its own share to `rl-status.json`. With
   this machine's read older than `MeshPaceStaleSeconds` it paces alone: allowance divided by the machines last seen on the
-  login, stopped `MeshOfflinePaceMarginPercent` (default 3) points below each cutoff (only the weekly one for Ultra). The
-  usage report's notes carry each login's cluster total and every machine's share. No mesh config: nothing changes.
+  login, stopped short of each cutoff (only the weekly one for Ultra) by the margin `MeshPace.Margin` derives per window
+  from each machine's peak burn (M.ORCH-T2636; the keeper tracks the peaks, floor `MeshOfflinePaceMarginPercent` 3, cap
+  `MeshOfflinePaceMarginMaxPercent` 15). The usage report's notes carry each login's cluster total, every machine's share
+  and the derived margins. No mesh config: nothing changes.
 
 - **Logins per machine (M.ORCH-T2593).** `Mesh/MeshLogins.cs` creates `mesh_logins` (machine, login, signed_in, published)
   and the daemon (`MeshLogins.Keeper`, every `ClaimLeaseMinutes / 3` on a background task) replaces this machine's rows with
@@ -664,7 +685,7 @@ and migration come first. There is no authority machine and no failover to build
    `accounts` table is local).
 3. **Defaults kept as starting values, tuned once it runs.** Claim lease 10 minutes (`ClaimLeaseMinutes`), orphan
    grace 30 minutes (`ClaimOrphanGraceMinutes`), keyboard handoff 2 seconds (`InputHandoffSeconds`), offline pace
-   margin 3 points (`MeshOfflinePaceMarginPercent`). All are Vault settings.
+   margin 3 points (`MeshOfflinePaceMarginPercent`; since M.ORCH-T2636 the floor of a derived margin). All are Vault settings.
 
 ### New open questions
 
