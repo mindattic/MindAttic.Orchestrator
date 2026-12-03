@@ -727,6 +727,11 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         meshLogins.Tick(settings, DateTime.UtcNow);
         foreach (var (warn, line) in meshStats.Tick(settings, DateTime.UtcNow))
             Say(warn ? LogEventLevel.Warning : LogEventLevel.Information, line);
+        foreach (var (warn, line) in meshClock.Tick(settings, DateTime.UtcNow))
+        {
+            Say(warn ? LogEventLevel.Warning : LogEventLevel.Information, line);
+            if (warn) Alert("Mesh clock", line);
+        }
         meshPairer ??= new(remote => Mesh.MeshJoin.Keep(store, remote),
             refusedPeers: () => Mesh.MeshJoin.Refused(store), repairedPeer: machine => Mesh.MeshJoin.ClearRefused(store, machine));
         foreach (var (warn, line) in meshPairer.Tick(settings, DateTime.UtcNow))
@@ -795,6 +800,9 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
 
     // M.ORCH-T2615: this machine's drives and RAM, for every other dashboard's This PC panel.
     private readonly Mesh.MeshStats.Keeper meshStats = new();
+
+    // M.ORCH-T2638: warns when this machine's clock is off, or steps against, the shared database's.
+    private readonly Mesh.MeshClock.Watch meshClock = new();
 
     private OrphanWatch? orphans;
     private OrgReach? orgReach;
