@@ -104,7 +104,7 @@ public sealed class MeshSidebarTests
         var seen = new DateTime(2026, 12, 2, 9, 0, 0, DateTimeKind.Utc);
         var omni = MeshSidebar.Remotes("snowcrash", "SnowCrash", ["omni"], [], [new("omni", 3, seen, Lost: true, NeedsUpdate: false)],
             [new("omni", "Omni", false, "down", [])], _ => null, _ => null, selfLate: true).Single();
-        Assert.That(omni.Problem, Does.Not.Contain("unreachable"));
+        Assert.That(omni.Problem ?? "", Does.Not.Contain("unreachable"), "unsure, not lost: no problem is raised for a peer that is only late");
         Assert.That(omni.Why, Does.Contain("own"));
     }
 
