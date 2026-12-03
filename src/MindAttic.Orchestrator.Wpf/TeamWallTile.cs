@@ -14,8 +14,9 @@ namespace MindAttic.Orchestrator.Wpf;
 /// One CLI on the Team Wall (M.ORCH-T936): a header with whose it is, its title and its state, over a small read-only
 /// <see cref="RelayTerminal"/> rendering the real TUI. The renderer is an HWND, which WPF can't scale, so the tile shrinks the
 /// font until the session's whole grid fits (the tile is a watcher, so it letterboxes to the session's size and never sets it).
-/// Clicking the header, or the terminal, opens the CLI larger in a watch-only TermViewer window; Interact shows only where the
-/// grant allows it. A paused tile has no connection at all. Nothing here throws to the wall.
+/// Where the session is listed interact (a mesh peer's token lists every one so, M.ORCH-T2557), the tile itself is typeable: a click
+/// on the terminal gives it the keyboard, and the header opens it larger to type. Otherwise clicking either opens it larger, watch
+/// only, and Interact shows only where the grant allows it. A paused tile has no connection at all. Nothing here throws to the wall.
 /// </summary>
 internal sealed class TeamWallTile : Border, IDisposable
 {
@@ -77,7 +78,7 @@ internal sealed class TeamWallTile : Border, IDisposable
         header.MouseLeftButtonUp += (_, e) =>
         {
             if (e.OriginalSource is DependencyObject d && FindButton(d)) return;
-            PopOut(interactive: false);
+            PopOut(interactive: Session.CanInteract);
         };
 
         DockPanel.SetDock(activityLight, Dock.Left);
@@ -176,7 +177,14 @@ internal sealed class TeamWallTile : Border, IDisposable
     /// <summary>Takes the latest look at the session: its title, state and whether the grant allows interacting.</summary>
     public void Update(WallSession session)
     {
+        var wasInteractive = Session.CanInteract;
         Session = session;
+        // The stream was opened watch or interact (M.ORCH-T2557): when the listing changes that, it is opened again as it now is.
+        if (wasInteractive != session.CanInteract && relay is not null)
+        {
+            Pause("");
+            Resume();
+        }
         person.Text = session.Person;
         pill.Background = new SolidColorBrush(PersonColor(session.Person));
         var text = string.IsNullOrWhiteSpace(session.Title) ? session.Repo ?? session.Id : session.Title!.Trim();
@@ -247,10 +255,11 @@ internal sealed class TeamWallTile : Border, IDisposable
             r.Exited += code => { exitCode = code; ShowState(); };
             r.Detached += why => { link = "ended: " + why; ShowState(); };
             r.ReconnectingChanged += reconnecting => { link = reconnecting ? "reconnecting" : "live"; ShowState(); };
-            // The renderer is an HWND: a click on it never reaches WPF, but it takes focus, which opens the pop-out.
+            // The renderer is an HWND: a click on it never reaches WPF, but it takes focus, which opens the pop-out, unless the tile
+            // is typeable (M.ORCH-T2557): then the click just gives it the keyboard.
             r.Terminal.GotFocus += (_, _) =>
             {
-                if (Mouse.LeftButton != MouseButtonState.Pressed) return;
+                if (Session.CanInteract || Mouse.LeftButton != MouseButtonState.Pressed) return;
                 Dispatcher.BeginInvoke(() =>
                 {
                     wall.ParkFocus();
@@ -260,7 +269,7 @@ internal sealed class TeamWallTile : Border, IDisposable
             relay = r;
             link = "connecting";
             body.Child = r;
-            r.AttachLink(Session.Key, wall.ConnectFor(Session), Session.Protocol, wall.AliveFor(Session), interactive: false, viewer: TeamWallWindow.ViewerId);
+            r.AttachLink(Session.Key, wall.ConnectFor(Session), Session.Protocol, wall.AliveFor(Session), interactive: Session.CanInteract, viewer: TeamWallWindow.ViewerId);
             Fit();
         }
         catch (Exception ex)

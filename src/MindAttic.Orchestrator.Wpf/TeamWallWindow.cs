@@ -177,7 +177,8 @@ internal sealed class TeamWallWindow : Window
         catch (Exception) { }
     }
 
-    /// <summary>How a tile opens its stream: this machine's own session's pipe, or the teammate's gateway, watch only.</summary>
+    /// <summary>How a tile opens its stream: this machine's own session's pipe, or the gateway, with interact when the gateway lists
+    /// the session so (M.ORCH-T2557), watch only otherwise.</summary>
     internal Func<CancellationToken, Task<Stream>> ConnectFor(WallSession session)
     {
         if (session.IsLocal)
@@ -187,8 +188,9 @@ internal sealed class TeamWallWindow : Window
         }
         var gateway = session.Gateway;
         var id = session.Id;
+        var watch = !session.CanInteract;
         return ct => clients.TryGetValue(gateway, out var client)
-            ? client.ConnectAsync(id, watch: true, ct)
+            ? client.ConnectAsync(id, watch, ct)
             : Task.FromException<Stream>(new InvalidOperationException($"Gateway {gateway} is no longer configured."));
     }
 
@@ -420,11 +422,11 @@ internal sealed class TeamWallWindow : Window
         stack.Children.Add(doing);
         var card = new Border { Child = stack, Cursor = System.Windows.Input.Cursors.Hand, Opacity = line?.Freshness == ActivityFreshness.Stale ? 0.55 : 1 };
         card.SetResourceReference(StyleProperty, "MaCard");
-        card.ToolTip = TeamWall.CanPopOut(s) ? "Tap to open it larger, watch only" : "Its host serves one viewer at a time: it can't be opened larger";
+        card.ToolTip = TeamWall.CanPopOut(s) ? s.CanInteract ? "Tap to open it larger and type into it" : "Tap to open it larger, watch only" : "Its host serves one viewer at a time: it can't be opened larger";
         System.Windows.Automation.AutomationProperties.SetName(card, $"{s.Person}: {text}. {doing.Text}");
         card.MouseLeftButtonUp += (_, _) =>
         {
-            try { TeamWall.PopOut(s, interact: false); }
+            try { TeamWall.PopOut(s, interact: s.CanInteract); }
             catch (Exception ex) { log.Error(ex, "Opening {Key:l} larger failed; contained", s.Key); }
         };
         return card;
