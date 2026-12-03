@@ -280,7 +280,9 @@ internal sealed class ClaimCommand : Command<ClaimCommand.Settings>
 
 /// <summary>The commit gate's mesh close check (M.ORCH-T2585): exit 0 when this session may close the ticket (no mesh, never
 /// claimed, or it holds the claim), 2 with the reason when another machine or another CLI here holds it, 3 with a warning when
-/// the shared database can't be reached (the gate fails open on it).</summary>
+/// the shared database can't be reached. On exit 0 a claimed ticket also prints <c>generation &lt;n&gt; holder &lt;machine&gt;</c> (or
+/// <c>generation &lt;n&gt; released</c>): the commit gate records the first generation a session sees as its own claim, stamps it into
+/// commit trailers, and refuses a commit, push or close once it moved on (M.ORCH-T2632).</summary>
 internal sealed class MayCloseCommand : Command<MayCloseCommand.Settings>
 {
     public sealed class Settings : CommandSettings
@@ -299,7 +301,13 @@ internal sealed class MayCloseCommand : Command<MayCloseCommand.Settings>
         if (MindAttic.Orchestrator.Mesh.MeshClaims.For(Ctx.Settings) is not { } mesh) return 0;
         try
         {
-            if (mesh.CloseRefusal(Ctx.Id(settings.Ticket), settings.Session) is not { } refusal) return 0;
+            var id = Ctx.Id(settings.Ticket);
+            if (mesh.CloseRefusal(id, settings.Session) is not { } refusal)
+            {
+                if (mesh.Holder(id) is { } h)
+                    Console.WriteLine($"generation {h.Generation} " + (h.Machine is { } m ? $"holder {m}" : "released"));
+                return 0;
+            }
             Console.WriteLine(refusal);
             return 2;
         }

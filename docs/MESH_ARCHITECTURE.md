@@ -548,9 +548,19 @@ and migration come first. There is no authority machine and no failover to build
 - **Commit gate asks the mesh (M.ORCH-T2585).** `commit-gate.py`'s close check (mindattic-agent-standard, wired by
   `install-hooks.ps1`), when this machine has a mesh config, runs `orchestrator may-close <ID> --session <sid>`
   (`MeshClaims.CloseRefusal`): exit 2 refuses the close while another machine, or another CLI here (a different
-  session), holds the ticket's `mesh_claims` row. Unreachable, timed out (`MINDATTIC_MESH_CHECK_SECS`, default 15) or an
-  older `orchestrator` without the command: the close is allowed and a warning goes to `mesh-close.log` in the gate's
-  state dir. A mesh of one never calls it.
+  session), holds the ticket's `mesh_claims` row. A mesh of one never calls it.
+- **Fencing beyond the close (M.ORCH-T2632).** On exit 0 `may-close` also prints the claim's `generation <n> holder <machine>`
+  (or `released`). The gate records the first generation a session sees as that session's own claim (`mesh-gen-<sid>.json`
+  in its state dir; `orchestrator claim <ID>` or `next --claim` from the session drops it so a fresh claim is learned
+  anew). The git `commit-msg` half asks the same for an open ticket: another machine holding it, or a generation
+  that moved on from the session's record, refuses the commit; otherwise `Mesh-Claim: <ID> gen <n>` goes into the
+  commit's trailers. A `git push` reads the `Mesh-Claim` trailers of the commits it would send and refuses when one names an
+  open ticket another machine now holds or whose generation changed. The close compares the session's own recorded
+  generation, never the current one. When the check times out (`MINDATTIC_MESH_CHECK_SECS`, default 15) or the shared
+  database is unreachable, a mesh-claimed ticket (the session recorded a generation, the ticket database holds a claim on
+  it, or a pushed commit carries its trailer) is refused: the gate fails closed, and `MINDATTIC_MESH_OVERRIDE=1` in front
+  of the command lets the owner through. Other tickets, and an `orchestrator` that can't run, keep failing open with a
+  warning in `mesh-close.log`. An optional `epoch <e>` in the output (the restore epoch) is recorded and compared too.
 - **Off the tick, and the moved-ticket message (M.ORCH-T2581, part).** The daemon's lease pass runs on a background task:
   the tick only starts a pass when one is due and none is running, and logs what finished passes left, so an unreachable
   shared database never stalls the tick. Every mesh connection waits at most `MeshConnectTimeoutSeconds` (a Vault setting,
