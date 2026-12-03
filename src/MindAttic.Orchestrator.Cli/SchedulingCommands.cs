@@ -541,7 +541,7 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         public double? TempRetentionHours { get; init; }
 
         [CommandOption("--temp-root <PATH>")]
-        [Description("Where every temp file goes: the daemon, dashboard and each CLI host move TEMP and TMP here at start when they point elsewhere, and the machine probe warns when the user, machine or SYSTEM TEMP isn't under it (default R:\\Temp; a folder that doesn't exist leaves TEMP alone).")]
+        [Description("Where every temp file goes: the daemon, dashboard and each CLI host move TEMP and TMP here at start when they point elsewhere, and the machine probe warns when the user, machine or SYSTEM TEMP isn't under it (default Temp in the Temp folder chosen at setup, R:\\Temp on the rig; a folder that doesn't exist leaves TEMP alone).")]
         public string? TempRoot { get; init; }
 
         [CommandOption("--scratch-lease-hours <H>")]

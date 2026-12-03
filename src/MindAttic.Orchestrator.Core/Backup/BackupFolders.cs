@@ -9,7 +9,8 @@ namespace MindAttic.Orchestrator.Backup;
 /// </summary>
 public static class BackupFolders
 {
-    public const string DefaultBackupBase = @"R:\Backup\MindAttic";
+    /// <summary><c>Backup\MindAttic</c> under the setup's Temp folder (<c>R:\Backup\MindAttic</c> on the rig).</summary>
+    public static string DefaultBackupBase => Path.Combine(Term.SetupConfig.Current.TempFolder, "Backup", "MindAttic");
 
     /// <summary>
     /// <c>{base}\{date}</c> when it doesn't exist, else the first free of <c>{base}\{date}_a</c>..<c>_z</c>.

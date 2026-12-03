@@ -12,8 +12,11 @@ public sealed class TempRootTests
     private static readonly DateTimeOffset Now = new(2026, 11, 25, 12, 0, 0, TimeSpan.Zero);
 
     [Test]
-    public void The_setting_defaults_to_R_Temp() =>
-        Assert.That((new OrchestratorSettings().TempRoot, TempRoot.Normalize("  "), TempRoot.Normalize(null)), Is.EqualTo((@"R:\Temp", @"R:\Temp", @"R:\Temp")));
+    public void The_setting_defaults_to_Temp_in_the_setup_Temp_folder()
+    {
+        var temp = Path.Combine(SetupConfig.Current.TempFolder, "Temp");
+        Assert.That((new OrchestratorSettings().TempRoot, TempRoot.Normalize("  "), TempRoot.Normalize(null)), Is.EqualTo((temp, temp, temp)));
+    }
 
     [TestCase(@"R:\Temp", @"R:\Temp", true)]
     [TestCase(@"r:\temp\", @"R:\Temp", true)]

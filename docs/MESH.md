@@ -147,6 +147,13 @@ You need a Windows 11 PC, an internet connection, and the owner's Tailscale and 
    (press Enter for `mindattic` and `wip`). Setup keeps them in `%LOCALAPPDATA%\MindAttic\Setup\setup.json` as
    `{GitHubOwner, Topic, Workspace}`; the Launcher reads that file to clone a repo the first time a CLI is opened for
    it. A PC that already has the workspace takes the defaults without asking.
+   The Orchestrator reads all four through one resolver, `SetupConfig` in MindAttic.Orchestrator.Term (M.ORCH-T2623):
+   the variables, then `setup.json`, then `D:\Projects\MindAttic` and `R:\`. Every default path it has is built from
+   them: the temp root (`<Temp>\Temp`), backups (`<Temp>\Backup\MindAttic`), deployed apps such as the Launcher and
+   Tickets Desktop (`<Temp>\MindAttic\Apps\<repo>\Release`), timelapse captures, the worktree root
+   (`<workspace>.worktrees`), the GunGreenEyes workspace beside the workspace, and the hooks' workspace; the roster's
+   topic is `Topic`. Vault settings that hold one of these paths keep any value you set; only their defaults follow
+   setup. setup-node's log moves from `C:\MindAttic-Setup` to `<Temp>\MindAttic\Setup` once the folders are chosen.
 4. Answer the three owner prompts:
    - **UAC.** One prompt, for the administrator part: the D: and R: mappings above (or a blank disk with
      `-FormatBlankDisk`), long paths, git, GitHub CLI, the .NET 10 SDK, Python 3, Node.js LTS, and a firewall rule that opens the

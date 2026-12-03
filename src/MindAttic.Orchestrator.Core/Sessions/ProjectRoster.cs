@@ -36,8 +36,8 @@ public sealed record ProjectBranch(string Label, IReadOnlyList<ProjectNode> Chil
 /// </summary>
 public static class ProjectRoster
 {
-    /// <summary>The GitHub topic a repo carries to be on the roster.</summary>
-    public const string Topic = "wip";
+    /// <summary>The GitHub topic a repo carries to be on the roster: the setup's <c>Topic</c> (<see cref="Term.SetupConfig"/>).</summary>
+    public static string Topic => Term.SetupConfig.Current.Topic;
 
     /// <summary>The Launcher's settings.json, whose <c>projects</c> the roster is read from.</summary>
     public static string SettingsPath => Path.Combine(
@@ -89,29 +89,15 @@ public static class ProjectRoster
     /// <summary>How the picker marks a repo not on this machine yet; the Launcher's own words (MissingRepoClone.NotClonedNote).</summary>
     public const string NotClonedNote = "not on this machine yet";
 
-    /// <summary>The machine's setup (M.ORCH-T2612): <c>%LOCALAPPDATA%\MindAttic\Setup\setup.json</c>, <c>{GitHubOwner, Topic, Workspace}</c>,
-    /// the Launcher's SetupConfig.</summary>
-    public static string SetupPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MindAttic", "Setup", "setup.json");
+    /// <summary>The machine's setup (M.ORCH-T2612): <c>%LOCALAPPDATA%\MindAttic\Setup\setup.json</c>, read by <see cref="Term.SetupConfig"/>.</summary>
+    public static string SetupPath => Term.SetupConfig.DefaultPath;
 
     /// <summary>The setup's GitHub owner and workspace from <paramref name="path"/> (default <see cref="SetupPath"/>); a missing
-    /// field, or an unreadable file, falls back to mindattic and the workspace root, as the Launcher's own SetupConfig does.</summary>
+    /// field, or an unreadable file, falls back the way <see cref="Term.SetupConfig.Load"/> does.</summary>
     internal static (string Owner, string Workspace) ReadSetup(string? path = null)
     {
-        string? owner = null, workspace = null;
-        try
-        {
-            var file = path ?? SetupPath;
-            if (File.Exists(file))
-            {
-                using var doc = JsonDocument.Parse(File.ReadAllText(file));
-                owner = Property(doc.RootElement, "gitHubOwner") is { ValueKind: JsonValueKind.String } o ? o.GetString() : null;
-                workspace = Property(doc.RootElement, "workspace") is { ValueKind: JsonValueKind.String } w ? w.GetString() : null;
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
-        return (string.IsNullOrWhiteSpace(owner) ? "mindattic" : owner.Trim(),
-            (string.IsNullOrWhiteSpace(workspace) ? MindAttic.Tickets.Workspace.DefaultRoot : workspace.Trim()).TrimEnd('\\', '/'));
+        var setup = Term.SetupConfig.Load(path);
+        return (setup.GitHubOwner, setup.Workspace);
     }
 
     /// <summary>

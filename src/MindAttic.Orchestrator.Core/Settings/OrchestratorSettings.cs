@@ -311,15 +311,16 @@ public sealed record OrchestratorSettings
     /// <summary>Where the tools' own clean worktrees of origin/main live (MainlineTests' main-tests, deploy, /test's verify-main),
     /// outside the workspace root so they never show up as repos of their own. Tickets got a worktree each here before
     /// M.ORCH-T1122; now every ticket is worked in its repo's own checkout on main, and the sweep only tidies those old ones.</summary>
-    public string WorktreeRoot { get; init; } = @"D:\Projects\MindAttic.worktrees";
+    public string WorktreeRoot { get; init; } = Term.SetupConfig.Current.WorktreeRoot;
 
     /// <summary>Where every temp file goes (M.ORCH-T2219): the daemon, dashboard and each TermHost move TEMP/TMP under it at start
     /// when they aren't (<see cref="Term.TempRoot"/>), so every CLI, git, dotnet and hook they spawn inherits it; the machine probe
     /// warns when the user, machine or SYSTEM TEMP isn't under it. A root that doesn't exist leaves TEMP alone.</summary>
     public string TempRoot { get; init; } = Term.TempRoot.Default;
 
-    /// <summary>The deployed Launcher's Release build (M.LNCH-T145 moved it from C:\Apps to R:\MindAttic\Apps).</summary>
-    public const string DefaultLauncherExe = @"R:\MindAttic\Apps\MindAttic.Launcher\Release\MindAttic.Launcher.exe";
+    /// <summary>The deployed Launcher's Release build under the setup's apps folder (M.LNCH-T145 moved it from C:\Apps to
+    /// R:\MindAttic\Apps on the rig).</summary>
+    public static string DefaultLauncherExe => Term.SetupConfig.Current.ReleaseExe("MindAttic.Launcher", "MindAttic.Launcher.exe");
 
     /// <summary>The Launcher exe every dashboard tab, Launcher menu and hidden commit runs (M.ORCH-T2285,
     /// <see cref="OrchestratorOptions.LauncherExe"/>); each is started from a snapshot of its folder

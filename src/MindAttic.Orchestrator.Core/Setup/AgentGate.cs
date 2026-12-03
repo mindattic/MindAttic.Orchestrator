@@ -900,6 +900,10 @@ public static class AgentGate
     /// <summary>Python shared by both hooks (needs <c>json</c>, <c>os</c>, <c>time</c> and <c>Path</c>): the orchestrator's
     /// database and the settings and state it keeps (M.ORCH-T524), the workspace and which repo a folder is in, so the
     /// repo-window guard and keep-going can't disagree about it.</summary>
+    /// <summary>The setup's workspace (<see cref="Term.SetupConfig"/>) with forward slashes, safe inside a Python raw string even
+    /// when it is a drive root.</summary>
+    private static string SetupWorkspace => Term.SetupConfig.Current.Workspace.Replace('\\', '/');
+
     internal static string WorkspacePython => $$"""
         # The orchestrator's database (M.ORCH-T524), found as OrchestratorDb.StatePath finds it: MINDATTIC_ORCHESTRATOR_DB when
         # set, else the main checkout's data/orchestrator.db under the default workspace (never a worktree's copy), else the
@@ -908,7 +912,7 @@ public static class AgentGate
         def orchestrator_db():
             if os.environ.get("{{Settings.OrchestratorDb.EnvVar}}"):
                 return os.environ["{{Settings.OrchestratorDb.EnvVar}}"]
-            repo = Path(r"{{MindAttic.Tickets.Workspace.DefaultRoot}}") / "MindAttic.Orchestrator"
+            repo = Path(r"{{SetupWorkspace}}") / "MindAttic.Orchestrator"
             if repo.is_dir():
                 return str(repo / "data" / "orchestrator.db")
             return str(ORCH_DIR / "orchestrator.db")
@@ -1459,7 +1463,7 @@ public static class AgentGate
             s = orch_settings()
             return (s.get("WorkspaceRoot") or None, s.get("WorktreeRoot") or None)
         _ws_root, _wt_root = orchestrator_roots()
-        WS = Path(_ws_root or "D:/Projects/MindAttic")
+        WS = Path(_ws_root or r"{{SetupWorkspace}}")
         WT = Path(_wt_root) if _wt_root else WS.parent / (WS.name + ".worktrees")
         # The ticket database the orchestrator and the tickets CLI open (M.ORCH-T398): MINDATTIC_TICKETS_DB when set (or
         # MINDATTIC_WORKFLOW_DB, its name before the rename), else MindAttic.Tickets\data\Tickets.db, in the MindAttic.Workflow

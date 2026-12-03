@@ -1349,7 +1349,7 @@ public sealed class OrchestratorVaultSettings
     [Setting("Tools' worktree root", Group = "Folders", Order = 2,
         Help = "Where the tools' own clean worktrees of origin/main live, outside the workspace root.")]
     [PathPicker(PathKind.Folder)]
-    public string WorktreeRoot { get; set; } = @"D:\Projects\MindAttic.worktrees";
+    public string WorktreeRoot { get; set; } = Term.SetupConfig.Current.WorktreeRoot;
 
     /// <summary>Where every temp file goes; processes the orchestrator starts get TEMP/TMP under it.</summary>
     [Setting("Temp root", Group = "Folders", Order = 3,
@@ -1359,7 +1359,7 @@ public sealed class OrchestratorVaultSettings
 
     /// <summary>The Launcher exe the dashboard's tabs, Launcher menus and hidden commit run (M.ORCH-T2285).</summary>
     [Setting("Launcher exe", Group = "Folders", Order = 4,
-        Help = "The deployed MindAttic.Launcher the dashboard's tabs, Launcher menus and Commit all run. Each starts from a snapshot of its folder (a Run folder beside it), so the Launcher's own redeploy, which stops whatever runs from its deploy folder, leaves open tabs running. Empty uses the Release build under R:\\MindAttic\\Apps.")]
+        Help = "The deployed MindAttic.Launcher the dashboard's tabs, Launcher menus and Commit all run. Each starts from a snapshot of its folder (a Run folder beside it), so the Launcher's own redeploy, which stops whatever runs from its deploy folder, leaves open tabs running. Empty uses the Release build under the Temp folder's MindAttic\\Apps (R:\\MindAttic\\Apps on the rig).")]
     [PathPicker(PathKind.File)]
     public string LauncherExe { get; set; } = OrchestratorSettings.DefaultLauncherExe;
 

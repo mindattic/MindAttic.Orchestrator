@@ -13,9 +13,9 @@ internal static class TicketsRunner
 {
     public static readonly TimeSpan Timeout = TimeSpan.FromMinutes(3);
 
-    /// <summary>The workspace on this machine: <c>MINDATTIC_WORKSPACE</c>, else the default every MindAttic app is built for.</summary>
+    /// <summary>The workspace on this machine: <c>MINDATTIC_WORKSPACE</c>, else the setup's (<see cref="Term.SetupConfig"/>).</summary>
     public static string WorkspaceRoot =>
-        Environment.GetEnvironmentVariable("MINDATTIC_WORKSPACE") is { Length: > 0 } w ? w : @"D:\Projects\MindAttic";
+        Environment.GetEnvironmentVariable(Term.SetupConfig.WorkspaceVariable) is { Length: > 0 } w ? w : Term.SetupConfig.Current.Workspace;
 
     /// <summary>The tickets executable: the first <c>tickets.exe</c> on PATH, else the .NET tools folder's.</summary>
     public static string? Exe()

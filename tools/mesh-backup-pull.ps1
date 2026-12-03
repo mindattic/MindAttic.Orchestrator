@@ -20,10 +20,17 @@ param(
     [string]$Server = 'mindattic-01',
     [int]$Port = 2222,
     [string]$Key = (Join-Path $env:USERPROFILE '.ssh\mesh-backup'),
-    [string]$Dest = 'R:\Backup\MindAttic\mesh',
+    [string]$Dest,
     [int]$KeepDays = 14
 )
 $ErrorActionPreference = 'Stop'
+# Default: Backup\MindAttic\mesh under the Temp folder chosen at setup (R:\Backup\MindAttic\mesh on the rig), resolved by
+# the workspace's shared\paths.ps1 when it is there.
+if (-not $Dest) {
+    $paths = Join-Path $PSScriptRoot '..\..\mindattic-agent-standard\shared\paths.ps1'
+    $temp = if (Test-Path $paths) { . $paths; Get-MindAtticTemp } elseif ($env:MINDATTIC_TEMP) { $env:MINDATTIC_TEMP } else { 'R:\' }
+    $Dest = Join-Path $temp 'Backup\MindAttic\mesh'
+}
 # The Vault setting MeshBackupKeepDays, as the Orchestrator writes it to its settings.json, unless -KeepDays was given.
 if (-not $PSBoundParameters.ContainsKey('KeepDays')) {
     $settings = Join-Path $env:LOCALAPPDATA 'MindAttic\Orchestrator\settings.json'

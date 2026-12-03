@@ -47,7 +47,8 @@
      10. The dashboard started (it runs the daemon), the mesh joined when this build has `orchestrator mesh join`.
      11. The Claude logins: you sign each one in by hand on this machine. Credentials never leave it.
 
-    The log is R:\MindAttic\Setup\setup-node.log. No secret is in this file: the repo is public.
+    The log is <Temp and Cache folder>\MindAttic\Setup\setup-node.log (R:\MindAttic\Setup on the rig; C:\MindAttic-Setup until
+    the folders are chosen). No secret is in this file: the repo is public.
 
 .PARAMETER Workspace
     The workspace folder (every repo is a folder inside it), a full path, without asking.
@@ -210,8 +211,8 @@ function Invoke-AdminPart {
     Update-PathFromRegistry
 }
 
-function Move-LogToR {
-    $target = 'R:\MindAttic\Setup'
+function Move-LogToTemp {
+    $target = Join-Path $TempFolder 'MindAttic\Setup'
     $null = New-Item -ItemType Directory -Force -Path $target
     $newLog = Join-Path $target 'setup-node.log'
     if (Test-Path $Log) { Get-Content $Log | Add-Content -Path $newLog -Encoding UTF8; Remove-Item $Log -Force }
@@ -557,7 +558,7 @@ Resolve-SetupFolders -ChooseFolders:$ChooseFolders
 Resolve-SetupSource
 Invoke-AdminPart
 Mount-MappedDrives
-Move-LogToR
+Move-LogToTemp
 Ensure-GitHub
 Ensure-Claude
 Ensure-NodeWorkspace

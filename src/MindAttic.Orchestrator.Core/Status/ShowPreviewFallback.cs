@@ -13,8 +13,8 @@ public static class ShowPreviewFallback
 {
     private static readonly Serilog.ILogger log = OrchestratorLog.For("Preview");
 
-    /// <summary>Where run.ps1 deploys MindAttic.Media.Viewer's Release build.</summary>
-    public const string ViewerExe = @"R:\MindAttic\Apps\MindAttic.Media.Viewer\Release\MindAttic.Media.Viewer.exe";
+    /// <summary>Where run.ps1 deploys MindAttic.Media.Viewer's Release build, under the setup's apps folder.</summary>
+    public static string ViewerExe => Term.SetupConfig.Current.ReleaseExe("MindAttic.Media.Viewer", "MindAttic.Media.Viewer.exe");
 
     private static readonly HashSet<string> MediaExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -23,9 +23,11 @@ public static class ShowPreviewFallback
         ".wav", ".mp3", ".flac", ".ogg", ".m4a", ".aac", ".wma",
     };
 
-    /// <summary>Shows <paramref name="request"/>'s set: what it did (<c>launched</c>, <c>opened</c>) or <c>none</c>.</summary>
-    public static string Show(ShowPreviewRequest request, string viewerExe = ViewerExe)
+    /// <summary>Shows <paramref name="request"/>'s set with <paramref name="viewerExe"/> (null: <see cref="ViewerExe"/>): what it did
+    /// (<c>launched</c>, <c>opened</c>) or <c>none</c>.</summary>
+    public static string Show(ShowPreviewRequest request, string? viewerExe = null)
     {
+        viewerExe ??= ViewerExe;
         try
         {
             var set = request.Set.Trim();

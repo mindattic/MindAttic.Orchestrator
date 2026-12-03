@@ -47,11 +47,13 @@ public sealed record OrchestratorOptions
     /// <see cref="WorkspaceRoot"/>'s: a repo there just won't have any tickets/budget history (no ticket database, no
     /// USER_STORIES.md) unless it's brought into one. Set by <see cref="Load"/>/<see cref="TryLoad"/>, not defaulted on the
     /// record itself, so a test building its own <see cref="OrchestratorOptions"/> around a scratch <see cref="WorkspaceRoot"/>
-    /// doesn't also pick up whatever's really sitting in <see cref="DefaultExtraWorkspaceRoots"/> on this machine.</summary>
-    public static readonly IReadOnlyList<string> DefaultExtraWorkspaceRoots = [@"D:\Projects\GunGreenEyes"];
+    /// doesn't also pick up whatever's really sitting in <see cref="DefaultExtraWorkspaceRoots"/> on this machine. The GunGreenEyes workspace sits beside the setup's workspace
+    /// (<c>D:\Projects\GunGreenEyes</c> on the rig).</summary>
+    public static readonly IReadOnlyList<string> DefaultExtraWorkspaceRoots =
+        [Path.Combine(Path.GetDirectoryName(Term.SetupConfig.Current.Workspace) ?? Term.SetupConfig.Current.Workspace, "GunGreenEyes")];
 
-    /// <summary>The folder whose repos are watched; the tickets workspace's default root unless set.</summary>
-    public string WorkspaceRoot { get; init; } = MindAttic.Tickets.Workspace.DefaultRoot;
+    /// <summary>The folder whose repos are watched; the setup's workspace (<see cref="Term.SetupConfig"/>) unless set.</summary>
+    public string WorkspaceRoot { get; init; } = Term.SetupConfig.Current.Workspace;
 
     /// <summary>See <see cref="DefaultExtraWorkspaceRoots"/>. Empty unless <see cref="Load"/>/<see cref="TryLoad"/> set it.</summary>
     public IReadOnlyList<string> ExtraWorkspaceRoots { get; init; } = [];
@@ -77,7 +79,7 @@ public sealed record OrchestratorOptions
     public bool LauncherRunCopies { get; init; }
 
     /// <summary>The deployed Tickets Desktop (see MindAttic.Tickets/run.ps1), where a ticket id the dashboard lists opens (M.ORCH-T500).</summary>
-    public string TicketsDesktopExe { get; init; } = @"R:\MindAttic\Apps\MindAttic.Tickets\Release\MindAttic.Tickets.Desktop.exe";
+    public string TicketsDesktopExe { get; init; } = Term.SetupConfig.Current.ReleaseExe("MindAttic.Tickets", "MindAttic.Tickets.Desktop.exe");
 
     /// <summary>A transcript written this recently means the agent is mid-turn.</summary>
     public TimeSpan WorkingWindow { get; init; } = TimeSpan.FromMinutes(2);

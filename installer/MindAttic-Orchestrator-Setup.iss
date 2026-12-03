@@ -380,16 +380,15 @@ begin
     'Expect one UAC prompt (the administrator part), a GitHub sign-in and a Tailscale SSH approval in the browser.';
 end;
 
-{ setup-node writes its log under the Temp and Cache folder once R: is mapped, before that under C:\MindAttic-Setup. }
+{ setup-node writes its log under the Temp and Cache folder once the folders are chosen, before that under C:\MindAttic-Setup. }
 function FindLog: String;
 var
   Candidates: TArrayOfString;
   I: Integer;
 begin
-  SetArrayLength(Candidates, 3);
+  SetArrayLength(Candidates, 2);
   Candidates[0] := TempFolder + 'MindAttic\Setup\setup-node.log';
-  Candidates[1] := 'R:\MindAttic\Setup\setup-node.log';
-  Candidates[2] := 'C:\MindAttic-Setup\setup-node.log';
+  Candidates[1] := 'C:\MindAttic-Setup\setup-node.log';
   Result := Candidates[0];
   for I := 0 to GetArrayLength(Candidates) - 1 do
     if FileExists(Candidates[I]) then
