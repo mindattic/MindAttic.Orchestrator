@@ -346,8 +346,10 @@ function Install-App([string]$repo, [string]$script = 'run.ps1') {
     if (-not (Test-Path $path)) { Say "  $repo has no $script; skipped." 'Yellow'; return }
     Say "  $repo ($script)..."
     # run.ps1 with no arguments opens its interactive menu, which would wait forever for a key (M.ORCH-T2610).
-    $runArgs = if ($script -eq 'run.ps1') { @('-Redeploy') } else { @() }
-    Invoke-Logged { powershell -NoProfile -ExecutionPolicy Bypass -File $path @runArgs }
+    # Two plain calls, not a splat: `if` hands back a one-element array as a bare string, and splatting that string to
+    # powershell.exe garbled its arguments, so every run.ps1 failed at once.
+    if ($script -eq 'run.ps1') { Invoke-Logged { powershell -NoProfile -ExecutionPolicy Bypass -File $path -Redeploy } }
+    else { Invoke-Logged { powershell -NoProfile -ExecutionPolicy Bypass -File $path } }
     if ($LASTEXITCODE -ne 0) { Fail "$repo's $script failed (exit $LASTEXITCODE); the log is $Log." }
 }
 
