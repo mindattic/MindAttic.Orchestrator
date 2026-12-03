@@ -75,6 +75,45 @@ queue until `ClaimOrphanGraceMinutes` after that, because silence during an outa
 Not built yet: the Tickets CLI serving reads from its local copy while the server is down. Until then, ticket reads
 fail during an outage unless the local copy is known to be current.
 
+## Install with the one exe
+
+The simplest way to add a PC: one exe, a wizard, done. It runs the same setup as below, with the answers it collects.
+
+1. Get `MindAttic-Orchestrator-Setup-<version>.exe`: from the repo's GitHub releases (`installer-v<version>`), or
+   build it with `installer\build.ps1` (see below).
+2. Put it anywhere and double-click it. Dropped into an empty folder, or one named `MindAttic` (for example an empty
+   `D:\Projects\MindAttic\`), that folder becomes the workspace.
+3. Answer the wizard:
+   - **Folders.** The workspace folder (default: the exe's folder when it is empty or named `MindAttic`, else
+     `D:\Projects\MindAttic\` when D: exists, else `C:\Projects\MindAttic\`) and the Temp and Cache folder (default
+     `R:\` when R: exists, else `<workspace drive>:\MindAttic-Temp\`). Both are full paths ending in `\`.
+   - **GitHub.** The account the repos come from and the topic that marks them (`mindattic` and `wip`).
+   - **Claude logins.** The emails this PC should have, one per line. Optional.
+   - **Sign-ins.** Tailscale must be installed and signed in before setup can start; the page has buttons to install
+     it (winget) and sign in (`tailscale login`, a browser page). It also explains the two sign-ins that come later.
+   - **Ready.** A summary of every answer.
+4. Click Install. A console window shows setup's progress live; leave it until it closes. In it you approve one UAC
+   prompt (the administrator part), sign in to GitHub (`gh auth login --web`: a browser page and a one-time code) and
+   approve Tailscale's `tailscale ssh` check in the browser.
+5. After setup, the wizard signs in each Claude login you listed, one after the other: each runs
+   `orchestrator login <email>` in a console window and opens its browser sign-in.
+
+The wizard never asks for a password and stores none; every sign-in happens in the browser. If setup stops, the wizard
+shows the last lines of the log (`<Temp and Cache folder>MindAttic\Setup\setup-node.log`, or
+`C:\MindAttic-Setup\setup-node.log` before that folder is ready) and how to rerun: run the exe again, or double-click
+`%LOCALAPPDATA%\MindAttic\Setup\installer\Setup-Node.cmd`, where the exe leaves its copy of the setup scripts. Every
+step checks first, so a rerun picks up where it stopped.
+
+Why the exe isn't elevated: setup must run as you, so `%APPDATA%`, `%LOCALAPPDATA%`, GitHub and Claude Code are
+yours, and it asks for administrator rights itself (one UAC prompt). An elevated installer would either run setup as
+the administrator account or need a second UAC prompt.
+
+**Building it.** `installer\build.ps1` compiles `installer\MindAttic-Orchestrator-Setup.iss` with Inno Setup 7 (or
+6) into `R:\MindAttic\Apps\MindAttic.Orchestrator\Installer\MindAttic-Orchestrator-Setup-<version>.exe`, carrying this
+checkout's `setup-node.ps1`, `setup-common.ps1` and `Setup-Node.cmd`; the version is `version.ps1`'s number. It stops
+if those files hold an IP address (the repo is public). `-Publish` also uploads the exe to the GitHub release
+`installer-v<version>`, made when missing.
+
 ## Add a machine with one click
 
 You need a Windows 11 PC, an internet connection, and the owner's Tailscale and GitHub accounts.

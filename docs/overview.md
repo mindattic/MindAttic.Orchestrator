@@ -218,8 +218,9 @@ Wall. From then on, `orchestrator machine pull` brings the agents' newest code t
 
 Every Windows 11 PC can be a peer that runs its own daemon, dashboard and CLIs, with one ticket database shared over
 Tailscale (M.ORCH-T2540). Tickets are claimed by exactly one machine through a renewing lease, each login is paced on
-its cluster-wide burn, and you can type into any machine's CLI from any other. Add a PC with one click: double-click
-`Setup-Node.cmd`. Remove one with `orchestrator mesh remove <machine>`. The user guide is
+its cluster-wide burn, and you can type into any machine's CLI from any other. Add a PC with one exe: download
+`MindAttic-Orchestrator-Setup-<version>.exe`, double-click it and follow the wizard
+([Install with the one exe](MESH.md#install-with-the-one-exe)), or double-click `Setup-Node.cmd`. Remove one with `orchestrator mesh remove <machine>`. The user guide is
 [docs/MESH.md](MESH.md), the operator runbook is [docs/MESH_OPERATIONS.md](MESH_OPERATIONS.md) and the design record is
 [docs/MESH_ARCHITECTURE.md](MESH_ARCHITECTURE.md).
 
