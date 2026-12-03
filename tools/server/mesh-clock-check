@@ -1,0 +1,20 @@
+#!/bin/bash
+# The shared server's clock check (M.ORCH-T2638). Installed as /usr/local/sbin/mesh-clock-check (root:root, 0755) and run
+# every 5 minutes by mesh-clock-check.timer. Appends chrony's offset to /var/log/mesh-clock.log and logs a warning to the
+# journal (tag mesh-clock) when the offset is over the limit (seconds, first argument, default 5; keep it equal to the
+# Vault setting MeshClockOffsetAlertSeconds), when chrony is not synchronised, or when chrony stepped the clock since the
+# last run. Read the warnings with: journalctl -t mesh-clock -p warning
+set -uo pipefail
+LIMIT="${1:-5}"
+LOG=/var/log/mesh-clock.log
+warn() { logger -t mesh-clock -p daemon.warning "$1"; echo "$(date -u +%FT%TZ) WARN $1" >>"$LOG"; }
+TRACKING=$(chronyc -c tracking 2>/dev/null) || { warn "chronyc tracking failed: chrony is not running"; exit 1; }
+# -c tracking: field 5 is the system time offset in seconds, field 14 the leap status.
+OFFSET=$(echo "$TRACKING" | cut -d, -f5)
+LEAP=$(echo "$TRACKING" | cut -d, -f14)
+echo "$(date -u +%FT%TZ) offset ${OFFSET}s leap ${LEAP}" >>"$LOG"
+[ "$LEAP" = "Not synchronised" ] && warn "chrony is not synchronised"
+awk -v o="$OFFSET" -v l="$LIMIT" 'BEGIN { exit !((o < 0 ? -o : o) > l) }' && warn "clock offset ${OFFSET}s is over ${LIMIT}s"
+STEPS=$(journalctl -u chrony --since "-6min" --no-pager -q 2>/dev/null | grep -E 'System clock wrong|stepped' || true)
+[ -n "$STEPS" ] && warn "chrony stepped the clock: $(echo "$STEPS" | tail -1)"
+exit 0

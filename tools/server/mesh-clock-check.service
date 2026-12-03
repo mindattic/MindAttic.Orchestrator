@@ -1,0 +1,9 @@
+# /etc/systemd/system/mesh-clock-check.service on the shared server (M.ORCH-T2638). The argument is the offset limit in
+# seconds; keep it equal to the Vault setting MeshClockOffsetAlertSeconds.
+[Unit]
+Description=Check the shared server's clock offset and steps
+After=chrony.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/mesh-clock-check 5

@@ -1,0 +1,7 @@
+# /etc/chrony/sources.d/hetzner.sources on the shared server (M.ORCH-T2638): Hetzner's own NTP servers, one network hop
+# away, beside Ubuntu's pools in chrony.conf. chrony replaced systemd-timesyncd there; Ubuntu's chrony.conf keeps
+# `makestep 1 3`, so the clock steps only in the first three updates after boot and is slewed from then on: the database
+# clock (SYSUTCDATETIME(), which every lease, nonce and staleness check reads) never jumps while SQL Server runs.
+server ntp1.hetzner.de iburst
+server ntp2.hetzner.com iburst
+server ntp3.hetzner.net iburst

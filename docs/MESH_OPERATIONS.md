@@ -286,6 +286,52 @@ allows the close with a warning in `mesh-close.log`.
 | `mesh join` exits 3 or "shared database didn't answer" | The server or the link is down, or this PC's login is wrong. Check "Outage behaviour". |
 | `mesh join` exits 2: a peer refused | The peer checks that you are on its own Tailscale user, that your join nonce is fresh (`MeshJoinNonceMinutes`) and that the protocols match. Run `orchestrator mesh join --again`. |
 | A PC is greyed out | No heartbeat for `MeshPeerStaleSeconds`. Is it asleep, offline or off? The daemon logs "unreachable since" and its return. |
+## Rolling upgrade
+
+Two numbers move independently. The **mesh protocol** (`TermGateway.MeshProtocol`, on each member row) is what PCs say to
+each other: claims, pacing and `/mesh/join`. The **schema version** (`MeshSchema.Version`, recorded in `mesh_schema`) is
+the shape of the shared tables. A build knows the schema version it needs; a node finding the database behind it is told
+the owner step and never runs DDL itself. Features tied to a newer schema (pins need 3, machine stats 2) switch off on an
+older database rather than fail.
+
+Never have more than one version in flight: every PC is on build N or N+1, never further apart (the rule of F1's online
+schema change, Rae et al., VLDB 2013). Roll out in this order:
+
+1. **Expand (owner step).** Apply the new schema on the server as its administrator: run setup on one PC, which applies
+   `orchestrator mesh schema --print` through Tailscale SSH, or apply that T-SQL yourself. An expand only adds: new
+   tables, nullable or defaulted columns, new indexes. Old builds keep working against it.
+2. **Update nodes one at a time.** On each PC, pull and run `.\Setup-Node.cmd -Redeploy`, or from a node that has the
+   mesh install key, `orchestrator node install <pc> --redeploy`. Wait for that PC to come back (its row's `last_seen`
+   moves and the Team Wall shows it) before the next. A PC still on the old protocol is marked "needs update" and refused
+   claims while the newer ones run, so one at a time never double-claims.
+3. **Contract later.** Only once every member row shows the new build, drop what the old build used (columns, tables,
+   compatibility code), as a schema version of its own, in a later release.
+
+**Trigger changes are breaking.** The ownership triggers (`mesh_members_owner` and the others in `MeshOwners`) judge
+every write from every build at once, so a changed trigger is not N-1 safe: an old build's write can fail under the new
+rule. Update every node first (step 2, with the new build tolerating both the old and the new trigger), and change the
+trigger last, as its own owner step. A protocol bump is breaking the same way: PCs on the old protocol stop claiming and
+pairing until they are updated, so bump it only with a change two protocols cannot share, and update every node right
+after.
+
+## Clocks
+
+Every mesh time is judged on one clock, the shared database's (`SYSUTCDATETIME()`): claim leases and their expiry,
+orphan grace, the join nonce's window (checked and spent in the same SQL), member staleness and published-burn staleness.
+No PC's own clock decides anything, so a PC's wrong clock cannot steal or keep a claim.
+
+- The server runs chrony (it replaced systemd-timesyncd on 2026-12-03), with Ubuntu's pools and Hetzner's own NTP servers
+  (`tools/server/chrony/hetzner.sources` in `/etc/chrony/sources.d`). Ubuntu's `chrony.conf` keeps `makestep 1 3`: the clock
+  may step only in the first three updates after boot and is slewed from then on, so the database clock never jumps while
+  SQL Server runs.
+- `tools/server/mesh-clock-check` (in `/usr/local/sbin`, run every 5 minutes by `mesh-clock-check.timer`) logs chrony's
+  offset to `/var/log/mesh-clock.log` and warns in the journal when the offset is over its limit, chrony is not
+  synchronised, or chrony stepped the clock: `journalctl -t mesh-clock -p warning`. The limit is the service's argument;
+  keep it equal to `MeshClockOffsetAlertSeconds`.
+- On each PC, `MeshClock` reads the database clock every `MeshDashboardReadSeconds` and warns when this PC is more than
+  `MeshClockOffsetAlertSeconds` off it (once, until it comes back) or the gap jumps by more than that between two reads (a
+  step on either side). Fix a PC's time with `w32tm /resync`.
+
 | "needs update" on a PC | Protocol skew. Re-run setup there with `-Redeploy`. |
 | A ticket stays claimed by a PC that is gone | It requeues `ClaimOrphanGraceMinutes` after its lease lapsed (and after any recovery). To free it now, remove the PC with `orchestrator mesh remove`. |
 | Commit gate says another PC holds the ticket | Another PC or CLI claimed it. Work another ticket, or wait for its lease to lapse. |
@@ -293,3 +339,5 @@ allows the close with a warning in `mesh-close.log`.
 | Backup log shows `FAIL` with a size | The forced command or the server's sshd on port 2222 did not answer. Check the server is up and the backup `sshd` is running. |
 | Backup log shows `VERIFY FAILED` | The file is damaged. Do not use it; the next night's pull replaces it. Keep an older verified file. |
 | Setup log | `R:\MindAttic\Setup\setup-node.log` (first run: `C:\MindAttic-Setup\setup-node.log` until D: and R: exist). |
+| Mesh clock offset alert, seconds (`MeshClockOffsetAlertSeconds`) | 5 | How far this PC's clock may be off the shared database's, or the gap may jump between two reads, before it warns. See "Clocks". Range 1 to 3600. |
+| "a clock stepped" or "clock is ... off the shared database's" | Run `w32tm /resync` on the PC; on the server read `journalctl -t mesh-clock` and `chronyc tracking`. Timing stays correct (it is on the database clock), but find out why. |
