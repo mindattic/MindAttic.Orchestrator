@@ -114,8 +114,9 @@ its log does not grow like that.
 host firewall allows the port only on the `tailscale0` interface, and the Hetzner cloud firewall has no public rule for
 it. A Tailscale ACL limits it to the owner's machines. Connections use TLS (a `tailscale cert` certificate for the
 box's tailnet name) and **SQL authentication with one login per machine**, each with rights on the shared databases
-only. `mesh remove` drops that machine's login. Each machine keeps its connection string sealed for its Windows user,
-as the gateway keys are today (GatewayRemote.cs:34). The box never has a public SQL port.
+only. `mesh remove` drops that machine's login. Each machine keeps its connection string in plain text in `database.json`
+under its Windows user's `%APPDATA%` (not DPAPI-sealed like the gateway keys): the Windows account is what protects it,
+and the login reaches only the two shared databases, over the tailnet. The box never has a public SQL port.
 
 **Why.** The owner wants the ticket database read/write from every computer, and the rig is not always on. A shared
 database gives that without a second protocol: atomicity lives in the database, which already does it correctly, and
@@ -402,7 +403,7 @@ database that is backed up and restorable, instead of a machine that has to be e
 - **Every other machine points at it without copying.** `migrate` copies data and would overwrite, so a second
   machine does not run it. The tickets CLI picks its server from `MINDATTIC_TICKETS_SQLSERVER` or `database.json` in
   `%APPDATA%\MindAttic\MindAttic.Tickets` (TicketsServer.cs:21, :29, :57-58), so `mesh join` writes the per-machine
-  connection string there (the machine's own SQL login, sealed). Each CLI keeps its local SQLite mirror for reads.
+  connection string there (the machine's own SQL login, in plain text under that Windows user's profile). Each CLI keeps its local SQLite mirror for reads.
 - **The host and client roles stay as they are** (src/MindAttic.Orchestrator.Core/Setup/MachineRole.cs:7-18,
   MachineTopology.cs:39) for the remote-VM case in docs/REMOTE_HOST.md. A machine in the client role cannot join a mesh,
   because the client role stops its daemon. It must first go back to standalone. `MachineRole.HostRemoteName`

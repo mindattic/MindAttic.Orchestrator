@@ -68,6 +68,9 @@
     when run from the desktop icon), else the kit's.
 .PARAMETER SkipDevEnvironment
     Don't install the dev environment (Visual Studio, Unity, editors, SDKs, redistributables).
+.PARAMETER FormatBlankDisk
+    Format a spare disk with no partitions as D: (and a second as R:). Without it D: and R: are folders mapped at every
+    boot: a disk holding a filesystem Windows can't read also shows as blank, and formatting it would destroy it.
 #>
 [CmdletBinding()]
 param(
@@ -82,6 +85,7 @@ param(
     [switch]$SkipSql,
     [string]$DevEnvironment,
     [switch]$SkipDevEnvironment,
+    [switch]$FormatBlankDisk,
     # Internal: the elevated half this script starts for itself, and the run that resumes after a restart.
     [switch]$AdminPhase,
     [string]$ForUser,
@@ -153,7 +157,7 @@ function Get-ScriptArgs {
     if ($Bind -ne '0.0.0.0') { $a += "-Bind `"$Bind`"" }
     # Only one given on the command line: the default is resolved afresh by each run (the desktop icon's takes the workspace's).
     if ($script:DevEnvironmentArg) { $a += "-DevEnvironment `"$script:DevEnvironmentArg`"" }
-    foreach ($s in @(@('SkipAutoLogon', $SkipAutoLogon), @('SkipLogins', $SkipLogins), @('CoreOnly', $CoreOnly), @('SkipSql', $SkipSql), @('SkipDevEnvironment', $SkipDevEnvironment))) {
+    foreach ($s in @(@('SkipAutoLogon', $SkipAutoLogon), @('SkipLogins', $SkipLogins), @('CoreOnly', $CoreOnly), @('SkipSql', $SkipSql), @('SkipDevEnvironment', $SkipDevEnvironment), @('FormatBlankDisk', $FormatBlankDisk))) {
         if ($s[1]) { $a += "-$($s[0])" }
     }
     $a -join ' '
@@ -350,8 +354,8 @@ function Ensure-DevEnvironment {
 
 function Invoke-AdminPhase {
     Step 'Administrator part'
-    Ensure-DDrive
-    Ensure-RDrive
+    Ensure-DDrive -FormatBlankDisk:$FormatBlankDisk
+    Ensure-RDrive -FormatBlankDisk:$FormatBlankDisk
 
     Step 'Tools (winget)'
     Ensure-Winget

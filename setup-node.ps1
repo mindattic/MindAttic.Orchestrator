@@ -10,7 +10,7 @@
     runs everything (it skips what is there and never stops the daemon, the CLIs or the dashboard).
 
       1. Tailscale installed and signed in (stops with instructions if not).
-      2. Administrator part (one UAC prompt): D: and R: (a spare disk, else a folder mapped at every boot), long paths, git,
+      2. Administrator part (one UAC prompt): D: and R: (a folder mapped at every boot, or a blank disk with -FormatBlankDisk), long paths, git,
          GitHub CLI, the .NET 10 SDK, Python 3, Node.js LTS (winget), and the gateway's port open on the Tailscale
          interface only.
       3. GitHub sign-in (a browser page), git settings, Claude Code.
@@ -18,8 +18,10 @@
          mindattic-agent-standard\clone-repo.ps1.
       5. C:\LocalNuGet filled by packing the library repos, when it has no packages.
       6. This machine's own SQL login on the shared server (mesh_<machine>), made through `tailscale ssh` (Tailscale's
-         browser check is the owner's approval); its random password stays only on this machine, in the two database.json
-         files under %APPDATA%\MindAttic. The Orchestrator's own store stays SQLite.
+         browser check is the owner's approval); its random password stays only on this machine, in plain text in the two
+         database.json files under %APPDATA%\MindAttic, protected by the Windows user account (not encrypted). The login
+         reaches only the two shared databases, over the tailnet. An existing database.json is never overwritten: one that
+         points at another server stops setup. The Orchestrator's own store stays SQLite.
       7. MindAttic.Tickets, MindAttic.Orchestrator and MindAttic.Launcher deployed, each with its own run.ps1.
       8. The agent standard's hooks (install-hooks.ps1).
       9. The gateway on, bound to this machine's Tailscale address (and loopback), never every network.
@@ -36,6 +38,9 @@
     Clone only the core repos, not every repo tagged wip.
 .PARAMETER Redeploy
     Run the three apps' run.ps1 even when they are installed already.
+.PARAMETER FormatBlankDisk
+    Format a spare disk with no partitions as D: (and a second as R:). Without it D: and R: are folders mapped at every
+    boot: a disk holding a filesystem Windows can't read also shows as blank, and formatting it would destroy it.
 #>
 [CmdletBinding()]
 param(
@@ -43,6 +48,7 @@ param(
     [string]$Server = 'mindattic-01',
     [switch]$CoreOnly,
     [switch]$Redeploy,
+    [switch]$FormatBlankDisk,
     # Internal: the elevated half this script starts for itself.
     [switch]$AdminPhase,
     [string]$ForUser
@@ -85,8 +91,8 @@ function Done([string]$text) { $Summary.Add($text); Say $text 'Green' }
 
 function Invoke-AdminPhase {
     Step 'Administrator part'
-    Ensure-DDrive
-    Ensure-RDrive
+    Ensure-DDrive -FormatBlankDisk:$FormatBlankDisk
+    Ensure-RDrive -FormatBlankDisk:$FormatBlankDisk
     Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -Value 1 -Type DWord
     Ensure-Winget
     Install-Package 'Git.Git' 'git'
@@ -113,7 +119,7 @@ if ($AdminPhase) {
 
 function Get-TailscaleState {
     if (-not (Test-Path $Tailscale)) { return $null }
-    try { return (& $Tailscale status --json 2>$null | Out-String | ConvertFrom-Json) } catch { return $null }
+    try { return (Get-NativeOutput { & $Tailscale status --json } | Out-String | ConvertFrom-Json) } catch { return $null }
 }
 
 function Ensure-Tailscale {
@@ -143,7 +149,7 @@ function Test-AdminWork {
 
 function Invoke-AdminPart {
     $self = $PSCommandPath
-    $adminArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$self`" -AdminPhase -ForUser `"$env:USERDOMAIN\$env:USERNAME`""
+    $adminArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$self`" -AdminPhase -ForUser `"$env:USERDOMAIN\$env:USERNAME`"$(if ($FormatBlankDisk) { ' -FormatBlankDisk' })"
     if (Test-Admin) { Invoke-AdminPhase; return }
     if (-not (Test-AdminWork)) { Step 'Administrator part'; Done 'Administrator part: nothing to do (drives, long paths, tools and firewall rule are in place).'; return }
     Say 'Asking for administrator rights once (a UAC prompt).' 'Yellow'
@@ -163,16 +169,16 @@ function Move-LogToR {
 function Ensure-GitHub {
     Step 'git and GitHub'
     & git config --global core.longpaths true
-    & gh auth status 2>$null | Out-Null
+    Get-NativeOutput { gh auth status } | Out-Null
     if ($LASTEXITCODE -ne 0) {
         Say 'Sign in to GitHub (a browser page opens; use the account that can push to the mindattic repos).' 'Yellow'
         Invoke-Native 'gh auth login' { gh auth login --hostname github.com --git-protocol https --web }
     }
     & gh auth setup-git | Out-Null
-    $login = (& gh api user --jq .login) 2>$null
-    if (-not (& git config --global user.name)) { & git config --global user.name $login }
-    if (-not (& git config --global user.email)) {
-        $email = (& gh api user --jq .email) 2>$null
+    $login = Get-NativeOutput { gh api user --jq .login }
+    if (-not (Get-NativeOutput { git config --global user.name })) { & git config --global user.name $login }
+    if (-not (Get-NativeOutput { git config --global user.email })) {
+        $email = Get-NativeOutput { gh api user --jq .email }
         if ($email) { & git config --global user.email $email }
     }
     Done "GitHub: $login"
@@ -190,13 +196,13 @@ function Ensure-NodeWorkspace {
     }
     $clone = Join-Path $Workspace 'mindattic-agent-standard\clone-repo.ps1'
     $names = if ($CoreOnly) { $CoreRepos } else {
-        @($CoreRepos) + @(& gh repo list mindattic --topic wip --limit 1000 --json name --jq '.[].name' 2>$null) | Select-Object -Unique
+        @($CoreRepos) + @(Get-NativeOutput { gh repo list mindattic --topic wip --limit 1000 --json name --jq '.[].name' }) | Select-Object -Unique
     }
     $cloned = 0
     foreach ($name in $names) {
         if (-not $name -or (Test-Path (Join-Path $Workspace "$name\.git"))) { continue }
         Say "  cloning $name"
-        & powershell -NoProfile -ExecutionPolicy Bypass -File $clone -Repo $name -WorkspaceRoot $Workspace -NoRestartLauncher *>> $Log
+        Invoke-Logged { powershell -NoProfile -ExecutionPolicy Bypass -File $clone -Repo $name -WorkspaceRoot $Workspace -NoRestartLauncher }
         if ($LASTEXITCODE -ne 0) { Say "  $name didn't clone (see $Log); run this again to retry." 'Yellow' } else { $cloned++ }
     }
     Done "Workspace: $cloned repo(s) cloned, $(@($names).Count) wanted."
@@ -209,7 +215,7 @@ function Ensure-NodeWorkspace {
 # login step needs anyway. tar runs under cmd so the stream stays binary (PowerShell 5.1 would re-encode a pipe).
 $ServerFeed = '/var/opt/mindattic/nuget'
 function Get-ServerFeedNames {
-    $names = & $Tailscale ssh "root@$Server" "mkdir -p $ServerFeed && cd $ServerFeed && find . -type f | sed 's#^\./##'" 2>$null
+    $names = Get-NativeOutput -ShowStderr { & $Tailscale ssh "root@$Server" "mkdir -p $ServerFeed && cd $ServerFeed && find . -type f | sed 's#^\./##'" }
     if ($LASTEXITCODE -ne 0) { return $null }
     @($names | Where-Object { $_ })
 }
@@ -245,7 +251,7 @@ function Ensure-LocalPackages {
         $left = @()
         foreach ($lib in $libs) {
             $sln = (Get-ChildItem $lib -Filter *.sln* | Select-Object -First 1).FullName
-            & dotnet pack $sln -c Release -o $Feed *>> $Log
+            Invoke-Logged { dotnet pack $sln -c Release -o $Feed }
             if ($LASTEXITCODE -ne 0) { $left += $lib }
         }
         $libs = $left
@@ -261,46 +267,120 @@ function New-SqlPassword {
     'Aa9' + (-join ($bytes | ForEach-Object { $chars[$_ % $chars.Length] }))
 }
 
-function Write-JsonFile([string]$path, $value) {
+# A database.json is written with whatever it already holds kept; only the given keys change.
+function Write-ConnectionFile([string]$path, $values) {
+    $merged = [ordered]@{}
+    $text = if (Test-Path $path) { Get-Content $path -Raw }
+    if ($text) { (ConvertFrom-Json $text).PSObject.Properties | ForEach-Object { $merged[$_.Name] = $_.Value } }
+    foreach ($k in $values.Keys) { $merged[$k] = $values[$k] }
     $null = New-Item -ItemType Directory -Force -Path (Split-Path $path -Parent)
-    [IO.File]::WriteAllText($path, ($value | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
+    [IO.File]::WriteAllText($path, ($merged | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
+}
+
+# The SqlServer connection a database.json holds (host, user, password), or $null when it holds none.
+function Read-SqlConnection([string]$path) {
+    $text = if (Test-Path $path) { Get-Content $path -Raw }
+    $cs = if ($text) { (ConvertFrom-Json $text).SqlServer }
+    if (-not $cs) { return $null }
+    $b = New-Object System.Data.Common.DbConnectionStringBuilder
+    $b.set_ConnectionString($cs)  # an assignment would add a key named ConnectionString: PowerShell treats the builder as a dictionary
+    $get = { param([string[]]$keys) foreach ($k in $keys) { if ($b.ContainsKey($k)) { return [string]$b[$k] } } }
+    [pscustomobject]@{
+        Host = (& $get 'Data Source', 'Server', 'Address', 'Addr') -replace '^tcp:', '' -replace ',\d+$', '' -replace '\\.*$', ''
+        User = & $get 'User ID', 'UID', 'User'
+        Password = & $get 'Password', 'PWD'
+    }
 }
 
 # This machine's own SQL login on the shared server, made with the server's admin connection through Tailscale SSH (its browser
-# check is the owner saying yes). The admin password never leaves the server; this machine's password never leaves this machine.
+# check is the owner saying yes). The admin password never leaves the server; this machine's password never leaves this machine
+# and never appears on a command line or in the log. It is kept in plain text in the two database.json files under this
+# user's %APPDATA%, protected by the Windows user account only (not encrypted); the login reaches only the two shared
+# databases, over the tailnet. Trust Server Certificate=True because the connection is by tailnet address, which the
+# server's certificate doesn't name, and the traffic already runs inside Tailscale's WireGuard tunnel, which authenticates
+# both ends and encrypts it; TLS on top is kept (Encrypt=True) but its name check would only fail.
+# A database.json that already holds a connection is never overwritten, and an existing login's password is reset only
+# when no file on this machine holds it (it is stored nowhere else, so a new one is the only way in).
 function Ensure-NodeLogin {
     Step "Shared database login on $Server"
     $meshFile = Join-Path $env:APPDATA 'MindAttic\Mesh\database.json'
     $ticketsFile = Join-Path $env:APPDATA 'MindAttic\MindAttic.Tickets\database.json'
-    $have = { param($f) (Test-Path $f) -and ((Get-Content $f -Raw | ConvertFrom-Json).SqlServer) }
-    if ((& $have $meshFile) -and (& $have $ticketsFile)) { Done 'Shared database: this machine has its login already.'; return }
+    $mesh = Read-SqlConnection $meshFile
+    $tickets = Read-SqlConnection $ticketsFile
+    if ($mesh -and $tickets) { Done 'Shared database: this machine has its connections already (left as they are).'; return }
 
-    $address = (& $Tailscale ip -4 $Server 2>$null | Select-Object -First 1)
+    $address = (Get-NativeOutput { & $Tailscale ip -4 $Server } | Select-Object -First 1)
     if (-not $address) { Fail "$Server isn't on this tailnet (tailscale ip -4 $Server found nothing)." }
+    $isShared = { param($c) $c.Host -eq $address -or $c.Host -eq $Server -or $c.Host -like "$Server.*" }
+    if ($tickets -and -not (& $isShared $tickets)) {
+        Fail ("This machine's tickets are on another SQL Server ($($tickets.Host), set in $ticketsFile). Setup won't repoint " +
+            "them at ${Server}: tickets only in that database would disappear from this machine. Move them first with " +
+            "``tickets db server migrate`` (it copies a ticket database into a SQL Server; the shared one already holds " +
+            "tickets, so never use --replace against it), or, if they are in the shared database already, delete $ticketsFile. " +
+            'Then run this again.')
+    }
+    if ($mesh -and -not (& $isShared $mesh)) {
+        Fail "$meshFile points at $($mesh.Host), not $Server. Setup won't overwrite it: pass -Server <name> if that is the shared server, or move the file aside, then run this again."
+    }
+
     $login = "mesh_$Machine"
-    $password = New-SqlPassword
+    $kept = @($mesh, $tickets) | Where-Object { $_ -and $_.User -eq $login -and $_.Password } | Select-Object -First 1
+    if ($kept) {
+        $password = $kept.Password
+        $setLogin = "IF SUSER_ID(N'$login') IS NULL CREATE LOGIN [$login] WITH PASSWORD = N'$password';"
+        Say "Using the password this machine already holds for $login (the login is made only if $Server lacks it)."
+    } else {
+        $password = New-SqlPassword
+        $setLogin = "IF SUSER_ID(N'$login') IS NULL CREATE LOGIN [$login] WITH PASSWORD = N'$password'; ELSE ALTER LOGIN [$login] WITH PASSWORD = N'$password';"
+        Say "No file on this machine holds $login's password, and it is stored nowhere else, so if $Server has that login already its password is reset to a new one." 'Yellow'
+    }
     $grant = { param($db) "USE [$db]; IF USER_ID(N'$login') IS NULL CREATE USER [$login] FOR LOGIN [$login]; ALTER ROLE db_owner ADD MEMBER [$login];" }
-    $sql = "IF SUSER_ID(N'$login') IS NULL CREATE LOGIN [$login] WITH PASSWORD = N'$password'; ELSE ALTER LOGIN [$login] WITH PASSWORD = N'$password'; " +
-        (& $grant 'MindAttic.Mesh') + ' ' + (& $grant 'MindAttic.Tickets')
+    $sql = $setLogin + ' ' + (& $grant 'MindAttic.Mesh') + ' ' + (& $grant 'MindAttic.Tickets')
+    # bash reads this script from stdin. The T-SQL goes to an owner-only temp file on the server (sqlcmd -i, deleted on exit),
+    # so the password is on no command line there either.
     $bash = @"
 set -e
+umask 077
+SQLF=`$(mktemp)
+trap 'rm -f "`$SQLF"' EXIT
+cat > "`$SQLF" <<'MINDATTIC_SQL'
+$sql
+MINDATTIC_SQL
 CS=`$(grep -m1 '^ConnectionStrings__Gadfly=' /etc/gadfly/env)
 USR=`$(printf '%s' "`$CS" | sed -E 's/.*(User ID|UID)=([^;]*).*/\2/I')
 export SQLCMDPASSWORD=`$(printf '%s' "`$CS" | sed -E 's/.*Password=([^;]*).*/\1/I')
 SQLCMD=`$(command -v sqlcmd || ls /opt/mssql-tools18/bin/sqlcmd /opt/mssql-tools/bin/sqlcmd 2>/dev/null | head -1)
-"`$SQLCMD" -S "`$(tailscale ip -4 | head -1),1433" -U "`$USR" -C -b -Q "$sql"
+"`$SQLCMD" -S "`$(tailscale ip -4 | head -1),1433" -U "`$USR" -C -b -i "`$SQLF"
 "@
-    # Sent as base64 in the command line: piping from PowerShell 5.1 into ssh adds a byte-order mark.
-    $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($bash -replace "`r`n", "`n")))
-    Say "Making SQL login $login on $Server through Tailscale SSH (approve the browser check if one opens)." 'Yellow'
-    & $Tailscale ssh "root@$Server" "echo $b64 | base64 -d | bash" 2>&1 | ForEach-Object { if ("$_" -notmatch 'Password') { Say "  $_" } }
-    if ($LASTEXITCODE -ne 0) {
-        Fail "Couldn't make the SQL login on $Server (exit $LASTEXITCODE). Check that 'tailscale ssh root@$Server' works from here, then run this again."
+    # Sent on stdin from a file only this user can read, through cmd so the bytes go as written (PowerShell 5.1 would add a
+    # byte-order mark to a pipe). cmd merges stderr into stdout, so tailscale's browser-check URL is shown and logged.
+    $tmp = Join-Path $env:TEMP "mindattic-login-$([guid]::NewGuid().ToString('N')).sh"
+    [IO.File]::WriteAllText($tmp, '')
+    try {
+        $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+        Get-NativeOutput { icacls $tmp /inheritance:r /grant:r "*${sid}:F" } | Out-Null
+        if ($LASTEXITCODE -ne 0) { Fail "Couldn't restrict $tmp to this user (icacls exit $LASTEXITCODE)." }
+        [IO.File]::WriteAllText($tmp, ($bash -replace "`r`n", "`n"), (New-Object Text.UTF8Encoding $false))
+        Say "Making SQL login $login on $Server through Tailscale SSH (approve the browser check if one opens)." 'Yellow'
+        $ErrorActionPreference = 'Continue'
+        cmd /c "<`"$tmp`" `"$Tailscale`" ssh root@$Server bash -s 2>&1" | ForEach-Object { if ("$_" -notmatch [regex]::Escape($password)) { Say "  $_" } }
+        $exit = $LASTEXITCODE
+        $ErrorActionPreference = 'Stop'
+    } finally { Remove-Item $tmp -Force -ErrorAction SilentlyContinue }
+    if ($exit -ne 0) {
+        Fail "Couldn't make the SQL login on $Server (exit $exit). Check that 'tailscale ssh root@$Server' works from here, then run this again."
     }
     $cs = { param($db, $app) "Data Source=tcp:$address,1433;Initial Catalog=$db;User ID=$login;Password=$password;Connect Timeout=30;Encrypt=True;Trust Server Certificate=True;Application Name=$app" }
-    Write-JsonFile $meshFile ([ordered]@{ SqlServer = (& $cs 'MindAttic.Mesh' 'MindAttic.Orchestrator.Mesh'); Machine = $Machine; Server = $Server; ServerAddress = $address })
-    Write-JsonFile $ticketsFile ([ordered]@{ SqlServer = (& $cs 'MindAttic.Tickets' 'MindAttic.Tickets') })
-    Done "Shared database: login $login made; its connection is in $meshFile and $ticketsFile."
+    $written = @()
+    if (-not $mesh) {
+        Write-ConnectionFile $meshFile ([ordered]@{ SqlServer = (& $cs 'MindAttic.Mesh' 'MindAttic.Orchestrator.Mesh'); Machine = $Machine; Server = $Server; ServerAddress = $address })
+        $written += $meshFile
+    }
+    if (-not $tickets) {
+        Write-ConnectionFile $ticketsFile ([ordered]@{ SqlServer = (& $cs 'MindAttic.Tickets' 'MindAttic.Tickets') })
+        $written += $ticketsFile
+    }
+    Done "Shared database: login $login ready; its connection was written to $($written -join ' and ')."
 }
 
 function Ensure-NodeApps {
@@ -315,7 +395,7 @@ function Ensure-NodeApps {
 function Ensure-Hooks {
     Step 'Agent standard hooks'
     $file = Join-Path $Workspace 'mindattic-agent-standard\install-hooks.ps1'
-    & powershell -NoProfile -ExecutionPolicy Bypass -File $file -WorkspaceRoot $Workspace *>> $Log
+    Invoke-Logged { powershell -NoProfile -ExecutionPolicy Bypass -File $file -WorkspaceRoot $Workspace }
     if ($LASTEXITCODE -ne 0) { Say "install-hooks.ps1 failed (exit $LASTEXITCODE); see $Log." 'Yellow' } else { Done 'Hooks installed.' }
 }
 
@@ -326,8 +406,8 @@ function Ensure-Gateway {
     $settings = Join-Path $env:LOCALAPPDATA 'MindAttic\Orchestrator\settings.json'
     $gw = try { (Get-Content $settings -Raw | ConvertFrom-Json).Gateway } catch { $null }
     if ($gw -and $gw.Enabled -and $gw.Bind -and $gw.Bind -ne '127.0.0.1') { Done "Gateway: already on at $($gw.Bind), left as it is."; return }
-    & $OrchestratorCli mesh serve --help *> $null
-    if ($LASTEXITCODE -eq 0) { & $OrchestratorCli mesh serve *>> $Log } else { & $OrchestratorCli gateway on --bind $script:TailscaleIp *>> $Log }
+    Get-NativeOutput { & $OrchestratorCli mesh serve --help } | Out-Null
+    if ($LASTEXITCODE -eq 0) { Invoke-Logged { & $OrchestratorCli mesh serve } } else { Invoke-Logged { & $OrchestratorCli gateway on --bind $script:TailscaleIp } }
     if ($LASTEXITCODE -ne 0) { Say "The gateway didn't start (exit $LASTEXITCODE); see $Log." 'Yellow' } else { Done "Gateway: on at https://${script:TailscaleIp}:$GatewayPort and loopback." }
 }
 
@@ -340,9 +420,9 @@ function Ensure-Dashboard {
 
 function Ensure-Mesh {
     Step 'Mesh'
-    & $OrchestratorCli mesh join --help *> $null
+    Get-NativeOutput { & $OrchestratorCli mesh join --help } | Out-Null
     if ($LASTEXITCODE -ne 0) { Done 'Mesh: this build has no `orchestrator mesh join` yet; this machine is registered by its daemon and joins once it does (run this again after updating).'; return }
-    & $OrchestratorCli mesh join *>> $Log
+    Invoke-Logged { & $OrchestratorCli mesh join }
     if ($LASTEXITCODE -ne 0) { Say "mesh join failed (exit $LASTEXITCODE); see $Log. Run this again to retry." 'Yellow' } else { Done 'Mesh: joined; every peer''s Team Wall shows this machine.' }
 }
 

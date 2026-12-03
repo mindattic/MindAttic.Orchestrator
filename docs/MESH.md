@@ -90,8 +90,8 @@ You need a Windows 11 PC, an internet connection, and the owner's Tailscale and 
      ```
 
 3. Answer the three owner prompts:
-   - **UAC.** One prompt, for the administrator part: the D: and R: drives (a spare disk, else folders mapped at every
-     boot), long paths, git, GitHub CLI, the .NET 10 SDK, Python 3, Node.js LTS, and a firewall rule that opens the
+   - **UAC.** One prompt, for the administrator part: the D: and R: drives (folders mapped at every boot, or a
+     blank disk with `-FormatBlankDisk`), long paths, git, GitHub CLI, the .NET 10 SDK, Python 3, Node.js LTS, and a firewall rule that opens the
      gateway's port (7443) on the Tailscale interface only.
    - **GitHub sign-in.** A browser page opens. Use the account that can push to the `mindattic` repos.
    - **Tailscale SSH browser check.** Setup makes this PC's own SQL login on the shared server through
@@ -114,12 +114,16 @@ Options (pass them after the script or `Setup-Node.cmd`):
 | `-Redeploy` | Run the three apps' `run.ps1` again even when they are installed. Use it to update a node. |
 | `-Server <name>` | The shared server's Tailscale name. Default `mindattic-01`. |
 | `-Workspace <path>` | The workspace root. Leave it: `D:\Projects\MindAttic` is built into the apps. |
+| `-FormatBlankDisk` | Format a spare disk with no partitions as D: (and a second as R:). Without it D: and R: are folders mapped at every boot, because a disk holding a filesystem Windows can't read also looks blank. |
 
 What setup leaves on the PC:
 
 - `%APPDATA%\MindAttic\Mesh\database.json` and `%APPDATA%\MindAttic\MindAttic.Tickets\database.json`: this PC's name
   and its connection to the shared server. The SQL password is random, is made on this PC, and stays only in these
-  two files. The environment variable `MINDATTIC_MESH_SQLSERVER` overrides the mesh connection.
+  two files, in plain text: they are not encrypted, your Windows account is what protects them, and the login reaches
+  only the two shared databases over the tailnet. Setup never overwrites either file once it holds a connection, and
+  stops if the Tickets one points at another SQL Server (see the [operator runbook](MESH_OPERATIONS.md)). The
+  environment variable `MINDATTIC_MESH_SQLSERVER` overrides the mesh connection.
 - A SQL login `mesh_<machine>` on the shared server, with rights on the two shared databases only.
 
 New PCs pair with the rest by themselves. After setup, each existing PC's daemon looks at the member list every

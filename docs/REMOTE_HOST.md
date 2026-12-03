@@ -67,9 +67,9 @@ powershell -ExecutionPolicy Bypass -File E:\MindAttic-HostKit\setup-host.ps1 -Ki
 It asks for one UAC prompt, your GitHub sign-in (browser), the Windows password for automatic sign-in after restarts (kept
 as an LSA secret by Sysinternals Autologon), and the Claude sign-ins. Then it:
 
-- gives the workspace a `D:` (a blank extra disk, else `C:\MindAttic-D` mapped as `D:` at every boot, since
-  `D:\Projects\MindAttic` is built into every app), and an `R:` the same way (a second blank disk, else
-  `C:\MindAttic-R` mapped as `R:`), since `deploy-lib.ps1`'s `R:\MindAttic\Apps` and `TempRoot`'s `R:\Temp` are built
+- gives the workspace a `D:` (`C:\MindAttic-D` mapped as `D:` at every boot, or a blank extra disk formatted when
+  `-FormatBlankDisk` is passed, since `D:\Projects\MindAttic` is built into every app), and an `R:` the same way
+  (`C:\MindAttic-R` mapped as `R:`, or a second blank disk with `-FormatBlankDisk`), since `deploy-lib.ps1`'s `R:\MindAttic\Apps` and `TempRoot`'s `R:\Temp` are built
   into the deploy and member-temp tooling too (M.ORCH-T2537);
 - installs git, the GitHub CLI, the .NET 10 SDK, Node.js, Python 3, PowerShell 7, Windows Terminal and Claude Code;
 - installs SQL Server 2025 Developer as `localhost` (unless a SQL Server is already there; you and Administrators are

@@ -22,6 +22,20 @@ function Update-PathFromRegistry {
 
 function Has([string]$command) { [bool](Get-Command $command -ErrorAction SilentlyContinue) }
 
+# PowerShell 5.1 turns a redirected native command's stderr into error records, which $ErrorActionPreference = 'Stop' throws
+# on (git, dotnet and tailscale all write progress there). These run the native with 'Continue', in their own scope only.
+# Invoke-Logged sends stdout and stderr to the log as text; Get-NativeOutput returns stdout and drops stderr, or with
+# -ShowStderr shows it on screen (tailscale ssh writes its browser-check URL there).
+function Invoke-Logged([scriptblock]$block) {
+    $ErrorActionPreference = 'Continue'
+    & $block 2>&1 | ForEach-Object { "$_" } | Add-Content -Path $Log -Encoding UTF8
+}
+function Get-NativeOutput([scriptblock]$block, [switch]$ShowStderr) {
+    $ErrorActionPreference = 'Continue'
+    if (-not $ShowStderr) { & $block 2>$null; return }
+    & $block 2>&1 | ForEach-Object { if ($_ -is [Management.Automation.ErrorRecord]) { Say "  $_" 'Yellow' } else { $_ } }
+}
+
 function Ensure-Winget {
     if (Has 'winget') { return }
     Say 'winget missing: registering App Installer for this user.'
@@ -49,7 +63,7 @@ function Ensure-Winget {
 }
 
 function Install-Package([string]$id, [string]$name, [string]$override) {
-    $listed = winget list --id $id -e --accept-source-agreements 2>$null | Out-String
+    $listed = Get-NativeOutput { winget list --id $id -e --accept-source-agreements } | Out-String
     if ($LASTEXITCODE -eq 0 -and $listed -match [regex]::Escape($id)) { Say "$name is installed."; return }
     Say "Installing $name ($id)..."
     $wargs = @('install', '--id', $id, '-e', '--silent', '--accept-source-agreements', '--accept-package-agreements', '--disable-interactivity')
@@ -59,7 +73,19 @@ function Install-Package([string]$id, [string]$name, [string]$override) {
     if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne -1978335189 -and $LASTEXITCODE -ne -1978335135) { Say "winget couldn't install $name (exit $LASTEXITCODE); see above." 'Yellow' }
 }
 
-function Ensure-DDrive {
+# A blank (RAW) disk is formatted only when the owner passes -FormatBlankDisk: RAW is also what Windows reports for a disk
+# holding a filesystem it can't read (Linux, a NAS member), and formatting that would destroy it. Without the switch D: and
+# R: are folders mapped at every boot.
+function Get-BlankDisk([switch]$FormatBlankDisk) {
+    $raw = Get-Disk | Where-Object { $_.PartitionStyle -eq 'RAW' -and -not $_.IsBoot -and -not $_.IsSystem } | Select-Object -First 1
+    if ($raw -and -not $FormatBlankDisk) {
+        Say "Disk $($raw.Number) ($([math]::Round($raw.Size / 1GB)) GB) has no partitions Windows can read; left untouched (pass -FormatBlankDisk to format it). Using a folder instead." 'Yellow'
+        return $null
+    }
+    $raw
+}
+
+function Ensure-DDrive([switch]$FormatBlankDisk) {
     $optical = Get-CimInstance Win32_Volume -Filter "DriveLetter='D:'" -ErrorAction SilentlyContinue
     if ($optical -and $optical.DriveType -eq 5) {
         $free = @('Z:', 'Y:', 'X:', 'W:') | Where-Object { -not (Get-CimInstance Win32_Volume -Filter "DriveLetter='$_'") } | Select-Object -First 1
@@ -68,7 +94,7 @@ function Ensure-DDrive {
     }
     if (Test-Path 'D:\') { Say 'D: is there.'; return }
 
-    $raw = Get-Disk | Where-Object { $_.PartitionStyle -eq 'RAW' -and -not $_.IsBoot -and -not $_.IsSystem } | Select-Object -First 1
+    $raw = Get-BlankDisk -FormatBlankDisk:$FormatBlankDisk
     if ($raw) {
         Say "Formatting the blank disk $($raw.Number) ($([math]::Round($raw.Size / 1GB)) GB) as D:."
         Initialize-Disk -Number $raw.Number -PartitionStyle GPT
@@ -89,10 +115,10 @@ function Ensure-DDrive {
 # R: for the deploy folder and member temp (deploy-lib.ps1's R:\MindAttic\Apps, TempRoot's R:\Temp, M.ORCH-T2537): the
 # same pattern as Ensure-DDrive, one step later, so a second spare disk becomes R: and a lone one is split between the
 # two by folder instead (never a hardcoded assumption that R: already exists).
-function Ensure-RDrive {
+function Ensure-RDrive([switch]$FormatBlankDisk) {
     if (Test-Path 'R:\') { Say 'R: is there.'; return }
 
-    $raw = Get-Disk | Where-Object { $_.PartitionStyle -eq 'RAW' -and -not $_.IsBoot -and -not $_.IsSystem } | Select-Object -First 1
+    $raw = Get-BlankDisk -FormatBlankDisk:$FormatBlankDisk
     if ($raw) {
         Say "Formatting the blank disk $($raw.Number) ($([math]::Round($raw.Size / 1GB)) GB) as R:."
         Initialize-Disk -Number $raw.Number -PartitionStyle GPT
@@ -119,7 +145,7 @@ function Ensure-Claude {
     Update-PathFromRegistry
     $userBin = Join-Path $env:USERPROFILE '.local\bin'
     if (Test-Path $userBin) { $env:Path = "$userBin;$env:Path" }
-    if (Has 'claude') { Say "Claude Code $(& claude --version 2>$null)"; return }
+    if (Has 'claude') { Say "Claude Code $(Get-NativeOutput { claude --version })"; return }
     Say 'Installing Claude Code (native installer)...'
     try { Invoke-Expression (Invoke-RestMethod 'https://claude.ai/install.ps1') } catch { Say "Native installer failed: $($_.Exception.Message); trying npm." 'Yellow' }
     if (Test-Path $userBin) { $env:Path = "$userBin;$env:Path" }
@@ -129,7 +155,7 @@ function Ensure-Claude {
 
 function Clone-Or-Pull([string]$remote, [string]$path) {
     if (Test-Path (Join-Path $path '.git')) {
-        & git -C $path pull --ff-only -q 2>&1 | Out-Null
+        Invoke-Logged { git -C $path pull --ff-only -q }
         if ($LASTEXITCODE -ne 0) { Say "  $(Split-Path $path -Leaf): couldn't fast-forward (local changes?); left as it is." 'Yellow' }
         return
     }
@@ -141,7 +167,7 @@ function Install-App([string]$repo, [string]$script = 'run.ps1') {
     $path = Join-Path (Join-Path $Workspace $repo) $script
     if (-not (Test-Path $path)) { Say "  $repo has no $script; skipped." 'Yellow'; return }
     Say "  $repo ($script)..."
-    & powershell -NoProfile -ExecutionPolicy Bypass -File $path *>> $Log
+    Invoke-Logged { powershell -NoProfile -ExecutionPolicy Bypass -File $path }
     if ($LASTEXITCODE -ne 0) { Fail "$repo's $script failed (exit $LASTEXITCODE); the log is $Log." }
 }
 

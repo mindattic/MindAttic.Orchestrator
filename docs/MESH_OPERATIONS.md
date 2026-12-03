@@ -25,9 +25,21 @@ character other than a to z and 0 to 9 turned into an underscore.
 - `setup-node.ps1` makes the login through `tailscale ssh` to the server. Tailscale's browser check is the owner's
   approval. The login gets `db_owner` in `MindAttic.Mesh` and `MindAttic.Tickets` and nothing else.
 - The password is random and is made on the PC. It is stored only in
-  `%APPDATA%\MindAttic\Mesh\database.json` and `%APPDATA%\MindAttic\MindAttic.Tickets\database.json` on that PC.
-  `MINDATTIC_MESH_SQLSERVER` overrides the mesh connection. Setup run again does not make a second login: if both files
-  already hold a connection it changes nothing.
+  `%APPDATA%\MindAttic\Mesh\database.json` and `%APPDATA%\MindAttic\MindAttic.Tickets\database.json` on that PC, in
+  plain text. Nothing encrypts these files: the Windows user account's profile is what protects them, and the login
+  they hold reaches only the two shared databases, and only over the tailnet. `MINDATTIC_MESH_SQLSERVER` overrides the
+  mesh connection.
+- The password goes to the server on `tailscale ssh`'s standard input and into an owner-only temp file there that
+  `sqlcmd -i` reads and that is then deleted, so it is on no command line on either machine and never in the setup log.
+- The connection strings say `Trust Server Certificate=True`. They connect by tailnet address, which the server's
+  certificate does not name, and the traffic already runs inside Tailscale's WireGuard tunnel, which authenticates both
+  ends and encrypts it. TLS is still on (`Encrypt=True`).
+- Setup never overwrites a `database.json` that already holds a connection. If both hold one it changes nothing. If only
+  one does, it writes the missing one, reusing the password the other holds. If the Tickets file points at a different
+  SQL Server, setup stops rather than repoint this PC's tickets: move them first (`tickets db server migrate`, never
+  with `--replace` against the shared database), or delete that file if they are in the shared database already.
+- An existing login's password is reset only when no file on the PC holds it: it is stored nowhere else, so a new one
+  is the only way back in. Setup says so when it does.
 - One login per PC means one can be dropped without touching the others. `orchestrator mesh remove <machine>` drops it.
 
 ## Nightly backups
@@ -91,8 +103,10 @@ SQL Server backups restore across Windows and Linux, so the target can be either
    ```
 
 3. Recreate the per-machine logins if the server is new. A restored database keeps its users, but a login that is
-   missing from the new server leaves each user orphaned. Re-run `setup-node.ps1` on each PC: it makes a missing
-   login and rewrites that PC's `database.json` files.
+   missing from the new server leaves each user orphaned. Re-run `setup-node.ps1` on each PC that lacks a
+   `database.json`: it makes a missing login with the password the PC already holds and writes only the missing file.
+   A PC whose files are complete is left alone, so on a new server make its login by hand with the password from its
+   `database.json`, or move its two files aside and run setup (that resets the login's password).
 4. If the new server has a different tailnet name, pass it to setup (`-Server <name>`) on every PC.
 5. When the server is back, each PC renews its own claims and records the recovery. See "Outage behaviour".
 
@@ -167,7 +181,8 @@ settings.
 | Keyboard handoff, seconds (`InputHandoffSeconds`, Gateway group) | 2 | How long a keyboard holder must be idle before another viewer's keys take it. Applies to CLIs started after the change. Range 0 to 3600. |
 
 The mesh's connection itself is not a Vault setting. It is in `%APPDATA%\MindAttic\Mesh\database.json` on each PC
-(`SqlServer`, `Machine`, `Server`, `ServerAddress`), written by setup. With no such file the PC is a mesh of one.
+(`SqlServer`, `Machine`, `Server`, `ServerAddress`), written by setup in plain text (see "Per-machine SQL logins"). With
+no such file the PC is a mesh of one.
 `MINDATTIC_MESH_CHECK_SECS` (default 15) bounds how long the commit gate waits for `orchestrator may-close` before it
 allows the close with a warning in `mesh-close.log`.
 
