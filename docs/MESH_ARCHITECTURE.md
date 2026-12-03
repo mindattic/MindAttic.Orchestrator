@@ -24,9 +24,10 @@ code tickets under M.ORCH-T2540. Nothing here is built until then.
    seals it and uses it to mint renewing tokens, the same way `machine connect` handles the owner key today, so the link
    never lapses. This key covers the machine-to-machine gateway (watch, interact, start CLI). Database access is a
    separate SQL login per machine.
-6. **Joining takes a one-time code.** An existing peer shows a short code (`orchestrator mesh invite`). The new machine
-   runs `orchestrator mesh join <peer> <code>`. The gateway also checks through Tailscale whois that the caller belongs
-   to the owner's Tailscale user. Being on the tailnet is not enough to join.
+6. **Joining is one click.** The new machine runs `setup-node.ps1` (double-click `Setup-Node.cmd`). It makes its own SQL
+   login through `tailscale ssh` to the database box, whose browser check is the owner's approval, then trades peer keys
+   with every member. Each peer also checks through Tailscale whois that the caller belongs to the owner's Tailscale user
+   and that a fresh nonce the joiner wrote with its own login matches. Being on the tailnet is not enough to join.
 7. **Interact works everywhere, and one machine holds the keyboard.** Every wall surface (tile, phone card, pop-out)
    can type. Whoever typed last holds the keyboard. Another machine takes it once the holder has been idle for a short
    gap, or at once with "Take keyboard". Every viewer sees who is typing. The owner's own machines need no consent
@@ -161,19 +162,26 @@ rejected this for three reasons, and the owner's choice answers each:
   Claims, pacing, membership and tickets no longer go through the gateway, because they live in the shared database
   (a). It does not grant `/branches`
   (the host model's work-branch queue, GatewayApp.cs:240) or the owner-key-only administration.
-- **Admission by one-time code plus Tailscale identity.** `orchestrator mesh invite` on any current peer prints a code:
-  single use, 128 bits written as words, lasting 10 minutes (a Vault setting). `orchestrator mesh join <peer> <code>` on
-  the new machine connects over Tailscale. The inviting gateway asks the local Tailscale daemon's whois API who the
-  caller is, and accepts only a node owned by the same Tailscale user as itself. Then both sides exchange certificate
-  pins and peer keys over that channel. The code authenticates the pins, so neither side trusts on first use. The new
-  peer is recorded in `mesh_members` in the shared database, and every peer reads it from there. The new machine's SQL
-  login for the shared database is made by the owner with the admin connection (kept only on the owner's own machine),
-  because a peer must not be able to create logins.
+- **Admission in one click: Tailscale SSH, then a nonce and whois** (owner-approved revision, 2026-12-02, M.ORCH-T2560;
+  it replaces the typed one-time code). The new machine's `setup-node.ps1` makes the machine's own SQL login,
+  `mesh_<machine>`, on the database box through `tailscale ssh root@<box>`. Tailscale SSH's browser check is the owner's
+  authorization; the box's admin password never leaves the box, and the new login's random password stays only on that
+  machine (`%APPDATA%\MindAttic\Mesh\database.json` and `%APPDATA%\MindAttic\MindAttic.Tickets\database.json`). With that
+  login the machine writes its own `mesh_members` row: its Tailscale 100.x gateway URL, gateway certificate pin, protocol
+  version and last seen, plus a fresh join nonce. It then calls each member's gateway mesh-join endpoint. The member
+  accepts only when (a) Tailscale whois says the caller is a node of the same Tailscale user as itself and (b) the nonce
+  presented matches the one in the caller's `mesh_members` row, which only that machine's own login could have written.
+  The member mints a peer key for the joiner (`TermPeerKeys.Mint`) and the joiner mints one back. Pins come from
+  `mesh_members`, each written by its own machine, so neither side trusts on first use. Each side stores the other as a
+  gateway remote of kind `peer` with `SealedPeerKey`. Existing members check `mesh_members` periodically and pair with
+  new rows on their own, so every Team Wall shows every machine.
 - **Gateway exposure.** On a mesh peer the gateway binds to the machine's Tailscale 100.x address (plus loopback), never
   to every network. The default for non-mesh machines stays `127.0.0.1`
   (src/MindAttic.Orchestrator.Core/Settings/GatewaySettings.cs:14).
 - **Revocation.** `orchestrator mesh remove <peer>` on any peer: the peer's `mesh_members` row is deleted, every peer
-  forgets its key, and the owner drops its SQL login. A lost laptop is cut off without rotating the rig's owner key.
+  revokes its key, and its SQL login is dropped through `tailscale ssh` (or the command says how). A peer token carries
+  the peer's name and every request checks it against the revocation list, so a revoked peer is cut off at once, not when
+  its last 60-minute token runs out. A lost laptop is cut off without rotating the rig's owner key.
 - **Claude logins stay per machine.** They remain DPAPI-sealed per Windows user per machine and signed in with
   `orchestrator login` (docs/REMOTE_HOST.md:165). The mesh never moves credentials. M.ORCH-T2562 confirms this. Every
   Team Premium seat and the Ultra login are signed in on every machine, each by the owner by hand the first time on
@@ -521,6 +529,13 @@ and migration come first. There is no authority machine and no failover to build
   lease pass leaves alone) and releases it after the push; refused or unreachable, it stages nothing and tries again
   next interval. Not yet done: the committed file and dump holding the shared tables only, and `tickets db sync` taking
   the same lease.
+
+- **One-click node setup (M.ORCH-T2559, part).** `setup-node.ps1` (double-click `Setup-Node.cmd`, or the
+  `irm .../setup-node.ps1 | iex` line in docs/REMOTE_HOST.md) checks Tailscale, installs the tools, maps D: and R:
+  (`setup-common.ps1`, shared with `setup-host.ps1`), clones the workspace through `clone-repo.ps1`, makes the machine's
+  SQL login through `tailscale ssh`, deploys Tickets, Orchestrator and Launcher, installs the hooks and turns the gateway
+  on bound to the Tailscale address; the gateway adds loopback itself. Not yet done: the mesh-join endpoint and key
+  exchange (T2560), peers pairing from `mesh_members` (T2561), the login-per-machine view (T2562).
 
 ## Owner decisions (2026-12-02)
 
