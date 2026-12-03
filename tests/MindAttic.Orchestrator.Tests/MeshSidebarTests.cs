@@ -111,4 +111,62 @@ public sealed class MeshSidebarTests
         Assert.That(MeshSidebar.Same(Group(["omni"], rows), Group(["omni"], rows)), Is.True);
         Assert.That(MeshSidebar.Same(Group(["omni"], rows), Group(["omni"], [])), Is.False);
     }
+
+    private static readonly MeshStats.Row OmniPc = new("omni", [new("C:", 50L << 30, 200L << 30, "System")], 8L << 30, 32L << 30, 10);
+
+    private static IReadOnlyList<MeshSidebarMachine> Named(IReadOnlyDictionary<string, string?>? names, IReadOnlyList<MeshStats.Row>? stats, int staleSeconds = 600) =>
+        MeshSidebar.Remotes("snowcrash", "SnowCrash", ["snowcrash", "omni"], [], [], [], _ => null, _ => null, names, stats, staleSeconds);
+
+    [Test]
+    public void A_published_display_name_titles_the_machine_and_its_this_pc()
+    {
+        var omni = Named(new Dictionary<string, string?> { ["omni"] = "OmNi" }, [OmniPc]).Single();
+        Assert.That(omni.UsersTitle, Is.EqualTo("OmNi\\Users"));
+        Assert.That(omni.ThisPcTitle, Is.EqualTo("OmNi\\This PC"));
+        Assert.That(MeshSidebar.ThisPcTitle("SnowCrash"), Is.EqualTo("SnowCrash\\This PC"));
+    }
+
+    [Test]
+    public void Without_a_display_name_the_key_is_title_cased()
+    {
+        Assert.That(Named(new Dictionary<string, string?> { ["omni"] = null }, null).Single().ThisPcTitle, Is.EqualTo("Omni\\This PC"));
+        Assert.That(Named(null, null).Single().UsersTitle, Is.EqualTo("Omni\\Users"));
+    }
+
+    [Test]
+    public void A_machine_with_no_stats_row_has_no_this_pc()
+    {
+        var omni = Named(null, []).Single();
+        Assert.That(omni.HasPc, Is.False);
+        Assert.That(omni.Pc, Is.Null);
+    }
+
+    [Test]
+    public void A_fresh_reading_shows_its_ram_and_is_not_greyed()
+    {
+        var pc = Named(null, [OmniPc]).Single().Pc!;
+        Assert.That(pc.IsStale, Is.False);
+        Assert.That(pc.Opacity, Is.EqualTo(1.0));
+        Assert.That(pc.RamUsedPercent, Is.EqualTo(25.0).Within(0.01));
+        Assert.That(pc.RamText, Is.EqualTo("RAM 25%"));
+    }
+
+    [Test]
+    public void A_reading_older_than_the_stale_window_is_greyed_with_its_age()
+    {
+        var pc = Named(null, [OmniPc with { AgeSeconds = 720 }], staleSeconds: 600).Single().Pc!;
+        Assert.That(pc.IsStale, Is.True);
+        Assert.That(pc.Opacity, Is.LessThan(1.0));
+        Assert.That(pc.Why, Is.EqualTo("Omni's This PC is 12 min old"));
+        Assert.That(MeshSidebar.Stale("Omni", 30, 600), Is.Null);
+        Assert.That(MeshSidebar.Stale("Omni", 99999, 0), Is.Null, "0 never greys");
+    }
+
+    [Test]
+    public void A_changed_reading_redraws()
+    {
+        Assert.That(MeshSidebar.Same(Named(null, [OmniPc]), Named(null, [OmniPc])), Is.True);
+        Assert.That(MeshSidebar.Same(Named(null, [OmniPc]), Named(null, [OmniPc with { RamUsed = 9L << 30 }])), Is.False);
+        Assert.That(MeshSidebar.Same(Named(null, [OmniPc]), Named(new Dictionary<string, string?> { ["omni"] = "OMNI" }, [OmniPc])), Is.False);
+    }
 }

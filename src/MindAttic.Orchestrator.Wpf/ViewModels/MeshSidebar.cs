@@ -20,11 +20,35 @@ public sealed record MeshSidebarLogin(string Login, MainViewModel? Tab, IReadOnl
     public bool HasUsage => Tab is not null;
 }
 
-/// <summary>Another mesh machine's group in the sidebar: "Omni\Users", its signed-in logins and their CLIs. <see cref="Problem"/>
-/// greys it (lost, on another protocol, or its gateway not answering) and says why; <see cref="Note"/> only explains.</summary>
-public sealed record MeshSidebarMachine(string Machine, string Name, string? Problem, string? Note, IReadOnlyList<MeshSidebarLogin> Logins)
+/// <summary>Another mesh machine's This PC panel (M.ORCH-T2615): its drives and RAM as it last published them to
+/// <c>mesh_machine_stats</c>, in the same rows the local panel shows. <see cref="Stale"/> greys it and says how old it is.</summary>
+public sealed record MeshSidebarPc(MeshStats.Row Row, string? Stale)
+{
+    private const double Gb = 1024.0 * 1024 * 1024;
+    private readonly Lazy<IReadOnlyList<DriveStatusViewModel>> drives = new(() => [.. Row.Drives.Select(d =>
+        new DriveStatusViewModel(d.Letter, d.Free / Gb, d.Size > 0 ? 100.0 * (d.Size - d.Free) / d.Size : null))]);
+
+    public IReadOnlyList<DriveStatusViewModel> Drives => drives.Value;
+    public double? RamPercent => Row.RamTotal > 0 ? 100.0 * Row.RamUsed / Row.RamTotal : null;
+    public double RamUsedPercent => Math.Max(0, RamPercent ?? 0);
+    public System.Windows.Media.Brush RamUsedBrush => MainViewModel.BandBrush(RamPercent);
+    public string RamText => RamPercent is { } p ? $"RAM {p:0}%" : "";
+    public string RamToolTip => Row.RamTotal > 0 ? $"Physical RAM in use: {Row.RamUsed / Gb:0.0} of {Row.RamTotal / Gb:0.0} GB." : "RAM not reported.";
+    public bool IsStale => Stale is not null;
+    public double Opacity => IsStale ? 0.5 : 1.0;
+    public string Why => Stale ?? "";
+    internal string Key => $"{Row.RamUsed}|{Row.RamTotal}|{Stale}|" + string.Join(",", Row.Drives.Select(d => $"{d.Letter}:{d.Free}/{d.Size}"));
+}
+
+/// <summary>Another mesh machine's group in the sidebar: "Omni\Users", its signed-in logins and their CLIs, and under it
+/// "Omni\This PC" when it publishes one (<see cref="Pc"/>). <see cref="Problem"/> greys it (lost, on another protocol, or its
+/// gateway not answering) and says why; <see cref="Note"/> only explains.</summary>
+public sealed record MeshSidebarMachine(string Machine, string Name, string? Problem, string? Note, IReadOnlyList<MeshSidebarLogin> Logins,
+    MeshSidebarPc? Pc = null)
 {
     public string UsersTitle => MeshSidebar.UsersTitle(Name);
+    public string ThisPcTitle => MeshSidebar.ThisPcTitle(Name);
+    public bool HasPc => Pc is not null;
     public bool IsDimmed => Problem is not null;
     public double Opacity => IsDimmed ? 0.65 : 1.0;
     public string Why => Problem ?? Note ?? "";
@@ -37,33 +61,31 @@ public static class MeshSidebar
     /// <summary>"SnowCrash\Users".</summary>
     public static string UsersTitle(string name) => name + "\\Users";
 
-    /// <summary>This computer's name in its own casing (the DNS host name keeps it; Environment.MachineName is upper case).</summary>
-    public static string HereName()
-    {
-        try
-        {
-            var host = System.Net.Dns.GetHostName();
-            if (!string.IsNullOrWhiteSpace(host)) return host.Split('.')[0];
-        }
-        catch (System.Net.Sockets.SocketException) { }
-        return Environment.MachineName;
-    }
+    /// <summary>"SnowCrash\This PC".</summary>
+    public static string ThisPcTitle(string name) => name + "\\This PC";
 
-    /// <summary>A mesh machine's display name: this machine's own casing for its key, a key kept in some casing as it is, and an
-    /// all-lower-case key (the default mesh key) with its first letter raised.</summary>
-    public static string Name(string machine, string? here, string hereName)
+    /// <summary>This computer's name in its own casing (the DNS host name keeps it; Environment.MachineName is upper case).</summary>
+    public static string HereName() => MeshMembers.HereDisplayName();
+
+    /// <summary>A mesh machine's display name: this machine's own casing for its key, the name the machine published on
+    /// <c>mesh_members.display_name</c> (M.ORCH-T2615), else a key kept in some casing as it is, and an all-lower-case key (the
+    /// default mesh key) with its first letter raised.</summary>
+    public static string Name(string machine, string? here, string hereName, string? displayName = null)
     {
         if (here is not null && machine.Equals(here, StringComparison.OrdinalIgnoreCase)) return hereName;
         if (machine.Equals(hereName, StringComparison.OrdinalIgnoreCase)) return hereName;
+        if (!string.IsNullOrWhiteSpace(displayName)) return displayName.Trim();
         return machine.Length > 0 && machine == machine.ToLowerInvariant() ? char.ToUpperInvariant(machine[0]) + machine[1..] : machine;
     }
 
     /// <summary>Every mesh machine but <paramref name="here"/>, by name: the members and any machine with <c>mesh_logins</c> rows. A
     /// machine's logins are those signed in there and any its gateway lists a CLI for; a CLI with no login goes under "Unknown login".
-    /// The same login may be under several machines.</summary>
+    /// The same login may be under several machines. Each machine's <paramref name="stats"/> row, when it has one, is its This PC,
+    /// stale once older than <paramref name="staleSeconds"/>; <paramref name="displayNames"/> are the members' own names.</summary>
     public static IReadOnlyList<MeshSidebarMachine> Remotes(string? here, string hereName, IEnumerable<string> members,
         IReadOnlyList<MeshLogins.Row> rows, IReadOnlyList<MeshPeers.Peer> peers, IReadOnlyList<WallSource> sources,
-        Func<string, MainViewModel?> tabOf, Func<WallSession, ICommand?> open)
+        Func<string, MainViewModel?> tabOf, Func<WallSession, ICommand?> open,
+        IReadOnlyDictionary<string, string?>? displayNames = null, IReadOnlyList<MeshStats.Row>? stats = null, int staleSeconds = 0)
     {
         var machines = members.Concat(rows.Select(r => r.Machine))
             .Where(m => !string.IsNullOrWhiteSpace(m) && (here is null || !m.Equals(here, StringComparison.OrdinalIgnoreCase)))
@@ -72,7 +94,7 @@ public static class MeshSidebar
         var list = new List<MeshSidebarMachine>();
         foreach (var machine in machines)
         {
-            var name = Name(machine, here, hereName);
+            var name = Name(machine, here, hereName, displayNames?.FirstOrDefault(d => d.Key.Equals(machine, StringComparison.OrdinalIgnoreCase)).Value);
             var peer = peers.FirstOrDefault(p => p.Machine.Equals(machine, StringComparison.OrdinalIgnoreCase));
             var source = sources.FirstOrDefault(s => s.Gateway.Equals(machine, StringComparison.OrdinalIgnoreCase));
             var problem = peer?.Label ?? (source is { Online: false } ? $"{name}'s gateway isn't answering: {source.Problem ?? "no answer"}" : null);
@@ -88,14 +110,23 @@ public static class MeshSidebar
                     .OrderBy(s => s.StartedUtc)
                     .Select(s => new MeshSidebarCli(s, open(s)))]))
                 .ToList();
-            list.Add(new(machine, name, problem, note, logins));
+            var pc = stats?.FirstOrDefault(s => s.Machine.Equals(machine, StringComparison.OrdinalIgnoreCase)) is { } stat
+                ? new MeshSidebarPc(stat, Stale(name, stat.AgeSeconds, staleSeconds)) : null;
+            list.Add(new(machine, name, problem, note, logins, pc));
         }
         return list;
     }
 
+    /// <summary>Why a This PC reading <paramref name="ageSeconds"/> old is greyed ("Omni's This PC is 12 min old"), or null while
+    /// it's within <paramref name="staleSeconds"/> (0: never stale).</summary>
+    public static string? Stale(string name, int ageSeconds, int staleSeconds) =>
+        staleSeconds <= 0 || ageSeconds <= staleSeconds ? null
+        : $"{name}'s This PC is {(ageSeconds >= 7200 ? $"{ageSeconds / 3600} h" : ageSeconds >= 120 ? $"{ageSeconds / 60} min" : $"{ageSeconds} s")} old";
+
     /// <summary>Whether two builds of the groups show the same thing, so an unchanged read doesn't redraw the sidebar.</summary>
     public static bool Same(IReadOnlyList<MeshSidebarMachine> a, IReadOnlyList<MeshSidebarMachine> b) =>
-        a.Count == b.Count && a.Zip(b).All(p => p.First.Machine == p.Second.Machine && p.First.Why == p.Second.Why
+        a.Count == b.Count && a.Zip(b).All(p => p.First.Machine == p.Second.Machine && p.First.Name == p.Second.Name && p.First.Why == p.Second.Why
+            && p.First.Pc?.Key == p.Second.Pc?.Key
             && p.First.Logins.Count == p.Second.Logins.Count && p.First.Logins.Zip(p.Second.Logins).All(l => l.First.Login == l.Second.Login
                 && ReferenceEquals(l.First.Tab, l.Second.Tab)
                 && l.First.Clis.Select(c => (c.Session.Key, c.Title, c.Session.State)).SequenceEqual(l.Second.Clis.Select(c => (c.Session.Key, c.Title, c.Session.State)))));

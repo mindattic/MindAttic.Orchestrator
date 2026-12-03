@@ -20,6 +20,14 @@ public sealed class MeshSchemaRefusalTests
         Assert.That(MeshSchema.Refusal(new(0, CanChange: false, DbOwner: false)), Does.Contain("setup-node.ps1").And.Contain("mesh schema --print"));
 
     [Test]
+    public void A_schema_at_the_required_version_is_used_by_a_data_only_login_without_the_newer_features() =>
+        Assert.That(MeshSchema.Refusal(new(MeshSchema.Required, CanChange: false, DbOwner: false)), Is.Null);
+
+    [Test]
+    public void Behind_says_nothing_for_a_database_never_asked() =>
+        Assert.That(MeshSchema.Behind("never-asked:" + Guid.NewGuid()), Is.Null);
+
+    [Test]
     public void Script_records_this_builds_version_last() =>
         Assert.That(MeshSchema.Script.TrimEnd(), Does.EndWith($"VALUES ({MeshSchema.Version}); END');"));
 }
@@ -99,4 +107,80 @@ public sealed class MeshSchemaTests
         }
         finally { MeshTestDb.Exec(config!, $"UPDATE dbo.mesh_schema SET version = {MeshSchema.Version};"); }
     }
+
+    [Test]
+    public void A_node_on_an_older_but_usable_schema_runs_with_a_notice_until_the_owner_step_updates_it()
+    {
+        MeshTestDb.Exec(config!, $"UPDATE dbo.mesh_schema SET version = {MeshSchema.Required};");
+        var key = "older:" + Guid.NewGuid();
+        try
+        {
+            using var connection = AsNode();
+            Assert.DoesNotThrow(() => MeshSchema.Ensure(connection, key));
+            Assert.That(MeshSchema.Has(key, MeshSchema.Required), Is.True);
+            Assert.That(MeshSchema.Has(key, MeshStats.SchemaVersion), Is.False);
+            Assert.That(MeshSchema.Behind(key), Does.Contain(MeshSchema.UpdateNotice));
+        }
+        finally { MeshTestDb.Exec(config!, $"UPDATE dbo.mesh_schema SET version = {MeshSchema.Version};"); }
+        using var after = AsNode();
+        MeshSchema.Ensure(after, key);
+        Assert.That(MeshSchema.Has(key, MeshStats.SchemaVersion), Is.True, "asked again while behind, so the update is picked up");
+        Assert.That(MeshSchema.Behind(key), Is.Null);
+    }
+
+    [Test]
+    public void The_members_guard_is_made_again_with_display_name()
+    {
+        MeshTestDb.Exec(config!, MeshSchema.Script);
+        using var connection = new SqlConnection(config!.ConnectionString);
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT OBJECT_DEFINITION(OBJECT_ID(N'dbo.mesh_members_owner')), OBJECT_ID(N'dbo.mesh_machine_stats_owner');";
+        using var reader = command.ExecuteReader();
+        reader.Read();
+        Assert.That(reader.GetString(0), Does.Contain("display_name"));
+        Assert.That(reader.IsDBNull(1), Is.False, "mesh_machine_stats has its own row-ownership trigger");
+    }
+}
+
+/// <summary>M.ORCH-T2615, in a throwaway database: a machine publishes its display name and This PC, and every machine reads them.</summary>
+[Category("Mesh")]
+public sealed class MeshStatsTests
+{
+    private MeshConfig? config;
+    private string? database;
+
+    [OneTimeSetUp]
+    public void OneTimeSetUp()
+    {
+        config = MeshTestDb.Create("alpha", out database!);
+        MeshTestDb.Exec(config, MeshSchema.Script);
+    }
+
+    [OneTimeTearDown]
+    public void OneTimeTearDown() => MeshTestDb.Drop(config, database);
+
+    [Test]
+    public void Published_stats_read_back_and_are_replaced_in_place()
+    {
+        var stats = new MeshStats(config!);
+        Assert.That(stats.Publish([new("C:", 10, 100, "System"), new("D:", 5, 50, null)], 4, 16), Is.True);
+        Assert.That(stats.Publish([new("C:", 20, 100, "System")], 8, 16), Is.True);
+        var row = stats.Read().Single();
+        Assert.That(row.Machine, Is.EqualTo("alpha"));
+        Assert.That(row.Drives, Is.EqualTo(new[] { new MeshStats.Drive("C:", 20, 100, "System") }));
+        Assert.That((row.RamUsed, row.RamTotal), Is.EqualTo((8L, 16L)));
+        Assert.That(row.AgeSeconds, Is.LessThan(60));
+    }
+
+    [Test]
+    public void The_heartbeat_writes_this_machines_display_name()
+    {
+        new MeshClaims(config!, 10, 30).Heartbeat("1.2.3");
+        Assert.That(new MeshMembers(config!).Find("alpha")!.DisplayName, Is.EqualTo(MeshMembers.HereDisplayName()));
+    }
+
+    [Test]
+    public void Unreadable_drives_json_reads_as_none() =>
+        Assert.That(MeshStats.Drives("not json"), Is.Empty);
 }

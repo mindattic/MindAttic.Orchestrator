@@ -11,12 +11,21 @@ namespace MindAttic.Orchestrator.Mesh;
 /// rights, so they can neither change the schema nor drop a trigger: the owner applies <see cref="Script"/> as the server's
 /// administrator through setup-node.ps1's Tailscale SSH step (<c>orchestrator mesh schema --print</c>). At run time
 /// <see cref="Ensure"/> asks one question, and runs the script only when the database is behind this build and the caller may
-/// change it (the database's owner, as a test's throwaway database's maker is); otherwise it fails naming the owner step.
+/// change it (the database's owner, as a test's throwaway database's maker is); otherwise it fails naming the owner step, unless
+/// the database is at least <see cref="Required"/>: then this build runs on it without the later versions' features
+/// (<see cref="Has"/>), and <see cref="Behind"/> says to run setup-node (M.ORCH-T2615).
 /// </summary>
 public static class MeshSchema
 {
     /// <summary>The schema this build needs; one more with every change to <see cref="Script"/>.</summary>
-    public const int Version = 1;
+    public const int Version = 2;
+
+    /// <summary>The oldest schema this build still runs on: version 2 (M.ORCH-T2615) only adds <c>mesh_members.display_name</c>
+    /// and <c>mesh_machine_stats</c>, which a node on an older database goes without.</summary>
+    public const int Required = 1;
+
+    /// <summary>The one line a node whose shared database is behind this build shows and logs.</summary>
+    public const string UpdateNotice = "run setup-node.ps1 to update the shared schema";
 
     /// <summary>What the caller found: the database's schema version (0 when it has none) and whether this login may change
     /// the schema (<c>db_owner</c>, a database CONTROL grant or a sysadmin), and whether it is <c>db_owner</c> itself.</summary>
@@ -37,6 +46,7 @@ public static class MeshSchema
         yield return Exec(MeshMembers.Schema);
         yield return Exec(MeshBurn.Schema);
         yield return Exec(MeshLogins.Schema);
+        yield return Exec(MeshStats.Schema);
         foreach (var t in OrchestratorServer.Tables.Where(t => MeshOrgTables.Tables.Contains(t.Table))) yield return OrgTable(t);
         yield return Exec(MeshOwners.Schema);
         yield return "IF OBJECT_ID(N'dbo.mesh_schema') IS NULL CREATE TABLE dbo.mesh_schema (version INT NOT NULL);";
@@ -63,29 +73,40 @@ public static class MeshSchema
 
     /// <summary>Why a database at <paramref name="state"/> can't be used by this build from this login, or null when it can
     /// (current already, or this login may bring it up to date).</summary>
-    public static string? Refusal(State state) => state.Version >= Version || state.CanChange ? null :
+    public static string? Refusal(State state) => state.Version >= Required || state.CanChange ? null :
         $"The shared mesh database's schema is version {state.Version}, this build needs {Version}, and this machine's SQL login " +
         "holds only data rights, so it can't change it. The owner applies it: run setup-node.ps1 on this machine (its Tailscale " +
         "SSH step runs `orchestrator mesh schema --print` on the server as its administrator); see docs/MESH_OPERATIONS.md.";
 
-    private static readonly ConcurrentDictionary<string, bool> Ready = new(StringComparer.Ordinal);
+    private static readonly ConcurrentDictionary<string, int> Found = new(StringComparer.Ordinal);
 
     /// <summary>Brings <paramref name="connection"/>'s database up to <see cref="Version"/> the first time in each process for
-    /// <paramref name="key"/> (the connection string as configured). Throws <see cref="MeshSchemaException"/> when it's behind
-    /// and this login can't change it, <see cref="SqlException"/> when the database can't be reached.</summary>
+    /// <paramref name="key"/> (the connection string as configured), and asks again on every call while it stays behind, so a node
+    /// picks up the owner step's update without a restart. Throws <see cref="MeshSchemaException"/> when it's behind
+    /// <see cref="Required"/> and this login can't change it, <see cref="SqlException"/> when the database can't be reached.</summary>
     public static void Ensure(SqlConnection connection, string key)
     {
-        if (Ready.ContainsKey(key)) return;
+        if (Found.TryGetValue(key, out var found) && found >= Version) return;
         var state = Read(connection);
         if (Refusal(state) is { } refusal) throw new MeshSchemaException(refusal);
-        if (state.Version < Version)
+        if (state.Version < Version && state.CanChange)
         {
             using var command = connection.CreateCommand();
             command.CommandText = Script;
             command.ExecuteNonQuery();
+            Found[key] = Version;
         }
-        Ready[key] = true;
+        else Found[key] = state.Version;
     }
+
+    /// <summary>Whether <paramref name="key"/>'s database, as <see cref="Ensure"/> last found it, has <paramref name="version"/>'s
+    /// tables and columns.</summary>
+    public static bool Has(string key, int version) => Found.TryGetValue(key, out var found) && found >= version;
+
+    /// <summary>The one-line notice while <paramref name="key"/>'s database is behind this build (it runs, without the newer
+    /// features), or null when it's current or hasn't been asked yet.</summary>
+    public static string? Behind(string key) => Found.TryGetValue(key, out var found) && found < Version
+        ? $"Shared mesh schema is version {found}, this build's is {Version}: {UpdateNotice}" : null;
 }
 
 /// <summary>The shared mesh database is behind this build and this machine's login can't bring it up to date: the owner step

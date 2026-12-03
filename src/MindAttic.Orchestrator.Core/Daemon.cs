@@ -722,6 +722,8 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         foreach (var (warn, line) in meshLeases.Tick(settings, store.LoadAssignments, DateTime.UtcNow, typeof(Daemon).Assembly.GetName().Version?.ToString()))
             Say(warn ? LogEventLevel.Warning : LogEventLevel.Information, line);
         meshLogins.Tick(settings, DateTime.UtcNow);
+        foreach (var (warn, line) in meshStats.Tick(settings, DateTime.UtcNow))
+            Say(warn ? LogEventLevel.Warning : LogEventLevel.Information, line);
         meshPairer ??= new(remote => Mesh.MeshJoin.Keep(store, remote),
             refusedPeers: () => Mesh.MeshJoin.Refused(store), repairedPeer: machine => Mesh.MeshJoin.ClearRefused(store, machine));
         foreach (var (warn, line) in meshPairer.Tick(settings, DateTime.UtcNow))
@@ -733,6 +735,9 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
 
     // M.ORCH-T2593: which logins are signed in here, for every dashboard's machine x login grid.
     private readonly Mesh.MeshLogins.Keeper meshLogins = new();
+
+    // M.ORCH-T2615: this machine's drives and RAM, for every other dashboard's This PC panel.
+    private readonly Mesh.MeshStats.Keeper meshStats = new();
 
     private OrphanWatch? orphans;
     private OrgReach? orgReach;

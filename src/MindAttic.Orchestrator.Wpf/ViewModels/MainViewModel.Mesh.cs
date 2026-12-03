@@ -38,6 +38,7 @@ public sealed partial class MainViewModel
         {
             meshGridRead = null;
             meshSidebarRead = null;
+            meshSchemaRead = null;
             Interlocked.Exchange(ref meshDownSinceTicks, 0);
             return;
         }
@@ -57,9 +58,12 @@ public sealed partial class MainViewModel
             var members = mesh.List().Select(m => m with { LastSeen = DateTime.SpecifyKind(m.LastSeen, DateTimeKind.Utc) }).ToList();
             var now = DateTime.SpecifyKind(mesh.DbNow(), DateTimeKind.Utc);
             var peers = MeshPeers.Build(config.Machine, members, [], now, settings.MeshPeerStaleSeconds, 0, null).Peers;
+            var stats = new MeshStats(config, timeoutSeconds).Read();
             meshMachineRead = config.Machine;
             meshGridRead = MeshLogins.Grid.From(rows, members.Select(m => m.Machine));
-            meshSidebarRead = new(rows, [.. members.Select(m => m.Machine)], peers, ReadPeerGateways(settings));
+            meshSidebarRead = new(rows, [.. members.Select(m => m.Machine)], peers, ReadPeerGateways(settings),
+                members.ToDictionary(m => m.Machine, m => m.DisplayName, StringComparer.OrdinalIgnoreCase), stats, settings.MeshPeerStaleSeconds);
+            meshSchemaRead = MeshSchema.Behind(config.ConnectionString);
             Interlocked.Exchange(ref meshDownSinceTicks, 0);
         }
         catch (Exception ex) when (ex is Microsoft.Data.SqlClient.SqlException or InvalidOperationException)
@@ -73,7 +77,8 @@ public sealed partial class MainViewModel
     // machine's CLIs under its logins; opening one goes through the Team Wall's pop-out (the peer path, one keyboard holder).
 
     private sealed record MeshSidebarRead(IReadOnlyList<MeshLogins.Row> Rows, IReadOnlyList<string> Members,
-        IReadOnlyList<MeshPeers.Peer> Peers, IReadOnlyList<Sessions.WallSource> Sources);
+        IReadOnlyList<MeshPeers.Peer> Peers, IReadOnlyList<Sessions.WallSource> Sources,
+        IReadOnlyDictionary<string, string?> DisplayNames, IReadOnlyList<MeshStats.Row> Stats, int StaleSeconds);
 
     private volatile MeshSidebarRead? meshSidebarRead;
     private IReadOnlyList<MeshSidebarMachine> meshSidebarMachines = [];
@@ -82,8 +87,9 @@ public sealed partial class MainViewModel
     /// <summary>The Users panel's title: this computer's name over its own logins, "SnowCrash\Users", in a mesh or not.</summary>
     public string HereUsersTitle => MeshSidebar.UsersTitle(hereName.Value);
 
-    /// <summary>The This PC panel's title, "SnowCrash\This PC": its drives and RAM are this machine's (other machines don't publish theirs).</summary>
-    public string HereThisPcTitle => hereName.Value + "\\This PC";
+    /// <summary>The This PC panel's title, "SnowCrash\This PC": its drives and RAM are this machine's; each other
+    /// machine's is under its own group (M.ORCH-T2615).</summary>
+    public string HereThisPcTitle => MeshSidebar.ThisPcTitle(hereName.Value);
 
     /// <summary>Every other mesh machine's Users group, in name order after this machine's own; empty outside a mesh.</summary>
     public IReadOnlyList<MeshSidebarMachine> MeshSidebarMachines => meshSidebarMachines;
@@ -122,7 +128,8 @@ public sealed partial class MainViewModel
         var read = meshSidebarRead;
         var groups = read is null ? []
             : MeshSidebar.Remotes(meshMachineRead, hereName.Value, read.Members, read.Rows, read.Peers, read.Sources, OrgTabFor,
-                session => new RelayCommand(() => Sessions.TeamWall.PopOut(session, session.CanInteract)));
+                session => new RelayCommand(() => Sessions.TeamWall.PopOut(session, session.CanInteract)),
+                read.DisplayNames, read.Stats, read.StaleSeconds);
         if (MeshSidebar.Same(groups, meshSidebarMachines)) return;
         meshSidebarMachines = groups;
         Raise(nameof(MeshSidebarMachines));
@@ -131,6 +138,15 @@ public sealed partial class MainViewModel
 
     // ── Shared database unreachable (M.ORCH-T2566, docs/MESH_ARCHITECTURE.md f) ──
     // The same background read: the first one that fails starts the banner's clock, the next one that lands clears it.
+
+    // ── Shared schema behind this build (M.ORCH-T2615) ──
+    // The node runs on it without the newer features (display names, other machines' This PC) until the owner step updates it.
+
+    private volatile string? meshSchemaRead;
+    private string meshSchemaText = "";
+
+    /// <summary>The menu bar's one-line notice while the shared mesh schema is behind this build; empty otherwise.</summary>
+    public string MeshSchemaText => meshSchemaText;
 
     private long meshDownSinceTicks;
     private DateTime? meshDownSince;
@@ -177,6 +193,11 @@ public sealed partial class MainViewModel
             meshDownSince = downSince;
             Raise(nameof(MeshDownText));
             Raise(nameof(MeshDownToolTip));
+        }
+        if ((meshSchemaRead ?? "") != meshSchemaText)
+        {
+            meshSchemaText = meshSchemaRead ?? "";
+            Raise(nameof(MeshSchemaText));
         }
         ApplyMeshSidebar();
         var grid = meshGridRead;

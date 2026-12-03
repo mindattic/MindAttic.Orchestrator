@@ -212,16 +212,19 @@ public sealed class MeshClaims(MeshConfig config, int leaseMinutes, int graceMin
         return command.ExecuteScalar() is int newest && newest > Protocol ? newest : Protocol;
     }
 
-    /// <summary>Records this machine on <c>mesh_members</c> with its protocol and build, and when it was last seen.</summary>
+    /// <summary>Records this machine on <c>mesh_members</c> with its protocol and build, when it was last seen, and its display
+    /// name in its own casing (M.ORCH-T2615; skipped while the shared schema is older than that).</summary>
     public void Heartbeat(string? version)
     {
         using var connection = Open();
         using var command = connection.CreateCommand();
-        command.CommandText = """
-            UPDATE dbo.mesh_members SET protocol = @p, version = @v, last_seen = SYSUTCDATETIME() WHERE machine = @m;
+        var named = MeshSchema.Has(config.ConnectionString, MeshMembers.DisplayNameVersion);
+        var (set, columns, values) = named ? (", display_name = @d", ", display_name", ", @d") : ("", "", "");
+        command.CommandText = $"""
+            UPDATE dbo.mesh_members SET protocol = @p, version = @v, last_seen = SYSUTCDATETIME(){set} WHERE machine = @m;
             IF @@ROWCOUNT = 0
             BEGIN TRY
-                INSERT dbo.mesh_members (machine, protocol, version, joined, last_seen) VALUES (@m, @p, @v, SYSUTCDATETIME(), SYSUTCDATETIME());
+                INSERT dbo.mesh_members (machine, protocol, version, joined, last_seen{columns}) VALUES (@m, @p, @v, SYSUTCDATETIME(), SYSUTCDATETIME(){values});
             END TRY
             BEGIN CATCH
                 IF ERROR_NUMBER() NOT IN (2601, 2627) THROW;
@@ -230,6 +233,7 @@ public sealed class MeshClaims(MeshConfig config, int leaseMinutes, int graceMin
         command.Parameters.AddWithValue("@m", config.Machine);
         command.Parameters.AddWithValue("@p", Protocol);
         command.Parameters.AddWithValue("@v", (object?)version ?? DBNull.Value);
+        if (named) command.Parameters.AddWithValue("@d", MeshMembers.HereDisplayName());
         command.ExecuteNonQuery();
     }
 

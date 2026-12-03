@@ -13,11 +13,29 @@ namespace MindAttic.Orchestrator.Mesh;
 public sealed class MeshMembers(MeshConfig config, int connectTimeoutSeconds = 0)
 {
     /// <summary>One machine of the mesh: where its gateway is, its pin, and when it was last seen and last asked to join (UTC).</summary>
-    public sealed record Member(string Machine, int Protocol, string? Version, string? GatewayUrl, string? GatewayPin, DateTime LastSeen, DateTime? JoinNonceAt);
+    public sealed record Member(string Machine, int Protocol, string? Version, string? GatewayUrl, string? GatewayPin, DateTime LastSeen, DateTime? JoinNonceAt,
+        string? DisplayName = null);
 
     public string Machine => config.Machine;
 
+    /// <summary>The schema version that has <c>display_name</c> (M.ORCH-T2615).</summary>
+    public const int DisplayNameVersion = 2;
+
+    /// <summary>This computer's name in its own casing, "SnowCrash" (the DNS host name keeps it; Environment.MachineName is upper
+    /// case): what its heartbeat writes to <c>display_name</c>.</summary>
+    public static string HereDisplayName()
+    {
+        try
+        {
+            var host = System.Net.Dns.GetHostName();
+            if (!string.IsNullOrWhiteSpace(host)) return host.Split('.')[0];
+        }
+        catch (System.Net.Sockets.SocketException) { }
+        return Environment.MachineName;
+    }
+
     internal const string Schema = """
+        IF COL_LENGTH(N'dbo.mesh_members', N'display_name') IS NULL ALTER TABLE dbo.mesh_members ADD display_name NVARCHAR(128) NULL;
         IF COL_LENGTH(N'dbo.mesh_members', N'gateway_url') IS NULL ALTER TABLE dbo.mesh_members ADD gateway_url NVARCHAR(256) NULL;
         IF COL_LENGTH(N'dbo.mesh_members', N'gateway_pin') IS NULL ALTER TABLE dbo.mesh_members ADD gateway_pin NVARCHAR(64) NULL;
         IF COL_LENGTH(N'dbo.mesh_members', N'join_nonce') IS NULL ALTER TABLE dbo.mesh_members ADD join_nonce NVARCHAR(128) NULL;
@@ -132,13 +150,15 @@ public sealed class MeshMembers(MeshConfig config, int connectTimeoutSeconds = 0
     {
         using var connection = Open();
         using var command = connection.CreateCommand();
-        command.CommandText = $"SELECT machine, protocol, version, gateway_url, gateway_pin, last_seen, join_nonce_at FROM dbo.mesh_members {where} ORDER BY machine;";
+        var displayName = MeshSchema.Has(config.ConnectionString, DisplayNameVersion) ? "display_name" : "CAST(NULL AS NVARCHAR(128))";
+        command.CommandText = $"SELECT machine, protocol, version, gateway_url, gateway_pin, last_seen, join_nonce_at, {displayName} FROM dbo.mesh_members {where} ORDER BY machine;";
         if (machine is not null) command.Parameters.AddWithValue("@m", machine);
         var rows = new List<Member>();
         using var reader = command.ExecuteReader();
         while (reader.Read())
             rows.Add(new(reader.GetString(0), reader.GetInt32(1), reader.IsDBNull(2) ? null : reader.GetString(2), reader.IsDBNull(3) ? null : reader.GetString(3),
-                reader.IsDBNull(4) ? null : reader.GetString(4), reader.GetDateTime(5), reader.IsDBNull(6) ? null : reader.GetDateTime(6)));
+                reader.IsDBNull(4) ? null : reader.GetString(4), reader.GetDateTime(5), reader.IsDBNull(6) ? null : reader.GetDateTime(6),
+                reader.IsDBNull(7) ? null : reader.GetString(7)));
         return rows;
     }
 

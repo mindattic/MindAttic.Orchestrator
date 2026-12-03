@@ -811,6 +811,7 @@
                       AutomationProperties.Name="Other mesh machines, each with its signed-in logins and their CLIs">
             <ItemsControl.ItemTemplate>
                 <DataTemplate DataType="{x:Type vm:MeshSidebarMachine}">
+                    <StackPanel>
                     <mc:MaPanel Title="{Binding UsersTitle}" IsCollapsible="True"
                                 Opacity="{Binding Opacity}">
                         <StackPanel>
@@ -850,6 +851,50 @@
                             </ItemsControl>
                         </StackPanel>
                     </mc:MaPanel>
+                    <!-- That machine's This PC (M.ORCH-T2615): the drives and RAM it publishes to mesh_machine_stats, in the same rows
+                         as this machine's panel below; greyed, with its age, once older than MeshPeerStaleSeconds. -->
+                    <mc:MaPanel Title="{Binding ThisPcTitle}" IsCollapsible="True" Opacity="{Binding Pc.Opacity}"
+                                Visibility="{Binding HasPc, Converter={StaticResource Visible}}">
+                        <StackPanel DataContext="{Binding Pc}" Grid.IsSharedSizeScope="True" AutomationProperties.Name="That machine's disk and RAM use">
+                            <TextBlock Text="{Binding Why}" Style="{StaticResource MaMutedText}" FontSize="11" TextWrapping="Wrap"
+                                       Visibility="{Binding Why, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
+                            <ItemsControl Style="{StaticResource MaList}" ItemsSource="{Binding Drives}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:DriveStatusViewModel}">
+                                        <Grid Margin="0,1">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" SharedSizeGroup="HostLabel" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" SharedSizeGroup="HostText" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Label}" Style="{StaticResource MaMutedText}" FontSize="10" VerticalAlignment="Center" />
+                                            <ProgressBar Grid.Column="1" Style="{StaticResource MaProgressBar}" Height="5" VerticalAlignment="Center"
+                                                         Margin="{StaticResource SpaceLS}" Value="{Binding UsedPercent, Mode=OneWay}"
+                                                         Foreground="{Binding UsedBrush}" mc:MaCallout.ToolTip="{Binding ToolTip}" />
+                                            <TextBlock Grid.Column="2" Text="{Binding FreeText}" VerticalAlignment="Center" Style="{StaticResource MaMutedText}" Margin="{StaticResource SpaceLS}"
+                                                       mc:MaCallout.ToolTip="{Binding ToolTip}" AutomationProperties.Name="{Binding SpokenText}"
+                                                       Visibility="{Binding FreeText, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Grid Margin="0,1">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="HostLabel" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="HostText" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="RAM" Style="{StaticResource MaMutedText}" FontSize="10" VerticalAlignment="Center" />
+                                <ProgressBar Grid.Column="1" Style="{StaticResource MaProgressBar}" Height="5" VerticalAlignment="Center"
+                                             Margin="{StaticResource SpaceLS}" Value="{Binding RamUsedPercent, Mode=OneWay}"
+                                             Foreground="{Binding RamUsedBrush}" mc:MaCallout.ToolTip="{Binding RamToolTip}" />
+                                <TextBlock Grid.Column="2" Text="{Binding RamText}" VerticalAlignment="Center" Style="{StaticResource MaMutedText}" Margin="{StaticResource SpaceLS}"
+                                           mc:MaCallout.ToolTip="{Binding RamToolTip}" AutomationProperties.Name="{Binding RamToolTip}"
+                                           Visibility="{Binding RamText, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
+                            </Grid>
+                        </StackPanel>
+                    </mc:MaPanel>
+                    </StackPanel>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
@@ -1216,6 +1261,11 @@
                     <TextBlock x:Name="MeshDownText" Text="{Binding MeshDownText}" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource MaBad}" Margin="{StaticResource SpaceRL}"
                                mc:MaCallout.ToolTip="{Binding MeshDownToolTip}" AutomationProperties.Name="{Binding MeshDownText}" AutomationProperties.LiveSetting="Polite"
                                Visibility="{Binding MeshDownText, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
+                    <!-- The shared mesh schema behind this build (M.ORCH-T2615): in MaWarn; everything else carries on without the
+                         newer features until the owner runs setup-node.ps1. -->
+                    <TextBlock x:Name="MeshSchemaText" Text="{Binding MeshSchemaText}" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource MaWarn}" Margin="{StaticResource SpaceRL}"
+                               mc:MaCallout.ToolTip="{Binding MeshSchemaText}" AutomationProperties.Name="{Binding MeshSchemaText}"
+                               Visibility="{Binding MeshSchemaText, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
                 </StackPanel>
                 <TextBlock DockPanel.Dock="Right" Style="{StaticResource MaMutedText}" Margin="{StaticResource SpaceRL}"
                            Text="Ctrl+Tab next login" />
