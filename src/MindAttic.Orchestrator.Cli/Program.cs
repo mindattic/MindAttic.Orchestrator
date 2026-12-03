@@ -164,6 +164,12 @@ internal static class CliApp
                 m.AddCommand<MeshRestoreEpochCommand>("restore-epoch").WithDescription("The shared database's restore epoch (M.ORCH-T2631); --bump, the restore runbook's step after a restore, raises it so every claim made before the restore is fenced until its holder claims it again.");
                 m.AddCommand<MeshAdmitCommand>("admit").IsHidden().WithDescription("The gateway's /mesh/join runs it (M.ORCH-T2589): admit <machine> --nonce <nonce>, the joiner's peer key on standard input; prints the key minted for it.");
             });
+            config.AddBranch("node", n =>
+            {
+                n.SetDescription("Set up another machine as a mesh node from this one, over SSH on the tailnet (M.ORCH-T2628, docs/MESH.md).");
+                n.AddCommand<NodeInstallKeyCommand>("install-key").WithDescription("Make the mesh install key once (private half DPAPI-sealed here) and print its public half, which the gateway serves at /mesh/install-key.");
+                n.AddCommand<NodeInstallCommand>("install").WithDescription("install <tailnet-name> [[--user U]] [[--workspace X\\]] [[--temp Y\\]] [[--github-owner O]] [[--topic T]] [[--logins a@x,b@y]] [[--redeploy]]: run setup-node.ps1 there over SSH, its log streamed here; --check reports reachability, sshd, the key and admin; --disable turns remote install off there.");
+            });
             config.AddCommand<BroadcastCommand>("broadcast").WithDescription("What the team gateway shows remote viewers (M.ORCH-T935), nothing by default: share|unshare|pause|resume <session|all>, mask|unmask <session>; without an action, every hosted session's choices and who is watching.");
             config.AddCommand<BillingCommand>("billing").WithDescription("Who every CLI bills (Claude Team or the Vault's API key) and each open CLI's own billing; team or api switches every CLI.");
             config.AddBranch("accounts", a =>

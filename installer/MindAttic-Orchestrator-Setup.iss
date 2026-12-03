@@ -51,6 +51,8 @@ FinishedHeadingLabel=Mesh node setup finished
 Source: "{#SourceDir}\setup-node.ps1"; DestDir: "{localappdata}\MindAttic\Setup\installer"; Flags: ignoreversion
 Source: "{#SourceDir}\setup-common.ps1"; DestDir: "{localappdata}\MindAttic\Setup\installer"; Flags: ignoreversion
 Source: "{#SourceDir}\Setup-Node.cmd"; DestDir: "{localappdata}\MindAttic\Setup\installer"; Flags: ignoreversion
+Source: "{#SourceDir}\enable-mesh-install.ps1"; DestDir: "{localappdata}\MindAttic\Setup\installer"; Flags: ignoreversion
+Source: "{#SourceDir}\enable-mesh-install.cmd"; DestDir: "{localappdata}\MindAttic\Setup\installer"; Flags: ignoreversion
 
 [Code]
 const
@@ -62,6 +64,7 @@ var
   LoginsPage: TWizardPage;
   LoginsMemo: TNewMemo;
   SignInPage: TWizardPage;
+  RemotePage: TInputQueryWizardPage;
   TailscaleLabel: TNewStaticText;
   LoginRunPage: TOutputMsgWizardPage;
   DefaultTemp: String;
@@ -264,6 +267,14 @@ begin
   NewButton(SignInPage, 'Sign in to Tailscale', ScaleX(160), Top, @SignInTailscaleClick);
   NewButton(SignInPage, 'Check again', ScaleX(320), Top, @RefreshTailscaleClick);
 
+  RemotePage := CreateInputQueryPage(SignInPage.ID, 'Remote install',
+    'Let other mesh machines install and update this PC (optional).',
+    'Turns on Windows'' OpenSSH Server on the Tailscale interface only, key sign-in only, and trusts the mesh install key ' +
+    '(fetched from the mesh machine named here; it must have run "orchestrator node install-key"). Afterwards any mesh ' +
+    'machine can run "orchestrator node install <this PC>". Asks for one more UAC prompt. Leave it empty to skip; ' +
+    'enable-mesh-install.cmd -Disable turns it off.');
+  RemotePage.Add('Mesh machine to fetch the install key from (tailnet name):', False);
+
   LoginRunPage := CreateOutputMsgPage(wpInstalling, 'Claude logins',
     'Sign in each Claude login, in turn.',
     'Setup finished. Click Next: for each login you listed, a console window runs "orchestrator login <email>" and ' +
@@ -442,9 +453,27 @@ begin
       LogTail(LogPath, 15) + #13#10 + RerunHelp, mbError, MB_OK);
 end;
 
+{ enable-mesh-install.ps1, elevated (one UAC prompt), when a mesh machine was named on the Remote install page (M.ORCH-T2628). }
+procedure RunEnableMeshInstall;
+var
+  Node: String;
+  Code: Integer;
+begin
+  Node := Trim(RemotePage.Values[0]);
+  if Node = '' then Exit;
+  if not ShellExec('runas', 'powershell.exe', '-NoProfile -ExecutionPolicy Bypass -File ' + Quote(InstallerDir + '\enable-mesh-install.ps1') +
+    ' -FromNode ' + Quote(Node), InstallerDir, SW_SHOWNORMAL, ewWaitUntilTerminated, Code) or (Code <> 0) then
+    MsgBox('Remote install was not turned on (exit ' + IntToStr(Code) + '); see C:\MindAttic-Setup\enable-mesh-install.log. ' +
+      'Run ' + InstallerDir + '\enable-mesh-install.cmd -FromNode ' + Node + ' to retry.', mbError, MB_OK);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if CurStep = ssPostInstall then RunSetupNode;
+  if CurStep = ssPostInstall then
+  begin
+    RunSetupNode;
+    RunEnableMeshInstall;
+  end;
 end;
 
 function FinishedText: String;

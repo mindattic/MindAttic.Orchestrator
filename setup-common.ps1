@@ -156,6 +156,7 @@ function Set-DriveFolders {
 }
 
 function Read-FolderChoice([string]$question, [string]$default) {
+    if ($NonInteractive) { Fail "-NonInteractive: '$question' has no answer; pass it (-Workspace / -TempFolder, or --workspace / --temp to orchestrator node install)." }
     Say ''
     Say $question 'Cyan'
     while ($true) {
@@ -260,6 +261,7 @@ function Test-GitHubOwner([string]$name) { $name -match '^[A-Za-z0-9](?:[A-Za-z0
 function Test-GitHubTopic([string]$name) { $name -cmatch '^[a-z0-9][a-z0-9-]{0,49}$' }
 
 function Read-SetupAnswer([string]$question, [string]$default, [scriptblock]$valid) {
+    if ($NonInteractive) { Fail "-NonInteractive: '$question' has no answer; pass it (-GitHubOwner / -Topic, or --github-owner / --topic to orchestrator node install)." }
     while ($true) {
         $answer = try { Read-Host "  $question (Enter for $default)" } catch { Say "  No console to ask on; using $default." 'Yellow'; '' }
         $answer = "$answer".Trim()

@@ -168,6 +168,14 @@ internal static class GatewayApp
     {
         app.MapGet("/health", () => Results.Json(new { ok = true, version = Version, protocol = TermGateway.MeshProtocol }));
 
+        // The mesh install key's public half (M.ORCH-T2628; MeshInstallKey.PublicKeyPath in Core), for enable-mesh-install.ps1
+        // on a new machine: public, so no token.
+        app.MapGet("/mesh/install-key", () =>
+        {
+            var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MindAttic", "Mesh", "install-key.pub");
+            return File.Exists(path) && File.ReadAllText(path).Trim() is { Length: > 0 } key ? Results.Text(key + "\n") : Results.NotFound();
+        });
+
         app.MapPost("/auth/token", Results<Ok<TokenResponse>, UnauthorizedHttpResult, BadRequest, StatusCodeHttpResult> (TokenRequest? request, HttpContext http) =>
         {
             try

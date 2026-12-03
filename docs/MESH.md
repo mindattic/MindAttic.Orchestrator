@@ -226,6 +226,44 @@ What setup leaves on the PC:
 New PCs pair with the rest by themselves. After setup, each existing PC's daemon looks at the member list every
 `MeshPairCheckSeconds` (300 s) and pairs with any new live member.
 
+## Add a machine from another machine
+
+A new PC needs only Tailscale and one approval; any machine already in the mesh does the rest (M.ORCH-T2628).
+
+Once, on any mesh machine (the first time only): `orchestrator node install-key`. It makes the mesh install key, keeps its
+private half DPAPI-sealed in `%APPDATA%\MindAttic\Mesh\`, and its gateway serves the public half at `/mesh/install-key`.
+
+On the new PC (sitting at it):
+
+1. Install Tailscale (https://tailscale.com/download/windows) and sign in with the same account as your other machines.
+2. Run `enable-mesh-install.cmd -FromNode <a mesh machine's tailnet name>` (from the repo, or the installer's folder; the
+   one-exe installer's "Remote install" page does the same). Approve the one UAC prompt. It turns on Windows' OpenSSH Server
+   on the Tailscale address only, with key sign-in only, and trusts the mesh install key. Without a copy of the repo:
+   `irm https://raw.githubusercontent.com/mindattic/MindAttic.Orchestrator/main/enable-mesh-install.ps1 -OutFile $env:TEMP\emi.ps1`,
+   then in an administrator PowerShell `& $env:TEMP\emi.ps1 -FromNode <name>`.
+
+Then from any mesh machine:
+
+```
+orchestrator node install <new-pc> --check
+orchestrator node install <new-pc> --workspace E:\Projects\MindAttic\ --temp E:\MindAttic-Temp\ --logins you@example.com
+```
+
+`--check` says whether the PC answers, its sshd lets the key in, and the session is an administrator's and whose profile it
+is. The install copies setup-node.ps1 and its helpers there and runs it with `-NonInteractive` (a missing answer stops it
+with the option to give, instead of a question), its log streaming to your terminal. Options: `--user` (the PC's Windows
+account, default yours; it must be the owner's own profile there, since %APPDATA%, gh and Claude Code go into it),
+`--workspace`, `--temp`, `--github-owner`, `--topic`, `--logins`, `--redeploy`.
+
+What still needs you: GitHub's sign-in prints a one-time code in your terminal; open https://github.com/login/device in
+any browser and enter it. Claude logins can't be finished from another machine (their sign-in returns to a browser on the
+new PC), so the install ends by naming each one to sign in there with `orchestrator login <email>` or the dashboard's
+Sign in tab. The dashboard is started in the signed-in user's session on the new PC; when nobody is signed in there, it
+starts at the next sign-in.
+
+To turn remote install off: `orchestrator node install <pc> --disable`, or `enable-mesh-install.cmd -Disable` on the PC.
+See [MESH_OPERATIONS.md](MESH_OPERATIONS.md#the-mesh-install-key) for the key and its security.
+
 ## Remove a machine
 
 Run this on any other PC of the mesh, not on the one being removed:

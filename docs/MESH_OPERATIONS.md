@@ -335,6 +335,32 @@ Do this as soon as a PC is lost or stolen.
    the server.
 5. Claude logins on the laptop are not in the mesh. Sign out of or revoke them on the Claude side if needed.
 
+## The mesh install key
+
+`orchestrator node install` (M.ORCH-T2628) signs in to a new machine over SSH with one key pair, the mesh install key.
+
+- Made once by `orchestrator node install-key` on the first machine: ed25519, its private half DPAPI-sealed to that Windows
+  user in `%APPDATA%\MindAttic\Mesh\install-key.dpapi`, the public half beside it (`install-key.pub`) and served by that
+  machine's gateway at `/mesh/install-key`. Nothing secret is in the repo; copy the sealed file only by re-making the key.
+- A machine trusts it after `enable-mesh-install.ps1` (one UAC prompt there): the public half goes into
+  `C:\ProgramData\ssh\administrators_authorized_keys` (Administrators and SYSTEM only). sshd listens only on the machine's
+  Tailscale IPv4 (a scheduled task at every start and sign-in moves it when that address changes), accepts keys only
+  (`PasswordAuthentication no`), and its firewall rule allows TCP 22 only from 100.64.0.0/10 on the Tailscale interface;
+  Windows' own allow-all OpenSSH rule is turned off. Log: `C:\MindAttic-Setup\enable-mesh-install.log`.
+
+Security: the install key is an administrator key. Whoever holds its private half has full control of every machine that
+trusts it, the same trust as a mesh peer key, reached only from inside the tailnet. Keep remote install on only while
+you need it.
+
+Revoking:
+
+- One machine: `orchestrator node install <pc> --disable` from a node, or `enable-mesh-install.cmd -Disable` at the PC.
+  It removes the key line, stops and disables sshd, and removes the firewall rule and the re-check task.
+- The key itself (lost or leaked machine holding it): run `-Disable` on every machine that trusts it, delete
+  `install-key.dpapi` and `install-key.pub` on the machine that holds them, make a new one with
+  `orchestrator node install-key`, and run `enable-mesh-install` again where remote install is still wanted.
+- Remove the lost machine from the tailnet in the Tailscale admin console too: without the tailnet nothing reaches port 22.
+
 ## Version skew and updating a node
 
 Each PC reports a build and a mesh protocol (`TermGateway.MeshProtocol`, currently 1) on its member row. The mesh's

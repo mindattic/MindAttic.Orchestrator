@@ -20,7 +20,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
 $iss = Join-Path $PSScriptRoot 'MindAttic-Orchestrator-Setup.iss'
-$payload = 'setup-node.ps1', 'setup-common.ps1', 'Setup-Node.cmd' | ForEach-Object { Join-Path $repo $_ }
+$payload = 'setup-node.ps1', 'setup-common.ps1', 'Setup-Node.cmd', 'enable-mesh-install.ps1', 'enable-mesh-install.cmd' | ForEach-Object { Join-Path $repo $_ }
 
 $iscc = 'Inno Setup 7', 'Inno Setup 6' |
     ForEach-Object { foreach ($root in $env:ProgramFiles, ${env:ProgramFiles(x86)}) { if ($root) { Join-Path $root "$_\ISCC.exe" } } } |

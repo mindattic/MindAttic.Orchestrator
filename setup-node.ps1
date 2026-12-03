@@ -75,6 +75,12 @@
     Older form of -TempFolder: R: means R:\, another drive <drive>:\MindAttic-R\.
 .PARAMETER ChooseFolders
     Ask the two folder questions again, though they were answered before (-ChooseDrives works too).
+.PARAMETER NonInteractive
+    Never ask: a question with no answer (an option, a saved answer or a machine that already has the workspace) stops
+    setup with a message naming the option. `orchestrator node install` runs setup this way over SSH (M.ORCH-T2628); the
+    GitHub sign-in prints its one-time code for the asking terminal, and the dashboard starts in the signed-in user's session.
+.PARAMETER Logins
+    The Claude logins this machine should have, named in the last step's reminder (they are signed in on this machine).
 #>
 [CmdletBinding()]
 param(
@@ -91,6 +97,8 @@ param(
     [string]$TempDrive,
     [Alias('ChooseDrives')]
     [switch]$ChooseFolders,
+    [switch]$NonInteractive,
+    [string[]]$Logins,
     # Internal: the elevated half this script starts for itself.
     [switch]$AdminPhase,
     [string]$ForUser
@@ -224,8 +232,15 @@ function Ensure-GitHub {
     & git config --global core.longpaths true
     Get-NativeOutput { gh auth status } | Out-Null
     if ($LASTEXITCODE -ne 0) {
-        Say 'Sign in to GitHub (a browser page opens; use the account that can push to the mindattic repos).' 'Yellow'
-        Invoke-Native 'gh auth login' { gh auth login --hostname github.com --git-protocol https --web }
+        if ($NonInteractive) {
+            # No browser here: gh prints a one-time code, entered at https://github.com/login/device in any browser. The empty
+            # line answers its "press Enter" prompt.
+            Say 'Sign in to GitHub: open https://github.com/login/device in any browser and enter the one-time code below.' 'Yellow'
+            Invoke-Native 'gh auth login' { cmd /c 'echo.| gh auth login --hostname github.com --git-protocol https --web 2>&1' }
+        } else {
+            Say 'Sign in to GitHub (a browser page opens; use the account that can push to the mindattic repos).' 'Yellow'
+            Invoke-Native 'gh auth login' { gh auth login --hostname github.com --git-protocol https --web }
+        }
     }
     & gh auth setup-git | Out-Null
     $login = Get-NativeOutput { gh api user --jq .login }
@@ -540,6 +555,16 @@ function Ensure-Gateway {
 function Ensure-Dashboard {
     Step 'Dashboard and daemon'
     if (Get-Process -Name 'MindAttic.Orchestrator.Desktop' -ErrorAction SilentlyContinue) { Done 'Dashboard: running.'; return }
+    if ($NonInteractive) {
+        # Over SSH a process started here has no desktop and ends with the session: start it in this user's signed-in session.
+        $task = 'MindAttic Orchestrator dashboard (node install)'
+        $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive
+        Register-ScheduledTask -TaskName $task -Action (New-ScheduledTaskAction -Execute $OrchestratorExe) -Principal $principal -Force | Out-Null
+        Start-ScheduledTask -TaskName $task
+        Unregister-ScheduledTask -TaskName $task -Confirm:$false
+        Done "Dashboard: started in $env:USERNAME's signed-in session (if nobody is signed in there, it starts at the next sign-in from the Start menu)."
+        return
+    }
     Start-Process $OrchestratorExe
     Done 'Dashboard: started (it runs the daemon).'
 }
@@ -576,4 +601,5 @@ $Summary | ForEach-Object { Say "  $_" 'Green' }
 Say ''
 Say 'Last step, by hand: sign each Claude login in on this machine (credentials never leave it). In the dashboard use each' 'Yellow'
 Say 'login''s Sign in tab, or run: orchestrator login <email>   (orchestrator login lists them).' 'Yellow'
+foreach ($login in @($Logins | ForEach-Object { $_ -split '[,; ]' } | Where-Object { $_ })) { Say "  orchestrator login $login" 'Yellow' }
 Say "Log: $Log"
