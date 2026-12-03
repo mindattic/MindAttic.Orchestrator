@@ -89,6 +89,18 @@ public sealed class MeshPaceTests
     }
 
     [Test]
+    public void UsageReport_ShowsTheClusterTotalAndEachMachinesShare()
+    {
+        var (_, usage) = MeshPace.Online(Paced(8, recentPerHour: 1800), new MeshPace.View(true, "rig", [Row("laptop", 10, 1, 1)], 2), 3, 3);
+        var line = UsageReport.ClusterText("Ryan", usage);
+        Assert.That(line, Does.Contain("Ryan across the mesh"));
+        Assert.That(line, Does.Contain("4 subagents of 8 allowed"));
+        Assert.That(line, Does.Contain("laptop"));
+        Assert.That(line, Does.Contain("share 6"));
+        Assert.That(UsageReport.ClusterText("Ryan", new MeshPace.ClusterUsage(false, 0, 2, 1, [])), Does.Contain("can't be read"));
+    }
+
+    [Test]
     public void Offline_DividesTheAllowanceByTheMachinesLastSeen()
     {
         var pace = MeshPace.Offline(Paced(7), 2, 50, 98, 40, 90, 3);

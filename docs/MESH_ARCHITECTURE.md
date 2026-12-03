@@ -537,6 +537,16 @@ and migration come first. There is no authority machine and no failover to build
   on bound to the Tailscale address; the gateway adds loopback itself. Not yet done: the mesh-join endpoint and key
   exchange (T2560), peers pairing from `mesh_members` (T2561), the login-per-machine view (T2562).
 
+- **Cluster-wide pacing (M.ORCH-T2570, M.ORCH-T2571, M.ORCH-T2572).** `Mesh/MeshBurn.cs` creates `mesh_burn` and, on a
+  background pass started from the pace tick, publishes this machine's row per login (newest meter reading, tokens per
+  minute, running subagents, demand = subagents plus active CLIs) and reads every machine's rows on the database clock.
+  `Mesh/MeshPace.cs` is the pure math: rows older than `MeshPaceStaleSeconds` (default 120) are ignored, the newest
+  reading from any machine is merged into the login's reading, `Pacer` runs on the summed subagents, and the allowance is
+  split by demand with largest remainders, ties by machine id. Each peer writes its own share to `rl-status.json`. With
+  this machine's read older than `MeshPaceStaleSeconds` it paces alone: allowance divided by the machines last seen on the
+  login, stopped `MeshOfflinePaceMarginPercent` (default 3) points below each cutoff (only the weekly one for Ultra). The
+  usage report's notes carry each login's cluster total and every machine's share. No mesh config: nothing changes.
+
 ## Owner decisions (2026-12-02)
 
 1. **The ticket database goes back on Hetzner, read/write from every computer.** In the owner's words: "Will need to put

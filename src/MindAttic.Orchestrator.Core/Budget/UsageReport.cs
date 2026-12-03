@@ -68,6 +68,8 @@ public sealed record UsageReportRow
     public string? Allowed { get; init; }
     /// <summary>This login is locked (M.ORCH-T2114, <see cref="LoginLocks"/>): why and since when; null when it isn't.</summary>
     public string? Locked { get; init; }
+    /// <summary>In a mesh, this login's cluster total and each machine's share of it (M.ORCH-T2572); null outside one.</summary>
+    public Mesh.MeshPace.ClusterUsage? Cluster { get; init; }
 }
 
 /// <summary>
@@ -264,8 +266,26 @@ public sealed record UsageReport
         if (current is not null && snapshot.Budget is { } global) estimates[current] = global;
         foreach (var a in snapshot.Accounts)
             if (a.Account is { } k) estimates[k] = a.Budget;
-        return Build(members, roster, logins, snapshot.History, estimates, settings.WeeklyStopPercent, nowUtc, since, current,
+        var report = Build(members, roster, logins, snapshot.History, estimates, settings.WeeklyStopPercent, nowUtc, since, current,
                 email => reasons.GetValueOrDefault(email), allowances, cutoffs, settings.PaceTargetPercent, locks);
+        // Each login's cluster total and every machine's share, from this machine's pace (M.ORCH-T2572).
+        var clusters = snapshot.Accounts.Where(a => a.Cluster is not null)
+            .GroupBy(a => a.Email, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First().Cluster, StringComparer.OrdinalIgnoreCase);
+        return clusters.Count == 0 ? report
+            : report with { Rows = [.. report.Rows.Select(r => clusters.TryGetValue(r.Email, out var c) ? r with { Cluster = c } : r)] };
+    }
+
+    /// <summary>One login's cluster usage as a note line (M.ORCH-T2572): the total across machines, then each machine's share.</summary>
+    internal static string ClusterText(string name, Mesh.MeshPace.ClusterUsage c)
+    {
+        if (!c.Online)
+            return $"{name} across the mesh: the shared database can't be read, so this machine paces it alone ({c.Subagents} subagents here" +
+                (c.Allowance is { } own ? $", room for {own}" : "") + ", stopping short of its cutoffs)";
+        var machines = string.Join("; ", c.Machines.Select(m =>
+            $"{m.Machine} {Formatting.Tokens((long)Math.Round(m.TokensPerMinute))}/min, {m.Subagents} subagent{(m.Subagents == 1 ? "" : "s")}" +
+            (m.Allowance is { } a ? $", share {a}" : "")));
+        return $"{name} across the mesh: {Formatting.Tokens((long)Math.Round(c.TokensPerMinute))}/min, {c.Subagents} subagent{(c.Subagents == 1 ? "" : "s")}" +
+            (c.Allowance is { } total ? $" of {total} allowed" : "") + $" ({machines})";
     }
 
     /// <summary>Each login's meter probe trouble from its <see cref="AccountPacer.ProbeStateName"/> row: why it isn't asking, or
@@ -404,6 +424,7 @@ public sealed record UsageReport
         if (stale.Count > 0)
             notes.Add("Stale: " + string.Join("; ", stale.Select(r =>
                 $"{r.Name} ({(r.ReadUtc is null ? "never read" : "read " + Age(r.ReadUtc, GeneratedUtc))}): {r.StaleReason ?? "why isn't known"}")) + ".");
+        foreach (var r in Rows.Where(r => r.Cluster is not null)) notes.Add(ClusterText(r.Name, r.Cluster!) + ".");
         return notes;
     }
 
