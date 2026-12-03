@@ -485,7 +485,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                     SyncTicketsDbIfDue(options);
                     // The database everything writes (M.ORCH-T535), committed in the checkout that holds it.
                     if (Settings.OrchestratorDb.LivePath is var live && Settings.OrchestratorDb.RepoOf(live) is { } dbRepo)
-                        SyncOrchestratorDbIfDue(dbRepo, live, DateTime.UtcNow);
+                        SyncOrchestratorDbInBackground(dbRepo, live);
                     MirrorIfDue(DateTime.UtcNow);
                     RunSqlFreshnessIfDue(s);
                 }
@@ -566,6 +566,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         // A change made since the last sync isn't left for the next start (M.ORCH-T2200).
         try
         {
+            orchestratorDbSyncPass?.Wait();
             if (gitChoresLease.TryAcquire() && Settings.OrchestratorDb.LivePath is var lastLive && Settings.OrchestratorDb.RepoOf(lastLive) is { } lastRepo)
                 SyncOrchestratorDbIfDue(lastRepo, lastLive, DateTime.UtcNow, final: true);
         }
@@ -1403,6 +1404,21 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
     private bool orchestratorDbUnpushed;
     private bool orchestratorDbIntegrateWarned;
     private DateTime orchestratorDbTriedUtc;
+
+    private Task? orchestratorDbSyncPass;
+
+    /// <summary>Runs <see cref="SyncOrchestratorDbIfDue"/> on a background task, as the mesh lease keeper does, when none is running:
+    /// its <c>dump_commit</c> lease and the shared-table read ask the shared database (each connect waiting up to
+    /// <c>MeshConnectTimeoutSeconds</c>), and its git runs take seconds, none of which may stall the daemon's tick (M.ORCH-T2598).</summary>
+    private void SyncOrchestratorDbInBackground(string repo, string dbPath)
+    {
+        if (orchestratorDbSyncPass is { IsCompleted: false }) return;
+        orchestratorDbSyncPass = Task.Run(() =>
+        {
+            try { SyncOrchestratorDbIfDue(repo, dbPath, DateTime.UtcNow); }
+            catch (Exception ex) { Say(LogEventLevel.Warning, $"orchestrator db sync failed: {ex.GetType().Name}: {ex.Message}"); }
+        });
+    }
 
     /// <summary>The commit subject of <see cref="SyncOrchestratorDbIfDue"/>: the ticket that put the database in the repo.</summary>
     internal const string OrchestratorDbSyncSubject = "Sync data/orchestrator.db: the orchestrator's settings, state and history (M.ORCH-T524)";
