@@ -1,0 +1,65 @@
+# Mesh acceptance: the two-machine check
+
+The owner runs this on two PCs (here the rig and a laptop) after a mesh release, and fills in the results table at the
+end. It is the owner-run half of `MESH_ARCHITECTURE.md` section h; the NUnit suites (`/test`) cover the rest. Agents
+never run it: several steps need a person at each machine.
+
+## Before you start
+
+- Both PCs are on the same tailnet, signed in to Tailscale with the same account.
+- The rig is already a mesh node (`Setup-Node.cmd` or the installer ran there, `orchestrator mesh join` says "Nothing to
+  pair" or names its peers).
+- Pick one repo with several small open tickets for steps 3 and 5, and one Claude login signed in on both PCs for step 4.
+
+## Steps
+
+1. **Join.** Put the laptop in the mesh, either way:
+   - **Installer:** run `MindAttic-Orchestrator-Setup-<version>.exe` on the laptop and answer the wizard (folders,
+     GitHub, Claude logins, Tailscale), or
+   - **From the rig:** on the laptop install Tailscale and run `enable-mesh-install.cmd -FromNode <rig's tailnet name>`
+     (one UAC prompt); on the rig run `orchestrator node install <laptop> --check`, then
+     `orchestrator node install <laptop> --workspace <folder> --temp <folder> --logins <emails>`; sign the Claude logins
+     in on the laptop.
+
+   *Pass:* both dashboards show both machines: "<Rig>\Users", "<Rig>\This PC", "<Laptop>\Users", "<Laptop>\This PC".
+2. **Control the other machine.** From the rig's sidebar, under "<Laptop>\Users": **+ Add** a CLI in a repo, open it
+   with **Open as a tab here**, type into it, then **Stop** it. Do the same from the laptop to the rig. Type into one CLI
+   from both machines at once.
+   *Pass:* each start, tab and stop works both ways; only one machine holds the keyboard at a time, and "Take keyboard"
+   moves it.
+3. **One queue.** Start /allocate on both machines in the same repo.
+   *Pass:* every ticket is claimed once (no ticket worked on both), and both machines land commits on main.
+4. **Pins.** `orchestrator pin <repo or ticket> --machine <Laptop>` (optionally `--login <email>`), then let /allocate run
+   on both.
+   *Pass:* the pinned work runs only on the laptop (and only on that login); with the laptop off, `orchestrator pins`
+   shows it "blocked" and the rig never takes it. `orchestrator pin --soft` only prefers the laptop.
+5. **Pacing.** Run one login on both machines near its 5-hour cutoff.
+   *Pass:* the combined spend stops at the cutoff (98% by default; Ultra: the weekly line), not each machine's own.
+6. **Lost machine.** Close the laptop lid mid-ticket.
+   *Pass:* the rig greys the laptop ("lost", or "cut off" if only its database route is gone), and the ticket is not
+   handed out again before `ClaimOrphanGraceMinutes`. Reopen the lid: the laptop renews and finishes it.
+7. **Rig down.** Stop the rig's Orchestrator.
+   *Pass:* the laptop keeps claiming and working. Restart the rig: it rejoins on its own.
+8. **Server route cut.** Take the laptop's route to the shared server away (`tailscale down`).
+   *Pass:* the laptop keeps its CLIs, refuses new claims, reads tickets from its local copy, and shows "shared database
+   unreachable". `tailscale up`: it renews its claims and resumes; nothing was requeued meanwhile.
+9. **Rig alone, and restore.** With the laptop off, the rig works as before, reading and writing tickets on the shared
+   server. Then check last night's restore test: `<Temp folder>\Backup\MindAttic\mesh\mesh-backup.log` (on the rig `R:\Backup\...`) has a `RESTORE OK` line for
+   both databases (the Scheduler job `Orchestrator.Mesh.RestoreTest`, 04:00), or run `tools\mesh-restore-test.ps1` now.
+   *Pass:* both databases restore and their row counts match the live server.
+
+## Results
+
+| Date | Build (rig / laptop) | Step | Pass? | Notes |
+| --- | --- | --- | --- | --- |
+| | | 1 | | |
+| | | 2 | | |
+| | | 3 | | |
+| | | 4 | | |
+| | | 5 | | |
+| | | 6 | | |
+| | | 7 | | |
+| | | 8 | | |
+| | | 9 | | |
+
+A failure becomes a `--type fix` ticket in MindAttic.Orchestrator naming the step.
