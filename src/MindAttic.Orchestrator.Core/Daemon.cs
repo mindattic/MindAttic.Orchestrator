@@ -715,7 +715,11 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return; }
         foreach (var (warn, line) in meshLeases.Tick(settings, now, DateTime.UtcNow, typeof(Daemon).Assembly.GetName().Version?.ToString()))
             Say(warn ? LogEventLevel.Warning : LogEventLevel.Information, line);
+        meshLogins.Tick(settings, DateTime.UtcNow);
     }
+
+    // M.ORCH-T2593: which logins are signed in here, for every dashboard's machine x login grid.
+    private readonly Mesh.MeshLogins.Keeper meshLogins = new();
 
     private OrphanWatch? orphans;
     private OrgReach? orgReach;

@@ -212,6 +212,7 @@ public sealed partial class MainViewModel
     private void SetHostStats(IReadOnlyList<(string Root, double FreeGb, double? UsedPercent)> drives, double? ramPercent, MemoryState? memoryNow = null, bool allocatePausedNow = false, DiskHold? diskHoldNow = null)
     {
         ShowConsentToasts();
+        ApplyMesh();
         ShowDrives([.. drives.Select(d => new DriveStatusViewModel(d.Root, d.FreeGb, d.UsedPercent))]);
         ramUtilizationPercent = ramPercent;
         memory = memoryNow;

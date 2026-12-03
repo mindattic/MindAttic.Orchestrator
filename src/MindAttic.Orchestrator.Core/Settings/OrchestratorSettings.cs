@@ -296,6 +296,9 @@ public sealed record OrchestratorSettings
     /// <summary>Days of pulled shared database backups <c>tools\mesh-backup-pull.ps1</c> keeps (M.ORCH-T2594).</summary>
     public int MeshBackupKeepDays { get; init; } = 14;
 
+    /// <summary>Seconds between the dashboard's reads of the shared mesh database for its machine x login grid (M.ORCH-T2593).</summary>
+    public int MeshDashboardReadSeconds { get; init; } = 30;
+
     /// <summary>The provider dispatched tickets run on when a dispatch names none: "Claude" (the default), "Codex", "Gemini" or "Kimi".</summary>
     public string DefaultProvider { get; init; } = "Claude";
 

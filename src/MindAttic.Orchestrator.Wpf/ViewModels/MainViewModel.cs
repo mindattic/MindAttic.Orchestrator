@@ -515,6 +515,8 @@ public sealed partial class MainViewModel : ObservableObject
                 var lapsed = MemberUntil.Lapsed(settingsNow?.MemberUntil, DateTime.Now);
                 // On the host, the org members connected to it now (hub phase 1, M.ORCH-T1640): the menu bar's chip.
                 connectedMembersRead = ConnectedMembersNow(settingsNow);
+                // The mesh's machine x login grid (M.ORCH-T2593): read in the background when due.
+                MeshTick(settingsNow);
                 // On a member's PC, consent requests on their own CLIs on the host (hub phase 2, M.ORCH-T1641): toasts.
                 consentsRead = ConsentsNow(settingsNow);
                 // What ApplyAccounts shows, read here rather than on the UI thread (M.ORCH-T1735).

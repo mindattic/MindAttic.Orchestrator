@@ -283,6 +283,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 365)]
     public int MeshBackupKeepDays { get; set; } = 14;
 
+    /// <summary>Seconds between the dashboard's reads of the shared mesh database for its machine x login grid (M.ORCH-T2593).</summary>
+    [Setting("Mesh dashboard read (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds between the dashboard's reads of the shared mesh database: which logins are signed in on which machine, and whether the database answers at all. Each read runs off the UI thread.")]
+    [SettingRange(5, 3600)]
+    public int MeshDashboardReadSeconds { get; set; } = 30;
+
     /// <summary>Context fill at which a session is wrapped up and cycled.</summary>
     [Setting("Cycle context at (%)", Group = "Scheduler", Order = 12, Help = "Context fill at which a session is wrapped up and cycled.")]
     [SettingRange(10, 95)]
@@ -1408,6 +1414,7 @@ public sealed class OrchestratorVaultSettings
         MeshPaceStaleSeconds = s.MeshPaceStaleSeconds,
         MeshOfflinePaceMarginPercent = s.MeshOfflinePaceMarginPercent,
         MeshBackupKeepDays = s.MeshBackupKeepDays,
+        MeshDashboardReadSeconds = s.MeshDashboardReadSeconds,
         ContextCyclePercent = s.ContextCyclePercent,
         OrphanRedispatches = s.OrphanRedispatches,
         OrphanQuietMinutes = s.OrphanQuietMinutes,
@@ -1658,6 +1665,7 @@ public sealed class OrchestratorVaultSettings
         MeshPaceStaleSeconds = MeshPaceStaleSeconds,
         MeshOfflinePaceMarginPercent = MeshOfflinePaceMarginPercent,
         MeshBackupKeepDays = MeshBackupKeepDays,
+        MeshDashboardReadSeconds = MeshDashboardReadSeconds,
         ContextCyclePercent = ContextCyclePercent,
         OrphanRedispatches = OrphanRedispatches,
         OrphanQuietMinutes = OrphanQuietMinutes,
