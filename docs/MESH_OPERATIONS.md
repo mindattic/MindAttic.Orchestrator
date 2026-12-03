@@ -235,6 +235,18 @@ When a claim's answer is lost after the request went out (a timeout), the claim 
 database takes a retry carrying the ID it already holds as the same holder's claim, so a claim that did land keeps its
 generation.
 
+### Pins: hard, soft and time-limited
+
+`orchestrator pin <repo|ticket> --machine NAME --login EMAIL` makes a hard pin: no other machine or login is granted its
+work (M.ORCH-T2641, Kubernetes' required node affinity). `--soft` makes it preferred: no claim is refused, and /allocate
+on another machine leaves the work alone only while the pinned machine and login are there. `--for 2h` (or `30m`,
+`1d`) makes it expire, by the database's clock; an expired pin is ignored. A hard pin whose machine has not sent a
+heartbeat within `MeshPeerStaleSeconds`, or whose login is signed in on none of its live machines, is **blocked**: its
+work waits. `orchestrator pins` shows each pin's state, and a CLI tab's Pin to... menu says "Pinned, blocked". Clear or
+re-pin it to move the work. `mesh_pins` has no row-ownership trigger, on purpose: a pin says where work goes, so any
+machine may set or clear any pin, and a pin to a machine that is away stays clearable from the others. Pins on a
+version 3 schema are all hard and never expire.
+
 ## SQL Server down on the shared server
 
 ### The 2026-12-03 incident

@@ -14,17 +14,30 @@ namespace MindAttic.Orchestrator.Mesh;
 /// The table is shared, with no row-ownership trigger (<see cref="MeshOwners"/>): a pin says where work goes, not what a machine
 /// reports about itself, so any machine the owner sits at may set or clear any pin, and a pin to a machine that's away must stay
 /// clearable from the others. On a shared database older than <see cref="SchemaVersion"/> there are no pins.
+/// A pin is hard (required, the default) or soft (preferred), and may expire (M.ORCH-T2641, after Kubernetes' required and
+/// preferred node affinity): a hard pin refuses every other machine and login, and while its machine is away or its login signed in
+/// nowhere live it shows as blocked, its work waiting; a soft pin refuses nothing, /allocate's selection only leaves its work to its
+/// machine and login while they're there. An expired pin is ignored (it says nothing any more), and a version 3 database's pins
+/// are all hard and never expire.
 /// </summary>
-public sealed partial class MeshPins(MeshConfig config, int connectTimeoutSeconds = 0)
+public sealed partial class MeshPins(MeshConfig config, int connectTimeoutSeconds = 0, int peerStaleSeconds = 600)
 {
     /// <summary>The schema version that has <c>mesh_pins</c>.</summary>
     public const int SchemaVersion = 3;
 
+    /// <summary>The schema version that has <c>mesh_pins.hard</c> and <c>mesh_pins.expires</c>.</summary>
+    public const int HardSoftVersion = 4;
+
     public const string RepoKind = "repo";
     public const string TicketKind = "ticket";
 
-    /// <summary>One pin: its target, the machine and login it's pinned to (null: any), who set it and when.</summary>
-    public sealed record Pin(string Kind, string Target, string? Machine, string? Login, string SetBy, DateTime SetAt);
+    /// <summary>One pin: its target, the machine and login it's pinned to (null: any), who set it and when, whether it's hard
+    /// (required) or soft (preferred), and when it expires (null: never; the database's clock).</summary>
+    public sealed record Pin(string Kind, string Target, string? Machine, string? Login, string SetBy, DateTime SetAt, bool Hard = true,
+        DateTime? Expires = null);
+
+    /// <summary>The mesh members seen within the stale window and the logins signed in on each (<see cref="MeshLogins.Grid.Key"/>).</summary>
+    public sealed record Presence(IReadOnlySet<string> Machines, IReadOnlySet<string> SignedIn);
 
     public string Machine => config.Machine;
 
@@ -32,7 +45,7 @@ public sealed partial class MeshPins(MeshConfig config, int connectTimeoutSecond
 
     /// <summary>Built from this machine's mesh config; null when it isn't in a mesh.</summary>
     public static MeshPins? For(OrchestratorSettings settings, MeshConfig? config = null) =>
-        (config ?? MeshConfig.Load()) is { } c ? new MeshPins(c, settings.MeshConnectTimeoutSeconds) : null;
+        (config ?? MeshConfig.Load()) is { } c ? new MeshPins(c, settings.MeshConnectTimeoutSeconds, settings.MeshPeerStaleSeconds) : null;
 
     internal const string Schema = """
         IF OBJECT_ID(N'dbo.mesh_pins') IS NULL
@@ -44,6 +57,10 @@ public sealed partial class MeshPins(MeshConfig config, int connectTimeoutSecond
                 set_by NVARCHAR(128) NOT NULL,
                 set_at DATETIME2 NOT NULL,
                 CONSTRAINT PK_mesh_pins PRIMARY KEY (kind, target));
+        IF COL_LENGTH(N'dbo.mesh_pins', N'hard') IS NULL
+            ALTER TABLE dbo.mesh_pins ADD hard BIT NULL;
+        IF COL_LENGTH(N'dbo.mesh_pins', N'expires') IS NULL
+            ALTER TABLE dbo.mesh_pins ADD expires DATETIME2 NULL;
         """;
 
     [GeneratedRegex(@"^(?:[A-Z]\.)?[A-Z][A-Z0-9]*-T\d+$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
@@ -69,15 +86,42 @@ public sealed partial class MeshPins(MeshConfig config, int connectTimeoutSecond
     }
 
     /// <summary>Why <paramref name="pin"/> keeps its work from <paramref name="machine"/> and <paramref name="login"/>, or null when
-    /// it doesn't. A pin naming a login refuses a claim whose login isn't known.</summary>
+    /// it doesn't. A pin naming a login refuses a claim whose login isn't known. A soft pin refuses nothing.</summary>
     public static string? Refusal(Pin? pin, string ticket, string machine, string? login)
     {
-        if (pin is null) return null;
-        var wrongMachine = pin.Machine is { } m && !string.Equals(m, machine, StringComparison.OrdinalIgnoreCase);
-        var wrongLogin = pin.Login is { } l && !string.Equals(l, login?.Trim(), StringComparison.OrdinalIgnoreCase);
-        if (!wrongMachine && !wrongLogin) return null;
+        if (pin is null || !pin.Hard || !Elsewhere(pin, machine, login)) return null;
         var what = pin.Kind == TicketKind ? ticket : $"{ticket}'s repo {pin.Target}";
         return $"{what} is pinned to {Describe(pin)} (orchestrator pin); it's never worked anywhere else";
+    }
+
+    /// <summary>Whether <paramref name="pin"/> names another machine or login than <paramref name="machine"/>'s
+    /// <paramref name="login"/>, hard or soft.</summary>
+    public static bool Elsewhere(Pin pin, string machine, string? login) =>
+        (pin.Machine is { } m && !string.Equals(m, machine, StringComparison.OrdinalIgnoreCase))
+        || (pin.Login is { } l && !string.Equals(l, login?.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Whether a machine <paramref name="presence"/> counts as there may work <paramref name="pin"/>'s target: its machine
+    /// (any, when it names none) is live and its login (any, when it names none) is signed in there.</summary>
+    public static bool Available(Pin pin, Presence presence) => presence.Machines.Any(m =>
+        (pin.Machine is null || string.Equals(pin.Machine, m, StringComparison.OrdinalIgnoreCase))
+        && (pin.Login is null || presence.SignedIn.Contains(MeshLogins.Grid.Key(m, pin.Login))));
+
+    /// <summary>Why <paramref name="pin"/>'s work can't run anywhere now (a hard pin whose machine is away or whose login is signed
+    /// in on none of its live machines), or null when it can or the pin is soft.</summary>
+    public static string? Blocked(Pin pin, Presence presence)
+    {
+        if (!pin.Hard || Available(pin, presence)) return null;
+        var machineAway = pin.Machine is { } m && !presence.Machines.Contains(m);
+        return machineAway ? $"blocked: waiting for machine {pin.Machine}" : $"blocked: waiting for login {pin.Login} to sign in" +
+            (pin.Machine is { } on ? $" on {on}" : "");
+    }
+
+    /// <summary>A pin's state for <c>orchestrator pins</c> and the Pin to... menu: blocked (with what it waits for), or hard or soft,
+    /// and when it expires.</summary>
+    public static string State(Pin pin, Presence presence)
+    {
+        var state = Blocked(pin, presence) ?? (pin.Hard ? "hard" : Available(pin, presence) ? "soft" : "soft: away, open to any");
+        return pin.Expires is { } x ? $"{state}, until {x.ToLocalTime():yyyy-MM-dd HH:mm}" : state;
     }
 
     /// <summary>Why a CLI may not start in <paramref name="repo"/> on <paramref name="machine"/>'s <paramref name="login"/>
@@ -85,10 +129,8 @@ public sealed partial class MeshPins(MeshConfig config, int connectTimeoutSecond
     public static string? StartRefusal(IEnumerable<Pin> pins, string repo, string machine, string? login)
     {
         var pin = pins.FirstOrDefault(p => p.Kind == RepoKind && string.Equals(p.Target, repo, StringComparison.OrdinalIgnoreCase));
-        if (pin is null) return null;
-        var wrongMachine = pin.Machine is { } m && !string.Equals(m, machine, StringComparison.OrdinalIgnoreCase);
-        var wrongLogin = pin.Login is { } l && !string.Equals(l, login?.Trim(), StringComparison.OrdinalIgnoreCase);
-        return wrongMachine || wrongLogin ? $"{pin.Target} is pinned to {Describe(pin)} (orchestrator pin); no CLI starts in it anywhere else" : null;
+        if (pin is null || !pin.Hard) return null;
+        return Elsewhere(pin, machine, login) ? $"{pin.Target} is pinned to {Describe(pin)} (orchestrator pin); no CLI starts in it anywhere else" : null;
     }
 
     /// <summary>"machine X, login Y", or whichever of them the pin names.</summary>
@@ -117,35 +159,53 @@ public sealed partial class MeshPins(MeshConfig config, int connectTimeoutSecond
     }
 
     /// <summary>Pins <paramref name="target"/> (a repo name or ticket ID) to <paramref name="machine"/> and/or
-    /// <paramref name="login"/>, replacing its pin. Throws <see cref="MeshSchemaException"/> while the shared schema is older than
-    /// <see cref="SchemaVersion"/>, <see cref="SqlException"/> when the database can't be reached.</summary>
-    public Pin Set(string target, string? machine, string? login)
+    /// <paramref name="login"/>, replacing its pin: hard (required) unless <paramref name="hard"/> is false, expiring
+    /// <paramref name="forMinutes"/> from now by the database's clock when given. Throws <see cref="MeshSchemaException"/> while
+    /// the shared schema is older than <see cref="SchemaVersion"/> (or <see cref="HardSoftVersion"/>, for a soft or expiring pin),
+    /// <see cref="SqlException"/> when the database can't be reached.</summary>
+    public Pin Set(string target, string? machine, string? login, bool hard = true, int? forMinutes = null)
     {
         using var connection = Open();
         Require();
+        var extended = MeshSchema.Has(config.ConnectionString, HardSoftVersion);
+        if (!extended && (!hard || forMinutes is not null))
+            throw new MeshSchemaException(MeshSchema.Behind(config.ConnectionString) + "; soft and expiring pins need schema version " + HardSoftVersion);
         var (kind, key) = TargetOf(target);
         machine = string.IsNullOrWhiteSpace(machine) ? null : machine.Trim();
         login = string.IsNullOrWhiteSpace(login) ? null : login.Trim();
+        var (set, columns, values, read) = extended
+            ? (", hard = @h, expires = @x", ", hard, expires", ", @h, @x", "set_at, expires")
+            : ("", "", "", "set_at, NULL");
         using var command = connection.CreateCommand();
-        command.CommandText = """
-            UPDATE dbo.mesh_pins SET machine = @m, login = @l, set_by = @by, set_at = SYSUTCDATETIME() WHERE kind = @k AND target = @t;
+        command.CommandText = $"""
+            DECLARE @x DATETIME2 = CASE WHEN @for IS NULL THEN NULL ELSE DATEADD(MINUTE, @for, SYSUTCDATETIME()) END;
+            UPDATE dbo.mesh_pins SET machine = @m, login = @l, set_by = @by, set_at = SYSUTCDATETIME(){set} WHERE kind = @k AND target = @t;
             IF @@ROWCOUNT = 0
             BEGIN TRY
-                INSERT dbo.mesh_pins (kind, target, machine, login, set_by, set_at) VALUES (@k, @t, @m, @l, @by, SYSUTCDATETIME());
+                INSERT dbo.mesh_pins (kind, target, machine, login, set_by, set_at{columns}) VALUES (@k, @t, @m, @l, @by, SYSUTCDATETIME(){values});
             END TRY
             BEGIN CATCH
                 IF ERROR_NUMBER() NOT IN (2601, 2627) THROW;
-                UPDATE dbo.mesh_pins SET machine = @m, login = @l, set_by = @by, set_at = SYSUTCDATETIME() WHERE kind = @k AND target = @t;
+                UPDATE dbo.mesh_pins SET machine = @m, login = @l, set_by = @by, set_at = SYSUTCDATETIME(){set} WHERE kind = @k AND target = @t;
             END CATCH;
-            SELECT set_at FROM dbo.mesh_pins WHERE kind = @k AND target = @t;
+            SELECT {read} FROM dbo.mesh_pins WHERE kind = @k AND target = @t;
             """;
         command.Parameters.AddWithValue("@k", kind);
         command.Parameters.AddWithValue("@t", key);
         command.Parameters.AddWithValue("@m", (object?)machine ?? DBNull.Value);
         command.Parameters.AddWithValue("@l", (object?)login ?? DBNull.Value);
         command.Parameters.AddWithValue("@by", config.Machine);
-        var at = command.ExecuteScalar() is DateTime d ? d : DateTime.UtcNow;
-        return new(kind, key, machine, login, config.Machine, at);
+        command.Parameters.AddWithValue("@h", hard);
+        command.Parameters.AddWithValue("@for", forMinutes is { } f ? Math.Max(1, f) : (object)DBNull.Value);
+        using var reader = command.ExecuteReader();
+        DateTime at = DateTime.UtcNow;
+        DateTime? expires = null;
+        if (reader.Read())
+        {
+            at = reader.GetDateTime(0);
+            expires = reader.IsDBNull(1) ? null : reader.GetDateTime(1);
+        }
+        return new(kind, key, machine, login, config.Machine, at, hard, expires);
     }
 
     /// <summary>Clears <paramref name="target"/>'s pin; false when it had none.</summary>
@@ -172,13 +232,46 @@ public sealed partial class MeshPins(MeshConfig config, int connectTimeoutSecond
     {
         if (!MeshSchema.Has(key, SchemaVersion)) return [];
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT kind, target, machine, login, set_by, set_at FROM dbo.mesh_pins ORDER BY kind, target;";
+        command.CommandText = Select(key, "1 = 1") + " ORDER BY kind, target;";
+        return Rows(command);
+    }
+
+    /// <summary>The pins matching <paramref name="where"/>, unexpired, with their hard flag and expiry where the schema has them
+    /// (a version 3 database's pins are all hard and never expire).</summary>
+    private static string Select(string key, string where) => MeshSchema.Has(key, HardSoftVersion)
+        ? $"SELECT kind, target, machine, login, set_by, set_at, ISNULL(hard, CAST(1 AS BIT)), expires FROM dbo.mesh_pins WHERE ({where}) AND (expires IS NULL OR expires > SYSUTCDATETIME())"
+        : $"SELECT kind, target, machine, login, set_by, set_at, CAST(1 AS BIT), CAST(NULL AS DATETIME2) FROM dbo.mesh_pins WHERE ({where})";
+
+    private static List<Pin> Rows(SqlCommand command)
+    {
         var rows = new List<Pin>();
         using var reader = command.ExecuteReader();
         while (reader.Read())
             rows.Add(new(reader.GetString(0), reader.GetString(1), reader.IsDBNull(2) ? null : reader.GetString(2),
-                reader.IsDBNull(3) ? null : reader.GetString(3), reader.GetString(4), reader.GetDateTime(5)));
+                reader.IsDBNull(3) ? null : reader.GetString(3), reader.GetString(4), reader.GetDateTime(5), reader.GetBoolean(6),
+                reader.IsDBNull(7) ? null : reader.GetDateTime(7)));
         return rows;
+    }
+
+    /// <summary>Who is there to work a pin's target now: the members seen within the stale window and the logins signed in on
+    /// them (<see cref="Blocked"/>).</summary>
+    public Presence Present()
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT machine FROM dbo.mesh_members WHERE last_seen >= DATEADD(SECOND, -@s, SYSUTCDATETIME());
+            SELECT l.machine, l.login FROM dbo.mesh_logins l JOIN dbo.mesh_members m ON m.machine = l.machine
+            WHERE l.signed_in = 1 AND m.last_seen >= DATEADD(SECOND, -@s, SYSUTCDATETIME());
+            """;
+        command.Parameters.AddWithValue("@s", Math.Max(1, peerStaleSeconds));
+        var machines = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var signedIn = new HashSet<string>(StringComparer.Ordinal);
+        using var reader = command.ExecuteReader();
+        while (reader.Read()) machines.Add(reader.GetString(0));
+        reader.NextResult();
+        while (reader.Read()) signedIn.Add(MeshLogins.Grid.Key(reader.GetString(0), reader.GetString(1)));
+        return new(machines, signedIn);
     }
 
     /// <summary>The claim's check, on its own connection: why <paramref name="ticket"/> may not be granted to
@@ -187,24 +280,15 @@ public sealed partial class MeshPins(MeshConfig config, int connectTimeoutSecond
     {
         if (!MeshSchema.Has(key, SchemaVersion)) return null;
         using var command = connection.CreateCommand();
-        command.CommandText = """
-            SELECT kind, target, machine, login, set_by, set_at FROM dbo.mesh_pins
-            WHERE (kind = N'ticket' AND target = @t) OR (kind = N'repo' AND @r IS NOT NULL AND target = @r);
-            """;
+        command.CommandText = Select(key, "(kind = N'ticket' AND target = @t) OR (kind = N'repo' AND @r IS NOT NULL AND target = @r)") + ";";
         command.Parameters.AddWithValue("@t", ticket.ToUpperInvariant());
         command.Parameters.AddWithValue("@r", (object?)repo ?? DBNull.Value);
-        var rows = new List<Pin>();
-        using (var reader = command.ExecuteReader())
-        {
-            while (reader.Read())
-                rows.Add(new(reader.GetString(0), reader.GetString(1), reader.IsDBNull(2) ? null : reader.GetString(2),
-                    reader.IsDBNull(3) ? null : reader.GetString(3), reader.GetString(4), reader.GetDateTime(5)));
-        }
-        return Refusal(Governing(rows, ticket, repo), ticket.ToUpperInvariant(), machine, login);
+        return Refusal(Governing(Rows(command), ticket, repo), ticket.ToUpperInvariant(), machine, login);
     }
 
-    /// <summary>For /allocate's selection: true for a ticket pinned away from this machine or <paramref name="login"/>, read once per
-    /// call. Null when this machine isn't in a mesh, has no pins, or the database can't be read (the claim checks again).</summary>
+    /// <summary>For /allocate's selection: true for a ticket hard-pinned away from this machine or <paramref name="login"/>, or
+    /// soft-pinned away while its machine and login are there to take it; read once per call. Null when this machine isn't in a
+    /// mesh, has no pins, or the database can't be read (the claim checks again).</summary>
     public static Func<QueueItem, bool>? ElsewhereFor(OrchestratorSettings settings, string? login, MeshConfig? config = null)
     {
         if (For(settings, config) is not { } mesh) return null;
@@ -212,7 +296,9 @@ public sealed partial class MeshPins(MeshConfig config, int connectTimeoutSecond
         {
             var pins = mesh.All();
             if (pins.Count == 0) return null;
-            return q => Refusal(Governing(pins, q.Id, q.Repo), q.Id, mesh.Machine, login) is not null;
+            var presence = pins.Any(p => !p.Hard) ? mesh.Present() : null;
+            return q => Governing(pins, q.Id, q.Repo) is { } pin && Elsewhere(pin, mesh.Machine, login)
+                && (pin.Hard || Available(pin, presence!));
         }
         catch (Exception ex) when (ex is SqlException or InvalidOperationException) { return null; }
     }

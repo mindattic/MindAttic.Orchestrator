@@ -25,6 +25,14 @@ internal sealed class PinCommand : Command<PinCommand.Settings>
         [CommandOption("--login <EMAIL>")]
         [Description("The login that alone works it.")]
         public string? Login { get; init; }
+
+        [CommandOption("--soft")]
+        [Description("Preferred, not required (M.ORCH-T2641): its machine and login take its work while they're there; any other may while they're away.")]
+        public bool Soft { get; init; }
+
+        [CommandOption("--for <DURATION>")]
+        [Description("How long the pin lasts (30m, 2h, 1d); for good when left out.")]
+        public string? For { get; init; }
     }
 
     public override int Execute(CommandContext context, Settings settings)
@@ -34,10 +42,21 @@ internal sealed class PinCommand : Command<PinCommand.Settings>
             AnsiConsole.MarkupLine("[red]Name a --machine, a --login, or both.[/]");
             return 1;
         }
+        TimeSpan? span = null;
+        if (settings.For is { } f && (span = TermGrants.ParseDuration(f)) is null)
+        {
+            AnsiConsole.MarkupLine("[red]--for takes a length of time: 30m, 2h, 1d.[/]");
+            return 1;
+        }
         return PinsCommand.With(pins =>
         {
-            var pin = pins.Set(settings.Target, settings.Machine, AccountDirs.Normalize(settings.Login) ?? settings.Login);
-            AnsiConsole.MarkupLine($"[green]Pinned[/] {pin.Kind} {Markup.Escape(pin.Target)} to {Markup.Escape(MeshPins.Describe(pin))}.");
+            var pin = pins.Set(settings.Target, settings.Machine, AccountDirs.Normalize(settings.Login) ?? settings.Login, !settings.Soft,
+                span is { } s ? (int)Math.Ceiling(s.TotalMinutes) : null);
+            var until = pin.Expires is { } x ? $" until {x.ToLocalTime():yyyy-MM-dd HH:mm}" : "";
+            AnsiConsole.MarkupLine($"[green]Pinned[/] {pin.Kind} {Markup.Escape(pin.Target)} to {Markup.Escape(MeshPins.Describe(pin))}" +
+                $" ({(pin.Hard ? "hard" : "soft")}){until}.");
+            if (MeshPins.Blocked(pin, pins.Present()) is { } blocked)
+                AnsiConsole.MarkupLine($"[yellow]Its work is {Markup.Escape(blocked)}.[/]");
         });
     }
 }
@@ -61,17 +80,23 @@ internal sealed class UnpinCommand : Command<UnpinCommand.Settings>
     });
 }
 
-/// <summary><c>orchestrator pins</c> (M.ORCH-T2624): every pin in the mesh, who set it and when.</summary>
+/// <summary><c>orchestrator pins</c> (M.ORCH-T2624): every pin in the mesh, who set it and when, and its state (M.ORCH-T2641):
+/// hard or soft, until when, or blocked with the machine or login its work waits for.</summary>
 internal sealed class PinsCommand : Command
 {
     public override int Execute(CommandContext context) => With(pins =>
     {
         var all = pins.All();
         if (all.Count == 0) { AnsiConsole.MarkupLine("No pins: every repo and ticket goes to any machine and login."); return; }
-        var table = new Table().AddColumns("Kind", "Target", "Machine", "Login", "Set by", "Set at");
+        var presence = pins.Present();
+        var table = new Table().AddColumns("Kind", "Target", "Machine", "Login", "State", "Set by", "Set at");
         foreach (var p in all)
+        {
+            var state = Markup.Escape(MeshPins.State(p, presence));
             table.AddRow(p.Kind, Markup.Escape(p.Target), Markup.Escape(p.Machine ?? "any"), Markup.Escape(p.Login ?? "any"),
+                MeshPins.Blocked(p, presence) is null ? state : $"[yellow]{state}[/]",
                 Markup.Escape(p.SetBy), p.SetAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm"));
+        }
         AnsiConsole.Write(table);
     });
 

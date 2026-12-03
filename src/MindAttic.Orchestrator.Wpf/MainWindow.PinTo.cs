@@ -14,38 +14,42 @@ public partial class MainWindow
 
     /// <summary>The pins in force for <paramref name="agent"/>'s repo and ticket, read off the UI thread; null outside a mesh or when
     /// the shared database can't be read (the menu then offers no Pin to...).</summary>
-    private static (MeshPins Mesh, IReadOnlyList<MeshPins.Pin> Pins)? ReadPins()
+    private static (MeshPins Mesh, IReadOnlyList<MeshPins.Pin> Pins, MeshPins.Presence Presence)? ReadPins()
     {
-        try { return MeshPins.For(new JsonStore().LoadSettings()) is { } mesh ? (mesh, mesh.All()) : null; }
+        try { return MeshPins.For(new JsonStore().LoadSettings()) is { } mesh ? (mesh, mesh.All(), mesh.Present()) : null; }
         catch (Exception ex) when (ex is Microsoft.Data.SqlClient.SqlException or InvalidOperationException or System.IO.IOException) { return null; }
     }
 
-    /// <summary>"Pin to..." for <paramref name="agent"/>'s repo and (when it works one) its ticket, or null outside a mesh.</summary>
+    /// <summary>"Pin to..." for <paramref name="agent"/>'s repo and (when it works one) its ticket, or null outside a mesh. A pin's
+    /// state is named on its line, and a hard pin whose machine or login isn't there marks the menu blocked (M.ORCH-T2641).</summary>
     private async Task<MenuItem?> PinMenuAsync(AgentBoardRow agent)
     {
         if (await Task.Run(ReadPins) is not { } read) return null;
-        var (mesh, pins) = read;
+        var (mesh, pins, presence) = read;
         var root = DropdownItem("", "Pin to...");
         root.ToolTip = "Keep this repo's or ticket's work on one machine and/or login: the scheduler never runs it anywhere else";
-        AddPinTargets(root, mesh, pins, agent.Repo, MeshPins.RepoKind, "repo", agent.OwnLogin);
+        AddPinTargets(root, mesh, pins, presence, agent.Repo, MeshPins.RepoKind, "repo", agent.OwnLogin);
         if (agent.TicketId is { Length: > 0 } ticket)
         {
             root.Items.Add(DropdownSeparator());
-            AddPinTargets(root, mesh, pins, ticket.ToUpperInvariant(), MeshPins.TicketKind, "ticket", agent.OwnLogin);
+            AddPinTargets(root, mesh, pins, presence, ticket.ToUpperInvariant(), MeshPins.TicketKind, "ticket", agent.OwnLogin);
         }
-        if (pins.Any(p => Pinned(p, agent.Repo, MeshPins.RepoKind) || (agent.TicketId is { } t && Pinned(p, t, MeshPins.TicketKind))))
-            root.Header = $"{PinGlyph} Pinned (change...)";
+        var mine = pins.Where(p => Pinned(p, agent.Repo, MeshPins.RepoKind) || (agent.TicketId is { } t && Pinned(p, t, MeshPins.TicketKind))).ToList();
+        if (mine.Count > 0)
+            root.Header = mine.Any(p => MeshPins.Blocked(p, presence) is not null) ? $"{PinGlyph} Pinned, blocked (change...)" : $"{PinGlyph} Pinned (change...)";
         return root;
     }
 
     private static bool Pinned(MeshPins.Pin p, string target, string kind) =>
         p.Kind == kind && string.Equals(p.Target, target, StringComparison.OrdinalIgnoreCase);
 
-    private void AddPinTargets(MenuItem root, MeshPins mesh, IReadOnlyList<MeshPins.Pin> pins, string target, string kind, string noun, string? login)
+    private void AddPinTargets(MenuItem root, MeshPins mesh, IReadOnlyList<MeshPins.Pin> pins, MeshPins.Presence presence, string target,
+        string kind, string noun, string? login)
     {
         var current = pins.FirstOrDefault(p => Pinned(p, target, kind));
         var header = DropdownItem(current is null ? "" : PinGlyph,
-            current is null ? $"{target} ({noun}): not pinned" : $"{target} ({noun}): pinned to {MeshPins.Describe(current)}");
+            current is null ? $"{target} ({noun}): not pinned"
+                : $"{target} ({noun}): pinned to {MeshPins.Describe(current)} ({MeshPins.State(current, presence)})");
         header.IsEnabled = false;
         root.Items.Add(header);
         void Add(string label, string? machine, string? email)

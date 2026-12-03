@@ -66,6 +66,62 @@ public sealed class MeshPinsTests
     [Test]
     public void No_pin_refuses_nothing() => Assert.That(MeshPins.Refusal(null, "M.ORCH-T1", "beta", null), Is.Null);
 
+    private static MeshPins.Presence Present(string[] machines, params (string Machine, string Login)[] signedIn) =>
+        new(new HashSet<string>(machines, StringComparer.OrdinalIgnoreCase),
+            signedIn.Select(s => MeshLogins.Grid.Key(s.Machine, s.Login)).ToHashSet(StringComparer.Ordinal));
+
+    [Test]
+    public void A_soft_pin_refuses_no_claim_and_no_start()
+    {
+        var pin = Pin("repo", "MindAttic.Orchestrator", "alpha", "ryan@x.com") with { Hard = false };
+        Assert.That(MeshPins.Refusal(pin, "M.ORCH-T1", "beta", "amy@x.com"), Is.Null);
+        Assert.That(MeshPins.StartRefusal([pin], "MindAttic.Orchestrator", "beta", "amy@x.com"), Is.Null);
+        Assert.That(MeshPins.Elsewhere(pin, "beta", "amy@x.com"), Is.True, "the selection still leaves it to alpha while alpha is there");
+    }
+
+    [Test]
+    public void A_hard_pin_to_an_absent_machine_is_blocked_waiting_for_it()
+    {
+        var pin = Pin("ticket", "M.ORCH-T1", "alpha", null);
+        Assert.That(MeshPins.Blocked(pin, Present(["beta"])), Is.EqualTo("blocked: waiting for machine alpha"));
+        Assert.That(MeshPins.Blocked(pin, Present(["ALPHA", "beta"])), Is.Null);
+        Assert.That(MeshPins.State(pin, Present(["alpha"])), Is.EqualTo("hard"));
+    }
+
+    [Test]
+    public void A_hard_login_pin_is_blocked_until_the_login_signs_in_on_a_live_machine()
+    {
+        var pin = Pin("repo", "MindAttic.Orchestrator", null, "ryan@x.com");
+        Assert.That(MeshPins.Blocked(pin, Present(["alpha"], ("alpha", "amy@x.com"))), Does.Contain("waiting for login ryan@x.com"));
+        Assert.That(MeshPins.Blocked(pin, Present(["alpha"], ("alpha", "RYAN@x.com"))), Is.Null);
+        var both = Pin("repo", "MindAttic.Orchestrator", "alpha", "ryan@x.com");
+        Assert.That(MeshPins.Blocked(both, Present(["alpha", "beta"], ("beta", "ryan@x.com"))), Is.EqualTo("blocked: waiting for login ryan@x.com to sign in on alpha"));
+    }
+
+    [Test]
+    public void A_soft_pin_is_never_blocked_and_says_when_it_is_open_to_any()
+    {
+        var pin = Pin("ticket", "M.ORCH-T1", "alpha", null) with { Hard = false };
+        Assert.That(MeshPins.Blocked(pin, Present(["beta"])), Is.Null);
+        Assert.That(MeshPins.State(pin, Present(["beta"])), Is.EqualTo("soft: away, open to any"));
+        Assert.That(MeshPins.State(pin, Present(["alpha"])), Is.EqualTo("soft"));
+    }
+
+    [Test]
+    public void An_expiring_pin_names_its_end()
+    {
+        var until = new DateTime(2026, 12, 4, 12, 0, 0, DateTimeKind.Utc);
+        var pin = Pin("ticket", "M.ORCH-T1", "alpha", null) with { Expires = until };
+        Assert.That(MeshPins.State(pin, Present(["alpha"])), Is.EqualTo($"hard, until {until.ToLocalTime():yyyy-MM-dd HH:mm}"));
+    }
+
+    [Test]
+    public void The_schema_adds_hard_and_expires_to_mesh_pins_as_nullable_columns()
+    {
+        Assert.That(MeshSchema.Version, Is.GreaterThanOrEqualTo(MeshPins.HardSoftVersion));
+        Assert.That(MeshSchema.Script, Does.Contain("ADD hard BIT NULL").And.Contain("ADD expires DATETIME2 NULL"));
+    }
+
     [Test]
     public void The_schema_makes_mesh_pins_with_no_owner_trigger()
     {
