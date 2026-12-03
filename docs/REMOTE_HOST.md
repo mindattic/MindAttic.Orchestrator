@@ -25,7 +25,11 @@ a copy of this repo, or paste into PowerShell:
 irm https://raw.githubusercontent.com/mindattic/MindAttic.Orchestrator/main/setup-node.ps1 | iex
 ```
 
-It asks for one UAC prompt, your GitHub sign-in and Tailscale SSH's browser check (which approves the machine's own SQL
+First it asks two questions: which drive holds the installation (used as `D:`) and which holds Temp and Cache (used as
+`R:`). It lists the fixed drives with their free space and offers a default: an existing `D:` or `R:`, otherwise the
+drive with the most free space. The answers are remembered, so a rerun doesn't ask again (`-ChooseDrives` asks again, and
+`-InstallDrive` / `-TempDrive` answer without asking). A machine that already has `D:` and `R:` isn't asked. Then it
+asks for one UAC prompt, your GitHub sign-in and Tailscale SSH's browser check (which approves the machine's own SQL
 login on the shared database box), and does the rest. Last, sign each Claude login in on that machine by hand. Running
 it again repairs a half-finished node, and running it on a machine that already has everything changes nothing there.
 
@@ -64,12 +68,13 @@ administrator):
 powershell -ExecutionPolicy Bypass -File E:\MindAttic-HostKit\setup-host.ps1 -Kit E:\MindAttic-HostKit
 ```
 
-It asks for one UAC prompt, your GitHub sign-in (browser), the Windows password for automatic sign-in after restarts (kept
+It asks the same two drive questions as node setup above (installation, Temp and Cache), then one UAC prompt, your GitHub sign-in (browser), the Windows password for automatic sign-in after restarts (kept
 as an LSA secret by Sysinternals Autologon), and the Claude sign-ins. Then it:
 
-- gives the workspace a `D:` (`C:\MindAttic-D` mapped as `D:` at every boot, or a blank extra disk formatted when
-  `-FormatBlankDisk` is passed, since `D:\Projects\MindAttic` is built into every app), and an `R:` the same way
-  (`C:\MindAttic-R` mapped as `R:`, or a second blank disk with `-FormatBlankDisk`), since `deploy-lib.ps1`'s `R:\MindAttic\Apps` and `TempRoot`'s `R:\Temp` are built
+- gives the workspace a `D:` (`<installation drive>:\MindAttic-D` mapped as `D:` at every boot unless you chose `D:`
+  itself, or a blank extra disk formatted when `-FormatBlankDisk` is passed, since `D:\Projects\MindAttic` is built into
+  every app), and an `R:` the same way (`<Temp and Cache drive>:\MindAttic-R` mapped as `R:`, or a second blank disk with
+  `-FormatBlankDisk`), since `deploy-lib.ps1`'s `R:\MindAttic\Apps` and `TempRoot`'s `R:\Temp` are built
   into the deploy and member-temp tooling too (M.ORCH-T2537);
 - installs git, the GitHub CLI, the .NET 10 SDK, Node.js, Python 3, PowerShell 7, Windows Terminal and Claude Code;
 - installs SQL Server 2025 Developer as `localhost` (unless a SQL Server is already there; you and Administrators are

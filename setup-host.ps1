@@ -16,9 +16,13 @@
 
     Every step checks first and does only what's missing, so running it again repairs a half-finished or broken host.
 
+      First, before the UAC prompt, two questions (asked once; the answers are kept in
+      %LOCALAPPDATA%\MindAttic\Setup\drives.json, and a machine that already has D: and R: isn't asked): which drive holds
+      the installation (used as D:) and which holds Temp and Cache (used as R:).
       Administrator part (elevated, once):
-        1. D: for the workspace: a blank extra disk becomes D:, else D: is mapped to C:\MindAttic-D at every boot (the
-           workspace path D:\Projects\MindAttic is built into every MindAttic app). A DVD drive sitting on D: moves to Z:.
+        1. D: for the workspace: a blank extra disk becomes D: with -FormatBlankDisk, else D: is mapped to
+           <chosen drive>:\MindAttic-D at every boot unless the chosen drive is D: itself (the workspace path
+           D:\Projects\MindAttic is built into every MindAttic app); R: the same way. A DVD drive sitting on D: moves to Z:.
         2. git (+LFS), GitHub CLI, the .NET 10 SDK, Node.js LTS, Python 3, PowerShell 7 and Windows Terminal (winget).
         3. C:\LocalNuGet filled from the kit; long paths on.
         4. Never sleep or hibernate; Remote Desktop on; the gateway's port open in the firewall.
@@ -71,6 +75,13 @@
 .PARAMETER FormatBlankDisk
     Format a spare disk with no partitions as D: (and a second as R:). Without it D: and R: are folders mapped at every
     boot: a disk holding a filesystem Windows can't read also shows as blank, and formatting it would destroy it.
+.PARAMETER InstallDrive
+    The drive for the installation (workspace and apps), without asking. Unless it is D: itself, D: is mapped to
+    <drive>:\MindAttic-D.
+.PARAMETER TempDrive
+    The drive for Temp and Cache, without asking. Unless it is R: itself, R: is mapped to <drive>:\MindAttic-R.
+.PARAMETER ChooseDrives
+    Ask the two drive questions again, though they were answered before or D: and R: are there.
 #>
 [CmdletBinding()]
 param(
@@ -86,6 +97,9 @@ param(
     [string]$DevEnvironment,
     [switch]$SkipDevEnvironment,
     [switch]$FormatBlankDisk,
+    [ValidatePattern('^[A-Za-z]:?$')][string]$InstallDrive,
+    [ValidatePattern('^[A-Za-z]:?$')][string]$TempDrive,
+    [switch]$ChooseDrives,
     # Internal: the elevated half this script starts for itself, and the run that resumes after a restart.
     [switch]$AdminPhase,
     [string]$ForUser,
@@ -128,6 +142,9 @@ $SseiExprVersion = '17.0.1000.7'
 $SseiExprUrl = 'https://download.microsoft.com/download/7ab8f535-7eb8-4b16-82eb-eca0fa2d38f3/SQL2025-SSEI-Expr.exe'
 
 . (Join-Path $PSScriptRoot 'setup-common.ps1')
+if ($InstallDrive) { $InstallDrive = $InstallDrive.Substring(0, 1).ToUpperInvariant() }
+if ($TempDrive) { $TempDrive = $TempDrive.Substring(0, 1).ToUpperInvariant() }
+Set-DriveFolders
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Restarts: resume after sign-in, at most $MaxRestarts times (M.ORCH-T1486)
@@ -155,6 +172,8 @@ function Get-ScriptArgs {
     if ($Workspace -ne 'D:\Projects\MindAttic') { $a += "-Workspace `"$Workspace`"" }
     if ($RootRemote) { $a += "-RootRemote `"$RootRemote`"" }
     if ($Bind -ne '0.0.0.0') { $a += "-Bind `"$Bind`"" }
+    if ($InstallDrive) { $a += "-InstallDrive $InstallDrive" }
+    if ($TempDrive) { $a += "-TempDrive $TempDrive" }
     # Only one given on the command line: the default is resolved afresh by each run (the desktop icon's takes the workspace's).
     if ($script:DevEnvironmentArg) { $a += "-DevEnvironment `"$script:DevEnvironmentArg`"" }
     foreach ($s in @(@('SkipAutoLogon', $SkipAutoLogon), @('SkipLogins', $SkipLogins), @('CoreOnly', $CoreOnly), @('SkipSql', $SkipSql), @('SkipDevEnvironment', $SkipDevEnvironment), @('FormatBlankDisk', $FormatBlankDisk))) {
@@ -668,6 +687,8 @@ if ($manifest) { Say "Kit from $($manifest.SourceMachine), made $($manifest.Crea
 if (Test-Admin) {
     Say 'Running elevated: the apps and the daemon would be installed for the administrator. Run this from a normal (non-admin) PowerShell.' 'Yellow'
 }
+
+Resolve-SetupDrives -ChooseDrives:$ChooseDrives
 
 # Any restart from here on (setup's own, or yours) carries on at the next sign-in, until setup is done.
 Set-ResumeAtSignIn

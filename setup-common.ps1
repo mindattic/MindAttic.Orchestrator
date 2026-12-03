@@ -107,6 +107,90 @@ function Get-BlankDisk([switch]$FormatBlankDisk) {
     $raw
 }
 
+# Which drive holds the installation (the workspace and apps, seen as D:) and which holds Temp and Cache (seen as R:),
+# asked in the user part before the UAC prompt (M.ORCH-T2608). A chosen drive that isn't D: (or R:) itself gets the
+# folder <drive>:\MindAttic-D (or -R), mapped as D: (or R:) at every boot. The answers are kept in $DrivesFile, so a
+# rerun doesn't ask; -ChooseDrives asks again, -InstallDrive / -TempDrive answer without asking.
+$DrivesFile = Join-Path $env:LOCALAPPDATA 'MindAttic\Setup\drives.json'
+
+function Get-FixedDrives {
+    @(Get-CimInstance Win32_Volume -Filter 'DriveType=3' -ErrorAction SilentlyContinue | Where-Object { $_.DriveLetter } | Sort-Object DriveLetter | ForEach-Object {
+        [pscustomobject]@{ Letter = $_.DriveLetter.Substring(0, 1).ToUpperInvariant(); Free = $_.FreeSpace; Size = $_.Capacity; Label = $_.Label }
+    })
+}
+
+# The folders D: and R: are mapped to, from the chosen drives (C:\MindAttic-D and -R when none was chosen).
+function Set-DriveFolders {
+    if ($script:InstallDrive) { $script:DFolder = "$($script:InstallDrive):\MindAttic-D" }
+    if ($script:TempDrive) { $script:RFolder = "$($script:TempDrive):\MindAttic-R" }
+}
+
+function Read-DriveChoice([string]$question, $drives, [string]$default) {
+    Say ''
+    Say $question 'Cyan'
+    for ($i = 0; $i -lt $drives.Count; $i++) {
+        $d = $drives[$i]
+        $mark = if ($d.Letter -eq $default) { '   (default)' } else { '' }
+        Say ("  {0}. {1}:  {2,6:N0} GB free of {3:N0} GB  {4}{5}" -f ($i + 1), $d.Letter, ($d.Free / 1GB), ($d.Size / 1GB), $d.Label, $mark)
+    }
+    while ($true) {
+        $answer = try { Read-Host "  Number or drive letter (Enter for $default)" } catch { Say "  No console to ask on; using $default." 'Yellow'; '' }
+        $answer = "$answer".Trim().TrimEnd('\').TrimEnd(':')
+        if (-not $answer) { return $default }
+        if ($answer -match '^\d+$' -and [int]$answer -ge 1 -and [int]$answer -le $drives.Count) { return $drives[[int]$answer - 1].Letter }
+        if ($answer.Length -eq 1 -and ($drives.Letter -contains $answer.ToUpperInvariant())) { return $answer.ToUpperInvariant() }
+        Say '  That isn''t one of the drives above; try again.' 'Yellow'
+    }
+}
+
+# Sets $script:InstallDrive and $script:TempDrive (each a letter, or empty when D: and R: are there and nothing was chosen)
+# and the folders they map to. Asks only when nothing answers it already.
+function Resolve-SetupDrives([switch]$ChooseDrives) {
+    Step 'Drives'
+    $drives = Get-FixedDrives
+    $fix = { param($l) if ($l) { "$l".Substring(0, 1).ToUpperInvariant() } }
+    $script:InstallDrive = & $fix $script:InstallDrive
+    $script:TempDrive = & $fix $script:TempDrive
+    foreach ($l in @($script:InstallDrive, $script:TempDrive) | Where-Object { $_ }) {
+        if (-not (Test-Path "${l}:\")) { Fail "There is no ${l}: drive on this machine." }
+    }
+    $saved = try { if (Test-Path $DrivesFile) { Get-Content $DrivesFile -Raw | ConvertFrom-Json } } catch { $null }
+    if ($saved -and -not ((Test-Path "$($saved.InstallDrive):\") -and (Test-Path "$($saved.TempDrive):\"))) {
+        Say "The drives chosen before ($($saved.InstallDrive): and $($saved.TempDrive):) aren't both here any more; asking again." 'Yellow'
+        $saved = $null
+    }
+
+    if (-not $ChooseDrives -and -not ($script:InstallDrive -and $script:TempDrive)) {
+        if ($saved) {
+            if (-not $script:InstallDrive) { $script:InstallDrive = $saved.InstallDrive }
+            if (-not $script:TempDrive) { $script:TempDrive = $saved.TempDrive }
+            Say "Installation on $($script:InstallDrive):, Temp and Cache on $($script:TempDrive): (chosen before, kept in $DrivesFile; -ChooseDrives to change)."
+            Set-DriveFolders
+            return
+        }
+        if ((Test-Path 'D:\') -and (Test-Path 'R:\')) {
+            Say 'D: and R: are there already; using them as they are (-ChooseDrives to pick other drives).'
+            Set-DriveFolders
+            return
+        }
+    }
+
+    if (-not $drives.Count) { Fail 'No fixed drives found to install on.' }
+    $largest = ($drives | Sort-Object Free -Descending | Select-Object -First 1).Letter
+    $defaultFor = { param($letter) if ($drives.Letter -contains $letter) { $letter } else { $largest } }
+    if (-not $script:InstallDrive) {
+        $default = if ($saved -and -not $ChooseDrives) { $saved.InstallDrive } else { & $defaultFor 'D' }
+        $script:InstallDrive = Read-DriveChoice 'Which drive should hold the installation (the workspace and apps; it is used as D:)?' $drives $default
+    }
+    if (-not $script:TempDrive) {
+        $script:TempDrive = Read-DriveChoice 'Which drive should hold Temp and Cache (and the deployed apps; it is used as R:)?' $drives (& $defaultFor 'R')
+    }
+    $null = New-Item -ItemType Directory -Force -Path (Split-Path $DrivesFile -Parent)
+    [IO.File]::WriteAllText($DrivesFile, ([ordered]@{ InstallDrive = $script:InstallDrive; TempDrive = $script:TempDrive } | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
+    Set-DriveFolders
+    Say "Drives: installation on $($script:InstallDrive):, Temp and Cache on $($script:TempDrive): (kept in $DrivesFile; -ChooseDrives to change)." 'Green'
+}
+
 function Ensure-DDrive([switch]$FormatBlankDisk) {
     $optical = Get-CimInstance Win32_Volume -Filter "DriveLetter='D:'" -ErrorAction SilentlyContinue
     if ($optical -and $optical.DriveType -eq 5) {
@@ -114,7 +198,13 @@ function Ensure-DDrive([switch]$FormatBlankDisk) {
         Say "Moving the DVD drive from D: to $free."
         $optical | Set-CimInstance -Property @{ DriveLetter = $free }
     }
-    if (Test-Path 'D:\') { Say 'D: is there.'; return }
+    if (Test-Path 'D:\') {
+        if ($InstallDrive -and $InstallDrive -ne 'D' -and (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\DOS Devices' -Name 'D:' -ErrorAction SilentlyContinue).'D:' -ne "\??\$DFolder") {
+            Say "D: is there already, so it stays as it is (the chosen drive $InstallDrive`: is used only when there is no D:)." 'Yellow'
+        } else { Say 'D: is there.' }
+        return
+    }
+    if ($DFolder -like 'D:*') { Fail 'D: was chosen for the installation, but there is no D: drive. Run this again with -ChooseDrives.' }
 
     $raw = Get-BlankDisk -FormatBlankDisk:$FormatBlankDisk
     if ($raw) {
@@ -123,7 +213,7 @@ function Ensure-DDrive([switch]$FormatBlankDisk) {
         New-Partition -DiskNumber $raw.Number -UseMaximumSize -DriveLetter D | Format-Volume -FileSystem NTFS -NewFileSystemLabel 'Projects' -Confirm:$false | Out-Null
         return
     }
-    # No spare disk: D: is C:\MindAttic-D, mapped by Windows at every boot (a persistent subst); the user part maps it for
+    # No spare disk: D: is <chosen drive>:\MindAttic-D (C: when none was chosen), mapped by Windows at every boot (a persistent subst); the user part maps it for
     # this sign-in too, so no restart is needed now.
     $null = New-Item -ItemType Directory -Force -Path $DFolder
     $key = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\DOS Devices'
@@ -138,7 +228,13 @@ function Ensure-DDrive([switch]$FormatBlankDisk) {
 # same pattern as Ensure-DDrive, one step later, so a second spare disk becomes R: and a lone one is split between the
 # two by folder instead (never a hardcoded assumption that R: already exists).
 function Ensure-RDrive([switch]$FormatBlankDisk) {
-    if (Test-Path 'R:\') { Say 'R: is there.'; return }
+    if (Test-Path 'R:\') {
+        if ($TempDrive -and $TempDrive -ne 'R' -and (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\DOS Devices' -Name 'R:' -ErrorAction SilentlyContinue).'R:' -ne "\??\$RFolder") {
+            Say "R: is there already, so it stays as it is (the chosen drive $TempDrive`: is used only when there is no R:)." 'Yellow'
+        } else { Say 'R: is there.' }
+        return
+    }
+    if ($RFolder -like 'R:*') { Fail 'R: was chosen for Temp and Cache, but there is no R: drive. Run this again with -ChooseDrives.' }
 
     $raw = Get-BlankDisk -FormatBlankDisk:$FormatBlankDisk
     if ($raw) {
@@ -147,7 +243,7 @@ function Ensure-RDrive([switch]$FormatBlankDisk) {
         New-Partition -DiskNumber $raw.Number -UseMaximumSize -DriveLetter R | Format-Volume -FileSystem NTFS -NewFileSystemLabel 'Apps' -Confirm:$false | Out-Null
         return
     }
-    # No spare disk left: R: is C:\MindAttic-R, mapped by Windows at every boot (a persistent subst), same as D:'s fallback.
+    # No spare disk left: R: is <chosen drive>:\MindAttic-R (C: when none was chosen), mapped by Windows at every boot (a persistent subst), same as D:'s fallback.
     $null = New-Item -ItemType Directory -Force -Path $RFolder
     $key = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\DOS Devices'
     $want = "\??\$RFolder"

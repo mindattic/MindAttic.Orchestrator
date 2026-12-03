@@ -10,7 +10,11 @@
     runs everything (it skips what is there and never stops the daemon, the CLIs or the dashboard).
 
       1. Tailscale installed and signed in (stops with instructions if not).
-      2. Administrator part (one UAC prompt): D: and R: (a folder mapped at every boot, or a blank disk with -FormatBlankDisk), long paths, git,
+      1a. Two questions, before the UAC prompt: which drive holds the installation (used as D:) and which holds Temp and
+         Cache (used as R:). The answers are kept in %LOCALAPPDATA%\MindAttic\Setup\drives.json, so a rerun doesn't ask;
+         a machine that already has D: and R: isn't asked either.
+      2. Administrator part (one UAC prompt): D: and R: (<chosen drive>:\MindAttic-D and -R mapped at every boot, unless
+         the chosen drive is D: or R: itself, or a blank disk with -FormatBlankDisk), long paths, git,
          GitHub CLI, the .NET 10 SDK, Python 3, Node.js LTS (winget), and the gateway's port open on the Tailscale
          interface only.
       3. GitHub sign-in (a browser page), git settings, Claude Code.
@@ -44,6 +48,13 @@
 .PARAMETER FormatBlankDisk
     Format a spare disk with no partitions as D: (and a second as R:). Without it D: and R: are folders mapped at every
     boot: a disk holding a filesystem Windows can't read also shows as blank, and formatting it would destroy it.
+.PARAMETER InstallDrive
+    The drive for the installation (workspace and apps), without asking. Unless it is D: itself, D: is mapped to
+    <drive>:\MindAttic-D.
+.PARAMETER TempDrive
+    The drive for Temp and Cache, without asking. Unless it is R: itself, R: is mapped to <drive>:\MindAttic-R.
+.PARAMETER ChooseDrives
+    Ask the two drive questions again, though they were answered before or D: and R: are there.
 #>
 [CmdletBinding()]
 param(
@@ -52,6 +63,9 @@ param(
     [switch]$CoreOnly,
     [switch]$Redeploy,
     [switch]$FormatBlankDisk,
+    [ValidatePattern('^[A-Za-z]:?$')][string]$InstallDrive,
+    [ValidatePattern('^[A-Za-z]:?$')][string]$TempDrive,
+    [switch]$ChooseDrives,
     # Internal: the elevated half this script starts for itself.
     [switch]$AdminPhase,
     [string]$ForUser
@@ -78,6 +92,9 @@ if (-not (Test-Path $common)) { Invoke-WebRequest "$RawBase/setup-common.ps1" -O
 $Log = Join-Path $LogDir 'setup-node.log'
 $DFolder = 'C:\MindAttic-D'
 $RFolder = 'C:\MindAttic-R'
+if ($InstallDrive) { $InstallDrive = $InstallDrive.Substring(0, 1).ToUpperInvariant() }
+if ($TempDrive) { $TempDrive = $TempDrive.Substring(0, 1).ToUpperInvariant() }
+Set-DriveFolders
 $Feed = 'C:\LocalNuGet'
 $GatewayPort = 7443
 $CoreRepos = @('MindAttic.Vault', 'MindAttic.Tickets', 'MindAttic.Launcher', 'MindAttic.Orchestrator')
@@ -153,7 +170,7 @@ function Test-AdminWork {
 
 function Invoke-AdminPart {
     $self = $PSCommandPath
-    $adminArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$self`" -AdminPhase -ForUser `"$env:USERDOMAIN\$env:USERNAME`"$(if ($FormatBlankDisk) { ' -FormatBlankDisk' })"
+    $adminArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$self`" -AdminPhase -ForUser `"$env:USERDOMAIN\$env:USERNAME`"$(if ($FormatBlankDisk) { ' -FormatBlankDisk' })$(if ($InstallDrive) { " -InstallDrive $InstallDrive" })$(if ($TempDrive) { " -TempDrive $TempDrive" })"
     if (Test-Admin) { Invoke-AdminPhase; return }
     if (-not (Test-AdminWork)) { Step 'Administrator part'; Done 'Administrator part: nothing to do (drives, long paths, tools and firewall rule are in place).'; return }
     Say 'Asking for administrator rights once (a UAC prompt).' 'Yellow'
@@ -490,6 +507,7 @@ function Ensure-Mesh {
 
 Say "MindAttic mesh node setup on $env:COMPUTERNAME as $env:USERDOMAIN\$env:USERNAME" 'Cyan'
 Ensure-Tailscale
+Resolve-SetupDrives -ChooseDrives:$ChooseDrives
 Invoke-AdminPart
 Mount-MappedDrives
 Move-LogToR

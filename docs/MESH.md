@@ -89,17 +89,24 @@ You need a Windows 11 PC, an internet connection, and the owner's Tailscale and 
      irm https://raw.githubusercontent.com/mindattic/MindAttic.Orchestrator/main/setup-node.ps1 | iex
      ```
 
-3. Answer the three owner prompts:
-   - **UAC.** One prompt, for the administrator part: the D: and R: drives (folders mapped at every boot, or a
-     blank disk with `-FormatBlankDisk`), long paths, git, GitHub CLI, the .NET 10 SDK, Python 3, Node.js LTS, and a firewall rule that opens the
+3. Answer the two drive questions. Setup lists the PC's fixed drives with their free space and asks which one holds
+   the installation (the workspace and apps, used as D:) and which one holds Temp and Cache (used as R:). Type a number
+   or a drive letter, or press Enter for the default. The default is an existing D: (or R:), otherwise the drive with
+   the most free space. A chosen drive that isn't D: (or R:) itself gets a `MindAttic-D` (or `MindAttic-R`) folder,
+   which Windows maps as D: (or R:) at every boot. Nothing is formatted. Setup remembers the answers in
+   `%LOCALAPPDATA%\MindAttic\Setup\drives.json`, so a rerun only shows them. A PC that already has D: and R: isn't
+   asked at all.
+4. Answer the three owner prompts:
+   - **UAC.** One prompt, for the administrator part: the D: and R: drives (the folders on the chosen drives mapped at
+     every boot, or a blank disk with `-FormatBlankDisk`), long paths, git, GitHub CLI, the .NET 10 SDK, Python 3, Node.js LTS, and a firewall rule that opens the
      gateway's port (7443) on the Tailscale interface only.
    - **GitHub sign-in.** A browser page opens. Use the account that can push to the `mindattic` repos.
    - **Tailscale SSH browser check.** Setup makes this PC's own SQL login on the shared server through
      `tailscale ssh`. Tailscale asks you in a browser to approve it. Your approval is what authorises the login.
-4. Wait. Setup then clones the workspace, deploys MindAttic.Tickets, MindAttic.Orchestrator and MindAttic.Launcher,
+5. Wait. Setup then clones the workspace, deploys MindAttic.Tickets, MindAttic.Orchestrator and MindAttic.Launcher,
    installs the agent hooks, starts the dashboard, turns the gateway on bound to the Tailscale address, and joins the
    mesh. The log is `R:\MindAttic\Setup\setup-node.log`.
-5. **Sign in each Claude login by hand.** In the dashboard use a login's Sign in tab, or run
+6. **Sign in each Claude login by hand.** In the dashboard use a login's Sign in tab, or run
    `orchestrator login <email>` (`orchestrator login` alone lists them). Credentials stay in that PC's own Vault and
    `~/.claude-accounts` folders and are never copied between PCs. Copying them could sign the other PC out.
 
@@ -115,6 +122,9 @@ Options (pass them after the script or `Setup-Node.cmd`):
 | `-Server <name>` | The shared server's Tailscale name. Default `mindattic-01`. |
 | `-Workspace <path>` | The workspace root. Leave it: `D:\Projects\MindAttic` is built into the apps. |
 | `-FormatBlankDisk` | Format a spare disk with no partitions as D: (and a second as R:). Without it D: and R: are folders mapped at every boot, because a disk holding a filesystem Windows can't read also looks blank. |
+| `-InstallDrive <letter>` | The drive for the installation, so setup doesn't ask. Use it for unattended runs. |
+| `-TempDrive <letter>` | The drive for Temp and Cache, so setup doesn't ask. |
+| `-ChooseDrives` | Ask the two drive questions again, even if they were answered before or D: and R: exist. A D: or R: that is already there stays as it is. |
 
 What setup leaves on the PC:
 
