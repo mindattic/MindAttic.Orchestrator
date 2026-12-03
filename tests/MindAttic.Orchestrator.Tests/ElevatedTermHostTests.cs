@@ -92,12 +92,17 @@ public sealed class ElevatedTermHostTests
         Assert.That(psi.UseShellExecute, Is.True);
         Assert.That(psi.Verb, Is.EqualTo("runas"));
         Assert.That(psi.WorkingDirectory, Is.EqualTo(@"C:\Hosts"), "the host's folder, never the CLI's");
-        // An unelevated launch passes the same arguments, then the Vault's --input-handoff (M.ORCH-T2558); the elevated one must too.
-        var launch = TermLauncher.Arguments(Spec(), "elev123");
-        Assert.That(psi.ArgumentList.Take(launch.Count), Is.EqualTo(launch), "the same arguments as an unelevated launch");
-        Assert.That(psi.ArgumentList.Skip(launch.Count), Is.EqualTo(new[] { "--input-handoff", psi.ArgumentList[^1] }), "then the keyboard handoff, as an unelevated launch");
-        Assert.That(int.TryParse(psi.ArgumentList[^1], out var seconds) && seconds is >= 0 and <= 3600, Is.True);
-        Assert.That(psi.ArgumentList[0], Is.EqualTo("--launch"));
+        // An unelevated launch passes the Vault's --input-handoff (M.ORCH-T2558) among the host options, before the "--" that
+        // starts the CLI's own command line (M.ORCH-T2668); the elevated one must build its arguments the same way.
+        var args = psi.ArgumentList.ToList();
+        var at = args.IndexOf("--input-handoff");
+        Assert.That(at, Is.GreaterThan(0), "the keyboard handoff is passed");
+        var seconds = args[at + 1];
+        Assert.That(int.TryParse(seconds, out var value) && value is >= 0 and <= 3600, Is.True);
+        Assert.That(at, Is.LessThan(args.IndexOf("--")), "a host option, not part of the CLI's command line");
+        var launch = TermLauncher.Arguments(Spec(), "elev123", ["--input-handoff", seconds]);
+        Assert.That(args, Is.EqualTo(launch), "the same arguments as an unelevated launch");
+        Assert.That(args[0], Is.EqualTo("--launch"));
     }
 
     [Test]
