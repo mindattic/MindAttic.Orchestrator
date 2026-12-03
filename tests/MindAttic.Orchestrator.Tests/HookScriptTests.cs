@@ -1000,7 +1000,9 @@ public sealed class HookScriptTests
         Assert.That(Directory.GetFiles(wants).Select(Path.GetFileName), Has.None.StartsWith(Cli + "-"), "a refused call no longer waits");
 
         File.SetLastWriteTimeUtc(other, DateTime.UtcNow.AddSeconds(-AgentGate.WantLifeSeconds - 10));
-        Assert.That(Gate(agent).Took, Is.LessThan(TimeSpan.FromSeconds(10)), "nobody else wants one: this CLI borrows a free place");
+        // Not timed (M.ORCH-T2626: python's start-up alone passed 10s on a loaded machine): with the longest hold at 1s, a gate that
+        // had to wait for even one 5s poll would refuse, so an answer that isn't a refusal is a place taken on the first pass.
+        Assert.That(GateHeld(agent, 1).Output, Does.Not.Contain("\"deny\""), "nobody else wants one: this CLI borrows a free place");
 
         // The other way round: CLI 999 is over its share and waits for more; this CLI, under its share, goes at once.
         foreach (var f in Directory.GetFiles(Path.Combine(Marks, AgentGate.SlotDirName))) File.Delete(f);

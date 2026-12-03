@@ -224,12 +224,12 @@ public sealed class JsonStore
         Guard(() =>
         {
             if (!Import(name))
-                throw new InvalidDataException($"{Path.Combine(Directory, name + ".json")} couldn't be read in; left as it is rather than saved over");
+                throw new InvalidDataException($"{Path.Combine(Directory, name + ".json")} couldn't be read in; left as it is rather than saved over. Fix or remove it and try again.");
             WriteTo(name, (connection, tx) =>
             {
                 T value;
                 try { value = Read(connection, tx, name) is { } node ? node.Deserialize<T>(Options) ?? new T() : new T(); }
-                catch (JsonException ex) { throw new InvalidDataException($"{Describe(name)} isn't readable JSON; left as it is rather than saved over", ex); }
+                catch (JsonException ex) { throw new InvalidDataException($"{Describe(name)} isn't readable JSON; left as it is rather than saved over. Fix or remove it and try again.", ex); }
                 // LAMP (M.ORCH-T1308): the change is made to the settings as they read, the Vault's values over the row's.
                 if (name == SettingsName && Vault is not null && value is OrchestratorSettings row)
                     value = (T)(object)Overlay(row, ReadSynced(connection, tx), out _);
