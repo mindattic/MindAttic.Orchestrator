@@ -44,11 +44,17 @@ public sealed class MeshLogins(MeshConfig config, int connectTimeoutSeconds = 0)
         var connection = new SqlConnection(connectTimeoutSeconds > 0
             ? new SqlConnectionStringBuilder(config.ConnectionString) { ConnectTimeout = connectTimeoutSeconds }.ConnectionString
             : config.ConnectionString);
-        connection.Open();
-        using var command = connection.CreateCommand();
-        command.CommandText = Schema + "\n" + MeshOwners.Schema;
-        command.ExecuteNonQuery();
-        return connection;
+        try
+        {
+            connection.Open();
+            MeshSchema.Ensure(connection, config.ConnectionString);
+            return connection;
+        }
+        catch
+        {
+            connection.Dispose();
+            throw;
+        }
     }
 
     /// <summary>Replaces this machine's rows with <paramref name="mine"/>, in one transaction. Throws <see cref="SqlException"/> when

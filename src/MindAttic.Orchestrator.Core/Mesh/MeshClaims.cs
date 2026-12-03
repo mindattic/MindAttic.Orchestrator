@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Microsoft.Data.SqlClient;
 
 namespace MindAttic.Orchestrator.Mesh;
@@ -34,8 +33,6 @@ public sealed class MeshClaims(MeshConfig config, int leaseMinutes, int graceMin
             ? new MeshClaims(c, settings.ClaimLeaseMinutes, settings.ClaimOrphanGraceMinutes, settings.MeshConnectTimeoutSeconds, settings.MeshPeerStaleSeconds)
             : null;
 
-    private static readonly ConcurrentDictionary<string, bool> Ready = new(StringComparer.Ordinal);
-
     private SqlConnection Open()
     {
         var connection = new SqlConnection(connectTimeoutSeconds > 0
@@ -44,13 +41,7 @@ public sealed class MeshClaims(MeshConfig config, int leaseMinutes, int graceMin
         try
         {
             connection.Open();
-            if (!Ready.ContainsKey(config.ConnectionString))
-            {
-                Exec(connection, Schema);
-                Exec(connection, MeshMembers.Schema);
-                Exec(connection, MeshOwners.Schema);
-                Ready[config.ConnectionString] = true;
-            }
+            MeshSchema.Ensure(connection, config.ConnectionString);
             return connection;
         }
         catch

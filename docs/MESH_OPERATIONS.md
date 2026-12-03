@@ -23,7 +23,20 @@ Each PC connects as its own login, `mesh_<machine>`, where `<machine>` is the PC
 character other than a to z and 0 to 9 turned into an underscore.
 
 - `setup-node.ps1` makes the login through `tailscale ssh` to the server. Tailscale's browser check is the owner's
-  approval. The login gets `db_owner` in `MindAttic.Mesh` and `MindAttic.Tickets` and nothing else.
+  approval. The login gets data rights only (M.ORCH-T2604): `db_datareader`, `db_datawriter` and `EXECUTE` in
+  `MindAttic.Mesh` (and no writes to `mesh_schema`), the same in `MindAttic.Tickets` plus `VIEW DEFINITION` and `VIEW
+  CHANGE TRACKING` on `dbo`. Never `db_owner`: no node can change the schema or drop the row-ownership triggers.
+- The schema is the owner's step. After the apps are installed, setup runs `orchestrator mesh schema --check` with this
+  PC's own login. When the schema is behind this build, or the login is still `db_owner` (made before M.ORCH-T2604),
+  setup sends `orchestrator mesh schema --print`'s T-SQL and the login's rights to the server through `tailscale ssh`
+  (the same browser check, temp file and `sqlcmd -i` as the login itself) and runs them as the server's administrator,
+  which also drops `db_owner` from that login. Run setup-node.ps1 again on each PC to take its old login down, and after
+  an Orchestrator update whose mesh schema changed: until then that PC's mesh features stop with a message naming
+  setup-node, rather than trying DDL.
+- A Tickets schema upgrade, `tickets repo rename` and an ID reassignment change the Tickets schema or lift its checks,
+  so on the shared database they need the server's administrator connection, not a node login.
+- The rig's login keeps `dbcreator` (given by hand, never by setup) for the throwaway `MindAttic.Mesh.Test.<guid>` and
+  `MindAttic.Tickets.Test-*` databases its tests make: the maker owns each, so tests keep full rights there.
 - The password is random and is made on the PC. It is stored only in
   `%APPDATA%\MindAttic\Mesh\database.json` and `%APPDATA%\MindAttic\MindAttic.Tickets\database.json` on that PC, in
   plain text. Nothing encrypts these files: the Windows user account's profile is what protects them, and the login

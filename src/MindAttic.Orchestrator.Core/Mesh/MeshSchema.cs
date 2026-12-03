@@ -1,0 +1,93 @@
+using System.Collections.Concurrent;
+using Microsoft.Data.SqlClient;
+using MindAttic.Orchestrator.Settings;
+
+namespace MindAttic.Orchestrator.Mesh;
+
+/// <summary>
+/// The shared mesh database's whole schema as one idempotent script (M.ORCH-T2604, docs/MESH_ARCHITECTURE.md b): the claims,
+/// members, burn and login tables, the shared organization tables, the row-ownership functions and triggers
+/// (<see cref="MeshOwners"/>), and last the <c>mesh_schema</c> row naming <see cref="Version"/>. Node logins hold only data
+/// rights, so they can neither change the schema nor drop a trigger: the owner applies <see cref="Script"/> as the server's
+/// administrator through setup-node.ps1's Tailscale SSH step (<c>orchestrator mesh schema --print</c>). At run time
+/// <see cref="Ensure"/> asks one question, and runs the script only when the database is behind this build and the caller may
+/// change it (the database's owner, as a test's throwaway database's maker is); otherwise it fails naming the owner step.
+/// </summary>
+public static class MeshSchema
+{
+    /// <summary>The schema this build needs; one more with every change to <see cref="Script"/>.</summary>
+    public const int Version = 1;
+
+    /// <summary>What the caller found: the database's schema version (0 when it has none) and whether this login may change
+    /// the schema (<c>db_owner</c>, a database CONTROL grant or a sysadmin), and whether it is <c>db_owner</c> itself.</summary>
+    public sealed record State(int Version, bool CanChange, bool DbOwner);
+
+    private static string Exec(string sql) => $"EXEC(N'{sql.Replace("'", "''", StringComparison.Ordinal)}');";
+
+    private static string OrgTable((string Table, string Columns, string? Index) t) =>
+        $"IF OBJECT_ID(N'dbo.{t.Table}') IS NULL " + Exec($"CREATE TABLE dbo.{t.Table} ({t.Columns});" + (t.Index is null ? "" : " " + t.Index));
+
+    /// <summary>Every step, each in a batch of its own (so one may use what an earlier one made) and each made only when
+    /// missing: safe to run again, and from two places at once.</summary>
+    public static readonly string Script = string.Join("\n", Steps());
+
+    private static IEnumerable<string> Steps()
+    {
+        yield return Exec(MeshClaims.Schema);
+        yield return Exec(MeshMembers.Schema);
+        yield return Exec(MeshBurn.Schema);
+        yield return Exec(MeshLogins.Schema);
+        foreach (var t in OrchestratorServer.Tables.Where(t => MeshOrgTables.Tables.Contains(t.Table))) yield return OrgTable(t);
+        yield return Exec(MeshOwners.Schema);
+        yield return "IF OBJECT_ID(N'dbo.mesh_schema') IS NULL CREATE TABLE dbo.mesh_schema (version INT NOT NULL);";
+        yield return Exec($"IF NOT EXISTS (SELECT 1 FROM dbo.mesh_schema WHERE version >= {Version}) BEGIN DELETE dbo.mesh_schema; INSERT dbo.mesh_schema (version) VALUES ({Version}); END");
+    }
+
+    private const string StateQuery = """
+        DECLARE @v INT = 0;
+        IF OBJECT_ID(N'dbo.mesh_schema') IS NOT NULL SELECT @v = ISNULL(MAX(version), 0) FROM dbo.mesh_schema;
+        SELECT @v,
+            CASE WHEN IS_ROLEMEMBER(N'db_owner') = 1 OR HAS_PERMS_BY_NAME(DB_NAME(), N'DATABASE', N'CONTROL') = 1 OR IS_SRVROLEMEMBER(N'sysadmin') = 1 THEN 1 ELSE 0 END,
+            CASE WHEN IS_ROLEMEMBER(N'db_owner') = 1 THEN 1 ELSE 0 END;
+        """;
+
+    /// <summary>The schema version on <paramref name="connection"/>'s database and what its login may do there.</summary>
+    public static State Read(SqlConnection connection)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = StateQuery;
+        using var reader = command.ExecuteReader();
+        reader.Read();
+        return new(reader.GetInt32(0), reader.GetInt32(1) == 1, reader.GetInt32(2) == 1);
+    }
+
+    /// <summary>Why a database at <paramref name="state"/> can't be used by this build from this login, or null when it can
+    /// (current already, or this login may bring it up to date).</summary>
+    public static string? Refusal(State state) => state.Version >= Version || state.CanChange ? null :
+        $"The shared mesh database's schema is version {state.Version}, this build needs {Version}, and this machine's SQL login " +
+        "holds only data rights, so it can't change it. The owner applies it: run setup-node.ps1 on this machine (its Tailscale " +
+        "SSH step runs `orchestrator mesh schema --print` on the server as its administrator); see docs/MESH_OPERATIONS.md.";
+
+    private static readonly ConcurrentDictionary<string, bool> Ready = new(StringComparer.Ordinal);
+
+    /// <summary>Brings <paramref name="connection"/>'s database up to <see cref="Version"/> the first time in each process for
+    /// <paramref name="key"/> (the connection string as configured). Throws <see cref="MeshSchemaException"/> when it's behind
+    /// and this login can't change it, <see cref="SqlException"/> when the database can't be reached.</summary>
+    public static void Ensure(SqlConnection connection, string key)
+    {
+        if (Ready.ContainsKey(key)) return;
+        var state = Read(connection);
+        if (Refusal(state) is { } refusal) throw new MeshSchemaException(refusal);
+        if (state.Version < Version)
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = Script;
+            command.ExecuteNonQuery();
+        }
+        Ready[key] = true;
+    }
+}
+
+/// <summary>The shared mesh database is behind this build and this machine's login can't bring it up to date: the owner step
+/// (setup-node.ps1) has to (M.ORCH-T2604).</summary>
+public sealed class MeshSchemaException(string message) : InvalidOperationException(message);

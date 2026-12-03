@@ -20,9 +20,12 @@
       6. This machine's own SQL login on the shared server (mesh_<machine>), made through `tailscale ssh` (Tailscale's
          browser check is the owner's approval); its random password stays only on this machine, in plain text in the two
          database.json files under %APPDATA%\MindAttic, protected by the Windows user account (not encrypted). The login
-         reaches only the two shared databases, over the tailnet. An existing database.json is never overwritten: one that
-         points at another server stops setup. The Orchestrator's own store stays SQLite.
-      7. MindAttic.Tickets, MindAttic.Orchestrator and MindAttic.Launcher deployed, each with its own run.ps1.
+         reaches only the two shared databases, over the tailnet, with data rights only (never db_owner). An existing
+         database.json is never overwritten: one that points at another server stops setup. The Orchestrator's own store
+         stays SQLite.
+      7. MindAttic.Tickets, MindAttic.Orchestrator and MindAttic.Launcher deployed, each with its own run.ps1; then the
+         owner step: the shared mesh schema and its row-ownership triggers applied as the server's administrator through
+         `tailscale ssh` when this build needs it, and a login made before M.ORCH-T2604 taken down from db_owner.
       8. The agent standard's hooks (install-hooks.ps1).
       9. The gateway on, bound to this machine's Tailscale address (and loopback), never every network.
      10. The dashboard started (it runs the daemon), the mesh joined when this build has `orchestrator mesh join`.
@@ -292,6 +295,54 @@ function Read-SqlConnection([string]$path) {
     }
 }
 
+# Runs $sql (sqlcmd script: GO separates batches) on the shared server as its administrator, through Tailscale SSH (its browser
+# check is the owner saying yes); returns the exit code. bash reads the script from stdin; the T-SQL goes to an owner-only temp
+# file on the server (sqlcmd -i, deleted on exit), so no secret in it is on a command line there either. Output lines holding
+# $secret are not shown or logged. The admin password never leaves the server.
+function Invoke-ServerSql([string]$sql, [string]$secret) {
+    $bash = @"
+set -e
+umask 077
+SQLF=`$(mktemp)
+trap 'rm -f "`$SQLF"' EXIT
+cat > "`$SQLF" <<'MINDATTIC_SQL'
+$sql
+MINDATTIC_SQL
+CS=`$(grep -m1 '^ConnectionStrings__Gadfly=' /etc/gadfly/env)
+USR=`$(printf '%s' "`$CS" | sed -E 's/.*(User ID|UID)=([^;]*).*/\2/I')
+export SQLCMDPASSWORD=`$(printf '%s' "`$CS" | sed -E 's/.*Password=([^;]*).*/\1/I')
+SQLCMD=`$(command -v sqlcmd || ls /opt/mssql-tools18/bin/sqlcmd /opt/mssql-tools/bin/sqlcmd 2>/dev/null | head -1)
+"`$SQLCMD" -S "`$(tailscale ip -4 | head -1),1433" -U "`$USR" -C -b -i "`$SQLF"
+"@
+    # Sent on stdin from a file only this user can read, through cmd so the bytes go as written (PowerShell 5.1 would add a
+    # byte-order mark to a pipe). cmd merges stderr into stdout, so tailscale's browser-check URL is shown and logged.
+    $tmp = Join-Path $env:TEMP "mindattic-sql-$([guid]::NewGuid().ToString('N')).sh"
+    [IO.File]::WriteAllText($tmp, '')
+    try {
+        $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+        Get-NativeOutput { icacls $tmp /inheritance:r /grant:r "*${sid}:F" } | Out-Null
+        if ($LASTEXITCODE -ne 0) { Fail "Couldn't restrict $tmp to this user (icacls exit $LASTEXITCODE)." }
+        [IO.File]::WriteAllText($tmp, ($bash -replace "`r`n", "`n"), (New-Object Text.UTF8Encoding $false))
+        $ErrorActionPreference = 'Continue'
+        cmd /c "<`"$tmp`" `"$Tailscale`" ssh root@$Server bash -s 2>&1" | ForEach-Object { if (-not $secret -or "$_" -notmatch [regex]::Escape($secret)) { Say "  $_" } }
+        $exit = $LASTEXITCODE
+        $ErrorActionPreference = 'Stop'
+    } finally { Remove-Item $tmp -Force -ErrorAction SilentlyContinue }
+    $exit
+}
+
+# A node login's rights (M.ORCH-T2604): data only, never db_owner, so no node can change the schema or drop the row-ownership
+# triggers. In MindAttic.Mesh: read, write and EXECUTE, and no writes to mesh_schema (the version the owner step records). In
+# MindAttic.Tickets the same plus VIEW DEFINITION (the tickets CLI's schema check sees every table, index and trigger) and VIEW
+# CHANGE TRACKING (its incremental copy reads the change tables). db_owner is dropped from a login made before this.
+function Get-NodeRightsSql([string]$login) {
+    $user = "IF USER_ID(N'$login') IS NULL CREATE USER [$login] FOR LOGIN [$login]; ALTER ROLE db_datareader ADD MEMBER [$login]; " +
+        "ALTER ROLE db_datawriter ADD MEMBER [$login]; GRANT EXECUTE TO [$login];"
+    $drop = "IF IS_ROLEMEMBER(N'db_owner', N'$login') = 1 ALTER ROLE db_owner DROP MEMBER [$login];"
+    "USE [MindAttic.Mesh];`n$user IF OBJECT_ID(N'dbo.mesh_schema') IS NOT NULL EXEC(N'DENY INSERT, UPDATE, DELETE ON dbo.mesh_schema TO [$login]'); $drop`nGO`n" +
+    "USE [MindAttic.Tickets];`n$user GRANT VIEW DEFINITION TO [$login]; GRANT VIEW CHANGE TRACKING ON SCHEMA::dbo TO [$login]; $drop`nGO"
+}
+
 # This machine's own SQL login on the shared server, made with the server's admin connection through Tailscale SSH (its browser
 # check is the owner saying yes). The admin password never leaves the server; this machine's password never leaves this machine
 # and never appears on a command line or in the log. It is kept in plain text in the two database.json files under this
@@ -334,39 +385,9 @@ function Ensure-NodeLogin {
         $setLogin = "IF SUSER_ID(N'$login') IS NULL CREATE LOGIN [$login] WITH PASSWORD = N'$password'; ELSE ALTER LOGIN [$login] WITH PASSWORD = N'$password';"
         Say "No file on this machine holds $login's password, and it is stored nowhere else, so if $Server has that login already its password is reset to a new one." 'Yellow'
     }
-    $grant = { param($db) "USE [$db]; IF USER_ID(N'$login') IS NULL CREATE USER [$login] FOR LOGIN [$login]; ALTER ROLE db_owner ADD MEMBER [$login];" }
-    $sql = $setLogin + ' ' + (& $grant 'MindAttic.Mesh') + ' ' + (& $grant 'MindAttic.Tickets')
-    # bash reads this script from stdin. The T-SQL goes to an owner-only temp file on the server (sqlcmd -i, deleted on exit),
-    # so the password is on no command line there either.
-    $bash = @"
-set -e
-umask 077
-SQLF=`$(mktemp)
-trap 'rm -f "`$SQLF"' EXIT
-cat > "`$SQLF" <<'MINDATTIC_SQL'
-$sql
-MINDATTIC_SQL
-CS=`$(grep -m1 '^ConnectionStrings__Gadfly=' /etc/gadfly/env)
-USR=`$(printf '%s' "`$CS" | sed -E 's/.*(User ID|UID)=([^;]*).*/\2/I')
-export SQLCMDPASSWORD=`$(printf '%s' "`$CS" | sed -E 's/.*Password=([^;]*).*/\1/I')
-SQLCMD=`$(command -v sqlcmd || ls /opt/mssql-tools18/bin/sqlcmd /opt/mssql-tools/bin/sqlcmd 2>/dev/null | head -1)
-"`$SQLCMD" -S "`$(tailscale ip -4 | head -1),1433" -U "`$USR" -C -b -i "`$SQLF"
-"@
-    # Sent on stdin from a file only this user can read, through cmd so the bytes go as written (PowerShell 5.1 would add a
-    # byte-order mark to a pipe). cmd merges stderr into stdout, so tailscale's browser-check URL is shown and logged.
-    $tmp = Join-Path $env:TEMP "mindattic-login-$([guid]::NewGuid().ToString('N')).sh"
-    [IO.File]::WriteAllText($tmp, '')
-    try {
-        $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-        Get-NativeOutput { icacls $tmp /inheritance:r /grant:r "*${sid}:F" } | Out-Null
-        if ($LASTEXITCODE -ne 0) { Fail "Couldn't restrict $tmp to this user (icacls exit $LASTEXITCODE)." }
-        [IO.File]::WriteAllText($tmp, ($bash -replace "`r`n", "`n"), (New-Object Text.UTF8Encoding $false))
-        Say "Making SQL login $login on $Server through Tailscale SSH (approve the browser check if one opens)." 'Yellow'
-        $ErrorActionPreference = 'Continue'
-        cmd /c "<`"$tmp`" `"$Tailscale`" ssh root@$Server bash -s 2>&1" | ForEach-Object { if ("$_" -notmatch [regex]::Escape($password)) { Say "  $_" } }
-        $exit = $LASTEXITCODE
-        $ErrorActionPreference = 'Stop'
-    } finally { Remove-Item $tmp -Force -ErrorAction SilentlyContinue }
+    $sql = $setLogin + "`n" + (Get-NodeRightsSql $login)
+    Say "Making SQL login $login on $Server through Tailscale SSH (approve the browser check if one opens)." 'Yellow'
+    $exit = Invoke-ServerSql $sql $password
     if ($exit -ne 0) {
         Fail "Couldn't make the SQL login on $Server (exit $exit). Check that 'tailscale ssh root@$Server' works from here, then run this again."
     }
@@ -390,6 +411,27 @@ function Ensure-NodeApps {
     Update-PathFromRegistry
     if (-not (Test-Path $OrchestratorCli)) { Fail "The Orchestrator CLI isn't at $OrchestratorCli after its run.ps1." }
     Done 'Apps: MindAttic.Tickets, MindAttic.Orchestrator and MindAttic.Launcher deployed.'
+}
+
+# The owner step (M.ORCH-T2604): node logins hold data rights only, so the shared mesh database's schema and its row-ownership
+# triggers are made and upgraded here, as the server's administrator through Tailscale SSH, with the T-SQL this build prints
+# (orchestrator mesh schema --print); then this machine's login gets its data rights and loses db_owner if it had it. Asked
+# first with this machine's own login (mesh schema --check), so a node already current costs no SSH.
+function Ensure-MeshSchema {
+    Step 'Shared database schema and rights'
+    Get-NativeOutput { & $OrchestratorCli mesh schema --help } | Out-Null
+    if ($LASTEXITCODE -ne 0) { Say 'This Orchestrator build has no `orchestrator mesh schema` yet; run this again with -Redeploy to update it.' 'Yellow'; return }
+    $why = Get-NativeOutput { & $OrchestratorCli mesh schema --check } -ShowStderr
+    $check = $LASTEXITCODE
+    if ($check -eq 0) { Done 'Shared database: schema current; this machine''s login holds data rights only.'; return }
+    if ($check -ne 2) { Say "Couldn't check the shared database (exit $check); run this again once it answers." 'Yellow'; return }
+    Say "$($why -join ' ') Applying the schema on $Server as its administrator." 'Yellow'
+    $schema = Get-NativeOutput { & $OrchestratorCli mesh schema --print }
+    if ($LASTEXITCODE -ne 0 -or -not $schema) { Fail "orchestrator mesh schema --print failed (exit $LASTEXITCODE)." }
+    $sql = "USE [MindAttic.Mesh];`nGO`n" + ($schema -join "`n") + "`nGO`n" + (Get-NodeRightsSql "mesh_$Machine")
+    $exit = Invoke-ServerSql $sql $null
+    if ($exit -ne 0) { Fail "Couldn't apply the schema on $Server (exit $exit). Check that 'tailscale ssh root@$Server' works from here, then run this again." }
+    Done "Shared database: schema applied on $Server; mesh_$Machine holds data rights only."
 }
 
 function Ensure-Hooks {
@@ -437,6 +479,7 @@ Ensure-NodeWorkspace
 Ensure-LocalPackages
 Ensure-NodeLogin
 Ensure-NodeApps
+Ensure-MeshSchema
 Ensure-Hooks
 Ensure-Dashboard
 Ensure-Gateway

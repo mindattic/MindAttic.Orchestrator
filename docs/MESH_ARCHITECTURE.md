@@ -177,7 +177,7 @@ rejected this for three reasons, and the owner's choice answers each:
   `mesh_members`, each written by its own machine, so neither side trusts on first use. Each side stores the other as a
   gateway remote of kind `peer` with `SealedPeerKey`. Existing members check `mesh_members` periodically and pair with
   new rows on their own, so every Team Wall shows every machine.
-  *Row ownership is the database's to enforce* (M.ORCH-T2600): every node login is `db_owner`, so a trigger on
+  *Row ownership is the database's to enforce* (M.ORCH-T2600): every node login may write every table, so a trigger on
   `mesh_members`, `mesh_burn` and `mesh_logins` fails any insert or update of machine X's row unless `ORIGINAL_LOGIN()`
   is `mesh_X` (or the caller is a sysadmin or the database's owner). The one exception is clearing another machine's
   join nonce, which is how a member spends it: a nonce admits once and a replayed one fails. Because only X's login can
@@ -186,7 +186,11 @@ rejected this for three reasons, and the owner's choice answers each:
   starts pairing; the other waits `MeshPairYieldSeconds` for it first, so the two never mint keys at each other at once.
   A machine whose peer key a member refuses (401) pairs with that member again on its own, whatever the names, at most
   once per `MeshRepairMinutes` (M.ORCH-T2602).
-  Residual: a `db_owner` can still drop the trigger; closing that means node logins below `db_owner`.
+  *Node logins hold data rights only* (M.ORCH-T2604): `db_datareader`, `db_datawriter` and `EXECUTE`, never `db_owner`,
+  so no node can drop the trigger or change the schema. The schema and its triggers are the owner's: setup-node.ps1
+  applies them as the server's administrator through Tailscale SSH, with the T-SQL the build prints
+  (`orchestrator mesh schema --print`), and records the schema version in `mesh_schema`, which node logins may read but
+  not write. A node finding the schema behind its build is refused with the owner step named; it never tries DDL.
 - **Gateway exposure.** On a mesh peer the gateway binds to the machine's Tailscale 100.x address (plus loopback), never
   to every network. The default for non-mesh machines stays `127.0.0.1`
   (src/MindAttic.Orchestrator.Core/Settings/GatewaySettings.cs:14).
@@ -577,6 +581,21 @@ and migration come first. There is no authority machine and no failover to build
   name sorts above this machine's, or that stayed unpaired `MeshPairYieldSeconds` (a Vault setting, default 900). The
   rig login `mesh_snowcrash` keeps writing the `snowcrash` rows. Tests (`MeshOwnersTests`) run as one SQL login that owns
   its throwaway database, so they swap the two caller functions for a session value to stand in for other machines.
+- **Least-privilege node logins (M.ORCH-T2604).** `Mesh/MeshSchema.cs` holds the mesh database's whole schema as one
+  idempotent script (claims, members, burn, logins, the shared organization tables, `MeshOwners`' functions and triggers,
+  then the `mesh_schema` version row, `MeshSchema.Version`). Every mesh class opens through `MeshSchema.Ensure`, which
+  asks one question per process (the version, and whether this login may change the schema) and runs the script only
+  when the database is behind and the login is its owner (a test's throwaway `MindAttic.Mesh.Test.<guid>`, whose maker
+  owns it through `dbcreator`, so tests are unaffected); a login with data rights only gets a `MeshSchemaException`
+  naming setup-node. The hidden `orchestrator mesh schema --print` writes the script; `--check` exits 2 when the schema
+  is behind or this machine's login is still `db_owner`. setup-node.ps1's `Ensure-MeshSchema`, after the apps are
+  installed, runs `--check` and, when due, sends `USE [MindAttic.Mesh]` + the script + the login's rights through the
+  same Tailscale SSH and owner-only temp-file path as `Ensure-NodeLogin` (no password on any command line), and drops
+  `db_owner` from a login made before. In `MindAttic.Tickets` node logins get the same data rights plus `VIEW
+  DEFINITION` (the tickets CLI's one-question schema check must see every table, index and trigger) and `VIEW CHANGE
+  TRACKING` on `dbo` (its incremental copy). The tickets CLI does no DDL on open while its schema is current; a Tickets
+  schema upgrade, a repo rename and an ID reassignment (they lift foreign-key checks and a guard trigger) need the
+  owner's connection, filed in MindAttic.Tickets for the same `--print` owner step.
 - **Self-healing re-pair (M.ORCH-T2602).** The Team Wall's `GatewayClient` runs in the dashboard, not the daemon, so when
   a peer answers 401 to this machine's peer key at `/auth/token` it records the peer (once per refusal in a row) in the
   machine-local state row `mesh-refused-peers` (`MeshJoin.NoteRefused`, volatile, never in the dump). The daemon's

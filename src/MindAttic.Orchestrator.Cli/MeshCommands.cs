@@ -47,6 +47,7 @@ internal sealed class MeshServeCommand : Command
             AnsiConsole.MarkupLine($"[red]The shared database didn't answer: {Markup.Escape(ex.Message)}[/]");
             return 3;
         }
+        catch (MeshSchemaException ex) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(ex.Message)}[/]"); return 3; }
         AnsiConsole.MarkupLine($"[green]Serving[/] {Markup.Escape(config.Machine)} to the mesh at {Markup.Escape(url)}, pin {Markup.Escape(running.CertSha256)}.");
         return 0;
     }
@@ -108,6 +109,7 @@ internal sealed class MeshAdmitCommand : Command<MeshAdmitCommand.Settings>
                 null, DateTime.UtcNow, out key, out remote);
         }
         catch (SqlException ex) { Console.Error.WriteLine("The shared database didn't answer: " + ex.Message); return 3; }
+        catch (MeshSchemaException ex) { Console.Error.WriteLine(ex.Message); return 3; }
         if (refusal is not null || key is null || remote is null) { Console.Error.WriteLine(refusal ?? "refused"); return 2; }
         MeshJoin.Keep(store, remote);
         Console.WriteLine(key);
@@ -154,6 +156,7 @@ internal sealed class MeshJoinCommand : Command<MeshJoinCommand.Settings>
             AnsiConsole.MarkupLine($"[red]The shared database didn't answer: {Markup.Escape(ex.Message)}[/]");
             return 3;
         }
+        catch (MeshSchemaException ex) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(ex.Message)}[/]"); return 3; }
         if (results.Count == 0)
         {
             AnsiConsole.MarkupLine("[grey]Nothing to pair: every member with a gateway is a peer here already (--again pairs them anew).[/]");
@@ -166,6 +169,56 @@ internal sealed class MeshJoinCommand : Command<MeshJoinCommand.Settings>
 
     /// <summary>Keeps <paramref name="remote"/> in this machine's settings, read fresh so a concurrent change isn't lost.</summary>
     internal static void Keep(GatewayRemote remote) => MeshJoin.Keep(Ctx.Store(), remote);
+}
+
+/// <summary>
+/// <c>orchestrator mesh schema --print|--check</c> (hidden, M.ORCH-T2604): setup-node.ps1's owner step. <c>--print</c> writes the
+/// shared mesh database's whole idempotent schema (<see cref="MeshSchema.Script"/>), which setup-node runs on the server as its
+/// administrator. <c>--check</c> asks the shared database with this machine's own login whether that step is needed: exit 0 when
+/// the schema is current and the login is not <c>db_owner</c>, 2 (with the reason) when the owner step is due, 3 when the
+/// database can't be reached, 1 when this machine isn't in a mesh.
+/// </summary>
+internal sealed class MeshSchemaCommand : Command<MeshSchemaCommand.Settings>
+{
+    public sealed class Settings : CommandSettings
+    {
+        [CommandOption("--print")]
+        public bool Print { get; init; }
+
+        [CommandOption("--check")]
+        public bool Check { get; init; }
+    }
+
+    public override int Execute(CommandContext context, Settings settings)
+    {
+        if (settings.Print)
+        {
+            Console.Out.Write(MeshSchema.Script.Replace("\r\n", "\n", StringComparison.Ordinal) + "\n");
+            return 0;
+        }
+        if (!settings.Check) { Console.Error.WriteLine("Give --print (the schema's T-SQL) or --check (whether the owner step is due)."); return 1; }
+        if (MeshConfig.Load() is not { } config) { Console.Error.WriteLine("This machine isn't in a mesh."); return 1; }
+        MeshSchema.State state;
+        try
+        {
+            var timeout = Ctx.Settings.MeshConnectTimeoutSeconds;
+            using var connection = new SqlConnection(timeout > 0
+                ? new SqlConnectionStringBuilder(config.ConnectionString) { ConnectTimeout = timeout }.ConnectionString
+                : config.ConnectionString);
+            connection.Open();
+            state = MeshSchema.Read(connection);
+        }
+        catch (SqlException ex) { Console.Error.WriteLine("The shared database didn't answer: " + ex.Message); return 3; }
+        if (OwnerStepDue(state) is { } why) { Console.WriteLine(why); return 2; }
+        Console.WriteLine($"Schema version {state.Version}, this login holds data rights only.");
+        return 0;
+    }
+
+    /// <summary>Why setup-node's owner step has to run for a login that found <paramref name="state"/>, or null when it needn't.</summary>
+    internal static string? OwnerStepDue(MeshSchema.State state) =>
+        state.Version < MeshSchema.Version ? $"The schema is version {state.Version}; this build needs {MeshSchema.Version}."
+        : state.DbOwner ? "This machine's login is db_owner; node logins get data rights only."
+        : null;
 }
 
 /// <summary>
@@ -193,6 +246,7 @@ internal sealed class MeshRemoveCommand : Command<MeshRemoveCommand.Settings>
 
         try { AnsiConsole.MarkupLine(new MeshMembers(config, s.MeshConnectTimeoutSeconds).Remove(machine) ? $"[green]Deleted[/] {Markup.Escape(machine)}'s mesh_members row." : $"[grey]{Markup.Escape(machine)} had no mesh_members row.[/]"); }
         catch (SqlException ex) { problems++; AnsiConsole.MarkupLine($"[yellow]The shared database didn't answer ({Markup.Escape(ex.Message)}); its row stays until this runs again.[/]"); }
+        catch (MeshSchemaException ex) { problems++; AnsiConsole.MarkupLine($"[yellow]{Markup.Escape(ex.Message)}[/]"); }
 
         foreach (var peer in s.Gateway.Remotes.Where(r => r.SealedPeerKey is not null && !string.Equals(r.Name, machine, StringComparison.OrdinalIgnoreCase)))
         {

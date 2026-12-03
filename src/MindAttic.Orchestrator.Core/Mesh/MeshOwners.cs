@@ -1,14 +1,15 @@
 namespace MindAttic.Orchestrator.Mesh;
 
 /// <summary>
-/// Row ownership enforced by the shared database (docs/MESH_ARCHITECTURE.md b, M.ORCH-T2600). Every node login is db_owner, so
-/// without this any node could write another machine's <c>mesh_members</c> row (its gateway URL, pin or join nonce) and pass
+/// Row ownership enforced by the shared database (docs/MESH_ARCHITECTURE.md b, M.ORCH-T2600). Every node login may write every
+/// table's rows, so without this any node could write another machine's <c>mesh_members</c> row (its gateway URL, pin or join nonce) and pass
 /// <c>/mesh/join</c> as that machine. A trigger on each table keyed by machine (<c>mesh_members</c>, <c>mesh_burn</c>,
 /// <c>mesh_logins</c>) fails any insert or update of machine X's row unless the connection's original login is <c>mesh_X</c>, or the
 /// caller is a sysadmin or the database's owner (the administrator, who could drop the trigger anyway). The one change anyone may
 /// make to another machine's <c>mesh_members</c> row is clearing its join nonce, which is how an admitting peer spends it
 /// (<see cref="MeshMembers.SpendNonce"/>). The caller comes from <c>dbo.mesh_caller()</c> and <c>dbo.mesh_caller_is_admin()</c>
 /// (<c>ORIGINAL_LOGIN()</c>, which <c>EXECUTE AS</c> can't change), made only when missing so a test database can swap them.
+/// Node logins hold data rights only (M.ORCH-T2604), so none can drop a trigger; <see cref="MeshSchema"/> makes them.
 /// </summary>
 public static class MeshOwners
 {

@@ -39,7 +39,7 @@ public static class MeshOrgTables
             var ready = config.ConnectionString + "\n" + config.Machine + "\n" + local.Path;
             if (!Ready.ContainsKey(ready))
             {
-                EnsureSchema(connection);
+                MeshSchema.Ensure(connection, config.ConnectionString);
                 Seed(connection, config.Machine, local);
                 Ready[ready] = true;
             }
@@ -65,20 +65,6 @@ public static class MeshOrgTables
 
     /// <summary>The <c>mesh_state</c> row that says <paramref name="machine"/>'s rows were copied in.</summary>
     internal static string SeededName(string machine) => "org_seeded:" + (machine.Length > 53 ? machine[..53] : machine);
-
-    private static void EnsureSchema(SqlConnection connection)
-    {
-        using var tx = connection.BeginTransaction();
-        Lock(connection, tx);
-        Sql.Run(connection, tx, MeshClaims.Schema);
-        foreach (var (table, columns, index) in OrchestratorServer.Tables.Where(t => Tables.Contains(t.Table)))
-        {
-            if (Sql.Scalar(connection, tx, $"SELECT OBJECT_ID(N'dbo.{table}');") is not (null or DBNull)) continue;
-            Sql.Run(connection, tx, $"CREATE TABLE dbo.{table} ({columns});");
-            if (index is not null) Sql.Run(connection, tx, index);
-        }
-        tx.Commit();
-    }
 
     /// <summary>Copies <paramref name="local"/>'s rows of the shared tables that the shared database doesn't have yet, once per
     /// machine: a machine joining later adds what only it knew, and never overwrites what's already shared.</summary>

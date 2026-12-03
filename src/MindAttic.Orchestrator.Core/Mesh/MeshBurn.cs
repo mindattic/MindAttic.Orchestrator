@@ -46,11 +46,17 @@ public sealed class MeshBurn(MeshConfig config, int connectTimeoutSeconds = 0)
         var connection = new SqlConnection(connectTimeoutSeconds > 0
             ? new SqlConnectionStringBuilder(config.ConnectionString) { ConnectTimeout = connectTimeoutSeconds }.ConnectionString
             : config.ConnectionString);
-        connection.Open();
-        using var command = connection.CreateCommand();
-        command.CommandText = MeshClaims.Schema + Schema + "\n" + MeshOwners.Schema;
-        command.ExecuteNonQuery();
-        return connection;
+        try
+        {
+            connection.Open();
+            MeshSchema.Ensure(connection, config.ConnectionString);
+            return connection;
+        }
+        catch
+        {
+            connection.Dispose();
+            throw;
+        }
     }
 
     /// <summary>Writes this machine's rows (one per login it runs) and drops its rows for logins it no longer runs, then reads every

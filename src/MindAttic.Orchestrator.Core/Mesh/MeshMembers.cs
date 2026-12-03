@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Data.SqlClient;
@@ -18,8 +17,6 @@ public sealed class MeshMembers(MeshConfig config, int connectTimeoutSeconds = 0
 
     public string Machine => config.Machine;
 
-    private static readonly ConcurrentDictionary<string, bool> Ready = new(StringComparer.Ordinal);
-
     internal const string Schema = """
         IF COL_LENGTH(N'dbo.mesh_members', N'gateway_url') IS NULL ALTER TABLE dbo.mesh_members ADD gateway_url NVARCHAR(256) NULL;
         IF COL_LENGTH(N'dbo.mesh_members', N'gateway_pin') IS NULL ALTER TABLE dbo.mesh_members ADD gateway_pin NVARCHAR(64) NULL;
@@ -35,13 +32,7 @@ public sealed class MeshMembers(MeshConfig config, int connectTimeoutSeconds = 0
         try
         {
             connection.Open();
-            if (!Ready.ContainsKey(config.ConnectionString))
-            {
-                Exec(connection, MeshClaims.Schema);
-                Exec(connection, Schema);
-                Exec(connection, MeshOwners.Schema);
-                Ready[config.ConnectionString] = true;
-            }
+            MeshSchema.Ensure(connection, config.ConnectionString);
             return connection;
         }
         catch
@@ -161,11 +152,4 @@ public sealed class MeshMembers(MeshConfig config, int connectTimeoutSeconds = 0
             IF ERROR_NUMBER() NOT IN (2601, 2627) THROW;
         END CATCH;
         """;
-
-    private static void Exec(SqlConnection connection, string sql)
-    {
-        using var command = connection.CreateCommand();
-        command.CommandText = sql;
-        command.ExecuteNonQuery();
-    }
 }
