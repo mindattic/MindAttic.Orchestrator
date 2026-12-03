@@ -92,7 +92,11 @@ public sealed class ElevatedTermHostTests
         Assert.That(psi.UseShellExecute, Is.True);
         Assert.That(psi.Verb, Is.EqualTo("runas"));
         Assert.That(psi.WorkingDirectory, Is.EqualTo(@"C:\Hosts"), "the host's folder, never the CLI's");
-        Assert.That(psi.ArgumentList, Is.EqualTo(TermLauncher.Arguments(Spec(), "elev123")), "the same arguments as an unelevated launch");
+        // An unelevated launch passes the same arguments, then the Vault's --input-handoff (M.ORCH-T2558); the elevated one must too.
+        var launch = TermLauncher.Arguments(Spec(), "elev123");
+        Assert.That(psi.ArgumentList.Take(launch.Count), Is.EqualTo(launch), "the same arguments as an unelevated launch");
+        Assert.That(psi.ArgumentList.Skip(launch.Count), Is.EqualTo(new[] { "--input-handoff", psi.ArgumentList[^1] }), "then the keyboard handoff, as an unelevated launch");
+        Assert.That(int.TryParse(psi.ArgumentList[^1], out var seconds) && seconds is >= 0 and <= 3600, Is.True);
         Assert.That(psi.ArgumentList[0], Is.EqualTo("--launch"));
     }
 
