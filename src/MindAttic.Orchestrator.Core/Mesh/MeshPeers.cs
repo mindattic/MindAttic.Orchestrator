@@ -35,6 +35,31 @@ public static class MeshPeers
     /// <summary>"LAPTOP unreachable since 14:02" (local time).</summary>
     public static string Unreachable(string machine, DateTime sinceUtc) => $"{machine.ToUpperInvariant()} unreachable since {sinceUtc.ToLocalTime():HH:mm}";
 
+    /// <summary>"LAPTOP cut off from the shared database since 14:02" (local time): its heartbeat stopped, but its gateway answers.</summary>
+    public static string CutOff(string machine, DateTime sinceUtc) =>
+        $"{machine.ToUpperInvariant()} cut off from the shared database since {sinceUtc.ToLocalTime():HH:mm}";
+
+    /// <summary>"LAPTOP's heartbeat is late, but so is this machine's own: not marked lost".</summary>
+    public static string Unsure(string machine) =>
+        $"{machine.ToUpperInvariant()}'s heartbeat is late, but so is this machine's own: not marked lost";
+
+    /// <summary>How a peer stands (M.ORCH-T2640): fine, lost (its machine is gone), cut off (it runs but can't reach the shared
+    /// database), or unsure (this machine's own heartbeat is late too, so the lag may be this machine's).</summary>
+    public enum Reach { Fine, Lost, CutOff, Unsure }
+
+    /// <summary>A stale heartbeat alone can't tell a dead machine from one cut off from the shared database (Chandra-Toueg 1996): a
+    /// peer is <see cref="Reach.Lost"/> only when its heartbeat is stale and its gateway doesn't answer (<paramref name="gatewayAnswers"/>
+    /// false, or null when no gateway to it is paired here, so only the heartbeat speaks), <see cref="Reach.CutOff"/> when its gateway
+    /// still answers, and never lost while this machine's own heartbeat is late (<paramref name="selfLate"/>, Lifeguard 2018).</summary>
+    public static Reach Judge(Peer peer, bool? gatewayAnswers, bool selfLate) =>
+        !peer.Lost ? Reach.Fine : selfLate ? Reach.Unsure : gatewayAnswers == true ? Reach.CutOff : Reach.Lost;
+
+    /// <summary>Whether <paramref name="self"/>'s own heartbeat on <c>mesh_members</c> is past <paramref name="staleSeconds"/> on the
+    /// database's clock: this machine's ticks are lagging, so it must not mark others lost (M.ORCH-T2640).</summary>
+    public static bool SelfLate(string self, IEnumerable<MeshMembers.Member> members, DateTime nowUtc, int staleSeconds) =>
+        members.FirstOrDefault(m => string.Equals(m.Machine, self, StringComparison.OrdinalIgnoreCase)) is { } me
+        && MeshCompat.IsStale(me.LastSeen, nowUtc, staleSeconds);
+
     /// <summary>The pure part: every member but <paramref name="self"/> as a peer, and every lapsed claim (expired before
     /// <paramref name="nowUtc"/>) as an orphan freed <paramref name="graceMinutes"/> after the later of its expiry and
     /// <paramref name="recoveredUtc"/>, as <see cref="MeshClaims.Claim"/> frees it.</summary>

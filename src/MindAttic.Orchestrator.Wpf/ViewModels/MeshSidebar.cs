@@ -118,6 +118,8 @@ public static class MeshSidebar
     /// machine's logins are those signed in there and any its gateway lists a CLI for; a CLI with no login goes under "Unknown login".
     /// The same login may be under several machines. Each machine's <paramref name="stats"/> row, when it has one, is its This PC,
     /// stale once older than <paramref name="staleSeconds"/>; <paramref name="displayNames"/> are the members' own names.
+    /// <para>A peer whose heartbeat is stale is lost only when its gateway doesn't answer either; it is cut off from the shared
+    /// database while its gateway answers, and not marked lost at all while <paramref name="selfLate"/> (M.ORCH-T2640).</para>
     /// <para>Remote controls (M.ORCH-T2627), only on a machine whose paired gateway answers: <paramref name="add"/> (machine, login) for
     /// each login signed in there, <paramref name="stop"/> and <paramref name="openHere"/> (M.ORCH-T2656) for each CLI; <paramref name="said"/> holds each login's last answer by
     /// <see cref="SaidKey"/>.</para></summary>
@@ -126,7 +128,7 @@ public static class MeshSidebar
         Func<string, MainViewModel?> tabOf, Func<WallSession, ICommand?> open,
         IReadOnlyDictionary<string, string?>? displayNames = null, IReadOnlyList<MeshStats.Row>? stats = null, int staleSeconds = 0,
         Func<string, string, ICommand?>? add = null, Func<WallSession, ICommand?>? stop = null, IReadOnlyDictionary<string, string>? said = null,
-        Func<WallSession, ICommand?>? openHere = null)
+        Func<WallSession, ICommand?>? openHere = null, bool selfLate = false)
     {
         var machines = members.Concat(rows.Select(r => r.Machine))
             .Where(m => !string.IsNullOrWhiteSpace(m) && (here is null || !m.Equals(here, StringComparison.OrdinalIgnoreCase)))
@@ -138,8 +140,16 @@ public static class MeshSidebar
             var name = Name(machine, here, hereName, displayNames?.FirstOrDefault(d => d.Key.Equals(machine, StringComparison.OrdinalIgnoreCase)).Value);
             var peer = peers.FirstOrDefault(p => p.Machine.Equals(machine, StringComparison.OrdinalIgnoreCase));
             var source = sources.FirstOrDefault(s => s.Gateway.Equals(machine, StringComparison.OrdinalIgnoreCase));
-            var problem = peer?.Label ?? (source is { Online: false } ? $"{name}'s gateway isn't answering: {source.Problem ?? "no answer"}" : null);
-            var note = source is null ? $"No gateway to {name} is paired here, so its CLIs can't be listed" : null;
+            var reach = peer is null ? MeshPeers.Reach.Fine : MeshPeers.Judge(peer, source?.Online, selfLate);
+            var problem = (reach switch
+                {
+                    MeshPeers.Reach.CutOff => MeshPeers.CutOff(machine, peer!.LastSeenUtc),
+                    MeshPeers.Reach.Unsure => peer!.NeedsUpdate ? MeshCompat.NeedsUpdate(machine) : null,
+                    _ => peer?.Label,
+                })
+                ?? (reach != MeshPeers.Reach.Unsure && source is { Online: false } ? $"{name}'s gateway isn't answering: {source.Problem ?? "no answer"}" : null);
+            var note = reach == MeshPeers.Reach.Unsure ? MeshPeers.Unsure(machine)
+                : source is null ? $"No gateway to {name} is paired here, so its CLIs can't be listed" : null;
             var online = source is { Online: true };
             var sessions = online ? source!.Sessions.Where(s => !s.IsMenu).ToList() : [];
             var signedIn = rows.Where(r => r.SignedIn && r.Machine.Equals(machine, StringComparison.OrdinalIgnoreCase)).Select(r => r.Login).ToList();

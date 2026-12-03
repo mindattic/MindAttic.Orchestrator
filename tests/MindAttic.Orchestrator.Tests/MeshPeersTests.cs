@@ -48,4 +48,25 @@ public sealed class MeshPeersTests
         var recovered = Now.AddMinutes(-1);
         Assert.That(MeshPeers.Build("rig", [], claims, Now, 600, 30, recovered).Orphans.Single().FreesUtc, Is.EqualTo(recovered.AddMinutes(30)));
     }
+
+    // M.ORCH-T2640: lost only when the heartbeat is stale and the gateway is unreachable too; never while this machine lags itself.
+    [TestCase(false, null, false, MeshPeers.Reach.Fine)]
+    [TestCase(true, false, false, MeshPeers.Reach.Lost)]
+    [TestCase(true, null, false, MeshPeers.Reach.Lost)]
+    [TestCase(true, true, false, MeshPeers.Reach.CutOff)]
+    [TestCase(true, false, true, MeshPeers.Reach.Unsure)]
+    [TestCase(true, true, true, MeshPeers.Reach.Unsure)]
+    public void A_stale_peer_is_judged_by_its_gateway_and_this_machines_own_lag(bool stale, bool? gatewayAnswers, bool selfLate, MeshPeers.Reach expected)
+    {
+        var peer = new MeshPeers.Peer("laptop", MeshClaims.Protocol, Now.AddMinutes(-28), stale, false);
+        Assert.That(MeshPeers.Judge(peer, gatewayAnswers, selfLate), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void This_machine_is_late_when_its_own_heartbeat_is_past_the_window()
+    {
+        Assert.That(MeshPeers.SelfLate("rig", [Member("RIG", Now.AddMinutes(-11)), Member("laptop", Now)], Now, 600), Is.True);
+        Assert.That(MeshPeers.SelfLate("rig", [Member("rig", Now.AddMinutes(-2))], Now, 600), Is.False);
+        Assert.That(MeshPeers.SelfLate("rig", [Member("laptop", Now.AddHours(-1))], Now, 600), Is.False, "not a member yet");
+    }
 }

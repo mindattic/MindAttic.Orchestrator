@@ -82,11 +82,31 @@ public sealed class MeshSidebarTests
         var seen = new DateTime(2026, 12, 2, 9, 0, 0, DateTimeKind.Utc);
         var groups = Group(["omni", "attic"], [],
             peers: [new("omni", 3, seen, Lost: true, NeedsUpdate: false), new("attic", 2, seen, Lost: false, NeedsUpdate: true)],
-            sources: [new("omni", "Omni", true, null, []), new("attic", "Attic", true, null, [])]);
+            sources: [new("omni", "Omni", false, "down", []), new("attic", "Attic", true, null, [])]);
 
         Assert.That(groups.Single(g => g.Machine == "omni").Problem, Does.StartWith("OMNI unreachable since"));
         Assert.That(groups.Single(g => g.Machine == "attic").Problem, Is.EqualTo(MeshCompat.NeedsUpdate("attic")));
         Assert.That(groups.All(g => g.IsDimmed && g.Opacity < 1), Is.True);
+    }
+
+    [Test]
+    public void A_stale_heartbeat_with_a_gateway_that_answers_is_cut_off_not_lost()
+    {
+        var seen = new DateTime(2026, 12, 2, 9, 0, 0, DateTimeKind.Utc);
+        var omni = Group(["omni"], [], peers: [new("omni", 3, seen, Lost: true, NeedsUpdate: false)],
+            sources: [new("omni", "Omni", true, null, [])]).Single();
+        Assert.That(omni.Problem, Is.EqualTo(MeshPeers.CutOff("omni", seen)));
+        Assert.That(omni.Problem, Does.Not.Contain("unreachable"));
+    }
+
+    [Test]
+    public void No_peer_is_marked_lost_while_this_machines_own_heartbeat_is_late()
+    {
+        var seen = new DateTime(2026, 12, 2, 9, 0, 0, DateTimeKind.Utc);
+        var omni = MeshSidebar.Remotes("snowcrash", "SnowCrash", ["omni"], [], [new("omni", 3, seen, Lost: true, NeedsUpdate: false)],
+            [new("omni", "Omni", false, "down", [])], _ => null, _ => null, selfLate: true).Single();
+        Assert.That(omni.Problem, Does.Not.Contain("unreachable"));
+        Assert.That(omni.Why, Does.Contain("own"));
     }
 
     [Test]
