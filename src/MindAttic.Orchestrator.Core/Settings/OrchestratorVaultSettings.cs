@@ -267,6 +267,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(0, 10)]
     public int MeshClaimRetries { get; set; } = 2;
 
+    /// <summary>Seconds of clock skew, or of a jump in it, that make <see cref="Mesh.MeshClock"/> alert (M.ORCH-T2638).</summary>
+    [Setting("Mesh clock offset alert (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds this machine's clock may differ from the shared database's clock, or the difference may jump between two checks (a clock step), before the daemon warns. Mesh leases, nonces and staleness all run on the database clock; keep the server's mesh-clock-check limit the same.")]
+    [SettingRange(1, 3600)]
+    public int MeshClockOffsetAlertSeconds { get; set; } = 5;
+
     [Setting("Mesh peer stale (seconds)", Group = "Scheduler", Order = 11,
         Help = "Seconds after its last heartbeat a mesh machine counts as lost: every dashboard greys its tiles and labels them unreachable since then, and a newer protocol it spoke no longer counts as the mesh's.")]
     [SettingRange(60, 86400)]
@@ -1451,6 +1457,7 @@ public sealed class OrchestratorVaultSettings
         AutoLogin = s.AutoLogin,
         RebalanceLogins = s.RebalanceLogins,
         ReviewDiffLines = s.ReviewDiffLines,
+        MeshClockOffsetAlertSeconds = s.MeshClockOffsetAlertSeconds,
         RiskyFiles = [.. s.RiskyFiles ?? []],
         // The orchestrator's own overrides of Vault Global's values (M.ORCH-T1328), never the resolved ones.
         PsstAlertTo = AlertOverrideOf(s),
@@ -1709,6 +1716,7 @@ public sealed class OrchestratorVaultSettings
         RiskyFiles = [.. RiskyFiles ?? []],
         NotifyUrl = string.IsNullOrWhiteSpace(NotifyUrl) ? null : NotifyUrl,
         DiskWarnGb = DiskWarnGb,
+        MeshClockOffsetAlertSeconds = MeshClockOffsetAlertSeconds,
         DiskCriticalGb = DiskCriticalGb,
         DiskCleanupGb = DiskCleanupGb,
         DiskHoldGb = DiskHoldGb,

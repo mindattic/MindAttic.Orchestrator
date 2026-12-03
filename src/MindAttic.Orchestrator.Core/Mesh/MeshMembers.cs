@@ -107,16 +107,21 @@ public sealed class MeshMembers(MeshConfig config, int connectTimeoutSeconds = 0
     }
 
     /// <summary>Spends <paramref name="nonce"/> (M.ORCH-T2600): true only when it <see cref="NonceMatches"/> and this call is the one
-    /// that cleared it from <paramref name="machine"/>'s row, so a nonce admits once and a replayed one fails. Clearing a nonce is the
+    /// that cleared it from <paramref name="machine"/>'s row while still within the window by the database's clock (M.ORCH-T2638), so a
+    /// nonce admits once, a replayed one fails and one that lapsed between the check and the spend fails too. Clearing a nonce is the
     /// one change <see cref="MeshOwners"/> lets another machine's login make to a row.</summary>
     public bool SpendNonce(string machine, string? nonce, int windowMinutes)
     {
         if (!NonceMatches(machine, nonce, windowMinutes)) return false;
         using var connection = Open();
         using var command = connection.CreateCommand();
-        command.CommandText = "UPDATE dbo.mesh_members SET join_nonce = NULL, join_nonce_at = NULL WHERE machine = @m AND join_nonce = @n;";
+        command.CommandText = """
+            UPDATE dbo.mesh_members SET join_nonce = NULL, join_nonce_at = NULL
+            WHERE machine = @m AND join_nonce = @n AND join_nonce_at >= DATEADD(MINUTE, -@w, SYSUTCDATETIME());
+            """;
         command.Parameters.AddWithValue("@m", machine.Trim());
         command.Parameters.AddWithValue("@n", nonce!.Trim());
+        command.Parameters.AddWithValue("@w", Math.Max(1, windowMinutes));
         return command.ExecuteNonQuery() == 1;
     }
 

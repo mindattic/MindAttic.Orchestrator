@@ -289,6 +289,10 @@ public sealed record OrchestratorSettings
 
     /// <summary>Seconds after its last heartbeat a mesh member counts as lost: greyed on every dashboard, its protocol no longer the mesh's (M.ORCH-T2567, M.ORCH-T2568).</summary>
     public int MeshPeerStaleSeconds { get; init; } = 600;
+    /// <summary>Seconds of skew between this machine's clock and the shared database's, or of a jump in it between two checks,
+    /// that make <see cref="Mesh.MeshClock"/> warn (M.ORCH-T2638).</summary>
+    public int MeshClockOffsetAlertSeconds { get; init; } = 5;
+
 
     /// <summary>Seconds between the daemon's looks for new mesh members to pair with (M.ORCH-T2592).</summary>
     public int MeshPairCheckSeconds { get; init; } = 300;
