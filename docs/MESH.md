@@ -89,20 +89,28 @@ You need a Windows 11 PC, an internet connection, and the owner's Tailscale and 
      irm https://raw.githubusercontent.com/mindattic/MindAttic.Orchestrator/main/setup-node.ps1 | iex
      ```
 
-3. Answer the two drive questions. Setup lists the PC's fixed drives with their free space and asks which one holds
-   the installation (the workspace and apps, used as D:) and which one holds Temp and Cache (used as R:). Type a number
-   or a drive letter, or press Enter for the default. The default is an existing D: (or R:), otherwise the drive with
-   the most free space. A chosen drive that isn't D: (or R:) itself gets a `MindAttic-D` (or `MindAttic-R`) folder,
-   which Windows maps as D: (or R:) at every boot. Nothing is formatted. Setup remembers the answers in
-   `%LOCALAPPDATA%\MindAttic\Setup\drives.json`, so a rerun only shows them. A PC that already has D: and R: isn't
-   asked at all.
+3. Answer the two folder questions. **Workspace folder** (every repo is a folder inside it): the default is
+   `D:\Projects\MindAttic\` when that exists, otherwise `\Projects\MindAttic\` on the drive with the most free space.
+   **Temp and Cache folder**: the default is `R:\` when there is an R:, otherwise `MindAttic-Temp\` on the workspace's
+   drive. Type a full path (for a laptop, say `C:\Projects\MindAttic\` and `C:\MindAttic-Temp\`) or press Enter for the
+   default. Quotes and spaces are trimmed, environment variables are expanded, and the path must be on one of the PC's
+   own fixed drives. Setup adds the trailing `\`, creates a folder that isn't there and shows both back. It keeps them
+   in `%LOCALAPPDATA%\MindAttic\Setup\setup.json` as `Workspace` and `TempFolder`, and sets them as the user
+   environment variables `MINDATTIC_WORKSPACE` and `MINDATTIC_TEMP`, each ending in `\`. Those variables are what the
+   other repos read (M.ORCH-T2619). A rerun only shows the answers. Answers an older setup kept in `drives.json` are
+   carried over. A PC that already has `D:\Projects\MindAttic` and an R: isn't asked at all.
+   Until every repo reads those variables, some still expect `D:\Projects\MindAttic` and `R:\`. On a PC with no D:,
+   setup makes a hidden `<workspace drive>:\MindAttic-D` folder that Windows maps as D: at every boot. Inside it,
+   `Projects\MindAttic` is a junction to the workspace, so the whole drive is never shown as D:. On a PC with no R:,
+   R: is mapped straight to the Temp and Cache folder. A D: or R: that is already there stays as it is. Nothing is
+   formatted.
    Then two more questions: the GitHub account the workspace comes from and the topic that marks the repos to work on
    (press Enter for `mindattic` and `wip`). Setup keeps them in `%LOCALAPPDATA%\MindAttic\Setup\setup.json` as
    `{GitHubOwner, Topic, Workspace}`; the Launcher reads that file to clone a repo the first time a CLI is opened for
    it. A PC that already has the workspace takes the defaults without asking.
 4. Answer the three owner prompts:
-   - **UAC.** One prompt, for the administrator part: the D: and R: drives (the folders on the chosen drives mapped at
-     every boot, or a blank disk with `-FormatBlankDisk`), long paths, git, GitHub CLI, the .NET 10 SDK, Python 3, Node.js LTS, and a firewall rule that opens the
+   - **UAC.** One prompt, for the administrator part: the D: and R: mappings above (or a blank disk with
+     `-FormatBlankDisk`), long paths, git, GitHub CLI, the .NET 10 SDK, Python 3, Node.js LTS, and a firewall rule that opens the
      gateway's port (7443) on the Tailscale interface only.
    - **GitHub sign-in.** A browser page opens. Use the account that can push to the `mindattic` repos.
    - **Tailscale SSH browser check.** Setup makes this PC's own SQL login on the shared server through
@@ -128,11 +136,12 @@ Options (pass them after the script or `Setup-Node.cmd`):
 | `-CoreOnly` | The default now; still accepted. |
 | `-Redeploy` | Run the four apps' `run.ps1` again even when they are installed. Use it to update a node. |
 | `-Server <name>` | The shared server's Tailscale name. Default `mindattic-01`. |
-| `-Workspace <path>` | The workspace root. Leave it: `D:\Projects\MindAttic` is built into the apps. |
+| `-Workspace <path>` | The workspace folder, a full path, so setup doesn't ask. Use it for unattended runs. |
+| `-TempFolder <path>` | The Temp and Cache folder, a full path, so setup doesn't ask. |
 | `-FormatBlankDisk` | Format a spare disk with no partitions as D: (and a second as R:). Without it D: and R: are folders mapped at every boot, because a disk holding a filesystem Windows can't read also looks blank. |
-| `-InstallDrive <letter>` | The drive for the installation, so setup doesn't ask. Use it for unattended runs. |
-| `-TempDrive <letter>` | The drive for Temp and Cache, so setup doesn't ask. |
-| `-ChooseDrives` | Ask the two drive questions again, even if they were answered before or D: and R: exist. A D: or R: that is already there stays as it is. |
+| `-InstallDrive <letter>` | Older form of `-Workspace`: `D` means `D:\Projects\MindAttic\`, another drive `<drive>:\MindAttic-D\Projects\MindAttic\`. |
+| `-TempDrive <letter>` | Older form of `-TempFolder`: `R` means `R:\`, another drive `<drive>:\MindAttic-R\`. |
+| `-ChooseFolders` | Ask the two folder questions again, even if they were answered before. `-ChooseDrives` still works. A D: or R: that is already there stays as it is. |
 
 What setup leaves on the PC:
 

@@ -25,10 +25,13 @@ a copy of this repo, or paste into PowerShell:
 irm https://raw.githubusercontent.com/mindattic/MindAttic.Orchestrator/main/setup-node.ps1 | iex
 ```
 
-First it asks two questions: which drive holds the installation (used as `D:`) and which holds Temp and Cache (used as
-`R:`). It lists the fixed drives with their free space and offers a default: an existing `D:` or `R:`, otherwise the
-drive with the most free space. The answers are remembered, so a rerun doesn't ask again (`-ChooseDrives` asks again, and
-`-InstallDrive` / `-TempDrive` answer without asking). A machine that already has `D:` and `R:` isn't asked. Then it
+First it asks two questions, each answered with a full folder path: the workspace folder (every repo is a folder inside
+it; default `D:\Projects\MindAttic\` when that exists, otherwise `\Projects\MindAttic\` on the drive with the most free
+space) and the Temp and Cache folder (default `R:\` when there is one, otherwise `MindAttic-Temp\` on the workspace's
+drive). A folder that isn't there is created. The answers are kept in `%LOCALAPPDATA%\MindAttic\Setup\setup.json` and set
+as the user environment variables `MINDATTIC_WORKSPACE` and `MINDATTIC_TEMP` (each ending in `\`). A rerun doesn't ask
+again: `-ChooseFolders` asks again, and `-Workspace` / `-TempFolder` answer without asking. A machine that already has
+`D:\Projects\MindAttic` and `R:` isn't asked. Then it
 asks for one UAC prompt, your GitHub sign-in and Tailscale SSH's browser check (which approves the machine's own SQL
 login on the shared database box), and does the rest. Last, sign each Claude login in on that machine by hand. Running
 it again repairs a half-finished node, and running it on a machine that already has everything changes nothing there.
@@ -68,14 +71,14 @@ administrator):
 powershell -ExecutionPolicy Bypass -File E:\MindAttic-HostKit\setup-host.ps1 -Kit E:\MindAttic-HostKit
 ```
 
-It asks the same two drive questions as node setup above (installation, Temp and Cache), then one UAC prompt, your GitHub sign-in (browser), the Windows password for automatic sign-in after restarts (kept
+It asks the same two folder questions as node setup above (workspace, Temp and Cache), then one UAC prompt, your GitHub sign-in (browser), the Windows password for automatic sign-in after restarts (kept
 as an LSA secret by Sysinternals Autologon), and the Claude sign-ins. Then it:
 
-- gives the workspace a `D:` (`<installation drive>:\MindAttic-D` mapped as `D:` at every boot unless you chose `D:`
-  itself, or a blank extra disk formatted when `-FormatBlankDisk` is passed, since `D:\Projects\MindAttic` is built into
-  every app), and an `R:` the same way (`<Temp and Cache drive>:\MindAttic-R` mapped as `R:`, or a second blank disk with
-  `-FormatBlankDisk`), since `deploy-lib.ps1`'s `R:\MindAttic\Apps` and `TempRoot`'s `R:\Temp` are built
-  into the deploy and member-temp tooling too (M.ORCH-T2537);
+- on a machine with no `D:`, maps one for the apps that still expect `D:\Projects\MindAttic`: a hidden
+  `<workspace drive>:\MindAttic-D` mapped as `D:` at every boot, with `Projects\MindAttic` inside it a junction to the
+  workspace (or a blank extra disk formatted when `-FormatBlankDisk` is passed). With no `R:`, it maps `R:` straight to
+  the Temp and Cache folder (or a second blank disk with `-FormatBlankDisk`), since `deploy-lib.ps1`'s
+  `R:\MindAttic\Apps` and `TempRoot`'s `R:\Temp` are still built into the deploy and member-temp tooling (M.ORCH-T2537);
 - installs git, the GitHub CLI, the .NET 10 SDK, Node.js, Python 3, PowerShell 7, Windows Terminal and Claude Code;
 - installs SQL Server 2025 Developer as `localhost` (unless a SQL Server is already there; you and Administrators are
   sysadmin), SQL Server 2025 LocalDB and SQL Server Management Studio 22 (M.ORCH-T1486; `-SkipSql` skips them), then

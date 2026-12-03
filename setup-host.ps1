@@ -17,12 +17,15 @@
     Every step checks first and does only what's missing, so running it again repairs a half-finished or broken host.
 
       First, before the UAC prompt, two questions (asked once; the answers are kept in
-      %LOCALAPPDATA%\MindAttic\Setup\drives.json, and a machine that already has D: and R: isn't asked): which drive holds
-      the installation (used as D:) and which holds Temp and Cache (used as R:).
+      %LOCALAPPDATA%\MindAttic\Setup\setup.json as Workspace and TempFolder and set as the user environment variables
+      MINDATTIC_WORKSPACE and MINDATTIC_TEMP, and a machine that already has D:\Projects\MindAttic and R: isn't asked): the
+      workspace folder (every repo is a folder inside it) and the Temp and Cache folder, each a full path, created when
+      it isn't there.
       Administrator part (elevated, once):
-        1. D: for the workspace: a blank extra disk becomes D: with -FormatBlankDisk, else D: is mapped to
-           <chosen drive>:\MindAttic-D at every boot unless the chosen drive is D: itself (the workspace path
-           D:\Projects\MindAttic is built into every MindAttic app); R: the same way. A DVD drive sitting on D: moves to Z:.
+        1. D: and R: for the apps that still expect D:\Projects\MindAttic and R:\, only when the machine has none: a blank
+           extra disk becomes D: with -FormatBlankDisk, else a hidden <workspace drive>:\MindAttic-D is mapped as D: at
+           every boot with its Projects\MindAttic a junction to the workspace; R: the same way, mapped to the Temp and
+           Cache folder. A DVD drive sitting on D: moves to Z:.
         2. git (+LFS), GitHub CLI, the .NET 10 SDK, Node.js LTS, Python 3, PowerShell 7 and Windows Terminal (winget).
         3. C:\LocalNuGet filled from the kit; long paths on.
         4. Never sleep or hibernate; Remote Desktop on; the gateway's port open in the firewall.
@@ -52,7 +55,9 @@
     The host kit folder from `orchestrator machine handoff --kit` (or `orchestrator machine kit`). Without it nothing from
     C:\LocalNuGet comes across and the apps can't build.
 .PARAMETER Workspace
-    The workspace root. Leave it: D:\Projects\MindAttic is built into the apps.
+    The workspace folder (every repo is a folder inside it), a full path, without asking.
+.PARAMETER TempFolder
+    The Temp and Cache folder, a full path, without asking.
 .PARAMETER RootRemote
     The workspace root repo. Default: the kit's, else https://github.com/mindattic/codex-standard.git.
 .PARAMETER Bind
@@ -76,17 +81,17 @@
     Format a spare disk with no partitions as D: (and a second as R:). Without it D: and R: are folders mapped at every
     boot: a disk holding a filesystem Windows can't read also shows as blank, and formatting it would destroy it.
 .PARAMETER InstallDrive
-    The drive for the installation (workspace and apps), without asking. Unless it is D: itself, D: is mapped to
-    <drive>:\MindAttic-D.
+    Older form of -Workspace: D: means D:\Projects\MindAttic\, another drive <drive>:\MindAttic-D\Projects\MindAttic\.
 .PARAMETER TempDrive
-    The drive for Temp and Cache, without asking. Unless it is R: itself, R: is mapped to <drive>:\MindAttic-R.
-.PARAMETER ChooseDrives
-    Ask the two drive questions again, though they were answered before or D: and R: are there.
+    Older form of -TempFolder: R: means R:\, another drive <drive>:\MindAttic-R\.
+.PARAMETER ChooseFolders
+    Ask the two folder questions again, though they were answered before (-ChooseDrives works too).
 #>
 [CmdletBinding()]
 param(
     [string]$Kit,
-    [string]$Workspace = 'D:\Projects\MindAttic',
+    [string]$Workspace,
+    [string]$TempFolder,
     [string]$RootRemote,
     [string]$Bind = '0.0.0.0',
     [switch]$SkipAutoLogon,
@@ -99,7 +104,8 @@ param(
     [switch]$FormatBlankDisk,
     [string]$InstallDrive,
     [string]$TempDrive,
-    [switch]$ChooseDrives,
+    [Alias('ChooseDrives')]
+    [switch]$ChooseFolders,
     # Internal: the elevated half this script starts for itself, and the run that resumes after a restart.
     [switch]$AdminPhase,
     [string]$ForUser,
@@ -172,11 +178,10 @@ function Get-ScriptArgs {
     $a = @()
     if ($Kit) { $a += "-Kit `"$Kit`"" }
     if ($Databases) { $a += "-Databases `"$Databases`"" }
-    if ($Workspace -ne 'D:\Projects\MindAttic') { $a += "-Workspace `"$Workspace`"" }
+    if ($Workspace) { $a += "-Workspace `"$($Workspace.TrimEnd('\'))`"" }
+    if ($TempFolder) { $a += "-TempFolder `"$($TempFolder.TrimEnd('\'))`"" }
     if ($RootRemote) { $a += "-RootRemote `"$RootRemote`"" }
     if ($Bind -ne '0.0.0.0') { $a += "-Bind `"$Bind`"" }
-    if ($InstallDrive) { $a += "-InstallDrive $InstallDrive" }
-    if ($TempDrive) { $a += "-TempDrive $TempDrive" }
     # Only one given on the command line: the default is resolved afresh by each run (the desktop icon's takes the workspace's).
     if ($script:DevEnvironmentArg) { $a += "-DevEnvironment `"$script:DevEnvironmentArg`"" }
     foreach ($s in @(@('SkipAutoLogon', $SkipAutoLogon), @('SkipLogins', $SkipLogins), @('CoreOnly', $CoreOnly), @('SkipSql', $SkipSql), @('SkipDevEnvironment', $SkipDevEnvironment), @('FormatBlankDisk', $FormatBlankDisk))) {
@@ -399,7 +404,7 @@ function Invoke-AdminPhase {
     Grant-UserModify $Apps
     Grant-UserModify $Feed
     if (Test-Path $DFolder) { Grant-UserModify $DFolder }
-    if (Test-Path $RFolder) { Grant-UserModify $RFolder }
+    if ($RFolder -notlike 'R:*' -and (Test-Path $RFolder)) { Grant-UserModify $RFolder }
     if ($Kit -and (Test-Path (Join-Path $Kit 'LocalNuGet'))) {
         $copied = 0
         foreach ($pkg in Get-ChildItem (Join-Path $Kit 'LocalNuGet') -Filter *.nupkg) {
@@ -691,7 +696,7 @@ if (Test-Admin) {
     Say 'Running elevated: the apps and the daemon would be installed for the administrator. Run this from a normal (non-admin) PowerShell.' 'Yellow'
 }
 
-Resolve-SetupDrives -ChooseDrives:$ChooseDrives
+Resolve-SetupFolders -ChooseFolders:$ChooseFolders
 
 # Any restart from here on (setup's own, or yours) carries on at the next sign-in, until setup is done.
 Set-ResumeAtSignIn

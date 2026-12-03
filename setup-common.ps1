@@ -107,10 +107,12 @@ function Get-BlankDisk([switch]$FormatBlankDisk) {
     $raw
 }
 
-# Which drive holds the installation (the workspace and apps, seen as D:) and which holds Temp and Cache (seen as R:),
-# asked in the user part before the UAC prompt (M.ORCH-T2608). A chosen drive that isn't D: (or R:) itself gets the
-# folder <drive>:\MindAttic-D (or -R), mapped as D: (or R:) at every boot. The answers are kept in $DrivesFile, so a
-# rerun doesn't ask; -ChooseDrives asks again, -InstallDrive / -TempDrive answer without asking.
+# Where the workspace (every repo is a folder inside it) and Temp and Cache live: two full folder paths, asked in the user
+# part before the UAC prompt (M.ORCH-T2620; they replace the two drive letters of M.ORCH-T2608). Each is kept with its
+# trailing \ in $SetupFile as Workspace and TempFolder, and set as the user environment variables MINDATTIC_WORKSPACE and
+# MINDATTIC_TEMP, which the other repos read (M.ORCH-T2619). A rerun doesn't ask; -ChooseFolders asks again, -Workspace /
+# -TempFolder answer without asking. A folder that isn't there is created. While other repos still expect D:\Projects\MindAttic
+# and R:\, a machine without D: (or R:) gets one mapped at every boot: see Ensure-DDrive and Ensure-RDrive.
 $DrivesFile = Join-Path $env:LOCALAPPDATA 'MindAttic\Setup\drives.json'
 
 function Get-FixedDrives {
@@ -119,80 +121,135 @@ function Get-FixedDrives {
     })
 }
 
-# The folders D: and R: are mapped to, from the chosen drives (C:\MindAttic-D and -R when none was chosen).
-function Set-DriveFolders {
-    if ($script:InstallDrive) { $script:DFolder = "$($script:InstallDrive):\MindAttic-D" }
-    if ($script:TempDrive) { $script:RFolder = "$($script:TempDrive):\MindAttic-R" }
+# A folder answer as a full local path ending in \ (quotes and spaces trimmed, environment variables expanded), or $null
+# when it isn't an absolute path on a fixed drive of this machine or names a file.
+function ConvertTo-SetupFolder([string]$path) {
+    $p = [Environment]::ExpandEnvironmentVariables("$path".Trim().Trim('"', "'").Trim()).Replace('/', '\')
+    if ($p -notmatch '^[A-Za-z]:(\\|$)') { return $null }
+    if ($p.Length -eq 2) { $p += '\' }
+    try { $p = [IO.Path]::GetFullPath($p) } catch { return $null }
+    $p = $p.Substring(0, 1).ToUpperInvariant() + $p.Substring(1)
+    $drive = New-Object IO.DriveInfo $p.Substring(0, 1)
+    if (-not $drive.IsReady -or $drive.DriveType -ne [IO.DriveType]::Fixed) { return $null }
+    if (-not $p.EndsWith('\')) { $p += '\' }
+    if ([IO.File]::Exists($p.TrimEnd('\'))) { return $null }
+    $p
 }
 
-function Read-DriveChoice([string]$question, $drives, [string]$default) {
+# A folder path for a drive mapping or subst: no trailing \, except a drive root's (E: alone would mean E:'s current folder).
+# On a command line pass the path with every trailing \ trimmed instead (a quoted "C:\x\" escapes its closing quote).
+function Get-BareFolder([string]$folder) { if ($folder.Length -gt 3) { $folder.TrimEnd('\') } else { $folder } }
+
+# The workspace and Temp and Cache folders as full paths ending in \ (a bad one stops setup), and the folders D: and R:
+# are mapped to when the machine has no D: or R: of its own: a hidden <workspace drive>:\MindAttic-D holding a
+# Projects\MindAttic junction to the workspace (never the whole drive), and the Temp and Cache folder itself.
+function Set-DriveFolders {
+    foreach ($name in 'Workspace', 'TempFolder') {
+        $value = (Get-Variable -Name $name -Scope Script -ValueOnly -ErrorAction SilentlyContinue)
+        if (-not $value) { continue }
+        $folder = ConvertTo-SetupFolder $value
+        if (-not $folder) { Fail "'$value' isn't a full folder path on one of this machine's fixed drives (like C:\Projects\MindAttic\)." }
+        Set-Variable -Name $name -Scope Script -Value $folder
+    }
+    if ($script:Workspace) { $script:DFolder = "$($script:Workspace.Substring(0, 1)):\MindAttic-D" }
+    if ($script:TempFolder) { $script:RFolder = Get-BareFolder $script:TempFolder }
+}
+
+function Read-FolderChoice([string]$question, [string]$default) {
     Say ''
     Say $question 'Cyan'
-    for ($i = 0; $i -lt $drives.Count; $i++) {
-        $d = $drives[$i]
-        $mark = if ($d.Letter -eq $default) { '   (default)' } else { '' }
-        Say ("  {0}. {1}:  {2,6:N0} GB free of {3:N0} GB  {4}{5}" -f ($i + 1), $d.Letter, ($d.Free / 1GB), ($d.Size / 1GB), $d.Label, $mark)
-    }
     while ($true) {
-        $answer = try { Read-Host "  Number or drive letter (Enter for $default)" } catch { Say "  No console to ask on; using $default." 'Yellow'; '' }
-        $answer = "$answer".Trim().TrimEnd('\').TrimEnd(':')
-        if (-not $answer) { return $default }
-        if ($answer -match '^\d+$' -and [int]$answer -ge 1 -and [int]$answer -le $drives.Count) { return $drives[[int]$answer - 1].Letter }
-        if ($answer.Length -eq 1 -and ($drives.Letter -contains $answer.ToUpperInvariant())) { return $answer.ToUpperInvariant() }
-        Say '  That isn''t one of the drives above; try again.' 'Yellow'
+        $answer = try { Read-Host "  Full folder path (Enter for $default)" } catch { Say "  No console to ask on; using $default." 'Yellow'; '' }
+        if (-not "$answer".Trim().Trim('"', "'").Trim()) { return $default }
+        $folder = ConvertTo-SetupFolder $answer
+        if ($folder) { return $folder }
+        Say "  '$answer' isn't a full folder path on one of this machine's fixed drives (like E:\Projects\MindAttic\); try again." 'Yellow'
     }
 }
 
-# Sets $script:InstallDrive and $script:TempDrive (each a letter, or empty when D: and R: are there and nothing was chosen)
-# and the folders they map to. Asks only when nothing answers it already.
-function Resolve-SetupDrives([switch]$ChooseDrives) {
-    Step 'Drives'
-    $drives = Get-FixedDrives
-    $fix = { param($l) if ($l) { "$l".Substring(0, 1).ToUpperInvariant() } }
-    $script:InstallDrive = & $fix $script:InstallDrive
-    $script:TempDrive = & $fix $script:TempDrive
-    foreach ($l in @($script:InstallDrive, $script:TempDrive) | Where-Object { $_ }) {
-        if (-not (Test-Path "${l}:\")) { Fail "There is no ${l}: drive on this machine." }
+function Ensure-SetupFolder([string]$folder) {
+    if (Test-Path -LiteralPath $folder -PathType Container) { return }
+    $null = New-Item -ItemType Directory -Force -Path $folder
+    Say "  Created $folder"
+}
+
+function Set-UserVariable([string]$name, [string]$value) {
+    if ([Environment]::GetEnvironmentVariable($name, 'User') -ne $value) {
+        [Environment]::SetEnvironmentVariable($name, $value, 'User')
+        Say "  User environment variable $name set to $value"
     }
-    $saved = try { if (Test-Path $DrivesFile) { Get-Content $DrivesFile -Raw | ConvertFrom-Json } } catch { $null }
-    if ($saved -and -not ((Test-Path "$($saved.InstallDrive):\") -and (Test-Path "$($saved.TempDrive):\"))) {
-        Say "The drives chosen before ($($saved.InstallDrive): and $($saved.TempDrive):) aren't both here any more; asking again." 'Yellow'
-        $saved = $null
+    Set-Item -Path "env:$name" -Value $value
+}
+
+# Sets $script:Workspace and $script:TempFolder (full paths ending in \), creates them, keeps them in $SetupFile and sets
+# MINDATTIC_WORKSPACE and MINDATTIC_TEMP. Takes each from the options (-InstallDrive / -TempDrive, the older drive-letter
+# form, too), else the saved answers (drives.json's drive letters are carried over), else asks; a machine that already
+# has D:\Projects\MindAttic and R: takes those without asking.
+function Resolve-SetupFolders([switch]$ChooseFolders) {
+    Step 'Folders'
+    $savedSetup = try { if (Test-Path $SetupFile) { Get-Content $SetupFile -Raw | ConvertFrom-Json } } catch { $null }
+    $savedDrives = try { if (Test-Path $DrivesFile) { Get-Content $DrivesFile -Raw | ConvertFrom-Json } } catch { $null }
+    # The folders the drive-letter answers stood for: the drive itself when it was D: (R:), else its MindAttic-D (-R) folder.
+    $fromLetter = { param($letter, $own, $ownFolder, $mapFolder)
+        if ("$letter" -notmatch '^[A-Za-z]') { return $null }
+        $l = "$letter".Substring(0, 1).ToUpperInvariant()
+        if ($l -eq $own) { $ownFolder } else { "${l}:\$mapFolder" }
+    }
+    $sources = [ordered]@{
+        Workspace  = @($script:Workspace, (& $fromLetter $script:InstallDrive 'D' 'D:\Projects\MindAttic\' 'MindAttic-D\Projects\MindAttic\'))
+        TempFolder = @($script:TempFolder, (& $fromLetter $script:TempDrive 'R' 'R:\' 'MindAttic-R\'))
+    }
+    $saved = [ordered]@{
+        Workspace  = @("$($savedSetup.Workspace)", (& $fromLetter $savedDrives.InstallDrive 'D' 'D:\Projects\MindAttic\' 'MindAttic-D\Projects\MindAttic\'))
+        TempFolder = @("$($savedSetup.TempFolder)", (& $fromLetter $savedDrives.TempDrive 'R' 'R:\' 'MindAttic-R\'))
+    }
+    $fixedDrives = Get-FixedDrives
+    $largest = ($fixedDrives | Sort-Object Free -Descending | Select-Object -First 1).Letter
+    if (-not $largest) { $largest = 'C' }
+    $known = (Test-Path 'D:\Projects\MindAttic') -and (Test-Path 'R:\')
+    $asked = $false
+
+    foreach ($name in 'Workspace', 'TempFolder') {
+        $value = $null
+        $given = @($sources[$name] | Where-Object { $_ }) | Select-Object -First 1
+        if ($given) {
+            $value = ConvertTo-SetupFolder $given
+            if (-not $value) { Fail "'$given' isn't a full folder path on one of this machine's fixed drives (like C:\Projects\MindAttic\)." }
+        } else {
+            $before = @($saved[$name] | Where-Object { $_ }) | Select-Object -First 1
+            if ($before) {
+                $value = ConvertTo-SetupFolder $before
+                if (-not $value) { Say "The $name chosen before ($before) isn't on this machine's fixed drives any more; asking again." 'Yellow' }
+            }
+            $default = if ($value) { $value }
+                elseif ($name -eq 'Workspace') { if (Test-Path 'D:\Projects\MindAttic') { 'D:\Projects\MindAttic\' } else { "${largest}:\Projects\MindAttic\" } }
+                elseif (Test-Path 'R:\') { 'R:\' } else { "$($script:Workspace.Substring(0, 1)):\MindAttic-Temp\" }
+            if ($ChooseFolders -or (-not $value -and -not $known)) {
+                $question = if ($name -eq 'Workspace') { 'Workspace folder (every repo is a folder inside it)' } else { 'Temp and Cache folder' }
+                $value = Read-FolderChoice $question $default
+                $asked = $true
+            } elseif (-not $value) { $value = $default }
+        }
+        Set-Variable -Name $name -Scope Script -Value $value
     }
 
-    if (-not $ChooseDrives -and -not ($script:InstallDrive -and $script:TempDrive)) {
-        if ($saved) {
-            if (-not $script:InstallDrive) { $script:InstallDrive = $saved.InstallDrive }
-            if (-not $script:TempDrive) { $script:TempDrive = $saved.TempDrive }
-            Say "Installation on $($script:InstallDrive):, Temp and Cache on $($script:TempDrive): (chosen before, kept in $DrivesFile; -ChooseDrives to change)."
-            Set-DriveFolders
-            return
-        }
-        if ((Test-Path 'D:\') -and (Test-Path 'R:\')) {
-            Say 'D: and R: are there already; using them as they are (-ChooseDrives to pick other drives).'
-            Set-DriveFolders
-            return
-        }
-    }
-
-    if (-not $drives.Count) { Fail 'No fixed drives found to install on.' }
-    $largest = ($drives | Sort-Object Free -Descending | Select-Object -First 1).Letter
-    $defaultFor = { param($letter) if ($drives.Letter -contains $letter) { $letter } else { $largest } }
-    if (-not $script:InstallDrive) {
-        $default = if ($saved -and -not $ChooseDrives) { $saved.InstallDrive } else { & $defaultFor 'D' }
-        $script:InstallDrive = Read-DriveChoice 'Which drive should hold the installation (the workspace and apps; it is used as D:)?' $drives $default
-    }
-    if (-not $script:TempDrive) {
-        $script:TempDrive = Read-DriveChoice 'Which drive should hold Temp and Cache (and the deployed apps; it is used as R:)?' $drives (& $defaultFor 'R')
-    }
-    $null = New-Item -ItemType Directory -Force -Path (Split-Path $DrivesFile -Parent)
-    [IO.File]::WriteAllText($DrivesFile, ([ordered]@{ InstallDrive = $script:InstallDrive; TempDrive = $script:TempDrive } | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
+    Ensure-SetupFolder $script:Workspace
+    Ensure-SetupFolder $script:TempFolder
     Set-DriveFolders
-    Say "Drives: installation on $($script:InstallDrive):, Temp and Cache on $($script:TempDrive): (kept in $DrivesFile; -ChooseDrives to change)." 'Green'
+    $merged = [ordered]@{}
+    if ($savedSetup) { $savedSetup.PSObject.Properties | ForEach-Object { $merged[$_.Name] = $_.Value } }
+    $merged['Workspace'] = $script:Workspace
+    $merged['TempFolder'] = $script:TempFolder
+    $null = New-Item -ItemType Directory -Force -Path (Split-Path $SetupFile -Parent)
+    [IO.File]::WriteAllText($SetupFile, ($merged | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
+    Set-UserVariable 'MINDATTIC_WORKSPACE' $script:Workspace
+    Set-UserVariable 'MINDATTIC_TEMP' $script:TempFolder
+    $how = if ($asked) { 'kept' } else { 'from the options, saved answers or defaults; kept' }
+    Say "Workspace $($script:Workspace), Temp and Cache $($script:TempFolder) ($how in $SetupFile; -ChooseFolders to change)." 'Green'
 }
 
 # Which GitHub account the workspace comes from and which topic marks its roster (M.ORCH-T2612), asked in the user part
-# before the UAC prompt, like the drives. The answers are kept in $SetupFile as {GitHubOwner, Topic, Workspace}: the
+# before the UAC prompt, like the folders. The answers are kept in $SetupFile as {GitHubOwner, Topic, Workspace}: the
 # Launcher reads that file to clone a repo the first time a CLI is opened for it (M.LNCH-T235). -GitHubOwner / -Topic
 # answer without asking; a machine that already has the workspace and no saved answers takes the defaults silently.
 $SetupFile = Join-Path $env:LOCALAPPDATA 'MindAttic\Setup\setup.json'
@@ -251,6 +308,25 @@ function Resolve-SetupSource {
     Say "GitHub: $($script:GitHubOwner), roster topic '$($script:Topic)' ($how in $SetupFile; -GitHubOwner / -Topic to change)." 'Green'
 }
 
+# <root>\Projects\MindAttic as a directory junction to the workspace, so D:\Projects\MindAttic (still built into other
+# repos) reaches it when D: is mapped to <root>. Nothing when the workspace is that folder itself.
+function Ensure-WorkspaceLink([string]$root) {
+    $link = Join-Path $root 'Projects\MindAttic'
+    if ("$link\" -eq $Workspace) { return }
+    $item = Get-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue
+    if ($item) {
+        if ($item.LinkType -eq 'Junction' -and "$(@($item.Target)[0])".TrimEnd('\') -eq $Workspace.TrimEnd('\')) { return }
+        Say "$link is there already and isn't a link to $Workspace; left as it is." 'Yellow'
+        return
+    }
+    $null = New-Item -ItemType Directory -Force -Path (Split-Path $link -Parent)
+    $null = New-Item -ItemType Junction -Path $link -Value $Workspace.TrimEnd('\')
+    Say "$link links to the workspace $Workspace."
+}
+
+# D: for the apps that still expect D:\Projects\MindAttic (M.ORCH-T2620): a real D: stays as it is; else a blank disk
+# with -FormatBlankDisk, else the hidden folder $DFolder on the workspace's drive, mapped as D: at every boot, holding
+# a Projects\MindAttic junction to the workspace (the drive itself is never mapped, which would show all of it as D:).
 function Ensure-DDrive([switch]$FormatBlankDisk) {
     $optical = Get-CimInstance Win32_Volume -Filter "DriveLetter='D:'" -ErrorAction SilentlyContinue
     if ($optical -and $optical.DriveType -eq 5) {
@@ -258,43 +334,50 @@ function Ensure-DDrive([switch]$FormatBlankDisk) {
         Say "Moving the DVD drive from D: to $free."
         $optical | Set-CimInstance -Property @{ DriveLetter = $free }
     }
+    $key = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\DOS Devices'
+    $want = "\??\$DFolder"
     if (Test-Path 'D:\') {
-        if ($InstallDrive -and $InstallDrive -ne 'D' -and (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\DOS Devices' -Name 'D:' -ErrorAction SilentlyContinue).'D:' -ne "\??\$DFolder") {
-            Say "D: is there already, so it stays as it is (the chosen drive $InstallDrive`: is used only when there is no D:)." 'Yellow'
-        } else { Say 'D: is there.' }
+        if ((Get-ItemProperty -Path $key -Name 'D:' -ErrorAction SilentlyContinue).'D:' -eq $want) { Ensure-WorkspaceLink $DFolder }
+        elseif (-not (Test-Path 'D:\Projects\MindAttic')) {
+            Say "D: is there already, so it stays as it is; apps that still expect D:\Projects\MindAttic won't find the workspace $Workspace there." 'Yellow'
+            return
+        }
+        Say 'D: is there.'
         return
     }
-    if ($DFolder -like 'D:*') { Fail 'D: was chosen for the installation, but there is no D: drive. Run this again with -ChooseDrives.' }
 
     $raw = Get-BlankDisk -FormatBlankDisk:$FormatBlankDisk
     if ($raw) {
         Say "Formatting the blank disk $($raw.Number) ($([math]::Round($raw.Size / 1GB)) GB) as D:."
         Initialize-Disk -Number $raw.Number -PartitionStyle GPT
         New-Partition -DiskNumber $raw.Number -UseMaximumSize -DriveLetter D | Format-Volume -FileSystem NTFS -NewFileSystemLabel 'Projects' -Confirm:$false | Out-Null
+        Ensure-WorkspaceLink 'D:\'
         return
     }
-    # No spare disk: D: is <chosen drive>:\MindAttic-D (C: when none was chosen), mapped by Windows at every boot (a persistent subst); the user part maps it for
-    # this sign-in too, so no restart is needed now.
+    # No spare disk: D: is $DFolder, mapped by Windows at every boot (a persistent subst); the user part maps it for this
+    # sign-in too, so no restart is needed now.
     $null = New-Item -ItemType Directory -Force -Path $DFolder
-    $key = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\DOS Devices'
-    $want = "\??\$DFolder"
+    $folder = Get-Item -LiteralPath $DFolder -Force
+    $folder.Attributes = $folder.Attributes -bor [IO.FileAttributes]::Hidden
+    Ensure-WorkspaceLink $DFolder
     if ((Get-ItemProperty -Path $key -Name 'D:' -ErrorAction SilentlyContinue).'D:' -ne $want) {
         Set-ItemProperty -Path $key -Name 'D:' -Value $want
-        Say "D: will be $DFolder at every boot (no spare disk to give it)."
+        Say "D: will be $DFolder at every boot (D:\Projects\MindAttic is the workspace $Workspace)."
     }
 }
 
 # R: for the deploy folder and member temp (deploy-lib.ps1's R:\MindAttic\Apps, TempRoot's R:\Temp, M.ORCH-T2537): the
-# same pattern as Ensure-DDrive, one step later, so a second spare disk becomes R: and a lone one is split between the
-# two by folder instead (never a hardcoded assumption that R: already exists).
+# same pattern as Ensure-DDrive, one step later, so a second spare disk becomes R:; else R: is mapped straight to the
+# Temp and Cache folder (never a hardcoded assumption that R: already exists).
 function Ensure-RDrive([switch]$FormatBlankDisk) {
+    $key = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\DOS Devices'
+    $want = "\??\$RFolder"
     if (Test-Path 'R:\') {
-        if ($TempDrive -and $TempDrive -ne 'R' -and (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\DOS Devices' -Name 'R:' -ErrorAction SilentlyContinue).'R:' -ne "\??\$RFolder") {
-            Say "R: is there already, so it stays as it is (the chosen drive $TempDrive`: is used only when there is no R:)." 'Yellow'
+        if ($TempFolder -notlike 'R:\*' -and (Get-ItemProperty -Path $key -Name 'R:' -ErrorAction SilentlyContinue).'R:' -ne $want) {
+            Say "R: is there already, so it stays as it is (Temp and Cache are $TempFolder; R: is mapped to it only when there is no R:)." 'Yellow'
         } else { Say 'R: is there.' }
         return
     }
-    if ($RFolder -like 'R:*') { Fail 'R: was chosen for Temp and Cache, but there is no R: drive. Run this again with -ChooseDrives.' }
 
     $raw = Get-BlankDisk -FormatBlankDisk:$FormatBlankDisk
     if ($raw) {
@@ -303,13 +386,11 @@ function Ensure-RDrive([switch]$FormatBlankDisk) {
         New-Partition -DiskNumber $raw.Number -UseMaximumSize -DriveLetter R | Format-Volume -FileSystem NTFS -NewFileSystemLabel 'Apps' -Confirm:$false | Out-Null
         return
     }
-    # No spare disk left: R: is <chosen drive>:\MindAttic-R (C: when none was chosen), mapped by Windows at every boot (a persistent subst), same as D:'s fallback.
+    # No spare disk left: R: is the Temp and Cache folder, mapped by Windows at every boot (a persistent subst), same as D:'s fallback.
     $null = New-Item -ItemType Directory -Force -Path $RFolder
-    $key = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\DOS Devices'
-    $want = "\??\$RFolder"
     if ((Get-ItemProperty -Path $key -Name 'R:' -ErrorAction SilentlyContinue).'R:' -ne $want) {
         Set-ItemProperty -Path $key -Name 'R:' -Value $want
-        Say "R: will be $RFolder at every boot (no spare disk to give it)."
+        Say "R: will be $RFolder at every boot."
     }
 }
 

@@ -10,15 +10,20 @@
     runs everything (it skips what is there and never stops the daemon, the CLIs or the dashboard).
 
       1. Tailscale installed and signed in (stops with instructions if not).
-      1a. Two questions, before the UAC prompt: which drive holds the installation (used as D:) and which holds Temp and
-         Cache (used as R:). The answers are kept in %LOCALAPPDATA%\MindAttic\Setup\drives.json, so a rerun doesn't ask;
-         a machine that already has D: and R: isn't asked either.
+      1a. Two questions, before the UAC prompt: the workspace folder (every repo is a folder inside it; default
+         D:\Projects\MindAttic\ when that's there, else \Projects\MindAttic\ on the drive with the most free space) and
+         the Temp and Cache folder (default R:\ when there is one, else MindAttic-Temp\ on the workspace's drive). Type a
+         full path; a folder that isn't there is created. The answers are kept in
+         %LOCALAPPDATA%\MindAttic\Setup\setup.json as Workspace and TempFolder (drives.json's older drive answers are
+         carried over) and set as the user environment variables MINDATTIC_WORKSPACE and MINDATTIC_TEMP, each ending in \.
+         A rerun doesn't ask; a machine that already has D:\Projects\MindAttic and R: isn't asked either.
       1b. Two more: the GitHub account the workspace comes from and the topic that marks its repos (mindattic and wip
          by default). Kept in %LOCALAPPDATA%\MindAttic\Setup\setup.json as {GitHubOwner, Topic, Workspace}, which the
          Launcher reads to clone a repo when a CLI is first opened for it; a machine that already has the workspace
          takes the defaults without asking.
-      2. Administrator part (one UAC prompt): D: and R: (<chosen drive>:\MindAttic-D and -R mapped at every boot, unless
-         the chosen drive is D: or R: itself, or a blank disk with -FormatBlankDisk), long paths, git,
+      2. Administrator part (one UAC prompt): D: and R: for the repos that still expect them, only when the machine has
+         none (a blank disk with -FormatBlankDisk; else a hidden <workspace drive>:\MindAttic-D mapped as D: at every
+         boot, its Projects\MindAttic a junction to the workspace, and R: mapped to the Temp and Cache folder), long paths, git,
          GitHub CLI, the .NET 10 SDK, Python 3, Node.js LTS (winget), and the gateway's port open on the Tailscale
          interface only.
       3. GitHub sign-in (a browser page), git settings, Claude Code.
@@ -45,7 +50,9 @@
     The log is R:\MindAttic\Setup\setup-node.log. No secret is in this file: the repo is public.
 
 .PARAMETER Workspace
-    The workspace root. Leave it: D:\Projects\MindAttic is built into the apps.
+    The workspace folder (every repo is a folder inside it), a full path, without asking.
+.PARAMETER TempFolder
+    The Temp and Cache folder, a full path, without asking.
 .PARAMETER Server
     The shared SQL Server's Tailscale machine name.
 .PARAMETER GitHubOwner
@@ -62,16 +69,16 @@
     Format a spare disk with no partitions as D: (and a second as R:). Without it D: and R: are folders mapped at every
     boot: a disk holding a filesystem Windows can't read also shows as blank, and formatting it would destroy it.
 .PARAMETER InstallDrive
-    The drive for the installation (workspace and apps), without asking. Unless it is D: itself, D: is mapped to
-    <drive>:\MindAttic-D.
+    Older form of -Workspace: D: means D:\Projects\MindAttic\, another drive <drive>:\MindAttic-D\Projects\MindAttic\.
 .PARAMETER TempDrive
-    The drive for Temp and Cache, without asking. Unless it is R: itself, R: is mapped to <drive>:\MindAttic-R.
-.PARAMETER ChooseDrives
-    Ask the two drive questions again, though they were answered before or D: and R: are there.
+    Older form of -TempFolder: R: means R:\, another drive <drive>:\MindAttic-R\.
+.PARAMETER ChooseFolders
+    Ask the two folder questions again, though they were answered before (-ChooseDrives works too).
 #>
 [CmdletBinding()]
 param(
-    [string]$Workspace = 'D:\Projects\MindAttic',
+    [string]$Workspace,
+    [string]$TempFolder,
     [string]$Server = 'mindattic-01',
     [string]$GitHubOwner,
     [string]$Topic,
@@ -81,7 +88,8 @@ param(
     [switch]$FormatBlankDisk,
     [string]$InstallDrive,
     [string]$TempDrive,
-    [switch]$ChooseDrives,
+    [Alias('ChooseDrives')]
+    [switch]$ChooseFolders,
     # Internal: the elevated half this script starts for itself.
     [switch]$AdminPhase,
     [string]$ForUser
@@ -193,7 +201,7 @@ function Test-AdminWork {
 
 function Invoke-AdminPart {
     $self = $PSCommandPath
-    $adminArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$self`" -AdminPhase -ForUser `"$env:USERDOMAIN\$env:USERNAME`"$(if ($FormatBlankDisk) { ' -FormatBlankDisk' })$(if ($InstallDrive) { " -InstallDrive $InstallDrive" })$(if ($TempDrive) { " -TempDrive $TempDrive" })"
+    $adminArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$self`" -AdminPhase -ForUser `"$env:USERDOMAIN\$env:USERNAME`"$(if ($FormatBlankDisk) { ' -FormatBlankDisk' }) -Workspace `"$($Workspace.TrimEnd('\'))`" -TempFolder `"$($TempFolder.TrimEnd('\'))`""
     if (Test-Admin) { Invoke-AdminPhase; return }
     if (-not (Test-AdminWork)) { Step 'Administrator part'; Done 'Administrator part: nothing to do (drives, long paths, tools and firewall rule are in place).'; return }
     Say 'Asking for administrator rights once (a UAC prompt).' 'Yellow'
@@ -545,7 +553,7 @@ function Ensure-Mesh {
 
 Say "MindAttic mesh node setup on $env:COMPUTERNAME as $env:USERDOMAIN\$env:USERNAME" 'Cyan'
 Ensure-Tailscale
-Resolve-SetupDrives -ChooseDrives:$ChooseDrives
+Resolve-SetupFolders -ChooseFolders:$ChooseFolders
 Resolve-SetupSource
 Invoke-AdminPart
 Mount-MappedDrives
