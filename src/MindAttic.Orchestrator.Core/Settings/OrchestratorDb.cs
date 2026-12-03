@@ -146,6 +146,42 @@ public sealed class OrchestratorDb(string path)
             });
     }
 
+    // ---- the organization tables, shared through the mesh connection (M.ORCH-T2580) ----
+
+    /// <summary>This machine's mesh config when this is the live database and the machine is in a mesh
+    /// (<see cref="Mesh.MeshConfig.Load"/>); null keeps the organization tables in the store of the orchestrator's data.</summary>
+    public Mesh.MeshConfig? MeshShare => TestMesh ?? (IsLive ? Mesh.MeshConfig.Load() : null);
+
+    /// <summary>A throwaway mesh database for a test's scratch file, which the live mesh config never reaches.</summary>
+    internal Mesh.MeshConfig? TestMesh { get; init; }
+
+    /// <summary>An open connection to the organization tables (<see cref="Mesh.MeshOrgTables.Tables"/>): the shared mesh
+    /// database in a mesh, else the store of the orchestrator's data (<see cref="OpenData"/>).</summary>
+    public DbConnection OpenShared() => MeshShare is { } mesh ? Mesh.MeshOrgTables.Open(mesh, this) : OpenData();
+
+    /// <summary>Runs <paramref name="change"/> to the organization tables in one write transaction: on the shared mesh database
+    /// under its write lock in a mesh, else as <see cref="WriteData(Action{DbConnection, DbTransaction}, bool, string[])"/>.</summary>
+    public void WriteShared(Action<DbConnection, DbTransaction> change) => WriteSharedIf((connection, tx) => { change(connection, tx); return true; });
+
+    /// <summary><see cref="WriteShared"/>, the change saying whether it changed anything.</summary>
+    public void WriteSharedIf(Func<DbConnection, DbTransaction, bool> change)
+    {
+        if (MeshShare is not { } mesh)
+        {
+            WriteDataIf(change);
+            return;
+        }
+        WithBusyRetry(() =>
+        {
+            using var connection = Mesh.MeshOrgTables.Open(mesh, this);
+            using var tx = connection.BeginTransaction();
+            Mesh.MeshOrgTables.Lock(connection, tx);
+            var changed = change(connection, tx);
+            CommitChange(tx);
+            return changed;
+        });
+    }
+
     /// <summary>A transaction on <paramref name="connection"/> (SQL Server) holding the orchestrator's write lock.</summary>
     private static DbTransaction LockedTransaction(DbConnection connection)
     {

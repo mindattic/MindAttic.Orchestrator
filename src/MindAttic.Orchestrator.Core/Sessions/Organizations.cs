@@ -164,16 +164,16 @@ public static class OrgSelection
 }
 
 /// <summary>
-/// The orgs and their members in the store of the orchestrator's data (M.ORCH-T655): SQL Server once configured
-/// (<see cref="OrchestratorDb.OpenData"/>), else <c>data/orchestrator.db</c>; the tables <c>organizations</c> and
-/// <c>org_members</c>.
+/// The orgs and their members in the store of the orchestrator's data (M.ORCH-T655): the shared mesh database in a mesh
+/// (M.ORCH-T2580), else SQL Server once configured, else <c>data/orchestrator.db</c> (<see cref="OrchestratorDb.OpenShared"/>);
+/// the tables <c>organizations</c> and <c>org_members</c>.
 /// </summary>
 public static class OrgStore
 {
     /// <summary>Reads the orgs and their members from the orchestrator database.</summary>
     public static OrgDirectory LoadOrgs(this OrchestratorDb db)
     {
-        using var connection = db.OpenData();
+        using var connection = db.OpenShared();
         var orgs = Sql.Read(connection, null, "SELECT id, name, position FROM organizations;",
             r => new Organization(r.GetString(0), r.GetString(1), Sql.Int(r, 2)));
         var members = Sql.Read(connection, null, "SELECT org_id, person, login, provider FROM org_members;",
@@ -192,7 +192,7 @@ public static class OrgStore
     public static void SaveOrg(this OrchestratorDb db, Organization org)
     {
         if (string.IsNullOrWhiteSpace(org.Id) || string.IsNullOrWhiteSpace(org.Name)) throw new ArgumentException("An org needs an id and a name.", nameof(org));
-        db.WriteData((connection, tx) => Sql.Upsert(connection, tx, "organizations", ["id"],
+        db.WriteShared((connection, tx) => Sql.Upsert(connection, tx, "organizations", ["id"],
             ("id", org.Id), ("name", org.Name.Trim()), ("position", org.Position), ("created_utc", DateTime.UtcNow.ToString("O"))));
         StoreChanges.Note(db, StoreChanges.Orgs);
     }
@@ -203,7 +203,7 @@ public static class OrgStore
     {
         if (id.Equals(Organization.DefaultId, StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("The default org can't be removed; rename it instead.", nameof(id));
         var removed = false;
-        db.WriteData((connection, tx) =>
+        db.WriteShared((connection, tx) =>
         {
             // Its members go back to the default org, keeping their person and login (they were deleted, losing both).
             Sql.Run(connection, tx, "UPDATE org_members SET org_id = @default WHERE org_id = @id;", ("@id", id), ("@default", Organization.DefaultId));
@@ -219,7 +219,7 @@ public static class OrgStore
         var provider = OrgMember.NormalizeProvider(member.Provider);
         var m = member with { Provider = provider, Login = OrgMember.NormalizeLogin(provider, member.Login), Person = member.Person.Trim() };
         if (m.Person.Length == 0) throw new ArgumentException("A member needs a person's name.", nameof(member));
-        db.WriteData((connection, tx) =>
+        db.WriteShared((connection, tx) =>
         {
             if (m.OrgId != Organization.DefaultId && Sql.Scalar(connection, tx, "SELECT COUNT(*) FROM organizations WHERE id = @id;", ("@id", m.OrgId)) is var n && Convert.ToInt64(n, System.Globalization.CultureInfo.InvariantCulture) == 0)
                 throw new ArgumentException($"There's no org \"{m.OrgId}\".", nameof(member));
@@ -235,7 +235,7 @@ public static class OrgStore
     {
         var p = OrgMember.NormalizeProvider(provider);
         var removed = false;
-        db.WriteData((connection, tx) => removed = Sql.Run(connection, tx, "DELETE FROM org_members WHERE provider = @p AND login = @l;",
+        db.WriteShared((connection, tx) => removed = Sql.Run(connection, tx, "DELETE FROM org_members WHERE provider = @p AND login = @l;",
             ("@p", p), ("@l", OrgMember.NormalizeLogin(p, login))) > 0);
         if (removed) StoreChanges.Note(db, StoreChanges.Orgs);
         return removed;

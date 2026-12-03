@@ -66,7 +66,7 @@ public static class MemberRoster
         foreach (var member in Load(store.Db).Where(m => m.Status == LegacyDisabled))
         {
             LoginLocks.Lock(store, member.Email, member.Name ?? member.Email, LoginLocks.ReasonManual, DisabledLockBy, null, nowUtc);
-            store.Db.WriteData((connection, tx) => Upsert(connection, tx, member with { Status = Statuses[0], UpdatedUtc = nowUtc }));
+            store.Db.WriteShared((connection, tx) => Upsert(connection, tx, member with { Status = Statuses[0], UpdatedUtc = nowUtc }));
             moved.Add(member.Email);
         }
         if (moved.Count > 0) StoreChanges.Note(store.Db, StoreChanges.Members);
@@ -85,7 +85,7 @@ public static class MemberRoster
     /// <summary>Every member, by email.</summary>
     public static IReadOnlyList<Member> Load(OrchestratorDb db)
     {
-        using var connection = db.OpenData();
+        using var connection = db.OpenShared();
         return Rows(connection, null);
     }
 
@@ -104,7 +104,7 @@ public static class MemberRoster
     public static Member Add(OrchestratorDb db, string email, string? name, string role, string tier, string? status, DateTime nowUtc, string? alias = null)
     {
         var member = Check(email, name, role, tier, status ?? Statuses[0], alias) with { JoinedUtc = nowUtc, UpdatedUtc = nowUtc };
-        db.WriteData((connection, tx) =>
+        db.WriteShared((connection, tx) =>
         {
             var rows = Rows(connection, tx);
             if (rows.Any(m => m.Email == member.Email))
@@ -144,7 +144,7 @@ public static class MemberRoster
         var key = Key(email);
         Member? result = null;
         var changed = false;
-        db.WriteDataIf((connection, tx) =>
+        db.WriteSharedIf((connection, tx) =>
         {
             var rows = Rows(connection, tx);
             var was = rows.FirstOrDefault(m => m.Email == key)
@@ -171,7 +171,7 @@ public static class MemberRoster
     {
         var key = Key(profile.Email);
         var changed = false;
-        db.WriteDataIf((connection, tx) =>
+        db.WriteSharedIf((connection, tx) =>
         {
             if (Rows(connection, tx).FirstOrDefault(m => m.Email == key) is not { } was) return false;
             var next = was with
@@ -195,7 +195,7 @@ public static class MemberRoster
     {
         var key = Key(email);
         var removed = false;
-        db.WriteDataIf((connection, tx) => removed = Sql.Run(connection, tx, "DELETE FROM members WHERE email = @email;", ("@email", key)) > 0);
+        db.WriteSharedIf((connection, tx) => removed = Sql.Run(connection, tx, "DELETE FROM members WHERE email = @email;", ("@email", key)) > 0);
         if (removed) StoreChanges.Note(db, StoreChanges.Members);
         return removed;
     }

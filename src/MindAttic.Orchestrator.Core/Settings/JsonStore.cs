@@ -145,6 +145,7 @@ public sealed class JsonStore
             }
             // Imported just now: the row and the Vault agree, which is what a later three-way merge starts from.
             if (importedVault is not null) TryRecordSynced(importedVault);
+            if (value is OrchestratorSettings loaded) Mesh.MeshOrgTables.ConnectTimeoutSeconds = loaded.MeshConnectTimeoutSeconds;
             return true;
         }
         catch (Exception ex) when (ex is JsonException or DbException or IOException or UnauthorizedAccessException or NotSupportedException)
