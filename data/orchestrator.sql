@@ -1927,7 +1927,7 @@ INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALU
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'Unstuck', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 5901);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-02', '(workspace root)', 'Claude', '1a3ae0a8-1412-43d4-a4b9-278387ae4d00/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 1543064);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-02', '(workspace root)', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 0);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-02', '(workspace root)', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 51881241);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-02', '(workspace root)', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 51882378);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-02', 'Gadfly', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 748708);
 
 -- ticket_costs
@@ -27145,32 +27145,14 @@ INSERT INTO state (name, value) VALUES ('health-alerts', '{
 INSERT INTO state (name, value) VALUES ('health-lines', '{
   "Lines": {
     "RamFreeGb": {
-      "Degraded": 1.7954999999999999,
+      "Degraded": 1.748,
       "Unhealthy": 1,
-      "Reason": "p10 of 360 readings is 1.89 GB, past the configured degraded line 4 GB; moved 5% past it",
-      "At": "2026-12-03T04:09:06.6267766\u002B00:00",
+      "Reason": "p10 of 360 readings is 1.84 GB, past the configured degraded line 4 GB; moved 5% past it",
+      "At": "2026-12-03T04:24:19.806799\u002B00:00",
       "Basis": 360
     }
   },
   "Changes": [
-    {
-      "At": "2026-12-01T08:03:09.5372093\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.945,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.9259999999999997,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 3.08 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
-    {
-      "At": "2026-12-01T08:11:31.239199\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.9259999999999997,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.8974999999999995,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 3.05 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
     {
       "At": "2026-12-01T08:12:04.8574234\u002B00:00",
       "Check": "RamFreeGb",
@@ -28952,6 +28934,24 @@ INSERT INTO state (name, value) VALUES ('health-lines', '{
       "ToDegraded": 1.7954999999999999,
       "ToUnhealthy": 1,
       "Reason": "p10 of 360 readings is 1.89 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-03T04:23:23.8561121\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 1.7954999999999999,
+      "FromUnhealthy": 1,
+      "ToDegraded": 1.7765,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 1.87 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-03T04:24:19.806799\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 1.7765,
+      "FromUnhealthy": 1,
+      "ToDegraded": 1.748,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 1.84 GB, past the configured degraded line 4 GB; moved 5% past it"
     }
   ]
 }');
@@ -29812,7 +29812,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "MindAttic.Tickets": {
-    "Head": "05178e29d17340faafbe7b1fc957b4f69304967f",
+    "Head": "1653d58f75cc07e08977ae9c29430fefc0d767a4",
     "Ok": true
   },
   "ThinkTank": {
@@ -29824,7 +29824,7 @@ INSERT INTO state (name, value) VALUES ('milestone-builds', '{
     "Ok": true
   },
   "MindAttic.Orchestrator": {
-    "Head": "4761bde4c8d3c40ff74966c9bf3a9396afe62cb6",
+    "Head": "0b4cbf8d6201ff67945568e3f947bf6122fdd16f",
     "Ok": true
   },
   "OpenCredentials": {
@@ -35188,7 +35188,8 @@ INSERT INTO state (name, value) VALUES ('owner-inbox-alerted', '{
     "approval|MAT-T538": "2026-12-03T00:58:30.1555241Z",
     "approval|MAT-T539": "2026-12-03T01:00:39.0195792Z",
     "approval|M.TIX-T737": "2026-12-03T01:38:12.197621Z",
-    "approval|DW-T29": "2026-12-03T01:42:35.7215992Z"
+    "approval|DW-T29": "2026-12-03T01:42:35.7215992Z",
+    "orphaned|PRS-T1431": "2026-12-03T04:23:32.5391059Z"
   }
 }');
 INSERT INTO state (name, value) VALUES ('pace-alarm-walls', '[
