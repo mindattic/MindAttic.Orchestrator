@@ -47,7 +47,8 @@ public sealed class ProcessPathTests
             var added = ProcessPath.Refresh();
             var now = Environment.GetEnvironmentVariable("PATH")!.Split(';');
             foreach (var e in user.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-                Assert.That(now, Has.Some.EqualTo(Environment.ExpandEnvironmentVariables(e)).IgnoreCase.Or.Some.EqualTo(Environment.ExpandEnvironmentVariables(e).TrimEnd('\\')).IgnoreCase, e);
+                Assert.That(now.Select(n => n.TrimEnd('\\', '/')), Has.Some.EqualTo(Environment.ExpandEnvironmentVariables(e).TrimEnd('\\', '/')).IgnoreCase,
+                    e + " (the merge keeps one spelling of an entry, with or without its trailing slash)");
             if (user.Trim(';').Length > 0) Assert.That(added, Is.GreaterThanOrEqualTo(0));
             Assert.That(ProcessPath.Refresh(), Is.Zero, "a second refresh adds nothing");
         }
