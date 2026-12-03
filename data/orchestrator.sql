@@ -1927,7 +1927,7 @@ INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALU
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-01', 'Unstuck', 'Claude', '8675f09e-2ea3-4c0b-9af4-1ea1c5001fbf/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 5901);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-02', '(workspace root)', 'Claude', '1a3ae0a8-1412-43d4-a4b9-278387ae4d00/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 1543064);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-02', '(workspace root)', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 0);
-INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-02', '(workspace root)', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 52082849);
+INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-02', '(workspace root)', 'Claude', '5de330c0-8668-4720-a25f-58e233351711/98d7ae20-f0c3-4bf6-858c-26810cdb0325', NULL, 52422213);
 INSERT INTO usage_history (day, repo, provider, account, before_utc, fresh) VALUES ('2026-12-02', 'Gadfly', 'Claude', '1a45d147-abaf-4098-9f29-54375717dfd7/96142256-0cfd-4191-90f1-9c7987cb184a', NULL, 748708);
 
 -- ticket_costs
@@ -7063,12 +7063,12 @@ INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, ow
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('d45f0455-e6d3-4aa4-aa47-d6841957fc85/agent-a07a0b7eb17da28e1', 'M.ORCH-T2543', '', '(workspace root)', 122217, '2026-12-02T22:56:02.707Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('d45f0455-e6d3-4aa4-aa47-d6841957fc85/agent-a0c6fba7d210020b2', 'M.ORCH-T2608', 'approved', '(workspace root)', 158336, '2026-12-03T04:33:08.575Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('d45f0455-e6d3-4aa4-aa47-d6841957fc85/agent-a13f57349f2815f2f', 'M.ORCH-T2587', '', '(workspace root)', 94312, '2026-12-03T01:10:04.342Z', 0, 'opus');
-INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('d45f0455-e6d3-4aa4-aa47-d6841957fc85/agent-a1b3304c9ee84b25e', 'M.ORCH-T2612', 'approved', '(workspace root)', 73102, '2026-12-03T04:48:20.492Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('d45f0455-e6d3-4aa4-aa47-d6841957fc85/agent-a1b3304c9ee84b25e', 'M.ORCH-T2612', 'approved', '(workspace root)', 118844, '2026-12-03T04:51:30.924Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('d45f0455-e6d3-4aa4-aa47-d6841957fc85/agent-a22118927dce2228b', 'M.ORCH-T2578', 'approved', '(workspace root)', 128775, '2026-12-03T00:06:14.921Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('d45f0455-e6d3-4aa4-aa47-d6841957fc85/agent-a23e738302c2f836e', 'M.ORCH-T2582', 'approved', '(workspace root)', 139990, '2026-12-03T01:41:46.351Z', 0, 'sonnet');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('d45f0455-e6d3-4aa4-aa47-d6841957fc85/agent-a2867892222940258', 'M.ORCH-T2584', 'approved', '(workspace root)', 117372, '2026-12-03T00:51:46.442Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('d45f0455-e6d3-4aa4-aa47-d6841957fc85/agent-a2e60f881213e6701', 'M.ORCH-T2606', 'approved', '(workspace root)', 74229, '2026-12-03T02:54:17.023Z', 0, 'sonnet');
-INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('d45f0455-e6d3-4aa4-aa47-d6841957fc85/agent-a3ee86efbadc4eee4', 'M.LNCH-T235', 'approved', '(workspace root)', 21661, '2026-12-03T04:48:16.056Z', 0, 'opus');
+INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('d45f0455-e6d3-4aa4-aa47-d6841957fc85/agent-a3ee86efbadc4eee4', 'M.LNCH-T235', 'approved', '(workspace root)', 143716, '2026-12-03T04:53:00.417Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('d45f0455-e6d3-4aa4-aa47-d6841957fc85/agent-a415c2576b8769f93', 'M.ORCH-T2581', 'approve', '(workspace root)', 130745, '2026-12-03T00:36:55.267Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('d45f0455-e6d3-4aa4-aa47-d6841957fc85/agent-a433025fd1e237c63', 'M.ORCH-T2598', 'approved', '(workspace root)', 150388, '2026-12-03T02:00:11.036Z', 0, 'opus');
 INSERT INTO ticket_costs (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('d45f0455-e6d3-4aa4-aa47-d6841957fc85/agent-a44e24a79ec820a9f', 'M.TIX-T738', 'approved', '(workspace root)', 83722, '2026-12-03T02:00:13.864Z', 0, 'opus');
@@ -27148,23 +27148,14 @@ INSERT INTO state (name, value) VALUES ('health-alerts', '{
 INSERT INTO state (name, value) VALUES ('health-lines', '{
   "Lines": {
     "RamFreeGb": {
-      "Degraded": 1.748,
+      "Degraded": 1.7195,
       "Unhealthy": 1,
-      "Reason": "p10 of 360 readings is 1.84 GB, past the configured degraded line 4 GB; moved 5% past it",
-      "At": "2026-12-03T04:24:19.806799\u002B00:00",
+      "Reason": "p10 of 360 readings is 1.81 GB, past the configured degraded line 4 GB; moved 5% past it",
+      "At": "2026-12-03T04:55:10.8940851\u002B00:00",
       "Basis": 360
     }
   },
   "Changes": [
-    {
-      "At": "2026-12-01T08:12:04.8574234\u002B00:00",
-      "Check": "RamFreeGb",
-      "FromDegraded": 2.8974999999999995,
-      "FromUnhealthy": 1,
-      "ToDegraded": 2.8594999999999997,
-      "ToUnhealthy": 1,
-      "Reason": "p10 of 360 readings is 3.01 GB, past the configured degraded line 4 GB; moved 5% past it"
-    },
     {
       "At": "2026-12-01T08:14:25.9212804\u002B00:00",
       "Check": "RamFreeGb",
@@ -28955,6 +28946,15 @@ INSERT INTO state (name, value) VALUES ('health-lines', '{
       "ToDegraded": 1.748,
       "ToUnhealthy": 1,
       "Reason": "p10 of 360 readings is 1.84 GB, past the configured degraded line 4 GB; moved 5% past it"
+    },
+    {
+      "At": "2026-12-03T04:55:10.8940851\u002B00:00",
+      "Check": "RamFreeGb",
+      "FromDegraded": 1.748,
+      "FromUnhealthy": 1,
+      "ToDegraded": 1.7195,
+      "ToUnhealthy": 1,
+      "Reason": "p10 of 360 readings is 1.81 GB, past the configured degraded line 4 GB; moved 5% past it"
     }
   ]
 }');
@@ -35425,7 +35425,8 @@ INSERT INTO state (name, value) VALUES ('requeued', '{
   "PRS-T1125": "2026-12-02T11:06:02.9010974Z",
   "PRS-T1509": "2026-12-02T11:17:43.3087697Z",
   "PRS-T1513": "2026-12-02T14:17:30.4670240Z",
-  "PRS-T1517": "2026-12-02T14:41:25.0565241Z"
+  "PRS-T1517": "2026-12-02T14:41:25.0565241Z",
+  "M.LNCH-T235": "2026-12-03T04:52:44.7727608Z"
 }');
 INSERT INTO state (name, value) VALUES ('usage-cutoff-alerts', '{
   "Alerted": {
