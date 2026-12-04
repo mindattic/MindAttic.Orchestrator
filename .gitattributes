@@ -1,0 +1,2 @@
+# run.ps1 stays LF on every checkout (DeployScriptTests asserts it), whatever core.autocrlf says.
+run.ps1 text eol=lf
