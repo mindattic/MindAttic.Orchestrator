@@ -23,13 +23,16 @@ public sealed record MeshLoginRow(string Login, IReadOnlyList<MeshLoginCell> Cel
 public sealed partial class MainViewModel
 {
     // ── The mesh's machine x login grid (M.ORCH-T2593) ──────────────────────
-    // Read every MeshDashboardReadSeconds (Vault) on a background task started from the refresh, so neither the refresh nor the
-    // UI thread ever waits on the shared database; applied with the host stats. Nothing without a mesh config.
+    // Read every MeshDashboardReadSeconds (Vault) on a background task, started from the refresh and from the mesh's own timer
+    // (M.ORCH-T2692: the refresh stops while the daemon's status stream is up), so neither the refresh nor the UI thread ever
+    // waits on the shared database; each read is applied on the UI thread as it lands. Nothing without a mesh config.
 
+    private readonly Lock meshReadLock = new();
     private Task? meshReadTask;
     private DateTime meshReadUtc = DateTime.MinValue;
     private volatile MeshLogins.Grid? meshGridRead;
     private string? meshMachineRead;
+    private Timer? meshTimer;
 
     /// <summary>Starts a read of the shared mesh database when one is due and none is running. Never waits on it.</summary>
     internal void MeshTick(OrchestratorSettings? settings)
@@ -42,10 +45,39 @@ public sealed partial class MainViewModel
             Interlocked.Exchange(ref meshDownSinceTicks, 0);
             return;
         }
-        if ((meshReadTask is not null && !meshReadTask.IsCompleted) ||
-            DateTime.UtcNow - meshReadUtc < TimeSpan.FromSeconds(Math.Max(1, settings.MeshDashboardReadSeconds))) return;
-        meshReadUtc = DateTime.UtcNow;
-        meshReadTask = Task.Run(() => ReadMesh(config, settings));
+        lock (meshReadLock)
+        {
+            meshTimer ??= new Timer(_ => OnMeshTimer(), null, TimeSpan.FromSeconds(Math.Max(1, settings.MeshDashboardReadSeconds)), Timeout.InfiniteTimeSpan);
+            if ((meshReadTask is not null && !meshReadTask.IsCompleted) ||
+                DateTime.UtcNow - meshReadUtc < TimeSpan.FromSeconds(Math.Max(1, settings.MeshDashboardReadSeconds))) return;
+            meshReadUtc = DateTime.UtcNow;
+            meshReadTask = Task.Run(() =>
+            {
+                ReadMesh(config, settings);
+                System.Windows.Application.Current?.Dispatcher.BeginInvoke(new Action(ApplyMesh), System.Windows.Threading.DispatcherPriority.Background);
+            });
+        }
+    }
+
+    /// <summary>Reads the shared mesh database now, whatever the interval, and shows what it read once it lands; never waits on
+    /// it. The mesh's timer reads when due; a push that a peer or its CLIs changed calls this for a read at once.</summary>
+    public void RequestMeshRefresh()
+    {
+        if (root is not null) { root.RequestMeshRefresh(); return; }
+        lock (meshReadLock) meshReadUtc = DateTime.MinValue;
+        _ = Task.Run(() => MeshTick(Store.TryLoadSettings(out var s) ? s : null));
+    }
+
+    /// <summary>The mesh's own timer, run whether or not the refresh is: a read when one is due, then armed again for the next.</summary>
+    private void OnMeshTimer()
+    {
+        var settings = Store.TryLoadSettings(out var s) ? s : null;
+        try { MeshTick(settings); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { OrchestratorLog.For("Dashboard").Error(ex, "The mesh read's timer failed; contained"); }
+        var every = TimeSpan.FromSeconds(Math.Max(1, settings?.MeshDashboardReadSeconds ?? new OrchestratorSettings().MeshDashboardReadSeconds));
+        TimeSpan due;
+        lock (meshReadLock) due = meshReadUtc + every - DateTime.UtcNow;
+        meshTimer?.Change(due > TimeSpan.Zero && due <= every ? due : every, Timeout.InfiniteTimeSpan);
     }
 
     private void ReadMesh(MeshConfig config, OrchestratorSettings settings)
