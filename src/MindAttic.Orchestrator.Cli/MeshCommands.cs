@@ -111,6 +111,90 @@ internal sealed class MeshDoctorCommand : Command<MeshDoctorCommand.Settings>
 }
 
 /// <summary>
+/// <c>orchestrator mesh start &lt;machine&gt; &lt;repo&gt; --login &lt;who&gt; [--prompt &lt;text&gt; | --prompt-file &lt;path&gt;]</c> (M.ORCH-T2715):
+/// starts a CLI on another mesh machine through its gateway on this machine's peer key (pinned TLS, as mirrored tabs use), with an
+/// opening prompt when given, and prints the session and agent id it started so <c>orchestrator tell</c> can reach it. That machine
+/// runs its own <c>orchestrator start --peer</c> checks. Exit 1: refused or not reachable; 2: bad arguments.
+/// </summary>
+internal sealed class MeshStartCommand : Command<MeshStartCommand.Settings>
+{
+    public sealed class Settings : CommandSettings
+    {
+        [CommandArgument(0, "<MACHINE>")]
+        public string Machine { get; init; } = "";
+
+        [CommandArgument(1, "<REPO>")]
+        public string Repo { get; init; } = "";
+
+        [CommandOption("--login <WHO>")]
+        [System.ComponentModel.Description("The login the CLI runs on there: an email, or a member's name, alias or initials. It has to be signed in on that machine.")]
+        public string? Login { get; init; }
+
+        [CommandOption("--prompt <TEXT>")]
+        [System.ComponentModel.Description("The CLI's opening prompt.")]
+        public string? Prompt { get; init; }
+
+        [CommandOption("--prompt-file <PATH>")]
+        [System.ComponentModel.Description("Read the opening prompt from this file instead.")]
+        public string? PromptFile { get; init; }
+    }
+
+    public override int Execute(CommandContext context, Settings settings)
+    {
+        if (settings.Prompt is not null && settings.PromptFile is not null) { AnsiConsole.MarkupLine("[red]Give --prompt or --prompt-file, not both.[/]"); return 2; }
+        string? prompt = settings.Prompt;
+        if (settings.PromptFile is { } file)
+        {
+            try { prompt = File.ReadAllText(file); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            {
+                AnsiConsole.MarkupLine($"[red]Couldn't read {Markup.Escape(file)}: {Markup.Escape(ex.Message)}[/]");
+                return 2;
+            }
+        }
+        if (string.IsNullOrWhiteSpace(prompt)) prompt = null;
+        var max = Ctx.Settings.Gateway.MaxStartPromptChars;
+        if (prompt is not null && prompt.Length > max)
+        {
+            AnsiConsole.MarkupLine($"[red]The prompt is {prompt.Length} characters; a remote start takes up to {max} (the Vault's Gateway.MaxStartPromptChars, and that machine's own).[/]");
+            return 2;
+        }
+        if (Login(settings.Login) is not { } login) return 2;
+
+        var machine = settings.Machine.Trim();
+        var store = Ctx.Store();
+        var remote = GatewayRemotes.Find(store.LoadSettings().Gateway, machine);
+        if (remote is null) { AnsiConsole.MarkupLine($"[red]No mesh machine named {Markup.Escape(machine)} is known here: orchestrator mesh join pairs this machine with the mesh's members.[/]"); return 1; }
+        if (remote.SealedPeerKey is null) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(remote.Name)} is a gateway remote here but not a paired mesh peer: run orchestrator mesh join (--again to pair anew).[/]"); return 1; }
+
+        PeerStart started;
+        using (var client = new GatewayClient(remote, () => GatewayRemotes.Find(store.LoadSettings().Gateway, remote.Name), () => MeshJoin.NoteRefused(store, remote.Name)))
+            started = client.StartOnPeerAsync(settings.Repo.Trim(), login, prompt, CancellationToken.None).GetAwaiter().GetResult();
+        if (started.ExitCode != 0)
+        {
+            AnsiConsole.MarkupLine($"[red]{Markup.Escape(remote.Name)}:[/] {Markup.Escape(started.Output.Trim())}");
+            return 1;
+        }
+        AnsiConsole.MarkupLine($"[green]Started[/] {Markup.Escape(settings.Repo.Trim())} on {Markup.Escape(remote.Name)} as {Markup.Escape(login)}.");
+        if (started.Session is not null)
+            Console.Out.WriteLine($"Session {started.Session}, agent {started.Agent ?? "?"}{(started.Pid is { } pid ? $", host pid {pid}" : "")}.");
+        else
+            AnsiConsole.MarkupLine($"[yellow]{Markup.Escape(remote.Name)} didn't name the session it started (its Orchestrator is older than this one, or the start handed the work to a CLI already open there):[/] {Markup.Escape(started.Output.Trim())}");
+        if (prompt is not null && !started.Prompted)
+            AnsiConsole.MarkupLine($"[yellow]{Markup.Escape(remote.Name)}'s Orchestrator is older than this one and dropped the prompt: update that machine, or send it with orchestrator tell.[/]");
+        return 0;
+    }
+
+    /// <summary>The login email <paramref name="who"/> names: an email as given, else the member it resolves to; null (said in red) when none.</summary>
+    private static string? Login(string? who)
+    {
+        if (string.IsNullOrWhiteSpace(who)) { AnsiConsole.MarkupLine("[red]Name the login the CLI runs on there: --login <who> (it has to be signed in on that machine).[/]"); return null; }
+        if (who.Contains('@', StringComparison.Ordinal)) return who.Trim();
+        return OrgChoice.Resolve(null) is { } scope && OrgHelpCommand.Resolve(who, scope) is { } person ? person.Email : null;
+    }
+}
+
+/// <summary>
 /// <c>orchestrator mesh admit &lt;machine&gt; --nonce &lt;nonce&gt;</c> (M.ORCH-T2589): the gateway's <c>/mesh/join</c> runs it here
 /// once Tailscale whois says the caller is a node of this machine's own Tailscale user. The joiner's peer key for this machine comes
 /// on standard input, never the command line. It checks the nonce against the joiner's <c>mesh_members</c> row, mints a peer key for

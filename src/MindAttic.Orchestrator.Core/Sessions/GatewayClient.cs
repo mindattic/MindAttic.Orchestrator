@@ -66,6 +66,10 @@ public sealed record RemoteConsent
     [JsonPropertyName("deadlineUtc")] public DateTime DeadlineUtc { get; init; }
 }
 
+/// <summary>What a remote start on a mesh peer came to (M.ORCH-T2715): its exit code and line, and the session, agent and TermHost pid
+/// the peer started when it named them, and whether it took the opening prompt (an older peer never says so).</summary>
+public sealed record PeerStart(int ExitCode, string Output, string? Session = null, string? Agent = null, int? Pid = null, bool Prompted = false);
+
 /// <summary>What one look at a gateway found: its sessions, or why it couldn't be read (offline, refused, no token).</summary>
 public sealed record GatewayListing(bool Online, IReadOnlyList<RemoteSessionInfo> Sessions, string? Problem)
 {
@@ -375,8 +379,34 @@ public sealed class GatewayClient : IDisposable
     /// (its refusal, or "update that machine" for a peer from before remote starts). Never throws but on cancellation.</summary>
     public async Task<(int ExitCode, string Output)> StartOnPeerAsync(string repo, string login, CancellationToken ct)
     {
-        var (code, text) = await SendRawAsync(HttpMethod.Post, "/sessions", new { repo, login }, ct).ConfigureAwait(false);
-        return PeerAnswer(Remote.Name, code, text, "start", stop: false);
+        var started = await StartOnPeerAsync(repo, login, null, ct).ConfigureAwait(false);
+        return (started.ExitCode, started.Output);
+    }
+
+    /// <summary><see cref="StartOnPeerAsync(string, string, CancellationToken)"/> with <paramref name="prompt"/> as the CLI's opening
+    /// prompt when given (M.ORCH-T2715), naming the session, agent and TermHost pid the peer started when it says.</summary>
+    public async Task<PeerStart> StartOnPeerAsync(string repo, string login, string? prompt, CancellationToken ct)
+    {
+        object body = prompt is null ? new { repo, login } : new { repo, login, prompt };
+        var (code, text) = await SendRawAsync(HttpMethod.Post, "/sessions", body, ct).ConfigureAwait(false);
+        var (exit, output) = PeerAnswer(Remote.Name, code, text, "start", stop: false);
+        return code == 200 ? Started(text, exit, output) : new PeerStart(exit, output);
+    }
+
+    /// <summary>A started CLI as a peer's <c>POST /sessions</c> answer names it; an older peer's answer names none of it.</summary>
+    internal static PeerStart Started(string text, int exit, string output)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(text);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object) return new PeerStart(exit, output);
+            string? Text(string name) => root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+            return new PeerStart(exit, output, Text("session"), Text("agent"),
+                root.TryGetProperty("pid", out var p) && p.ValueKind == JsonValueKind.Number && p.TryGetInt32(out var pid) ? pid : null,
+                root.TryGetProperty("prompted", out var q) && q.ValueKind == JsonValueKind.True);
+        }
+        catch (JsonException) { return new PeerStart(exit, output); }
     }
 
     /// <summary>Ends CLI <paramref name="sessionId"/> on this mesh peer (M.ORCH-T2616). Comes back as <see cref="StartOnPeerAsync"/> does.</summary>
@@ -394,6 +424,7 @@ public sealed class GatewayClient : IDisposable
         if (code == 404 && !stop)
             return (1, $"{machine}'s Orchestrator is older than this one and can't start CLIs for other mesh machines: update that machine (orchestrator machine pull, then run.ps1 there).");
         if (code == 404) return (1, $"No CLI with that id on {machine} (it may have ended already).");
+        if (code == 401) return (1, $"{machine} didn't accept this machine's peer key (not paired with it, or its key was revoked): pair again with orchestrator mesh join --again.");
         return HubAnswer(code, text, what);
     }
 

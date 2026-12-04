@@ -43,10 +43,23 @@ internal sealed record ConsentRequest(
 internal sealed record ConsentAnswer([property: JsonPropertyName("allow")] bool? Allow);
 
 /// <summary><c>POST /sessions</c>'s body (hub phase 2): the repo to start a CLI in, and the login to run it on (the caller's own
-/// email when left out).</summary>
+/// email when left out). <see cref="Prompt"/> (M.ORCH-T2715), when given, is the CLI's opening prompt; an older client leaves it out
+/// and the CLI starts without one, as before.</summary>
 internal sealed record StartRequest(
     [property: JsonPropertyName("repo")] string? Repo,
-    [property: JsonPropertyName("login")] string? Login);
+    [property: JsonPropertyName("login")] string? Login,
+    [property: JsonPropertyName("prompt")] string? Prompt = null);
+
+/// <summary><c>POST /sessions</c>'s answer: <see cref="TicketsResponse"/>'s exit code and output (what an older client reads), and since
+/// M.ORCH-T2715 the started CLI's session id, agent id and TermHost pid when the start named them, and whether the opening prompt was
+/// taken (an older gateway never says so, which is how a client tells its prompt was dropped).</summary>
+internal sealed record StartResponse(
+    [property: JsonPropertyName("exitCode")] int ExitCode,
+    [property: JsonPropertyName("output")] string Output,
+    [property: JsonPropertyName("session")] string? Session,
+    [property: JsonPropertyName("agent")] string? Agent,
+    [property: JsonPropertyName("pid")] int? Pid,
+    [property: JsonPropertyName("prompted")] bool Prompted);
 
 /// <summary>
 /// The session owners' consents (hub phase 2, M.ORCH-T1641; docs/research/hub-and-spoke.md §3.4): the first use of another
@@ -150,14 +163,21 @@ internal sealed class HostUserAccounts : ISessionAccounts
     public string? AccountOf(TermSessionRecord session) => $"{Environment.UserDomainName}\\{Environment.UserName}";
 }
 
-/// <summary>What starting or stopping a CLI through the gateway came to.</summary>
-internal sealed record LaunchResult(bool Ok, string Output, bool NotSupported = false);
+/// <summary>What starting or stopping a CLI through the gateway came to; a start names the session, agent and TermHost pid it made
+/// when it knows them (M.ORCH-T2715).</summary>
+internal sealed record LaunchResult(bool Ok, string Output, bool NotSupported = false)
+{
+    public string? Session { get; init; }
+    public string? Agent { get; init; }
+    public int? Pid { get; init; }
+}
 
 /// <summary>Starts and stops CLIs on this host for <c>POST /sessions</c> and <c>DELETE /sessions/{id}</c> (hub phase 2).</summary>
 internal interface ISessionLauncher
 {
-    /// <summary>Starts a CLI in <paramref name="repo"/> on <paramref name="login"/> as <paramref name="plan"/> says.</summary>
-    Task<LaunchResult> StartAsync(string repo, string login, TermLaunchPlan plan, CancellationToken ct);
+    /// <summary>Starts a CLI in <paramref name="repo"/> on <paramref name="login"/> as <paramref name="plan"/> says, with
+    /// <paramref name="prompt"/> as its opening prompt when there is one (M.ORCH-T2715).</summary>
+    Task<LaunchResult> StartAsync(string repo, string login, TermLaunchPlan plan, string? prompt, CancellationToken ct);
 
     /// <summary>Ends <paramref name="session"/>'s TermHost (and the CLI under it).</summary>
     LaunchResult Stop(TermSessionRecord session);
@@ -167,7 +187,7 @@ internal interface ISessionLauncher
 internal sealed class NoLauncher : ISessionLauncher
 {
     public static readonly NoLauncher Instance = new();
-    public Task<LaunchResult> StartAsync(string repo, string login, TermLaunchPlan plan, CancellationToken ct) =>
+    public Task<LaunchResult> StartAsync(string repo, string login, TermLaunchPlan plan, string? prompt, CancellationToken ct) =>
         Task.FromResult(new LaunchResult(false, "This gateway doesn't start CLIs.", NotSupported: true));
     public LaunchResult Stop(TermSessionRecord session) => new(false, "This gateway doesn't stop CLIs.", NotSupported: true);
 }
@@ -182,17 +202,20 @@ internal sealed class NoLauncher : ISessionLauncher
 /// </summary>
 internal sealed class OrchestratorLauncher(MemberSessionLauncher? members = null) : ISessionLauncher
 {
-    public async Task<LaunchResult> StartAsync(string repo, string login, TermLaunchPlan plan, CancellationToken ct)
+    public async Task<LaunchResult> StartAsync(string repo, string login, TermLaunchPlan plan, string? prompt, CancellationToken ct)
     {
         if (plan.Kind == TermLaunchKind.MemberUser)
         {
             if (members is null || string.IsNullOrWhiteSpace(plan.Account))
                 return new LaunchResult(false, $"This host's gateway doesn't start CLIs under members' own Windows accounts ({plan.Account}), so nothing was started.", NotSupported: true);
+            if (prompt is not null)
+                return new LaunchResult(false, "A CLI under a member's own Windows account doesn't take an opening prompt yet, so nothing was started.", NotSupported: true);
             return await members.StartAsync(repo, login, plan.Account, ct).ConfigureAwait(false);
         }
         if (plan.Kind != TermLaunchKind.HostUser) return new LaunchResult(false, plan.Why ?? "Not started.");
-        var (code, output) = await TicketsRunner.RunStartAsync(repo, login, ct, plan.Peer).ConfigureAwait(false);
-        return new LaunchResult(code == 0, output);
+        var (code, output) = await TicketsRunner.RunStartAsync(repo, login, ct, plan.Peer, prompt).ConfigureAwait(false);
+        var started = TermStartedLine.Parse(output);
+        return new LaunchResult(code == 0, output) { Session = started?.Session, Agent = started?.Agent, Pid = started?.Pid };
     }
 
     public LaunchResult Stop(TermSessionRecord session)

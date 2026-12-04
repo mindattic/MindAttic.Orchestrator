@@ -32,6 +32,10 @@ public sealed record GatewaySettings
     /// <summary>How long a token lives, 1 to 60 minutes.</summary>
     public int TokenMinutes { get; init; } = 15;
 
+    /// <summary>The longest opening prompt a remote start (<c>orchestrator mesh start</c>, M.ORCH-T2715) carries, in characters: what
+    /// this machine's gateway takes, and what this machine sends.</summary>
+    public int MaxStartPromptChars { get; init; } = Term.TermGateway.DefaultMaxStartPromptChars;
+
     /// <summary>Teammates' gateways this machine's Team Wall watches (M.ORCH-T936), changed with <c>orchestrator gateway remote
     /// add|remove|list</c>. Not part of <see cref="Arguments"/>: they never restart this machine's gateway. Each token is sealed
     /// with DPAPI for this Windows user (<see cref="GatewayRemote.SealedToken"/>), so this list still holds no plain secret.</summary>
@@ -46,6 +50,8 @@ public sealed record GatewaySettings
         foreach (var name in DevCertNames.Where(n => !string.IsNullOrWhiteSpace(n))) args.AddRange(["--dev-cert-name", name.Trim()]);
         if (!string.IsNullOrWhiteSpace(Owner)) args.AddRange(["--owner", Owner.Trim()]);
         args.AddRange(["--token-minutes", Math.Clamp(TokenMinutes, 1, 60).ToString(System.Globalization.CultureInfo.InvariantCulture)]);
+        if (MaxStartPromptChars != Term.TermGateway.DefaultMaxStartPromptChars)
+            args.AddRange(["--max-start-prompt", Math.Clamp(MaxStartPromptChars, 1, Term.TermGateway.MaxStartPromptChars).ToString(System.Globalization.CultureInfo.InvariantCulture)]);
         return args;
     }
 }

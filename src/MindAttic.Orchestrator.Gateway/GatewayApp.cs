@@ -436,8 +436,9 @@ internal static class GatewayApp
     /// Hub phase 2's endpoints (M.ORCH-T1641), each answering 404 unless the ACL snapshot carries a hub policy (the Vault's
     /// HubMemberSessions, on the host only), so a gateway without it looks exactly as before:
     /// <list type="bullet">
-    /// <item><c>POST /sessions</c> <c>{ repo, login? }</c>: starts a CLI in a repo on one of the caller's own logins (the machine
-    /// owner: any login), as <see cref="TermHubPolicy.PlanLaunch"/> allows; an interact token.</item>
+    /// <item><c>POST /sessions</c> <c>{ repo, login?, prompt? }</c>: starts a CLI in a repo on one of the caller's own logins (the machine
+    /// owner: any login), as <see cref="TermHubPolicy.PlanLaunch"/> allows; an interact token. A prompt (M.ORCH-T2715) opens the CLI,
+    /// up to <see cref="GatewayOptions.MaxStartPromptChars"/> (413 past it); the answer names the session and agent started.</item>
     /// <item><c>DELETE /sessions/{id}</c>: stops a CLI its owner (or the machine owner) no longer wants; anyone else gets 404.</item>
     /// <item><c>GET /consents</c>: the consent requests waiting on the caller, as a session owner.</item>
     /// <item><c>POST /consents/{id}</c> <c>{ allow }</c>: their answer; an interact token.</item>
@@ -476,13 +477,19 @@ internal static class GatewayApp
                 var login = TermMemberKeys.Normalize(request!.Login is { Length: > 0 } l ? l : who.Subject);
                 if (login.Length is 0 or > 256 || !login.Contains('@', StringComparison.Ordinal)) return Results.BadRequest();
                 if (!isOwner && !g.Grants.LoginsOf(who.Subject).Contains(login)) return Refuse("members start CLIs only on their own logins");
+                // The opening prompt (M.ORCH-T2715) is bounded, and only ever logged as its length and a hash.
+                var prompt = string.IsNullOrWhiteSpace(request.Prompt) ? null : request.Prompt;
+                var max = g.Options.MaxStartPromptChars;
+                if (prompt is not null && prompt.Length > max)
+                    return Refuse($"the opening prompt is {prompt.Length} characters, over this machine's {max}", StatusCodes.Status413PayloadTooLarge);
+                var said = prompt is null ? "" : $" with a prompt ({PromptTrace(prompt)})";
                 var plan = peer is not null ? TermLaunchPlan.Host with { Peer = peer } : isOwner ? TermLaunchPlan.Host : hub!.PlanLaunch(who.Subject);
                 if (plan.Kind == TermLaunchKind.Refused) return Refuse(plan.Why ?? "not allowed");
-                g.Log.Write($"start {repo} on {login} for {who.Subject} {by}from {from} ({plan.Kind})");
-                var result = await g.Launcher.StartAsync(repo!, login, plan, http.RequestAborted).ConfigureAwait(false);
-                g.Audit.Write(Record(g, TermGatewayAudit.Start, who.Subject, "", GatewayScopes.Interact, from,
-                    detail: $"{by}{repo} on {login}: {(result.Ok ? "started" : result.NotSupported ? "not supported" : "failed")}"));
-                return Results.Json(new TicketsResponse(result.Ok ? 0 : 1, result.Output),
+                g.Log.Write($"start {repo} on {login}{said} for {who.Subject} {by}from {from} ({plan.Kind})");
+                var result = await g.Launcher.StartAsync(repo!, login, plan, prompt, http.RequestAborted).ConfigureAwait(false);
+                g.Audit.Write(Record(g, TermGatewayAudit.Start, who.Subject, result.Session ?? "", GatewayScopes.Interact, from,
+                    detail: $"{by}{repo} on {login}{said}: {(result.Ok ? "started" : result.NotSupported ? "not supported" : "failed")}"));
+                return Results.Json(new StartResponse(result.Ok ? 0 : 1, result.Output, result.Session, result.Agent, result.Pid, result.Ok && prompt is not null),
                     statusCode: result.Ok ? StatusCodes.Status200OK : result.NotSupported ? StatusCodes.Status501NotImplemented : StatusCodes.Status502BadGateway);
             }
             catch (Exception ex)
@@ -817,6 +824,10 @@ internal static class GatewayApp
         AtUtc = g.Clock(), Event = what, Viewer = viewer, Owner = g.Options.Owner, Session = session, Level = level, Remote = remote,
         Frames = frames, Bytes = bytes, Detail = detail,
     };
+
+    /// <summary>How the log and audit name an opening prompt (M.ORCH-T2715): its length and the start of its SHA-256, never its text.</summary>
+    internal static string PromptTrace(string prompt) =>
+        $"{prompt.Length} chars, sha256 {Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(prompt)))[..12]}";
 
     /// <summary>The title <c>GET /sessions</c> lists for <paramref name="s"/> (M.ORCH-T981): masked as its stream is, unless the
     /// owner turned masking off for it; while it is paused, the one listed before the pause (none if it never was), so a title

@@ -160,6 +160,7 @@ internal static class CliApp
                 m.AddCommand<MeshServeCommand>("serve").WithDescription("Turn the gateway on at this machine's Tailscale address and record its URL and certificate pin in mesh_members (M.ORCH-T2588).");
                 m.AddCommand<MeshJoinCommand>("join").WithDescription("Pair with every other mesh member: each admits this machine at its /mesh/join and both keep the other as a peer remote (M.ORCH-T2590); --again pairs anew with members already paired.");
                 m.AddCommand<MeshRemoveCommand>("remove").WithDescription("Take a machine out of the mesh (M.ORCH-T2591): remove <machine> deletes its mesh_members row, revokes its peer key on every peer and here (its tokens stop at once), drops its remotes and its SQL login (or prints the T-SQL).");
+                m.AddCommand<MeshStartCommand>("start").WithDescription("Start a CLI on another mesh machine (M.ORCH-T2715): start <machine> <repo> [--login <who>] [--prompt <text> | --prompt-file <path>], through that machine's gateway on this machine's peer key; prints the session and agent id it started (orchestrator tell reaches it).");
                 m.AddCommand<MeshDoctorCommand>("doctor").WithDescription("Check this machine's mesh links (M.ORCH-T2709): Tailscale, each member's ping (direct or relayed) and pinned /health, database open times, Mesh and Tickets on one instance, DNS vs MagicDNS, the SQL firewall rule and clock skew. Exit 0 ok, 1 warn, 2 fail; --json.");
                 m.AddCommand<MeshSchemaCommand>("schema").IsHidden().WithDescription("setup-node.ps1's owner step (M.ORCH-T2604): --print writes the shared mesh database's idempotent schema T-SQL; --check exits 2 when the schema is behind or this machine's login is still db_owner.");
                 m.AddCommand<MeshTlsCommand>("tls").IsHidden().WithDescription("setup-node.ps1's certificate step (M.ORCH-T2635): connects to the shared server verifying its certificate against --cert; with --apply, pins it in this machine's mesh and Tickets connections. Exit 2 when the server doesn't present that certificate, 3 when it doesn't answer.");
@@ -503,6 +504,7 @@ internal sealed class StartCommand : Command<StartCommand.Settings>
         catch (InvalidOperationException ex) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(ex.Message)}[/]"); return 1; }
         AnsiConsole.MarkupLine($"{(settings.Resume is null ? "Started" : "Resumed")} [bold]{provider}[/] in {Markup.Escape(repo.Name)}" +
             (email is null ? "" : $" on {Markup.Escape(email)}'s own login") + $" as agent {Markup.Escape(started.AgentId ?? "?")}.");
+        Console.Out.WriteLine(TermStartedLine.For(started));
         return 0;
     }
 

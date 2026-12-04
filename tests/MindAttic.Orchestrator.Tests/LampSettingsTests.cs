@@ -693,6 +693,17 @@ public sealed class LampSettingsTests
     }
 
     [Test]
+    public void The_remote_start_prompt_limit_from_the_Vault_reaches_the_gateway()
+    {
+        var store = Store();
+        Assert.That(store.LoadSettings().Gateway.MaxStartPromptChars, Is.EqualTo(Term.TermGateway.DefaultMaxStartPromptChars));
+        vault.Update(v => v.Gateway.MaxStartPromptChars = 2000);
+        var gateway = store.LoadSettings().Gateway;
+        Assert.That(gateway.MaxStartPromptChars, Is.EqualTo(2000));
+        Assert.That(gateway.Arguments(), Does.Contain("--max-start-prompt").And.Contain("2000"));
+    }
+
+    [Test]
     public void The_weekly_reserve_from_the_Vault_is_where_every_cli_stops()
     {
         var store = Store();

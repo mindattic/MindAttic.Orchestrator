@@ -381,6 +381,90 @@ public sealed partial class GatewayTests
         Assert.That(gateway.Launcher.Started, Is.Empty);
     }
 
+    // ── a remote start with an opening prompt (M.ORCH-T2715) ──────────────────
+
+    private const string SecretPrompt = "Fix ticket M.X-T1 and report back";
+
+    [Test]
+    public async Task A_mesh_peers_prompt_reaches_the_launcher_and_the_answer_names_the_session_and_agent()
+    {
+        using var dir = new TempDir();
+        TermGatewayAudit.WriteAcl(Acl(), dir.Path);
+        await using var gateway = await HubGateway.StartAsync(dir.Path);
+        using var peer = gateway.PeerHttp(Omni);
+
+        var started = await peer.PostAsync("/sessions", Json(System.Text.Json.JsonSerializer.Serialize(new { repo = "MindAttic.Orchestrator", login = Sam, prompt = SecretPrompt })));
+        Assert.That(started.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(gateway.Launcher.Prompts, Is.EqualTo(new[] { SecretPrompt }));
+        var answer = Sessions.GatewayClient.Started(await started.Content.ReadAsStringAsync(), 0, "started");
+        Assert.That((answer.Session, answer.Agent, answer.Pid, answer.Prompted), Is.EqualTo(("s9", "agt-0123456789abcdef", (int?)4242, true)));
+        var audited = string.Join("\n", gateway.Audit.Records.Select(r => r.Detail));
+        Assert.That(audited, Does.Contain($"{SecretPrompt.Length} chars, sha256 "));
+        Assert.That(audited, Does.Not.Contain(SecretPrompt), "the audit names the prompt by length and hash, never its text");
+    }
+
+    [Test]
+    public async Task A_start_without_a_prompt_starts_as_before()
+    {
+        using var dir = new TempDir();
+        TermGatewayAudit.WriteAcl(Acl(), dir.Path);
+        await using var gateway = await HubGateway.StartAsync(dir.Path);
+        using var peer = gateway.PeerHttp(Omni);
+
+        var started = await peer.PostAsync("/sessions", Json($"{{\"repo\":\"MindAttic.Orchestrator\",\"login\":\"{Sam}\"}}"));
+        Assert.That(started.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(gateway.Launcher.Prompts, Is.EqualTo(new string?[] { null }));
+        var body = await started.Content.ReadAsStringAsync();
+        Assert.That(body, Does.Contain("\"exitCode\":0").And.Contain("\"output\":\"started\"").And.Contain("\"prompted\":false"), "an older client still reads exitCode and output");
+        Assert.That(gateway.Audit.Records.Single(r => r.Event == TermGatewayAudit.Start).Detail, Does.Not.Contain("prompt"));
+    }
+
+    [Test]
+    public async Task An_oversize_prompt_is_refused_and_starts_nothing()
+    {
+        using var dir = new TempDir();
+        TermGatewayAudit.WriteAcl(Acl(), dir.Path);
+        await using var gateway = await HubGateway.StartAsync(dir.Path, maxStartPromptChars: 10);
+        using var peer = gateway.PeerHttp(Omni);
+
+        var refused = await peer.PostAsync("/sessions", Json(System.Text.Json.JsonSerializer.Serialize(new { repo = "MindAttic.Orchestrator", login = Sam, prompt = SecretPrompt })));
+        Assert.That(refused.StatusCode, Is.EqualTo(HttpStatusCode.RequestEntityTooLarge));
+        Assert.That(gateway.Launcher.Started, Is.Empty);
+        Assert.That(string.Join("\n", gateway.Audit.Records.Select(r => r.Detail)), Does.Not.Contain(SecretPrompt));
+    }
+
+    [Test]
+    public async Task A_prompted_start_without_the_start_right_is_refused()
+    {
+        using var dir = new TempDir();
+        TermGatewayAudit.WriteAcl(HubAcl(trusted: true), dir.Path);
+        await using var gateway = await HubGateway.StartAsync(dir.Path);
+        var body = System.Text.Json.JsonSerializer.Serialize(new { repo = "MindAttic.Orchestrator", login = Sam, prompt = SecretPrompt });
+
+        using (var revoked = gateway.PeerHttp("snowcrash"))
+            Assert.That((await revoked.PostAsync("/sessions", Json(body))).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized), "a peer whose key isn't live");
+        using (var watcher = gateway.Http(Owner, GatewayScopes.Watch))
+            Assert.That((await watcher.PostAsync("/sessions", Json(body))).StatusCode, Is.EqualTo(HttpStatusCode.Forbidden), "a watch token never starts a CLI");
+        using (var anonymous = gateway.Http(Owner))
+        {
+            anonymous.DefaultRequestHeaders.Authorization = null;
+            Assert.That((await anonymous.PostAsync("/sessions", Json(body))).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+        }
+        Assert.That(gateway.Launcher.Started, Is.Empty);
+    }
+
+    [Test]
+    public void The_start_line_names_the_session_agent_and_pid_for_the_gateway()
+    {
+        var line = TermStartedLine.For(new TermSessionRecord { Id = "abc123", AgentId = "agt-0123456789abcdef", HostPid = 77 });
+        Assert.That(TermStartedLine.Parse("Started Claude in X as agent agt-0123456789abcdef.\r\n" + line + "\r\n"), Is.EqualTo(("abc123", (string?)"agt-0123456789abcdef", 77)));
+        Assert.That(TermStartedLine.Parse(TermStartedLine.For(new TermSessionRecord { Id = "abc123", HostPid = 77 }))?.Agent, Is.Null);
+        Assert.That(TermStartedLine.Parse("Started Claude in X."), Is.Null);
+        Assert.That(TicketsRunner.StartArguments("R", Sam, Omni, "-x \"quoted\""), Is.EqualTo(new[] { "start", "R", "--account", Sam, "--peer", Omni, "--prompt=-x \"quoted\"" }),
+            "the prompt is one argument, so one starting with a dash isn't read as an option");
+        Assert.That(TicketsRunner.StartArguments("R", Sam, null, null), Is.EqualTo(new[] { "start", "R", "--account", Sam }));
+    }
+
     [Test]
     public void An_older_peer_without_remote_starts_says_to_update_that_machine()
     {
@@ -399,14 +483,16 @@ public sealed partial class GatewayTests
         private WebApplication app = null!;
         public GatewayServices Services { get; private set; } = null!;
         public RecordingLauncher Launcher { get; } = new();
+        public RecordingAudit Audit { get; } = new();
         public TermSessionRecord Session { get; } = GatewayTests.Session("s1") with { Login = Sam };
 
-        public static async Task<HubGateway> StartAsync(string aclDirectory)
+        public static async Task<HubGateway> StartAsync(string aclDirectory, int maxStartPromptChars = TermGateway.DefaultMaxStartPromptChars)
         {
             var gateway = new HubGateway();
             gateway.Services = new GatewayServices
             {
-                Options = new GatewayOptions { Owner = Owner },
+                Options = new GatewayOptions { Owner = Owner, MaxStartPromptChars = maxStartPromptChars },
+                Audit = gateway.Audit,
                 Tokens = new GatewayTokens(SigningKey),
                 OwnerKey = OwnerKey,
                 Grants = new AclGrants(Owner, aclDirectory),
@@ -453,11 +539,12 @@ public sealed partial class GatewayTests
         public List<(string Repo, string Login, TermLaunchKind Kind)> Started { get; } = [];
         public List<string> Stopped { get; } = [];
         public List<string?> Peers { get; } = [];
+        public List<string?> Prompts { get; } = [];
 
-        public Task<LaunchResult> StartAsync(string repo, string login, TermLaunchPlan plan, CancellationToken ct)
+        public Task<LaunchResult> StartAsync(string repo, string login, TermLaunchPlan plan, string? prompt, CancellationToken ct)
         {
-            lock (Started) { Started.Add((repo, login, plan.Kind)); Peers.Add(plan.Peer); }
-            return Task.FromResult(new LaunchResult(true, "started"));
+            lock (Started) { Started.Add((repo, login, plan.Kind)); Peers.Add(plan.Peer); Prompts.Add(prompt); }
+            return Task.FromResult(new LaunchResult(true, "started") { Session = "s9", Agent = "agt-0123456789abcdef", Pid = 4242 });
         }
 
         public LaunchResult Stop(TermSessionRecord session)
@@ -465,6 +552,12 @@ public sealed partial class GatewayTests
             lock (Stopped) Stopped.Add(session.Id);
             return new LaunchResult(true, "stopped");
         }
+    }
+
+    private sealed class RecordingAudit : IGatewayAudit
+    {
+        public List<TermGatewayAuditRecord> Records { get; } = [];
+        public void Write(TermGatewayAuditRecord record) { lock (Records) Records.Add(record); }
     }
 
     private sealed class FixedAccount(string account) : ISessionAccounts

@@ -456,6 +456,31 @@ No PC's own clock decides anything, so a PC's wrong clock cannot steal or keep a
   `MeshClockOffsetAlertSeconds` off it (once, until it comes back) or the gap jumps by more than that between two reads (a
   step on either side). Fix a PC's time with `w32tm /resync`.
 
+## Starting a CLI on another PC
+
+`orchestrator mesh start <pc> <repo> --login <who> [--prompt <text> | --prompt-file <path>]` starts a CLI in a repo on
+another PC of the mesh (M.ORCH-T2715). It calls that PC's gateway (`POST /sessions`) with this PC's peer key, over the
+pinned certificate the mirrored tabs use. `<who>` is an email, or a member's name, alias or initials; that login must
+already be signed in on the other PC. The other PC runs its own `orchestrator start --peer` checks (repo pins, memory and
+disk guards, the CLIs-per-login limit). The prompt, when given, is the CLI's opening prompt.
+
+On success it prints `Session <id>, agent <agt-...>, host pid <n>.` so `orchestrator tell` can reach that CLI later.
+Exit 1 when the start is refused or the PC can't be reached, 2 for bad arguments.
+
+| Error | Meaning |
+| --- | --- |
+| No mesh machine named X is known here | No gateway remote by that name: run `orchestrator mesh join`. |
+| X is a gateway remote here but not a paired mesh peer | The remote has no peer key: `orchestrator mesh join --again`. |
+| X didn't accept this machine's peer key | Not paired with it, or its key was revoked: `orchestrator mesh join --again`. |
+| The host can't be reached / didn't answer in time | That PC is off, or its gateway or Tailscale is down: `orchestrator mesh doctor`. |
+| The host refused it: ... | The gateway's own refusal, such as a token without the start right (interact or peer), or a prompt over its limit. |
+| X's Orchestrator is older than this one | Update that PC. An older gateway that starts the CLI but drops the prompt is reported in yellow. |
+
+The prompt is limited to `MaxStartPromptChars` characters (8000 by default) on both PCs; a longer one is refused (413)
+before anything starts. The gateway's log and audit record a prompt only as its length and the start of its SHA-256,
+never its text. A CLI under a member's own Windows account (hub phase 2b) does not take a prompt yet; that start is
+refused as not supported.
+
 ## Mesh doctor
 
 `orchestrator mesh doctor` checks this PC's mesh links and prints one row per check: ok, warn or fail, what it found and
@@ -536,6 +561,7 @@ settings.
 | Mesh poke timeout, seconds (`MeshPokeTimeoutSeconds`) | 3 | How long a PC waits on each peer's gateway when it pokes it to read the mesh now (M.ORCH-T2693). Range 1 to 60. |
 | Mesh poke gather, ms (`MeshPokeDebounceMs`) | 1000 | How long a PC gathers changes before one poke goes to every peer. Range 500 to 60000, so a peer never asks the gateway before it has reread a sharing change. |
 | Mirror peers' CLIs as tabs (`MeshMirrorPeerTabs`) | on | Every CLI another PC shares opens as a tab of this dashboard by itself, and closes when it ends there (M.ORCH-T2694). |
+| Remote start prompt limit, characters (`Gateway.MaxStartPromptChars`, Gateway group) | 8000 | The longest opening prompt `orchestrator mesh start` sends, and this PC's gateway takes. See "Starting a CLI on another PC". Range 1 to 16000. |
 | Keyboard handoff, seconds (`InputHandoffSeconds`, Gateway group) | 2 | How long a keyboard holder must be idle before another viewer's keys take it. Applies to CLIs started after the change. Range 0 to 3600. |
 
 The mesh's connection itself is not a Vault setting. It is in `%APPDATA%\MindAttic\Mesh\database.json` on each PC

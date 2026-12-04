@@ -2129,6 +2129,12 @@ public sealed class OrchestratorGatewayVaultSettings
     [SettingRange(1, 60)]
     public int TokenMinutes { get; set; } = 15;
 
+    /// <summary>The longest opening prompt a remote start carries (M.ORCH-T2715).</summary>
+    [Setting("Remote start prompt limit (characters)", Group = "Gateway", Order = 9,
+        Help = "The longest opening prompt orchestrator mesh start sends to another machine, and this machine's gateway takes from one; longer ones are refused.")]
+    [SettingRange(1, Term.TermGateway.MaxStartPromptChars)]
+    public int MaxStartPromptChars { get; set; } = Term.TermGateway.DefaultMaxStartPromptChars;
+
     /// <summary>The Vault copy of <paramref name="g"/>'s fields.</summary>
     public static OrchestratorGatewayVaultSettings From(GatewaySettings g) => new()
     {
@@ -2140,6 +2146,7 @@ public sealed class OrchestratorGatewayVaultSettings
         DevCertNames = [.. g.DevCertNames ?? []],
         Owner = g.Owner,
         TokenMinutes = g.TokenMinutes,
+        MaxStartPromptChars = g.MaxStartPromptChars,
     };
 
     /// <summary><paramref name="g"/> with these values laid over it: a blank bind keeps its own, a blank certificate path, thumbprint or owner clears it.</summary>
@@ -2153,5 +2160,6 @@ public sealed class OrchestratorGatewayVaultSettings
         DevCertNames = [.. DevCertNames ?? []],
         Owner = string.IsNullOrWhiteSpace(Owner) ? null : Owner,
         TokenMinutes = TokenMinutes,
+        MaxStartPromptChars = MaxStartPromptChars,
     };
 }

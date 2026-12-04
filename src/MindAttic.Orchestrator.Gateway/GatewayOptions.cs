@@ -25,6 +25,7 @@ internal sealed record GatewayOptions
           --owner <identity>          the machine owner's identity, the subject of its tokens (default the Windows user)
           --token-minutes <n>         token lifetime, 1 to 60 (default 15)
           --data-dir <dir>            keys, status, dev certificate and log (default %LOCALAPPDATA%\MindAttic\MindAttic.Orchestrator\gateway)
+          --max-start-prompt <n>      the longest opening prompt POST /sessions takes, in characters (default 8000)
         With neither --cert-path nor --cert-thumbprint it serves a self-signed dev certificate: clients pin its SHA-256.
         """;
 
@@ -39,6 +40,7 @@ internal sealed record GatewayOptions
     public string Owner { get; init; } = Environment.UserName;
     public int TokenMinutes { get; init; } = 15;
     public string DataDir { get; init; } = TermGateway.DefaultDirectory;
+    public int MaxStartPromptChars { get; init; } = TermGateway.DefaultMaxStartPromptChars;
 
     // token's own.
     public string Scope { get; init; } = GatewayScopes.Interact;
@@ -87,6 +89,7 @@ internal sealed record GatewayOptions
                 case "--owner" when value.Trim().Length > 0: o = o with { Owner = value.Trim() }; break;
                 case "--token-minutes" when int.TryParse(value, out var tm) && tm is >= 1 and <= MaxTokenMinutes: o = o with { TokenMinutes = tm }; break;
                 case "--data-dir": o = o with { DataDir = value }; break;
+                case "--max-start-prompt" when int.TryParse(value, out var mp) && mp is >= 1 and <= TermGateway.MaxStartPromptChars: o = o with { MaxStartPromptChars = mp }; break;
                 case "--scope" when GatewayScopes.IsValid(value): o = o with { Scope = value.ToLowerInvariant() }; break;
                 case "--minutes" when int.TryParse(value, out var m) && m is >= 1 and <= MaxTokenMinutes: o = o with { Minutes = m }; break;
                 default: error = $"Bad option or value: {name} {value}"; return null;

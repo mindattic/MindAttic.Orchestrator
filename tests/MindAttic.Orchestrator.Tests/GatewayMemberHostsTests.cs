@@ -286,7 +286,7 @@ public sealed class GatewayMemberHostsTests
     [Test]
     public async Task Without_a_member_launcher_a_member_user_plan_is_not_supported()
     {
-        var result = await new OrchestratorLauncher().StartAsync(Repo, Login, new TermLaunchPlan(TermLaunchKind.MemberUser, Account), CancellationToken.None);
+        var result = await new OrchestratorLauncher().StartAsync(Repo, Login, new TermLaunchPlan(TermLaunchKind.MemberUser, Account), null, CancellationToken.None);
         Assert.That(result.NotSupported, Is.True);
     }
 

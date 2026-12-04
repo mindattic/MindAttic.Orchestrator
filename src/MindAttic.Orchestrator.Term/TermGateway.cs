@@ -63,6 +63,14 @@ public static class TermGateway
     /// to the shared tables or the peer calls can't work with the previous build.</summary>
     public const int MeshProtocol = 1;
 
+    /// <summary>The longest opening prompt a remote start (<c>POST /sessions</c>, M.ORCH-T2715) takes unless the Vault's
+    /// Gateway.MaxStartPromptChars says otherwise.</summary>
+    public const int DefaultMaxStartPromptChars = 8000;
+
+    /// <summary>The most that setting may be: the prompt rides on <c>orchestrator start</c>'s command line and then the CLI's, which
+    /// Windows caps at 32767 characters with everything else on them.</summary>
+    public const int MaxStartPromptChars = 16000;
+
     /// <summary><c>%LOCALAPPDATA%\MindAttic\MindAttic.Orchestrator\gateway</c>: the status, the keys, the dev certificate and the log.</summary>
     public static string DefaultDirectory { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MindAttic", "MindAttic.Orchestrator", "gateway");
