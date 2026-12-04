@@ -263,7 +263,7 @@ internal static class NodeInstall
 {
     /// <summary>Where the scripts go on the target, under the SSH user's own profile (scp's paths are relative to it).</summary>
     internal const string RemoteDir = "AppData/Local/MindAttic/Setup/remote";
-    internal static readonly string[] Scripts = ["setup-node.ps1", "setup-common.ps1", "setup-host.ps1", "enable-mesh-install.ps1"];
+    internal static readonly string[] Scripts = ["setup-node.ps1", "setup-common.ps1", "setup-host.ps1", "enable-mesh-install.ps1", "update-node-app.ps1"];
 
     private static readonly Regex Name = new(@"^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$");
     private static readonly Regex User = new(@"^[A-Za-z0-9][A-Za-z0-9._ -]{0,63}$");
