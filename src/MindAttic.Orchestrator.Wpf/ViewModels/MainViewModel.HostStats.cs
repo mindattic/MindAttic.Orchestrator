@@ -89,6 +89,32 @@ public sealed partial class MainViewModel
     public string RamBadText => memory is { Level: >= MemoryLevel.Critical } m
         ? $"{RamUtilizationText} · RAM {m.Key}".TrimStart(' ', '·') : "";
 
+    /// <summary>The sidebar's RAM row value while the guard holds new work, in MaWarn: the readout only (M.ORCH-T2703), its message
+    /// goes on the line under the last bar.</summary>
+    public string RamWarnValue => memory is { Level: MemoryLevel.Tight } ? RamUtilizationText : "";
+
+    /// <summary>The sidebar's RAM row value while the guard sheds work or refuses tool calls, in MaBad (M.ORCH-T2703).</summary>
+    public string RamBadValue => memory is { Level: >= MemoryLevel.Critical } ? RamUtilizationText : "";
+
+    /// <summary>The sidebar's resource messages, on one line under the last bar (M.ORCH-T2703): the memory guard's warning, MaWarn.</summary>
+    public string ResourceWarnMessage => memory is { Level: MemoryLevel.Tight } ? "Holding new work" : "";
+
+    /// <summary>The same line's MaBad part: the memory guard past tight, then the disk floor's hold, joined with " · ".</summary>
+    public string ResourceBadMessage => string.Join(" · ", new[]
+    {
+        memory is { Level: >= MemoryLevel.Critical } m ? $"RAM {m.Key}" : "",
+        DiskHoldText,
+    }.Where(s => s.Length > 0));
+
+    /// <summary>" · " between the line's two parts when both show, else nothing.</summary>
+    public string ResourceSeparator => ResourceWarnMessage.Length > 0 && ResourceBadMessage.Length > 0 ? " · " : "";
+
+    /// <summary>Whether the resource-message line shows at all.</summary>
+    public bool HasResourceMessages => ResourceWarnMessage.Length > 0 || ResourceBadMessage.Length > 0;
+
+    /// <summary>That line's tooltip: the disk hold's when it's the disk holding, else the memory guard's.</summary>
+    public string ResourceMessagesToolTip => diskHold is not null && memory is not { Level: > MemoryLevel.Ok } ? DiskHoldToolTip : RamToolTip;
+
     /// <summary>What the RAM readout's tooltip says: the use, and what the memory guard is doing about it.</summary>
     public string RamToolTip => memory switch
     {
@@ -237,6 +263,13 @@ public sealed partial class MainViewModel
         Raise(nameof(RamCalmText));
         Raise(nameof(RamWarnText));
         Raise(nameof(RamBadText));
+        Raise(nameof(RamWarnValue));
+        Raise(nameof(RamBadValue));
+        Raise(nameof(ResourceWarnMessage));
+        Raise(nameof(ResourceBadMessage));
+        Raise(nameof(ResourceSeparator));
+        Raise(nameof(HasResourceMessages));
+        Raise(nameof(ResourceMessagesToolTip));
         Raise(nameof(RamToolTip));
     }
 }

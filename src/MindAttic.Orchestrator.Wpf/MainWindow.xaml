@@ -840,14 +840,23 @@
                     <TextBlock x:Name="RamUtilizationText" Text="{Binding RamCalmText}" VerticalAlignment="Center" Style="{StaticResource MaMutedText}" Margin="{StaticResource SpaceLS}"
                                mc:MaCallout.ToolTip="{Binding RamToolTip}" AutomationProperties.Name="{Binding RamCalmText}"
                                Visibility="{Binding RamCalmText, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
-                    <TextBlock x:Name="RamWarnText" Text="{Binding RamWarnText}" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource MaWarn}" Margin="{StaticResource SpaceLS}"
+                    <TextBlock x:Name="RamWarnText" Text="{Binding RamWarnValue}" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource MaWarn}" Margin="{StaticResource SpaceLS}"
                                mc:MaCallout.ToolTip="{Binding RamToolTip}" AutomationProperties.Name="{Binding RamToolTip}"
-                               Visibility="{Binding RamWarnText, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
-                    <TextBlock x:Name="RamBadText" Text="{Binding RamBadText}" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource MaBad}" Margin="{StaticResource SpaceLS}"
+                               Visibility="{Binding RamWarnValue, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
+                    <TextBlock x:Name="RamBadText" Text="{Binding RamBadValue}" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource MaBad}" Margin="{StaticResource SpaceLS}"
                                mc:MaCallout.ToolTip="{Binding RamToolTip}" AutomationProperties.Name="{Binding RamToolTip}"
-                               Visibility="{Binding RamBadText, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
+                               Visibility="{Binding RamBadValue, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
                 </StackPanel>
             </Grid>
+            <!-- The resource messages (M.ORCH-T2703): one line under the last bar, never on a bar's row, so every row keeps
+                 its value alone. The memory guard's warning in MaWarn, then the guard past tight and the disk floor's hold in MaBad. -->
+            <TextBlock x:Name="ResourceMessages" FontWeight="SemiBold" Margin="0,1,0,0" TextTrimming="CharacterEllipsis"
+                       mc:MaCallout.ToolTip="{Binding ResourceMessagesToolTip}" AutomationProperties.LiveSetting="Polite"
+                       Visibility="{Binding HasResourceMessages, Converter={StaticResource Visible}}">
+                <Run Text="{Binding ResourceWarnMessage, Mode=OneWay}" Foreground="{DynamicResource MaWarn}" /><Run
+                     Text="{Binding ResourceSeparator, Mode=OneWay}" Foreground="{DynamicResource MaMuted}" /><Run
+                     Text="{Binding ResourceBadMessage, Mode=OneWay}" Foreground="{DynamicResource MaBad}" />
+            </TextBlock>
         </StackPanel>
         </StackPanel>
         </mc:MaPanel>
