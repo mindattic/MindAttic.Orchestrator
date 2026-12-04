@@ -519,13 +519,14 @@ public sealed partial class MainViewModel : ObservableObject
                     .ToList();
                 var ram = MachineHealth.Ram();
                 // The master switch for /allocate (M.ORCH-T1491): only a setting that was read and is off shows the banner.
-                var paused = store.TryLoadSettings(out var settingsNow) && !settingsNow.Allocate;
+                var settingsRead = store.TryLoadSettings(out var settingsNow);
+                var paused = settingsRead && !settingsNow.Allocate;
                 // Members whose until date has passed (M.ORCH-T1401): kept on the tree, marked lapsed (only disabled hides one, M.ORCH-T1952).
                 var lapsed = MemberUntil.Lapsed(settingsNow?.MemberUntil, DateTime.Now);
                 // On the host, the org members connected to it now (hub phase 1, M.ORCH-T1640): the menu bar's chip.
                 connectedMembersRead = ConnectedMembersNow(settingsNow);
                 // The mesh's machine x login grid (M.ORCH-T2593): read in the background when due.
-                MeshTick(settingsNow);
+                if (settingsRead && settingsNow is not null) MeshTick(settingsNow);
                 // On a member's PC, consent requests on their own CLIs on the host (hub phase 2, M.ORCH-T1641): toasts.
                 consentsRead = ConsentsNow(settingsNow);
                 // What ApplyAccounts shows, read here rather than on the UI thread (M.ORCH-T1735).

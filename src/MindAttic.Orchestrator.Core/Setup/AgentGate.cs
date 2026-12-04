@@ -839,7 +839,7 @@ public static class AgentGate
             # when auth is "subscription": that's the one case _billing_check's line names the oauth seat (the claude.ai
             # login itself, or CLAUDE_CODE_OAUTH_TOKEN paced as the config's account); anything else bills something else.
             auth, line, warn = _billing_check(cwd)
-            mismatch = account_folder_mismatch() if auth == "{{Sessions.ContextCycler.SubscriptionAuth}}" else None
+            mismatch = account_folder_mismatch() if auth == "subscription" else None  # ContextCycler.SubscriptionAuth: BillingPython is a plain constant, nothing is filled in here
             if mismatch:
                 folder_email, actual_email = mismatch
                 line = ("[Billing] WARNING: this CLI's login folder is ~/.claude-accounts/" + folder_email + ", but it's signed in as " +
@@ -3085,7 +3085,13 @@ public static class AgentGate
                             if time.time() - moved.stat().st_mtime > stale:
                                 moved.unlink()
                             else:
-                                os.replace(moved, lock)
+                                # A fresh lock was moved by mistake: put it back only if no one took the name meanwhile
+                                # (a link fails on an existing file, where a replace would overwrite a third hook's lock).
+                                try:
+                                    os.link(moved, lock)
+                                except Exception:
+                                    pass
+                                moved.unlink()
                             continue
                     except Exception:
                         pass

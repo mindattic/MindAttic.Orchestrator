@@ -354,14 +354,20 @@ public sealed class OrchestratorVaultSettings
 
     /// <summary>Milliseconds a burst of changes is gathered into one poke to the other mesh machines (M.ORCH-T2693).</summary>
     [Setting("Mesh poke gather (ms)", Group = "Scheduler", Order = 11,
-        Help = "Milliseconds this machine waits after a change before poking the other mesh machines, so a dozen CLIs starting or ending at once send one poke.")]
-    [SettingRange(0, 60000)]
+        Help = "Milliseconds this machine waits after a change before poking the other mesh machines, so a dozen CLIs starting or ending at once send one poke. At least 500, so the gateway has reread a sharing change before a peer asks it.")]
+    [SettingRange(500, 60000)]
     public int MeshPokeDebounceMs { get; set; } = 1000;
 
     /// <summary>Whether every shared CLI on another mesh machine opens as a tab here on its own (M.ORCH-T2694).</summary>
     [Setting("Mirror peers' CLIs as tabs", Group = "Scheduler", Order = 11,
         Help = "Every CLI another of your mesh machines shares opens as a tab of this dashboard on its own, live and typeable as \"Open as a tab here\" opens it, and closes when it ends there or that machine goes stale. A mirrored tab you close stays closed until that CLI restarts.")]
     public bool MeshMirrorPeerTabs { get; set; } = true;
+
+    /// <summary>Seconds after a mirrored tab whose stream ended is replaced before it may be replaced again (M.ORCH-T2694).</summary>
+    [Setting("Mirrored tab retry (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds after a mirrored peer tab whose stream ended (while its CLI still runs there) is reopened before it may be reopened again, so a stream that keeps dropping doesn't flap the tab.")]
+    [SettingRange(1, 3600)]
+    public int MeshMirrorRetrySeconds { get; set; } = 30;
 
     /// <summary>Context fill at which a session is wrapped up and cycled.</summary>
     [Setting("Cycle context at (%)", Group = "Scheduler", Order = 12, Help = "Context fill at which a session is wrapped up and cycled.")]
@@ -1497,6 +1503,7 @@ public sealed class OrchestratorVaultSettings
         MeshPokeTimeoutSeconds = s.MeshPokeTimeoutSeconds,
         MeshPokeDebounceMs = s.MeshPokeDebounceMs,
         MeshMirrorPeerTabs = s.MeshMirrorPeerTabs,
+        MeshMirrorRetrySeconds = s.MeshMirrorRetrySeconds,
         ContextCyclePercent = s.ContextCyclePercent,
         OrphanRedispatches = s.OrphanRedispatches,
         OrphanQuietMinutes = s.OrphanQuietMinutes,
@@ -1760,6 +1767,7 @@ public sealed class OrchestratorVaultSettings
         MeshPokeTimeoutSeconds = MeshPokeTimeoutSeconds,
         MeshPokeDebounceMs = MeshPokeDebounceMs,
         MeshMirrorPeerTabs = MeshMirrorPeerTabs,
+        MeshMirrorRetrySeconds = MeshMirrorRetrySeconds,
         ContextCyclePercent = ContextCyclePercent,
         OrphanRedispatches = OrphanRedispatches,
         OrphanQuietMinutes = OrphanQuietMinutes,

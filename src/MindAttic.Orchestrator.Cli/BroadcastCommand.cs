@@ -46,8 +46,8 @@ internal sealed class BroadcastCommand : Command<BroadcastCommand.Settings>
             var now = DateTime.UtcNow;
             Func<TermBroadcastSettings, TermBroadcastSettings>? change = action.ToLowerInvariant() switch
             {
-                "share" => s => all ? s with { ShareAll = true } : s.Share(id!, true),
-                "unshare" => s => all ? s with { ShareAll = false } : s.Share(id!, false),
+                "share" => s => all ? s with { ShareAll = true, MeshShareApplied = true } : s.Share(id!, true),
+                "unshare" => s => all ? s with { ShareAll = false, MeshShareApplied = true } : s.Share(id!, false),
                 "pause" => s => all ? s.PauseEvery(true, now) : s.Pause(id!, true, now),
                 "resume" => s => all ? s.PauseEvery(false, now) : s.Pause(id!, false, now),
                 "mask" when !all => s => s.Mask(id!, true),

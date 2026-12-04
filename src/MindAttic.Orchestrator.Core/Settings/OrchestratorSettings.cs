@@ -345,6 +345,9 @@ public sealed record OrchestratorSettings
     /// <summary>Whether every shared CLI on another mesh machine opens as a tab of the dashboard on its own (M.ORCH-T2694).</summary>
     public bool MeshMirrorPeerTabs { get; init; } = true;
 
+    /// <summary>Seconds after a mirrored tab whose stream ended is replaced before it may be replaced again (M.ORCH-T2694).</summary>
+    public int MeshMirrorRetrySeconds { get; init; } = 30;
+
     /// <summary>The provider dispatched tickets run on when a dispatch names none: "Claude" (the default), "Codex", "Gemini" or "Kimi".</summary>
     public string DefaultProvider { get; init; } = "Claude";
 

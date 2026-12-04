@@ -35,9 +35,9 @@ public sealed partial class MainViewModel
     private Timer? meshTimer;
 
     /// <summary>Starts a read of the shared mesh database when one is due and none is running. Never waits on it.</summary>
-    internal void MeshTick(OrchestratorSettings? settings)
+    internal void MeshTick(OrchestratorSettings settings)
     {
-        if (settings is null || MeshConfig.Load() is not { } config)
+        if (MeshConfig.Load() is not { } config)
         {
             meshGridRead = null;
             meshSidebarRead = null;
@@ -60,7 +60,7 @@ public sealed partial class MainViewModel
             // A poke that came while this read ran (M.ORCH-T2693) may name a change it missed: one more read straight after.
             _ = meshReadTask.ContinueWith(_ =>
             {
-                if (meshReadAgain) MeshTick(Store.TryLoadSettings(out var again) ? again : null);
+                if (meshReadAgain && Store.TryLoadSettings(out var again)) MeshTick(again);
             }, TaskScheduler.Default);
         }
     }
@@ -75,7 +75,7 @@ public sealed partial class MainViewModel
             meshReadUtc = DateTime.MinValue;
             meshReadAgain = true;
         }
-        _ = Task.Run(() => MeshTick(Store.TryLoadSettings(out var s) ? s : null));
+        _ = Task.Run(() => { if (Store.TryLoadSettings(out var s)) MeshTick(s); });
     }
 
     private volatile bool meshReadAgain;
@@ -84,7 +84,7 @@ public sealed partial class MainViewModel
     private void OnMeshTimer()
     {
         var settings = Store.TryLoadSettings(out var s) ? s : null;
-        try { MeshTick(settings); }
+        try { if (settings is not null) MeshTick(settings); }
         catch (Exception ex) when (ex is not OutOfMemoryException) { OrchestratorLog.For("Dashboard").Error(ex, "The mesh read's timer failed; contained"); }
         var every = TimeSpan.FromSeconds(Math.Max(1, settings?.MeshDashboardReadSeconds ?? new OrchestratorSettings().MeshDashboardReadSeconds));
         TimeSpan due;
@@ -108,7 +108,7 @@ public sealed partial class MainViewModel
             meshSidebarRead = new(rows, [.. members.Select(m => m.Machine)], peers, ReadPeerGateways(settings),
                 members.ToDictionary(m => m.Machine, m => m.DisplayName, StringComparer.OrdinalIgnoreCase), stats, settings.MeshPeerStaleSeconds,
                 MeshPeers.SelfLate(config.Machine, members, now, settings.MeshPeerStaleSeconds), DateTime.UtcNow, settings.MeshMirrorStaleSeconds,
-                settings.MeshMirrorPeerTabs);
+                settings.MeshMirrorPeerTabs, settings.MeshMirrorRetrySeconds);
             meshSchemaRead = MeshSchema.Behind(config.ConnectionString);
             Interlocked.Exchange(ref meshDownSinceTicks, 0);
         }
@@ -125,7 +125,7 @@ public sealed partial class MainViewModel
     private sealed record MeshSidebarRead(IReadOnlyList<MeshLogins.Row> Rows, IReadOnlyList<string> Members,
         IReadOnlyList<MeshPeers.Peer> Peers, IReadOnlyList<Sessions.WallSource> Sources,
         IReadOnlyDictionary<string, string?> DisplayNames, IReadOnlyList<MeshStats.Row> Stats, int StaleSeconds,
-        bool SelfLate, DateTime ReadUtc, int MirrorStaleSeconds, bool MirrorTabs);
+        bool SelfLate, DateTime ReadUtc, int MirrorStaleSeconds, bool MirrorTabs, int MirrorRetrySeconds);
 
     private volatile MeshSidebarRead? meshSidebarRead;
     private IReadOnlyList<MeshSidebarMachine> meshSidebarMachines = [];
@@ -249,6 +249,7 @@ public sealed partial class MainViewModel
 
     private readonly HashSet<string> mirrorOpened = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> mirrorShut = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, DateTime> mirrorRetried = new(StringComparer.Ordinal);
     private bool mirrorClosing, mirrorWatching;
 
     private void MirrorPeerTabs(MeshSidebarRead read)
@@ -262,8 +263,10 @@ public sealed partial class MainViewModel
                 terminals.Panes.CollectionChanged += OnMirrorPanesChanged;
             }
             var members = read.Members.Where(m => !string.Equals(m, meshMachineRead, StringComparison.OrdinalIgnoreCase)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var lost = read.Peers.Where(p => p.Lost).Select(p => p.Machine).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var online = read.Sources.Where(s => s.Online).Select(s => s.Gateway).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var paired = read.Sources.Select(s => s.Gateway).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var lost = read.Peers.Where(p => MeshPeers.Judge(p, paired.Contains(p.Machine) ? online.Contains(p.Machine) : null, read.SelfLate) == MeshPeers.Reach.Lost)
+                .Select(p => p.Machine).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var live = read.Sources.Where(s => s.Online && members.Contains(s.Gateway) && !lost.Contains(s.Gateway))
                 .SelectMany(s => s.Sessions).Where(s => !s.IsMenu && s.State == Term.TermSessionStates.Running).ToList();
             var liveKeys = live.Select(s => s.Key).ToHashSet(StringComparer.Ordinal);
@@ -272,6 +275,7 @@ public sealed partial class MainViewModel
 
             foreach (var (key, gateway) in mirrorShut.ToList())
                 if (Gone(key, gateway)) mirrorShut.Remove(key);
+            foreach (var key in mirrorRetried.Keys.Where(k => !liveKeys.Contains(k)).ToList()) mirrorRetried.Remove(key);
             foreach (var pane in terminals.Panes.Where(p => p.Remote is { } r && mirrorOpened.Contains(r.Key)).ToList())
             {
                 if (!Gone(pane.Remote!.Key, pane.Remote.Gateway)) continue;
@@ -283,13 +287,22 @@ public sealed partial class MainViewModel
             if (!read.MirrorTabs) return;
             foreach (var session in live)
             {
-                if (mirrorShut.ContainsKey(session.Key) || terminals.Panes.Any(p => !p.Ended && p.Remote?.Key == session.Key)) continue;
-                // A mirrored tab whose stream ended while its CLI still runs there is replaced, never doubled.
-                foreach (var ended in terminals.Panes.Where(p => p.Ended && p.Remote?.Key == session.Key && mirrorOpened.Contains(session.Key)).ToList())
+                if (mirrorShut.ContainsKey(session.Key) ||
+                    terminals.Panes.Any(p => p.Remote?.Key == session.Key && (!p.Ended || !mirrorOpened.Contains(session.Key)))) continue;
+                // A mirrored tab whose stream ended while its CLI still runs there is replaced, never doubled: at most once per
+                // MirrorRetrySeconds, and never while it's the tab on screen.
+                var ended = terminals.Panes.Where(p => p.Ended && p.Remote?.Key == session.Key).ToList();
+                if (ended.Count > 0)
                 {
-                    mirrorClosing = true;
-                    try { terminals.Close(ended); }
-                    finally { mirrorClosing = false; }
+                    if ((terminals.SelectedPane is { } shown && ended.Contains(shown)) || (mirrorRetried.TryGetValue(session.Key, out var at) &&
+                        read.ReadUtc - at < TimeSpan.FromSeconds(Math.Max(1, read.MirrorRetrySeconds)))) continue;
+                    mirrorRetried[session.Key] = read.ReadUtc;
+                    foreach (var pane in ended)
+                    {
+                        mirrorClosing = true;
+                        try { terminals.Close(pane); }
+                        finally { mirrorClosing = false; }
+                    }
                 }
                 var name = MeshSidebar.Name(session.Gateway, meshMachineRead, hereName.Value,
                     read.DisplayNames.TryGetValue(session.Gateway, out var display) ? display : null);

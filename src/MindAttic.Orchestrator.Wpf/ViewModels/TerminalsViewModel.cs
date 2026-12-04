@@ -1174,7 +1174,7 @@ public sealed class TerminalsViewModel : ObservableObject
     public ICommand PauseAllCommand => pauseAllCommand ??= new RelayCommand(() => ChangeBroadcast(s => s.PauseEvery(!s.PauseAll, DateTime.UtcNow)));
 
     /// <summary>Turns "share my sessions" on or off.</summary>
-    public ICommand ShareAllCommand => shareAllCommand ??= new RelayCommand(() => ChangeBroadcast(s => s with { ShareAll = !s.ShareAll }));
+    public ICommand ShareAllCommand => shareAllCommand ??= new RelayCommand(() => ChangeBroadcast(s => s with { ShareAll = !s.ShareAll, MeshShareApplied = true }));
 
     private string? BroadcastId(object? parameter) => (parameter as TerminalPaneViewModel ?? SelectedPane)?.TermId;
 
