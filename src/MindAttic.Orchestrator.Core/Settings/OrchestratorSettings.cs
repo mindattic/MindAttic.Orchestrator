@@ -100,6 +100,42 @@ public sealed record OrchestratorSettings
     /// <summary>The default <see cref="StopBurstMarginPercent"/>.</summary>
     public const double DefaultStopBurstMarginPercent = 98 - DefaultBurstMarginFromPercent;
 
+    /// <summary>How long a CLI moved (or one its tab refused) is left where it is before it can be moved again. (M.ORCH-T2364 made it a setting).</summary>
+    public int RebalanceCoolDownMinutes { get; init; } = DefaultRebalanceCoolDownMinutes;
+
+    /// <summary>The default <see cref="RebalanceCoolDownMinutes"/>.</summary>
+    public const int DefaultRebalanceCoolDownMinutes = 30;
+
+    /// <summary>The fewest points of headroom a move must gain: a target barely better than the source isn't worth a restart. (M.ORCH-T2364 made it a setting).</summary>
+    public double RebalanceMinGainPercent { get; init; } = DefaultRebalanceMinGainPercent;
+
+    /// <summary>The default <see cref="RebalanceMinGainPercent"/>.</summary>
+    public const double DefaultRebalanceMinGainPercent = 10;
+
+    /// <summary>How long a failover asked for at once has to show the CLI billing the key before it's counted as dropped. (M.ORCH-T2364 made it a setting).</summary>
+    public int FailoverConfirmMinutes { get; init; } = DefaultFailoverConfirmMinutes;
+
+    /// <summary>The default <see cref="FailoverConfirmMinutes"/>.</summary>
+    public const int DefaultFailoverConfirmMinutes = 2;
+
+    /// <summary>The same for a failover asked for at the CLI's next idle point (a long turn can hold it that long). (M.ORCH-T2364 made it a setting).</summary>
+    public int FailoverIdleConfirmMinutes { get; init; } = DefaultFailoverIdleConfirmMinutes;
+
+    /// <summary>The default <see cref="FailoverIdleConfirmMinutes"/>.</summary>
+    public const int DefaultFailoverIdleConfirmMinutes = 30;
+
+    /// <summary>How long a failed-over CLI can go unseen (ended, or restarting) before it's forgotten. (M.ORCH-T2364 made it a setting).</summary>
+    public int FailoverGoneMinutes { get; init; } = DefaultFailoverGoneMinutes;
+
+    /// <summary>The default <see cref="FailoverGoneMinutes"/>.</summary>
+    public const int DefaultFailoverGoneMinutes = 10;
+
+    /// <summary>How long before a move back the tab couldn't take is asked again. (M.ORCH-T2364 made it a setting).</summary>
+    public int FailoverBackRetryMinutes { get; init; } = DefaultFailoverBackRetryMinutes;
+
+    /// <summary>The default <see cref="FailoverBackRetryMinutes"/>.</summary>
+    public const int DefaultFailoverBackRetryMinutes = 5;
+
     /// <summary>The share of each account's week kept back (M.ORCH-T609): every CLI on an account stops at
     /// <see cref="WeeklyStopPercent"/> (100 minus this) of that account's week instead of burning it all. 0 to
     /// <see cref="MaxWeeklyReservePercent"/>; applies to each login on its own.</summary>

@@ -511,6 +511,42 @@ public sealed class OrchestratorVaultSettings
         Help = "A CLI whose login crosses its pace target or weekly stop line moves to a signed-in per-CLI login with more headroom at its next idle point.")]
     public bool RebalanceLogins { get; set; } = true;
 
+    /// <summary>How long a CLI moved (or one its tab refused) is left where it is before it can be moved again.</summary>
+    [Setting("Rebalance cool-down (minutes)", Group = "Logins", Order = 3,
+        Help = "How long a CLI moved (or one its tab refused) is left where it is before it can be moved again.")]
+    [SettingRange(1, 1440)]
+    public int RebalanceCoolDownMinutes { get; set; } = OrchestratorSettings.DefaultRebalanceCoolDownMinutes;
+
+    /// <summary>The fewest points of headroom a move must gain: a target barely better than the source isn't worth a restart.</summary>
+    [Setting("Rebalance minimum gain (points)", Group = "Logins", Order = 4,
+        Help = "The fewest points of headroom a move must gain: a target barely better than the source isn't worth a restart.")]
+    [SettingRange(0, 100)]
+    public double RebalanceMinGainPercent { get; set; } = OrchestratorSettings.DefaultRebalanceMinGainPercent;
+
+    /// <summary>How long a failover asked for at once has to show the CLI billing the key before it's counted as dropped.</summary>
+    [Setting("Failover confirm window, at once (minutes)", Group = "Logins", Order = 5,
+        Help = "How long a failover asked for at once has to show the CLI billing the key before it's counted as dropped.")]
+    [SettingRange(1, 1440)]
+    public int FailoverConfirmMinutes { get; set; } = OrchestratorSettings.DefaultFailoverConfirmMinutes;
+
+    /// <summary>The same for a failover asked for at the CLI's next idle point (a long turn can hold it that long).</summary>
+    [Setting("Failover confirm window, at idle (minutes)", Group = "Logins", Order = 6,
+        Help = "The same for a failover asked for at the CLI's next idle point (a long turn can hold it that long).")]
+    [SettingRange(1, 1440)]
+    public int FailoverIdleConfirmMinutes { get; set; } = OrchestratorSettings.DefaultFailoverIdleConfirmMinutes;
+
+    /// <summary>How long a failed-over CLI can go unseen (ended, or restarting) before it's forgotten.</summary>
+    [Setting("Failover forgets an unseen CLI after (minutes)", Group = "Logins", Order = 7,
+        Help = "How long a failed-over CLI can go unseen (ended, or restarting) before it's forgotten.")]
+    [SettingRange(1, 1440)]
+    public int FailoverGoneMinutes { get; set; } = OrchestratorSettings.DefaultFailoverGoneMinutes;
+
+    /// <summary>How long before a move back the tab couldn't take is asked again.</summary>
+    [Setting("Move-back retry (minutes)", Group = "Logins", Order = 8,
+        Help = "How long before a move back the tab couldn't take is asked again.")]
+    [SettingRange(1, 1440)]
+    public int FailoverBackRetryMinutes { get; set; } = OrchestratorSettings.DefaultFailoverBackRetryMinutes;
+
     // ── Reviews ────────────────────────────────────────────────────────────
 
     /// <summary>Lines changed past which a Sonnet ticket's diff gets one Opus review before it lands.</summary>
@@ -1624,6 +1660,12 @@ public sealed class OrchestratorVaultSettings
         EditClaimMinutes = s.EditClaimMinutes,
         AutoLogin = s.AutoLogin,
         RebalanceLogins = s.RebalanceLogins,
+        RebalanceCoolDownMinutes = s.RebalanceCoolDownMinutes,
+        RebalanceMinGainPercent = s.RebalanceMinGainPercent,
+        FailoverConfirmMinutes = s.FailoverConfirmMinutes,
+        FailoverIdleConfirmMinutes = s.FailoverIdleConfirmMinutes,
+        FailoverGoneMinutes = s.FailoverGoneMinutes,
+        FailoverBackRetryMinutes = s.FailoverBackRetryMinutes,
         ReviewDiffLines = s.ReviewDiffLines,
         RiskyFiles = [.. s.RiskyFiles ?? []],
         // The orchestrator's own overrides of Vault Global's values (M.ORCH-T1328), never the resolved ones.
@@ -1904,6 +1946,12 @@ public sealed class OrchestratorVaultSettings
         EditClaimMinutes = EditClaimMinutes,
         AutoLogin = AutoLogin,
         RebalanceLogins = RebalanceLogins,
+        RebalanceCoolDownMinutes = RebalanceCoolDownMinutes,
+        RebalanceMinGainPercent = RebalanceMinGainPercent,
+        FailoverConfirmMinutes = FailoverConfirmMinutes,
+        FailoverIdleConfirmMinutes = FailoverIdleConfirmMinutes,
+        FailoverGoneMinutes = FailoverGoneMinutes,
+        FailoverBackRetryMinutes = FailoverBackRetryMinutes,
         ReviewDiffLines = ReviewDiffLines,
         RiskyFiles = [.. RiskyFiles ?? []],
         NotifyUrl = string.IsNullOrWhiteSpace(NotifyUrl) ? null : NotifyUrl,
