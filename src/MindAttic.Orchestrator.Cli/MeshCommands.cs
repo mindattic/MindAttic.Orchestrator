@@ -142,6 +142,7 @@ internal sealed class MeshJoinCommand : Command<MeshJoinCommand.Settings>
             AnsiConsole.MarkupLine("[red]The gateway isn't serving on this machine's Tailscale address: run orchestrator mesh serve first.[/]");
             return 1;
         }
+        ShareWithMesh();
         var s = Ctx.Settings;
         var members = new MeshMembers(config, s.MeshConnectTimeoutSeconds);
         IReadOnlyList<MeshJoin.Paired> results;
@@ -169,6 +170,22 @@ internal sealed class MeshJoinCommand : Command<MeshJoinCommand.Settings>
 
     /// <summary>Keeps <paramref name="remote"/> in this machine's settings, read fresh so a concurrent change isn't lost.</summary>
     internal static void Keep(GatewayRemote remote) => MeshJoin.Keep(Ctx.Store(), remote);
+
+    /// <summary>The gateway lists only shared sessions, so the first join shares every CLI here with the owner's paired machines
+    /// (M.ORCH-T2691); once the owner turns that off, a re-join leaves it off.</summary>
+    private static void ShareWithMesh()
+    {
+        var before = TermBroadcast.Read();
+        if (before.MeshShareApplied)
+        {
+            if (!before.ShareAll) AnsiConsole.MarkupLine("[grey]Sharing every session is off here (orchestrator broadcast share all turns it on); peers see only the sessions you share.[/]");
+            return;
+        }
+        if (TermBroadcast.Update(b => b.ApplyMeshShare()) is null)
+            AnsiConsole.MarkupLine("[yellow]Couldn't turn on sharing every session (orchestrator broadcast share all); peers see only the sessions you share.[/]");
+        else
+            AnsiConsole.MarkupLine("[green]Sharing every session[/] here with your paired machines (orchestrator broadcast unshare all turns it off).");
+    }
 }
 
 /// <summary>

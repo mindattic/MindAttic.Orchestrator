@@ -25,7 +25,8 @@ public sealed record TermBroadcastSession
 /// Which hosted sessions the team gateway may show remote viewers, and how (M.ORCH-T935): <c>broadcast.json</c> in the gateway's
 /// folder. The dashboard and <c>orchestrator broadcast</c> write it; the running gateway rereads it within a fraction of a second,
 /// so sharing, masking and pausing change without restarting it (which would drop every viewer). Remote sharing is off by
-/// default: a session goes out only when the owner shares it, or shares every session with <see cref="ShareAll"/>.
+/// default: a session goes out only when the owner shares it, or shares every session with <see cref="ShareAll"/>, which
+/// <c>mesh join</c> turns on once (<see cref="ApplyMeshShare"/>).
 /// It never holds a secret. The local viewer is never affected by anything here.
 /// </summary>
 public sealed record TermBroadcastSettings
@@ -38,6 +39,13 @@ public sealed record TermBroadcastSettings
 
     /// <summary>When every session was last paused at once (see <see cref="TermBroadcastSession.LastPausedUtc"/>).</summary>
     [JsonPropertyName("lastPauseAllUtc")] public DateTime? LastPauseAllUtc { get; init; }
+
+    /// <summary>Whether joining a mesh has turned on <see cref="ShareAll"/> here once (M.ORCH-T2691); a later join leaves it as the
+    /// owner set it.</summary>
+    [JsonPropertyName("meshShareApplied")] public bool MeshShareApplied { get; init; }
+
+    /// <summary>A copy sharing every session with the owner's paired mesh machines, unless that default was applied before.</summary>
+    public TermBroadcastSettings ApplyMeshShare() => MeshShareApplied ? this : this with { ShareAll = true, MeshShareApplied = true };
 
     /// <summary>Each session's own choices, keyed by its id in lower case; a session with no entry follows the defaults.</summary>
     [JsonPropertyName("sessions")] public Dictionary<string, TermBroadcastSession> Sessions { get; init; } = [];

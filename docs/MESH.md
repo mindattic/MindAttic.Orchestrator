@@ -26,7 +26,9 @@ internet: every connection goes through Tailscale.
   its 5-hour and weekly cutoffs once, not once per PC. The usage report shows each login's cluster total and every PC's
   share.
 - **Type into any CLI from any PC (M.ORCH-T2556 to T2558).** The Team Wall on each PC lists every PC's CLIs. A CLI that
-  runs on another PC takes your keystrokes. See "One keyboard per CLI" below.
+  runs on another PC takes your keystrokes. See "One keyboard per CLI" below. A PC's first `mesh join` (setup-node.ps1
+  runs it) shares every CLI on it with your paired PCs and says so; `orchestrator broadcast unshare all` turns that off,
+  and a later join leaves it off (M.ORCH-T2691).
 - **Lost and out-of-date PCs are shown.** See "What the indicators mean".
 
 ## What you see
