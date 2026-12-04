@@ -481,6 +481,28 @@ before anything starts. The gateway's log and audit record a prompt only as its 
 never its text. A CLI under a member's own Windows account (hub phase 2b) does not take a prompt yet; that start is
 refused as not supported.
 
+## Cross-machine mail
+
+`orchestrator tell <who> "<text>"` (M.ORCH-T2717) reaches a CLI on another PC of the mesh as it reaches one here.
+`<who>` is looked up on this PC first; when no CLI here is it, the shared agent directory (`mesh_agents`, which each
+daemon refreshes every `MeshAgentPublishSeconds`) is asked. Name a CLI on a given PC as `pc:folder`, `pc:agt-...`,
+`pc:login` or `pc:pid`; an agent id alone goes to the PC that runs it. When a name matches more than one agent across
+the mesh, nothing is sent and the candidates are listed as `pc:agt-... (folder, login)` to pick from.
+
+The message goes into `mesh_mail`, from this PC and signed by the real sender, as local mail is (its agent id, else its
+login; there is no `--from`). The output says which PC and CLI it went to. On the other PC the daemon, every
+`MeshMailRelaySeconds`, copies each message for that PC into its local mailbox under an id made from the `mesh_mail` id,
+then marks the row delivered only if no one has yet. A copy already in the mailbox is never made again, so a daemon that
+dies between the copy and the mark delivers the message once. The CLI takes it at its next prompt, like local mail, and
+the next relay pass sets the row's `read_at`. A message addressed to a session or folder with no CLI there yet waits,
+said once in the log. The CLI sees the sender as `pc:agent` under a heading that says the mail is from another machine
+and not from its user; `orchestrator tell pc:agent "..."` replies. Daemon logs record a message's id, PC, recipient
+and length, never its body.
+
+`--wait <seconds>` stays up to that long and says when the message was delivered and when its CLI read it, looking every
+`MeshMailWaitPollSeconds` (it works for local mail too). Not a mesh member, or a shared database older than schema
+version 5: `tell` behaves as before, and a `pc:name` target is refused with the reason.
+
 ## Mesh doctor
 
 `orchestrator mesh doctor` checks this PC's mesh links and prints one row per check: ok, warn or fail, what it found and
@@ -592,6 +614,8 @@ settings.
 | Log backup interval, minutes (`meshLogBackupMinutes` in `settings.json`) | 15 | How often the server backs each database's log up; pushed to the server by every pull. Range 1 to 1440. Not on the Vault page yet (M.ORCH-T2642): set it in the rig's `settings.json`. |
 | Mesh dashboard read, seconds (`MeshDashboardReadSeconds`) | 30 | How often the dashboard reads the shared server for the logins grid and the outage banner. Range 5 to 3600. |
 | Mesh agent directory publish, seconds (`MeshAgentPublishSeconds`) | 30 | How often the daemon writes this PC's running CLIs to `mesh_agents` and removes those that ended (schema 5). Range 5 to 3600. |
+| Mesh mail relay, seconds (`MeshMailRelaySeconds`) | 15 | How often the daemon copies `mesh_mail` sent to this PC into its local mailbox and sends read receipts back (schema 5). Range 5 to 3600. |
+| Mail wait poll, seconds (`MeshMailWaitPollSeconds`) | 2 | How often `orchestrator tell --wait` looks at whether its message was delivered and read. Range 1 to 60. |
 | Mesh poke timeout, seconds (`MeshPokeTimeoutSeconds`) | 3 | How long a PC waits on each peer's gateway when it pokes it to read the mesh now (M.ORCH-T2693). Range 1 to 60. |
 | Mesh poke gather, ms (`MeshPokeDebounceMs`) | 1000 | How long a PC gathers changes before one poke goes to every peer. Range 500 to 60000, so a peer never asks the gateway before it has reread a sharing change. |
 | Mirror peers' CLIs as tabs (`MeshMirrorPeerTabs`) | on | Every CLI another PC shares opens as a tab of this dashboard by itself, and closes when it ends there (M.ORCH-T2694). |

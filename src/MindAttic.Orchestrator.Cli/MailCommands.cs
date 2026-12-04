@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Text.Json;
+using Microsoft.Data.SqlClient;
 using MindAttic.Orchestrator;
+using MindAttic.Orchestrator.Mesh;
 using MindAttic.Orchestrator.Sessions;
 using MindAttic.Orchestrator.Term;
 using Spectre.Console;
@@ -40,25 +42,38 @@ internal sealed class MailSendCommand : Command<MailSendCommand.Settings>
         [CommandOption("--json")]
         [Description("Print the message as JSON.")]
         public bool Json { get; init; }
+
+        [CommandOption("--wait <SECONDS>")]
+        [Description("Wait up to this many seconds and say when it was delivered and read, here or on another mesh machine.")]
+        public int? Wait { get; init; }
     }
 
     public override int Execute(CommandContext context, Settings settings) => AgentsCli.Guard(() =>
     {
         var live = MailCli.Live();
-        if (MailTargets.Resolve(settings.To, live, out var error) is not { } to)
+        // machine:name goes to that machine (M.ORCH-T2717); this machine's own name is the same as none.
+        var (machine, name) = MeshMailTargets.Split(settings.To);
+        var config = MeshConfig.Load();
+        if (machine is not null && config is not null && machine.Equals(config.Machine, StringComparison.OrdinalIgnoreCase)) machine = null;
+        string? to = null, error = null;
+        if (machine is null) to = MailTargets.Resolve(name, live, out error);
+        var cli = to is null ? null : live.FirstOrDefault(c => c.Agent.Equals(to, StringComparison.OrdinalIgnoreCase));
+        // Not running here (or not found, though not when more than one CLI here matched): the mesh's agent directory is asked.
+        var ambiguousHere = to is null && machine is null && error is not null && !error.StartsWith("No running CLI", StringComparison.Ordinal);
+        if (!ambiguousHere && cli is null && SendRemote(settings, config, machine is null ? name : settings.To, mustReach: to is null, error) is { } sent)
+            return sent;
+        if (to is null)
         {
             AnsiConsole.MarkupLine($"[red]{Markup.Escape(error ?? "No one named.")}[/]");
             return 1;
         }
-        var cli = live.FirstOrDefault(c => c.Agent.Equals(to, StringComparison.OrdinalIgnoreCase));
         if (!settings.Force && cli is null && AgentsCli.Book().Find(to) is null)
         {
             AnsiConsole.MarkupLine($"[red]No running CLI or agent is {Markup.Escape(to)} (orchestrator mail who lists them; --force sends anyway).[/]");
             return 1;
         }
-        // The sender is always who actually sent it (no --from), so a reply reaches them and no one can sign as another.
-        var from = AgentIds.Current() ?? new AccountDirs().Current()?.Email ?? "user";
-        var message = MailCli.Box().Send(to, from, settings.Body, DateTime.UtcNow, settings.Unit);
+        var box = MailCli.Box();
+        var message = box.Send(to, Sender(), settings.Body, DateTime.UtcNow, settings.Unit);
         if (settings.Json)
         {
             Console.WriteLine(JsonSerializer.Serialize(message, BranchesCommand.Indented));
@@ -67,8 +82,96 @@ internal sealed class MailSendCommand : Command<MailSendCommand.Settings>
         var where = cli is null ? "" : $" (pid {cli.Pid}, {cli.Folder ?? "?"}, {cli.Login ?? "global login"})";
         AnsiConsole.MarkupLine($"Sent [bold]{message.Id}[/] to {Markup.Escape(message.To + where)} from {Markup.Escape(message.From)}" +
                                (message.Unit is { } u ? $" about {Markup.Escape(u)}" : "") + "; its CLI gets it on its next prompt.");
+        if (settings.Wait is > 0 and var seconds)
+            WaitFor(seconds, Ctx.Store().LoadSettings().MeshMailWaitPollSeconds, "this machine", () =>
+                box.Find(message.Id) is { } m ? (m.SentUtc, message.To, m.ReadUtc) : (null, null, null));
         return 0;
     });
+
+    // The sender is always who actually sent it (no --from), so a reply reaches them and no one can sign as another.
+    private static string Sender() => AgentIds.Current() ?? new AccountDirs().Current()?.Email ?? "user";
+
+    /// <summary>
+    /// Sends to a CLI on another machine through <c>mesh_mail</c> (M.ORCH-T2717), found in the shared agent directory. Null when the
+    /// target isn't there and needn't be (<paramref name="mustReach"/> false: an agent id or name that may still be this machine's),
+    /// so the local mailbox takes it; otherwise the exit code, after saying where it went or why it couldn't go.
+    /// </summary>
+    private static int? SendRemote(Settings settings, MeshConfig? config, string target, bool mustReach, string? localError)
+    {
+        string Why(string reason) => (localError is null ? "" : localError + " ") + reason;
+        // Without a mesh (or on an older shared schema) only a machine:name target is told why; anything else is mailed as before.
+        var named = localError is null && mustReach;
+        if (config is null)
+        {
+            if (!named) return null;
+            AnsiConsole.MarkupLine($"[red]{Markup.Escape(Why($"Cross-machine mail needs this machine in a mesh (no {MeshConfig.FilePath})."))}[/]");
+            return 1;
+        }
+        var s = Ctx.Store().LoadSettings();
+        var agents = new MeshAgents(config, s.MeshConnectTimeoutSeconds);
+        var mail = new MeshMail(config, s.MeshConnectTimeoutSeconds);
+        try
+        {
+            if (!mail.Ready())
+            {
+                if (!named) return null;
+                AnsiConsole.MarkupLine($"[red]{Markup.Escape(Why($"Cross-machine mail needs the shared mesh database at schema v{MeshAgents.SchemaVersion}; {MeshSchema.UpdateNotice}."))}[/]");
+                return 1;
+            }
+            if (MeshMailTargets.Resolve(target, config.Machine, agents.List(), out var candidates, out var error) is not { } row)
+            {
+                if (candidates.Count < 2 && !mustReach) return null;
+                AnsiConsole.MarkupLine($"[red]{Markup.Escape(candidates.Count > 1 ? error! : Why(error!))}[/]");
+                return 1;
+            }
+            var from = Sender();
+            var id = mail.Send(row.Machine, row.AgentId, row.SessionId, row.Folder, from, null, settings.Body, settings.Unit);
+            if (settings.Json)
+                Console.WriteLine(JsonSerializer.Serialize(new { Id = id, row.Machine, To = row.AgentId, row.SessionId, row.Folder, From = from, settings.Unit },
+                    BranchesCommand.Indented));
+            else
+                AnsiConsole.MarkupLine($"Sent [bold]{id}[/] through the mesh to {Markup.Escape(MeshMailTargets.Describe(row))} from {Markup.Escape(from)}" +
+                                       (settings.Unit is { } u ? $" about {Markup.Escape(u.Trim().ToUpperInvariant())}" : "") +
+                                       $"; {Markup.Escape(row.Machine)}'s daemon puts it in that CLI's mailbox and it gets it on its next prompt.");
+            if (settings.Wait is > 0 and var seconds)
+                WaitFor(seconds, s.MeshMailWaitPollSeconds, row.Machine, () =>
+                    mail.Find(id) is { } m ? (m.DeliveredUtc, m.DeliveredTo, m.ReadUtc) : (null, null, null));
+            return 0;
+        }
+        catch (Exception ex) when (ex is SqlException or MeshSchemaException)
+        {
+            if (!mustReach) return null;
+            AnsiConsole.MarkupLine($"[red]{Markup.Escape(Why(ex is SqlException sql ? MeshTls.Explain(sql, config.ConnectionString) : ex.Message))}[/]");
+            return 1;
+        }
+    }
+
+    /// <summary>Looks at a sent message every <paramref name="pollSeconds"/> for up to <paramref name="seconds"/>, saying when it was
+    /// delivered (put in its CLI's mailbox on <paramref name="machine"/>) and when its CLI took it.</summary>
+    private static void WaitFor(int seconds, int pollSeconds, string machine, Func<(DateTime? Delivered, string? To, DateTime? Read)> look)
+    {
+        var until = DateTime.UtcNow.AddSeconds(seconds);
+        var saidDelivered = false;
+        while (true)
+        {
+            var (delivered, to, read) = look();
+            if (delivered is { } d && !saidDelivered)
+            {
+                AnsiConsole.MarkupLine($"Delivered to {Markup.Escape(to ?? "?")} on {Markup.Escape(machine)} at {Markup.Escape(AgentsCli.When(d))}.");
+                saidDelivered = true;
+            }
+            if (read is { } r)
+            {
+                AnsiConsole.MarkupLine($"Read at {Markup.Escape(AgentsCli.When(r))}: its CLI took it into a turn.");
+                return;
+            }
+            if (DateTime.UtcNow >= until) break;
+            Thread.Sleep(TimeSpan.FromSeconds(Math.Max(1, pollSeconds)));
+        }
+        AnsiConsole.MarkupLine(saidDelivered
+            ? $"[yellow]Not read after {seconds}s: its CLI takes it at its next prompt.[/]"
+            : $"[yellow]Not delivered after {seconds}s: {Markup.Escape(machine)}'s daemon relays it on its next pass while it runs.[/]");
+    }
 }
 
 internal sealed class MailWhoCommand : Command<MailWhoCommand.Settings>

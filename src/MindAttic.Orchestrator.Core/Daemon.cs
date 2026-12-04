@@ -731,6 +731,9 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
             Say(warn ? LogEventLevel.Warning : LogEventLevel.Information, line);
         foreach (var (warn, line) in meshAgents.Tick(settings, DateTime.UtcNow))
             Say(warn ? LogEventLevel.Warning : LogEventLevel.Information, line);
+        meshMail ??= new(() => new Mailbox(store.Db));
+        foreach (var (warn, line) in meshMail.Tick(settings, DateTime.UtcNow))
+            Say(warn ? LogEventLevel.Warning : LogEventLevel.Information, line);
         foreach (var (warn, line) in meshClock.Tick(settings, DateTime.UtcNow))
         {
             Say(warn ? LogEventLevel.Warning : LogEventLevel.Information, line);
@@ -810,6 +813,9 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
 
     // M.ORCH-T2716: this machine's live CLIs in the shared agent directory, for addressing them from other machines.
     private readonly Mesh.MeshAgents.Keeper meshAgents = new();
+
+    // M.ORCH-T2717: takes mail other machines sent to CLIs here into the local mailbox, and sends their read receipts back.
+    private Mesh.MeshMailRelay? meshMail;
 
     // M.ORCH-T2638: warns when this machine's clock is off, or steps against, the shared database's.
     private readonly Mesh.MeshClock.Watch meshClock = new();

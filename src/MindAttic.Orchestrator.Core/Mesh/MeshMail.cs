@@ -13,12 +13,31 @@ namespace MindAttic.Orchestrator.Mesh;
 /// since it changes a row only while <c>delivered_at</c> is null. On a shared database older than
 /// <see cref="MeshAgents.SchemaVersion"/> nothing is sent or read.
 /// </summary>
-public sealed class MeshMail(MeshConfig config, int connectTimeoutSeconds = 0)
+public sealed class MeshMail(MeshConfig config, int connectTimeoutSeconds = 0) : MeshMail.IStore
 {
     /// <summary>One message. Times are the database's clock, in UTC.</summary>
     public sealed record Message(Guid Id, string FromMachine, string FromAgent, string? FromSession, string ToMachine, string? ToAgent,
         string? ToSession, string? ToFolder, string? Unit, string Body, DateTime CreatedUtc, DateTime? DeliveredUtc, string? DeliveredTo,
         DateTime? ReadUtc);
+
+    /// <summary>What the relay and <c>tell --wait</c> need of the table, so they run against a fake in tests (M.ORCH-T2717).</summary>
+    public interface IStore
+    {
+        /// <summary>This machine's mesh name.</summary>
+        string Machine { get; }
+
+        /// <summary>Whether the shared schema has <c>mesh_mail</c> (<see cref="MeshAgents.SchemaVersion"/>).</summary>
+        bool Ready();
+
+        IReadOnlyList<Message> Undelivered(int max);
+
+        bool MarkDelivered(Guid id, string deliveredTo);
+
+        bool MarkRead(Guid id);
+
+        /// <summary>Message <paramref name="id"/>, or null.</summary>
+        Message? Find(Guid id);
+    }
 
     public string Machine => config.Machine;
 
@@ -144,6 +163,26 @@ public sealed class MeshMail(MeshConfig config, int connectTimeoutSeconds = 0)
     /// <summary>Marks delivered message <paramref name="id"/> to this machine read; false when it already was, isn't delivered yet, or
     /// isn't this machine's.</summary>
     public bool MarkRead(Guid id) => Execute(MarkReadSql, id) == 1;
+
+    public bool Ready()
+    {
+        try
+        {
+            using var connection = Open();
+            return true;
+        }
+        catch (MeshSchemaException) { return false; }
+    }
+
+    public Message? Find(Guid id)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = $"SELECT {Columns} FROM dbo.mesh_mail WHERE id = @id;";
+        command.Parameters.AddWithValue("@id", id);
+        using var reader = command.ExecuteReader();
+        return reader.Read() ? Read(reader) : null;
+    }
 
     private int Execute(string sql, Guid id, params (string Name, object Value)[] extra)
     {

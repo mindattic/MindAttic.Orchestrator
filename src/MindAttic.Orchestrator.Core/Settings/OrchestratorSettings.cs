@@ -344,6 +344,13 @@ public sealed record OrchestratorSettings
     /// <summary>Seconds between the daemon's publishes of this machine's live CLIs to the shared <c>mesh_agents</c> directory (M.ORCH-T2716).</summary>
     public int MeshAgentPublishSeconds { get; init; } = 30;
 
+    /// <summary>Seconds between the daemon's passes taking this machine's cross-machine mail (<c>mesh_mail</c>) into its local
+    /// mailbox and sending read receipts back (M.ORCH-T2717).</summary>
+    public int MeshMailRelaySeconds { get; init; } = 15;
+
+    /// <summary>Seconds between <c>orchestrator tell --wait</c>'s looks at whether its message was delivered and read (M.ORCH-T2717).</summary>
+    public int MeshMailWaitPollSeconds { get; init; } = 2;
+
     /// <summary>Seconds after the dashboard's last good read of the shared mesh database and the peer gateways that its sidebar view of
     /// the other machines is labelled stale, with its age (M.ORCH-T2655); 0 never labels it.</summary>
     public int MeshMirrorStaleSeconds { get; init; } = 120;

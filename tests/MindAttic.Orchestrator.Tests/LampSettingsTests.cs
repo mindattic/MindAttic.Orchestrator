@@ -338,6 +338,8 @@ public sealed class LampSettingsTests
         Case("meshBackupKeepDays", s => s with { MeshBackupKeepDays = 30 }, 30, v => v.MeshBackupKeepDays = 7, 7, s => s.MeshBackupKeepDays),
         Case("meshDashboardReadSeconds", s => s with { MeshDashboardReadSeconds = 45 }, 45, v => v.MeshDashboardReadSeconds = 10, 10, s => s.MeshDashboardReadSeconds),
         Case("meshAgentPublishSeconds", s => s with { MeshAgentPublishSeconds = 60 }, 60, v => v.MeshAgentPublishSeconds = 15, 15, s => s.MeshAgentPublishSeconds),
+        Case("meshMailRelaySeconds", s => s with { MeshMailRelaySeconds = 30 }, 30, v => v.MeshMailRelaySeconds = 10, 10, s => s.MeshMailRelaySeconds),
+        Case("meshMailWaitPollSeconds", s => s with { MeshMailWaitPollSeconds = 5 }, 5, v => v.MeshMailWaitPollSeconds = 3, 3, s => s.MeshMailWaitPollSeconds),
         Case("meshMirrorStaleSeconds", s => s with { MeshMirrorStaleSeconds = 300 }, 300, v => v.MeshMirrorStaleSeconds = 60, 60, s => s.MeshMirrorStaleSeconds),
         Case("meshPokeTimeoutSeconds", s => s with { MeshPokeTimeoutSeconds = 10 }, 10, v => v.MeshPokeTimeoutSeconds = 5, 5, s => s.MeshPokeTimeoutSeconds),
         Case("meshPokeDebounceMs", s => s with { MeshPokeDebounceMs = 2000 }, 2000, v => v.MeshPokeDebounceMs = 500, 500, s => s.MeshPokeDebounceMs),

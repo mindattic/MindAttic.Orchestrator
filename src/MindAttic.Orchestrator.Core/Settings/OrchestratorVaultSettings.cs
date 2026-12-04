@@ -364,6 +364,18 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(5, 3600)]
     public int MeshAgentPublishSeconds { get; set; } = 30;
 
+    /// <summary>Seconds between the daemon's cross-machine mail relay passes (M.ORCH-T2717).</summary>
+    [Setting("Mesh mail relay (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds between the daemon's passes over the shared mesh database's mail table: messages other machines sent to CLIs here are put in the local mailbox (each CLI takes its mail at its next prompt), and read receipts go back for the ones already taken.")]
+    [SettingRange(5, 3600)]
+    public int MeshMailRelaySeconds { get; set; } = 15;
+
+    /// <summary>Seconds between <c>orchestrator tell --wait</c>'s looks at its message (M.ORCH-T2717).</summary>
+    [Setting("Mail wait poll (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds between orchestrator tell --wait's looks at whether the message it sent was delivered and read, here or on another mesh machine.")]
+    [SettingRange(1, 60)]
+    public int MeshMailWaitPollSeconds { get; set; } = 2;
+
     /// <summary>Seconds after which the sidebar's view of the other mesh machines is labelled stale (M.ORCH-T2655).</summary>
     [Setting("Mesh view stale (seconds)", Group = "Scheduler", Order = 11,
         Help = "Seconds after the dashboard last read the shared mesh database and the other machines' gateways before each other machine's group in the sidebar is greyed and labelled stale with how old it is (the shared database or a gateway stopped answering, so what it shows is a copy). 0 never labels it.")]
@@ -1527,6 +1539,8 @@ public sealed class OrchestratorVaultSettings
         MeshBackupKeepDays = s.MeshBackupKeepDays,
         MeshDashboardReadSeconds = s.MeshDashboardReadSeconds,
         MeshAgentPublishSeconds = s.MeshAgentPublishSeconds,
+        MeshMailRelaySeconds = s.MeshMailRelaySeconds,
+        MeshMailWaitPollSeconds = s.MeshMailWaitPollSeconds,
         MeshMirrorStaleSeconds = s.MeshMirrorStaleSeconds,
         MeshPokeTimeoutSeconds = s.MeshPokeTimeoutSeconds,
         MeshPokeDebounceMs = s.MeshPokeDebounceMs,
@@ -1795,6 +1809,8 @@ public sealed class OrchestratorVaultSettings
         MeshBackupKeepDays = MeshBackupKeepDays,
         MeshDashboardReadSeconds = MeshDashboardReadSeconds,
         MeshAgentPublishSeconds = MeshAgentPublishSeconds,
+        MeshMailRelaySeconds = MeshMailRelaySeconds,
+        MeshMailWaitPollSeconds = MeshMailWaitPollSeconds,
         MeshMirrorStaleSeconds = MeshMirrorStaleSeconds,
         MeshPokeTimeoutSeconds = MeshPokeTimeoutSeconds,
         MeshPokeDebounceMs = MeshPokeDebounceMs,

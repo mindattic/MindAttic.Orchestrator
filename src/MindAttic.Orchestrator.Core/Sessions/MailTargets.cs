@@ -76,7 +76,7 @@ public static class MailTargets
     /// <summary>Whether <paramref name="session"/>'s CLI process still runs (<see cref="ContextCycler.IsCliRunning"/>).</summary>
     public static bool IsRunning(SessionContext session) => session.Pid is { } pid && ContextCycler.IsCliRunning(pid, session.TurnUtc);
 
-    private static bool LoginMatches(string? login, string target)
+    internal static bool LoginMatches(string? login, string target)
     {
         if (string.IsNullOrEmpty(login)) return false;
         if (string.Equals(login, target, StringComparison.OrdinalIgnoreCase)) return true;
