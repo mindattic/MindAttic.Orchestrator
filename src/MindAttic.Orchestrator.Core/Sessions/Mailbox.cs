@@ -128,7 +128,7 @@ public sealed class Mailbox(OrchestratorDb db)
     {
         var lines = new List<string>
         {
-            $"Mail for this agent ({messages.Count} message{(messages.Count == 1 ? "" : "s")}, from `orchestrator mail`; reply with `orchestrator mail send <agent> \"...\"`):",
+            $"Mail for this agent ({messages.Count} message{(messages.Count == 1 ? "" : "s")}, from `orchestrator mail`; reply with `orchestrator tell <sender> \"...\"`):",
         };
         foreach (var m in messages)
             lines.Add($"- [{m.Id}] from {m.From}{(m.Unit is { } u ? $" about {u}" : "")}: {m.Body.ReplaceLineEndings(" ")}");

@@ -318,9 +318,11 @@ internal static class CliApp
             {
                 m.SetDescription("The agent mailbox (M.ORCH-T1745, roadmap Phase 1): durable, addressed handoffs between agents by their stable ids; the daemon hands an agent's unread mail to its CLI on its next prompt and marks it read. Bare or list shows the unread.");
                 m.SetDefaultCommand<MailListCommand>();
-                m.AddCommand<MailSendCommand>("send").WithDescription("send <agent> \"<body>\" [[--unit <ID>]] [[--from <who>]]: leaves a message for the agent (agt-...), from this CLI's own agent (MINDATTIC_AGENT_ID) by default.");
+                m.AddCommand<MailSendCommand>("send").WithDescription("send <to> \"<body>\" [[--unit <ID>]] [[--from <who>]]: leaves a message for an agent id (agt-...) or a running CLI by process id, login, session id or repo folder, from this CLI's own agent (MINDATTIC_AGENT_ID) by default.");
                 m.AddCommand<MailListCommand>("list").WithDescription("list [[<agent>]]: the unread mail (--all: the read too), this CLI's own agent's by default (--everyone: every agent's); --json as data.");
+                m.AddCommand<MailWhoCommand>("who").WithDescription("who: every running CLI that can take mail, on any login: process id, agent id, login, folder, state.");
             });
+            config.AddCommand<MailSendCommand>("tell").WithDescription("tell <to> \"<body>\": leaves another CLI a message, on any login (mail send's shortcut, M.ORCH-T2704); <to> is a process id, login, repo folder, session id or agent id; orchestrator mail who lists them.");
             // Let crashes reach the catch below so they're logged, not just printed.
             config.PropagateExceptions();
         });

@@ -13,14 +13,16 @@ using Spectre.Console.Cli;
 internal static class MailCli
 {
     public static Mailbox Box() => new(AgentsCli.Db());
+
+    public static IReadOnlyList<LiveCli> Live() => MailTargets.Live(new ContextCycler(), new AccountDirs());
 }
 
 internal sealed class MailSendCommand : Command<MailSendCommand.Settings>
 {
     public sealed class Settings : CommandSettings
     {
-        [CommandArgument(0, "<AGENT>")]
-        [Description("The agent it's for, by its id (agt-...; orchestrator agents lists them).")]
+        [CommandArgument(0, "<TO>")]
+        [Description("Who it's for: an agent id (agt-...), or a running CLI's process id, login (email or the part before the @), session id or repo folder; orchestrator mail who lists them.")]
         public string To { get; init; } = "";
 
         [CommandArgument(1, "<BODY>")]
@@ -46,14 +48,16 @@ internal sealed class MailSendCommand : Command<MailSendCommand.Settings>
 
     public override int Execute(CommandContext context, Settings settings) => AgentsCli.Guard(() =>
     {
-        if (AgentIds.Normalize(settings.To) is not { } to)
+        var live = MailCli.Live();
+        if (MailTargets.Resolve(settings.To, live, out var error) is not { } to)
         {
-            AnsiConsole.MarkupLine($"[red]\"{Markup.Escape(settings.To)}\" isn't an agent id (agt-...).[/]");
+            AnsiConsole.MarkupLine($"[red]{Markup.Escape(error ?? "No one named.")}[/]");
             return 1;
         }
-        if (!settings.Force && AgentsCli.Book().Find(to) is null)
+        var cli = live.FirstOrDefault(c => c.Agent.Equals(to, StringComparison.OrdinalIgnoreCase));
+        if (!settings.Force && cli is null && AgentsCli.Book().Find(to) is null)
         {
-            AnsiConsole.MarkupLine($"[red]There's no agent {Markup.Escape(to)} (orchestrator agents lists them; --force sends anyway).[/]");
+            AnsiConsole.MarkupLine($"[red]No running CLI or agent is {Markup.Escape(to)} (orchestrator mail who lists them; --force sends anyway).[/]");
             return 1;
         }
         var from = settings.From is { } f && !string.IsNullOrWhiteSpace(f) ? f.Trim()
@@ -64,8 +68,47 @@ internal sealed class MailSendCommand : Command<MailSendCommand.Settings>
             Console.WriteLine(JsonSerializer.Serialize(message, BranchesCommand.Indented));
             return 0;
         }
-        AnsiConsole.MarkupLine($"Sent [bold]{message.Id}[/] to {Markup.Escape(message.To)} from {Markup.Escape(message.From)}" +
+        var where = cli is null ? "" : $" (pid {cli.Pid}, {cli.Folder ?? "?"}, {cli.Login ?? "global login"})";
+        AnsiConsole.MarkupLine($"Sent [bold]{message.Id}[/] to {Markup.Escape(message.To + where)} from {Markup.Escape(message.From)}" +
                                (message.Unit is { } u ? $" about {Markup.Escape(u)}" : "") + "; its CLI gets it on its next prompt.");
+        return 0;
+    });
+}
+
+internal sealed class MailWhoCommand : Command<MailWhoCommand.Settings>
+{
+    public sealed class Settings : CommandSettings
+    {
+        [CommandOption("--json")]
+        [Description("Print them as JSON.")]
+        public bool Json { get; init; }
+    }
+
+    public override int Execute(CommandContext context, Settings settings) => AgentsCli.Guard(() =>
+    {
+        var live = MailCli.Live();
+        if (settings.Json)
+        {
+            Console.WriteLine(JsonSerializer.Serialize(live, BranchesCommand.Indented));
+            return 0;
+        }
+        if (live.Count == 0)
+        {
+            AnsiConsole.MarkupLine("[grey]No running CLI has an agent id to take mail.[/]");
+            return 0;
+        }
+        var me = AgentIds.Current();
+        var table = new Table().Border(TableBorder.Rounded).AddColumns("Pid", "Agent", "Login", "Folder", "State", "Last turn");
+        foreach (var c in live)
+            table.AddRow(
+                c.Pid.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                Markup.Escape(c.Agent) + (c.Agent.Equals(me, StringComparison.OrdinalIgnoreCase) ? " [grey](this CLI)[/]" : ""),
+                Markup.Escape(c.Login ?? "global"),
+                Markup.Escape(c.Folder ?? ""),
+                c.Idle ? "idle" : "[yellow]busy[/]",
+                Markup.Escape(AgentsCli.When(c.TurnUtc)));
+        AnsiConsole.Write(table);
+        AnsiConsole.MarkupLine("[grey]orchestrator tell <pid|login|folder|agt-id> \"...\" leaves one a message; it gets it on its next prompt.[/]");
         return 0;
     });
 }
