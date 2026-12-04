@@ -45,7 +45,9 @@ character other than a to z and 0 to 9 turned into an underscore.
   read receipts) and `mesh_databases` (which PC hosts which named database, set only by that PC). Version 5 is an expand:
   apply it with setup-node.ps1 on one PC, or as the server's administrator run the T-SQL from
   `orchestrator mesh schema --print`; `orchestrator mesh schema --check` then exits 0. Until then a PC on this build logs
-  "mesh: agent directory waits for schema v5" once and publishes nothing. `mesh_pins` has no row-ownership trigger on purpose: a pin
+  "mesh: agent directory waits for schema v5" once and publishes nothing. 6 (M.ORCH-T2736) adds `mesh_builds` (each PC's
+  commit, label, dirty flag and publish time per core app, its own rows only), also an expand applied the same way; below it
+  no build is reported or read. `mesh_pins` has no row-ownership trigger on purpose: a pin
   says where work goes rather than what a PC reports about itself, so any PC may set or clear any pin, and a pin to a PC
   that is away stays clearable. A PC whose build is newer than the schema keeps running on any version from 1 up,
   without the newer features (no display name or Resources sharing below 2, no pins below 3), shows "run setup-node.ps1

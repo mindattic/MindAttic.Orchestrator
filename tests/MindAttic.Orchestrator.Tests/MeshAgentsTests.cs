@@ -12,7 +12,7 @@ public sealed class MeshAgentsTests
     public void Schema_version_is_bumped_for_the_three_tables()
     {
         Assert.That(MeshSchema.Version, Is.GreaterThanOrEqualTo(MeshAgents.SchemaVersion));
-        Assert.That(MeshSchema.Script.TrimEnd(), Does.EndWith($"VALUES ({MeshAgents.SchemaVersion}); END');"));
+        Assert.That(MeshSchema.Script.TrimEnd(), Does.EndWith($"VALUES ({MeshSchema.Version}); END');"));
     }
 
     [TestCase("dbo.mesh_agents")]

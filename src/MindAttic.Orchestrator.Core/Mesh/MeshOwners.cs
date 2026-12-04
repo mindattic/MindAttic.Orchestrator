@@ -4,7 +4,7 @@ namespace MindAttic.Orchestrator.Mesh;
 /// Row ownership enforced by the shared database (docs/MESH_ARCHITECTURE.md b, M.ORCH-T2600). Every node login may write every
 /// table's rows, so without this any node could write another machine's <c>mesh_members</c> row (its gateway URL, pin or join nonce) and pass
 /// <c>/mesh/join</c> as that machine. A trigger on each table keyed by machine (<c>mesh_members</c>, <c>mesh_burn</c>,
-/// <c>mesh_logins</c>, <c>mesh_machine_stats</c>) fails any insert or update of machine X's row unless the connection's original login is <c>mesh_X</c>, or the
+/// <c>mesh_logins</c>, <c>mesh_machine_stats</c>, <c>mesh_agents</c>, <c>mesh_builds</c>) fails any insert or update of machine X's row unless the connection's original login is <c>mesh_X</c>, or the
 /// caller is a sysadmin or the database's owner (the administrator, who could drop the trigger anyway). The one change anyone may
 /// make to another machine's <c>mesh_members</c> row is clearing its join nonce, which is how an admitting peer spends it
 /// (<see cref="MeshMembers.SpendNonce"/>). The caller comes from <c>dbo.mesh_caller()</c> and <c>dbo.mesh_caller_is_admin()</c>
@@ -92,5 +92,6 @@ public static class MeshOwners
         Create("mesh_machine_stats_owner", Guard("mesh_machine_stats"), "OBJECT_ID(N'dbo.mesh_machine_stats') IS NOT NULL"),
         Create("mesh_agents_owner", Guard("mesh_agents", events: "INSERT, UPDATE, DELETE"), "OBJECT_ID(N'dbo.mesh_agents') IS NOT NULL"),
         Create("mesh_mail_owner", MailGuard, "OBJECT_ID(N'dbo.mesh_mail') IS NOT NULL"),
-        Create("mesh_databases_owner", Guard("mesh_databases", "host_machine", "INSERT, UPDATE, DELETE"), "OBJECT_ID(N'dbo.mesh_databases') IS NOT NULL"));
+        Create("mesh_databases_owner", Guard("mesh_databases", "host_machine", "INSERT, UPDATE, DELETE"), "OBJECT_ID(N'dbo.mesh_databases') IS NOT NULL"),
+        Create("mesh_builds_owner", Guard("mesh_builds", events: "INSERT, UPDATE, DELETE"), "OBJECT_ID(N'dbo.mesh_builds') IS NOT NULL"));
 }
