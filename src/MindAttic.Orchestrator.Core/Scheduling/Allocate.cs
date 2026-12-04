@@ -301,6 +301,13 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
         $"then git push origin HEAD:{mainline}. " +
         // Found live (M.ORCH-T178): chained after the push, a rejected push (main moved) still closed the ticket, unlanded, on a pre-rebase hash.
         $"If the push is rejected because {mainline} moved, fetch and merge again (still no stash) and push again. " +
+        // M.ORCH-T2132: a private-index commit seeded from a HEAD that moved before it landed reverted other tickets' work
+        // (SpaceGod.Unreal 11a9271, 4f4f5b1, a2eae59), so seed from origin right after the fetch and check the diff before pushing.
+        $"If a file you changed also holds another ticket's uncommitted hunks and you commit only yours through a private index (GIT_INDEX_FILE), " +
+        $"seed that index from origin/{mainline} right after the fetch (git read-tree origin/{mainline}), put only your hunks in it, and commit with origin/{mainline} as the parent " +
+        $"(git commit-tree <tree> -p origin/{mainline}, then git update-ref HEAD <commit> only when HEAD is origin/{mainline} or an ancestor of it); never seed it from a HEAD that may have moved. " +
+        "Before every push run git diff --stat <parent> <commit> (the commit's parent against the commit): if it names any path outside this ticket's own files, " +
+        "do not push, rebuild the commit from origin's tree with only your hunks; MINDATTIC_SHARED_OK is never a reason to push such a commit. " +
         $"{(model is { IsSonnet: true } ? 5 : 4)}. Only once the push has succeeded, as its own step, " +
         $"mark it finished: tickets ticket close {item.Id} --ref <the commit hash as it landed on {mainline}>. " +
         "You are done only when the push has succeeded and the ticket is closed. " +
