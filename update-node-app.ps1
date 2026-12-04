@@ -59,7 +59,17 @@ if (-not $workspace) { Stop-Update 1 'No workspace: MINDATTIC_WORKSPACE is unset
 $checkout = Join-Path $workspace $App
 if (-not (Test-Path (Join-Path $checkout '.git'))) { Stop-Update 2 "$checkout isn't a git checkout of $App." }
 
-if (Get-Git @('status', '--porcelain', '--untracked-files=no')) { Stop-Update 3 "$checkout has uncommitted changes; commit or remove them there, nothing was touched." }
+# Files the app writes itself (M.ORCH-T2815): its own live database, the dump of its shared tables (M.ORCH-T524) and the user
+# stories regenerated from the tickets. They aren't anyone's uncommitted work, so they never stop an update; the regenerated text
+# ones are reset to HEAD before the fast-forward, and the live database is never overwritten (in a mesh it is never committed,
+# M.ORCH-T2586, so upstream doesn't change it).
+$MachineWritten = @('data/orchestrator.db', 'data/orchestrator.sql', 'docs/USER_STORIES.md')
+$LiveDatabase = 'data/orchestrator.db'
+$dirty = @((Get-Git @('diff', '--name-only', 'HEAD', '--')) -split "`r?`n" | Where-Object { $_ })
+$machineDirty = @($dirty | Where-Object { $MachineWritten -contains $_ })
+$workDirty = @($dirty | Where-Object { $MachineWritten -notcontains $_ })
+if ($workDirty.Count -gt 0) { Stop-Update 3 "$checkout has uncommitted changes ($($workDirty -join ', ')); commit or remove them there, nothing was touched." }
+foreach ($path in $machineDirty) { Say "  $path is written by the app itself here; not counted as uncommitted work" }
 $branch = Get-Git @('rev-parse', '--abbrev-ref', 'HEAD')
 if ($branch -ne 'main') { Stop-Update 4 "$checkout is on '$branch', not main; nothing was touched." }
 
@@ -72,6 +82,13 @@ $head = Get-Git @('rev-parse', 'HEAD')
 if ((Invoke-Git @('merge-base', '--is-ancestor', $sha, 'HEAD')) -eq 0) { Say "  main is at $($head.Substring(0, 8)), already at or past $Commit." }
 else {
     if ((Invoke-Git @('merge-base', '--is-ancestor', 'HEAD', $sha)) -ne 0) { Stop-Update 7 "main ($($head.Substring(0, 8))) isn't behind $Commit (local commits?); a fast-forward can't reach it, nothing was touched." }
+    foreach ($path in $machineDirty) {
+        $changed = Get-Git @('diff', '--name-only', 'HEAD', $sha, '--', $path)
+        if (-not $changed) { continue }
+        if ($path -eq $LiveDatabase) { Stop-Update 3 "$Commit changes $path, this machine's own live database, which has its own changes here; it is never overwritten, nothing was touched." }
+        Say "  $path changes upstream and is regenerated here: reset to HEAD before the fast-forward"
+        if ((Invoke-Git @('checkout', '--', $path)) -ne 0) { Stop-Update 3 "Couldn't reset $path in $checkout (see $Log); nothing else was touched." }
+    }
     Say "  git merge --ff-only $Commit"
     if ((Invoke-Git @('merge', '--ff-only', '-q', $sha)) -ne 0) { Stop-Update 7 "git merge --ff-only $Commit failed in $checkout (see $Log)." }
 }
