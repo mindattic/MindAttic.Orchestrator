@@ -78,6 +78,7 @@ internal sealed class AclGrants(string owner, string directory, Func<DateTime>? 
     private readonly System.Threading.Lock gate = new();
     private TermGatewayAclSnapshot? snapshot;
     private DateTime stamp = DateTime.MinValue, checkedUtc = DateTime.MinValue;
+    private long stampLength = -1;
 
     public GatewayAccess AccessTo(string viewer, TermSessionRecord session) => Evaluate(Current(), owner, viewer, session, now());
 
@@ -185,14 +186,22 @@ internal sealed class AclGrants(string owner, string directory, Func<DateTime>? 
             if (at - checkedUtc < Recheck) return snapshot;
             checkedUtc = at;
             DateTime written;
-            try { written = File.GetLastWriteTimeUtc(TermGatewayAudit.AclPath(directory)); }
+            long length;
+            try
+            {
+                var path = TermGatewayAudit.AclPath(directory);
+                written = File.GetLastWriteTimeUtc(path);
+                // The size joins the stamp: two writes inside one coarse timestamp tick still differ when the list does.
+                length = File.Exists(path) ? new FileInfo(path).Length : -1;
+            }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return snapshot; }
-            if (written == stamp) return snapshot;
+            if (written == stamp && length == stampLength) return snapshot;
             // Gone or not a snapshot: nobody but the owner, never the last list kept past a change. Not readable just now (a
             // sharing violation as the daemon replaces it): the last good list, and the stamp stays, so the next look tries
             // again rather than waiting for the file to change (M.ORCH-T986).
             if (!TermGatewayAudit.TryReadAcl(directory, out var read)) return snapshot;
             stamp = written;
+            stampLength = length;
             snapshot = read;
             return snapshot;
         }
