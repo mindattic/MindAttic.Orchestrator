@@ -2,7 +2,10 @@
 
 Design record for epic **M.ORCH-T2540**, written under M.ORCH-T2543 (2026-12-02) and revised the same day with the
 owner's answers (M.ORCH-T2578, see "Owner decisions (2026-12-02)" at the end). The owner signs it off by approving the
-code tickets under M.ORCH-T2540. Nothing here is built until then.
+code tickets under M.ORCH-T2540. Much of milestone 1 is built: membership, claim leases and fencing, serve and join,
+pairing, revocation, cluster-wide pacing, version skew, lost-peer display and the unreachable-database rules (see "Built
+so far" for exactly what, and what each still lacks). Milestone 2, the placement scorer (M.ORCH-T2573 to M.ORCH-T2576), is
+not built: each machine still claims from the shared database through its own /allocate.
 
 ## Summary: every decision on one screen
 
