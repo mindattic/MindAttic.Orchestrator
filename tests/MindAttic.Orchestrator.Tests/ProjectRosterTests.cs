@@ -59,7 +59,7 @@ public sealed class ProjectRosterTests
         try
         {
             File.WriteAllText(file, """{ "GitHubOwner": "acme", "Topic": "wip", "Workspace": "E:\\Work\\" }""");
-            Assert.That(ProjectRoster.ReadSetup(file), Is.EqualTo(("acme", @"E:\Work")));
+            Assert.That(ProjectRoster.ReadSetup(file, _ => null), Is.EqualTo(("acme", @"E:\Work")));
             File.WriteAllText(file, "not json");
             Assert.That(ProjectRoster.ReadSetup(file).Owner, Is.EqualTo("mindattic"));
             Assert.That(ProjectRoster.ReadSetup(file + ".missing").Workspace, Is.EqualTo(MindAttic.Tickets.Workspace.DefaultRoot.TrimEnd('\\', '/')));

@@ -94,9 +94,9 @@ public static class ProjectRoster
 
     /// <summary>The setup's GitHub owner and workspace from <paramref name="path"/> (default <see cref="SetupPath"/>); a missing
     /// field, or an unreadable file, falls back the way <see cref="Term.SetupConfig.Load"/> does.</summary>
-    internal static (string Owner, string Workspace) ReadSetup(string? path = null)
+    internal static (string Owner, string Workspace) ReadSetup(string? path = null, Func<string, string?>? environment = null)
     {
-        var setup = Term.SetupConfig.Load(path);
+        var setup = Term.SetupConfig.Load(path, environment);
         return (setup.GitHubOwner, setup.Workspace);
     }
 
