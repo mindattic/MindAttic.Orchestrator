@@ -75,14 +75,20 @@ public sealed class MeshDoctorTests
     }
 
     [Test]
-    public void SameInstance_NormalisesLikeMeshFence_AndFailsOnAMismatch()
+    public void SameInstance_MatchesAsMeshFenceDoes_AndFailsOnAMismatch()
     {
-        Assert.That(SameInstance(MeshConn, TicketsConn, "PC").Verdict, Is.EqualTo(Verdict.Ok));
-        Assert.That(SameInstance("Server=PC;Database=a", "Server=localhost;Database=b", "PC").Verdict, Is.EqualTo(Verdict.Ok));
-        var off = SameInstance(MeshConn, "Server=rig;Database=MindAttic.Tickets", "PC");
+        Assert.That(SameInstance(MeshConn, TicketsConn).Verdict, Is.EqualTo(Verdict.Ok));
+        Assert.That(SameInstance($"Server={Environment.MachineName};Database=a", "Server=localhost;Database=b").Verdict, Is.EqualTo(Verdict.Ok));
+        Assert.That(SameInstance("Server=.;Database=a", "Server=localhost;Database=b").Verdict, Is.EqualTo(Verdict.Ok));
+        Assert.That(SameInstance(@"Server=.\SQLEXPRESS;Database=a", @"Server=tcp:localhost\SQLEXPRESS;Database=b").Verdict, Is.EqualTo(Verdict.Ok));
+        Assert.That(SameInstance("Server=rig.tail1.ts.net.;Database=a", "Server=rig.tail1.ts.net,1433;Database=b").Verdict, Is.EqualTo(Verdict.Ok));
+        Assert.That(SameInstance("Server=rig;Database=a", "Server=rig.tail1.ts.net;Database=b").Verdict, Is.EqualTo(Verdict.Ok));
+        Assert.That(SameInstance(@"Server=.\SQLEXPRESS;Database=a", "Server=.;Database=b").Verdict, Is.EqualTo(Verdict.Fail));
+        Assert.That(SameInstance("Server=100.64.0.9,1434;Database=a", TicketsConn).Verdict, Is.EqualTo(Verdict.Fail));
+        var off = SameInstance(MeshConn, "Server=100.64.0.10;Database=MindAttic.Tickets");
         Assert.That(off.Verdict, Is.EqualTo(Verdict.Fail));
         Assert.That(off.Detail, Does.Contain("fenced close is off"));
-        Assert.That(SameInstance(MeshConn, null, "PC").Verdict, Is.EqualTo(Verdict.Warn));
+        Assert.That(SameInstance(MeshConn, null).Verdict, Is.EqualTo(Verdict.Warn));
     }
 
     [Test]
@@ -146,7 +152,6 @@ public sealed class MeshDoctorTests
         TailscaleAdapterExists = () => true,
         FirewallRules = () => [],
         ClockSkew = _ => TimeSpan.Zero,
-        MachineName = "PC",
     };
 
     [Test]
@@ -166,7 +171,7 @@ public sealed class MeshDoctorTests
         {
             Config = relayed.Config, TicketsConnection = relayed.TicketsConnection, TailscaleState = relayed.TailscaleState, SelfIpv4 = relayed.SelfIpv4,
             Members = relayed.Members, Ping = _ => "pong from rig (100.64.0.7) via DERP(nyc) in 40ms", Health = relayed.Health, Open = relayed.Open,
-            TailscaleIp = relayed.TailscaleIp, Resolve = relayed.Resolve, IsWindows = false, ClockSkew = relayed.ClockSkew, MachineName = "PC",
+            TailscaleIp = relayed.TailscaleIp, Resolve = relayed.Resolve, IsWindows = false, ClockSkew = relayed.ClockSkew,
         }, new OrchestratorSettings());
         Assert.That(ExitCode(warn), Is.EqualTo(1));
 
@@ -174,7 +179,7 @@ public sealed class MeshDoctorTests
         {
             Config = relayed.Config, TicketsConnection = relayed.TicketsConnection, TailscaleState = relayed.TailscaleState, SelfIpv4 = relayed.SelfIpv4,
             Members = relayed.Members, Ping = relayed.Ping, Health = relayed.Health, Open = relayed.Open, TailscaleIp = relayed.TailscaleIp,
-            Resolve = relayed.Resolve, IsWindows = false, ClockSkew = _ => throw new InvalidOperationException("down"), MachineName = "PC",
+            Resolve = relayed.Resolve, IsWindows = false, ClockSkew = _ => throw new InvalidOperationException("down"),
         }, new OrchestratorSettings());
         Assert.That(ExitCode(fail), Is.EqualTo(2));
         Assert.That(fail.Single(c => c.Verdict == Verdict.Fail).Name, Is.EqualTo("clock"));

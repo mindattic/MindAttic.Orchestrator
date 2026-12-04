@@ -8,6 +8,7 @@ using Microsoft.Data.SqlClient;
 using MindAttic.Orchestrator.Sessions;
 using MindAttic.Orchestrator.Settings;
 using MindAttic.Orchestrator.Term;
+using MindAttic.Tickets.Data;
 
 namespace MindAttic.Orchestrator.Mesh;
 
@@ -76,7 +77,6 @@ public static partial class MeshDoctor
             var db = members.DbNow();
             return MeshClock.Skew(db, sent, DateTime.UtcNow);
         };
-        public string MachineName { get; init; } = Environment.MachineName;
     }
 
     /// <summary>Runs every check. A probe that throws is that check's failure; nothing stops the rest.</summary>
@@ -110,7 +110,7 @@ public static partial class MeshDoctor
         checks.Add(tickets is null
             ? new("db tickets", Verdict.Warn, $"No Tickets connection at {MeshTls.TicketsFile}.", "Run setup-node.ps1 so Tickets uses the shared server.")
             : Database("db tickets", tickets, p.Open, slow));
-        checks.Add(Guard("same instance", () => SameInstance(config.ConnectionString, tickets, p.MachineName)));
+        checks.Add(Guard("same instance", () => SameInstance(config.ConnectionString, tickets)));
 
         foreach (var m in others) checks.Add(Guard($"dns {m.Machine}", () => Dns(m.Machine, p.TailscaleIp(m.Machine), p.Resolve(m.Machine))));
 
@@ -179,31 +179,17 @@ public static partial class MeshDoctor
             : new(name, Verdict.Ok, $"Opened in {ms:0} ms.");
     }
 
-    public static Check SameInstance(string meshConnection, string? ticketsConnection, string machineName)
+    /// <summary>Whether the mesh and Tickets databases are on one SQL instance, judged by Tickets' own <see cref="MeshFence"/>
+    /// matching (M.TIX-T804), so the doctor agrees with the fenced close.</summary>
+    public static Check SameInstance(string meshConnection, string? ticketsConnection)
     {
         if (ticketsConnection is null) return new("same instance", Verdict.Warn, "No Tickets connection to compare.", "Run setup-node.ps1.");
-        var mesh = Instance(new SqlConnectionStringBuilder(meshConnection).DataSource, machineName);
-        var tickets = Instance(new SqlConnectionStringBuilder(ticketsConnection).DataSource, machineName);
-        return string.Equals(mesh, tickets, StringComparison.OrdinalIgnoreCase)
-            ? new("same instance", Verdict.Ok, $"Mesh and Tickets both use {mesh}.")
+        var mesh = new SqlConnectionStringBuilder(meshConnection).DataSource;
+        var tickets = new SqlConnectionStringBuilder(ticketsConnection).DataSource;
+        return new MeshFence(mesh, "", "").SameInstance(ticketsConnection)
+            ? new("same instance", Verdict.Ok, $"Mesh ({mesh}) and Tickets ({tickets}) use one instance.")
             : new("same instance", Verdict.Fail, $"Mesh uses {mesh} but Tickets uses {tickets}: fenced close is off.",
                 "Point both database.json files at the same server name (setup-node.ps1 writes them).");
-    }
-
-    /// <summary>A data source as Tickets' MeshFence compares it: no <c>tcp:</c>, no default port, and every name for this machine
-    /// as <c>localhost</c>. A copy: MindAttic.Tickets' own matching (M.TIX-T804) isn't in the 6.1.1 package this repo consumes;
-    /// use it instead once the package reference carries it.</summary>
-    public static string Instance(string dataSource, string machineName)
-    {
-        var s = dataSource.Trim();
-        if (s.StartsWith("tcp:", StringComparison.OrdinalIgnoreCase)) s = s[4..];
-        if (s.EndsWith(",1433", StringComparison.Ordinal)) s = s[..^5];
-        var slash = s.IndexOf('\\');
-        var host = slash < 0 ? s : s[..slash];
-        if (host is "." or "(local)" or "127.0.0.1" || host.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
-            host.Equals(machineName, StringComparison.OrdinalIgnoreCase))
-            host = "localhost";
-        return slash < 0 ? host : host + s[slash..];
     }
 
     public static Check Dns(string name, string? tailscaleIp, IReadOnlyList<string> resolved)
