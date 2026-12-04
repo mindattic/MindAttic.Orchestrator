@@ -7,9 +7,12 @@ using NUnit.Framework;
 
 namespace MindAttic.Orchestrator.Tests;
 
-/// <summary>M.ORCH-T786: the last-resort cool-off. With the new-start cool-off already on and the trend still past the pace line,
-/// the orchestrator aborts just enough ticket subagents (not landing first, fastest first) to bend it back under, releases their
-/// claims and puts their tickets first in the queue; a manual session's own subagents are never touched.</summary>
+/// <summary>M.ORCH-T786, refined by M.ORCH-T2779: the last-resort cool-off. Fires either when the new-start cool-off is
+/// already on and the trend is still past the pace line, or -- at once, no wait -- when a login's usage is already at or
+/// past its cutoff (most often several subagents started at once before their spend was reflected). Either way the
+/// orchestrator aborts just enough ticket subagents (not landing first, strictly youngest -- most recently started --
+/// first, never by burn rate) to bend it back under, releases their claims and puts their tickets first in the queue; a
+/// manual session's own subagents are never touched.</summary>
 public sealed class AgentAbortTests
 {
     // Now as the clock has it: a subagent's mark is only alive within hours of its file's own time.
@@ -20,16 +23,21 @@ public sealed class AgentAbortTests
     private static Utilization Trend(double projected, DateTime? now = null) =>
         new(End.AddHours(-5), End, now ?? Now, 98, [], 50, 10, projected, TimeSpan.Zero);
 
-    private static AbortCandidate C(string id, double rate, bool landing = false) => new(id, "A-T" + id[1..], rate, landing);
+    private static AbortCandidate C(string id, double rate, DateTime? startedUtc = null, bool landing = false) =>
+        new(id, "A-T" + id[1..], rate, landing, startedUtc ?? Now);
 
     [Test]
-    public void It_aborts_just_enough_fastest_first_to_bend_the_trend_back_under()
+    public void It_aborts_the_youngest_first_until_enough_is_shed_never_by_burn_rate()
     {
-        // 18 points over with 3 hours left: 6%/h to shed.
-        var running = new[] { C("a1", 2), C("a2", 5), C("a3", 3), C("a4", 0.5) };
-        Assert.That(AgentAbort.Choose(Trend(116), running, [], Now).Select(c => c.AgentId), Is.EqualTo(new[] { "a2", "a3" }), "5 + 3 covers 6, fastest first");
-        Assert.That(AgentAbort.Choose(Trend(104), running, [], Now).Select(c => c.AgentId), Is.EqualTo(new[] { "a2" }), "2%/h over: the fastest alone");
-        Assert.That(AgentAbort.Choose(Trend(200), running, [], Now), Has.Count.EqualTo(4), "even all of them can't cover it: all go");
+        // a1 is oldest and burns fastest (10%/h); a2 is in between (1%/h); a3 is youngest but burns slowest (5%/h).
+        var running = new[] { C("a1", 10, Now.AddHours(-4)), C("a2", 1, Now.AddHours(-2)), C("a3", 5, Now.AddMinutes(-10)) };
+        // 6 points over with 3 hours left: 2%/h to shed -- the youngest alone (5%/h) already covers it, though it isn't the fastest burner.
+        Assert.That(AgentAbort.Choose(Trend(104), running, [], Now).Select(c => c.AgentId), Is.EqualTo(new[] { "a3" }), "the youngest alone covers it");
+        // 6%/h to shed: the youngest alone (5) isn't enough, so next-youngest (a2, 1) joins it; the oldest (a1), the fastest burner by far, is left alone.
+        Assert.That(AgentAbort.Choose(Trend(116), running, [], Now).Select(c => c.AgentId), Is.EqualTo(new[] { "a3", "a2" }),
+            "next-youngest joins; the oldest stays untouched even though it burns the fastest");
+        Assert.That(AgentAbort.Choose(Trend(200), running, [], Now).Select(c => c.AgentId), Is.EqualTo(new[] { "a3", "a2", "a1" }),
+            "even all of them can't cover it: all go, oldest last");
         Assert.That(AgentAbort.Choose(Trend(98), running, [], Now), Is.Empty, "on the line is not past it");
         Assert.That(AgentAbort.Choose(Trend(90), running, [], Now), Is.Empty, "under the line");
     }
@@ -45,9 +53,10 @@ public sealed class AgentAbortTests
     [Test]
     public void One_landing_its_work_is_aborted_last()
     {
-        var running = new[] { C("a1", 9, landing: true), C("a2", 4), C("a3", 3) };
+        // a1 is the youngest of all three (and burns the most) but is landing its work.
+        var running = new[] { C("a1", 9, Now, landing: true), C("a2", 4, Now.AddHours(-1)), C("a3", 3, Now.AddHours(-2)) };
         Assert.That(AgentAbort.Choose(Trend(116), running, [], Now).Select(c => c.AgentId), Is.EqualTo(new[] { "a2", "a3" }),
-            "the fastest is committing: the ones at a safe stop go first");
+            "a1 is landing: the ones at a safe stop go first, whatever its age or burn rate");
         Assert.That(AgentAbort.Landing("Commit and push the change"), Is.True);
         Assert.That(AgentAbort.Landing("Running git rebase origin/main"), Is.True);
         Assert.That(AgentAbort.Landing("Editing Daemon.cs"), Is.False);
@@ -76,6 +85,20 @@ public sealed class AgentAbortTests
         Assert.That(AgentAbort.Due(cooling with { Stop = true }, Trend(118), Now.AddHours(-1), after, Now), Is.False, "the hard cutoff has it");
         Assert.That(AgentAbort.Due(cooling, Trend(118) with { Ended = true }, Now.AddHours(-1), after, Now), Is.False, "no window running");
         Assert.That(AgentAbort.Due(cooling, null, Now.AddHours(-1), after, Now), Is.False);
+    }
+
+    [Test]
+    public void It_is_due_at_once_when_already_over_the_cutoff_no_cool_off_or_wait_needed()
+    {
+        // Already at/past the 5-hour stop (M.ORCH-T2779): a batch of concurrent starts pushed it over before the per-call
+        // hook could refuse the next one. No CoolOffPercent at all, and no time to settle into it -- it still fires now.
+        var over = new Pace(PaceMode.Over, 0, 0, 0, null, "5-hour", End, "Past the 5-hour limit.") { Stop = true };
+        Assert.That(AgentAbort.Over(over, Trend(101)), Is.True);
+        Assert.That(AgentAbort.Due(over, Trend(101), null, TimeSpan.FromMinutes(3), Now), Is.True, "no coolingSinceUtc, no wait: still due");
+        Assert.That(AgentAbort.Over(over, Trend(101) with { Ended = true }), Is.False, "no real window running to pick from");
+        Assert.That(AgentAbort.Over(over with { Stop = false }, Trend(101)), Is.False, "not at the cutoff");
+        Assert.That(AgentAbort.Applies(over), Is.True);
+        Assert.That(AgentAbort.Applies(new Pace(PaceMode.Open, 6, 0, 0, null, "5-hour", End, "On pace.")), Is.False, "neither cooling off nor at the cutoff");
     }
 
     [Test]
@@ -141,6 +164,39 @@ public sealed class AgentAbortTests
     }
 
     [Test]
+    public void The_daemon_aborts_at_once_when_already_over_the_cutoff_no_cool_off_needed_first()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "abort-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var marks = Path.Combine(dir, "session-context");
+            var subagents = Path.Combine(marks, "subagents");
+            Directory.CreateDirectory(subagents);
+            File.WriteAllText(Path.Combine(subagents, "a1"), "");
+            var store = new JsonStore(Path.Combine(dir, "store"));
+            store.SaveAssignments([new Assignment("A-T1", "A", @"D:\W\A-T1", "Claude", Now, true) { Cli = 7 }]);
+            var session = new TranscriptSession("s1", @"D:\W\A", Now, default, null)
+            {
+                TicketedSubagents = [new TicketedSubagent("a1", "A-T1", "fix", @"D:\W\A-T1", [Event(Now.AddMinutes(-1), 20_000)])], // 12%/h
+            };
+            var snapshot = new Snapshot(Now, [new RepoStatus("A", @"D:\W\A", RepoState.Working, [], [session], [T("A-T1")], null, default)], [])
+            {
+                Budget = new BudgetStatus(new UsageBlock(End.AddHours(-5), End, default, Now), 1_000_000, false, 50, default, default, null, null, 0, null, 90),
+                // Already at the 5-hour stop: no CoolOffPercent at all (never went through the many-streams cool-off trend).
+                Pace = new Pace(PaceMode.Over, 0, 0, 10_000, null, "5-hour", End, "Past the 5-hour limit.") { Stop = true, Subagents = 1 },
+                Utilization = Trend(101),
+            };
+            var aborter = new AgentAborter(store, marks, Path.Combine(dir, "projects"));
+
+            // No prior tick to let a cool-off settle in, no wait: fires on the very first tick.
+            var aborted = aborter.Tick(snapshot, new OrchestratorSettings(), Now);
+            Assert.That(aborted.Select(a => (a.AgentId, a.TicketId)), Is.EqualTo(new[] { ("a1", "A-T1") }), "already over 100% of the cutoff: aborted at once");
+            Assert.That(AgentAbort.Requeued(store, Now), Is.EquivalentTo(new[] { "A-T1" }));
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    [Test]
     public void Abort_marks_go_once_their_subagent_stopped_and_they_rolled_out()
     {
         var dir = Path.Combine(Path.GetTempPath(), "abort-" + Guid.NewGuid().ToString("N"));
@@ -172,12 +228,12 @@ public sealed class AgentAbortTests
     {
         var running = new[]
         {
-            (C("a1", 5), Now.AddMinutes(-30)),
-            (C("a2", 1), Now.AddMinutes(-2)),
-            (C("a3", 9, landing: true), Now.AddMinutes(-1)),
+            C("a1", 5, Now.AddMinutes(-30)),
+            C("a2", 1, Now.AddMinutes(-2)),
+            C("a3", 9, Now.AddMinutes(-1), landing: true),
         };
         Assert.That(AgentAbort.Youngest(running)?.AgentId, Is.EqualTo("a2"), "the newest loses least; one landing is about to free its memory anyway");
-        Assert.That(AgentAbort.Youngest([(C("a3", 9, landing: true), Now)]), Is.Null);
+        Assert.That(AgentAbort.Youngest([C("a3", 9, Now, landing: true)]), Is.Null);
         Assert.That(AgentAbort.Youngest([]), Is.Null);
     }
 
