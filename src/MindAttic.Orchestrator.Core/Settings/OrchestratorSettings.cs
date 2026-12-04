@@ -294,6 +294,12 @@ public sealed record OrchestratorSettings
     /// <summary>Seconds <c>orchestrator node invite</c> waits for the invited PC's sshd to answer on port 22 (M.ORCH-T2732).</summary>
     public int MeshInviteWaitSeconds { get; init; } = 600;
 
+    /// <summary>How many nodes <c>orchestrator mesh deploy</c> updates at once (M.ORCH-T2739).</summary>
+    public int MeshDeployParallel { get; init; } = 4;
+
+    /// <summary>Minutes <c>orchestrator mesh deploy</c> gives one node's update before it stops it and reports it failed (M.ORCH-T2739).</summary>
+    public int MeshDeployTimeoutMinutes { get; init; } = 30;
+
     /// <summary>Characters in the random password <c>orchestrator mesh db grant</c> makes for a peer's login (M.ORCH-T2718).</summary>
     public int MeshDbCredentialChars { get; init; } = 40;
 

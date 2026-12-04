@@ -272,6 +272,18 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(10, 3600)]
     public int MeshInviteWaitSeconds { get; set; } = 600;
 
+    /// <summary>How many nodes <c>orchestrator mesh deploy</c> updates at once (M.ORCH-T2739).</summary>
+    [Setting("Mesh deploy parallel (nodes)", Group = "Scheduler", Order = 11,
+        Help = "How many other mesh nodes orchestrator mesh deploy updates at the same time; the rest wait for a free slot.")]
+    [SettingRange(1, 32)]
+    public int MeshDeployParallel { get; set; } = 4;
+
+    /// <summary>Minutes <c>orchestrator mesh deploy</c> gives one node's update before it stops it and reports it failed (M.ORCH-T2739).</summary>
+    [Setting("Mesh deploy timeout (minutes)", Group = "Scheduler", Order = 11,
+        Help = "Minutes orchestrator mesh deploy gives one node's update (fetch, build and redeploy there) before it stops waiting and reports that node failed.")]
+    [SettingRange(5, 240)]
+    public int MeshDeployTimeoutMinutes { get; set; } = 30;
+
     /// <summary>Characters in the random password <c>orchestrator mesh db grant</c> makes for a peer's login (M.ORCH-T2718).</summary>
     [Setting("Mesh database credential (characters)", Group = "Scheduler", Order = 11,
         Help = "Length of the random password orchestrator mesh db grant makes for a peer's SQL login on a database this machine hosts. It is never shown; the peer keeps it sealed.")]
@@ -1540,6 +1552,8 @@ public sealed class OrchestratorVaultSettings
         MeshDoctorSlowConnectMilliseconds = s.MeshDoctorSlowConnectMilliseconds,
         MeshDoctorIntervalMinutes = s.MeshDoctorIntervalMinutes,
         MeshJoinTimeoutSeconds = s.MeshJoinTimeoutSeconds,
+        MeshDeployParallel = s.MeshDeployParallel,
+        MeshDeployTimeoutMinutes = s.MeshDeployTimeoutMinutes,
         MeshClaimRetries = s.MeshClaimRetries,
         MeshPeerStaleSeconds = s.MeshPeerStaleSeconds,
         MeshPairCheckSeconds = s.MeshPairCheckSeconds,
@@ -1813,6 +1827,8 @@ public sealed class OrchestratorVaultSettings
         MeshDoctorIntervalMinutes = MeshDoctorIntervalMinutes,
         MeshJoinTimeoutSeconds = MeshJoinTimeoutSeconds,
         MeshClaimRetries = MeshClaimRetries,
+        MeshDeployParallel = MeshDeployParallel,
+        MeshDeployTimeoutMinutes = MeshDeployTimeoutMinutes,
         MeshPeerStaleSeconds = MeshPeerStaleSeconds,
         MeshPairCheckSeconds = MeshPairCheckSeconds,
         MeshPairYieldSeconds = MeshPairYieldSeconds,

@@ -78,9 +78,12 @@ else {
 
 $run = Join-Path $checkout 'run.ps1'
 if (-not (Test-Path $run)) { Stop-Update 8 "$App has no run.ps1." }
-Say "  $App run.ps1 -Redeploy (MINDATTIC_MESH_SYNC=1)"
+$runArgs = @('-Redeploy')
+# A run.ps1 that builds origin/main rather than its checkout (the Orchestrator's) builds exactly -Commit (M.ORCH-T2739).
+if ((Get-Command $run).Parameters.ContainsKey('Commit')) { $runArgs += @('-Commit', $sha) }
+Say "  $App run.ps1 $($runArgs -join ' ') (MINDATTIC_MESH_SYNC=1)"
 $env:MINDATTIC_MESH_SYNC = '1'
-Invoke-Logged { powershell -NoProfile -ExecutionPolicy Bypass -File $run -Redeploy }
+Invoke-Logged { powershell -NoProfile -ExecutionPolicy Bypass -File $run @runArgs }
 if ($LASTEXITCODE -ne 0) { Stop-Update 9 "$App's run.ps1 -Redeploy failed (exit $LASTEXITCODE); the log is $Log." }
 Say "$App is at $Commit and redeployed." 'Green'
 exit 0

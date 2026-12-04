@@ -477,6 +477,14 @@ To update a node, pull the repos on it and run setup again with `-Redeploy`:
 `-Redeploy` runs `run.ps1` of MindAttic.Vault, MindAttic.Tickets, MindAttic.Orchestrator and MindAttic.Launcher again.
 Without it, setup skips apps that are installed (Vault is deployed on its own when only it is missing).
 
+To bring every other online node to the build deployed here, run `orchestrator mesh deploy --app <core repo>[,<core repo>...]`
+(M.ORCH-T2739). Each app's commit is this node's `<Release folder>\<repo>\.publish.json` commit, or `--commit <sha>` for one
+app; a dirty build or a commit not on origin/main is refused. It runs `orchestrator node update` for `MeshDeployParallel`
+nodes at a time and prints one line per node: ok with the new commit, or failed with the step and that node's log under
+`<Temp folder>\MindAttic\MeshDeploy`. Offline nodes are listed and catch up when they return; this node's deploy is never
+touched, and a deploy started by a mesh update (`MINDATTIC_MESH_SYNC=1`) never fans out again. The Orchestrator's
+`run.ps1 -Redeploy -Commit <sha>` builds exactly that commit of origin/main, so `node update` puts every node on the same one.
+
 ## Rolling upgrade
 
 Two numbers move independently. The **mesh protocol** (`TermGateway.MeshProtocol`, on each member row) is what PCs say to
@@ -729,6 +737,8 @@ settings.
 | Mesh max lease age, hours (`MeshMaxLeaseHours`) | 12 | Hours after a ticket's work started that its lease is no longer renewed, progress or not. 0 sets no cap. Range 0 to 168. |
 | Mesh serve wait, seconds (`MeshServeWaitSeconds`) | 60 | How long `orchestrator mesh serve` waits for the daemon to start the gateway. Range 5 to 600. |
 | Mesh invite wait, seconds (`MeshInviteWaitSeconds`) | 600 | How long `orchestrator node invite` waits for the new PC's sshd after sending the files. Range 10 to 3600. |
+| Mesh deploy parallel, nodes (`MeshDeployParallel`) | 4 | How many nodes `orchestrator mesh deploy` updates at once. Range 1 to 32. |
+| Mesh deploy timeout, minutes (`MeshDeployTimeoutMinutes`) | 30 | How long `orchestrator mesh deploy` gives one node's update before reporting it failed. Range 5 to 240. |
 | Mesh database credential, characters (`MeshDbCredentialChars`) | 40 | Length of the random password `orchestrator mesh db grant` makes for a peer's login. Range 32 to 128. |
 | Mesh join nonce, minutes (`MeshJoinNonceMinutes`) | 10 | How long the join nonce a PC writes on its member row stays good. Range 1 to 1440. |
 | Mesh clock offset alert, seconds (`MeshClockOffsetAlertSeconds`) | 5 | How far this PC's clock may be off the shared database's, or the gap may jump between two reads, before it warns. See "Clocks". Range 1 to 3600. |

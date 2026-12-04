@@ -47,6 +47,10 @@
 .PARAMETER FromHere
     Build this folder as it is instead of origin/main.
 
+.PARAMETER Commit
+    Build exactly this commit of origin/main instead of its tip (M.ORCH-T2739): `orchestrator node update` and
+    `orchestrator mesh deploy` pass it so every node ends up on the same commit. Not with -FromHere.
+
 .PARAMETER Force
     Clean bin/obj before building, republish every side-by-side part, and let the install replace a newer installed exe.
 
@@ -92,6 +96,7 @@ param(
     [int]$WaitTimeoutMinutes = 0,
     [int]$BusyPollSeconds = 30,
     [switch]$FromHere,
+    [ValidatePattern('^[0-9A-Fa-f]{7,40}$')][string]$Commit,
     [switch]$LauncherOnly,
     [switch]$UiOnly,
     [switch]$Republish,
@@ -102,6 +107,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $Redeploy = [switch]($Redeploy -or $Republish)
 $RunRelease = [switch]($RunRelease -or $Launch)
+if ($Commit -and $FromHere) { throw '-Commit and -FromHere name different things to build; give one.' }
 
 function Find-DeployLib {
     if ($env:MINDATTIC_DEPLOY_LIB -and (Test-Path -LiteralPath $env:MINDATTIC_DEPLOY_LIB)) { return $env:MINDATTIC_DEPLOY_LIB }
@@ -193,16 +199,23 @@ function Initialize-BuildTree {
     if (-not $FromHere) {
         & git -C $mainCheckout fetch --quiet origin main
         if ($LASTEXITCODE -ne 0) { throw 'git fetch origin main failed.' }
+        $ref = 'origin/main'
+        if ($Commit) {
+            $ref = (& git -C $mainCheckout rev-parse --verify -q "$Commit^{commit}" 2>$null)
+            if (-not $ref) { throw "-Commit $Commit isn't a commit this checkout has after fetching origin." }
+            & git -C $mainCheckout merge-base --is-ancestor $ref origin/main
+            if ($LASTEXITCODE -ne 0) { throw "-Commit $Commit isn't on origin/main." }
+        }
         if (-not (Test-Path (Join-Path $deployTree '.git'))) {
             & git -C $mainCheckout worktree prune
-            & git -C $mainCheckout worktree add --detach --force $deployTree origin/main | Out-Host
+            & git -C $mainCheckout worktree add --detach --force $deployTree $ref | Out-Host
             if ($LASTEXITCODE -ne 0) { throw "Couldn't make the deploy worktree at $deployTree." }
         } else {
-            & git -C $deployTree reset --quiet --hard origin/main
-            if ($LASTEXITCODE -ne 0) { throw "Couldn't move the deploy worktree to origin/main." }
+            & git -C $deployTree reset --quiet --hard $ref
+            if ($LASTEXITCODE -ne 0) { throw "Couldn't move the deploy worktree to $ref." }
             & git -C $deployTree clean -fdq   # keeps ignored bin/obj, so unchanged parts aren't rebuilt
         }
-        Write-Host "Deploying origin/main: $(& git -C $deployTree log -1 --format='%h %s')"
+        Write-Host "Deploying $(if ($Commit) { $Commit } else { 'origin/main' }): $(& git -C $deployTree log -1 --format='%h %s')"
     }
     if ($Force) {
         foreach ($d in @($coreDir, $wpfDir, $cliDir, $daemonDir)) {
