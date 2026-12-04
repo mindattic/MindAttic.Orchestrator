@@ -39,11 +39,20 @@ public static partial class DashboardRequest
 
     /// <summary>The nonce after <c>--quickload-all</c>, or null when there's no such argument or its nonce isn't well formed
     /// (<see cref="Sessions.QuickLoadAllReport.IsNonce"/>).</summary>
-    public static string? QuickLoadAllNonce(IReadOnlyList<string> args)
+    public static string? QuickLoadAllNonce(IReadOnlyList<string> args) => NonceAfter(args, QuickLoadAllArg);
+
+    /// <summary><c>--capture &lt;nonce&gt;</c> (M.ORCH-T2792): <c>orchestrator mesh capture</c> asks the running dashboard to render its
+    /// own window and write it under that nonce (<see cref="DashboardCapture"/>), without bringing it forward.</summary>
+    public const string CaptureArg = "--capture";
+
+    /// <summary>The nonce after <c>--capture</c>, or null when there's none or it isn't well formed.</summary>
+    public static string? CaptureNonce(IReadOnlyList<string> args) => NonceAfter(args, CaptureArg);
+
+    private static string? NonceAfter(IReadOnlyList<string> args, string option)
     {
         for (var i = 0; i < args.Count; i++)
         {
-            if (!string.Equals(args[i], QuickLoadAllArg, StringComparison.OrdinalIgnoreCase)) continue;
+            if (!string.Equals(args[i], option, StringComparison.OrdinalIgnoreCase)) continue;
             var nonce = i + 1 < args.Count ? args[i + 1].Trim() : "";
             return Sessions.QuickLoadAllReport.IsNonce(nonce) ? nonce : null;
         }

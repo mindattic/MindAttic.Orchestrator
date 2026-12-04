@@ -48,8 +48,13 @@ public sealed partial class SingleInstance : IDisposable
     public static string MutexName(string name) => name + ".Instance";
 
     /// <summary>The hand-off pipe: per name and per Windows session, as the <c>Local\</c> mutex and event are.</summary>
-    internal static string PipeName(string name) =>
-        name.Replace('\\', '.') + ".HandOff." + System.Diagnostics.Process.GetCurrentProcess().SessionId;
+    internal static string PipeName(string name) => PipeName(name, System.Diagnostics.Process.GetCurrentProcess().SessionId);
+
+    internal static string PipeName(string name, int sessionId) => name.Replace('\\', '.') + ".HandOff." + sessionId;
+
+    /// <summary>The <c>Local\</c> object <paramref name="name"/> as another Windows session's <c>Session\&lt;id&gt;\</c> name.</summary>
+    internal static string InSession(string name, int sessionId) =>
+        name.StartsWith(@"Local\", StringComparison.Ordinal) ? $@"Session\{sessionId}\{name[6..]}" : name;
 
     /// <summary>The instance when this process is the first, else null after asking the running one to show itself, handing
     /// it <paramref name="args"/> when there are any. Ownership belongs to the calling thread: dispose it there.</summary>
@@ -107,6 +112,16 @@ public sealed partial class SingleInstance : IDisposable
         using (show) return TrySend(name, args);
     }
 
+    /// <summary><see cref="TryHandOff(string, IReadOnlyList{string})"/> to the instance running in Windows session
+    /// <paramref name="sessionId"/>, for a caller in another session of the same user (M.ORCH-T2792: the gateway, which may run in
+    /// session 0, asking the dashboard to capture itself).</summary>
+    public static bool TryHandOff(string name, IReadOnlyList<string> args, int sessionId)
+    {
+        if (sessionId == System.Diagnostics.Process.GetCurrentProcess().SessionId) return TryHandOff(name, args);
+        if (args.Count == 0 || !EventWaitHandle.TryOpenExisting(InSession(ShowEvent(name), sessionId), out var show)) return false;
+        using (show) return TrySend(PipeName(name, sessionId), args, pipeNamed: true);
+    }
+
     private static bool SignalShow(string name, IReadOnlyList<string> args)
     {
         if (!EventWaitHandle.TryOpenExisting(ShowEvent(name), out var show)) return false;
@@ -118,13 +133,13 @@ public sealed partial class SingleInstance : IDisposable
         return true;
     }
 
-    private static bool TrySend(string name, IReadOnlyList<string> args)
+    private static bool TrySend(string name, IReadOnlyList<string> args, bool pipeNamed = false)
     {
         var bytes = JsonSerializer.SerializeToUtf8Bytes(args);
         if (bytes.Length > MaxHandOffBytes) return false;
         try
         {
-            using var pipe = new NamedPipeClientStream(".", PipeName(name), PipeDirection.Out, PipeOptions.CurrentUserOnly);
+            using var pipe = new NamedPipeClientStream(".", pipeNamed ? name : PipeName(name), PipeDirection.Out, PipeOptions.CurrentUserOnly);
             pipe.Connect(PipeConnectTimeout);
             pipe.Write(bytes);
             pipe.Flush();

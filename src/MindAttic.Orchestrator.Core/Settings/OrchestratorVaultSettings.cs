@@ -338,6 +338,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(0, 1800)]
     public int MeshHandshakeTimeoutSeconds { get; set; } = 180;
 
+    /// <summary>Seconds a request for the dashboard's own capture waits for it (M.ORCH-T2792).</summary>
+    [Setting("Mesh capture timeout (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds orchestrator mesh capture and mesh compare (and a mesh peer asking this machine's gateway for its dashboard) wait for the running dashboard to capture its own window before giving up.")]
+    [SettingRange(1, 600)]
+    public int MeshCaptureTimeoutSeconds { get; set; } = 30;
+
     /// <summary>Times a mesh claim whose answer was lost is sent again under its request ID (M.ORCH-T2637).</summary>
     [Setting("Mesh claim retries", Group = "Scheduler", Order = 11,
         Help = "Times a ticket claim is sent again when the shared database's answer was lost after the request went out (a timeout). The retry carries the same request ID, so a claim that did land keeps its generation.")]
@@ -1584,6 +1590,7 @@ public sealed class OrchestratorVaultSettings
         MeshJoinTimeoutSeconds = s.MeshJoinTimeoutSeconds,
         ReleaseSmokeTimeoutSeconds = s.ReleaseSmokeTimeoutSeconds,
         MeshHandshakeTimeoutSeconds = s.MeshHandshakeTimeoutSeconds,
+        MeshCaptureTimeoutSeconds = s.MeshCaptureTimeoutSeconds,
         MeshDeployParallel = s.MeshDeployParallel,
         MeshDeployTimeoutMinutes = s.MeshDeployTimeoutMinutes,
         KeepPreviousBuilds = s.KeepPreviousBuilds,
@@ -1863,6 +1870,7 @@ public sealed class OrchestratorVaultSettings
         MeshJoinTimeoutSeconds = MeshJoinTimeoutSeconds,
         ReleaseSmokeTimeoutSeconds = ReleaseSmokeTimeoutSeconds,
         MeshHandshakeTimeoutSeconds = MeshHandshakeTimeoutSeconds,
+        MeshCaptureTimeoutSeconds = MeshCaptureTimeoutSeconds,
         MeshClaimRetries = MeshClaimRetries,
         MeshDeployParallel = MeshDeployParallel,
         MeshDeployTimeoutMinutes = MeshDeployTimeoutMinutes,

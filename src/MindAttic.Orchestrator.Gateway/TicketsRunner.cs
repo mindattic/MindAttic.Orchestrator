@@ -131,6 +131,14 @@ internal static class TicketsRunner
         return await RunExeAsync(exe, "orchestrator", ["mesh", "db", "receive", "--from", machine], null, ct, credentialJson).ConfigureAwait(false);
     }
 
+    /// <summary>Runs <c>orchestrator mesh capture --out &lt;file&gt;</c> here (M.ORCH-T2792): the dashboard renders itself to that file,
+    /// waiting up to this machine's <c>MeshCaptureTimeoutSeconds</c>.</summary>
+    public static async Task<(int ExitCode, string Output)> RunMeshCaptureAsync(string file, CancellationToken ct)
+    {
+        if (OrchestratorExe() is not { } exe) return (127, "The orchestrator CLI isn't installed here (MindAttic.Orchestrator's run.ps1 installs it).");
+        return await RunExeAsync(exe, "orchestrator", ["mesh", "capture", "--out", file], null, ct).ConfigureAwait(false);
+    }
+
     /// <summary>Runs <c>orchestrator gateway remote remove &lt;machine&gt;</c> here (M.ORCH-T2591): a removed mesh peer's remote goes.</summary>
     public static async Task<(int ExitCode, string Output)> RunRemoteRemoveAsync(string machine, CancellationToken ct)
     {
