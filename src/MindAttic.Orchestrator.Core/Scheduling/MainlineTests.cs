@@ -53,14 +53,21 @@ public sealed partial class MainlineTests(JsonStore store)
         public string? Tested { get; set; }
         /// <summary>The main-line commit whose suite last completed with no failures; null when none has.</summary>
         public string? Green { get; set; }
+        /// <summary>When <see cref="Green"/> was set (UTC), so the release gate can say how long ago it went green (M.ORCH-T2752).</summary>
+        public DateTime? GreenAt { get; set; }
+        /// <summary>Tests the <see cref="Green"/> run skipped (not executed); the release gate offers no commit that skipped any.</summary>
+        public int GreenSkipped { get; set; }
+        /// <summary>Whether <see cref="Tested"/> was given up on after <see cref="MaxIncomplete"/> runs that didn't complete.</summary>
+        public bool GaveUp { get; set; }
     }
 
     /// <summary>One failing test and its message; a build that failed is a failure named <see cref="BuildName"/>, with its errors.</summary>
     public sealed record Failure(string Test, string Message);
 
     /// <summary>A suite's outcome. <see cref="Completed"/> is false when it couldn't run or ran past its time (<see cref="Note"/>
-    /// says why): then nothing is filed or closed. <see cref="Passed"/> holds <see cref="BuildName"/> once the build succeeded.</summary>
-    public sealed record SuiteResult(bool Completed, IReadOnlyList<Failure> Failed, IReadOnlySet<string> Passed, string? Note = null);
+    /// says why): then nothing is filed or closed. <see cref="Passed"/> holds <see cref="BuildName"/> once the build succeeded.
+    /// <see cref="Skipped"/> counts the tests reported not executed.</summary>
+    public sealed record SuiteResult(bool Completed, IReadOnlyList<Failure> Failed, IReadOnlySet<string> Passed, string? Note = null, int Skipped = 0);
 
     /// <summary>A line for the daemon's log; <see cref="Warn"/> marks a failing run.</summary>
     public sealed record Line(bool Warn, string Text);
@@ -161,9 +168,15 @@ public sealed partial class MainlineTests(JsonStore store)
             if (!result.Completed && Attempt(done) < MaxIncomplete) continue;
             var st = state.TryGetValue(done.Repo, out var s) ? s : state[done.Repo] = new RepoState();
             st.Tested = done.Head;
+            st.GaveUp = !result.Completed;
             // Only a run that completed is green: one given up on after MaxIncomplete tries tested nothing (its Failed is empty
             // because nothing ran), and a fake green there hid the commits that may have broken main from later tickets.
-            if (result.Completed && result.Failed.Count == 0) st.Green = done.Head;
+            if (result.Completed && result.Failed.Count == 0)
+            {
+                st.Green = done.Head;
+                st.GreenAt = nowUtc;
+                st.GreenSkipped = result.Skipped;
+            }
             changed = true;
         }
         // Saved before the finished runs are let go or reported: a failed save keeps them for a later tick (M.ORCH-T2300).
@@ -545,13 +558,31 @@ public sealed partial class MainlineTests(JsonStore store)
         if (trx.Length == 0)
             return r.ExitCode == 0 ? new SuiteResult(true, [], new HashSet<string> { BuildName })
                 : new SuiteResult(true, [new Failure(BuildName, BuildErrors(r.Output + "\n" + r.Error))], new HashSet<string>());
-        var (failed, passed) = ReadTrx(trx.Select(System.IO.File.ReadAllText));
+        var documents = trx.Select(System.IO.File.ReadAllText).ToList();
+        var (failed, passed) = ReadTrx(documents);
+        var skipped = SkippedIn(documents);
         // Some projects' results don't make the build good: one that didn't compile (a compiler or MSBuild error) writes no TRX
         // while the rest do, and its tests silently dropped out while an open "the build" ticket was closed as passing.
         var output = r.Output + "\n" + r.Error;
         if (r.ExitCode != 0 && CompileError.IsMatch(output)) failed = [.. failed, new Failure(BuildName, BuildErrors(output))];
         else passed.Add(BuildName);
-        return new SuiteResult(true, failed, passed);
+        return new SuiteResult(true, failed, passed, Skipped: skipped);
+    }
+
+    /// <summary>The tests reported skipped (outcome NotExecuted or Inconclusive) across TRX files, each counted once.</summary>
+    internal static int SkippedIn(IEnumerable<string> documents)
+    {
+        var skipped = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var text in documents)
+        {
+            XDocument doc;
+            try { doc = XDocument.Parse(text); }
+            catch (System.Xml.XmlException) { continue; }
+            foreach (var result in doc.Descendants().Where(e => e.Name.LocalName == "UnitTestResult"))
+                if ((string?)result.Attribute("outcome") is "NotExecuted" or "Inconclusive")
+                    skipped.Add((string?)result.Attribute("testId") ?? (string?)result.Attribute("testName") ?? "");
+        }
+        return skipped.Count;
     }
 
     /// <summary>A compiler or MSBuild error line ("error CS0103", "error MSB3073"): a project that didn't build, not a failing test.</summary>

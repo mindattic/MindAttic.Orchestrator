@@ -1,0 +1,107 @@
+using MindAttic.Orchestrator.Scheduling;
+
+namespace MindAttic.Orchestrator.Release;
+
+/// <summary>
+/// The release gate's state (M.ORCH-T2751), the JsonStore record <see cref="StateName"/>: the candidate commit of each core app
+/// and each gate step's status, reason and time. Deploy Latest offers the candidate only once every step passed. Step 1,
+/// <see cref="GreenStep"/> (M.ORCH-T2752): each core app's main-line suite (<see cref="MainlineTests"/>) completed green on that
+/// exact commit, skipping nothing, and the commit is on origin/main.
+/// </summary>
+public sealed class ReleaseGate
+{
+    public const string StateName = "release-gate";
+
+    /// <summary>Step 1: every core app's full suite green on its candidate commit.</summary>
+    public const string GreenStep = "green";
+
+    public const string Pass = "pass";
+    public const string Fail = "fail";
+
+    /// <summary>One core app's candidate: its green commit and when it went green.</summary>
+    public sealed class AppCommit
+    {
+        public string Commit { get; set; } = "";
+        public DateTime? GreenAt { get; set; }
+    }
+
+    /// <summary>A step's last outcome: <see cref="Pass"/> or <see cref="Fail"/>, why, and when (UTC).</summary>
+    public sealed class StepState
+    {
+        public string Status { get; set; } = "";
+        public string? Reason { get; set; }
+        public DateTime At { get; set; }
+    }
+
+    /// <summary>The candidate set: each core app's commit; empty while step 1 fails.</summary>
+    public Dictionary<string, AppCommit> Candidates { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Each step's last outcome, by step name.</summary>
+    public Dictionary<string, StepState> Steps { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>What <see cref="Candidate"/> found: each app it could offer, and why each other one can't be.</summary>
+    public sealed record Resolution(IReadOnlyList<(string App, string Commit, DateTime? GreenAt)> Greens, IReadOnlyList<string> Failures)
+    {
+        public bool Passed => Failures.Count == 0;
+    }
+
+    /// <summary>
+    /// Each of <paramref name="apps"/>' green commit from the <c>mainline-tests</c> record <paramref name="suites"/>: the commit
+    /// whose full suite completed with no failures and no skipped tests, which is also the last one tested (a red, untested or
+    /// given-up head after it offers nothing), and which <paramref name="onOrigin"/>(app, commit) confirms is on origin/main
+    /// (false: it isn't; null: couldn't tell). Every app that has none is a failure naming it.
+    /// </summary>
+    public static Resolution Candidate(IReadOnlyDictionary<string, MainlineTests.RepoState> suites, IEnumerable<string> apps, Func<string, string, bool?> onOrigin)
+    {
+        var greens = new List<(string, string, DateTime?)>();
+        var failures = new List<string>();
+        foreach (var app in apps)
+        {
+            var st = suites.FirstOrDefault(s => string.Equals(s.Key, app, StringComparison.OrdinalIgnoreCase)).Value;
+            if (Why(app, st, onOrigin) is { } why) failures.Add(why);
+            else greens.Add((app, st!.Green!, st.GreenAt));
+        }
+        return new Resolution(greens, failures);
+    }
+
+    private static string? Why(string app, MainlineTests.RepoState? st, Func<string, string, bool?> onOrigin)
+    {
+        if (st?.Tested is not { } tested) return $"{app}: the daemon hasn't tested its main line yet";
+        if (!string.Equals(st.Green, tested, StringComparison.OrdinalIgnoreCase))
+        {
+            if (st.GaveUp) return $"{app}: its full suite at {Short(tested)} never completed (given up on)";
+            return st.Green is null ? $"{app}: its full suite has never passed (last tested {Short(tested)})"
+                : $"{app}: its full suite failed at {Short(tested)} (last green {Short(st.Green)})";
+        }
+        if (st.GreenSkipped > 0) return $"{app}: {st.GreenSkipped} test(s) skipped at {Short(tested)}";
+        return onOrigin(app, tested) switch
+        {
+            true => null,
+            false => $"{app}: {Short(tested)} isn't on origin/main",
+            null => $"{app}: couldn't check {Short(tested)} against origin/main",
+        };
+    }
+
+    /// <summary>Records step 1's outcome at <paramref name="nowUtc"/>. A candidate set that changed clears every later step: they
+    /// were for other commits.</summary>
+    public void Record(Resolution r, DateTime nowUtc)
+    {
+        var next = r.Passed ? r.Greens.ToDictionary(g => g.App, g => new AppCommit { Commit = g.Commit, GreenAt = g.GreenAt }, StringComparer.OrdinalIgnoreCase)
+            : new Dictionary<string, AppCommit>(StringComparer.OrdinalIgnoreCase);
+        var same = next.Count == Candidates.Count && next.All(n => Candidates.TryGetValue(n.Key, out var c) && string.Equals(c.Commit, n.Value.Commit, StringComparison.OrdinalIgnoreCase));
+        if (!same) Steps.Clear();
+        Candidates = next;
+        Steps[GreenStep] = new StepState { Status = r.Passed ? Pass : Fail, Reason = r.Passed ? null : string.Join("; ", r.Failures), At = nowUtc };
+    }
+
+    /// <summary>How long ago <paramref name="at"/> was, briefly ("3h 12m", "2d 4h"); "unknown" without one.</summary>
+    public static string Age(DateTime? at, DateTime nowUtc)
+    {
+        if (at is not { } when) return "unknown";
+        var d = nowUtc - when;
+        if (d < TimeSpan.Zero) d = TimeSpan.Zero;
+        return d.TotalDays >= 1 ? $"{(int)d.TotalDays}d {d.Hours}h" : d.TotalHours >= 1 ? $"{(int)d.TotalHours}h {d.Minutes}m" : $"{(int)d.TotalMinutes}m";
+    }
+
+    private static string Short(string sha) => sha.Length > 7 ? sha[..7] : sha;
+}

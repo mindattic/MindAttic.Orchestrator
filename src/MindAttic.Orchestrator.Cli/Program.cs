@@ -181,6 +181,11 @@ internal static class CliApp
                 });
                 m.AddCommand<MeshAdmitCommand>("admit").IsHidden().WithDescription("The gateway's /mesh/join runs it (M.ORCH-T2589): admit <machine> --nonce <nonce>, the joiner's peer key on standard input; prints the key minted for it.");
             });
+            config.AddBranch("release", r =>
+            {
+                r.SetDescription("The release gate Deploy Latest waits on (M.ORCH-T2751): a candidate commit per core app and each step's status.");
+                r.AddCommand<ReleaseGateCommand>("gate").WithDescription("Resolve and record the candidate: each core app's main-line suite green on that exact commit with nothing skipped and the commit on origin/main, with how long ago it went green; then every step's status and reason. Exit 0 all passed, 2 a step failed; --json (M.ORCH-T2752).");
+            });
             config.AddBranch("node", n =>
             {
                 n.SetDescription("Set up another machine as a mesh node from this one, over SSH on the tailnet (M.ORCH-T2628, docs/MESH.md).");
