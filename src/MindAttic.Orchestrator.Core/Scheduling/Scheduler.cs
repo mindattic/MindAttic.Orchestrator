@@ -238,6 +238,30 @@ public static partial class Scheduler
                 .Where(id => id != t.Id && openIds.Contains(id))
                 .Distinct(StringComparer.Ordinal)];
 
+        // A ticket's build wave (M.ORCH-T2695), layered as MindAttic.Agency's shared/waterfall/build-waterfall.ps1 layers it: 0
+        // with no open prerequisite, else one past its deepest open prerequisite's, a container prerequisite counting as its
+        // deepest open part and one of the ticket's own containers not counting at all. A cycle is cut where it closes.
+        var openById = snapshot.Repos.SelectMany(r => r.OpenTickets)
+            .GroupBy(t => t.Id, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+        var openParts = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        foreach (var (child, parents) in snapshot.PartOf)
+            if (openIds.Contains(child))
+                foreach (var parent in parents.Where(openIds.Contains))
+                    (openParts.TryGetValue(parent, out var list) ? list : openParts[parent] = []).Add(child);
+        var waves = new Dictionary<string, int>(StringComparer.Ordinal);
+        var waveVisiting = new HashSet<string>(StringComparer.Ordinal);
+        int Wave(string id)
+        {
+            if (waves.TryGetValue(id, out var wave)) return wave;
+            if (!waveVisiting.Add(id)) return 0;
+            wave = openParts.TryGetValue(id, out var parts) ? parts.Max(Wave)
+                : openById.TryGetValue(id, out var t)
+                    ? Blockers(t).Where(b => !IsPartOf(snapshot.PartOf, id, b)).Select(b => Wave(b) + 1).DefaultIfEmpty(0).Max()
+                    : 0;
+            waveVisiting.Remove(id);
+            return waves[id] = wave;
+        }
+
         var groomBefore = settings.GroomAfterDays > 0
             ? DateOnly.FromDateTime(snapshot.TakenUtc.ToLocalTime().AddDays(-Math.Min(settings.GroomAfterDays, Century)))
             : DateOnly.MinValue;
@@ -297,6 +321,9 @@ public static partial class Scheduler
             // doesn't pass a milestone ticket. Within the milestone tier the graph weight below is its critical path.
             .ThenBy(Tier)
             .ThenBy(q => Tier(q) == 1 ? q.Milestone!.Rank : 0)
+            // Then the build wave (M.ORCH-T2695): the waterfall's order, an earlier wave first, so recency never starts a ticket
+            // ahead of the work its own prerequisites' prerequisites are still waiting on.
+            .ThenBy(q => settings.WaveOrder ? Wave(q.Ticket.Id) : 0)
             // Then the Tickets graph weight, heaviest first (GraphWeight.Order's rule, M.TIX-T316, M.ORCH-T1457): what most other
             // open work leans on goes first; today's order breaks ties.
             .ThenByDescending(q => q.GraphWeight)

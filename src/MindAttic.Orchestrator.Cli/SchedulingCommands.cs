@@ -107,8 +107,9 @@ internal sealed class QueueCommand : Command<QueueCommand.Settings>
         var (_, _, snapshot, plan) = Ctx.Load();
         AnsiConsole.MarkupLine($"{plan.Queue.Count} open tickets · {plan.Occupied} of {plan.Slots} session slots in use" +
             (plan.Cap < plan.Slots ? $" · pacing allows {plan.Cap}" : ""));
-        AnsiConsole.MarkupLine("[grey]Order: an explicit priority (tickets ticket bump, a failing-test fix) first, then newest created first " +
-            "(same date: the higher ticket number); each ticket's open prerequisites ('requires' links) come just before it and it waits for them.[/]");
+        AnsiConsole.MarkupLine("[grey]Order: an explicit priority (tickets ticket bump, a failing-test fix) first, then fixes and the active milestone, " +
+            (Ctx.Settings.WaveOrder ? "then the build wave (fewest levels of open prerequisites first), " : "") +
+            "then graph weight, then newest created first (same date: the higher ticket number); each ticket's open prerequisites ('requires' links) come just before it and it waits for them.[/]");
         if (plan.Hold is not null) AnsiConsole.MarkupLine($"[yellow]{Markup.Escape(plan.Hold)}[/]");
         foreach (var p in plan.Proposals)
             AnsiConsole.MarkupLine($"[green]next:[/] {p.Item.Id} in {Markup.Escape(p.Item.Repo)} [grey]({Markup.Escape(p.Reason)})[/]  → orchestrator dispatch {p.Item.Id}");

@@ -259,6 +259,11 @@ public sealed record OrchestratorSettings
     /// goes back in the queue as stale. 0 keeps assignments until the ticket closes or is released.</summary>
     public int StaleAfterHours { get; init; } = 12;
 
+    /// <summary>Dispatch follows the build waterfall (M.ORCH-T2695): below an explicit priority and the milestone tier, a ticket's
+    /// build wave (0 with no open prerequisite, else one past its deepest open prerequisite's) orders the queue, lowest first,
+    /// ahead of graph weight and recency. False leaves graph weight and newest-first to order them.</summary>
+    public bool WaveOrder { get; init; } = true;
+
     /// <summary>Seconds the keyboard holder of a shared CLI must be idle before another viewer's keys take it (M.ORCH-T2558).</summary>
     public int InputHandoffSeconds { get; init; } = Term.TermProtocol.DefaultInputHandoffSeconds;
 

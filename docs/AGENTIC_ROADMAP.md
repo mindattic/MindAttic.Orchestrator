@@ -413,7 +413,8 @@ crank for weeks without arriving. Most of this phase needs only today's queue, s
   only when the owner runs `orchestrator milestone accept`, which is the owner asking for them.
 - **Milestone-first ordering** in `Scheduler.Plan`: fixes, then units on an active milestone by
   critical path (the longest remaining `requires` chain, from the existing `GraphWeight`), then
-  everything else. Ordering only: spare room always takes other work.
+  everything else. Ordering only: spare room always takes other work. Within each tier the build wave
+  (M.ORCH-T2695, the waterfall's requires depth, lowest first) comes before graph weight and recency.
 - **Scope lock**: once a milestone is active, adding units to it needs the owner's approval, and the
   dashboard shows how much it has grown since activation. Everything else asked for meanwhile is
   still filed as a ticket, off the milestone.

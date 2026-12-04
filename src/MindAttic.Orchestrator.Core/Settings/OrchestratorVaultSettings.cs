@@ -213,6 +213,11 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(0, 100000)]
     public int StaleAfterHours { get; set; } = 12;
 
+    /// <summary>Dispatch follows the build waterfall: a ticket in an earlier build wave goes ahead of one in a later wave.</summary>
+    [Setting("Build waves first", Group = "Scheduler", Order = 117,
+        Help = "Dispatch follows the build waterfall: below an explicit priority and the milestone tier, a ticket whose open prerequisites are fewer levels deep (its build wave) goes ahead of graph weight and recency. Off leaves graph weight and newest-first to order them.")]
+    public bool WaveOrder { get; set; } = true;
+
     /// <summary>Seconds the keyboard holder of a shared CLI must be idle before another viewer's keys take it (M.ORCH-T2558).</summary>
     [Setting("Keyboard handoff (seconds)", Group = "Gateway", Order = 90,
         Help = "When several machines view one CLI, the last to type holds its keyboard. Another viewer's keys are dropped until the holder has been idle this many seconds; then they take it. Take keyboard takes it at once. Applies to CLIs started after the change.")]
@@ -1449,6 +1454,7 @@ public sealed class OrchestratorVaultSettings
         AllocateSkip = [.. s.AllocateSkip ?? []],
         AllocateHandMinutes = s.AllocateHandMinutes,
         StaleAfterHours = s.StaleAfterHours,
+        WaveOrder = s.WaveOrder,
         ClaimLeaseMinutes = s.ClaimLeaseMinutes,
         InputHandoffSeconds = s.InputHandoffSeconds,
         ClaimOrphanGraceMinutes = s.ClaimOrphanGraceMinutes,
@@ -1708,6 +1714,7 @@ public sealed class OrchestratorVaultSettings
         AllocateSkip = [.. AllocateSkip ?? []],
         AllocateHandMinutes = AllocateHandMinutes,
         StaleAfterHours = StaleAfterHours,
+        WaveOrder = WaveOrder,
         ClaimLeaseMinutes = ClaimLeaseMinutes,
         InputHandoffSeconds = InputHandoffSeconds,
         ClaimOrphanGraceMinutes = ClaimOrphanGraceMinutes,
