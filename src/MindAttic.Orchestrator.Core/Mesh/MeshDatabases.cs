@@ -1,0 +1,95 @@
+using Microsoft.Data.SqlClient;
+using MindAttic.Orchestrator.Settings;
+
+namespace MindAttic.Orchestrator.Mesh;
+
+/// <summary>
+/// Where each named database lives (M.ORCH-T2716, docs/plans/mesh-collaboration-plan.md section 3): the <c>mesh_databases</c> table,
+/// one row per name with the machine hosting it, its database name there and its kind. Credentials never go here (they stay in each
+/// node's Vault). A machine sets only the rows of databases it hosts (<see cref="MeshOwners"/>), so moving one to another host takes
+/// the old host's delete or the owner. On a shared database older than <see cref="MeshAgents.SchemaVersion"/> nothing is read or set.
+/// </summary>
+public sealed class MeshDatabases(MeshConfig config, int connectTimeoutSeconds = 0)
+{
+    /// <summary>One named database. <see cref="UpdatedUtc"/> is the database's clock.</summary>
+    public sealed record Row(string Name, string HostMachine, string DatabaseName, string Kind, string UpdatedBy, DateTime UpdatedUtc);
+
+    public string Machine => config.Machine;
+
+    /// <summary>Built from this machine's mesh config; null when it isn't in a mesh.</summary>
+    public static MeshDatabases? For(OrchestratorSettings settings, MeshConfig? config = null) =>
+        (config ?? MeshConfig.Load()) is { } c ? new MeshDatabases(c, settings.MeshConnectTimeoutSeconds) : null;
+
+    internal const string Schema = """
+        IF OBJECT_ID(N'dbo.mesh_databases') IS NULL
+            CREATE TABLE dbo.mesh_databases (
+                name NVARCHAR(128) NOT NULL CONSTRAINT PK_mesh_databases PRIMARY KEY,
+                host_machine NVARCHAR(128) NOT NULL,
+                database_name NVARCHAR(128) NOT NULL,
+                kind NVARCHAR(32) NOT NULL,
+                updated_by NVARCHAR(128) NOT NULL,
+                updated_at DATETIME2 NOT NULL);
+        """;
+
+    private SqlConnection Open()
+    {
+        var connection = new SqlConnection(connectTimeoutSeconds > 0
+            ? new SqlConnectionStringBuilder(config.ConnectionString) { ConnectTimeout = connectTimeoutSeconds }.ConnectionString
+            : config.ConnectionString);
+        try
+        {
+            connection.Open();
+            MeshSchema.Ensure(connection, config.ConnectionString);
+            return connection;
+        }
+        catch
+        {
+            connection.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>Records that this machine hosts <paramref name="name"/> as <paramref name="databaseName"/> of
+    /// <paramref name="kind"/>. Throws <see cref="MeshSchemaException"/> on an older schema, <see cref="SqlException"/> when the
+    /// database can't be reached or the name is hosted by another machine.</summary>
+    public void Upsert(string name, string databaseName, string kind)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentException.ThrowIfNullOrWhiteSpace(databaseName);
+        ArgumentException.ThrowIfNullOrWhiteSpace(kind);
+        using var connection = Open();
+        if (!MeshSchema.Has(config.ConnectionString, MeshAgents.SchemaVersion))
+            throw new MeshSchemaException(MeshSchema.Behind(config.ConnectionString) + "; the database registry needs schema version " + MeshAgents.SchemaVersion);
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            UPDATE dbo.mesh_databases SET host_machine = @h, database_name = @d, kind = @k, updated_by = @h, updated_at = SYSUTCDATETIME() WHERE name = @n;
+            IF @@ROWCOUNT = 0
+            BEGIN TRY
+                INSERT dbo.mesh_databases (name, host_machine, database_name, kind, updated_by, updated_at) VALUES (@n, @h, @d, @k, @h, SYSUTCDATETIME());
+            END TRY
+            BEGIN CATCH
+                IF ERROR_NUMBER() NOT IN (2601, 2627) THROW;
+            END CATCH;
+            """;
+        command.Parameters.AddWithValue("@n", name.Trim());
+        command.Parameters.AddWithValue("@h", config.Machine);
+        command.Parameters.AddWithValue("@d", databaseName.Trim());
+        command.Parameters.AddWithValue("@k", kind.Trim().ToLowerInvariant());
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>Every named database, by name; empty while the shared schema is older than <see cref="MeshAgents.SchemaVersion"/>.</summary>
+    public IReadOnlyList<Row> List()
+    {
+        using var connection = Open();
+        if (!MeshSchema.Has(config.ConnectionString, MeshAgents.SchemaVersion)) return [];
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT name, host_machine, database_name, kind, updated_by, updated_at FROM dbo.mesh_databases ORDER BY name;";
+        var rows = new List<Row>();
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+            rows.Add(new(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.GetString(4),
+                DateTime.SpecifyKind(reader.GetDateTime(5), DateTimeKind.Utc)));
+        return rows;
+    }
+}

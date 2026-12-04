@@ -40,7 +40,12 @@ character other than a to z and 0 to 9 turned into an underscore.
 - Schema versions (`dbo.mesh_schema`): 1 is the claims, members, burn, logins and organization tables with their
   row-ownership triggers; 2 (M.ORCH-T2615) adds `mesh_members.display_name` and `mesh_machine_stats` (each PC's drives
   and RAM for its pane's Resources section, its own row only); 3 (M.ORCH-T2624) adds `mesh_pins` (kind `repo` or `ticket`, target,
-  machine, login, `set_by`, `set_at` on the database's clock). `mesh_pins` has no row-ownership trigger on purpose: a pin
+  machine, login, `set_by`, `set_at` on the database's clock); 5 (M.ORCH-T2716) adds `mesh_agents` (each PC's live CLIs,
+  its own rows only), `mesh_mail` (mail between PCs: the sender writes its row, only the recipient PC sets the delivered and
+  read receipts) and `mesh_databases` (which PC hosts which named database, set only by that PC). Version 5 is an expand:
+  apply it with setup-node.ps1 on one PC, or as the server's administrator run the T-SQL from
+  `orchestrator mesh schema --print`; `orchestrator mesh schema --check` then exits 0. Until then a PC on this build logs
+  "mesh: agent directory waits for schema v5" once and publishes nothing. `mesh_pins` has no row-ownership trigger on purpose: a pin
   says where work goes rather than what a PC reports about itself, so any PC may set or clear any pin, and a pin to a PC
   that is away stays clearable. A PC whose build is newer than the schema keeps running on any version from 1 up,
   without the newer features (no display name or Resources sharing below 2, no pins below 3), shows "run setup-node.ps1
@@ -527,6 +532,7 @@ settings.
 | Mesh backups kept, days (`MeshBackupKeepDays`) | 14 | Days of pulled `.bak` and `.trn` files `tools\mesh-backup-pull.ps1` keeps, and of log backups the server keeps. Range 1 to 365. |
 | Log backup interval, minutes (`meshLogBackupMinutes` in `settings.json`) | 15 | How often the server backs each database's log up; pushed to the server by every pull. Range 1 to 1440. Not on the Vault page yet (M.ORCH-T2642): set it in the rig's `settings.json`. |
 | Mesh dashboard read, seconds (`MeshDashboardReadSeconds`) | 30 | How often the dashboard reads the shared server for the logins grid and the outage banner. Range 5 to 3600. |
+| Mesh agent directory publish, seconds (`MeshAgentPublishSeconds`) | 30 | How often the daemon writes this PC's running CLIs to `mesh_agents` and removes those that ended (schema 5). Range 5 to 3600. |
 | Mesh poke timeout, seconds (`MeshPokeTimeoutSeconds`) | 3 | How long a PC waits on each peer's gateway when it pokes it to read the mesh now (M.ORCH-T2693). Range 1 to 60. |
 | Mesh poke gather, ms (`MeshPokeDebounceMs`) | 1000 | How long a PC gathers changes before one poke goes to every peer. Range 500 to 60000, so a peer never asks the gateway before it has reread a sharing change. |
 | Mirror peers' CLIs as tabs (`MeshMirrorPeerTabs`) | on | Every CLI another PC shares opens as a tab of this dashboard by itself, and closes when it ends there (M.ORCH-T2694). |

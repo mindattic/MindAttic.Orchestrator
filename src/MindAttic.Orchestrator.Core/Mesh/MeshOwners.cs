@@ -13,15 +13,43 @@ namespace MindAttic.Orchestrator.Mesh;
 /// </summary>
 public static class MeshOwners
 {
-    private static string Guard(string table) => $$"""
-        CREATE TRIGGER dbo.{{table}}_owner ON dbo.{{table}} AFTER INSERT, UPDATE AS
+    private static string Guard(string table, string column = "machine", string events = "INSERT, UPDATE") => $$"""
+        CREATE TRIGGER dbo.{{table}}_owner ON dbo.{{table}} AFTER {{events}} AS
         BEGIN
             SET NOCOUNT ON;
             IF dbo.mesh_caller_is_admin() = 1 RETURN;
             DECLARE @me NVARCHAR(128) = UPPER(ISNULL(dbo.mesh_caller(), N''));
             {{(table == "mesh_members" ? NonceSpend : "")}}
-            IF EXISTS (SELECT 1 FROM inserted WHERE UPPER(N'mesh_' + machine) <> @me) OR EXISTS (SELECT 1 FROM deleted WHERE UPPER(N'mesh_' + machine) <> @me)
+            IF EXISTS (SELECT 1 FROM inserted WHERE UPPER(N'mesh_' + {{column}}) <> @me) OR EXISTS (SELECT 1 FROM deleted WHERE UPPER(N'mesh_' + {{column}}) <> @me)
                 THROW 51000, N'a mesh machine writes only its own rows (its login is mesh_ and its machine name)', 1;
+        END
+        """;
+
+    /// <summary><c>mesh_mail</c> (M.ORCH-T2716): a machine inserts only rows it sends (<c>from_machine</c> is itself); only the
+    /// recipient machine updates a row, and only its receipts (<c>delivered_at</c>, <c>delivered_to</c>, <c>read_at</c>); the sender
+    /// or the recipient may delete it.</summary>
+    private const string MailGuard = """
+        CREATE TRIGGER dbo.mesh_mail_owner ON dbo.mesh_mail AFTER INSERT, UPDATE, DELETE AS
+        BEGIN
+            SET NOCOUNT ON;
+            IF dbo.mesh_caller_is_admin() = 1 RETURN;
+            DECLARE @me NVARCHAR(128) = UPPER(ISNULL(dbo.mesh_caller(), N''));
+            IF NOT EXISTS (SELECT 1 FROM deleted)
+            BEGIN
+                IF EXISTS (SELECT 1 FROM inserted WHERE UPPER(N'mesh_' + from_machine) <> @me)
+                    THROW 51000, N'a mesh machine sends mail only as itself (from_machine is its own name)', 1;
+                RETURN;
+            END
+            IF NOT EXISTS (SELECT 1 FROM inserted)
+            BEGIN
+                IF EXISTS (SELECT 1 FROM deleted WHERE UPPER(N'mesh_' + from_machine) <> @me AND UPPER(N'mesh_' + to_machine) <> @me)
+                    THROW 51000, N'only the sending or receiving machine deletes mesh mail', 1;
+                RETURN;
+            END
+            IF UPDATE(id) OR UPDATE(from_machine) OR UPDATE(from_agent) OR UPDATE(from_session) OR UPDATE(to_machine) OR UPDATE(to_agent)
+                    OR UPDATE(to_session) OR UPDATE(to_folder) OR UPDATE(unit) OR UPDATE(body) OR UPDATE(created_at)
+                    OR EXISTS (SELECT 1 FROM deleted WHERE UPPER(N'mesh_' + to_machine) <> @me)
+                THROW 51000, N'only the receiving machine changes mesh mail, and only its delivered and read receipts', 1;
         END
         """;
 
@@ -61,5 +89,8 @@ public static class MeshOwners
             "COL_LENGTH(N'dbo.mesh_members', N'join_nonce') IS NOT NULL AND COL_LENGTH(N'dbo.mesh_members', N'display_name') IS NOT NULL"),
         Create("mesh_burn_owner", Guard("mesh_burn"), "OBJECT_ID(N'dbo.mesh_burn') IS NOT NULL"),
         Create("mesh_logins_owner", Guard("mesh_logins"), "OBJECT_ID(N'dbo.mesh_logins') IS NOT NULL"),
-        Create("mesh_machine_stats_owner", Guard("mesh_machine_stats"), "OBJECT_ID(N'dbo.mesh_machine_stats') IS NOT NULL"));
+        Create("mesh_machine_stats_owner", Guard("mesh_machine_stats"), "OBJECT_ID(N'dbo.mesh_machine_stats') IS NOT NULL"),
+        Create("mesh_agents_owner", Guard("mesh_agents", events: "INSERT, UPDATE, DELETE"), "OBJECT_ID(N'dbo.mesh_agents') IS NOT NULL"),
+        Create("mesh_mail_owner", MailGuard, "OBJECT_ID(N'dbo.mesh_mail') IS NOT NULL"),
+        Create("mesh_databases_owner", Guard("mesh_databases", "host_machine", "INSERT, UPDATE, DELETE"), "OBJECT_ID(N'dbo.mesh_databases') IS NOT NULL"));
 }

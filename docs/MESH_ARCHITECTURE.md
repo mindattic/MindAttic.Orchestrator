@@ -735,6 +735,18 @@ and migration come first. There is no authority machine and no failover to build
   background read. Backups: `tools/mesh-backup-pull.ps1` pulls both databases nightly, verified, kept `MeshBackupKeepDays`
   (default 14; M.ORCH-T2594). Not yet done: the Tickets CLI serving reads from its `data/Tickets.db` copy while the server
   is down (today it reads the copy only while it is known current, M.TIX-T734).
+- **Agent directory, mesh mail and database registry tables (M.ORCH-T2716).** Schema version 5, an expand only (three new
+  tables, each with its owner trigger; no older build writes them, so the triggers break nothing). `mesh_agents` (machine,
+  session_id, agent_id, pid, product, folder, login, started_at, last_seen; key machine + session) is this machine's live
+  CLIs as `MailTargets.Live` knows them: `Mesh/MeshAgents.cs`'s daemon keeper upserts them every `MeshAgentPublishSeconds`
+  (Vault, default 30) and deletes its rows of CLIs that ended; `MeshAgents.List`, `ByAgent`, `ByFolder` and `BySession`
+  read them. `mesh_mail` (id, from machine/agent/session, to machine and agent, session or folder, unit, body, created_at,
+  delivered_at, delivered_to, read_at) is in `Mesh/MeshMail.cs`: the sender inserts as itself, only the recipient machine
+  sets the receipts, and `MarkDelivered` changes a row only while `delivered_at` is null, so of two relays one wins.
+  `mesh_databases` (name, host_machine, database_name, kind, updated_by, updated_at) is in `Mesh/MeshDatabases.cs`; a machine
+  sets only the rows it hosts. All of it is inert until the owner applies the schema: below version 5 the keeper logs
+  "mesh: agent directory waits for schema v5" once and writes nothing. Not yet done: the mail relay, `--machine` addressing
+  and the `mail` poke kind (Wave 3), and `orchestrator db host`/`grant` (Wave 2 F3b).
 
 ## Owner decisions (2026-12-02)
 

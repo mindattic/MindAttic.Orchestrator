@@ -338,6 +338,9 @@ public sealed record OrchestratorSettings
     /// <summary>Seconds between the dashboard's reads of the shared mesh database for its machine x login grid (M.ORCH-T2593).</summary>
     public int MeshDashboardReadSeconds { get; init; } = 30;
 
+    /// <summary>Seconds between the daemon's publishes of this machine's live CLIs to the shared <c>mesh_agents</c> directory (M.ORCH-T2716).</summary>
+    public int MeshAgentPublishSeconds { get; init; } = 30;
+
     /// <summary>Seconds after the dashboard's last good read of the shared mesh database and the peer gateways that its sidebar view of
     /// the other machines is labelled stale, with its age (M.ORCH-T2655); 0 never labels it.</summary>
     public int MeshMirrorStaleSeconds { get; init; } = 120;
