@@ -107,7 +107,8 @@ public sealed partial class MainViewModel
             meshGridRead = MeshLogins.Grid.From(rows, members.Select(m => m.Machine));
             meshSidebarRead = new(rows, [.. members.Select(m => m.Machine)], peers, ReadPeerGateways(settings),
                 members.ToDictionary(m => m.Machine, m => m.DisplayName, StringComparer.OrdinalIgnoreCase), stats, settings.MeshPeerStaleSeconds,
-                MeshPeers.SelfLate(config.Machine, members, now, settings.MeshPeerStaleSeconds), DateTime.UtcNow, settings.MeshMirrorStaleSeconds);
+                MeshPeers.SelfLate(config.Machine, members, now, settings.MeshPeerStaleSeconds), DateTime.UtcNow, settings.MeshMirrorStaleSeconds,
+                settings.MeshMirrorPeerTabs);
             meshSchemaRead = MeshSchema.Behind(config.ConnectionString);
             Interlocked.Exchange(ref meshDownSinceTicks, 0);
         }
@@ -124,7 +125,7 @@ public sealed partial class MainViewModel
     private sealed record MeshSidebarRead(IReadOnlyList<MeshLogins.Row> Rows, IReadOnlyList<string> Members,
         IReadOnlyList<MeshPeers.Peer> Peers, IReadOnlyList<Sessions.WallSource> Sources,
         IReadOnlyDictionary<string, string?> DisplayNames, IReadOnlyList<MeshStats.Row> Stats, int StaleSeconds,
-        bool SelfLate, DateTime ReadUtc, int MirrorStaleSeconds);
+        bool SelfLate, DateTime ReadUtc, int MirrorStaleSeconds, bool MirrorTabs);
 
     private volatile MeshSidebarRead? meshSidebarRead;
     private IReadOnlyList<MeshSidebarMachine> meshSidebarMachines = [];
@@ -215,7 +216,7 @@ public sealed partial class MainViewModel
     /// <summary>Opens another mesh machine's CLI as a tab of this dashboard (M.ORCH-T2656), streamed through that machine's gateway on
     /// this machine's peer key, as the Team Wall's pop-out is; it attaches again while that gateway still lists the CLI at the last
     /// sidebar read. A machine with no gateway paired here says so under the login instead.</summary>
-    private void OpenPeerTab(Sessions.WallSession session, string machineName)
+    private TerminalPaneViewModel? OpenPeerTab(Sessions.WallSession session, string machineName, bool show = true)
     {
         try
         {
@@ -223,20 +224,90 @@ public sealed partial class MainViewModel
             {
                 meshSaid[MeshSidebar.SaidKey(session.Gateway, session.Login ?? "")] = $"Couldn't open {session.Repo ?? session.Id} here: no gateway to {machineName} is paired here.";
                 ApplyMeshSidebar();
-                return;
+                return null;
             }
             var client = new Sessions.GatewayClient(remote, () => GatewayRemotes.Find(Store.LoadSettings().Gateway, remote.Name),
                 () => MeshJoin.NoteRefused(Store, remote.Name));
             var id = session.Id;
             var key = session.Key;
             var watch = !session.CanInteract;
-            Root.AllTerminals.OpenRemote(session, MeshSidebar.TabRequest(session, machineName), ct => client.ConnectAsync(id, watch, ct),
-                () => meshSidebarRead?.Sources.Any(s => s.Online && s.Sessions.Any(x => x.Key == key)) == true, client);
+            return Root.AllTerminals.OpenRemote(session, MeshSidebar.TabRequest(session, machineName), ct => client.ConnectAsync(id, watch, ct),
+                () => meshSidebarRead?.Sources.Any(s => s.Online && s.Sessions.Any(x => x.Key == key)) == true, client, show);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             OrchestratorLog.For("Dashboard").Error(ex, "Opening {Key:l} as a tab failed; contained", session.Key);
+            return null;
         }
+    }
+
+    // ── Peers' CLIs mirrored as tabs (M.ORCH-T2694) ──────────────────────────
+    // On each mesh read (timed or poked), with MeshMirrorPeerTabs on: every running CLI another mesh machine's gateway lists gets a
+    // tab here through the same path as "Open as a tab here", opened without being brought up. A mirrored tab closes once its
+    // machine's gateway answers without it or the machine is lost or leaves the mesh. One the person closes stays closed until that
+    // CLI is gone from its machine's list (a restarted CLI has a new id, so it opens again).
+
+    private readonly HashSet<string> mirrorOpened = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> mirrorShut = new(StringComparer.Ordinal);
+    private bool mirrorClosing, mirrorWatching;
+
+    private void MirrorPeerTabs(MeshSidebarRead read)
+    {
+        try
+        {
+            var terminals = Root.AllTerminals;
+            if (!mirrorWatching)
+            {
+                mirrorWatching = true;
+                terminals.Panes.CollectionChanged += OnMirrorPanesChanged;
+            }
+            var members = read.Members.Where(m => !string.Equals(m, meshMachineRead, StringComparison.OrdinalIgnoreCase)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var lost = read.Peers.Where(p => p.Lost).Select(p => p.Machine).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var online = read.Sources.Where(s => s.Online).Select(s => s.Gateway).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var live = read.Sources.Where(s => s.Online && members.Contains(s.Gateway) && !lost.Contains(s.Gateway))
+                .SelectMany(s => s.Sessions).Where(s => !s.IsMenu && s.State == Term.TermSessionStates.Running).ToList();
+            var liveKeys = live.Select(s => s.Key).ToHashSet(StringComparer.Ordinal);
+            bool Gone(string key, string gateway) =>
+                !members.Contains(gateway) || lost.Contains(gateway) || (online.Contains(gateway) && !liveKeys.Contains(key));
+
+            foreach (var (key, gateway) in mirrorShut.ToList())
+                if (Gone(key, gateway)) mirrorShut.Remove(key);
+            foreach (var pane in terminals.Panes.Where(p => p.Remote is { } r && mirrorOpened.Contains(r.Key)).ToList())
+            {
+                if (!Gone(pane.Remote!.Key, pane.Remote.Gateway)) continue;
+                mirrorOpened.Remove(pane.Remote.Key);
+                mirrorClosing = true;
+                try { terminals.Close(pane); }
+                finally { mirrorClosing = false; }
+            }
+            if (!read.MirrorTabs) return;
+            foreach (var session in live)
+            {
+                if (mirrorShut.ContainsKey(session.Key) || terminals.Panes.Any(p => !p.Ended && p.Remote?.Key == session.Key)) continue;
+                // A mirrored tab whose stream ended while its CLI still runs there is replaced, never doubled.
+                foreach (var ended in terminals.Panes.Where(p => p.Ended && p.Remote?.Key == session.Key && mirrorOpened.Contains(session.Key)).ToList())
+                {
+                    mirrorClosing = true;
+                    try { terminals.Close(ended); }
+                    finally { mirrorClosing = false; }
+                }
+                var name = MeshSidebar.Name(session.Gateway, meshMachineRead, hereName.Value,
+                    read.DisplayNames.TryGetValue(session.Gateway, out var display) ? display : null);
+                if (OpenPeerTab(session, name, show: false) is not null) mirrorOpened.Add(session.Key);
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            OrchestratorLog.For("Dashboard").Error(ex, "Mirroring the mesh peers' CLIs as tabs failed; contained");
+        }
+    }
+
+    /// <summary>A mirrored tab the person closed while its CLI still ran: not opened again until that CLI is gone.</summary>
+    private void OnMirrorPanesChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+    {
+        if (mirrorClosing || e.OldItems is null) return;
+        foreach (var pane in e.OldItems.OfType<TerminalPaneViewModel>())
+            if (pane.Remote is { } r && mirrorOpened.Remove(r.Key) && !pane.Ended) mirrorShut[r.Key] = r.Gateway;
     }
 
     private void ApplyMeshSidebar()
@@ -322,6 +393,7 @@ public sealed partial class MainViewModel
             Raise(nameof(MeshSchemaText));
         }
         ApplyMeshSidebar();
+        if (root is null && meshSidebarRead is { } read) MirrorPeerTabs(read);
         var grid = meshGridRead;
         var machines = grid?.Machines.Select(m => m.ToUpperInvariant()).ToList() ?? [];
         var rows = grid is null ? [] : MeshRows(grid, meshMachineRead, login => new RelayCommand(async () => await SignInOwnAsync(login)));

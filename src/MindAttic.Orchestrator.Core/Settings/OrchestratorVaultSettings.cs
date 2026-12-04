@@ -358,6 +358,11 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(0, 60000)]
     public int MeshPokeDebounceMs { get; set; } = 1000;
 
+    /// <summary>Whether every shared CLI on another mesh machine opens as a tab here on its own (M.ORCH-T2694).</summary>
+    [Setting("Mirror peers' CLIs as tabs", Group = "Scheduler", Order = 11,
+        Help = "Every CLI another of your mesh machines shares opens as a tab of this dashboard on its own, live and typeable as \"Open as a tab here\" opens it, and closes when it ends there or that machine goes stale. A mirrored tab you close stays closed until that CLI restarts.")]
+    public bool MeshMirrorPeerTabs { get; set; } = true;
+
     /// <summary>Context fill at which a session is wrapped up and cycled.</summary>
     [Setting("Cycle context at (%)", Group = "Scheduler", Order = 12, Help = "Context fill at which a session is wrapped up and cycled.")]
     [SettingRange(10, 95)]
@@ -1491,6 +1496,7 @@ public sealed class OrchestratorVaultSettings
         MeshMirrorStaleSeconds = s.MeshMirrorStaleSeconds,
         MeshPokeTimeoutSeconds = s.MeshPokeTimeoutSeconds,
         MeshPokeDebounceMs = s.MeshPokeDebounceMs,
+        MeshMirrorPeerTabs = s.MeshMirrorPeerTabs,
         ContextCyclePercent = s.ContextCyclePercent,
         OrphanRedispatches = s.OrphanRedispatches,
         OrphanQuietMinutes = s.OrphanQuietMinutes,
@@ -1753,6 +1759,7 @@ public sealed class OrchestratorVaultSettings
         MeshMirrorStaleSeconds = MeshMirrorStaleSeconds,
         MeshPokeTimeoutSeconds = MeshPokeTimeoutSeconds,
         MeshPokeDebounceMs = MeshPokeDebounceMs,
+        MeshMirrorPeerTabs = MeshMirrorPeerTabs,
         ContextCyclePercent = ContextCyclePercent,
         OrphanRedispatches = OrphanRedispatches,
         OrphanQuietMinutes = OrphanQuietMinutes,

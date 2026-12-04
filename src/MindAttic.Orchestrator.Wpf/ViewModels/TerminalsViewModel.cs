@@ -1268,19 +1268,20 @@ public sealed class TerminalsViewModel : ObservableObject
     }
 
     /// <summary>Opens another mesh machine's CLI <paramref name="session"/> as a tab here (M.ORCH-T2656) and brings it up; one
-    /// already open on it is brought up instead (and <paramref name="link"/> let go). Nothing starts or ends on that machine.</summary>
+    /// already open on it is brought up instead (and <paramref name="link"/> let go). Nothing starts or ends on that machine.
+    /// <paramref name="show"/> false opens it without bringing it up (a mirrored peer CLI, M.ORCH-T2694).</summary>
     internal TerminalPaneViewModel OpenRemote(WallSession session, PaneRequest request, Func<CancellationToken, Task<System.IO.Stream>> connect,
-        Func<bool> alive, IDisposable? link)
+        Func<bool> alive, IDisposable? link, bool show = true)
     {
         if (Panes.FirstOrDefault(p => !p.Ended && p.Remote?.Key == session.Key) is { } open)
         {
             link?.Dispose();
-            Opened?.Invoke(open);
+            if (show) Opened?.Invoke(open);
             return open;
         }
         var pane = new TerminalPaneViewModel(request with { Order = Interlocked.Increment(ref nextOrder) }, session, connect, alive, link);
         Panes.Add(pane);
-        Opened?.Invoke(pane);
+        if (show) Opened?.Invoke(pane);
         return pane;
     }
 

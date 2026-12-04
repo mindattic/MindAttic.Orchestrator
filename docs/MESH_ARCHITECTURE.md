@@ -678,6 +678,12 @@ and migration come first. There is no authority machine and no failover to build
   receiving gateway takes only a peer-scoped token, and puts a `mesh-poke` message (`Term/MeshPokeBus.cs`) on the daemon's
   inbox, which relays it like any other kind; each dashboard then calls `RequestMeshRefresh()` and reads at once. Nothing
   is kept: a poke is a hint to read, never the data, so a missed one costs only the wait for the next timed read.
+- **Peers' CLIs as tabs (M.ORCH-T2694).** After each mesh read lands (timed or poked), the root dashboard's
+  `MirrorPeerTabs` opens every running, non-menu CLI listed by an online mesh peer's gateway as a tab through
+  `OpenPeerTab` (the "Open as a tab here" path, `TerminalsViewModel.OpenRemote` with `show: false`), gated by the Vault
+  setting `MeshMirrorPeerTabs` (on). It closes the tabs it opened whose peer answers without the CLI, is lost, or left
+  the mesh, and replaces a mirrored tab whose stream ended while the CLI still runs. A tab the person closes is kept
+  shut by session key until the CLI is gone from its peer's list. Tabs opened by hand are never closed by the mirror.
 - **Shared database unreachable (M.ORCH-T2566, reduced).** Claims are refused everywhere while it's down (`MeshLeases.Claim`
   and the lease pass), running work carries on, the daemon logs the outage once, and on recovery each machine renews its own
   claims and sets `recovered_at`, which the claim statement honours (no lapsed claim requeued before `ClaimOrphanGraceMinutes`

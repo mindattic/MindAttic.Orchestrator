@@ -28,7 +28,8 @@ never run it: several steps need a person at each machine.
    from both machines at once.
    *Pass:* each start, tab and stop works both ways; only one machine holds the keyboard at a time, and "Take keyboard"
    moves it. Each start and stop shows on the other dashboard within a few seconds (the peer's poke), not after the
-   30-second timed read.
+   30-second timed read. With "Mirror peers' CLIs as tabs" on, the started CLI also opens as a tab on the other
+   dashboard by itself and closes when it is stopped; a mirrored tab you close stays closed until that CLI restarts.
 3. **One queue.** Start /allocate on both machines in the same repo.
    *Pass:* every ticket is claimed once (no ticket worked on both), and both machines land commits on main.
 4. **Pins.** `orchestrator pin <repo or ticket> --machine <Laptop>` (optionally `--login <email>`), then let /allocate run

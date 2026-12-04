@@ -342,6 +342,9 @@ public sealed record OrchestratorSettings
     /// <summary>Milliseconds a burst of changes is gathered into one poke to the other mesh machines (M.ORCH-T2693).</summary>
     public int MeshPokeDebounceMs { get; init; } = 1000;
 
+    /// <summary>Whether every shared CLI on another mesh machine opens as a tab of the dashboard on its own (M.ORCH-T2694).</summary>
+    public bool MeshMirrorPeerTabs { get; init; } = true;
+
     /// <summary>The provider dispatched tickets run on when a dispatch names none: "Claude" (the default), "Codex", "Gemini" or "Kimi".</summary>
     public string DefaultProvider { get; init; } = "Claude";
 

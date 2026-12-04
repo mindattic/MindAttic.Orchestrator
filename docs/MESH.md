@@ -88,6 +88,16 @@ M.ORCH-T2686). Under another PC's **Users** heading, while its paired gateway an
   there, pinned elsewhere, the memory guard, "update that machine").
 - The other PCs' panes always sit right after this PC's own pane, wherever it is dragged.
 
+**Peers' CLIs as tabs (M.ORCH-T2694).** With "Mirror peers' CLIs as tabs" on (`MeshMirrorPeerTabs`, on by default), every
+CLI another PC shares opens as a tab here by itself. It uses the same path as **Open as a tab here**: live, typeable when
+the grant allows it, one keyboard holder at a time, labelled "Omni: Repo".
+
+- Each mesh read checks the tabs, whether it is the timed read or one a peer's poke started.
+- A new CLI on a peer gets a tab. It opens without taking focus. A CLI never gets two tabs.
+- A mirrored tab closes when its PC's gateway answers without that CLI, or when the PC is lost or leaves the mesh.
+- A mirrored tab you close stays closed while that CLI runs. A restarted CLI has a new id, so it opens again.
+- Turning the setting off stops new tabs. Tabs already open stay until they end or you close them.
+
 ### What the indicators mean
 
 | Indicator | Where | Meaning |
