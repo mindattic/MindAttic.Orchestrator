@@ -785,6 +785,37 @@ public sealed class StatusAggregatorTests
             "kept per account, so the other's and the key's still show in reports");
     }
 
+    /// <summary>M.ORCH-T2778: the Users sidebar's Sigma (weekly) and Lambda (5-hour) bars read the roster's
+    /// WeekUsedAt/FiveHourUsedAt (AccountRoster), while the PreToolUse pacing hook reads rl-status.json's percent_used
+    /// (RateLimitStatusWriter); one Refresh feeds both from the same ReportedUsage reading (AccountRoster.Observe and
+    /// BudgetCalculator.Compute are both given the reading StatusAggregator.Refresh read), so for a login tracked on this
+    /// node they can never disagree.</summary>
+    [Test]
+    public void The_roster_bars_and_the_pacing_hooks_status_file_read_the_same_reported_usage()
+    {
+        Transcript("s1", Path.Combine(ws, "A"), TimeSpan.FromMinutes(2), 50_000, 60_000, 70_000);
+        Config("""{"oauthAccount":{"accountUuid":"a","emailAddress":"amy@example.com"}}""");
+        var account = SignIn();
+        SignedInSince("a", TimeSpan.FromHours(1));
+        var fiveReset = Seconds(DateTime.UtcNow.AddMinutes(33));
+        var at = Seconds(DateTime.UtcNow.AddMinutes(-1));
+        // A limit the running 5-hour window's own earlier readings imply (as PacedOnReports' tests seed it), so the block's
+        // source is Claude's own report, not an unsized peak that would withdraw rl-status.json instead of writing a percent.
+        History.AddUsageSamples([new(at.AddHours(-1), 60, fiveReset, 100_000), new(at.AddMinutes(-1), 80, fiveReset, 200_000)], DateTime.MinValue);
+        Usage(82, fiveReset, 17, now.AddDays(2), account: "a");
+        var rlPath = Path.Combine(dir, "rl-status.json");
+        var daemon = Daemon(account, rlPath);
+
+        daemon.Refresh(now);
+
+        using var rl = System.Text.Json.JsonDocument.Parse(File.ReadAllText(rlPath));
+        var hookFiveHourPercent = rl.RootElement.GetProperty("percent_used").GetDouble();
+        var row = AccountRoster.Load(daemon.Db).Single(r => r.Account == "a");
+        Assert.That(hookFiveHourPercent, Is.EqualTo(82.0), "the hook's own number: Claude's reported 5-hour percent");
+        Assert.That(row.FiveHourUsedAt(now), Is.EqualTo(hookFiveHourPercent), "Lambda reads the same reading the hook does");
+        Assert.That(row.WeekUsedAt(now), Is.EqualTo(17.0), "Sigma is the same reported weekly reading too");
+    }
+
     [Test]
     public void Going_back_to_an_account_counts_its_spend_from_before_the_other_one_again()
     {
