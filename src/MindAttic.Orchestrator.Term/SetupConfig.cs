@@ -4,22 +4,25 @@ namespace MindAttic.Orchestrator.Term;
 
 /// <summary>
 /// The folders and roster the machine's setup chose (M.ORCH-T2620, M.ORCH-T2623): the user environment variables
-/// <c>MINDATTIC_WORKSPACE</c> / <c>MINDATTIC_TEMP</c> / <c>MINDATTIC_RELEASE</c>, then <c>%LOCALAPPDATA%\MindAttic\Setup\setup.json</c>
-/// <c>{GitHubOwner, Topic, Workspace, TempFolder, ReleaseFolder}</c>, then mindattic / wip / <c>D:\Projects\MindAttic</c> /
-/// <c>R:\</c> / <c>&lt;TempFolder&gt;\Apps</c>; the same
+/// <c>MINDATTIC_WORKSPACE</c> / <c>MINDATTIC_TEMP</c> / <c>MINDATTIC_RELEASE</c> / <c>MINDATTIC_CACHE</c>, then
+/// <c>%LOCALAPPDATA%\MindAttic\Setup\setup.json</c> <c>{GitHubOwner, Topic, Workspace, TempFolder, ReleaseFolder, CacheFolder}</c>,
+/// then mindattic / wip / <c>C:\MindAttic\Projects</c> / <c>C:\MindAttic</c> / <c>&lt;TempFolder&gt;\Apps</c> /
+/// <c>&lt;TempFolder&gt;\Cache</c> (M.ORCH-T2727: C:-only, so a machine without D: or R: needs no setup); the same
 /// order as mindattic-agent-standard's <c>shared\paths.ps1</c> and the Launcher's SetupConfig. Folders come back without a
 /// trailing separator, except a drive root. Every default path the Orchestrator has (temp, backups, deployed apps, worktrees)
-/// is built from these. Lives in Term so the Gateway and TermHost, which never load Core, share it.
+/// is built from these. The Cache folder holds persistent caches (NuGet packages, AVDs, Gradle, pip/npm), never inside the
+/// TEMP root (M.ORCH-T2226). Lives in Term so the Gateway and TermHost, which never load Core, share it.
 /// </summary>
-public sealed record SetupConfig(string GitHubOwner, string Topic, string Workspace, string TempFolder, string ReleaseFolder)
+public sealed record SetupConfig(string GitHubOwner, string Topic, string Workspace, string TempFolder, string ReleaseFolder, string CacheFolder)
 {
     public const string DefaultOwner = "mindattic";
     public const string DefaultTopic = "wip";
-    public const string DefaultWorkspace = @"D:\Projects\MindAttic";
-    public const string DefaultTempFolder = @"R:\";
+    public const string DefaultWorkspace = @"C:\MindAttic\Projects";
+    public const string DefaultTempFolder = @"C:\MindAttic\";
     public const string WorkspaceVariable = "MINDATTIC_WORKSPACE";
     public const string TempVariable = "MINDATTIC_TEMP";
     public const string ReleaseVariable = "MINDATTIC_RELEASE";
+    public const string CacheVariable = "MINDATTIC_CACHE";
 
     /// <summary><c>%LOCALAPPDATA%\MindAttic\Setup\setup.json</c>.</summary>
     public static string DefaultPath => Path.Combine(
@@ -48,7 +51,7 @@ public sealed record SetupConfig(string GitHubOwner, string Topic, string Worksp
 
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
-    private sealed record Raw(string? GitHubOwner, string? Topic, string? Workspace, string? TempFolder, string? ReleaseFolder);
+    private sealed record Raw(string? GitHubOwner, string? Topic, string? Workspace, string? TempFolder, string? ReleaseFolder, string? CacheFolder);
 
     /// <summary>Reads <paramref name="path"/> (default <see cref="DefaultPath"/>); an unreadable or malformed file is the defaults.
     /// <paramref name="environment"/> looks up the environment variables (default: the process environment).</summary>
@@ -69,7 +72,8 @@ public sealed record SetupConfig(string GitHubOwner, string Topic, string Worksp
             OrDefault(raw?.Topic, DefaultTopic),
             NormalizeFolder(FirstSet(environment(WorkspaceVariable), raw?.Workspace) ?? DefaultWorkspace),
             temp,
-            NormalizeFolder(FirstSet(environment(ReleaseVariable), raw?.ReleaseFolder) ?? Path.Combine(temp, "Apps")));
+            NormalizeFolder(FirstSet(environment(ReleaseVariable), raw?.ReleaseFolder) ?? Path.Combine(temp, "Apps")),
+            NormalizeFolder(FirstSet(environment(CacheVariable), raw?.CacheFolder) ?? Path.Combine(temp, "Cache")));
     }
 
     /// <summary>Trims and drops the trailing separator, except on a drive root (<c>R:\</c>).</summary>

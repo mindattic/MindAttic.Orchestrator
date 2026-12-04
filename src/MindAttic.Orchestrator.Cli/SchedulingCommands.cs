@@ -542,7 +542,7 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         public double? TempRetentionHours { get; init; }
 
         [CommandOption("--temp-root <PATH>")]
-        [Description("Where every temp file goes: the daemon, dashboard and each CLI host move TEMP and TMP here at start when they point elsewhere, and the machine probe warns when the user, machine or SYSTEM TEMP isn't under it (default Temp in the Temp folder chosen at setup, R:\\Temp on the rig; a folder that doesn't exist leaves TEMP alone).")]
+        [Description("Where every temp file goes: the daemon, dashboard and each CLI host move TEMP and TMP here at start when they point elsewhere, and the machine probe warns when the user, machine or SYSTEM TEMP isn't under it (default Temp in the Temp folder chosen at setup, C:\\MindAttic\\Temp unless setup chose another; a folder that doesn't exist leaves TEMP alone).")]
         public string? TempRoot { get; init; }
 
         [CommandOption("--scratch-lease-hours <H>")]
@@ -821,7 +821,7 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         }
         if (settings.TempRoot is { } tr)
         {
-            if (!Path.IsPathFullyQualified(tr.Trim())) { AnsiConsole.MarkupLine("[red]--temp-root is a full path, like R:\\Temp.[/]"); return 1; }
+            if (!Path.IsPathFullyQualified(tr.Trim())) { AnsiConsole.MarkupLine("[red]--temp-root is a full path, like C:\\MindAttic\\Temp.[/]"); return 1; }
             s = s with { TempRoot = tr.Trim() };
         }
         var memoryChanged = settings.MemoryGuard is not null || settings.MemoryTightGb is not null || settings.MemoryCriticalGb is not null

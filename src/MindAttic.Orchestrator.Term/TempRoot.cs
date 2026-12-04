@@ -13,7 +13,7 @@ public sealed record TempPlan(IReadOnlyList<KeyValuePair<string, string>> Set, s
 /// </summary>
 public static class TempRoot
 {
-    /// <summary>The temp root when the setting is empty: <c>Temp</c> under the setup's Temp folder (<c>R:\Temp</c> on the rig).</summary>
+    /// <summary>The temp root when the setting is empty: <c>Temp</c> under the setup's Temp folder (<c>C:\MindAttic\Temp</c> by default).</summary>
     public static string Default => Path.Combine(SetupConfig.Current.TempFolder, "Temp");
 
     /// <summary>The variable the daemon and dashboard pass their configured root on in, so a TermHost they start uses the same one.</summary>

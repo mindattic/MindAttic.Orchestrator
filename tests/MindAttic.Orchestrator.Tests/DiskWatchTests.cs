@@ -74,7 +74,7 @@ public sealed class DiskWatchTests
     {
         var system = Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.Windows))!;
         var temp = Path.GetPathRoot(Path.GetTempPath())!;
-        var onSystem = new MindAttic.Orchestrator.Term.SetupConfig("o", "t", Path.Combine(system, "ws"), Path.Combine(system, "tmp"), Path.Combine(system, "apps"));
+        var onSystem = new MindAttic.Orchestrator.Term.SetupConfig("o", "t", Path.Combine(system, "ws"), Path.Combine(system, "tmp"), Path.Combine(system, "apps"), Path.Combine(system, "cache"));
         var expected = new[] { system, temp }.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         Assert.That(DiskWatch.Roots(Path.Combine(system, "worktrees"), onSystem), Is.EqualTo(expected));
         Assert.That(DiskWatch.Roots(null, onSystem), Is.EqualTo(expected));
@@ -85,7 +85,7 @@ public sealed class DiskWatchTests
     public void The_workspace_temp_and_release_drives_are_watched_and_one_not_plugged_in_is_skipped()
     {
         var system = Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.Windows))!;
-        var setup = new MindAttic.Orchestrator.Term.SetupConfig("o", "t", @"P:\Projects", @"Q:\", @"Q:\Apps");
+        var setup = new MindAttic.Orchestrator.Term.SetupConfig("o", "t", @"P:\Projects", @"Q:\", @"Q:\Apps", @"Q:\Cache");
         var roots = DiskWatch.Roots(@"P:\Projects.worktrees", setup);
         Assert.That(roots.Take(3), Is.EqualTo(new[] { system, @"P:\", @"Q:\" }));
         Assert.That(roots, Is.Unique);

@@ -3,7 +3,7 @@ using NUnit.Framework;
 
 namespace MindAttic.Orchestrator.Tests;
 
-/// <summary>M.ORCH-T2623: the setup's folders and roster resolve environment first, then setup.json, then today's defaults.</summary>
+/// <summary>M.ORCH-T2623: the setup's folders and roster resolve environment first, then setup.json, then the C:-only defaults (M.ORCH-T2727).</summary>
 [TestFixture]
 public sealed class SetupConfigTests
 {
@@ -15,16 +15,28 @@ public sealed class SetupConfigTests
     [TearDown]
     public void TearDown() => File.Delete(file);
 
-    private static Func<string, string?> Env(string? workspace = null, string? temp = null, string? release = null) =>
-        name => name == SetupConfig.WorkspaceVariable ? workspace : name == SetupConfig.TempVariable ? temp : name == SetupConfig.ReleaseVariable ? release : null;
+    private static Func<string, string?> Env(string? workspace = null, string? temp = null, string? release = null, string? cache = null) =>
+        name => name == SetupConfig.WorkspaceVariable ? workspace : name == SetupConfig.TempVariable ? temp
+            : name == SetupConfig.ReleaseVariable ? release : name == SetupConfig.CacheVariable ? cache : null;
 
     [Test]
-    public void No_file_and_no_variables_is_todays_defaults()
+    public void No_file_and_no_variables_is_the_c_only_defaults()
     {
         var c = SetupConfig.Load(file, Env());
         Assert.That((c.GitHubOwner, c.Topic, c.Workspace, c.TempFolder),
-            Is.EqualTo(("mindattic", "wip", @"D:\Projects\MindAttic", @"R:\")));
-        Assert.That((c.ReleaseFolder, c.WorktreeRoot), Is.EqualTo((@"R:\Apps", @"D:\Projects\MindAttic.worktrees")));
+            Is.EqualTo(("mindattic", "wip", @"C:\MindAttic\Projects", @"C:\MindAttic")));
+        Assert.That((c.ReleaseFolder, c.CacheFolder, c.WorktreeRoot),
+            Is.EqualTo((@"C:\MindAttic\Apps", @"C:\MindAttic\Cache", @"C:\MindAttic\Projects.worktrees")));
+    }
+
+    [Test]
+    public void The_cache_folder_comes_from_the_environment_then_the_file_then_the_temp_folder()
+    {
+        File.WriteAllText(file, """{ "TempFolder": "T:\\", "CacheFolder": "E:\\Caches\\" }""");
+        Assert.That(SetupConfig.Load(file, Env()).CacheFolder, Is.EqualTo(@"E:\Caches"));
+        Assert.That(SetupConfig.Load(file, Env(cache: @"Q:\Cache\")).CacheFolder, Is.EqualTo(@"Q:\Cache"));
+        File.WriteAllText(file, """{ "TempFolder": "T:\\" }""");
+        Assert.That(SetupConfig.Load(file, Env()).CacheFolder, Is.EqualTo(@"T:\Cache"));
     }
 
     [Test]
@@ -49,7 +61,7 @@ public sealed class SetupConfigTests
     public void A_malformed_file_is_the_defaults()
     {
         File.WriteAllText(file, "not json");
-        Assert.That(SetupConfig.Load(file, Env()), Is.EqualTo(new SetupConfig("mindattic", "wip", @"D:\Projects\MindAttic", @"R:\", @"R:\Apps")));
+        Assert.That(SetupConfig.Load(file, Env()), Is.EqualTo(new SetupConfig("mindattic", "wip", @"C:\MindAttic\Projects", @"C:\MindAttic", @"C:\MindAttic\Apps", @"C:\MindAttic\Cache")));
     }
 
     [Test]
