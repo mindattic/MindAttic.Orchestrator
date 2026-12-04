@@ -599,7 +599,7 @@ use it (M.ORCH-T2718).
    `Tailscale` adapter (`enable-sql-tailnet.ps1`). Only the host machine can set or change its rows.
 2. **On the rig, grant omni.** `orchestrator mesh db grant Prose omni`. omni has to be online and paired
    (`mesh join`); if it isn't, nothing is made and nothing is queued: grant again when it is. The rig then makes, or
-   resets, the SQL login `meshdb_omni_prose` with a random password of `MeshDbPasswordChars` letters and digits that is
+   resets, the SQL login `meshdb_omni_prose` with a random password of `MeshDbCredentialChars` letters and digits that is
    never printed or logged, adds it to Prose as a user in `db_datareader` and `db_datawriter` only (never `db_owner`), and
    sends `{name, host address, database, login, password}` to omni's gateway on the rig's peer key over pinned TLS. The
    host address is the rig's tailnet IPv4 at that moment, never a name. If omni doesn't keep it, the rig drops the login
@@ -698,7 +698,7 @@ settings.
 | Mesh lease progress window, minutes (`MeshLeaseProgressMinutes`) | 45 | How long a claim's CLI may show no progress before its lease stops renewing and it is reported stalled. 0 renews regardless. Range 0 to 1440. |
 | Mesh max lease age, hours (`MeshMaxLeaseHours`) | 12 | Hours after a ticket's work started that its lease is no longer renewed, progress or not. 0 sets no cap. Range 0 to 168. |
 | Mesh serve wait, seconds (`MeshServeWaitSeconds`) | 60 | How long `orchestrator mesh serve` waits for the daemon to start the gateway. Range 5 to 600. |
-| Mesh database password, characters (`MeshDbPasswordChars`) | 40 | Length of the random password `orchestrator mesh db grant` makes for a peer's login. Range 32 to 128. |
+| Mesh database credential, characters (`MeshDbCredentialChars`) | 40 | Length of the random password `orchestrator mesh db grant` makes for a peer's login. Range 32 to 128. |
 | Mesh join nonce, minutes (`MeshJoinNonceMinutes`) | 10 | How long the join nonce a PC writes on its member row stays good. Range 1 to 1440. |
 | Mesh clock offset alert, seconds (`MeshClockOffsetAlertSeconds`) | 5 | How far this PC's clock may be off the shared database's, or the gap may jump between two reads, before it warns. See "Clocks". Range 1 to 3600. |
 | Mesh doctor slow connect, ms (`MeshDoctorSlowConnectMilliseconds`) | 1500 | How long opening the mesh or Tickets database may take before `orchestrator mesh doctor` warns it is slow. See "Mesh doctor". Range 50 to 60000. |

@@ -111,7 +111,7 @@ internal sealed class MeshDbGrantCommand : Command<MeshDbGrantCommand.Settings>
             (bool Ok, string Message) result;
             try
             {
-                result = MeshDbShare.Grant(row, config.Machine, settings.Peer.Trim(), ip, Ctx.Settings.MeshDbPasswordChars, MeshDb.Local(settings.Instance),
+                result = MeshDbShare.Grant(row, config.Machine, settings.Peer.Trim(), ip, Ctx.Settings.MeshDbCredentialChars, MeshDb.Local(settings.Instance),
                     peer =>
                     {
                         var remote = GatewayRemotes.Find(store.LoadSettings().Gateway, peer);

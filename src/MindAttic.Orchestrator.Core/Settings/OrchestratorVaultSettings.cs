@@ -267,10 +267,10 @@ public sealed class OrchestratorVaultSettings
     public int MeshServeWaitSeconds { get; set; } = 60;
 
     /// <summary>Characters in the random password <c>orchestrator mesh db grant</c> makes for a peer's login (M.ORCH-T2718).</summary>
-    [Setting("Mesh database password (characters)", Group = "Scheduler", Order = 11,
+    [Setting("Mesh database credential (characters)", Group = "Scheduler", Order = 11,
         Help = "Length of the random password orchestrator mesh db grant makes for a peer's SQL login on a database this machine hosts. It is never shown; the peer keeps it sealed.")]
     [SettingRange(32, 128)]
-    public int MeshDbPasswordChars { get; set; } = 40;
+    public int MeshDbCredentialChars { get; set; } = 40;
 
     /// <summary>Minutes a join nonce on <c>mesh_members</c> stays good for a peer's <c>/mesh/join</c> (M.ORCH-T2589).</summary>
     [Setting("Mesh join nonce (minutes)", Group = "Scheduler", Order = 11,
@@ -1527,7 +1527,7 @@ public sealed class OrchestratorVaultSettings
         MeshLeaseProgressMinutes = s.MeshLeaseProgressMinutes,
         MeshMaxLeaseHours = s.MeshMaxLeaseHours,
         MeshServeWaitSeconds = s.MeshServeWaitSeconds,
-        MeshDbPasswordChars = s.MeshDbPasswordChars,
+        MeshDbCredentialChars = s.MeshDbCredentialChars,
         MeshJoinNonceMinutes = s.MeshJoinNonceMinutes,
         MeshClockOffsetAlertSeconds = s.MeshClockOffsetAlertSeconds,
         MeshDoctorSlowConnectMilliseconds = s.MeshDoctorSlowConnectMilliseconds,
@@ -1798,7 +1798,7 @@ public sealed class OrchestratorVaultSettings
         MeshLeaseProgressMinutes = MeshLeaseProgressMinutes,
         MeshMaxLeaseHours = MeshMaxLeaseHours,
         MeshServeWaitSeconds = MeshServeWaitSeconds,
-        MeshDbPasswordChars = MeshDbPasswordChars,
+        MeshDbCredentialChars = MeshDbCredentialChars,
         MeshJoinNonceMinutes = MeshJoinNonceMinutes,
         MeshClockOffsetAlertSeconds = MeshClockOffsetAlertSeconds,
         MeshDoctorSlowConnectMilliseconds = MeshDoctorSlowConnectMilliseconds,
