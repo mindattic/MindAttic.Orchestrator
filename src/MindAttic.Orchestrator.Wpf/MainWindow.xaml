@@ -1363,21 +1363,8 @@
                     <Button x:Name="NoticesButton" Style="{StaticResource MaToolButton}" Click="NoticesButton_Click" VerticalAlignment="Center"
                             mc:MaCallout.ToolTip="{Binding NoticesToolTip}" AutomationProperties.Name="{Binding NoticesToolTip}">
                         <StackPanel Orientation="Horizontal">
-                            <StackPanel.Style>
-                                <Style TargetType="StackPanel">
-                                    <Setter Property="TextElement.Foreground" Value="{DynamicResource MaMuted}" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding HasWarningNotice}" Value="True">
-                                            <Setter Property="TextElement.Foreground" Value="{DynamicResource MaWarn}" />
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding HasErrorNotice}" Value="True">
-                                            <Setter Property="TextElement.Foreground" Value="{DynamicResource MaBad}" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </StackPanel.Style>
-                            <TextBlock Text="&#xEA8F;" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" />
-                            <TextBlock Text="{Binding NoticeCountText}" FontFamily="Segoe UI" FontWeight="SemiBold" VerticalAlignment="Center" Margin="4,0,0,0"
+                            <TextBlock Text="&#xEA8F;" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" Foreground="{Binding NoticeBrush}" />
+                            <TextBlock Text="{Binding NoticeCountText}" FontFamily="Segoe UI" FontWeight="SemiBold" VerticalAlignment="Center" Margin="4,0,0,0" Foreground="{Binding NoticeBrush}"
                                        Visibility="{Binding NoticeCountText, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
                         </StackPanel>
                     </Button>
