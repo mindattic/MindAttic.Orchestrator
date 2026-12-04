@@ -43,8 +43,9 @@ public sealed class LimitWaker(ContextCycler cycler, JsonStore store)
     /// <summary>The resumes recorded at the wall (M.ORCH-T595), by CLI process id, in the orchestrator's store.</summary>
     public const string ScheduledName = "limit-resumes";
 
-    /// <summary>How long past the reset a resume recorded at the wall is due (M.ORCH-T595).</summary>
-    public static readonly TimeSpan ResumeDelay = TimeSpan.FromMinutes(2);
+    /// <summary>How long past the reset a resume recorded at the wall is due (M.ORCH-T595, tightened 2min -&gt; 1min by
+    /// M.ORCH-T2780 so the last-resort kickstart fires as soon as the probe/status have had a chance to catch up).</summary>
+    public static readonly TimeSpan ResumeDelay = TimeSpan.FromMinutes(1);
 
     /// <summary>How far a new estimate of the reset may move from a resume already recorded for it before that resume is
     /// rewritten: the 5-hour reset is estimated afresh each tick and slides a minute or two, and saving every slide rewrote

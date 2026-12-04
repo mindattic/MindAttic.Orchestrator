@@ -163,7 +163,7 @@ public sealed class LimitWakerTests
     private static Pace Wall => Open with { Stop = true, ResetUtc = Reset };
 
     [Test]
-    public void A_cli_frozen_at_the_wall_gets_a_resume_due_two_minutes_past_the_reset()
+    public void A_cli_frozen_at_the_wall_gets_a_resume_due_one_minute_past_the_reset()
     {
         // M.ORCH-T595: a turn that errored over the limit never reached its Stop hook, so no limit_stop was recorded and it
         // stayed "busy" forever: nothing ever sent it back.
@@ -171,15 +171,15 @@ public sealed class LimitWakerTests
         var waker = Waker();
         Assert.That(waker.Tick(Wall, true, Now), Is.Empty, "held: nothing woken at the wall");
         var resume = waker.Scheduled!["42"];
-        Assert.That((resume.SessionId, resume.UntilUtc, resume.DueUtc), Is.EqualTo(("frozen", Reset, Reset.AddMinutes(2))));
+        Assert.That((resume.SessionId, resume.UntilUtc, resume.DueUtc), Is.EqualTo(("frozen", Reset, Reset.AddMinutes(1))));
 
-        Assert.That(waker.Tick(Open, true, Reset.AddMinutes(1)), Is.Empty, "not due before reset + 2 minutes");
-        var w = waker.Tick(Open, true, Reset.AddMinutes(2)).Single();
+        Assert.That(waker.Tick(Open, true, Reset.AddSeconds(30)), Is.Empty, "not due before reset + 1 minute");
+        var w = waker.Tick(Open, true, Reset.AddMinutes(1)).Single();
         Assert.That((w.SessionId, w.Stop.UntilUtc), Is.EqualTo(("frozen", Reset)));
         Assert.That(Nudges().Single(), Does.Contain("The 5-hour window you stopped for reset"));
 
-        Assert.That(waker.Tick(Open, true, Reset.AddMinutes(3)), Is.Empty, "fires once");
-        Assert.That(Waker().Tick(Open, true, Reset.AddMinutes(4)), Is.Empty, "and not again after a restart");
+        Assert.That(waker.Tick(Open, true, Reset.AddMinutes(2)), Is.Empty, "fires once");
+        Assert.That(Waker().Tick(Open, true, Reset.AddMinutes(3)), Is.Empty, "and not again after a restart");
         Assert.That(Nudges(), Has.Count.EqualTo(1));
     }
 
