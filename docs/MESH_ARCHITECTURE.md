@@ -117,9 +117,9 @@ its log does not grow like that.
 host firewall allows the port only on the `tailscale0` interface, and the Hetzner cloud firewall has no public rule for
 it. A Tailscale ACL limits it to the owner's machines. Connections use TLS (a `tailscale cert` certificate for the
 box's tailnet name) and **SQL authentication with one login per machine**, each with rights on the shared databases
-only. `mesh remove` drops that machine's login. Each machine keeps its connection string in plain text in `database.json`
-under its Windows user's `%APPDATA%` (not DPAPI-sealed like the gateway keys): the Windows account is what protects it,
-and the login reaches only the two shared databases, over the tailnet. The box never has a public SQL port.
+only. `mesh remove` drops that machine's login. Each machine keeps its connection string in `database.json` under its Windows
+user's `%APPDATA%`; the password moves out of it into the DPAPI-sealed `Mesh\sql-login.json` (M.ORCH-T2711, M.TIX-T805),
+so the file alone no longer grants access, and the login reaches only the two shared databases, over the tailnet. The box never has a public SQL port.
 
 **Why.** The owner wants the ticket database read/write from every computer, and the rig is not always on. A shared
 database gives that without a second protocol: atomicity lives in the database, which already does it correctly, and
@@ -154,6 +154,50 @@ rejected this for three reasons, and the owner's choice answers each:
 - *"It ties every peer to SQL Server, which blocks a Linux peer (M.ORCH-T2538)."* SQL Server client libraries run on
   Linux (Microsoft.Data.SqlClient is cross-platform, and the Tickets and Orchestrator stores already use it), so a
   future Linux peer connects the same way.
+
+### Where the shared databases live is a choice (M.ORCH-T2714, 2026-12-04)
+
+The owner may move the latest copy of the ticket database (and with it `MindAttic.Mesh`) down from `mindattic-01` to a
+node, the rig, and let every other node read and write it there. The design supports both, because every node reaches
+the store by connection string and nothing in the mesh code knows which machine serves it. What follows the choice:
+
+- **The two shared databases move together.** The fenced close needs `MindAttic.Tickets` and `MindAttic.Mesh` on one
+  instance (one transaction spans both). Tickets moved alone turns fencing off; since M.TIX-T804 the tickets CLI warns
+  loudly when that happens, and `mesh doctor` (M.ORCH-T2709) fails it.
+- **The single point of failure moves with them.** On a node, the mesh stops taking work whenever that node sleeps,
+  reboots or loses its link: the trade-off the rejected "rig as authority" draft above describes. A host node must
+  never sleep, and its backups (log backups, the nightly restore test) must run there, which the backup tooling,
+  written for the Linux box, does not yet do (plan Wave 4, T26).
+- **Tooling that assumes the Linux box** (`setup-node.ps1 -Server mindattic-01`, `Invoke-ServerSql` over `tailscale ssh`
+  root, the certificate path under `/var/opt/mssql`) needs a Windows host mode before a move (plan Wave 2, T14-T15).
+- **Moving is a backup-and-restore**, as the first move was: a tail-log backup on the source (which freezes writes and
+  keeps a rollback), restore both databases under their real names on the target, remap users to logins, compare row
+  counts, then repoint every node's two `database.json` files with the same host spelling (plan Wave 3, T23-T24).
+
+### A node's own databases (MAT-T560, M.ORCH-T2708)
+
+Data one machine owns can stay on that machine and be reached as a peer, without moving it to the shared server: the
+rig keeps Prose, IdiotProof's history and other application databases in its own SQL Server, and other nodes use them
+over the tailnet. The rules:
+
+- **The firewall names the interface, not the range.** The rig's SQL Server admits TCP 1433 only on the Tailscale
+  adapter (`enable-sql-tailnet.ps1`). An address range alone is not enough: an ISP using carrier-grade NAT hands out
+  100.64.0.0/10 addresses on the ordinary network too (MAT-T563).
+- **One login per peer**, data rights on the named databases only, never db_owner of the host's own Orchestrator store
+  (that would let a peer's daemon share the host's dispatch queue).
+- **Locations are shared, credentials are not.** Which machine hosts which database is mesh state (a `mesh_databases`
+  table, plan Wave 2); the login and password for it live in each node's Vault `Databases` bucket (M.VALT-T271), which
+  Vault projects as `ConnectionStrings:<Name>` so apps that load Vault files need no code change. Hosts are written as
+  tailnet addresses when the entry is made, so a VPN's DNS protection can't break name lookups.
+- **The host's certificate should be pinned**, as nodes pin the shared server's (M.ORCH-T2635); until it is, these
+  connections trust the certificate they are offered.
+
+### Always-on VPNs (2026-12-04)
+
+A commercial VPN running beside Tailscale (ProtonVPN, a WireGuard tunnel) does not break the mesh: Tailscale installs a
+/32 route per peer on its own adapter, which wins over the VPN's default route, and every mesh protocol is TCP, so a
+path that falls back to a DERP relay is slower, not broken. `mesh doctor` reports direct vs relayed per peer, resolver
+drift, and firewall scope. Details and the rig's verification: `MESH_OPERATIONS.md`.
 
 ## b. Identity, trust and auth over Tailscale
 
