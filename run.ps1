@@ -9,12 +9,13 @@
     <Release folder>\MindAttic.Orchestrator\run.bat, are deploy-lib's Write-RunBat and open the same menu on a double-click.
     Like every app, the Orchestrator has one deployed copy, its Release build in <Release folder>\MindAttic.Orchestrator
     (R:\Apps on the rig, MAT-T550, M.ORCH-T2669):
-      1) Redeploy     builds the dashboard and its headless daemon Release (self-contained single files,
-                      MindAttic.Orchestrator.Desktop.exe and MindAttic.Orchestrator.Daemon.exe) into a stage in the Temp
-                      folder, <Temp folder>\MindAttic\Stage\MindAttic.Orchestrator, then installs them as a double-click would (below)
-      2) Run Debug    builds Debug and runs it from the repo's bin folder; extra arguments pass through. Debug is never deployed
-      3) Run Release  the staged MindAttic.Orchestrator.Desktop.exe: the installed copy is this build, so it opens that
-    Picks combine: 13 is Deploy & Run.
+      1) Release  builds the dashboard and its headless daemon Release (self-contained single files,
+                  MindAttic.Orchestrator.Desktop.exe and MindAttic.Orchestrator.Daemon.exe) into a stage in the Temp
+                  folder, <Temp folder>\MindAttic\Stage\MindAttic.Orchestrator, then installs them to <Release folder>\
+                  MindAttic.Orchestrator as a double-click would (below); the menu names that install folder
+      2) Run      opens the installed build
+      3) Quit
+    12 is Release, then Run (MAT-T564). -RunDebug, not on the menu, builds Debug and runs it from the repo's bin folder.
 
     The app installs itself: MindAttic.Orchestrator.Desktop.exe is one self-contained file that installs to
     <Release folder>\MindAttic.Orchestrator (or per-user Programs), registers its logon daemon, makes Start menu and desktop shortcuts
@@ -661,6 +662,7 @@ $projects = @(Join-Path $wpfDir 'MindAttic.Orchestrator.Wpf.csproj')
 if (-not $UiOnly) { $projects += Join-Path $daemonDir 'MindAttic.Orchestrator.Daemon.csproj' }
 $Override = @{
     Exe       = 'MindAttic.Orchestrator.Desktop.exe'
+    InstallFolder = $appDir   # the menu names the real install, not the Temp stage it installs from (M.ORCH-T2706)
     Plan      = @{ Kind = 'dotnet'; Projects = $projects }
     PreBuild  = { param($Config, $Out) Invoke-PreBuild $Config $Out }
     PostBuild = { param($Config, $Out) Invoke-PostBuild $Config $Out }
