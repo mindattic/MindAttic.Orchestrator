@@ -225,7 +225,7 @@ public static class MeshDbShare
 /// "database", "user", ... } }</c>, the format MindAttic.Vault's <c>DatabaseRegistry</c> reads. Written here rather than through
 /// Vault's package because that class isn't published yet (M.VALT-T271); switch to it once it is. Vault's entries keep a
 /// <c>password</c> in plain text, so this writes none: the password is DPAPI-sealed in <c>passwordFile</c> (MeshSqlLogin's
-/// format), a field Vault's reader ignores. Writes take Vault's <c>providers.json.lock</c> and swap the file atomically.
+/// format), which Vault's DatabaseRegistry unseals into ConnectionStrings:&lt;Name&gt; (M.VALT-T271). Writes take Vault's <c>providers.json.lock</c> and swap the file atomically.
 /// </summary>
 public sealed class VaultDatabasesFile(string directory)
 {
