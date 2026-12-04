@@ -9,9 +9,10 @@ using MindAttic.Orchestrator.Settings;
 namespace MindAttic.Orchestrator.Scheduling;
 
 /// <summary>One in-flight subagent the abort may pick: the ticket it works, what it burns of its login's 5-hour window
-/// (percent of the window per hour), whether it's landing (committing, rebasing, pushing), so not at a safe stop, and
-/// when it started (M.ORCH-T2779: the youngest -- the least sunk work -- goes first).</summary>
-public sealed record AbortCandidate(string AgentId, string TicketId, double PercentPerHour, bool Landing, DateTime StartedUtc)
+/// (percent of the window per hour), whether it's landing (committing, rebasing, pushing), so not at a safe stop, its
+/// tokens spent so far (M.ORCH-T2779: the fewest-spent goes first -- the least sunk work, the most easily resumed), and
+/// when it started, kept only to break an exact tie on tokens spent.</summary>
+public sealed record AbortCandidate(string AgentId, string TicketId, double PercentPerHour, bool Landing, long TokensSpent, DateTime StartedUtc)
 {
     /// <summary>The CLI that runs it (its subagent mark's process id); null when not recorded.</summary>
     public int? Cli { get; init; }
@@ -31,8 +32,8 @@ public sealed record AbortMark(string AgentId, DateTime AtUtc, double PercentPer
 /// wait -- when the login's usage is already at or past its cutoff (<see cref="Over"/>, M.ORCH-T2779: "never ever go over
 /// EVER", most often because allocation started several subagents concurrently before their spend was reflected). Either
 /// way the orchestrator itself picks just enough of that login's in-flight ticket subagents to pull it back under
-/// (<see cref="Choose"/>: the ones not landing first, the youngest -- most recently started, least sunk work -- first) and
-/// aborts them: an abort mark in the login's <c>session-context\subagent-aborts</c> that the pace gate reads before each of
+/// (<see cref="Choose"/>: the ones not landing first, the fewest tokens spent so far -- least sunk work, most easily
+/// resumed -- first) and aborts them: an abort mark in the login's <c>session-context\subagent-aborts</c> that the pace gate reads before each of
 /// that subagent's tool calls and refuses it with "stop now" (so it stops between tool calls, never mid-write or mid-commit,
 /// its uncommitted work left as it is); its claim is released and its ticket goes to the front of the queue for the next
 /// round (<see cref="Requeued"/>). Only subagents working a ticket are ever picked: a CLI itself, and a manual session's own
@@ -102,9 +103,10 @@ public static partial class AgentAbort
     /// Which of <paramref name="running"/> to abort so <paramref name="window"/>'s trend lands back under its pace line: the
     /// percent per hour over (the projection past the target, spread over the hours left), less what <paramref name="recent"/>
     /// aborts still hold in the trend (each one's burn, fading out over <see cref="Settle"/>), shed in this order: the ones not
-    /// landing first (nearest a safe stop), then strictly youngest first -- the most recently started, so the least sunk work
-    /// and the most easily resumed (M.ORCH-T2779; not fastest-burning, not nearest-safe-stop) -- until the burn shed covers it.
-    /// None when the trend is under the line once the recent aborts are taken out; all of them when even that doesn't cover it.
+    /// landing first (nearest a safe stop), then strictly fewest tokens spent so far first -- the least sunk work and the
+    /// most easily resumed (M.ORCH-T2779; not by start time, not fastest-burning, not nearest-safe-stop), ties broken by
+    /// earliest start time -- until the burn shed covers it. None when the trend is under the line once the recent aborts
+    /// are taken out; all of them when even that doesn't cover it.
     /// </summary>
     public static IReadOnlyList<AbortCandidate> Choose(Utilization window, IReadOnlyList<AbortCandidate> running, IReadOnlyList<AbortMark> recent, DateTime nowUtc)
     {
@@ -115,7 +117,7 @@ public static partial class AgentAbort
         if (!(need > 0)) return [];
         var chosen = new List<AbortCandidate>();
         var shed = 0.0;
-        foreach (var c in running.OrderBy(c => c.Landing).ThenByDescending(c => c.StartedUtc).ThenBy(c => c.AgentId, StringComparer.Ordinal))
+        foreach (var c in running.OrderBy(c => c.Landing).ThenBy(c => c.TokensSpent).ThenBy(c => c.StartedUtc).ThenBy(c => c.AgentId, StringComparer.Ordinal))
         {
             if (shed >= need) break;
             chosen.Add(c);
@@ -124,11 +126,11 @@ public static partial class AgentAbort
         return chosen;
     }
 
-    /// <summary>Which subagent the memory guard sheds (M.ORCH-T1497): the youngest -- started last, the least work lost --
-    /// never one landing its work; null when there's none, or only ones landing (they're about to finish and free their
-    /// memory anyway). The same youngest-first rule <see cref="Choose"/> now picks by (M.ORCH-T2779).</summary>
-    public static AbortCandidate? Youngest(IReadOnlyList<AbortCandidate> running) =>
-        running.Where(c => !c.Landing).OrderByDescending(c => c.StartedUtc)
+    /// <summary>Which subagent the memory guard sheds (M.ORCH-T1497): the one with the fewest tokens spent so far -- the
+    /// least work lost -- never one landing its work; null when there's none, or only ones landing (they're about to finish
+    /// and free their memory anyway). The same fewest-tokens-first rule <see cref="Choose"/> now picks by (M.ORCH-T2779).</summary>
+    public static AbortCandidate? FewestTokens(IReadOnlyList<AbortCandidate> running) =>
+        running.Where(c => !c.Landing).OrderBy(c => c.TokensSpent).ThenBy(c => c.StartedUtc)
             .ThenBy(c => c.AgentId, StringComparer.Ordinal).FirstOrDefault();
 
     /// <summary>A subagent's burn as a percent of its login's 5-hour window per hour: its fresh tokens over the last
@@ -287,10 +289,10 @@ public sealed class AgentAborter(JsonStore store, string globalMarksDirectory, s
 
     /// <summary>
     /// The memory guard's last resort (M.ORCH-T1497): while RAM is at <see cref="MemoryLevel.Critical"/> or worse, once every
-    /// <see cref="ShedEvery"/>, the youngest ticket subagent across every login (<see cref="AgentAbort.Youngest"/>: the least work
-    /// lost, never one landing) is aborted the way a cool-off aborts one (it stops at its next tool call, its work kept, its ticket
-    /// released and first in the queue). A CLI itself and a manual session's own subagents are never touched; nothing is killed.
-    /// Returns the one shed, or null.
+    /// <see cref="ShedEvery"/>, the ticket subagent with the fewest tokens spent so far across every login
+    /// (<see cref="AgentAbort.FewestTokens"/>: the least work lost, never one landing) is aborted the way a cool-off aborts one
+    /// (it stops at its next tool call, its work kept, its ticket released and first in the queue). A CLI itself and a manual
+    /// session's own subagents are never touched; nothing is killed. Returns the one shed, or null.
     /// </summary>
     public AbortedAgent? ShedForMemory(Snapshot snapshot, OrchestratorSettings settings, MemoryState? memory, DateTime nowUtc)
     {
@@ -310,14 +312,14 @@ public sealed class AgentAborter(JsonStore store, string globalMarksDirectory, s
                 if (marked.Contains(agent) || activity.GetValueOrDefault(agent) is not { } doing) continue;
                 var ticket = ticketed.GetValueOrDefault(agent)?.TicketId ?? (doing.Task is { } task ? TicketAttribution.FromPrompt(task)?.Id : null);
                 if (ticket is null) continue;
-                pool.Add((new AbortCandidate(agent, ticket, 0, AgentAbort.Landing(doing.Doing), doing.StartedUtc) { Cli = cli }, login.Marks, login.Email));
+                pool.Add((new AbortCandidate(agent, ticket, 0, AgentAbort.Landing(doing.Doing), doing.Usage.Fresh, doing.StartedUtc) { Cli = cli }, login.Marks, login.Email));
             }
         }
-        if (AgentAbort.Youngest([.. pool.Select(p => p.Candidate)]) is not { } pick) return null;
+        if (AgentAbort.FewestTokens([.. pool.Select(p => p.Candidate)]) is not { } pick) return null;
         var from = pool.First(p => ReferenceEquals(p.Candidate, pick));
         AgentAbort.WriteMark(from.Marks, pick, from.Email, nowUtc, lead: "to free memory",
             why: $"RAM is critically low ({memory.Reading.Describe()}), and out of RAM the pagefile grows until the disk is full; " +
-                 "the newest subagent is stopped each minute until it recovers");
+                 "the one that's spent the fewest tokens so far is stopped each minute until it recovers");
         memoryShedUtc = nowUtc;
         try { AgentAbort.Requeue(store, pick.TicketId, nowUtc); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { }
@@ -355,8 +357,9 @@ public sealed class AgentAborter(JsonStore store, string globalMarksDirectory, s
                 // Only a subagent working a ticket: never a manual session's own subagents.
                 var ticket = known?.TicketId ?? (doing?.Task is { } task ? TicketAttribution.FromPrompt(task)?.Id : null);
                 if (ticket is null) continue;
+                var tokensSpent = known?.Events.Sum(e => e.Usage.Fresh) ?? doing?.Usage.Fresh ?? 0;
                 candidates.Add(new AbortCandidate(agent, ticket, AgentAbort.PercentPerHour(known?.Events, doing, limit, nowUtc), AgentAbort.Landing(doing?.Doing),
-                    doing?.StartedUtc ?? DateTime.MinValue) { Cli = cli });
+                    tokensSpent, doing?.StartedUtc ?? DateTime.MinValue) { Cli = cli });
             }
             var window = login.Window!;
             var settling = marks.Where(m => nowUtc - m.AtUtc < AgentAbort.Settle).ToList();

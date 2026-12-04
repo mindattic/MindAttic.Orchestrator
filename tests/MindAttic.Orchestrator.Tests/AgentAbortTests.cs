@@ -10,9 +10,9 @@ namespace MindAttic.Orchestrator.Tests;
 /// <summary>M.ORCH-T786, refined by M.ORCH-T2779: the last-resort cool-off. Fires either when the new-start cool-off is
 /// already on and the trend is still past the pace line, or -- at once, no wait -- when a login's usage is already at or
 /// past its cutoff (most often several subagents started at once before their spend was reflected). Either way the
-/// orchestrator aborts just enough ticket subagents (not landing first, strictly youngest -- most recently started --
-/// first, never by burn rate) to bend it back under, releases their claims and puts their tickets first in the queue; a
-/// manual session's own subagents are never touched.</summary>
+/// orchestrator aborts just enough ticket subagents (not landing first, strictly fewest tokens spent so far first, ties
+/// broken by earliest start time, never by burn rate) to bend it back under, releases their claims and puts their tickets
+/// first in the queue; a manual session's own subagents are never touched.</summary>
 public sealed class AgentAbortTests
 {
     // Now as the clock has it: a subagent's mark is only alive within hours of its file's own time.
@@ -23,21 +23,26 @@ public sealed class AgentAbortTests
     private static Utilization Trend(double projected, DateTime? now = null) =>
         new(End.AddHours(-5), End, now ?? Now, 98, [], 50, 10, projected, TimeSpan.Zero);
 
-    private static AbortCandidate C(string id, double rate, DateTime? startedUtc = null, bool landing = false) =>
-        new(id, "A-T" + id[1..], rate, landing, startedUtc ?? Now);
+    private static AbortCandidate C(string id, double rate, DateTime? startedUtc = null, bool landing = false, long tokensSpent = 0) =>
+        new(id, "A-T" + id[1..], rate, landing, tokensSpent, startedUtc ?? Now);
 
     [Test]
-    public void It_aborts_the_youngest_first_until_enough_is_shed_never_by_burn_rate()
+    public void It_aborts_strictly_by_tokens_spent_not_start_time_or_burn_rate()
     {
-        // a1 is oldest and burns fastest (10%/h); a2 is in between (1%/h); a3 is youngest but burns slowest (5%/h).
-        var running = new[] { C("a1", 10, Now.AddHours(-4)), C("a2", 1, Now.AddHours(-2)), C("a3", 5, Now.AddMinutes(-10)) };
-        // 6 points over with 3 hours left: 2%/h to shed -- the youngest alone (5%/h) already covers it, though it isn't the fastest burner.
-        Assert.That(AgentAbort.Choose(Trend(104), running, [], Now).Select(c => c.AgentId), Is.EqualTo(new[] { "a3" }), "the youngest alone covers it");
-        // 6%/h to shed: the youngest alone (5) isn't enough, so next-youngest (a2, 1) joins it; the oldest (a1), the fastest burner by far, is left alone.
-        Assert.That(AgentAbort.Choose(Trend(116), running, [], Now).Select(c => c.AgentId), Is.EqualTo(new[] { "a3", "a2" }),
-            "next-youngest joins; the oldest stays untouched even though it burns the fastest");
-        Assert.That(AgentAbort.Choose(Trend(200), running, [], Now).Select(c => c.AgentId), Is.EqualTo(new[] { "a3", "a2", "a1" }),
-            "even all of them can't cover it: all go, oldest last");
+        // a1 is oldest (started -4h) and burns fastest (10%/h) but has middling tokens spent (50k).
+        // a2 is middle-aged (-2h), burns slowest (1%/h), and has spent the fewest tokens (5k).
+        // a3 is the most recently started (-10m, the "youngest") yet has already spent the most tokens (80k).
+        var running = new[]
+        {
+            C("a1", 10, Now.AddHours(-4), tokensSpent: 50_000),
+            C("a2", 1, Now.AddHours(-2), tokensSpent: 5_000),
+            C("a3", 5, Now.AddMinutes(-10), tokensSpent: 80_000),
+        };
+        // 2%/h to shed: a2 (fewest tokens, 5k) goes first but its 1%/h isn't enough alone, so next-fewest (a1, 50k) joins.
+        Assert.That(AgentAbort.Choose(Trend(104), running, [], Now).Select(c => c.AgentId), Is.EqualTo(new[] { "a2", "a1" }),
+            "fewest tokens spent (a2) goes first; a3, the youngest, is skipped even though it's most recently started, because it already spent the most");
+        Assert.That(AgentAbort.Choose(Trend(143), running, [], Now).Select(c => c.AgentId), Is.EqualTo(new[] { "a2", "a1", "a3" }),
+            "only once a2 and a1 together still can't cover it does a3 -- the most-recently-started, but the biggest spender -- join, and last");
         Assert.That(AgentAbort.Choose(Trend(98), running, [], Now), Is.Empty, "on the line is not past it");
         Assert.That(AgentAbort.Choose(Trend(90), running, [], Now), Is.Empty, "under the line");
     }
@@ -53,9 +58,10 @@ public sealed class AgentAbortTests
     [Test]
     public void One_landing_its_work_is_aborted_last()
     {
-        // a1 is the youngest of all three (and burns the most) but is landing its work.
+        // a1 is the youngest of all three (and burns the most) but is landing its work. a2 and a3 are tied on tokens
+        // spent (both unset, 0), so the tie is broken by earliest start time: a3 (-2h) ahead of a2 (-1h).
         var running = new[] { C("a1", 9, Now, landing: true), C("a2", 4, Now.AddHours(-1)), C("a3", 3, Now.AddHours(-2)) };
-        Assert.That(AgentAbort.Choose(Trend(116), running, [], Now).Select(c => c.AgentId), Is.EqualTo(new[] { "a2", "a3" }),
+        Assert.That(AgentAbort.Choose(Trend(116), running, [], Now).Select(c => c.AgentId), Is.EqualTo(new[] { "a3", "a2" }),
             "a1 is landing: the ones at a safe stop go first, whatever its age or burn rate");
         Assert.That(AgentAbort.Landing("Commit and push the change"), Is.True);
         Assert.That(AgentAbort.Landing("Running git rebase origin/main"), Is.True);
@@ -131,8 +137,11 @@ public sealed class AgentAbortTests
             {
                 TicketedSubagents =
                 [
+                    // a1 has spent 20k tokens in all, and its burn (12%/h) alone covers the overage.
                     new TicketedSubagent("a1", "A-T1", "fix", @"D:\W\A-T1", [Event(Now.AddMinutes(-1), 20_000)]), // 12%/h
-                    new TicketedSubagent("a2", "A-T2", "fix", @"D:\W\A-T2", [Event(Now.AddMinutes(-1), 2_000)]),  // 1.2%/h
+                    // a2 burns slower (1.2%/h) but has spent more overall (2k recent + 30k outside the burn window = 32k):
+                    // more tokens spent than a1, so it's skipped even though a1's rate is what actually drives the pick.
+                    new TicketedSubagent("a2", "A-T2", "fix", @"D:\W\A-T2", [Event(Now.AddMinutes(-1), 2_000), Event(Now.AddMinutes(-30), 30_000)]),  // 1.2%/h
                 ],
             };
             Snapshot At(DateTime now, double projected) => new(now, [new RepoStatus("A", @"D:\W\A", RepoState.Working, [], [session], [T("A-T1"), T("A-T2"), T("A-T3")], null, default)], [])
@@ -147,7 +156,8 @@ public sealed class AgentAbortTests
             Assert.That(aborter.Tick(At(Now, 118), settings, Now), Is.Empty, "the cool-off just came on: it gets its minutes first");
             var later = Now.AddMinutes(3);
             var aborted = aborter.Tick(At(later, 118), settings, later);
-            Assert.That(aborted.Select(a => (a.AgentId, a.TicketId)), Is.EqualTo(new[] { ("a1", "A-T1") }), "12%/h covers the 6.7%/h over; the manual one is never picked");
+            Assert.That(aborted.Select(a => (a.AgentId, a.TicketId)), Is.EqualTo(new[] { ("a1", "A-T1") }),
+                "a1 has spent fewer tokens overall (20k vs a2's 32k) and its rate alone covers the 6.7%/h over; the manual one is never picked");
             Assert.That(File.Exists(Path.Combine(marks, AgentAbort.DirName, "a1")), Is.True, "the pace gate's abort mark");
             Assert.That(Directory.GetFiles(Path.Combine(marks, AgentAbort.DirName)), Has.Length.EqualTo(1));
             Assert.That(store.LoadAssignments().Select(a => a.TicketId), Is.EqualTo(new[] { "A-T2" }), "its claim released, the other kept");
@@ -224,17 +234,18 @@ public sealed class AgentAbortTests
     // ── The memory guard's shed (M.ORCH-T1497) ─────────────────────────────
 
     [Test]
-    public void Short_of_RAM_the_youngest_subagent_not_landing_is_shed()
+    public void Short_of_RAM_the_subagent_with_the_fewest_tokens_spent_not_landing_is_shed()
     {
+        // a1 is the oldest but has spent the most tokens; a2 is spent the fewest, despite not being the youngest.
         var running = new[]
         {
-            C("a1", 5, Now.AddMinutes(-30)),
-            C("a2", 1, Now.AddMinutes(-2)),
-            C("a3", 9, Now.AddMinutes(-1), landing: true),
+            C("a1", 5, Now.AddMinutes(-30), tokensSpent: 9_000),
+            C("a2", 1, Now.AddMinutes(-2), tokensSpent: 200),
+            C("a3", 9, Now.AddMinutes(-1), landing: true, tokensSpent: 500),
         };
-        Assert.That(AgentAbort.Youngest(running)?.AgentId, Is.EqualTo("a2"), "the newest loses least; one landing is about to free its memory anyway");
-        Assert.That(AgentAbort.Youngest([C("a3", 9, Now, landing: true)]), Is.Null);
-        Assert.That(AgentAbort.Youngest([]), Is.Null);
+        Assert.That(AgentAbort.FewestTokens(running)?.AgentId, Is.EqualTo("a2"), "fewest tokens spent loses least; one landing is about to free its memory anyway");
+        Assert.That(AgentAbort.FewestTokens([C("a3", 9, Now, landing: true)]), Is.Null);
+        Assert.That(AgentAbort.FewestTokens([]), Is.Null);
     }
 
     [Test]
