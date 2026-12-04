@@ -412,7 +412,7 @@ public static class AgentGate
             return _week_stop[0]
         _five_stop = []
         def five_hour_stop_percent():
-            # The login's own 5-hour cutoff (org limit --5h, 96% by default) as the daemon last wrote it into this login's
+            # The login's own 5-hour cutoff (org limit --5h, 98% by default) as the daemon last wrote it into this login's
             # status, read even when that status is stale, so a daemon that's down doesn't let the login run to STOP_PERCENT;
             # STOP_PERCENT only when no status names one (bughunt 2026-10-27).
             if _five_stop:
@@ -816,7 +816,38 @@ public static class AgentGate
             # The plan the config names (organizationType "claude_team": Claude Team); None when it names none.
             kind = oauth.get("organizationType") if isinstance(oauth.get("organizationType"), str) else ""
             return "Claude " + " ".join(w.capitalize() for w in kind[len("claude_"):].split("_") if w) if kind.startswith("claude_") and len(kind) > len("claude_") else None
+        def account_folder_mismatch():
+            # (folder_email, actual_email) when this CLI's CLAUDE_CONFIG_DIR is a per-login folder under
+            # ~/.claude-accounts/<email> but a /login left it signed in as a different email -- e.g. one that picked up
+            # another login's shared browser session (M.ORCH-T1881): Amy's folder held Ryan's OAuth, and every Amy CLI
+            # billed his seat with no warning. None when this isn't a per-login folder, or there's nothing to compare.
+            try:
+                if not PROFILE_DIR:
+                    return None
+                if PROFILE_DIR.parent.resolve() != (Path.home() / ".claude-accounts").resolve():
+                    return None
+                folder_email = PROFILE_DIR.name
+                oauth = claude_config().get("oauthAccount")
+                actual_email = oauth.get("emailAddress") if isinstance(oauth, dict) and isinstance(oauth.get("emailAddress"), str) else None
+                if not folder_email or not actual_email or actual_email.strip().lower() == folder_email.strip().lower():
+                    return None
+                return folder_email, actual_email
+            except Exception:
+                return None
         def billing_check(cwd=None):
+            # (auth, line, warn) for a CLI starting, with the folder-mismatch warning above layered over it. Only layered
+            # when auth is "subscription": that's the one case _billing_check's line names the oauth seat (the claude.ai
+            # login itself, or CLAUDE_CODE_OAUTH_TOKEN paced as the config's account); anything else bills something else.
+            auth, line, warn = _billing_check(cwd)
+            mismatch = account_folder_mismatch() if auth == "{{Sessions.ContextCycler.SubscriptionAuth}}" else None
+            if mismatch:
+                folder_email, actual_email = mismatch
+                line = ("[Billing] WARNING: this CLI's login folder is ~/.claude-accounts/" + folder_email + ", but it's signed in as " +
+                        actual_email + " -- it bills " + actual_email + "'s seat, not " + folder_email + "'s (M.ORCH-T1881). Run "
+                        "'orchestrator login --account " + folder_email + "' to sign this folder back into its own login.\n" + line)
+                warn = True
+            return auth, line, warn
+        def _billing_check(cwd=None):
             # (auth, line, warn) for a CLI starting: one [Billing] line naming what it bills. A claude.ai login sets an approved
             # ANTHROPIC_API_KEY aside first; a CLI already running on it is warned to close and reopen. With the billing switch
             # on the API key (M.ORCH-T436) the key is what was chosen: it's left approved, and a CLI on the login is warned
@@ -903,6 +934,15 @@ public static class AgentGate
     /// <summary>The setup's workspace (<see cref="Term.SetupConfig"/>) with forward slashes, safe inside a Python raw string even
     /// when it is a drive root.</summary>
     private static string SetupWorkspace => Term.SetupConfig.Current.Workspace.Replace('\\', '/');
+
+    /// <summary>The deployed dashboard in the setup's Release folder (MAT-T552), escaped for a plain Python string.</summary>
+    private static string DashboardExePython =>
+        PythonString(Term.SetupConfig.Current.ReleaseExe("MindAttic.Orchestrator", "MindAttic.Orchestrator.Desktop.exe"));
+
+    /// <summary>The deployed orchestrator CLI in the setup's Release folder, escaped for a plain Python string.</summary>
+    private static string OrchestratorCliPython => PythonString(Term.SetupConfig.Current.OrchestratorCli);
+
+    private static string PythonString(string s) => s.Replace("\\", "\\\\").Replace("\"", "\\\"");
 
     internal static string WorkspacePython => $$"""
         # The orchestrator's database (M.ORCH-T524), found as OrchestratorDb.StatePath finds it: MINDATTIC_ORCHESTRATOR_DB when
@@ -1753,7 +1793,7 @@ public static class AgentGate
                 # Its row couldn't be read (M.ORCH-T542): a list made from nothing would drop the repos it already has.
                 return "The orchestrator's database is held by another write, so this CLI's /allocate couldn't be read. Nothing changed: type it again in a moment."
             mine = repo_of(cwd or "")
-            m = re.search(r"-{1,2}repo\b\s*[=:]?\s*\[?([^\]]*)\]?", args, re.I)
+            m = re.search(r"-{1,2}repo\b\s*[=:]?\s*\[?([^\]\s,]+(?:\s*,\s*[^\]\s,]+)*)\]?", args, re.I)
             named = [r.strip() for r in m.group(1).replace(" ", ",").split(",") if r.strip() and r.strip().lower() not in ("on", "off", "this", "all")] if m else ([mine] if mine else [])
             lower = {n.lower() for n in named}
             if re.match(r"off\b", args, re.I):
@@ -3021,6 +3061,46 @@ public static class AgentGate
             tmp = f.with_name(f.name + "." + str(os.getpid()) + ".tmp")
             tmp.write_text(json.dumps({"path": p, "holders": hs}), encoding="utf-8")
             os.replace(tmp, f)
+        def edit_claim_lock(f, wait=1.5, stale=10):
+            # Takes claim file f's lock (a file beside it) for one read-modify-write, so two hooks at once can't drop each
+            # other's hold; a lock older than stale seconds was left by a killed hook. Returns a release function, or None
+            # when it can't be had within wait seconds (the caller goes on unlocked rather than hold up the tool call).
+            lock = f.with_name(f.name + ".lock")
+            token = str(os.getpid()) + "-" + str(time.time_ns())
+            give_up = time.monotonic() + wait
+            while True:
+                try:
+                    EDIT_CLAIMS.mkdir(parents=True, exist_ok=True)
+                    fd = os.open(str(lock), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+                    os.write(fd, token.encode())
+                    os.close(fd)
+                    break
+                except (FileExistsError, PermissionError):
+                    # PermissionError: Windows refuses a create while the last holder's lock is still being deleted.
+                    try:
+                        if time.time() - lock.stat().st_mtime > stale:
+                            # Moved aside first, so a waiter that saw the same stale lock can't delete a fresh one.
+                            moved = lock.with_name(lock.name + "." + token + ".stale")
+                            os.replace(lock, moved)
+                            if time.time() - moved.stat().st_mtime > stale:
+                                moved.unlink()
+                            else:
+                                os.replace(moved, lock)
+                            continue
+                    except Exception:
+                        pass
+                except Exception:
+                    return None
+                if time.monotonic() > give_up:
+                    return None
+                time.sleep(0.02)
+            def release():
+                try:
+                    if lock.read_text() == token:
+                        lock.unlink()
+                except Exception:
+                    pass
+            return release
         def edit_claim_take(p, data, life):
             # Records (or refreshes) this agent's hold on file p's claim, beside any other live holder: a second agent editing
             # a held file becomes its co-holder (M.ORCH-T1649), so the first holder's commit releases only its own hold and
@@ -3032,9 +3112,14 @@ public static class AgentGate
                         "cli": pid, "cli_started": process_started(pid) if pid else None, "at": time.time(),
                         "who": Path(os.environ.get("CLAUDE_CONFIG_DIR") or "").name}
                 f = edit_claim_file(p)
-                now = time.time()
-                kept = [h for h in edit_claim_holders(edit_claim_read(f) or {}) if not edit_claim_mine(h, data) and edit_claim_live(h, now, life)]
-                edit_claim_write(f, p, kept + [mine])
+                release = edit_claim_lock(f)
+                try:
+                    now = time.time()
+                    kept = [h for h in edit_claim_holders(edit_claim_read(f) or {}) if not edit_claim_mine(h, data) and edit_claim_live(h, now, life)]
+                    edit_claim_write(f, p, kept + [mine])
+                finally:
+                    if release:
+                        release()
             except Exception:
                 pass
         def edit_claims_release(keep):
@@ -3046,6 +3131,7 @@ public static class AgentGate
                 now = time.time()
                 life = None
                 for f in EDIT_CLAIMS.glob("*.json"):
+                    release = edit_claim_lock(f)
                     c = edit_claim_read(f)
                     try:
                         if c is None:
@@ -3062,6 +3148,9 @@ public static class AgentGate
                             edit_claim_write(f, str(c.get("path") or ""), kept)
                     except Exception:
                         pass
+                    finally:
+                        if release:
+                            release()
             except Exception:
                 pass
         GIT_COMMIT = re.compile(r"(?:^|[;&|(\n])\s*(?:&\s*)?['\"]?git(?:\.exe)?['\"]?(?:\s+(?:-C\s+(?:\"[^\"]*\"|'[^']*'|\S+)|-c\s+\S+|--?[\w-]+(?:=\S+)?))*\s+commit\b")
@@ -3386,6 +3475,9 @@ public static class AgentGate
         {{{MarksPython}}}
         {{{StatusInboxPython}}}
         {{{EditClaimsPython}}}
+        # Subagents of a CLI billed to an API key, a gateway or a cloud provider: marked apart from "subagents", which is
+        # the subscription's allowance and fair-share count.
+        SUBAGENTS_ELSEWHERE = "subagents-billed-elsewhere"
 
         def pacing_off(pid):
             # /pacing off's mark on this CLI (see the /pacing command below): no pace holds until it closes or /pacing on.
@@ -3620,7 +3712,7 @@ public static class AgentGate
             # machine, past the old 6s, so the cheap count always stood and nagged).
             try:
                 import shutil, subprocess
-                exe = os.environ.get("MINDATTIC_ORCHESTRATOR") or shutil.which("orchestrator") or os.path.join(os.environ.get("MINDATTIC_RELEASE") or r"R:\Apps", "MindAttic.Orchestrator", "Cli", "orchestrator.exe")
+                exe = os.environ.get("MINDATTIC_ORCHESTRATOR") or shutil.which("orchestrator") or "{{{OrchestratorCliPython}}}"
                 if not Path(exe).exists():
                     return None
                 env = dict(os.environ)
@@ -3657,11 +3749,14 @@ public static class AgentGate
 
         def subagents_working(pid):
             # How many of this CLI's subagents are still running: their marks (written at SubagentStart with the CLI's pid,
-            # deleted at SubagentStop), less one older than a stop that never came (the CLI was killed mid-run).
+            # deleted at SubagentStop), less one older than a stop that never came (the CLI was killed mid-run). A CLI billed
+            # elsewhere marks its subagents in their own folder, out of the subscription's count but counted here.
             n = 0
             try:
-                sub = SUBAGENT_MARKS / "subagents"
-                for m in (list(sub.iterdir()) if sub.exists() else []):
+                marks = []
+                for sub in (SUBAGENT_MARKS / "subagents", SUBAGENT_MARKS / SUBAGENTS_ELSEWHERE):
+                    marks += list(sub.iterdir()) if sub.exists() else []
+                for m in marks:
                     try:
                         if m.read_text().strip() == str(pid) and time.time() - m.stat().st_mtime < {{{(int)Sessions.ContextCycler.SubagentMarkLife.TotalSeconds}}}:
                             n += 1
@@ -3881,7 +3976,7 @@ public static class AgentGate
                 held = False
                 if paced:
                     s = orchestrator_status()
-                    held = bool(s.get("stop")) or orchestrator_stop(s) is not None
+                    held = bool(s.get("stop")) or orchestrator_stop(s) is not None or claude_stop() is not None
                 for nf in files:
                     try:
                         stale = time.time() - nf.stat().st_mtime >= 20 * 60
@@ -3982,22 +4077,28 @@ public static class AgentGate
             if event == "SubagentStop":
                 poke()
             if data.get("agent_id"):
-                sub = SUBAGENT_MARKS / "subagents"
-                sub.mkdir(parents=True, exist_ok=True)
-                mark = sub / re.sub(r"[^A-Za-z0-9_.-]", "_", str(data["agent_id"]))
+                name = re.sub(r"[^A-Za-z0-9_.-]", "_", str(data["agent_id"]))
+                mark = SUBAGENT_MARKS / "subagents" / name
+                elsewhere = SUBAGENT_MARKS / SUBAGENTS_ELSEWHERE / name
                 if event == "SubagentStart":
                     # A CLI billed to an API key, a gateway or a cloud provider takes no slot and spends none of the
-                    # subscription's windows: its subagents mustn't fill the subscription's allowance either.
+                    # subscription's windows: its subagents mustn't fill the subscription's allowance either, so they're
+                    # marked apart, where only subagents_working counts them.
                     if session_auth(data.get("cwd")) != "{{{Sessions.ContextCycler.SubscriptionAuth}}}":
+                        elsewhere.parent.mkdir(parents=True, exist_ok=True)
+                        elsewhere.write_text(str(my_pid() or ""))
                         sys.exit(0)
+                    mark.parent.mkdir(parents=True, exist_ok=True)
                     # The CLI as the pace gate names it (MINDATTIC_CLI_PID first), or its own subagents count as another CLI's.
                     mark.write_text(str(my_pid() or ""))
                     # The mark now counts it, so the slot the pace gate kept for its call is let go: this CLI's oldest. Never
                     # another CLI's: a subagent that took no slot (a CLI with /pacing off, an exempt turn) would free a place
                     # still held for that CLI's pending call; a slot left over expires.
                     release_oldest_slot(my_pid() or 0, SUBAGENT_MARKS)
-                elif mark.exists():
-                    mark.unlink()
+                else:
+                    for m in (mark, elsewhere):
+                        if m.exists():
+                            m.unlink()
                 if event == "SubagentStop":
                     # A finished subagent's edit claims go with it (M.ORCH-T1193).
                     edit_claims_release(lambda h, c: h.get("agent") != str(data["agent_id"]))
@@ -4265,7 +4366,7 @@ public static class AgentGate
             stopped = (paced and (bool(limits.get("stop")) or orchestrator_stop(limits) is not None or claude_stop() is not None)) or bool(credit_spent)
             # /allocate off winds this CLI down (M.ORCH-T572): once none of its subagents is still working (they've landed and
             # closed), a turn that ends without its quicksave is told to make it, once.
-            if winding_down(my_pid()) and not state.get("quicksave_told") and subagents_working(my_pid()) == 0:
+            if winding_down(my_pid()) and not stopped and not state.get("quicksave_told") and subagents_working(my_pid()) == 0:
                 state["quicksave_told"] = True
                 save(state_file, state)
                 activity_record("claude", data, event, state="working")  # sent back to work (M.ORCH-T961)
@@ -4462,7 +4563,7 @@ public static class AgentGate
                     _, line, warn = billing_check(data.get("cwd"))
                     state.update(billing=line, billing_warn=warn, billing_account=signed)
                     if warn:
-                        out["systemMessage"] = line
+                        out["systemMessage"] = ((out["systemMessage"] + " ") if out.get("systemMessage") else "") + line
                         told = out.setdefault("hookSpecificOutput", {"hookEventName": "UserPromptSubmit", "additionalContext": ""})
                         told["additionalContext"] = (told["additionalContext"] + " " + line).strip()
                 except Exception:
@@ -4475,7 +4576,7 @@ public static class AgentGate
                     was = state.get("billing")
                     state.update(auth=auth, config_dir=str(PROFILE_DIR or ""), billing=line, billing_warn=warn, billing_account=signed)
                     if line != was:
-                        out["systemMessage"] = line
+                        out["systemMessage"] = ((out["systemMessage"] + " ") if out.get("systemMessage") else "") + line
                         told = out.setdefault("hookSpecificOutput", {"hookEventName": "UserPromptSubmit", "additionalContext": ""})
                         told["additionalContext"] = (told["additionalContext"] + " " + line).strip()
                 except Exception:
@@ -4486,7 +4587,7 @@ public static class AgentGate
             if down is not None:
                 out["systemMessage"] = ((out["systemMessage"] + " ") if out.get("systemMessage") else "") + ("MindAttic.Orchestrator hasn't updated the pace for " + str(int(down // 60)) + " min: its daemon "
                     "isn't running, so agents aren't being paced (only Claude's own " + str(int(five_hour_stop_percent())) + "% 5-hour and " + str(int(week_stop_percent())) + "% weekly stops still hold). "
-                    "Start it: C:\\Apps\\MindAttic.Orchestrator\\MindAttic.Orchestrator.Desktop.exe")
+                    "Start it: {{{DashboardExePython}}}")
             if out:
                 print(json.dumps(out))
         elif event == "PostToolUse":
