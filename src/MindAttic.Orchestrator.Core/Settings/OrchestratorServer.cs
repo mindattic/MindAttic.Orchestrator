@@ -122,7 +122,7 @@ public sealed class OrchestratorServer(string connectionString)
                 if (File.Exists(ConfigFile))
                     using (var doc = JsonDocument.Parse(File.ReadAllText(ConfigFile)))
                         if (doc.RootElement.TryGetProperty("SqlServer", out var s) && s.ValueKind == JsonValueKind.String && s.GetString() is { Length: > 0 } c)
-                            connection = c;
+                            connection = Mesh.MeshSqlLogin.Fill(c);
             }
             // Mid-write: the setting it had stands, and the next call reads it again.
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return cached.Connection; }

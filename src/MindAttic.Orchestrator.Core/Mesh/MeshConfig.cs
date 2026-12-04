@@ -6,7 +6,8 @@ namespace MindAttic.Orchestrator.Mesh;
 /// This machine's place in the mesh (M.ORCH-T2563, docs/MESH_ARCHITECTURE.md a and g): the connection string of the shared mesh
 /// database and the name this machine holds claims under. Read from <c>%APPDATA%\MindAttic\Mesh\database.json</c>
 /// (<c>{"SqlServer": "...", "Machine": "..."}</c>); <see cref="EnvVar"/> overrides the connection string. No file and no variable
-/// means no mesh: the machine is a mesh of one and claims only in its own store, exactly as before.
+/// means no mesh: the machine is a mesh of one and claims only in its own store, exactly as before. A connection with a User ID
+/// and no Password gets its password from the sealed <c>sql-login.json</c> beside the file (<see cref="MeshSqlLogin.Fill"/>).
 /// </summary>
 public sealed record MeshConfig(string ConnectionString, string Machine)
 {
@@ -36,6 +37,6 @@ public sealed record MeshConfig(string ConnectionString, string Machine)
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
         if (string.IsNullOrWhiteSpace(connection)) return null;
-        return new(connection, string.IsNullOrWhiteSpace(machine) ? Environment.MachineName.ToLowerInvariant() : machine.Trim());
+        return new(MeshSqlLogin.Fill(connection, path is null ? null : Path.Combine(Path.GetDirectoryName(path)!, "sql-login.json"))!,string.IsNullOrWhiteSpace(machine) ? Environment.MachineName.ToLowerInvariant() : machine.Trim());
     }
 }

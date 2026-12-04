@@ -36,8 +36,9 @@
       5. C:\LocalNuGet filled from the shared server's copy, or by cloning and packing the library repos, when it has no
          packages.
       6. This machine's own SQL login on the shared server (mesh_<machine>), made through `tailscale ssh` (Tailscale's
-         browser check is the owner's approval); its random password stays only on this machine, in plain text in the two
-         database.json files under %APPDATA%\MindAttic, protected by the Windows user account (not encrypted). The login
+         browser check is the owner's approval); its random password stays only on this machine, sealed with DPAPI for the
+         Windows user in %APPDATA%\MindAttic\Mesh\sql-login.json; the two database.json files hold the connections without
+         it (`orchestrator mesh seal-password` moves it out of files written before). The login
          reaches only the two shared databases, over the tailnet, with data rights only (never db_owner). An existing
          database.json is never overwritten: one that points at another server stops setup. The Orchestrator's own store
          stays SQLite.
@@ -367,7 +368,34 @@ function Write-ConnectionFile([string]$path, $values) {
     [IO.File]::WriteAllText($path, ($merged | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
 }
 
-# The SqlServer connection a database.json holds (host, user, password), or $null when it holds none.
+# This machine's mesh SQL login with its password sealed (M.ORCH-T2711): %APPDATA%\MindAttic\Mesh\sql-login.json holds the
+# login and the password's UTF-8 bytes sealed with DPAPI for this Windows user (no entropy), as hex. The database.json files
+# keep their connection strings without the password; the apps read it from here (MeshSqlLogin in the Orchestrator and Tickets).
+$SealedLoginFile = Join-Path $env:APPDATA 'MindAttic\Mesh\sql-login.json'
+function Read-SealedLogin {
+    if (-not (Test-Path $SealedLoginFile)) { return $null }
+    try {
+        Add-Type -AssemblyName System.Security
+        $j = Get-Content $SealedLoginFile -Raw | ConvertFrom-Json
+        $hex = [string]$j.Protected
+        $bytes = New-Object byte[] ($hex.Length / 2)
+        for ($i = 0; $i -lt $bytes.Length; $i++) { $bytes[$i] = [Convert]::ToByte($hex.Substring($i * 2, 2), 16) }
+        $plain = [Security.Cryptography.ProtectedData]::Unprotect($bytes, $null, 'CurrentUser')
+        [pscustomobject]@{ Login = [string]$j.Login; Password = [Text.Encoding]::UTF8.GetString($plain) }
+    } catch { $null }
+}
+function Write-SealedLogin([string]$login, [string]$password) {
+    Add-Type -AssemblyName System.Security
+    $sealed = [Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::UTF8.GetBytes($password), $null, 'CurrentUser')
+    $hex = -join ($sealed | ForEach-Object { $_.ToString('x2') })
+    $null = New-Item -ItemType Directory -Force -Path (Split-Path $SealedLoginFile -Parent)
+    [IO.File]::WriteAllText($SealedLoginFile, ([ordered]@{ Login = $login; Protected = $hex } | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
+    $check = Read-SealedLogin
+    if (-not $check -or $check.Login -ne $login -or $check.Password -cne $password) { Fail "$SealedLoginFile was written but doesn't unseal to the same password." }
+}
+
+# The SqlServer connection a database.json holds (host, user, password), or $null when it holds none. A connection without a
+# password takes the sealed one when its user is the sealed login.
 function Read-SqlConnection([string]$path) {
     $text = if (Test-Path $path) { Get-Content $path -Raw }
     $cs = if ($text) { (ConvertFrom-Json $text).SqlServer }
@@ -375,10 +403,13 @@ function Read-SqlConnection([string]$path) {
     $b = New-Object System.Data.Common.DbConnectionStringBuilder
     $b.set_ConnectionString($cs)  # an assignment would add a key named ConnectionString: PowerShell treats the builder as a dictionary
     $get = { param([string[]]$keys) foreach ($k in $keys) { if ($b.ContainsKey($k)) { return [string]$b[$k] } } }
+    $user = & $get 'User ID', 'UID', 'User'
+    $password = & $get 'Password', 'PWD'
+    if ($user -and -not $password -and ($sealed = Read-SealedLogin) -and $sealed.Login -eq $user) { $password = $sealed.Password }
     [pscustomobject]@{
         Host = (& $get 'Data Source', 'Server', 'Address', 'Addr') -replace '^tcp:', '' -replace ',\d+$', '' -replace '\\.*$', ''
-        User = & $get 'User ID', 'UID', 'User'
-        Password = & $get 'Password', 'PWD'
+        User = $user
+        Password = $password
     }
 }
 
@@ -432,9 +463,9 @@ function Get-NodeRightsSql([string]$login) {
 
 # This machine's own SQL login on the shared server, made with the server's admin connection through Tailscale SSH (its browser
 # check is the owner saying yes). The admin password never leaves the server; this machine's password never leaves this machine
-# and never appears on a command line or in the log. It is kept in plain text in the two database.json files under this
-# user's %APPDATA%, protected by the Windows user account only (not encrypted); the login reaches only the two shared
-# databases, over the tailnet. They are written with Trust Server Certificate=True; Ensure-ServerCertificate then pins the
+# and never appears on a command line or in the log. It is kept only in sql-login.json, sealed with DPAPI for this Windows user
+# (M.ORCH-T2711); the two database.json files under this user's %APPDATA% hold the connections without it (one written before
+# still holding it keeps working). The login reaches only the two shared databases, over the tailnet. They are written with Trust Server Certificate=True; Ensure-ServerCertificate then pins the
 # server's own certificate in both once the server presents it (M.ORCH-T2635).
 # A database.json that already holds a connection is never overwritten, and an existing login's password is reset only
 # when no file on this machine holds it (it is stored nowhere else, so a new one is the only way in).
@@ -444,7 +475,12 @@ function Ensure-NodeLogin {
     $ticketsFile = Join-Path $env:APPDATA 'MindAttic\MindAttic.Tickets\database.json'
     $mesh = Read-SqlConnection $meshFile
     $tickets = Read-SqlConnection $ticketsFile
-    if ($mesh -and $tickets) { Done 'Shared database: this machine has its connections already (left as they are).'; return }
+    if ($mesh -and $tickets) {
+        $held = @($mesh, $tickets) | Where-Object { $_.User -eq "mesh_$Machine" -and $_.Password } | Select-Object -First 1
+        if ($held -and -not (Read-SealedLogin)) { Write-SealedLogin $held.User $held.Password; Say "Sealed $($held.User)'s password in $SealedLoginFile (``orchestrator mesh seal-password`` takes it out of the database.json files)." }
+        Done 'Shared database: this machine has its connections already (left as they are).'
+        return
+    }
 
     $address = (Get-NativeOutput { & $Tailscale ip -4 $Server } | Select-Object -First 1)
     if (-not $address) { Fail "$Server isn't on this tailnet (tailscale ip -4 $Server found nothing)." }
@@ -477,7 +513,8 @@ function Ensure-NodeLogin {
     if ($exit -ne 0) {
         Fail "Couldn't make the SQL login on $Server (exit $exit). Check that 'tailscale ssh root@$Server' works from here, then run this again."
     }
-    $cs = { param($db, $app) "Data Source=tcp:$address,1433;Initial Catalog=$db;User ID=$login;Password=$password;Connect Timeout=30;Encrypt=True;Trust Server Certificate=True;Application Name=$app" }
+    Write-SealedLogin $login $password
+    $cs = { param($db, $app) "Data Source=tcp:$address,1433;Initial Catalog=$db;User ID=$login;Connect Timeout=30;Encrypt=True;Trust Server Certificate=True;Application Name=$app" }
     $written = @()
     if (-not $mesh) {
         Write-ConnectionFile $meshFile ([ordered]@{ SqlServer = (& $cs 'MindAttic.Mesh' 'MindAttic.Orchestrator.Mesh'); Machine = $Machine; Server = $Server; ServerAddress = $address })
