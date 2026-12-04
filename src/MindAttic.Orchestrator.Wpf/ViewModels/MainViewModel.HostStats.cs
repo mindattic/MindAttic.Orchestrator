@@ -10,15 +10,16 @@ namespace MindAttic.Orchestrator.Wpf.ViewModels;
 /// later just appears or disappears.</summary>
 public sealed class DriveStatusViewModel
 {
-    public DriveStatusViewModel(string root, double freeGb, double? usedPercent)
+    public DriveStatusViewModel(string root, double freeGb, double? usedPercent, IReadOnlyList<string>? aliases = null)
     {
         Label = root.TrimEnd('\\', '/');
         var free = usedPercent is { } used ? $" ({Math.Clamp(100 - used, 0, 100).ToString("0", CultureInfo.InvariantCulture)}%)" : "";
         FreeText = $"{freeGb.ToString("0.00", CultureInfo.InvariantCulture)} GB{free} free";
         UsedPercent = Math.Max(0, usedPercent ?? 0);
         UsedBrush = MainViewModel.BandBrush(usedPercent);
-        ToolTip = $"Free space on {Label}";
-        Key = $"{root}|{freeGb:0.00}|{usedPercent}";
+        var also = aliases is { Count: > 0 } ? $" ({string.Join(", ", aliases)} {(aliases.Count == 1 ? "is a folder" : "are folders")} on it)" : "";
+        ToolTip = $"Free space on {Label}{also}";
+        Key = $"{root}|{freeGb:0.00}|{usedPercent}|{also}";
     }
 
     /// <summary>The drive's own letter, "C:".</summary>

@@ -195,6 +195,63 @@ public sealed class MeshSidebarTests
         Assert.That(MeshSidebar.Same(Named(null, [OmniPc]), Named(new Dictionary<string, string?> { ["omni"] = "OMNI" }, [OmniPc])), Is.False);
     }
 
+    // ── Each node's own resources (M.ORCH-T2813) ─────────────────────────────
+
+    private static readonly MeshResources.Row OmniResources = new("omni", DateTime.UtcNow, 30, 32L << 30, 16L << 30, 42.4,
+        [new("C:", "vol-c", ["D:", "R:"], 50L << 30, 200L << 30, "System")]);
+
+    private static MeshSidebarMachine Resourced(IReadOnlyList<MeshResources.Row>? resources, IReadOnlyList<MeshStats.Row>? stats, int staleSeconds = 600) =>
+        MeshSidebar.Remotes("snowcrash", "SnowCrash", ["snowcrash", "omni"], [], [], [], _ => null, _ => null, null, stats, staleSeconds,
+            resources: resources).Single();
+
+    [Test]
+    public void A_mesh_resources_row_is_preferred_over_the_older_stats_row()
+    {
+        var pc = Resourced([OmniResources], [OmniPc]).Pc!;
+        Assert.That(pc.RamUsedPercent, Is.EqualTo(50.0).Within(0.01));
+        Assert.That(pc.HasCpu, Is.True);
+        Assert.That(pc.CpuText, Is.EqualTo("42% busy"));
+        Assert.That(pc.Why, Is.EqualTo("Measured just now"));
+    }
+
+    [Test]
+    public void Aliases_fold_into_their_volume_and_never_show_as_drives()
+    {
+        var drive = Resourced([OmniResources], null).Pc!.Drives.Single();
+        Assert.That(drive.Label, Is.EqualTo("C:"));
+        Assert.That(drive.ToolTip, Does.Contain("D:, R:"));
+    }
+
+    [Test]
+    public void Without_a_mesh_resources_row_the_stats_row_shows_without_cpu()
+    {
+        var pc = Resourced([], [OmniPc]).Pc!;
+        Assert.That(pc.HasCpu, Is.False);
+        Assert.That(pc.RamUsedPercent, Is.EqualTo(25.0).Within(0.01));
+    }
+
+    [Test]
+    public void A_stale_resources_reading_is_greyed_and_an_old_fresh_one_says_its_age()
+    {
+        Assert.That(Resourced([OmniResources with { AgeSeconds = 720 }], null).Pc!.IsStale, Is.True);
+        Assert.That(Resourced([OmniResources with { AgeSeconds = 300 }], null).Pc!.Why, Is.EqualTo("Measured 5 min ago"));
+    }
+
+    [Test]
+    public void No_remote_pane_takes_this_machines_own_reading()
+    {
+        Assert.That(MeshSidebar.Pc("snowcrash", "SnowCrash", "snowcrash", "SnowCrash", [OmniResources with { Machine = "snowcrash" }], null, 600), Is.Null);
+        Assert.That(MeshSidebar.Pc("SNOWCRASH", "SnowCrash", null, "SnowCrash", [OmniResources with { Machine = "SNOWCRASH" }], null, 600), Is.Null);
+        Assert.That(MeshSidebar.Pc("omni", "Omni", "snowcrash", "SnowCrash", [OmniResources with { Machine = "snowcrash" }], null, 600), Is.Null);
+    }
+
+    [Test]
+    public void A_changed_cpu_or_volume_redraws()
+    {
+        Assert.That(MeshSidebar.Same([Resourced([OmniResources], null)], [Resourced([OmniResources], null)]), Is.True);
+        Assert.That(MeshSidebar.Same([Resourced([OmniResources], null)], [Resourced([OmniResources with { CpuPercent = 90 }], null)]), Is.False);
+    }
+
     // ── Remote controls (M.ORCH-T2627) ──────────────────────────────────────
 
     private static readonly System.Windows.Input.ICommand Noop = new MindAttic.Components.Wpf.Mvvm.RelayCommand(() => { });

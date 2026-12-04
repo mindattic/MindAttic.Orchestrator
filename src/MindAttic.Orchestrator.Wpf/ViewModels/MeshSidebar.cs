@@ -1,4 +1,5 @@
 using System.Windows.Input;
+using MindAttic.Orchestrator.Activity;
 using MindAttic.Orchestrator.Mesh;
 using MindAttic.Orchestrator.Sessions;
 
@@ -41,24 +42,46 @@ public sealed record MeshSidebarLogin(string Login, MainViewModel? Tab, IReadOnl
     public string SaidText => Said ?? "";
 }
 
-/// <summary>Another mesh machine's Resources section (M.ORCH-T2615): its drives and RAM as it last published them to
-/// <c>mesh_machine_stats</c>, in the same rows this machine's pane shows. <see cref="Stale"/> greys it and says how old it is.</summary>
-public sealed record MeshSidebarPc(MeshStats.Row Row, string? Stale)
+/// <summary>Another mesh machine's Resources section: its volumes, RAM and CPU as that machine measured and published them to
+/// <c>mesh_resources</c> (M.ORCH-T2813), else its drives and RAM from <c>mesh_machine_stats</c> (M.ORCH-T2615) while it publishes
+/// no <c>mesh_resources</c> row, in the same rows this machine's pane shows. A letter mapped onto a folder is folded into its host
+/// volume, never a drive of its own. <see cref="Why"/> says how old the reading is; <see cref="Stale"/> greys it.</summary>
+public sealed record MeshSidebarPc(IReadOnlyList<DiskVolumes.Volume> Volumes, long RamTotal, long RamFree, double? CpuPercent, int AgeSeconds, string? Stale)
 {
     private const double Gb = 1024.0 * 1024 * 1024;
-    private readonly Lazy<IReadOnlyList<DriveStatusViewModel>> drives = new(() => [.. Row.Drives.Select(d =>
-        new DriveStatusViewModel(d.Letter, d.Free / Gb, d.Size > 0 ? 100.0 * (d.Size - d.Free) / d.Size : null))]);
+    private readonly Lazy<IReadOnlyList<DriveStatusViewModel>> drives = new(() => [.. Volumes.Select(v =>
+        new DriveStatusViewModel(v.Letter, v.Free / Gb, v.Size > 0 ? 100.0 * (v.Size - v.Free) / v.Size : null, v.Aliases))]);
+
+    /// <summary>A <c>mesh_resources</c> row, as its machine measured it.</summary>
+    public static MeshSidebarPc From(MeshResources.Row row, string? stale) =>
+        new(row.Volumes, row.RamTotal, row.RamFree, row.CpuPercent, row.AgeSeconds, stale);
+
+    /// <summary>A <c>mesh_machine_stats</c> row (no CPU), for a machine that publishes no <c>mesh_resources</c> row.</summary>
+    public static MeshSidebarPc From(MeshStats.Row row, string? stale) =>
+        new([.. row.Drives.Select(d => new DiskVolumes.Volume(d.Letter, d.Letter, [], d.Free, d.Size, d.Label))],
+            row.RamTotal, row.RamTotal - row.RamUsed, null, row.AgeSeconds, stale);
 
     public IReadOnlyList<DriveStatusViewModel> Drives => drives.Value;
-    public double? RamPercent => Row.RamTotal > 0 ? 100.0 * Row.RamUsed / Row.RamTotal : null;
+    public double? RamPercent => RamTotal > 0 ? 100.0 * (RamTotal - RamFree) / RamTotal : null;
     public double RamUsedPercent => Math.Max(0, RamPercent ?? 0);
     public System.Windows.Media.Brush RamUsedBrush => MainViewModel.BandBrush(RamPercent);
-    public string RamText => RamPercent is { } p ? MainViewModel.RamFreeLine((Row.RamTotal - Row.RamUsed) / Gb, 100 - p) : "";
-    public string RamToolTip => Row.RamTotal > 0 ? $"Physical RAM free: {(Row.RamTotal - Row.RamUsed) / Gb:0.0} of {Row.RamTotal / Gb:0.0} GB; the bar shows the share in use." : "RAM not reported.";
+    public string RamText => RamPercent is { } p ? MainViewModel.RamFreeLine(RamFree / Gb, 100 - p) : "";
+    public string RamToolTip => RamTotal > 0 ? $"Physical RAM free: {RamFree / Gb:0.0} of {RamTotal / Gb:0.0} GB; the bar shows the share in use." : "RAM not reported.";
+    public bool HasCpu => CpuPercent is not null;
+    public double CpuUsedPercent => Math.Clamp(CpuPercent ?? 0, 0, 100);
+    public System.Windows.Media.Brush CpuUsedBrush => MainViewModel.BandBrush(CpuPercent);
+    public string CpuText => CpuPercent is { } c ? $"{c:0}% busy" : "";
+    public string CpuToolTip => "Processor load over that machine's last measuring interval.";
     public bool IsStale => Stale is not null;
     public double Opacity => IsStale ? 0.5 : 1.0;
-    public string Why => Stale ?? "";
-    internal string Key => $"{Row.RamUsed}|{Row.RamTotal}|{Stale}|" + string.Join(",", Row.Drives.Select(d => $"{d.Letter}:{d.Free}/{d.Size}"));
+    /// <summary>How old the reading is, to the minute ("Measured just now", "Measured 4 min ago"), or why it's greyed.</summary>
+    public string Why => Stale ?? AgeSeconds switch
+    {
+        < 60 => "Measured just now",
+        < 120 => "Measured a minute ago",
+        _ => $"Measured {MeshSidebar.Age(AgeSeconds)} ago",
+    };
+    internal string Key => $"{RamFree}|{RamTotal}|{CpuPercent:0}|{Why}|" + string.Join(",", Volumes.Select(v => $"{v.Letter}:{v.Free}/{v.Size}/{string.Join("+", v.Aliases)}"));
 }
 
 /// <summary>Another mesh machine's pane in the sidebar, titled <see cref="Name"/> ("Omni", M.ORCH-T2674): under a Users heading its
@@ -157,8 +180,9 @@ public static class MeshSidebar
 
     /// <summary>Every mesh machine but <paramref name="here"/>, by name: the members and any machine with <c>mesh_logins</c> rows. A
     /// machine's logins are those signed in there and any its gateway lists a CLI for; a CLI with no login goes under "Unknown login".
-    /// The same login may be under several machines. Each machine's <paramref name="stats"/> row, when it has one, is its Resources section,
-    /// stale once older than <paramref name="staleSeconds"/>; <paramref name="displayNames"/> are the members' own names.
+    /// The same login may be under several machines. Each machine's <paramref name="resources"/> row, else its <paramref name="stats"/> row,
+    /// is its Resources section (<see cref="Pc"/>), stale once older than <paramref name="staleSeconds"/>; <paramref name="displayNames"/>
+    /// are the members' own names.
     /// <para>A peer whose heartbeat is stale is lost only when its gateway doesn't answer either; it is cut off from the shared
     /// database while its gateway answers, and not marked lost at all while <paramref name="selfLate"/> (M.ORCH-T2640).</para>
     /// <para>Remote controls (M.ORCH-T2627), only on a machine whose paired gateway answers: <paramref name="add"/> (machine, login) for
@@ -169,7 +193,8 @@ public static class MeshSidebar
         Func<string, MainViewModel?> tabOf, Func<WallSession, ICommand?> open,
         IReadOnlyDictionary<string, string?>? displayNames = null, IReadOnlyList<MeshStats.Row>? stats = null, int staleSeconds = 0,
         Func<string, string, ICommand?>? add = null, Func<WallSession, ICommand?>? stop = null, IReadOnlyDictionary<string, string>? said = null,
-        Func<WallSession, ICommand?>? openHere = null, bool selfLate = false, string? mirror = null)
+        Func<WallSession, ICommand?>? openHere = null, bool selfLate = false, string? mirror = null,
+        IReadOnlyList<MeshResources.Row>? resources = null)
     {
         var every = members.Concat(rows.Select(r => r.Machine)).Where(m => !string.IsNullOrWhiteSpace(m)).ToList();
         var machines = every
@@ -207,11 +232,23 @@ public static class MeshSidebar
                     online && login.Length > 0 && signedIn.Contains(login, StringComparer.OrdinalIgnoreCase) ? add?.Invoke(machine, login) : null,
                     said is not null && said.TryGetValue(SaidKey(machine, login), out var line) ? line : null))
                 .ToList();
-            var pc = stats?.FirstOrDefault(s => s.Machine.Equals(machine, StringComparison.OrdinalIgnoreCase)) is { } stat
-                ? new MeshSidebarPc(stat, Stale(name, stat.AgeSeconds, staleSeconds)) : null;
+            var pc = Pc(machine, name, here, hereName, resources, stats, staleSeconds);
             list.Add(new(machine, name, problem, note, logins, pc, mirror, Tint(machine, here is null ? every : every.Append(here))));
         }
         return list;
+    }
+
+    /// <summary>Another machine's Resources section (M.ORCH-T2813): its own <c>mesh_resources</c> row, else its <c>mesh_machine_stats</c>
+    /// row, else none. Never this machine's (by key or by name): its pane shows its own figures, measured here.</summary>
+    public static MeshSidebarPc? Pc(string machine, string name, string? here, string hereName,
+        IReadOnlyList<MeshResources.Row>? resources, IReadOnlyList<MeshStats.Row>? stats, int staleSeconds)
+    {
+        if ((here is not null && machine.Equals(here, StringComparison.OrdinalIgnoreCase)) || machine.Equals(hereName, StringComparison.OrdinalIgnoreCase))
+            return null;
+        if (resources?.FirstOrDefault(r => r.Machine.Equals(machine, StringComparison.OrdinalIgnoreCase)) is { } row)
+            return MeshSidebarPc.From(row, Stale(name, row.AgeSeconds, staleSeconds));
+        return stats?.FirstOrDefault(s => s.Machine.Equals(machine, StringComparison.OrdinalIgnoreCase)) is { } stat
+            ? MeshSidebarPc.From(stat, Stale(name, stat.AgeSeconds, staleSeconds)) : null;
     }
 
     /// <summary>Why a Resources reading <paramref name="ageSeconds"/> old is greyed ("Omni's Resources reading is 12 min old"), or null while

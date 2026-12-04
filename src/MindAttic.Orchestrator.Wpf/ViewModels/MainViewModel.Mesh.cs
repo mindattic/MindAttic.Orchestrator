@@ -103,12 +103,13 @@ public sealed partial class MainViewModel
             var now = DateTime.SpecifyKind(mesh.DbNow(), DateTimeKind.Utc);
             var peers = MeshPeers.Build(config.Machine, members, [], now, settings.MeshPeerStaleSeconds, 0, null).Peers;
             var stats = new MeshStats(config, timeoutSeconds).Read();
+            var resources = new MeshResources(config, timeoutSeconds).Read();
             meshMachineRead = config.Machine;
             meshGridRead = MeshLogins.Grid.From(rows, members.Select(m => m.Machine));
             meshSidebarRead = new(rows, [.. members.Select(m => m.Machine)], peers, ReadPeerGateways(settings),
                 members.ToDictionary(m => m.Machine, m => m.DisplayName, StringComparer.OrdinalIgnoreCase), stats, settings.MeshPeerStaleSeconds,
                 MeshPeers.SelfLate(config.Machine, members, now, settings.MeshPeerStaleSeconds), DateTime.UtcNow, settings.MeshMirrorStaleSeconds,
-                settings.MeshMirrorPeerTabs, settings.MeshMirrorRetrySeconds);
+                settings.MeshMirrorPeerTabs, settings.MeshMirrorRetrySeconds, resources);
             meshSchemaRead = MeshSchema.Behind(config.ConnectionString);
             Interlocked.Exchange(ref meshDownSinceTicks, 0);
         }
@@ -125,7 +126,8 @@ public sealed partial class MainViewModel
     private sealed record MeshSidebarRead(IReadOnlyList<MeshLogins.Row> Rows, IReadOnlyList<string> Members,
         IReadOnlyList<MeshPeers.Peer> Peers, IReadOnlyList<Sessions.WallSource> Sources,
         IReadOnlyDictionary<string, string?> DisplayNames, IReadOnlyList<MeshStats.Row> Stats, int StaleSeconds,
-        bool SelfLate, DateTime ReadUtc, int MirrorStaleSeconds, bool MirrorTabs, int MirrorRetrySeconds);
+        bool SelfLate, DateTime ReadUtc, int MirrorStaleSeconds, bool MirrorTabs, int MirrorRetrySeconds,
+        IReadOnlyList<MeshResources.Row> Resources);
 
     private volatile MeshSidebarRead? meshSidebarRead;
     private IReadOnlyList<MeshSidebarMachine> meshSidebarMachines = [];
@@ -340,7 +342,8 @@ public sealed partial class MainViewModel
                 stop: session => new RelayCommand(async () => await StopOnPeerAsync(session.Gateway, session)),
                 said: meshSaid, selfLate: read.SelfLate, mirror: MeshSidebar.Mirror(read.ReadUtc, DateTime.UtcNow, read.MirrorStaleSeconds),
                 openHere: session => new RelayCommand(() => OpenPeerTab(session, MeshSidebar.Name(session.Gateway, meshMachineRead, hereName.Value,
-                    read.DisplayNames.TryGetValue(session.Gateway, out var display) ? display : null))));
+                    read.DisplayNames.TryGetValue(session.Gateway, out var display) ? display : null))),
+                resources: read.Resources);
         // This machine's own pane takes its tint from the same members list as every other pane (M.ORCH-T2773), so it matches the
         // tint the other machines give it.
         var tint = read is not null && meshMachineRead is { } self ? MeshSidebar.Tint(self, read.Members) : null;

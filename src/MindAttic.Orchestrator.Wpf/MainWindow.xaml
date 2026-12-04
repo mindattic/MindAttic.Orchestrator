@@ -1007,8 +1007,9 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            <!-- That machine's Resources (M.ORCH-T2615): the drives and RAM it publishes to mesh_machine_stats, in the same
-                                 rows as this machine's pane; this section alone greyed, with its age, once older than MeshPeerStaleSeconds. -->
+                            <!-- That machine's Resources (M.ORCH-T2813): the volumes, RAM and CPU it measures and publishes to mesh_resources
+                                 (mesh_machine_stats while it publishes none), in the same rows as this machine's pane, under the reading's age;
+                                 this section alone greyed once older than MeshPeerStaleSeconds. -->
                             <StackPanel Visibility="{Binding HasPc, Converter={StaticResource Visible}}">
                             <TextBlock Text="Resources" Style="{StaticResource MaMutedText}" FontWeight="SemiBold" Margin="{StaticResource SpaceTSBXS}" />
                             <StackPanel DataContext="{Binding Pc}" Opacity="{Binding Opacity}" Grid.IsSharedSizeScope="True" AutomationProperties.Name="That machine's disk and RAM use">
@@ -1047,6 +1048,19 @@
                                 <TextBlock Grid.Column="2" Text="{Binding RamText}" VerticalAlignment="Center" Style="{StaticResource MaMutedText}" Margin="{StaticResource SpaceLS}"
                                            mc:MaCallout.ToolTip="{Binding RamToolTip}" AutomationProperties.Name="{Binding RamToolTip}"
                                            Visibility="{Binding RamText, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
+                            </Grid>
+                            <Grid Margin="0,1" Visibility="{Binding HasCpu, Converter={StaticResource Visible}}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="HostLabel" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="HostText" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="CPU" Style="{StaticResource MaMutedText}" FontSize="10" VerticalAlignment="Center" />
+                                <ProgressBar Grid.Column="1" Style="{StaticResource MaProgressBar}" Height="5" VerticalAlignment="Center"
+                                             Margin="{StaticResource SpaceLS}" Value="{Binding CpuUsedPercent, Mode=OneWay}"
+                                             Foreground="{Binding CpuUsedBrush}" mc:MaCallout.ToolTip="{Binding CpuToolTip}" />
+                                <TextBlock Grid.Column="2" Text="{Binding CpuText}" VerticalAlignment="Center" Style="{StaticResource MaMutedText}" Margin="{StaticResource SpaceLS}"
+                                           mc:MaCallout.ToolTip="{Binding CpuToolTip}" AutomationProperties.Name="{Binding CpuText}" />
                             </Grid>
                             </StackPanel>
                             </StackPanel>
