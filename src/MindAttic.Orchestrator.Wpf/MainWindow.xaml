@@ -1296,9 +1296,30 @@
                     <TextBlock x:Name="MeshSchemaText" Text="{Binding MeshSchemaText}" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource MaWarn}" Margin="{StaticResource SpaceRL}"
                                mc:MaCallout.ToolTip="{Binding MeshSchemaText}" AutomationProperties.Name="{Binding MeshSchemaText}"
                                Visibility="{Binding MeshSchemaText, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
+                    <!-- The notifications icon (M.ORCH-T2723): the red and orange messages counted, in the worst one's colour; its
+                         window shows each in full, copyable, since the bar cuts them off. -->
+                    <Button x:Name="NoticesButton" Style="{StaticResource MaToolButton}" Click="NoticesButton_Click" VerticalAlignment="Center"
+                            mc:MaCallout.ToolTip="{Binding NoticesToolTip}" AutomationProperties.Name="{Binding NoticesToolTip}">
+                        <StackPanel Orientation="Horizontal">
+                            <StackPanel.Style>
+                                <Style TargetType="StackPanel">
+                                    <Setter Property="TextElement.Foreground" Value="{DynamicResource MaMuted}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasWarningNotice}" Value="True">
+                                            <Setter Property="TextElement.Foreground" Value="{DynamicResource MaWarn}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding HasErrorNotice}" Value="True">
+                                            <Setter Property="TextElement.Foreground" Value="{DynamicResource MaBad}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </StackPanel.Style>
+                            <TextBlock Text="&#xEA8F;" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding NoticeCountText}" FontFamily="Segoe UI" FontWeight="SemiBold" VerticalAlignment="Center" Margin="4,0,0,0"
+                                       Visibility="{Binding NoticeCountText, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
-                <TextBlock DockPanel.Dock="Right" Style="{StaticResource MaMutedText}" Margin="{StaticResource SpaceRL}"
-                           Text="Ctrl+Tab next login" />
                 <TextBlock DockPanel.Dock="Left" Style="{StaticResource MaMutedText}" Margin="{StaticResource SpaceRL}">
                     <Run Text="{Binding RepoCount, Mode=OneWay}" /><Run Text=" repos under " /><Run Text="{Binding WorkspaceRoot, Mode=OneWay}" />
                 </TextBlock>

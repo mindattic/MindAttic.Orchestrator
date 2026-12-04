@@ -1254,6 +1254,8 @@ public partial class MainWindow : Window
         }
     }
 
+    private void NoticesButton_Click(object sender, RoutedEventArgs e) => new NoticesWindow(model.StatusNotices) { Owner = this }.ShowDialog();
+
     private void RenameTabSave_Click(object sender, RoutedEventArgs e) => CloseRenameTab(RenameTabBox.Text);
 
     private void RenameTabCancel_Click(object sender, RoutedEventArgs e) => CloseRenameTab(null);

@@ -133,6 +133,7 @@ public sealed partial class MainViewModel : ObservableObject
         Zoom = root?.Zoom ?? new();
         if (root is null) { loginTabs = [this]; orgTabs.Add(this); isExpanded = true; }
         Toasts.CollectionChanged += OnToastsChanged;
+        PropertyChanged += OnNoticeSourceChanged;
         Waiting = new("Needs you", "Sessions that stopped and are waiting for input, longest wait first", Palette.Waiting);
         Working = new("Working", "Agents mid-turn right now", Palette.Working);
         Tickets = new("Open tickets, no session", "Work that's queued but nobody's on", Palette.Tickets);
