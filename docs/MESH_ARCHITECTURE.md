@@ -756,10 +756,19 @@ and migration come first. There is no authority machine and no failover to build
   exported certificate, received through Taildrop or `-ServerCertFile`. `tools/mesh-move.ps1 -From -To [-FromKind]
   [-ToKind] [-ReplaceExisting] [-WhatIf]` moves both databases together: preflight, source `READ_ONLY`, `COPY_ONLY`
   backups over the tailnet, restore, logins carried with their hashes and SIDs, per-table row counts compared before
-  anything is repointed, restore epoch bumped, this node repointed, the command for every other node and rollback notes
-  printed. `orchestrator mesh repoint <server> [--address] [--cert]` (`Mesh/MeshRepoint.cs`) rewrites only the address in
-  both `database.json` files and re-pins. Runbook: MESH_OPERATIONS.md "Moving the shared databases". Not yet done: the
-  backup pull and nightly restore test against a Windows host (Wave 4).
+  anything is repointed, this node repointed, restore epoch bumped through `orchestrator mesh restore-epoch --bump` (so
+  `MarkRecovered` runs too, M.ORCH-T2720), the command for every other node and rollback notes printed.
+  `orchestrator mesh repoint <server> [--address] [--cert]` (`Mesh/MeshRepoint.cs`) rewrites only the address in both
+  `database.json` files and re-pins. Runbook: MESH_OPERATIONS.md "Moving the shared databases".
+- **Backups of a Windows host (M.ORCH-T2720).** `tools/mesh-backup-log.ps1`, run on every node by the Scheduler jobs
+  `Orchestrator.Mesh.BackupLog` (every 5 minutes) and `Orchestrator.Mesh.BackupFull` (nightly, `-Full`), does nothing
+  unless `database.json` points at this node; there it keeps FULL recovery, backs the logs up every
+  `meshLogBackupMinutes` and takes a nightly `COPY_ONLY` full, with Windows authentication, bounded command timeouts and
+  `MeshBackupKeepDays` retention, into the Vault setting `MeshHostBackupFolder` (warned when on the data files' disk),
+  writes per-table row counts after each log backup, and sends every new file to the other mesh members through Taildrop.
+  `mesh-backup-pull.ps1` collects them with `tailscale file get` when the source is a Windows node (`-SourceKind`), and
+  `mesh-restore-test.ps1` compares against the host's counts file instead of the forced command. Runbook:
+  MESH_OPERATIONS.md "When the shared databases are on a Windows node".
 
 ## Owner decisions (2026-12-02)
 

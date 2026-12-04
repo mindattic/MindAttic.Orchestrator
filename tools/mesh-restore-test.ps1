@@ -15,6 +15,10 @@
 
     First it pulls the newest log backups (mesh-backup-pull.ps1 -LogsOnly) unless -NoPull is given.
 
+    With the shared databases on a Windows node (M.ORCH-T2720, -SourceKind as in mesh-backup-pull.ps1) the server's counts are
+    the <db>-counts.txt the host wrote after its newest log backup and sent through Taildrop with it. If the mesh lease gives
+    this firing to the host itself, it restores from the host's own backup folder and says so in the log.
+
 .EXAMPLE
     powershell -NoProfile -ExecutionPolicy Bypass -File tools\mesh-restore-test.ps1
 #>
@@ -27,9 +31,15 @@ param(
     [double]$RowSlackPercent = 2,
     [int]$LogStaleMinutes = 120,
     [switch]$NoPull,
-    [switch]$NoAlert
+    [switch]$NoAlert,
+    [ValidateSet('Auto', 'Linux', 'Windows')]
+    [string]$SourceKind = 'Auto'
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'mesh-backup-common.ps1')
+$windowsSource = $SourceKind -eq 'Windows' -or ($SourceKind -eq 'Auto' -and (Test-MeshWindowsSource $Server))
+$onHost = $windowsSource -and (Test-MeshHostIsHere)
+if ($onHost -and -not $Dest) { $Dest = Get-MeshHostBackupFolder; $NoPull = $true }
 if (-not $Dest) {
     $paths = Join-Path $PSScriptRoot '..\..\mindattic-agent-standard\shared\paths.ps1'
     $temp = if (Test-Path $paths) { . $paths; Get-MindAtticTemp } elseif ($env:MINDATTIC_TEMP) { $env:MINDATTIC_TEMP } else { 'R:\' }
@@ -41,8 +51,9 @@ function Log($text) { $line = '{0:yyyy-MM-dd HH:mm:ss}  {1}' -f (Get-Date), $tex
 
 if (-not $NoPull) {
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'mesh-backup-pull.ps1') -LogsOnly `
-        -Server $Server -Port $Port -Key $Key -Dest $Dest | Out-Null
+        -Server $Server -Port $Port -Key $Key -Dest $Dest -SourceKind $(if ($windowsSource) { 'Windows' } else { 'Linux' }) | Out-Null
 }
+if ($onHost) { Log 'RESTORE note: run on the host itself (the mesh lease gave it this firing), from its own backup folder' }
 
 $sql = New-Object System.Data.SqlClient.SqlConnection 'Server=localhost;Database=master;Integrated Security=True;Connect Timeout=15'
 function Invoke-Sql([string]$Text, [switch]$Rows) {
@@ -112,8 +123,16 @@ if ($sql.State -eq 'Open') {
             $local = @{}
             foreach ($r in (Invoke-Sql ($countSql -f $scratch) -Rows).Rows) { $local[$r.tbl] = [long]$r.n }
             $remote = @{}
-            $lines = & ssh -p $Port -i $Key -o BatchMode=yes -o ConnectTimeout=30 -o StrictHostKeyChecking=accept-new "root@$Server" "counts $db" 2>$null
-            if ($LASTEXITCODE -ne 0) { throw "server row counts: ssh exit $LASTEXITCODE" }
+            if ($windowsSource) {
+                # The Windows host writes the counts beside each log backup and sends them with it.
+                $countsFile = Join-Path $Dest "$db-counts.txt"
+                if (-not (Test-Path $countsFile)) { throw "no row counts from the host ($countsFile)" }
+                $lines = Get-Content $countsFile
+            }
+            else {
+                $lines = & ssh -p $Port -i $Key -o BatchMode=yes -o ConnectTimeout=30 -o StrictHostKeyChecking=accept-new "root@$Server" "counts $db" 2>$null
+                if ($LASTEXITCODE -ne 0) { throw "server row counts: ssh exit $LASTEXITCODE" }
+            }
             foreach ($line in $lines) { if ($line -match '^(.+)\|(\d+)$') { $remote[$Matches[1]] = [long]$Matches[2] } }
             if (-not $remote.Count) { throw 'server returned no row counts' }
             $bad = @(); $drift = 0

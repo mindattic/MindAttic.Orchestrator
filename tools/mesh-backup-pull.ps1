@@ -17,6 +17,12 @@
 
     The server is found by its tailnet name (MagicDNS); no address is written here (this repo is public).
 
+    When the shared databases live on a Windows node instead (M.ORCH-T2720; -SourceKind Auto decides it from
+    %APPDATA%\MindAttic\Mesh\database.json naming a server other than -Server), there is no forced command to call: the host's
+    mesh-backup-log.ps1 backs up and sends every new full and log backup, and the row counts after each log backup, to every
+    other mesh member through Taildrop. This collects them with tailscale file get, files the .bak in -Dest and the .trn in
+    its log subfolder, verifies each .bak and prunes as above. On the host itself it does nothing.
+
 .EXAMPLE
     powershell -NoProfile -ExecutionPolicy Bypass -File tools\mesh-backup-pull.ps1
     powershell -NoProfile -ExecutionPolicy Bypass -File tools\mesh-backup-pull.ps1 -LogsOnly
@@ -28,9 +34,12 @@ param(
     [string]$Dest,
     [int]$KeepDays = 14,
     [int]$LogMinutes = 15,
-    [switch]$LogsOnly
+    [switch]$LogsOnly,
+    [ValidateSet('Auto', 'Linux', 'Windows')]
+    [string]$SourceKind = 'Auto'
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'mesh-backup-common.ps1')
 # Default: Backup\MindAttic\mesh under the Temp folder chosen at setup (R:\Backup\MindAttic\mesh on the rig), resolved by
 # the workspace's shared\paths.ps1 when it is there.
 if (-not $Dest) {
@@ -58,9 +67,59 @@ function Invoke-Forced([string]$Command, [string]$OutFile, [string]$ErrFile) {
     $LASTEXITCODE
 }
 
+function Test-Backup([string]$file) {
+    if (-not (Get-Service MSSQLSERVER -EA SilentlyContinue)) { return 'not verified (no local SQL Server)' }
+    try {
+        $c = New-Object System.Data.SqlClient.SqlConnection 'Server=localhost;Database=master;Integrated Security=True;Connect Timeout=15'
+        $c.Open(); $m = $c.CreateCommand(); $m.CommandTimeout = 600
+        $m.CommandText = "RESTORE VERIFYONLY FROM DISK = N'$file' WITH CHECKSUM"; [void]$m.ExecuteNonQuery(); $c.Close()
+        'verified'
+    }
+    catch { $script:failed++; "VERIFY FAILED: $($_.Exception.Message)" }
+}
+function Remove-OldBackups {
+    Get-ChildItem $Dest -Filter '*.bak' | Where-Object { $_.Name -match '^(tickets|mesh)-\d{8}-\d{6}\.bak$' -and $_.LastWriteTime -lt (Get-Date).AddDays(-$KeepDays) } |
+        ForEach-Object { Remove-Item $_.FullName; Log "pruned $($_.Name)" }
+    $old = @(Get-ChildItem $logDir -Filter '*.trn' | Where-Object { $_.Name -match '^(tickets|mesh)-\d{8}-\d{6}\.trn$' -and $_.LastWriteTime -lt (Get-Date).AddDays(-$KeepDays) })
+    $old | Remove-Item
+    if ($old.Count) { Log "pruned $($old.Count) log backups" }
+}
+$failed = 0
+
+# A Windows host (M.ORCH-T2720): its mesh-backup-log.ps1 takes the backups and sends them here through Taildrop; this collects
+# them (tailscale file get) and files them as the Linux pull does. Anything else in the Taildrop inbox (a host's SQL
+# certificate) goes to %APPDATA%\MindAttic\Mesh\taildrop, where setup-node.ps1 looks for it.
+if ($SourceKind -eq 'Windows' -or ($SourceKind -eq 'Auto' -and (Test-MeshWindowsSource $Server))) {
+    if (Test-MeshHostIsHere) {
+        if (-not $LogsOnly) { Log "this machine holds the shared databases; its own backups are in $(Get-MeshHostBackupFolder) and go to the other nodes from there" }
+        exit 0
+    }
+    $inbox = Join-Path $Dest 'taildrop'
+    New-Item -ItemType Directory -Force $inbox | Out-Null
+    $p = Start-Process -FilePath $MeshTailscale -ArgumentList "file get --conflict=overwrite `"$inbox`"" -WindowStyle Hidden -PassThru
+    if (-not $p.WaitForExit(600000)) { try { $p.Kill() } catch { }; Log 'FAIL tailscale file get: no answer in 600 s'; exit 1 }
+    if ($p.ExitCode -ne 0) { Log "FAIL tailscale file get: exit $($p.ExitCode)"; exit 1 }
+    $certInbox = Join-Path $env:APPDATA 'MindAttic\Mesh\taildrop'
+    $logs = 0
+    foreach ($f in @(Get-ChildItem $inbox -File)) {
+        if ($f.Name -match '^(tickets|mesh)-\d{8}-\d{6}\.trn$') { Move-Item $f.FullName (Join-Path $logDir $f.Name) -Force; $logs++ }
+        elseif ($f.Name -match '^(tickets|mesh)-counts\.txt$') { Move-Item $f.FullName (Join-Path $Dest $f.Name) -Force }
+        elseif ($f.Name -match '^(tickets|mesh)-\d{8}-\d{6}\.bak$') {
+            $file = Join-Path $Dest $f.Name
+            Move-Item $f.FullName $file -Force
+            Log ("OK   {0}: {1:N1} MB from the host, {2}" -f $f.Name, ((Get-Item $file).Length / 1MB), (Test-Backup $file))
+        }
+        else { New-Item -ItemType Directory -Force $certInbox | Out-Null; Move-Item $f.FullName (Join-Path $certInbox $f.Name) -Force }
+    }
+    if (-not $LogsOnly) {
+        Log "OK   $logs log backups from the host"
+        Remove-OldBackups
+    }
+    exit $failed
+}
+
 if (-not (Test-Path $Key)) { Log "FAIL no backup key at $Key (see docs/MESH_OPERATIONS.md)"; exit 1 }
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-$failed = 0
 
 $err = Join-Path $Dest "config-$stamp.err"
 if ((Invoke-Forced "config $LogMinutes $KeepDays" 'NUL' $err) -ne 0) {
@@ -101,22 +160,8 @@ foreach ($db in 'tickets', 'mesh') {
         continue
     }
     Remove-Item $err -EA SilentlyContinue
-    $verified = 'not verified (no local SQL Server)'
-    if (Get-Service MSSQLSERVER -EA SilentlyContinue) {
-        try {
-            $c = New-Object System.Data.SqlClient.SqlConnection 'Server=localhost;Database=master;Integrated Security=True;Connect Timeout=15'
-            $c.Open(); $m = $c.CreateCommand(); $m.CommandTimeout = 600
-            $m.CommandText = "RESTORE VERIFYONLY FROM DISK = N'$file' WITH CHECKSUM"; [void]$m.ExecuteNonQuery(); $c.Close()
-            $verified = 'verified'
-        }
-        catch { $failed++; $verified = "VERIFY FAILED: $($_.Exception.Message)" }
-    }
-    Log ("OK   {0}: {1:N1} MB, {2}" -f $db, ($size / 1MB), $verified)
+    Log ("OK   {0}: {1:N1} MB, {2}" -f $db, ($size / 1MB), (Test-Backup $file))
 }
 
-Get-ChildItem $Dest -Filter '*.bak' | Where-Object { $_.Name -match '^(tickets|mesh)-\d{8}-\d{6}\.bak$' -and $_.LastWriteTime -lt (Get-Date).AddDays(-$KeepDays) } |
-    ForEach-Object { Remove-Item $_.FullName; Log "pruned $($_.Name)" }
-$old = @(Get-ChildItem $logDir -Filter '*.trn' | Where-Object { $_.Name -match '^(tickets|mesh)-\d{8}-\d{6}\.trn$' -and $_.LastWriteTime -lt (Get-Date).AddDays(-$KeepDays) })
-$old | Remove-Item
-if ($old.Count) { Log "pruned $($old.Count) log backups" }
+Remove-OldBackups
 exit $failed

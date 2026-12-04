@@ -125,6 +125,43 @@ to 24 hours.
 
 The jobs are defined in MindAttic.Scheduler's `jobs.json`, not in this repo. The scripts are what they run.
 
+### When the shared databases are on a Windows node
+
+With the databases on a Windows mesh node (`setup-node.ps1 -ServerKind Windows`, M.ORCH-T2719) there is no Linux timer,
+no `/var/opt/mssql` and no backup key's forced command. The host takes its own backups and sends them over the tailnet
+(M.ORCH-T2720):
+
+| Item | Value |
+| --- | --- |
+| Which node | The one whose `%APPDATA%\MindAttic\Mesh\database.json` names itself (`Server` is its computer name, or `ServerAddress` is its own tailnet address: the same test `setup-node.ps1 -ServerKind Windows` makes). Every other node's run exits at once. |
+| Scheduler jobs (every node, scope `machine`) | `Orchestrator.Mesh.BackupLog` every 5 minutes (log backups, the Windows side of `mesh-backup-log.timer`); `Orchestrator.Mesh.BackupFull` 02:45 daily (`-Full`) |
+| Script | `tools\mesh-backup-log.ps1` (helpers in `tools\mesh-backup-common.ps1`), run as the Windows user who is the local SQL Server's sysadmin; Windows authentication, no password |
+| Recovery model | Set to FULL by the script when it isn't; with no log chain yet a base full (`log\<db>-base-<stamp>.bak`) starts one, as on Linux |
+| Log interval | `meshLogBackupMinutes` in that node's Orchestrator `settings.json` (default 15); the job checks every 5 minutes, so a backup is taken 15 to 20 minutes after the last |
+| Folder | `-BackupDir`, else the Vault setting `MeshHostBackupFolder`, else `%MINDATTIC_TEMP%Backup\MindAttic\mesh-host`. Put it on another physical disk than SQL Server's data files; the nightly run logs `WARN ... same physical disk` while it isn't. SQL Server's service account is granted modify on the folder when the script makes it. |
+| Files | `<db>-<yyyyMMdd-HHmmss>.bak` (COPY_ONLY full, local time, `RESTORE VERIFYONLY` checked); `log\<db>-<stamp>.trn` (UTC); `<db>-counts.txt` (every table's row count, rewritten after each log backup); `mesh-backup.log` |
+| Timeouts | Each SQL command `-CommandTimeoutSeconds` (1800), each push `-PushTimeoutSeconds` (900); never unbounded (M.SCHD-T155) |
+| Retention | `MeshBackupKeepDays` on the host, and on each receiving node by its own pull |
+
+**The pull is Taildrop.** After each run the host sends every backup file a member doesn't have yet, plus the counts
+files, with `tailscale file cp` to every other mesh member (the tailnet address of its `mesh_members.gateway_url`), or to
+`-PushTo <node>` when given. A member that is offline gets the backlog on a later run; `pushed-<node>.txt` in the folder
+records what each one has. Taildrop needs no share, no elevation and no new port, and it is already how a Windows host
+hands out its SQL certificate; both ends must be devices of the same tailnet user. On the receiving side
+`mesh-backup-pull.ps1` (`Orchestrator.Mesh.Backup` and `.LogPull`, unchanged jobs) sees from `database.json` that the
+databases aren't on the Linux server (`-SourceKind Auto`; `Linux` or `Windows` forces it), runs `tailscale file get`, and
+files the `.bak` in `R:\Backup\MindAttic\mesh`, the `.trn` in its `log` folder and the counts files beside them; any
+other file that arrived (a host's `.pem`) goes to `%APPDATA%\MindAttic\Mesh\taildrop` for setup-node. Each received
+`.bak` is checked with `RESTORE VERIFYONLY`.
+
+**Restore test.** `Orchestrator.Mesh.RestoreTest` runs as before: scratch databases `MindAttic.RestoreTest.Tickets` /
+`.Mesh`, the newest full plus the logs after it, `DBCC CHECKDB`, and row counts compared within the same slack, against
+the host's `<db>-counts.txt` instead of the forced command's `counts`. The mesh lease may give a firing to the host
+itself; it then restores from its own backup folder and logs `RESTORE note: run on the host itself`.
+
+**RPO.** The same as the Linux case: one log interval if the host's disk survives, about one log interval plus one push
+if it doesn't (the push follows each log backup, so the 15-minute `LogPull` adds nothing for a Windows source).
+
 **Log growth.** In FULL recovery the log is reused only after a log backup. While the timer runs, the log stays at about
 what 15 minutes of writes need. If log backups stop, the log grows until the server's disk is full (about 27 GB free on
 2026-12-03) and the database stops taking writes. The restore test fails, and alerts, when the newest pulled log backup
@@ -622,8 +659,8 @@ the target takes SQL logins; neither database is on the target), both source dat
 the source stays whole as the rollback), exact row counts per table, `COPY_ONLY` backups with checksums copied over the
 tailnet, restore under the real names, `READ_WRITE`, the `mesh_*` logins made with their password hashes and SIDs (users
 still orphaned are remapped with `ALTER USER ... WITH LOGIN`), row counts compared (any difference stops before any node
-is repointed), the restore epoch bumped on the target (M.ORCH-T2631), this machine repointed and the schema owner step
-applied there when due. A target that already has either database stops the move: the rig's default instance holds a
+is repointed), this machine repointed, the restore epoch bumped on the target with `orchestrator mesh restore-epoch --bump`
+(M.ORCH-T2631; it also sets `recovered_at`, M.ORCH-T2720) and the schema owner step applied there when due. A target that already has either database stops the move: the rig's default instance holds a
 frozen `READ_ONLY` legacy `MindAttic.Tickets`. `-ReplaceExisting` renames such a database aside to
 `<name>.before-move-<stamp>`; it is never dropped.
 
@@ -675,6 +712,7 @@ settings.
 | Mesh pace stale, seconds (`MeshPaceStaleSeconds`) | 120 | A PC's published burn older than this stops counting toward cluster pace; a PC whose own read is older paces alone. Range 10 to 3600. |
 | Mesh offline pace margin, % (`MeshOfflinePaceMarginPercent`) | 3 | Points below each cutoff at which a PC that cannot read the cluster stops new work. Range 0 to 50. |
 | Mesh backups kept, days (`MeshBackupKeepDays`) | 14 | Days of pulled `.bak` and `.trn` files `tools\mesh-backup-pull.ps1` keeps, and of log backups the server keeps. Range 1 to 365. |
+| Mesh host backup folder (`MeshHostBackupFolder`) | empty | When the shared databases are on this Windows node, where `tools\mesh-backup-log.ps1` writes their backups; best on another physical disk than the data files. Empty: `%MINDATTIC_TEMP%Backup\MindAttic\mesh-host`. |
 | Log backup interval, minutes (`meshLogBackupMinutes` in `settings.json`) | 15 | How often the server backs each database's log up; pushed to the server by every pull. Range 1 to 1440. Not on the Vault page yet (M.ORCH-T2642): set it in the rig's `settings.json`. |
 | Mesh dashboard read, seconds (`MeshDashboardReadSeconds`) | 30 | How often the dashboard reads the shared server for the logins grid and the outage banner. Range 5 to 3600. |
 | Mesh agent directory publish, seconds (`MeshAgentPublishSeconds`) | 30 | How often the daemon writes this PC's running CLIs to `mesh_agents` and removes those that ended (schema 5). Range 5 to 3600. |

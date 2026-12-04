@@ -352,6 +352,11 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 365)]
     public int MeshBackupKeepDays { get; set; } = 14;
 
+    /// <summary>Where <c>tools\mesh-backup-log.ps1</c> writes the shared databases' backups on a Windows host (M.ORCH-T2720).</summary>
+    [Setting("Mesh host backup folder", Group = "Scheduler", Order = 11,
+        Help = "When the shared Tickets and Mesh databases live on this Windows machine, the folder tools\\mesh-backup-log.ps1 writes their log backups and nightly full backups to. Put it on another physical disk than SQL Server's data files. Empty uses Backup\\MindAttic\\mesh-host under the Temp folder.")]
+    public string MeshHostBackupFolder { get; set; } = "";
+
     /// <summary>Seconds between the dashboard's reads of the shared mesh database for its machine x login grid (M.ORCH-T2593).</summary>
     [Setting("Mesh dashboard read (seconds)", Group = "Scheduler", Order = 11,
         Help = "Seconds between the dashboard's reads of the shared mesh database: which logins are signed in on which machine, and whether the database answers at all. Each read runs off the UI thread.")]
@@ -1537,6 +1542,7 @@ public sealed class OrchestratorVaultSettings
         MeshOfflinePaceMarginPercent = s.MeshOfflinePaceMarginPercent,
         MeshOfflinePaceMarginMaxPercent = s.MeshOfflinePaceMarginMaxPercent,
         MeshBackupKeepDays = s.MeshBackupKeepDays,
+        MeshHostBackupFolder = s.MeshHostBackupFolder,
         MeshDashboardReadSeconds = s.MeshDashboardReadSeconds,
         MeshAgentPublishSeconds = s.MeshAgentPublishSeconds,
         MeshMailRelaySeconds = s.MeshMailRelaySeconds,
@@ -1807,6 +1813,7 @@ public sealed class OrchestratorVaultSettings
         MeshOfflinePaceMarginPercent = MeshOfflinePaceMarginPercent,
         MeshOfflinePaceMarginMaxPercent = MeshOfflinePaceMarginMaxPercent,
         MeshBackupKeepDays = MeshBackupKeepDays,
+        MeshHostBackupFolder = MeshHostBackupFolder ?? "",
         MeshDashboardReadSeconds = MeshDashboardReadSeconds,
         MeshAgentPublishSeconds = MeshAgentPublishSeconds,
         MeshMailRelaySeconds = MeshMailRelaySeconds,

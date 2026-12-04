@@ -21,9 +21,10 @@
       5. Restore under the real names on the target, files named <db>_<stamp>, then READ_WRITE; the logins made there
          with the same password hashes and SIDs, and any user still orphaned remapped (ALTER USER ... WITH LOGIN).
       6. Row counts compared table by table: any difference stops the move before anything is repointed.
-      7. The restore epoch bumped on the target (M.ORCH-T2631), so a claim generation from before the move can't match.
-      8. This machine repointed (orchestrator mesh repoint, both database.json files; the password stays sealed), the
-         schema owner step applied on the target when the build says it is due, and the one command every other node
+      7. This machine repointed (orchestrator mesh repoint, both database.json files; the password stays sealed).
+      8. The restore epoch bumped on the target with orchestrator mesh restore-epoch --bump (M.ORCH-T2631, M.ORCH-T2720),
+         which also stamps the mesh's recovered_at, so a claim generation from before the move can't match.
+      9. The schema owner step applied on the target when the build says it is due, and the one command every other node
          runs printed. Rollback notes last.
 
     -WhatIf runs the read-only preflight and prints every other step, changing nothing.
@@ -118,7 +119,11 @@ IF @s IS NOT NULL EXEC (@s);
 }
 
 $orchestrator = (Get-Command orchestrator -ErrorAction SilentlyContinue).Source
-if (-not $orchestrator -and $env:MINDATTIC_RELEASE) { $orchestrator = Join-Path $env:MINDATTIC_RELEASE 'MindAttic.Orchestrator\Cli\orchestrator.exe' }
+if (-not $orchestrator) {
+    $paths = Join-Path $PSScriptRoot '..\..\mindattic-agent-standard\shared\paths.ps1'
+    $release = if (Test-Path $paths) { . $paths; Get-MindAtticRelease } elseif ($env:MINDATTIC_RELEASE) { $env:MINDATTIC_RELEASE } else { 'R:\Apps' }
+    $orchestrator = Join-Path $release 'MindAttic.Orchestrator\Cli\orchestrator.exe'
+}
 $tickets = Join-Path $env:USERPROFILE '.dotnet\tools\tickets.exe'
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -256,12 +261,9 @@ else {
     Say '  Every table matches.' 'Green'
 }
 
-Step 'Bump the restore epoch'
-$bump = "USE [MindAttic.Mesh]; IF OBJECT_ID(N'dbo.mesh_meta') IS NOT NULL BEGIN UPDATE dbo.mesh_meta SET value = value + 1, changed = SYSUTCDATETIME() WHERE name = N'restore_epoch'; IF @@ROWCOUNT = 0 INSERT dbo.mesh_meta (name, value, changed) VALUES (N'restore_epoch', 1, SYSUTCDATETIME()); END; SELECT CONVERT(varchar(20), value) FROM dbo.mesh_meta WHERE name = N'restore_epoch';"
-if ($WhatIf) { Plan "on ${To}: $bump" } else { Say "  Restore epoch on ${To}: $((Invoke-Sql $To $bump)[-1])." 'Green' }
-
 # ---------------------------------------------------------------------------------------------------------------------
 Step 'Repoint this machine'
+$repointed = $false
 $certArg = @()
 if (-not $WhatIf) {
     $pem = Join-Path $env:TEMP "mesh-move-cert-$Stamp.pem"
@@ -280,6 +282,17 @@ else {
     $repointExit = $LASTEXITCODE
     if ($repointExit -notin 0, 2) { Say "  orchestrator mesh repoint exit $repointExit; run it again by hand." 'Yellow' }
     elseif ($repointExit -eq 2) { Say "  $To doesn't present its certificate yet (SQL Server loads it when it restarts); restart it, then run orchestrator mesh tls --cert <file> --apply." 'Yellow' }
+    $repointed = $repointExit -eq 0
+}
+
+# Through the CLI, not raw SQL, so the mesh's recovered_at is stamped too (MeshClaims.BumpEpoch); it acts on the database this
+# machine points at, so it follows the repoint.
+Step 'Bump the restore epoch'
+if ($WhatIf) { Plan "$orchestrator mesh restore-epoch --bump   (on $To, once this machine points at it)" }
+elseif (-not $repointed) { Say "  Not bumped: this machine doesn't point at $To yet. Once it does, run: orchestrator mesh restore-epoch --bump" 'Yellow' }
+else {
+    & $orchestrator mesh restore-epoch --bump
+    if ($LASTEXITCODE -ne 0) { Say "  orchestrator mesh restore-epoch --bump exit $LASTEXITCODE; run it again by hand." 'Yellow' }
 }
 
 Step 'Schema owner step on the target'
