@@ -184,6 +184,34 @@ public sealed class TermMultiViewerTests
     }
 
     [Test]
+    public void The_first_keystroke_on_the_other_machine_takes_the_keyboard_and_goes_through()
+    {
+        // M.ORCH-T2793: a viewer that doesn't own the size sends TakeSize ahead of its keys, so the host takes them at once.
+        var policy = new ViewerPolicy();
+        policy.Join(1, true, 120, 30, "SNOWCRASH");
+        policy.Join(2, true, 80, 24, "OMNI");
+        var handoff = TimeSpan.FromSeconds(2);
+
+        policy.Input(1, T0, handoff);
+        Assert.That(policy.TakeSize(2, T0.AddSeconds(0.2)), Is.True);
+        Assert.That(policy.Input(2, T0.AddSeconds(0.2), handoff).Accept, Is.True, "typed mid-way through the other machine's typing");
+        Assert.That(policy.HolderLabel, Is.EqualTo("OMNI"));
+        Assert.That(policy.OwnerSize, Is.EqualTo(((ushort)80, (ushort)24)), "the holder's size wins");
+
+        Assert.That(policy.TakeSize(1, T0.AddSeconds(0.4)), Is.True, "and back again on the first machine's next key");
+        Assert.That(policy.Input(1, T0.AddSeconds(0.4), handoff).Accept, Is.True);
+    }
+
+    [Test]
+    public void A_viewer_takes_the_size_before_its_keys_only_when_it_could()
+    {
+        Assert.That(MindAttic.Orchestrator.Term.Wpf.RelayConnection.MayTakeSize(ownsSize: false, interactive: true, TermProtocol.MultiViewer), Is.True);
+        Assert.That(MindAttic.Orchestrator.Term.Wpf.RelayConnection.MayTakeSize(ownsSize: true, interactive: true, TermProtocol.MultiViewer), Is.False, "it holds it already");
+        Assert.That(MindAttic.Orchestrator.Term.Wpf.RelayConnection.MayTakeSize(ownsSize: false, interactive: false, TermProtocol.MultiViewer), Is.False, "watch only");
+        Assert.That(MindAttic.Orchestrator.Term.Wpf.RelayConnection.MayTakeSize(ownsSize: false, interactive: true, 1), Is.False, "a protocol 1 host has one viewer");
+    }
+
+    [Test]
     public void A_read_only_viewer_never_holds_the_keyboard()
     {
         var policy = new ViewerPolicy();

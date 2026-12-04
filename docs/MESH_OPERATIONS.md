@@ -556,6 +556,37 @@ before anything starts. The gateway's log and audit record a prompt only as its 
 never its text. A CLI under a member's own Windows account (hub phase 2b) does not take a prompt yet; that start is
 refused as not supported.
 
+## Typing into a mirrored CLI from either PC
+
+With `MeshMirrorPeerTabs` on, every running CLI on another mesh PC is a tab here (M.ORCH-T2694), and every one of those
+tabs takes typing (M.ORCH-T2793). A mesh peer's key mints a peer-scoped token whose subject is the gateway's owner, so
+the gateway lists each shared CLI to a peer with `"access":"interact"`; no `orchestrator gateway grant` is needed. One
+CLI has one keyboard (M.ORCH-T2558): the first key typed in a tab that doesn't hold it sends TakeSize ahead of the keys,
+so the keyboard and the terminal size move to that PC at once, with no menu step and no wait for the holder's
+`InputHandoffSeconds`. The PC without the keyboard letterboxes to the holder's size and shows "Keyboard taken by <PC>".
+Closing a mirrored tab only drops its stream; the CLI runs on on its own PC, and the tab comes back when the CLI is next
+seen with a new id. Only Stop (in the mesh sidebar) ends it.
+
+### Acceptance: two-PC typing test
+
+Run this after any change to the gateway, TermHost, the relay or the mirrored tabs. You need two mesh PCs, A and B, both
+on the same build, both paired (`orchestrator mesh doctor` clean on each), with `MeshMirrorPeerTabs` on.
+
+| # | Do | Expect |
+| --- | --- | --- |
+| 1 | On A, start a CLI (any repo). | Within one mesh read, B shows it as a tab without bringing it to the front. Its tooltip in B's sidebar says "Open and type into", not "Watch". |
+| 2 | On B, select that tab and type `hello` without clicking a menu. | Every letter appears on B and on A at once. A's tab shows "Keyboard taken by B"; A letterboxes if its window is larger. |
+| 3 | On A, at once (inside `InputHandoffSeconds`), type ` world`. | Nothing is dropped: the first key moves the keyboard back to A, B's tab shows "Keyboard taken by A", and both show `hello world`. |
+| 4 | Resize B's window while B holds the keyboard. | The CLI redraws to B's size; A letterboxes. Type one key on A: the CLI redraws to A's size and B letterboxes. |
+| 5 | Press Enter on B. | The prompt runs once; the output streams to both PCs. |
+| 6 | Close the tab on B. | The CLI keeps running on A (its tab on A is untouched). B does not open it again until it has a new id. |
+| 7 | Repeat 1 to 6 with the CLI started on B and typed into from A. | Same results, PCs swapped. |
+| 8 | Only on a scratch mesh: run `orchestrator mesh remove B` on A, then type into A's CLI from B's tab. | Nothing reaches A; B's stream is refused once A has revoked B's key. Pair again with `orchestrator mesh join --again`. |
+
+A tab that shows "watch only" in step 1 means the peer key is missing or revoked (`orchestrator mesh join --again`), or
+the CLI's gateway is older than M.ORCH-T2556. Keys that only land after a second press mean that PC runs a build older
+than M.ORCH-T2793.
+
 ## Cross-machine mail
 
 `orchestrator tell <who> "<text>"` (M.ORCH-T2717) reaches a CLI on another PC of the mesh as it reaches one here.

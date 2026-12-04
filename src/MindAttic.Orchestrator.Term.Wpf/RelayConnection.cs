@@ -717,6 +717,9 @@ public sealed class RelayConnection(string name, Func<CancellationToken, Task<St
     {
         // A watch-only viewer never sends input: a protocol 1 host's Hello has no flags, so it can't drop it there (bughunt 2026-10-27).
         if (string.IsNullOrEmpty(data) || !interactive) return;
+        // The first keystroke takes the keyboard (M.ORCH-T2793): the host handles frames in order, so the TakeSize lands first and
+        // these keys are never dropped as another viewer's handoff.
+        TakeSize();
         var at = 0;
         while (at < data.Length)
         {
@@ -740,9 +743,14 @@ public sealed class RelayConnection(string name, Func<CancellationToken, Task<St
     /// host is protocol 1 (one viewer, which always owns it).</summary>
     public void TakeSize()
     {
-        if (OwnsSize || !interactive || protocol < TermProtocol.MultiViewer) return;
+        if (!MayTakeSize(OwnsSize, interactive, protocol)) return;
         Send(TermFrameKind.TakeSize, []);
     }
+
+    /// <summary>Whether a viewer sends TakeSize, on focus or before its keys: only an interactive one that doesn't own the size, on
+    /// a host that serves several viewers.</summary>
+    internal static bool MayTakeSize(bool ownsSize, bool interactive, ushort protocol) =>
+        !ownsSize && interactive && protocol >= TermProtocol.MultiViewer;
 
     /// <summary>Sends the renderer's new size to the host; a no-op for a zero size, an unchanged one, or while <see cref="SuppressResize"/> is set, and held until shown while paused.</summary>
     public void Resize(uint rows, uint columns)
