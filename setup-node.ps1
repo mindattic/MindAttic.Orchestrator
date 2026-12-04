@@ -339,18 +339,31 @@ function Invoke-TailscaleSsh([string]$remote, [string]$stdinFile, [string]$stdou
         $p = Start-Process -FilePath $Tailscale -ArgumentList "ssh root@$Server `"$remote`"" -NoNewWindow -PassThru `
             -RedirectStandardInput $stdinFile -RedirectStandardOutput $stdoutFile -RedirectStandardError $stderrFile
         $null = $p.Handle  # without the handle opened now, PowerShell 5.1 reports no ExitCode once it has exited
-        if (-not $p.WaitForExit($TailscaleSshTimeoutSeconds * 1000)) {
-            try { $p.Kill() } catch { }
-            Say "  tailscale ssh to $Server gave no answer in $TailscaleSshTimeoutSeconds s; stopped it." 'Yellow'
-            return 124
+        # Tailscale's browser check prints its URL on stderr and then waits for the owner: show it as soon as it appears.
+        $deadline = (Get-Date).AddSeconds($TailscaleSshTimeoutSeconds)
+        $shown = @{}
+        while (-not $p.WaitForExit(1000)) {
+            $seen = try { [IO.File]::ReadAllText($stderrFile) } catch { '' }
+            foreach ($m in [regex]::Matches($seen, 'https://login\.tailscale\.com/\S+')) {
+                if (-not $shown[$m.Value]) { $shown[$m.Value] = $true; Say "  Tailscale SSH check: approve $($m.Value)" 'Yellow' }
+            }
+            if ((Get-Date) -gt $deadline) {
+                try { $p.Kill() } catch { }
+                Say "  tailscale ssh to $Server gave no answer in $TailscaleSshTimeoutSeconds s; stopped it." 'Yellow'
+                return 124
+            }
         }
         $p.WaitForExit()
         return $p.ExitCode
     } finally { if ($dropIn) { Remove-Item $stdinFile -Force -ErrorAction SilentlyContinue } }
 }
 function Get-ServerFeedNames {
-    $names = Get-NativeOutput -ShowStderr { & $Tailscale ssh "root@$Server" "mkdir -p $ServerFeed && cd $ServerFeed && find . -type f | sed 's#^\./##'" }
-    if ($LASTEXITCODE -ne 0) { return $null }
+    $out = Join-Path $env:TEMP "mindattic-feed-names-$([guid]::NewGuid().ToString('N')).txt"
+    try {
+        $exit = Invoke-TailscaleSsh "mkdir -p $ServerFeed && cd $ServerFeed && find . -type f | sed 's#^\./##'" $null $out
+        $names = @(Get-Content $out -ErrorAction SilentlyContinue)
+    } finally { Remove-Item $out, "$out.err" -ErrorAction SilentlyContinue }
+    if ($exit -ne 0) { return $null }
     # The comma keeps an empty feed an empty array: PowerShell would unroll @() to $null, which means "unreachable".
     , [string[]]@($names | Where-Object { $_ })
 }
@@ -839,9 +852,13 @@ function Ensure-ServerCertificate {
         Say "$Server doesn't present the certificate this machine pinned; fetching its current one." 'Yellow'
     }
     if ($ServerKind -eq 'Windows') { $pem = Get-WindowsServerPem }
-    else { $pem = @(Get-NativeOutput { & $Tailscale ssh "root@$Server" cat /var/opt/mssql/tls/mssql.pem } -ShowStderr) }
+    else {
+        $pemOut = Join-Path $env:TEMP "mindattic-server-pem-$([guid]::NewGuid().ToString('N')).txt"
+        try { $pemExit = Invoke-TailscaleSsh 'cat /var/opt/mssql/tls/mssql.pem' $null $pemOut; $pem = @(Get-Content $pemOut -ErrorAction SilentlyContinue) }
+        finally { Remove-Item $pemOut, "$pemOut.err" -ErrorAction SilentlyContinue }
+    }
     if ($ServerKind -eq 'Windows' -and -not $pem) { return }
-    if (($ServerKind -eq 'Linux' -and $LASTEXITCODE -ne 0) -or -not ($pem -match 'BEGIN CERTIFICATE')) {
+    if (($ServerKind -eq 'Linux' -and $pemExit -ne 0) -or -not ($pem -match 'BEGIN CERTIFICATE')) {
         Say "$Server has no certificate of its own yet (tools/server/mesh-sql-tls makes one). The connections stay encrypted, certificate not verified." 'Yellow'
         return
     }
