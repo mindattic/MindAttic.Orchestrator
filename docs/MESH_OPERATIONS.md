@@ -757,6 +757,7 @@ settings.
 | Log backup interval, minutes (`meshLogBackupMinutes` in `settings.json`) | 15 | How often the server backs each database's log up; pushed to the server by every pull. Range 1 to 1440. Not on the Vault page yet (M.ORCH-T2642): set it in the rig's `settings.json`. |
 | Mesh dashboard read, seconds (`MeshDashboardReadSeconds`) | 30 | How often the dashboard reads the shared server for the logins grid and the outage banner. Range 5 to 3600. |
 | Mesh agent directory publish, seconds (`MeshAgentPublishSeconds`) | 30 | How often the daemon writes this PC's running CLIs to `mesh_agents` and removes those that ended (schema 5). Range 5 to 3600. |
+| Mesh build report, seconds (`MeshBuildReportSeconds`) | 60 | How often the daemon reads each core app's `.publish.json` in this PC's Release folder and writes any changed commit to `mesh_builds` (schema 6), which `orchestrator mesh versions` shows. Range 5 to 3600. |
 | Mesh mail relay, seconds (`MeshMailRelaySeconds`) | 15 | How often the daemon copies `mesh_mail` sent to this PC into its local mailbox and sends read receipts back (schema 5). Range 5 to 3600. |
 | Mail wait poll, seconds (`MeshMailWaitPollSeconds`) | 2 | How often `orchestrator tell --wait` looks at whether its message was delivered and read. Range 1 to 60. |
 | Mesh poke timeout, seconds (`MeshPokeTimeoutSeconds`) | 3 | How long a PC waits on each peer's gateway when it pokes it to read the mesh now (M.ORCH-T2693). Range 1 to 60. |

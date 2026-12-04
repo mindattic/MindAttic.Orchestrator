@@ -68,7 +68,7 @@ internal static class NodeUpdate
     internal const string ScriptName = "update-node-app.ps1";
 
     /// <summary>The core apps a mesh deploy keeps in step (M.ORCH-T2735).</summary>
-    internal static readonly string[] CoreApps = ["MindAttic.Vault", "MindAttic.Tickets", "MindAttic.Orchestrator", "MindAttic.Launcher", "MindAttic.Scheduler"];
+    internal static readonly string[] CoreApps = MeshBuildReport.CoreApps;
 
     private static readonly Regex Sha = new("^[0-9A-Fa-f]{7,40}$");
 

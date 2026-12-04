@@ -1,0 +1,68 @@
+using Microsoft.Data.SqlClient;
+using MindAttic.Orchestrator.Mesh;
+using Spectre.Console;
+using Spectre.Console.Cli;
+
+/// <summary>
+/// <c>orchestrator mesh versions [--json]</c> (M.ORCH-T2737): every mesh node's build of each core app from <c>mesh_builds</c>, a
+/// node per row and an app per column, each cell the short commit and its label; a cell behind its app's target
+/// (<see cref="MeshBuilds.Behind"/>) is marked. Exit 1 when this machine isn't in a mesh, 3 when the shared database can't be read.
+/// </summary>
+internal sealed class MeshVersionsCommand : Command<MeshVersionsCommand.Settings>
+{
+    public sealed class Settings : CommandSettings
+    {
+        [CommandOption("--json")]
+        [System.ComponentModel.Description("Print the builds as JSON instead of a table.")]
+        public bool Json { get; init; }
+    }
+
+    public override int Execute(CommandContext context, Settings settings)
+    {
+        if (MeshConfig.Load() is not { } config) { AnsiConsole.MarkupLine($"[red]This machine isn't in a mesh: no {Markup.Escape(MeshConfig.FilePath)} (setup-node.ps1 makes it).[/]"); return 1; }
+        IReadOnlyList<MeshBuilds.Row> rows;
+        try { rows = new MeshBuilds(config, Ctx.Settings.MeshConnectTimeoutSeconds).List(); }
+        catch (SqlException ex) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(MeshTls.Explain(ex, config.ConnectionString))}[/]"); return 3; }
+        catch (MeshSchemaException ex) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(ex.Message)}[/]"); return 3; }
+
+        var behind = MeshBuilds.Behind(rows).ToHashSet();
+        if (settings.Json)
+        {
+            Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(rows.Select(r => new
+            {
+                machine = r.Machine, app = r.App, commit = r.Commit, label = r.VersionLabel, dirty = r.Dirty,
+                publishedAt = r.PublishedUtc, reportedAt = r.ReportedUtc, behind = behind.Contains(r),
+            }), new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+            return 0;
+        }
+        if (rows.Count == 0)
+        {
+            AnsiConsole.MarkupLine(MeshSchema.Has(config.ConnectionString, MeshBuilds.SchemaVersion)
+                ? "No builds reported yet: each node's daemon reports its core apps' .publish.json."
+                : $"[yellow]No builds: the shared database is older than schema v{MeshBuilds.SchemaVersion}. {Markup.Escape(MeshSchema.UpdateNotice)}[/]");
+            return 0;
+        }
+        var apps = MeshBuildReport.CoreApps.Concat(rows.Select(r => r.App)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var table = new Table().Border(TableBorder.Rounded).AddColumn("Node");
+        foreach (var app in apps) table.AddColumn(Markup.Escape(app.Replace("MindAttic.", "")));
+        foreach (var machine in rows.Select(r => r.Machine).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase))
+        {
+            var cells = new List<string> { Markup.Escape(machine) };
+            foreach (var app in apps)
+            {
+                var row = rows.FirstOrDefault(r => string.Equals(r.Machine, machine, StringComparison.OrdinalIgnoreCase) && string.Equals(r.App, app, StringComparison.OrdinalIgnoreCase));
+                cells.Add(row is null ? "[grey]-[/]" : Cell(row, behind.Contains(row)));
+            }
+            table.AddRow(cells.ToArray());
+        }
+        AnsiConsole.Write(table);
+        if (behind.Count > 0) AnsiConsole.MarkupLine($"[yellow]{behind.Count} build(s) behind their app's newest clean publish.[/]");
+        return 0;
+    }
+
+    private static string Cell(MeshBuilds.Row row, bool isBehind)
+    {
+        var text = Markup.Escape(row.Commit[..Math.Min(7, row.Commit.Length)] + (row.VersionLabel is { } l ? $" {l}" : "") + (row.Dirty ? " dirty" : ""));
+        return isBehind ? $"[yellow]{text} (behind)[/]" : text;
+    }
+}
