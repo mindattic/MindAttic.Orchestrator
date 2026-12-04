@@ -326,6 +326,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(5, 300)]
     public int MeshJoinTimeoutSeconds { get; set; } = 30;
 
+    /// <summary>Seconds each check of <c>orchestrator release smoke</c> gets before it fails (M.ORCH-T2756).</summary>
+    [Setting("Release smoke timeout (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds each check of orchestrator release smoke gets (dashboard window, daemon, gateway, a hosted CLI's reply, a ticket note read back) before it fails.")]
+    [SettingRange(5, 600)]
+    public int ReleaseSmokeTimeoutSeconds { get; set; } = 90;
+
     /// <summary>Times a mesh claim whose answer was lost is sent again under its request ID (M.ORCH-T2637).</summary>
     [Setting("Mesh claim retries", Group = "Scheduler", Order = 11,
         Help = "Times a ticket claim is sent again when the shared database's answer was lost after the request went out (a timeout). The retry carries the same request ID, so a claim that did land keeps its generation.")]
@@ -1564,6 +1570,7 @@ public sealed class OrchestratorVaultSettings
         MeshDoctorSlowConnectMilliseconds = s.MeshDoctorSlowConnectMilliseconds,
         MeshDoctorIntervalMinutes = s.MeshDoctorIntervalMinutes,
         MeshJoinTimeoutSeconds = s.MeshJoinTimeoutSeconds,
+        ReleaseSmokeTimeoutSeconds = s.ReleaseSmokeTimeoutSeconds,
         MeshDeployParallel = s.MeshDeployParallel,
         MeshDeployTimeoutMinutes = s.MeshDeployTimeoutMinutes,
         KeepPreviousBuilds = s.KeepPreviousBuilds,
@@ -1840,6 +1847,7 @@ public sealed class OrchestratorVaultSettings
         MeshDoctorSlowConnectMilliseconds = MeshDoctorSlowConnectMilliseconds,
         MeshDoctorIntervalMinutes = MeshDoctorIntervalMinutes,
         MeshJoinTimeoutSeconds = MeshJoinTimeoutSeconds,
+        ReleaseSmokeTimeoutSeconds = ReleaseSmokeTimeoutSeconds,
         MeshClaimRetries = MeshClaimRetries,
         MeshDeployParallel = MeshDeployParallel,
         MeshDeployTimeoutMinutes = MeshDeployTimeoutMinutes,

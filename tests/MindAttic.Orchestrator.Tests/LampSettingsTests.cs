@@ -331,6 +331,7 @@ public sealed class LampSettingsTests
         Case("meshDoctorSlowConnectMilliseconds", s => s with { MeshDoctorSlowConnectMilliseconds = 2500 }, 2500, v => v.MeshDoctorSlowConnectMilliseconds = 800, 800, s => s.MeshDoctorSlowConnectMilliseconds),
         Case("meshDoctorIntervalMinutes", s => s with { MeshDoctorIntervalMinutes = 30 }, 30, v => v.MeshDoctorIntervalMinutes = 0, 0, s => s.MeshDoctorIntervalMinutes),
         Case("meshJoinTimeoutSeconds", s => s with { MeshJoinTimeoutSeconds = 40 }, 40, v => v.MeshJoinTimeoutSeconds = 25, 25, s => s.MeshJoinTimeoutSeconds),
+        Case("releaseSmokeTimeoutSeconds", s => s with { ReleaseSmokeTimeoutSeconds = 120 }, 120, v => v.ReleaseSmokeTimeoutSeconds = 60, 60, s => s.ReleaseSmokeTimeoutSeconds),
         Case("meshClaimRetries", s => s with { MeshClaimRetries = 4 }, 4, v => v.MeshClaimRetries = 1, 1, s => s.MeshClaimRetries),
         Case("meshPeerStaleSeconds", s => s with { MeshPeerStaleSeconds = 900 }, 900, v => v.MeshPeerStaleSeconds = 300, 300, s => s.MeshPeerStaleSeconds),
         Case("meshPairCheckSeconds", s => s with { MeshPairCheckSeconds = 600 }, 600, v => v.MeshPairCheckSeconds = 120, 120, s => s.MeshPairCheckSeconds),

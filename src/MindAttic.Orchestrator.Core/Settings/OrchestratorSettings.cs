@@ -322,6 +322,9 @@ public sealed record OrchestratorSettings
     /// <summary>Seconds <c>orchestrator mesh join</c> waits for each peer's <c>/mesh/join</c> to answer (M.ORCH-T2590).</summary>
     public int MeshJoinTimeoutSeconds { get; init; } = 30;
 
+    /// <summary>Seconds each check of <c>orchestrator release smoke</c> gets before it fails (M.ORCH-T2756).</summary>
+    public int ReleaseSmokeTimeoutSeconds { get; init; } = 90;
+
     /// <summary>Times a mesh claim whose answer was lost is sent again under its request ID (M.ORCH-T2637).</summary>
     public int MeshClaimRetries { get; init; } = 2;
 
