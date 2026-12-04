@@ -21,7 +21,8 @@
     <Release folder>\MindAttic.Orchestrator (or per-user Programs), registers its logon daemon, makes Start menu and desktop shortcuts
     (to the run.bat launcher there) and opens. The Release PostBuild does what the old run.ps1 did after publishing:
       - publishes the orchestrator CLI to <install>\Cli.staging and swaps it into Cli\ file by file
-        (a running orchestrator.exe is renamed aside, never fails the deploy, M.ORCH-T765);
+        (a running orchestrator.exe is renamed aside, never fails the deploy, M.ORCH-T765), and deletes every file the new
+        build no longer has, so Cli\ ends up the new build alone (M.ORCH-T2744);
       - publishes TermHost, Gateway and TermViewer side by side, each into its own <part>\<version>\ folder; nothing stops a
         TermHost, so every hosted CLI survives (M.ORCH-T932, M.ORCH-T1944);
       - runs `MindAttic.Orchestrator.Desktop.exe --install` from the Release folder: it stops the running dashboard and daemon
@@ -30,7 +31,9 @@
       - moves a machine off the old install, C:\Apps\MindAttic.Orchestrator (M.ORCH-T2669): before installing it stops the
         dashboard, daemon and gateway running from there (never a TermHost or TermViewer, so running CLIs keep going); after,
         it points the user PATH's Cli entry, every scheduled task and shortcut that ran from there at the new install, and
-        starts the dashboard again if it stopped one. The old folder is left for the owner to delete.
+        starts the dashboard again if it stopped one. The old folder is left for the owner to delete;
+      - leaves one desktop shortcut, 'MindAttic.Orchestrator v{N}', opening the installed dashboard, after deleting every older
+        'MindAttic.Orchestrator v*' one on this user's and the Public desktop (M.ORCH-T2744).
 
     The busy gate (M.ORCH-T873, M.ORCH-T1007): installing restarts the dashboard, and every unhosted CLI its Terminals panels
     run loses its state. So before anything is installed, `orchestrator busy` must say every other Claude CLI on this machine
@@ -307,6 +310,18 @@ function Copy-Published([string]$from, [string]$to) {
             throw
         }
     }
+    # Pass 3: the folder ends up the new build alone (M.ORCH-T2744): a file the new build no longer has is deleted, or renamed
+    # aside when a running process holds it (deleted with the other aside copies on a later deploy), and emptied folders go.
+    $keep = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+    foreach ($p in $pairs) { [void]$keep.Add($p.Target) }
+    foreach ($f in @(Get-ChildItem -LiteralPath $to -Recurse -File -ErrorAction SilentlyContinue)) {
+        if ($keep.Contains($f.FullName) -or $f.Name -match '\.old-[0-9a-f]{8}$') { continue }
+        try { Remove-Item -LiteralPath $f.FullName -Force -ErrorAction Stop }
+        catch { try { Rename-Item -LiteralPath $f.FullName -NewName ($f.Name + '.old-' + [guid]::NewGuid().ToString('N').Substring(0, 8)) -ErrorAction Stop } catch { } }
+    }
+    foreach ($d in @(Get-ChildItem -LiteralPath $to -Recurse -Directory -ErrorAction SilentlyContinue | Sort-Object { $_.FullName.Length } -Descending)) {
+        if (-not (Get-ChildItem -LiteralPath $d.FullName -Force -ErrorAction SilentlyContinue)) { Remove-Item -LiteralPath $d.FullName -Force -ErrorAction SilentlyContinue }
+    }
 }
 
 # The newest installed exe of a side-by-side part, under <install>\<Name>\<version>\ (TermHost M.ORCH-T932,
@@ -520,6 +535,32 @@ function Move-OldInstallPointers {
     Write-Host "The old $oldAppDir is left as it is (TermHosts started from it keep running); delete it once the new install is verified." -ForegroundColor DarkYellow
 }
 
+# One desktop shortcut 'MindAttic.Orchestrator v{N}' opening the installed dashboard (M.ORCH-T2744), N the installed exe's version,
+# the same vN version.ps1 prints and the window title shows. Every older 'MindAttic.Orchestrator v*' shortcut, on this user's
+# desktop or the Public one, goes first, so the desktop tells at a glance which version is installed.
+function Write-VersionShortcut([string]$exe) {
+    if (-not $exe -or -not (Test-Path -LiteralPath $exe)) { return }
+    $n = (Get-Item -LiteralPath $exe).VersionInfo.FileMajorPart
+    if ($n -le 0) { return }
+    $desktop = [Environment]::GetFolderPath('DesktopDirectory')
+    foreach ($dir in @($desktop, [Environment]::GetFolderPath('CommonDesktopDirectory')) | Where-Object { $_ -and (Test-Path -LiteralPath $_) }) {
+        foreach ($old in @(Get-ChildItem -LiteralPath $dir -Filter 'MindAttic.Orchestrator v*.lnk' -File -ErrorAction SilentlyContinue)) {
+            try { Remove-Item -LiteralPath $old.FullName -Force -ErrorAction Stop }
+            catch { Write-Host "Couldn't remove $($old.FullName): $($_.Exception.Message)" -ForegroundColor Yellow }
+        }
+    }
+    $path = Join-Path $desktop "MindAttic.Orchestrator v$n.lnk"
+    try {
+        $link = (New-Object -ComObject WScript.Shell).CreateShortcut($path)
+        $link.TargetPath = $exe
+        $link.WorkingDirectory = Split-Path -Parent $exe
+        $link.IconLocation = "$exe,0"
+        $link.Description = "MindAttic.Orchestrator v$n"
+        $link.Save()
+        Write-Host "Desktop shortcut: MindAttic.Orchestrator v$n" -ForegroundColor Green
+    } catch { Write-Host "Couldn't write the desktop shortcut $path : $($_.Exception.Message)" -ForegroundColor Yellow }
+}
+
 # ── PreBuild, before each config's build ────────────────────────────────────
 # The build tree first. Then: Publish-AppConfig stops whatever runs from the deploy folder before swapping the new build in, so a
 # dashboard run from there (Run Debug, or a Release copy that didn't hand over) passes the busy gate first, like an install.
@@ -648,6 +689,8 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
             Write-Host "  (--write-settings-manifest exited $LASTEXITCODE; the daemon imports the settings on its next start)" -ForegroundColor DarkYellow
         }
     }
+
+    if (-not $script:failed) { Write-VersionShortcut (Find-Installed) }
 
     if ($script:failed) {
         # A refused or failed install leaves the installed copy as it was; Run Release still opens it, as the old -Launch did.
