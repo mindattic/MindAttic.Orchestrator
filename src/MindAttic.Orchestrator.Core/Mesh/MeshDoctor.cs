@@ -340,7 +340,8 @@ public static class MeshDoctor
         {
             if (!File.Exists(MeshTls.TicketsFile)) return null;
             using var doc = JsonDocument.Parse(File.ReadAllText(MeshTls.TicketsFile));
-            return doc.RootElement.TryGetProperty("SqlServer", out var s) && s.ValueKind == JsonValueKind.String ? s.GetString() : null;
+            // The password may live only in the sealed sql-login.json (M.ORCH-T2711), so fill it as MeshConfig.Load does.
+            return doc.RootElement.TryGetProperty("SqlServer", out var s) && s.ValueKind == JsonValueKind.String ? MeshSqlLogin.Fill(s.GetString()) : null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return null; }
     }
