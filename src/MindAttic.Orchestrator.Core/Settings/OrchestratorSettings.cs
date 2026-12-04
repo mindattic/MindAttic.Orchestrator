@@ -298,6 +298,9 @@ public sealed record OrchestratorSettings
     /// that make <see cref="Mesh.MeshClock"/> warn (M.ORCH-T2638).</summary>
     public int MeshClockOffsetAlertSeconds { get; init; } = 5;
 
+    /// <summary>Milliseconds a database connection may take to open before <c>orchestrator mesh doctor</c> calls it slow (M.ORCH-T2709).</summary>
+    public int MeshDoctorSlowConnectMilliseconds { get; init; } = 1500;
+
     /// <summary>Seconds <c>orchestrator mesh join</c> waits for each peer's <c>/mesh/join</c> to answer (M.ORCH-T2590).</summary>
     public int MeshJoinTimeoutSeconds { get; init; } = 30;
 

@@ -1,0 +1,190 @@
+using MindAttic.Orchestrator.Mesh;
+using MindAttic.Orchestrator.Settings;
+using NUnit.Framework;
+using static MindAttic.Orchestrator.Mesh.MeshDoctor;
+
+namespace MindAttic.Orchestrator.Tests;
+
+/// <summary>M.ORCH-T2709: <c>orchestrator mesh doctor</c>'s checks, each judged on fakes.</summary>
+public sealed class MeshDoctorTests
+{
+    private const string MeshConn = "Server=100.64.0.9;Database=MindAttic.Mesh;User ID=u;Password=p";
+    private const string TicketsConn = "Server=tcp:100.64.0.9,1433;Database=MindAttic.Tickets;User ID=u;Password=p";
+
+    private static MeshMembers.Member Member(string machine, string? url = "https://100.64.0.7:7443", string? pin = "AB") =>
+        new(machine, 1, "1", url, pin, DateTime.UtcNow, null);
+
+    [Test]
+    public void Tailscale_FailsWhenAbsentStoppedOrAddressless_OkWhenRunning()
+    {
+        Assert.That(MeshDoctor.Tailscale(null, null).Verdict, Is.EqualTo(Verdict.Fail));
+        Assert.That(MeshDoctor.Tailscale("Stopped", null).Verdict, Is.EqualTo(Verdict.Fail));
+        Assert.That(MeshDoctor.Tailscale("Running", null).Verdict, Is.EqualTo(Verdict.Fail));
+        Assert.That(MeshDoctor.Tailscale("Running", "100.64.0.8").Verdict, Is.EqualTo(Verdict.Ok));
+    }
+
+    [Test]
+    public void ParsePing_ReadsDirectAndDerpPongs()
+    {
+        var direct = ParsePing("pong from rig (100.64.0.7) via 192.0.2.4:41641 in 3ms");
+        Assert.That(direct, Is.Not.Null);
+        Assert.That(direct!.Relayed, Is.False);
+        Assert.That(direct.Ms, Is.EqualTo(3));
+        var relayed = ParsePing("pong from rig (100.64.0.7) via DERP(nyc) in 42ms\ndirect connection not established");
+        Assert.That(relayed!.Relayed, Is.True);
+        Assert.That(relayed.Via, Is.EqualTo("DERP(nyc)"));
+        Assert.That(ParsePing("timeout waiting for ping reply"), Is.Null);
+        Assert.That(ParsePing(null), Is.Null);
+    }
+
+    [Test]
+    public void Ping_DirectIsOk_RelayedWarns_NoPongFails()
+    {
+        Assert.That(Ping("rig", new("100.64.0.7", "192.0.2.4:41641", 3)).Verdict, Is.EqualTo(Verdict.Ok));
+        var derp = Ping("rig", new("100.64.0.7", "DERP(nyc)", 42));
+        Assert.That(derp.Verdict, Is.EqualTo(Verdict.Warn));
+        Assert.That(derp.Detail, Does.Contain("works but slower"));
+        Assert.That(Ping("rig", null).Verdict, Is.EqualTo(Verdict.Fail));
+    }
+
+    [Test]
+    public void PingTarget_IsTheGatewayHost_ElseTheName()
+    {
+        Assert.That(PingTarget(Member("rig")), Is.EqualTo("100.64.0.7"));
+        Assert.That(PingTarget(Member("rig", url: null)), Is.EqualTo("rig"));
+    }
+
+    [Test]
+    public void GatewayHealth_Verdicts()
+    {
+        Assert.That(GatewayHealth(Member("rig"), new(true, false, "Answered in 9 ms")).Verdict, Is.EqualTo(Verdict.Ok));
+        Assert.That(GatewayHealth(Member("rig", pin: null), new(true, false, "Answered in 9 ms")).Verdict, Is.EqualTo(Verdict.Warn));
+        Assert.That(GatewayHealth(Member("rig", url: null), null).Verdict, Is.EqualTo(Verdict.Warn));
+        Assert.That(GatewayHealth(Member("rig"), new(false, false, "refused")).Verdict, Is.EqualTo(Verdict.Fail));
+        var pin = GatewayHealth(Member("rig"), new(false, true, "ssl"));
+        Assert.That(pin.Verdict, Is.EqualTo(Verdict.Fail));
+        Assert.That(pin.Detail, Does.Contain("pinned"));
+    }
+
+    [Test]
+    public void Database_FastIsOk_SlowWarns_FailingFails()
+    {
+        Assert.That(Database("db mesh", MeshConn, _ => TimeSpan.FromMilliseconds(80), 1500).Verdict, Is.EqualTo(Verdict.Ok));
+        Assert.That(Database("db mesh", MeshConn, _ => TimeSpan.FromMilliseconds(2400), 1500).Verdict, Is.EqualTo(Verdict.Warn));
+        Assert.That(Database("db mesh", MeshConn, _ => throw new InvalidOperationException("no"), 1500).Verdict, Is.EqualTo(Verdict.Fail));
+    }
+
+    [Test]
+    public void SameInstance_NormalisesLikeMeshFence_AndFailsOnAMismatch()
+    {
+        Assert.That(SameInstance(MeshConn, TicketsConn, "PC").Verdict, Is.EqualTo(Verdict.Ok));
+        Assert.That(SameInstance("Server=PC;Database=a", "Server=localhost;Database=b", "PC").Verdict, Is.EqualTo(Verdict.Ok));
+        var off = SameInstance(MeshConn, "Server=rig;Database=MindAttic.Tickets", "PC");
+        Assert.That(off.Verdict, Is.EqualTo(Verdict.Fail));
+        Assert.That(off.Detail, Does.Contain("fenced close is off"));
+        Assert.That(SameInstance(MeshConn, null, "PC").Verdict, Is.EqualTo(Verdict.Warn));
+    }
+
+    [Test]
+    public void Dns_AgreeingIsOk_DisagreeingOrMissingWarns_UnknownNameSkips()
+    {
+        Assert.That(Dns("rig", "100.64.0.7", ["100.64.0.7"]).Verdict, Is.EqualTo(Verdict.Ok));
+        Assert.That(Dns("rig", "100.64.0.7", ["10.2.0.1"]).Verdict, Is.EqualTo(Verdict.Warn));
+        Assert.That(Dns("rig", "100.64.0.7", []).Verdict, Is.EqualTo(Verdict.Warn));
+        Assert.That(Dns("rig", null, []).Verdict, Is.EqualTo(Verdict.Ok));
+    }
+
+    private static FirewallRule Ours(string interfaces = "Tailscale", bool enabled = true) => new(SqlRuleName, "MindAttic SQL", enabled, "1433", interfaces);
+
+    [Test]
+    public void Firewall_Verdicts()
+    {
+        Assert.That(Firewall(true, true, [Ours()]).Verdict, Is.EqualTo(Verdict.Ok));
+        Assert.That(Firewall(false, true, []).Verdict, Is.EqualTo(Verdict.Ok));
+        Assert.That(Firewall(true, true, null).Verdict, Is.EqualTo(Verdict.Warn));
+        Assert.That(Firewall(true, true, []).Verdict, Is.EqualTo(Verdict.Warn));
+        Assert.That(Firewall(true, true, [Ours(enabled: false)]).Verdict, Is.EqualTo(Verdict.Warn));
+        Assert.That(Firewall(true, true, [Ours("Any")]).Verdict, Is.EqualTo(Verdict.Fail));
+        Assert.That(Firewall(true, false, [Ours()]).Verdict, Is.EqualTo(Verdict.Fail));
+        var broad = Firewall(false, true, [Ours(), new("SQL", "SQL Server", true, "1000-2000", "Any")]);
+        Assert.That(broad.Verdict, Is.EqualTo(Verdict.Fail));
+        Assert.That(Firewall(true, true, [Ours(), new("SQL", "SQL Server", false, "1433", "Any")]).Verdict, Is.EqualTo(Verdict.Ok));
+        Assert.That(Firewall(true, true, [Ours(), new("Web", "Web", true, "80,443", "Any")]).Verdict, Is.EqualTo(Verdict.Ok));
+    }
+
+    [Test]
+    public void Covers1433_ReadsSinglePortsListsAndRanges()
+    {
+        Assert.That(Covers1433("1433"), Is.True);
+        Assert.That(Covers1433("80, 1433"), Is.True);
+        Assert.That(Covers1433("1400-1500"), Is.True);
+        Assert.That(Covers1433("14330"), Is.False);
+        Assert.That(Covers1433("1434-2000"), Is.False);
+    }
+
+    [Test]
+    public void Clock_WarnsPastTheLimit()
+    {
+        Assert.That(Clock(TimeSpan.FromSeconds(2), 5).Verdict, Is.EqualTo(Verdict.Ok));
+        Assert.That(Clock(TimeSpan.FromSeconds(-9), 5).Verdict, Is.EqualTo(Verdict.Warn));
+    }
+
+    private static Probes Healthy() => new()
+    {
+        Config = () => new MeshConfig(MeshConn, "pc"),
+        TicketsConnection = () => TicketsConn,
+        TailscaleState = () => "Running",
+        SelfIpv4 = () => "100.64.0.8",
+        Members = _ => [Member("pc"), Member("rig")],
+        Ping = _ => "pong from rig (100.64.0.7) via 192.0.2.4:41641 in 3ms",
+        Health = _ => new(true, false, "Answered in 9 ms"),
+        Open = _ => TimeSpan.FromMilliseconds(40),
+        TailscaleIp = _ => "100.64.0.7",
+        Resolve = _ => ["100.64.0.7"],
+        IsWindows = true,
+        SqlListens1433 = () => false,
+        TailscaleAdapterExists = () => true,
+        FirewallRules = () => [],
+        ClockSkew = _ => TimeSpan.Zero,
+        MachineName = "PC",
+    };
+
+    [Test]
+    public void Run_AllHealthy_IsAllOkAndSkipsThisMachine()
+    {
+        var checks = Run(Healthy(), new OrchestratorSettings());
+        Assert.That(checks.Select(c => c.Verdict), Is.All.EqualTo(Verdict.Ok), string.Join("\n", checks));
+        Assert.That(checks.Select(c => c.Name), Does.Contain("ping rig").And.Not.Contain("ping pc"));
+        Assert.That(ExitCode(checks), Is.EqualTo(0));
+    }
+
+    [Test]
+    public void Run_ExitIsOneOnAWarnAndTwoOnAFail_AndAThrowingProbeFailsOnlyItsCheck()
+    {
+        var relayed = Healthy();
+        var warn = Run(new Probes
+        {
+            Config = relayed.Config, TicketsConnection = relayed.TicketsConnection, TailscaleState = relayed.TailscaleState, SelfIpv4 = relayed.SelfIpv4,
+            Members = relayed.Members, Ping = _ => "pong from rig (100.64.0.7) via DERP(nyc) in 40ms", Health = relayed.Health, Open = relayed.Open,
+            TailscaleIp = relayed.TailscaleIp, Resolve = relayed.Resolve, IsWindows = false, ClockSkew = relayed.ClockSkew, MachineName = "PC",
+        }, new OrchestratorSettings());
+        Assert.That(ExitCode(warn), Is.EqualTo(1));
+
+        var fail = Run(new Probes
+        {
+            Config = relayed.Config, TicketsConnection = relayed.TicketsConnection, TailscaleState = relayed.TailscaleState, SelfIpv4 = relayed.SelfIpv4,
+            Members = relayed.Members, Ping = relayed.Ping, Health = relayed.Health, Open = relayed.Open, TailscaleIp = relayed.TailscaleIp,
+            Resolve = relayed.Resolve, IsWindows = false, ClockSkew = _ => throw new InvalidOperationException("down"), MachineName = "PC",
+        }, new OrchestratorSettings());
+        Assert.That(ExitCode(fail), Is.EqualTo(2));
+        Assert.That(fail.Single(c => c.Verdict == Verdict.Fail).Name, Is.EqualTo("clock"));
+    }
+
+    [Test]
+    public void Run_NotInAMesh_FailsAndStops()
+    {
+        var checks = Run(new Probes { Config = () => null, TailscaleState = () => "Running", SelfIpv4 = () => "100.64.0.8" }, new OrchestratorSettings());
+        Assert.That(checks.Select(c => c.Name), Is.EqualTo(new[] { "tailscale", "mesh" }));
+        Assert.That(ExitCode(checks), Is.EqualTo(2));
+    }
+}

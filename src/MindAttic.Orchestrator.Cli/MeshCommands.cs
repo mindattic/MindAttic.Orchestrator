@@ -78,6 +78,39 @@ internal sealed class MeshServeCommand : Command
 }
 
 /// <summary>
+/// <c>orchestrator mesh doctor [--json]</c> (M.ORCH-T2709): runs <see cref="MeshDoctor"/>'s checks of this machine's mesh links and
+/// prints them as a table (or JSON). Exit 0 when all are ok, 1 when any warns, 2 when any fails.
+/// </summary>
+internal sealed class MeshDoctorCommand : Command<MeshDoctorCommand.Settings>
+{
+    public sealed class Settings : CommandSettings
+    {
+        [CommandOption("--json")]
+        [System.ComponentModel.Description("Print the checks as JSON instead of a table.")]
+        public bool Json { get; init; }
+    }
+
+    public override int Execute(CommandContext context, Settings settings)
+    {
+        var checks = MeshDoctor.Run(new MeshDoctor.Probes(), Ctx.Settings);
+        if (settings.Json)
+        {
+            Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(checks.Select(c => new { check = c.Name, verdict = c.Verdict.ToString().ToLowerInvariant(), detail = c.Detail, fix = c.Fix }),
+                new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+            return MeshDoctor.ExitCode(checks);
+        }
+        var table = new Table().Border(TableBorder.Rounded).AddColumns("Check", "Result", "Detail", "Fix");
+        foreach (var c in checks)
+        {
+            var verdict = c.Verdict switch { MeshDoctor.Verdict.Ok => "[green]ok[/]", MeshDoctor.Verdict.Warn => "[yellow]warn[/]", _ => "[red]fail[/]" };
+            table.AddRow(Markup.Escape(c.Name), verdict, Markup.Escape(c.Detail), Markup.Escape(c.Fix ?? ""));
+        }
+        AnsiConsole.Write(table);
+        return MeshDoctor.ExitCode(checks);
+    }
+}
+
+/// <summary>
 /// <c>orchestrator mesh admit &lt;machine&gt; --nonce &lt;nonce&gt;</c> (M.ORCH-T2589): the gateway's <c>/mesh/join</c> runs it here
 /// once Tailscale whois says the caller is a node of this machine's own Tailscale user. The joiner's peer key for this machine comes
 /// on standard input, never the command line. It checks the nonce against the joiner's <c>mesh_members</c> row, mints a peer key for

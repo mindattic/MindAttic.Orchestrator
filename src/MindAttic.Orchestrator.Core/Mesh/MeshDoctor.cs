@@ -1,0 +1,398 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.Data.SqlClient;
+using MindAttic.Orchestrator.Sessions;
+using MindAttic.Orchestrator.Settings;
+using MindAttic.Orchestrator.Term;
+
+namespace MindAttic.Orchestrator.Mesh;
+
+/// <summary>
+/// <c>orchestrator mesh doctor</c> (M.ORCH-T2709, docs/MESH_OPERATIONS.md): checks the links the mesh runs over from this machine,
+/// each judged ok, warn or fail with a one-line detail and a fix. Tailscale up with a tailnet address; every other member answering
+/// <c>tailscale ping</c> (a DERP relay is a warning: it works, slower) and its gateway's <c>/health</c> over its pinned certificate;
+/// how long the mesh and Tickets databases take to open; both naming the same SQL instance (the fenced close needs one); the OS
+/// resolver agreeing with Tailscale on each member's name (a VPN's DNS can override MagicDNS); on Windows the tailnet-only SQL
+/// firewall rule and no broad inbound 1433 rule; and this machine's clock against the database's. Every probe is a seam in
+/// <see cref="Probes"/>, so the judgements are tested on fakes.
+/// </summary>
+public static class MeshDoctor
+{
+    public enum Verdict { Ok, Warn, Fail }
+
+    /// <summary>One check's result: what was checked, its verdict, what was found and (when not ok) what to do.</summary>
+    public sealed record Check(string Name, Verdict Verdict, string Detail, string? Fix = null);
+
+    /// <summary><c>tailscale ping</c>'s pong: the address it came from, the path ("DERP(nyc)" or an ip:port) and its round trip.</summary>
+    public sealed record Pong(string Address, string Via, double Ms)
+    {
+        public bool Relayed => Via.StartsWith("DERP", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>A gateway's <c>/health</c> answer: whether it answered ok, whether its certificate failed the pin, and what it said.</summary>
+    public sealed record Health(bool Ok, bool PinRefused, string Detail);
+
+    /// <summary>One inbound allow rule of Windows Firewall with explicit TCP local ports.</summary>
+    public sealed record FirewallRule(string Name, string DisplayName, bool Enabled, string LocalPorts, string Interfaces);
+
+    /// <summary>The firewall rule enable-sql-tailnet.ps1 makes, and the adapter it is scoped to.</summary>
+    public const string SqlRuleName = "MindAttic-SQL-Tailnet";
+    public const string TailscaleAdapter = "Tailscale";
+
+    /// <summary>Everything the doctor asks the machine, each replaceable in tests.</summary>
+    public sealed class Probes
+    {
+        public Func<MeshConfig?> Config { get; init; } = () => MeshConfig.Load();
+        public Func<string?> TicketsConnection { get; init; } = ReadTicketsConnection;
+        /// <summary><c>tailscale status</c>'s BackendState ("Running"), null when the CLI or tailscaled doesn't answer.</summary>
+        public Func<string?> TailscaleState { get; init; } = BackendState;
+        public Func<string?> SelfIpv4 { get; init; } = TermTailscale.Ipv4;
+        public Func<MeshConfig, IReadOnlyList<MeshMembers.Member>> Members { get; init; } = c => new MeshMembers(c, MeshOrgTables.ConnectTimeoutSeconds).List();
+        /// <summary><c>tailscale ping -c 1</c>'s output for a target.</summary>
+        public Func<string, string?> Ping { get; init; } = TermTailscale.Ping;
+        public Func<MeshMembers.Member, Health> Health { get; init; } = HttpHealth(TimeSpan.FromSeconds(10));
+        /// <summary>Opens a connection and returns how long that took; throws when it can't.</summary>
+        public Func<string, TimeSpan> Open { get; init; } = OpenTimed;
+        /// <summary><c>tailscale ip -4 &lt;name&gt;</c>.</summary>
+        public Func<string, string?> TailscaleIp { get; init; } = name => TermTailscale.Run("ip", "-4", name)?
+            .Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+        /// <summary>The OS resolver's IPv4 addresses for a name (none when it can't resolve it).</summary>
+        public Func<string, IReadOnlyList<string>> Resolve { get; init; } = ResolveIpv4;
+        public bool IsWindows { get; init; } = OperatingSystem.IsWindows();
+        public Func<bool> SqlListens1433 { get; init; } = Listens1433;
+        public Func<bool> TailscaleAdapterExists { get; init; } = () =>
+            NetworkInterface.GetAllNetworkInterfaces().Any(n => string.Equals(n.Name, TailscaleAdapter, StringComparison.OrdinalIgnoreCase));
+        /// <summary>Inbound allow rules with explicit TCP ports; null when the firewall can't be read.</summary>
+        public Func<IReadOnlyList<FirewallRule>?> FirewallRules { get; init; } = ReadFirewallRules;
+        /// <summary>The database clock minus this machine's.</summary>
+        public Func<MeshConfig, TimeSpan> ClockSkew { get; init; } = c =>
+        {
+            var members = new MeshMembers(c, MeshOrgTables.ConnectTimeoutSeconds);
+            var sent = DateTime.UtcNow;
+            var db = members.DbNow();
+            return MeshClock.Skew(db, sent, DateTime.UtcNow);
+        };
+        public string MachineName { get; init; } = Environment.MachineName;
+    }
+
+    /// <summary>Runs every check. A probe that throws is that check's failure; nothing stops the rest.</summary>
+    public static IReadOnlyList<Check> Run(Probes p, OrchestratorSettings settings)
+    {
+        var checks = new List<Check> { Guard("tailscale", () => Tailscale(p.TailscaleState(), p.SelfIpv4())) };
+        var config = p.Config();
+        if (config is null)
+        {
+            checks.Add(new("mesh", Verdict.Fail, $"This machine isn't in a mesh: no {MeshConfig.FilePath}.", "Run setup-node.ps1 (docs/MESH_OPERATIONS.md)."));
+            return checks;
+        }
+
+        IReadOnlyList<MeshMembers.Member> others = [];
+        try
+        {
+            others = p.Members(config).Where(m => !string.Equals(m.Machine, config.Machine, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (others.Count == 0) checks.Add(new("members", Verdict.Warn, "No other machine is in mesh_members.", "Run setup-node.ps1 on the other machine."));
+        }
+        catch (Exception ex) when (ex is SqlException or MeshSchemaException or InvalidOperationException)
+        {
+            checks.Add(new("members", Verdict.Fail, "Couldn't read mesh_members: " + OneLine(ex), "See the db mesh check."));
+        }
+
+        foreach (var m in others) checks.Add(Guard($"ping {m.Machine}", () => Ping(m.Machine, ParsePing(p.Ping(PingTarget(m))))));
+        foreach (var m in others) checks.Add(Guard($"health {m.Machine}", () => GatewayHealth(m, m.GatewayUrl is { Length: > 0 } ? p.Health(m) : null)));
+
+        var slow = settings.MeshDoctorSlowConnectMilliseconds;
+        checks.Add(Database("db mesh", config.ConnectionString, p.Open, slow));
+        var tickets = p.TicketsConnection();
+        checks.Add(tickets is null
+            ? new("db tickets", Verdict.Warn, $"No Tickets connection at {MeshTls.TicketsFile}.", "Run setup-node.ps1 so Tickets uses the shared server.")
+            : Database("db tickets", tickets, p.Open, slow));
+        checks.Add(Guard("same instance", () => SameInstance(config.ConnectionString, tickets, p.MachineName)));
+
+        foreach (var m in others) checks.Add(Guard($"dns {m.Machine}", () => Dns(m.Machine, p.TailscaleIp(m.Machine), p.Resolve(m.Machine))));
+
+        checks.Add(Guard("firewall", () => !p.IsWindows
+            ? new("firewall", Verdict.Ok, "Not Windows; skipped.")
+            : Firewall(p.SqlListens1433(), p.TailscaleAdapterExists(), p.FirewallRules())));
+
+        checks.Add(Guard("clock", () => Clock(p.ClockSkew(config), settings.MeshClockOffsetAlertSeconds)));
+        return checks;
+    }
+
+    /// <summary>0 when every check is ok, 1 when any warns, 2 when any fails.</summary>
+    public static int ExitCode(IEnumerable<Check> checks) => checks.Select(c => (int)c.Verdict).DefaultIfEmpty(0).Max();
+
+    public static Check Tailscale(string? state, string? ipv4) =>
+        state is null ? new("tailscale", Verdict.Fail, "The tailscale CLI isn't installed or tailscaled doesn't answer.", "Install Tailscale and start its service (tailscale up).")
+        : !string.Equals(state, "Running", StringComparison.OrdinalIgnoreCase) ? new("tailscale", Verdict.Fail, $"Tailscale is {state}, not Running.", "Run tailscale up and sign in.")
+        : ipv4 is null ? new("tailscale", Verdict.Fail, "Tailscale runs but this machine has no tailnet IPv4.", "Check tailscale status; the node may need re-authorizing.")
+        : new("tailscale", Verdict.Ok, $"Running; this machine is {ipv4} on the tailnet.");
+
+    /// <summary>Where to ping a member: its gateway's host (its tailnet address) when it has one, else its name.</summary>
+    public static string PingTarget(MeshMembers.Member m) =>
+        Uri.TryCreate(m.GatewayUrl, UriKind.Absolute, out var u) && u.Host.Length > 0 ? u.Host : m.Machine;
+
+    private static readonly Regex PongLine = new(@"pong from \S+ \(([^)]+)\) via (\S+) in ([\d.]+)\s*ms", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>The pong in <c>tailscale ping</c>'s output, or null when there was none.</summary>
+    public static Pong? ParsePing(string? output)
+    {
+        if (output is null || PongLine.Match(output) is not { Success: true } match) return null;
+        return new(match.Groups[1].Value, match.Groups[2].Value,
+            double.Parse(match.Groups[3].Value, System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    public static Check Ping(string machine, Pong? pong) =>
+        pong is null ? new($"ping {machine}", Verdict.Fail, "No pong over the tailnet.", "Check the machine is on and logged in to Tailscale (tailscale status).")
+        : pong.Relayed ? new($"ping {machine}", Verdict.Warn, $"Relayed through {pong.Via} in {pong.Ms:0} ms: works but slower.",
+            "A firewall or VPN blocks the direct UDP path; allow Tailscale through it, or split-tunnel Tailscale in the VPN.")
+        : new($"ping {machine}", Verdict.Ok, $"Direct via {pong.Via} in {pong.Ms:0} ms.");
+
+    public static Check GatewayHealth(MeshMembers.Member m, Health? health)
+    {
+        var name = $"health {m.Machine}";
+        if (health is null) return new(name, Verdict.Warn, "No gateway recorded in mesh_members.", $"Run orchestrator mesh serve on {m.Machine}.");
+        if (health.PinRefused)
+            return new(name, Verdict.Fail, "The gateway's certificate isn't the one pinned in mesh_members: " + health.Detail,
+                $"Run orchestrator mesh serve on {m.Machine} to record its current pin; if it didn't change on purpose, something else answers there.");
+        if (!health.Ok) return new(name, Verdict.Fail, "The gateway didn't answer: " + health.Detail, $"Start the dashboard (or orchestrator daemon) on {m.Machine}.");
+        return string.IsNullOrEmpty(m.GatewayPin)
+            ? new(name, Verdict.Warn, health.Detail + "; no pin recorded, so only Windows' certificate checks applied.", $"Run orchestrator mesh serve on {m.Machine}.")
+            : new(name, Verdict.Ok, health.Detail + " (pinned)");
+    }
+
+    public static Check Database(string name, string connection, Func<string, TimeSpan> open, int slowMilliseconds)
+    {
+        TimeSpan took;
+        try { took = open(connection); }
+        catch (SqlException ex) { return new(name, Verdict.Fail, OneLine(MeshTls.Explain(ex, connection)), "Check the server is up and reachable over Tailscale (see the ping checks)."); }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or FormatException)
+        {
+            return new(name, Verdict.Fail, "Couldn't open it: " + OneLine(ex), "Check the connection string in its database.json.");
+        }
+        var ms = took.TotalMilliseconds;
+        return ms > slowMilliseconds
+            ? new(name, Verdict.Warn, $"Opened in {ms:0} ms (over {slowMilliseconds} ms): slow.", "A relayed path or busy server; see the ping checks. MeshConnectTimeoutSeconds bounds how long it may take.")
+            : new(name, Verdict.Ok, $"Opened in {ms:0} ms.");
+    }
+
+    public static Check SameInstance(string meshConnection, string? ticketsConnection, string machineName)
+    {
+        if (ticketsConnection is null) return new("same instance", Verdict.Warn, "No Tickets connection to compare.", "Run setup-node.ps1.");
+        var mesh = Instance(new SqlConnectionStringBuilder(meshConnection).DataSource, machineName);
+        var tickets = Instance(new SqlConnectionStringBuilder(ticketsConnection).DataSource, machineName);
+        return string.Equals(mesh, tickets, StringComparison.OrdinalIgnoreCase)
+            ? new("same instance", Verdict.Ok, $"Mesh and Tickets both use {mesh}.")
+            : new("same instance", Verdict.Fail, $"Mesh uses {mesh} but Tickets uses {tickets}: fenced close is off.",
+                "Point both database.json files at the same server name (setup-node.ps1 writes them).");
+    }
+
+    /// <summary>A data source as Tickets' MeshFence compares it: no <c>tcp:</c>, no default port, and every name for this machine
+    /// as <c>localhost</c>.</summary>
+    public static string Instance(string dataSource, string machineName)
+    {
+        var s = dataSource.Trim();
+        if (s.StartsWith("tcp:", StringComparison.OrdinalIgnoreCase)) s = s[4..];
+        if (s.EndsWith(",1433", StringComparison.Ordinal)) s = s[..^5];
+        var slash = s.IndexOf('\\');
+        var host = slash < 0 ? s : s[..slash];
+        if (host is "." or "(local)" or "127.0.0.1" || host.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
+            host.Equals(machineName, StringComparison.OrdinalIgnoreCase))
+            host = "localhost";
+        return slash < 0 ? host : host + s[slash..];
+    }
+
+    public static Check Dns(string name, string? tailscaleIp, IReadOnlyList<string> resolved)
+    {
+        var check = $"dns {name}";
+        if (tailscaleIp is null) return new(check, Verdict.Ok, "Tailscale has no node by that name; skipped.");
+        if (resolved.Count == 0)
+            return new(check, Verdict.Warn, $"The OS resolver can't find {name}; Tailscale says {tailscaleIp}. A VPN's DNS may be overriding MagicDNS.",
+                "Use the 100.x address in connection strings, or let MagicDNS (100.100.100.100) through the VPN.");
+        if (!resolved.Contains(tailscaleIp))
+            return new(check, Verdict.Warn, $"The OS resolver says {string.Join(", ", resolved)}, Tailscale says {tailscaleIp}: a VPN's DNS is overriding MagicDNS.",
+                "Use the 100.x address in connection strings, or let MagicDNS (100.100.100.100) through the VPN.");
+        return new(check, Verdict.Ok, $"Resolves to {tailscaleIp}, as Tailscale says.");
+    }
+
+    public static Check Firewall(bool sqlListens, bool adapterExists, IReadOnlyList<FirewallRule>? rules)
+    {
+        if (rules is null) return new("firewall", Verdict.Warn, "Couldn't read Windows Firewall's rules.", "Run Get-NetFirewallRule by hand to check.");
+        var broad = rules.Where(r => r.Enabled && Covers1433(r.LocalPorts) && !string.Equals(r.Name, SqlRuleName, StringComparison.OrdinalIgnoreCase)
+                                     && Interfaces(r.Interfaces).Any(i => i.Equals("Any", StringComparison.OrdinalIgnoreCase))).ToList();
+        if (broad.Count > 0)
+            return new("firewall", Verdict.Fail, $"Inbound rule {string.Join(", ", broad.Select(r => $"'{r.DisplayName}'"))} lets every network reach TCP 1433.",
+                $"Disable it (Disable-NetFirewallRule -Name '{broad[0].Name}'); {SqlRuleName} admits the tailnet only.");
+        if (!sqlListens) return new("firewall", Verdict.Ok, "No local SQL Server on 1433, and no broad inbound 1433 rule.");
+        var rule = rules.FirstOrDefault(r => string.Equals(r.Name, SqlRuleName, StringComparison.OrdinalIgnoreCase));
+        const string fix = "Run mindattic-agent-standard\\shared\\mesh\\enable-sql-tailnet.ps1 as administrator.";
+        if (rule is null) return new("firewall", Verdict.Warn, $"SQL Server listens on 1433 but there's no {SqlRuleName} rule: peers can't reach it (fine unless it hosts a shared database).", fix);
+        if (!Interfaces(rule.Interfaces).Any(i => i.Equals(TailscaleAdapter, StringComparison.OrdinalIgnoreCase)))
+            return new("firewall", Verdict.Fail, $"{SqlRuleName} is scoped to '{rule.Interfaces}', not the {TailscaleAdapter} adapter.", fix);
+        if (!adapterExists) return new("firewall", Verdict.Fail, $"{SqlRuleName} names the {TailscaleAdapter} adapter, but no adapter has that name, so it admits nothing.", "Rename Tailscale's adapter back to Tailscale, or rerun enable-sql-tailnet.ps1 -InterfaceAlias <its name>.");
+        if (!rule.Enabled) return new("firewall", Verdict.Warn, $"{SqlRuleName} is disabled: peers can't reach this machine's SQL Server.", $"Enable-NetFirewallRule -Name {SqlRuleName}");
+        return new("firewall", Verdict.Ok, $"{SqlRuleName} admits 1433 on the {TailscaleAdapter} adapter only, and no broad 1433 rule.");
+    }
+
+    /// <summary>Whether a rule's local ports ("1433", "1000-2000", "80,1433") include 1433.</summary>
+    public static bool Covers1433(string localPorts) => localPorts.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Any(p =>
+    {
+        var dash = p.IndexOf('-');
+        if (dash < 0) return p == "1433";
+        return int.TryParse(p[..dash], out var lo) && int.TryParse(p[(dash + 1)..], out var hi) && lo <= 1433 && 1433 <= hi;
+    });
+
+    private static IEnumerable<string> Interfaces(string interfaces) =>
+        interfaces.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).DefaultIfEmpty("Any");
+
+    public static Check Clock(TimeSpan skew, int limitSeconds)
+    {
+        var off = skew.Negate().TotalSeconds;
+        return skew.Duration() > TimeSpan.FromSeconds(Math.Max(1, limitSeconds))
+            ? new("clock", Verdict.Warn, $"This machine's clock is {off:+0.0;-0.0;0.0}s off the shared database's (limit {limitSeconds}s).",
+                "Resync this PC's time (w32tm /resync); mesh timing uses the database clock, but logs and alerts read local time.")
+            : new("clock", Verdict.Ok, $"Within {limitSeconds}s of the shared database ({off:+0.0;-0.0;0.0}s).");
+    }
+
+    private static Check Guard(string name, Func<Check> check)
+    {
+        try { return check(); }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return new(name, Verdict.Fail, "The check itself failed: " + OneLine(ex), "Run it again; report the message if it repeats.");
+        }
+    }
+
+    private static string OneLine(Exception ex) => OneLine(ex.Message);
+
+    private static string OneLine(string text) => string.Join(' ', text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+
+    /// <summary>The real <see cref="Probes.Health"/>: <c>GET /health</c> on the member's gateway, its certificate checked against the
+    /// pin on its own row (Windows' checks when it wrote none), within <paramref name="timeout"/>.</summary>
+    public static Func<MeshMembers.Member, Health> HttpHealth(TimeSpan timeout) => member =>
+    {
+        var pin = GatewayRemotes.NormalizePin(member.GatewayPin);
+        var refused = false;
+        using var handler = new SocketsHttpHandler
+        {
+            ConnectTimeout = timeout,
+            SslOptions = new System.Net.Security.SslClientAuthenticationOptions
+            {
+                RemoteCertificateValidationCallback = (_, cert, _, errors) =>
+                {
+                    var trusted = GatewayClient.PinMatches(cert, pin, errors);
+                    if (!trusted) refused = true;
+                    return trusted;
+                },
+            },
+        };
+        using var http = new HttpClient(handler) { Timeout = timeout };
+        var watch = Stopwatch.StartNew();
+        try
+        {
+            using var response = http.GetAsync(GatewayRemotes.NormalizeUrl(member.GatewayUrl) + "/health").GetAwaiter().GetResult();
+            var text = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+            var ms = watch.Elapsed.TotalMilliseconds;
+            if (!response.IsSuccessStatusCode) return new(false, false, $"{(int)response.StatusCode} {response.ReasonPhrase}");
+            string? version = null, protocol = null;
+            try
+            {
+                using var doc = JsonDocument.Parse(text);
+                if (doc.RootElement.TryGetProperty("version", out var v)) version = v.ToString();
+                if (doc.RootElement.TryGetProperty("protocol", out var pr)) protocol = pr.ToString();
+            }
+            catch (JsonException) { }
+            return new(true, false, $"Answered in {ms:0} ms" + (version is null ? "" : $", version {version}") + (protocol is null ? "" : $", protocol {protocol}"));
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or UriFormatException or InvalidOperationException)
+        {
+            return new(false, refused, OneLine(ex));
+        }
+    };
+
+    private static TimeSpan OpenTimed(string connection)
+    {
+        var b = new SqlConnectionStringBuilder(connection) { Pooling = false };
+        if (MeshOrgTables.ConnectTimeoutSeconds > 0) b.ConnectTimeout = MeshOrgTables.ConnectTimeoutSeconds;
+        var watch = Stopwatch.StartNew();
+        using var c = new SqlConnection(b.ConnectionString);
+        c.Open();
+        return watch.Elapsed;
+    }
+
+    private static string? BackendState()
+    {
+        if (TermTailscale.Run("status", "--json") is not { } json) return null;
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            return doc.RootElement.TryGetProperty("BackendState", out var s) && s.ValueKind == JsonValueKind.String ? s.GetString() : null;
+        }
+        catch (JsonException) { return null; }
+    }
+
+    private static string? ReadTicketsConnection()
+    {
+        try
+        {
+            if (!File.Exists(MeshTls.TicketsFile)) return null;
+            using var doc = JsonDocument.Parse(File.ReadAllText(MeshTls.TicketsFile));
+            return doc.RootElement.TryGetProperty("SqlServer", out var s) && s.ValueKind == JsonValueKind.String ? s.GetString() : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return null; }
+    }
+
+    private static IReadOnlyList<string> ResolveIpv4(string name)
+    {
+        try { return System.Net.Dns.GetHostAddresses(name).Where(a => a.AddressFamily == AddressFamily.InterNetwork).Select(a => a.ToString()).ToList(); }
+        catch (Exception ex) when (ex is SocketException or ArgumentException) { return []; }
+    }
+
+    private static bool Listens1433() =>
+        IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(e => e.Port == 1433);
+
+    private const string FirewallScript = """
+        $ErrorActionPreference = 'Stop'
+        $rules = @{}
+        foreach ($r in Get-NetFirewallRule -PolicyStore ActiveStore -Direction Inbound -Action Allow) { $rules[$r.InstanceID] = $r }
+        $ports = @{}
+        foreach ($f in @($rules.Values | Get-NetFirewallPortFilter)) {
+            $p = @($f.LocalPort) -join ','
+            if (($f.Protocol -eq 'TCP' -or $f.Protocol -eq '6') -and $p -ne 'Any' -and $p -ne '') { $ports[$f.InstanceID] = $p }
+        }
+        $explicit = @($ports.Keys | ForEach-Object { $rules[$_] })
+        if ($explicit.Count -eq 0) { '[]'; return }
+        $out = @(foreach ($i in @($explicit | Get-NetFirewallInterfaceFilter)) {
+            $r = $rules[$i.InstanceID]
+            [pscustomobject]@{ Name = $r.Name; DisplayName = [string]$r.DisplayName; Enabled = ([string]$r.Enabled -eq 'True');
+                LocalPorts = $ports[$i.InstanceID]; Interfaces = (@($i.InterfaceAlias) -join ',') }
+        })
+        ConvertTo-Json -InputObject $out -Compress
+        """;
+
+    private static IReadOnlyList<FirewallRule>? ReadFirewallRules()
+    {
+        if (!OperatingSystem.IsWindows()) return [];
+        try
+        {
+            var psi = new ProcessStartInfo("powershell.exe")
+            {
+                RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true,
+            };
+            foreach (var a in new[] { "-NoProfile", "-NonInteractive", "-Command", FirewallScript }) psi.ArgumentList.Add(a);
+            using var p = Process.Start(psi);
+            if (p is null) return null;
+            var output = p.StandardOutput.ReadToEndAsync();
+            _ = p.StandardError.ReadToEndAsync();
+            if (!p.WaitForExit(TimeSpan.FromSeconds(60))) { try { p.Kill(entireProcessTree: true); } catch (InvalidOperationException) { } return null; }
+            if (p.ExitCode != 0 || !output.Wait(TimeSpan.FromSeconds(2))) return null;
+            var json = output.Result.Trim();
+            if (json.Length == 0) return [];
+            return JsonSerializer.Deserialize<List<FirewallRule>>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException or JsonException) { return null; }
+    }
+}

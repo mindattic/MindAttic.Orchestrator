@@ -74,8 +74,14 @@ public static class TermTailscale
         _ => null,
     };
 
+    /// <summary><c>tailscale ping -c 1 &lt;target&gt;</c>'s output whatever it exits with (it exits 1 when the pong came over a DERP
+    /// relay, not direct); null when the CLI isn't there or doesn't finish in time.</summary>
+    public static string? Ping(string target) => Exec(["ping", "-c", "1", target]) is { } r ? r.Output : null;
+
     /// <summary>Runs the tailscale CLI with <paramref name="args"/>: its output when it exits 0 in time, else null.</summary>
-    public static string? Run(params string[] args)
+    public static string? Run(params string[] args) => Exec(args) is { ExitCode: 0 } r ? r.Output : null;
+
+    private static (int ExitCode, string Output)? Exec(string[] args)
     {
         if (Exe() is not { } exe) return null;
         try
@@ -95,7 +101,7 @@ public static class TermTailscale
                 try { p.Kill(entireProcessTree: true); } catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
                 return null;
             }
-            return p.ExitCode == 0 && output.Wait(TimeSpan.FromSeconds(2)) ? output.Result.Trim() : null;
+            return output.Wait(TimeSpan.FromSeconds(2)) ? (p.ExitCode, output.Result.Trim()) : null;
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException) { return null; }
     }

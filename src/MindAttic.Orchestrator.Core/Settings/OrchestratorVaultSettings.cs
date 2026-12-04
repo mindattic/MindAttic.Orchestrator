@@ -278,6 +278,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 3600)]
     public int MeshClockOffsetAlertSeconds { get; set; } = 5;
 
+    /// <summary>Milliseconds a database connection may take to open before <c>orchestrator mesh doctor</c> calls it slow (M.ORCH-T2709).</summary>
+    [Setting("Mesh doctor slow connect (ms)", Group = "Scheduler", Order = 11,
+        Help = "Milliseconds opening the mesh or Tickets database may take before orchestrator mesh doctor warns that it is slow (a relayed tailnet path or a busy server).")]
+    [SettingRange(50, 60000)]
+    public int MeshDoctorSlowConnectMilliseconds { get; set; } = 1500;
+
     /// <summary>Seconds <c>orchestrator mesh join</c> waits for each peer's <c>/mesh/join</c> to answer (M.ORCH-T2590).</summary>
     [Setting("Mesh join timeout (seconds)", Group = "Scheduler", Order = 11,
         Help = "Seconds a machine joining the mesh waits for each peer's gateway to admit it (the peer checks Tailscale and the shared database first).")]
@@ -1488,6 +1494,7 @@ public sealed class OrchestratorVaultSettings
         MeshServeWaitSeconds = s.MeshServeWaitSeconds,
         MeshJoinNonceMinutes = s.MeshJoinNonceMinutes,
         MeshClockOffsetAlertSeconds = s.MeshClockOffsetAlertSeconds,
+        MeshDoctorSlowConnectMilliseconds = s.MeshDoctorSlowConnectMilliseconds,
         MeshJoinTimeoutSeconds = s.MeshJoinTimeoutSeconds,
         MeshClaimRetries = s.MeshClaimRetries,
         MeshPeerStaleSeconds = s.MeshPeerStaleSeconds,
@@ -1752,6 +1759,7 @@ public sealed class OrchestratorVaultSettings
         MeshServeWaitSeconds = MeshServeWaitSeconds,
         MeshJoinNonceMinutes = MeshJoinNonceMinutes,
         MeshClockOffsetAlertSeconds = MeshClockOffsetAlertSeconds,
+        MeshDoctorSlowConnectMilliseconds = MeshDoctorSlowConnectMilliseconds,
         MeshJoinTimeoutSeconds = MeshJoinTimeoutSeconds,
         MeshClaimRetries = MeshClaimRetries,
         MeshPeerStaleSeconds = MeshPeerStaleSeconds,

@@ -451,6 +451,27 @@ No PC's own clock decides anything, so a PC's wrong clock cannot steal or keep a
   `MeshClockOffsetAlertSeconds` off it (once, until it comes back) or the gap jumps by more than that between two reads (a
   step on either side). Fix a PC's time with `w32tm /resync`.
 
+## Mesh doctor
+
+`orchestrator mesh doctor` checks this PC's mesh links and prints one row per check: ok, warn or fail, what it found and
+what to do. `--json` prints the same as JSON. Exit 0 when all are ok, 1 when any warns, 2 when any fails. Run it first
+when anything about the mesh looks wrong, and after a VPN or network change.
+
+| Check | Ok | Warn | Fail |
+| --- | --- | --- | --- |
+| `tailscale` | tailscaled is Running and this PC has a tailnet IPv4 | | CLI missing, tailscaled not running, or no address |
+| `members` | (shown only when not ok) | no other PC in `mesh_members` | `mesh_members` can't be read |
+| `ping <pc>` | `tailscale ping -c 1` answered directly (ms shown) | answered through a DERP relay: works but slower | no pong |
+| `health <pc>` | the PC's gateway `/health` answered over its pinned certificate | no gateway or no pin recorded | no answer, or the certificate is not the pinned one |
+| `db mesh`, `db tickets` | the connection opened within `MeshDoctorSlowConnectMilliseconds` | slower than that, or no Tickets `database.json` | it didn't open (`MeshConnectTimeoutSeconds` bounds the wait) |
+| `same instance` | Mesh and Tickets name the same SQL instance (compared as Tickets' fence compares them) | | they differ: fenced close is off |
+| `dns <pc>` | the OS resolver agrees with `tailscale ip -4 <pc>` | it disagrees or can't resolve the name: a VPN's DNS overrides MagicDNS | |
+| `firewall` (Windows) | `MindAttic-SQL-Tailnet` admits 1433 on the `Tailscale` adapter only, or no local SQL on 1433 | local SQL on 1433 with no rule, or the rule disabled | the rule scoped to another adapter, the adapter missing, or another enabled inbound allow rule with an explicit TCP port covering 1433 on any interface |
+| `clock` | within `MeshClockOffsetAlertSeconds` of the database clock | further off | |
+
+The firewall check reads the active policy (`Get-NetFirewallRule -PolicyStore ActiveStore`) and counts only rules that
+name port 1433 (alone, in a list or a range); program rules with any port are not counted.
+
 ## Vault settings
 
 Every number is a Vault setting (Scheduler group, except where noted). Change one in the Vault app or the dashboard's
@@ -467,6 +488,7 @@ settings.
 | Mesh serve wait, seconds (`MeshServeWaitSeconds`) | 60 | How long `orchestrator mesh serve` waits for the daemon to start the gateway. Range 5 to 600. |
 | Mesh join nonce, minutes (`MeshJoinNonceMinutes`) | 10 | How long the join nonce a PC writes on its member row stays good. Range 1 to 1440. |
 | Mesh clock offset alert, seconds (`MeshClockOffsetAlertSeconds`) | 5 | How far this PC's clock may be off the shared database's, or the gap may jump between two reads, before it warns. See "Clocks". Range 1 to 3600. |
+| Mesh doctor slow connect, ms (`MeshDoctorSlowConnectMilliseconds`) | 1500 | How long opening the mesh or Tickets database may take before `orchestrator mesh doctor` warns it is slow. See "Mesh doctor". Range 50 to 60000. |
 | Mesh join timeout, seconds (`MeshJoinTimeoutSeconds`) | 30 | How long a joining PC waits for each peer to admit it. Range 5 to 300. |
 | Mesh claim retries (`MeshClaimRetries`) | 2 | Times a claim whose answer was lost is sent again under its request ID. Range 0 to 10. |
 | Mesh peer stale, seconds (`MeshPeerStaleSeconds`) | 600 | Silence after which a PC counts as lost, and after which its protocol stops counting. Range 60 to 86400. |
