@@ -29,19 +29,26 @@ internal sealed class NodeInviteCommand : Command<NodeInviteCommand.Settings>
 {
     public sealed class Settings : CommandSettings
     {
-        [CommandArgument(0, "<tailnet-name>")]
+        [CommandArgument(0, "[tailnet-name]")]
         public string Name { get; init; } = "";
 
         [CommandOption("--user <user>")]
         public string? User { get; init; }
 
         public override ValidationResult Validate() =>
-            (NodeInstall.ValidateName(Name) ?? (User is { } u ? NodeInstall.ValidateUser(u) : null)) is { } error ? ValidationResult.Error(error) : ValidationResult.Success();
+            ((Name.Length > 0 ? NodeInstall.ValidateName(Name) : null) ?? (User is { } u ? NodeInstall.ValidateUser(u) : null)) is { } error ? ValidationResult.Error(error) : ValidationResult.Success();
     }
 
     public override int Execute(CommandContext context, Settings settings)
     {
         if (MindAttic.Orchestrator.Term.TermTailscale.Exe() is not { } tailscale) { AnsiConsole.MarkupLine("[red]Tailscale isn't installed here.[/]"); return 1; }
+        var name = settings.Name;
+        if (name.Length == 0)
+        {
+            if (NodePick.NewPeers() is not { } peers) return 1;
+            if (NodePick.Choose(peers, "invite", "No Windows PC on the tailnet is outside mesh_members; sign the new PC in to Tailscale first.") is not { } chosen) return 1;
+            name = chosen;
+        }
         string key;
         try { key = MeshInstallKey.Create(NodeInstall.Tool("ssh-keygen")); }
         catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or IOException) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(ex.Message)}[/]"); return 1; }
@@ -62,18 +69,18 @@ internal sealed class NodeInviteCommand : Command<NodeInviteCommand.Settings>
             var ps1 = Path.Combine(folder, NodeInstall.InviteFile + ".ps1");
             File.WriteAllText(cmd, NodeInstall.InviteCmd, Encoding.ASCII);
             File.WriteAllText(ps1, script, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
-            AnsiConsole.MarkupLine($"Sending {NodeInstall.InviteFile}.cmd and .ps1 to {Markup.Escape(settings.Name)} (tailscale file cp).");
-            if (NodeInstall.Run(tailscale, ["file", "cp", cmd, ps1, settings.Name + ":"]) != 0)
-            { AnsiConsole.MarkupLine($"[red]tailscale file cp failed: is {Markup.Escape(settings.Name)} on the tailnet, online, and signed in as the same Tailscale user?[/]"); return 2; }
+            AnsiConsole.MarkupLine($"Sending {NodeInstall.InviteFile}.cmd and .ps1 to {Markup.Escape(name)} (tailscale file cp).");
+            if (NodeInstall.Run(tailscale, ["file", "cp", cmd, ps1, name + ":"]) != 0)
+            { AnsiConsole.MarkupLine($"[red]tailscale file cp failed: is {Markup.Escape(name)} on the tailnet, online, and signed in as the same Tailscale user?[/]"); return 2; }
         }
         finally { try { Directory.Delete(folder, recursive: true); } catch (IOException) { } }
 
-        AnsiConsole.MarkupLine($"[yellow]On {Markup.Escape(settings.Name)}: open Downloads, double-click {NodeInstall.InviteFile}.cmd, and say Yes.[/]");
+        AnsiConsole.MarkupLine($"[yellow]On {Markup.Escape(name)}: open Downloads, double-click {NodeInstall.InviteFile}.cmd, and say Yes.[/]");
         var wait = Ctx.Store().LoadSettings().MeshInviteWaitSeconds;
-        AnsiConsole.MarkupLine($"Waiting up to {wait}s for {Markup.Escape(settings.Name)}'s sshd on port 22.");
-        if (!NodeInstall.WaitForPort(settings.Name, 22, TimeSpan.FromSeconds(wait)))
+        AnsiConsole.MarkupLine($"Waiting up to {wait}s for {Markup.Escape(name)}'s sshd on port 22.");
+        if (!NodeInstall.WaitForPort(name, 22, TimeSpan.FromSeconds(wait)))
         {
-            AnsiConsole.MarkupLine($"[yellow]{Markup.Escape(settings.Name)}:22 didn't open in {wait}s. Once it's been double-clicked there, run orchestrator node install {Markup.Escape(settings.Name)} --check.[/]");
+            AnsiConsole.MarkupLine($"[yellow]{Markup.Escape(name)}:22 didn't open in {wait}s. Once it's been double-clicked there, run orchestrator node install {Markup.Escape(name)} --check.[/]");
             return 3;
         }
 
@@ -81,11 +88,11 @@ internal sealed class NodeInviteCommand : Command<NodeInviteCommand.Settings>
         if (keyFile is null) { AnsiConsole.MarkupLine("[red]This machine has no mesh install key it can open.[/]"); return 1; }
         try
         {
-            if (NodeInstallCommand.Check(keyFile, NodeInstall.Target(settings.User ?? Environment.UserName, settings.Name)) != 0) return 4;
+            if (NodeInstallCommand.Check(keyFile, NodeInstall.Target(settings.User ?? Environment.UserName, name)) != 0) return 4;
         }
         finally { File.Delete(keyFile); }
         var user = settings.User is { } u ? $" --user {NodeInstall.Quote(u)}" : "";
-        AnsiConsole.MarkupLine($"Next: [bold]orchestrator node install {Markup.Escape(settings.Name)}{Markup.Escape(user)}[/] (--github-owner and --topic default to this machine's setup.json).");
+        AnsiConsole.MarkupLine($"Next: [bold]orchestrator node install {Markup.Escape(name)}{Markup.Escape(user)}[/] (--github-owner and --topic default to this machine's setup.json).");
         return 0;
     }
 }
@@ -96,7 +103,7 @@ internal sealed class NodeInstallCommand : Command<NodeInstallCommand.Settings>
 {
     public sealed class Settings : CommandSettings
     {
-        [CommandArgument(0, "<tailnet-name>")]
+        [CommandArgument(0, "[tailnet-name]")]
         public string Name { get; init; } = "";
 
         [CommandOption("--user <user>")]
@@ -139,11 +146,22 @@ internal sealed class NodeInstallCommand : Command<NodeInstallCommand.Settings>
         if (keyFile is null) { AnsiConsole.MarkupLine("[red]This machine has no mesh install key it can open; make it with orchestrator node install-key.[/]"); return 1; }
         try
         {
-            var target = NodeInstall.Target(settings.User ?? Environment.UserName, settings.Name);
+            var user = settings.User ?? Environment.UserName;
+            var name = settings.Name;
+            if (name.Length == 0)
+            {
+                if (NodePick.NewPeers() is not { } peers) return 1;
+                AnsiConsole.MarkupLine("Asking each online one whether it takes the install key over SSH.");
+                var ready = peers.Where(p => p.Online).AsParallel().Where(p => NodePick.Reaches(keyFile, NodeInstall.Target(user, p.Name))).OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
+                var verb = "install" + (settings.Check ? " --check" : settings.Disable ? " --disable" : "");
+                if (NodePick.Choose(ready, verb, "No PC outside mesh_members takes the install key over SSH; invite one first (orchestrator node invite).") is not { } chosen) return 1;
+                name = chosen;
+            }
+            var target = NodeInstall.Target(user, name);
             if (settings.Check) return Check(keyFile, target);
             if (settings.Disable)
             {
-                AnsiConsole.MarkupLine($"Turning remote install off on {Markup.Escape(settings.Name)} (removes the key, stops sshd, removes the firewall rule).");
+                AnsiConsole.MarkupLine($"Turning remote install off on {Markup.Escape(name)} (removes the key, stops sshd, removes the firewall rule).");
                 var exit = NodeInstall.Run("ssh", NodeInstall.SshArgs(keyFile, target, NodeInstall.PowerShell(NodeInstall.DisableScript)));
                 AnsiConsole.MarkupLine(exit == 0 ? "[green]Remote install is off there.[/]" : $"[yellow]ssh ended with {exit}; sshd stopping drops the session, so check with --check.[/]");
                 return 0;
@@ -153,7 +171,7 @@ internal sealed class NodeInstallCommand : Command<NodeInstallCommand.Settings>
             IEnumerable<string> scripts;
             try { scripts = NodeInstall.ScriptFiles(AppContext.BaseDirectory, Environment.GetEnvironmentVariable("MINDATTIC_WORKSPACE")); }
             catch (FileNotFoundException ex) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(ex.Message)}[/]"); return 3; }
-            AnsiConsole.MarkupLine($"Copying the setup scripts to {Markup.Escape(settings.Name)}.");
+            AnsiConsole.MarkupLine($"Copying the setup scripts to {Markup.Escape(name)}.");
             if (NodeInstall.Run("ssh", NodeInstall.SshArgs(keyFile, target, NodeInstall.PowerShell(NodeInstall.PrepareScript))) != 0
                 || NodeInstall.Run("scp", NodeInstall.ScpArgs(keyFile, target, scripts)) != 0)
             { AnsiConsole.MarkupLine("[red]Couldn't copy the setup scripts.[/]"); return 3; }
@@ -162,8 +180,8 @@ internal sealed class NodeInstallCommand : Command<NodeInstallCommand.Settings>
             var setup = NodeInstall.Run("ssh", NodeInstall.SshArgs(keyFile, target, NodeInstall.PowerShell(NodeInstall.SetupScript(settings, MindAttic.Orchestrator.Term.SetupConfig.Current))));
             if (setup != 0) { AnsiConsole.MarkupLine($"[red]setup-node.ps1 stopped (exit {setup}); its log is under the Temp and Cache folder there, MindAttic\\Setup\\setup-node.log.[/]"); return 4; }
             foreach (var login in NodeInstall.SplitLogins(settings.Logins))
-                AnsiConsole.MarkupLine($"[yellow]At {Markup.Escape(settings.Name)}: sign {Markup.Escape(login)} in with orchestrator login {Markup.Escape(login)} (or the dashboard's Sign in tab). Claude's sign-in returns to a browser on that machine, so it can't be finished from here.[/]");
-            AnsiConsole.MarkupLine($"[green]{Markup.Escape(settings.Name)} is set up as a mesh node.[/]");
+                AnsiConsole.MarkupLine($"[yellow]At {Markup.Escape(name)}: sign {Markup.Escape(login)} in with orchestrator login {Markup.Escape(login)} (or the dashboard's Sign in tab). Claude's sign-in returns to a browser on that machine, so it can't be finished from here.[/]");
+            AnsiConsole.MarkupLine($"[green]{Markup.Escape(name)} is set up as a mesh node.[/]");
             return 0;
         }
         finally { File.Delete(keyFile); }
@@ -177,6 +195,66 @@ internal sealed class NodeInstallCommand : Command<NodeInstallCommand.Settings>
         else if (exit == 255) AnsiConsole.MarkupLine("[red]ssh couldn't get in: the machine is off the tailnet, sshd isn't on, or it doesn't hold the install key (run orchestrator node invite <its name> first).[/]");
         else AnsiConsole.MarkupLine("[red]Signed in, but the session isn't an administrator's; the install key must be in administrators_authorized_keys and --user an administrator.[/]");
         return exit;
+    }
+}
+
+/// <summary>Picks the machine for <c>node invite</c> and <c>node install</c> when no name is given (M.ORCH-T2734).</summary>
+internal static class NodePick
+{
+    /// <summary>The tailnet's Windows peers not yet in mesh_members, or null (said why) when tailscale status can't be read.</summary>
+    internal static IReadOnlyList<NodeInstall.TailnetPeer>? NewPeers()
+    {
+        if (MindAttic.Orchestrator.Term.TermTailscale.Run("status", "--json") is not { } json) { AnsiConsole.MarkupLine("[red]Couldn't read tailscale status: is Tailscale running and signed in here?[/]"); return null; }
+        IReadOnlyList<string> members = [];
+        if (MeshConfig.Load() is { } config)
+        {
+            try { members = new MeshMembers(config, Ctx.Settings.MeshConnectTimeoutSeconds).List().Select(m => m.Machine).ToList(); }
+            catch (Exception ex) when (ex is Microsoft.Data.SqlClient.SqlException or InvalidOperationException) { AnsiConsole.MarkupLine($"[yellow]Couldn't read mesh_members ({Markup.Escape(ex.Message)}); listing every Windows peer.[/]"); }
+        }
+        try { return NodeInstall.NewPeers(json, members); }
+        catch (System.Text.Json.JsonException ex) { AnsiConsole.MarkupLine($"[red]tailscale status --json didn't parse: {Markup.Escape(ex.Message)}[/]"); return null; }
+    }
+
+    /// <summary>Lists <paramref name="peers"/> numbered and reads the owner's pick; with input redirected it prints the command to run
+    /// instead. Null when there's nothing to pick or nothing was picked.</summary>
+    internal static string? Choose(IReadOnlyList<NodeInstall.TailnetPeer> peers, string verb, string none)
+    {
+        if (peers.Count == 0) { AnsiConsole.MarkupLine($"[yellow]{Markup.Escape(none)}[/]"); return null; }
+        for (var i = 0; i < peers.Count; i++)
+        {
+            var p = peers[i];
+            var dns = p.DnsName is { } d && !string.Equals(d, p.HostName, StringComparison.OrdinalIgnoreCase) ? $"  {d}" : "";
+            AnsiConsole.MarkupLine($"  {i + 1,2}. {Markup.Escape(p.HostName.Length > 0 ? p.HostName : p.Name)}[grey]{Markup.Escape(dns)}[/]  {(p.Online ? "[green]online[/]" : "[grey]offline[/]")}");
+        }
+        if (Console.IsInputRedirected)
+        {
+            AnsiConsole.MarkupLine($"Run: [bold]orchestrator node {Markup.Escape(verb)} <name>[/] with one of these, e.g. orchestrator node {Markup.Escape(verb)} {Markup.Escape(peers[0].Name)}");
+            return null;
+        }
+        Console.Write($"Which one (1-{peers.Count}, Enter to stop)? ");
+        var answer = Console.ReadLine()?.Trim();
+        if (int.TryParse(answer, out var n) && n >= 1 && n <= peers.Count) return peers[n - 1].Name;
+        if (answer is { Length: > 0 }) AnsiConsole.MarkupLine($"[red]'{Markup.Escape(answer)}' isn't a number from 1 to {peers.Count}.[/]");
+        return null;
+    }
+
+    /// <summary>Whether ssh gets into <paramref name="target"/> with the install key, quietly and within a few seconds.</summary>
+    internal static bool Reaches(string keyFile, string target)
+    {
+        var psi = new ProcessStartInfo(NodeInstall.Tool("ssh"))
+        { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true, CreateNoWindow = true };
+        foreach (var a in (string[])["-o", "ConnectTimeout=5", .. NodeInstall.SshArgs(keyFile, target, "exit")]) psi.ArgumentList.Add(a);
+        try
+        {
+            using var p = Process.Start(psi);
+            if (p is null) return false;
+            p.StandardInput.Close();
+            _ = p.StandardOutput.ReadToEndAsync();
+            _ = p.StandardError.ReadToEndAsync();
+            if (!p.WaitForExit(TimeSpan.FromSeconds(15))) { try { p.Kill(true); } catch (InvalidOperationException) { } return false; }
+            return p.ExitCode == 0;
+        }
+        catch (Win32Exception) { return false; }
     }
 }
 
@@ -194,7 +272,7 @@ internal static class NodeInstall
 
     internal static string? Validate(NodeInstallCommand.Settings s)
     {
-        if (ValidateName(s.Name) is { } badName) return badName;
+        if (s.Name.Length > 0 && ValidateName(s.Name) is { } badName) return badName;
         if (s.User is { } u && ValidateUser(u) is { } badUser) return badUser;
         if (s.Workspace is { } w && !Folder.IsMatch(w)) return $"--workspace '{w}' isn't a full folder path (like E:\\Projects\\MindAttic\\).";
         if (s.Temp is { } t && !Folder.IsMatch(t)) return $"--temp '{t}' isn't a full folder path (like E:\\MindAttic-Temp\\).";
@@ -250,6 +328,34 @@ internal static class NodeInstall
             if (DateTime.UtcNow >= deadline) return false;
             Thread.Sleep(TimeSpan.FromSeconds(5));
         }
+    }
+
+    /// <summary>A tailnet peer: <see cref="Name"/> is its MagicDNS name (what tailscale file cp and ssh take), else its HostName.</summary>
+    internal sealed record TailnetPeer(string Name, string HostName, string? DnsName, bool Online);
+
+    /// <summary>The Windows peers in <c>tailscale status --json</c> (<paramref name="statusJson"/>) that aren't in
+    /// <paramref name="members"/> (mesh_members' machine names, matched to HostName or the MagicDNS name, any case), online first
+    /// (M.ORCH-T2734).</summary>
+    internal static IReadOnlyList<TailnetPeer> NewPeers(string statusJson, IEnumerable<string> members)
+    {
+        var known = new HashSet<string>(members, StringComparer.OrdinalIgnoreCase);
+        var peers = new List<TailnetPeer>();
+        using var doc = System.Text.Json.JsonDocument.Parse(statusJson);
+        if (!doc.RootElement.TryGetProperty("Peer", out var map) || map.ValueKind != System.Text.Json.JsonValueKind.Object) return peers;
+        foreach (var entry in map.EnumerateObject())
+        {
+            var p = entry.Value;
+            if (!string.Equals(Text(p, "OS"), "windows", StringComparison.OrdinalIgnoreCase)) continue;
+            var host = Text(p, "HostName") ?? "";
+            var dns = Text(p, "DNSName")?.TrimEnd('.');
+            var name = dns is { Length: > 0 } ? dns.Split('.')[0] : host;
+            if (ValidateName(name) is not null || known.Contains(name) || known.Contains(host)) continue;
+            peers.Add(new(name, host, dns, p.TryGetProperty("Online", out var on) && on.ValueKind == System.Text.Json.JsonValueKind.True));
+        }
+        return peers.OrderByDescending(p => p.Online).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
+
+        static string? Text(System.Text.Json.JsonElement e, string property) =>
+            e.TryGetProperty(property, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String ? v.GetString() : null;
     }
 
     internal static IReadOnlyList<string> SplitLogins(string? logins) =>

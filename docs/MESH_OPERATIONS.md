@@ -410,7 +410,10 @@ The one way in (M.ORCH-T2732), as done on omni on 2026-12-04. "Here" is a PC alr
 
 Which name? `<name>` is the PC's Tailscale machine name, which defaults to its Windows computer name in lowercase
 (OMNI -> omni); it isn't case-sensitive. Find it with `tailscale status` on any mesh PC (second column), the Tailscale
-tray icon on that PC ("This device"), or https://login.tailscale.com/admin/machines.
+tray icon on that PC ("This device"), or https://login.tailscale.com/admin/machines. Or just run
+`orchestrator node invite` with no name and pick from the list: it numbers the tailnet's Windows PCs that aren't in
+mesh_members yet, online or offline (with input redirected it prints the list and the command instead). `orchestrator
+node install` with no name does the same for the PCs outside mesh_members that already take the install key over SSH.
 
 1. On the new PC: install Tailscale and sign in with the owner's account.
 2. Here: `orchestrator node invite <name>`. It sends two files, `Add-This-PC-As-Mesh-Node.cmd` and

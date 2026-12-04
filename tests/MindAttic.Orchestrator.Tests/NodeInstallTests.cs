@@ -128,4 +128,33 @@ public sealed class NodeInstallTests
     [TestCase("ssh-ed25519 AAAA x\ncommand=\"calc\" ssh-ed25519 AAAA", false)]
     [TestCase("", false)]
     public void OnlyOneEd25519KeyLineIsAPublicKey(string line, bool ok) => Assert.That(MeshInstallKey.IsPublicKey(line), Is.EqualTo(ok));
+
+    private const string Status = """
+        {
+          "Self": { "HostName": "SNOWCRASH", "DNSName": "snowcrash.tail1234.ts.net.", "OS": "windows", "Online": true },
+          "Peer": {
+            "nodekey:a": { "HostName": "OMNI", "DNSName": "omni.tail1234.ts.net.", "OS": "windows", "Online": false },
+            "nodekey:b": { "HostName": "Ryans-Laptop", "DNSName": "ryans-laptop.tail1234.ts.net.", "OS": "windows", "Online": true },
+            "nodekey:c": { "HostName": "pixel", "DNSName": "pixel.tail1234.ts.net.", "OS": "android", "Online": true },
+            "nodekey:d": { "HostName": "DESK", "DNSName": "desk.tail1234.ts.net.", "OS": "windows", "Online": true },
+            "nodekey:e": { "HostName": "Old Box", "DNSName": "", "OS": "windows", "Online": true }
+          }
+        }
+        """;
+
+    [Test]
+    public void NewPeersAreWindowsPeersOutsideMeshMembersOnlineFirst()
+    {
+        var peers = NodeInstall.NewPeers(Status, ["desk", "SNOWCRASH"]);
+        Assert.That(peers.Select(p => (p.Name, p.Online)), Is.EqualTo(new[] { ("ryans-laptop", true), ("omni", false) }));
+        Assert.That(peers[0].HostName, Is.EqualTo("Ryans-Laptop"));
+        Assert.That(peers[0].DnsName, Is.EqualTo("ryans-laptop.tail1234.ts.net"));
+    }
+
+    [Test]
+    public void AMemberMatchesByHostNameToo() =>
+        Assert.That(NodeInstall.NewPeers(Status, ["Ryans-Laptop", "omni", "desk"]), Is.Empty);
+
+    [Test]
+    public void NoPeersIsAnEmptyList() => Assert.That(NodeInstall.NewPeers("""{ "Self": {} }""", []), Is.Empty);
 }
