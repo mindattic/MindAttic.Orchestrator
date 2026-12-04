@@ -325,6 +325,9 @@ public sealed record OrchestratorSettings
     /// <summary>Seconds each check of <c>orchestrator release smoke</c> gets before it fails (M.ORCH-T2756).</summary>
     public int ReleaseSmokeTimeoutSeconds { get; init; } = 90;
 
+    /// <summary>Seconds <c>orchestrator mesh handshake</c> keeps trying a node before it fails (M.ORCH-T2755).</summary>
+    public int MeshHandshakeTimeoutSeconds { get; init; } = 180;
+
     /// <summary>Times a mesh claim whose answer was lost is sent again under its request ID (M.ORCH-T2637).</summary>
     public int MeshClaimRetries { get; init; } = 2;
 

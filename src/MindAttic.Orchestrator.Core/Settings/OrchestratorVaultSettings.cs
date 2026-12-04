@@ -332,6 +332,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(5, 600)]
     public int ReleaseSmokeTimeoutSeconds { get; set; } = 90;
 
+    /// <summary>Seconds <c>orchestrator mesh handshake</c> keeps trying a node before it fails (M.ORCH-T2755).</summary>
+    [Setting("Mesh handshake timeout (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds orchestrator mesh handshake keeps checking a node (daemon heartbeat, gateway, mesh doctor, its build's commit) before it fails naming the first check still failing. 0 checks once.")]
+    [SettingRange(0, 1800)]
+    public int MeshHandshakeTimeoutSeconds { get; set; } = 180;
+
     /// <summary>Times a mesh claim whose answer was lost is sent again under its request ID (M.ORCH-T2637).</summary>
     [Setting("Mesh claim retries", Group = "Scheduler", Order = 11,
         Help = "Times a ticket claim is sent again when the shared database's answer was lost after the request went out (a timeout). The retry carries the same request ID, so a claim that did land keeps its generation.")]
@@ -1571,6 +1577,7 @@ public sealed class OrchestratorVaultSettings
         MeshDoctorIntervalMinutes = s.MeshDoctorIntervalMinutes,
         MeshJoinTimeoutSeconds = s.MeshJoinTimeoutSeconds,
         ReleaseSmokeTimeoutSeconds = s.ReleaseSmokeTimeoutSeconds,
+        MeshHandshakeTimeoutSeconds = s.MeshHandshakeTimeoutSeconds,
         MeshDeployParallel = s.MeshDeployParallel,
         MeshDeployTimeoutMinutes = s.MeshDeployTimeoutMinutes,
         KeepPreviousBuilds = s.KeepPreviousBuilds,
@@ -1848,6 +1855,7 @@ public sealed class OrchestratorVaultSettings
         MeshDoctorIntervalMinutes = MeshDoctorIntervalMinutes,
         MeshJoinTimeoutSeconds = MeshJoinTimeoutSeconds,
         ReleaseSmokeTimeoutSeconds = ReleaseSmokeTimeoutSeconds,
+        MeshHandshakeTimeoutSeconds = MeshHandshakeTimeoutSeconds,
         MeshClaimRetries = MeshClaimRetries,
         MeshDeployParallel = MeshDeployParallel,
         MeshDeployTimeoutMinutes = MeshDeployTimeoutMinutes,
