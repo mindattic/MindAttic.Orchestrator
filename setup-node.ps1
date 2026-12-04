@@ -301,6 +301,30 @@ function Install-WorkspaceRepos([string[]]$names) {
     $cloned
 }
 
+# The workspace repos whose source the given repos' projects reference: a ProjectReference whose path leaves its own repo,
+# written with a variable ($(MindAtticDir)MindAttic.Helpers\...) or with ..\ steps, names the sibling repo it builds from.
+function Get-SourceDependencyRepos([string[]]$repos) {
+    $found = foreach ($repo in $repos) {
+        $root = Join-Path $Workspace $repo
+        if (-not (Test-Path $root)) { continue }
+        Get-ChildItem $root -Recurse -Include *.csproj, *.props -File -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -notmatch '\\(bin|obj|node_modules)\\' } | ForEach-Object {
+                foreach ($m in [regex]::Matches((Get-Content $_.FullName -Raw), 'ProjectReference\s+Include="([^"]+)"')) {
+                    $path = $m.Groups[1].Value
+                    if ($path -match '^\$\([^)]+\)[\\/]?([^\\/$]+)[\\/]') { $Matches[1] }
+                    elseif ($path -notmatch '\$\(') {
+                        $full = [IO.Path]::GetFullPath((Join-Path $_.DirectoryName $path))
+                        if ($full.StartsWith($Workspace, [StringComparison]::OrdinalIgnoreCase)) {
+                            $top = $full.Substring($Workspace.TrimEnd('\').Length + 1).Split('\')[0]
+                            if ($top -ne $repo) { $top }
+                        }
+                    }
+                }
+            }
+    }
+    @($found | Where-Object { $_ -match '^[\w.-]+$' } | Sort-Object -Unique)
+}
+
 # The workspace root and the core repos; every repo tagged with the roster topic only with -AllRepos. The rest are cloned
 # when first needed: the library repos when packages must be packed here, any other repo by the Launcher the first time a
 # CLI is opened for it (it reads setup.json, M.LNCH-T235).
@@ -318,6 +342,10 @@ function Ensure-NodeWorkspace {
         @($CoreRepos) + @(Get-NativeOutput { gh repo list $GitHubOwner --topic $Topic --limit 1000 --json name --jq '.[].name' }) | Select-Object -Unique
     } else { $CoreRepos }
     $cloned = Install-WorkspaceRepos $names
+    # A core app may build another repo's source (a ProjectReference through $(MindAtticDir) or ..\..\..\, e.g. the
+    # Orchestrator's CLI on MindAttic.Helpers): clone every repo they name too, or the app's run.ps1 fails to compile.
+    $deps = @(Get-SourceDependencyRepos $names | Where-Object { $names -notcontains $_ })
+    if ($deps.Count) { Say "  the core apps build from $($deps -join ', ') too"; $cloned += Install-WorkspaceRepos $deps }
     $rest = if ($AllRepos) { '' } else { "; the other '$Topic' repos are cloned when first needed (-AllRepos clones them all now)" }
     Done "Workspace: $cloned repo(s) cloned, $(@($names).Count) wanted$rest."
 }
