@@ -300,6 +300,9 @@ public sealed record OrchestratorSettings
     /// <summary>Minutes <c>orchestrator mesh deploy</c> gives one node's update before it stops it and reports it failed (M.ORCH-T2739).</summary>
     public int MeshDeployTimeoutMinutes { get; init; } = 30;
 
+    /// <summary>How many previous Orchestrator builds run.ps1 keeps under <c>&lt;install&gt;\Previous</c> (M.ORCH-T2757).</summary>
+    public int KeepPreviousBuilds { get; init; } = 2;
+
     /// <summary>Characters in the random password <c>orchestrator mesh db grant</c> makes for a peer's login (M.ORCH-T2718).</summary>
     public int MeshDbCredentialChars { get; init; } = 40;
 

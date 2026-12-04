@@ -284,6 +284,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(5, 240)]
     public int MeshDeployTimeoutMinutes { get; set; } = 30;
 
+    /// <summary>How many previous Orchestrator builds run.ps1 keeps under <c>&lt;install&gt;\Previous</c> (M.ORCH-T2757).</summary>
+    [Setting("Keep previous builds", Group = "Scheduler", Order = 11,
+        Help = "How many earlier Orchestrator builds (dashboard, daemon and CLI) a deploy keeps on disk under the install's Previous folder, newest first, so one can be put back by hand. Older ones are removed after a successful deploy.")]
+    [SettingRange(0, 20)]
+    public int KeepPreviousBuilds { get; set; } = 2;
+
     /// <summary>Characters in the random password <c>orchestrator mesh db grant</c> makes for a peer's login (M.ORCH-T2718).</summary>
     [Setting("Mesh database credential (characters)", Group = "Scheduler", Order = 11,
         Help = "Length of the random password orchestrator mesh db grant makes for a peer's SQL login on a database this machine hosts. It is never shown; the peer keeps it sealed.")]
@@ -1560,6 +1566,7 @@ public sealed class OrchestratorVaultSettings
         MeshJoinTimeoutSeconds = s.MeshJoinTimeoutSeconds,
         MeshDeployParallel = s.MeshDeployParallel,
         MeshDeployTimeoutMinutes = s.MeshDeployTimeoutMinutes,
+        KeepPreviousBuilds = s.KeepPreviousBuilds,
         MeshClaimRetries = s.MeshClaimRetries,
         MeshPeerStaleSeconds = s.MeshPeerStaleSeconds,
         MeshPairCheckSeconds = s.MeshPairCheckSeconds,
@@ -1836,6 +1843,7 @@ public sealed class OrchestratorVaultSettings
         MeshClaimRetries = MeshClaimRetries,
         MeshDeployParallel = MeshDeployParallel,
         MeshDeployTimeoutMinutes = MeshDeployTimeoutMinutes,
+        KeepPreviousBuilds = KeepPreviousBuilds,
         MeshPeerStaleSeconds = MeshPeerStaleSeconds,
         MeshPairCheckSeconds = MeshPairCheckSeconds,
         MeshPairYieldSeconds = MeshPairYieldSeconds,

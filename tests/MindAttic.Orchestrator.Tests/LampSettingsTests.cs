@@ -324,6 +324,7 @@ public sealed class LampSettingsTests
         Case("meshInviteWaitSeconds", s => s with { MeshInviteWaitSeconds = 900 }, 900, v => v.MeshInviteWaitSeconds = 300, 300, s => s.MeshInviteWaitSeconds),
         Case("meshDeployParallel", s => s with { MeshDeployParallel = 8 }, 8, v => v.MeshDeployParallel = 2, 2, s => s.MeshDeployParallel),
         Case("meshDeployTimeoutMinutes", s => s with { MeshDeployTimeoutMinutes = 60 }, 60, v => v.MeshDeployTimeoutMinutes = 20, 20, s => s.MeshDeployTimeoutMinutes),
+        Case("keepPreviousBuilds", s => s with { KeepPreviousBuilds = 5 }, 5, v => v.KeepPreviousBuilds = 1, 1, s => s.KeepPreviousBuilds),
         Case("meshDbCredentialChars", s => s with { MeshDbCredentialChars = 64 }, 64, v => v.MeshDbCredentialChars = 48, 48, s => s.MeshDbCredentialChars),
         Case("meshJoinNonceMinutes", s => s with { MeshJoinNonceMinutes = 15 }, 15, v => v.MeshJoinNonceMinutes = 20, 20, s => s.MeshJoinNonceMinutes),
         Case("meshClockOffsetAlertSeconds", s => s with { MeshClockOffsetAlertSeconds = 10 }, 10, v => v.MeshClockOffsetAlertSeconds = 3, 3, s => s.MeshClockOffsetAlertSeconds),
