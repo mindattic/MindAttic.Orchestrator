@@ -291,6 +291,18 @@ public sealed record OrchestratorSettings
     /// <summary>Seconds <c>orchestrator mesh serve</c> waits for the gateway to come up on its Tailscale address (M.ORCH-T2588).</summary>
     public int MeshServeWaitSeconds { get; init; } = 60;
 
+    /// <summary>Seconds <c>orchestrator node invite</c> waits for the invited PC's sshd to answer on port 22 (M.ORCH-T2732).</summary>
+    public int MeshInviteWaitSeconds { get; init; } = 600;
+
+    /// <summary>How many nodes <c>orchestrator mesh deploy</c> updates at once (M.ORCH-T2739).</summary>
+    public int MeshDeployParallel { get; init; } = 4;
+
+    /// <summary>Minutes <c>orchestrator mesh deploy</c> gives one node's update before it stops it and reports it failed (M.ORCH-T2739).</summary>
+    public int MeshDeployTimeoutMinutes { get; init; } = 30;
+
+    /// <summary>How many previous Orchestrator builds run.ps1 keeps under <c>&lt;install&gt;\Previous</c> (M.ORCH-T2757).</summary>
+    public int KeepPreviousBuilds { get; init; } = 2;
+
     /// <summary>Characters in the random password <c>orchestrator mesh db grant</c> makes for a peer's login (M.ORCH-T2718).</summary>
     public int MeshDbCredentialChars { get; init; } = 40;
 
@@ -347,6 +359,9 @@ public sealed record OrchestratorSettings
 
     /// <summary>Seconds between the daemon's publishes of this machine's live CLIs to the shared <c>mesh_agents</c> directory (M.ORCH-T2716).</summary>
     public int MeshAgentPublishSeconds { get; init; } = 30;
+
+    /// <summary>Seconds between the daemon's reads of each core app's <c>.publish.json</c> for <c>mesh_builds</c> (M.ORCH-T2737).</summary>
+    public int MeshBuildReportSeconds { get; init; } = 60;
 
     /// <summary>Seconds between the daemon's passes taking this machine's cross-machine mail (<c>mesh_mail</c>) into its local
     /// mailbox and sending read receipts back (M.ORCH-T2717).</summary>

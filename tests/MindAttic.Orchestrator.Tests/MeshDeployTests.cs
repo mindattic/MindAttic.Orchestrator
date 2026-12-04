@@ -1,0 +1,111 @@
+using MindAttic.Orchestrator.Mesh;
+using NUnit.Framework;
+
+namespace MindAttic.Orchestrator.Tests;
+
+/// <summary>M.ORCH-T2739: <c>orchestrator mesh deploy</c>'s planner (which nodes, which skipped and why) and its per-node result lines.</summary>
+[Category("Mesh")]
+public sealed class MeshDeployTests
+{
+    private static readonly DateTime Now = new(2026, 12, 4, 18, 0, 0, DateTimeKind.Utc);
+
+    private static MeshMembers.Member Member(string machine, int secondsAgo, string? display = null) =>
+        new(machine, 1, null, null, null, Now.AddSeconds(-secondsAgo), null, display);
+
+    private static MeshDeployCommand.Settings Settings(string app = "MindAttic.Tickets", string commit = "", string? user = null) =>
+        new() { App = app, Commit = commit, User = user };
+
+    [Test]
+    public void TargetsOnlineOthersAndSkipsOfflineOnes()
+    {
+        var plan = MeshDeployPlan.Build("SNOWCRASH", [Member("SNOWCRASH", 0), Member("OMNI", 10, "Omni"), Member("ATTIC", 900)], Now, 120);
+
+        Assert.That(plan.Targets, Is.EqualTo(new[] { "Omni" }));
+        Assert.That(plan.Skipped, Has.Count.EqualTo(1));
+        Assert.That(plan.Skipped[0].Node, Is.EqualTo("ATTIC"));
+        Assert.That(plan.Skipped[0].Reason, Does.Contain("offline, catches up when it returns"));
+    }
+
+    [Test]
+    public void SelfIsNeverATargetWhateverItsCase() =>
+        Assert.That(MeshDeployPlan.Build("snowcrash", [Member("SNOWCRASH", 0)], Now, 120).Targets, Is.Empty);
+
+    [Test]
+    public void ANameSshCantTakeIsSkipped()
+    {
+        var plan = MeshDeployPlan.Build("SNOWCRASH", [Member("OMNI", 0, "omni;calc")], Now, 120);
+        Assert.That(plan.Targets, Is.Empty);
+        Assert.That(plan.Skipped.Single().Reason, Does.Contain("tailnet"));
+    }
+
+    [Test]
+    public void ArgumentsAreChecked()
+    {
+        Assert.That(MeshDeployPlan.Validate(Settings()), Is.Null);
+        Assert.That(MeshDeployPlan.Validate(Settings("MindAttic.Tickets, MindAttic.Vault")), Is.Null);
+        Assert.That(MeshDeployPlan.Validate(Settings("MindAttic.Tickets", "1a2b3c4d")), Is.Null);
+        Assert.That(MeshDeployPlan.Validate(Settings("")), Is.Not.Null);
+        Assert.That(MeshDeployPlan.Validate(Settings("MindAttic.Web")), Is.Not.Null);
+        Assert.That(MeshDeployPlan.Validate(Settings(commit: "main")), Is.Not.Null);
+        Assert.That(MeshDeployPlan.Validate(Settings("MindAttic.Tickets,MindAttic.Vault", "1a2b3c4d")), Is.Not.Null);
+        Assert.That(MeshDeployPlan.Validate(Settings(user: "x'y")), Is.Not.Null);
+    }
+
+    [Test]
+    public void AnOkNodeNamesItsNewCommit()
+    {
+        var r = MeshDeployPlan.Result("omni", "MindAttic.Tickets", "1a2b3c4d5e6f", 0, false, "", "x.log");
+        Assert.That(r.Ok, Is.True);
+        Assert.That(r.Line, Is.EqualTo("omni: MindAttic.Tickets ok, now at 1a2b3c4d"));
+    }
+
+    [Test]
+    public void AFailedUpdateNamesTheStepAndTheLog()
+    {
+        const string log = "Running update-node-app.ps1 there; its log follows.\nupdate-node-app.ps1 stopped on omni (exit 6: the commit\nisn't on origin/main); its log there is ...";
+        var r = MeshDeployPlan.Result("omni", "MindAttic.Tickets", "1a2b3c4d", 4, false, log, @"C:\t\x.log");
+        Assert.That(r.Ok, Is.False);
+        Assert.That(r.Line, Is.EqualTo(@"omni: MindAttic.Tickets failed: exit 6, the commit isn't on origin/main; log C:\t\x.log"));
+    }
+
+    [TestCase(1, "install key")]
+    [TestCase(2, "SSH check")]
+    [TestCase(3, "copy the setup scripts")]
+    [TestCase(4, "update-node-app.ps1 failed")]
+    [TestCase(139, "exit 139")]
+    public void NodeUpdatesOwnFailuresAreNamed(int exit, string words) =>
+        Assert.That(MeshDeployPlan.Result("omni", "MindAttic.Vault", "1a2b3c4d", exit, false, "", "x.log").Line, Does.Contain(words));
+
+    [Test]
+    public void ATimeoutFailsTheNode()
+    {
+        var r = MeshDeployPlan.Result("omni", "MindAttic.Vault", "1a2b3c4d", -1, true, "", "x.log");
+        Assert.That(r.Ok, Is.False);
+        Assert.That(r.Line, Does.Contain("timed out"));
+    }
+
+    [Test]
+    public void OriginMainIsFoundInBranchOutput()
+    {
+        Assert.That(MeshDeployPlan.OnOriginMain("  origin/HEAD -> origin/main\n  origin/main\n"), Is.True);
+        Assert.That(MeshDeployPlan.OnOriginMain("  origin/feature\n"), Is.False);
+        Assert.That(MeshDeployPlan.OnOriginMain(""), Is.False);
+    }
+
+    [Test]
+    public void ADirtyOrMissingSidecarIsReported()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "MeshDeployTests-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var file = Path.Combine(dir, ".publish.json");
+            Assert.That(MeshDeployPlan.ReadSidecar(file).Error, Is.Not.Null);
+            File.WriteAllText(file, """{"commit":"1a2b3c4d5e","dirty":true,"publishedAt":"2026-12-04T17:00:00Z"}""");
+            Assert.That(MeshDeployPlan.ReadSidecar(file), Is.EqualTo(("1a2b3c4d5e", true, (string?)null)));
+            File.WriteAllText(file, """{"commit":"1a2b3c4d5e","dirty":false}""");
+            Assert.That(MeshDeployPlan.ReadSidecar(file), Is.EqualTo(("1a2b3c4d5e", false, (string?)null)));
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+}

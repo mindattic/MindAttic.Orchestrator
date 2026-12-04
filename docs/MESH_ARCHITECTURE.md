@@ -748,6 +748,12 @@ and migration come first. There is no authority machine and no failover to build
   sets only the rows it hosts. All of it is inert until the owner applies the schema: below version 5 the keeper logs
   "mesh: agent directory waits for schema v5" once and writes nothing. Not yet done: the mail relay, `--machine` addressing
   and the `mail` poke kind (Wave 3), and `orchestrator db host`/`grant` (Wave 2 F3b).
+- **Build table (M.ORCH-T2736, part of M.ORCH-T2735).** Schema version 6, an expand only: `mesh_builds` (machine, app,
+  commit_sha, version_label, dirty, published_at, reported_at; key machine + app) with an owner trigger, so a machine
+  writes only its own rows. `Mesh/MeshBuilds.cs` has `Report` (upsert this machine's row for an app), `List`, and the one
+  shared rule: `Targets` picks each app's non-dirty build with the newest `published_at` (a dirty build is never a
+  target), and `Behind` names the rows whose commit differs from it; a machine with no row for an app isn't behind on
+  it. The commit is what "same build" means; the label is display only. Below version 6 nothing is reported or read.
 - **Shared databases on a Linux box or a Windows node, and moving them (M.ORCH-T2719).** `setup-node.ps1 -ServerKind
   Windows` (default `Linux`, unchanged): on the host node it runs the schema and login T-SQL locally as the SQL Server's
   sysadmin, opens TCP 1433 on the Tailscale adapter only (`enable-sql-tailnet.ps1`) and sets a ten-year self-signed RSA

@@ -1,0 +1,235 @@
+using System.Diagnostics;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using MindAttic.Orchestrator.Mesh;
+using MindAttic.Orchestrator.Term;
+using Spectre.Console;
+using Spectre.Console.Cli;
+
+/// <summary><c>orchestrator mesh deploy --app &lt;repo&gt;[,&lt;repo&gt;...] [--commit &lt;sha&gt;]</c> (M.ORCH-T2739): brings every other
+/// online mesh member to this node's build of each app, running <c>node update</c> for the nodes in parallel, one line per node as each
+/// finishes. This node's own deploy is never touched; a node that fails is reported with its log.</summary>
+internal sealed class MeshDeployCommand : Command<MeshDeployCommand.Settings>
+{
+    public sealed class Settings : CommandSettings
+    {
+        [CommandOption("--app <repo>")]
+        public string App { get; init; } = "";
+
+        [CommandOption("--commit <sha>")]
+        public string Commit { get; init; } = "";
+
+        [CommandOption("--user <user>")]
+        public string? User { get; init; }
+
+        public override ValidationResult Validate() =>
+            MeshDeployPlan.Validate(this) is { } error ? ValidationResult.Error(error) : ValidationResult.Success();
+    }
+
+    public override int Execute(CommandContext context, Settings settings)
+    {
+        if (Environment.GetEnvironmentVariable(MeshDeployPlan.SyncVariable) == "1")
+        {
+            AnsiConsole.MarkupLine($"This deploy was started by a mesh update ({MeshDeployPlan.SyncVariable}=1); it doesn't fan out again.");
+            return 0;
+        }
+        if (MeshConfig.Load() is not { } config) { AnsiConsole.MarkupLine("[red]This machine isn't in a mesh.[/]"); return 1; }
+
+        var setup = SetupConfig.Current;
+        var builds = new List<(string App, string Commit)>();
+        foreach (var app in MeshDeployPlan.Apps(settings.App))
+        {
+            var commit = settings.Commit.Length > 0 ? settings.Commit : null;
+            if (commit is null)
+            {
+                var sidecar = Path.Combine(setup.AppDir(app), ".publish.json");
+                var (published, dirty, error) = MeshDeployPlan.ReadSidecar(sidecar);
+                if (error is not null) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(error)}[/]"); return 1; }
+                if (dirty) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(app)} here was built from a dirty tree ({Markup.Escape(published!)}); no other node can build that. Commit, push and redeploy it first.[/]"); return 1; }
+                commit = published!;
+            }
+            if (OnOrigin(Path.Combine(setup.Workspace, app), commit) is { } notOnOrigin)
+            { AnsiConsole.MarkupLine($"[red]{Markup.Escape(notOnOrigin)}[/]"); return 1; }
+            builds.Add((app, commit));
+        }
+
+        var options = Ctx.Store().LoadSettings();
+        var members = new MeshMembers(config, options.MeshConnectTimeoutSeconds);
+        var plan = MeshDeployPlan.Build(config.Machine, members.List(), DateTime.SpecifyKind(members.DbNow(), DateTimeKind.Utc), options.MeshPeerStaleSeconds);
+        foreach (var skip in plan.Skipped) AnsiConsole.MarkupLine($"[yellow]{Markup.Escape(skip.Node)}: {Markup.Escape(skip.Reason)}[/]");
+        if (plan.Targets.Count == 0) { AnsiConsole.MarkupLine("No other online node to update."); return 0; }
+
+        var logDir = Path.Combine(setup.TempFolder, "MindAttic", "MeshDeploy");
+        Directory.CreateDirectory(logDir);
+        var exe = Environment.ProcessPath ?? "orchestrator";
+        var timeout = TimeSpan.FromMinutes(Math.Max(1, options.MeshDeployTimeoutMinutes));
+        AnsiConsole.MarkupLine($"Updating {plan.Targets.Count} node(s) to {Markup.Escape(string.Join(", ", builds.Select(b => $"{b.App} {MeshDeployPlan.Short(b.Commit)}")))}, {Math.Max(1, options.MeshDeployParallel)} at a time; logs in {Markup.Escape(logDir)}.");
+
+        var failed = 0;
+        var gate = new object();
+        Parallel.ForEach(plan.Targets, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, options.MeshDeployParallel) }, node =>
+        {
+            foreach (var (app, commit) in builds)
+            {
+                var log = Path.Combine(logDir, $"{app}-{node}-{DateTime.Now:yyyyMMdd-HHmmss}.log");
+                string[] args = ["node", "update", node, "--app", app, "--commit", commit, .. settings.User is { } u ? new[] { "--user", u } : []];
+                var (exit, timedOut) = RunLogged(exe, args, log, timeout);
+                var result = MeshDeployPlan.Result(node, app, commit, exit, timedOut, ReadLog(log), log);
+                lock (gate)
+                {
+                    if (!result.Ok) failed++;
+                    AnsiConsole.MarkupLine(result.Ok ? $"[green]{Markup.Escape(result.Line)}[/]" : $"[red]{Markup.Escape(result.Line)}[/]");
+                }
+                if (!result.Ok) break;
+            }
+        });
+        return failed == 0 ? 0 : 4;
+    }
+
+    /// <summary>Why <paramref name="commit"/> can't go to the other nodes (they fast-forward to it from origin/main), or null.</summary>
+    private static string? OnOrigin(string checkout, string commit)
+    {
+        if (!Directory.Exists(Path.Combine(checkout, ".git"))) return $"{checkout} isn't a git checkout, so {commit} can't be checked against origin.";
+        if (Git(checkout, "fetch", "-q", "origin").Exit != 0) return $"git fetch origin failed in {checkout}.";
+        var (exit, output) = Git(checkout, "branch", "-r", "--contains", commit);
+        return exit == 0 && MeshDeployPlan.OnOriginMain(output) ? null : $"{commit} isn't on origin/main of {Path.GetFileName(checkout)}; the other nodes can only fast-forward to a pushed commit.";
+    }
+
+    private static (int Exit, string Output) Git(string checkout, params string[] args)
+    {
+        var psi = new ProcessStartInfo("git") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true };
+        psi.ArgumentList.Add("-C");
+        psi.ArgumentList.Add(checkout);
+        foreach (var a in args) psi.ArgumentList.Add(a);
+        using var p = Process.Start(psi) ?? throw new InvalidOperationException("git didn't start.");
+        p.StandardInput.Close();
+        var error = p.StandardError.ReadToEndAsync();
+        var output = p.StandardOutput.ReadToEnd();
+        p.WaitForExit();
+        _ = error.Result;
+        return (p.ExitCode, output);
+    }
+
+    private static (int Exit, bool TimedOut) RunLogged(string exe, IReadOnlyList<string> args, string log, TimeSpan timeout)
+    {
+        using var writer = new StreamWriter(log, append: false) { AutoFlush = true };
+        var psi = new ProcessStartInfo(exe) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true };
+        foreach (var a in args) psi.ArgumentList.Add(a);
+        psi.Environment["NO_COLOR"] = "1";
+        using var p = new Process { StartInfo = psi };
+        DataReceivedEventHandler write = (_, e) => { if (e.Data is not null) lock (writer) writer.WriteLine(e.Data); };
+        p.OutputDataReceived += write;
+        p.ErrorDataReceived += write;
+        p.Start();
+        p.StandardInput.Close();
+        p.BeginOutputReadLine();
+        p.BeginErrorReadLine();
+        if (!p.WaitForExit(timeout))
+        {
+            try { p.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+            p.WaitForExit();
+            return (-1, true);
+        }
+        p.WaitForExit();
+        return (p.ExitCode, false);
+    }
+
+    private static string ReadLog(string log)
+    {
+        try { return File.ReadAllText(log); }
+        catch (IOException) { return ""; }
+    }
+}
+
+/// <summary>The pure parts of <c>mesh deploy</c>: its arguments, which nodes it updates and which it skips and why, and what one node's
+/// <c>node update</c> came back with.</summary>
+internal static class MeshDeployPlan
+{
+    internal const string SyncVariable = "MINDATTIC_MESH_SYNC";
+
+    internal sealed record Skip(string Node, string Reason);
+
+    internal sealed record Plan(IReadOnlyList<string> Targets, IReadOnlyList<Skip> Skipped);
+
+    internal sealed record NodeResult(bool Ok, string Line);
+
+    private static readonly Regex Sha = new("^[0-9A-Fa-f]{7,40}$");
+    private static readonly Regex StoppedOn = new(@"\(exit\s+(\d+):\s+([^)]*)\)");
+    private static readonly Regex Space = new(@"\s+");
+
+    internal static IReadOnlyList<string> Apps(string apps) =>
+        [.. apps.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.Ordinal)];
+
+    internal static string? Validate(MeshDeployCommand.Settings s)
+    {
+        var apps = Apps(s.App);
+        if (apps.Count == 0) return $"--app names the core app(s) to deploy ({string.Join(", ", NodeUpdate.CoreApps)}).";
+        if (apps.FirstOrDefault(a => !NodeUpdate.CoreApps.Contains(a, StringComparer.Ordinal)) is { } bad) return $"--app '{bad}' isn't a core app ({string.Join(", ", NodeUpdate.CoreApps)}).";
+        if (s.Commit.Length > 0 && !Sha.IsMatch(s.Commit)) return $"--commit '{s.Commit}' isn't a commit hash (7 to 40 hex digits).";
+        if (s.Commit.Length > 0 && apps.Count > 1) return "--commit names one app's commit; give one --app with it, or leave it out to use each app's deployed commit here.";
+        if (s.User is { } u && NodeInstall.ValidateUser(u) is { } badUser) return badUser;
+        return null;
+    }
+
+    /// <summary>Every member but <paramref name="self"/> whose heartbeat is within <paramref name="staleSeconds"/> of
+    /// <paramref name="nowUtc"/> (the database's clock), by its tailnet name; the offline ones, and any whose name can't be an SSH
+    /// target, are skipped with the reason.</summary>
+    internal static Plan Build(string self, IEnumerable<MeshMembers.Member> members, DateTime nowUtc, int staleSeconds)
+    {
+        var targets = new List<string>();
+        var skipped = new List<Skip>();
+        foreach (var m in members.OrderBy(m => m.Machine, StringComparer.OrdinalIgnoreCase))
+        {
+            if (string.Equals(m.Machine, self, StringComparison.OrdinalIgnoreCase)) continue;
+            var name = string.IsNullOrWhiteSpace(m.DisplayName) ? m.Machine : m.DisplayName.Trim();
+            if (MeshCompat.IsStale(DateTime.SpecifyKind(m.LastSeen, DateTimeKind.Utc), nowUtc, staleSeconds)) skipped.Add(new(name, "offline, catches up when it returns"));
+            else if (NodeInstall.ValidateName(name) is not null) skipped.Add(new(name, "its name isn't a tailnet machine name, so it can't be reached over SSH"));
+            else targets.Add(name);
+        }
+        return new(targets, skipped);
+    }
+
+    /// <summary>The app's deployed commit and whether it was built dirty, from its <c>.publish.json</c>; or why it can't be read.</summary>
+    internal static (string? Commit, bool Dirty, string? Error) ReadSidecar(string path)
+    {
+        if (!File.Exists(path)) return (null, false, $"{path} doesn't exist: deploy the app here first, or give --commit.");
+        try
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(path));
+            var root = doc.RootElement;
+            var commit = root.TryGetProperty("commit", out var c) && c.ValueKind == JsonValueKind.String ? c.GetString() : null;
+            var dirty = root.TryGetProperty("dirty", out var d) && d.ValueKind == JsonValueKind.True;
+            return string.IsNullOrWhiteSpace(commit) || !Sha.IsMatch(commit)
+                ? (null, dirty, $"{path} names no commit; give --commit.")
+                : (commit, dirty, null);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return (null, false, $"{path} can't be read ({ex.Message}); give --commit.");
+        }
+    }
+
+    /// <summary>Whether <c>git branch -r --contains</c>'s output lists origin/main.</summary>
+    internal static bool OnOriginMain(string branchOutput) =>
+        branchOutput.Split('\n').Select(l => l.Trim()).Any(l => l == "origin/main");
+
+    internal static string Short(string commit) => commit.Length > 8 ? commit[..8] : commit;
+
+    /// <summary>One node's line from what its <c>node update</c> came back with: its exit code (<see cref="NodeUpdateCommand"/>'s), whether
+    /// it ran past the timeout, and its log, whose "(exit N: step)" names the step update-node-app.ps1 stopped on.</summary>
+    internal static NodeResult Result(string node, string app, string commit, int exit, bool timedOut, string log, string logPath)
+    {
+        if (timedOut) return new(false, $"{node}: {app} failed: timed out (MeshDeployTimeoutMinutes); log {logPath}");
+        if (exit == 0) return new(true, $"{node}: {app} ok, now at {Short(commit)}");
+        var step = exit switch
+        {
+            1 => "no mesh install key here, or bad arguments",
+            2 => "the SSH check failed",
+            3 => "couldn't copy the setup scripts",
+            4 when StoppedOn.Matches(log) is { Count: > 0 } found => $"exit {found[^1].Groups[1].Value}, {Space.Replace(found[^1].Groups[2].Value, " ").Trim()}",
+            4 => "update-node-app.ps1 failed",
+            _ => $"exit {exit}",
+        };
+        return new(false, $"{node}: {app} failed: {step}; log {logPath}");
+    }
+}

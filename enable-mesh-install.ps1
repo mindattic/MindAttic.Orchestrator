@@ -1,8 +1,9 @@
 <#
 .SYNOPSIS
-    Lets the other mesh machines install and update this PC (M.ORCH-T2628). Run once as administrator (enable-mesh-install.cmd
-    asks for the one UAC prompt); after it, `orchestrator node install <this machine's tailnet name>` on any mesh node does
-    the rest of the setup over SSH.
+    Lets the other mesh machines install and update this PC (M.ORCH-T2628). Run once; it asks for the one UAC prompt itself.
+    The usual way in is `orchestrator node invite <this machine's tailnet name>` on a mesh node, which Taildrops
+    Allow-<that node>-Now.cmd here to double-click (M.ORCH-T2732); after it, `orchestrator node install <this machine's
+    tailnet name>` on that node does the rest of the setup over SSH.
 
 .DESCRIPTION
     - Windows' OpenSSH Server, installed and started, listening only on this machine's Tailscale IPv4 address (read from
@@ -95,12 +96,24 @@ function Get-MeshPublicKey {
         $ErrorActionPreference = 'Stop'
         if (-not $ip) { Fail "$FromNode isn't on this tailnet (tailscale ip -4 $FromNode found nothing)." }
         # The gateway's certificate is its own self-signed one; the tailnet's WireGuard tunnel already proves which machine
-        # answers, so the certificate isn't checked here. Only a public key travels.
-        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-        [Net.ServicePointManager]::ServerCertificateValidationCallback = { $true }
-        try { $key = (Invoke-WebRequest "https://${ip}:$GatewayPort/mesh/install-key" -UseBasicParsing).Content.Trim() }
-        catch { Fail "Couldn't fetch the install key from $FromNode's gateway ($($_.Exception.Message)). Is its gateway on, and has it run orchestrator node install-key?" }
-        finally { [Net.ServicePointManager]::ServerCertificateValidationCallback = $null }
+        # answers, so the certificate isn't checked here. Only a public key travels. curl.exe (Windows 10/11) first: Windows
+        # PowerShell 5.1's Invoke-WebRequest drops the connection to the gateway on send (M.ORCH-T2732).
+        $url = "https://${ip}:$GatewayPort/mesh/install-key"
+        $curl = Join-Path $env:SystemRoot 'System32\curl.exe'
+        if (Test-Path $curl) {
+            $ErrorActionPreference = 'Continue'
+            $fetched = (& $curl -sk --fail --max-time 30 $url 2>$null) -join "`n"
+            $curlExit = $LASTEXITCODE
+            $ErrorActionPreference = 'Stop'
+            if ($curlExit -eq 0 -and $fetched) { $key = $fetched.Trim() }
+        }
+        if (-not $key) {
+            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+            [Net.ServicePointManager]::ServerCertificateValidationCallback = { $true }
+            try { $key = (Invoke-WebRequest $url -UseBasicParsing).Content.Trim() }
+            catch { Fail "Couldn't fetch the install key from $FromNode's gateway ($($_.Exception.Message)). Is its gateway on, and has it run orchestrator node install-key?" }
+            finally { [Net.ServicePointManager]::ServerCertificateValidationCallback = $null }
+        }
     } else { Fail 'Give -FromNode <a mesh node''s tailnet name> or -PublicKey <the mesh install public key>.' }
     if ($key -notmatch '^ssh-ed25519 [A-Za-z0-9+/]+={0,2}( [\w.@-]+)?$') { Fail "That isn't an ssh-ed25519 public key: $key" }
     $key
@@ -170,7 +183,19 @@ function Enable-MeshInstall {
     Say "To turn it off: enable-mesh-install.cmd -Disable (or orchestrator node install $env:COMPUTERNAME --disable)." 'Gray'
 }
 
-if (-not (Test-Admin)) { Fail 'Run this as administrator (enable-mesh-install.cmd asks for it).' }
+# Not elevated: the one UAC prompt, re-running this file with the same parameters, each one quoted so a value with spaces
+# (-PublicKey 'ssh-ed25519 AAAA... comment') stays one argument.
+if (-not (Test-Admin)) {
+    if ($UpdateListenAddress) { Fail 'The re-check runs as SYSTEM.' }
+    $argList = @('-NoProfile', '-NoExit', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"")
+    foreach ($p in $PSBoundParameters.GetEnumerator()) {
+        if ($p.Value -is [Management.Automation.SwitchParameter]) { if ($p.Value) { $argList += "-$($p.Key)" } }
+        else { $argList += "-$($p.Key)"; $argList += "`"$($p.Value)`"" }
+    }
+    try { Start-Process powershell.exe -Verb RunAs -ArgumentList ($argList -join ' ') }
+    catch { Fail "Administrator rights are needed; the prompt was declined ($($_.Exception.Message))." }
+    exit 0
+}
 try {
     if ($UpdateListenAddress) { Update-Listen }
     elseif ($Disable) { Disable-MeshInstall }

@@ -21,7 +21,8 @@
     <Release folder>\MindAttic.Orchestrator (or per-user Programs), registers its logon daemon, makes Start menu and desktop shortcuts
     (to the run.bat launcher there) and opens. The Release PostBuild does what the old run.ps1 did after publishing:
       - publishes the orchestrator CLI to <install>\Cli.staging and swaps it into Cli\ file by file
-        (a running orchestrator.exe is renamed aside, never fails the deploy, M.ORCH-T765);
+        (a running orchestrator.exe is renamed aside, never fails the deploy, M.ORCH-T765), and deletes every file the new
+        build no longer has, so Cli\ ends up the new build alone (M.ORCH-T2744);
       - publishes TermHost, Gateway and TermViewer side by side, each into its own <part>\<version>\ folder; nothing stops a
         TermHost, so every hosted CLI survives (M.ORCH-T932, M.ORCH-T1944);
       - runs `MindAttic.Orchestrator.Desktop.exe --install` from the Release folder: it stops the running dashboard and daemon
@@ -30,7 +31,9 @@
       - moves a machine off the old install, C:\Apps\MindAttic.Orchestrator (M.ORCH-T2669): before installing it stops the
         dashboard, daemon and gateway running from there (never a TermHost or TermViewer, so running CLIs keep going); after,
         it points the user PATH's Cli entry, every scheduled task and shortcut that ran from there at the new install, and
-        starts the dashboard again if it stopped one. The old folder is left for the owner to delete.
+        starts the dashboard again if it stopped one. The old folder is left for the owner to delete;
+      - leaves one desktop shortcut, 'MindAttic.Orchestrator v{N}', opening the installed dashboard, after deleting every older
+        'MindAttic.Orchestrator v*' one on this user's and the Public desktop (M.ORCH-T2744).
 
     The busy gate (M.ORCH-T873, M.ORCH-T1007): installing restarts the dashboard, and every unhosted CLI its Terminals panels
     run loses its state. So before anything is installed, `orchestrator busy` must say every other Claude CLI on this machine
@@ -43,6 +46,10 @@
 
 .PARAMETER FromHere
     Build this folder as it is instead of origin/main.
+
+.PARAMETER Commit
+    Build exactly this commit of origin/main instead of its tip (M.ORCH-T2739): `orchestrator node update` and
+    `orchestrator mesh deploy` pass it so every node ends up on the same commit. Not with -FromHere.
 
 .PARAMETER Force
     Clean bin/obj before building, republish every side-by-side part, and let the install replace a newer installed exe.
@@ -63,6 +70,10 @@
 
 .PARAMETER WaitTimeoutMinutes
     With -WaitForIdle: give up (and refuse) after this many minutes; 0 waits for as long as it takes.
+
+.PARAMETER KeepPreviousBuilds
+    How many earlier builds to keep under <Release folder>\MindAttic.Orchestrator\Previous. Defaults to the Vault setting
+    keepPreviousBuilds (2 when it has none).
 
 .PARAMETER Republish
     The old launcher's spelling of -Redeploy (C:\Apps\MindAttic.Orchestrator\run.bat from before the shared menu).
@@ -89,8 +100,10 @@ param(
     [int]$WaitTimeoutMinutes = 0,
     [int]$BusyPollSeconds = 30,
     [switch]$FromHere,
+    [ValidatePattern('^[0-9A-Fa-f]{7,40}$')][string]$Commit,
     [switch]$LauncherOnly,
     [switch]$UiOnly,
+    [ValidateRange(0, 20)][int]$KeepPreviousBuilds = 2,
     [switch]$Republish,
     [switch]$Launch,
     [Parameter(ValueFromRemainingArguments = $true)][string[]]$AppArgs = @()
@@ -99,6 +112,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $Redeploy = [switch]($Redeploy -or $Republish)
 $RunRelease = [switch]($RunRelease -or $Launch)
+if ($Commit -and $FromHere) { throw '-Commit and -FromHere name different things to build; give one.' }
 
 function Find-DeployLib {
     if ($env:MINDATTIC_DEPLOY_LIB -and (Test-Path -LiteralPath $env:MINDATTIC_DEPLOY_LIB)) { return $env:MINDATTIC_DEPLOY_LIB }
@@ -134,6 +148,11 @@ $oldAppDir    = 'C:\Apps\MindAttic.Orchestrator'
 $cliOut       = Join-Path $appDir 'Cli'
 $cliExe       = Join-Path $cliOut 'orchestrator.exe'
 $cliStage     = Join-Path $appDir 'Cli.staging'
+$previousRoot = Join-Path $appDir 'Previous'
+if (-not $PSBoundParameters.ContainsKey('KeepPreviousBuilds')) {
+    $saved = try { Get-Content (Join-Path $env:LOCALAPPDATA 'MindAttic\Orchestrator\settings.json') -Raw -EA Stop | ConvertFrom-Json } catch { $null }
+    if ($saved -and $saved.keepPreviousBuilds -is [ValueType] -and [int]$saved.keepPreviousBuilds -ge 0) { $KeepPreviousBuilds = [Math]::Min(20, [int]$saved.keepPreviousBuilds) }
+}
 $deployTree   = Join-Path (Split-Path -Parent (Split-Path -Parent $mainCheckout)) "MindAttic.worktrees\$(Split-Path -Leaf $mainCheckout)\deploy"
 # What Redeploy builds: a clean worktree at origin/main (M.ORCH-T1067), or with -FromHere this folder as it is.
 $repo         = if ($FromHere) { $PSScriptRoot } else { $deployTree }
@@ -190,16 +209,23 @@ function Initialize-BuildTree {
     if (-not $FromHere) {
         & git -C $mainCheckout fetch --quiet origin main
         if ($LASTEXITCODE -ne 0) { throw 'git fetch origin main failed.' }
+        $ref = 'origin/main'
+        if ($Commit) {
+            $ref = (& git -C $mainCheckout rev-parse --verify -q "$Commit^{commit}" 2>$null)
+            if (-not $ref) { throw "-Commit $Commit isn't a commit this checkout has after fetching origin." }
+            & git -C $mainCheckout merge-base --is-ancestor $ref origin/main
+            if ($LASTEXITCODE -ne 0) { throw "-Commit $Commit isn't on origin/main." }
+        }
         if (-not (Test-Path (Join-Path $deployTree '.git'))) {
             & git -C $mainCheckout worktree prune
-            & git -C $mainCheckout worktree add --detach --force $deployTree origin/main | Out-Host
+            & git -C $mainCheckout worktree add --detach --force $deployTree $ref | Out-Host
             if ($LASTEXITCODE -ne 0) { throw "Couldn't make the deploy worktree at $deployTree." }
         } else {
-            & git -C $deployTree reset --quiet --hard origin/main
-            if ($LASTEXITCODE -ne 0) { throw "Couldn't move the deploy worktree to origin/main." }
+            & git -C $deployTree reset --quiet --hard $ref
+            if ($LASTEXITCODE -ne 0) { throw "Couldn't move the deploy worktree to $ref." }
             & git -C $deployTree clean -fdq   # keeps ignored bin/obj, so unchanged parts aren't rebuilt
         }
-        Write-Host "Deploying origin/main: $(& git -C $deployTree log -1 --format='%h %s')"
+        Write-Host "Deploying $(if ($Commit) { $Commit } else { 'origin/main' }): $(& git -C $deployTree log -1 --format='%h %s')"
     }
     if ($Force) {
         foreach ($d in @($coreDir, $wpfDir, $cliDir, $daemonDir)) {
@@ -306,6 +332,18 @@ function Copy-Published([string]$from, [string]$to) {
             foreach ($m in $moved) { if ($m[0] -eq $p.Target -and -not (Test-Path -LiteralPath $m[0])) { try { Move-Item -LiteralPath $m[1] -Destination $m[0] -ErrorAction Stop } catch { } } }
             throw
         }
+    }
+    # Pass 3: the folder ends up the new build alone (M.ORCH-T2744): a file the new build no longer has is deleted, or renamed
+    # aside when a running process holds it (deleted with the other aside copies on a later deploy), and emptied folders go.
+    $keep = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+    foreach ($p in $pairs) { [void]$keep.Add($p.Target) }
+    foreach ($f in @(Get-ChildItem -LiteralPath $to -Recurse -File -ErrorAction SilentlyContinue)) {
+        if ($keep.Contains($f.FullName) -or $f.Name -match '\.old-[0-9a-f]{8}$') { continue }
+        try { Remove-Item -LiteralPath $f.FullName -Force -ErrorAction Stop }
+        catch { try { Rename-Item -LiteralPath $f.FullName -NewName ($f.Name + '.old-' + [guid]::NewGuid().ToString('N').Substring(0, 8)) -ErrorAction Stop } catch { } }
+    }
+    foreach ($d in @(Get-ChildItem -LiteralPath $to -Recurse -Directory -ErrorAction SilentlyContinue | Sort-Object { $_.FullName.Length } -Descending)) {
+        if (-not (Get-ChildItem -LiteralPath $d.FullName -Force -ErrorAction SilentlyContinue)) { Remove-Item -LiteralPath $d.FullName -Force -ErrorAction SilentlyContinue }
     }
 }
 
@@ -520,6 +558,104 @@ function Move-OldInstallPointers {
     Write-Host "The old $oldAppDir is left as it is (TermHosts started from it keep running); delete it once the new install is verified." -ForegroundColor DarkYellow
 }
 
+# One desktop shortcut 'MindAttic.Orchestrator v{N}' opening the installed dashboard (M.ORCH-T2744), N the installed exe's version,
+# the same vN version.ps1 prints and the window title shows. Every older 'MindAttic.Orchestrator v*' shortcut, on this user's
+# desktop or the Public one, goes first, so the desktop tells at a glance which version is installed.
+function Write-VersionShortcut([string]$exe) {
+    if (-not $exe -or -not (Test-Path -LiteralPath $exe)) { return }
+    $n = (Get-Item -LiteralPath $exe).VersionInfo.FileMajorPart
+    if ($n -le 0) { return }
+    $desktop = [Environment]::GetFolderPath('DesktopDirectory')
+    foreach ($dir in @($desktop, [Environment]::GetFolderPath('CommonDesktopDirectory')) | Where-Object { $_ -and (Test-Path -LiteralPath $_) }) {
+        foreach ($old in @(Get-ChildItem -LiteralPath $dir -Filter 'MindAttic.Orchestrator v*.lnk' -File -ErrorAction SilentlyContinue)) {
+            try { Remove-Item -LiteralPath $old.FullName -Force -ErrorAction Stop }
+            catch { Write-Host "Couldn't remove $($old.FullName): $($_.Exception.Message)" -ForegroundColor Yellow }
+        }
+    }
+    $path = Join-Path $desktop "MindAttic.Orchestrator v$n.lnk"
+    try {
+        $link = (New-Object -ComObject WScript.Shell).CreateShortcut($path)
+        $link.TargetPath = $exe
+        $link.WorkingDirectory = Split-Path -Parent $exe
+        $link.IconLocation = "$exe,0"
+        $link.Description = "MindAttic.Orchestrator v$n"
+        $link.Save()
+        Write-Host "Desktop shortcut: MindAttic.Orchestrator v$n" -ForegroundColor Green
+    } catch { Write-Host "Couldn't write the desktop shortcut $path : $($_.Exception.Message)" -ForegroundColor Yellow }
+}
+
+# ── Previous builds, a silent safety net (M.ORCH-T2757) ─────────────────────
+# Before a deploy replaces the dashboard, daemon or CLI, the installed build is copied whole into
+# <install>\Previous\<yyyyMMddHHmmss>-v<N>-<commit>\ (the install folder's own files, its .publish.json among them, and Cli\),
+# with previous.json naming its version, commit and when it was published and kept. TermHost, Gateway and TermViewer already
+# keep each build in its own version folder and aren't copied. A successful deploy then removes all but the newest
+# -KeepPreviousBuilds (the Vault setting keepPreviousBuilds). There's no UI for them.
+#
+# To bring one back by hand: close the dashboard and wait until no CLI is working, then
+#   robocopy "<install>\Previous\<kept>\Cli" "<install>\Cli" /MIR
+#   & "<install>\Previous\<kept>\MindAttic.Orchestrator.Desktop.exe" --install --force
+# which installs that dashboard and the daemon beside it as a double-click would, and restarts the daemon from it. Shared
+# databases are never rolled back; their schema changes are expand-then-contract, so an older build still runs against them.
+function Save-PreviousBuild([string]$Root = $previousRoot, [string]$From = $appDir) {
+    $desktop = Join-Path $From 'MindAttic.Orchestrator.Desktop.exe'
+    $cli = Join-Path $From 'Cli\orchestrator.exe'
+    $stamps = @(@($desktop, $cli) | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { (Get-Item -LiteralPath $_).LastWriteTimeUtc.Ticks })
+    if (-not $stamps.Count) { return }
+    $installedStamp = $stamps -join '/'
+    $newest = Get-PreviousBuilds $Root | Select-Object -Last 1
+    if ($newest) {
+        $info = try { Get-Content (Join-Path $newest.FullName 'previous.json') -Raw -EA Stop | ConvertFrom-Json } catch { $null }
+        if ($info -and $info.installedStamp -eq $installedStamp) { return }
+    }
+    $sidecar = try { Get-Content (Join-Path $From '.publish.json') -Raw -EA Stop | ConvertFrom-Json } catch { $null }
+    $version = if (Test-Path -LiteralPath $desktop) { (Get-Item -LiteralPath $desktop).VersionInfo.FileMajorPart } else { 0 }
+    $commit = if ($sidecar -and $sidecar.commit) { [string]$sidecar.commit } else { '' }
+    $label = '{0}-v{1}-{2}' -f [DateTime]::UtcNow.ToString('yyyyMMddHHmmss'), $version, $(if ($commit) { $commit.Substring(0, [Math]::Min(7, $commit.Length)) } else { 'unknown' })
+    $partial = Join-Path $Root ".$label.partial"
+    $target = Join-Path $Root $label
+    try {
+        New-Item -ItemType Directory -Force $partial | Out-Null
+        foreach ($f in @(Get-ChildItem -LiteralPath $From -File -Force | Where-Object { $_.Name -notmatch '\.old-[0-9a-f]{8}$' })) {
+            Copy-Item -LiteralPath $f.FullName -Destination $partial -Force -ErrorAction Stop
+        }
+        $cliDirInstalled = Join-Path $From 'Cli'
+        if (Test-Path -LiteralPath $cliDirInstalled) {
+            $base = (Get-Item -LiteralPath $cliDirInstalled).FullName.TrimEnd('\')
+            foreach ($f in @(Get-ChildItem -LiteralPath $base -Recurse -File -Force | Where-Object { $_.Name -notmatch '\.old-[0-9a-f]{8}$' })) {
+                $to = Join-Path (Join-Path $partial 'Cli') $f.FullName.Substring($base.Length + 1)
+                New-Item -ItemType Directory -Force (Split-Path $to) | Out-Null
+                Copy-Item -LiteralPath $f.FullName -Destination $to -Force -ErrorAction Stop
+            }
+        }
+        [ordered]@{ version = $version; commit = $commit; dirty = $(if ($sidecar) { [bool]$sidecar.dirty } else { $null })
+            publishedAt = $(if ($sidecar) { $sidecar.publishedAt } else { $null }); keptAt = (Get-Date).ToString('s')
+            installedStamp = $installedStamp } | ConvertTo-Json | Set-Content (Join-Path $partial 'previous.json') -Encoding UTF8
+        # Renamed into place whole, so a kept folder is never half a build.
+        Move-Item -LiteralPath $partial -Destination $target -ErrorAction Stop
+        Write-Host "Kept the previous build in $target" -ForegroundColor DarkGray
+    } catch {
+        Write-Host "Couldn't keep the previous build ($($_.Exception.Message)); deploying anyway." -ForegroundColor Yellow
+        Remove-Item -LiteralPath $partial -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+# The kept builds, oldest first (their names start with the time they were kept).
+function Get-PreviousBuilds([string]$Root = $previousRoot) {
+    if (-not (Test-Path -LiteralPath $Root)) { return @() }
+    @(Get-ChildItem -LiteralPath $Root -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^\d{14}-v\d+-' } | Sort-Object Name)
+}
+
+# Removes all but the newest $Keep kept builds, and any copy a failed run left half made.
+function Remove-OldPreviousBuilds([int]$Keep = $KeepPreviousBuilds, [string]$Root = $previousRoot) {
+    $kept = @(Get-PreviousBuilds $Root)
+    $old = @(if ($kept.Count -gt $Keep) { $kept[0..($kept.Count - $Keep - 1)] })
+    if (Test-Path -LiteralPath $Root) { $old += @(Get-ChildItem -LiteralPath $Root -Directory -Force -Filter '.*.partial' -ErrorAction SilentlyContinue) }
+    foreach ($d in $old) {
+        try { Remove-Item -LiteralPath $d.FullName -Recurse -Force -ErrorAction Stop; Write-Host "Removed the kept build $($d.Name)" -ForegroundColor DarkGray }
+        catch { Write-Host "Couldn't remove the kept build $($d.FullName): $($_.Exception.Message)" -ForegroundColor Yellow }
+    }
+}
+
 # ── PreBuild, before each config's build ────────────────────────────────────
 # The build tree first. Then: Publish-AppConfig stops whatever runs from the deploy folder before swapping the new build in, so a
 # dashboard run from there (Run Debug, or a Release copy that didn't hand over) passes the busy gate first, like an install.
@@ -580,6 +716,8 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
             Exit-Refused
         }
     }
+    $replacing = $step -eq 'install' -or $script:cliStaged
+    if ($replacing) { Save-PreviousBuild }
     Install-StagedCli
 
     if ($UiOnly) { Write-Host '-UiOnly: TermHost, Gateway and TermViewer are left as installed.' -ForegroundColor DarkGray }
@@ -647,6 +785,13 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
         if ($LASTEXITCODE -ne 0) {
             Write-Host "  (--write-settings-manifest exited $LASTEXITCODE; the daemon imports the settings on its next start)" -ForegroundColor DarkYellow
         }
+    }
+
+    if (-not $script:failed) {
+        Write-VersionShortcut (Find-Installed)
+        # The install folder names the build it now holds, so the next deploy's kept copy is labelled with its commit.
+        if ($replacing) { Copy-Item -LiteralPath (Join-Path $Out '.publish.json') -Destination $appDir -Force -ErrorAction SilentlyContinue }
+        Remove-OldPreviousBuilds
     }
 
     if ($script:failed) {

@@ -228,11 +228,13 @@ public sealed class MainlineTestsTests
         Tick(tests, Now.AddMinutes(2));
         Assert.That(runs, Has.Count.EqualTo(1), "none starts while one runs for that repo");
 
-        runs[0].SetResult(Result([], ["A.Tests.One"]));
+        runs[0].SetResult(Result([], ["A.Tests.One"]) with { Skipped = 2 });
         var lines = Tick(tests, Now.AddMinutes(3));
         Assert.That(lines.Select(l => l.Text), Has.Some.Contains("passes on main at aaaaaaa"));
         Assert.That(runs, Has.Count.EqualTo(2), "what landed meanwhile gets one run of its own");
-        Assert.That(store.Load<Dictionary<string, MainlineTests.RepoState>>(MainlineTests.StateName)["A"].Green, Is.EqualTo("aaaaaaa2"));
+        var state = store.Load<Dictionary<string, MainlineTests.RepoState>>(MainlineTests.StateName)["A"];
+        Assert.That(state.Green, Is.EqualTo("aaaaaaa2"));
+        Assert.That((state.GreenAt, state.GreenSkipped, state.GaveUp), Is.EqualTo(((DateTime?)Now.AddMinutes(3), 2, false)), "when it went green and what it skipped (M.ORCH-T2752)");
         Assert.That(Filed(), Is.Empty, "nothing is filed when every test passes");
     }
 
@@ -488,6 +490,9 @@ public sealed class MainlineTestsTests
         Assert.That(failed.Select(f => f.Test), Is.EqualTo(new[] { "A.Tests.MathTests.Adds" }));
         Assert.That(failed[0].Message, Does.StartWith("Expected: 2"));
         Assert.That(passed, Is.EquivalentTo(new[] { "A.Tests.MathTests.Subtracts" }));
+        Assert.That(MainlineTests.SkippedIn([Trx("NotExecuted"), Trx("NotExecuted"), Trx("Inconclusive"), Trx("Passed"), "not xml"]), Is.EqualTo(1),
+            "a skipped test is counted once across files (M.ORCH-T2752)");
+        Assert.That(MainlineTests.SkippedIn([Trx("Passed")]), Is.Zero);
     }
 
     [Test]

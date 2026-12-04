@@ -131,6 +131,8 @@ param(
     [switch]$ChooseFolders,
     [switch]$NonInteractive,
     [string[]]$Logins,
+    # How long one `tailscale ssh` to the shared server may take before it is stopped (the package feed copy is the longest).
+    [int]$TailscaleSshTimeoutSeconds = 1800,
     # Internal: the elevated half this script starts for itself.
     [switch]$AdminPhase,
     [string]$ForUser,
@@ -140,7 +142,11 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-$RawBase = 'https://raw.githubusercontent.com/mindattic/MindAttic.Orchestrator/main'
+# Over SSH (orchestrator node install) a workgroup PC's USERDOMAIN reads "WORKGROUP", and "WORKGROUP\<user>" maps to no
+# account, so Register-ScheduledTask and icacls fail (M.ORCH-T2765). Take the domain from the signed-in identity itself; the
+# app installers setup starts inherit the corrected value.
+$env:USERDOMAIN = ([Security.Principal.WindowsIdentity]::GetCurrent().Name -split '\\')[0]
+$RawBase ='https://raw.githubusercontent.com/mindattic/MindAttic.Orchestrator/main'
 $LogDir = 'C:\MindAttic-Setup'
 $null = New-Item -ItemType Directory -Force -Path $LogDir
 
@@ -299,6 +305,30 @@ function Install-WorkspaceRepos([string[]]$names) {
     $cloned
 }
 
+# The workspace repos whose source the given repos' projects reference: a ProjectReference whose path leaves its own repo,
+# written with a variable ($(MindAtticDir)MindAttic.Helpers\...) or with ..\ steps, names the sibling repo it builds from.
+function Get-SourceDependencyRepos([string[]]$repos) {
+    $found = foreach ($repo in $repos) {
+        $root = Join-Path $Workspace $repo
+        if (-not (Test-Path $root)) { continue }
+        Get-ChildItem $root -Recurse -Include *.csproj, *.props -File -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -notmatch '\\(bin|obj|node_modules)\\' } | ForEach-Object {
+                foreach ($m in [regex]::Matches((Get-Content $_.FullName -Raw), 'ProjectReference\s+Include="([^"]+)"')) {
+                    $path = $m.Groups[1].Value
+                    if ($path -match '^\$\([^)]+\)[\\/]?([^\\/$]+)[\\/]') { $Matches[1] }
+                    elseif ($path -notmatch '\$\(') {
+                        $full = [IO.Path]::GetFullPath((Join-Path $_.DirectoryName $path))
+                        if ($full.StartsWith($Workspace, [StringComparison]::OrdinalIgnoreCase)) {
+                            $top = $full.Substring($Workspace.TrimEnd('\').Length + 1).Split('\')[0]
+                            if ($top -ne $repo) { $top }
+                        }
+                    }
+                }
+            }
+    }
+    @($found | Where-Object { $_ -match '^[\w.-]+$' } | Sort-Object -Unique)
+}
+
 # The workspace root and the core repos; every repo tagged with the roster topic only with -AllRepos. The rest are cloned
 # when first needed: the library repos when packages must be packed here, any other repo by the Launcher the first time a
 # CLI is opened for it (it reads setup.json, M.LNCH-T235).
@@ -316,6 +346,10 @@ function Ensure-NodeWorkspace {
         @($CoreRepos) + @(Get-NativeOutput { gh repo list $GitHubOwner --topic $Topic --limit 1000 --json name --jq '.[].name' }) | Select-Object -Unique
     } else { $CoreRepos }
     $cloned = Install-WorkspaceRepos $names
+    # A core app may build another repo's source (a ProjectReference through $(MindAtticDir) or ..\..\..\, e.g. the
+    # Orchestrator's CLI on MindAttic.Helpers): clone every repo they name too, or the app's run.ps1 fails to compile.
+    $deps = @(Get-SourceDependencyRepos $names | Where-Object { $names -notcontains $_ })
+    if ($deps.Count) { Say "  the core apps build from $($deps -join ', ') too"; $cloned += Install-WorkspaceRepos $deps }
     $rest = if ($AllRepos) { '' } else { "; the other '$Topic' repos are cloned when first needed (-AllRepos clones them all now)" }
     Done "Workspace: $cloned repo(s) cloned, $(@($names).Count) wanted$rest."
 }
@@ -326,9 +360,42 @@ function Ensure-NodeWorkspace {
 # lacks, and a fresh node copies the server's before falling back to packing. Both go through Tailscale SSH, which the
 # login step needs anyway. tar runs under cmd so the stream stays binary (PowerShell 5.1 would re-encode a pipe).
 $ServerFeed = '/var/opt/mindattic/nuget'
+# Runs `tailscale ssh root@$Server $remote` with stdin, stdout and stderr on files, never through a pipe, and returns its exit
+# code. In a non-interactive session (`orchestrator node install` over SSH) a pipe from tailscale.exe never reaches end-of-file:
+# a helper process it leaves keeps the pipe's write end open, so `cmd /c "... | tar"` and `| ForEach-Object` waited forever
+# after the remote side had finished (M.ORCH-T2747). Files close when the process exits; the wait is bounded too.
+function Invoke-TailscaleSsh([string]$remote, [string]$stdinFile, [string]$stdoutFile, [string]$stderrFile) {
+    if (-not $stdinFile) { $stdinFile = Join-Path $env:TEMP "mindattic-empty-$([guid]::NewGuid().ToString('N'))"; [IO.File]::WriteAllText($stdinFile, '') ; $dropIn = $true }
+    if (-not $stderrFile) { $stderrFile = "$stdoutFile.err" }
+    try {
+        $p = Start-Process -FilePath $Tailscale -ArgumentList "ssh root@$Server `"$remote`"" -NoNewWindow -PassThru `
+            -RedirectStandardInput $stdinFile -RedirectStandardOutput $stdoutFile -RedirectStandardError $stderrFile
+        $null = $p.Handle  # without the handle opened now, PowerShell 5.1 reports no ExitCode once it has exited
+        # Tailscale's browser check prints its URL on stderr and then waits for the owner: show it as soon as it appears.
+        $deadline = (Get-Date).AddSeconds($TailscaleSshTimeoutSeconds)
+        $shown = @{}
+        while (-not $p.WaitForExit(1000)) {
+            $seen = try { [IO.File]::ReadAllText($stderrFile) } catch { '' }
+            foreach ($m in [regex]::Matches($seen, 'https://login\.tailscale\.com/\S+')) {
+                if (-not $shown[$m.Value]) { $shown[$m.Value] = $true; Say "  Tailscale SSH check: approve $($m.Value)" 'Yellow' }
+            }
+            if ((Get-Date) -gt $deadline) {
+                try { $p.Kill() } catch { }
+                Say "  tailscale ssh to $Server gave no answer in $TailscaleSshTimeoutSeconds s; stopped it." 'Yellow'
+                return 124
+            }
+        }
+        $p.WaitForExit()
+        return $p.ExitCode
+    } finally { if ($dropIn) { Remove-Item $stdinFile -Force -ErrorAction SilentlyContinue } }
+}
 function Get-ServerFeedNames {
-    $names = Get-NativeOutput -ShowStderr { & $Tailscale ssh "root@$Server" "mkdir -p $ServerFeed && cd $ServerFeed && find . -type f | sed 's#^\./##'" }
-    if ($LASTEXITCODE -ne 0) { return $null }
+    $out = Join-Path $env:TEMP "mindattic-feed-names-$([guid]::NewGuid().ToString('N')).txt"
+    try {
+        $exit = Invoke-TailscaleSsh "mkdir -p $ServerFeed && cd $ServerFeed && find . -type f | sed 's#^\./##'" $null $out
+        $names = @(Get-Content $out -ErrorAction SilentlyContinue)
+    } finally { Remove-Item $out, "$out.err" -ErrorAction SilentlyContinue }
+    if ($exit -ne 0) { return $null }
     # The comma keeps an empty feed an empty array: PowerShell would unroll @() to $null, which means "unreachable".
     , [string[]]@($names | Where-Object { $_ })
 }
@@ -339,18 +406,26 @@ function Publish-LocalPackages {
     $missing = @($local | Where-Object { $remoteNames -notcontains $_ })
     if (-not $missing.Count) { Say "  the server's package feed is up to date ($($local.Count) files)."; return }
     $list = Join-Path $env:TEMP 'mindattic-feed-upload.txt'
+    $tar = Join-Path $env:TEMP "mindattic-feed-upload-$([guid]::NewGuid().ToString('N')).tar"
     [IO.File]::WriteAllLines($list, $missing)
-    cmd /c "tar -C `"$Feed`" -cf - -T `"$list`" | `"$Tailscale`" ssh root@$Server `"tar -C $ServerFeed -xf -`""
-    if ($LASTEXITCODE -eq 0) { Say "  shared $($missing.Count) package file(s) with $Server." } else { Say "  sharing the package feed with $Server failed (exit $LASTEXITCODE)." 'Yellow' }
-    Remove-Item $list -ErrorAction SilentlyContinue
+    try {
+        & tar -C $Feed -cf $tar -T $list
+        $exit = if ($LASTEXITCODE -eq 0) { Invoke-TailscaleSsh "tar -C $ServerFeed -xf -" $tar "$tar.out" } else { $LASTEXITCODE }
+        if ($exit -eq 0) { Say "  shared $($missing.Count) package file(s) with $Server." } else { Say "  sharing the package feed with $Server failed (exit $exit)." 'Yellow' }
+    } finally { Remove-Item $list, $tar, "$tar.out", "$tar.out.err" -ErrorAction SilentlyContinue }
 }
 function Get-ServerPackages {
     $remoteNames = Get-ServerFeedNames
     if (-not $remoteNames -or -not $remoteNames.Count) { return $false }
     $null = New-Item -ItemType Directory -Force -Path $Feed
     Say "  copying $($remoteNames.Count) package file(s) from $Server"
-    cmd /c "`"$Tailscale`" ssh root@$Server `"tar -C $ServerFeed -cf - .`" | tar -C `"$Feed`" -xf -"
-    return ($LASTEXITCODE -eq 0 -and (Get-ChildItem $Feed -Filter *.nupkg -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1))
+    $tar = Join-Path $env:TEMP "mindattic-feed-$([guid]::NewGuid().ToString('N')).tar"
+    try {
+        $exit = Invoke-TailscaleSsh "tar -C $ServerFeed -cf - ." $null $tar
+        if ($exit -ne 0) { Say "  copying the package feed from $Server failed (exit $exit)." 'Yellow'; return $false }
+        & tar -C $Feed -xf $tar
+        return ($LASTEXITCODE -eq 0 -and (Get-ChildItem $Feed -Filter *.nupkg -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1))
+    } finally { Remove-Item $tar, "$tar.err" -ErrorAction SilentlyContinue }
 }
 
 function Ensure-LocalPackages {
@@ -470,11 +545,9 @@ SQLCMD=`$(command -v sqlcmd || ls /opt/mssql-tools18/bin/sqlcmd /opt/mssql-tools
         Get-NativeOutput { icacls $tmp /inheritance:r /grant:r "*${sid}:F" } | Out-Null
         if ($LASTEXITCODE -ne 0) { Fail "Couldn't restrict $tmp to this user (icacls exit $LASTEXITCODE)." }
         [IO.File]::WriteAllText($tmp, ($bash -replace "`r`n", "`n"), (New-Object Text.UTF8Encoding $false))
-        $ErrorActionPreference = 'Continue'
-        cmd /c "<`"$tmp`" `"$Tailscale`" ssh root@$Server bash -s 2>&1" | ForEach-Object { if (-not $secret -or "$_" -notmatch [regex]::Escape($secret)) { Say "  $_" } }
-        $exit = $LASTEXITCODE
-        $ErrorActionPreference = 'Stop'
-    } finally { Remove-Item $tmp -Force -ErrorAction SilentlyContinue }
+        $exit = Invoke-TailscaleSsh 'bash -s' $tmp "$tmp.out" "$tmp.err"
+        foreach ($line in @(Get-Content "$tmp.err", "$tmp.out" -ErrorAction SilentlyContinue)) { if (-not $secret -or "$line" -notmatch [regex]::Escape($secret)) { Say "  $line" } }
+    } finally { Remove-Item $tmp, "$tmp.out", "$tmp.err" -Force -ErrorAction SilentlyContinue }
     $exit
 }
 
@@ -811,9 +884,13 @@ function Ensure-ServerCertificate {
         Say "$Server doesn't present the certificate this machine pinned; fetching its current one." 'Yellow'
     }
     if ($ServerKind -eq 'Windows') { $pem = Get-WindowsServerPem }
-    else { $pem = @(Get-NativeOutput { & $Tailscale ssh "root@$Server" cat /var/opt/mssql/tls/mssql.pem } -ShowStderr) }
+    else {
+        $pemOut = Join-Path $env:TEMP "mindattic-server-pem-$([guid]::NewGuid().ToString('N')).txt"
+        try { $pemExit = Invoke-TailscaleSsh 'cat /var/opt/mssql/tls/mssql.pem' $null $pemOut; $pem = @(Get-Content $pemOut -ErrorAction SilentlyContinue) }
+        finally { Remove-Item $pemOut, "$pemOut.err" -ErrorAction SilentlyContinue }
+    }
     if ($ServerKind -eq 'Windows' -and -not $pem) { return }
-    if (($ServerKind -eq 'Linux' -and $LASTEXITCODE -ne 0) -or -not ($pem -match 'BEGIN CERTIFICATE')) {
+    if (($ServerKind -eq 'Linux' -and $pemExit -ne 0) -or -not ($pem -match 'BEGIN CERTIFICATE')) {
         Say "$Server has no certificate of its own yet (tools/server/mesh-sql-tls makes one). The connections stay encrypted, certificate not verified." 'Yellow'
         return
     }

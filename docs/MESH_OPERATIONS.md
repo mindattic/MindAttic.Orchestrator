@@ -45,7 +45,9 @@ character other than a to z and 0 to 9 turned into an underscore.
   read receipts) and `mesh_databases` (which PC hosts which named database, set only by that PC). Version 5 is an expand:
   apply it with setup-node.ps1 on one PC, or as the server's administrator run the T-SQL from
   `orchestrator mesh schema --print`; `orchestrator mesh schema --check` then exits 0. Until then a PC on this build logs
-  "mesh: agent directory waits for schema v5" once and publishes nothing. `mesh_pins` has no row-ownership trigger on purpose: a pin
+  "mesh: agent directory waits for schema v5" once and publishes nothing. 6 (M.ORCH-T2736) adds `mesh_builds` (each PC's
+  commit, label, dirty flag and publish time per core app, its own rows only), also an expand applied the same way; below it
+  no build is reported or read. `mesh_pins` has no row-ownership trigger on purpose: a pin
   says where work goes rather than what a PC reports about itself, so any PC may set or clear any pin, and a pin to a PC
   that is away stays clearable. A PC whose build is newer than the schema keeps running on any version from 1 up,
   without the newer features (no display name or Resources sharing below 2, no pins below 3), shows "run setup-node.ps1
@@ -404,6 +406,34 @@ Do this as soon as a PC is lost or stolen.
    the server.
 5. Claude logins on the laptop are not in the mesh. Sign out of or revoke them on the Claude side if needed.
 
+## Add a PC to the mesh
+
+The one way in (M.ORCH-T2732), as done on omni on 2026-12-04. "Here" is a PC already in the mesh.
+
+Which name? `<name>` is the PC's Tailscale machine name, which defaults to its Windows computer name in lowercase
+(OMNI -> omni); it isn't case-sensitive. Find it with `tailscale status` on any mesh PC (second column), the Tailscale
+tray icon on that PC ("This device"), or https://login.tailscale.com/admin/machines. Or just run
+`orchestrator node invite` with no name and pick from the list: it numbers the tailnet's Windows PCs that aren't in
+mesh_members yet, online or offline (with input redirected it prints the list and the command instead). `orchestrator
+node install` with no name does the same for the PCs outside mesh_members that already take the install key over SSH.
+
+1. On the new PC: install Tailscale and sign in with the owner's account.
+2. Here: `orchestrator node invite <name>`. It sends two files, `Add-This-PC-As-Mesh-Node.cmd` and
+   `Add-This-PC-As-Mesh-Node.ps1`, with `tailscale file cp`. On the new PC, open Downloads (accept the files from the
+   Tailscale tray icon if asked), double-click `Add-This-PC-As-Mesh-Node.cmd`, and click Yes on the admin prompt. It
+   installs the OpenSSH Server, which took about 3.5 minutes on omni. `invite` waits for the new PC's port 22
+   (`MeshInviteWaitSeconds`, 600 by default), checks it, and prints the next command.
+3. Here: `orchestrator node install <name> --workspace C:\MindAttic\Projects\ --temp C:\MindAttic\ --release C:\MindAttic\Apps\`.
+   `--github-owner` and `--topic` default to this PC's own `setup.json` (mindattic and wip unless changed).
+4. GitHub sign-in: the install prints `! One-time code (XXXX-XXXX)`. Open https://github.com/login/device in any
+   browser, enter that code, and approve it for the mindattic account. The install continues on its own.
+5. If a Tailscale SSH approval link (`https://login.tailscale.com/a/...`) appears while it makes the node's SQL login on
+   mindattic-01, open it and approve.
+6. At the end, sign the Claude logins in on the new PC (until M.ORCH-T2725 copies them over).
+
+The `.ps1` is `enable-mesh-install.ps1` with this PC's public install key filled in; the `.cmd` only asks for admin
+rights and runs it. `enable-mesh-install.cmd -FromNode <node>` by hand is no longer the documented path.
+
 ## The mesh install key
 
 `orchestrator node install` (M.ORCH-T2628) signs in to a new machine over SSH with one key pair, the mesh install key.
@@ -411,7 +441,7 @@ Do this as soon as a PC is lost or stolen.
 - Made once by `orchestrator node install-key` on the first machine: ed25519, its private half DPAPI-sealed to that Windows
   user in `%APPDATA%\MindAttic\Mesh\install-key.dpapi`, the public half beside it (`install-key.pub`) and served by that
   machine's gateway at `/mesh/install-key`. Nothing secret is in the repo; copy the sealed file only by re-making the key.
-- A machine trusts it after `enable-mesh-install.ps1` (one UAC prompt there): the public half goes into
+- A machine trusts it after `Add-This-PC-As-Mesh-Node.cmd` from `orchestrator node invite` (one UAC prompt there): the public half goes into
   `C:\ProgramData\ssh\administrators_authorized_keys` (Administrators and SYSTEM only). sshd listens only on the machine's
   Tailscale IPv4 (a scheduled task at every start and sign-in moves it when that address changes), accepts keys only
   (`PasswordAuthentication no`), and its firewall rule allows TCP 22 only from 100.64.0.0/10 on the Tailscale interface;
@@ -423,11 +453,11 @@ you need it.
 
 Revoking:
 
-- One machine: `orchestrator node install <pc> --disable` from a node, or `enable-mesh-install.cmd -Disable` at the PC.
+- One machine: `orchestrator node install <pc> --disable` from a node, or `C:\ProgramData\MindAttic\enable-mesh-install.ps1 -Disable` at the PC.
   It removes the key line, stops and disables sshd, and removes the firewall rule and the re-check task.
 - The key itself (lost or leaked machine holding it): run `-Disable` on every machine that trusts it, delete
   `install-key.dpapi` and `install-key.pub` on the machine that holds them, make a new one with
-  `orchestrator node install-key`, and run `enable-mesh-install` again where remote install is still wanted.
+  `orchestrator node install-key`, and run `orchestrator node invite` again for each PC where remote install is still wanted.
 - Remove the lost machine from the tailnet in the Tailscale admin console too: without the tailnet nothing reaches port 22.
 
 ## Version skew and updating a node
@@ -446,6 +476,14 @@ To update a node, pull the repos on it and run setup again with `-Redeploy`:
 
 `-Redeploy` runs `run.ps1` of MindAttic.Vault, MindAttic.Tickets, MindAttic.Orchestrator and MindAttic.Launcher again.
 Without it, setup skips apps that are installed (Vault is deployed on its own when only it is missing).
+
+To bring every other online node to the build deployed here, run `orchestrator mesh deploy --app <core repo>[,<core repo>...]`
+(M.ORCH-T2739). Each app's commit is this node's `<Release folder>\<repo>\.publish.json` commit, or `--commit <sha>` for one
+app; a dirty build or a commit not on origin/main is refused. It runs `orchestrator node update` for `MeshDeployParallel`
+nodes at a time and prints one line per node: ok with the new commit, or failed with the step and that node's log under
+`<Temp folder>\MindAttic\MeshDeploy`. Offline nodes are listed and catch up when they return; this node's deploy is never
+touched, and a deploy started by a mesh update (`MINDATTIC_MESH_SYNC=1`) never fans out again. The Orchestrator's
+`run.ps1 -Redeploy -Commit <sha>` builds exactly that commit of origin/main, so `node update` puts every node on the same one.
 
 ## Rolling upgrade
 
@@ -698,6 +736,9 @@ settings.
 | Mesh lease progress window, minutes (`MeshLeaseProgressMinutes`) | 45 | How long a claim's CLI may show no progress before its lease stops renewing and it is reported stalled. 0 renews regardless. Range 0 to 1440. |
 | Mesh max lease age, hours (`MeshMaxLeaseHours`) | 12 | Hours after a ticket's work started that its lease is no longer renewed, progress or not. 0 sets no cap. Range 0 to 168. |
 | Mesh serve wait, seconds (`MeshServeWaitSeconds`) | 60 | How long `orchestrator mesh serve` waits for the daemon to start the gateway. Range 5 to 600. |
+| Mesh invite wait, seconds (`MeshInviteWaitSeconds`) | 600 | How long `orchestrator node invite` waits for the new PC's sshd after sending the files. Range 10 to 3600. |
+| Mesh deploy parallel, nodes (`MeshDeployParallel`) | 4 | How many nodes `orchestrator mesh deploy` updates at once. Range 1 to 32. |
+| Mesh deploy timeout, minutes (`MeshDeployTimeoutMinutes`) | 30 | How long `orchestrator mesh deploy` gives one node's update before reporting it failed. Range 5 to 240. |
 | Mesh database credential, characters (`MeshDbCredentialChars`) | 40 | Length of the random password `orchestrator mesh db grant` makes for a peer's login. Range 32 to 128. |
 | Mesh join nonce, minutes (`MeshJoinNonceMinutes`) | 10 | How long the join nonce a PC writes on its member row stays good. Range 1 to 1440. |
 | Mesh clock offset alert, seconds (`MeshClockOffsetAlertSeconds`) | 5 | How far this PC's clock may be off the shared database's, or the gap may jump between two reads, before it warns. See "Clocks". Range 1 to 3600. |
@@ -716,6 +757,7 @@ settings.
 | Log backup interval, minutes (`meshLogBackupMinutes` in `settings.json`) | 15 | How often the server backs each database's log up; pushed to the server by every pull. Range 1 to 1440. Not on the Vault page yet (M.ORCH-T2642): set it in the rig's `settings.json`. |
 | Mesh dashboard read, seconds (`MeshDashboardReadSeconds`) | 30 | How often the dashboard reads the shared server for the logins grid and the outage banner. Range 5 to 3600. |
 | Mesh agent directory publish, seconds (`MeshAgentPublishSeconds`) | 30 | How often the daemon writes this PC's running CLIs to `mesh_agents` and removes those that ended (schema 5). Range 5 to 3600. |
+| Mesh build report, seconds (`MeshBuildReportSeconds`) | 60 | How often the daemon reads each core app's `.publish.json` in this PC's Release folder and writes any changed commit to `mesh_builds` (schema 6), which `orchestrator mesh versions` shows. Range 5 to 3600. |
 | Mesh mail relay, seconds (`MeshMailRelaySeconds`) | 15 | How often the daemon copies `mesh_mail` sent to this PC into its local mailbox and sends read receipts back (schema 5). Range 5 to 3600. |
 | Mail wait poll, seconds (`MeshMailWaitPollSeconds`) | 2 | How often `orchestrator tell --wait` looks at whether its message was delivered and read. Range 1 to 60. |
 | Mesh poke timeout, seconds (`MeshPokeTimeoutSeconds`) | 3 | How long a PC waits on each peer's gateway when it pokes it to read the mesh now (M.ORCH-T2693). Range 1 to 60. |

@@ -266,6 +266,30 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(5, 600)]
     public int MeshServeWaitSeconds { get; set; } = 60;
 
+    /// <summary>Seconds <c>orchestrator node invite</c> waits for the invited PC's sshd to answer on port 22 (M.ORCH-T2732).</summary>
+    [Setting("Mesh invite wait (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds orchestrator node invite waits, after sending the Allow files, for the owner to double-click them on the new PC and its sshd to answer on port 22 over Tailscale.")]
+    [SettingRange(10, 3600)]
+    public int MeshInviteWaitSeconds { get; set; } = 600;
+
+    /// <summary>How many nodes <c>orchestrator mesh deploy</c> updates at once (M.ORCH-T2739).</summary>
+    [Setting("Mesh deploy parallel (nodes)", Group = "Scheduler", Order = 11,
+        Help = "How many other mesh nodes orchestrator mesh deploy updates at the same time; the rest wait for a free slot.")]
+    [SettingRange(1, 32)]
+    public int MeshDeployParallel { get; set; } = 4;
+
+    /// <summary>Minutes <c>orchestrator mesh deploy</c> gives one node's update before it stops it and reports it failed (M.ORCH-T2739).</summary>
+    [Setting("Mesh deploy timeout (minutes)", Group = "Scheduler", Order = 11,
+        Help = "Minutes orchestrator mesh deploy gives one node's update (fetch, build and redeploy there) before it stops waiting and reports that node failed.")]
+    [SettingRange(5, 240)]
+    public int MeshDeployTimeoutMinutes { get; set; } = 30;
+
+    /// <summary>How many previous Orchestrator builds run.ps1 keeps under <c>&lt;install&gt;\Previous</c> (M.ORCH-T2757).</summary>
+    [Setting("Keep previous builds", Group = "Scheduler", Order = 11,
+        Help = "How many earlier Orchestrator builds (dashboard, daemon and CLI) a deploy keeps on disk under the install's Previous folder, newest first, so one can be put back by hand. Older ones are removed after a successful deploy.")]
+    [SettingRange(0, 20)]
+    public int KeepPreviousBuilds { get; set; } = 2;
+
     /// <summary>Characters in the random password <c>orchestrator mesh db grant</c> makes for a peer's login (M.ORCH-T2718).</summary>
     [Setting("Mesh database credential (characters)", Group = "Scheduler", Order = 11,
         Help = "Length of the random password orchestrator mesh db grant makes for a peer's SQL login on a database this machine hosts. It is never shown; the peer keeps it sealed.")]
@@ -368,6 +392,12 @@ public sealed class OrchestratorVaultSettings
         Help = "Seconds between the daemon's publishes of this machine's running CLIs (agent id, session, folder, login) to the shared mesh database's agent directory, which other machines use to address mail and work to them. Rows of CLIs that ended are removed on the same pass.")]
     [SettingRange(5, 3600)]
     public int MeshAgentPublishSeconds { get; set; } = 30;
+
+    /// <summary>Seconds between the daemon's reads of each core app's <c>.publish.json</c> for <c>mesh_builds</c> (M.ORCH-T2737).</summary>
+    [Setting("Mesh build report (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds between the daemon's reads of each core app's .publish.json in this machine's Release folder. When an app's commit, dirty flag or publish time changed, it is written to the shared mesh database's build table, which orchestrator mesh versions and the catch-up read.")]
+    [SettingRange(5, 3600)]
+    public int MeshBuildReportSeconds { get; set; } = 60;
 
     /// <summary>Seconds between the daemon's cross-machine mail relay passes (M.ORCH-T2717).</summary>
     [Setting("Mesh mail relay (seconds)", Group = "Scheduler", Order = 11,
@@ -1527,12 +1557,16 @@ public sealed class OrchestratorVaultSettings
         MeshLeaseProgressMinutes = s.MeshLeaseProgressMinutes,
         MeshMaxLeaseHours = s.MeshMaxLeaseHours,
         MeshServeWaitSeconds = s.MeshServeWaitSeconds,
+        MeshInviteWaitSeconds = s.MeshInviteWaitSeconds,
         MeshDbCredentialChars = s.MeshDbCredentialChars,
         MeshJoinNonceMinutes = s.MeshJoinNonceMinutes,
         MeshClockOffsetAlertSeconds = s.MeshClockOffsetAlertSeconds,
         MeshDoctorSlowConnectMilliseconds = s.MeshDoctorSlowConnectMilliseconds,
         MeshDoctorIntervalMinutes = s.MeshDoctorIntervalMinutes,
         MeshJoinTimeoutSeconds = s.MeshJoinTimeoutSeconds,
+        MeshDeployParallel = s.MeshDeployParallel,
+        MeshDeployTimeoutMinutes = s.MeshDeployTimeoutMinutes,
+        KeepPreviousBuilds = s.KeepPreviousBuilds,
         MeshClaimRetries = s.MeshClaimRetries,
         MeshPeerStaleSeconds = s.MeshPeerStaleSeconds,
         MeshPairCheckSeconds = s.MeshPairCheckSeconds,
@@ -1545,6 +1579,7 @@ public sealed class OrchestratorVaultSettings
         MeshHostBackupFolder = s.MeshHostBackupFolder,
         MeshDashboardReadSeconds = s.MeshDashboardReadSeconds,
         MeshAgentPublishSeconds = s.MeshAgentPublishSeconds,
+        MeshBuildReportSeconds = s.MeshBuildReportSeconds,
         MeshMailRelaySeconds = s.MeshMailRelaySeconds,
         MeshMailWaitPollSeconds = s.MeshMailWaitPollSeconds,
         MeshMirrorStaleSeconds = s.MeshMirrorStaleSeconds,
@@ -1798,6 +1833,7 @@ public sealed class OrchestratorVaultSettings
         MeshLeaseProgressMinutes = MeshLeaseProgressMinutes,
         MeshMaxLeaseHours = MeshMaxLeaseHours,
         MeshServeWaitSeconds = MeshServeWaitSeconds,
+        MeshInviteWaitSeconds = MeshInviteWaitSeconds,
         MeshDbCredentialChars = MeshDbCredentialChars,
         MeshJoinNonceMinutes = MeshJoinNonceMinutes,
         MeshClockOffsetAlertSeconds = MeshClockOffsetAlertSeconds,
@@ -1805,6 +1841,9 @@ public sealed class OrchestratorVaultSettings
         MeshDoctorIntervalMinutes = MeshDoctorIntervalMinutes,
         MeshJoinTimeoutSeconds = MeshJoinTimeoutSeconds,
         MeshClaimRetries = MeshClaimRetries,
+        MeshDeployParallel = MeshDeployParallel,
+        MeshDeployTimeoutMinutes = MeshDeployTimeoutMinutes,
+        KeepPreviousBuilds = KeepPreviousBuilds,
         MeshPeerStaleSeconds = MeshPeerStaleSeconds,
         MeshPairCheckSeconds = MeshPairCheckSeconds,
         MeshPairYieldSeconds = MeshPairYieldSeconds,
@@ -1816,6 +1855,7 @@ public sealed class OrchestratorVaultSettings
         MeshHostBackupFolder = MeshHostBackupFolder ?? "",
         MeshDashboardReadSeconds = MeshDashboardReadSeconds,
         MeshAgentPublishSeconds = MeshAgentPublishSeconds,
+        MeshBuildReportSeconds = MeshBuildReportSeconds,
         MeshMailRelaySeconds = MeshMailRelaySeconds,
         MeshMailWaitPollSeconds = MeshMailWaitPollSeconds,
         MeshMirrorStaleSeconds = MeshMirrorStaleSeconds,
