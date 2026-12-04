@@ -51,11 +51,17 @@ public sealed partial class MainViewModel
             if ((meshReadTask is not null && !meshReadTask.IsCompleted) ||
                 DateTime.UtcNow - meshReadUtc < TimeSpan.FromSeconds(Math.Max(1, settings.MeshDashboardReadSeconds))) return;
             meshReadUtc = DateTime.UtcNow;
+            meshReadAgain = false;
             meshReadTask = Task.Run(() =>
             {
                 ReadMesh(config, settings);
                 System.Windows.Application.Current?.Dispatcher.BeginInvoke(new Action(ApplyMesh), System.Windows.Threading.DispatcherPriority.Background);
             });
+            // A poke that came while this read ran (M.ORCH-T2693) may name a change it missed: one more read straight after.
+            _ = meshReadTask.ContinueWith(_ =>
+            {
+                if (meshReadAgain) MeshTick(Store.TryLoadSettings(out var again) ? again : null);
+            }, TaskScheduler.Default);
         }
     }
 
@@ -64,9 +70,15 @@ public sealed partial class MainViewModel
     public void RequestMeshRefresh()
     {
         if (root is not null) { root.RequestMeshRefresh(); return; }
-        lock (meshReadLock) meshReadUtc = DateTime.MinValue;
+        lock (meshReadLock)
+        {
+            meshReadUtc = DateTime.MinValue;
+            meshReadAgain = true;
+        }
         _ = Task.Run(() => MeshTick(Store.TryLoadSettings(out var s) ? s : null));
     }
+
+    private volatile bool meshReadAgain;
 
     /// <summary>The mesh's own timer, run whether or not the refresh is: a read when one is due, then armed again for the next.</summary>
     private void OnMeshTimer()

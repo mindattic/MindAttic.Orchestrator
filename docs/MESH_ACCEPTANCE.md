@@ -27,7 +27,8 @@ never run it: several steps need a person at each machine.
    with **Open as a tab here**, type into it, then **Stop** it. Do the same from the laptop to the rig. Type into one CLI
    from both machines at once.
    *Pass:* each start, tab and stop works both ways; only one machine holds the keyboard at a time, and "Take keyboard"
-   moves it.
+   moves it. Each start and stop shows on the other dashboard within a few seconds (the peer's poke), not after the
+   30-second timed read.
 3. **One queue.** Start /allocate on both machines in the same repo.
    *Pass:* every ticket is claimed once (no ticket worked on both), and both machines land commits on main.
 4. **Pins.** `orchestrator pin <repo or ticket> --machine <Laptop>` (optionally `--login <email>`), then let /allocate run

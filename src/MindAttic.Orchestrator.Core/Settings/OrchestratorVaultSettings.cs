@@ -346,6 +346,18 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(0, 86400)]
     public int MeshMirrorStaleSeconds { get; set; } = 120;
 
+    /// <summary>Seconds a poke to another mesh machine's gateway may take before it's given up (M.ORCH-T2693).</summary>
+    [Setting("Mesh poke timeout (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds this machine waits on each other mesh machine's gateway when it tells it something changed here (joined or left, a CLI started or ended, sharing changed), so its dashboard reads the mesh at once. A miss is only logged: that dashboard still reads on its own timer.")]
+    [SettingRange(1, 60)]
+    public int MeshPokeTimeoutSeconds { get; set; } = 3;
+
+    /// <summary>Milliseconds a burst of changes is gathered into one poke to the other mesh machines (M.ORCH-T2693).</summary>
+    [Setting("Mesh poke gather (ms)", Group = "Scheduler", Order = 11,
+        Help = "Milliseconds this machine waits after a change before poking the other mesh machines, so a dozen CLIs starting or ending at once send one poke.")]
+    [SettingRange(0, 60000)]
+    public int MeshPokeDebounceMs { get; set; } = 1000;
+
     /// <summary>Context fill at which a session is wrapped up and cycled.</summary>
     [Setting("Cycle context at (%)", Group = "Scheduler", Order = 12, Help = "Context fill at which a session is wrapped up and cycled.")]
     [SettingRange(10, 95)]
@@ -1477,6 +1489,8 @@ public sealed class OrchestratorVaultSettings
         MeshBackupKeepDays = s.MeshBackupKeepDays,
         MeshDashboardReadSeconds = s.MeshDashboardReadSeconds,
         MeshMirrorStaleSeconds = s.MeshMirrorStaleSeconds,
+        MeshPokeTimeoutSeconds = s.MeshPokeTimeoutSeconds,
+        MeshPokeDebounceMs = s.MeshPokeDebounceMs,
         ContextCyclePercent = s.ContextCyclePercent,
         OrphanRedispatches = s.OrphanRedispatches,
         OrphanQuietMinutes = s.OrphanQuietMinutes,
@@ -1737,6 +1751,8 @@ public sealed class OrchestratorVaultSettings
         MeshBackupKeepDays = MeshBackupKeepDays,
         MeshDashboardReadSeconds = MeshDashboardReadSeconds,
         MeshMirrorStaleSeconds = MeshMirrorStaleSeconds,
+        MeshPokeTimeoutSeconds = MeshPokeTimeoutSeconds,
+        MeshPokeDebounceMs = MeshPokeDebounceMs,
         ContextCyclePercent = ContextCyclePercent,
         OrphanRedispatches = OrphanRedispatches,
         OrphanQuietMinutes = OrphanQuietMinutes,

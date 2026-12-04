@@ -50,6 +50,17 @@ that login is signed in on that PC.
 Only the login's email address and the signed-in flag leave a PC. The grid refreshes every `MeshDashboardReadSeconds`
 (30 by default).
 
+**Push, with the poll as fallback (M.ORCH-T2693).** A PC pokes every paired peer's gateway when something changes on it,
+so the other dashboards refresh at once instead of at their next timed read:
+
+- It pokes when it joins (`orchestrator mesh join`) or removes a PC (`orchestrator mesh remove`), when a CLI starts or ends
+  on it, and when what it shares changes (`orchestrator broadcast`, or the dashboard's share and pause buttons).
+- A poke is `POST /mesh/poke` `{ what }` (`members`, `sessions` or `stats`) with the PC's peer token. The gateway puts it on
+  the daemon's status bus, and each dashboard there reads the shared database and the peer gateways right away.
+- Changes within `MeshPokeDebounceMs` (1000 by default) go as one poke. Each peer gets `MeshPokeTimeoutSeconds` (3 by
+  default). A peer that misses one is only logged.
+- The timed read every `MeshDashboardReadSeconds` stays. A lost poke only costs the wait.
+
 **Start and stop CLIs on another PC (M.ORCH-T2616).** Each PC's gateway takes a start or a stop from another mesh PC
 through its peer key, with no hub policy needed:
 

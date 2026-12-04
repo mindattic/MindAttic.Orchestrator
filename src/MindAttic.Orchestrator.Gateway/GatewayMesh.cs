@@ -14,6 +14,9 @@ internal sealed record MeshJoinRequest(
 /// <summary><c>POST /mesh/remove</c>'s body (M.ORCH-T2591): the machine to cut off.</summary>
 internal sealed record MeshRemoveRequest([property: JsonPropertyName("machine")] string? Machine);
 
+/// <summary><c>POST /mesh/poke</c>'s body (M.ORCH-T2693): what changed on the peer, <c>members</c>, <c>sessions</c> or <c>stats</c>.</summary>
+internal sealed record MeshPokeRequest([property: JsonPropertyName("what")] string? What);
+
 /// <summary><c>POST /mesh/join</c>'s answer: the peer key this machine minted for the joiner.</summary>
 internal sealed record MeshJoinResponse([property: JsonPropertyName("peerKey")] string PeerKey);
 

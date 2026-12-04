@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using MindAttic.Orchestrator.Mesh;
 using MindAttic.Orchestrator.Term;
 using Spectre.Console;
 using Spectre.Console.Cli;
@@ -61,6 +62,9 @@ internal sealed class BroadcastCommand : Command<BroadcastCommand.Settings>
                 return 1;
             }
             AnsiConsole.MarkupLine("[green]Saved.[/] [grey]A running gateway applies it within a second.[/]");
+            // What this machine shares changed (M.ORCH-T2693): the mesh peers' dashboards read it at once.
+            MeshPoker.Poke(MeshPokeBus.Sessions, () => Ctx.Settings);
+            MeshPoker.Flush(Ctx.Settings);
         }
 
         var b = TermBroadcast.Read();

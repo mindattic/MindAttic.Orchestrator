@@ -669,6 +669,15 @@ and migration come first. There is no authority machine and no failover to build
   the machine; a test checks nothing else from the Claude home is sent. The dashboard's accounts panel reads every
   `MeshDashboardReadSeconds` (default 30) off the UI thread and shows the machine x login grid: "Signed in", a Sign in button
   for a login missing on this machine, and for one missing on another machine the command to run there.
+- **Push and poll (M.ORCH-T2693).** The timed read above is the floor; peers also push. `Mesh/MeshPoker.cs` sends
+  `POST /mesh/poke` `{ what: members|sessions|stats }` to every peer remote (one holding a sealed peer key) with this
+  machine's peer token, fire-and-forget off the caller's thread: changes within `MeshPokeDebounceMs` gather into one poke,
+  each peer gets `MeshPokeTimeoutSeconds`, and a failure is only logged. It is sent by the daemon when the app bus sees a
+  hosted CLI start or end (`AppBusHub.TermSessionChanged`), by `orchestrator mesh join`/`remove` (which also tell this
+  machine's own dashboards), and by whatever changes `broadcast.json` (`orchestrator broadcast`, the dashboard). The
+  receiving gateway takes only a peer-scoped token, and puts a `mesh-poke` message (`Term/MeshPokeBus.cs`) on the daemon's
+  inbox, which relays it like any other kind; each dashboard then calls `RequestMeshRefresh()` and reads at once. Nothing
+  is kept: a poke is a hint to read, never the data, so a missed one costs only the wait for the next timed read.
 - **Shared database unreachable (M.ORCH-T2566, reduced).** Claims are refused everywhere while it's down (`MeshLeases.Claim`
   and the lease pass), running work carries on, the daemon logs the outage once, and on recovery each machine renews its own
   claims and sets `recovered_at`, which the claim statement honours (no lapsed claim requeued before `ClaimOrphanGraceMinutes`

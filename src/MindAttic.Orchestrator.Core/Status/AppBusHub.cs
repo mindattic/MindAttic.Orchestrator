@@ -168,6 +168,9 @@ public sealed class AppBusHub(StatusStreamServer stream, TicketActivityFeed feed
     /// off the hub's lock, after the request went out: the daemon starts the viewer on the set itself.</summary>
     public Action<ShowPreviewRequest>? PreviewUnheard { get; init; }
 
+    /// <summary>Called after a hosted CLI here started or ended (M.ORCH-T2693), off the hub's lock: the daemon pokes the mesh peers.</summary>
+    public Action? TermSessionChanged { get; init; }
+
     /// <summary>The presences this hub has taken (M.ORCH-T2031), for the links probe run in the daemon.</summary>
     public AppPresences Presences { get; init; } = new();
 
@@ -307,14 +310,17 @@ public sealed class AppBusHub(StatusStreamServer stream, TicketActivityFeed feed
                 case Term.TermSessionEvents.Started:
                     termKept[message.Id] = message.ToRecord();
                     stream.Publish(envelope, key);
-                    return;
+                    break;
                 case Term.TermSessionEvents.Ended or Term.TermSessionEvents.Undock:
                     termKept.Remove(message.Id);
                     stream.Forget(key);
                     break;
             }
         }
-        stream.Publish(envelope);
+        if (message.Event != Term.TermSessionEvents.Started) stream.Publish(envelope);
+        if (message.Event is Term.TermSessionEvents.Started or Term.TermSessionEvents.Ended)
+            try { TermSessionChanged?.Invoke(); }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { log.Warning(ex, "Couldn't pass on a hosted CLI's start or end"); }
     }
 
     /// <summary>The hosted sessions kept for connecting subscribers (M.ORCH-T2031: the links probe checks each one's host).</summary>

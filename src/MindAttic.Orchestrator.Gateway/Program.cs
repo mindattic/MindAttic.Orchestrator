@@ -84,6 +84,8 @@ try
         PeerKeys = new PeerKeysFile(options.DataDir),
         // M.ORCH-T2589: a new mesh machine pairs at POST /mesh/join (Tailscale whois, then orchestrator mesh admit).
         MeshJoin = new TailscaleMeshJoin(options.DataDir),
+        // M.ORCH-T2693: a peer's poke goes on the daemon's inbox, which relays it to the dashboards.
+        MeshPoked = poke => MeshPokeBus.TrySend(poke),
         // Hub phase 2 (M.ORCH-T1641): members start and stop their own CLIs (orchestrator start as the host's user, or, phase 2b,
         // a TermHost under the member's own Windows account). Only reachable while the ACL snapshot carries the hub policy.
         Launcher = new OrchestratorLauncher(members),

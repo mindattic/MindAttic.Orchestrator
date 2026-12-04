@@ -55,6 +55,9 @@ internal sealed class GatewayServices
     /// <summary>Admitting a new mesh machine at <c>POST /mesh/join</c> (M.ORCH-T2589); none by default.</summary>
     public IMeshJoin MeshJoin { get; init; } = NoMeshJoin.Instance;
 
+    /// <summary>Hands a mesh peer's poke at <c>POST /mesh/poke</c> to this machine's dashboards (M.ORCH-T2693); none by default.</summary>
+    public Action<MeshPokeEvent> MeshPoked { get; init; } = _ => { };
+
     /// <summary>The session owners' consents to other members' interact grants (hub phase 2, M.ORCH-T1641), in memory.</summary>
     public GatewayConsents Consents { get; init; } = new();
 
@@ -122,6 +125,8 @@ internal sealed record TokenResponse(
 /// and the nonce is the one on its <c>mesh_members</c> row; <c>{ peerKey }</c> back, the key minted for it.</item>
 /// <item><c>POST /mesh/remove</c>: <c>{ machine }</c> with the owner's or a peer's token (M.ORCH-T2591): revokes that machine's peer
 /// key here and drops its peer remote; its tokens stop working on the next request.</item>
+/// <item><c>POST /mesh/poke</c>: <c>{ what }</c> (members, sessions or stats) with a peer's token (M.ORCH-T2693): something changed on
+/// that machine, so this machine's dashboards read the mesh at once (<see cref="MeshPokeBus"/>).</item>
 /// <item><c>POST /tickets</c>: <c>{ args, directory? }</c> runs the tickets CLI here for the owner's own client (M.ORCH-T1479):
 /// the owner's interact token, <c>{ exitCode, output }</c> back; or an active org member's interact token for
 /// <see cref="MemberTickets"/>' allowlist, run as them and audited per member (hub phase 1, M.ORCH-T1640).</item>
@@ -294,6 +299,24 @@ internal static class GatewayApp
             catch (Exception ex)
             {
                 g.Log.Error(ex, "a mesh remove failed; contained");
+                return Results.StatusCode(StatusCodes.Status500InternalServerError);
+            }
+        });
+
+        app.MapPost("/mesh/poke", (MeshPokeRequest? request, HttpContext http) =>
+        {
+            try
+            {
+                if (Authenticate(http, g) is not { } who) { AuditRefusal(g, "", RemoteOf(http), TokenRefusal(http)); return Results.Unauthorized(); }
+                // Another of the owner's mesh machines says something changed there (M.ORCH-T2693): only a peer's token.
+                if (PeerOf(who) is not { } peer) return Results.StatusCode(StatusCodes.Status403Forbidden);
+                if (!MeshPokeBus.IsWhat(request?.What)) return Results.BadRequest();
+                g.MeshPoked(new MeshPokeEvent { What = request!.What!, From = peer });
+                return Results.Json(new { ok = true });
+            }
+            catch (Exception ex)
+            {
+                g.Log.Error(ex, "a mesh poke failed; contained");
                 return Results.StatusCode(StatusCodes.Status500InternalServerError);
             }
         });

@@ -1205,7 +1205,12 @@ public sealed class TerminalsViewModel : ObservableObject
     {
         try
         {
-            if (TermBroadcast.Update(change, BroadcastDirectory) is { } now) broadcast = now;
+            if (TermBroadcast.Update(change, BroadcastDirectory) is { } now)
+            {
+                broadcast = now;
+                // What this machine shares changed (M.ORCH-T2693): the mesh peers' dashboards read it at once.
+                if (BroadcastDirectory is null) Mesh.MeshPoker.Poke(MeshPokeBus.Sessions, () => new Settings.JsonStore().LoadSettings());
+            }
             else OrchestratorLog.For("Terminals").Warning("Couldn't write the broadcast settings");
             ApplyBroadcast();
         }

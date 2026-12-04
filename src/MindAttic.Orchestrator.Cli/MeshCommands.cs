@@ -165,7 +165,18 @@ internal sealed class MeshJoinCommand : Command<MeshJoinCommand.Settings>
         }
         foreach (var r in results)
             AnsiConsole.MarkupLine(r.Ok ? $"[green]Paired[/] with {Markup.Escape(r.Machine)}." : $"[yellow]{Markup.Escape(r.Machine)} refused or didn't answer:[/] {Markup.Escape(r.Problem ?? "")}");
+        PokeMesh(config.Machine);
         return results.All(r => r.Ok) ? 0 : 2;
+    }
+
+    /// <summary>This machine joined or left a peer (M.ORCH-T2693): its own dashboard and every paired peer's read the mesh at once,
+    /// rather than at their next timed read.</summary>
+    internal static void PokeMesh(string machine)
+    {
+        MeshPokeBus.TrySend(new MeshPokeEvent { What = MeshPokeBus.Members, From = machine });
+        var store = Ctx.Store();
+        MeshPoker.Poke(MeshPokeBus.Members, store.LoadSettings);
+        MeshPoker.Flush(store.LoadSettings());
     }
 
     /// <summary>Keeps <paramref name="remote"/> in this machine's settings, read fresh so a concurrent change isn't lost.</summary>
@@ -345,6 +356,7 @@ internal sealed class MeshRemoveCommand : Command<MeshRemoveCommand.Settings>
             return dropped ? local with { Gateway = local.Gateway with { Remotes = remotes } } : local;
         });
         AnsiConsole.MarkupLine($"[green]Here:[/] {(revoked ? "revoked its key" : "it held no live key")}{(dropped ? ", removed its remote" : "")}.");
+        MeshJoinCommand.PokeMesh(config.Machine);
 
         if (!DropLogin(sql))
         {

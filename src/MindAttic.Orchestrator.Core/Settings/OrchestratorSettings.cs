@@ -336,6 +336,12 @@ public sealed record OrchestratorSettings
     /// the other machines is labelled stale, with its age (M.ORCH-T2655); 0 never labels it.</summary>
     public int MeshMirrorStaleSeconds { get; init; } = 120;
 
+    /// <summary>Seconds a poke to another mesh machine's gateway may take before it's given up (M.ORCH-T2693).</summary>
+    public int MeshPokeTimeoutSeconds { get; init; } = 3;
+
+    /// <summary>Milliseconds a burst of changes is gathered into one poke to the other mesh machines (M.ORCH-T2693).</summary>
+    public int MeshPokeDebounceMs { get; init; } = 1000;
+
     /// <summary>The provider dispatched tickets run on when a dispatch names none: "Claude" (the default), "Codex", "Gemini" or "Kimi".</summary>
     public string DefaultProvider { get; init; } = "Claude";
 

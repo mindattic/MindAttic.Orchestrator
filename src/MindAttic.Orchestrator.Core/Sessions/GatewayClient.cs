@@ -356,6 +356,20 @@ public sealed class GatewayClient : IDisposable
         };
     }
 
+    /// <summary>Tells this mesh peer that <paramref name="what"/> changed here (M.ORCH-T2693), so its dashboards read the mesh at once;
+    /// whether it took it, and why not. Never throws but on cancellation.</summary>
+    public async Task<(bool Ok, string Why)> PokeAsync(string what, CancellationToken ct)
+    {
+        var (code, body) = await SendRawAsync(HttpMethod.Post, "/mesh/poke", new { what }, ct).ConfigureAwait(false);
+        return code switch
+        {
+            200 => (true, ""),
+            404 => (false, "its Orchestrator is older than this one (no /mesh/poke)"),
+            < 0 => (false, body),
+            _ => (false, $"it answered {code}"),
+        };
+    }
+
     /// <summary>Starts a CLI on this mesh peer (M.ORCH-T2616) in <paramref name="repo"/> on <paramref name="login"/>, through its peer
     /// key: the peer runs its own <c>orchestrator start --peer</c>, with its own checks. Exit 0 and its output when it started; 1 and why
     /// (its refusal, or "update that machine" for a peer from before remote starts). Never throws but on cancellation.</summary>

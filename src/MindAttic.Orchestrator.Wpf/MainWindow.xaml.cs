@@ -415,6 +415,8 @@ public partial class MainWindow : Window
         }, Term.TermBus.Version);
         // Remote viewers attaching and detaching through the team gateway (M.ORCH-T935): the "being watched" banner.
         bus.On<Term.TermWatchersEvent>(Term.TermWatchersBus.Kind, (_, watchers) => model.AllTerminals.OnWatchers(watchers), Term.TermWatchersBus.Version);
+        // Another mesh machine poked this one's gateway (M.ORCH-T2693): read the mesh now, not at the next timed read.
+        bus.On<Term.MeshPokeEvent>(Term.MeshPokeBus.Kind, (_, _) => model.RequestMeshRefresh(), Term.MeshPokeBus.Version);
         // The roster, the orgs, the settings and the reminders (M.ORCH-T891), pushed by whoever changed them: with
         // these, nothing the dashboard shows needs a timed read while the stream is up.
         bus.On<Status.MembersPayload>(Status.StateBus.Members, (_, p) => OnPushedState(p), Status.StateBus.Version)

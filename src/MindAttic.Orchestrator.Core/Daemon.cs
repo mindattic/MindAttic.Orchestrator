@@ -77,6 +77,8 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
             // A preview set from an agent with no desktop of its own and no media viewer present to take it (M.ORCH-T2133): shown
             // from here, the owner's session, off the inbox's thread.
             PreviewUnheard = r => Task.Run(() => Status.ShowPreviewFallback.Show(r)),
+            // A hosted CLI here started or ended (M.ORCH-T2693): every paired mesh peer's dashboard reads the mesh at once.
+            TermSessionChanged = () => Mesh.MeshPoker.Poke(Term.MeshPokeBus.Sessions, store.LoadSettings),
         };
         using var inbox = status is null ? null : new Status.StatusInbox { Relay = e => hub!.Take(e) }
             .On(Status.StatusInbox.Poke, _ => waiter.Poke())
