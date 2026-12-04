@@ -369,6 +369,9 @@ public sealed record OrchestratorSettings
     /// <summary>Seconds between the daemon's reads of each core app's <c>.publish.json</c> for <c>mesh_builds</c> (M.ORCH-T2737).</summary>
     public int MeshBuildReportSeconds { get; init; } = 60;
 
+    /// <summary>Seconds between the daemon's measurements of this machine's RAM, CPU and volumes for <c>mesh_resources</c> (M.ORCH-T2771).</summary>
+    public int MeshResourcePublishSeconds { get; init; } = 30;
+
     /// <summary>Seconds between the daemon's passes taking this machine's cross-machine mail (<c>mesh_mail</c>) into its local
     /// mailbox and sending read receipts back (M.ORCH-T2717).</summary>
     public int MeshMailRelaySeconds { get; init; } = 15;

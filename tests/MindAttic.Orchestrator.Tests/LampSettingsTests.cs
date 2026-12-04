@@ -346,6 +346,7 @@ public sealed class LampSettingsTests
         Case("meshDashboardReadSeconds", s => s with { MeshDashboardReadSeconds = 45 }, 45, v => v.MeshDashboardReadSeconds = 10, 10, s => s.MeshDashboardReadSeconds),
         Case("meshAgentPublishSeconds", s => s with { MeshAgentPublishSeconds = 60 }, 60, v => v.MeshAgentPublishSeconds = 15, 15, s => s.MeshAgentPublishSeconds),
         Case("meshBuildReportSeconds", s => s with { MeshBuildReportSeconds = 120 }, 120, v => v.MeshBuildReportSeconds = 30, 30, s => s.MeshBuildReportSeconds),
+        Case("meshResourcePublishSeconds", s => s with { MeshResourcePublishSeconds = 60 }, 60, v => v.MeshResourcePublishSeconds = 15, 15, s => s.MeshResourcePublishSeconds),
         Case("meshMailRelaySeconds", s => s with { MeshMailRelaySeconds = 30 }, 30, v => v.MeshMailRelaySeconds = 10, 10, s => s.MeshMailRelaySeconds),
         Case("meshMailWaitPollSeconds", s => s with { MeshMailWaitPollSeconds = 5 }, 5, v => v.MeshMailWaitPollSeconds = 3, 3, s => s.MeshMailWaitPollSeconds),
         Case("meshMirrorStaleSeconds", s => s with { MeshMirrorStaleSeconds = 300 }, 300, v => v.MeshMirrorStaleSeconds = 60, 60, s => s.MeshMirrorStaleSeconds),

@@ -69,18 +69,8 @@ public sealed class DiskWatch
     /// <summary>Every ready local drive's root on this machine (M.ORCH-T2169, the menu bar's per-drive bars): fixed and
     /// removable (a USB stick or enclosure, M.ORCH-T2687), not CD-ROM, network or RAM disks. Found anew each read rather than
     /// a fixed list, so a drive plugged in or removed later just appears or disappears; one that stops answering mid-read is
-    /// skipped.</summary>
-    public static IReadOnlyList<string> LocalRoots()
-    {
-        var roots = new List<string>();
-        DriveInfo[] drives;
-        try { drives = DriveInfo.GetDrives(); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return roots; }
-        foreach (var d in drives)
-            try { if (IsLocal(d.DriveType) && d.IsReady) roots.Add(d.RootDirectory.FullName); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-        return roots;
-    }
+    /// skipped. One root per physical volume: a letter mapped onto a folder is left out (M.ORCH-T2771, <see cref="DiskVolumes"/>).</summary>
+    public static IReadOnlyList<string> LocalRoots() => [.. DiskVolumes.Here().Select(v => v.Letter + "\\")];
 
     /// <summary>Whether a drive of <paramref name="type"/> is one <see cref="LocalRoots"/> lists: fixed or removable.</summary>
     internal static bool IsLocal(DriveType type) => type is DriveType.Fixed or DriveType.Removable;

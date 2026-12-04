@@ -754,6 +754,13 @@ and migration come first. There is no authority machine and no failover to build
   shared rule: `Targets` picks each app's non-dirty build with the newest `published_at` (a dirty build is never a
   target), and `Behind` names the rows whose commit differs from it; a machine with no row for an app isn't behind on
   it. The commit is what "same build" means; the label is display only. Below version 6 nothing is reported or read.
+- **Resources table (M.ORCH-T2771).** Schema version 7, an expand only: `mesh_resources` (machine, measured_at, ram_total,
+  ram_free, cpu_percent, volumes JSON; key machine) with an owner trigger. Each node's daemon measures itself every
+  `MeshResourcePublishSeconds` (Vault, default 30) and writes only its own row; `measured_at` is the database's clock.
+  `Activity/DiskVolumes.cs` reads volumes: a letter whose DOS device target is `\??\<path>` (setup's legacy D: and R:,
+  `subst`, a DefineDosDevice mapping) is an alias of the volume it lives on, never a drive, and letters with the same volume
+  ID are one volume. `DiskWatch.LocalRoots` (the menu bar's drives and the v2 `mesh_machine_stats` row) uses the same fold.
+  `mesh_machine_stats` stays until every node publishes `mesh_resources` (the contract step).
 - **Shared databases on a Linux box or a Windows node, and moving them (M.ORCH-T2719).** `setup-node.ps1 -ServerKind
   Windows` (default `Linux`, unchanged): on the host node it runs the schema and login T-SQL locally as the SQL Server's
   sysadmin, opens TCP 1433 on the Tailscale adapter only (`enable-sql-tailnet.ps1`) and sets a ten-year self-signed RSA

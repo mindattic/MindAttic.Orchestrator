@@ -411,6 +411,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(5, 3600)]
     public int MeshBuildReportSeconds { get; set; } = 60;
 
+    /// <summary>Seconds between the daemon's measurements of this machine's resources for <c>mesh_resources</c> (M.ORCH-T2771).</summary>
+    [Setting("Mesh resource report (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds between the daemon's measurements of this machine's RAM, CPU load and physical volumes (a drive letter mapped onto a folder counts as part of the volume it lives on), written to the shared mesh database's resources table so every dashboard shows this machine's own figures.")]
+    [SettingRange(5, 3600)]
+    public int MeshResourcePublishSeconds { get; set; } = 30;
+
     /// <summary>Seconds between the daemon's cross-machine mail relay passes (M.ORCH-T2717).</summary>
     [Setting("Mesh mail relay (seconds)", Group = "Scheduler", Order = 11,
         Help = "Seconds between the daemon's passes over the shared mesh database's mail table: messages other machines sent to CLIs here are put in the local mailbox (each CLI takes its mail at its next prompt), and read receipts go back for the ones already taken.")]
@@ -1594,6 +1600,7 @@ public sealed class OrchestratorVaultSettings
         MeshDashboardReadSeconds = s.MeshDashboardReadSeconds,
         MeshAgentPublishSeconds = s.MeshAgentPublishSeconds,
         MeshBuildReportSeconds = s.MeshBuildReportSeconds,
+        MeshResourcePublishSeconds = s.MeshResourcePublishSeconds,
         MeshMailRelaySeconds = s.MeshMailRelaySeconds,
         MeshMailWaitPollSeconds = s.MeshMailWaitPollSeconds,
         MeshMirrorStaleSeconds = s.MeshMirrorStaleSeconds,
@@ -1872,6 +1879,7 @@ public sealed class OrchestratorVaultSettings
         MeshDashboardReadSeconds = MeshDashboardReadSeconds,
         MeshAgentPublishSeconds = MeshAgentPublishSeconds,
         MeshBuildReportSeconds = MeshBuildReportSeconds,
+        MeshResourcePublishSeconds = MeshResourcePublishSeconds,
         MeshMailRelaySeconds = MeshMailRelaySeconds,
         MeshMailWaitPollSeconds = MeshMailWaitPollSeconds,
         MeshMirrorStaleSeconds = MeshMirrorStaleSeconds,
