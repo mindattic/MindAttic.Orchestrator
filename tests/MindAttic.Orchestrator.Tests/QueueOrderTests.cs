@@ -22,8 +22,12 @@ public sealed class QueueOrderTests
     private static Dictionary<string, IReadOnlyList<string>> Requires(params (string Ticket, string[] Prereqs)[] links) =>
         links.ToDictionary(l => l.Ticket, l => (IReadOnlyList<string>)l.Prereqs, StringComparer.OrdinalIgnoreCase);
 
-    private static IReadOnlyList<string> Order(Snapshot snap, IReadOnlyList<Assignment>? assignments = null) =>
-        [.. Scheduler.Plan(snap, new OrchestratorSettings(), assignments ?? []).Queue.Select(q => q.Id)];
+    private static IReadOnlyList<string> Order(Snapshot snap, IReadOnlyList<Assignment>? assignments = null, OrchestratorSettings? settings = null) =>
+        [.. Scheduler.Plan(snap, settings ?? new OrchestratorSettings(), assignments ?? []).Queue.Select(q => q.Id)];
+
+    // The build wave (M.ORCH-T2695) would already put a prerequisite ahead of its dependent; these tests pin the
+    // PrerequisitesFirst pull itself, on a recency-only order, so they switch the wave off.
+    private static readonly OrchestratorSettings NoWaves = new() { WaveOrder = false };
 
     [Test]
     public void The_newest_created_ticket_comes_first_and_on_the_same_date_the_higher_number()
@@ -53,7 +57,7 @@ public sealed class QueueOrderTests
         {
             Requires = Requires(("A-T9", ["A-T1"])),
         };
-        var plan = Scheduler.Plan(snap, new OrchestratorSettings(), []);
+        var plan = Scheduler.Plan(snap, NoWaves, []);
 
         Assert.That(plan.Queue.Select(q => q.Id), Is.EqualTo(new[] { "A-T1", "A-T9", "A-T5" }));
         Assert.That(plan.Queue[0].RequiredBy, Is.EqualTo(new[] { "A-T9" }));
@@ -76,7 +80,7 @@ public sealed class QueueOrderTests
             Requires = Requires(("A-T9", ["A-T2", "A-T4"]), ("A-T4", ["A-T1"])),
         };
 
-        Assert.That(Order(snap), Is.EqualTo(new[] { "A-T1", "A-T4", "A-T2", "A-T9", "A-T6" }),
+        Assert.That(Order(snap, settings: NoWaves), Is.EqualTo(new[] { "A-T1", "A-T4", "A-T2", "A-T9", "A-T6" }),
             "A-T4 (newer) before A-T2, and A-T4's own prerequisite A-T1 before it");
     }
 
@@ -128,12 +132,27 @@ public sealed class QueueOrderTests
         {
             Requires = Requires(("A-T5", ["A-T1", "A-T2"])),
         };
-        var plan = Scheduler.Plan(snap, new OrchestratorSettings(), [new Assignment("A-T2", "A", @"D:\WT\A\A-T2", "Claude", Now, true)]);
+        var plan = Scheduler.Plan(snap, NoWaves, [new Assignment("A-T2", "A", @"D:\WT\A\A-T2", "Claude", Now, true)]);
 
         Assert.That(plan.Queue.Select(q => q.Id), Is.EqualTo(new[] { "A-T5", "A-T3", "A-T2" }),
             "the unapproved A-T1 waits outside the queue; the assigned A-T2 stays at the end");
         Assert.That(plan.Queue[0].BlockedBy, Is.EquivalentTo(new[] { "A-T1", "A-T2" }));
         Assert.That(plan.Proposals.Single().Item.Id, Is.EqualTo("A-T3"), "A-T5 still waits for both");
+    }
+
+    [Test]
+    public void With_wave_order_an_earlier_wave_goes_ahead_of_newer_work_and_without_it_newest_first_holds()
+    {
+        // A-T9 (newest) needs A-T1: wave 1. A-T1 and A-T5 have no open prerequisite: wave 0.
+        var snap = Snap(("A", [T("A-T1", "2026-10-01"), T("A-T5", "2026-10-05"), T("A-T9", "2026-10-09")])) with
+        {
+            Requires = Requires(("A-T9", ["A-T1"])),
+        };
+
+        Assert.That(Order(snap, settings: new OrchestratorSettings { WaveOrder = true }), Is.EqualTo(new[] { "A-T5", "A-T1", "A-T9" }),
+            "wave 0 newest first (A-T5, A-T1), then the newer wave-1 A-T9");
+        Assert.That(Order(snap, settings: NoWaves), Is.EqualTo(new[] { "A-T1", "A-T9", "A-T5" }),
+            "newest first, A-T9's prerequisite pulled ahead of it");
     }
 
     // M.ORCH-T1683: fixes, then tickets on an active milestone by critical path, then everything else. Ordering only.
