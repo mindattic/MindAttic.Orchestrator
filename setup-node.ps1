@@ -131,6 +131,8 @@ param(
     [switch]$ChooseFolders,
     [switch]$NonInteractive,
     [string[]]$Logins,
+    # How long one `tailscale ssh` to the shared server may take before it is stopped (the package feed copy is the longest).
+    [int]$TailscaleSshTimeoutSeconds = 1800,
     # Internal: the elevated half this script starts for itself.
     [switch]$AdminPhase,
     [string]$ForUser,
@@ -326,6 +328,26 @@ function Ensure-NodeWorkspace {
 # lacks, and a fresh node copies the server's before falling back to packing. Both go through Tailscale SSH, which the
 # login step needs anyway. tar runs under cmd so the stream stays binary (PowerShell 5.1 would re-encode a pipe).
 $ServerFeed = '/var/opt/mindattic/nuget'
+# Runs `tailscale ssh root@$Server $remote` with stdin, stdout and stderr on files, never through a pipe, and returns its exit
+# code. In a non-interactive session (`orchestrator node install` over SSH) a pipe from tailscale.exe never reaches end-of-file:
+# a helper process it leaves keeps the pipe's write end open, so `cmd /c "... | tar"` and `| ForEach-Object` waited forever
+# after the remote side had finished (M.ORCH-T2747). Files close when the process exits; the wait is bounded too.
+function Invoke-TailscaleSsh([string]$remote, [string]$stdinFile, [string]$stdoutFile, [string]$stderrFile) {
+    if (-not $stdinFile) { $stdinFile = Join-Path $env:TEMP "mindattic-empty-$([guid]::NewGuid().ToString('N'))"; [IO.File]::WriteAllText($stdinFile, '') ; $dropIn = $true }
+    if (-not $stderrFile) { $stderrFile = "$stdoutFile.err" }
+    try {
+        $p = Start-Process -FilePath $Tailscale -ArgumentList "ssh root@$Server `"$remote`"" -NoNewWindow -PassThru `
+            -RedirectStandardInput $stdinFile -RedirectStandardOutput $stdoutFile -RedirectStandardError $stderrFile
+        $null = $p.Handle  # without the handle opened now, PowerShell 5.1 reports no ExitCode once it has exited
+        if (-not $p.WaitForExit($TailscaleSshTimeoutSeconds * 1000)) {
+            try { $p.Kill() } catch { }
+            Say "  tailscale ssh to $Server gave no answer in $TailscaleSshTimeoutSeconds s; stopped it." 'Yellow'
+            return 124
+        }
+        $p.WaitForExit()
+        return $p.ExitCode
+    } finally { if ($dropIn) { Remove-Item $stdinFile -Force -ErrorAction SilentlyContinue } }
+}
 function Get-ServerFeedNames {
     $names = Get-NativeOutput -ShowStderr { & $Tailscale ssh "root@$Server" "mkdir -p $ServerFeed && cd $ServerFeed && find . -type f | sed 's#^\./##'" }
     if ($LASTEXITCODE -ne 0) { return $null }
@@ -339,18 +361,26 @@ function Publish-LocalPackages {
     $missing = @($local | Where-Object { $remoteNames -notcontains $_ })
     if (-not $missing.Count) { Say "  the server's package feed is up to date ($($local.Count) files)."; return }
     $list = Join-Path $env:TEMP 'mindattic-feed-upload.txt'
+    $tar = Join-Path $env:TEMP "mindattic-feed-upload-$([guid]::NewGuid().ToString('N')).tar"
     [IO.File]::WriteAllLines($list, $missing)
-    cmd /c "tar -C `"$Feed`" -cf - -T `"$list`" | `"$Tailscale`" ssh root@$Server `"tar -C $ServerFeed -xf -`""
-    if ($LASTEXITCODE -eq 0) { Say "  shared $($missing.Count) package file(s) with $Server." } else { Say "  sharing the package feed with $Server failed (exit $LASTEXITCODE)." 'Yellow' }
-    Remove-Item $list -ErrorAction SilentlyContinue
+    try {
+        & tar -C $Feed -cf $tar -T $list
+        $exit = if ($LASTEXITCODE -eq 0) { Invoke-TailscaleSsh "tar -C $ServerFeed -xf -" $tar "$tar.out" } else { $LASTEXITCODE }
+        if ($exit -eq 0) { Say "  shared $($missing.Count) package file(s) with $Server." } else { Say "  sharing the package feed with $Server failed (exit $exit)." 'Yellow' }
+    } finally { Remove-Item $list, $tar, "$tar.out", "$tar.out.err" -ErrorAction SilentlyContinue }
 }
 function Get-ServerPackages {
     $remoteNames = Get-ServerFeedNames
     if (-not $remoteNames -or -not $remoteNames.Count) { return $false }
     $null = New-Item -ItemType Directory -Force -Path $Feed
     Say "  copying $($remoteNames.Count) package file(s) from $Server"
-    cmd /c "`"$Tailscale`" ssh root@$Server `"tar -C $ServerFeed -cf - .`" | tar -C `"$Feed`" -xf -"
-    return ($LASTEXITCODE -eq 0 -and (Get-ChildItem $Feed -Filter *.nupkg -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1))
+    $tar = Join-Path $env:TEMP "mindattic-feed-$([guid]::NewGuid().ToString('N')).tar"
+    try {
+        $exit = Invoke-TailscaleSsh "tar -C $ServerFeed -cf - ." $null $tar
+        if ($exit -ne 0) { Say "  copying the package feed from $Server failed (exit $exit)." 'Yellow'; return $false }
+        & tar -C $Feed -xf $tar
+        return ($LASTEXITCODE -eq 0 -and (Get-ChildItem $Feed -Filter *.nupkg -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1))
+    } finally { Remove-Item $tar, "$tar.err" -ErrorAction SilentlyContinue }
 }
 
 function Ensure-LocalPackages {
@@ -470,11 +500,9 @@ SQLCMD=`$(command -v sqlcmd || ls /opt/mssql-tools18/bin/sqlcmd /opt/mssql-tools
         Get-NativeOutput { icacls $tmp /inheritance:r /grant:r "*${sid}:F" } | Out-Null
         if ($LASTEXITCODE -ne 0) { Fail "Couldn't restrict $tmp to this user (icacls exit $LASTEXITCODE)." }
         [IO.File]::WriteAllText($tmp, ($bash -replace "`r`n", "`n"), (New-Object Text.UTF8Encoding $false))
-        $ErrorActionPreference = 'Continue'
-        cmd /c "<`"$tmp`" `"$Tailscale`" ssh root@$Server bash -s 2>&1" | ForEach-Object { if (-not $secret -or "$_" -notmatch [regex]::Escape($secret)) { Say "  $_" } }
-        $exit = $LASTEXITCODE
-        $ErrorActionPreference = 'Stop'
-    } finally { Remove-Item $tmp -Force -ErrorAction SilentlyContinue }
+        $exit = Invoke-TailscaleSsh 'bash -s' $tmp "$tmp.out" "$tmp.err"
+        foreach ($line in @(Get-Content "$tmp.err", "$tmp.out" -ErrorAction SilentlyContinue)) { if (-not $secret -or "$line" -notmatch [regex]::Escape($secret)) { Say "  $line" } }
+    } finally { Remove-Item $tmp, "$tmp.out", "$tmp.err" -Force -ErrorAction SilentlyContinue }
     $exit
 }
 
