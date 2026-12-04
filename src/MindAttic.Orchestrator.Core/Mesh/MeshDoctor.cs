@@ -20,7 +20,7 @@ namespace MindAttic.Orchestrator.Mesh;
 /// firewall rule and no broad inbound 1433 rule; and this machine's clock against the database's. Every probe is a seam in
 /// <see cref="Probes"/>, so the judgements are tested on fakes.
 /// </summary>
-public static class MeshDoctor
+public static partial class MeshDoctor
 {
     public enum Verdict { Ok, Warn, Fail }
 
@@ -191,7 +191,8 @@ public static class MeshDoctor
     }
 
     /// <summary>A data source as Tickets' MeshFence compares it: no <c>tcp:</c>, no default port, and every name for this machine
-    /// as <c>localhost</c>.</summary>
+    /// as <c>localhost</c>. A copy: MindAttic.Tickets' own matching (M.TIX-T804) isn't in the 6.1.1 package this repo consumes;
+    /// use it instead once the package reference carries it.</summary>
     public static string Instance(string dataSource, string machineName)
     {
         var s = dataSource.Trim();

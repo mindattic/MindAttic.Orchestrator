@@ -472,6 +472,32 @@ when anything about the mesh looks wrong, and after a VPN or network change.
 The firewall check reads the active policy (`Get-NetFirewallRule -PolicyStore ActiveStore`) and counts only rules that
 name port 1433 (alone, in a list or a range); program rules with any port are not counted.
 
+The daemon also runs the doctor on its own every `MeshDoctorIntervalMinutes` (10 by default; 0 turns it off) on a PC that
+is in a mesh, in the background so the firewall check's few seconds never hold anything up. It keeps the last result in
+`mesh-doctor.json` beside `settings.json` and logs each check when it starts to warn or fail, and once when all clear.
+Every check that warns or fails shows in the dashboard's status bar warnings, its detail and fix in the tooltip, until a
+later run finds it ok; a result older than two intervals (the daemon stopped) is not shown.
+
+## Always-on VPNs (ProtonVPN) and carrier-grade NAT
+
+A PC can keep an always-on VPN (ProtonVPN or any other WireGuard VPN) and stay in the mesh. Each case below is one row of
+`orchestrator mesh doctor`; run it after turning a VPN on or changing networks.
+
+- **They coexist.** Tailscale installs a route for each peer's tailnet address (a /32 per peer) on its own `Tailscale`
+  adapter. Those routes are more specific than the VPN's default route, so mesh traffic goes to Tailscale and everything
+  else to the VPN. Checked by `tailscale` and `ping <pc>`.
+- **Direct or relayed.** Tailscale first tries a direct UDP path between the two PCs. A VPN or firewall that blocks it
+  leaves Tailscale on a DERP relay: slower, not broken. All mesh traffic (SQL, the gateways) is TCP and works either way.
+  `ping <pc>` warns on a relayed path; allow Tailscale through the VPN or split-tunnel it to get the direct path back.
+- **Resolver drift.** A VPN's DNS leak protection can take over name lookups, so a peer's name no longer resolves through
+  MagicDNS, or resolves elsewhere. `dns <pc>` compares the OS resolver with Tailscale's answer and warns when they differ.
+  Write peers' tailnet addresses (100.x) into connection strings and config rather than names, or let MagicDNS through
+  the VPN.
+- **Carrier-grade NAT.** Some ISPs (mobile, fixed wireless, some fibre) give the PC an address from 100.64.0.0/10, the
+  same range the tailnet uses. A firewall rule scoped by address alone can then admit the ISP's network as if it were the
+  tailnet, so the SQL rule names the `Tailscale` adapter instead (`enable-sql-tailnet.ps1`, MAT-T563). `firewall` fails
+  when the rule names another adapter, the adapter is missing, or a broad inbound 1433 rule is enabled.
+
 ## Vault settings
 
 Every number is a Vault setting (Scheduler group, except where noted). Change one in the Vault app or the dashboard's
@@ -489,6 +515,7 @@ settings.
 | Mesh join nonce, minutes (`MeshJoinNonceMinutes`) | 10 | How long the join nonce a PC writes on its member row stays good. Range 1 to 1440. |
 | Mesh clock offset alert, seconds (`MeshClockOffsetAlertSeconds`) | 5 | How far this PC's clock may be off the shared database's, or the gap may jump between two reads, before it warns. See "Clocks". Range 1 to 3600. |
 | Mesh doctor slow connect, ms (`MeshDoctorSlowConnectMilliseconds`) | 1500 | How long opening the mesh or Tickets database may take before `orchestrator mesh doctor` warns it is slow. See "Mesh doctor". Range 50 to 60000. |
+| Mesh doctor interval, minutes (`MeshDoctorIntervalMinutes`) | 10 | How often the daemon runs the mesh doctor itself and lists its warnings in the dashboard. 0 turns it off. See "Mesh doctor". Range 0 to 1440. |
 | Mesh join timeout, seconds (`MeshJoinTimeoutSeconds`) | 30 | How long a joining PC waits for each peer to admit it. Range 5 to 300. |
 | Mesh claim retries (`MeshClaimRetries`) | 2 | Times a claim whose answer was lost is sent again under its request ID. Range 0 to 10. |
 | Mesh peer stale, seconds (`MeshPeerStaleSeconds`) | 600 | Silence after which a PC counts as lost, and after which its protocol stops counting. Range 60 to 86400. |

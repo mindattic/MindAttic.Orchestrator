@@ -734,6 +734,9 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
             Say(warn ? LogEventLevel.Warning : LogEventLevel.Information, line);
             if (warn) Alert("Mesh clock", line);
         }
+        meshDoctor ??= new(save: r => Mesh.MeshDoctor.Save(Path.Combine(store.Directory, Mesh.MeshDoctor.FileName), r));
+        foreach (var (warn, line) in meshDoctor.Tick(settings, DateTime.UtcNow))
+            Say(warn ? LogEventLevel.Warning : LogEventLevel.Information, line);
         meshPairer ??= new(remote => Mesh.MeshJoin.Keep(store, remote),
             refusedPeers: () => Mesh.MeshJoin.Refused(store), repairedPeer: machine => Mesh.MeshJoin.ClearRefused(store, machine));
         foreach (var (warn, line) in meshPairer.Tick(settings, DateTime.UtcNow))
@@ -805,6 +808,9 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
 
     // M.ORCH-T2638: warns when this machine's clock is off, or steps against, the shared database's.
     private readonly Mesh.MeshClock.Watch meshClock = new();
+
+    // M.ORCH-T2710: runs the mesh doctor every MeshDoctorIntervalMinutes; the snapshot lists what it finds.
+    private Mesh.MeshDoctor.Watch? meshDoctor;
 
     private OrphanWatch? orphans;
     private OrgReach? orgReach;

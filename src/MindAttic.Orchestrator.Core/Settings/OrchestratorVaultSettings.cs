@@ -284,6 +284,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(50, 60000)]
     public int MeshDoctorSlowConnectMilliseconds { get; set; } = 1500;
 
+    /// <summary>Minutes between the daemon's own runs of the mesh doctor; 0 turns it off (M.ORCH-T2710).</summary>
+    [Setting("Mesh doctor interval (minutes)", Group = "Scheduler", Order = 11,
+        Help = "Minutes between the daemon's own runs of orchestrator mesh doctor on a mesh machine; each warning or failure it finds shows in the dashboard's warnings with its fix. 0 turns it off (mesh doctor on demand still works).")]
+    [SettingRange(0, 1440)]
+    public int MeshDoctorIntervalMinutes { get; set; } = 10;
+
     /// <summary>Seconds <c>orchestrator mesh join</c> waits for each peer's <c>/mesh/join</c> to answer (M.ORCH-T2590).</summary>
     [Setting("Mesh join timeout (seconds)", Group = "Scheduler", Order = 11,
         Help = "Seconds a machine joining the mesh waits for each peer's gateway to admit it (the peer checks Tailscale and the shared database first).")]
@@ -1495,6 +1501,7 @@ public sealed class OrchestratorVaultSettings
         MeshJoinNonceMinutes = s.MeshJoinNonceMinutes,
         MeshClockOffsetAlertSeconds = s.MeshClockOffsetAlertSeconds,
         MeshDoctorSlowConnectMilliseconds = s.MeshDoctorSlowConnectMilliseconds,
+        MeshDoctorIntervalMinutes = s.MeshDoctorIntervalMinutes,
         MeshJoinTimeoutSeconds = s.MeshJoinTimeoutSeconds,
         MeshClaimRetries = s.MeshClaimRetries,
         MeshPeerStaleSeconds = s.MeshPeerStaleSeconds,
@@ -1760,6 +1767,7 @@ public sealed class OrchestratorVaultSettings
         MeshJoinNonceMinutes = MeshJoinNonceMinutes,
         MeshClockOffsetAlertSeconds = MeshClockOffsetAlertSeconds,
         MeshDoctorSlowConnectMilliseconds = MeshDoctorSlowConnectMilliseconds,
+        MeshDoctorIntervalMinutes = MeshDoctorIntervalMinutes,
         MeshJoinTimeoutSeconds = MeshJoinTimeoutSeconds,
         MeshClaimRetries = MeshClaimRetries,
         MeshPeerStaleSeconds = MeshPeerStaleSeconds,

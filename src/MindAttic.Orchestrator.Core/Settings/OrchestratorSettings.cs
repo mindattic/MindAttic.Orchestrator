@@ -301,6 +301,9 @@ public sealed record OrchestratorSettings
     /// <summary>Milliseconds a database connection may take to open before <c>orchestrator mesh doctor</c> calls it slow (M.ORCH-T2709).</summary>
     public int MeshDoctorSlowConnectMilliseconds { get; init; } = 1500;
 
+    /// <summary>Minutes between the daemon's own runs of the mesh doctor, whose warnings the dashboard lists; 0 turns it off (M.ORCH-T2710).</summary>
+    public int MeshDoctorIntervalMinutes { get; init; } = 10;
+
     /// <summary>Seconds <c>orchestrator mesh join</c> waits for each peer's <c>/mesh/join</c> to answer (M.ORCH-T2590).</summary>
     public int MeshJoinTimeoutSeconds { get; init; } = 30;
 
