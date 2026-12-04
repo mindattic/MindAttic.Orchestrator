@@ -360,6 +360,24 @@ public sealed class GatewayClient : IDisposable
         };
     }
 
+    /// <summary>Hands this mesh peer a database credential this machine granted it (M.ORCH-T2718): its gateway keeps it only when
+    /// this machine hosts that database. Exit 0 when kept, 1 and why otherwise; never throws but on cancellation.</summary>
+    public async Task<(int ExitCode, string Output)> DeliverDbCredentialAsync(Mesh.MeshDbShare.Credential credential, CancellationToken ct)
+    {
+        var (code, body) = await SendRawAsync(HttpMethod.Post, "/mesh/db-credential", new
+        {
+            name = credential.Name, host = credential.Host, database = credential.Database, login = credential.Login, password = credential.Password,
+        }, ct).ConfigureAwait(false);
+        return code switch
+        {
+            200 => (0, "kept"),
+            404 => (1, "its Orchestrator is older than this one (no /mesh/db-credential)"),
+            403 => (1, "it refused: " + Mesh.MeshDbShare.Redact(body, credential.Password)),
+            < 0 => (1, body),
+            _ => (1, $"it answered {code}"),
+        };
+    }
+
     /// <summary>Tells this mesh peer that <paramref name="what"/> changed here (M.ORCH-T2693), so its dashboards read the mesh at once;
     /// whether it took it, and why not. Never throws but on cancellation.</summary>
     public async Task<(bool Ok, string Why)> PokeAsync(string what, CancellationToken ct)

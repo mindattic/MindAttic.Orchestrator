@@ -321,6 +321,7 @@ public sealed class LampSettingsTests
         Case("meshLeaseProgressMinutes", s => s with { MeshLeaseProgressMinutes = 60 }, 60, v => v.MeshLeaseProgressMinutes = 30, 30, s => s.MeshLeaseProgressMinutes),
         Case("meshMaxLeaseHours", s => s with { MeshMaxLeaseHours = 24 }, 24, v => v.MeshMaxLeaseHours = 8, 8, s => s.MeshMaxLeaseHours),
         Case("meshServeWaitSeconds", s => s with { MeshServeWaitSeconds = 90 }, 90, v => v.MeshServeWaitSeconds = 45, 45, s => s.MeshServeWaitSeconds),
+        Case("meshDbPasswordChars", s => s with { MeshDbPasswordChars = 64 }, 64, v => v.MeshDbPasswordChars = 48, 48, s => s.MeshDbPasswordChars),
         Case("meshJoinNonceMinutes", s => s with { MeshJoinNonceMinutes = 15 }, 15, v => v.MeshJoinNonceMinutes = 20, 20, s => s.MeshJoinNonceMinutes),
         Case("meshClockOffsetAlertSeconds", s => s with { MeshClockOffsetAlertSeconds = 10 }, 10, v => v.MeshClockOffsetAlertSeconds = 3, 3, s => s.MeshClockOffsetAlertSeconds),
         Case("meshDoctorSlowConnectMilliseconds", s => s with { MeshDoctorSlowConnectMilliseconds = 2500 }, 2500, v => v.MeshDoctorSlowConnectMilliseconds = 800, 800, s => s.MeshDoctorSlowConnectMilliseconds),

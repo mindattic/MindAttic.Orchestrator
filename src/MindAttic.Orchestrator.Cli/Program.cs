@@ -166,6 +166,16 @@ internal static class CliApp
                 m.AddCommand<MeshTlsCommand>("tls").IsHidden().WithDescription("setup-node.ps1's certificate step (M.ORCH-T2635): connects to the shared server verifying its certificate against --cert; with --apply, pins it in this machine's mesh and Tickets connections. Exit 2 when the server doesn't present that certificate, 3 when it doesn't answer.");
                 m.AddCommand<MeshRestoreEpochCommand>("restore-epoch").WithDescription("The shared database's restore epoch (M.ORCH-T2631); --bump, the restore runbook's step after a restore, raises it so every claim made before the restore is fenced until its holder claims it again.");
                 m.AddCommand<MeshSealPasswordCommand>("seal-password").WithDescription("Once per machine set up before M.ORCH-T2711: move the mesh SQL login's password out of the mesh and Tickets database.json files into the DPAPI-sealed sql-login.json beside them, checking it unseals to the same password first. Running it again changes nothing.");
+                m.AddBranch("db", d =>
+                {
+                    d.SetDescription("A node's own databases, reached by other mesh nodes (M.ORCH-T2718, docs/MESH_OPERATIONS.md \"Sharing a node's own database\").");
+                    d.AddCommand<MeshDbHostCommand>("host").WithDescription("On the database's machine: host <name> --database <db> [[--instance <instance>]] checks it exists here, records it in mesh_databases as this machine's, and checks the SQL firewall rule is on the Tailscale adapter.");
+                    d.AddCommand<MeshDbGrantCommand>("grant").WithDescription("On the host: grant <name> <peer> makes (or resets) the peer's login meshdb_<peer>_<name>, data read and write only, with a random password never shown, and hands it to the peer's gateway; refused when the peer is offline.");
+                    d.AddCommand<MeshDbRevokeCommand>("revoke").WithDescription("On the host: revoke <name> <peer> drops that peer's user and login.");
+                    d.AddCommand<MeshDbListCommand>("list").WithDescription("Every database in mesh_databases, and which peers this machine granted each it hosts.");
+                    d.AddCommand<MeshDbConnectStringCommand>("connect-string").WithDescription("On a peer: connect-string <name> prints the connection string a granted database resolves to, its password shown as ***.");
+                    d.AddCommand<MeshDbReceiveCommand>("receive").IsHidden().WithDescription("The gateway's /mesh/db-credential runs it: keeps a granted credential from --from <machine>, read on standard input, only when that machine hosts the database.");
+                });
                 m.AddCommand<MeshAdmitCommand>("admit").IsHidden().WithDescription("The gateway's /mesh/join runs it (M.ORCH-T2589): admit <machine> --nonce <nonce>, the joiner's peer key on standard input; prints the key minted for it.");
             });
             config.AddBranch("node", n =>

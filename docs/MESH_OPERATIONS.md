@@ -528,6 +528,39 @@ A PC can keep an always-on VPN (ProtonVPN or any other WireGuard VPN) and stay i
   tailnet, so the SQL rule names the `Tailscale` adapter instead (`enable-sql-tailnet.ps1`, MAT-T563). `firewall` fails
   when the rule names another adapter, the adapter is missing, or a broad inbound 1433 rule is enabled.
 
+## Sharing a node's own database
+
+A database can stay on the PC that owns it and still be used from the other PCs; it doesn't matter to an app whether a
+database lives on the shared server or on a node. The example: the rig keeps Prose in its own SQL Server, and omni's apps
+use it (M.ORCH-T2718).
+
+1. **On the rig, host it.** `orchestrator mesh db host Prose --database Prose` (add `--instance <name>` for a named
+   instance). It checks Prose exists on the rig's SQL Server (Windows authentication), records `Prose` in `mesh_databases`
+   as hosted by the rig, and shows the `firewall` row of `mesh doctor`: the rig's SQL Server has to admit 1433 on the
+   `Tailscale` adapter (`enable-sql-tailnet.ps1`). Only the host machine can set or change its rows.
+2. **On the rig, grant omni.** `orchestrator mesh db grant Prose omni`. omni has to be online and paired
+   (`mesh join`); if it isn't, nothing is made and nothing is queued: grant again when it is. The rig then makes, or
+   resets, the SQL login `meshdb_omni_prose` with a random password of `MeshDbPasswordChars` letters and digits that is
+   never printed or logged, adds it to Prose as a user in `db_datareader` and `db_datawriter` only (never `db_owner`), and
+   sends `{name, host address, database, login, password}` to omni's gateway on the rig's peer key over pinned TLS. The
+   host address is the rig's tailnet IPv4 at that moment, never a name. If omni doesn't keep it, the rig drops the login
+   again.
+3. **On omni, it is kept.** omni's gateway hands it to `orchestrator mesh db receive`, which keeps it only when
+   `mesh_databases` names the sender as Prose's host and the login is the one made for omni. It writes the `Prose` entry
+   in the Vault Databases bucket (`%APPDATA%\MindAttic\Databases\providers.json`: host, database, user,
+   `trustServerCertificate`) with **no password**; the password is DPAPI-sealed for omni's Windows user in
+   `%APPDATA%\MindAttic\Mesh\db-prose.json`, which the entry names as `passwordFile`. Vault's own entries hold passwords in
+   plain text, so the sealed file is the safer of the two; Vault's Databases reader (M.VALT-T271) ignores the extra field.
+4. **What omni's apps see.** `ConnectionStrings:Prose` from Vault, pointing at the rig's tailnet address with login
+   `meshdb_omni_prose`, read and write on Prose's tables and nothing else. Until apps fill the password from the sealed
+   file, read it with `MeshSqlLogin.Read`. `orchestrator mesh db connect-string Prose` on omni prints the connection
+   string with the password shown as `***` (or `(missing)` when the sealed file doesn't unseal there), for checking.
+
+`orchestrator mesh db list` shows every database in `mesh_databases` and, for those this PC hosts, which peers it has
+granted (its `meshdb_<peer>_<name>` logins). `orchestrator mesh db revoke Prose omni` on the rig drops omni's user and
+login; omni's sealed password then opens nothing. Grant again to reset a password. While the shared database's schema is
+older than version 5, `host`, `grant`, `revoke`, `list` and the receiving side stop and say so.
+
 ## Vault settings
 
 Every number is a Vault setting (Scheduler group, except where noted). Change one in the Vault app or the dashboard's
@@ -542,6 +575,7 @@ settings.
 | Mesh lease progress window, minutes (`MeshLeaseProgressMinutes`) | 45 | How long a claim's CLI may show no progress before its lease stops renewing and it is reported stalled. 0 renews regardless. Range 0 to 1440. |
 | Mesh max lease age, hours (`MeshMaxLeaseHours`) | 12 | Hours after a ticket's work started that its lease is no longer renewed, progress or not. 0 sets no cap. Range 0 to 168. |
 | Mesh serve wait, seconds (`MeshServeWaitSeconds`) | 60 | How long `orchestrator mesh serve` waits for the daemon to start the gateway. Range 5 to 600. |
+| Mesh database password, characters (`MeshDbPasswordChars`) | 40 | Length of the random password `orchestrator mesh db grant` makes for a peer's login. Range 32 to 128. |
 | Mesh join nonce, minutes (`MeshJoinNonceMinutes`) | 10 | How long the join nonce a PC writes on its member row stays good. Range 1 to 1440. |
 | Mesh clock offset alert, seconds (`MeshClockOffsetAlertSeconds`) | 5 | How far this PC's clock may be off the shared database's, or the gap may jump between two reads, before it warns. See "Clocks". Range 1 to 3600. |
 | Mesh doctor slow connect, ms (`MeshDoctorSlowConnectMilliseconds`) | 1500 | How long opening the mesh or Tickets database may take before `orchestrator mesh doctor` warns it is slow. See "Mesh doctor". Range 50 to 60000. |

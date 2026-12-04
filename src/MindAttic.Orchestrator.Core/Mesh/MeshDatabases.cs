@@ -78,11 +78,15 @@ public sealed class MeshDatabases(MeshConfig config, int connectTimeoutSeconds =
         command.ExecuteNonQuery();
     }
 
-    /// <summary>Every named database, by name; empty while the shared schema is older than <see cref="MeshAgents.SchemaVersion"/>.</summary>
-    public IReadOnlyList<Row> List()
+    /// <summary>Every named database, by name; empty while the shared schema is older than <see cref="MeshAgents.SchemaVersion"/>,
+    /// or a <see cref="MeshSchemaException"/> then when <paramref name="requireSchema"/>.</summary>
+    public IReadOnlyList<Row> List(bool requireSchema = false)
     {
         using var connection = Open();
-        if (!MeshSchema.Has(config.ConnectionString, MeshAgents.SchemaVersion)) return [];
+        if (!MeshSchema.Has(config.ConnectionString, MeshAgents.SchemaVersion))
+            return requireSchema
+                ? throw new MeshSchemaException(MeshSchema.Behind(config.ConnectionString) + "; the database registry needs schema version " + MeshAgents.SchemaVersion)
+                : [];
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT name, host_machine, database_name, kind, updated_by, updated_at FROM dbo.mesh_databases ORDER BY name;";
         var rows = new List<Row>();

@@ -14,6 +14,17 @@ internal sealed record MeshJoinRequest(
 /// <summary><c>POST /mesh/remove</c>'s body (M.ORCH-T2591): the machine to cut off.</summary>
 internal sealed record MeshRemoveRequest([property: JsonPropertyName("machine")] string? Machine);
 
+/// <summary><c>POST /mesh/db-credential</c>'s body (M.ORCH-T2718): a database login the sending host granted this machine.</summary>
+internal sealed record MeshDbCredentialRequest(
+    [property: JsonPropertyName("name")] string? Name,
+    [property: JsonPropertyName("host")] string? Host,
+    [property: JsonPropertyName("database")] string? Database,
+    [property: JsonPropertyName("login")] string? Login,
+    [property: JsonPropertyName("password")] string? Password)
+{
+    public override string ToString() => $"MeshDbCredentialRequest {{ Name = {Name}, Host = {Host}, Database = {Database}, Login = {Login}, Password = *** }}";
+}
+
 /// <summary><c>POST /mesh/poke</c>'s body (M.ORCH-T2693): what changed on the peer, <c>members</c>, <c>sessions</c> or <c>stats</c>.</summary>
 internal sealed record MeshPokeRequest([property: JsonPropertyName("what")] string? What);
 

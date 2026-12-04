@@ -291,6 +291,9 @@ public sealed record OrchestratorSettings
     /// <summary>Seconds <c>orchestrator mesh serve</c> waits for the gateway to come up on its Tailscale address (M.ORCH-T2588).</summary>
     public int MeshServeWaitSeconds { get; init; } = 60;
 
+    /// <summary>Characters in the random password <c>orchestrator mesh db grant</c> makes for a peer's login (M.ORCH-T2718).</summary>
+    public int MeshDbPasswordChars { get; init; } = 40;
+
     /// <summary>Minutes a join nonce on <c>mesh_members</c> stays good for a peer's <c>/mesh/join</c> (M.ORCH-T2589).</summary>
     public int MeshJoinNonceMinutes { get; init; } = 10;
 

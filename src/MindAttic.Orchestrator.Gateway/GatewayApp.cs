@@ -321,6 +321,34 @@ internal static class GatewayApp
             }
         });
 
+        app.MapPost("/mesh/db-credential", async (MeshDbCredentialRequest? request, HttpContext http) =>
+        {
+            try
+            {
+                var from = RemoteOf(http);
+                if (Authenticate(http, g) is not { } who) { AuditRefusal(g, "", from, TokenRefusal(http)); return Results.Unauthorized(); }
+                // A database login another of the owner's machines granted this one (M.ORCH-T2718): only a peer's token, and the CLI
+                // keeps it only when mesh_databases names that peer as the database's host. Logged by name only, never the password.
+                if (PeerOf(who) is not { } peer) return Results.StatusCode(StatusCodes.Status403Forbidden);
+                if (request is not { Name.Length: > 0 and <= 128, Host.Length: > 0 and <= 64, Database.Length: > 0 and <= 128, Login.Length: > 0 and <= 128, Password.Length: > 0 and <= 128 })
+                    return Results.BadRequest();
+                var json = System.Text.Json.JsonSerializer.Serialize(new { name = request.Name, host = request.Host, database = request.Database, login = request.Login, password = request.Password });
+                var (code, output) = await TicketsRunner.RunMeshDbReceiveAsync(peer, json, http.RequestAborted).ConfigureAwait(false);
+                g.Log.Write($"database credential {request.Name} from peer {peer} ({from}): {(code == 0 ? "kept" : $"exit {code}")}");
+                return code switch
+                {
+                    0 => Results.Json(new { ok = true }),
+                    2 => Results.Text(output.Trim(), statusCode: StatusCodes.Status403Forbidden),
+                    _ => Results.Text(output.Trim(), statusCode: StatusCodes.Status503ServiceUnavailable),
+                };
+            }
+            catch (Exception ex)
+            {
+                g.Log.Error(ex, "keeping a database credential failed; contained");
+                return Results.StatusCode(StatusCodes.Status500InternalServerError);
+            }
+        });
+
         app.MapPost("/tickets", async (TicketsRequest? request, HttpContext http) =>
         {
             try
