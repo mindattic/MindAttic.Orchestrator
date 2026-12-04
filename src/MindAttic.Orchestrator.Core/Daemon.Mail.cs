@@ -1,3 +1,4 @@
+using System.Text.Json;
 using MindAttic.Orchestrator.Sessions;
 using Serilog.Events;
 
@@ -20,31 +21,36 @@ public sealed partial class Daemon
     private Mailbox? mailbox;
     private DateTime mailLookedUtc;
 
-    /// <summary>Each CLI's mail file as last written, by pid: the agent, the messages in it and when it was written.</summary>
-    private readonly Dictionary<int, (string Agent, HashSet<string> Ids, DateTime WrittenUtc)> mailLeft = [];
+    /// <summary>Each CLI's mail file as last written, by pid: the agent, the messages in it and when it was written. Kept in
+    /// <see cref="MailLeftFile"/> too, so a file the hook takes while the daemon restarts is still marked read, not left again.</summary>
+    private Dictionary<int, MailLeft>? mailLeft;
+
+    internal sealed record MailLeft(string Agent, HashSet<string> Ids, DateTime WrittenUtc);
 
     /// <summary>
     /// Hands every live agent its unread mail: an agent's CLI is the newest session whose <c>session_states</c> names it
-    /// (<see cref="SessionContext.Agent"/>) and whose Claude process still runs. A file written earlier that is gone now was taken
-    /// by the hook, and its messages are marked read when it was taken younger than <see cref="MailStale"/> (an older one the hook
-    /// dropped unread, so they're left again); a file still there is rewritten when the unread set changed or it went stale.
-    /// Returns the messages marked read.
+    /// (<see cref="SessionContext.Agent"/>) and whose CLI process, of any product, still runs. A file written earlier that is gone
+    /// now was taken by the hook, and its messages are marked read when it was taken younger than <see cref="MailStale"/> (an older
+    /// one the hook dropped unread, so they're left again); a file still there is rewritten when the unread set changed or it went
+    /// stale. Returns the messages marked read.
     /// </summary>
-    internal int DeliverMail(ContextCycler cycler, DateTime nowUtc, Func<int, bool>? isAlive = null)
+    internal int DeliverMail(ContextCycler cycler, DateTime nowUtc, Func<SessionContext, bool>? isAlive = null)
     {
         if (nowUtc - mailLookedUtc < MailEvery) return 0;
         mailLookedUtc = nowUtc;
-        isAlive ??= ContextCycler.IsClaude;
+        isAlive ??= MailTargets.IsRunning;
         mailbox ??= new Mailbox(store.Db);
+        mailLeft ??= LoadMailLeft(cycler);
+        var before = MailLeftText(mailLeft);
 
         // What the hook has taken since the last look.
         var read = 0;
         foreach (var (pid, left) in mailLeft.ToList())
         {
             if (File.Exists(MailPath(cycler, pid))) continue;
+            // Forgotten only once marked: a mark that throws (a busy database) is tried again next tick, not lost to a second delivery.
+            var marked = nowUtc - left.WrittenUtc >= MailStale ? 0 : mailbox.MarkRead(left.Ids, nowUtc);
             mailLeft.Remove(pid);
-            if (nowUtc - left.WrittenUtc >= MailStale) continue;
-            var marked = mailbox.MarkRead(left.Ids, nowUtc);
             read += marked;
             if (marked > 0) Say(LogEventLevel.Information, $"mail: {left.Agent} (pid {pid}) took {marked} message(s)");
         }
@@ -53,8 +59,8 @@ public sealed partial class Daemon
         var live = cycler.Load()
             .Where(c => c.Pid is not null && c.Agent is not null)
             .GroupBy(c => c.Pid!.Value)
-            .Select(g => g.MaxBy(c => c.TurnUtc)!)
-            .Where(c => isAlive(c.Pid!.Value))
+            .Select(g => g.MaxBy(cycler.Newest)!)
+            .Where(isAlive)
             .GroupBy(c => c.Agent!, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.MaxBy(c => c.TurnUtc)!, StringComparer.OrdinalIgnoreCase);
 
@@ -76,11 +82,12 @@ public sealed partial class Daemon
             if (mailLeft.TryGetValue(pid, out var left) && left.Agent.Equals(agent, StringComparison.OrdinalIgnoreCase)
                 && left.Ids.SetEquals(ids) && nowUtc - left.WrittenUtc < MailStale && File.Exists(MailPath(cycler, pid))) continue;
             if (!CliNudges.Leave(cycler.Directory, pid, MailKind, Mailbox.Nudge(messages))) continue;
-            mailLeft[pid] = (agent, ids, nowUtc);
+            mailLeft[pid] = new MailLeft(agent, ids, nowUtc);
             Say(LogEventLevel.Information, $"mail: left {messages.Count} message(s) for {agent} (pid {pid})");
         }
         // A CLI that ended, or whose agent has nothing unread now, keeps no mail file.
         foreach (var pid in mailLeft.Keys.Where(p => !keep.Contains(p)).ToList()) mailLeft.Remove(pid);
+        if (MailLeftText(mailLeft) != before) SaveMailLeft(cycler, mailLeft);
         CliNudges.Retain(cycler.Directory, MailKind, keep);
         // A CLI that took its mail, went busy or ended has no mail wake standing.
         WakeQueue.Retain(MailKind, idle);
@@ -109,4 +116,43 @@ public sealed partial class Daemon
     }
 
     private static string MailPath(ContextCycler cycler, int pid) => Path.Combine(cycler.Directory, $"{CliNudges.Prefix}{pid}-{MailKind}.txt");
+
+    /// <summary>Where <see cref="mailLeft"/> is kept between daemon runs (not <c>nudge-</c>, so no hook takes it).</summary>
+    internal const string MailLeftFile = "mail-left.json";
+
+    internal static string MailLeftText(Dictionary<int, MailLeft> left) =>
+        JsonSerializer.Serialize(left.OrderBy(e => e.Key).Select(e => new { Pid = e.Key, e.Value.Agent, Ids = e.Value.Ids.Order(StringComparer.Ordinal), e.Value.WrittenUtc }));
+
+    /// <summary>What an earlier run left, so mail its CLI took while the daemon was down is marked read; none when unreadable.</summary>
+    internal static Dictionary<int, MailLeft> LoadMailLeft(ContextCycler cycler)
+    {
+        try
+        {
+            var path = Path.Combine(cycler.Directory, MailLeftFile);
+            if (!File.Exists(path)) return [];
+            var rows = JsonSerializer.Deserialize<List<MailLeftRow>>(File.ReadAllText(path)) ?? [];
+            var left = new Dictionary<int, MailLeft>();
+            foreach (var r in rows.Where(r => r.Agent is { Length: > 0 } && r.Ids is not null))
+                left[r.Pid] = new MailLeft(r.Agent!, r.Ids!.ToHashSet(StringComparer.Ordinal), DateTime.SpecifyKind(r.WrittenUtc, DateTimeKind.Utc));
+            return left;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return []; }
+    }
+
+    private void SaveMailLeft(ContextCycler cycler, Dictionary<int, MailLeft> left)
+    {
+        try
+        {
+            Directory.CreateDirectory(cycler.Directory);
+            var path = Path.Combine(cycler.Directory, MailLeftFile);
+            File.WriteAllText(path + ".tmp", MailLeftText(left));
+            File.Move(path + ".tmp", path, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Say(LogEventLevel.Warning, $"mail: couldn't keep what was left for a restart: {ex.Message}");
+        }
+    }
+
+    private sealed record MailLeftRow(int Pid, string? Agent, List<string>? Ids, DateTime WrittenUtc);
 }

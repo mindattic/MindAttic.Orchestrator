@@ -44,6 +44,28 @@ public sealed class MailTargetsTests
         Assert.That(error, Does.Contain("26468").And.Contain("70128"));
     }
 
+    [Test]
+    public void A_number_no_process_has_still_names_a_session_or_folder()
+    {
+        IReadOnlyList<LiveCli> live =
+        [
+            new(4321, "agt-1111111111111111", "12345678-aaaa-bbbb-cccc-dddddddddddd", null, @"D:\W\2048", true, At),
+        ];
+        Assert.That(MailTargets.Resolve("12345678", live, out var error), Is.EqualTo("agt-1111111111111111"), error);
+        Assert.That(MailTargets.Resolve("2048", live, out error), Is.EqualTo("agt-1111111111111111"), error);
+    }
+
+    [Test]
+    public void CLIs_running_as_one_agent_are_one_recipient()
+    {
+        IReadOnlyList<LiveCli> live =
+        [
+            new(100, "agt-2222222222222222", "aaaaaaaa-0000-0000-0000-000000000001", "x@y.com", @"D:\W\A", true, At),
+            new(200, "AGT-2222222222222222", "aaaaaaaa-0000-0000-0000-000000000002", "x@y.com", @"D:\W\A", false, At),
+        ];
+        Assert.That(MailTargets.Resolve("x", live, out var error), Is.EqualTo("agt-2222222222222222"), error);
+    }
+
     [TestCase("99999")]
     [TestCase("someone@else.com")]
     [TestCase("d45f")]

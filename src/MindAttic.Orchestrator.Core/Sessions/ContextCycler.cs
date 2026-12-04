@@ -558,6 +558,34 @@ public sealed class ContextCycler(string? directory = null)
         catch (System.ComponentModel.Win32Exception) { return false; }
     }
 
+    /// <summary>Whether the CLI process a session recorded still runs, whichever product it is (Claude, Codex, Kimi, Gemini, agy:
+    /// they all run the one context gate, which records the CLI's own pid). A process that started after the session's last turn
+    /// is another program that reused the pid. One whose start can't be read (a system service such as svchost, which often takes a
+    /// dead CLI's pid, or an elevated process) counts only when its name is a CLI's.</summary>
+    public static bool IsCliRunning(int pid, DateTime lastTurnUtc)
+    {
+        if (pid <= 0) return false;
+        try
+        {
+            using var p = System.Diagnostics.Process.GetProcessById(pid);
+            try
+            {
+                return lastTurnUtc == DateTime.MinValue ? IsCliName(p.ProcessName) : p.StartTime.ToUniversalTime() <= lastTurnUtc + PidReuseSlack;
+            }
+            catch (System.ComponentModel.Win32Exception) { return IsCliName(p.ProcessName); }
+        }
+        catch (ArgumentException) { return false; }
+        catch (InvalidOperationException) { return false; }
+    }
+
+    /// <summary>The process names the CLIs that run the context gate go by (Gemini's runs as node).</summary>
+    private static readonly HashSet<string> CliNames = new(["codex", "kimi", "gemini", "node", "agy", "antigravity"], StringComparer.OrdinalIgnoreCase);
+
+    private static bool IsCliName(string processName) => Providers.IsClaudeProcess(processName) || CliNames.Contains(processName);
+
+    /// <summary>How far a process's start may trail the turn that recorded it, for clock rounding, before it's taken as a reused pid.</summary>
+    private static readonly TimeSpan PidReuseSlack = TimeSpan.FromMinutes(1);
+
     /// <summary>Drops files for sessions not heard from in a week, so the folder doesn't grow forever.</summary>
     public void Prune(DateTime nowUtc)
     {

@@ -29,10 +29,6 @@ internal sealed class MailSendCommand : Command<MailSendCommand.Settings>
         [Description("What it says.")]
         public string Body { get; init; } = "";
 
-        [CommandOption("--from <WHO>")]
-        [Description("Who it's from. Default: this CLI's agent (MINDATTIC_AGENT_ID), else its login, else \"user\".")]
-        public string? From { get; init; }
-
         [CommandOption("--unit <ID>")]
         [Description("The unit (ticket) it's about.")]
         public string? Unit { get; init; }
@@ -60,8 +56,8 @@ internal sealed class MailSendCommand : Command<MailSendCommand.Settings>
             AnsiConsole.MarkupLine($"[red]No running CLI or agent is {Markup.Escape(to)} (orchestrator mail who lists them; --force sends anyway).[/]");
             return 1;
         }
-        var from = settings.From is { } f && !string.IsNullOrWhiteSpace(f) ? f.Trim()
-            : AgentIds.Current() ?? new AccountDirs().Current()?.Email ?? "user";
+        // The sender is always who actually sent it (no --from), so a reply reaches them and no one can sign as another.
+        var from = AgentIds.Current() ?? new AccountDirs().Current()?.Email ?? "user";
         var message = MailCli.Box().Send(to, from, settings.Body, DateTime.UtcNow, settings.Unit);
         if (settings.Json)
         {
@@ -106,7 +102,7 @@ internal sealed class MailWhoCommand : Command<MailWhoCommand.Settings>
                 Markup.Escape(c.Login ?? "global"),
                 Markup.Escape(c.Folder ?? ""),
                 c.Idle ? "idle" : "[yellow]busy[/]",
-                Markup.Escape(AgentsCli.When(c.TurnUtc)));
+                c.TurnUtc == DateTime.MinValue ? "-" : Markup.Escape(AgentsCli.When(c.TurnUtc)));
         AnsiConsole.Write(table);
         AnsiConsole.MarkupLine("[grey]orchestrator tell <pid|login|folder|agt-id> \"...\" leaves one a message; it gets it on its next prompt.[/]");
         return 0;
