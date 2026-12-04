@@ -23,6 +23,10 @@ internal sealed class GatewayServices
     /// while the session is paused (M.ORCH-T981). Only live sessions are kept.</summary>
     internal ConcurrentDictionary<string, string?> ListedTitles { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>Each hosted CLI's badge as this machine's dashboard shows it, by session id (M.ORCH-T2816): <see cref="TermActivity.Read"/>
+    /// by default, a test's own otherwise.</summary>
+    public Func<IReadOnlyDictionary<string, TermActivityEntry>> ReadActivity { get; init; } = () => TermActivity.Read(DateTime.UtcNow);
+
     /// <summary>Caps how many unauthenticated refusals reach the audit (M.ORCH-T988).</summary>
     public RefusalBudget Refusals { get; } = new();
 
@@ -87,7 +91,11 @@ internal sealed record GatewaySession(
     // Hub phase 2 (M.ORCH-T1641), only while it's on (null otherwise, and left out): the member who owns the session, and where an
     // interact grant that waits on their consent stands (ask, pending or denied; gone once they allow it).
     [property: JsonPropertyName("owner")] string? Owner = null,
-    [property: JsonPropertyName("consent")] string? Consent = null);
+    [property: JsonPropertyName("consent")] string? Consent = null,
+    // M.ORCH-T2816: busy, idle or asking and its running subagents, as this machine's dashboard badges it (TermActivity); left out
+    // while unknown (no dashboard running, a Launcher menu, a paused session), which a reader takes as unknown, never idle.
+    [property: JsonPropertyName("activity")] string? Activity = null,
+    [property: JsonPropertyName("subagents")] int? Subagents = null);
 
 internal sealed record TokenRequest(
     [property: JsonPropertyName("ownerKey")] string? OwnerKey,
@@ -458,17 +466,20 @@ internal static class GatewayApp
                     var (access, decision, consent) = Access(g, who.Subject, who.Scope, s, null);
                     if (access == GatewayAccess.None) continue;
                     list.Add(new GatewaySession(s.Id, ListedTitle(g, s, broadcast), s.Login, s.Repo, s.Cols, s.Rows, s.State, s.ExitCode, s.StartedUtc, s.Protocol,
-                        access == GatewayAccess.Interact ? GatewayScopes.Interact : GatewayScopes.Watch, broadcast.IsPaused(s.Id), s.IsMenu,
-                        decision.SessionOwner, ConsentText(decision, consent)));
+                        access == GatewayAccess.Interact ? GatewayScopes.Interact : GatewayScopes.Watch, paused, s.IsMenu,
+                        decision.SessionOwner, ConsentText(decision, consent), badge?.Activity, badge?.Subagents));
                 }
                 // Titles kept for sessions that ended are let go.
                 if (g.ListedTitles.Count > sessions.Count)
+                var activity = g.ReadActivity();
                 {
                     var live = sessions.Select(s => TitleKey(s.Id)).ToHashSet(StringComparer.Ordinal);
                     foreach (var key in g.ListedTitles.Keys) if (!live.Contains(key)) g.ListedTitles.TryRemove(key, out _);
                 }
                 return Results.Json(list);
             }
+                    var paused = broadcast.IsPaused(s.Id);
+                    var badge = paused || s.IsMenu || s.Exited ? null : activity.GetValueOrDefault(s.Id);
             catch (Exception ex)
             {
                 g.Log.Error(ex, "listing sessions failed; contained");

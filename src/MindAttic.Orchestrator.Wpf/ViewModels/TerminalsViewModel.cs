@@ -491,7 +491,8 @@ public sealed class TerminalPaneViewModel : ObservableObject
 
     /// <summary>A live CLI not known to the status read yet (M.ORCH-T1961): a General Prompt (or any CLI) opened and sitting at
     /// its prompt has no session, so no agent row, until its first prompt; it's idle, not unknown. Never a Launcher menu pane.</summary>
-    private bool PaneFresh => !paneKnown && !Request.IsMenu && !Ended;
+    // A mirrored peer CLI (M.ORCH-T2816) is never presumed idle: only its machine's listing says what it is.
+    private bool PaneFresh => !paneKnown && !Request.IsMenu && !Ended && !IsRemote;
 
     /// <summary>The shows pane idle badge: idle at a prompt, or a live CLI nobody has prompted yet (<see cref="PaneFresh"/>).</summary>
     public bool ShowsPaneIdleBadge => !IsPresumedBusy && (paneKnown || PaneFresh) && !paneBusy && !paneAsking;
@@ -569,6 +570,35 @@ public sealed class TerminalPaneViewModel : ObservableObject
         Raise(nameof(ShowsPaneBusyBadge)); Raise(nameof(ShowsPaneGoalBadge)); Raise(nameof(PaneGoalTip));
         Raise(nameof(ShowsPaneAskingBadge)); Raise(nameof(ShowsPaneIdleBadge)); Raise(nameof(PaneActivityWord));
         Raise(nameof(PaneWorkCountText)); Raise(nameof(PaneWorkWord));
+        BadgesChanged?.Invoke();
+    }
+
+    /// <summary>Raised when any pane's badges change, so this machine's published badges (<see cref="Term.TermActivity"/>) follow.</summary>
+    internal static event Action? BadgesChanged;
+
+    /// <summary>This CLI's badge as its machine's gateway lists it to the mesh (M.ORCH-T2816): asking, busy (a goal's included) or
+    /// idle, as the badges here read; null while none shows (not known yet, a Launcher menu, ended, another machine's CLI).</summary>
+    internal Term.TermActivityEntry? PublishedActivity =>
+        IsRemote || Ended || Request.IsMenu ? null
+        : ShowsPaneAskingBadge ? new(Term.TermActivity.Asking, paneSubagents)
+        : PaneWorking ? new(Term.TermActivity.Busy, paneSubagents)
+        : ShowsPaneIdleBadge ? new(Term.TermActivity.Idle, paneSubagents)
+        : null;
+
+    /// <summary>Sets a mirrored peer CLI's badges from its machine's latest listing (M.ORCH-T2816): busy, idle or asking with its
+    /// subagents as that machine's dashboard shows them; no badge at all while the listing doesn't say (an older gateway, no
+    /// dashboard there). A presumption from an Enter typed here ends as a local one does.</summary>
+    internal void ApplyRemoteActivity(WallSession listed, DateTime nowUtc)
+    {
+        if (!IsRemote || Ended) return;
+        var known = listed.Activity is not null;
+        var asking = listed.Activity == Term.TermActivity.Asking;
+        var busy = asking || listed.Activity == Term.TermActivity.Busy;
+        var subagents = known ? listed.Subagents : 0;
+        if (presumedSinceUtc is { } since && known && EndsPresumption(since, busy, nowUtc)) SetPresumed(null);
+        if (known == paneKnown && busy == paneBusy && asking == paneAsking && subagents == paneSubagents) return;
+        paneKnown = known; paneBusy = busy; paneAsking = asking; paneSubagents = subagents;
+        RaiseBadges();
     }
 
     /// <summary>Sets this pane's own status from its matched <see cref="AgentBoardRow"/> (by <see cref="SessionId"/>,
@@ -1841,6 +1871,41 @@ public sealed class TerminalsViewModel : ObservableObject
         foreach (var pane in Panes.Where(p => !p.Ended && p.SessionId == session).ToList()) pane.ApplyPushedState(state);
     }
 
+    /// <summary>Where this machine's own CLIs' badges are published for its gateway to list (M.ORCH-T2816, <see cref="Term.TermActivity"/>):
+    /// the dashboard sets it; null (a test's) publishes nothing.</summary>
+    internal string? ActivityPath { get; set; }
+
+    private string? publishedActivity;
+    private DateTime publishedActivityUtc;
+    private System.Windows.Threading.DispatcherTimer? publishTimer;
+
+    /// <summary>Publishes the badges a moment after any of them changes, so a burst of changes is one write.</summary>
+    internal void SchedulePublishActivity()
+    {
+        if (ActivityPath is null) return;
+        if (publishTimer is null)
+        {
+            publishTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+            publishTimer.Tick += (_, _) => { publishTimer.Stop(); PublishActivity(DateTime.UtcNow); };
+        }
+        if (!publishTimer.IsEnabled) publishTimer.Start();
+    }
+
+    /// <summary>Writes every live hosted CLI's badge (<see cref="TerminalPaneViewModel.PublishedActivity"/>) by its TermHost session
+    /// id: when they changed, and at least every third of <see cref="Term.TermActivity.FreshFor"/> so the gateway keeps believing them.</summary>
+    internal void PublishActivity(DateTime nowUtc)
+    {
+        if (ActivityPath is not { } path) return;
+        var map = new SortedDictionary<string, Term.TermActivityEntry>(StringComparer.OrdinalIgnoreCase);
+        foreach (var pane in Panes)
+            if (pane.TermId is { Length: > 0 } id && pane.PublishedActivity is { } entry) map[id] = entry;
+        var text = string.Join(";", map.Select(e => $"{e.Key}={e.Value.Activity}/{e.Value.Subagents}"));
+        if (text == publishedActivity && nowUtc - publishedActivityUtc < Term.TermActivity.FreshFor / 3) return;
+        if (!Term.TermActivity.Write(map, path)) return;
+        publishedActivity = text;
+        publishedActivityUtc = nowUtc;
+    }
+
     /// <summary>What a pushed notice says its session is now: the re-read <paramref name="turn"/>, or, when there was none, the
     /// notice's hint ("working", "idle", "asking"); null when neither says anything.</summary>
     internal static TerminalPaneViewModel.PushedState? PushedStateOf(Status.AgentStateNotice notice, (bool Busy, bool Asking)? turn, DateTime atUtc)
@@ -1918,6 +1983,7 @@ public sealed class TerminalsViewModel : ObservableObject
         }
         trackedPids = Panes.Where(p => !p.Ended).SelectMany(p => new[] { p.HostPid, p.StatusRow?.CliPid })
             .OfType<int>().Distinct().ToArray();
+        PublishActivity(DateTime.UtcNow);
         if (moved) LoginsChanged?.Invoke();
         if (learned) SessionsLearned?.Invoke();
     }

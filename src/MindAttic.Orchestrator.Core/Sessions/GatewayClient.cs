@@ -47,6 +47,13 @@ public sealed record RemoteSessionInfo
 
     /// <summary>Hub phase 2: an interact grant on it that waits on its owner's consent (ask, pending or denied); null otherwise.</summary>
     [JsonPropertyName("consent")] public string? Consent { get; init; }
+
+    /// <summary>Busy, idle or asking, as its machine's dashboard badges it (M.ORCH-T2816, <see cref="Term.TermActivity"/>); null
+    /// while unknown there, or from an older gateway that doesn't send it: unknown, never idle.</summary>
+    [JsonPropertyName("activity")] public string? Activity { get; init; }
+
+    /// <summary>Its running subagents, sent with <see cref="Activity"/>; null with it.</summary>
+    [JsonPropertyName("subagents")] public int? Subagents { get; init; }
 }
 
 /// <summary>A consent request waiting on this member as a session owner (<c>GET /consents</c>, hub phase 2, M.ORCH-T1641).</summary>
