@@ -10,6 +10,11 @@ namespace MindAttic.Orchestrator.Wpf.ViewModels;
 /// streamed through the same gateway (M.ORCH-T2656).</summary>
 public sealed record MeshSidebarCli(WallSession Session, ICommand? Open, ICommand? Stop = null, ICommand? OpenHere = null)
 {
+    /// <summary>What a click on the row does (M.ORCH-T2773): opens it as a tab here, as a click on one of this machine's own CLI
+    /// rows shows that CLI; the pop-out when it can't be streamed here.</summary>
+    public ICommand? Primary => OpenHere ?? Open;
+    public bool CanPopOut => Open is not null && OpenHere is not null;
+    public string PopOutToolTip => $"Pop {Title} out into its own window";
     public bool CanStop => Stop is not null;
     public string StopToolTip => $"End {Title} on the machine it runs on";
     public bool CanOpenHere => OpenHere is not null;
@@ -24,8 +29,13 @@ public sealed record MeshSidebarCli(WallSession Session, ICommand? Open, IComman
 /// start's or stop's answer from that machine (a refusal and why), shown under the login.</summary>
 public sealed record MeshSidebarLogin(string Login, MainViewModel? Tab, IReadOnlyList<MeshSidebarCli> Clis, ICommand? Add = null, string? Said = null)
 {
-    public string Name => Tab?.TabFaceTitle is { Length: > 0 } name ? name : Login.Length > 0 ? Login : "Unknown login";
+    /// <summary>This dashboard's own name for the login (its tab's), else the email's part before the @ (M.ORCH-T2773: never a
+    /// raw email in the tree), else "Unknown login".</summary>
+    public string Name => Tab?.TabFaceTitle is { Length: > 0 } name ? name
+        : LoginLook.DefaultAlias(Login) is { Length: > 0 } alias ? alias : Login.Length > 0 ? Login : "Unknown login";
     public bool HasUsage => Tab is not null;
+    /// <summary>The login's stripe, the same colour as its own node in this machine's tree; muted when this machine has no tab for it.</summary>
+    public System.Windows.Media.Brush? Stripe => Tab?.TabBrush ?? System.Windows.Application.Current?.TryFindResource("MaMuted") as System.Windows.Media.Brush;
     public bool CanAdd => Add is not null;
     public string AddToolTip => $"Start a CLI on {Login} on that machine";
     public string SaidText => Said ?? "";
@@ -57,7 +67,7 @@ public sealed record MeshSidebarPc(MeshStats.Row Row, string? Stale)
 /// explains. <see cref="Mirror"/> (M.ORCH-T2655) says the whole pane is a stale copy, and how old, once this dashboard hasn't read the
 /// mesh for a while.</summary>
 public sealed record MeshSidebarMachine(string Machine, string Name, string? Problem, string? Note, IReadOnlyList<MeshSidebarLogin> Logins,
-    MeshSidebarPc? Pc = null, string? Mirror = null)
+    MeshSidebarPc? Pc = null, string? Mirror = null, System.Windows.Media.Brush? Tint = null)
 {
     public bool IsMirrorStale => Mirror is not null;
     public string MirrorText => Mirror ?? "";
@@ -72,6 +82,40 @@ public sealed record MeshSidebarMachine(string Machine, string Name, string? Pro
 /// lists.</summary>
 public static class MeshSidebar
 {
+    /// <summary>The alpha of a machine pane's tint (M.ORCH-T2773): very subtle, just enough to tell two panes apart.</summary>
+    public const byte TintAlpha = 0x18;
+
+    /// <summary>A machine's tint hue in degrees (M.ORCH-T2773): its place among every mesh machine's key in name order, spread by the
+    /// golden angle, so any two machines differ by at least 137.5° mod 360 and each machine gets the same hue on every node
+    /// (every node reads the same members). A machine missing from <paramref name="machines"/> takes the next place.</summary>
+    public static double TintHue(string machine, IEnumerable<string> machines)
+    {
+        var keys = machines.Append(machine).Where(m => !string.IsNullOrWhiteSpace(m)).Select(m => m.Trim().ToLowerInvariant())
+            .Distinct().Order(StringComparer.Ordinal).ToList();
+        var index = keys.IndexOf(machine.Trim().ToLowerInvariant());
+        return (200.0 + index * 137.508) % 360.0;
+    }
+
+    /// <summary>The pane's background (M.ORCH-T2773): <see cref="TintHue"/> at <see cref="TintAlpha"/>, frozen.</summary>
+    public static System.Windows.Media.Brush Tint(string machine, IEnumerable<string> machines)
+    {
+        var (r, g, b) = Hsl(TintHue(machine, machines), 0.65, 0.6);
+        var brush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(TintAlpha, r, g, b));
+        brush.Freeze();
+        return brush;
+    }
+
+    internal static (byte R, byte G, byte B) Hsl(double hue, double s, double l)
+    {
+        var c = (1 - Math.Abs(2 * l - 1)) * s;
+        var h = hue / 60.0;
+        var x = c * (1 - Math.Abs(h % 2 - 1));
+        var (r, g, b) = h switch { < 1 => (c, x, 0.0), < 2 => (x, c, 0.0), < 3 => (0.0, c, x), < 4 => (0.0, x, c), < 5 => (x, 0.0, c), _ => (c, 0.0, x) };
+        var m = l - c / 2;
+        static byte B(double v) => (byte)Math.Round(Math.Clamp(v, 0, 1) * 255);
+        return (B(r + m), B(g + m), B(b + m));
+    }
+
     /// <summary>The key a login's last remote start or stop answer is kept under: its machine and login.</summary>
     public static string SaidKey(string machine, string login) => machine.ToLowerInvariant() + "|" + login.ToLowerInvariant();
 
@@ -127,8 +171,9 @@ public static class MeshSidebar
         Func<string, string, ICommand?>? add = null, Func<WallSession, ICommand?>? stop = null, IReadOnlyDictionary<string, string>? said = null,
         Func<WallSession, ICommand?>? openHere = null, bool selfLate = false, string? mirror = null)
     {
-        var machines = members.Concat(rows.Select(r => r.Machine))
-            .Where(m => !string.IsNullOrWhiteSpace(m) && (here is null || !m.Equals(here, StringComparison.OrdinalIgnoreCase)))
+        var every = members.Concat(rows.Select(r => r.Machine)).Where(m => !string.IsNullOrWhiteSpace(m)).ToList();
+        var machines = every
+            .Where(m => here is null || !m.Equals(here, StringComparison.OrdinalIgnoreCase))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Order(StringComparer.OrdinalIgnoreCase);
         var list = new List<MeshSidebarMachine>();
@@ -164,7 +209,7 @@ public static class MeshSidebar
                 .ToList();
             var pc = stats?.FirstOrDefault(s => s.Machine.Equals(machine, StringComparison.OrdinalIgnoreCase)) is { } stat
                 ? new MeshSidebarPc(stat, Stale(name, stat.AgeSeconds, staleSeconds)) : null;
-            list.Add(new(machine, name, problem, note, logins, pc, mirror));
+            list.Add(new(machine, name, problem, note, logins, pc, mirror, Tint(machine, here is null ? every : every.Append(here))));
         }
         return list;
     }
@@ -190,7 +235,7 @@ public static class MeshSidebar
     /// <summary>Whether two builds of the groups show the same thing, so an unchanged read doesn't redraw the sidebar.</summary>
     public static bool Same(IReadOnlyList<MeshSidebarMachine> a, IReadOnlyList<MeshSidebarMachine> b) =>
         a.Count == b.Count && a.Zip(b).All(p => p.First.Machine == p.Second.Machine && p.First.Name == p.Second.Name && p.First.Why == p.Second.Why
-            && p.First.Mirror == p.Second.Mirror
+            && p.First.Mirror == p.Second.Mirror && p.First.Tint?.ToString() == p.Second.Tint?.ToString()
             && p.First.Pc?.Key == p.Second.Pc?.Key
             && p.First.Logins.Count == p.Second.Logins.Count && p.First.Logins.Zip(p.Second.Logins).All(l => l.First.Login == l.Second.Login
                 && ReferenceEquals(l.First.Tab, l.Second.Tab) && l.First.CanAdd == l.Second.CanAdd && l.First.Said == l.Second.Said

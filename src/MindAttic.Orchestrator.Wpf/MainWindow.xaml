@@ -171,7 +171,10 @@
              as a whole: a plain "Users" heading over its logins, then a plain "Resources" heading over its drives and RAM. Neither
              heading collapses or moves on its own. Its PanelKey "machine" took over the old "users" and "host" keys
              (MainWindow.SidebarPanels MigrateSidebarLayout). -->
-        <mc:MaPanel Title="{Binding HereName}" IsCollapsible="True" mc:MaPanelGroup.PanelKey="machine" mc:MaPanelGroup.IsDraggable="True">
+        <!-- Each machine's pane sits in its own subtly tinted container, a few pixels of padding inside its edge so the tint shows
+             around the content (M.ORCH-T2773): the same tint every node gives this machine (MeshSidebar.Tint). -->
+        <mc:MaPanel Title="{Binding HereName}" IsCollapsible="True" mc:MaPanelGroup.PanelKey="machine" mc:MaPanelGroup.IsDraggable="True"
+                    Background="{Binding HereTint}" Padding="6,0,6,4" Margin="0,0,0,6">
         <StackPanel>
         <TextBlock Text="Users" Style="{StaticResource MaMutedText}" FontWeight="SemiBold" Margin="{StaticResource SpaceBXS}" />
         <!-- Users: the flat login strip or the login tree, whichever TreeMenuLayout shows, each capped at half the sidebar. -->
@@ -873,7 +876,7 @@
             <ItemsControl.ItemTemplate>
                 <DataTemplate DataType="{x:Type vm:MeshSidebarMachine}">
                     <mc:MaPanel Title="{Binding Name}" IsCollapsible="True"
-                                Opacity="{Binding Opacity}">
+                                Opacity="{Binding Opacity}" Background="{Binding Tint}" Padding="6,0,6,4" Margin="0,0,0,6">
                         <StackPanel>
                             <TextBlock Text="{Binding Why}" Style="{StaticResource MaMutedText}" FontSize="11" TextWrapping="Wrap"
                                        Visibility="{Binding Why, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
@@ -884,9 +887,24 @@
                             <ItemsControl Style="{StaticResource MaList}" ItemsSource="{Binding Logins}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate DataType="{x:Type vm:MeshSidebarLogin}">
-                                        <StackPanel Margin="0,2,0,2">
+                                        <!-- The same shape as this machine's own login tree (M.ORCH-T2773): the login's stripe, a person
+                                             icon, its name and usage bars, then its CLIs as tree rows on a spine, each with an icon cell,
+                                             its name and its buttons, and "+ Add" as the node's last leaf. -->
+                                        <Grid Margin="0,2,0,2">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border Grid.Column="0" Style="{StaticResource MaAccentBar}" Width="3" CornerRadius="0" SnapsToDevicePixels="False"
+                                                Background="{Binding Stripe}" Margin="0,2,6,2" />
+                                        <StackPanel Grid.Column="1">
                                             <DockPanel>
-                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
+                                                <TextBlock DockPanel.Dock="Left" Width="14" />
+                                                <Grid DockPanel.Dock="Left" Width="20" Height="20" VerticalAlignment="Center" Margin="{StaticResource SpaceLS}">
+                                                    <TextBlock Text="&#xE77B;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </Grid>
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="{StaticResource SpaceLS}"
                                                             Visibility="{Binding HasUsage, Converter={StaticResource Visible}}">
                                                     <TextBlock Text="{Binding Tab.UsageSigmaLabel}" Style="{StaticResource MaMutedText}" FontSize="10" VerticalAlignment="Center" />
                                                     <ProgressBar Style="{StaticResource MaProgressBar}" Width="28" Height="5" VerticalAlignment="Center"
@@ -897,39 +915,95 @@
                                                                  Margin="{StaticResource SpaceLXS}" Value="{Binding Tab.FiveHourLimitPercent, Mode=OneWay}"
                                                                  Foreground="{Binding Tab.FiveHourLimitBrush}" />
                                                 </StackPanel>
-                                                <!-- + Add (M.ORCH-T2627): start a CLI on this login on that machine, through its gateway's peer key. -->
-                                                <Button DockPanel.Dock="Right" Style="{StaticResource MaToolButton}" Content="+ Add" FontFamily="Segoe UI" FontSize="12"
-                                                        Width="56" Margin="{StaticResource SpaceLS}" VerticalAlignment="Center" Command="{Binding Add}"
-                                                        Visibility="{Binding CanAdd, Converter={StaticResource Visible}}"
-                                                        mc:MaCallout.ToolTip="{Binding AddToolTip}" AutomationProperties.Name="{Binding AddToolTip}" />
                                                 <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
-                                                           mc:MaCallout.ToolTip="{Binding Login}" />
+                                                           Margin="0,-1,0,0" mc:MaCallout.ToolTip="{Binding Login}" />
                                             </DockPanel>
                                             <!-- That machine's answer to the last start or stop here: done, or its refusal and why. -->
-                                            <TextBlock Text="{Binding SaidText}" Style="{StaticResource MaMutedText}" FontSize="11" TextWrapping="Wrap"
+                                            <TextBlock Text="{Binding SaidText}" Style="{StaticResource MaMutedText}" FontSize="11" TextWrapping="Wrap" Margin="14,0,0,0"
                                                        Visibility="{Binding SaidText, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
-                                            <ItemsControl Style="{StaticResource MaList}" ItemsSource="{Binding Clis}" Margin="{StaticResource SpaceLS}">
+                                            <ItemsControl Style="{StaticResource MaList}" ItemsSource="{Binding Clis}" Margin="0,2,0,0">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate DataType="{x:Type vm:MeshSidebarCli}">
-                                                        <DockPanel>
-                                                            <!-- Stop (M.ORCH-T2627): ends the CLI on its machine, after a confirm. -->
-                                                            <Button DockPanel.Dock="Right" Style="{StaticResource MaToolButton}" Content="&#xE711;" Margin="8,-2,0,-2"
-                                                                    Width="22" Height="18" FontSize="10" VerticalAlignment="Center" Command="{Binding Stop}"
-                                                                    Visibility="{Binding CanStop, Converter={StaticResource Visible}}"
-                                                                    mc:MaCallout.ToolTip="{Binding StopToolTip}" AutomationProperties.Name="{Binding StopToolTip}" />
-                                                            <!-- Open as a tab here (M.ORCH-T2656): streamed through that machine's gateway, as the pop-out is. -->
-                                                            <Button DockPanel.Dock="Right" Style="{StaticResource MaToolButton}" Content="&#xE8A7;" Margin="4,-2,0,-2"
-                                                                    Width="22" Height="18" FontSize="10" VerticalAlignment="Center" Command="{Binding OpenHere}"
-                                                                    Visibility="{Binding CanOpenHere, Converter={StaticResource Visible}}"
-                                                                    mc:MaCallout.ToolTip="{Binding OpenHereToolTip}" AutomationProperties.Name="{Binding OpenHereToolTip}" />
-                                                            <Button Style="{StaticResource MaToolButton}" Content="{Binding Title}" Command="{Binding Open}"
-                                                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                                                                    mc:MaCallout.ToolTip="{Binding ToolTip}" AutomationProperties.Name="{Binding ToolTip}" />
-                                                        </DockPanel>
+                                                        <!-- A CLI row, as one of this machine's own (TreePaneRow): a click opens it as a tab here
+                                                             (Primary), the pop-out and Stop sit where its More and Close buttons are. Text in
+                                                             TextBlocks, never as a MaToolButton's content, which draws in the icon font (the boxes). -->
+                                                        <Grid x:Name="MeshCliRow" Cursor="Hand" Background="Transparent"
+                                                              mc:MaCallout.ToolTip="{Binding ToolTip}" AutomationProperties.Name="{Binding ToolTip}">
+                                                            <Grid.InputBindings>
+                                                                <MouseBinding Gesture="LeftClick" Command="{Binding Primary}" />
+                                                            </Grid.InputBindings>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="14" />
+                                                                <ColumnDefinition Width="*" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <mc:MaShapeBorder Grid.ColumnSpan="2" Fill="{DynamicResource MaHover}" Margin="0" SnapsToDevicePixels="False"
+                                                                    Visibility="{Binding IsMouseOver, ElementName=MeshCliRow, Converter={StaticResource Visible}}" />
+                                                                <Grid Grid.Column="0" IsHitTestVisible="False" Margin="0,0,-6,0">
+                                                                    <Grid.RowDefinitions>
+                                                                        <RowDefinition Height="*" />
+                                                                        <RowDefinition Height="*" />
+                                                                    </Grid.RowDefinitions>
+                                                                    <Path Grid.Row="0" Data="M0,0 L1,0 L1,1 L0,1 Z" Stretch="Fill" Width="1" HorizontalAlignment="Left" Margin="4,0,0,0" VerticalAlignment="Stretch"
+                                                                          Fill="{DynamicResource MaMuted}" />
+                                                                    <Path Grid.Row="1" Data="M0,0 L1,0 L1,1 L0,1 Z" Stretch="Fill" Width="1" HorizontalAlignment="Left" Margin="4,0,0,0" VerticalAlignment="Stretch" Fill="{DynamicResource MaMuted}" />
+                                                                    <Path Grid.RowSpan="2" Data="M0,0 L1,0 L1,1 L0,1 Z" Stretch="Fill" Height="1" HorizontalAlignment="Stretch" VerticalAlignment="Center" Margin="4,0,0,0"
+                                                                          Fill="{DynamicResource MaMuted}" />
+                                                                </Grid>
+                                                            <DockPanel Grid.Column="1" Margin="0,2,0,2">
+                                                                <!-- Stop (M.ORCH-T2627): ends the CLI on its machine, after a confirm. -->
+                                                                <Button DockPanel.Dock="Right" Style="{StaticResource MaToolButton}" Content="&#xE711;" Margin="8,-2,0,-2"
+                                                                        Width="22" Height="18" FontSize="10" VerticalAlignment="Center" Command="{Binding Stop}"
+                                                                        Visibility="{Binding CanStop, Converter={StaticResource Visible}}"
+                                                                        mc:MaCallout.ToolTip="{Binding StopToolTip}" AutomationProperties.Name="{Binding StopToolTip}" />
+                                                                <!-- Pop out into its own window (the Team Wall's pop-out, M.ORCH-T936). -->
+                                                                <Button DockPanel.Dock="Right" Style="{StaticResource MaToolButton}" Content="&#xE8A7;" Margin="4,-2,0,-2"
+                                                                        Width="22" Height="18" FontSize="10" VerticalAlignment="Center" Command="{Binding Open}"
+                                                                        Visibility="{Binding CanPopOut, Converter={StaticResource Visible}}"
+                                                                        mc:MaCallout.ToolTip="{Binding PopOutToolTip}" AutomationProperties.Name="{Binding PopOutToolTip}" />
+                                                                <Grid Width="20" Height="20" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="6,0,7,0">
+                                                                    <TextBlock Text="&#xE756;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12"
+                                                                               Foreground="{DynamicResource MaMuted}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                                </Grid>
+                                                                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,-1,0,0" />
+                                                            </DockPanel>
+                                                        </Grid>
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>
+                                            <!-- "+ Add" (M.ORCH-T2627), the node's last leaf as on this machine's own tree (an "L" elbow): starts a
+                                                 CLI on this login on that machine through its gateway's peer key. Disabled, not hidden, when it can't. -->
+                                            <Grid x:Name="MeshAddLeaf" Cursor="Hand" Background="Transparent" Margin="0,0,0,2" IsEnabled="{Binding CanAdd}"
+                                                  ToolTipService.ShowOnDisabled="True" mc:MaCallout.ToolTip="{Binding AddToolTip}" AutomationProperties.Name="{Binding AddToolTip}">
+                                                <Grid.InputBindings>
+                                                    <MouseBinding Gesture="LeftClick" Command="{Binding Add}" />
+                                                </Grid.InputBindings>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="14" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <mc:MaShapeBorder Grid.ColumnSpan="2" Fill="{DynamicResource MaHover}" Margin="0" SnapsToDevicePixels="False"
+                                                        Visibility="{Binding IsMouseOver, ElementName=MeshAddLeaf, Converter={StaticResource Visible}}" />
+                                                                <Grid Grid.Column="0" IsHitTestVisible="False" Margin="0,0,-6,0">
+                                                                    <Grid.RowDefinitions>
+                                                                        <RowDefinition Height="*" />
+                                                                        <RowDefinition Height="*" />
+                                                                    </Grid.RowDefinitions>
+                                                                    <Path Grid.Row="0" Data="M0,0 L1,0 L1,1 L0,1 Z" Stretch="Fill" Width="1" HorizontalAlignment="Left" Margin="4,0,0,0" VerticalAlignment="Stretch"
+                                                                          Fill="{DynamicResource MaMuted}" />
+                                                                    
+                                                                    <Path Grid.RowSpan="2" Data="M0,0 L1,0 L1,1 L0,1 Z" Stretch="Fill" Height="1" HorizontalAlignment="Stretch" VerticalAlignment="Center" Margin="4,0,0,0"
+                                                                          Fill="{DynamicResource MaMuted}" />
+                                                                </Grid>
+                                                <DockPanel Grid.Column="1" Margin="0,2,0,2">
+                                                    <Grid Width="20" Height="20" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="6,0,7,0">
+                                                        <TextBlock Text="&#xE710;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"
+                                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                    </Grid>
+                                                    <TextBlock Text="Add" VerticalAlignment="Center" />
+                                                </DockPanel>
+                                            </Grid>
                                         </StackPanel>
+                                        </Grid>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>

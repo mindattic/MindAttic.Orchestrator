@@ -285,4 +285,22 @@ public sealed class MeshSidebarTests
         Assert.That(System.IO.Directory.Exists(request.Directory), Is.False);
         Assert.That(MeshSidebar.TabRequest(Cli("omni", "a", null) with { Title = null }, "Omni").Repo, Is.EqualTo("a"));
     }
-}
+
+    [Test]
+    public void Each_machine_gets_one_tint_hue_on_every_node_and_two_machines_differ()
+    {
+        // M.ORCH-T2773: a machine's pane is tinted the same on every node, whatever order a node reads the members in.
+        var onSnowCrash = MeshSidebar.TintHue("omni", ["snowcrash", "omni"]);
+        var onOmni = MeshSidebar.TintHue("omni", ["omni", "SnowCrash"]);
+        Assert.That(onOmni, Is.EqualTo(onSnowCrash));
+        var other = MeshSidebar.TintHue("snowcrash", ["omni", "snowcrash"]);
+        var apart = Math.Abs(other - onOmni) % 360;
+        Assert.That(Math.Min(apart, 360 - apart), Is.GreaterThan(90), "two machines' tints must be easy to tell apart");
+    }
+
+    [Test]
+    public void A_remote_login_with_no_tab_here_shows_its_email_local_part_not_the_raw_email()
+    {
+        var login = new MeshSidebarLogin("ryandebraal@mindattic.com", null, []);
+        Assert.That(login.Name, Is.EqualTo("ryandebraal"));
+    }}

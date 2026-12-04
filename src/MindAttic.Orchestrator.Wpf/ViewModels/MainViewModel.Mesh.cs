@@ -140,6 +140,11 @@ public sealed partial class MainViewModel
 
     public bool HasMeshSidebarMachines => meshSidebarMachines.Count > 0;
 
+    private System.Windows.Media.Brush? hereTint;
+
+    /// <summary>This machine's pane's subtle tint (M.ORCH-T2773), the same one every other node gives it; transparent outside a mesh.</summary>
+    public System.Windows.Media.Brush HereTint => hereTint ?? System.Windows.Media.Brushes.Transparent;
+
     private static IReadOnlyList<Sessions.WallSource> ReadPeerGateways(OrchestratorSettings settings)
     {
         var remotes = settings.Gateway.Remotes.Where(r => GatewayRemotes.IsValidName(r.Name)).ToList();
@@ -336,6 +341,14 @@ public sealed partial class MainViewModel
                 said: meshSaid, selfLate: read.SelfLate, mirror: MeshSidebar.Mirror(read.ReadUtc, DateTime.UtcNow, read.MirrorStaleSeconds),
                 openHere: session => new RelayCommand(() => OpenPeerTab(session, MeshSidebar.Name(session.Gateway, meshMachineRead, hereName.Value,
                     read.DisplayNames.TryGetValue(session.Gateway, out var display) ? display : null))));
+        // This machine's own pane takes its tint from the same members list as every other pane (M.ORCH-T2773), so it matches the
+        // tint the other machines give it.
+        var tint = read is not null && meshMachineRead is { } self ? MeshSidebar.Tint(self, read.Members) : null;
+        if (tint?.ToString() != hereTint?.ToString())
+        {
+            hereTint = tint;
+            Raise(nameof(HereTint));
+        }
         if (MeshSidebar.Same(groups, meshSidebarMachines)) return;
         meshSidebarMachines = groups;
         Raise(nameof(MeshSidebarMachines));
