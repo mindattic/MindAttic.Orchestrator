@@ -666,9 +666,9 @@ orchestrator gateway off
   It only ever stops a gateway it started (`managed` in the status file), never one run by hand. It never touches a
   TermHost: a gateway crash, restart or stop only drops remote viewers. A named mutex keeps one gateway per user session.
 - **Finding the exe.** The supervisor looks at `%MINDATTIC_GATEWAY%` first, then
-  `C:\Apps\MindAttic.Orchestrator\Gateway\MindAttic.Orchestrator.Gateway.exe`, then the daemon's own folder. `run.ps1`
+  `R:\Apps\MindAttic.Orchestrator\Gateway\MindAttic.Orchestrator.Gateway.exe`, then the daemon's own folder. `run.ps1`
   doesn't publish it yet (a follow-up, kept out of T928's deploy work). Until then, either
-  `dotnet publish src/MindAttic.Orchestrator.Gateway -c Release -o C:\Apps\MindAttic.Orchestrator\Gateway` or point
+  `dotnet publish src/MindAttic.Orchestrator.Gateway -c Release -o R:\Apps\MindAttic.Orchestrator\Gateway` or point
   `MINDATTIC_GATEWAY` at a build.
 - **Files.** These live in `%LOCALAPPDATA%\MindAttic\MindAttic.Orchestrator\gateway\`:
   - `gateway.json`: the status (pid, start time, bind, port, certificate SHA-256, arguments, version, managed);

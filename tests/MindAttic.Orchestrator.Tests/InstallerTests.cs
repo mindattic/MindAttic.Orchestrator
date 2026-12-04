@@ -86,7 +86,7 @@ public sealed class InstallerTests
     [TestCase(@"Z:\Projects\MindAttic.worktrees\MindAttic.Orchestrator\M.ORCH-T200\artifacts\MindAttic.Orchestrator.Desktop.exe", true)]
     [TestCase(@"Z:\Temp\claude\scratchpad\orch-test\MindAttic.Orchestrator.Desktop.exe", true)]
     [TestCase(@"C:\Users\me\Downloads\MindAttic.Orchestrator.Desktop.exe", false)]
-    [TestCase(@"C:\Apps\MindAttic.Orchestrator\MindAttic.Orchestrator.Desktop.exe", false)]
+    [TestCase(@"R:\Apps\MindAttic.Orchestrator\MindAttic.Orchestrator.Desktop.exe", false)]
     public void Dev_builds_never_install_themselves(string exe, bool dev) =>
         Assert.That(Installer.IsDevBuild(exe, @"Z:\Temp\"), Is.EqualTo(dev));
 
@@ -160,9 +160,9 @@ public sealed class InstallerTests
     public void The_headless_daemon_exe_is_installed_beside_the_dashboard_exe()
     {
         // M.ORCH-T1943: InstalledDaemonExe is where every --daemon launch hands off to.
-        var installer = new Installer(@"C:\Apps\MindAttic.Orchestrator");
+        var installer = new Installer(@"R:\Apps\MindAttic.Orchestrator");
         Assert.That(Installer.DaemonExeName, Is.EqualTo("MindAttic.Orchestrator.Daemon.exe"));
-        Assert.That(installer.InstalledDaemonExe, Is.EqualTo(@"C:\Apps\MindAttic.Orchestrator\MindAttic.Orchestrator.Daemon.exe"));
+        Assert.That(installer.InstalledDaemonExe, Is.EqualTo(@"R:\Apps\MindAttic.Orchestrator\MindAttic.Orchestrator.Daemon.exe"));
         Assert.That(Path.GetDirectoryName(installer.InstalledDaemonExe), Is.EqualTo(Path.GetDirectoryName(installer.InstalledExe)));
     }
 
@@ -274,7 +274,7 @@ public sealed class InstallerTests
     public void A_shortcut_with_no_icon_set_is_not_the_same_path_and_does_not_throw()
     {
         // WScript reports an unset IconLocation as ",0": its path part is empty (every shortcut made before M.ORCH-T190).
-        var exe = @"C:\Apps\MindAttic.Orchestrator\MindAttic.Orchestrator.Desktop.exe";
+        var exe = @"R:\Apps\MindAttic.Orchestrator\MindAttic.Orchestrator.Desktop.exe";
         Assert.That(Installer.SamePath(",0".Split(',')[0], exe), Is.False);
         Assert.That(Installer.SamePath("", ""), Is.False);
         Assert.That(Installer.SamePath(exe.ToUpperInvariant(), exe), Is.True);
