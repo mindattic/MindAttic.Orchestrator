@@ -142,7 +142,11 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-$RawBase = 'https://raw.githubusercontent.com/mindattic/MindAttic.Orchestrator/main'
+# Over SSH (orchestrator node install) a workgroup PC's USERDOMAIN reads "WORKGROUP", and "WORKGROUP\<user>" maps to no
+# account, so Register-ScheduledTask and icacls fail (M.ORCH-T2765). Take the domain from the signed-in identity itself; the
+# app installers setup starts inherit the corrected value.
+$env:USERDOMAIN = ([Security.Principal.WindowsIdentity]::GetCurrent().Name -split '\\')[0]
+$RawBase ='https://raw.githubusercontent.com/mindattic/MindAttic.Orchestrator/main'
 $LogDir = 'C:\MindAttic-Setup'
 $null = New-Item -ItemType Directory -Force -Path $LogDir
 
