@@ -266,6 +266,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(5, 600)]
     public int MeshServeWaitSeconds { get; set; } = 60;
 
+    /// <summary>Seconds <c>orchestrator node invite</c> waits for the invited PC's sshd to answer on port 22 (M.ORCH-T2732).</summary>
+    [Setting("Mesh invite wait (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds orchestrator node invite waits, after sending the Allow files, for the owner to double-click them on the new PC and its sshd to answer on port 22 over Tailscale.")]
+    [SettingRange(10, 3600)]
+    public int MeshInviteWaitSeconds { get; set; } = 600;
+
     /// <summary>Characters in the random password <c>orchestrator mesh db grant</c> makes for a peer's login (M.ORCH-T2718).</summary>
     [Setting("Mesh database credential (characters)", Group = "Scheduler", Order = 11,
         Help = "Length of the random password orchestrator mesh db grant makes for a peer's SQL login on a database this machine hosts. It is never shown; the peer keeps it sealed.")]
@@ -1527,6 +1533,7 @@ public sealed class OrchestratorVaultSettings
         MeshLeaseProgressMinutes = s.MeshLeaseProgressMinutes,
         MeshMaxLeaseHours = s.MeshMaxLeaseHours,
         MeshServeWaitSeconds = s.MeshServeWaitSeconds,
+        MeshInviteWaitSeconds = s.MeshInviteWaitSeconds,
         MeshDbCredentialChars = s.MeshDbCredentialChars,
         MeshJoinNonceMinutes = s.MeshJoinNonceMinutes,
         MeshClockOffsetAlertSeconds = s.MeshClockOffsetAlertSeconds,
@@ -1798,6 +1805,7 @@ public sealed class OrchestratorVaultSettings
         MeshLeaseProgressMinutes = MeshLeaseProgressMinutes,
         MeshMaxLeaseHours = MeshMaxLeaseHours,
         MeshServeWaitSeconds = MeshServeWaitSeconds,
+        MeshInviteWaitSeconds = MeshInviteWaitSeconds,
         MeshDbCredentialChars = MeshDbCredentialChars,
         MeshJoinNonceMinutes = MeshJoinNonceMinutes,
         MeshClockOffsetAlertSeconds = MeshClockOffsetAlertSeconds,

@@ -291,6 +291,9 @@ public sealed record OrchestratorSettings
     /// <summary>Seconds <c>orchestrator mesh serve</c> waits for the gateway to come up on its Tailscale address (M.ORCH-T2588).</summary>
     public int MeshServeWaitSeconds { get; init; } = 60;
 
+    /// <summary>Seconds <c>orchestrator node invite</c> waits for the invited PC's sshd to answer on port 22 (M.ORCH-T2732).</summary>
+    public int MeshInviteWaitSeconds { get; init; } = 600;
+
     /// <summary>Characters in the random password <c>orchestrator mesh db grant</c> makes for a peer's login (M.ORCH-T2718).</summary>
     public int MeshDbCredentialChars { get; init; } = 40;
 

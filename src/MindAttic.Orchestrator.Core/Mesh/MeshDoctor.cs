@@ -94,7 +94,7 @@ public static partial class MeshDoctor
         try
         {
             others = p.Members(config).Where(m => !string.Equals(m.Machine, config.Machine, StringComparison.OrdinalIgnoreCase)).ToList();
-            if (others.Count == 0) checks.Add(new("members", Verdict.Warn, "No other machine is in mesh_members.", $"On the other PC run enable-mesh-install.cmd -FromNode {config.Machine} once (one admin prompt), then run orchestrator node install <its name> from here."));
+            if (others.Count == 0) checks.Add(new("members", Verdict.Warn, "No other machine is in mesh_members.", "Run orchestrator node invite <its name> here, double-click Add-This-PC-As-Mesh-Node.cmd that it sends on that PC, then orchestrator node install <its name>."));
         }
         catch (Exception ex) when (ex is SqlException or MeshSchemaException or InvalidOperationException)
         {

@@ -88,6 +88,38 @@ public sealed class NodeInstallTests
     }
 
     [Test]
+    public void SetupDefaultsOwnerAndTopicFromThisMachine()
+    {
+        var here = new MindAttic.Orchestrator.Term.SetupConfig("acme", "work", @"C:\P", @"C:\T", @"C:\T\Apps", @"C:\T\Cache");
+        Assert.That(NodeInstall.SetupScript(Settings(), here), Does.Contain(" -GitHubOwner 'acme'").And.Contain(" -Topic 'work'"));
+        Assert.That(NodeInstall.SetupScript(Settings(owner: "mindattic", topic: "wip"), here), Does.Contain(" -GitHubOwner 'mindattic'").And.Contain(" -Topic 'wip'"));
+    }
+
+    private const string Key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAID+Tz4nHDgULPtQvgE5ulj/AN9d1vObHKQiaUEapkFcx mindattic-mesh-install";
+
+    [Test]
+    public void InviteCmdElevatesAndRunsTheScriptBesideItWithNoArguments()
+    {
+        Assert.That(NodeInstall.InviteCmd, Does.StartWith("@echo off\r\n"));
+        Assert.That(NodeInstall.InviteCmd, Does.Contain("Start-Process powershell.exe -Verb RunAs"));
+        Assert.That(NodeInstall.InviteCmd, Does.Contain("-File \"\"%~dp0Add-This-PC-As-Mesh-Node.ps1\"\"'\"\r\n"));
+    }
+
+    [Test]
+    public void InviteScriptIsTheRepoScriptWithTheKeyAsDefault()
+    {
+        var repo = File.ReadAllText(NodeInstall.ScriptFiles(TestContext.CurrentContext.TestDirectory, null).Single(f => f.EndsWith("enable-mesh-install.ps1")));
+        var script = NodeInstall.InviteScript(repo, Key);
+        Assert.That(script, Does.Contain($"    [string]$PublicKey = '{Key}',"));
+        Assert.That(script, Does.Not.Contain("    [string]$PublicKey,"));
+        Assert.That(script.Replace("\r\n", "\n").Split('\n').Length, Is.EqualTo(repo.Replace("\r\n", "\n").Split('\n').Length));
+    }
+
+    [Test]
+    public void InviteScriptRefusesAnythingButAPublicKey() =>
+        Assert.Throws<InvalidOperationException>(() => NodeInstall.InviteScript("param(\n    [string]$PublicKey,\n)", "ssh-rsa AAAA x"));
+
+    [Test]
     public void QuoteDoublesSingleQuotes() => Assert.That(NodeInstall.Quote("it's"), Is.EqualTo("'it''s'"));
 
     [TestCase("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAbc+/= mindattic-mesh-install", true)]

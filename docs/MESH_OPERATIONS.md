@@ -404,6 +404,31 @@ Do this as soon as a PC is lost or stolen.
    the server.
 5. Claude logins on the laptop are not in the mesh. Sign out of or revoke them on the Claude side if needed.
 
+## Add a PC to the mesh
+
+The one way in (M.ORCH-T2732), as done on omni on 2026-12-04. "Here" is a PC already in the mesh.
+
+Which name? `<name>` is the PC's Tailscale machine name, which defaults to its Windows computer name in lowercase
+(OMNI -> omni); it isn't case-sensitive. Find it with `tailscale status` on any mesh PC (second column), the Tailscale
+tray icon on that PC ("This device"), or https://login.tailscale.com/admin/machines.
+
+1. On the new PC: install Tailscale and sign in with the owner's account.
+2. Here: `orchestrator node invite <name>`. It sends two files, `Add-This-PC-As-Mesh-Node.cmd` and
+   `Add-This-PC-As-Mesh-Node.ps1`, with `tailscale file cp`. On the new PC, open Downloads (accept the files from the
+   Tailscale tray icon if asked), double-click `Add-This-PC-As-Mesh-Node.cmd`, and click Yes on the admin prompt. It
+   installs the OpenSSH Server, which took about 3.5 minutes on omni. `invite` waits for the new PC's port 22
+   (`MeshInviteWaitSeconds`, 600 by default), checks it, and prints the next command.
+3. Here: `orchestrator node install <name> --workspace C:\MindAttic\Projects\ --temp C:\MindAttic\ --release C:\MindAttic\Apps\`.
+   `--github-owner` and `--topic` default to this PC's own `setup.json` (mindattic and wip unless changed).
+4. GitHub sign-in: the install prints `! One-time code (XXXX-XXXX)`. Open https://github.com/login/device in any
+   browser, enter that code, and approve it for the mindattic account. The install continues on its own.
+5. If a Tailscale SSH approval link (`https://login.tailscale.com/a/...`) appears while it makes the node's SQL login on
+   mindattic-01, open it and approve.
+6. At the end, sign the Claude logins in on the new PC (until M.ORCH-T2725 copies them over).
+
+The `.ps1` is `enable-mesh-install.ps1` with this PC's public install key filled in; the `.cmd` only asks for admin
+rights and runs it. `enable-mesh-install.cmd -FromNode <node>` by hand is no longer the documented path.
+
 ## The mesh install key
 
 `orchestrator node install` (M.ORCH-T2628) signs in to a new machine over SSH with one key pair, the mesh install key.
@@ -411,7 +436,7 @@ Do this as soon as a PC is lost or stolen.
 - Made once by `orchestrator node install-key` on the first machine: ed25519, its private half DPAPI-sealed to that Windows
   user in `%APPDATA%\MindAttic\Mesh\install-key.dpapi`, the public half beside it (`install-key.pub`) and served by that
   machine's gateway at `/mesh/install-key`. Nothing secret is in the repo; copy the sealed file only by re-making the key.
-- A machine trusts it after `enable-mesh-install.ps1` (one UAC prompt there): the public half goes into
+- A machine trusts it after `Add-This-PC-As-Mesh-Node.cmd` from `orchestrator node invite` (one UAC prompt there): the public half goes into
   `C:\ProgramData\ssh\administrators_authorized_keys` (Administrators and SYSTEM only). sshd listens only on the machine's
   Tailscale IPv4 (a scheduled task at every start and sign-in moves it when that address changes), accepts keys only
   (`PasswordAuthentication no`), and its firewall rule allows TCP 22 only from 100.64.0.0/10 on the Tailscale interface;
@@ -423,11 +448,11 @@ you need it.
 
 Revoking:
 
-- One machine: `orchestrator node install <pc> --disable` from a node, or `enable-mesh-install.cmd -Disable` at the PC.
+- One machine: `orchestrator node install <pc> --disable` from a node, or `C:\ProgramData\MindAttic\enable-mesh-install.ps1 -Disable` at the PC.
   It removes the key line, stops and disables sshd, and removes the firewall rule and the re-check task.
 - The key itself (lost or leaked machine holding it): run `-Disable` on every machine that trusts it, delete
   `install-key.dpapi` and `install-key.pub` on the machine that holds them, make a new one with
-  `orchestrator node install-key`, and run `enable-mesh-install` again where remote install is still wanted.
+  `orchestrator node install-key`, and run `orchestrator node invite` again for each PC where remote install is still wanted.
 - Remove the lost machine from the tailnet in the Tailscale admin console too: without the tailnet nothing reaches port 22.
 
 ## Version skew and updating a node
@@ -698,6 +723,7 @@ settings.
 | Mesh lease progress window, minutes (`MeshLeaseProgressMinutes`) | 45 | How long a claim's CLI may show no progress before its lease stops renewing and it is reported stalled. 0 renews regardless. Range 0 to 1440. |
 | Mesh max lease age, hours (`MeshMaxLeaseHours`) | 12 | Hours after a ticket's work started that its lease is no longer renewed, progress or not. 0 sets no cap. Range 0 to 168. |
 | Mesh serve wait, seconds (`MeshServeWaitSeconds`) | 60 | How long `orchestrator mesh serve` waits for the daemon to start the gateway. Range 5 to 600. |
+| Mesh invite wait, seconds (`MeshInviteWaitSeconds`) | 600 | How long `orchestrator node invite` waits for the new PC's sshd after sending the files. Range 10 to 3600. |
 | Mesh database credential, characters (`MeshDbCredentialChars`) | 40 | Length of the random password `orchestrator mesh db grant` makes for a peer's login. Range 32 to 128. |
 | Mesh join nonce, minutes (`MeshJoinNonceMinutes`) | 10 | How long the join nonce a PC writes on its member row stays good. Range 1 to 1440. |
 | Mesh clock offset alert, seconds (`MeshClockOffsetAlertSeconds`) | 5 | How far this PC's clock may be off the shared database's, or the gap may jump between two reads, before it warns. See "Clocks". Range 1 to 3600. |

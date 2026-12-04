@@ -17,7 +17,75 @@ internal sealed class NodeInstallKeyCommand : Command
         catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or IOException) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(ex.Message)}[/]"); return 1; }
         AnsiConsole.MarkupLine(existed ? "This machine's mesh install key:" : $"[green]Made the mesh install key[/] (private half DPAPI-sealed in {Markup.Escape(MeshInstallKey.SealedKeyPath)}).");
         Console.WriteLine(key);
-        AnsiConsole.MarkupLine("[grey]This machine's gateway serves it at /mesh/install-key; on a new machine run enable-mesh-install.cmd -FromNode <this machine's tailnet name>.[/]");
+        AnsiConsole.MarkupLine("[grey]To add a PC: orchestrator node invite <its tailnet name> (docs/MESH_OPERATIONS.md).[/]");
+        return 0;
+    }
+}
+
+/// <summary><c>orchestrator node invite &lt;tailnet-name&gt;</c> (M.ORCH-T2732): Taildrops Add-This-PC-As-Mesh-Node.cmd and .ps1
+/// (enable-mesh-install.ps1 with this machine's public install key filled in) to a new PC, waits for its sshd once the owner
+/// double-clicks the .cmd there, then checks it and prints the <c>node install</c> line.</summary>
+internal sealed class NodeInviteCommand : Command<NodeInviteCommand.Settings>
+{
+    public sealed class Settings : CommandSettings
+    {
+        [CommandArgument(0, "<tailnet-name>")]
+        public string Name { get; init; } = "";
+
+        [CommandOption("--user <user>")]
+        public string? User { get; init; }
+
+        public override ValidationResult Validate() =>
+            (NodeInstall.ValidateName(Name) ?? (User is { } u ? NodeInstall.ValidateUser(u) : null)) is { } error ? ValidationResult.Error(error) : ValidationResult.Success();
+    }
+
+    public override int Execute(CommandContext context, Settings settings)
+    {
+        if (MindAttic.Orchestrator.Term.TermTailscale.Exe() is not { } tailscale) { AnsiConsole.MarkupLine("[red]Tailscale isn't installed here.[/]"); return 1; }
+        string key;
+        try { key = MeshInstallKey.Create(NodeInstall.Tool("ssh-keygen")); }
+        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or IOException) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(ex.Message)}[/]"); return 1; }
+
+        string enable;
+        try { enable = NodeInstall.ScriptFiles(AppContext.BaseDirectory, Environment.GetEnvironmentVariable("MINDATTIC_WORKSPACE")).Single(f => Path.GetFileName(f) == "enable-mesh-install.ps1"); }
+        catch (FileNotFoundException ex) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(ex.Message)}[/]"); return 1; }
+
+        string script;
+        try { script = NodeInstall.InviteScript(File.ReadAllText(enable), key); }
+        catch (InvalidOperationException ex) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(ex.Message)}[/]"); return 1; }
+
+        var folder = Path.Combine(Path.GetTempPath(), "mindattic-invite-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var cmd = Path.Combine(folder, NodeInstall.InviteFile + ".cmd");
+            var ps1 = Path.Combine(folder, NodeInstall.InviteFile + ".ps1");
+            File.WriteAllText(cmd, NodeInstall.InviteCmd, Encoding.ASCII);
+            File.WriteAllText(ps1, script, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+            AnsiConsole.MarkupLine($"Sending {NodeInstall.InviteFile}.cmd and .ps1 to {Markup.Escape(settings.Name)} (tailscale file cp).");
+            if (NodeInstall.Run(tailscale, ["file", "cp", cmd, ps1, settings.Name + ":"]) != 0)
+            { AnsiConsole.MarkupLine($"[red]tailscale file cp failed: is {Markup.Escape(settings.Name)} on the tailnet, online, and signed in as the same Tailscale user?[/]"); return 2; }
+        }
+        finally { try { Directory.Delete(folder, recursive: true); } catch (IOException) { } }
+
+        AnsiConsole.MarkupLine($"[yellow]On {Markup.Escape(settings.Name)}: open Downloads, double-click {NodeInstall.InviteFile}.cmd, and say Yes.[/]");
+        var wait = Ctx.Store().LoadSettings().MeshInviteWaitSeconds;
+        AnsiConsole.MarkupLine($"Waiting up to {wait}s for {Markup.Escape(settings.Name)}'s sshd on port 22.");
+        if (!NodeInstall.WaitForPort(settings.Name, 22, TimeSpan.FromSeconds(wait)))
+        {
+            AnsiConsole.MarkupLine($"[yellow]{Markup.Escape(settings.Name)}:22 didn't open in {wait}s. Once it's been double-clicked there, run orchestrator node install {Markup.Escape(settings.Name)} --check.[/]");
+            return 3;
+        }
+
+        var keyFile = MeshInstallKey.UnsealToTempFile();
+        if (keyFile is null) { AnsiConsole.MarkupLine("[red]This machine has no mesh install key it can open.[/]"); return 1; }
+        try
+        {
+            if (NodeInstallCommand.Check(keyFile, NodeInstall.Target(settings.User ?? Environment.UserName, settings.Name)) != 0) return 4;
+        }
+        finally { File.Delete(keyFile); }
+        var user = settings.User is { } u ? $" --user {NodeInstall.Quote(u)}" : "";
+        AnsiConsole.MarkupLine($"Next: [bold]orchestrator node install {Markup.Escape(settings.Name)}{Markup.Escape(user)}[/] (--github-owner and --topic default to this machine's setup.json).");
         return 0;
     }
 }
@@ -91,7 +159,7 @@ internal sealed class NodeInstallCommand : Command<NodeInstallCommand.Settings>
             { AnsiConsole.MarkupLine("[red]Couldn't copy the setup scripts.[/]"); return 3; }
 
             AnsiConsole.MarkupLine("Running setup-node.ps1 there; its log follows. A GitHub sign-in shows a one-time code here: open https://github.com/login/device in any browser and enter it.");
-            var setup = NodeInstall.Run("ssh", NodeInstall.SshArgs(keyFile, target, NodeInstall.PowerShell(NodeInstall.SetupScript(settings))));
+            var setup = NodeInstall.Run("ssh", NodeInstall.SshArgs(keyFile, target, NodeInstall.PowerShell(NodeInstall.SetupScript(settings, MindAttic.Orchestrator.Term.SetupConfig.Current))));
             if (setup != 0) { AnsiConsole.MarkupLine($"[red]setup-node.ps1 stopped (exit {setup}); its log is under the Temp and Cache folder there, MindAttic\\Setup\\setup-node.log.[/]"); return 4; }
             foreach (var login in NodeInstall.SplitLogins(settings.Logins))
                 AnsiConsole.MarkupLine($"[yellow]At {Markup.Escape(settings.Name)}: sign {Markup.Escape(login)} in with orchestrator login {Markup.Escape(login)} (or the dashboard's Sign in tab). Claude's sign-in returns to a browser on that machine, so it can't be finished from here.[/]");
@@ -101,12 +169,12 @@ internal sealed class NodeInstallCommand : Command<NodeInstallCommand.Settings>
         finally { File.Delete(keyFile); }
     }
 
-    private static int Check(string keyFile, string target)
+    internal static int Check(string keyFile, string target)
     {
         AnsiConsole.MarkupLine($"Checking {Markup.Escape(target)}: reachable over Tailscale, sshd answering, the install key accepted, an administrator session.");
         var exit = NodeInstall.Run("ssh", NodeInstall.SshArgs(keyFile, target, NodeInstall.PowerShell(NodeInstall.CheckScript)));
         if (exit == 0) AnsiConsole.MarkupLine("[green]Ready for orchestrator node install.[/]");
-        else if (exit == 255) AnsiConsole.MarkupLine("[red]ssh couldn't get in: the machine is off the tailnet, sshd isn't on, or it doesn't hold the install key (run enable-mesh-install.cmd there).[/]");
+        else if (exit == 255) AnsiConsole.MarkupLine("[red]ssh couldn't get in: the machine is off the tailnet, sshd isn't on, or it doesn't hold the install key (run orchestrator node invite <its name> first).[/]");
         else AnsiConsole.MarkupLine("[red]Signed in, but the session isn't an administrator's; the install key must be in administrators_authorized_keys and --user an administrator.[/]");
         return exit;
     }
@@ -126,8 +194,8 @@ internal static class NodeInstall
 
     internal static string? Validate(NodeInstallCommand.Settings s)
     {
-        if (!Name.IsMatch(s.Name)) return $"'{s.Name}' isn't a tailnet machine name.";
-        if (s.User is { } u && !User.IsMatch(u)) return $"'{u}' isn't a Windows user name.";
+        if (ValidateName(s.Name) is { } badName) return badName;
+        if (s.User is { } u && ValidateUser(u) is { } badUser) return badUser;
         if (s.Workspace is { } w && !Folder.IsMatch(w)) return $"--workspace '{w}' isn't a full folder path (like E:\\Projects\\MindAttic\\).";
         if (s.Temp is { } t && !Folder.IsMatch(t)) return $"--temp '{t}' isn't a full folder path (like E:\\MindAttic-Temp\\).";
         if (s.Release is { } r && !Folder.IsMatch(r)) return $"--release '{r}' isn't a full folder path (like E:\\MindAttic-Temp\\Apps\\).";
@@ -136,6 +204,52 @@ internal static class NodeInstall
         if (SplitLogins(s.Logins).FirstOrDefault(e => !Email.IsMatch(e)) is { } bad) return $"'{bad}' isn't an email.";
         if (s.Check && s.Disable) return "Give --check or --disable, not both.";
         return null;
+    }
+
+    internal static string? ValidateName(string name) => Name.IsMatch(name) ? null : $"'{name}' isn't a tailnet machine name.";
+
+    internal static string? ValidateUser(string user) => User.IsMatch(user) ? null : $"'{user}' isn't a Windows user name.";
+
+    /// <summary>The two files <c>node invite</c> sends, without extension (M.ORCH-T2732).</summary>
+    internal const string InviteFile = "Add-This-PC-As-Mesh-Node";
+
+    /// <summary>One UAC prompt, then the .ps1 beside it with -File and no arguments, so nothing needs quoting.</summary>
+    internal const string InviteCmd =
+        "@echo off\r\n" +
+        "rem Lets the mesh node that sent this install and update this PC over Tailscale SSH (M.ORCH-T2732). One UAC prompt.\r\n" +
+        "powershell.exe -NoProfile -ExecutionPolicy Bypass -Command \"Start-Process powershell.exe -Verb RunAs -ArgumentList " +
+        "'-NoProfile -NoExit -ExecutionPolicy Bypass -File \"\"%~dp0" + InviteFile + ".ps1\"\"'\"\r\n";
+
+    private const string PublicKeyParam = "    [string]$PublicKey,";
+
+    /// <summary>enable-mesh-install.ps1 (<paramref name="enableScript"/>) with <paramref name="publicKey"/> as -PublicKey's
+    /// default, so the script runs with no arguments; the repo's script stays the one source.</summary>
+    internal static string InviteScript(string enableScript, string publicKey)
+    {
+        if (!MeshInstallKey.IsPublicKey(publicKey)) throw new InvalidOperationException($"That isn't an ssh-ed25519 public key: {publicKey}");
+        var lines = enableScript.Replace("\r\n", "\n").Split('\n');
+        var at = Array.IndexOf(lines, PublicKeyParam);
+        if (at < 0) throw new InvalidOperationException($"enable-mesh-install.ps1 has no '{PublicKeyParam.Trim()}' parameter line to fill in.");
+        lines[at] = $"    [string]$PublicKey = {Quote(publicKey.Trim())},";
+        return string.Join("\r\n", lines);
+    }
+
+    /// <summary>Whether <paramref name="host"/>:<paramref name="port"/> accepts a TCP connection within <paramref name="wait"/>,
+    /// tried every few seconds.</summary>
+    internal static bool WaitForPort(string host, int port, TimeSpan wait)
+    {
+        var deadline = DateTime.UtcNow + wait;
+        while (true)
+        {
+            try
+            {
+                using var client = new System.Net.Sockets.TcpClient();
+                if (client.ConnectAsync(host, port).Wait(TimeSpan.FromSeconds(5)) && client.Connected) return true;
+            }
+            catch (AggregateException) { }
+            if (DateTime.UtcNow >= deadline) return false;
+            Thread.Sleep(TimeSpan.FromSeconds(5));
+        }
     }
 
     internal static IReadOnlyList<string> SplitLogins(string? logins) =>
@@ -185,15 +299,16 @@ internal static class NodeInstall
     internal const string DisableScript =
         "& (Join-Path $env:ProgramData 'MindAttic\\enable-mesh-install.ps1') -Disable";
 
-    /// <summary>setup-node.ps1 with the given answers, never asking (-NonInteractive fails on a missing answer instead).</summary>
-    internal static string SetupScript(NodeInstallCommand.Settings s)
+    /// <summary>setup-node.ps1 with the given answers, never asking (-NonInteractive fails on a missing answer instead).
+    /// <paramref name="here"/>, this machine's own setup, answers --github-owner and --topic when they aren't given (M.ORCH-T2732).</summary>
+    internal static string SetupScript(NodeInstallCommand.Settings s, MindAttic.Orchestrator.Term.SetupConfig? here = null)
     {
         var args = new StringBuilder(" -NonInteractive");
         if (s.Workspace is { } w) args.Append(" -Workspace ").Append(Quote(w));
         if (s.Temp is { } t) args.Append(" -TempFolder ").Append(Quote(t));
         if (s.Release is { } r) args.Append(" -ReleaseFolder ").Append(Quote(r));
-        if (s.GitHubOwner is { } o) args.Append(" -GitHubOwner ").Append(Quote(o));
-        if (s.Topic is { } p) args.Append(" -Topic ").Append(Quote(p));
+        if ((s.GitHubOwner ?? here?.GitHubOwner) is { } o) args.Append(" -GitHubOwner ").Append(Quote(o));
+        if ((s.Topic ?? here?.Topic) is { } p) args.Append(" -Topic ").Append(Quote(p));
         if (SplitLogins(s.Logins) is { Count: > 0 } logins) args.Append(" -Logins ").Append(string.Join(",", logins.Select(Quote)));
         if (s.Redeploy) args.Append(" -Redeploy");
         return $"& (Join-Path $env:USERPROFILE '{RemoteDir}/setup-node.ps1'){args}; exit $LASTEXITCODE";

@@ -183,6 +183,7 @@ internal static class CliApp
             {
                 n.SetDescription("Set up another machine as a mesh node from this one, over SSH on the tailnet (M.ORCH-T2628, docs/MESH.md).");
                 n.AddCommand<NodeInstallKeyCommand>("install-key").WithDescription("Make the mesh install key once (private half DPAPI-sealed here) and print its public half, which the gateway serves at /mesh/install-key.");
+                n.AddCommand<NodeInviteCommand>("invite").WithDescription("invite <tailnet-name> [[--user U]]: send Add-This-PC-As-Mesh-Node.cmd and .ps1 there with tailscale file cp, wait for its sshd once they're double-clicked there, then check it (M.ORCH-T2732).");
                 n.AddCommand<NodeInstallCommand>("install").WithDescription("install <tailnet-name> [[--user U]] [[--workspace X\\]] [[--temp Y\\]] [[--github-owner O]] [[--topic T]] [[--logins a@x,b@y]] [[--redeploy]]: run setup-node.ps1 there over SSH, its log streamed here; --check reports reachability, sshd, the key and admin; --disable turns remote install off there.");
             });
             config.AddCommand<BroadcastCommand>("broadcast").WithDescription("What the team gateway shows remote viewers (M.ORCH-T935), nothing by default: share|unshare|pause|resume <session|all>, mask|unmask <session>; without an action, every hosted session's choices and who is watching.");
