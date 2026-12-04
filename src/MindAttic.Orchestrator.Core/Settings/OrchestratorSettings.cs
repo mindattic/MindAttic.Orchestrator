@@ -364,6 +364,12 @@ public sealed record OrchestratorSettings
     /// <summary>Seconds <c>orchestrator mesh handshake</c> keeps trying a node before it fails (M.ORCH-T2755).</summary>
     public int MeshHandshakeTimeoutSeconds { get; init; } = 180;
 
+    /// <summary>Seconds each step of <c>orchestrator mesh mirror-check</c> gets before it fails (M.ORCH-T2783).</summary>
+    public int MirrorCheckTimeoutSeconds { get; init; } = 30;
+
+    /// <summary>The most milliseconds a mirror check's typed nonce may take to echo back to the viewer that typed it (M.ORCH-T2783).</summary>
+    public int MirrorEchoMaxMs { get; init; } = 2000;
+
     /// <summary>Seconds a request for the dashboard's own capture waits for it (<c>orchestrator mesh capture</c> and <c>mesh compare</c>,
     /// a peer's <c>GET /mesh/capture</c>; M.ORCH-T2792).</summary>
     public int MeshCaptureTimeoutSeconds { get; init; } = 30;
