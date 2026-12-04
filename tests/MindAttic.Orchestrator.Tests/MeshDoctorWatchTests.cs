@@ -25,6 +25,17 @@ public sealed class MeshDoctorWatchTests
     }
 
     [Test]
+    public void VerdictOf_ReadsWarnAndFailBack_AndNothingElse()
+    {
+        // M.ORCH-T2731: a warn is an orange warning under Mesh, only a fail is a red error, and workspace problems stay apart.
+        Assert.That(VerdictOf(Warning(Relayed)), Is.EqualTo(Verdict.Warn));
+        Assert.That(VerdictOf(Warning(Down)), Is.EqualTo(Verdict.Fail));
+        Assert.That(VerdictOf(Warning(Down with { Detail = "It warns: slow." })), Is.EqualTo(Verdict.Fail));
+        Assert.That(VerdictOf("API key spend: couldn't read the ledger"), Is.Null);
+        Assert.That(VerdictOf("mesh doctor: the run itself failed: boom"), Is.Null);
+    }
+
+    [Test]
     public void Tick_RunsWhenDue_OnceAnInterval()
     {
         var runs = 0;

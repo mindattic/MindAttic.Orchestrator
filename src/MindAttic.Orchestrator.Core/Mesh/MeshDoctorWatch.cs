@@ -15,7 +15,20 @@ public static partial class MeshDoctor
     public static IReadOnlyList<string> Warnings(IEnumerable<Check> checks) => [.. checks.Where(c => c.Verdict != Verdict.Ok).Select(Warning)];
 
     public static string Warning(Check c) =>
-        $"mesh doctor, {c.Name} {(c.Verdict == Verdict.Fail ? "failed" : "warns")}: {c.Detail}" + (c.Fix is { Length: > 0 } fix ? $" Fix: {fix}" : "");
+        $"{LinePrefix}{c.Name} {(c.Verdict == Verdict.Fail ? "failed" : "warns")}: {c.Detail}" + (c.Fix is { Length: > 0 } fix ? $" Fix: {fix}" : "");
+
+    private const string LinePrefix = "mesh doctor, ";
+
+    /// <summary>The verdict of a snapshot warning <see cref="Warning"/> wrote, so the dashboard lists a fail in red and a warn in
+    /// orange under its own Mesh heading (M.ORCH-T2731); null for any other warning.</summary>
+    public static Verdict? VerdictOf(string line)
+    {
+        if (!line.StartsWith(LinePrefix, StringComparison.Ordinal)) return null;
+        var colon = line.IndexOf(": ", LinePrefix.Length, StringComparison.Ordinal);
+        if (colon < 0) return null;
+        var head = line[..colon];
+        return head.EndsWith(" failed", StringComparison.Ordinal) ? Verdict.Fail : head.EndsWith(" warns", StringComparison.Ordinal) ? Verdict.Warn : null;
+    }
 
     public static void Save(string path, Result result)
     {

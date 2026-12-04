@@ -1257,7 +1257,7 @@
         <Border x:Name="StatusBar" Grid.Row="5" Grid.ColumnSpan="2" Style="{StaticResource MaStatusBar}">
             <DockPanel>
                 <!-- This host's own status at the app's lower right (M.ORCH-T2101, the owner's request; in the icon strip before it
-                     went): the held-work notices; the drive and RAM bars moved to the sidebar's Resources panel (M.ORCH-T2177).
+                     went): the notifications icon; the drive and RAM bars moved to the sidebar's Resources panel (M.ORCH-T2177).
                      The global login's tab's in code-behind (HostStatus.DataContext = model). The phone layout hides the status
                      bar and says the same in its touch bar's wrapped line (PhoneStatus, M.ORCH-T1570). -->
                 <StackPanel x:Name="HostStatus" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
@@ -1270,34 +1270,8 @@
                         <TextBlock Text="&#xE716;" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" Style="{StaticResource MaMutedText}" Margin="{StaticResource SpaceRS}" />
                         <TextBlock x:Name="ConnectedMembersText" Text="{Binding ConnectedMembersText}" VerticalAlignment="Center" Style="{StaticResource MaMutedText}" />
                     </StackPanel>
-                    <!-- Allocation paused globally (the orchestrator settings allocate switch off, M.ORCH-T1491): in MaWarn like the memory
-                         guard's held readout, shown only while the master switch is off, so a CLI's /allocate handing out nothing
-                         is never silent. -->
-                    <TextBlock x:Name="AllocatePausedText" Text="{Binding AllocatePausedText}" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource MaWarn}" Margin="{StaticResource SpaceRL}"
-                               mc:MaCallout.ToolTip="{Binding AllocatePausedToolTip}" AutomationProperties.Name="{Binding AllocatePausedText}"
-                               Visibility="{Binding AllocatePausedText, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
-                    <!-- The first load lifted its loader before the ticket database answered (M.ORCH-T1936): in MaWarn, shown only
-                         until that read lands and fills the dashboard in. -->
-                    <TextBlock x:Name="TicketsLoadingText" Text="{Binding TicketsLoadingText}" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource MaWarn}" Margin="{StaticResource SpaceRL}"
-                               mc:MaCallout.ToolTip="The ticket database is slow to answer; the dashboard fills in once it does" AutomationProperties.Name="{Binding TicketsLoadingText}"
-                               AutomationProperties.LiveSetting="Polite" Visibility="{Binding TicketsLoadingText, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
-                    <!-- The disk floor's hold (M.ORCH-T1679/T1692): in MaBad, shown only while the drive is under the floor even after a
-                         self-cleanup, so nothing new starting is never silent; the tooltip says how much space lifts it. -->
-                    <TextBlock x:Name="DiskHoldText" Text="{Binding DiskHoldText}" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource MaBad}" Margin="{StaticResource SpaceRL}"
-                               mc:MaCallout.ToolTip="{Binding DiskHoldToolTip}" AutomationProperties.Name="{Binding DiskHoldToolTip}"
-                               Visibility="{Binding DiskHoldText, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
-                    <!-- The mesh's shared database unreachable (M.ORCH-T2566): in MaBad, shown only while it doesn't answer, so no
-                         ticket being claimed anywhere is never silent; the tooltip says what carries on and what happens once it's back. -->
-                    <TextBlock x:Name="MeshDownText" Text="{Binding MeshDownText}" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource MaBad}" Margin="{StaticResource SpaceRL}"
-                               mc:MaCallout.ToolTip="{Binding MeshDownToolTip}" AutomationProperties.Name="{Binding MeshDownText}" AutomationProperties.LiveSetting="Polite"
-                               Visibility="{Binding MeshDownText, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
-                    <!-- The shared mesh schema behind this build (M.ORCH-T2615): in MaWarn; everything else carries on without the
-                         newer features until the owner runs setup-node.ps1. -->
-                    <TextBlock x:Name="MeshSchemaText" Text="{Binding MeshSchemaText}" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource MaWarn}" Margin="{StaticResource SpaceRL}"
-                               mc:MaCallout.ToolTip="{Binding MeshSchemaText}" AutomationProperties.Name="{Binding MeshSchemaText}"
-                               Visibility="{Binding MeshSchemaText, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
                     <!-- The notifications icon (M.ORCH-T2723): the red and orange messages counted, in the worst one's colour; its
-                         window shows each in full, copyable, since the bar cuts them off. -->
+                         window shows each in full, copyable. The bar itself shows none of them (M.ORCH-T2731). -->
                     <Button x:Name="NoticesButton" Style="{StaticResource MaToolButton}" Click="NoticesButton_Click" VerticalAlignment="Center"
                             mc:MaCallout.ToolTip="{Binding NoticesToolTip}" AutomationProperties.Name="{Binding NoticesToolTip}">
                         <StackPanel Orientation="Horizontal">
@@ -1324,12 +1298,6 @@
                     <Run Text="{Binding RepoCount, Mode=OneWay}" /><Run Text=" repos under " /><Run Text="{Binding WorkspaceRoot, Mode=OneWay}" />
                 </TextBlock>
                 <TextBlock x:Name="Announcer" DockPanel.Dock="Left" Width="0" Height="0" Opacity="0" AutomationProperties.LiveSetting="Polite" />
-                <TextBlock Foreground="{DynamicResource MaBad}" Visibility="{Binding HasWarnings, Converter={StaticResource Visible}}">
-                    <TextBlock.ToolTip>
-                        <mc:MaCalloutToolTip><ItemsControl ItemsSource="{Binding Warnings}" Style="{StaticResource MaList}" /></mc:MaCalloutToolTip>
-                    </TextBlock.ToolTip>
-                    <Run Text="{Binding WarningsText, Mode=OneWay}" />
-                </TextBlock>
             </DockPanel>
         </Border>
 
@@ -1359,7 +1327,7 @@
                            Visibility="{Binding DiskFreeText, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
                 <TextBlock Foreground="{DynamicResource MaBad}" Margin="{StaticResource SpaceRM}" Visibility="{Binding HasWarnings, Converter={StaticResource Visible}}">
                     <TextBlock.ToolTip>
-                        <mc:MaCalloutToolTip><ItemsControl ItemsSource="{Binding Warnings}" Style="{StaticResource MaList}" /></mc:MaCalloutToolTip>
+                        <mc:MaCalloutToolTip><ItemsControl ItemsSource="{Binding WorkspaceProblems}" Style="{StaticResource MaList}" /></mc:MaCalloutToolTip>
                     </TextBlock.ToolTip>
                     <Run Text="{Binding WarningsText, Mode=OneWay}" />
                 </TextBlock>

@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using MindAttic.Orchestrator.Mesh;
 
 namespace MindAttic.Orchestrator.Wpf.ViewModels;
 
@@ -6,8 +7,8 @@ namespace MindAttic.Orchestrator.Wpf.ViewModels;
 public sealed record StatusNotice(bool IsError, string Text, string Detail);
 
 /// <summary>
-/// The status bar's notifications icon (M.ORCH-T2723): every red and orange status-bar message, which the bar itself cuts off,
-/// gathered so the icon can count them and its window can show them in full, copyable.
+/// The status bar's notifications icon (M.ORCH-T2723): every red and orange message, which show only there since M.ORCH-T2731,
+/// gathered once so the icon's count and its window's list, in full and copyable, can't disagree.
 /// </summary>
 public sealed partial class MainViewModel
 {
@@ -20,15 +21,24 @@ public sealed partial class MainViewModel
         get
         {
             var notices = new List<StatusNotice>();
-            if (Warnings.Count > 0) notices.Add(new(true, WarningsText.Replace(", hover for details", ""), string.Join(Environment.NewLine, Warnings)));
+            var workspace = WorkspaceProblems;
+            if (workspace.Count > 0) notices.Add(new(true, WarningsText.Replace(", hover for details", ""), string.Join(Environment.NewLine, workspace)));
+            var failed = Warnings.Where(w => MeshDoctor.VerdictOf(w) == MeshDoctor.Verdict.Fail).ToList();
+            if (failed.Count > 0) notices.Add(new(true, MeshLine(failed.Count, "failed check", "failed checks"), string.Join(Environment.NewLine, failed)));
             if (DiskHoldText.Length > 0) notices.Add(new(true, DiskHoldText, DiskHoldToolTip));
             if (MeshDownText.Length > 0) notices.Add(new(true, MeshDownText, MeshDownToolTip));
             if (MeshSchemaText.Length > 0) notices.Add(new(false, MeshSchemaText, ""));
             if (AllocatePausedText.Length > 0) notices.Add(new(false, AllocatePausedText, AllocatePausedToolTip));
             if (TicketsLoadingText.Length > 0) notices.Add(new(false, TicketsLoadingText, "The ticket database is slow to answer; the dashboard fills in once it does"));
+            var warned = Warnings.Where(w => MeshDoctor.VerdictOf(w) == MeshDoctor.Verdict.Warn).ToList();
+            if (warned.Count > 0) notices.Add(new(false, MeshLine(warned.Count, "warning", "warnings"), string.Join(Environment.NewLine, warned)));
             return notices;
         }
     }
+
+    /// <summary>The mesh doctor's heading in the notifications window, e.g. "Mesh: 1 warning" (M.ORCH-T2731).</summary>
+    internal static string MeshLine(int count, string one, string many) =>
+        $"Mesh: {count.ToString(System.Globalization.CultureInfo.InvariantCulture)} {(count == 1 ? one : many)}";
 
     /// <summary>How many messages the icon counts, or empty when none.</summary>
     public string NoticeCountText => StatusNotices.Count is var n and > 0 ? n.ToString(System.Globalization.CultureInfo.InvariantCulture) : "";

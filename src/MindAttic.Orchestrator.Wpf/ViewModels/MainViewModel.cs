@@ -395,12 +395,14 @@ public sealed partial class MainViewModel : ObservableObject
     }
     /// <summary>The snapshot's warnings (billing, ticket files and the like); empty before the first one.</summary>
     public IReadOnlyList<string> Warnings => snapshot?.Warnings ?? [];
-    /// <summary>The snapshot has warnings to show.</summary>
-    public bool HasWarnings => Warnings.Count > 0;
+    /// <summary>The warnings that aren't the mesh doctor's, which have their own Mesh heading (M.ORCH-T2731).</summary>
+    public IReadOnlyList<string> WorkspaceProblems => [.. Warnings.Where(w => Orchestrator.Mesh.MeshDoctor.VerdictOf(w) is null)];
+    /// <summary>The snapshot has workspace problems to show.</summary>
+    public bool HasWarnings => WorkspaceProblems.Count > 0;
 
-    /// <summary>The status bar's count of them: not only ticket files go wrong (billing, the approvals' move into the ticket
+    /// <summary>The count of them: not only ticket files go wrong (billing, the approvals' move into the ticket
     /// database), and calling every one a ticket file problem sent you looking in the wrong place (M.ORCH-T465).</summary>
-    public string WarningsText => WarningLine(Warnings.Count);
+    public string WarningsText => WarningLine(WorkspaceProblems.Count);
 
     internal static string WarningLine(int count) =>
         count == 1 ? "1 problem reading the workspace, hover for details" : $"{count} problems reading the workspace, hover for details";
@@ -676,7 +678,7 @@ public sealed partial class MainViewModel : ObservableObject
         PruneToasts(Toasts, DateTime.UtcNow);
         Raise(nameof(WorkingCount)); Raise(nameof(WaitingCount)); Raise(nameof(HostCount));
         Raise(nameof(TicketCount)); Raise(nameof(RepoCount)); Raise(nameof(TokensToday));
-        Raise(nameof(TokensDetail)); Raise(nameof(Warnings)); Raise(nameof(HasWarnings)); Raise(nameof(WarningsText));
+        Raise(nameof(TokensDetail)); Raise(nameof(Warnings)); Raise(nameof(WorkspaceProblems)); Raise(nameof(HasWarnings)); Raise(nameof(WarningsText));
         Raise(nameof(TabTrailing)); Raise(nameof(TabTip)); Raise(nameof(TabHoverTip)); Raise(nameof(CliTooltipDelayMs));
         Raise(nameof(LoginTreeGutter));
     }
