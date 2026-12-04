@@ -50,11 +50,11 @@ public sealed class HealthReportTests
     public void Graded_stamps_the_line_it_used()
     {
         var t = HealthThresholds.Default;
-        var r = HealthResult.Graded(HealthCheck.DtuPercent, t, 50, At, "srv/db");
-        Assert.That(r.CheckId, Is.EqualTo("sqldb:dtu"));
-        Assert.That(r.DegradedAt, Is.EqualTo(t.DtuPercent.Degraded));
-        Assert.That(r.UnhealthyAt, Is.EqualTo(t.DtuPercent.Unhealthy));
-        Assert.That(r.Grade, Is.EqualTo(t.Grade(HealthCheck.DtuPercent, 50)));
+        var r = HealthResult.Graded(HealthCheck.CommitPercent, t, 50, At, "srv/db");
+        Assert.That(r.CheckId, Is.EqualTo("memory:commit"));
+        Assert.That(r.DegradedAt, Is.EqualTo(t.CommitPercent.Degraded));
+        Assert.That(r.UnhealthyAt, Is.EqualTo(t.CommitPercent.Unhealthy));
+        Assert.That(r.Grade, Is.EqualTo(t.Grade(HealthCheck.CommitPercent, 50)));
     }
 
     [Test]

@@ -982,26 +982,6 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(0, 1048576)]
     public double HealthDiskFreeUnhealthyGb { get; set; } = 5;
 
-    /// <summary>An Azure SQL database's DTU (or vCore CPU) percent at or past which the health screen grades it degraded.</summary>
-    [Setting("Database load degraded past (DTU %)", Group = "Health", Order = 7, Help = "An Azure SQL database's DTU (or vCore CPU) percent at or past which the health screen grades it degraded.")]
-    [SettingRange(1, 100)]
-    public double HealthDtuDegradedPercent { get; set; } = 80;
-
-    /// <summary>An Azure SQL database's DTU (or vCore CPU) percent at or past which the health screen grades it unhealthy (and can alert).</summary>
-    [Setting("Database load unhealthy past (DTU %)", Group = "Health", Order = 8, Help = "An Azure SQL database's DTU (or vCore CPU) percent at or past which the health screen grades it unhealthy (and can alert).")]
-    [SettingRange(1, 100)]
-    public double HealthDtuUnhealthyPercent { get; set; } = 95;
-
-    /// <summary>An Azure SQL database's storage percent (of its max size) at or past which the health screen grades it degraded.</summary>
-    [Setting("Database storage degraded past (%)", Group = "Health", Order = 9, Help = "An Azure SQL database's storage percent (of its max size) at or past which the health screen grades it degraded.")]
-    [SettingRange(1, 100)]
-    public double HealthStorageDegradedPercent { get; set; } = 80;
-
-    /// <summary>An Azure SQL database's storage percent at or past which the health screen grades it unhealthy (and can alert).</summary>
-    [Setting("Database storage unhealthy past (%)", Group = "Health", Order = 10, Help = "An Azure SQL database's storage percent at or past which the health screen grades it unhealthy (and can alert).")]
-    [SettingRange(1, 100)]
-    public double HealthStorageUnhealthyPercent { get; set; } = 95;
-
     /// <summary>Round-trip milliseconds at or past which the health screen grades a link (dashboard, daemon, TermHost, ticket DB, Azure) degraded.</summary>
     [Setting("Link degraded past (ms)", Group = "Health", Order = 11, Help = "Round-trip milliseconds at or past which the health screen grades a link (dashboard, daemon, TermHost, ticket DB, Azure) degraded.")]
     [SettingRange(1, 600000)]
@@ -1041,16 +1021,6 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(0, 1048576)]
     public double HealthDiskFreeLearnFloorGb { get; set; } = 2;
 
-    /// <summary>The highest DTU percent a learned database-load line may go.</summary>
-    [Setting("Database load lines learn no higher than (DTU %)", Group = "Health", Order = 19, Help = "The highest DTU percent a learned database-load line may go.")]
-    [SettingRange(1, 100)]
-    public double HealthDtuLearnCeilingPercent { get; set; } = 99;
-
-    /// <summary>The highest storage percent a learned database-storage line may go.</summary>
-    [Setting("Database storage lines learn no higher than (%)", Group = "Health", Order = 20, Help = "The highest storage percent a learned database-storage line may go.")]
-    [SettingRange(1, 100)]
-    public double HealthStorageLearnCeilingPercent { get; set; } = 98;
-
     /// <summary>The highest round-trip milliseconds a learned link line may go.</summary>
     [Setting("Link lines learn no higher than (ms)", Group = "Health", Order = 21, Help = "The highest round-trip milliseconds a learned link line may go.")]
     [SettingRange(1, 600000)]
@@ -1065,11 +1035,6 @@ public sealed class OrchestratorVaultSettings
     [Setting("Run the links probe every (seconds)", Group = "Health", Order = 23, Help = "Seconds between the daemon's runs of orchestrator probe links (status stream, ticket database, daemon tick); 0 never runs it.")]
     [SettingRange(0, 86400)]
     public double HealthProbeLinksSeconds { get; set; } = 30;
-
-    /// <summary>Seconds between the daemon's runs of the Azure probe (0: never).</summary>
-    [Setting("Run the Azure probe every (seconds)", Group = "Health", Order = 24, Help = "Seconds between the daemon's runs of orchestrator probe azure (every Azure SQL database through az); 0 never runs it.")]
-    [SettingRange(0, 86400)]
-    public double HealthProbeAzureSeconds { get; set; } = 300;
 
     /// <summary>Text the alert recipient when a health check turns unhealthy, and when it recovers.</summary>
     [Setting("Text health alerts", Group = "Health", Order = 25, Help = "Text the alert recipient through Psst when a health check turns unhealthy (after the set number in a row), and once when it recovers. Never on every run; degraded never alerts. Off, it's still a dashboard toast and a phone push.")]
@@ -1706,10 +1671,6 @@ public sealed class OrchestratorVaultSettings
         HealthCommitUnhealthyPercent = s.HealthCommitUnhealthyPercent,
         HealthDiskFreeDegradedGb = s.HealthDiskFreeDegradedGb,
         HealthDiskFreeUnhealthyGb = s.HealthDiskFreeUnhealthyGb,
-        HealthDtuDegradedPercent = s.HealthDtuDegradedPercent,
-        HealthDtuUnhealthyPercent = s.HealthDtuUnhealthyPercent,
-        HealthStorageDegradedPercent = s.HealthStorageDegradedPercent,
-        HealthStorageUnhealthyPercent = s.HealthStorageUnhealthyPercent,
         HealthLinkLatencyDegradedMs = s.HealthLinkLatencyDegradedMs,
         HealthLinkLatencyUnhealthyMs = s.HealthLinkLatencyUnhealthyMs,
         HealthLearn = s.HealthLearn,
@@ -1718,12 +1679,9 @@ public sealed class OrchestratorVaultSettings
         HealthRamLearnFloorGb = s.HealthRamLearnFloorGb,
         HealthCommitLearnCeilingPercent = s.HealthCommitLearnCeilingPercent,
         HealthDiskFreeLearnFloorGb = s.HealthDiskFreeLearnFloorGb,
-        HealthDtuLearnCeilingPercent = s.HealthDtuLearnCeilingPercent,
-        HealthStorageLearnCeilingPercent = s.HealthStorageLearnCeilingPercent,
         HealthLinkLatencyLearnCeilingMs = s.HealthLinkLatencyLearnCeilingMs,
         HealthProbeMachineSeconds = s.HealthProbeMachineSeconds,
         HealthProbeLinksSeconds = s.HealthProbeLinksSeconds,
-        HealthProbeAzureSeconds = s.HealthProbeAzureSeconds,
         HealthAlerts = s.HealthAlerts,
         HealthFailureThreshold = s.HealthFailureThreshold,
         HealthSuccessThreshold = s.HealthSuccessThreshold,
@@ -1990,10 +1948,6 @@ public sealed class OrchestratorVaultSettings
         HealthCommitUnhealthyPercent = HealthCommitUnhealthyPercent,
         HealthDiskFreeDegradedGb = HealthDiskFreeDegradedGb,
         HealthDiskFreeUnhealthyGb = HealthDiskFreeUnhealthyGb,
-        HealthDtuDegradedPercent = HealthDtuDegradedPercent,
-        HealthDtuUnhealthyPercent = HealthDtuUnhealthyPercent,
-        HealthStorageDegradedPercent = HealthStorageDegradedPercent,
-        HealthStorageUnhealthyPercent = HealthStorageUnhealthyPercent,
         HealthLinkLatencyDegradedMs = HealthLinkLatencyDegradedMs,
         HealthLinkLatencyUnhealthyMs = HealthLinkLatencyUnhealthyMs,
         HealthLearn = HealthLearn,
@@ -2002,12 +1956,9 @@ public sealed class OrchestratorVaultSettings
         HealthRamLearnFloorGb = HealthRamLearnFloorGb,
         HealthCommitLearnCeilingPercent = HealthCommitLearnCeilingPercent,
         HealthDiskFreeLearnFloorGb = HealthDiskFreeLearnFloorGb,
-        HealthDtuLearnCeilingPercent = HealthDtuLearnCeilingPercent,
-        HealthStorageLearnCeilingPercent = HealthStorageLearnCeilingPercent,
         HealthLinkLatencyLearnCeilingMs = HealthLinkLatencyLearnCeilingMs,
         HealthProbeMachineSeconds = HealthProbeMachineSeconds,
         HealthProbeLinksSeconds = HealthProbeLinksSeconds,
-        HealthProbeAzureSeconds = HealthProbeAzureSeconds,
         HealthAlerts = HealthAlerts,
         HealthFailureThreshold = HealthFailureThreshold,
         HealthSuccessThreshold = HealthSuccessThreshold,

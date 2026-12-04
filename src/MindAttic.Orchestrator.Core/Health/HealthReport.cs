@@ -47,8 +47,6 @@ public sealed record HealthResult(
         HealthCheck.RamFreeGb => ("memory:free", "system", "GB"),
         HealthCheck.CommitPercent => ("memory:commit", "system", "%"),
         HealthCheck.DiskFreeGb => ("disk:free", "system", "GB"),
-        HealthCheck.DtuPercent => ("sqldb:dtu", "datastore", "%"),
-        HealthCheck.StoragePercent => ("sqldb:storage", "datastore", "%"),
         HealthCheck.LinkLatencyMs => ("link:latency", "component", "ms"),
         _ => throw new ArgumentOutOfRangeException(nameof(check), check, null),
     };

@@ -637,22 +637,6 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         [Description("Free space on a drive under which the health screen grades that disk unhealthy (default 5).")]
         public double? HealthDiskFreeUnhealthyGb { get; init; }
 
-        [CommandOption("--health-dtu-degraded-percent <PERCENT>")]
-        [Description("An Azure SQL database's DTU (or vCore CPU) percent at or past which it grades degraded (default 80).")]
-        public double? HealthDtuDegradedPercent { get; init; }
-
-        [CommandOption("--health-dtu-unhealthy-percent <PERCENT>")]
-        [Description("An Azure SQL database's DTU (or vCore CPU) percent at or past which it grades unhealthy (default 95).")]
-        public double? HealthDtuUnhealthyPercent { get; init; }
-
-        [CommandOption("--health-storage-degraded-percent <PERCENT>")]
-        [Description("An Azure SQL database's storage percent at or past which it grades degraded (default 80).")]
-        public double? HealthStorageDegradedPercent { get; init; }
-
-        [CommandOption("--health-storage-unhealthy-percent <PERCENT>")]
-        [Description("An Azure SQL database's storage percent at or past which it grades unhealthy (default 95).")]
-        public double? HealthStorageUnhealthyPercent { get; init; }
-
         [CommandOption("--health-link-degraded-ms <MS>")]
         [Description("Round-trip milliseconds at or past which the health screen grades a link degraded (default 1000).")]
         public double? HealthLinkLatencyDegradedMs { get; init; }
@@ -701,14 +685,6 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         [Description("The lowest free GB a learned disk line may go (default 2).")]
         public double? HealthDiskFreeLearnFloorGb { get; init; }
 
-        [CommandOption("--health-dtu-learn-ceiling-percent <PERCENT>")]
-        [Description("The highest DTU percent a learned database-load line may go (default 99).")]
-        public double? HealthDtuLearnCeilingPercent { get; init; }
-
-        [CommandOption("--health-storage-learn-ceiling-percent <PERCENT>")]
-        [Description("The highest storage percent a learned database-storage line may go (default 98).")]
-        public double? HealthStorageLearnCeilingPercent { get; init; }
-
         [CommandOption("--health-link-learn-ceiling-ms <MS>")]
         [Description("The highest round-trip milliseconds a learned link line may go (default 15000).")]
         public double? HealthLinkLatencyLearnCeilingMs { get; init; }
@@ -720,10 +696,6 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         [CommandOption("--health-probe-links-seconds <SECONDS>")]
         [Description("Seconds between the daemon's runs of orchestrator probe links; 0 never runs it (default 30).")]
         public double? HealthProbeLinksSeconds { get; init; }
-
-        [CommandOption("--health-probe-azure-seconds <SECONDS>")]
-        [Description("Seconds between the daemon's runs of orchestrator probe azure; 0 never runs it (default 300).")]
-        public double? HealthProbeAzureSeconds { get; init; }
 
         [CommandOption("--health-alerts <BOOL>")]
         [Description("Text the alert recipient through Psst when a health check turns unhealthy, and when it recovers (default true).")]
@@ -863,10 +835,6 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
             || settings.HealthCommitUnhealthyPercent is not null
             || settings.HealthDiskFreeDegradedGb is not null
             || settings.HealthDiskFreeUnhealthyGb is not null
-            || settings.HealthDtuDegradedPercent is not null
-            || settings.HealthDtuUnhealthyPercent is not null
-            || settings.HealthStorageDegradedPercent is not null
-            || settings.HealthStorageUnhealthyPercent is not null
             || settings.HealthLinkLatencyDegradedMs is not null
             || settings.HealthLinkLatencyUnhealthyMs is not null
             || settings.HealthLearn is not null
@@ -879,12 +847,9 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
             || settings.HealthRamLearnFloorGb is not null
             || settings.HealthCommitLearnCeilingPercent is not null
             || settings.HealthDiskFreeLearnFloorGb is not null
-            || settings.HealthDtuLearnCeilingPercent is not null
-            || settings.HealthStorageLearnCeilingPercent is not null
             || settings.HealthLinkLatencyLearnCeilingMs is not null
             || settings.HealthProbeMachineSeconds is not null
             || settings.HealthProbeLinksSeconds is not null
-            || settings.HealthProbeAzureSeconds is not null
             || settings.HealthAlerts is not null
             || settings.HealthFailureThreshold is not null
             || settings.HealthSuccessThreshold is not null;
@@ -898,10 +863,6 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
                 HealthCommitUnhealthyPercent = settings.HealthCommitUnhealthyPercent ?? s.HealthCommitUnhealthyPercent,
                 HealthDiskFreeDegradedGb = settings.HealthDiskFreeDegradedGb ?? s.HealthDiskFreeDegradedGb,
                 HealthDiskFreeUnhealthyGb = settings.HealthDiskFreeUnhealthyGb ?? s.HealthDiskFreeUnhealthyGb,
-                HealthDtuDegradedPercent = settings.HealthDtuDegradedPercent ?? s.HealthDtuDegradedPercent,
-                HealthDtuUnhealthyPercent = settings.HealthDtuUnhealthyPercent ?? s.HealthDtuUnhealthyPercent,
-                HealthStorageDegradedPercent = settings.HealthStorageDegradedPercent ?? s.HealthStorageDegradedPercent,
-                HealthStorageUnhealthyPercent = settings.HealthStorageUnhealthyPercent ?? s.HealthStorageUnhealthyPercent,
                 HealthLinkLatencyDegradedMs = settings.HealthLinkLatencyDegradedMs ?? s.HealthLinkLatencyDegradedMs,
                 HealthLinkLatencyUnhealthyMs = settings.HealthLinkLatencyUnhealthyMs ?? s.HealthLinkLatencyUnhealthyMs,
                 HealthLearn = settings.HealthLearn ?? s.HealthLearn,
@@ -914,12 +875,9 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
                 HealthRamLearnFloorGb = settings.HealthRamLearnFloorGb ?? s.HealthRamLearnFloorGb,
                 HealthCommitLearnCeilingPercent = settings.HealthCommitLearnCeilingPercent ?? s.HealthCommitLearnCeilingPercent,
                 HealthDiskFreeLearnFloorGb = settings.HealthDiskFreeLearnFloorGb ?? s.HealthDiskFreeLearnFloorGb,
-                HealthDtuLearnCeilingPercent = settings.HealthDtuLearnCeilingPercent ?? s.HealthDtuLearnCeilingPercent,
-                HealthStorageLearnCeilingPercent = settings.HealthStorageLearnCeilingPercent ?? s.HealthStorageLearnCeilingPercent,
                 HealthLinkLatencyLearnCeilingMs = settings.HealthLinkLatencyLearnCeilingMs ?? s.HealthLinkLatencyLearnCeilingMs,
                 HealthProbeMachineSeconds = settings.HealthProbeMachineSeconds ?? s.HealthProbeMachineSeconds,
                 HealthProbeLinksSeconds = settings.HealthProbeLinksSeconds ?? s.HealthProbeLinksSeconds,
-                HealthProbeAzureSeconds = settings.HealthProbeAzureSeconds ?? s.HealthProbeAzureSeconds,
                 HealthAlerts = settings.HealthAlerts ?? s.HealthAlerts,
                 HealthFailureThreshold = settings.HealthFailureThreshold ?? s.HealthFailureThreshold,
                 HealthSuccessThreshold = settings.HealthSuccessThreshold ?? s.HealthSuccessThreshold,
@@ -1237,12 +1195,10 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
             : "off (--memory-guard true)"));
         AnsiConsole.MarkupLine($"  health lines (degraded/unhealthy): RAM under {s.HealthRamDegradedGb:0.#}/{s.HealthRamUnhealthyGb:0.#} GB free · " +
             $"commit {s.HealthCommitDegradedPercent:0.#}/{s.HealthCommitUnhealthyPercent:0.#}% · disk under {s.HealthDiskFreeDegradedGb:0.#}/{s.HealthDiskFreeUnhealthyGb:0.#} GB free · " +
-            $"database DTU {s.HealthDtuDegradedPercent:0.#}/{s.HealthDtuUnhealthyPercent:0.#}% · storage {s.HealthStorageDegradedPercent:0.#}/{s.HealthStorageUnhealthyPercent:0.#}% · " +
             $"links {s.HealthLinkLatencyDegradedMs:0.#}/{s.HealthLinkLatencyUnhealthyMs:0.#} ms");
         // How often the daemon runs each probe CLI (M.ORCH-T2037).
         static string Every(double seconds) => seconds > 0 ? $"every {seconds:0.#} s" : "off";
-        AnsiConsole.MarkupLine(Markup.Escape($"  health probes the daemon runs: machine {Every(s.HealthProbeMachineSeconds)} · links {Every(s.HealthProbeLinksSeconds)} · " +
-            $"azure {Every(s.HealthProbeAzureSeconds)}"));
+        AnsiConsole.MarkupLine(Markup.Escape($"  health probes the daemon runs: machine {Every(s.HealthProbeMachineSeconds)} · links {Every(s.HealthProbeLinksSeconds)}"));
         // Change-only health alerts (M.ORCH-T2039).
         AnsiConsole.MarkupLine(Markup.Escape($"  health alerts: unhealthy after {s.HealthFailureThreshold} in a row, recovered after {s.HealthSuccessThreshold} in a row, " +
             (s.HealthAlerts ? "texted through Psst" : "not texted")));
@@ -1250,8 +1206,8 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         var learnedLines = store.TryLoad<LearnedHealthLines>(HealthLearning.StoreName, out var learnedBook) ? learnedBook : null;
         AnsiConsole.MarkupLine("  health learning " + (s.HealthLearn
             ? Markup.Escape($"on (from {s.HealthLearnMinSamples}+ readings, normal is p{s.HealthLearnPercentile:0.#}, {s.HealthLearnMarginPercent:0.#}% past normal, {s.HealthLearnChangesKept} moves kept; daemon tick {s.HealthTickDegradedSeconds:0.#}/{s.HealthTickUnhealthySeconds:0.#} s; bounds RAM {s.HealthRamLearnFloorGb:0.#} GB, " +
-                $"commit {s.HealthCommitLearnCeilingPercent:0.#}%, disk {s.HealthDiskFreeLearnFloorGb:0.#} GB, DTU {s.HealthDtuLearnCeilingPercent:0.#}%, " +
-                $"storage {s.HealthStorageLearnCeilingPercent:0.#}%, links {s.HealthLinkLatencyLearnCeilingMs:0.#} ms): " +
+                $"commit {s.HealthCommitLearnCeilingPercent:0.#}%, disk {s.HealthDiskFreeLearnFloorGb:0.#} GB, " +
+                $"links {s.HealthLinkLatencyLearnCeilingMs:0.#} ms): " +
                 string.Join(" · ", Enum.GetValues<HealthCheck>().Select(c => HealthLearning.Describe(s, c, learnedLines))))
             : "off (--health-learn true)"));
         if (learnedLines?.Changes is { Count: > 0 } moves && moves[^1] is var last)

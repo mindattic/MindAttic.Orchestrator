@@ -50,8 +50,6 @@ public static class HealthLearning
         HealthCheck.RamFreeGb => s.HealthRamLearnFloorGb,
         HealthCheck.CommitPercent => s.HealthCommitLearnCeilingPercent,
         HealthCheck.DiskFreeGb => s.HealthDiskFreeLearnFloorGb,
-        HealthCheck.DtuPercent => s.HealthDtuLearnCeilingPercent,
-        HealthCheck.StoragePercent => s.HealthStorageLearnCeilingPercent,
         HealthCheck.LinkLatencyMs => s.HealthLinkLatencyLearnCeilingMs,
         _ => throw new ArgumentOutOfRangeException(nameof(check), check, null),
     };

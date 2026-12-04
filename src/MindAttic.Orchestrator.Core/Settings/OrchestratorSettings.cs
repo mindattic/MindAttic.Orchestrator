@@ -928,18 +928,6 @@ public sealed record OrchestratorSettings
     /// <summary>Free space (GB) on any one drive under which the machine probe grades that disk unhealthy.</summary>
     public double HealthDiskFreeUnhealthyGb { get; init; } = 5;
 
-    /// <summary>An Azure SQL database's DTU (or vCore CPU) percent at or past which the database probe grades it degraded.</summary>
-    public double HealthDtuDegradedPercent { get; init; } = 80;
-
-    /// <summary>DTU (or vCore CPU) percent at or past which the database probe grades it unhealthy (the 2026-11-22 stall sat at 100).</summary>
-    public double HealthDtuUnhealthyPercent { get; init; } = 95;
-
-    /// <summary>An Azure SQL database's storage percent (of its max size) at or past which the database probe grades it degraded.</summary>
-    public double HealthStorageDegradedPercent { get; init; } = 80;
-
-    /// <summary>Storage percent at or past which the database probe grades it unhealthy.</summary>
-    public double HealthStorageUnhealthyPercent { get; init; } = 95;
-
     /// <summary>Round-trip milliseconds at or past which the links probe grades a link (dashboard, daemon, TermHost, ticket DB,
     /// Azure) degraded.</summary>
     public double HealthLinkLatencyDegradedMs { get; init; } = 1000;
@@ -981,12 +969,6 @@ public sealed record OrchestratorSettings
     /// <summary>The lowest free GB a learned disk line may go.</summary>
     public double HealthDiskFreeLearnFloorGb { get; init; } = 2;
 
-    /// <summary>The highest DTU percent a learned database-load line may go.</summary>
-    public double HealthDtuLearnCeilingPercent { get; init; } = 99;
-
-    /// <summary>The highest storage percent a learned database-storage line may go.</summary>
-    public double HealthStorageLearnCeilingPercent { get; init; } = 98;
-
     /// <summary>The highest round-trip milliseconds a learned link line may go.</summary>
     public double HealthLinkLatencyLearnCeilingMs { get; init; } = 15000;
 
@@ -997,9 +979,6 @@ public sealed record OrchestratorSettings
 
     /// <summary>Seconds between the daemon's runs of <c>orchestrator probe links</c> (0: never).</summary>
     public double HealthProbeLinksSeconds { get; init; } = 30;
-
-    /// <summary>Seconds between the daemon's runs of <c>orchestrator probe azure</c> (0: never; each run lists every database through az).</summary>
-    public double HealthProbeAzureSeconds { get; init; } = 300;
 
     // ── Alerts (M.ORCH-T2039): change-only, after N in a row; degraded never alerts ──
 
