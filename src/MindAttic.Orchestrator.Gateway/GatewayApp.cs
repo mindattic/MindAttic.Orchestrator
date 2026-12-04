@@ -127,6 +127,8 @@ internal sealed record TokenResponse(
 /// key here and drops its peer remote; its tokens stop working on the next request.</item>
 /// <item><c>POST /mesh/poke</c>: <c>{ what }</c> (members, sessions or stats) with a peer's token (M.ORCH-T2693): something changed on
 /// that machine, so this machine's dashboards read the mesh at once (<see cref="MeshPokeBus"/>).</item>
+/// <item><c>GET /mesh/capture</c> with a peer's token (M.ORCH-T2792): a PNG of this machine's dashboard, which renders itself
+/// (<c>orchestrator mesh capture</c>), the sidebar's <c>x,y,width,height</c> in its <c>X-Sidebar</c> header; 503 and why when none.</item>
 /// <item><c>POST /tickets</c>: <c>{ args, directory? }</c> runs the tickets CLI here for the owner's own client (M.ORCH-T1479):
 /// the owner's interact token, <c>{ exitCode, output }</c> back; or an active org member's interact token for
 /// <see cref="MemberTickets"/>' allowlist, run as them and audited per member (hub phase 1, M.ORCH-T1640).</item>
@@ -321,7 +323,34 @@ internal static class GatewayApp
             }
         });
 
-        app.MapPost("/mesh/db-credential", async (MeshDbCredentialRequest? request, HttpContext http) =>
+        app.MapGet("/mesh/capture", async (HttpContext http) =>
+        {
+            var file = Path.Combine(Path.GetTempPath(), "MindAttic", "MeshCapture", Guid.NewGuid().ToString("N") + ".png");
+            try
+            {
+                if (Authenticate(http, g) is not { } who) { AuditRefusal(g, "", RemoteOf(http), TokenRefusal(http)); return Results.Unauthorized(); }
+                // orchestrator mesh compare on another of the owner's machines (M.ORCH-T2792): only a peer's token. The dashboard renders
+                // itself, asked down its pipe by orchestrator mesh capture: this gateway may run in session 0, with no screen to scrape.
+                if (PeerOf(who) is not { } peer) return Results.StatusCode(StatusCodes.Status403Forbidden);
+                var (code, output) = await TicketsRunner.RunMeshCaptureAsync(file, http.RequestAborted).ConfigureAwait(false);
+                g.Log.Write($"dashboard capture for peer {peer}: {(code == 0 ? "sent" : $"exit {code}")}");
+                if (code != 0 || !File.Exists(file)) return Results.Text(output.Trim(), statusCode: StatusCodes.Status503ServiceUnavailable);
+                if (output.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith("sidebar ", StringComparison.Ordinal)) is { } sidebar)
+                    http.Response.Headers["X-Sidebar"] = sidebar["sidebar ".Length..];
+                return Results.Bytes(await File.ReadAllBytesAsync(file, http.RequestAborted).ConfigureAwait(false), "image/png");
+            }
+            catch (Exception ex)
+            {
+                g.Log.Error(ex, "a dashboard capture failed; contained");
+                return Results.StatusCode(StatusCodes.Status500InternalServerError);
+            }
+            finally
+            {
+                try { File.Delete(file); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            }
+        });
+
+        app.MapPost("/mesh/db-credential",async (MeshDbCredentialRequest? request, HttpContext http) =>
         {
             try
             {

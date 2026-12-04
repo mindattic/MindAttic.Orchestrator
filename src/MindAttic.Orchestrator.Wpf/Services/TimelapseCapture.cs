@@ -160,7 +160,7 @@ public sealed class TimelapseCapture : IDisposable
         return bitmap;
     }
 
-    private static byte[] Encode(BitmapSource frame)
+    internal static byte[] Encode(BitmapSource frame)
     {
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(frame));

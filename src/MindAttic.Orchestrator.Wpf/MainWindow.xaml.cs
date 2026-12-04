@@ -335,6 +335,36 @@ public partial class MainWindow : Window
         report.Write();
     }
 
+    /// <summary><c>--capture &lt;nonce&gt;</c> (M.ORCH-T2792): this window's own visual rendered to a PNG (as the timelapse renders it,
+    /// so a minimized or covered window still captures), with where the sidebar is in it, written under that nonce for the asking
+    /// <c>orchestrator mesh capture</c>; a render that fails writes why instead.</summary>
+    public void CaptureRequested(string nonce)
+    {
+        try
+        {
+            if (Services.TimelapseCapture.Render(this) is not { } frame)
+            {
+                Setup.DashboardCapture.Write(new(nonce, null, "the dashboard window has no size yet"), null);
+                return;
+            }
+            Mesh.PixelRect? sidebar = null;
+            if (Content is Visual content && Sidebar.IsVisible && Sidebar.ActualWidth >= 1 && Sidebar.ActualHeight >= 1)
+            {
+                var dpi = VisualTreeHelper.GetDpi(this);
+                var bounds = Sidebar.TransformToAncestor(content).TransformBounds(new System.Windows.Rect(Sidebar.RenderSize));
+                sidebar = new Mesh.PixelRect((int)Math.Round(bounds.X * dpi.DpiScaleX), (int)Math.Round(bounds.Y * dpi.DpiScaleY),
+                    (int)Math.Round(bounds.Width * dpi.DpiScaleX), (int)Math.Round(bounds.Height * dpi.DpiScaleY));
+            }
+            var png = Services.TimelapseCapture.Encode(frame);
+            _ = Task.Run(() => Setup.DashboardCapture.Write(new(nonce, sidebar, null), png));
+        }
+        catch (Exception ex)
+        {
+            OrchestratorLog.For("Capture").Error(ex, "A dashboard capture asked from a CLI failed; contained");
+            Setup.DashboardCapture.Write(new(nonce, null, $"the capture failed: {ex.Message}"), null);
+        }
+    }
+
     /// <summary><c>--start &lt;repo&gt;</c> (M.ORCH-T767): a CLI in that workspace repo, as Start opens one; anything else is refused.</summary>
     public Task StartRepoAsync(string repo) => model.StartRepoAsync(repo);
 

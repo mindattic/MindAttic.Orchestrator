@@ -251,6 +251,8 @@ public partial class App : Application
         instance.OnShowRequested(args => Dispatcher.BeginInvoke(() =>
         {
             if (MainWindow is not { } window) return;
+            // orchestrator mesh capture (M.ORCH-T2792): the window renders itself where it is, never brought forward.
+            if (window is MainWindow captured && DashboardRequest.CaptureNonce(args) is { } capture) { captured.CaptureRequested(capture); return; }
             DashboardWindow.Restore(window);
             if (window is MainWindow main && StartRequest.Repo(args) is { } repo) _ = main.StartRepoAsync(repo);
             if (window is MainWindow shown && DashboardRequest.ShowTarget(args) is { } target) _ = shown.ShowAsync(target);

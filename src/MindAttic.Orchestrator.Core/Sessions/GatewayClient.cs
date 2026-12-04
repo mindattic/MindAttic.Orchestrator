@@ -467,6 +467,41 @@ public sealed class GatewayClient : IDisposable
         catch (JsonException) { return (code == 200 ? 0 : 1, code == 200 ? "" : $"The host answered {code} to the {what}."); }
     }
 
+    /// <summary>This mesh peer's dashboard as it looks now (M.ORCH-T2792): <c>GET /mesh/capture</c> through its peer key, the PNG its
+    /// dashboard rendered of itself and where its sidebar is in it, or null and why not. Never throws but on cancellation.</summary>
+    public async Task<(byte[]? Png, Mesh.PixelRect? Sidebar, string? Error)> CaptureAsync(TimeSpan timeout, CancellationToken ct)
+    {
+        if (BaseUrl is null) return (null, null, $"its gateway URL ({Remote.Url}) isn't an https address");
+        await MintIfDueAsync(ct).ConfigureAwait(false);
+        if (token is null) return (null, null, "couldn't get a token from it: " + (mintProblem ?? "no peer key here (orchestrator mesh join)"));
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, BaseUrl + "/mesh/capture");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using var bounded = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            bounded.CancelAfter(timeout);
+            using var response = await http.SendAsync(request, bounded.Token).ConfigureAwait(false);
+            if (response.StatusCode == HttpStatusCode.OK)
+            {
+                var sidebar = response.Headers.TryGetValues(CaptureSidebarHeader, out var values) ? Mesh.PixelRect.TryParse(values.FirstOrDefault()) : null;
+                return (await response.Content.ReadAsByteArrayAsync(bounded.Token).ConfigureAwait(false), sidebar, null);
+            }
+            var text = (await response.Content.ReadAsStringAsync(bounded.Token).ConfigureAwait(false)).Trim();
+            return (null, null, (int)response.StatusCode switch
+            {
+                404 => "its Orchestrator is older than this one (no /mesh/capture): update that machine",
+                401 => "it didn't accept this machine's peer key (not paired with it, or its key was revoked): pair again with orchestrator mesh join --again",
+                403 => "it only gives its capture to its mesh peers' keys",
+                _ => text.Length > 0 ? text : $"it answered {(int)response.StatusCode}",
+            });
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return (null, null, $"it didn't answer within {timeout.TotalSeconds:0}s"); }
+        catch (HttpRequestException ex) { return (null, null, "it can't be reached: " + Describe(ex)); }
+    }
+
+    /// <summary>The response header <c>GET /mesh/capture</c> names the sidebar's rectangle in (<c>x,y,width,height</c>).</summary>
+    public const string CaptureSidebarHeader = "X-Sidebar";
+
     /// <summary>One authenticated request to the host: its status and body, or a negative status and why it couldn't be sent.</summary>
     private async Task<(int Status, string Body)> SendRawAsync(HttpMethod method, string route, object? body, CancellationToken ct)
     {

@@ -328,6 +328,10 @@ public sealed record OrchestratorSettings
     /// <summary>Seconds <c>orchestrator mesh handshake</c> keeps trying a node before it fails (M.ORCH-T2755).</summary>
     public int MeshHandshakeTimeoutSeconds { get; init; } = 180;
 
+    /// <summary>Seconds a request for the dashboard's own capture waits for it (<c>orchestrator mesh capture</c> and <c>mesh compare</c>,
+    /// a peer's <c>GET /mesh/capture</c>; M.ORCH-T2792).</summary>
+    public int MeshCaptureTimeoutSeconds { get; init; } = 30;
+
     /// <summary>Times a mesh claim whose answer was lost is sent again under its request ID (M.ORCH-T2637).</summary>
     public int MeshClaimRetries { get; init; } = 2;
 
