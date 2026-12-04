@@ -201,8 +201,10 @@ public static class AgentGate
                     return config if isinstance(config, dict) else {}
                 except (PermissionError, ValueError):
                     time.sleep(0.05)
-                except Exception:
+                except FileNotFoundError:
                     return {}
+                except Exception:
+                    return None  # any other read failure is "couldn't read it", not "no account configured"
             return None
         def config_account(config):
             # Keyed as ClaudeAccount.Current: a Claude login by account and organization, an API key as "{{Budget.ClaudeAccount.ApiKey}}"; None signed out.
@@ -4324,10 +4326,10 @@ public static class AgentGate
                 state_file = DIR / (sid + ".state.json")
                 state = load(state_file)
                 config = claude_config()
-                state.update(auth=auth, config_dir=str(PROFILE_DIR or ""), billing=line, billing_warn=warn,
-                             pid=state.get("pid") or cli_pid(), cwd=state.get("cwd") or data.get("cwd"))
-                if config is not None:  # unreadable: keep the recorded account rather than record "signed out" (M.ORCH-T2347)
-                    state["billing_account"] = config_account(config) or ""
+                state.update(pid=state.get("pid") or cli_pid(), cwd=state.get("cwd") or data.get("cwd"))
+                if config is not None:  # unreadable: keep the recorded auth, line and account rather than record a guess (M.ORCH-T2347)
+                    state.update(auth=auth, config_dir=str(PROFILE_DIR or ""), billing=line, billing_warn=warn,
+                                 billing_account=config_account(config) or "")
                 save(state_file, state)
             except Exception:
                 pass
