@@ -1,0 +1,64 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.Data.SqlClient;
+
+namespace MindAttic.Orchestrator.Mesh;
+
+/// <summary>
+/// Points this machine's two shared-database connections at another server after the databases moved
+/// (<c>tools/mesh-move.ps1</c>, M.ORCH-T2719): the mesh <c>database.json</c> and the Tickets one keep their login, database,
+/// timeouts and application name; only the address changes, spelled as setup-node writes it (<c>tcp:&lt;tailnet IP&gt;,&lt;port&gt;</c>).
+/// The password stays sealed in <c>sql-login.json</c>. The old server's pinned certificate can't match the new server, so the pin
+/// is replaced by the new server's certificate when one is given, and otherwise cleared (encrypted, not yet verified) until
+/// setup-node.ps1 or <c>orchestrator mesh tls --apply</c> pins it.
+/// </summary>
+public static class MeshRepoint
+{
+    /// <summary>The port a connection names, else SQL Server's default.</summary>
+    public static int PortOf(string dataSource)
+    {
+        var comma = dataSource.LastIndexOf(',');
+        return comma >= 0 && int.TryParse(dataSource[(comma + 1)..].Trim(), out var port) ? port : 1433;
+    }
+
+    /// <summary><paramref name="connection"/> pointed at <paramref name="address"/> (its port kept), pinned to
+    /// <paramref name="certFile"/> when given, else encrypted with the old pin cleared.</summary>
+    public static string Retarget(string connection, string address, string? certFile)
+    {
+        var b = new SqlConnectionStringBuilder(connection);
+        b.DataSource = $"tcp:{address},{PortOf(b.DataSource)}";
+        if (certFile is { Length: > 0 }) return MeshTls.Pinned(b.ConnectionString, certFile);
+        b.Encrypt = SqlConnectionEncryptOption.Mandatory;
+        b.TrustServerCertificate = true;
+        b.ServerCertificate = "";
+        return b.ConnectionString;
+    }
+
+    /// <summary>The JSON <paramref name="json"/> with its <c>SqlServer</c> connection retargeted; with
+    /// <paramref name="server"/>, its <c>Server</c> and <c>ServerAddress</c> (the mesh file's) set too. Null when it holds no
+    /// connection or nothing changed.</summary>
+    public static string? Rewrite(string json, string address, string? certFile, string? server = null)
+    {
+        if (JsonNode.Parse(json) is not JsonObject root || root["SqlServer"]?.GetValue<string>() is not { Length: > 0 } connection) return null;
+        var before = root.ToJsonString();
+        root["SqlServer"] = Retarget(connection, address, certFile);
+        if (server is { Length: > 0 })
+        {
+            root["Server"] = server;
+            root["ServerAddress"] = address;
+        }
+        var after = root.ToJsonString();
+        return after == before ? null : root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+    }
+
+    /// <summary>Rewrites the file at <paramref name="file"/> as <see cref="Rewrite"/> says (written whole, then moved into place);
+    /// true when it changed. A missing file or one with no connection is left alone.</summary>
+    public static bool RewriteFile(string file, string address, string? certFile, string? server = null)
+    {
+        if (!File.Exists(file) || Rewrite(File.ReadAllText(file), address, certFile, server) is not { } text) return false;
+        var temp = file + ".tmp";
+        File.WriteAllText(temp, text);
+        File.Move(temp, file, overwrite: true);
+        return true;
+    }
+}

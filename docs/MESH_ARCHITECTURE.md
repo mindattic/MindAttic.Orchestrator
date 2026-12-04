@@ -170,6 +170,7 @@ the store by connection string and nothing in the mesh code knows which machine 
   written for the Linux box, does not yet do (plan Wave 4, T26).
 - **Tooling that assumes the Linux box** (`setup-node.ps1 -Server mindattic-01`, `Invoke-ServerSql` over `tailscale ssh`
   root, the certificate path under `/var/opt/mssql`) needs a Windows host mode before a move (plan Wave 2, T14-T15).
+  Built: `setup-node.ps1 -ServerKind Windows` and `tools/mesh-move.ps1` (M.ORCH-T2719, see Built so far).
 - **Moving is a backup-and-restore**, as the first move was: a tail-log backup on the source (which freezes writes and
   keeps a rollback), restore both databases under their real names on the target, remap users to logins, compare row
   counts, then repoint every node's two `database.json` files with the same host spelling (plan Wave 3, T23-T24).
@@ -747,6 +748,18 @@ and migration come first. There is no authority machine and no failover to build
   sets only the rows it hosts. All of it is inert until the owner applies the schema: below version 5 the keeper logs
   "mesh: agent directory waits for schema v5" once and writes nothing. Not yet done: the mail relay, `--machine` addressing
   and the `mail` poke kind (Wave 3), and `orchestrator db host`/`grant` (Wave 2 F3b).
+- **Shared databases on a Linux box or a Windows node, and moving them (M.ORCH-T2719).** `setup-node.ps1 -ServerKind
+  Windows` (default `Linux`, unchanged): on the host node it runs the schema and login T-SQL locally as the SQL Server's
+  sysadmin, opens TCP 1433 on the Tailscale adapter only (`enable-sql-tailnet.ps1`) and sets a ten-year self-signed RSA
+  certificate for its tailnet name, both through one printed elevated command, and exports the public half; other nodes
+  print a `-AddLogin mesh_<machine>=<salted hash>` command for the host (the password never leaves the node) and pin the
+  exported certificate, received through Taildrop or `-ServerCertFile`. `tools/mesh-move.ps1 -From -To [-FromKind]
+  [-ToKind] [-ReplaceExisting] [-WhatIf]` moves both databases together: preflight, source `READ_ONLY`, `COPY_ONLY`
+  backups over the tailnet, restore, logins carried with their hashes and SIDs, per-table row counts compared before
+  anything is repointed, restore epoch bumped, this node repointed, the command for every other node and rollback notes
+  printed. `orchestrator mesh repoint <server> [--address] [--cert]` (`Mesh/MeshRepoint.cs`) rewrites only the address in
+  both `database.json` files and re-pins. Runbook: MESH_OPERATIONS.md "Moving the shared databases". Not yet done: the
+  backup pull and nightly restore test against a Windows host (Wave 4).
 
 ## Owner decisions (2026-12-02)
 

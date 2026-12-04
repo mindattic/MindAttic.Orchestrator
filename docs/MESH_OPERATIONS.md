@@ -583,6 +583,70 @@ granted (its `meshdb_<peer>_<name>` logins). `orchestrator mesh db revoke Prose 
 login; omni's sealed password then opens nothing. Grant again to reset a password. While the shared database's schema is
 older than version 5, `host`, `grant`, `revoke`, `list` and the receiving side stop and say so.
 
+## Moving the shared databases
+
+`MindAttic.Tickets` and `MindAttic.Mesh` can live on the Linux server box or in the default SQL Server instance of a
+Windows mesh node (M.ORCH-T2719, docs/MESH_ARCHITECTURE.md a, "Where the shared databases live is a choice"). They always
+move together: the fenced close needs both on one instance. `tools/mesh-move.ps1` does the move in either direction;
+`setup-node.ps1 -ServerKind Linux|Windows` (default `Linux`, exactly as before) sets nodes up against either kind.
+
+**A Windows host.** On the node that will hold the databases, `setup-node.ps1 -ServerKind Windows -Server <this node>`:
+
+- prepares its SQL Server through one administrator command, which it prints when not elevated (`setup-node.ps1
+  -ServerKind Windows -Server <node> -SqlHostAdmin`): `MindAttic.Agency\shared\mesh\enable-sql-tailnet.ps1` (TCP 1433, the
+  firewall rule on the Tailscale adapter only, mixed authentication) and a certificate for the node's tailnet name, a
+  self-signed RSA one valid ten years in `LocalMachine\My`, its key readable by the SQL Server service account, set as the
+  instance's certificate (`ForceEncryption` stays off unless `-ForceEncryption`). Not `tailscale cert`: its Let's Encrypt
+  certificate is replaced every 90 days, which would break every node's pin each time; the Linux server's is long-lived
+  for the same reason. SQL Server loads it at its next restart, so restart it at a quiet moment;
+- exports the certificate's public half to `%APPDATA%\MindAttic\Mesh\mindattic-sql-<node>.pem` and prints its SHA-256 and
+  the Taildrop command that sends it to a node (`tailscale file cp <file> <node>:`);
+- runs the schema and login T-SQL locally as this Windows user (the SQL Server's sysadmin), only when this node's own
+  connections point at itself, so it never applies a schema meant for another server.
+
+**Other nodes against a Windows host.** `setup-node.ps1 -ServerKind Windows -Server <host>` joins as before, except that
+there is no SSH into a Windows host: it prints one command for the host's owner, `.\setup-node.ps1 -ServerKind Windows
+-Server <host> -AddLogin mesh_<machine>=0x0200...`, carrying only SQL Server's salted hash of the password (`CREATE LOGIN
+... WITH PASSWORD = <hash> HASHED`); the password itself stays sealed on the node in `sql-login.json`. It pins the host's
+certificate from `-ServerCertFile <file>` or, without it, from the file the host sent through Taildrop (`tailscale file
+get`), checked with `orchestrator mesh tls --cert <file> --apply` exactly as the Linux server's is.
+
+**The move.** Run `tools\mesh-move.ps1` on the Windows side (it reaches a Windows SQL Server as this Windows user, a
+Linux one through `tailscale ssh root@<box>`). Always dry run first:
+
+    powershell -NoProfile -ExecutionPolicy Bypass -File tools\mesh-move.ps1 -From mindattic-01 -To <node> -ToKind Windows -WhatIf
+
+`-WhatIf` runs the read-only preflight and prints every other step. Then the same without `-WhatIf`. In order: preflight
+(both answer; the target's major version is at least the source's; an Express target has room under its 10 GB a database;
+the target takes SQL logins; neither database is on the target), both source databases set `READ_ONLY` (no write is lost,
+the source stays whole as the rollback), exact row counts per table, `COPY_ONLY` backups with checksums copied over the
+tailnet, restore under the real names, `READ_WRITE`, the `mesh_*` logins made with their password hashes and SIDs (users
+still orphaned are remapped with `ALTER USER ... WITH LOGIN`), row counts compared (any difference stops before any node
+is repointed), the restore epoch bumped on the target (M.ORCH-T2631), this machine repointed and the schema owner step
+applied there when due. A target that already has either database stops the move: the rig's default instance holds a
+frozen `READ_ONLY` legacy `MindAttic.Tickets`. `-ReplaceExisting` renames such a database aside to
+`<name>.before-move-<stamp>`; it is never dropped.
+
+**Every other node** then runs `orchestrator mesh repoint <new server>` (rewrites only the address in both `database.json`
+files, as `tcp:<tailnet IP>,1433`; the password stays sealed; the old certificate pin is cleared, or replaced with
+`--cert <file>`) and `setup-node.ps1 -ServerKind <kind> -Server <new server>` to pin the new certificate. Until a node does,
+its writes fail against the old server's `READ_ONLY` copy, so nothing is lost.
+
+**Moving them down to the rig**, the owner's case: on the rig, (1) `setup-node.ps1 -ServerKind Windows -Server <rig>` and
+its administrator command, then restart SQL Server; (2) `tools\mesh-move.ps1 -From mindattic-01 -To <rig> -ToKind Windows
+-ReplaceExisting -WhatIf`, read it, then without `-WhatIf` (`-ReplaceExisting` because the legacy copy is there; it is kept
+as `MindAttic.Tickets.before-move-<stamp>`); (3) `tailscale file cp` the printed certificate to each node; (4) on each
+node, `orchestrator mesh repoint <rig>` and `setup-node.ps1 -ServerKind Windows -Server <rig>`. Caveats: the backup and
+restore-test tooling still assumes the Linux box (plan Wave 4), and a host node must never sleep.
+
+**Moving them back to the Linux box** is the mirror image: `tools\mesh-move.ps1 -From <rig> -FromKind Windows -To mindattic-01`
+on the rig, then each node repoints with `-ServerKind Linux`.
+
+**Rollback.** The source keeps both databases `READ_ONLY`, exactly as moved. Set them `READ_WRITE` there, run `orchestrator
+mesh repoint <old server>` (and setup-node for its certificate) on every node already repointed, and bump the restore epoch
+(`orchestrator mesh restore-epoch --bump`): claims made on the target are gone. A database renamed aside by
+`-ReplaceExisting` is renamed back with `ALTER DATABASE ... MODIFY NAME`. The script prints these with the real names.
+
 ## Vault settings
 
 Every number is a Vault setting (Scheduler group, except where noted). Change one in the Vault app or the dashboard's

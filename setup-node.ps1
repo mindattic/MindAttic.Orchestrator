@@ -64,6 +64,24 @@
     <TempFolder>\Apps).
 .PARAMETER Server
     The shared SQL Server's Tailscale machine name.
+.PARAMETER ServerKind
+    Linux (the default, the shared server box as before) or Windows: the shared databases live in the default SQL Server
+    instance of a mesh node (M.ORCH-T2719, docs/MESH_OPERATIONS.md "Moving the shared databases"). Run on that host node
+    (-Server names this machine), setup also prepares its SQL Server: TCP 1433 and the firewall rule on the Tailscale
+    adapter (MindAttic.Agency\shared\mesh\enable-sql-tailnet.ps1), a long-lived certificate for its tailnet name set as
+    the instance's certificate, its public half exported for the other nodes to pin, and the schema and logins applied
+    through this Windows user's own sysadmin connection. What needs an administrator is printed as one elevated command.
+    Run on any other node, setup joins as before but asks the host's owner to create its login (a printed command
+    carrying only the password's salted hash) and pins the host's exported certificate.
+.PARAMETER ServerCertFile
+    With -ServerKind Windows on a non-host node: the host's exported certificate (mindattic-sql-<host>.pem). Without it,
+    setup takes it from Taildrop (tailscale file get) when the host sent it.
+.PARAMETER AddLogin
+    With -ServerKind Windows on the host: mesh_<machine>=0x0200... entries other nodes' setup printed; each login is
+    created or updated with that password hash and given data rights only.
+.PARAMETER ForceEncryption
+    With -ServerKind Windows on the host: make SQL Server refuse unencrypted connections (off by default; every mesh
+    connection encrypts anyway).
 .PARAMETER GitHubOwner
     The GitHub account the workspace and its repos come from, without asking (default mindattic).
 .PARAMETER Topic
@@ -96,6 +114,11 @@ param(
     [string]$TempFolder,
     [string]$ReleaseFolder,
     [string]$Server = 'mindattic-01',
+    [ValidateSet('Linux', 'Windows')]
+    [string]$ServerKind = 'Linux',
+    [string]$ServerCertFile,
+    [string[]]$AddLogin,
+    [switch]$ForceEncryption,
     [string]$GitHubOwner,
     [string]$Topic,
     [switch]$AllRepos,
@@ -110,7 +133,9 @@ param(
     [string[]]$Logins,
     # Internal: the elevated half this script starts for itself.
     [switch]$AdminPhase,
-    [string]$ForUser
+    [string]$ForUser,
+    # Internal: the elevated SQL Server part of a Windows host (-ServerKind Windows).
+    [switch]$SqlHostAdmin
 )
 
 $ErrorActionPreference = 'Stop'
@@ -418,6 +443,10 @@ function Read-SqlConnection([string]$path) {
 # file on the server (sqlcmd -i, deleted on exit), so no secret in it is on a command line there either. Output lines holding
 # $secret are not shown or logged. The admin password never leaves the server.
 function Invoke-ServerSql([string]$sql, [string]$secret) {
+    if ($ServerKind -eq 'Windows') {
+        if (-not (Test-ServerIsHere)) { Fail "$Server's SQL Server is on another Windows node: its administrator step runs there (setup-node.ps1 -ServerKind Windows -Server $Server on $Server)." }
+        return (Invoke-LocalSql $sql $secret)
+    }
     $bash = @"
 set -e
 umask 077
@@ -447,6 +476,154 @@ SQLCMD=`$(command -v sqlcmd || ls /opt/mssql-tools18/bin/sqlcmd /opt/mssql-tools
         $ErrorActionPreference = 'Stop'
     } finally { Remove-Item $tmp -Force -ErrorAction SilentlyContinue }
     $exit
+}
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The shared databases on a Windows mesh node (-ServerKind Windows, M.ORCH-T2719)
+# ---------------------------------------------------------------------------------------------------------------------
+
+# Whether this machine is the Windows node holding the shared databases.
+function Test-ServerIsHere {
+    if ($ServerKind -ne 'Windows') { return $false }
+    if ($Server -ieq $env:COMPUTERNAME) { return $true }
+    $address = Get-NativeOutput { & $Tailscale ip -4 $Server } | Select-Object -First 1
+    $here = Get-NativeOutput { & $Tailscale ip -4 } | Select-Object -First 1
+    [bool]($address -and $address -eq $here)
+}
+
+# Runs $sql (sqlcmd script) on this machine's default SQL Server instance as this Windows user (who must be its sysadmin:
+# the user who installed SQL Server is); returns the exit code. The script is in an owner-only temp file, deleted after, and
+# output lines holding $secret are not shown or logged.
+function Invoke-LocalSql([string]$sql, [string]$secret) {
+    Update-PathFromRegistry
+    if (-not (Has 'sqlcmd')) { Fail 'sqlcmd isn''t installed here (winget install Microsoft.Sqlcmd); install it, then run this again.' }
+    $tmp = Join-Path $env:TEMP "mindattic-sql-$([guid]::NewGuid().ToString('N')).sql"
+    [IO.File]::WriteAllText($tmp, '')
+    try {
+        $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+        Get-NativeOutput { icacls $tmp /inheritance:r /grant:r "*${sid}:F" } | Out-Null
+        if ($LASTEXITCODE -ne 0) { Fail "Couldn't restrict $tmp to this user (icacls exit $LASTEXITCODE)." }
+        [IO.File]::WriteAllText($tmp, $sql, (New-Object Text.UTF8Encoding $false))
+        $ErrorActionPreference = 'Continue'
+        cmd /c "sqlcmd -S localhost -E -C -b -i `"$tmp`" 2>&1" | ForEach-Object { if (-not $secret -or "$_" -notmatch [regex]::Escape($secret)) { Say "  $_" } }
+        $exit = $LASTEXITCODE
+        $ErrorActionPreference = 'Stop'
+    } finally { Remove-Item $tmp -Force -ErrorAction SilentlyContinue }
+    $exit
+}
+
+# SQL Server's own hash of $password (CREATE LOGIN ... WITH PASSWORD = <hash> HASHED): 0x0200, a random 4-byte salt, then
+# SHA-512 of the password's UTF-16LE bytes followed by the salt. It lets the host make a login whose password never leaves
+# the node that chose it.
+function Get-SqlPasswordHash([string]$password) {
+    $salt = New-Object byte[] 4
+    [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($salt)
+    $hash = [Security.Cryptography.SHA512]::Create().ComputeHash([byte[]]([Text.Encoding]::Unicode.GetBytes($password) + $salt))
+    '0x0200' + (-join (@($salt) + @($hash) | ForEach-Object { $_.ToString('X2') }))
+}
+
+function Get-HashedLoginSql([string]$login, [string]$hash) {
+    "IF SUSER_ID(N'$login') IS NULL CREATE LOGIN [$login] WITH PASSWORD = $hash HASHED, CHECK_POLICY = OFF; " +
+        "ELSE ALTER LOGIN [$login] WITH PASSWORD = $hash HASHED;`n" + (Get-NodeRightsSql $login)
+}
+
+$SqlRoot = 'HKLM:\SOFTWARE\Microsoft\Microsoft SQL Server'
+$SqlRule = 'MindAttic-SQL-Tailnet'
+# The default instance's network key (SuperSocketNetLib), or $null when there is no default instance.
+function Get-SqlNetKey {
+    $id = (Get-ItemProperty -LiteralPath (Join-Path $SqlRoot 'Instance Names\SQL') -Name 'MSSQLSERVER' -ErrorAction SilentlyContinue).MSSQLSERVER
+    if ($id) { Join-Path $SqlRoot "$id\MSSQLServer\SuperSocketNetLib" }
+}
+function Get-TailnetName { ((Get-TailscaleState).Self.DNSName).TrimEnd('.') }
+# The instance's certificate, when it is one for this machine's tailnet name good for another 30 days.
+function Get-SqlHostCertificate([string]$net) {
+    $thumb = (Get-ItemProperty -LiteralPath $net -Name 'Certificate' -ErrorAction SilentlyContinue).Certificate
+    if (-not $thumb) { return $null }
+    $cert = Get-Item "Cert:\LocalMachine\My\$thumb" -ErrorAction SilentlyContinue
+    $name = Get-TailnetName
+    if ($cert -and $cert.NotAfter -gt (Get-Date).AddDays(30) -and @($cert.DnsNameList | ForEach-Object { "$_" }) -contains $name) { $cert }
+}
+$SqlHostCertFile = Join-Path $env:APPDATA "MindAttic\Mesh\mindattic-sql-$($env:COMPUTERNAME.ToLowerInvariant()).pem"
+
+# The host's SQL Server made reachable and verifiable by the other nodes; the administrator part is Invoke-SqlHostAdmin,
+# run here when elevated, else printed as one command. Its certificate's public half is exported to $SqlHostCertFile.
+function Ensure-SqlHost {
+    Step 'SQL Server on this machine for the mesh'
+    $net = Get-SqlNetKey
+    if (-not $net) { Fail 'No default SQL Server instance (MSSQLSERVER) here: install SQL Server (Developer, or Express up to 10 GB a database) first.' }
+    $tcp = Get-ItemProperty -LiteralPath (Join-Path $net 'Tcp') -ErrorAction SilentlyContinue
+    $port = (Get-ItemProperty -LiteralPath (Join-Path $net 'Tcp\IPAll') -ErrorAction SilentlyContinue).TcpPort
+    $force = [int](Get-ItemProperty -LiteralPath $net -Name 'ForceEncryption' -ErrorAction SilentlyContinue).ForceEncryption
+    $due = -not ($tcp -and $tcp.Enabled -eq 1 -and "$port" -eq '1433' -and (Get-NetFirewallRule -Name $SqlRule -ErrorAction SilentlyContinue)) -or
+        -not (Get-SqlHostCertificate $net) -or $force -ne [int][bool]$ForceEncryption
+    if ($due) {
+        if (Test-Admin) { Invoke-SqlHostAdmin }
+        else {
+            Say 'SQL Server here needs an administrator step (TCP 1433, the tailnet-only firewall rule, its certificate). Run this one command in an administrator PowerShell, then run this setup again:' 'Yellow'
+            Say "  powershell -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -ServerKind Windows -Server $Server -Workspace `"$Workspace`" -SqlHostAdmin$(if ($ForceEncryption) { ' -ForceEncryption' })" 'Yellow'
+            Done 'SQL Server host: waiting on the administrator command above.'
+            return
+        }
+    }
+    $cert = Get-SqlHostCertificate $net
+    if (-not $cert) { Say 'SQL Server here has no certificate for its tailnet name yet; run the administrator step again.' 'Yellow'; return }
+    $pem = "-----BEGIN CERTIFICATE-----`n" + [Convert]::ToBase64String($cert.RawData, 'InsertLineBreaks').Replace("`r`n", "`n") + "`n-----END CERTIFICATE-----`n"
+    $null = New-Item -ItemType Directory -Force -Path (Split-Path $SqlHostCertFile -Parent)
+    [IO.File]::WriteAllText($SqlHostCertFile, $pem, (New-Object Text.UTF8Encoding $false))
+    $sha = -join ([Security.Cryptography.SHA256]::Create().ComputeHash($cert.RawData) | ForEach-Object { $_.ToString('x2') })
+    Say "Its public certificate is $SqlHostCertFile (SHA-256 $sha). Send it to each other node once, through Taildrop:" 'Yellow'
+    Say "  tailscale file cp `"$SqlHostCertFile`" <node>:" 'Yellow'
+    Done "SQL Server host: TCP 1433 on the Tailscale adapter only; certificate for $(Get-TailnetName) until $($cert.NotAfter.ToString('yyyy-MM-dd')) (SQL Server loads a new one when it restarts)."
+}
+
+# The elevated part (setup-node.ps1 -ServerKind Windows -SqlHostAdmin): enable-sql-tailnet.ps1 (TCP 1433, the firewall rule on
+# the Tailscale adapter only, mixed authentication; it restarts SQL Server when it changes anything), then the certificate: a
+# self-signed RSA one for the tailnet name, valid ten years, in LocalMachine\My with its key readable by the SQL Server service
+# account, set as the instance's certificate. Not `tailscale cert`: its Let's Encrypt certificate is replaced every 90 days, so
+# every node's pin would break with each renewal, as the Linux server's long-lived one (tools/server/mesh-sql-tls) doesn't.
+function Invoke-SqlHostAdmin {
+    if (-not (Test-Admin)) { Fail '-SqlHostAdmin needs an administrator PowerShell.' }
+    $ws = if ($Workspace) { $Workspace } elseif ($env:MINDATTIC_WORKSPACE) { $env:MINDATTIC_WORKSPACE } else { 'D:\Projects\MindAttic\' }
+    $enable = Join-Path $ws 'MindAttic.Agency\shared\mesh\enable-sql-tailnet.ps1'
+    if (-not (Test-Path $enable)) { Fail "$enable isn't here; clone MindAttic.Agency into the workspace first." }
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $enable | ForEach-Object { Say "  $_" }
+    if ($LASTEXITCODE -ne 0) { Fail "enable-sql-tailnet.ps1 failed (exit $LASTEXITCODE)." }
+    $net = Get-SqlNetKey
+    $cert = Get-SqlHostCertificate $net
+    $changed = $false
+    if (-not $cert) {
+        $name = Get-TailnetName
+        $cert = New-SelfSignedCertificate -DnsName $name, $env:COMPUTERNAME.ToLowerInvariant() -CertStoreLocation 'Cert:\LocalMachine\My' `
+            -KeyAlgorithm RSA -KeyLength 2048 -Provider 'Microsoft RSA SChannel Cryptographic Provider' -KeyExportPolicy NonExportable `
+            -NotAfter (Get-Date).AddYears(10) -FriendlyName 'MindAttic mesh SQL Server'
+        $account = (Get-CimInstance Win32_Service -Filter "Name='MSSQLSERVER'").StartName
+        $key = Join-Path $env:ProgramData "Microsoft\Crypto\RSA\MachineKeys\$($cert.PrivateKey.CspKeyContainerInfo.UniqueKeyContainerName)"
+        Get-NativeOutput { icacls $key /grant "${account}:R" } | Out-Null
+        if ($LASTEXITCODE -ne 0) { Fail "Couldn't let $account read the certificate's key (icacls exit $LASTEXITCODE)." }
+        Set-ItemProperty -LiteralPath $net -Name 'Certificate' -Value $cert.Thumbprint.ToLowerInvariant()
+        Say "  made the certificate for $name ($($cert.Thumbprint)); $account may read its key"
+        $changed = $true
+    }
+    $force = [int][bool]$ForceEncryption
+    if ([int](Get-ItemProperty -LiteralPath $net -Name 'ForceEncryption' -ErrorAction SilentlyContinue).ForceEncryption -ne $force) {
+        Set-ItemProperty -LiteralPath $net -Name 'ForceEncryption' -Value $force
+        $changed = $true
+    }
+    if ($changed) { Say 'SQL Server loads its certificate when it starts: restart it at a quiet moment (Restart-Service MSSQLSERVER -Force), then run setup again without -SqlHostAdmin.' 'Yellow' }
+    Done 'SQL Server host: administrator step done.'
+}
+
+# On the host: the logins other nodes' setup asked for (-AddLogin mesh_<machine>=<hash>), made or updated, data rights only.
+function Ensure-AddedLogins {
+    if (-not $AddLogin) { return }
+    Step 'Other nodes'' logins'
+    $sql = foreach ($entry in @($AddLogin | ForEach-Object { $_ -split '[,; ]' } | Where-Object { $_ })) {
+        if ($entry -notmatch '^(mesh_[a-z0-9_]{1,100})=(0x0200[0-9A-Fa-f]{136})$') { Fail "'$entry' isn't mesh_<machine>=0x0200<hash> as a node's setup prints it." }
+        Get-HashedLoginSql $Matches[1] $Matches[2]
+    }
+    $exit = Invoke-ServerSql ($sql -join "`n") $null
+    if ($exit -ne 0) { Fail "Couldn't make the logins (exit $exit)." }
+    Done "Logins: $(@($sql).Count) node login(s) made or updated with data rights only."
 }
 
 # A node login's rights (M.ORCH-T2604): data only, never db_owner, so no node can change the schema or drop the row-ownership
@@ -507,11 +684,17 @@ function Ensure-NodeLogin {
         $setLogin = "IF SUSER_ID(N'$login') IS NULL CREATE LOGIN [$login] WITH PASSWORD = N'$password'; ELSE ALTER LOGIN [$login] WITH PASSWORD = N'$password';"
         Say "No file on this machine holds $login's password, and it is stored nowhere else, so if $Server has that login already its password is reset to a new one." 'Yellow'
     }
-    $sql = $setLogin + "`n" + (Get-NodeRightsSql $login)
-    Say "Making SQL login $login on $Server through Tailscale SSH (approve the browser check if one opens)." 'Yellow'
-    $exit = Invoke-ServerSql $sql $password
-    if ($exit -ne 0) {
-        Fail "Couldn't make the SQL login on $Server (exit $exit). Check that 'tailscale ssh root@$Server' works from here, then run this again."
+    if ($ServerKind -eq 'Windows' -and -not (Test-ServerIsHere)) {
+        # No SSH into a Windows host: its owner makes the login there from the password's salted hash (M.ORCH-T2719).
+        Say "On $Server, run this once in its MindAttic.Orchestrator folder (it carries only the password's salted hash; the password stays here):" 'Yellow'
+        Say "  .\setup-node.ps1 -ServerKind Windows -Server $Server -AddLogin $login=$(Get-SqlPasswordHash $password)" 'Yellow'
+    } else {
+        $sql = $setLogin + "`n" + (Get-NodeRightsSql $login)
+        Say "Making SQL login $login on $Server$(if ($ServerKind -eq 'Linux') { ' through Tailscale SSH (approve the browser check if one opens)' })." 'Yellow'
+        $exit = Invoke-ServerSql $sql $password
+        if ($exit -ne 0) {
+            Fail "Couldn't make the SQL login on $Server (exit $exit). Check that $(if ($ServerKind -eq 'Linux') { "'tailscale ssh root@$Server' works from here" } else { "this Windows user is the local SQL Server's sysadmin" }), then run this again."
+        }
     }
     Write-SealedLogin $login $password
     $cs = { param($db, $app) "Data Source=tcp:$address,1433;Initial Catalog=$db;User ID=$login;Connect Timeout=30;Encrypt=True;Trust Server Certificate=True;Application Name=$app" }
@@ -573,6 +756,14 @@ function Ensure-MeshSchema {
         Get-DueSchemaSql $TicketsCli @('db', 'schema') 'MindAttic.Tickets'
     ) | Where-Object { $_ }
     if (-not $due) { Done 'Shared database: schemas current (or not checked, as said above); this machine''s login holds data rights only.'; return }
+    if ($ServerKind -eq 'Windows') {
+        if (-not (Test-ServerIsHere)) { Done "Shared database: the schema is due; run setup-node.ps1 -ServerKind Windows -Server $Server on $Server to apply it."; return }
+        $mesh = Read-SqlConnection (Join-Path $env:APPDATA 'MindAttic\Mesh\database.json')
+        if (-not $mesh -or $mesh.Host -ne $script:TailscaleIp) {
+            Done 'Shared database: this machine''s connections point at another server, so the schema was checked there and not applied here (tools/mesh-move.ps1 moves the databases here first).'
+            return
+        }
+    }
     Say "Applying the schema on $Server as its administrator." 'Yellow'
     $sql = ($due -join "`n") + "`n" + (Get-NodeRightsSql "mesh_$Machine")
     $exit = Invoke-ServerSql $sql $null
@@ -585,6 +776,28 @@ function Ensure-MeshSchema {
 # with this machine's login accepting only that certificate; on a match it pins it in both database.json files (Trust
 # Server Certificate=False, Server Certificate=<file>). Until the server presents it (it loads its certificate when SQL
 # Server starts) nothing changes and the connections stay encrypted but unverified, so this is safe to run at any time.
+# A Windows host's certificate (M.ORCH-T2719), as PEM lines: on the host its own export; elsewhere -ServerCertFile, else the
+# file the host sent through Taildrop (tailscale file get, authenticated by the tailnet like the Linux path's Tailscale SSH).
+# $null, said why, when there is none yet.
+function Get-WindowsServerPem {
+    if (Test-ServerIsHere) { $file = $SqlHostCertFile }
+    elseif ($ServerCertFile) { $file = $ServerCertFile }
+    else {
+        $inbox = Join-Path $env:APPDATA 'MindAttic\Mesh\taildrop'
+        $null = New-Item -ItemType Directory -Force -Path $inbox
+        Get-NativeOutput { & $Tailscale file get $inbox } | Out-Null
+        $file = Join-Path $inbox "mindattic-sql-$($Server.ToLowerInvariant()).pem"
+        if (-not (Test-Path $file)) { $file = Get-ChildItem $inbox -Filter 'mindattic-sql-*.pem' | Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName }
+    }
+    if (-not $file -or -not (Test-Path $file)) {
+        Say "No certificate from $Server yet. On $Server run: tailscale file cp `"%APPDATA%\MindAttic\Mesh\mindattic-sql-$($Server.ToLowerInvariant()).pem`" ${script:TailscaleIp}:   then run this setup again (or pass -ServerCertFile). The connections stay encrypted, certificate not verified." 'Yellow'
+        return $null
+    }
+    $pem = @(Get-Content $file)
+    if (-not ($pem -match 'BEGIN CERTIFICATE')) { Say "$file isn't a PEM certificate." 'Yellow'; return $null }
+    $pem
+}
+
 function Ensure-ServerCertificate {
     Step "Shared server certificate"
     $meshFile = Join-Path $env:APPDATA 'MindAttic\Mesh\database.json'
@@ -597,8 +810,10 @@ function Ensure-ServerCertificate {
         if ($LASTEXITCODE -eq 0) { Done "Server certificate: pinned, and $Server presents it."; return }
         Say "$Server doesn't present the certificate this machine pinned; fetching its current one." 'Yellow'
     }
-    $pem = @(Get-NativeOutput { & $Tailscale ssh "root@$Server" cat /var/opt/mssql/tls/mssql.pem } -ShowStderr)
-    if ($LASTEXITCODE -ne 0 -or -not ($pem -match 'BEGIN CERTIFICATE')) {
+    if ($ServerKind -eq 'Windows') { $pem = Get-WindowsServerPem }
+    else { $pem = @(Get-NativeOutput { & $Tailscale ssh "root@$Server" cat /var/opt/mssql/tls/mssql.pem } -ShowStderr) }
+    if ($ServerKind -eq 'Windows' -and -not $pem) { return }
+    if (($ServerKind -eq 'Linux' -and $LASTEXITCODE -ne 0) -or -not ($pem -match 'BEGIN CERTIFICATE')) {
         Say "$Server has no certificate of its own yet (tools/server/mesh-sql-tls makes one). The connections stay encrypted, certificate not verified." 'Yellow'
         return
     }
@@ -659,6 +874,7 @@ function Ensure-Mesh {
     if ($LASTEXITCODE -ne 0) { Say "mesh join failed (exit $LASTEXITCODE); see $Log. Run this again to retry." 'Yellow' } else { Done 'Mesh: joined; every peer''s Team Wall shows this machine.' }
 }
 
+if ($SqlHostAdmin) { Ensure-Tailscale; Invoke-SqlHostAdmin; return }
 Say "MindAttic mesh node setup on $env:COMPUTERNAME as $env:USERDOMAIN\$env:USERNAME" 'Cyan'
 Ensure-Tailscale
 Resolve-SetupFolders -ChooseFolders:$ChooseFolders
@@ -673,9 +889,11 @@ Ensure-GitHub
 Ensure-Claude
 Ensure-NodeWorkspace
 Ensure-LocalPackages
+if (Test-ServerIsHere) { Ensure-SqlHost }
 Ensure-NodeLogin
 Ensure-NodeApps
 Ensure-MeshSchema
+if (Test-ServerIsHere) { Ensure-AddedLogins }
 Ensure-ServerCertificate
 Ensure-Hooks
 Ensure-Dashboard
