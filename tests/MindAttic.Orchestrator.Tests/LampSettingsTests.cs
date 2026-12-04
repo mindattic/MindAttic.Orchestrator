@@ -102,6 +102,7 @@ public sealed class LampSettingsTests
         Case("allocateSkip", s => s with { AllocateSkip = ["Prose"] }, new[] { "Prose" }, v => v.AllocateSkip = ["GTFO.EZ"], new[] { "GTFO.EZ" }, s => s.AllocateSkip),
         Case("allocateHandMinutes", s => s with { AllocateHandMinutes = 20 }, 20, v => v.AllocateHandMinutes = 0, 0, s => s.AllocateHandMinutes),
         Case("staleAfterHours", s => s with { StaleAfterHours = 24 }, 24, v => v.StaleAfterHours = 6, 6, s => s.StaleAfterHours),
+        Case("waveOrder", s => s with { WaveOrder = false }, false, v => v.WaveOrder = true, true, s => s.WaveOrder),
         Case("contextCyclePercent", s => s with { ContextCyclePercent = 70 }, 70, v => v.ContextCyclePercent = 90, 90, s => s.ContextCyclePercent),
         Case("orphanRedispatches", s => s with { OrphanRedispatches = 0 }, 0, v => v.OrphanRedispatches = 5, 5, s => s.OrphanRedispatches),
         Case("orphanQuietMinutes", s => s with { OrphanQuietMinutes = 30 }, 30, v => v.OrphanQuietMinutes = 45, 45, s => s.OrphanQuietMinutes),
@@ -334,6 +335,10 @@ public sealed class LampSettingsTests
         Case("meshBackupKeepDays", s => s with { MeshBackupKeepDays = 30 }, 30, v => v.MeshBackupKeepDays = 7, 7, s => s.MeshBackupKeepDays),
         Case("meshDashboardReadSeconds", s => s with { MeshDashboardReadSeconds = 45 }, 45, v => v.MeshDashboardReadSeconds = 10, 10, s => s.MeshDashboardReadSeconds),
         Case("meshMirrorStaleSeconds", s => s with { MeshMirrorStaleSeconds = 300 }, 300, v => v.MeshMirrorStaleSeconds = 60, 60, s => s.MeshMirrorStaleSeconds),
+        Case("meshPokeTimeoutSeconds", s => s with { MeshPokeTimeoutSeconds = 10 }, 10, v => v.MeshPokeTimeoutSeconds = 5, 5, s => s.MeshPokeTimeoutSeconds),
+        Case("meshPokeDebounceMs", s => s with { MeshPokeDebounceMs = 2000 }, 2000, v => v.MeshPokeDebounceMs = 500, 500, s => s.MeshPokeDebounceMs),
+        Case("meshMirrorPeerTabs", s => s with { MeshMirrorPeerTabs = false }, false, v => v.MeshMirrorPeerTabs = true, true, s => s.MeshMirrorPeerTabs),
+        Case("meshMirrorRetrySeconds", s => s with { MeshMirrorRetrySeconds = 60 }, 60, v => v.MeshMirrorRetrySeconds = 10, 10, s => s.MeshMirrorRetrySeconds),
         // Folders
         Case("workspaceRoot", s => s with { WorkspaceRoot = @"E:\Work" }, @"E:\Work", v => v.WorkspaceRoot = @"F:\Repos", @"F:\Repos", s => s.WorkspaceRoot),
         Case("worktreeRoot", s => s with { WorktreeRoot = @"E:\wt" }, @"E:\wt", v => v.WorktreeRoot = @"F:\wt", @"F:\wt", s => s.WorktreeRoot),
