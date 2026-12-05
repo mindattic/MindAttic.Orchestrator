@@ -20,8 +20,22 @@ public sealed record MeshSidebarCli(WallSession Session, ICommand? Open, IComman
     public string StopToolTip => $"End {Title} on the machine it runs on";
     public bool CanOpenHere => OpenHere is not null;
     public string OpenHereToolTip => $"Open {Title} as a tab here" + (Session.CanInteract ? "" : " (watch only)");
-    public string Title => !string.IsNullOrWhiteSpace(Session.Title) ? Session.Title! : !string.IsNullOrWhiteSpace(Session.Repo) ? Session.Repo! : Session.Id;
-    public string ToolTip => (Session.CanInteract ? "Open and type into " : "Watch ") + $"{Title} ({Session.State})";
+    /// <summary>Its title without the CLI's status glyph or login-initials prefix (M.ORCH-T2847), else its repo, else its id.</summary>
+    public string Title => Session.Name ?? (!string.IsNullOrWhiteSpace(Session.Repo) ? Session.Repo! : Session.Id);
+    public string ToolTip => (Session.CanInteract ? "Open and type into " : "Watch ") + $"{Title} ({Session.State})"
+        + (ActivityWord.Length > 0 ? $". {ActivityWord}" : "");
+
+    /// <summary>Its badge as a local CLI row draws it (M.ORCH-T2847), from <see cref="WallSession.ShownActivity"/>: none while
+    /// unknown, never idle.</summary>
+    public string? Activity => Session.ShownActivity;
+    public bool ShowsBusyBadge => Activity == Term.TermActivity.Busy;
+    public bool ShowsIdleBadge => Activity == Term.TermActivity.Idle;
+    public bool ShowsAskingBadge => Activity == Term.TermActivity.Asking;
+    /// <summary>Inside the busy ring, the CLI plus its running subagents, as a local row counts them.</summary>
+    public string WorkCountText => MainViewModel.CountText(1 + Math.Max(0, Session.Subagents));
+    public string WorkWord => MainViewModel.ThinkingWordOf(1, Math.Max(0, Session.Subagents));
+    public string ActivityWord => ShowsAskingBadge ? "Blocked waiting on you" : ShowsBusyBadge ? "Busy" : ShowsIdleBadge ? "Idle" : "";
+    public bool ShowsIcon => Activity is null;
 }
 
 /// <summary>One login signed in on another mesh machine, with its CLIs there. Its usage bars and name are what the node where it is
@@ -179,7 +193,7 @@ public static class MeshSidebar
     /// folder of this machine's, so nothing here takes it for one of its own CLIs (a General Prompt, a Launcher).</summary>
     public static PaneRequest TabRequest(WallSession session, string machineName)
     {
-        var what = !string.IsNullOrWhiteSpace(session.Repo) ? session.Repo! : !string.IsNullOrWhiteSpace(session.Title) ? session.Title! : session.Id;
+        var what = !string.IsNullOrWhiteSpace(session.Repo) ? session.Repo! : session.Name ?? session.Id;
         return new($"{machineName}: {what}", $"{machineName}:{what}")
         {
             Repo = what,
@@ -317,5 +331,6 @@ public static class MeshSidebar
             && p.First.Logins.Count == p.Second.Logins.Count && p.First.Logins.Zip(p.Second.Logins).All(l => l.First.Login == l.Second.Login
                 && ReferenceEquals(l.First.Tab, l.Second.Tab) && l.First.CanAdd == l.Second.CanAdd && l.First.Said == l.Second.Said
                 && l.First.UsageKey == l.Second.UsageKey
-                && l.First.Clis.Select(c => (c.Session.Key, c.Title, c.Session.State, c.CanStop, c.CanOpenHere)).SequenceEqual(l.Second.Clis.Select(c => (c.Session.Key, c.Title, c.Session.State, c.CanStop, c.CanOpenHere)))));
+                && l.First.Clis.Select(c => (c.Session.Key, c.Title, c.Session.State, c.CanStop, c.CanOpenHere, c.Activity, c.Session.Subagents))
+                    .SequenceEqual(l.Second.Clis.Select(c => (c.Session.Key, c.Title, c.Session.State, c.CanStop, c.CanOpenHere, c.Activity, c.Session.Subagents)))));
 }
