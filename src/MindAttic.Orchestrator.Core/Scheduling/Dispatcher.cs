@@ -340,6 +340,7 @@ public sealed class Dispatcher(SessionControl sessions, JsonStore store)
     /// whichever of main and master origin has, else main.</summary>
     public static string Mainline(string repoPath)
     {
+        if (GitRefs.TryMainline(repoPath, out var mainline)) return mainline;
         var (code, head) = Git(repoPath, "symbolic-ref", "--short", "refs/remotes/origin/HEAD");
         if (code == 0 && head.Trim() is var h && h.StartsWith("origin/", StringComparison.Ordinal) && h.Length > "origin/".Length)
             return h["origin/".Length..];

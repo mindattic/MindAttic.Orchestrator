@@ -219,10 +219,16 @@ public sealed partial class MainlineTests(JsonStore store)
             {
                 if (running.ContainsKey(name) || bisects.ContainsKey(name)) continue;
                 if (retryAfter.TryGetValue(name, out var again) && nowUtc < again) continue;
-                // Asked each check, not cached: a renamed default branch is followed (M.ORCH-T731).
+                // Asked each check: a renamed default branch is followed (M.ORCH-T731). Both are read from the ref files,
+                // and git is spawned only when those can't decide (M.ORCH-T2970).
                 var mainline = MainlineOf(path);
-                var (code, output) = Git(path, ["rev-parse", "--verify", "--quiet", "refs/remotes/origin/" + mainline]);
-                if (code != 0 || output.Trim() is not { Length: > 0 } head) continue;
+                var remoteRef = "refs/remotes/origin/" + mainline;
+                if (!GitRefs.TryResolve(path, remoteRef, out var head))
+                {
+                    var (code, output) = Git(path, ["rev-parse", "--verify", "--quiet", remoteRef]);
+                    head = code == 0 ? output.Trim() : null;
+                }
+                if (head is not { Length: > 0 }) continue;
                 if (!state.TryGetValue(name, out var st))
                 {
                     state[name] = new RepoState { Tested = head };
