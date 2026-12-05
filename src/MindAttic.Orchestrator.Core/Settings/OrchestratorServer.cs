@@ -301,7 +301,8 @@ public sealed class OrchestratorServer(string connectionString)
             IF COL_LENGTH(N'usage_samples', N'account') IS NULL
             BEGIN
                 DECLARE @pk sysname = (SELECT name FROM sys.key_constraints WHERE parent_object_id = OBJECT_ID(N'usage_samples') AND type = 'PK');
-                IF @pk IS NOT NULL EXEC (N'ALTER TABLE usage_samples DROP CONSTRAINT ' + QUOTENAME(@pk));
+                DECLARE @drop nvarchar(400) = N'ALTER TABLE usage_samples DROP CONSTRAINT ' + QUOTENAME(@pk);
+                IF @pk IS NOT NULL EXEC (@drop);
                 ALTER TABLE usage_samples ADD account nvarchar(386) NULL;
                 EXEC (N'CREATE INDEX usage_samples_key ON usage_samples (at, account);');
             END
