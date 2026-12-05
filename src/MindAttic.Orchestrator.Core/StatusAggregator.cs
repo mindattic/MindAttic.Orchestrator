@@ -340,33 +340,6 @@ public sealed class StatusAggregator(OrchestratorOptions options, JsonStore? sto
     private Snapshot Build(DateTime now)
     {
         var warnings = new List<string>();
-        // The history JSON files (meter readings, pace ledger, usage by day, ticket costs) move into orchestrator.db once (M.ORCH-T494).
-        try { Db.ImportJson(Store.Directory); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Data.Common.DbException)
-        {
-            warnings.Add($"history import: {ex.Message}");
-        }
-        // Approvals and priorities settings.json still holds move into the database's queue first, once (M.ORCH-T384).
-        try { QueueImport.Run(Store, workspace.Root); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException
-                                       or System.Data.Common.DbException)
-        {
-            warnings.Add($"moving settings.json's approvals into the ticket database: {ex.Message} (tried again next refresh)");
-        }
-        // So do those of tickets the database didn't hold when they were approved, once it holds them (M.ORCH-T441).
-        try { TicketQueue.MoveIntoDatabase(Store, workspace.Root); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException
-                                       or KeyNotFoundException or System.Data.Common.DbException)
-        {
-            warnings.Add($"moving settings.json's story-file approvals into the ticket database: {ex.Message} (tried again next refresh)");
-        }
-        // And the assignments, reservations and blocks the orchestrator kept before MindAttic.Tickets owned them (M.ORCH-T762).
-        try { TicketQueue.MoveWorkIntoDatabase(Store, workspace.Root); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException
-                                       or KeyNotFoundException or System.Data.Common.DbException)
-        {
-            warnings.Add($"moving settings.json's assignments, reservations and blocks into the ticket database: {ex.Message} (tried again next refresh)");
-        }
         // Settings that can't be read now keep the last ones read, rather than pace and the subagent cap on defaults (M.ORCH-T720).
         if (Store.TryLoadSettings(out var read)) lastSettings = read;
         else warnings.Add($"settings in {Store.Describe(JsonStore.SettingsName)} couldn't be read; " +

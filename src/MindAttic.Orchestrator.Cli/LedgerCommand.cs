@@ -27,7 +27,6 @@ internal sealed class LedgerCommand : Command<LedgerCommand.Settings>
         var store = Ctx.Store();
         var now = DateTime.UtcNow;
         var db = new OrchestratorDb(OrchestratorDb.LivePath);
-        db.ImportJson(store.Directory);
         var samples = db.LoadUsageSamples();
         var hits = store.LoadLimits();
         // A hook that couldn't write the database appended its event to the old log: read in first (M.ORCH-T526).

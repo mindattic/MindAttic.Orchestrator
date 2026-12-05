@@ -226,8 +226,8 @@ public static class PaceLedger
     /// <summary>The window as JSON.</summary>
     public static string Serialize(LedgerWindow w) => JsonSerializer.Serialize(w, Json);
 
-    /// <summary>Every row in a <c>pace-ledger.jsonl</c> as the ledger was kept before orchestrator.db (read once by
-    /// <see cref="Settings.OrchestratorHistory.ImportJson"/>), oldest first; a torn or unreadable line is skipped.</summary>
+    /// <summary>Every row in a <c>pace-ledger.jsonl</c> as the ledger was kept before orchestrator.db, oldest first; a torn or
+    /// unreadable line is skipped.</summary>
     public static List<LedgerWindow> Load(string path)
     {
         var rows = new List<LedgerWindow>();

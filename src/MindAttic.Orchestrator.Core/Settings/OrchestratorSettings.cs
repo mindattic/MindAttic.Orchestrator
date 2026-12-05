@@ -620,8 +620,7 @@ public sealed record OrchestratorSettings
     public int ProviderCapPercent { get; init; } = 90;
 
     /// <summary>Legacy (M.ORCH-T762): reservations the orchestrator kept before MindAttic.Tickets owned them (ticket → tokens). Never
-    /// written or read for scheduling any more; <see cref="Tickets.TicketQueue.MoveWorkIntoDatabase"/> moves them into the ticket
-    /// database (<c>tickets ticket reserve</c>), which the scheduler reads.</summary>
+    /// written or read for scheduling any more; the ticket database holds them (<c>tickets ticket reserve</c>), which the scheduler reads.</summary>
     [MeshShared]
     public Dictionary<string, long> Reservations { get; init; } = [];
 
@@ -630,8 +629,7 @@ public sealed record OrchestratorSettings
     public List<string> QuietHours { get; init; } = [];
 
     /// <summary>Legacy (M.ORCH-T762): blocks set by hand before MindAttic.Tickets owned them (ticket → the tickets it waits for).
-    /// Never written or read for scheduling any more; <see cref="Tickets.TicketQueue.MoveWorkIntoDatabase"/> moves them into the
-    /// ticket database as 'requires' links (<c>tickets ticket block</c>).</summary>
+    /// Never written or read for scheduling any more; the ticket database holds them as 'requires' links (<c>tickets ticket block</c>).</summary>
     [MeshShared]
     public Dictionary<string, List<string>> BlockedBy { get; init; } = [];
 
@@ -876,9 +874,8 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public Dictionary<string, string> RepoOrgs { get; init; } = [];
 
-    /// <summary>Approvals as settings.json kept them before the ticket database's queue held them (M.ORCH-T384): read only by
-    /// <see cref="Tickets.QueueImport"/>, which moves them into <c>ticket_queue</c> once and drops them here. Approval is
-    /// read from and written to the database alone, where <c>tickets ticket approve</c> and the Tickets Desktop write it.</summary>
+    /// <summary>Approvals as settings.json kept them before the ticket database's queue held them (M.ORCH-T384): moved into
+    /// <c>ticket_queue</c> once and never read here. Approval is read from and written to the database alone, where <c>tickets ticket approve</c> and the Tickets Desktop write it.</summary>
     [MeshShared]
     public List<string>? Approved { get; set; }
 
@@ -2034,14 +2031,12 @@ public sealed record OrchestratorSettings
     public GatewaySettings Gateway { get; init; } = new();
 
     /// <summary>Manual priorities as settings.json kept them before the ticket database (M.ORCH-T384): moved into
-    /// <c>ticket_queue</c> once by <see cref="Tickets.QueueImport"/> and dropped here, like <see cref="Approved"/>.</summary>
+    /// <c>ticket_queue</c> once and never read here, like <see cref="Approved"/>.</summary>
     [MeshShared]
     public Dictionary<string, int>? Priorities { get; set; }
 
     /// <summary>Approvals the orchestrator kept for tickets the ticket database didn't hold (M.ORCH-T441). Approval lives in the
-    /// database's queue alone now, through the MindAttic.Tickets engine (M.ORCH-T761): nothing writes or reads this any more;
-    /// <see cref="Tickets.TicketQueue.MoveIntoDatabase"/> moves what's left into that queue once the database holds the
-    /// ticket, and drops each entry only once the database is verified to carry it.</summary>
+    /// database's queue alone now, through the MindAttic.Tickets engine (M.ORCH-T761): nothing writes or reads this any more.</summary>
     [MeshShared]
     public List<string> StoryApproved { get; init; } = [];
 
@@ -2055,8 +2050,8 @@ public sealed record OrchestratorSettings
     public Dictionary<string, string> ModelOverrides { get; init; } = [];
 
     /// <summary>Legacy (M.ORCH-T762): assignments the orchestrator kept before MindAttic.Tickets owned them (M.ORCH-T668), ticket id →
-    /// that user's login. Never written or read for scheduling any more; <see cref="Tickets.TicketQueue.MoveWorkIntoDatabase"/> moves
-    /// them into the ticket database (<c>tickets ticket assign</c>), which <see cref="Scheduling.TicketPins"/> reads through the
+    /// that user's login. Never written or read for scheduling any more; the ticket
+    /// database holds them (<c>tickets ticket assign</c>), which <see cref="Scheduling.TicketPins"/> reads through the
     /// snapshot.</summary>
     [MeshShared]
     public Dictionary<string, string> Assignees { get; init; } = [];

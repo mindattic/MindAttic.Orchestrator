@@ -307,18 +307,8 @@ public sealed class DaemonSafetyTests
         var runner = new FakeRunner(_ => throw new System.ComponentModel.Win32Exception("not found"));
         var daemon = Make(runner: runner);
         Assert.DoesNotThrow(() => daemon.SyncTicketsDbIfDue(Db(), DateTime.UtcNow));
-        Assert.That(runner.Calls.Select(c => c.File), Is.EqualTo(new[] { "tickets", "workflow" }), "the legacy shim is tried before giving up");
+        Assert.That(runner.Calls.Select(c => c.File), Is.EqualTo(new[] { "tickets" }));
         Assert.That(said, Has.Some.Matches<(LogEventLevel Level, string Line)>(x => x.Line.StartsWith("couldn't run 'tickets db sync'")));
-    }
-
-    [Test]
-    public void The_legacy_workflow_cli_syncs_where_tickets_isnt_installed_yet()
-    {
-        // M.ORCH-T564: MindAttic.Workflow became MindAttic.Tickets; a machine that still has only `workflow` keeps syncing.
-        var runner = new FakeRunner(c => c.File == "tickets" ? throw new System.ComponentModel.Win32Exception("not found") : new ProcessResult(0, "pushed", "", false));
-        Make(runner: runner).SyncTicketsDbIfDue(Db(), DateTime.UtcNow);
-        Assert.That(runner.Calls.Select(c => c.File), Is.EqualTo(new[] { "tickets", "workflow" }));
-        Assert.That(said.Last(), Is.EqualTo((LogEventLevel.Information, "tickets db sync: pushed")));
     }
 
     /// <summary>Stands in for <c>tickets</c>: runs a real child that would write <paramref name="marker"/> after a couple of seconds.</summary>

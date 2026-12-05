@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.Json;
 using MindAttic.Orchestrator.Budget;
@@ -13,11 +12,11 @@ namespace MindAttic.Orchestrator.Settings;
 /// one row per 5-hour window (<c>pace_ledger</c>, was <c>pace-ledger.jsonl</c>), tokens per day per repo (<c>usage_history</c>,
 /// was <c>usage-history.json</c>) and tokens per ticket (<c>ticket_costs</c>, was <c>ticket-costs.json</c>). Each write is one
 /// transaction, so the daemon, the dashboard and a CLI run writing at once queue on SQLite's lock instead of saving over each
-/// other's file. The old files are read in once by <see cref="ImportJson"/> and kept beside it as <c>.bak</c>.
+/// other's file.
 /// </summary>
 public static class OrchestratorHistory
 {
-    /// <summary>The JSON files the tables replace, as <see cref="ImportJson"/> finds them.</summary>
+    /// <summary>The JSON files the tables replaced.</summary>
     public const string SamplesFile = "usage-samples.json", LedgerFile = "pace-ledger.jsonl", HistoryFile = "usage-history.json", CostsFile = "ticket-costs.json";
 
     /// <summary>How long meter readings are kept: a week, as the JSON file kept them (<see cref="ReportedLimit.Record"/> trims
@@ -292,87 +291,6 @@ public static class OrchestratorHistory
                 r.TryGetProperty("percent", out var p) && p.ValueKind == JsonValueKind.Number ? p.GetDouble() : null);
         }
         catch (JsonException) { return null; }
-    }
-
-    // ---- the one-time import ----
-
-    private static readonly ConcurrentDictionary<string, bool> Imported = new(StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>
-    /// Reads the old JSON history files in <paramref name="jsonDirectory"/> into the tables once, then renames each to
-    /// <c>&lt;name&gt;.bak</c> beside it. Cheap after the first call in a process (and when there are no files). Every row goes in
-    /// with INSERT OR IGNORE under its key, in one transaction, so two processes starting at once, or a rename that failed and
-    /// is tried again, can't add a row twice, and a row the database already has wins over the file's. A file that can't be
-    /// read now (held) is left for the next run; one that isn't readable JSON is kept as .bak with nothing taken from it.
-    /// The live files under <c>%APPDATA%</c> go only into the live database: with <see cref="OrchestratorDb.EnvVar"/> set
-    /// (tests, a scratch database) they're left where they are.
-    /// </summary>
-    public static void ImportJson(this OrchestratorDb db, string jsonDirectory)
-    {
-        var key = db.Path + "|" + Path.GetFullPath(jsonDirectory);
-        if (Imported.ContainsKey(key)) return;
-        if (Environment.GetEnvironmentVariable(OrchestratorDb.EnvVar) is { Length: > 0 } &&
-            string.Equals(Path.GetFullPath(jsonDirectory), Path.GetFullPath(JsonStore.LiveDirectory), StringComparison.OrdinalIgnoreCase))
-        {
-            Imported[key] = true;
-            return;
-        }
-        string[] names = [SamplesFile, LedgerFile, HistoryFile, CostsFile];
-        if (!names.Any(n => File.Exists(Path.Combine(jsonDirectory, n))))
-        {
-            Imported[key] = true;
-            return;
-        }
-
-        var done = new List<string>();
-        var held = false;
-        db.WriteData((connection, tx) =>
-        {
-            // Read under the write lock: a process that got here first and already renamed the file leaves nothing to read.
-            if (Take(SamplesFile, () => ReadList<UsageSample>(SamplesFile)) is { } samples)
-                foreach (var s in samples) InsertSample(connection, tx, s);
-            if (Take(LedgerFile, () => PaceLedger.Load(Path.Combine(jsonDirectory, LedgerFile))) is { } ledger)
-                foreach (var w in ledger) InsertWindow(connection, tx, w);
-            if (Take(HistoryFile, () => ReadList<DayUsage>(HistoryFile)) is { } history)
-                foreach (var d in history) InsertDay(connection, tx, d, replace: false);
-            if (Take(CostsFile, () => ReadList<SessionCost>(CostsFile)) is { } costs)
-                foreach (var c in costs) InsertCost(connection, tx, c, replace: false);
-        });
-        foreach (var name in done)
-        {
-            var path = Path.Combine(jsonDirectory, name);
-            try { File.Move(path, path + ".bak", overwrite: true); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { held = true; }
-        }
-        if (!held) Imported[key] = true;
-
-        // A JSON file's rows; null when it isn't readable JSON (held, it throws).
-        List<T>? ReadList<T>(string name)
-        {
-            try { return JsonSerializer.Deserialize<List<T>>(File.ReadAllText(Path.Combine(jsonDirectory, name)), Json) ?? []; }
-            catch (JsonException) { return null; }
-        }
-
-        // The file's rows, or null when it isn't there (taken already) or couldn't be read now. A file whose JSON can't be
-        // parsed reads as null from TryLoad too, so that's told apart by whether it can be opened at all.
-        List<T>? Take<T>(string name, Func<List<T>?> load)
-        {
-            var path = Path.Combine(jsonDirectory, name);
-            if (!File.Exists(path)) return null;
-            List<T>? rows;
-            try { rows = load(); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { held = true; return null; }
-            if (rows is null && !Unparsable(path)) { held = true; return null; }
-            done.Add(name);
-            return rows ?? [];
-        }
-    }
-
-    /// <summary>Whether <paramref name="path"/> opens (so a failed load was its contents, not a lock).</summary>
-    private static bool Unparsable(string path)
-    {
-        try { using var _ = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); return true; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
     }
 
     // ---- helpers ----

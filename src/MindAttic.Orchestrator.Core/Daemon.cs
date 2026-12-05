@@ -1488,8 +1488,8 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         });
     }
 
-    /// <summary>The CLI that syncs the ticket database, and its name before the rename (M.ORCH-T564), tried when it isn't installed.</summary>
-    internal const string TicketsCli = "tickets", LegacyTicketsCli = "workflow";
+    /// <summary>The CLI that syncs the ticket database.</summary>
+    internal const string TicketsCli = "tickets";
 
     private DateTime syncedDbWriteUtc;
     private DateTime syncTriedUtc;
@@ -1526,10 +1526,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         string[] args = root is { Length: > 0 } ? ["db", "sync", "--root", root] : ["db", "sync"];
         try
         {
-            ProcessResult r;
-            // The tickets CLI; the legacy workflow shim where only that is installed yet (M.ORCH-T564).
-            try { r = Runner.Run(TicketsCli, args, SyncTimeout); }
-            catch (System.ComponentModel.Win32Exception) { r = Runner.Run(LegacyTicketsCli, args, SyncTimeout); }
+            var r = Runner.Run(TicketsCli, args, SyncTimeout);
             if (r.TimedOut) { Say(LogEventLevel.Warning, $"tickets db sync took over {SyncTimeout.TotalSeconds:0}s; stopped it (retrying in {tunables.TicketsDbSyncMinutes:0.#} minutes)"); return; }
             if (r.ExitCode == 0) syncedDbWriteUtc = written;
             Say(r.ExitCode == 0 ? LogEventLevel.Information : LogEventLevel.Warning, $"tickets db sync: {(r.Output + r.Error).Trim()}");

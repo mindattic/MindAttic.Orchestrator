@@ -68,7 +68,7 @@ public sealed class PaceLedgerWatch(JsonStore store, string workspaceRoot, Actio
         if (nowUtc - checkedUtc < TimeSpan.FromMinutes(1)) return;
         // A held database or limits file reads as empty: a window graded from that is written for good (over with no hit, or
         // blind), so the check waits for the next tick instead.
-        try { Db.ImportJson(store.Directory); Db.ImportGateLog(EventsPath); }
+        try { Db.ImportGateLog(EventsPath); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Data.Common.DbException) { return; }
         if (!Db.TryLoadUsageSamples(out var samples) || !store.TryLoadLimits(out var hits)) return;
         var first = checkedUtc == default;
