@@ -882,7 +882,7 @@
                       AutomationProperties.Name="Other mesh machines, each with its signed-in logins and their CLIs">
             <ItemsControl.ItemTemplate>
                 <DataTemplate DataType="{x:Type vm:MeshSidebarMachine}">
-                    <mc:MaPanel Title="{Binding Name}" IsCollapsible="True"
+                    <mc:MaPanel Title="{Binding Name}" IsCollapsible="True" IsExpanded="{Binding IsExpanded, Mode=TwoWay}"
                                 Opacity="{Binding Opacity}" Background="{Binding Tint}" Padding="6,0,6,4" Margin="0,0,0,6">
                         <StackPanel>
                             <TextBlock Text="{Binding Why}" Style="{StaticResource MaMutedText}" FontSize="11" TextWrapping="Wrap"

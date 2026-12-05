@@ -209,12 +209,25 @@ public sealed partial class MainViewModel
     /// <summary>Whether this login's tree node (<see cref="MainViewModel.TabStatus.ShowsLoginTree"/>) is expanded, showing its
     /// open panes as children (M.ORCH-T1759). The header row's own click toggles this alone now (M.ORCH-T2238: there's no
     /// per-login home page to select into any more, so a click there is never anything but expand/collapse); the chevron
-    /// does the exact same thing, just as a smaller, unambiguous hit target.</summary>
+    /// does the exact same thing, just as a smaller, unambiguous hit target. A toggle is shared with every mesh node
+    /// (M.ORCH-T2937); being selected expands it here alone.</summary>
     private bool isExpanded;
     public bool IsExpanded
     {
         get => isExpanded;
-        set { if (isExpanded == value) return; isExpanded = value; Raise(nameof(IsExpanded)); }
+        set
+        {
+            if (isExpanded == value) return;
+            ShowExpanded(value);
+            ShareExpanded(value);
+        }
+    }
+
+    private void ShowExpanded(bool open)
+    {
+        if (isExpanded == open) return;
+        isExpanded = open;
+        Raise(nameof(IsExpanded));
     }
 
     private ICommand? selectTreeChildCommand;
@@ -249,7 +262,7 @@ public sealed partial class MainViewModel
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var previous = SelectedTab;
         selectedTab = next;
-        next.IsExpanded = true;
+        next.ShowExpanded(true);
         // SelectedTab and StripSelection read the one shared field, so every tab's own answer to them changes here and every
         // one needs telling. IsTabSelected (M.ORCH-T1801) already does its own ReferenceEquals(this, SelectedTab) compare,
         // so only the tab that was true and the one that's true now actually flip value; raising it for every login tab on

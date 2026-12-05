@@ -46,15 +46,65 @@ public interface IExpandableNode
     bool IsExpanded { get; set; }
 }
 
-/// <summary>Whether each other machine's login node is expanded (M.ORCH-T2908), by <see cref="MeshSidebar.SaidKey"/>, so the state
-/// outlives the sidebar's rebuilds and can be written from elsewhere (a mesh-wide sync). A node no one has toggled is expanded.</summary>
+/// <summary>Whether each machine's login nodes and each other machine's pane are expanded (M.ORCH-T2908), so the state outlives the
+/// sidebar's rebuilds. With a <see cref="MeshUiReplica"/> it is the shared UI state (M.ORCH-T2937): <c>sidebar/expand/{machine}|{login}</c>
+/// and <c>sidebar/expand-node/{machine}</c>, lower-cased, <c>true</c>/<c>false</c>, so a toggle on one node shows on every node, and
+/// <see cref="Changed"/> names the node whose row changed (on the thread that applied it) so the tree re-reads it without a rebuild.
+/// Without one, or for a name no key can hold, it is kept here. A node no one has toggled is expanded.</summary>
 public sealed class MeshNodeExpansion
 {
     private readonly Dictionary<string, bool> expanded = new(StringComparer.Ordinal);
+    private readonly MeshUiReplica? replica;
 
-    public bool IsExpanded(string machine, string login) => !expanded.TryGetValue(MeshSidebar.SaidKey(machine, login), out var open) || open;
+    public MeshNodeExpansion(MeshUiReplica? replica = null)
+    {
+        this.replica = replica;
+        if (replica is not null)
+            replica.Changed += (_, change) => { if (Node(change.Key) is { } node) Changed?.Invoke(this, node); };
+    }
 
-    public void Set(string machine, string login, bool open) => expanded[MeshSidebar.SaidKey(machine, login)] = open;
+    /// <summary>A node's shared row changed: its machine, and its login (null for the machine's pane).</summary>
+    public event EventHandler<(string Machine, string? Login)>? Changed;
+
+    public bool IsExpanded(string machine, string login) => Shared(machine, login) ?? true;
+
+    /// <summary>What was last chosen for the login node, null when nothing was.</summary>
+    public bool? Shared(string machine, string login) => Read(MeshUiKeys.SidebarExpand(Key(machine), Key(login)));
+
+    public void Set(string machine, string login, bool open) => Write(MeshUiKeys.SidebarExpand(Key(machine), Key(login)), open);
+
+    public bool IsNodeExpanded(string machine) => Read(MeshUiKeys.SidebarExpandNode(Key(machine))) ?? true;
+
+    public void SetNode(string machine, bool open) => Write(MeshUiKeys.SidebarExpandNode(Key(machine)), open);
+
+    private static string Key(string name) => name.Trim().ToLowerInvariant();
+
+    private bool? Read(string key)
+    {
+        if (replica is not null && MeshUiKeys.IsShared(key))
+            return replica.Value(key) switch { "true" => true, "false" => false, _ => null };
+        return expanded.TryGetValue(key, out var open) ? open : null;
+    }
+
+    private void Write(string key, bool open)
+    {
+        if (replica is not null && MeshUiKeys.IsShared(key))
+        {
+            if (Read(key) != open) replica.Edit(key, open ? "true" : "false");
+        }
+        else expanded[key] = open;
+    }
+
+    /// <summary>The node a <c>sidebar/expand</c> key names; null for any other key.</summary>
+    internal static (string Machine, string? Login)? Node(string key)
+    {
+        if (key.StartsWith(MeshUiKeys.SidebarExpandNode(""), StringComparison.Ordinal))
+            return (key[MeshUiKeys.SidebarExpandNode("").Length..], null);
+        if (key.StartsWith(MeshUiKeys.Sidebar + "expand/", StringComparison.Ordinal)
+            && key[(MeshUiKeys.Sidebar.Length + "expand/".Length)..].Split('|') is [var machine, var login])
+            return (machine, login);
+        return null;
+    }
 }
 
 /// <summary>One login signed in on another mesh machine, with its CLIs there. Its usage bars and name are what the node where it is
@@ -83,6 +133,9 @@ public sealed record MeshSidebarLogin(string Login, MainViewModel? Tab, IReadOnl
             PropertyChanged?.Invoke(this, new(nameof(IsExpanded)));
         }
     }
+
+    /// <summary>Re-reads <see cref="IsExpanded"/> after its shared row changed on another node.</summary>
+    internal void RefreshExpanded() => PropertyChanged?.Invoke(this, new(nameof(IsExpanded)));
 
     /// <summary>The name the login's own node published, else this dashboard's own name for it (its tab's), else the email's part
     /// before the @ (M.ORCH-T2773: never a raw email in the tree), else "Unknown login".</summary>
@@ -159,8 +212,29 @@ public sealed record MeshSidebarPc(IReadOnlyList<DiskVolumes.Volume> Volumes, lo
 /// explains. <see cref="Mirror"/> (M.ORCH-T2655) says the whole pane is a stale copy, and how old, once this dashboard hasn't read the
 /// mesh for a while.</summary>
 public sealed record MeshSidebarMachine(string Machine, string Name, string? Problem, string? Note, IReadOnlyList<MeshSidebarLogin> Logins,
-    MeshSidebarPc? Pc = null, string? Mirror = null, System.Windows.Media.Brush? Tint = null, string? Colour = null)
+    MeshSidebarPc? Pc = null, string? Mirror = null, System.Windows.Media.Brush? Tint = null, string? Colour = null, MeshNodeExpansion? Expansion = null)
+    : System.ComponentModel.INotifyPropertyChanged
 {
+    private bool expanded = true;
+
+    public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>Whether the pane is expanded, kept in <see cref="Expansion"/> by machine (M.ORCH-T2937).</summary>
+    public bool IsExpanded
+    {
+        get => Expansion?.IsNodeExpanded(Machine) ?? expanded;
+        set
+        {
+            if (IsExpanded == value) return;
+            expanded = value;
+            Expansion?.SetNode(Machine, value);
+            PropertyChanged?.Invoke(this, new(nameof(IsExpanded)));
+        }
+    }
+
+    /// <summary>Re-reads <see cref="IsExpanded"/> after its shared row changed on another node.</summary>
+    internal void RefreshExpanded() => PropertyChanged?.Invoke(this, new(nameof(IsExpanded)));
+
     /// <summary>The node's presence colour (<see cref="MeshNodeColours"/>, M.ORCH-T2957) as the small swatch on its row; null without one.</summary>
     public System.Windows.Media.Brush? Swatch => MeshSidebar.Swatch(Colour);
     public string SwatchTip => $"{Name}'s colour on every dashboard";
@@ -326,7 +400,7 @@ public static class MeshSidebar
                 .ToList();
             var pc = Pc(machine, name, here, hereName, resources, stats, staleSeconds);
             list.Add(new(machine, name, problem, note, logins, pc, mirror, Tint(machine, here is null ? every : every.Append(here)),
-                colours.TryGetValue(machine, out var colour) ? colour : null));
+                colours.TryGetValue(machine, out var colour) ? colour : null, expansion));
         }
         return list;
     }

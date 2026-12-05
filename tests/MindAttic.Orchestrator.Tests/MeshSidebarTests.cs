@@ -98,6 +98,44 @@ public sealed class MeshSidebarTests
     }
 
     [Test]
+    public void A_collapse_on_one_node_is_written_to_the_shared_state_and_shows_on_another_without_a_rebuild()
+    {
+        var (a, b) = (new MeshUiReplica(null), new MeshUiReplica(null));
+        var (onA, onB) = (new MeshNodeExpansion(a), new MeshNodeExpansion(b));
+        var changed = new List<(string, string?)>();
+        onB.Changed += (_, node) => changed.Add(node);
+
+        onA.Set("Omni", "Ryan@x.com", false);
+        onA.SetNode("Omni", false);
+        Assert.That(a.Outbox.Select(o => (o.Key, o.Value)), Is.EquivalentTo(new[]
+        {
+            (MeshUiKeys.SidebarExpand("omni", "ryan@x.com"), (string?)"false"), (MeshUiKeys.SidebarExpandNode("omni"), "false"),
+        }), "lower-cased keys from the shared families (M.ORCH-T2937)");
+        Assert.That(onA.IsExpanded("omni", "ryan@x.com"), Is.False, "shown at once on the node that toggled");
+
+        var rev = 1L;
+        foreach (var op in a.Outbox)
+            b.Apply(new MeshUiState.Row(MeshUiState.OwnerScope, op.Key, op.Value, false, ++rev, op.OpId, "omni", null, DateTime.UtcNow));
+        Assert.That(onB.IsExpanded("OMNI", "ryan@x.com"), Is.False);
+        Assert.That(onB.IsNodeExpanded("omni"), Is.False);
+        Assert.That(changed, Is.EquivalentTo(new (string, string?)[] { ("omni", "ryan@x.com"), ("omni", null) }), "each pushed row names its node");
+        Assert.That(onB.Shared("omni", "amy@x.com"), Is.Null, "a node no one toggled has no shared state");
+        Assert.That(onB.IsExpanded("omni", "amy@x.com"), Is.True);
+    }
+
+    [Test]
+    public void A_pane_reads_and_writes_its_expanded_state_through_the_store()
+    {
+        var expansion = new MeshNodeExpansion(new MeshUiReplica(null));
+        var pane = MeshSidebar.Remotes("snowcrash", "SnowCrash", ["omni"], [new("omni", "ryan@x.com", true)], [], [], _ => null, _ => null,
+            expansion: expansion).Single();
+        Assert.That(pane.IsExpanded, Is.True);
+        pane.IsExpanded = false;
+        Assert.That(expansion.IsNodeExpanded("omni"), Is.False);
+        Assert.That(MeshNodeExpansion.Node("sidebar/panel/orgs/order"), Is.Null);
+    }
+
+    [Test]
     public void A_lost_or_outdated_machine_is_greyed_with_why()
     {
         var seen = new DateTime(2026, 12, 2, 9, 0, 0, DateTimeKind.Utc);
