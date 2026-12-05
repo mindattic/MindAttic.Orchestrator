@@ -167,7 +167,7 @@ public sealed class HookScriptTests
         var lines = File.Exists(path) ? File.ReadAllLines(path).ToList() : [];
         var db = MindAttic.Orchestrator.Settings.OrchestratorDb.DefaultPath();
         if (!File.Exists(db)) return [.. lines];
-        using var connection = new MindAttic.Orchestrator.Settings.OrchestratorDb(db).Open();
+        using var connection = new MindAttic.Orchestrator.Settings.OrchestratorDb(db).LocalStore.Open();
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT at, decision, held, tool, percent, account FROM gate_events ORDER BY id;";
         using var r = command.ExecuteReader();
@@ -1016,17 +1016,17 @@ public sealed class HookScriptTests
     public void Allocate_warms_up_one_more_subagent_each_minute_since_it_turned_on_and_keeps_that_time_when_its_repos_change()
     {
         var path = MindAttic.Orchestrator.Settings.OrchestratorDb.DefaultPath();
-        new MindAttic.Orchestrator.Settings.OrchestratorDb(path).Open().Dispose();
+        new MindAttic.Orchestrator.Settings.OrchestratorDb(path).LocalStore.Open().Dispose();
         double? Since()
         {
-            using var connection = new MindAttic.Orchestrator.Settings.OrchestratorDb(path).Open();
+            using var connection = new MindAttic.Orchestrator.Settings.OrchestratorDb(path).LocalStore.Open();
             using var command = connection.CreateCommand();
             command.CommandText = $"SELECT since FROM cli_marks WHERE kind = 'allocate' AND pid = {Cli};";
             return command.ExecuteScalar() is double d ? d : null;
         }
         void Shift(int seconds)
         {
-            using var connection = new MindAttic.Orchestrator.Settings.OrchestratorDb(path).Open();
+            using var connection = new MindAttic.Orchestrator.Settings.OrchestratorDb(path).LocalStore.Open();
             MindAttic.Orchestrator.Settings.OrchestratorDb.Execute(connection, $"UPDATE cli_marks SET since = since - {seconds};");
         }
         object Prompt(string prompt) => new { hook_event_name = "UserPromptSubmit", session_id = "s1", prompt, cwd = ws };
@@ -1955,7 +1955,7 @@ public sealed class HookScriptTests
         Directory.CreateDirectory(Marks);
         File.WriteAllText(file, """{"exempt": "/deploy"}""");
         File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddMinutes(-5));
-        using (var connection = OrchDb.Open())
+        using (var connection = OrchDb.LocalStore.Open())
         {
             using var command = connection.CreateCommand();
             command.CommandText = "INSERT OR REPLACE INTO session_states (session_id, value, written_at) VALUES ('x9', '{\"exempt\": null}', $at);";
@@ -2541,7 +2541,7 @@ public sealed class HookScriptTests
     [Test]
     public void A_per_cli_logins_gate_event_is_tagged_with_exactly_its_accountdirs_key()
     {
-        OrchDb.Open().Dispose(); // the database exists before the hook runs, or it falls back to the old file (no table yet)
+        OrchDb.LocalStore.Open().Dispose(); // the database exists before the hook runs, or it falls back to the old file (no table yet)
         var (folder, env) = OwnLogin(email: "c@example.com", uuid: "acct-c");
         OwnStatus(folder, new { pace_delay_seconds = 2 });
         Assert.That(Gate(ReadCall, env).Took, Is.GreaterThanOrEqualTo(TimeSpan.FromSeconds(1.9)));
@@ -2563,7 +2563,7 @@ public sealed class HookScriptTests
         var before = OrchDb.LoadGateEvents(DateTime.UtcNow.AddMinutes(-5)).Count;
         Status(new { pace_delay_seconds = 3 });
         (string Output, TimeSpan Took) result;
-        using (var connection = OrchDb.Open())
+        using (var connection = OrchDb.LocalStore.Open())
         {
             // Another process mid-write, holding the database past every wait the hook makes.
             MindAttic.Orchestrator.Settings.OrchestratorDb.Execute(connection, "BEGIN EXCLUSIVE;");
@@ -2586,7 +2586,7 @@ public sealed class HookScriptTests
 
     private static long Rows(string table)
     {
-        using var connection = OrchDb.Open();
+        using var connection = OrchDb.LocalStore.Open();
         using var command = connection.CreateCommand();
         command.CommandText = $"SELECT COUNT(*) FROM {table};";
         return (long)command.ExecuteScalar()!;
@@ -2601,7 +2601,7 @@ public sealed class HookScriptTests
     [Test]
     public void Agent_calls_sent_together_each_decide_in_one_write_transaction_and_take_a_slot_row_not_a_file()
     {
-        OrchDb.Open().Dispose();
+        OrchDb.LocalStore.Open().Dispose();
         Status(new { subagent_allowance = 1, subagents_running = 0 });
         var agent = new { tool_name = "Agent", tool_input = new { prompt = "x" } };
         var burst = Enumerable.Range(0, 4).Select(_ => Run(AgentGate.ScriptName, agent)).ToList();
@@ -2630,11 +2630,11 @@ public sealed class HookScriptTests
     [Test]
     public void A_gate_deciding_while_another_write_holds_the_database_keeps_its_slot_as_a_file_which_the_next_gate_counts()
     {
-        OrchDb.Open().Dispose();
+        OrchDb.LocalStore.Open().Dispose();
         Status(new { subagent_allowance = 1, subagents_running = 0 });
         var agent = new { tool_name = "Agent", tool_input = new { prompt = "x" } };
         (string Output, TimeSpan Took) result;
-        using (var connection = OrchDb.Open())
+        using (var connection = OrchDb.LocalStore.Open())
         {
             // Another process mid-write: reads go on, a second write waits.
             MindAttic.Orchestrator.Settings.OrchestratorDb.Execute(connection, "BEGIN IMMEDIATE;");

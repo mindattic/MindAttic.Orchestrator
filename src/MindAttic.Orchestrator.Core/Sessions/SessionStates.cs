@@ -26,7 +26,7 @@ public static class SessionStates
         {
             var db = Db();
             if (!File.Exists(db.Path)) return rows;
-            using var connection = db.Open();
+            using var connection = db.LocalStore.Open();
             using var command = connection.CreateCommand();
             command.CommandText = "SELECT session_id, value, written_at FROM session_states;";
             using var r = command.ExecuteReader();
@@ -63,7 +63,7 @@ public static class SessionStates
         if (due.Count == 0) return;
         try
         {
-            db.Write((connection, tx) =>
+            db.LocalStore.Write((connection, tx) =>
             {
                 foreach (var (session, text, at, _) in due)
                 {
@@ -93,7 +93,7 @@ public static class SessionStates
         {
             var db = Db();
             if (!File.Exists(db.Path)) return;
-            db.Write((connection, tx) =>
+            db.LocalStore.Write((connection, tx) =>
             {
                 using var command = connection.CreateCommand();
                 command.Transaction = tx;

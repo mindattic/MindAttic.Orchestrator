@@ -194,7 +194,7 @@ public static class OrchestratorHistory
     /// <summary>The pace gate's events since <paramref name="sinceUtc"/>, oldest first.</summary>
     public static List<GateEvent> LoadGateEvents(this OrchestratorDb db, DateTime sinceUtc)
     {
-        using var connection = db.Open();
+        using var connection = db.LocalStore.Open();
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT at, decision, held, tool, account FROM gate_events WHERE at >= $since ORDER BY at, id;";
         command.Parameters.AddWithValue("$since", Second(sinceUtc));
@@ -211,11 +211,11 @@ public static class OrchestratorHistory
 
     /// <summary>Adds events as the hooks add them (tests, and the old log's lines as they're read in).</summary>
     public static void AddGateEvents(this OrchestratorDb db, IEnumerable<(GateEvent Event, double? Percent)> events) =>
-        db.Write((connection, tx) => { foreach (var (e, percent) in events) InsertEvent(connection, tx, e, percent); }, dump: false);
+        db.LocalStore.Write((connection, tx) => { foreach (var (e, percent) in events) InsertEvent(connection, tx, e, percent); }, dump: false);
 
     /// <summary>Drops the events older than <paramref name="keepFromUtc"/> once they're counted into the ledger.</summary>
     public static void TrimGateEvents(this OrchestratorDb db, DateTime keepFromUtc) =>
-        db.Write((connection, tx) => Run(connection, tx, "DELETE FROM gate_events WHERE at < $from;", ("$from", Second(keepFromUtc))), dump: false);
+        db.LocalStore.Write((connection, tx) => Run(connection, tx, "DELETE FROM gate_events WHERE at < $from;", ("$from", Second(keepFromUtc))), dump: false);
 
     private static void InsertEvent(SqliteConnection connection, SqliteTransaction tx, GateEvent e, double? percent) =>
         Run(connection, tx, "INSERT INTO gate_events (at, decision, held, tool, percent, account) VALUES ($at, $decision, $held, $tool, $percent, $account);",
@@ -245,7 +245,7 @@ public static class OrchestratorHistory
         // found the same .importing while this one held the lock finds it gone or already in, and a file whose rows went in
         // but whose .bak append or delete failed is only finished next time, never inserted again.
         List<string>? lines = null;
-        db.Write((connection, tx) =>
+        db.LocalStore.Write((connection, tx) =>
         {
             if (!File.Exists(taking)) return;
             lines = File.ReadAllLines(taking).Where(l => !string.IsNullOrWhiteSpace(l)).ToList();

@@ -1011,6 +1011,10 @@ public static class AgentGate
     /// Python set.</summary>
     private static string LocalStatePython => string.Join(", ", Settings.OrchestratorDb.Local.Select(n => "\"" + PythonString(n) + "\""));
 
+    /// <summary>The tables kept in the machine-local file (<see cref="Settings.OrchestratorDb.LocalTables"/>), as the items of
+    /// a Python set.</summary>
+    private static string LocalTablesPython => string.Join(", ", Settings.OrchestratorDb.LocalTables.Select(n => "\"" + n + "\""));
+
     internal static string WorkspacePython => $$"""
         # The orchestrator's database (M.ORCH-T524), found as OrchestratorDb.StatePath finds it: MINDATTIC_ORCHESTRATOR_DB when
         # set, else the main checkout's data/orchestrator.db under the default workspace (never a worktree's copy), else the
@@ -1031,6 +1035,13 @@ public static class AgentGate
         def state_db(name):
             # The file name's state row is kept in.
             return ORCH_LOCAL_DB if name in LOCAL_STATE else ORCH_DB
+        # The tables only this machine writes are kept there too (OrchestratorDb.LocalTables, M.ORCH-T3039): the leases, the
+        # pace gate's events, the subagent slots and wants, the CLI marks and the session states.
+        LOCAL_TABLES = {{{LocalTablesPython}}}
+        def local_db():
+            # The file those tables are kept in: the local one, or the database until the orchestrator has made it (its rows
+            # move over the first time it opens the local file, as a row an older hook writes there does at its next look).
+            return ORCH_LOCAL_DB if os.path.isfile(ORCH_LOCAL_DB) else ORCH_DB
         _held = {}  # "long": a read already waited and found the database held; "at": when a mark's read last did
         # One budget for every wait on the database in a hook run (M.ORCH-T653): a hook's several reads each waited out their
         # own timeout while a write held it (25s in all). The waits that found it locked add up here; once DB_BUDGET seconds
@@ -1113,10 +1124,11 @@ public static class AgentGate
             # events, not another account's sharing the same machine-wide log.
             try:
                 import sqlite3
-                if os.path.isfile(ORCH_DB):
+                path = local_db()
+                if os.path.isfile(path):
                     started = time.monotonic()
                     try:
-                        db = db_connect(2)
+                        db = db_connect(2, path)
                         try:
                             db.execute("INSERT INTO gate_events (at, decision, held, tool, percent, account) VALUES (?, ?, ?, ?, ?, ?)",
                                        (at, decision, float(held), tool, percent if isinstance(percent, (int, float)) else None, account or None))
@@ -1307,7 +1319,7 @@ public static class AgentGate
             # two was written later; None when there's neither. A database held by a write isn't waited on long.
             row = None
             rows = orch_rows("SELECT value, written_at FROM " + table + " WHERE " + key + " = ?", (name,), timeout=1,
-                             path=state_db(name) if table == "state" else None)
+                             path=state_db(name) if table == "state" else local_db() if table in LOCAL_TABLES else None)
             if rows:
                 try:
                     row = (json.loads(rows[0][0]), float(rows[0][1]))
@@ -1327,7 +1339,7 @@ public static class AgentGate
             agent = (os.environ.get("MINDATTIC_AGENT_ID") or "").strip()
             if table == "session_states" and agent and isinstance(value, dict) and value.get("agent") != agent:
                 value = dict(value, agent=agent)
-            db = state_tx(table=table, path=state_db(name) if table == "state" else None)
+            db = state_tx(table=table, path=state_db(name) if table == "state" else local_db() if table in LOCAL_TABLES else None)
             if db is not None:
                 try:
                     db.execute("INSERT OR REPLACE INTO " + table + " (" + key + ", value, written_at) VALUES (?, ?, ?)", (name, json.dumps(value), time.time()))
@@ -1359,7 +1371,7 @@ public static class AgentGate
                         pass
             except Exception:
                 pass
-            rows = mark_rows("cli:" + kind, "SELECT pid, value FROM cli_marks WHERE kind = ?", (kind,)) or []
+            rows = mark_rows("cli:" + kind, "SELECT pid, value FROM cli_marks WHERE kind = ?", (kind,), local_db()) or []
             out = {str(pid): str(value) for pid, value in rows if str(pid) not in cleared}
             out.update(files)
             return out
@@ -1372,7 +1384,7 @@ public static class AgentGate
             def query(sql):
                 if TX_SINCE[0] is not None:
                     return TX_SINCE[0].execute(sql, (kind,)).fetchall()
-                return orch_rows(sql, (kind,), timeout=1)
+                return orch_rows(sql, (kind,), timeout=1, path=local_db())
             try:
                 got = query("SELECT pid, COALESCE(since, written_at) FROM cli_marks WHERE kind = ?")
             except Exception:
@@ -1420,7 +1432,7 @@ public static class AgentGate
                         p.unlink()
                 except Exception:
                     pass
-            db = state_tx(table="cli_marks")
+            db = state_tx(table="cli_marks", path=local_db())
             if db is not None:
                 try:
                     if value is None:
@@ -1474,7 +1486,7 @@ public static class AgentGate
                 return False
             if value is None:
                 drop(f)
-                if os.path.isfile(ORCH_DB):
+                if os.path.isfile(local_db()):
                     return write(gone, "")
             else:
                 if not write(f, str(value)):
@@ -1492,11 +1504,12 @@ public static class AgentGate
                 return None
             try:
                 import sqlite3
-                if not os.path.isfile(ORCH_DB):
+                path = local_db()
+                if not os.path.isfile(path):
                     return None
                 # Not held to the run's wait budget (M.ORCH-T653): the slot claim has no file fallback that
                 # keeps the allowance, so it waits its own timeout.
-                db = sqlite3.connect(ORCH_DB, timeout=timeout, isolation_level=None)
+                db = sqlite3.connect(path, timeout=timeout, isolation_level=None)
             except Exception:
                 return None
             try:
@@ -1744,7 +1757,7 @@ public static class AgentGate
                 if s.get("cwd") and at > e["at"]:
                     e["cwd"], e["at"] = s.get("cwd"), at
             try:
-                for sid, value, at in orch_rows("SELECT session_id, value, written_at FROM session_states", (), timeout=1) or []:
+                for sid, value, at in orch_rows("SELECT session_id, value, written_at FROM session_states", (), timeout=1, path=local_db()) or []:
                     try:
                         add(str(sid), json.loads(value), float(at))
                     except Exception:
@@ -2778,7 +2791,7 @@ public static class AgentGate
                     TX.execute("DELETE FROM subagent_slots WHERE touched_at < ?", (cutoff,))
                     held += [str(r[0]) for r in TX.execute("SELECT cli FROM subagent_slots")]
                 elif not PROFILE_DIR:
-                    held += [str(r[0]) for r in orch_rows("SELECT cli FROM subagent_slots WHERE touched_at >= ?", (cutoff,), timeout=1) or []]
+                    held += [str(r[0]) for r in orch_rows("SELECT cli FROM subagent_slots WHERE touched_at >= ?", (cutoff,), timeout=1, path=local_db()) or []]
                 return held
             def slots():
                 return len(held_slots())
@@ -2819,7 +2832,7 @@ public static class AgentGate
                     TX.execute("DELETE FROM subagent_wants WHERE touched_at < ?", (cutoff,))
                     pids.update(str(r[0]) for r in TX.execute("SELECT cli FROM subagent_wants"))
                 elif not PROFILE_DIR:
-                    pids.update(str(r[0]) for r in orch_rows("SELECT cli FROM subagent_wants WHERE touched_at >= ?", (cutoff,), timeout=1) or [])
+                    pids.update(str(r[0]) for r in orch_rows("SELECT cli FROM subagent_wants WHERE touched_at >= ?", (cutoff,), timeout=1, path=local_db()) or [])
                 pids.discard(ME)
                 return pids
             def by_cli(s):

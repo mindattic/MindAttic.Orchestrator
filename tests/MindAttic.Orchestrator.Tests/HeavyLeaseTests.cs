@@ -23,9 +23,11 @@ public sealed class HeavyLeaseTests
         import json, os, re, sys, time
         from pathlib import Path
         ORCH_DB = os.environ["HEAVY_TEST_DB"]
-        def db_connect(timeout, **kw):
+        def local_db():
+            return ORCH_DB
+        def db_connect(timeout, path=None, **kw):
             import sqlite3
-            return sqlite3.connect(ORCH_DB, timeout=timeout, **kw)
+            return sqlite3.connect(path or ORCH_DB, timeout=timeout, **kw)
         def orch_settings():
             return {}
         def cli_pid(names=()):

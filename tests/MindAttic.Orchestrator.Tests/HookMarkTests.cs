@@ -215,7 +215,7 @@ public sealed class HookMarkTests
 
     private static Dictionary<string, string> CliRows()
     {
-        using var connection = Db.Open();
+        using var connection = Db.LocalStore.Open();
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT kind, pid, value FROM cli_marks;";
         using var r = command.ExecuteReader();
@@ -229,7 +229,7 @@ public sealed class HookMarkTests
     [Test]
     public void The_daemon_reads_the_cli_mark_files_in_once_keeping_each_as_bak_and_a_cleared_file_removes_its_row()
     {
-        Db.Open().Dispose();
+        Db.LocalStore.Open().Dispose();
         Hook("""set_cli_mark("crossrepo", 14, "Old")""");
         MarkFile("allocate-11", "UnitySolarSystem,Prose");
         MarkFile("noallocate-12");
@@ -250,7 +250,7 @@ public sealed class HookMarkTests
     [Test]
     public void Hooks_setting_cli_marks_at_once_each_keep_their_row_and_the_orchestrator_reads_them()
     {
-        Db.Open().Dispose();
+        Db.LocalStore.Open().Dispose();
         var writers = Enumerable.Range(1, 8).Select(i => Start($"""set_cli_mark("allocate", {i}, "R{i}")""")).ToList();
         foreach (var p in writers)
         {
@@ -271,9 +271,9 @@ public sealed class HookMarkTests
     [Test]
     public void A_hook_reads_committed_cli_marks_mid_write_and_its_writes_while_held_are_files_the_daemon_reads_in()
     {
-        Db.Open().Dispose();
+        Db.LocalStore.Open().Dispose();
         Hook("""set_cli_mark("allocate", 5, "A"); set_cli_mark("crossrepo", 5, "B")""");
-        using (var connection = Db.Open())
+        using (var connection = Db.LocalStore.Open())
         {
             OrchestratorDb.Execute(connection, "BEGIN IMMEDIATE; UPDATE cli_marks SET value = 'half';");
             Assert.That(Hook("""print(cli_mark("allocate", 5))"""), Is.EqualTo("A"), "the committed row, not the half-written one");
@@ -304,7 +304,7 @@ public sealed class HookMarkTests
     {
         // M.ORCH-T542: a hook process has no copy of its own to stand in, so a short wait that runs out read every mark as
         // missing: /allocate -repo=C replaced A,B with C.
-        Db.Open().Dispose();
+        Db.LocalStore.Open().Dispose();
         Hook("""set_cli_mark("allocate", 5, "A,B")""");
         string output;
         // The hook signals once its own start-up reads are done, so the write below holds it at the marks.
@@ -312,7 +312,7 @@ public sealed class HookMarkTests
             "print('ready', flush=True)\nwhile not (Path.home() / 'go').exists():\n    time.sleep(0.05)\n" +
             """print(set_allocate(5, "-repo=C", ""), cli_mark("allocate", 5))""");
         Assert.That(p.StandardOutput.ReadLine(), Is.EqualTo("ready"));
-        using (var connection = Db.Open())
+        using (var connection = Db.LocalStore.Open())
         {
             OrchestratorDb.Execute(connection, "BEGIN EXCLUSIVE;");
             File.WriteAllText(Path.Combine(dir, "go"), "");
@@ -327,10 +327,10 @@ public sealed class HookMarkTests
     [Test]
     public void A_hook_that_cant_read_a_mark_writes_nothing_made_from_it()
     {
-        Db.Open().Dispose();
+        Db.LocalStore.Open().Dispose();
         Hook("""set_cli_mark("allocate", 5, "A,B")""");
         string output;
-        using (var connection = Db.Open())
+        using (var connection = Db.LocalStore.Open())
         {
             OrchestratorDb.Execute(connection, "BEGIN EXCLUSIVE;");
             output = Hook(AgentGate.MarksPython + "\n" + """print(set_allocate(5, "-repo=C", ""))""");
@@ -345,11 +345,11 @@ public sealed class HookMarkTests
     public void A_cli_mark_file_held_open_while_the_database_is_held_is_reported_not_a_crash()
     {
         // M.ORCH-T545: the fallback's write_text raised PermissionError up through the context gate.
-        Db.Open().Dispose();
+        Db.LocalStore.Open().Dispose();
         var file = Path.Combine(Marks, "allocate-5");
         File.WriteAllText(file, "A");
         string output;
-        using (var connection = Db.Open())
+        using (var connection = Db.LocalStore.Open())
         using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None))
         {
             OrchestratorDb.Execute(connection, "BEGIN IMMEDIATE;");
@@ -450,7 +450,7 @@ public sealed class HookMarkTests
     [Test]
     public void A_session_state_is_a_row_and_its_file_is_still_exported_for_the_Launcher()
     {
-        Db.Open().Dispose();
+        Db.LocalStore.Open().Dispose();
         Hook(HookState("""save(DIR / "s1.state.json", {"pid": 42, "idle": False})"""));
         var row = Sessions.SessionStates.Rows()["s1"];
         Assert.That(JsonNode.Parse(row.Value)!["pid"]!.GetValue<int>(), Is.EqualTo(42));
@@ -466,7 +466,7 @@ public sealed class HookMarkTests
     [Test]
     public void The_daemon_reads_in_a_state_file_once_and_one_written_while_the_database_was_held()
     {
-        Db.Open().Dispose();
+        Db.LocalStore.Open().Dispose();
         File.WriteAllText(StateFile("old"), """{"pid": 7}""");
         Sessions.SessionStates.ReadIn(Marks);
         Assert.That(Sessions.SessionStates.Rows()["old"].Value, Does.Contain("7"));
@@ -474,7 +474,7 @@ public sealed class HookMarkTests
         Assert.That(File.Exists(StateFile("old")), Is.True, "still exported");
 
         Hook(HookState("""save(DIR / "s2.state.json", {"pid": 1})"""));
-        using (var connection = Db.Open())
+        using (var connection = Db.LocalStore.Open())
         {
             OrchestratorDb.Execute(connection, "BEGIN IMMEDIATE; UPDATE session_states SET value = '{}';");
             Assert.That(Hook(HookState("""print(load(DIR / "s2.state.json")["pid"])""")), Is.EqualTo("1"), "read mid-write: the committed state");
@@ -493,7 +493,7 @@ public sealed class HookMarkTests
     [Test]
     public void Context_gates_saving_states_at_once_each_keep_their_row()
     {
-        Db.Open().Dispose();
+        Db.LocalStore.Open().Dispose();
         var writers = Enumerable.Range(0, 8).Select(i => Start(HookState($$"""save(DIR / "c{{i}}.state.json", {"pid": {{i}}})"""))).ToList();
         foreach (var p in writers)
         {

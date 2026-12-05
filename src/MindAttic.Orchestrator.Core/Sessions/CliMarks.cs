@@ -56,7 +56,7 @@ public static class CliMarks
         {
             var db = Db();
             if (!File.Exists(db.Path)) return rows;
-            using var connection = db.Open();
+            using var connection = db.LocalStore.Open();
             using var command = connection.CreateCommand();
             command.CommandText = "SELECT pid, value FROM cli_marks WHERE kind = $kind;";
             command.Parameters.AddWithValue("$kind", kind);
@@ -78,7 +78,7 @@ public static class CliMarks
             var db = Db();
             if (File.Exists(db.Path))
             {
-                using var connection = db.Open();
+                using var connection = db.LocalStore.Open();
                 using var command = connection.CreateCommand();
                 command.CommandText = "SELECT pid, COALESCE(since, written_at) FROM cli_marks WHERE kind = $kind;";
                 command.Parameters.AddWithValue("$kind", kind);
@@ -148,7 +148,7 @@ public static class CliMarks
                 try
                 {
                     text = File.ReadAllText(f);
-                    db.Write((connection, tx) =>
+                    db.LocalStore.Write((connection, tx) =>
                     {
                         using var command = connection.CreateCommand();
                         command.Transaction = tx;
@@ -198,7 +198,7 @@ public static class CliMarks
         {
             var db = Db();
             if (!File.Exists(db.Path)) return 0;
-            db.Write((connection, tx) =>
+            db.LocalStore.Write((connection, tx) =>
             {
                 foreach (var pid in on)
                 {
@@ -262,7 +262,7 @@ public static class CliMarks
             if (!File.Exists(db.Path)) return;
             var dead = Kinds.SelectMany(k => Rows(k).Select(r => r.Pid)).Distinct().Where(p => !alive(p)).ToList();
             if (dead.Count == 0) return;
-            db.Write((connection, tx) =>
+            db.LocalStore.Write((connection, tx) =>
             {
                 foreach (var pid in dead)
                 {

@@ -28,7 +28,7 @@ public sealed class LeaseTests
     /// <summary>The pid the lease's row names, or null when nobody holds it.</summary>
     internal static long? HolderPid(DispatchLease lease)
     {
-        using var connection = lease.Db.Open();
+        using var connection = lease.Db.LocalStore.Open();
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT pid FROM leases WHERE name = $name;";
         command.Parameters.AddWithValue("$name", lease.Name);
@@ -37,7 +37,7 @@ public sealed class LeaseTests
 
     private void SetHolder(string name, long pid, double? started)
     {
-        using var connection = Db.Open();
+        using var connection = Db.LocalStore.Open();
         using var command = connection.CreateCommand();
         command.CommandText = "INSERT OR REPLACE INTO leases (name, holder, pid, started, taken_at) VALUES ($name, 'other', $pid, $started, 0);";
         command.Parameters.AddWithValue("$name", name);
@@ -290,7 +290,7 @@ public sealed class LeaseTests
         using var other = new DispatchLease(dir, "reminders.lock");
         Assert.That(holder.TryAcquire(), Is.True);
         OrchestratorDb.BusyTimeoutMs = 100;
-        using (var connection = Db.Open())
+        using (var connection = Db.LocalStore.Open())
         {
             OrchestratorDb.Execute(connection, "BEGIN EXCLUSIVE;");
             Assert.That((holder.TryAcquire(), other.TryAcquire()), Is.EqualTo((true, false)));

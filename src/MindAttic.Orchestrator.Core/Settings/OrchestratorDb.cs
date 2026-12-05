@@ -720,10 +720,8 @@ public sealed class OrchestratorDb(string path)
         [Daemon.AllocateHoldsName, Daemon.StaleTicketsName, "dashboard-seen", Budget.RateLimitStatusWriter.StateName, Sessions.CliRoster.StateName,
          // The hooks' own marks (M.ORCH-T528): written by every CLI's hooks, never history worth a commit.
          Setup.AgentGate.StopLatchStateName, Setup.AgentGate.ApiKeySetAsideStateName,
-         "handoff", // the retired /handoff's mark (M.ORCH-T572), should a row of it be left
          Billing.BillingModeFile.StateName, Budget.ClaudeAccount.StateName, Budget.ReportedUsage.StateName,
          OrchestratorHistory.GateLogImportedName,
-         "terminal-panes", // the retired terminal panes (M.ORCH-T618, removed by M.ORCH-T751), should a row of them be left
          Sessions.MoveLocks.StateName, // the account moves in flight (M.ORCH-T637)
          Budget.AccountPacer.ProbeStateName, // each login's meter probe: its asks and what came of them (M.ORCH-T659)
          Budget.PacePlan.StateName, // each login's windows, planned against actual end percent (M.ORCH-T669)
@@ -735,8 +733,12 @@ public sealed class OrchestratorDb(string path)
     /// <summary>The volatile rows kept in the untracked machine-local file beside the database (<see cref="LocalPath"/>)
     /// instead of the committed one, so their writes never leave the checkout's tracked <c>data/orchestrator.db</c> changed
     /// (M.ORCH-T2975): every one of <see cref="Volatile"/>, the hooks' own included, which open the local file by path for
-    /// them (M.ORCH-T3037). The pace gate's import mark stays here beside the <c>gate_events</c> it marks.</summary>
-    internal static readonly string[] Local = [.. Volatile.Except([OrchestratorHistory.GateLogImportedName])];
+    /// them (M.ORCH-T3037), and the pace gate's import mark, beside the <c>gate_events</c> it marks (M.ORCH-T3039).</summary>
+    internal static readonly string[] Local = Volatile;
+
+    /// <summary>The tables only this machine's processes write, the hooks most of all, kept in the machine-local file
+    /// (<see cref="LocalStore"/>) instead of the committed one (M.ORCH-T3039); the hooks open it for them too.</summary>
+    internal static readonly string[] LocalTables = ["leases", "gate_events", "subagent_slots", "subagent_wants", "cli_marks", "session_states"];
 
     /// <summary>Whether <paramref name="name"/>'s <c>state</c> row is kept in the machine-local file (<see cref="Local"/>).</summary>
     public static bool IsLocal(string name) => Local.Contains(name);
@@ -746,21 +748,23 @@ public sealed class OrchestratorDb(string path)
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (OrchestratorDb Store, DateTime MoveDueUtc)> LocalStores = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>How often <see cref="LocalStore"/> looks again for <see cref="Local"/> rows left in this file: a hook written
-    /// before M.ORCH-T3037 (one not yet rewritten, or a copy committed in another repo) still writes its marks here.</summary>
+    /// <summary>How often <see cref="LocalStore"/> looks again for <see cref="Local"/> rows and <see cref="LocalTables"/> rows
+    /// left in this file: a hook written before M.ORCH-T3037 or M.ORCH-T3039 (one not yet rewritten, or a copy committed in
+    /// another repo) still writes its marks, leases, slots and events here.</summary>
     internal static TimeSpan LocalMoveEvery { get; set; } = TimeSpan.FromMinutes(1);
 
-    /// <summary>The machine-local file (<see cref="LocalPath"/>) the <see cref="Local"/> rows are kept in. The first use in a
-    /// process, and the first after each <see cref="LocalMoveEvery"/>, moves any of those rows this file still holds (an
-    /// install from before M.ORCH-T2975, or an older hook's write) into it, the newer copy of a row kept; one that can't be
-    /// moved now is tried again on the next use.</summary>
+    /// <summary>The machine-local file (<see cref="LocalPath"/>) the <see cref="Local"/> rows and <see cref="LocalTables"/> are
+    /// kept in. The first use in a process, and the first after each <see cref="LocalMoveEvery"/>, moves any of those rows this
+    /// file still holds (an install from before M.ORCH-T2975, or an older hook's write) into it, the newer copy of a row kept;
+    /// what can't be moved now is tried again on the next use.</summary>
     public OrchestratorDb LocalStore
     {
         get
         {
             var now = DateTime.UtcNow;
             LocalStores.TryGetValue(LocalPath, out var kept);
-            if (kept.Store is not null && now < kept.MoveDueUtc) return kept.Store;
+            // A local file gone (deleted, the checkout cleaned) sends the hooks back to this one: what they wrote here moves now.
+            if (kept.Store is not null && now < kept.MoveDueUtc && File.Exists(LocalPath)) return kept.Store;
             var store = kept.Store ?? new OrchestratorDb(LocalPath);
             try
             {
@@ -775,20 +779,41 @@ public sealed class OrchestratorDb(string path)
     private void MoveLocalRows(OrchestratorDb local)
     {
         var names = "name IN (" + string.Join(", ", Local.Select(n => "'" + n + "'")) + ")";
+        var counts = LocalTables.Select(t => $"(SELECT COUNT(*) FROM {t})").Prepend($"(SELECT COUNT(*) FROM state WHERE {names})");
         using (var connection = Open())
-            if (Convert.ToInt64(Sql.Scalar(connection, null, $"SELECT COUNT(*) FROM state WHERE {names};"), CultureInfo.InvariantCulture) == 0) return;
-        Write((connection, tx) =>
+            if (Convert.ToInt64(Sql.Scalar(connection, null, "SELECT " + string.Join(" + ", counts) + ";"), CultureInfo.InvariantCulture) == 0) return;
+        // One transaction across both files (the database attached to the local one), so a row is either moved or left, never
+        // copied twice: gate_events and subagent_slots have no key to tell a copy by.
+        using var lc = local.Open();
+        Sql.Run(lc, null, "ATTACH DATABASE @path AS tracked;", ("@path", Path));
+        try
         {
-            var rows = Sql.Read(connection, tx, $"SELECT name, value, written_at FROM state WHERE {names};", r => (Name: r.GetString(0), Value: r.GetString(1), At: Sql.Real(r, 2)));
-            local.Write((lc, ltx) =>
-            {
-                foreach (var (name, value, at) in rows)
-                    Sql.Run(lc, ltx, "INSERT INTO state (name, value, written_at) VALUES (@name, @value, @at) " +
-                        "ON CONFLICT (name) DO UPDATE SET value = excluded.value, written_at = excluded.written_at WHERE excluded.written_at > state.written_at;",
-                        ("@name", name), ("@value", value), ("@at", at));
-            }, dump: false);
-            Sql.Run(connection, tx, $"DELETE FROM state WHERE {names};");
-        }, dump: false);
+            using var tx = lc.BeginTransaction(deferred: false);
+            foreach (var sql in MoveSql(names)) Sql.Run(lc, tx, sql);
+            tx.Commit();
+        }
+        finally { Sql.Run(lc, null, "DETACH DATABASE tracked;"); }
+    }
+
+    /// <summary>The statements moving the attached <c>tracked</c> file's local rows into the local file's own tables: a row
+    /// with a key keeps the newer copy, by the time its writer stamped; the rest are added.</summary>
+    private static IEnumerable<string> MoveSql(string names)
+    {
+        static string Upsert(string table, string columns, string key, string at, string where = "true", string? set = null) =>
+            $"INSERT INTO main.{table} AS cur ({columns}) SELECT {columns} FROM tracked.{table} WHERE {where} " +
+            $"ON CONFLICT ({key}) DO UPDATE SET {set ?? string.Join(", ", columns.Split(", ").Except(key.Split(", ")).Select(c => $"{c} = excluded.{c}"))} " +
+            $"WHERE excluded.{at} > cur.{at};";
+        yield return Upsert("state", "name, value, written_at", "name", "written_at", names);
+        yield return Upsert("leases", "name, holder, pid, started, taken_at", "name", "taken_at");
+        yield return "INSERT INTO main.gate_events (at, decision, held, tool, percent, account) " +
+            "SELECT at, decision, held, tool, percent, account FROM tracked.gate_events ORDER BY id;";
+        yield return "INSERT INTO main.subagent_slots (cli, gate_pid, taken_ns, touched_at) SELECT cli, gate_pid, taken_ns, touched_at FROM tracked.subagent_slots ORDER BY id;";
+        yield return Upsert("subagent_wants", "cli, gate_pid, touched_at", "cli, gate_pid", "touched_at");
+        yield return Upsert("cli_marks", "kind, pid, value, written_at, since", "kind, pid", "written_at",
+            set: "value = excluded.value, written_at = excluded.written_at, since = MIN(COALESCE(cur.since, cur.written_at), COALESCE(excluded.since, excluded.written_at))");
+        yield return Upsert("session_states", "session_id, value, written_at", "session_id", "written_at");
+        yield return $"DELETE FROM tracked.state WHERE {names};";
+        foreach (var table in LocalTables) yield return $"DELETE FROM tracked.{table};";
     }
 
     /// <summary>Every table, with the order the dump lists its rows in: by key, so a change shows up as a few lines in its diff.</summary>

@@ -70,7 +70,7 @@ public sealed class ContextCyclerTests
                 Assert.That(cycler.LatestSessionOf(42), Is.EqualTo("cur"), "a file being written is read shared");
 
             // Held outright: its session_states row stands in.
-            new OrchestratorDb(OrchestratorDb.StatePath(dir)).Write((connection, tx) =>
+            new OrchestratorDb(OrchestratorDb.StatePath(dir)).LocalStore.Write((connection, tx) =>
             {
                 using var command = connection.CreateCommand();
                 command.Transaction = tx;

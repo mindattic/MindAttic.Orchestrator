@@ -81,7 +81,7 @@ public static class HeavyLease
         var rows = new List<HeavyHolder>();
         try
         {
-            using var connection = db.Open();
+            using var connection = db.LocalStore.Open();
             using var command = connection.CreateCommand();
             command.CommandText = "SELECT name, holder FROM leases WHERE name LIKE $prefix ORDER BY name;";
             command.Parameters.AddWithValue("$prefix", Prefix + "%");

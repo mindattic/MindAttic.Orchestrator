@@ -16,7 +16,7 @@ internal sealed class DbStatusCommand : Command<DbStatusCommand.Settings>
         AnsiConsole.MarkupLine(connection is null
             ? $"[bold]SQLite[/]: everything is in {Markup.Escape(db.Path)}. Run [blue]orchestrator db migrate[/] to move the orchestrator's data to SQL Server."
             : $"[bold]SQL Server[/]: the orchestrator's data is in {Markup.Escape(new OrchestratorServer(connection).Describe())}; " +
-              $"{Markup.Escape(db.Path)} keeps this machine's leases, marks and session states, and a copy of the settings, assignments and saved state for the hooks.");
+              $"{Markup.Escape(db.LocalPath)} keeps this machine's leases, marks and session states, and {Markup.Escape(db.Path)} a copy of the settings, assignments and saved state for the hooks.");
         try
         {
             var table = new Table().Border(TableBorder.Rounded).AddColumn("Table").AddColumn("SQL Server", c => c.RightAligned()).AddColumn("orchestrator.db", c => c.RightAligned());

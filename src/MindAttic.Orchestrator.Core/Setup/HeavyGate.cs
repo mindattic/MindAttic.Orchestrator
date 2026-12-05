@@ -58,7 +58,7 @@ public static class HeavyGate
 
     /// <summary>
     /// The Python spliced into the pace gate. It needs <c>json</c>, <c>os</c>, <c>re</c>, <c>time</c> and <c>Path</c>, and
-    /// from the script around it <c>ORCH_DB</c>, <c>db_connect</c>, <c>orch_settings</c>, <c>cli_pid</c> and
+    /// from the script around it <c>local_db</c>, <c>db_connect</c>, <c>orch_settings</c>, <c>cli_pid</c> and
     /// <c>process_started</c>. <c>heavy_gate(data)</c> returns the refusal for a tool call, or None to let it through
     /// (holding a lease when the command is heavy).
     /// </summary>
@@ -356,7 +356,7 @@ public static class HeavyGate
                 h = json.loads(taken[1])
                 h["at"] = time.time()
                 h["gate"] = None
-                db = sqlite3.connect(ORCH_DB, timeout=2, isolation_level=None)
+                db = sqlite3.connect(local_db(), timeout=2, isolation_level=None)
                 try:
                     db.execute("UPDATE leases SET holder = ?, taken_at = ? WHERE name = ? AND holder = ?", (json.dumps(h), h["at"], taken[0], taken[1]))
                 finally:
@@ -366,14 +366,15 @@ public static class HeavyGate
 
         def heavy_take(data, command, cwd, hit, limit):
             # Takes a lease for this call, or returns the refusal when every one is held by someone else.
-            if not os.path.isfile(ORCH_DB):
+            path = local_db()
+            if not os.path.isfile(path):
                 return None
             now = time.time()
             cli = os.environ.get("MINDATTIC_CLI_PID") or cli_pid()
             cli = int(cli) if cli else None
             session = str(data.get("session_id") or data.get("sessionId") or data.get("conversationId") or ("cli-" + str(cli)))
             agent = str(data.get("agent_id") or data.get("agentId") or "")
-            db = db_connect(2, isolation_level=None)
+            db = db_connect(2, path, isolation_level=None)
             try:
                 # Which leases are over, and which found their process, is worked out before the write transaction: listing
                 # the machine's processes takes a second or two, and the database isn't held for it.

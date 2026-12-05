@@ -31,7 +31,7 @@ public sealed class DispatchLease(string directory, string name = "dispatch.lock
     /// <summary>Where the lock file was: a process from before the move still holding it holds the lease.</summary>
     public string Path { get; } = System.IO.Path.Combine(directory, name);
 
-    /// <summary>The orchestrator database whose <c>leases</c> table holds the row: the one passed in, else the state database in <c>directory</c>.</summary>
+    /// <summary>The orchestrator database whose machine-local file's <c>leases</c> table holds the row (M.ORCH-T3039): the one passed in, else the state database in <c>directory</c>.</summary>
     public OrchestratorDb Db { get; } = db ?? new OrchestratorDb(OrchestratorDb.StatePath(directory));
 
     /// <summary>Whether this object held the lease as of its last <see cref="TryAcquire"/> (false after <see cref="Dispose"/>).</summary>
@@ -79,7 +79,7 @@ public sealed class DispatchLease(string directory, string name = "dispatch.lock
         lock (activeGate) activeHolders.Remove(holder);
         try
         {
-            Db.Write((connection, tx) => Run(connection, tx, "DELETE FROM leases WHERE name = $name AND holder = $holder;",
+            Db.LocalStore.Write((connection, tx) => Run(connection, tx, "DELETE FROM leases WHERE name = $name AND holder = $holder;",
                 ("$name", Name), ("$holder", holder)), dump: false);
         }
         catch (Exception ex) when (ex is System.Data.Common.DbException or IOException or UnauthorizedAccessException) { } // the next to ask sees this process gone
@@ -89,7 +89,7 @@ public sealed class DispatchLease(string directory, string name = "dispatch.lock
     private bool Take(bool force = false)
     {
         var taken = false;
-        Db.Write((connection, tx) =>
+        Db.LocalStore.Write((connection, tx) =>
         {
             using (var command = connection.CreateCommand())
             {
@@ -110,7 +110,7 @@ public sealed class DispatchLease(string directory, string name = "dispatch.lock
 
     private (string Holder, long Pid, double? Started)? Holder()
     {
-        using var connection = Db.Open();
+        using var connection = Db.LocalStore.Open();
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT holder, pid, started FROM leases WHERE name = $name;";
         command.Parameters.AddWithValue("$name", Name);
