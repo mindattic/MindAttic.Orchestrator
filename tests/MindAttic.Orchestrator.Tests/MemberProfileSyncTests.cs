@@ -99,4 +99,26 @@ public sealed class MemberProfileSyncTests
         await sync.Pending;
         Assert.That(asked, Has.Count.EqualTo(4), "fetched again periodically");
     }
+
+    [Test]
+    public void Two_configs_for_one_account_that_disagree_on_its_role_leave_the_members_role_alone()
+    {
+        var db = Scratch();
+        MemberRoster.Add(db, "amy@example.com", "Amy", "primary-owner", "premium", null, Now);
+        var stale = Path.Combine(temps.New(), ".claude.json");
+        var current = Path.Combine(temps.New(), ".claude.json");
+        File.WriteAllText(stale, """{"oauthAccount":{"emailAddress":"amy@example.com","displayName":"Amy","organizationRole":"owner"}}""");
+        File.WriteAllText(current, """{"oauthAccount":{"emailAddress":"amy@example.com","displayName":"Amy","organizationRole":"primary_owner"}}""");
+        var sync = new MemberProfileSync { Ask = false };
+
+        sync.Tick(db, [(stale, stale + ".creds"), (current, current + ".creds")], Now);
+        var after = MemberRoster.Find(db, "amy@example.com")!;
+        Assert.That((after.Role, after.UpdatedUtc), Is.EqualTo(("primary-owner", Now)));
+
+        File.WriteAllText(stale, """{"oauthAccount":{"emailAddress":"amy@example.com","displayName":"Amy","organizationRole":"owner"}} """);
+        File.SetLastWriteTimeUtc(stale, Now.AddMinutes(1));
+        sync.Tick(db, [(stale, stale + ".creds"), (current, current + ".creds")], Now.AddMinutes(1));
+        after = MemberRoster.Find(db, "amy@example.com")!;
+        Assert.That((after.Role, after.UpdatedUtc), Is.EqualTo(("primary-owner", Now)), "a rewrite of the stale config doesn't flip it");
+    }
 }

@@ -46,6 +46,8 @@ public sealed class MemberProfileSync
         public DateTime NextFetchUtc;
         public Task Pending = Task.CompletedTask;
         public ClaudeProfile? Fetched;
+        public ClaudeProfile? LastRead;
+        public ClaudeProfile? LastFetched;
     }
 
     private readonly Dictionary<string, Login> logins = new(StringComparer.OrdinalIgnoreCase);
@@ -59,17 +61,20 @@ public sealed class MemberProfileSync
     /// <summary>
     /// Syncs each login (its <c>.claude.json</c> and <c>.credentials.json</c>): a config written since the last tick (a sign-in,
     /// or Claude Code refreshing the profile) is read and its member updated; a login whose profile wasn't fetched within
-    /// <see cref="FetchEvery"/> is fetched from claude.ai in the background, and applied at the tick after it lands.
+    /// <see cref="FetchEvery"/> is fetched from claude.ai in the background, and applied at the tick after it lands. A config's
+    /// role that another config or fetch for the same email contradicts is left out (M.ORCH-T3037): two logins' configs for one
+    /// account can hold different roles (one written before claude.ai changed it), and each rewrite flipped the member back.
     /// </summary>
     public void Tick(OrchestratorDb db, IEnumerable<(string ConfigPath, string CredentialsPath)> configs, DateTime nowUtc)
     {
+        var read = new List<ClaudeProfile>();
         foreach (var (configPath, credentialsPath) in configs)
         {
             if (!logins.TryGetValue(configPath, out var login)) logins[configPath] = login = new Login();
             // A fetch that landed since the last tick.
             if (login.Pending.IsCompleted && login.Fetched is { } fetched)
             {
-                login.Fetched = null;
+                (login.Fetched, login.LastFetched) = (null, fetched);
                 Apply(db, fetched, nowUtc);
             }
             try
@@ -78,7 +83,8 @@ public sealed class MemberProfileSync
                 if (!login.ConfigRead || stamp != login.ConfigStamp)
                 {
                     (login.ConfigStamp, login.ConfigRead) = (stamp, true);
-                    if (Read(configPath) is { } profile) Apply(db, profile, nowUtc);
+                    login.LastRead = Read(configPath);
+                    if (login.LastRead is { } profile) read.Add(profile);
                 }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
@@ -96,7 +102,16 @@ public sealed class MemberProfileSync
                 });
             }
         }
+        foreach (var profile in read) Apply(db, Agreed(profile), nowUtc);
     }
+
+    /// <summary><paramref name="profile"/>, read from a config, without its role when another source for its email (another
+    /// login's config, or a fetch) holds a different one.</summary>
+    private ClaudeProfile Agreed(ClaudeProfile profile) =>
+        profile.Role is not null && logins.Values.SelectMany(l => new[] { l.LastRead, l.LastFetched })
+            .Any(p => p is not null && p.Email == profile.Email && p.Role is not null && p.Role != profile.Role)
+            ? profile with { Role = null }
+            : profile;
 
     /// <summary>Writes <paramref name="profile"/> over its member's row; whether anything changed. A login that isn't a member
     /// is left alone.</summary>

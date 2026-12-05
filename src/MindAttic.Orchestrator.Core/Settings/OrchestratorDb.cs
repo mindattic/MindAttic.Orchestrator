@@ -732,14 +732,11 @@ public sealed class OrchestratorDb(string path)
          Mesh.MeshJoin.RefusedStateName, // the peers that refused this machine's peer key, for the daemon to pair again (M.ORCH-T2602)
          Mesh.MeshUiReplica.StateName]; // this machine's replica of the shared UI state, caught up from the mesh (M.ORCH-T3020)
 
-    /// <summary>The volatile rows no hook reads or writes, kept in the untracked machine-local file beside the database
-    /// (<see cref="LocalPath"/>) instead of the committed one, so their writes never leave the checkout's tracked
-    /// <c>data/orchestrator.db</c> changed (M.ORCH-T2975). The rest of <see cref="Volatile"/> stays here: the hooks open this
-    /// file by path.</summary>
-    internal static readonly string[] Local =
-        ["dashboard-seen", Sessions.CliRoster.StateName, "handoff", "terminal-panes", Sessions.MoveLocks.StateName,
-         Budget.AccountPacer.ProbeStateName, Budget.PacePlan.StateName, Sessions.ProcessReaper.SeenStore.StateName,
-         Health.DaemonTick.StateName, Mesh.MeshJoin.RefusedStateName, Mesh.MeshUiReplica.StateName];
+    /// <summary>The volatile rows kept in the untracked machine-local file beside the database (<see cref="LocalPath"/>)
+    /// instead of the committed one, so their writes never leave the checkout's tracked <c>data/orchestrator.db</c> changed
+    /// (M.ORCH-T2975): every one of <see cref="Volatile"/>, the hooks' own included, which open the local file by path for
+    /// them (M.ORCH-T3037). The pace gate's import mark stays here beside the <c>gate_events</c> it marks.</summary>
+    internal static readonly string[] Local = [.. Volatile.Except([OrchestratorHistory.GateLogImportedName])];
 
     /// <summary>Whether <paramref name="name"/>'s <c>state</c> row is kept in the machine-local file (<see cref="Local"/>).</summary>
     public static bool IsLocal(string name) => Local.Contains(name);
@@ -747,21 +744,28 @@ public sealed class OrchestratorDb(string path)
     /// <summary>The machine-local file beside the database (<c>orchestrator.local.db</c>), never committed.</summary>
     public string LocalPath => System.IO.Path.ChangeExtension(Path, ".local.db");
 
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, OrchestratorDb> LocalStores = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (OrchestratorDb Store, DateTime MoveDueUtc)> LocalStores = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>How often <see cref="LocalStore"/> looks again for <see cref="Local"/> rows left in this file: a hook written
+    /// before M.ORCH-T3037 (one not yet rewritten, or a copy committed in another repo) still writes its marks here.</summary>
+    internal static TimeSpan LocalMoveEvery { get; set; } = TimeSpan.FromMinutes(1);
 
     /// <summary>The machine-local file (<see cref="LocalPath"/>) the <see cref="Local"/> rows are kept in. The first use in a
-    /// process moves any of those rows this file still holds (an install from before M.ORCH-T2975) into it, the newer copy of a
-    /// row kept; one that can't be moved now is tried again on the next use.</summary>
+    /// process, and the first after each <see cref="LocalMoveEvery"/>, moves any of those rows this file still holds (an
+    /// install from before M.ORCH-T2975, or an older hook's write) into it, the newer copy of a row kept; one that can't be
+    /// moved now is tried again on the next use.</summary>
     public OrchestratorDb LocalStore
     {
         get
         {
-            if (LocalStores.TryGetValue(LocalPath, out var store)) return store;
-            store = new OrchestratorDb(LocalPath);
+            var now = DateTime.UtcNow;
+            LocalStores.TryGetValue(LocalPath, out var kept);
+            if (kept.Store is not null && now < kept.MoveDueUtc) return kept.Store;
+            var store = kept.Store ?? new OrchestratorDb(LocalPath);
             try
             {
                 MoveLocalRows(store);
-                LocalStores.TryAdd(LocalPath, store);
+                LocalStores[LocalPath] = (store, now + LocalMoveEvery);
             }
             catch (Exception ex) when (ex is DbException or IOException or UnauthorizedAccessException) { }
             return store;

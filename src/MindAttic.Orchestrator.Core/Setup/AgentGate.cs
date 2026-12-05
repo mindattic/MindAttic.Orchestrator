@@ -173,7 +173,7 @@ public static class AgentGate
             # Raises when there's neither. A CLI on its own login (M.ORCH-T559) reads only its account's file: the row is the
             # global login's pace.
             found = []
-            rows = None if PROFILE_DIR else orch_rows("SELECT value FROM state WHERE name = ?", ("{{Budget.RateLimitStatusWriter.StateName}}",), timeout=1)
+            rows = None if PROFILE_DIR else orch_rows("SELECT value FROM state WHERE name = ?", ("{{Budget.RateLimitStatusWriter.StateName}}",), timeout=1, path=ORCH_LOCAL_DB)
             if rows:
                 try:
                     s = json.loads(rows[0][0])
@@ -395,7 +395,7 @@ public static class AgentGate
             # Claude's own report: the statusline's claude-usage.json, or the orchestrator's meter probe reading in its
             # database (M.ORCH-T528: the probe never replaces the statusline's file), whichever is later. Raises when neither.
             found = []
-            rows = None if PROFILE_DIR else orch_rows("SELECT value FROM state WHERE name = ?", ("{{Budget.ReportedUsage.StateName}}",), timeout=1)
+            rows = None if PROFILE_DIR else orch_rows("SELECT value FROM state WHERE name = ?", ("{{Budget.ReportedUsage.StateName}}",), timeout=1, path=ORCH_LOCAL_DB)
             if rows:
                 try:
                     found.append(json.loads(rows[0][0]))
@@ -1007,6 +1007,10 @@ public static class AgentGate
 
     private static string PythonString(string s) => s.Replace("\\", "\\\\").Replace("\"", "\\\"");
 
+    /// <summary>The state rows kept in the machine-local file (<see cref="Settings.OrchestratorDb.Local"/>), as the items of a
+    /// Python set.</summary>
+    private static string LocalStatePython => string.Join(", ", Settings.OrchestratorDb.Local.Select(n => "\"" + PythonString(n) + "\""));
+
     internal static string WorkspacePython => $$"""
         # The orchestrator's database (M.ORCH-T524), found as OrchestratorDb.StatePath finds it: MINDATTIC_ORCHESTRATOR_DB when
         # set, else the main checkout's data/orchestrator.db under the default workspace (never a worktree's copy), else the
@@ -1020,32 +1024,40 @@ public static class AgentGate
                 return str(repo / "data" / "orchestrator.db")
             return str(ORCH_DIR / "orchestrator.db")
         ORCH_DB = orchestrator_db()
+        # The untracked machine-local file beside it (OrchestratorDb.LocalPath, M.ORCH-T3037): the volatile state rows are kept
+        # there (the pace status, the account, the marks below), so their writes leave the committed file alone.
+        ORCH_LOCAL_DB = os.path.splitext(ORCH_DB)[0] + ".local.db"
+        LOCAL_STATE = {{{LocalStatePython}}}
+        def state_db(name):
+            # The file name's state row is kept in.
+            return ORCH_LOCAL_DB if name in LOCAL_STATE else ORCH_DB
         _held = {}  # "long": a read already waited and found the database held; "at": when a mark's read last did
         # One budget for every wait on the database in a hook run (M.ORCH-T653): a hook's several reads each waited out their
         # own timeout while a write held it (25s in all). The waits that found it locked add up here; once DB_BUDGET seconds
         # are spent, every access goes straight to the files without connecting.
         DB_BUDGET = 3.0
         _db_spent = [0.0]
-        def db_connect(timeout, **kw):
+        def db_connect(timeout, path=None, **kw):
             import sqlite3
             left = DB_BUDGET - _db_spent[0]
             if left <= 0:
                 raise sqlite3.OperationalError("database is locked (budget spent)")
-            return sqlite3.connect(ORCH_DB, timeout=max(0.05, min(timeout, left)), **kw)
+            return sqlite3.connect(path or ORCH_DB, timeout=max(0.05, min(timeout, left)), **kw)
         def db_locked(e, started):
             # Counts the time a use of the database waited when it found it locked.
             if "locked" in str(e) and "budget spent" not in str(e):
                 _db_spent[0] += time.monotonic() - started
-        def orch_rows(sql, args=(), timeout=5):
-            # Rows from the orchestrator's database; None when it isn't there (a read never creates it) or couldn't be read
-            # (held by a write past timeout seconds, or from before the table).
+        def orch_rows(sql, args=(), timeout=5, path=None):
+            # Rows from the orchestrator's database (or path, its local file); None when it isn't there (a read never creates
+            # it) or couldn't be read (held by a write past timeout seconds, or from before the table).
             try:
                 import sqlite3
-                if not os.path.isfile(ORCH_DB):
+                path = path or ORCH_DB
+                if not os.path.isfile(path):
                     return None
                 started = time.monotonic()
                 try:
-                    db = db_connect(min(timeout, 1) if _held.get("long") else timeout)
+                    db = db_connect(min(timeout, 1) if _held.get("long") else timeout, path)
                     try:
                         return db.execute(sql, args).fetchall()
                     finally:
@@ -1076,7 +1088,7 @@ public static class AgentGate
         def orch_state(name, max_age=None):
             # A state value the orchestrator keeps (allocate holds, stale claims, ...); None when it isn't kept, can't be read,
             # or was written more than max_age seconds ago (a daemon that stopped). Its old file until a daemon reads it in.
-            rows = orch_rows("SELECT value, written_at FROM state WHERE name = ?", (name,))
+            rows = orch_rows("SELECT value, written_at FROM state WHERE name = ?", (name,), path=state_db(name))
             if rows:
                 value, at = rows[0]
                 if max_age is not None and time.time() - at > max_age:
@@ -1122,14 +1134,15 @@ public static class AgentGate
                     log.write(json.dumps({"at": at, "decision": decision, "held": held, "tool": tool, "percent": percent, "account": account}) + "\n")
             except Exception:
                 pass
-        def state_tx(timeout=2, table="state"):
-            # The orchestrator's database with a write transaction open on it, for a mark the hooks keep in it (M.ORCH-T528);
-            # None when it isn't there, is from before the table, or stays held past timeout seconds.
+        def state_tx(timeout=2, table="state", path=None):
+            # The orchestrator's database (or path, its local file) with a write transaction open on it, for a mark the hooks
+            # keep in it (M.ORCH-T528); None when it isn't there, is from before the table, or stays held past timeout seconds.
             try:
                 import sqlite3
-                if not os.path.isfile(ORCH_DB):
+                path = path or ORCH_DB
+                if not os.path.isfile(path):
                     return None
-                db = db_connect(timeout, isolation_level=None)
+                db = db_connect(timeout, path, isolation_level=None)
             except Exception:
                 return None
             started = time.monotonic()
@@ -1184,19 +1197,20 @@ public static class AgentGate
             except Exception:
                 pass
         _marks_read, _unknown = {}, set()
-        def mark_rows(key, sql, args):
+        def mark_rows(key, sql, args, path=None):
             # A mark's rows (M.ORCH-T542): [] without a database or from before its table. A database held by another write (it's
             # read on every call) isn't waited on long once this hook has read the mark: its copy stands in, and while it was held
             # a moment ago it isn't asked again (a check reads several marks). A fresh hook has no copy, so it waits longer, once,
             # unless a read here already waited and found it held; still held, it's None and the key is in _unknown: the files are
             # all a reader has, and nothing is written from a value that couldn't be read.
             import sqlite3
-            if not os.path.isfile(ORCH_DB):
+            path = path or ORCH_DB
+            if not os.path.isfile(path):
                 return []
             def query(timeout):
                 started = time.monotonic()
                 try:
-                    db = db_connect(timeout)
+                    db = db_connect(timeout, path)
                     try:
                         return db.execute(sql, args).fetchall()
                     finally:
@@ -1231,7 +1245,7 @@ public static class AgentGate
             # before it moves the file aside, so a hook reading meanwhile sees the entries in one or the other.
             found = mark_file(path)
             value = {}
-            rows = mark_rows(name, "SELECT value FROM state WHERE name = ?", (name,))
+            rows = mark_rows(name, "SELECT value FROM state WHERE name = ?", (name,), state_db(name))
             if rows:
                 try:
                     v = json.loads(rows[0][0])
@@ -1247,7 +1261,7 @@ public static class AgentGate
             # Nothing is written when change has nothing to do.
             if change(json.loads(json.dumps(hook_mark(name, path)))) is None and not path.exists():
                 return
-            db = state_tx()
+            db = state_tx(path=state_db(name))
             if db is not None:
                 try:
                     rows = db.execute("SELECT value FROM state WHERE name = ?", (name,)).fetchall()
@@ -1292,7 +1306,8 @@ public static class AgentGate
             # for the Launcher, the account record for the statusline: M.ORCH-T528, Settings.ExportedState): whichever of the
             # two was written later; None when there's neither. A database held by a write isn't waited on long.
             row = None
-            rows = orch_rows("SELECT value, written_at FROM " + table + " WHERE " + key + " = ?", (name,), timeout=1)
+            rows = orch_rows("SELECT value, written_at FROM " + table + " WHERE " + key + " = ?", (name,), timeout=1,
+                             path=state_db(name) if table == "state" else None)
             if rows:
                 try:
                     row = (json.loads(rows[0][0]), float(rows[0][1]))
@@ -1312,7 +1327,7 @@ public static class AgentGate
             agent = (os.environ.get("MINDATTIC_AGENT_ID") or "").strip()
             if table == "session_states" and agent and isinstance(value, dict) and value.get("agent") != agent:
                 value = dict(value, agent=agent)
-            db = state_tx(table=table)
+            db = state_tx(table=table, path=state_db(name) if table == "state" else None)
             if db is not None:
                 try:
                     db.execute("INSERT OR REPLACE INTO " + table + " (" + key + ", value, written_at) VALUES (?, ?, ?)", (name, json.dumps(value), time.time()))
