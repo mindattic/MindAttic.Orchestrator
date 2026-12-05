@@ -726,7 +726,12 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
 
     // M.ORCH-T3021: this machine's copy of the shared UI state, caught up on each peer's mesh-ui hint and on every tick.
     private Mesh.MeshUiFollower? meshUi;
-    private Mesh.MeshUiFollower MeshUi => LazyInitializer.EnsureInitialized(ref meshUi, () => new(new Mesh.MeshUiReplica(store), store.LoadSettings));
+    private Mesh.MeshUiFollower MeshUi => LazyInitializer.EnsureInitialized(ref meshUi, () =>
+    {
+        var replica = new Mesh.MeshUiReplica(store);
+        MeshSettings.Follow(replica, store);
+        return new(replica, store.LoadSettings);
+    });
 
     private Task shareLocks = Task.CompletedTask;
     private string? lastShareLocksFailure;
