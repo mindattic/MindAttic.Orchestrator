@@ -1104,13 +1104,21 @@ public sealed class TerminalPaneViewModel : ObservableObject
             notSentTimer?.Stop();
             typingTimer?.Stop();
             screen?.Dispose();
-            if (Relay is { } relay) relay.Dispose();
+            if (Relay is { } relay)
+            {
+                // Its reader thread may still hold the relay a moment: no tap left to call back into this closed pane (M.ORCH-T3192).
+                relay.OutputTap = null;
+                relay.InputTap = null;
+                relay.Dispose();
+            }
             else if (Local is { } local)
             {
                 local.DisconnectConPTYTerm();
                 TerminalView.DisposeWindows(local);
             }
             remoteLink?.Dispose();
+            // Out of the visual tree, so the tab host holds no path back to this pane through its Child (M.ORCH-T3192).
+            if (Control is TerminalView view) view.Child = null;
         }
         catch (Exception ex) { OrchestratorLog.For("Terminals").Error(ex, "Disposing a closed terminal failed; contained"); }
     }
