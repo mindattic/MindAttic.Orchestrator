@@ -46,7 +46,7 @@ public sealed record ProjectCommitResult(
 public static partial class ProjectCommit
 {
     /// <summary>How long each git command may run before it's given up on.</summary>
-    public static readonly TimeSpan GitTimeout = TimeSpan.FromMinutes(2);
+    public static TimeSpan GitTimeout => SessionTimings.ProjectCommitGitTimeout;
 
     /// <summary>The ticket database's repo.</summary>
     public const string TicketsRepoName = "MindAttic.Tickets";

@@ -154,14 +154,14 @@ public sealed class FallbackViewers
     public const string ExeVariable = "MINDATTIC_TERMVIEWER";
 
     /// <summary>How often the fallback viewers' loop checks the dashboard and the sessions while the dashboard is down.</summary>
-    public static readonly TimeSpan Every = TimeSpan.FromSeconds(1);
+    public static TimeSpan Every => SessionTimings.FallbackViewersEvery;
 
     /// <summary>While the dashboard is up the loop waits on its process's exit instead (M.ORCH-T2217), looking again at least
     /// this often in case that wait misses it (another session's copy, a renamed exe).</summary>
-    public static readonly TimeSpan UpBackstop = TimeSpan.FromSeconds(5);
+    public static TimeSpan UpBackstop => SessionTimings.FallbackViewersUpBackstop;
 
     /// <summary>How long a started viewer has to claim its slot before the session counts as unviewed again.</summary>
-    public static readonly TimeSpan LaunchGrace = TimeSpan.FromSeconds(20);
+    public static TimeSpan LaunchGrace => SessionTimings.FallbackViewersLaunchGrace;
 
     private readonly Serilog.ILogger log = OrchestratorLog.For("FallbackViewers");
     private readonly DashboardDownWatch watch;
@@ -185,13 +185,13 @@ public sealed class FallbackViewers
 
     /// <summary>After this many crashes in a row a session's window isn't reopened until the dashboard has been back and gone
     /// down again (M.ORCH-T974).</summary>
-    public const int MaxCrashes = 6;
+    public static int MaxCrashes => SessionTimings.FallbackViewersMaxCrashes;
 
     /// <summary>The longest wait before reopening a crashed viewer.</summary>
-    public static readonly TimeSpan MaxCrashDelay = TimeSpan.FromMinutes(1);
+    public static TimeSpan MaxCrashDelay => SessionTimings.FallbackViewersMaxCrashDelay;
 
     /// <summary>A viewer that ran this long before it crashed starts the count over.</summary>
-    public static readonly TimeSpan StableRun = TimeSpan.FromMinutes(2);
+    public static TimeSpan StableRun => SessionTimings.FallbackViewersStableRun;
 
     /// <summary>How long to wait before reopening a viewer after its <paramref name="crashes"/>th crash in a row: 2 s, 4 s, 8 s
     /// and so on, capped at <see cref="MaxCrashDelay"/>.</summary>

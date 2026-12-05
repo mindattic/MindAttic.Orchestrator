@@ -96,7 +96,7 @@ public static class TermLauncher
     public const string HostPathVariable = "MINDATTIC_TERMHOST";
 
     /// <summary>How long <see cref="Start(TermLaunchSpec, TimeSpan?)"/> waits for a host to register, by default.</summary>
-    public static readonly TimeSpan DefaultRegisterWait = TimeSpan.FromSeconds(5);
+    public static TimeSpan DefaultRegisterWait => SessionTimings.TermLauncherRegisterWait;
 
     /// <summary>The host's executable when set; otherwise <see cref="FindHost"/> looks for it.</summary>
     public static string? HostPath { get; set; }

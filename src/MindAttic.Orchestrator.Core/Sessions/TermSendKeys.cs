@@ -16,12 +16,12 @@ namespace MindAttic.Orchestrator.Sessions;
 public static class TermSendKeys
 {
     /// <summary>How long connecting to the pipe (with its Hello), the attach that follows, and the final writes may each take.</summary>
-    public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
+    public static TimeSpan Timeout => SessionTimings.TermSendKeysTimeout;
 
     /// <summary>How long, once attached, this waits for a Title or Exit frame the host already had queued behind Live (its
     /// Attach sends them right after it): long enough to catch an already-exited CLI, short enough never to wait on live
     /// output that may never come.</summary>
-    public static readonly TimeSpan TrailingFrameWindow = TimeSpan.FromMilliseconds(300);
+    public static TimeSpan TrailingFrameWindow => SessionTimings.TermSendKeysTrailingFrameWindow;
 
     /// <summary>How this CLI names itself in its Hello (the host logs it).</summary>
     public static string ViewerId => TermProtocol.LogSafeId($"send-keys-{Environment.ProcessId}");

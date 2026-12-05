@@ -31,10 +31,10 @@ public static class TermGrants
     public const string Watch = TermGatewayTokens.Watch, Interact = TermGatewayTokens.Interact;
 
     /// <summary>How long an interact grant lasts when no <c>--for</c> is given.</summary>
-    public static readonly TimeSpan DefaultInteract = TimeSpan.FromHours(1);
+    public static TimeSpan DefaultInteract => SessionTimings.TermGrantDefaultInteract;
 
     /// <summary>The longest a grant may be given for.</summary>
-    public static readonly TimeSpan MaxFor = TimeSpan.FromDays(30);
+    public static TimeSpan MaxFor => SessionTimings.TermGrantMaxFor;
 
     /// <summary>The gateway owner's identity: its setting, else the Windows user name (as the gateway's own default).</summary>
     public static string OwnerOf(GatewaySettings settings) => string.IsNullOrWhiteSpace(settings.Owner) ? Environment.UserName : settings.Owner.Trim();

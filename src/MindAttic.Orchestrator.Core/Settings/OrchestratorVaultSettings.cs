@@ -1254,6 +1254,234 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(0, 36500)]
     public int TranscriptKeepDays { get; set; } = Setup.AgentGate.TranscriptKeepDays;
 
+    /// <summary>Seconds the context gate's Stop hook lets its slow asks run in all (M.ORCH-T2829).</summary>
+    [Setting("Stop hook budget (seconds)", Group = "Scheduler", Order = 12,
+        Help = "Seconds the context gate's Stop hook lets its slow asks (the ticket database, the workspace scan, the next ticket) run in all, so it still saves and answers before Claude Code kills the hook at 60 seconds.")]
+    [SettingRange(5, 50)]
+    public int StopHookBudgetSeconds { get; set; } = Setup.AgentGate.StopHookBudgetSeconds;
+
+    /// <summary>The longest, in seconds, the pace gate holds a prompt (M.ORCH-T2829).</summary>
+    [Setting("Longest pace hold (seconds)", Group = "Scheduler", Order = 12,
+        Help = "The longest the pace gate holds a prompt or tool call before letting it through; kept under the hook's 330-second timeout so a hold is never cut off as a failure.")]
+    [SettingRange(10, 320)]
+    public int MaxHoldSeconds { get; set; } = Setup.AgentGate.MaxHoldSeconds;
+
+    /// <summary>How often, in seconds, Claude Code re-runs the status line (M.ORCH-T2829).</summary>
+    [Setting("Status line refresh (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How often Claude Code re-runs the status line, written as its refreshInterval in each login's settings.json when it has none; an idle tab's usage stays fresh at this pace.")]
+    [SettingRange(5, 3600)]
+    public int StatusLineRefreshSeconds { get; set; } = Setup.AgentGate.StatusLineRefreshSeconds;
+
+    /// <summary>Seconds a stop without a reset time stays latched (M.ORCH-T2829).</summary>
+    [Setting("Stop latch fallback (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How long a stop from an orchestrator that didn't say when its window resets stays latched in the hooks.")]
+    [SettingRange(30, 86400)]
+    public int StopLatchFallbackSeconds { get; set; } = Setup.AgentGate.StopLatchFallbackSeconds;
+
+    /// <summary>Seconds an unused subagent slot is kept (M.ORCH-T2829).</summary>
+    [Setting("Subagent slot life (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How long a subagent slot the gate let through is kept waiting for its SubagentStart before it's taken as never used and freed.")]
+    [SettingRange(10, 3600)]
+    public int SlotLifeSeconds { get; set; } = Setup.AgentGate.SlotLifeSeconds;
+
+    /// <summary>Seconds an unrefreshed want mark lasts (M.ORCH-T2829).</summary>
+    [Setting("Subagent want life (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How long a held Agent call's want mark lasts without being refreshed (a waiting gate refreshes its own every 5 seconds) before it's taken as no longer waiting.")]
+    [SettingRange(10, 600)]
+    public int WantLifeSeconds { get; set; } = Setup.AgentGate.WantLifeSeconds;
+
+    /// <summary>How often, in seconds, the fallback viewers check the dashboard and the sessions while it is down (M.ORCH-T2896).</summary>
+    [Setting("Fallback viewer check (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How often the daemon checks the dashboard and the sessions while the dashboard is down, to open a fallback window on each live CLI.")]
+    [SettingRange(1, 60)]
+    public int FallbackViewerCheckSeconds { get; set; } = 1;
+
+    /// <summary>While the dashboard is up, the most seconds between the fallback viewers' looks (M.ORCH-T2896).</summary>
+    [Setting("Fallback viewer up backstop (seconds)", Group = "Scheduler", Order = 12,
+        Help = "While the dashboard is up the fallback viewers wait on its process exiting, looking again at least this often in case that wait misses it.")]
+    [SettingRange(1, 300)]
+    public int FallbackViewerUpBackstopSeconds { get; set; } = 5;
+
+    /// <summary>Seconds a started fallback viewer has to claim its slot before the session counts as unviewed again (M.ORCH-T2896).</summary>
+    [Setting("Fallback viewer launch grace (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How long a started fallback viewer has to claim its session before the session counts as unviewed again.")]
+    [SettingRange(5, 600)]
+    public int FallbackViewerLaunchGraceSeconds { get; set; } = 20;
+
+    /// <summary>Crashes in a row after which a session's fallback viewer is not reopened this time round (M.ORCH-T2896).</summary>
+    [Setting("Fallback viewer crashes before giving up", Group = "Scheduler", Order = 12,
+        Help = "After this many crashes in a row a session's fallback viewer isn't reopened until the dashboard has been back and gone down again.")]
+    [SettingRange(1, 100)]
+    public int FallbackViewerMaxCrashes { get; set; } = 6;
+
+    /// <summary>The longest wait, in seconds, before reopening a crashed fallback viewer (M.ORCH-T2896).</summary>
+    [Setting("Fallback viewer longest crash wait (seconds)", Group = "Scheduler", Order = 12,
+        Help = "The longest wait before reopening a crashed fallback viewer; the wait doubles from 2 seconds with each crash in a row up to this.")]
+    [SettingRange(2, 3600)]
+    public int FallbackViewerMaxCrashDelaySeconds { get; set; } = 60;
+
+    /// <summary>Seconds a fallback viewer must run before a crash starts its count over (M.ORCH-T2896).</summary>
+    [Setting("Fallback viewer stable run (seconds)", Group = "Scheduler", Order = 12,
+        Help = "A fallback viewer that ran this long before it crashed starts its crash count over.")]
+    [SettingRange(10, 86400)]
+    public int FallbackViewerStableRunSeconds { get; set; } = 120;
+
+    /// <summary>Seconds each step of sending keys to a hosted CLI (connect, attach, final writes) may take (M.ORCH-T2897).</summary>
+    [Setting("Send keys timeout (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How long sending keys to a hosted CLI may take for each step: connecting to its pipe, attaching, and the final writes.")]
+    [SettingRange(1, 120)]
+    public int TermSendKeysTimeoutSeconds { get; set; } = 5;
+
+    /// <summary>Milliseconds sending keys waits once attached for a frame the host already had queued (M.ORCH-T2897).</summary>
+    [Setting("Send keys trailing frame wait (ms)", Group = "Scheduler", Order = 12,
+        Help = "Milliseconds sending keys waits, once attached, for a title or exit frame the host already had queued, so an already-exited CLI is caught without waiting on live output.")]
+    [SettingRange(50, 10000)]
+    public int TermSendKeysTrailingFrameMs { get; set; } = 300;
+
+    /// <summary>Seconds a session found running must stay running before it is trusted as up (M.ORCH-T2897).</summary>
+    [Setting("Session still up after (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How long a hosted session found running must stay running before it is trusted as up: a CLI whose agent fails to start can register and exit again within a second or two.")]
+    [SettingRange(1, 120)]
+    public int TermSessionStillUpSeconds { get; set; } = 5;
+
+    /// <summary>How often, in seconds, the registry is polled while waiting for a session to first show as running (M.ORCH-T2897).</summary>
+    [Setting("Session up poll (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How often the registry is polled while waiting for a hosted session to first show as running.")]
+    [SettingRange(1, 60)]
+    public int TermSessionPollSeconds { get; set; } = 1;
+
+    /// <summary>Seconds starting a hosted CLI waits, by default, for its host to register (M.ORCH-T2897).</summary>
+    [Setting("Host register wait (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How long starting a hosted CLI waits, by default, for its host to register.")]
+    [SettingRange(1, 300)]
+    public int TermLauncherRegisterWaitSeconds { get; set; } = 5;
+
+    /// <summary>Seconds a look at a gateway's /sessions may take before it counts as offline (M.ORCH-T2898).</summary>
+    [Setting("Gateway list timeout (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How long a look at a gateway's session list may take before that gateway counts as offline.")]
+    [SettingRange(1, 120)]
+    public int GatewayListSeconds { get; set; } = 6;
+
+    /// <summary>Seconds opening a stream through a gateway may take (M.ORCH-T2898).</summary>
+    [Setting("Gateway stream connect timeout (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How long opening a stream to a CLI through a gateway may take.")]
+    [SettingRange(1, 300)]
+    public int GatewayConnectSeconds { get; set; } = 10;
+
+    /// <summary>Minutes a token minted with a gateway key lasts (the gateway's most is 60) (M.ORCH-T2898).</summary>
+    [Setting("Gateway token life (minutes)", Group = "Scheduler", Order = 12,
+        Help = "How long a token this machine mints from a gateway key lasts before it is renewed; the gateway grants at most 60.")]
+    [SettingRange(1, 60)]
+    public int GatewayMintMinutes { get; set; } = 60;
+
+    /// <summary>Minutes a tickets command run on the host through its gateway may take, end to end (M.ORCH-T2898).</summary>
+    [Setting("Gateway tickets command timeout (minutes)", Group = "Scheduler", Order = 12,
+        Help = "How long a tickets command run on the host through its gateway may take, end to end.")]
+    [SettingRange(1, 60)]
+    public int GatewayTicketsMinutes { get; set; } = 4;
+
+    /// <summary>Minutes the gateway supervisor waits before its first restart of an exited gateway (M.ORCH-T2898).</summary>
+    [Setting("Gateway restart first wait (minutes)", Group = "Scheduler", Order = 12,
+        Help = "After the team gateway exits, how long the supervisor waits before its first restart; the wait doubles with each failure.")]
+    [SettingRange(1, 60)]
+    public int GatewayFirstRetryMinutes { get; set; } = 1;
+
+    /// <summary>The longest, in minutes, the gateway supervisor waits between restarts (M.ORCH-T2898).</summary>
+    [Setting("Gateway restart longest wait (minutes)", Group = "Scheduler", Order = 12,
+        Help = "The longest the gateway supervisor waits between restarts of a gateway that keeps exiting.")]
+    [SettingRange(1, 1440)]
+    public int GatewayMaxRetryMinutes { get; set; } = 30;
+
+    /// <summary>Minutes a gateway must run to count as healthy, so its restart wait starts over (M.ORCH-T2898).</summary>
+    [Setting("Gateway healthy after (minutes)", Group = "Scheduler", Order = 12,
+        Help = "A team gateway that has run this long counts as healthy, so its restart wait starts over.")]
+    [SettingRange(1, 1440)]
+    public int GatewayHealthyMinutes { get; set; } = 10;
+
+    /// <summary>Seconds before its mark a background job's shell may have started (M.ORCH-T2899).</summary>
+    [Setting("Background job started before (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How long before its mark a background job's shell may have started and still be matched to it: the hook runs once the tool has started the shell, and a pegged machine can take a while.")]
+    [SettingRange(10, 3600)]
+    public int BackgroundJobStartedBeforeSeconds { get; set; } = 300;
+
+    /// <summary>Seconds after its mark a background job's shell may have started (M.ORCH-T2899).</summary>
+    [Setting("Background job started after (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How long after its mark a background job's shell may have started (clocks and rounding); a shell started later belongs to a later call.")]
+    [SettingRange(1, 300)]
+    public int BackgroundJobStartedAfterSeconds { get; set; } = 10;
+
+    /// <summary>Hours after which a background job mark never counts and is deleted (M.ORCH-T2899).</summary>
+    [Setting("Background job mark life (hours)", Group = "Scheduler", Order = 12,
+        Help = "A background job mark older than this never counts and is deleted, even when its process can't be checked.")]
+    [SettingRange(1, 720)]
+    public int BackgroundJobMarkLifeHours { get; set; } = 48;
+
+    /// <summary>Hours after which a subagent mark is a stop that never came (M.ORCH-T2899).</summary>
+    [Setting("Subagent mark life (hours)", Group = "Scheduler", Order = 12,
+        Help = "A running-subagent mark older than this is a stop that never came (its CLI was killed mid-run) and stops counting.")]
+    [SettingRange(1, 168)]
+    public int SubagentMarkLifeHours { get; set; } = Setup.AgentGate.SubagentMarkLifeHours;
+
+    /// <summary>Minutes a subagent may write nothing before it counts as gone (M.ORCH-T2899).</summary>
+    [Setting("Subagent idle life (minutes)", Group = "Scheduler", Order = 12,
+        Help = "A running subagent that has written nothing for this long counts as gone though no SubagentStop came; kept above a held tool call plus the Bash tool's 10-minute limit.")]
+    [SettingRange(11, 1440)]
+    public int SubagentIdleLifeMinutes { get; set; } = 20;
+
+    /// <summary>Minutes an interact grant lasts when no --for is given (M.ORCH-T2899).</summary>
+    [Setting("Interact grant default (minutes)", Group = "Scheduler", Order = 12,
+        Help = "How long an interact grant on a hosted CLI lasts when no --for is given.")]
+    [SettingRange(1, 43200)]
+    public int TermGrantDefaultInteractMinutes { get; set; } = 60;
+
+    /// <summary>The longest, in days, a grant may be given for (M.ORCH-T2899).</summary>
+    [Setting("Grant longest (days)", Group = "Scheduler", Order = 12,
+        Help = "The longest a grant on a hosted CLI may be given for.")]
+    [SettingRange(1, 365)]
+    public int TermGrantMaxForDays { get; set; } = 30;
+
+    /// <summary>Seconds each git command of a project commit may run before it's given up on (M.ORCH-T2899).</summary>
+    [Setting("Project commit git timeout (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How long each git command of a project commit may run before it's given up on.")]
+    [SettingRange(10, 3600)]
+    public int ProjectCommitGitSeconds { get; set; } = 120;
+
+    /// <summary>Seconds each git command of a machine handoff, connect or pull may run (M.ORCH-T2906).</summary>
+    [Setting("Machine setup git timeout (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How long each git command of orchestrator machine handoff, connect or pull may run before it's given up on.")]
+    [SettingRange(10, 3600)]
+    public int MachineSetupGitSeconds { get; set; } = 120;
+
+    /// <summary>Minutes a machine handoff's database backups may each run (M.ORCH-T2906).</summary>
+    [Setting("Machine handoff db back timeout (minutes)", Group = "Scheduler", Order = 12,
+        Help = "How long a machine handoff's orchestrator db back and tickets db server back may each run before it's given up on.")]
+    [SettingRange(1, 240)]
+    public int MachineSetupDbBackMinutes { get; set; } = 10;
+
+    /// <summary>Minutes a machine handoff's tickets db sync may run (M.ORCH-T2906).</summary>
+    [Setting("Machine handoff db sync timeout (minutes)", Group = "Scheduler", Order = 12,
+        Help = "How long a machine handoff's tickets db sync may run before it's given up on.")]
+    [SettingRange(1, 240)]
+    public int MachineSetupDbSyncMinutes { get; set; } = 5;
+
+    /// <summary>Seconds each netsh call for the gateway firewall rule may run (M.ORCH-T2906).</summary>
+    [Setting("Firewall rule netsh timeout (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How long each netsh call that opens the host's gateway firewall rule may run before it's given up on.")]
+    [SettingRange(5, 600)]
+    public int MachineSetupNetshSeconds { get; set; } = 20;
+
+    /// <summary>Seconds each winget ask of the daily SQL Server check may run (M.ORCH-T2906).</summary>
+    [Setting("SQL Server check winget timeout (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How long each winget show or search of the daily SQL Server check may run before it's given up on.")]
+    [SettingRange(10, 3600)]
+    public int SqlFreshnessWingetSeconds { get; set; } = 180;
+
+    /// <summary>Seconds each git command of the daily SQL Server check may run (M.ORCH-T2906).</summary>
+    [Setting("SQL Server check git timeout (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How long each git command of the daily SQL Server check may run before it's given up on.")]
+    [SettingRange(10, 3600)]
+    public int SqlFreshnessGitSeconds { get; set; } = 120;
+
     /// <summary>Hourly, file GitHub issues labelled "orchestrator" and CI runs that failed on main as tickets.</summary>
     [Setting("GitHub intake", Group = "Alerts", Order = 7,
         Help = "Hourly, file GitHub issues labelled \"orchestrator\" and CI runs that failed on main as tickets.")]
@@ -1902,6 +2130,44 @@ public sealed class OrchestratorVaultSettings
         DbHistoryKeepDays = s.DbHistoryKeepDays,
         DbVacuumMinFreePercent = s.DbVacuumMinFreePercent,
         TranscriptKeepDays = s.TranscriptKeepDays,
+        StopHookBudgetSeconds = s.StopHookBudgetSeconds,
+        MaxHoldSeconds = s.MaxHoldSeconds,
+        StatusLineRefreshSeconds = s.StatusLineRefreshSeconds,
+        StopLatchFallbackSeconds = s.StopLatchFallbackSeconds,
+        SlotLifeSeconds = s.SlotLifeSeconds,
+        WantLifeSeconds = s.WantLifeSeconds,
+        FallbackViewerCheckSeconds = s.FallbackViewerCheckSeconds,
+        FallbackViewerUpBackstopSeconds = s.FallbackViewerUpBackstopSeconds,
+        FallbackViewerLaunchGraceSeconds = s.FallbackViewerLaunchGraceSeconds,
+        FallbackViewerMaxCrashes = s.FallbackViewerMaxCrashes,
+        FallbackViewerMaxCrashDelaySeconds = s.FallbackViewerMaxCrashDelaySeconds,
+        FallbackViewerStableRunSeconds = s.FallbackViewerStableRunSeconds,
+        TermSendKeysTimeoutSeconds = s.TermSendKeysTimeoutSeconds,
+        TermSendKeysTrailingFrameMs = s.TermSendKeysTrailingFrameMs,
+        TermSessionStillUpSeconds = s.TermSessionStillUpSeconds,
+        TermSessionPollSeconds = s.TermSessionPollSeconds,
+        TermLauncherRegisterWaitSeconds = s.TermLauncherRegisterWaitSeconds,
+        GatewayListSeconds = s.GatewayListSeconds,
+        GatewayConnectSeconds = s.GatewayConnectSeconds,
+        GatewayMintMinutes = s.GatewayMintMinutes,
+        GatewayTicketsMinutes = s.GatewayTicketsMinutes,
+        GatewayFirstRetryMinutes = s.GatewayFirstRetryMinutes,
+        GatewayMaxRetryMinutes = s.GatewayMaxRetryMinutes,
+        GatewayHealthyMinutes = s.GatewayHealthyMinutes,
+        BackgroundJobStartedBeforeSeconds = s.BackgroundJobStartedBeforeSeconds,
+        BackgroundJobStartedAfterSeconds = s.BackgroundJobStartedAfterSeconds,
+        BackgroundJobMarkLifeHours = s.BackgroundJobMarkLifeHours,
+        SubagentMarkLifeHours = s.SubagentMarkLifeHours,
+        SubagentIdleLifeMinutes = s.SubagentIdleLifeMinutes,
+        TermGrantDefaultInteractMinutes = s.TermGrantDefaultInteractMinutes,
+        TermGrantMaxForDays = s.TermGrantMaxForDays,
+        ProjectCommitGitSeconds = s.ProjectCommitGitSeconds,
+        MachineSetupGitSeconds = s.MachineSetupGitSeconds,
+        MachineSetupDbBackMinutes = s.MachineSetupDbBackMinutes,
+        MachineSetupDbSyncMinutes = s.MachineSetupDbSyncMinutes,
+        MachineSetupNetshSeconds = s.MachineSetupNetshSeconds,
+        SqlFreshnessWingetSeconds = s.SqlFreshnessWingetSeconds,
+        SqlFreshnessGitSeconds = s.SqlFreshnessGitSeconds,
         GitHubIntake = s.GitHubIntake,
         SqlFreshnessCheck = s.SqlFreshnessCheck,
         SqlFreshnessCheckAt = s.SqlFreshnessCheckAt,
@@ -2200,6 +2466,44 @@ public sealed class OrchestratorVaultSettings
         DbHistoryKeepDays = DbHistoryKeepDays,
         DbVacuumMinFreePercent = DbVacuumMinFreePercent,
         TranscriptKeepDays = TranscriptKeepDays,
+        StopHookBudgetSeconds = StopHookBudgetSeconds,
+        MaxHoldSeconds = MaxHoldSeconds,
+        StatusLineRefreshSeconds = StatusLineRefreshSeconds,
+        StopLatchFallbackSeconds = StopLatchFallbackSeconds,
+        SlotLifeSeconds = SlotLifeSeconds,
+        WantLifeSeconds = WantLifeSeconds,
+        FallbackViewerCheckSeconds = FallbackViewerCheckSeconds,
+        FallbackViewerUpBackstopSeconds = FallbackViewerUpBackstopSeconds,
+        FallbackViewerLaunchGraceSeconds = FallbackViewerLaunchGraceSeconds,
+        FallbackViewerMaxCrashes = FallbackViewerMaxCrashes,
+        FallbackViewerMaxCrashDelaySeconds = FallbackViewerMaxCrashDelaySeconds,
+        FallbackViewerStableRunSeconds = FallbackViewerStableRunSeconds,
+        TermSendKeysTimeoutSeconds = TermSendKeysTimeoutSeconds,
+        TermSendKeysTrailingFrameMs = TermSendKeysTrailingFrameMs,
+        TermSessionStillUpSeconds = TermSessionStillUpSeconds,
+        TermSessionPollSeconds = TermSessionPollSeconds,
+        TermLauncherRegisterWaitSeconds = TermLauncherRegisterWaitSeconds,
+        GatewayListSeconds = GatewayListSeconds,
+        GatewayConnectSeconds = GatewayConnectSeconds,
+        GatewayMintMinutes = GatewayMintMinutes,
+        GatewayTicketsMinutes = GatewayTicketsMinutes,
+        GatewayFirstRetryMinutes = GatewayFirstRetryMinutes,
+        GatewayMaxRetryMinutes = GatewayMaxRetryMinutes,
+        GatewayHealthyMinutes = GatewayHealthyMinutes,
+        BackgroundJobStartedBeforeSeconds = BackgroundJobStartedBeforeSeconds,
+        BackgroundJobStartedAfterSeconds = BackgroundJobStartedAfterSeconds,
+        BackgroundJobMarkLifeHours = BackgroundJobMarkLifeHours,
+        SubagentMarkLifeHours = SubagentMarkLifeHours,
+        SubagentIdleLifeMinutes = SubagentIdleLifeMinutes,
+        TermGrantDefaultInteractMinutes = TermGrantDefaultInteractMinutes,
+        TermGrantMaxForDays = TermGrantMaxForDays,
+        ProjectCommitGitSeconds = ProjectCommitGitSeconds,
+        MachineSetupGitSeconds = MachineSetupGitSeconds,
+        MachineSetupDbBackMinutes = MachineSetupDbBackMinutes,
+        MachineSetupDbSyncMinutes = MachineSetupDbSyncMinutes,
+        MachineSetupNetshSeconds = MachineSetupNetshSeconds,
+        SqlFreshnessWingetSeconds = SqlFreshnessWingetSeconds,
+        SqlFreshnessGitSeconds = SqlFreshnessGitSeconds,
         GitHubIntake = GitHubIntake,
         SqlFreshnessCheck = SqlFreshnessCheck,
         SqlFreshnessCheckAt = string.IsNullOrWhiteSpace(SqlFreshnessCheckAt) ? OrchestratorSettings.DefaultSqlFreshnessCheckAt : SqlFreshnessCheckAt.Trim(),

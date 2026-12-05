@@ -48,6 +48,25 @@ public static class AgentGate
     /// <summary>How often, in seconds, Claude Code re-runs the status line command (written as <c>refreshInterval</c>).</summary>
     public const int StatusLineRefreshSeconds = 60;
 
+    /// <summary>The hooks' timings written into the scripts <see cref="Ensure"/> writes; each defaults to its constant here and
+    /// is set from the Vault settings of the same names (M.ORCH-T2829).</summary>
+    public sealed record GateTunables(
+        int StopHookBudgetSeconds = AgentGate.StopHookBudgetSeconds,
+        int MaxHoldSeconds = AgentGate.MaxHoldSeconds,
+        int StatusLineRefreshSeconds = AgentGate.StatusLineRefreshSeconds,
+        int StopLatchFallbackSeconds = AgentGate.StopLatchFallbackSeconds,
+        int SlotLifeSeconds = AgentGate.SlotLifeSeconds,
+        int WantLifeSeconds = AgentGate.WantLifeSeconds,
+        int SubagentMarkLifeHours = AgentGate.SubagentMarkLifeHours)
+    {
+        public static GateTunables From(Settings.OrchestratorSettings s) => new(
+            s.StopHookBudgetSeconds, s.MaxHoldSeconds, s.StatusLineRefreshSeconds, s.StopLatchFallbackSeconds, s.SlotLifeSeconds, s.WantLifeSeconds,
+            s.SubagentMarkLifeHours);
+    }
+
+    /// <summary>The timings the next written scripts carry; set from the settings before <see cref="Ensure"/> runs.</summary>
+    public static GateTunables Tunables { get; set; } = new();
+
     /// <summary>Claude Code's per-user config folder (<c>~/.claude</c>), where hooks and settings are written.</summary>
     public static string ClaudeDir { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude");
 
@@ -656,7 +675,7 @@ public static class AgentGate
                     until = datetime.fromisoformat(str(s["stop_until"]).replace("Z", "+00:00")).timestamp()
                 except Exception:
                     old = latched("orchestrator")
-                    until = float(old["until"]) if old else time.time() + {{StopLatchFallbackSeconds}}
+                    until = float(old["until"]) if old else time.time() + {{Tunables.StopLatchFallbackSeconds}}
                 latch("orchestrator", until, note=note, window=s.get("stop_window"), reset_time=s.get("reset_time"))
                 return note
             l = latched("orchestrator")
@@ -2105,9 +2124,9 @@ public static class AgentGate
         STALE ={{(int)Budget.RateLimitStatusWriter.GateStale.TotalSeconds}}
         # MINDATTIC_MAX_HOLD shortens the longest hold so tests can run the held-then-refused paths in seconds.
         try:
-            MAX_HOLD = float(os.environ.get("MINDATTIC_MAX_HOLD") or {{MaxHoldSeconds}})
+            MAX_HOLD = float(os.environ.get("MINDATTIC_MAX_HOLD") or {{Tunables.MaxHoldSeconds}})
         except ValueError:
-            MAX_HOLD = {{MaxHoldSeconds}}
+            MAX_HOLD = {{Tunables.MaxHoldSeconds}}
 
         def status():
             try:
@@ -2733,13 +2752,13 @@ public static class AgentGate
                 held = []
                 for f in (SLOTS.iterdir() if SLOTS.exists() else []):
                     try:
-                        if time.time() - f.stat().st_mtime > {{SlotLifeSeconds}}:
+                        if time.time() - f.stat().st_mtime > {{Tunables.SlotLifeSeconds}}:
                             f.unlink()
                         else:
                             held.append(f.name.split("-")[0])
                     except Exception:
                         pass
-                cutoff = time.time() - {{SlotLifeSeconds}}
+                cutoff = time.time() - {{Tunables.SlotLifeSeconds}}
                 if TX is not None:
                     TX.execute("DELETE FROM subagent_slots WHERE touched_at < ?", (cutoff,))
                     held += [str(r[0]) for r in TX.execute("SELECT cli FROM subagent_slots")]
@@ -2774,13 +2793,13 @@ public static class AgentGate
                 pids = set()
                 for f in (WANTS.iterdir() if WANTS.exists() else []):
                     try:
-                        if time.time() - f.stat().st_mtime > {{WantLifeSeconds}}:
+                        if time.time() - f.stat().st_mtime > {{Tunables.WantLifeSeconds}}:
                             f.unlink()
                         else:
                             pids.add(f.name.split("-")[0])
                     except Exception:
                         pass
-                cutoff = time.time() - {{WantLifeSeconds}}
+                cutoff = time.time() - {{Tunables.WantLifeSeconds}}
                 if TX is not None:
                     TX.execute("DELETE FROM subagent_wants WHERE touched_at < ?", (cutoff,))
                     pids.update(str(r[0]) for r in TX.execute("SELECT cli FROM subagent_wants"))
@@ -2986,6 +3005,10 @@ public static class AgentGate
     /// <summary>A want mark not refreshed this long is a call that's no longer waiting (its gate was killed); a waiting gate
     /// refreshes its own every 5 seconds.</summary>
     public const int WantLifeSeconds = 20;
+
+    /// <summary>Hours after which a running-subagent mark is a stop that never came, in the hooks as in
+    /// <see cref="Sessions.ContextCycler.SubagentMarkLife"/> (M.ORCH-T2907).</summary>
+    public const int SubagentMarkLifeHours = 6;
 
     /// <summary>Where the hooks keep the advisory per-path edit claims (in <c>~/.claude/session-context</c>, shared by every
     /// login on the machine, as the checkouts are): one <c>&lt;hash of the path&gt;.json</c> per claimed file (M.ORCH-T1193).</summary>
@@ -3511,7 +3534,7 @@ public static class AgentGate
         # Claude Code kills this hook at {{{ContextHookTimeoutSeconds}}}s (M.ORCH-T1005): its slow asks (the ticket database, the workspace scan,
         # `orchestrator next`) all fit inside this, counted from the script's start, with room left to save and answer.
         STARTED = time.monotonic()
-        BUDGET = {{{StopHookBudgetSeconds}}}
+        BUDGET = {{{Tunables.StopHookBudgetSeconds}}}
 
         def time_left():
             return BUDGET - (time.monotonic() - STARTED)
@@ -3810,7 +3833,7 @@ public static class AgentGate
                     marks += list(sub.iterdir()) if sub.exists() else []
                 for m in marks:
                     try:
-                        if m.read_text().strip() == str(pid) and time.time() - m.stat().st_mtime < {{{(int)Sessions.ContextCycler.SubagentMarkLife.TotalSeconds}}}:
+                        if m.read_text().strip() == str(pid) and time.time() - m.stat().st_mtime < {{{Tunables.SubagentMarkLifeHours * 3600}}}:
                             n += 1
                     except Exception:
                         pass  # gone while counted: its stop came
@@ -4703,7 +4726,14 @@ public static class AgentGate
     /// a copy whose folder is missing is left out. Throws on an I/O error, so the caller says so.</summary>
     public static List<(string Path, bool Differed)> ExportSharedContextGate(string workspaceRoot, bool check = false)
     {
-        var body = ContextScript(DefaultContextPercent, keepGoing: true);
+        var mine = Tunables;
+        string body;
+        try
+        {
+            Tunables = new();
+            body = ContextScript(DefaultContextPercent, keepGoing: true);
+        }
+        finally { Tunables = mine; }
         var result = new List<(string, bool)>();
         foreach (var rel in SharedContextGateDirs)
         {
@@ -4786,7 +4816,7 @@ public static class AgentGate
         }
         if (root["statusLine"] is JsonObject statusLine && statusLine["refreshInterval"] is null)
         {
-            statusLine["refreshInterval"] = StatusLineRefreshSeconds;
+            statusLine["refreshInterval"] = Tunables.StatusLineRefreshSeconds;
             changed = true;
         }
         if (changed)

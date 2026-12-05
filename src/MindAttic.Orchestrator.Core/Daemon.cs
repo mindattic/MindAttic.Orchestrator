@@ -1137,7 +1137,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
     /// <summary>Where alerts go; null sends them through the <see cref="Notifier"/>. A test's records them.</summary>
     internal Action<string, string, bool>? AlertSink { get; init; }
 
-    private (int, bool, int)? gatePercent; // what the hooks were last written with
+    private (int, bool, int, Setup.AgentGate.GateTunables)? gatePercent; // what the hooks were last written with
 
     /// <summary>
     /// The hooks carry the cycle point, so they're rewritten when it (or keep-going, or the transcript keep written into
@@ -1146,10 +1146,11 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
     /// </summary>
     internal void EnsureHooks(OrchestratorSettings s)
     {
-        var want = (s.ContextCyclePercent, s.KeepGoing, s.TranscriptKeepDays);
+        var want = (s.ContextCyclePercent, s.KeepGoing, s.TranscriptKeepDays, Setup.AgentGate.GateTunables.From(s));
         if (gatePercent == want) return;
         try
         {
+            Setup.AgentGate.Tunables = want.Item4;
             foreach (var did in InstallHooks(s.ContextCyclePercent, s.KeepGoing, s.TranscriptKeepDays).ToList())
                 if (did is not null) Say(LogEventLevel.Information, did);
             gatePercent = want;

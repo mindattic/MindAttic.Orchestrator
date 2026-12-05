@@ -23,8 +23,8 @@ public sealed partial class SqlServerFreshness(IProcessRunner runner, JsonStore 
 
     internal const string CommitSubject = "setup-host.ps1: SQL Server bootstrappers updated from winget by the daily check (M.ORCH-T1488)";
 
-    internal static readonly TimeSpan WingetTimeout = TimeSpan.FromMinutes(3);
-    internal static readonly TimeSpan GitTimeout = TimeSpan.FromMinutes(2);
+    internal static TimeSpan WingetTimeout => Sessions.SessionTimings.SqlFreshnessWingetTimeout;
+    internal static TimeSpan GitTimeout => Sessions.SessionTimings.SqlFreshnessGitTimeout;
 
     /// <summary>What the check keeps under <see cref="StateName"/> between runs.</summary>
     public sealed class State

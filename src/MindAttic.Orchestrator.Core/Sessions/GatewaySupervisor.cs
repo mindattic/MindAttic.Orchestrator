@@ -16,7 +16,9 @@ public sealed class GatewaySupervisor(Action<LogEventLevel, string> say)
 {
     /// <summary>The team gateway's process name.</summary>
     public const string ProcessName = "MindAttic.Orchestrator.Gateway";
-    internal static readonly TimeSpan FirstRetry = TimeSpan.FromMinutes(1), MaxRetry = TimeSpan.FromMinutes(30), Healthy = TimeSpan.FromMinutes(10);
+    internal static TimeSpan FirstRetry => SessionTimings.GatewayFirstRetry;
+    internal static TimeSpan MaxRetry => SessionTimings.GatewayMaxRetry;
+    internal static TimeSpan Healthy => SessionTimings.GatewayHealthy;
 
     /// <summary>Where the gateway's status is read; a test's own folder.</summary>
     internal string? StatusDirectory { get; init; }

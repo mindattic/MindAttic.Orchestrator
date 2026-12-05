@@ -163,12 +163,12 @@ public sealed class ContextCycler(string? directory = null)
     public string SubagentDirectory => Path.Combine(Directory, "subagents");
 
     /// <summary>A subagent mark older than this is a stop that never came (the CLI was killed mid-run).</summary>
-    public static readonly TimeSpan SubagentMarkLife = TimeSpan.FromHours(6);
+    public static TimeSpan SubagentMarkLife => SessionTimings.SubagentMarkLife;
 
     /// <summary>A subagent whose own transcript hasn't been written for this long has stopped, whether or not its
     /// SubagentStop came (M.ORCH-T114). Longer than the quietest a live one gets: a tool call held by the pace gate
     /// (up to 5 minutes) and then running to the Bash tool's 10-minute limit writes nothing in between.</summary>
-    public static readonly TimeSpan SubagentIdleLife = TimeSpan.FromMinutes(20);
+    public static TimeSpan SubagentIdleLife => SessionTimings.SubagentIdleLife;
 
     /// <summary>Where Claude Code keeps transcripts, to tell when a subagent's own has gone quiet.</summary>
     public string ProjectsDir { get; init; } = Path.Combine(

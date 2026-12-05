@@ -752,6 +752,120 @@ public sealed record OrchestratorSettings
     /// setting since M.ORCH-T1681). 0 leaves each login's own value alone.</summary>
     public int TranscriptKeepDays { get; init; } = Setup.AgentGate.TranscriptKeepDays;
 
+    /// <summary>Seconds the context gate's Stop hook lets its slow asks run in all, under its hook timeout (M.ORCH-T2829).</summary>
+    public int StopHookBudgetSeconds { get; init; } = Setup.AgentGate.StopHookBudgetSeconds;
+
+    /// <summary>The longest, in seconds, the pace gate holds a prompt before letting it through (M.ORCH-T2829).</summary>
+    public int MaxHoldSeconds { get; init; } = Setup.AgentGate.MaxHoldSeconds;
+
+    /// <summary>How often, in seconds, Claude Code re-runs the status line, written as its <c>refreshInterval</c> when unset (M.ORCH-T2829).</summary>
+    public int StatusLineRefreshSeconds { get; init; } = Setup.AgentGate.StatusLineRefreshSeconds;
+
+    /// <summary>Seconds a stop from an orchestrator that didn't say when its window resets stays latched (M.ORCH-T2829).</summary>
+    public int StopLatchFallbackSeconds { get; init; } = Setup.AgentGate.StopLatchFallbackSeconds;
+
+    /// <summary>Seconds a subagent slot let through without its SubagentStart is kept before it's taken as unused (M.ORCH-T2829).</summary>
+    public int SlotLifeSeconds { get; init; } = Setup.AgentGate.SlotLifeSeconds;
+
+    /// <summary>Seconds a held Agent call's want mark lasts unrefreshed before it's taken as no longer waiting (M.ORCH-T2829).</summary>
+    public int WantLifeSeconds { get; init; } = Setup.AgentGate.WantLifeSeconds;
+
+    /// <summary>How often, in seconds, the fallback viewers check the dashboard and the sessions while it is down (M.ORCH-T2896).</summary>
+    public int FallbackViewerCheckSeconds { get; init; } = 1;
+
+    /// <summary>While the dashboard is up, the most seconds between the fallback viewers' looks (M.ORCH-T2896).</summary>
+    public int FallbackViewerUpBackstopSeconds { get; init; } = 5;
+
+    /// <summary>Seconds a started fallback viewer has to claim its slot before the session counts as unviewed again (M.ORCH-T2896).</summary>
+    public int FallbackViewerLaunchGraceSeconds { get; init; } = 20;
+
+    /// <summary>Crashes in a row after which a session's fallback viewer is not reopened this time round (M.ORCH-T2896).</summary>
+    public int FallbackViewerMaxCrashes { get; init; } = 6;
+
+    /// <summary>The longest wait, in seconds, before reopening a crashed fallback viewer (M.ORCH-T2896).</summary>
+    public int FallbackViewerMaxCrashDelaySeconds { get; init; } = 60;
+
+    /// <summary>Seconds a fallback viewer must run before a crash starts its count over (M.ORCH-T2896).</summary>
+    public int FallbackViewerStableRunSeconds { get; init; } = 120;
+
+    /// <summary>Seconds each step of sending keys to a hosted CLI (connect, attach, final writes) may take (M.ORCH-T2897).</summary>
+    public int TermSendKeysTimeoutSeconds { get; init; } = 5;
+
+    /// <summary>Milliseconds sending keys waits once attached for a frame the host already had queued (M.ORCH-T2897).</summary>
+    public int TermSendKeysTrailingFrameMs { get; init; } = 300;
+
+    /// <summary>Seconds a session found running must stay running before it is trusted as up (M.ORCH-T2897).</summary>
+    public int TermSessionStillUpSeconds { get; init; } = 5;
+
+    /// <summary>How often, in seconds, the registry is polled while waiting for a session to first show as running (M.ORCH-T2897).</summary>
+    public int TermSessionPollSeconds { get; init; } = 1;
+
+    /// <summary>Seconds starting a hosted CLI waits, by default, for its host to register (M.ORCH-T2897).</summary>
+    public int TermLauncherRegisterWaitSeconds { get; init; } = 5;
+
+    /// <summary>Seconds a look at a gateway's /sessions may take before it counts as offline (M.ORCH-T2898).</summary>
+    public int GatewayListSeconds { get; init; } = 6;
+
+    /// <summary>Seconds opening a stream through a gateway may take (M.ORCH-T2898).</summary>
+    public int GatewayConnectSeconds { get; init; } = 10;
+
+    /// <summary>Minutes a token minted with a gateway key lasts (the gateway's most is 60) (M.ORCH-T2898).</summary>
+    public int GatewayMintMinutes { get; init; } = 60;
+
+    /// <summary>Minutes a tickets command run on the host through its gateway may take, end to end (M.ORCH-T2898).</summary>
+    public int GatewayTicketsMinutes { get; init; } = 4;
+
+    /// <summary>Minutes the gateway supervisor waits before its first restart of an exited gateway (M.ORCH-T2898).</summary>
+    public int GatewayFirstRetryMinutes { get; init; } = 1;
+
+    /// <summary>The longest, in minutes, the gateway supervisor waits between restarts (M.ORCH-T2898).</summary>
+    public int GatewayMaxRetryMinutes { get; init; } = 30;
+
+    /// <summary>Minutes a gateway must run to count as healthy, so its restart wait starts over (M.ORCH-T2898).</summary>
+    public int GatewayHealthyMinutes { get; init; } = 10;
+
+    /// <summary>Seconds before its mark a background job's shell may have started (M.ORCH-T2899).</summary>
+    public int BackgroundJobStartedBeforeSeconds { get; init; } = 300;
+
+    /// <summary>Seconds after its mark a background job's shell may have started (M.ORCH-T2899).</summary>
+    public int BackgroundJobStartedAfterSeconds { get; init; } = 10;
+
+    /// <summary>Hours after which a background job mark never counts and is deleted (M.ORCH-T2899).</summary>
+    public int BackgroundJobMarkLifeHours { get; init; } = 48;
+
+    /// <summary>Hours after which a subagent mark is a stop that never came (M.ORCH-T2899).</summary>
+    public int SubagentMarkLifeHours { get; init; } = Setup.AgentGate.SubagentMarkLifeHours;
+
+    /// <summary>Minutes a subagent may write nothing before it counts as gone (M.ORCH-T2899).</summary>
+    public int SubagentIdleLifeMinutes { get; init; } = 20;
+
+    /// <summary>Minutes an interact grant lasts when no --for is given (M.ORCH-T2899).</summary>
+    public int TermGrantDefaultInteractMinutes { get; init; } = 60;
+
+    /// <summary>The longest, in days, a grant may be given for (M.ORCH-T2899).</summary>
+    public int TermGrantMaxForDays { get; init; } = 30;
+
+    /// <summary>Seconds each git command of a project commit may run before it's given up on (M.ORCH-T2899).</summary>
+    public int ProjectCommitGitSeconds { get; init; } = 120;
+
+    /// <summary>Seconds each git command of a machine handoff, connect or pull may run before it's given up on (M.ORCH-T2906).</summary>
+    public int MachineSetupGitSeconds { get; init; } = 120;
+
+    /// <summary>Minutes a machine handoff's <c>orchestrator db back</c> and <c>tickets db server back</c> may each run (M.ORCH-T2906).</summary>
+    public int MachineSetupDbBackMinutes { get; init; } = 10;
+
+    /// <summary>Minutes a machine handoff's <c>tickets db sync</c> may run (M.ORCH-T2906).</summary>
+    public int MachineSetupDbSyncMinutes { get; init; } = 5;
+
+    /// <summary>Seconds each netsh call opening the host's gateway firewall rule may run (M.ORCH-T2906).</summary>
+    public int MachineSetupNetshSeconds { get; init; } = 20;
+
+    /// <summary>Seconds each winget ask of the daily SQL Server check may run (M.ORCH-T2906).</summary>
+    public int SqlFreshnessWingetSeconds { get; init; } = 180;
+
+    /// <summary>Seconds each git command of the daily SQL Server check may run (M.ORCH-T2906).</summary>
+    public int SqlFreshnessGitSeconds { get; init; } = 120;
+
     /// <summary>Where alerts go off the desktop: a URL that takes a plain-text POST, like an ntfy.sh topic
     /// (https://ntfy.sh/your-topic) for phone pushes. Null sends nothing.</summary>
     public string? NotifyUrl { get; init; }

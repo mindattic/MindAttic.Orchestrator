@@ -16,11 +16,11 @@ public static class TermSessionReadiness
     /// <summary>How long a session found <see cref="TermSessionStates.Running"/> must stay that way before
     /// <see cref="WaitUpAsync(string, TimeSpan, CancellationToken)"/> trusts it: a CLI whose agent fails to start can register
     /// and exit again within a second or two.</summary>
-    public static readonly TimeSpan StillUpAfter = TimeSpan.FromSeconds(5);
+    public static TimeSpan StillUpAfter => SessionTimings.TermSessionStillUpAfter;
 
     /// <summary>How often <see cref="WaitUpAsync(string, TimeSpan, CancellationToken)"/> polls the registry while waiting for
     /// the session to first appear <see cref="TermSessionStates.Running"/>.</summary>
-    public static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(1);
+    public static TimeSpan PollInterval => SessionTimings.TermSessionPollInterval;
 
     /// <summary>Whether session <paramref name="sessionId"/> is up: its registry record reads <see cref="TermSessionStates.Running"/>
     /// and still does <see cref="StillUpAfter"/> later. False when it never shows up Running, or has already gone by then,
