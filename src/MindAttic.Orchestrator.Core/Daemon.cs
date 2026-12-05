@@ -98,6 +98,9 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
             // session, the latest per session kept for every app that connects. Its gap, rescan and end times are Vault settings.
             var activityFeed = new Status.ActivityFeedPublisher(hub, Status.ActivityFeedPublisher.DefaultFolder) { Settings = store.LoadSettings };
             _ = Task.Run(() => activityFeed.RunAsync(cancel));
+            // A hosted CLI's busy state, model or ticket changed (M.ORCH-T2790): every paired mesh peer's mirrored tab reads it now.
+            var badges = new Mesh.TermActivityWatch(() => Mesh.MeshPoker.Poke(Term.MeshPokeBus.Sessions, store.LoadSettings));
+            _ = Task.Run(() => badges.RunAsync(cancel));
         }
         // LAMP (M.ORCH-T1308): the app-level settings live in MindAttic Vault. A Save in Vault.Desktop is copied into the settings
         // row the hooks read, and pushed to every dashboard, as it lands (and by every tick, should the watcher miss one).
