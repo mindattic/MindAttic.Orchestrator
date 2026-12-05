@@ -18,7 +18,9 @@
 
       First, before the UAC prompt, two questions (asked once; the answers are kept in
       %LOCALAPPDATA%\MindAttic\Setup\setup.json as Workspace and TempFolder and set as the user environment variables
-      MINDATTIC_WORKSPACE and MINDATTIC_TEMP, and a machine that already has D:\Projects\MindAttic and R: isn't asked): the
+      MINDATTIC_WORKSPACE and MINDATTIC_TEMP; the defaults are C:\MindAttic\Projects\, C:\MindAttic\, C:\MindAttic\Apps
+      (Release) and C:\MindAttic\Cache (CacheFolder, MINDATTIC_CACHE, NUGET_PACKAGES), and a machine whose setup.json holds
+      the answers isn't asked): the
       workspace folder (every repo is a folder inside it) and the Temp and Cache folder, each a full path, created when
       it isn't there.
       Administrator part (elevated, once):
@@ -61,6 +63,9 @@
 .PARAMETER ReleaseFolder
     The Release folder, where every app's deployed Release build goes, a full path, without asking (default
     <TempFolder>\Apps).
+.PARAMETER CacheFolder
+    The Cache folder, where persistent caches live (NuGet packages), a full path, without asking (default
+    <TempFolder>\Cache). Kept as CacheFolder and set as MINDATTIC_CACHE; NUGET_PACKAGES points at <CacheFolder>\NuGet.
 .PARAMETER RootRemote
     The workspace root repo. Default: the kit's, else https://github.com/mindattic/codex-standard.git.
 .PARAMETER Bind
@@ -96,6 +101,7 @@ param(
     [string]$Workspace,
     [string]$TempFolder,
     [string]$ReleaseFolder,
+    [string]$CacheFolder,
     [string]$RootRemote,
     [string]$Bind = '0.0.0.0',
     [switch]$SkipAutoLogon,
@@ -124,7 +130,7 @@ $Log = Join-Path $LogDir 'setup-host.log'
 $GatewayPort = 7443
 $DFolder = 'C:\MindAttic-D'
 $RFolder = 'C:\MindAttic-R'
-$Apps = 'C:\Apps'
+$Apps = if ($ReleaseFolder) { $ReleaseFolder.TrimEnd('\') } else { 'C:\MindAttic\Apps' }
 $Feed = 'C:\LocalNuGet'
 $CoreRepos = @('MindAttic.Vault', 'MindAttic.Tickets', 'MindAttic.Launcher', 'MindAttic.Scheduler', 'MindAttic.Orchestrator')
 $SqlDir = Join-Path $LogDir 'sql'

@@ -10,16 +10,17 @@
     runs everything (it skips what is there and never stops the daemon, the CLIs or the dashboard).
 
       1. Tailscale installed and signed in (stops with instructions if not).
-      1a. Two questions, before the UAC prompt: the workspace folder (every repo is a folder inside it; default
-         D:\Projects\MindAttic\ when that's there, else \Projects\MindAttic\ on the drive with the most free space) and
-         the Temp and Cache folder (default R:\ when there is one, else MindAttic-Temp\ on the workspace's drive). Type a
+      1a. Two questions, before the UAC prompt (the defaults are C:-only, M.ORCH-T2729): the workspace folder (every repo
+         is a folder inside it; default C:\MindAttic\Projects\) and the Temp folder (default C:\MindAttic\). Type a
          full path; a folder that isn't there is created. The answers are kept in
          %LOCALAPPDATA%\MindAttic\Setup\setup.json as Workspace and TempFolder (drives.json's older drive answers are
          carried over) and set as the user environment variables MINDATTIC_WORKSPACE and MINDATTIC_TEMP, each ending in \.
          A third, the Release folder, is where every app's one deployed Release build goes (<Release folder>\<repo>,
-         MAT-T550; default <Temp and Cache folder>\Apps): kept as ReleaseFolder and set as MINDATTIC_RELEASE. It is asked
+         MAT-T550; default <Temp folder>\Apps, C:\MindAttic\Apps): kept as ReleaseFolder and set as MINDATTIC_RELEASE. A
+         fourth, the Cache folder (default <Temp folder>\Cache, C:\MindAttic\Cache), holds persistent caches: kept as
+         CacheFolder and set as MINDATTIC_CACHE, with NUGET_PACKAGES pointed at <Cache folder>\NuGet. Both are asked
          alongside the other two when they are asked.
-         A rerun doesn't ask; a machine that already has D:\Projects\MindAttic and R: isn't asked either.
+         A rerun doesn't ask; a machine whose setup.json already holds the answers isn't asked either.
       1b. Two more: the GitHub account the workspace comes from and the topic that marks its repos (mindattic and wip
          by default). Kept in %LOCALAPPDATA%\MindAttic\Setup\setup.json as {GitHubOwner, Topic, Workspace}, which the
          Launcher reads to clone a repo when a CLI is first opened for it; a machine that already has the workspace
@@ -62,6 +63,9 @@
 .PARAMETER ReleaseFolder
     The Release folder, where every app's deployed Release build goes, a full path, without asking (default
     <TempFolder>\Apps).
+.PARAMETER CacheFolder
+    The Cache folder, where persistent caches live (NuGet packages), a full path, without asking (default
+    <TempFolder>\Cache). Kept as CacheFolder and set as MINDATTIC_CACHE; NUGET_PACKAGES points at <CacheFolder>\NuGet.
 .PARAMETER Server
     The shared SQL Server's Tailscale machine name.
 .PARAMETER ServerKind
@@ -113,6 +117,7 @@ param(
     [string]$Workspace,
     [string]$TempFolder,
     [string]$ReleaseFolder,
+    [string]$CacheFolder,
     [string]$Server = 'mindattic-01',
     [ValidateSet('Linux', 'Windows')]
     [string]$ServerKind = 'Linux',
@@ -656,7 +661,7 @@ function Ensure-SqlHost {
 # every node's pin would break with each renewal, as the Linux server's long-lived one (tools/server/mesh-sql-tls) doesn't.
 function Invoke-SqlHostAdmin {
     if (-not (Test-Admin)) { Fail '-SqlHostAdmin needs an administrator PowerShell.' }
-    $ws = if ($Workspace) { $Workspace } elseif ($env:MINDATTIC_WORKSPACE) { $env:MINDATTIC_WORKSPACE } else { 'D:\Projects\MindAttic\' }
+    $ws = if ($Workspace) { $Workspace } elseif ($env:MINDATTIC_WORKSPACE) { $env:MINDATTIC_WORKSPACE } else { 'C:\MindAttic\Projects\' }
     $enable = Join-Path $ws 'MindAttic.Agency\shared\mesh\enable-sql-tailnet.ps1'
     if (-not (Test-Path $enable)) { Fail "$enable isn't here; clone MindAttic.Agency into the workspace first." }
     & powershell -NoProfile -ExecutionPolicy Bypass -File $enable | ForEach-Object { Say "  $_" }
