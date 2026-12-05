@@ -720,8 +720,8 @@ public sealed partial class MainViewModel : ObservableObject, IExpandableNode
         Raise(nameof(LoginTreeGutter));
     }
 
-    /// <summary>The most toasts shown at once; the oldest (last) go first.</summary>
-    internal const int MaxToasts = 4;
+    /// <summary>The most toasts shown at once; the oldest (last) go first (<see cref="DashboardTimings.MaxToasts"/>, a setting: M.ORCH-T3194).</summary>
+    internal static int MaxToasts => DashboardTimings.MaxToasts;
 
     /// <summary>Drops toasts past their lifetime (two minutes unless set), those whose repo is no longer waiting on you,
     /// and then the oldest past <see cref="MaxToasts"/>.</summary>

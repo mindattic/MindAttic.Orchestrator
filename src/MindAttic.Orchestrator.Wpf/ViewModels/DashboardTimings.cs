@@ -40,6 +40,12 @@ internal static class DashboardTimings
     /// <see cref="OrchestratorSettings.UiApplySliceMs"/>.</summary>
     public static TimeSpan ApplySlice { get; private set; } = TimeSpan.FromMilliseconds(OrchestratorSettings.DefaultUiApplySliceMs);
 
+    /// <summary>The most toasts kept (M.ORCH-T3194): <see cref="OrchestratorSettings.MaxToasts"/>, 1 to 100.</summary>
+    public static int MaxToasts { get; private set; } = OrchestratorSettings.DefaultMaxToasts;
+
+    /// <summary>The most status-bar notices listed (M.ORCH-T3194): <see cref="OrchestratorSettings.MaxNotices"/>, 1 to 1000.</summary>
+    public static int MaxNotices { get; private set; } = OrchestratorSettings.DefaultMaxNotices;
+
     // The rest of the sweep (M.ORCH-T1624).
 
     /// <summary>The shortest gap from one tab blink to the next: <see cref="OrchestratorSettings.TabBlinkMinSpacingMs"/>.</summary>
@@ -94,6 +100,8 @@ internal static class DashboardTimings
         MeterStates = OrchestratorSettings.SecondsSpan(s.MeterStatesSeconds, 1);
         UiStallLog = TimeSpan.FromMilliseconds(Math.Max(0, s.UiStallLogMs));
         ApplySlice = ApplySliceOf(s);
+        MaxToasts = Math.Clamp(s.MaxToasts, 1, 100);
+        MaxNotices = Math.Clamp(s.MaxNotices, 1, 1000);
         // At least 50ms, so a refresh's blink queue stays bounded.
         TabBlinkMinSpacing = OrchestratorSettings.SecondsSpan(s.TabBlinkMinSpacingMs / 1000, 0.05);
         ProjectsRefresh = OrchestratorSettings.SecondsSpan(s.ProjectsRefreshMinutes * 60, 1);

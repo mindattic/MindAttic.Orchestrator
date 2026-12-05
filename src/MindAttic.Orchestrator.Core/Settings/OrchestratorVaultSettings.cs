@@ -1890,6 +1890,18 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 1000)]
     public double UiApplySliceMs { get; set; } = OrchestratorSettings.DefaultUiApplySliceMs;
 
+    /// <summary>The most toasts shown at once and kept in the notifications list.</summary>
+    [Setting("Toasts kept at most", Group = "Dashboard", Order = 98,
+        Help = "The most toasts the dashboard shows at once, and the notifications list keeps; when a new one arrives past it the oldest goes. 4 by default.")]
+    [SettingRange(1, 100)]
+    public int MaxToasts { get; set; } = OrchestratorSettings.DefaultMaxToasts;
+
+    /// <summary>The most status-bar notices the notifications icon counts and its window lists.</summary>
+    [Setting("Notices kept at most", Group = "Dashboard", Order = 99,
+        Help = "The most red and orange status-bar notices the notifications icon counts and its window lists, the red ones first; the rest are left out. 50 by default.")]
+    [SettingRange(1, 1000)]
+    public int MaxNotices { get; set; } = OrchestratorSettings.DefaultMaxNotices;
+
     /// <summary>The shortest gap in milliseconds from one tab blink to the next, so each still reads as a blink; it also caps how many blinks one refresh queues.</summary>
     [Setting("Blink spacing at least (ms)", Group = "Dashboard", Order = 14,
         Help = "The shortest gap in milliseconds from one tab blink to the next, so each still reads as a blink; it also caps how many blinks one refresh queues.")]
@@ -2228,6 +2240,8 @@ public sealed class OrchestratorVaultSettings
         BusyCountRefreshSeconds = s.BusyCountRefreshSeconds,
         UiStallLogMs = s.UiStallLogMs,
         UiApplySliceMs = s.UiApplySliceMs,
+        MaxToasts = s.MaxToasts,
+        MaxNotices = s.MaxNotices,
         TestTermHostSweepMinutes = s.TestTermHostSweepMinutes,
         OrgReachSpacingMinutes = s.OrgReachSpacingMinutes,
         AssignedDispatchEnabled = s.AssignedDispatchEnabled,
@@ -2588,6 +2602,8 @@ public sealed class OrchestratorVaultSettings
         BusyCountRefreshSeconds = BusyCountRefreshSeconds,
         UiStallLogMs = UiStallLogMs,
         UiApplySliceMs = Math.Clamp(UiApplySliceMs, 1, 1000),
+        MaxToasts = Math.Clamp(MaxToasts, 1, 100),
+        MaxNotices = Math.Clamp(MaxNotices, 1, 1000),
         TestTermHostSweepMinutes = TestTermHostSweepMinutes,
         OrgReachSpacingMinutes = OrgReachSpacingMinutes,
         AssignedDispatchEnabled = AssignedDispatchEnabled,

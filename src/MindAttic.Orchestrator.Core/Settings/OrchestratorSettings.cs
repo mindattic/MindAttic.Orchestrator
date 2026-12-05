@@ -1599,6 +1599,20 @@ public sealed record OrchestratorSettings
     /// <summary>The default <see cref="UiApplySliceMs"/>: a frame.</summary>
     public const double DefaultUiApplySliceMs = 16;
 
+    /// <summary>The most toasts the dashboard shows at once and the notifications list keeps; the oldest go first (M.ORCH-T3194); 1 to 100.</summary>
+    [MachineLocal]
+    public int MaxToasts { get; init; } = DefaultMaxToasts;
+
+    /// <summary>The default <see cref="MaxToasts"/>.</summary>
+    public const int DefaultMaxToasts = 4;
+
+    /// <summary>The most status-bar notices the notifications icon counts and its window lists, the red ones first (M.ORCH-T3194); 1 to 1000.</summary>
+    [MachineLocal]
+    public int MaxNotices { get; init; } = DefaultMaxNotices;
+
+    /// <summary>The default <see cref="MaxNotices"/>.</summary>
+    public const int DefaultMaxNotices = 50;
+
     // ── The rest of the sweep (M.ORCH-T1624): each was a constant; its value then is its default ──
 
     /// <summary>Minutes between the daemon's sweeps for TermHosts a test run leaked (M.ORCH-T1623; was

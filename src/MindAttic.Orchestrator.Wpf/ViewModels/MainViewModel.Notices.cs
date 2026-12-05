@@ -33,9 +33,13 @@ public sealed partial class MainViewModel
             if (TicketsLoadingText.Length > 0) notices.Add(new(false, TicketsLoadingText, "The ticket database is slow to answer; the dashboard fills in once it does", "tickets-loading"));
             var warned = Warnings.Where(w => MeshDoctor.VerdictOf(w) == MeshDoctor.Verdict.Warn).ToList();
             if (warned.Count > 0) notices.Add(new(false, MeshLine(warned.Count, "warning", "warnings"), string.Join(Environment.NewLine, warned), "mesh-warn"));
-            return Undismissed(notices, id => MeshUi.Replica.Value(NoticeKey(id)));
+            return CapNotices(Undismissed(notices, id => MeshUi.Replica.Value(NoticeKey(id))), DashboardTimings.MaxNotices);
         }
     }
+
+    /// <summary>The first <paramref name="max"/> of <paramref name="notices"/> (already red first); the rest are left out (M.ORCH-T3194).</summary>
+    internal static List<StatusNotice> CapNotices(List<StatusNotice> notices, int max) =>
+        notices.Count > max ? notices.GetRange(0, Math.Max(max, 0)) : notices;
 
     /// <summary>The mesh doctor's heading in the notifications window, e.g. "Mesh: 1 warning" (M.ORCH-T2731).</summary>
     internal static string MeshLine(int count, string one, string many) =>
