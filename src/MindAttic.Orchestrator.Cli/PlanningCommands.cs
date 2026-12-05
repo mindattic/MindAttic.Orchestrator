@@ -319,8 +319,9 @@ internal sealed class MayCloseCommand : Command<MayCloseCommand.Settings>
     }
 }
 
-/// <summary>The step before an agent's git merge origin/main (M.ORCH-T3111): puts origin/main's copy of data/orchestrator.sql and
-/// data/orchestrator.db in place when the sync daemon left them dirty, so the merge isn't refused (LandSync, M.ORCH-T3110).</summary>
+/// <summary>The step before an agent's git merge origin/main (M.ORCH-T3111): puts HEAD's copy of data/orchestrator.sql and
+/// data/orchestrator.db back when the sync daemon left them dirty, so the merge isn't refused and brings in origin/main's
+/// (LandSync, M.ORCH-T3110, M.ORCH-T3170).</summary>
 internal sealed class LandSyncCommand : Command
 {
     public override int Execute(CommandContext context)
@@ -328,7 +329,7 @@ internal sealed class LandSyncCommand : Command
         var replaced = LandSync.DiscardDirtyDataFiles(ProcessRunner.Default, Directory.GetCurrentDirectory(), TimeSpan.FromSeconds(30));
         AnsiConsole.MarkupLine(replaced.Count == 0
             ? "[grey]Nothing to sync: no dirty data file (or mid-merge, or no origin/main).[/]"
-            : $"Took origin/main's copy of {Markup.Escape(string.Join(", ", replaced))}.");
+            : $"Put HEAD's copy of {Markup.Escape(string.Join(", ", replaced))} back; the merge brings in origin/main's.");
         return 0;
     }
 }

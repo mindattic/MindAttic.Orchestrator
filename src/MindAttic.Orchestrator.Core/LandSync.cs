@@ -3,8 +3,10 @@ namespace MindAttic.Orchestrator;
 /// <summary>
 /// The step before an agent's <c>git merge origin/main</c> (M.ORCH-T3110): the sync daemon rewrites <c>data/orchestrator.sql</c>
 /// and <c>data/orchestrator.db</c> in every checkout, so they are often dirty, and a merge that brings in a sync commit aborts
-/// with "local changes would be overwritten". Both files are regenerated, so <see cref="DiscardDirtyDataFiles"/> takes
-/// origin/main's copy of just those two paths (what the merge would bring in anyway) and never touches any other file.
+/// with "local changes would be overwritten". Both files are regenerated, so <see cref="DiscardDirtyDataFiles"/> puts HEAD's
+/// copy of just those two paths back in the index and working tree (the merge then brings in origin/main's copy cleanly) and
+/// never touches any other file. Restoring HEAD's copy rather than checking out origin/main's keeps the index matching HEAD
+/// for those paths, so the dump is never left staged for a later commit to sweep in (M.ORCH-T3170).
 /// </summary>
 public static class LandSync
 {
@@ -13,9 +15,10 @@ public static class LandSync
 
     /// <summary>
     /// For each of <see cref="DataFiles"/> that is modified (working tree or index) against HEAD and exists on
-    /// <paramref name="remoteRef"/>, runs <c>git checkout &lt;remoteRef&gt; -- &lt;path&gt;</c>, which puts that ref's blob in the
-    /// index and the working tree. A clean or absent file is left alone, as is everything else; nothing is saved first. Does
-    /// nothing mid-merge, mid-rebase or without the ref. Returns the paths replaced.
+    /// <paramref name="remoteRef"/> and in HEAD, runs <c>git checkout HEAD -- &lt;path&gt;</c>, which puts HEAD's blob back in the
+    /// index and the working tree, so the following merge of <paramref name="remoteRef"/> takes its copy without a conflict. A
+    /// clean or absent file is left alone, as is everything else; nothing is saved first. Does nothing mid-merge, mid-rebase or
+    /// without the ref. Returns the paths replaced.
     /// </summary>
     public static IReadOnlyList<string> DiscardDirtyDataFiles(IProcessRunner runner, string repo, TimeSpan timeout, string remoteRef = "origin/main")
     {
@@ -30,8 +33,8 @@ public static class LandSync
         {
             var status = Git("status", "--porcelain", "--untracked-files=no", "--", path);
             if (!Ok(status) || status.Output.Trim().Length == 0) continue;
-            if (!Ok(Git("cat-file", "-e", $"{remoteRef}:{path}"))) continue;
-            if (Ok(Git("checkout", remoteRef, "--", path))) replaced.Add(path);
+            if (!Ok(Git("cat-file", "-e", $"{remoteRef}:{path}")) || !Ok(Git("cat-file", "-e", $"HEAD:{path}"))) continue;
+            if (Ok(Git("checkout", "HEAD", "--", path))) replaced.Add(path);
         }
         return replaced;
     }

@@ -3,7 +3,7 @@ using NUnit.Framework;
 
 namespace MindAttic.Orchestrator.Tests;
 
-/// <summary>LandSync against real temp git repos with a bare origin (M.ORCH-T3110).</summary>
+/// <summary>LandSync against real temp git repos with a bare origin (M.ORCH-T3110, M.ORCH-T3170, M.ORCH-T3175).</summary>
 public sealed class LandSyncTests
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(1);
@@ -96,6 +96,9 @@ public sealed class LandSyncTests
         Git(dir, "clone", "-q", origin, path);
         Git(path, "config", "user.email", "t@t");
         Git(path, "config", "user.name", "t");
+        // Pin line endings: a machine whose effective core.autocrlf is true (e.g. Git for Windows' system config with no
+        // global override) checks a committed LF file out with CRLF line endings (M.ORCH-T3175).
+        Git(path, "config", "core.autocrlf", "false");
         Directory.CreateDirectory(Path.Combine(dir, "no-hooks"));
         Git(path, "config", "core.hooksPath", Path.Combine(dir, "no-hooks"));
         Git(path, "symbolic-ref", "HEAD", "refs/heads/main");
