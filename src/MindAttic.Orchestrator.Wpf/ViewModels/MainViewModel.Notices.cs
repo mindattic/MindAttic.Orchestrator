@@ -13,7 +13,7 @@ public sealed record StatusNotice(bool IsError, string Text, string Detail);
 public sealed partial class MainViewModel
 {
     private static readonly HashSet<string> NoticeSources =
-        [nameof(AllocatePausedText), nameof(TicketsLoadingText), nameof(DiskHoldText), nameof(MeshDownText), nameof(MeshSchemaText), nameof(Warnings)];
+        [nameof(AllocatePausedText), nameof(TicketsLoadingText), nameof(DiskHoldText), nameof(MeshDownText), nameof(MeshSchemaText), nameof(MeshUiOfflineText), nameof(Warnings)];
 
     /// <summary>Every red and orange status-bar message now showing, the red ones first.</summary>
     public IReadOnlyList<StatusNotice> StatusNotices
@@ -28,6 +28,7 @@ public sealed partial class MainViewModel
             if (DiskHoldText.Length > 0) notices.Add(new(true, DiskHoldText, DiskHoldToolTip));
             if (MeshDownText.Length > 0) notices.Add(new(true, MeshDownText, MeshDownToolTip));
             if (MeshSchemaText.Length > 0) notices.Add(new(false, MeshSchemaText, ""));
+            if (MeshUiOfflineText.Length > 0) notices.Add(new(false, MeshUiOfflineText, "The shared UI state (sidebar, tab names, locks, settings) can't reach the mesh's store; this dashboard keeps working on its own copy and queues each edit. Once the store answers the queued edits replay, and one another machine changed meanwhile keeps the newer value and says so."));
             if (AllocatePausedText.Length > 0) notices.Add(new(false, AllocatePausedText, AllocatePausedToolTip));
             if (TicketsLoadingText.Length > 0) notices.Add(new(false, TicketsLoadingText, "The ticket database is slow to answer; the dashboard fills in once it does"));
             var warned = Warnings.Where(w => MeshDoctor.VerdictOf(w) == MeshDoctor.Verdict.Warn).ToList();

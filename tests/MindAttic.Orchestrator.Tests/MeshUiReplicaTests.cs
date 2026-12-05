@@ -117,20 +117,24 @@ public sealed class MeshUiOutboxTests
         public long Rev;
         public bool Down;
         public int Sends;
+        public readonly List<bool> Replays = [];
 
         public MeshUiState.Result Send(MeshUiReplica.Op op)
         {
             Sends++;
             if (Down) throw new TimeoutException("store unreachable");
+            Replays.Add(op.Replay);
             if (seen.TryGetValue(op.OpId, out var first)) return new(MeshUiState.Status.Duplicate, first, Rows.GetValueOrDefault(op.Key));
+            if (op.Replay && Rows.GetValueOrDefault(op.Key) is { } standing && standing.Rev > op.BaseRev)
+                return new(MeshUiState.Status.Conflict, standing.Rev, standing);
             var row = Write(op.Key, op.Deleted ? null : op.Value, op.OpId);
             seen[op.OpId] = row.Rev;
             return new(MeshUiState.Status.Applied, row.Rev, row);
         }
 
-        public MeshUiState.Row Write(string key, string? value, Guid? opId = null)
+        public MeshUiState.Row Write(string key, string? value, Guid? opId = null, string by = "rig", DateTime? at = null)
         {
-            var row = new MeshUiState.Row(MeshUiState.OwnerScope, key, value, value is null, ++Rev, opId ?? Guid.NewGuid(), "rig", null, new DateTime(2026, 12, 4, 21, 0, 0, DateTimeKind.Utc));
+            var row = new MeshUiState.Row(MeshUiState.OwnerScope, key, value, value is null, ++Rev, opId ?? Guid.NewGuid(), by, null, at ?? new DateTime(2026, 12, 4, 21, 0, 0, DateTimeKind.Utc));
             Rows[key] = row;
             return row;
         }
@@ -268,6 +272,79 @@ public sealed class MeshUiOutboxTests
         var expected = server.Rows.ToDictionary(p => p.Key, p => (p.Value.Value, p.Value.Rev));
         Assert.That(a.Rows.ToDictionary(p => p.Key, p => (p.Value.Value, p.Value.Rev)), Is.EquivalentTo(expected));
         Assert.That(b.Rows.ToDictionary(p => p.Key, p => (p.Value.Value, p.Value.Rev)), Is.EquivalentTo(expected));
+    }
+
+    [Test]
+    public void Replay_after_an_epoch_change_uses_if_unchanged()
+    {
+        var server = new FakeStore();
+        server.Write("banner/a", "\"old\"");
+        var replica = new MeshUiReplica(null);
+        replica.Apply(server.Since(0));
+        var op = replica.Edit("banner/a", "\"mine\"");
+        Assert.That(op.Replay, Is.False, "a live edit goes out last writer wins");
+        replica.Apply(new MeshUiState.Batch(2, 0, server.Rev, [.. server.Rows.Values]));
+        Assert.That(replica.Pending("banner/a")!.Replay, Is.True, "a restore marks the outbox for replay");
+        Assert.That(replica.Flush(server.Send, 500, 30000, At), Is.EqualTo(1));
+        Assert.That(server.Replays, Is.EqualTo(new[] { true }));
+        Assert.That(server.Rows["banner/a"].Value, Is.EqualTo("\"mine\""), "unchanged since its base revision, so it is written");
+
+        var stale = new MeshUiReplica(null);
+        stale.Apply(server.Since(0));
+        stale.Edit("banner/b", "1");
+        Assert.That(stale.Flush(server.Send, 500, 30000, At, storeEpoch: () => 7), Is.EqualTo(1));
+        Assert.That(server.Replays.Last(), Is.True, "the store's epoch moved before the replica caught up, so the edit replays");
+        Assert.That(stale.Flush(_ => throw new AssertionException("nothing is due"), 500, 30000, At, storeEpoch: () => throw new AssertionException("not read")), Is.EqualTo(0));
+    }
+
+    [Test]
+    public void A_refused_replay_raises_a_notice_with_the_machine_and_time_that_changed_it()
+    {
+        var server = new FakeStore();
+        server.Write("banner/a", "\"old\"");
+        var replica = new MeshUiReplica(null);
+        replica.Apply(server.Since(0));
+        var refusals = new List<MeshUiReplica.Refusal>();
+        replica.NotApplied += (_, refusal) => refusals.Add(refusal);
+        server.Down = true;
+        replica.Edit("banner/a", "\"mine\"");
+        Assert.That(replica.Flush(server.Send, 500, 30000, At), Is.EqualTo(0));
+        Assert.That(replica.Pending("banner/a")!.Replay, Is.True, "an edit that waited through an outage replays");
+        var changedAt = new DateTime(2026, 12, 4, 21, 14, 0, DateTimeKind.Utc);
+        server.Write("banner/a", "\"theirs\"", by: "laptop", at: changedAt);
+        server.Down = false;
+        Assert.That(replica.Flush(server.Send, 500, 30000, At.AddMinutes(1)), Is.EqualTo(1));
+        Assert.That(server.Rows["banner/a"].Value, Is.EqualTo("\"theirs\""), "the newer online value stands");
+        Assert.That(replica.Value("banner/a"), Is.EqualTo("\"theirs\""));
+        Assert.That(replica.Outbox, Is.Empty);
+        var refusal = refusals.Single();
+        Assert.That(refusal.Op.Key, Is.EqualTo("banner/a"));
+        Assert.That(refusal.Text, Is.EqualTo($"not applied: changed on laptop at {changedAt.ToLocalTime():HH:mm}"));
+        var toast = MindAttic.Orchestrator.Wpf.ViewModels.MainViewModel.NotAppliedToast(refusal);
+        Assert.That(toast.Title, Does.Contain("banner/a").And.Contain("laptop"));
+    }
+
+    [Test]
+    public void The_offline_badge_turns_on_when_the_store_cant_be_reached_and_off_when_it_can()
+    {
+        var server = new FakeStore { Down = true };
+        var replica = new MeshUiReplica(null);
+        var flips = new List<bool>();
+        replica.OfflineChanged += (_, offline) => flips.Add(offline);
+        replica.Edit("banner/a", "1");
+        replica.Flush(server.Send, 500, 30000, At);
+        Assert.That(replica.Offline, Is.True);
+        Assert.That(MindAttic.Orchestrator.Wpf.ViewModels.MainViewModel.MeshUiOfflineLine(replica.Offline), Does.StartWith("Shared UI offline"));
+        replica.Edit("banner/b", "2");
+        Assert.That(replica.Pending("banner/b")!.Replay, Is.True, "an edit made while offline replays");
+        server.Down = false;
+        Assert.That(replica.Flush(server.Send, 500, 30000, At.AddMinutes(1)), Is.EqualTo(2));
+        Assert.That(replica.Offline, Is.False);
+        Assert.That(MindAttic.Orchestrator.Wpf.ViewModels.MainViewModel.MeshUiOfflineLine(replica.Offline), Is.Empty);
+        replica.SetOffline(true);
+        replica.SetOffline(true);
+        replica.SetOffline(false);
+        Assert.That(flips, Is.EqualTo(new[] { true, false, true, false }), "raised once per flip");
     }
 }
 

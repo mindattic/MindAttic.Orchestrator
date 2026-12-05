@@ -15,6 +15,9 @@ namespace MindAttic.Orchestrator.Mesh;
 /// A local <see cref="Edit"/> shows at once, pending with its op id, and waits in the kept outbox until <see cref="Flush(MeshUiState, OrchestratorSettings, string?)"/>
 /// gets the store's answer, retrying with jittered backoff (M.ORCH-T3023). While a key is pending, rows arriving for it still
 /// merge underneath but are not shown, so the value never flicks back; the store's answer then shows whichever row is newer.
+/// After an outage or an epoch change the outbox replays <c>if-unchanged</c> against each edit's <see cref="Op.BaseRev"/>; an edit
+/// the store refuses raises <see cref="NotApplied"/> with the row that stands, and <see cref="Offline"/> says the store can't be
+/// reached (M.ORCH-T3024).
 /// </summary>
 public sealed class MeshUiReplica
 {
@@ -36,8 +39,24 @@ public sealed class MeshUiReplica
 
     /// <summary>A local edit waiting for the store: its op id, key and value (null when <see cref="Deleted"/>), the revision held for
     /// the key when it was made (the base of an <c>if-unchanged</c> replay), when it was made, how many sends failed and when the
-    /// next is due.</summary>
-    public sealed record Op(Guid OpId, string Key, string? Value, bool Deleted, long BaseRev, DateTime At, int Attempts, DateTime NextAt);
+    /// next is due; <see cref="Replay"/> when it waited through an outage or an epoch change, so it goes out <c>if-unchanged</c>.</summary>
+    public sealed record Op(Guid OpId, string Key, string? Value, bool Deleted, long BaseRev, DateTime At, int Attempts, DateTime NextAt, bool Replay = false);
+
+    /// <summary>A replayed edit the store refused because another node changed <see cref="Op.Key"/> meanwhile; <see cref="Current"/>
+    /// is the row that stands.</summary>
+    public sealed record Refusal(Op Op, MeshUiState.Row Current)
+    {
+        /// <summary>"not applied: changed on laptop at 21:14", in this machine's time.</summary>
+        public string Text => NotAppliedText(Current);
+    }
+
+    /// <summary>What the user is told when <paramref name="current"/> stood against a replayed edit: the machine and time that changed it.</summary>
+    public static string NotAppliedText(MeshUiState.Row current)
+    {
+        var at = current.SetAt.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(current.SetAt, DateTimeKind.Utc) : current.SetAt;
+        var machine = string.IsNullOrWhiteSpace(current.SetBy) ? "another machine" : current.SetBy;
+        return $"not applied: changed on {machine} at {at.ToLocalTime():HH:mm}";
+    }
 
     private readonly object gate = new();
     private readonly JsonStore? store;
@@ -46,9 +65,16 @@ public sealed class MeshUiReplica
     private long epoch;
     private long watermark;
     private bool caughtUp;
+    private bool offline;
 
     /// <summary>Raised once per key whose row changed, on the thread that applied it.</summary>
     public event EventHandler<Change>? Changed;
+
+    /// <summary>Raised when a replayed edit is refused, on the thread that flushed it.</summary>
+    public event EventHandler<Refusal>? NotApplied;
+
+    /// <summary>Raised with the new <see cref="Offline"/> whenever it flips, on the thread that found out.</summary>
+    public event EventHandler<bool>? OfflineChanged;
 
     public string Scope { get; }
 
@@ -75,6 +101,9 @@ public sealed class MeshUiReplica
     public long Epoch { get { lock (gate) return epoch; } }
 
     public long Watermark { get { lock (gate) return watermark; } }
+
+    /// <summary>Whether the store couldn't be reached by the last send or catch-up: edits queue and replay once it answers.</summary>
+    public bool Offline { get { lock (gate) return offline; } }
 
     /// <summary>A copy of every row shown, tombstones and pending edits included.</summary>
     public IReadOnlyDictionary<string, MeshUiState.Row> Rows
@@ -114,7 +143,7 @@ public sealed class MeshUiReplica
         lock (gate)
         {
             var old = Shown(key);
-            op = new(Guid.NewGuid(), key, value, value is null, rows.GetValueOrDefault(key)?.Rev ?? 0, now, 0, now);
+            op = new(Guid.NewGuid(), key, value, value is null, rows.GetValueOrDefault(key)?.Rev ?? 0, now, 0, now, offline);
             outbox.RemoveAll(o => o.Key == key);
             outbox.Add(op);
             change = new(key, old, PendingRow(op));
@@ -124,34 +153,86 @@ public sealed class MeshUiReplica
         return op;
     }
 
-    /// <summary>Sends every due edit through <paramref name="state"/> (last writer wins), backing off by
-    /// <see cref="OrchestratorSettings.MeshUiOutboxBackoffMs"/> up to <see cref="OrchestratorSettings.MeshUiOutboxBackoffMaxMs"/>.</summary>
+    /// <summary>Sends every due edit through <paramref name="state"/>, last writer wins, or <c>if-unchanged</c> for a <see cref="Op.Replay"/>,
+    /// backing off by <see cref="OrchestratorSettings.MeshUiOutboxBackoffMs"/> up to <see cref="OrchestratorSettings.MeshUiOutboxBackoffMaxMs"/>.</summary>
     public int Flush(MeshUiState state, OrchestratorSettings settings, string? byUser = null) =>
-        Flush(op => op.Deleted ? state.Delete(op.Key, op.OpId, byUser, Scope) : state.Set(op.Key, op.Value!, op.OpId, byUser, Scope),
-            settings.MeshUiOutboxBackoffMs, settings.MeshUiOutboxBackoffMaxMs);
+        Flush(op => op.Replay ? state.SetIfUnchanged(op.Key, op.Deleted ? null : op.Value, op.BaseRev, op.OpId, byUser, Scope)
+                : op.Deleted ? state.Delete(op.Key, op.OpId, byUser, Scope) : state.Set(op.Key, op.Value!, op.OpId, byUser, Scope),
+            settings.MeshUiOutboxBackoffMs, settings.MeshUiOutboxBackoffMaxMs, storeEpoch: state.Epoch);
 
     /// <summary>Sends every edit due by <paramref name="now"/> through <paramref name="send"/>, oldest first, and applies each answer:
-    /// the pending mark clears and the key shows the newer of its edit and the row the store holds. A send the store can't take
-    /// stops the pass and puts every edit still due back by <see cref="Backoff"/>. Answers how many edits the store answered.</summary>
-    public int Flush(Func<Op, MeshUiState.Result> send, int backoffMs, int backoffMaxMs, DateTime? now = null)
+    /// the pending mark clears and the key shows the newer of its edit and the row the store holds; a refused replay raises
+    /// <see cref="NotApplied"/>. Before sending a live edit it reads <paramref name="storeEpoch"/>, when given, and an epoch other
+    /// than the replica's marks the whole outbox for replay. A send the store can't take stops the pass, puts every edit still due
+    /// back by <see cref="Backoff"/> and turns <see cref="Offline"/> on; one it answers turns it off. Answers how many edits the
+    /// store answered.</summary>
+    public int Flush(Func<Op, MeshUiState.Result> send, int backoffMs, int backoffMaxMs, DateTime? now = null, Func<long>? storeEpoch = null)
     {
         var at = now ?? DateTime.UtcNow;
         List<Op> due;
-        lock (gate) due = [.. outbox.Where(o => o.NextAt <= at)];
-        var answered = 0;
-        foreach (var op in due)
+        bool live;
+        lock (gate)
         {
+            due = [.. outbox.Where(o => o.NextAt <= at)];
+            live = caughtUp && due.Exists(o => !o.Replay);
+        }
+        if (due.Count == 0) return 0;
+        try
+        {
+            if (live && storeEpoch is not null && storeEpoch() is var current && current != Epoch) MarkReplay();
+        }
+        catch (Exception ex) when (ex is DbException or InvalidOperationException or TimeoutException or IOException)
+        {
+            Retry(due, at, backoffMs, backoffMaxMs);
+            return 0;
+        }
+        var answered = 0;
+        for (var i = 0; i < due.Count; i++)
+        {
+            Op? op;
+            lock (gate) op = outbox.Find(o => o.OpId == due[i].OpId);
+            if (op is null) continue;
             MeshUiState.Result result;
             try { result = send(op); }
             catch (Exception ex) when (ex is DbException or InvalidOperationException or TimeoutException or IOException)
             {
-                Retry(due.Skip(answered), at, backoffMs, backoffMaxMs);
+                Retry(due.Skip(i), at, backoffMs, backoffMaxMs);
                 break;
             }
+            SetOffline(false);
             Acknowledge(op, result);
             answered++;
         }
         return answered;
+    }
+
+    /// <summary>Records whether the store could be reached, for a caller that read it some other way (a catch-up); going offline
+    /// marks the outbox for replay.</summary>
+    public void SetOffline(bool value)
+    {
+        lock (gate)
+        {
+            if (offline == value) return;
+            offline = value;
+            if (value) ReplayAll();
+            Keep();
+        }
+        OfflineChanged?.Invoke(this, value);
+    }
+
+    private void MarkReplay()
+    {
+        lock (gate)
+        {
+            ReplayAll();
+            Keep();
+        }
+    }
+
+    private void ReplayAll()
+    {
+        for (var i = 0; i < outbox.Count; i++)
+            if (!outbox[i].Replay) outbox[i] = outbox[i] with { Replay = true };
     }
 
     /// <summary>The wait before retry number <paramref name="attempts"/>: <paramref name="baseMs"/> doubled per earlier failure, at most
@@ -175,14 +256,17 @@ public sealed class MeshUiReplica
             }
             Keep();
         }
+        SetOffline(true);
     }
 
     private void Acknowledge(Op op, MeshUiState.Result result)
     {
         var changes = new List<Change>();
+        Refusal? refused = null;
         lock (gate)
         {
             var old = Shown(op.Key);
+            if (result.Status == MeshUiState.Status.Conflict && result.Current is { } standing) refused = new(op, standing);
             outbox.RemoveAll(o => o.OpId == op.OpId);
             if (result.Current is { } current && current.Scope == Scope && current.Key == op.Key) MeshUiState.Apply(rows, current);
             var now = Shown(op.Key);
@@ -190,20 +274,30 @@ public sealed class MeshUiReplica
             Keep();
         }
         Raise(changes);
+        if (refused is not null) NotApplied?.Invoke(this, refused);
     }
 
     /// <summary>Reads what is newer than the watermark from <paramref name="state"/> (a whole snapshot when the store's epoch moved or
-    /// nothing has been read yet) and applies it. Throws what <see cref="MeshUiState.Since"/> throws.</summary>
+    /// nothing has been read yet) and applies it, turning <see cref="Offline"/> on when the store can't be read and off when it can.
+    /// Throws what <see cref="MeshUiState.Since"/> throws.</summary>
     public IReadOnlyList<Change> CatchUp(MeshUiState state)
     {
         long fromEpoch, fromWatermark;
         lock (gate) (fromEpoch, fromWatermark) = (epoch, caughtUp ? watermark : 0);
-        return Apply(state.Since(fromEpoch, fromWatermark, Scope));
+        MeshUiState.Batch batch;
+        try { batch = state.Since(fromEpoch, fromWatermark, Scope); }
+        catch (Exception ex) when (ex is DbException or InvalidOperationException or TimeoutException or IOException)
+        {
+            SetOffline(true);
+            throw;
+        }
+        SetOffline(false);
+        return Apply(batch);
     }
 
     /// <summary>Applies <paramref name="batch"/>: a snapshot or another epoch replaces every row, a delta keeps each row whose
     /// revision is higher; the watermark moves to the batch's end (never back, within one epoch). Keeps and announces the result;
-    /// a pending key's row is replaced underneath without being announced.</summary>
+    /// a pending key's row is replaced underneath without being announced. Another epoch marks the outbox for replay.</summary>
     public IReadOnlyList<Change> Apply(MeshUiState.Batch batch)
     {
         var changes = new List<Change>();
@@ -219,6 +313,7 @@ public sealed class MeshUiReplica
                     else if (old.Value != now.Value || old.Deleted != now.Deleted) changes.Add(new(key, old, now));
                 foreach (var (key, now) in next)
                     if (!rows.ContainsKey(key) && !IsPending(key)) changes.Add(new(key, null, now));
+                if (caughtUp && batch.Epoch != epoch) ReplayAll();
                 rows.Clear();
                 foreach (var (key, row) in next) rows[key] = row;
                 (epoch, watermark) = (batch.Epoch, batch.To);

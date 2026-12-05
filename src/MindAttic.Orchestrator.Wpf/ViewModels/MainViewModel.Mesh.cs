@@ -89,7 +89,39 @@ public sealed partial class MainViewModel
     private MeshUiFollower? meshUi;
 
     /// <summary>The shared UI state as this dashboard holds it (one, on the root).</summary>
-    internal MeshUiFollower MeshUi => root?.MeshUi ?? LazyInitializer.EnsureInitialized(ref meshUi, () => new(new MeshUiReplica(Store), Store.LoadSettings));
+    internal MeshUiFollower MeshUi => root?.MeshUi ?? LazyInitializer.EnsureInitialized(ref meshUi, NewMeshUi);
+
+    private bool meshUiOffline;
+
+    /// <summary>The "shared UI offline" badge (M.ORCH-T3024) while the shared UI state's store can't be reached: edits keep working
+    /// on this dashboard's replica and replay once it answers. Empty while it answers, and outside a mesh.</summary>
+    public string MeshUiOfflineText => MeshUiOfflineLine(Root.meshUiOffline);
+
+    internal static string MeshUiOfflineLine(bool offline) => offline ? "Shared UI offline - edits queue here and replay once it's back" : "";
+
+    /// <summary>The root's follower, wired to the badge and to a "not applied" toast for each replayed edit the store refused.</summary>
+    private MeshUiFollower NewMeshUi()
+    {
+        var replica = new MeshUiReplica(Store);
+        replica.OfflineChanged += (_, offline) => OnUiThread(() =>
+        {
+            if (meshUiOffline == offline) return;
+            meshUiOffline = offline;
+            RaiseOnEveryTab(nameof(MeshUiOfflineText));
+        });
+        replica.NotApplied += (_, refusal) => OnUiThread(() => Toasts.Insert(0, NotAppliedToast(refusal)));
+        return new(replica, Store.LoadSettings);
+    }
+
+    /// <summary>The toast a refused replay raises: which field, and the machine and time that changed it meanwhile.</summary>
+    internal static ToastViewModel NotAppliedToast(MeshUiReplica.Refusal refusal) =>
+        new($"{refusal.Op.Key} {refusal.Text}", "This edit was made while the shared UI state was out of reach; another machine changed the field meanwhile, so its newer value stands.", Palette.Waiting, null);
+
+    private static void OnUiThread(Action action)
+    {
+        if (System.Windows.Application.Current?.Dispatcher is { } dispatcher) dispatcher.BeginInvoke(action);
+        else action();
+    }
 
     /// <summary>A peer wrote revision <paramref name="rev"/> of the shared UI state in epoch <paramref name="epoch"/>: catches up
     /// off the UI thread unless that's held already.</summary>
