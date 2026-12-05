@@ -1120,7 +1120,7 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         changed |= settings.MaxSessions is not null || settings.Allocate is not null || settings.Provider is not null || settings.StaleHours is not null;
         if (changed && !readable)
         {
-            AnsiConsole.MarkupLine($"[red]The settings in {Markup.Escape(store.Describe(JsonStore.SettingsName))} couldn't be read, so nothing was saved over them. Fix or remove {Markup.Escape(Path.Combine(store.Directory, "settings.json"))} if it's still there, and try again.[/]");
+            AnsiConsole.MarkupLine($"[red]The settings in {Markup.Escape(store.Describe(JsonStore.SettingsName))} couldn't be read, so nothing was saved over them. Try again.[/]");
             return 1;
         }
         // This command never sets the gateway: the one as it reads now, so a peer remote kept meanwhile isn't dropped (M.ORCH-T2603).

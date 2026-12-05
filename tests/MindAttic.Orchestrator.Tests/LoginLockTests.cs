@@ -134,14 +134,9 @@ public sealed class LoginLockTests
     {
         Assert.That(LoginLocks.LoadBook(null).Locks, Is.Empty, "no store at all");
 
-        var dir = temps.New();
-        var path = Path.Combine(dir, LoginLocks.StateName + ".json");
-        File.WriteAllText(path, """{ "Locks": [] }""");
-        var store = new JsonStore(dir);
-        using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
-        {
-            Assert.That(LoginLocks.Load(store), Is.Empty, "held right now: defaults rather than thrown");
-        }
+        var store = new JsonStore(temps.New());
+        StoreFaults.Garble(store, LoginLocks.StateName, "{ \"Locks\": [");
+        Assert.That(LoginLocks.Load(store), Is.Empty, "unreadable: defaults rather than thrown");
     }
 
     private static ReportedUsage Week(double percent, DateTime resetUtc) => new(null, new ReportedWindow(percent, resetUtc), Now);

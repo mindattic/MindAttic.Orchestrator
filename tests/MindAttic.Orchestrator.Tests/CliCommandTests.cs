@@ -15,7 +15,6 @@ public sealed class CliCommandTests
     private StringWriter output = null!;
 
     private JsonStore Store => new(dir);
-    private string SettingsFile => Path.Combine(dir, "settings.json");
 
     [SetUp]
     public void SetUp()
@@ -115,14 +114,13 @@ public sealed class CliCommandTests
     }
 
     [Test]
-    public void An_unreadable_settings_json_is_an_invalid_data_exception_the_entry_point_reports_in_one_line()
+    public void An_unreadable_setting_is_an_invalid_data_exception_the_entry_point_reports_in_one_line()
     {
         // M.ORCH-T332: Program.cs says an InvalidDataException's message in one line; it used to log it as a crash.
-        Directory.CreateDirectory(dir);
-        File.WriteAllText(SettingsFile, "{ oops");
+        StoreFaults.GarbleSetting(Store, "BlockBudget", "{ oops");
         var ex = Assert.Throws<InvalidDataException>(() => Run("budget", "--block", "20M"));
-        Assert.That(ex!.Message, Does.Contain("couldn't be read").And.Contain("Fix or remove"));
-        Assert.That(File.ReadAllText(SettingsFile), Is.EqualTo("{ oops"));
+        Assert.That(ex!.Message, Does.Contain("isn't readable JSON").And.Contain("Fix or remove"));
+        Assert.That(StoreFaults.SettingsText(Store), Does.Contain("{ oops"));
     }
 
     [Test]

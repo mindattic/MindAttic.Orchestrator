@@ -1,9 +1,6 @@
 using System.Diagnostics;
-using System.Security.AccessControl;
-using System.Security.Principal;
 using System.Text.Json;
 using MindAttic.Orchestrator.Budget;
-using MindAttic.Orchestrator.Reminders;
 using MindAttic.Orchestrator.Settings;
 using MindAttic.Orchestrator.Setup;
 using Microsoft.Data.Sqlite;
@@ -11,8 +8,8 @@ using NUnit.Framework;
 
 namespace MindAttic.Orchestrator.Tests;
 
-/// <summary>The orchestrator's settings and state in data/orchestrator.db (M.ORCH-T524), where they were JSON files: each old
-/// file read in once and kept as .bak, writers at once never dropping each other's change, no .lock files, a hook reading the
+/// <summary>The orchestrator's settings and state in data/orchestrator.db (M.ORCH-T524), where they were JSON files: writers
+/// at once never dropping each other's change, no .lock files, a hook reading the
 /// tables mid-write, and every process (a worktree's too) on the main checkout's database. Each test has its own scratch
 /// database (<see cref="OrchestratorDbPerTestAttribute"/>).</summary>
 public sealed class JsonStoreTests
@@ -27,14 +24,6 @@ public sealed class JsonStoreTests
     {
         var top = Path.GetDirectoryName(dir)!;
         if (Directory.Exists(top)) Directory.Delete(top, recursive: true);
-    }
-
-    private string File(string name) => Path.Combine(dir, name);
-
-    private void Write(string name, string text)
-    {
-        Directory.CreateDirectory(dir);
-        System.IO.File.WriteAllText(File(name), text);
     }
 
     private static List<string> Rows(OrchestratorDb db, string sql)
@@ -60,85 +49,6 @@ public sealed class JsonStoreTests
     }
 
     [Test]
-    public void Settings_json_is_read_in_once_kept_as_bak_and_never_read_over_the_table_again()
-    {
-        Write("settings.json", """{ "MaxConcurrentSessions": 9, "QuietHours": ["22:00-07:00"], "PaceProfile": "front-loaded" }""");
-        var store = new JsonStore(dir);
-        var s = store.LoadSettings();
-        Assert.That((s.MaxConcurrentSessions, s.QuietHours.Single(), s.PaceProfile), Is.EqualTo((9, "22:00-07:00", "linear")), "a saved front-loaded profile is ignored (M.ORCH-T706)");
-        Assert.That(System.IO.File.Exists(File("settings.json")), Is.False);
-        Assert.That(System.IO.File.ReadAllText(File("settings.json.bak")), Does.Contain("\"MaxConcurrentSessions\": 9"), "the old file kept as .bak");
-        Assert.That(Rows(store.Db, "SELECT name, value FROM settings WHERE name IN ('MaxConcurrentSessions', 'QuietHours') ORDER BY name"),
-            Is.EqualTo(new[] { "MaxConcurrentSessions|9", "QuietHours|[\"22:00-07:00\"]" }), "one row per setting");
-
-        // A process from before the move saves its settings.json again: the table wins, and the file is only set aside.
-        Write("settings.json", """{ "MaxConcurrentSessions": 2 }""");
-        Assert.That(store.LoadSettings().MaxConcurrentSessions, Is.EqualTo(9));
-        Assert.That(System.IO.File.Exists(File("settings.json")), Is.False);
-    }
-
-    [Test]
-    public void Assignments_json_is_read_in_once_one_row_per_assignment_in_order()
-    {
-        Write("assignments.json", """
-            [ { "TicketId": "X-T2", "Repo": "X", "Directory": "D:\\W\\X", "Provider": "Claude", "StartedUtc": "2026-10-19T19:31:13.2113457Z", "Worktree": true, "Pilot": 42, "Log": "x.log" },
-              { "TicketId": "X-T1", "Repo": "X", "Directory": "D:\\W\\X", "Provider": "Claude", "StartedUtc": "2026-10-19T20:00:00Z", "Worktree": false } ]
-            """);
-        var store = new JsonStore(dir);
-        var all = store.LoadAssignments();
-        Assert.That(all.Select(a => (a.TicketId, a.Worktree, a.Pilot)), Is.EqualTo(new[] { ("X-T2", true, (int?)42), ("X-T1", false, null) }));
-        Assert.That(all[0].StartedUtc, Is.EqualTo(new DateTime(2026, 10, 19, 19, 31, 13, DateTimeKind.Utc).AddTicks(2113457)));
-        Assert.That(Rows(store.Db, "SELECT position, ticket_id, worktree, pilot, log FROM assignments ORDER BY position"),
-            Is.EqualTo(new[] { "0|X-T2|1|42|x.log", "1|X-T1|0|NULL|NULL" }));
-        Assert.That((System.IO.File.Exists(File("assignments.json")), System.IO.File.Exists(File("assignments.json.bak"))), Is.EqualTo((false, true)));
-    }
-
-    [Test]
-    public void Every_other_store_file_is_read_in_once_as_a_state_row()
-    {
-        var hit = new DateTime(2026, 9, 17, 5, 21, 20, DateTimeKind.Utc);
-        Write("limits.json", JsonSerializer.Serialize(new[] { new LimitObservation(LimitKind.Session, hit, hit.AddHours(2), 4_387_274) }));
-        Write("reminders.json", """[ { "Id": "r1", "Text": "stand up", "DueUtc": "2026-10-20T15:00:00Z" } ]""");
-        Write("pace-alarm-walls.json", """[ "2026-09-17T07:10:00Z" ]""");
-        Write("limit-wakes.json", """{ "s@2026-10-18T20:20:00Z": "2026-10-18T20:20:00Z" }""");
-        var store = new JsonStore(dir);
-
-        Assert.That(store.LoadLimits().Single().FreshUsed, Is.EqualTo(4_387_274));
-        Assert.That(store.HasLimits, Is.True);
-        Assert.That(store.Load<List<Reminder>>(ReminderBook.Name).Single().Text, Is.EqualTo("stand up"));
-        Assert.That(store.Load<List<DateTime>>("pace-alarm-walls").Single(), Is.EqualTo(new DateTime(2026, 9, 17, 7, 10, 0, DateTimeKind.Utc)));
-        Assert.That(store.Load<Dictionary<string, DateTime>>("limit-wakes").Keys, Is.EqualTo(new[] { "s@2026-10-18T20:20:00Z" }));
-        Assert.That(Directory.GetFiles(dir).Select(Path.GetFileName).Order(),
-            Is.EqualTo(new[] { "limit-wakes.json.bak", "limits.json.bak", "pace-alarm-walls.json.bak", "reminders.json.bak" }));
-        Assert.That(Rows(store.Db, "SELECT name FROM state ORDER BY name"), Is.EqualTo(new[] { "limit-wakes", "limits", "pace-alarm-walls", "reminders" }));
-        Assert.That(store.WrittenUtc("limits"), Is.EqualTo(DateTime.UtcNow).Within(TimeSpan.FromMinutes(1)));
-    }
-
-    [Test]
-    public void An_old_file_that_cant_be_read_in_is_left_where_it_is_and_loads_as_defaults_that_are_never_saved_over_it()
-    {
-        Write("settings.json", """{ "BlockBudget": 20000000, }, """);
-        var store = new JsonStore(dir);
-        Assert.That(store.LoadSettings().BlockBudget, Is.Null, "defaults");
-        Assert.That(store.TryLoad<OrchestratorSettings>(JsonStore.SettingsName, out _), Is.False);
-        Assert.That(() => store.LoadSettingsToChange(), Throws.InstanceOf<InvalidDataException>(), "a hand edit's typo");
-        Assert.That(System.IO.File.Exists(File("settings.json")), Is.True, "left for you to fix");
-
-        Write("assignments.json", "[ { \"TicketId\": \"X-T1\", ");
-        Assert.That(() => store.UpdateAssignments(all => all.Clear()), Throws.InstanceOf<InvalidDataException>());
-        Assert.That(System.IO.File.ReadAllText(File("assignments.json")), Is.EqualTo("[ { \"TicketId\": \"X-T1\", "), "untouched for the next try");
-
-        // Fixed, it's read in; or a save replaces it outright.
-        Write("settings.json", """{ "BlockBudget": 20000000 }""");
-        Assert.That(store.LoadSettingsToChange().BlockBudget, Is.EqualTo(20_000_000));
-        Write("limits.json", "[ {");
-        Assert.That(store.TryLoadLimits(out _), Is.False);
-        store.SaveLimits([]);
-        Assert.That(store.TryLoadLimits(out var none) && none.Count == 0, Is.True);
-        Assert.That(System.IO.File.Exists(File("limits.json.bak")), Is.True, "the saved-over file is kept as .bak");
-    }
-
-    [Test]
     public void One_bad_settings_row_says_the_settings_were_not_read()
     {
         // M.ORCH-T720: LoadSettings' defaults ran the daemon's tick on nothing anyone set; TryLoadSettings says so.
@@ -148,33 +58,6 @@ public sealed class JsonStoreTests
         StoreFaults.GarbleSetting(store, "MaxConcurrentSessions", "\"three\"");
         Assert.That(store.TryLoadSettings(out var bad), Is.False);
         Assert.That(bad.MaxConcurrentSessions, Is.EqualTo(new OrchestratorSettings().MaxConcurrentSessions), "defaults, to be skipped");
-    }
-
-    [Test]
-    public void An_old_file_held_or_denied_right_now_is_read_in_once_it_can_be()
-    {
-        Write("settings.json", """{ "MaxConcurrentSessions": 9 }""");
-        var store = new JsonStore(dir);
-        using (new FileStream(File("settings.json"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
-        {
-            Assert.That(store.TryLoad<OrchestratorSettings>(JsonStore.SettingsName, out var held), Is.False);
-            Assert.That(held.MaxConcurrentSessions, Is.EqualTo(new OrchestratorSettings().MaxConcurrentSessions), "defaults while held");
-        }
-        Write("limits.json", "[]");
-        var file = new FileInfo(File("limits.json"));
-        var deny = new FileSystemAccessRule(WindowsIdentity.GetCurrent().User!, FileSystemRights.ReadData, AccessControlType.Deny);
-        var acl = file.GetAccessControl();
-        acl.AddAccessRule(deny);
-        file.SetAccessControl(acl);
-        try { Assert.That(store.TryLoadLimits(out _), Is.False, "denied"); }
-        finally
-        {
-            acl = file.GetAccessControl();
-            acl.RemoveAccessRule(deny);
-            file.SetAccessControl(acl);
-        }
-        Assert.That(store.LoadSettings().MaxConcurrentSessions, Is.EqualTo(9), "read in once it's free");
-        Assert.That(store.TryLoadLimits(out _), Is.True);
     }
 
     [Test]

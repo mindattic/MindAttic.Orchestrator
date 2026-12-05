@@ -13,8 +13,7 @@ namespace MindAttic.Orchestrator.Settings;
 /// <c>assignments</c> into <c>assignments</c> one row per assignment, and every other name (limits, reminders, audit, the pace
 /// alarms, limit wakes, allocate holds, stale claims, dashboard-seen) is one row of <c>state</c>. A change is one write
 /// transaction, so the daemon, a dashboard and the CLI changing the same thing at once queue on SQLite's lock instead of a
-/// <c>.lock</c> file, and none saves over what another added. A JSON file still in <see cref="Directory"/> is read in the first
-/// time its name is used (unless the database already holds it) and kept beside it as <c>.bak</c>.
+/// <c>.lock</c> file, and none saves over what another added.
 /// <para>LAMP (M.ORCH-T1308): the app-level settings live in MindAttic Vault (<see cref="OrchestratorVaultSettings"/>, edited in
 /// MindAttic.Vault.Desktop). For the live store, reading the settings overlays the Vault's values on the row, and writing them
 /// writes the Vault's share back to the Vault file as well as the row, which the hooks keep reading;
@@ -104,7 +103,7 @@ public sealed class JsonStore
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return false; }
     }
 
-    /// <summary>The folder the old JSON files are read in from (and the logs, prompts and leases kept beside them).</summary>
+    /// <summary>The store's folder: the logs, prompts and leases are kept there.</summary>
     public string Directory { get; }
 
     /// <summary>The database this store's values are kept in.</summary>
@@ -126,14 +125,13 @@ public sealed class JsonStore
     }
 
     /// <summary>Like <see cref="Load{T}"/>, but says whether it was read: false (with defaults) when the database couldn't be
-    /// read now, its value isn't readable JSON, or an old file still waiting to be read in can't be (held, or a hand edit's
-    /// typo), so a caller holding an earlier copy keeps that rather than taking an empty one for the truth.</summary>
+    /// read now or its value isn't readable JSON, so a caller holding an earlier copy keeps that rather than taking an empty one
+    /// for the truth.</summary>
     public bool TryLoad<T>(string name, out T value) where T : new()
     {
         value = new T();
         try
         {
-            var imported = Import(name);
             JsonObject? importedVault = null;
             using (var connection = Connect(name))
             {
@@ -146,7 +144,6 @@ public sealed class JsonStore
                 else
                 {
                     if (Read(connection, null, name) is { } node) value = node.Deserialize<T>(Options) ?? new T();
-                    else if (!imported) return false;
                     // LAMP: the Vault's values over the row's (M.ORCH-T1308).
                     var file = VaultFile.Missing;
                     if (name == SettingsName && Vault is not null && value is OrchestratorSettings row)
@@ -169,13 +166,11 @@ public sealed class JsonStore
 
     /// <summary>Whether <paramref name="name"/> is kept at all: for a <c>state</c> name, a value saved, even an empty one. The
     /// settings and the assignments are kept a row each, and their tables hold nothing that tells "saved empty" from "never
-    /// saved", so for those two it's whether any row is kept: an empty list saved reads as none saved, as it loads and as the
-    /// one-time import takes it (M.ORCH-T2331).</summary>
+    /// saved", so for those two it's whether any row is kept: an empty list saved reads as none saved, as it loads (M.ORCH-T2331).</summary>
     public bool Has(string name)
     {
         try
         {
-            Import(name);
             using var connection = Connect(name);
             return Read(connection, null, name) is not null;
         }
@@ -188,7 +183,6 @@ public sealed class JsonStore
     {
         try
         {
-            Import(name);
             using var connection = Connect(name);
             return Sql.Scalar(connection, null, "SELECT written_at FROM state WHERE name = @name;", ("@name", name)) is { } at
                 ? DateTime.UnixEpoch.AddTicks((long)(Convert.ToDouble(at, System.Globalization.CultureInfo.InvariantCulture) * TimeSpan.TicksPerSecond)) : null;
@@ -201,16 +195,11 @@ public sealed class JsonStore
     public void Save<T>(string name, T value)
     {
         var node = JsonSerializer.SerializeToNode(value, Options);
-        Guard(() =>
+        Guard(() => WriteTo(name, (connection, tx) =>
         {
-            Import(name);
-            WriteTo(name, (connection, tx) =>
-            {
-                Write(connection, tx, name, node);
-                if (name == SettingsName && value is OrchestratorSettings s) WriteVault(connection, tx, s);
-            });
-            Retire(name);
-        });
+            Write(connection, tx, name, node);
+            if (name == SettingsName && value is OrchestratorSettings s) WriteVault(connection, tx, s);
+        }));
         if (name == SettingsName) ForgetSettings();
         // Committed: the status bus pushes it to every dashboard (M.ORCH-T891).
         StoreChanges.Note(this, name);
@@ -219,7 +208,7 @@ public sealed class JsonStore
     /// <summary>
     /// Loads, changes and saves <paramref name="name"/> in one write transaction, so a change made at once by another process
     /// (the daemon's allocate, a dashboard's Dispatch, the CLI) waits for this one and is never dropped. A value that isn't
-    /// readable JSON, or an old file that can't be read in, throws rather than having an empty one saved over it.
+    /// readable JSON throws rather than having an empty one saved over it.
     /// </summary>
     public void Update<T>(string name, Action<T> change) where T : new() => Change<T>(name, value =>
     {
@@ -234,23 +223,18 @@ public sealed class JsonStore
 
     private void Change<T>(string name, Func<T, T> change) where T : new()
     {
-        Guard(() =>
+        Guard(() => WriteTo(name, (connection, tx) =>
         {
-            if (!Import(name))
-                throw new InvalidDataException($"{Path.Combine(Directory, name + ".json")} couldn't be read in; left as it is rather than saved over. Fix or remove it and try again.");
-            WriteTo(name, (connection, tx) =>
-            {
-                T value;
-                try { value = Read(connection, tx, name) is { } node ? node.Deserialize<T>(Options) ?? new T() : new T(); }
-                catch (JsonException ex) { throw new InvalidDataException($"{Describe(name)} isn't readable JSON; left as it is rather than saved over. Fix or remove it and try again.", ex); }
-                // LAMP (M.ORCH-T1308): the change is made to the settings as they read, the Vault's values over the row's.
-                if (name == SettingsName && Vault is not null && value is OrchestratorSettings row)
-                    value = (T)(object)Overlay(row, ReadSynced(connection, tx), out _, out _);
-                value = change(value);
-                Write(connection, tx, name, JsonSerializer.SerializeToNode(value, Options));
-                if (name == SettingsName && value is OrchestratorSettings changed) WriteVault(connection, tx, changed);
-            });
-        });
+            T value;
+            try { value = Read(connection, tx, name) is { } node ? node.Deserialize<T>(Options) ?? new T() : new T(); }
+            catch (JsonException ex) { throw new InvalidDataException($"{Describe(name)} isn't readable JSON; left as it is rather than saved over. Fix or remove it and try again.", ex); }
+            // LAMP (M.ORCH-T1308): the change is made to the settings as they read, the Vault's values over the row's.
+            if (name == SettingsName && Vault is not null && value is OrchestratorSettings row)
+                value = (T)(object)Overlay(row, ReadSynced(connection, tx), out _, out _);
+            value = change(value);
+            Write(connection, tx, name, JsonSerializer.SerializeToNode(value, Options));
+            if (name == SettingsName && value is OrchestratorSettings changed) WriteVault(connection, tx, changed);
+        }));
         if (name == SettingsName) ForgetSettings();
         // Committed: the status bus pushes it to every dashboard (M.ORCH-T891).
         StoreChanges.Note(this, name);
@@ -276,11 +260,11 @@ public sealed class JsonStore
         return s;
     }
 
-    /// <summary>The settings to change and save back: throws when they're there but can't be read (an old settings.json with a
-    /// hand edit's typo, the database held past its timeout), where <see cref="LoadSettings"/>'s defaults would be saved over
-    /// every budget, block and reservation in it.</summary>
+    /// <summary>The settings to change and save back: throws when they're there but can't be read (a bad settings row, the
+    /// database held past its timeout), where <see cref="LoadSettings"/>'s defaults would be saved over every budget, block and
+    /// reservation in it.</summary>
     public OrchestratorSettings LoadSettingsToChange() => TryLoad<OrchestratorSettings>(SettingsName, out var s) ? s
-        : throw new InvalidDataException($"The settings in {Describe(SettingsName)} couldn't be read; left as they are rather than saved over with defaults. Fix or remove {Path.Combine(Directory, "settings.json")} if it's still there, and try again.");
+        : throw new InvalidDataException($"The settings in {Describe(SettingsName)} couldn't be read; left as they are rather than saved over with defaults. Try again.");
     /// <summary>Saves <paramref name="s"/> as the settings, replacing them.</summary>
     public void SaveSettings(OrchestratorSettings s) => Save(SettingsName, s);
     /// <summary>The tickets handed to sessions; none when none are saved or they can't be read now.</summary>
@@ -528,7 +512,6 @@ public sealed class JsonStore
         inSync = false;
         try
         {
-            if (!Import(SettingsName)) return false;
             using var connection = Connect(SettingsName);
             var row = Read(connection, null, SettingsName) is { } node ? node.Deserialize<OrchestratorSettings>(Options) ?? new() : new();
             var rowValues = OrchestratorVaultSettings.From(row).ToJson();
@@ -672,54 +655,4 @@ public sealed class JsonStore
         JsonValueKind.Null => null,
         _ => v.ToJsonString(),
     };
-
-    // ---- the one-time import ----
-
-    /// <summary>
-    /// Reads <c>&lt;name&gt;.json</c> in <see cref="Directory"/> into the database when it's there and the database holds nothing
-    /// for <paramref name="name"/> yet, then renames it <c>.bak</c>: once a value is kept, the file is only renamed, never read
-    /// over it (a process from before the move saving its file again changes nothing). False when the file is there and
-    /// couldn't be read in: held right now (tried again next time), or not readable JSON, a hand edit's typo, left where it is
-    /// for you to fix rather than replaced by defaults. A scratch database (<see cref="OrchestratorDb.EnvVar"/> set: tests)
-    /// never takes the live files under <c>%APPDATA%</c>.
-    /// </summary>
-    private bool Import(string name)
-    {
-        var file = Path.Combine(Directory, name + ".json");
-        if (!File.Exists(file)) return true;
-        if (Environment.GetEnvironmentVariable(OrchestratorDb.EnvVar) is { Length: > 0 } &&
-            string.Equals(Path.GetFullPath(Directory), Path.GetFullPath(LiveDirectory), StringComparison.OrdinalIgnoreCase)) return true;
-        var taken = false;
-        try
-        {
-            WriteTo(name, (connection, tx) =>
-            {
-                // Read under the write lock: a process that got here first already took it in.
-                if (Read(connection, tx, name) is not null) { taken = true; return; }
-                string text;
-                try { text = File.ReadAllText(file); }
-                catch (FileNotFoundException) { taken = true; return; } // renamed since the check: taken in by then
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return; }
-                JsonNode? node;
-                try { node = JsonNode.Parse(text, documentOptions: new() { CommentHandling = JsonCommentHandling.Skip }); }
-                catch (JsonException) { return; }
-                Write(connection, tx, name, node);
-                taken = true;
-            });
-        }
-        catch (DbException) { return false; }
-        if (taken) Retire(name);
-        return taken;
-    }
-
-    /// <summary>Renames a taken-in (or saved over) file <c>.bak</c>; one held right now is renamed next time.</summary>
-    private void Retire(string name)
-    {
-        var file = Path.Combine(Directory, name + ".json");
-        if (!File.Exists(file)) return;
-        if (Environment.GetEnvironmentVariable(OrchestratorDb.EnvVar) is { Length: > 0 } &&
-            string.Equals(Path.GetFullPath(Directory), Path.GetFullPath(LiveDirectory), StringComparison.OrdinalIgnoreCase)) return;
-        try { File.Move(file, file + ".bak", overwrite: true); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-    }
 }
