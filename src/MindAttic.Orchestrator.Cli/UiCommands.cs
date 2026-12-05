@@ -7,7 +7,7 @@ using Spectre.Console;
 using Spectre.Console.Cli;
 
 /// <summary>
-/// <c>orchestrator ui get|set|list|dump [--json]</c> (M.ORCH-T3028, docs/MESH_ARCHITECTURE.md j): the shared UI state read and
+/// <c>orchestrator ui get|set|delete|list|dump [--json]</c> (M.ORCH-T3028, docs/MESH_ARCHITECTURE.md j): the shared UI state read and
 /// written through this machine's <see cref="MeshUiReplica"/>, which catches up from the shared database first, so tests, the sync
 /// soak and mesh compare can drive it. Values are JSON; <c>set</c> takes text that isn't JSON (or any text with <c>--string</c>) as a
 /// JSON string, and <c>get</c>/<c>list</c> print a string value bare. Exit 1: not in a mesh; 2: a key outside
@@ -207,6 +207,35 @@ internal sealed class UiSetCommand : Command<UiSetCommand.Settings>
             Console.WriteLine(JsonSerializer.Serialize(new { Status = result.Status.ToString().ToLowerInvariant(), result.Rev, result.Current }, UiCli.Indented));
         else
             AnsiConsole.MarkupLine($"{Markup.Escape(settings.Key)} = {Markup.Escape(UiCli.Plain(value))} [grey](revision {result.Rev}, {result.Status.ToString().ToLowerInvariant()})[/]");
+        return 0;
+    }
+}
+
+internal sealed class UiDeleteCommand : Command<UiDeleteCommand.Settings>
+{
+    public sealed class Settings : CommandSettings
+    {
+        [CommandArgument(0, "<key>")]
+        [Description("The shared UI key to delete, e.g. banner/<id>.")]
+        public string Key { get; init; } = "";
+
+        [CommandOption("--json")]
+        [Description("Print the delete's result (status, revision and the key's row) as JSON.")]
+        public bool Json { get; init; }
+    }
+
+    public override int Execute(CommandContext context, Settings settings)
+    {
+        if (UiCli.RefuseKey(settings.Key) is var refused and > 0) return refused;
+        if (UiCli.CaughtUp(out var state, out var exit) is not { } replica) return exit;
+        MeshUiState.Result? result = null;
+        if (!UiCli.Guard(() => result = state!.Delete(settings.Key, Guid.NewGuid()), out exit)) return exit;
+        if (result!.Current is { } current) replica.Apply(current);
+        UiCli.PokePeers(result.Rev, replica.Epoch);
+        if (settings.Json)
+            Console.WriteLine(JsonSerializer.Serialize(new { Status = result.Status.ToString().ToLowerInvariant(), result.Rev, result.Current }, UiCli.Indented));
+        else
+            AnsiConsole.MarkupLine($"{Markup.Escape(settings.Key)} deleted [grey](revision {result.Rev}, {result.Status.ToString().ToLowerInvariant()})[/]");
         return 0;
     }
 }
