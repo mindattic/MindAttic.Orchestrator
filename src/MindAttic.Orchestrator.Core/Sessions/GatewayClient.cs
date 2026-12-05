@@ -148,6 +148,19 @@ public sealed class GatewayClient : IDisposable
             SslOptions = new SslClientAuthenticationOptions { RemoteCertificateValidationCallback = (_, cert, _, errors) => Trusted(cert, errors) },
         };
         http = new HttpClient(handler) { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
+        // Names this process on every call, so the gateway's stale-key notice says who presented a refused key (M.ORCH-T2857).
+        http.DefaultRequestHeaders.UserAgent.TryParseAdd(ProcessAgent());
+    }
+
+    /// <summary>The User-Agent this client sends: product "MindAttic.Orchestrator" with the process name and id as its comment.</summary>
+    private static string ProcessAgent()
+    {
+        try
+        {
+            var name = new string(System.Diagnostics.Process.GetCurrentProcess().ProcessName.Where(c => char.IsLetterOrDigit(c) || c is '.' or '_' or '-').ToArray());
+            return $"MindAttic.Orchestrator ({(name.Length == 0 ? "process" : name)} pid {Environment.ProcessId})";
+        }
+        catch (Exception) { return "MindAttic.Orchestrator"; }
     }
 
     /// <summary>The teammate's gateway this client talks to.</summary>
