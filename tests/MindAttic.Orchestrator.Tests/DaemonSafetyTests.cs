@@ -291,7 +291,8 @@ public sealed class DaemonSafetyTests
         bool? writeBlocked = null;
         var runner = new FakeRunner(c =>
         {
-            if (c.Args[2] == "hash-object")
+            // The hash that's committed (-w); the after-push compare (M.ORCH-T3109) only reads, outside the lock (M.ORCH-T3181).
+            if (c.Args[2] == "hash-object" && c.Args.Contains("-w") && c.Args[^1] == "data/orchestrator.db")
             {
                 using var other = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={dbPath};Pooling=False;Default Timeout=1");
                 other.Open();
