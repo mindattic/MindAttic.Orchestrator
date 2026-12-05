@@ -109,6 +109,8 @@ public partial class MainWindow : Window
         PhoneStatus.DataContext = model;
         // The sidebar's panel order and collapsed panels, as last left (M.ORCH-T2179).
         AttachSidebarPanels();
+        // A lock or unlock on another mesh node repaints the lock surfaces here (M.ORCH-T2941).
+        model.FollowSharedLocks();
         Root.SizeChanged += (_, _) => SizeTerminalRow();
         TerminalFrame.IsVisibleChanged += (_, _) => SizeTerminalRow();
         // AgentsBody's own height can change without Root's (e.g. TerminalsPanel's tab strip showing or hiding above it),
