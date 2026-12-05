@@ -668,6 +668,35 @@ public sealed class GatewayClient : IDisposable
         };
     }
 
+    /// <summary>Has this mesh peer run the mirror check back against this machine's gateway (M.ORCH-T3106): <c>POST /mesh/mirror-check</c>
+    /// through its peer key, the JSON its <c>orchestrator mesh mirror-check --json</c> printed (a failed check's too), or null and why not.
+    /// Never throws but on cancellation.</summary>
+    public async Task<(string? Json, string? Error)> MirrorCheckAsync(TimeSpan timeout, CancellationToken ct)
+    {
+        if (BaseUrl is null) return (null, $"its gateway URL ({Remote.Url}) isn't an https address");
+        await MintIfDueAsync(ct).ConfigureAwait(false);
+        if (token is null) return (null, "couldn't get a token from it: " + (mintProblem ?? "no peer key here (orchestrator mesh join)"));
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, BaseUrl + "/mesh/mirror-check");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using var bounded = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            bounded.CancelAfter(timeout);
+            using var response = await http.SendAsync(request, bounded.Token).ConfigureAwait(false);
+            var text = (await response.Content.ReadAsStringAsync(bounded.Token).ConfigureAwait(false)).Trim();
+            if (response.StatusCode == HttpStatusCode.OK) return (text, null);
+            return (null, (int)response.StatusCode switch
+            {
+                404 => "its Orchestrator is older than this one (no /mesh/mirror-check): update that machine",
+                401 => "it didn't accept this machine's peer key (not paired with it, or its key was revoked): pair again with orchestrator mesh join --again",
+                403 => "it only runs a mirror check back for its mesh peers' keys",
+                _ => text.Length > 0 ? text : $"it answered {(int)response.StatusCode}",
+            });
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return (null, $"it didn't answer within {timeout.TotalSeconds:0}s"); }
+        catch (HttpRequestException ex) { return (null, "it can't be reached: " + Describe(ex)); }
+    }
+
     internal static string MirrorProbeProblem(int code, string body) => code switch
     {
         < 0 => body,

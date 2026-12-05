@@ -81,6 +81,10 @@ internal sealed class GatewayServices
     /// none by default.</summary>
     public IMirrorProbes MirrorProbes { get; init; } = NoMirrorProbes.Instance;
 
+    /// <summary>Runs <c>orchestrator mesh mirror-check &lt;peer&gt; --json</c> here for <c>POST /mesh/mirror-check</c> (M.ORCH-T3106): its exit
+    /// code and output.</summary>
+    public Func<string, CancellationToken, Task<(int ExitCode, string Output)>> MirrorCheck { get; init; } = TicketsRunner.RunMirrorCheckAsync;
+
     /// <summary>Where the hosted sessions' tab files are (M.ORCH-T2795, <see cref="TermTab"/>): the sessions folder when null.</summary>
     public string? TabDirectory { get; init; }
 }
@@ -178,6 +182,8 @@ internal sealed record TokenResponse(
 /// <item><c>POST /mesh/mirror-probe</c> and <c>DELETE /mesh/mirror-probe/{id}</c> with the owner's or a peer's interact token
 /// (M.ORCH-T2832): start an unlisted echo-shell probe (<c>{ session }</c> back) or end one. A probe is never in <c>GET /sessions</c>;
 /// its stream is reached by id with such a token alone, past the broadcast and grants.</item>
+/// <item><c>POST /mesh/mirror-check</c> with a peer's token (M.ORCH-T3106): runs <c>orchestrator mesh mirror-check &lt;that peer&gt; --json</c>
+/// here, back against the calling peer's gateway, and answers its result as JSON (a failed check too); 503 and why when it couldn't run.</item>
 /// <item><c>POST /tickets</c>: <c>{ args, directory? }</c> runs the tickets CLI here for the owner's own client (M.ORCH-T1479):
 /// the owner's interact token, <c>{ exitCode, output }</c> back; or an active org member's interact token for
 /// <see cref="MemberTickets"/>' allowlist, run as them and audited per member (hub phase 1, M.ORCH-T1640).</item>
@@ -501,6 +507,25 @@ internal static class GatewayApp
             catch (Exception ex)
             {
                 g.Log.Error(ex, "ending a mirror probe failed; contained");
+                return Results.StatusCode(StatusCodes.Status500InternalServerError);
+            }
+        });
+
+        app.MapPost("/mesh/mirror-check", async (HttpContext http) =>
+        {
+            try
+            {
+                if (Authenticate(http, g) is not { } who) { AuditRefusal(g, "", RemoteOf(http), TokenRefusal(http)); return Results.Unauthorized(); }
+                // mesh mirror-check --both (M.ORCH-T3106): only a peer's token; the check runs back against that peer's gateway.
+                if (PeerOf(who) is not { } peer) return Results.StatusCode(StatusCodes.Status403Forbidden);
+                var (code, output) = await g.MirrorCheck(peer, http.RequestAborted).ConfigureAwait(false);
+                g.Log.Write($"mirror check back against peer {peer}: exit {code}");
+                // Exit 2 is a check that ran and failed: its result is the answer, as a pass's is.
+                return code is 0 or 2 ? Results.Text(output.Trim(), "application/json") : Results.Text(output.Trim(), statusCode: StatusCodes.Status503ServiceUnavailable);
+            }
+            catch (Exception ex)
+            {
+                g.Log.Error(ex, "a mirror check back against a peer failed; contained");
                 return Results.StatusCode(StatusCodes.Status500InternalServerError);
             }
         });

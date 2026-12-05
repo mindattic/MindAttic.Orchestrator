@@ -62,4 +62,59 @@ public sealed class MeshMirrorCheckCommandTests
         Assert.That(root.GetProperty("failure").GetString(), Does.StartWith("live output: "));
         Assert.That(root.GetProperty("steps").GetArrayLength(), Is.EqualTo(6));
     }
+
+    [Test]
+    public void The_nodes_json_parses_back_into_the_same_result()
+    {
+        var output = new StringWriter();
+        MeshMirrorCheckCommand.Report("SnowCrash", FailedAtLive(), json: true, output);
+
+        var back = MeshMirrorCheckCommand.ParseResult(output.ToString());
+
+        Assert.That(back, Is.Not.Null);
+        Assert.That(back!.Steps, Is.EqualTo(FailedAtLive().Steps));
+        Assert.That(back.Nonce, Is.EqualTo("mirror-abc"));
+        Assert.That(MeshMirrorCheckCommand.ParseResult("not json"), Is.Null);
+        Assert.That(MeshMirrorCheckCommand.ParseResult("{\"ok\":true}"), Is.Null);
+    }
+
+    [Test]
+    public void Both_ways_names_each_step_with_its_side_and_exit_2_names_the_failing_side()
+    {
+        var output = new StringWriter();
+
+        var exit = MeshMirrorCheckCommand.ReportBoth("Omni", [("SnowCrash->Omni", Passed()), ("Omni->SnowCrash", FailedAtLive())], json: false, output);
+
+        Assert.That(exit, Is.EqualTo(2));
+        var text = output.ToString();
+        Assert.That(text, Does.Contain("ok    SnowCrash->Omni start probe: start probe fine"));
+        Assert.That(text, Does.Contain("FAIL  Omni->SnowCrash live output: "));
+        Assert.That(text.TrimEnd(), Does.EndWith("Mirror check with Omni failed at Omni->SnowCrash live output: B's live output never showed mirror-abc in 30 s"));
+    }
+
+    [Test]
+    public void Both_ways_passing_exits_0_and_json_lists_both_sides()
+    {
+        var output = new StringWriter();
+
+        var exit = MeshMirrorCheckCommand.ReportBoth("Omni", [("SnowCrash->Omni", Passed()), ("Omni->SnowCrash", Passed())], json: true, output);
+
+        Assert.That(exit, Is.EqualTo(0));
+        using var doc = JsonDocument.Parse(output.ToString());
+        Assert.That(doc.RootElement.GetProperty("ok").GetBoolean(), Is.True);
+        Assert.That(doc.RootElement.GetProperty("sides").EnumerateArray().Select(s => s.GetProperty("side").GetString()),
+            Is.EqualTo(new[] { "SnowCrash->Omni", "Omni->SnowCrash" }));
+    }
+
+    [Test]
+    public void A_side_that_could_not_run_fails_as_one_run_step()
+    {
+        var output = new StringWriter();
+
+        var exit = MeshMirrorCheckCommand.ReportBoth("Omni",
+            [("SnowCrash->Omni", Passed()), ("Omni->SnowCrash", MeshMirrorCheckCommand.Unrun("its Orchestrator is older than this one"))], json: false, output);
+
+        Assert.That(exit, Is.EqualTo(2));
+        Assert.That(output.ToString().TrimEnd(), Does.EndWith("failed at Omni->SnowCrash run: its Orchestrator is older than this one"));
+    }
 }

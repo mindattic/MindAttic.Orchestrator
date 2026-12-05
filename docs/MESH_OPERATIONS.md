@@ -610,6 +610,12 @@ Each step gets `MirrorCheckTimeoutSeconds` (default 30). It prints one line per 
 failure; `--json` prints the result (steps, nonce, echo time). Exit 0 when every step passed, 2 naming the first failing
 step, 1 when the node isn't a paired peer. With no node named it checks the one paired peer.
 
+`--both` (M.ORCH-T3106) proves the other direction too: after its own check this machine asks the node's gateway for
+`POST /mesh/mirror-check` (a peer's key only; anything else is 403), and the node runs the same check back against this
+machine's gateway, answering its result. Each step's line then names its side, `SnowCrash->Omni` or `Omni->SnowCrash`,
+and exit 2 names the failing side and step. A side that couldn't run at all (an older node, unreachable) shows as one
+failed `run` step saying why.
+
 A `start probe` that fails with "older than this one" means the node's gateway predates M.ORCH-T2832; a 403 means the
 peer key isn't accepted as the owner's (`orchestrator mesh join --again`).
 
