@@ -22,6 +22,9 @@ internal sealed class MeshUiMirror
     /// <summary>Completes at the next <see cref="Take"/> that changed anything.</summary>
     public Task Changed { get { lock (gate) return changed.Task; } }
 
+    /// <summary>Whether a snapshot came in yet (M.ORCH-T3044); until one does, <c>GET /mesh/ui/stream</c> answers 503.</summary>
+    public bool Ready { get { lock (gate) return ready; } }
+
     /// <summary>Merges <paramref name="batch"/>: a snapshot replaces everything; any other batch is merged, a key's row kept only when
     /// its revision is higher, and is ignored before the first snapshot or when it names another epoch than the one held.</summary>
     public void Take(MeshUiStreamBatch batch)

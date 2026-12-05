@@ -198,6 +198,7 @@ internal static class CliApp
                 u.AddCommand<UiSetCommand>("set").WithDescription("set <key> <value> [[--string]] [[--json]]: write the key, last writer wins; the value is JSON, or text kept as a JSON string.");
                 u.AddCommand<UiListCommand>("list").WithDescription("list [[prefix]] [[--json]]: every key with a value, key = value, optionally only those under a prefix.");
                 u.AddCommand<UiDumpCommand>("dump").WithDescription("dump [[--json]]: the replica's epoch, watermark and every row, tombstones included, with revision, who set it and when.");
+                u.AddCommand<UiFollowCommand>("follow").IsHidden().WithDescription("The gateway runs it to feed GET /mesh/ui/stream (M.ORCH-T3044): follow [[--poll-ms N]] prints a JSON batch per line, a snapshot first, then the newer rows every N ms and at once on each line of standard input; ends when standard input closes.");
             });
             config.AddBranch("node", n =>
             {

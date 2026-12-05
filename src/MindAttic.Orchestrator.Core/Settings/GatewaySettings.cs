@@ -53,6 +53,14 @@ public sealed record GatewaySettings
     /// <summary>How long a UI stream's ping may go unanswered before the gateway drops it as dead, 1 to 600 seconds.</summary>
     public int UiStreamTimeoutSeconds { get; init; } = DefaultUiStreamTimeoutSeconds;
 
+    /// <summary>The default and the bounds of <see cref="UiFollowPollMs"/>, matching the gateway's own <c>--ui-follow-poll-ms</c>
+    /// (M.ORCH-T3044).</summary>
+    public const int DefaultUiFollowPollMs = 1000, MinUiFollowPollMs = 100, MaxUiFollowPollMs = 60000;
+
+    /// <summary>How often the gateway's <c>orchestrator ui follow</c> reads the shared UI state's newer rows for its UI stream, 100 to
+    /// 60000 milliseconds; a peer's <c>mesh-ui</c> poke reads at once.</summary>
+    public int UiFollowPollMs { get; init; } = DefaultUiFollowPollMs;
+
     /// <summary>Teammates' gateways this machine's Team Wall watches (M.ORCH-T936), changed with <c>orchestrator gateway remote
     /// add|remove|list</c>. Not part of <see cref="Arguments"/>: they never restart this machine's gateway. Each token is sealed
     /// with DPAPI for this Windows user (<see cref="GatewayRemote.SealedToken"/>), so this list still holds no plain secret.</summary>
@@ -75,6 +83,8 @@ public sealed record GatewaySettings
             args.AddRange(["--ui-stream-ping-seconds", Math.Clamp(UiStreamPingSeconds, 1, MaxUiStreamPingSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture)]);
         if (UiStreamTimeoutSeconds != DefaultUiStreamTimeoutSeconds)
             args.AddRange(["--ui-stream-timeout-seconds", Math.Clamp(UiStreamTimeoutSeconds, 1, MaxUiStreamTimeoutSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture)]);
+        if (UiFollowPollMs != DefaultUiFollowPollMs)
+            args.AddRange(["--ui-follow-poll-ms", Math.Clamp(UiFollowPollMs, MinUiFollowPollMs, MaxUiFollowPollMs).ToString(System.Globalization.CultureInfo.InvariantCulture)]);
         return args;
     }
 }

@@ -2830,6 +2830,12 @@ public sealed class OrchestratorGatewayVaultSettings
     [SettingRange(1, GatewaySettings.MaxUiStreamTimeoutSeconds)]
     public int UiStreamTimeoutSeconds { get; set; } = GatewaySettings.DefaultUiStreamTimeoutSeconds;
 
+    /// <summary>How often the gateway reads the shared UI state's newer rows for its UI stream (M.ORCH-T3044).</summary>
+    [Setting("UI stream poll (ms)", Group = "Gateway", Order = 13,
+        Help = "How often this machine's gateway reads the shared UI state's newer rows to stream to peer dashboards, 100 to 60000 milliseconds; a peer's poke reads at once, so this only bounds how late a lost poke's row arrives.")]
+    [SettingRange(GatewaySettings.MinUiFollowPollMs, GatewaySettings.MaxUiFollowPollMs)]
+    public int UiFollowPollMs { get; set; } = GatewaySettings.DefaultUiFollowPollMs;
+
     /// <summary>The Vault copy of <paramref name="g"/>'s fields.</summary>
     public static OrchestratorGatewayVaultSettings From(GatewaySettings g) => new()
     {
@@ -2845,6 +2851,7 @@ public sealed class OrchestratorGatewayVaultSettings
         MirrorProbeMaxMinutes = g.MirrorProbeMaxMinutes,
         UiStreamPingSeconds = g.UiStreamPingSeconds,
         UiStreamTimeoutSeconds = g.UiStreamTimeoutSeconds,
+        UiFollowPollMs = g.UiFollowPollMs,
     };
 
     /// <summary><paramref name="g"/> with these values laid over it: a blank bind keeps its own, a blank certificate path, thumbprint or owner clears it.</summary>
@@ -2862,5 +2869,6 @@ public sealed class OrchestratorGatewayVaultSettings
         MirrorProbeMaxMinutes = MirrorProbeMaxMinutes,
         UiStreamPingSeconds = UiStreamPingSeconds,
         UiStreamTimeoutSeconds = UiStreamTimeoutSeconds,
+        UiFollowPollMs = UiFollowPollMs,
     };
 }

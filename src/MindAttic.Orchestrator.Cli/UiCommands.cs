@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using MindAttic.Orchestrator.Mesh;
+using MindAttic.Orchestrator.Term;
 using Spectre.Console;
 using Spectre.Console.Cli;
 
@@ -256,6 +257,100 @@ internal sealed class UiDumpCommand : Command<UiDumpCommand.Settings>
             table.AddRow(Markup.Escape(row.Key), row.Deleted ? "[grey](deleted)[/]" : Markup.Escape(UiCli.Plain(row.Value ?? "null")),
                 row.Rev.ToString(), Markup.Escape(row.SetByUser is { } who ? $"{row.SetBy} ({who})" : row.SetBy), row.SetAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"));
         AnsiConsole.Write(table);
+        return 0;
+    }
+}
+
+/// <summary>
+/// What <c>orchestrator ui follow</c> has sent (M.ORCH-T3044): the restore epoch and watermark of its last line. Each read of
+/// <see cref="MeshUiState.Since"/> from them gives a line when it is the first, names another epoch or carries rows; an empty read
+/// gives none, so a quiet store prints nothing.
+/// </summary>
+internal sealed class UiFollowCursor
+{
+    private bool sent;
+
+    /// <summary>The restore epoch of the last line; -1 before the first, so the first read is a snapshot.</summary>
+    public long Epoch { get; private set; } = -1;
+
+    /// <summary>The highest revision sent.</summary>
+    public long Watermark { get; private set; }
+
+    /// <summary><paramref name="batch"/> as one <see cref="MeshUiStreamWire"/> line, moving the cursor to it; null when it is nothing new.</summary>
+    public string? Take(MeshUiState.Batch batch)
+    {
+        if (sent && batch.Epoch == Epoch && batch.Rows.Count == 0) return null;
+        (sent, Epoch, Watermark) = (true, batch.Epoch, batch.To);
+        return MeshUiStreamWire.Write(Wire(batch));
+    }
+
+    /// <summary><paramref name="batch"/> in the UI stream's wire shape.</summary>
+    internal static MeshUiStreamBatch Wire(MeshUiState.Batch batch) => new()
+    {
+        Epoch = batch.Epoch, From = batch.From, To = batch.To,
+        Rows = [.. batch.Rows.Select(r => new MeshUiWireRow
+        {
+            Scope = r.Scope, Key = r.Key, Value = r.Value, Deleted = r.Deleted, Rev = r.Rev, OpId = r.OpId, SetBy = r.SetBy, SetByUser = r.SetByUser, SetAt = r.SetAt,
+        })],
+    };
+}
+
+/// <summary>
+/// <c>orchestrator ui follow [--poll-ms N]</c> (M.ORCH-T3044): the gateway runs it to feed <c>GET /mesh/ui/stream</c>, as it can't
+/// read the shared database itself. Prints one <see cref="MeshUiStreamBatch"/> JSON line on standard output (a snapshot first), then
+/// a line each time <see cref="MeshUiState.Since"/> from what it sent finds newer rows or another epoch, reading every
+/// <c>--poll-ms</c> and at once on each line of standard input (the gateway writes one on a peer's <c>mesh-ui</c> poke). A failed read
+/// goes to standard error and is tried again; it ends when standard input or output closes. Exit 1: not in a mesh.
+/// </summary>
+internal sealed class UiFollowCommand : Command<UiFollowCommand.Settings>
+{
+    public sealed class Settings : CommandSettings
+    {
+        [CommandOption("--poll-ms <MS>")]
+        [Description("How often to read the newer rows, 100 to 60000 milliseconds (default the gateway's UI stream poll setting).")]
+        public int? PollMs { get; init; }
+    }
+
+    public override int Execute(CommandContext context, Settings settings)
+    {
+        if (MeshUiState.For(Ctx.Settings) is not { } state)
+        {
+            Console.Error.WriteLine($"This machine isn't in a mesh: no {MeshConfig.FilePath} (setup-node.ps1 makes it).");
+            return 1;
+        }
+        var poll = TimeSpan.FromMilliseconds(Math.Clamp(settings.PollMs ?? Ctx.Settings.Gateway.UiFollowPollMs,
+            MindAttic.Orchestrator.Settings.GatewaySettings.MinUiFollowPollMs, MindAttic.Orchestrator.Settings.GatewaySettings.MaxUiFollowPollMs));
+        var wake = new SemaphoreSlim(0);
+        var inputClosed = false;
+        new Thread(() =>
+        {
+            try { while (Console.In.ReadLine() is not null) wake.Release(); }
+            catch (IOException) { }
+            Volatile.Write(ref inputClosed, true);
+            wake.Release();
+        }) { IsBackground = true, Name = "ui follow hints" }.Start();
+        var cursor = new UiFollowCursor();
+        var failing = false;
+        while (!Volatile.Read(ref inputClosed))
+        {
+            try
+            {
+                if (cursor.Take(state.Since(cursor.Epoch, cursor.Watermark)) is { } line)
+                {
+                    Console.Out.WriteLine(line);
+                    Console.Out.Flush();
+                }
+                failing = false;
+            }
+            catch (IOException) { return 0; }
+            catch (Exception ex) when (ex is SqlException or MeshSchemaException or InvalidOperationException)
+            {
+                if (!failing) Console.Error.WriteLine($"Couldn't read the shared UI state: {ex.Message}");
+                failing = true;
+            }
+            wake.Wait(poll);
+            while (wake.Wait(0)) { }
+        }
         return 0;
     }
 }

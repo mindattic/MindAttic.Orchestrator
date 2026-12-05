@@ -29,6 +29,7 @@ internal sealed record GatewayOptions
           --mirror-probe-max-minutes <n>  how long a mirror probe's echo shell may live before it is reaped, 1 to 120 (default 10)
           --ui-stream-ping-seconds <n>    how often GET /mesh/ui/stream pings its peer, 1 to 300 (default 15)
           --ui-stream-timeout-seconds <n> how long a ping may go unanswered before the stream is dropped, 1 to 600 (default 30)
+          --ui-follow-poll-ms <n>         how often the UI stream's feed reads newer rows, 100 to 60000 (default 1000)
         With neither --cert-path nor --cert-thumbprint it serves a self-signed dev certificate: clients pin its SHA-256.
         """;
 
@@ -59,6 +60,12 @@ internal sealed record GatewayOptions
 
     /// <summary>How long a ping may go unanswered before the UI stream is dropped as dead, in seconds.</summary>
     public int UiStreamTimeoutSeconds { get; init; } = DefaultUiStreamTimeoutSeconds;
+
+    /// <summary>The default and the bounds of <see cref="UiFollowPollMs"/> (M.ORCH-T3044).</summary>
+    public const int DefaultUiFollowPollMs = 1000, MinUiFollowPollMs = 100, MaxUiFollowPollMs = 60000;
+
+    /// <summary>How often <c>orchestrator ui follow</c>, which feeds <see cref="MeshUiMirror"/>, reads the newer rows, in milliseconds.</summary>
+    public int UiFollowPollMs { get; init; } = DefaultUiFollowPollMs;
 
     // token's own.
     public string Scope { get; init; } = GatewayScopes.Interact;
@@ -111,6 +118,7 @@ internal sealed record GatewayOptions
                 case "--mirror-probe-max-minutes" when int.TryParse(value, out var pm) && pm is >= 1 and <= MaxMirrorProbeMinutes: o = o with { MirrorProbeMaxMinutes = pm }; break;
                 case "--ui-stream-ping-seconds" when int.TryParse(value, out var ps) && ps is >= 1 and <= MaxUiStreamPingSeconds: o = o with { UiStreamPingSeconds = ps }; break;
                 case "--ui-stream-timeout-seconds" when int.TryParse(value, out var ts) && ts is >= 1 and <= MaxUiStreamTimeoutSeconds: o = o with { UiStreamTimeoutSeconds = ts }; break;
+                case "--ui-follow-poll-ms" when int.TryParse(value, out var fp) && fp is >= MinUiFollowPollMs and <= MaxUiFollowPollMs: o = o with { UiFollowPollMs = fp }; break;
                 case "--scope" when GatewayScopes.IsValid(value): o = o with { Scope = value.ToLowerInvariant() }; break;
                 case "--minutes" when int.TryParse(value, out var m) && m is >= 1 and <= MaxTokenMinutes: o = o with { Minutes = m }; break;
                 default: error = $"Bad option or value: {name} {value}"; return null;

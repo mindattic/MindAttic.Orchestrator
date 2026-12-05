@@ -63,7 +63,8 @@ internal sealed class GatewayServices
     /// <summary>Hands a mesh peer's poke at <c>POST /mesh/poke</c> to this machine's dashboards (M.ORCH-T2693); none by default.</summary>
     public Action<MeshPokeEvent> MeshPoked { get; init; } = _ => { };
 
-    /// <summary>The shared UI state <c>GET /mesh/ui/stream</c> serves (M.ORCH-T3030); none by default, and then the endpoint answers 503.</summary>
+    /// <summary>The shared UI state <c>GET /mesh/ui/stream</c> serves (M.ORCH-T3030), fed by <see cref="MeshUiFeed"/> (M.ORCH-T3044); none
+    /// by default, and then, or until its first snapshot, the endpoint answers 503.</summary>
     public MeshUiMirror? MeshUi { get; init; }
 
     /// <summary>The session owners' consents to other members' interact grants (hub phase 2, M.ORCH-T1641), in memory.</summary>
@@ -946,7 +947,7 @@ internal static class GatewayApp
         }
         if (PeerOf(who) is not { } peer) { http.Response.StatusCode = StatusCodes.Status403Forbidden; return; }
         if (!http.WebSockets.IsWebSocketRequest) { http.Response.StatusCode = StatusCodes.Status400BadRequest; return; }
-        if (g.MeshUi is not { } mirror) { http.Response.StatusCode = StatusCodes.Status503ServiceUnavailable; return; }
+        if (g.MeshUi is not { Ready: true } mirror) { http.Response.StatusCode = StatusCodes.Status503ServiceUnavailable; return; }
         var token = BearerToken(http)!;
         using var socket = await http.WebSockets.AcceptWebSocketAsync(new WebSocketAcceptContext
         {

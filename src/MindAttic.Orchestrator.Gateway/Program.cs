@@ -65,6 +65,9 @@ try
         peerSid: () => TermPipeAcl.CurrentUser.Value, startWait: StartWait);
     // M.ORCH-T2832: orchestrator mesh mirror-check's echo-shell probes, reaped past --mirror-probe-max-minutes.
     using var mirrorProbes = new TermHostMirrorProbes(GatewayTermHost.Find, TimeSpan.FromMinutes(options.MirrorProbeMaxMinutes), log);
+    // M.ORCH-T3044: GET /mesh/ui/stream's rows, from orchestrator ui follow, restarted after an exit.
+    var meshUi = new MeshUiMirror();
+    var meshUiFeed = new MeshUiFeed(meshUi, MeshUiFeed.Follow(options.UiFollowPollMs, log.Write), log.Write);
     var services = new GatewayServices
     {
         Options = options,
@@ -87,7 +90,13 @@ try
         // M.ORCH-T2589: a new mesh machine pairs at POST /mesh/join (Tailscale whois, then orchestrator mesh admit).
         MeshJoin = new TailscaleMeshJoin(options.DataDir),
         // M.ORCH-T2693: a peer's poke goes on the daemon's inbox, which relays it to the dashboards.
-        MeshPoked = poke => MeshPokeBus.TrySend(poke),
+        // M.ORCH-T3044: a ui poke also has the UI stream's feed read at once.
+        MeshPoked = poke =>
+        {
+            if (poke.What == MeshPokeBus.Ui) meshUiFeed.Hint();
+            MeshPokeBus.TrySend(poke);
+        },
+        MeshUi = meshUi,
         // Hub phase 2 (M.ORCH-T1641): members start and stop their own CLIs (orchestrator start as the host's user, or, phase 2b,
         // a TermHost under the member's own Windows account). Only reachable while the ACL snapshot carries the hub policy.
         Launcher = new OrchestratorLauncher(members),
@@ -121,7 +130,9 @@ try
         log.Write($"gateway {GatewayApp.Version} listening on https://{options.Bind}:{options.Port} for {options.Owner}, certificate " +
                   $"{(options.UsesDevCert ? "self-signed dev" : "configured")} SHA-256 {pin}");
     });
+    var feeding = meshUiFeed.RunAsync(app.Lifetime.ApplicationStopping);
     await app.RunAsync().ConfigureAwait(false);
+    await Task.WhenAny(feeding, Task.Delay(TimeSpan.FromSeconds(5))).ConfigureAwait(false);
     watchers.Reset();
     watchers.Drain(TimeSpan.FromSeconds(1));
     // A reset whose first send missed is retried off this thread: wait for it (bounded) before exiting (M.ORCH-T1017).
