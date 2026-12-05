@@ -191,6 +191,14 @@ internal static class CliApp
                 });
                 m.AddCommand<MeshAdmitCommand>("admit").IsHidden().WithDescription("The gateway's /mesh/join runs it (M.ORCH-T2589): admit <machine> --nonce <nonce>, the joiner's peer key on standard input; prints the key minted for it.");
             });
+            config.AddBranch("ui", u =>
+            {
+                u.SetDescription("The mesh-wide shared UI state (docs/MESH_ARCHITECTURE.md j, M.ORCH-T3028), read and written through this machine's replica after it catches up from the shared database. Exit 1 not in a mesh, 2 a key outside the shared families, 3 the shared database didn't answer or is behind (run setup-node.ps1), 4 no value.");
+                u.AddCommand<UiGetCommand>("get").WithDescription("get <key> [[--json]]: the key's value (a JSON string printed bare); --json prints its whole row.");
+                u.AddCommand<UiSetCommand>("set").WithDescription("set <key> <value> [[--string]] [[--json]]: write the key, last writer wins; the value is JSON, or text kept as a JSON string.");
+                u.AddCommand<UiListCommand>("list").WithDescription("list [[prefix]] [[--json]]: every key with a value, key = value, optionally only those under a prefix.");
+                u.AddCommand<UiDumpCommand>("dump").WithDescription("dump [[--json]]: the replica's epoch, watermark and every row, tombstones included, with revision, who set it and when.");
+            });
             config.AddBranch("node", n =>
             {
                 n.SetDescription("Set up another machine as a mesh node from this one, over SSH on the tailnet (M.ORCH-T2628, docs/MESH.md).");
