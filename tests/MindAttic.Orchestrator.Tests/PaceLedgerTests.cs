@@ -143,13 +143,14 @@ public sealed class PaceLedgerTests
     public void After_a_login_mid_window_the_new_accounts_window_gets_its_own_row()
     {
         // M.ORCH-T345: A's window resets at End; B, signed in to three hours before, resets two hours later. Overlapping
-        // by hours, B's was taken for A's seen again and never recorded.
+        // by hours, B's was taken for A's seen again and never recorded. B sits at 100% for its last 30 minutes, longer than
+        // a whole-percent blip (M.ORCH-T2885), so it grades Over.
         var login = End.AddHours(-3);
         var bEnd = End.AddHours(2);
         List<UsageSample> samples =
         [
             new(End.AddHours(-4), 40, End, 4_000_000), new(login.AddMinutes(-5), 70, End, 7_000_000),
-            new(login.AddMinutes(10), 5, bEnd, 500_000), new(bEnd.AddMinutes(-10), 100, bEnd, 10_000_000),
+            new(login.AddMinutes(10), 5, bEnd, 500_000), new(bEnd.AddMinutes(-30), 100, bEnd, 10_000_000),
         ];
         string? AccountAt(DateTime t) => t < login ? "a" : "b";
 
