@@ -295,7 +295,7 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
         $"(not /commit, whose gate runs the test suite), with {item.Id} at the end of the subject; Never reuse .git/COMMIT_EDITMSG (no git commit -F .git/COMMIT_EDITMSG, -c or --amend off it): this checkout is shared, so it holds whatever message another agent wrote last; pass your own -m, or a message file in ORCH_SCRATCH. no push yet, the steps below do that, so keep going. " +
         // M.ORCH-T563: a Sonnet ticket's big or risky diff gets one Opus review of the diff alone before it lands.
         (model is { IsSonnet: true } ? "3. " + ReviewStep(item.Id) : "") +
-        $"{(model is { IsSonnet: true } ? 4 : 3)}. Land it on {item.Repo}'s main line, {mainline}: git fetch origin {mainline}, then git merge --no-edit origin/{mainline} " +
+        $"{(model is { IsSonnet: true } ? 4 : 3)}. Land it on {item.Repo}'s main line, {mainline}: git fetch origin {mainline}, then orchestrator land-sync (puts origin/{mainline}'s copy of data/orchestrator.sql and .db in place if the sync left them dirty, so they can't block the merge), then git merge --no-edit origin/{mainline} " +
         // M.ORCH-T1482: --autostash stashes EVERY agent's uncommitted work in the shared checkout and, when its reset --hard hit a locked file, left 34 files of others' work reverted.
         "(never git pull --rebase --autostash, git stash or git reset here: they sweep other agents' uncommitted work; a merge leaves it alone and git refuses it safely if incoming changes touch a file someone has dirty, so wait a moment and retry; resolve any conflicts in your own files, then rebuild), " +
         $"then git push origin HEAD:{mainline}. " +
