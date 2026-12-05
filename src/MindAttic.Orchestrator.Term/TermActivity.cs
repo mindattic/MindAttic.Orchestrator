@@ -5,10 +5,22 @@ using System.Text.Json.Serialization;
 namespace MindAttic.Orchestrator.Term;
 
 /// <summary>One hosted CLI's badge as this machine's dashboard shows it (M.ORCH-T2816): <see cref="TermActivity.Busy"/>,
-/// <see cref="TermActivity.Idle"/> or <see cref="TermActivity.Asking"/>, and its running subagents.</summary>
+/// <see cref="TermActivity.Idle"/> or <see cref="TermActivity.Asking"/>, and its running subagents; with the agent state behind it
+/// (M.ORCH-T2831): the agent its CLI runs as, its claude.exe pid, its model, the ticket it works and its context fill, each null
+/// when unknown (and in a file written before they were published).</summary>
 public sealed record TermActivityEntry(
     [property: JsonPropertyName("activity")] string Activity,
-    [property: JsonPropertyName("subagents")] int Subagents);
+    [property: JsonPropertyName("subagents")] int Subagents)
+{
+    [JsonPropertyName("agent"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Agent { get; init; }
+    [JsonPropertyName("cliPid"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? CliPid { get; init; }
+    [JsonPropertyName("model"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Model { get; init; }
+    [JsonPropertyName("ticket"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Ticket { get; init; }
+    [JsonPropertyName("contextPercent"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public double? ContextPercent { get; init; }
+
+    /// <summary>What a change to this badge is judged by: every field, so a new model or ticket is published too.</summary>
+    public string ChangeKey => $"{Activity}/{Subagents}/{Agent}/{CliPid}/{Model}/{Ticket}/{ContextPercent:0}";
+}
 
 /// <summary>
 /// The badges this machine's dashboard shows for its own hosted CLIs (M.ORCH-T2816), by TermHost session id, in one file

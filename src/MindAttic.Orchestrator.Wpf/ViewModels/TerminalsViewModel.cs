@@ -577,13 +577,20 @@ public sealed class TerminalPaneViewModel : ObservableObject
     internal static event Action? BadgesChanged;
 
     /// <summary>This CLI's badge as its machine's gateway lists it to the mesh (M.ORCH-T2816): asking, busy (a goal's included) or
-    /// idle, as the badges here read; null while none shows (not known yet, a Launcher menu, ended, another machine's CLI).</summary>
+    /// idle, as the badges here read; null while none shows (not known yet, a Launcher menu, ended, another machine's CLI).
+    /// With it, the agent state behind it (M.ORCH-T2831) from its last status read: agent, CLI pid, model, ticket, context fill.</summary>
     internal Term.TermActivityEntry? PublishedActivity =>
         IsRemote || Ended || Request.IsMenu ? null
-        : ShowsPaneAskingBadge ? new(Term.TermActivity.Asking, paneSubagents)
-        : PaneWorking ? new(Term.TermActivity.Busy, paneSubagents)
-        : ShowsPaneIdleBadge ? new(Term.TermActivity.Idle, paneSubagents)
+        : ShowsPaneAskingBadge ? WithAgentState(new(Term.TermActivity.Asking, paneSubagents))
+        : PaneWorking ? WithAgentState(new(Term.TermActivity.Busy, paneSubagents))
+        : ShowsPaneIdleBadge ? WithAgentState(new(Term.TermActivity.Idle, paneSubagents))
         : null;
+
+    private Term.TermActivityEntry WithAgentState(Term.TermActivityEntry entry) => statusRow is not { } row ? entry : entry with
+    {
+        Agent = row.Agent, CliPid = row.CliPid, Model = row.Model, Ticket = row.TicketId,
+        ContextPercent = row.ContextPercent is { } p ? Math.Round(p, 1) : null,
+    };
 
     /// <summary>Sets a mirrored peer CLI's badges from its machine's latest listing (M.ORCH-T2816): busy, idle or asking with its
     /// subagents as that machine's dashboard shows them; no badge at all while the listing doesn't say (an older gateway, no
@@ -1934,7 +1941,7 @@ public sealed class TerminalsViewModel : ObservableObject
         var map = new SortedDictionary<string, Term.TermActivityEntry>(StringComparer.OrdinalIgnoreCase);
         foreach (var pane in Panes)
             if (pane.TermId is { Length: > 0 } id && pane.PublishedActivity is { } entry) map[id] = entry;
-        var text = string.Join(";", map.Select(e => $"{e.Key}={e.Value.Activity}/{e.Value.Subagents}"));
+        var text = string.Join(";", map.Select(e => $"{e.Key}={e.Value.ChangeKey}"));
         if (text == publishedActivity && nowUtc - publishedActivityUtc < Term.TermActivity.FreshFor / 3) return;
         if (!Term.TermActivity.Write(map, path)) return;
         publishedActivity = text;

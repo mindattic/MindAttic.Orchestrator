@@ -70,6 +70,16 @@ public sealed record AgentBoardRow(
     /// autonomous run that won't need you for a while, so its pane shows an infinity sign rather than the busy ring; null for none.</summary>
     public string? Goal { get; init; }
 
+    /// <summary>The model its transcript last answered with (M.ORCH-T2831); null when not known.</summary>
+    public string? Model { get; init; }
+
+    /// <summary>How full its context is, 0-100, as its statusline last saved it (<see cref="Sessions.SessionContext.Percent"/>,
+    /// M.ORCH-T2831); null when no statusline has said.</summary>
+    public double? ContextPercent { get; init; }
+
+    /// <summary>The agent its CLI runs as (<see cref="Sessions.SessionContext.Agent"/>, M.ORCH-T2831); null when started without one.</summary>
+    public string? Agent { get; init; }
+
     /// <summary>Whether its CLI is busy, as <c>orchestrator busy</c> judges one (M.ORCH-T873): its turn running (or held by the
     /// pace gate), a subagent or a background job running, or an /allocate claim open. What the CLI's pane badge and its person's
     /// tab spin green for.</summary>
@@ -96,7 +106,8 @@ public static class AgentBoard
         IReadOnlyDictionary<string, bool>? live = null,
         IReadOnlyDictionary<string, int>? clis = null,
         IReadOnlySet<string>? asking = null,
-        IReadOnlyDictionary<int, int>? background = null)
+        IReadOnlyDictionary<int, int>? background = null,
+        IReadOnlyDictionary<string, Sessions.SessionContext>? contexts = null)
     {
         var byParent = subagents.ToLookup(s => s.ParentSessionId, StringComparer.Ordinal);
         var byTicket = assignments.DistinctBy(a => a.TicketId, StringComparer.OrdinalIgnoreCase).ToDictionary(a => a.TicketId, StringComparer.OrdinalIgnoreCase);
@@ -138,12 +149,14 @@ public static class AgentBoard
                         (a.CliSession is not null && a.CliSession == session.SessionId)))
                     .Select(a => a.TicketId).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
+                var context = contexts?.GetValueOrDefault(session.SessionId);
                 rows.Add(new AgentBoardRow(
                     session.SessionId, repo.Name, session.TicketId, session.TicketType,
                     started, session.LastWriteUtc, state, detail,
                     assignment?.Pilot is not null, session.UsageToday,
                     [.. byParent[session.SessionId]]) { Doing = session.Doing, DoingAtUtc = session.DoingAtUtc, Claims = claims, CliPid = cli,
-                      Asking = asking?.Contains(session.SessionId) == true, BackgroundJobs = jobs, Goal = session.Goal });
+                      Asking = asking?.Contains(session.SessionId) == true, BackgroundJobs = jobs, Goal = session.Goal, Model = session.Model,
+                      ContextPercent = context is { Percent: > 0 } ? context.Percent : null, Agent = context?.Agent });
             }
         }
         return [.. rows.OrderByDescending(r => r.LastActivityUtc)];
