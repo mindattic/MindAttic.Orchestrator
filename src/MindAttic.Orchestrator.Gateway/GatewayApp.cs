@@ -99,7 +99,15 @@ internal sealed record GatewaySession(
     // M.ORCH-T2816: busy, idle or asking and its running subagents, as this machine's dashboard badges it (TermActivity); left out
     // while unknown (no dashboard running, a Launcher menu, a paused session), which a reader takes as unknown, never idle.
     [property: JsonPropertyName("activity")] string? Activity = null,
-    [property: JsonPropertyName("subagents")] int? Subagents = null);
+    [property: JsonPropertyName("subagents")] int? Subagents = null,
+    // M.ORCH-T2833: the agent state behind that badge (TermActivityEntry, M.ORCH-T2831): the agent its CLI runs as, its claude.exe
+    // pid, its model, the ticket it works (masked as the title is) and its context fill; each left out while unknown, and with the
+    // badge while it is paused, a Launcher menu or exited.
+    [property: JsonPropertyName("agent")] string? Agent = null,
+    [property: JsonPropertyName("cliPid")] int? CliPid = null,
+    [property: JsonPropertyName("model")] string? Model = null,
+    [property: JsonPropertyName("ticket")] string? Ticket = null,
+    [property: JsonPropertyName("contextPercent")] double? ContextPercent = null);
 
 internal sealed record TokenRequest(
     [property: JsonPropertyName("ownerKey")] string? OwnerKey,
@@ -216,7 +224,10 @@ internal static class GatewayApp
             {
                 var from = http.Connection.RemoteIpAddress ?? IPAddress.None;
                 // Counted before the key is checked (M.ORCH-T987), so concurrent guesses can't slip past the limit.
-                if (!g.Throttle.TryBegin(from, out var attempt)) return TypedResults.StatusCode(StatusCodes.Status429TooManyRequests);
+                // A peer's key is counted by itself, not its address (M.ORCH-T2850): one stale client of a machine can't lock the machine out.
+                var throttleId = request is not null && string.IsNullOrEmpty(request.OwnerKey) && !string.IsNullOrWhiteSpace(request.PeerKey)
+                    ? LoginThrottle.KeyId(request.PeerKey) : LoginThrottle.Key(from).ToString();
+                if (!g.Throttle.TryBegin(throttleId, out var attempt)) return TypedResults.StatusCode(StatusCodes.Status429TooManyRequests);
                 if (request is null) return TypedResults.BadRequest();
                 string subject;
                 string? forcedScope = null, peerName = null;
@@ -227,7 +238,9 @@ internal static class GatewayApp
                     // but its scope is always peer, which never reaches /branches, /tickets or the owner-key administration.
                     if (g.PeerKeys.Match(request.PeerKey) is not { } peer)
                     {
-                        g.Log.Write($"token refused: unknown or revoked peer key from {from}");
+                        var agent = TermStaleKeys.Agent(http.Request.Headers.UserAgent.ToString());
+                        g.Log.Write($"token refused: unknown or revoked peer key {TermStaleKeys.ShortHash(request.PeerKey)} from {from}, presented by {agent}");
+                        TermStaleKeys.Record(g.Options.DataDir, TermStaleKeys.ShortHash(request.PeerKey), agent, from.ToString(), DateTime.UtcNow);
                         AuditRefusal(g, "", from.ToString(), "unknown or revoked peer key");
                         return TypedResults.Unauthorized();
                     }
@@ -261,7 +274,7 @@ internal static class GatewayApp
                     AuditRefusal(g, "", from.ToString(), "wrong owner key");
                     return TypedResults.Unauthorized();
                 }
-                g.Throttle.Succeeded(from, attempt);
+                g.Throttle.Succeeded(throttleId, attempt);
                 var scope = forcedScope ?? (request.Scope is null ? GatewayScopes.Interact : request.Scope.ToLowerInvariant());
                 if (!GatewayScopes.IsValid(scope)) return TypedResults.BadRequest();
                 var minutes = Math.Clamp(request.Minutes ?? g.Options.TokenMinutes, 1, GatewayOptions.MaxTokenMinutes);
@@ -523,7 +536,8 @@ internal static class GatewayApp
                     var badge = paused || s.IsMenu || s.Exited ? null : activity.GetValueOrDefault(s.Id);
                     list.Add(new GatewaySession(s.Id, ListedTitle(g, s, broadcast), s.Login, s.Repo, s.Cols, s.Rows, s.State, s.ExitCode, s.StartedUtc, s.Protocol,
                         access == GatewayAccess.Interact ? GatewayScopes.Interact : GatewayScopes.Watch, paused, s.IsMenu,
-                        decision.SessionOwner, ConsentText(decision, consent), badge?.Activity, badge?.Subagents));
+                        decision.SessionOwner, ConsentText(decision, consent), badge?.Activity, badge?.Subagents,
+                        badge?.Agent, badge?.CliPid, badge?.Model, ListedText(g, s, broadcast, badge?.Ticket), badge?.ContextPercent));
                 }
                 // Titles kept for sessions that ended are let go.
                 if (g.ListedTitles.Count > sessions.Count)
@@ -975,6 +989,11 @@ internal static class GatewayApp
         return raw is null || !broadcast.IsMasked(s.Id) ? raw : g.Secrets.MaskText(raw);
     }
 
+    /// <summary>Free text <c>GET /sessions</c> lists beside the title (M.ORCH-T2833, a badge's ticket): masked by the same rule as
+    /// <see cref="ListedTitle"/>, unless the owner turned masking off for <paramref name="s"/>; null stays null.</summary>
+    private static string? ListedText(GatewayServices g, TermSessionRecord s, TermBroadcastSettings broadcast, string? text) =>
+        text is null || !broadcast.IsMasked(s.Id) ? text : g.Secrets.MaskText(text);
+
     private static string TitleKey(string id) => id.Trim().ToLowerInvariant();
 
     /// <summary>A refusal of an unauthenticated request in the audit (M.ORCH-T988), within <see cref="GatewayServices.Refusals"/>:
@@ -1093,15 +1112,15 @@ internal sealed class LoginThrottle(Func<DateTime>? clock = null, int capacity =
     private readonly Func<DateTime> now = clock ?? (() => DateTime.UtcNow);
     private readonly int capacity = Math.Max(1, capacity);
     private readonly System.Threading.Lock gate = new();
-    private readonly Dictionary<IPAddress, Entry> entries = [];
+    private readonly Dictionary<string, Entry> entries = [];
     // Least recently failed first.
-    private readonly LinkedList<IPAddress> order = new();
+    private readonly LinkedList<string> order = new();
 
-    private sealed class Entry(LinkedListNode<IPAddress> node)
+    private sealed class Entry(LinkedListNode<string> node)
     {
         public readonly DateTime[] Times = new DateTime[MaxFailures];
         public int Next;
-        public readonly LinkedListNode<IPAddress> Node = node;
+        public readonly LinkedListNode<string> Node = node;
     }
 
     /// <summary>How many addresses are tracked (for tests).</summary>
@@ -1110,9 +1129,15 @@ internal sealed class LoginThrottle(Func<DateTime>? clock = null, int capacity =
         get { lock (gate) return entries.Count; }
     }
 
-    public bool Blocked(IPAddress from)
+    public bool Blocked(IPAddress from) => Blocked(Key(from).ToString());
+
+    /// <summary>Counted per presented key rather than per address (M.ORCH-T2850): a peer's stale key locks out only itself, never
+    /// the other clients of the same machine. <paramref name="key"/> is the key's hash, never the key.</summary>
+    public static string KeyId(string presentedKey) => "key:" + MindAttic.Orchestrator.Term.TermMemberKeys.Hash(presentedKey);
+
+    public bool Blocked(string id)
     {
-        lock (gate) return entries.TryGetValue(Key(from), out var e) && Recent(e) >= MaxFailures;
+        lock (gate) return entries.TryGetValue(id, out var e) && Recent(e) >= MaxFailures;
     }
 
     /// <summary>An owner key is about to be checked: false when the address is blocked; otherwise the attempt counts as a failure
@@ -1121,11 +1146,14 @@ internal sealed class LoginThrottle(Func<DateTime>? clock = null, int capacity =
 
     /// <summary>As <see cref="TryBegin(IPAddress)"/>, also giving back the counted attempt so <see cref="Succeeded(IPAddress, Attempt)"/>
     /// takes back this caller's own slot, never another concurrent caller's.</summary>
-    public bool TryBegin(IPAddress from, out Attempt attempt)
+    public bool TryBegin(IPAddress from, out Attempt attempt) => TryBegin(Key(from).ToString(), out attempt);
+
+    /// <summary>As <see cref="TryBegin(IPAddress, out Attempt)"/> for an id such as <see cref="KeyId"/>'s.</summary>
+    public bool TryBegin(string id, out Attempt attempt)
     {
         lock (gate)
         {
-            var key = Key(from);
+            var key = id;
             attempt = default;
             if (entries.TryGetValue(key, out var e) && Recent(e) >= MaxFailures) return false;
             attempt = Record(key, e);
@@ -1136,20 +1164,24 @@ internal sealed class LoginThrottle(Func<DateTime>? clock = null, int capacity =
     /// <summary>One counted attempt: the slot it took and the time written there.</summary>
     public readonly record struct Attempt(int Slot, DateTime At);
 
-    public void Failed(IPAddress from)
+    public void Failed(IPAddress from) => Failed(Key(from).ToString());
+
+    public void Failed(string id)
     {
         lock (gate)
         {
-            var key = Key(from);
+            var key = id;
             Record(key, entries.GetValueOrDefault(key));
         }
     }
 
-    public void Succeeded(IPAddress from, Attempt attempt)
+    public void Succeeded(IPAddress from, Attempt attempt) => Succeeded(Key(from).ToString(), attempt);
+
+    public void Succeeded(string id, Attempt attempt)
     {
         lock (gate)
         {
-            var key = Key(from);
+            var key = id;
             if (!entries.TryGetValue(key, out var e)) return;
             if (e.Times[attempt.Slot] == attempt.At)
             {
@@ -1160,13 +1192,15 @@ internal sealed class LoginThrottle(Func<DateTime>? clock = null, int capacity =
         }
     }
 
-    public void Succeeded(IPAddress from)
+    public void Succeeded(IPAddress from) => Succeeded(Key(from).ToString());
+
+    public void Succeeded(string id)
     {
         lock (gate)
         {
             // Takes back only the attempt TryBegin just counted, not the address's other failures (M.ORCH-T1966): a right key
             // from a shared address must not wipe a guesser's count. Records go in order, so the newest is at Next - 1.
-            var key = Key(from);
+            var key = id;
             if (!entries.TryGetValue(key, out var e)) return;
             var last = (e.Next + MaxFailures - 1) % MaxFailures;
             if (e.Times[last] != default)
@@ -1178,7 +1212,7 @@ internal sealed class LoginThrottle(Func<DateTime>? clock = null, int capacity =
         }
     }
 
-    private Attempt Record(IPAddress key, Entry? e)
+    private Attempt Record(string key, Entry? e)
     {
         if (e is null)
         {

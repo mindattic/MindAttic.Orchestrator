@@ -89,6 +89,40 @@ public sealed partial class GatewayTests
     }
 
     [Test]
+    public void A_stale_peer_key_locks_out_only_itself_not_its_address()
+    {
+        var now = DateTime.UtcNow;
+        var throttle = new LoginThrottle(() => now);
+        var stale = LoginThrottle.KeyId("pk1_stale");
+        for (var i = 0; i < LoginThrottle.MaxFailures; i++) Assert.That(throttle.TryBegin(stale, out _), Is.True);
+        Assert.That(throttle.TryBegin(stale, out _), Is.False, "the stale key is locked out");
+        Assert.That(throttle.TryBegin(LoginThrottle.KeyId("pk1_fresh"), out _), Is.True, "another key from the same machine");
+        Assert.That(throttle.TryBegin(IPAddress.Parse("10.0.0.9")), Is.True, "the address itself is untouched");
+        now += LoginThrottle.Window + TimeSpan.FromSeconds(1);
+        Assert.That(throttle.TryBegin(stale, out _), Is.True);
+    }
+
+    [Test]
+    public void A_stale_key_notice_names_the_process_and_reaches_the_owner_inbox()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "stalekeys-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var now = DateTime.UtcNow;
+            var key = TermStaleKeys.ShortHash("pk1_old");
+            TermStaleKeys.Record(dir, key, "MindAttic.Orchestrator.TermViewer/1.0", "100.1.2.3", now);
+            TermStaleKeys.Record(dir, key, "MindAttic.Orchestrator.TermViewer/1.0", "100.1.2.3", now);
+            TermStaleKeys.Record(dir, key, null, "100.1.2.3", now);
+            var read = TermStaleKeys.Read(dir, now);
+            Assert.That(read, Has.Count.EqualTo(2));
+            Assert.That(read.Single(e => e.Agent.StartsWith("MindAttic")).Count, Is.EqualTo(2));
+            Assert.That(read.Any(e => e.Agent == "unknown client"));
+            Assert.That(TermStaleKeys.Read(dir, now + TermStaleKeys.Keep + TimeSpan.FromMinutes(1)), Is.Empty);
+        }
+        finally { try { Directory.Delete(dir, true); } catch (IOException) { } }
+    }
+
+    [Test]
     public void Concurrent_owner_key_attempts_cant_slip_past_the_limit()
     {
         var throttle = new LoginThrottle();
