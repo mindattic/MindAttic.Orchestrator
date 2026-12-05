@@ -256,7 +256,8 @@ internal sealed class TeamWallTile : Border, IDisposable
         if (disposed || relay is not null) return;
         try
         {
-            var r = new RelayTerminal(TerminalThemes.Campbell) { FontPoints = 6, Focusable = false };
+            // It fits its own font (3-12, Fit below), so not the mirrored-pane fit (M.ORCH-T2876).
+            var r = new RelayTerminal(TerminalThemes.Campbell) { FontPoints = 6, Focusable = false, FitFontToPane = false };
             r.SessionSizeChanged += (c, rw) => { cols = c; rows = rw; Fit(); };
             r.Exited += code => { exitCode = code; ShowState(); };
             r.OtherTyping += text => { typing = text; ShowState(); };
