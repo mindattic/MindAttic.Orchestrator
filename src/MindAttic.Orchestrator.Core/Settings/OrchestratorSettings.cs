@@ -603,6 +603,24 @@ public sealed record OrchestratorSettings
     /// False leaves every CLI on its login.</summary>
     public bool RebalanceLogins { get; init; } = true;
 
+    /// <summary>How long a CLI has been idle before /allocate or its mail wakes it (M.ORCH-T2838 made it a setting).</summary>
+    public int AllocateSettleMinutes { get; init; } = DefaultAllocateSettleMinutes;
+
+    /// <summary>The default <see cref="AllocateSettleMinutes"/>.</summary>
+    public const int DefaultAllocateSettleMinutes = 2;
+
+    /// <summary>The least minutes between two wakes of the same /allocate CLI (M.ORCH-T2838 made it a setting).</summary>
+    public int AllocateCooldownMinutes { get; init; } = DefaultAllocateCooldownMinutes;
+
+    /// <summary>The default <see cref="AllocateCooldownMinutes"/>.</summary>
+    public const int DefaultAllocateCooldownMinutes = 10;
+
+    /// <summary>How long a claimed ticket goes with no subagent on it before its CLI is told to start it (M.ORCH-T2838 made it a setting).</summary>
+    public int AllocateClaimIdleMinutes { get; init; } = DefaultAllocateClaimIdleMinutes;
+
+    /// <summary>The default <see cref="AllocateClaimIdleMinutes"/>.</summary>
+    public const int DefaultAllocateClaimIdleMinutes = 5;
+
     /// <summary>Emergency failover to the API key (M.ORCH-T664): when a CLI's login runs out (its 5-hour or weekly limit, or its
     /// pace says stop) and no signed-in login has room to rebalance it onto, the daemon moves that one CLI onto the Vault key,
     /// resuming its session (at once when a limit error ended its turn), with the billing mode left as it is, and moves it back

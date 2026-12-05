@@ -83,7 +83,7 @@ public sealed class ClaimOwnerTests
         var snap = Snap(T("A-T1"), T("A-T2"));
         var plan = Plan(snap, [Claim("A-T1", null, TimeSpan.FromMinutes(10)), Claim("A-T2", First, TimeSpan.FromMinutes(10))]);
 
-        var idle = AllocateWaker.IdleClaims(snap, plan, pilots, Now);
+        var idle = AllocateWaker.IdleClaims(snap, plan, pilots, Now, new OrchestratorSettings());
 
         Assert.That(idle.Select(i => (i.Cli, i.Item.Id)), Is.EqualTo(new[] { (Second, "A-T2"), (Second, "A-T1") }),
             "made before claims recorded it, or by a CLI no longer running /allocate: left to the one that works A");
@@ -138,7 +138,7 @@ public sealed class ClaimOwnerTests
         Assert.That(Allocate.PendingClaims(plan, _ => true), Is.EqualTo(new Dictionary<int, int> { [Second] = 3 }), "still running: pending");
         var handed = Allocate.Next(plan, Settings, store, ["A"], null, claim: false, Now, cli: First, pilots: pilots, cliRunning: c => c == First).Handed;
         Assert.That(handed, Has.Count.EqualTo(6), "every free ticket: the dead claims don't take 3 of the 8 places");
-        Assert.That(AllocateWaker.IdleClaims(snap, plan, pilots, Now).Select(i => (i.Cli, i.Item.Id)),
+        Assert.That(AllocateWaker.IdleClaims(snap, plan, pilots, Now, new OrchestratorSettings()).Select(i => (i.Cli, i.Item.Id)),
             Is.EqualTo(new[] { (First, "A-T4"), (First, "A-T3"), (First, "A-T2"), (First, "A-T1") }), "offered to the CLI that works A, newest first");
     }
 
