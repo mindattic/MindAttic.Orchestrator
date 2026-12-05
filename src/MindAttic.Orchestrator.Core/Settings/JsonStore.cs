@@ -243,12 +243,24 @@ public sealed class JsonStore
     }
 
     /// <summary>The orchestrator's settings; the defaults when none are saved or they can't be read now (<see cref="TryLoadSettings"/> says which).</summary>
-    public OrchestratorSettings LoadSettings() => Load<OrchestratorSettings>(SettingsName);
+    public OrchestratorSettings LoadSettings() => Applied(Load<OrchestratorSettings>(SettingsName));
 
     /// <summary>The settings, and whether they were read: false (with defaults) when they're there but couldn't be (a bad
     /// settings row, the database held past its timeout), so a caller acting on them skips that work rather than running it on
     /// defaults (M.ORCH-T720). None saved yet reads as the defaults.</summary>
-    public bool TryLoadSettings(out OrchestratorSettings s) => TryLoad(SettingsName, out s);
+    public bool TryLoadSettings(out OrchestratorSettings s)
+    {
+        if (!TryLoad(SettingsName, out s)) return false;
+        Applied(s);
+        return true;
+    }
+
+    /// <summary>Hands loaded settings to the timings read from them everywhere (<see cref="Sessions.SessionTimings"/>, M.ORCH-T2896).</summary>
+    private static OrchestratorSettings Applied(OrchestratorSettings s)
+    {
+        Sessions.SessionTimings.Apply(s);
+        return s;
+    }
 
     /// <summary>The settings to change and save back: throws when they're there but can't be read (an old settings.json with a
     /// hand edit's typo, the database held past its timeout), where <see cref="LoadSettings"/>'s defaults would be saved over

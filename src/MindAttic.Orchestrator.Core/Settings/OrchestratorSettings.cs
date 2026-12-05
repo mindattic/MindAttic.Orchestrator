@@ -770,6 +770,24 @@ public sealed record OrchestratorSettings
     /// <summary>Seconds a held Agent call's want mark lasts unrefreshed before it's taken as no longer waiting (M.ORCH-T2829).</summary>
     public int WantLifeSeconds { get; init; } = Setup.AgentGate.WantLifeSeconds;
 
+    /// <summary>How often, in seconds, the fallback viewers check the dashboard and the sessions while it is down (M.ORCH-T2896).</summary>
+    public int FallbackViewerCheckSeconds { get; init; } = 1;
+
+    /// <summary>While the dashboard is up, the most seconds between the fallback viewers' looks (M.ORCH-T2896).</summary>
+    public int FallbackViewerUpBackstopSeconds { get; init; } = 5;
+
+    /// <summary>Seconds a started fallback viewer has to claim its slot before the session counts as unviewed again (M.ORCH-T2896).</summary>
+    public int FallbackViewerLaunchGraceSeconds { get; init; } = 20;
+
+    /// <summary>Crashes in a row after which a session's fallback viewer is not reopened this time round (M.ORCH-T2896).</summary>
+    public int FallbackViewerMaxCrashes { get; init; } = 6;
+
+    /// <summary>The longest wait, in seconds, before reopening a crashed fallback viewer (M.ORCH-T2896).</summary>
+    public int FallbackViewerMaxCrashDelaySeconds { get; init; } = 60;
+
+    /// <summary>Seconds a fallback viewer must run before a crash starts its count over (M.ORCH-T2896).</summary>
+    public int FallbackViewerStableRunSeconds { get; init; } = 120;
+
     /// <summary>Where alerts go off the desktop: a URL that takes a plain-text POST, like an ntfy.sh topic
     /// (https://ntfy.sh/your-topic) for phone pushes. Null sends nothing.</summary>
     public string? NotifyUrl { get; init; }

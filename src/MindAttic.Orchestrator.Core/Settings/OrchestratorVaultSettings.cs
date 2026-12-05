@@ -1290,6 +1290,42 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(10, 600)]
     public int WantLifeSeconds { get; set; } = Setup.AgentGate.WantLifeSeconds;
 
+    /// <summary>How often, in seconds, the fallback viewers check the dashboard and the sessions while it is down (M.ORCH-T2896).</summary>
+    [Setting("Fallback viewer check (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How often the daemon checks the dashboard and the sessions while the dashboard is down, to open a fallback window on each live CLI.")]
+    [SettingRange(1, 60)]
+    public int FallbackViewerCheckSeconds { get; set; } = 1;
+
+    /// <summary>While the dashboard is up, the most seconds between the fallback viewers' looks (M.ORCH-T2896).</summary>
+    [Setting("Fallback viewer up backstop (seconds)", Group = "Scheduler", Order = 12,
+        Help = "While the dashboard is up the fallback viewers wait on its process exiting, looking again at least this often in case that wait misses it.")]
+    [SettingRange(1, 300)]
+    public int FallbackViewerUpBackstopSeconds { get; set; } = 5;
+
+    /// <summary>Seconds a started fallback viewer has to claim its slot before the session counts as unviewed again (M.ORCH-T2896).</summary>
+    [Setting("Fallback viewer launch grace (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How long a started fallback viewer has to claim its session before the session counts as unviewed again.")]
+    [SettingRange(5, 600)]
+    public int FallbackViewerLaunchGraceSeconds { get; set; } = 20;
+
+    /// <summary>Crashes in a row after which a session's fallback viewer is not reopened this time round (M.ORCH-T2896).</summary>
+    [Setting("Fallback viewer crashes before giving up", Group = "Scheduler", Order = 12,
+        Help = "After this many crashes in a row a session's fallback viewer isn't reopened until the dashboard has been back and gone down again.")]
+    [SettingRange(1, 100)]
+    public int FallbackViewerMaxCrashes { get; set; } = 6;
+
+    /// <summary>The longest wait, in seconds, before reopening a crashed fallback viewer (M.ORCH-T2896).</summary>
+    [Setting("Fallback viewer longest crash wait (seconds)", Group = "Scheduler", Order = 12,
+        Help = "The longest wait before reopening a crashed fallback viewer; the wait doubles from 2 seconds with each crash in a row up to this.")]
+    [SettingRange(2, 3600)]
+    public int FallbackViewerMaxCrashDelaySeconds { get; set; } = 60;
+
+    /// <summary>Seconds a fallback viewer must run before a crash starts its count over (M.ORCH-T2896).</summary>
+    [Setting("Fallback viewer stable run (seconds)", Group = "Scheduler", Order = 12,
+        Help = "A fallback viewer that ran this long before it crashed starts its crash count over.")]
+    [SettingRange(10, 86400)]
+    public int FallbackViewerStableRunSeconds { get; set; } = 120;
+
     /// <summary>Hourly, file GitHub issues labelled "orchestrator" and CI runs that failed on main as tickets.</summary>
     [Setting("GitHub intake", Group = "Alerts", Order = 7,
         Help = "Hourly, file GitHub issues labelled \"orchestrator\" and CI runs that failed on main as tickets.")]
@@ -1944,6 +1980,12 @@ public sealed class OrchestratorVaultSettings
         StopLatchFallbackSeconds = s.StopLatchFallbackSeconds,
         SlotLifeSeconds = s.SlotLifeSeconds,
         WantLifeSeconds = s.WantLifeSeconds,
+        FallbackViewerCheckSeconds = s.FallbackViewerCheckSeconds,
+        FallbackViewerUpBackstopSeconds = s.FallbackViewerUpBackstopSeconds,
+        FallbackViewerLaunchGraceSeconds = s.FallbackViewerLaunchGraceSeconds,
+        FallbackViewerMaxCrashes = s.FallbackViewerMaxCrashes,
+        FallbackViewerMaxCrashDelaySeconds = s.FallbackViewerMaxCrashDelaySeconds,
+        FallbackViewerStableRunSeconds = s.FallbackViewerStableRunSeconds,
         GitHubIntake = s.GitHubIntake,
         SqlFreshnessCheck = s.SqlFreshnessCheck,
         SqlFreshnessCheckAt = s.SqlFreshnessCheckAt,
@@ -2248,6 +2290,12 @@ public sealed class OrchestratorVaultSettings
         StopLatchFallbackSeconds = StopLatchFallbackSeconds,
         SlotLifeSeconds = SlotLifeSeconds,
         WantLifeSeconds = WantLifeSeconds,
+        FallbackViewerCheckSeconds = FallbackViewerCheckSeconds,
+        FallbackViewerUpBackstopSeconds = FallbackViewerUpBackstopSeconds,
+        FallbackViewerLaunchGraceSeconds = FallbackViewerLaunchGraceSeconds,
+        FallbackViewerMaxCrashes = FallbackViewerMaxCrashes,
+        FallbackViewerMaxCrashDelaySeconds = FallbackViewerMaxCrashDelaySeconds,
+        FallbackViewerStableRunSeconds = FallbackViewerStableRunSeconds,
         GitHubIntake = GitHubIntake,
         SqlFreshnessCheck = SqlFreshnessCheck,
         SqlFreshnessCheckAt = string.IsNullOrWhiteSpace(SqlFreshnessCheckAt) ? OrchestratorSettings.DefaultSqlFreshnessCheckAt : SqlFreshnessCheckAt.Trim(),
