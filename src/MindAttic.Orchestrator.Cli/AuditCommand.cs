@@ -57,6 +57,7 @@ internal sealed class AuditCommand : Command<AuditCommand.Settings>
         foreach (var g in report.Duplicates.Take(settings.Top))
         {
             var kind = g.Identical ? $"[green]identical in {g.RepoCount} repos[/]" : $"[yellow]{g.Similarity:P0} alike[/]";
+            if (g.Widespread) kind += " [grey](widespread: likely shared boilerplate)[/]";
             AnsiConsole.MarkupLine($"  {kind}, ~{g.SharedLines} lines → [aqua]{Markup.Escape(g.SuggestedHome)}[/]");
             foreach (var f in g.Files.Take(4)) AnsiConsole.MarkupLine($"    [grey]{Markup.Escape(Rel(f.Path))}[/]");
             if (g.Files.Count > 4) AnsiConsole.MarkupLine($"    [grey]+{g.Files.Count - 4} more[/]");
