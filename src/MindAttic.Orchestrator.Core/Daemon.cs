@@ -527,6 +527,8 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                 tick.Lap("mesh leases");
                 // M.ORCH-T3021: the shared UI state read above the replica's watermark, off this thread, so a lost poke costs one tick.
                 MeshUi.Tick();
+                // M.ORCH-T2940: the local login locks imported into the shared book once it's caught up, and mirrored back from it.
+                if (wakeLease.TryAcquire()) ShareLoginLocks(s);
                 RunMainlineTests(mainTests, testsLease, snapshot, s, options.WorkspaceRoot);
                 tick.Lap("main-line tests");
                 RunMilestoneChecks(testsLease.TryAcquire(), mainTests.Running.Count > 0, snapshot, s, options.WorkspaceRoot);
@@ -722,6 +724,25 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
     // M.ORCH-T3021: this machine's copy of the shared UI state, caught up on each peer's mesh-ui hint and on every tick.
     private Mesh.MeshUiFollower? meshUi;
     private Mesh.MeshUiFollower MeshUi => LazyInitializer.EnsureInitialized(ref meshUi, () => new(new Mesh.MeshUiReplica(store), store.LoadSettings));
+
+    private Task shareLocks = Task.CompletedTask;
+    private string? lastShareLocksFailure;
+
+    /// <summary>After the shared UI state's catch-up, imports this machine's login locks into the shared book and mirrors it back
+    /// (M.ORCH-T2940, <see cref="Budget.LoginLocks.Share"/>), off this thread, one pass at a time; a failure is said once.</summary>
+    private void ShareLoginLocks(OrchestratorSettings settings)
+    {
+        if (!shareLocks.IsCompleted) return;
+        var follower = MeshUi;
+        shareLocks = follower.Pending.ContinueWith(_ =>
+        {
+            string? failure = null;
+            try { Budget.LoginLocks.Share(store, follower.Replica, settings); }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { failure = ex.Message; }
+            if (failure is not null && failure != lastShareLocksFailure) Say(LogEventLevel.Warning, $"sharing the login locks: {failure}");
+            lastShareLocksFailure = failure;
+        }, TaskScheduler.Default);
+    }
 
     /// <summary>Renews, releases and fills in this machine's claims in the shared mesh database (M.ORCH-T2565); nothing without
     /// a mesh config.</summary>

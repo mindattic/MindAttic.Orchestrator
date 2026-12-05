@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using MindAttic.Orchestrator.Billing;
 using MindAttic.Orchestrator.Budget;
+using MindAttic.Orchestrator.Mesh;
 using MindAttic.Orchestrator.Scheduling;
 using MindAttic.Orchestrator.Sessions;
 using Spectre.Console;
@@ -332,6 +333,7 @@ internal sealed class OrgLockCommand : Command<OrgLockCommand.Settings>
             return 1;
         }
         var locked = LoginLocks.Lock(Ctx.Store(), who.Email, name, LoginLocks.ReasonManual, WeeklyAllowances.ByYou, null, OrgAllowCommand.Now);
+        MeshPoker.Flush(Ctx.Settings);
         if (locked is null)
         {
             AnsiConsole.MarkupLine($"{Markup.Escape(name)}'s login is already locked: nothing to do.");
@@ -363,6 +365,7 @@ internal sealed class OrgUnlockCommand : Command<OrgUnlockCommand.Settings>
         var existing = LoginLocks.For(LoginLocks.Load(store), who.Email);
         var line = LoginLocks.Unlock(store, who.Email, name, WeeklyAllowances.ByYou, OrgAllowCommand.Now,
             (OrgAllowCommand.WeekResetOverride ?? OrgAllowCommand.WeekReset)(who.Email, OrgAllowCommand.Now));
+        MeshPoker.Flush(Ctx.Settings);
         if (line is null)
         {
             AnsiConsole.MarkupLine($"{Markup.Escape(name)}'s login isn't locked: nothing to take back.");

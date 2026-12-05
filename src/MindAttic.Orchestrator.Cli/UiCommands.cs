@@ -19,7 +19,7 @@ internal static class UiCli
     /// <summary>Why <paramref name="key"/> is refused, naming the shared families; null when it is a shared key.</summary>
     internal static string? KeyProblem(string key) => MeshUiKeys.IsShared(key) ? null
         : $"'{key}' is not a shared UI key. The shared families are: sidebar/expand/{{machine}}|{{login}}, sidebar/expand-node/{{machine}}, " +
-          "sidebar/panel/{panel}/collapsed|order, login/{email}/lock, tab/{sessionId}/name|color|tabcolor|alias|order, " +
+          "sidebar/panel/{panel}/collapsed|order, login/{email}/lock|unlocked-week, tab/{sessionId}/name|color|tabcolor|alias|order, " +
           "group/{groupId}/name|color|order|collapsed, group/{groupId}/members/{x}, setting/{Name}, banner/{id}, badge/{target}/{kind} " +
           "(docs/MESH_ARCHITECTURE.md j.5).";
 

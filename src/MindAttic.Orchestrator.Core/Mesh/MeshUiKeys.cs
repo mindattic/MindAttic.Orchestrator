@@ -5,7 +5,7 @@ namespace MindAttic.Orchestrator.Mesh;
 /// <see cref="MeshUiReplica"/> holds is a path in one of these families, one field per row; any other key is refused.
 /// <list type="bullet">
 /// <item><c>sidebar/expand/{machine}|{login}</c>, <c>sidebar/expand-node/{machine}</c>, <c>sidebar/panel/{panel}/collapsed|order</c></item>
-/// <item><c>login/{email}/lock</c></item>
+/// <item><c>login/{email}/lock|unlocked-week</c></item>
 /// <item><c>tab/{sessionId}/name|color|tabcolor|alias|order</c></item>
 /// <item><c>group/{groupId}/name|color|order|collapsed</c>, <c>group/{groupId}/members/{x}</c></item>
 /// <item><c>setting/{Name}</c>, unless the setting is <see cref="Settings.MachineLocalAttribute">machine-local</see></item>
@@ -30,6 +30,9 @@ public static class MeshUiKeys
     /// <summary>Every shared key family, by its prefix.</summary>
     public static readonly IReadOnlyList<string> Families = [Sidebar, Login, Tab, Group, Setting, Banner, Badge];
 
+    /// <summary>The fields a <c>login/{email}/</c> key may name: its lock and the weekly reset it was last unlocked in (M.ORCH-T2940).</summary>
+    public static readonly IReadOnlyList<string> LoginFields = ["lock", "unlocked-week"];
+
     /// <summary>The fields a <c>tab/{sessionId}/</c> key may name.</summary>
     public static readonly IReadOnlyList<string> TabFields = ["name", "color", "tabcolor", "alias", "order"];
 
@@ -48,6 +51,7 @@ public static class MeshUiKeys
     public static string SidebarExpandNode(string machine) => $"{Sidebar}expand-node/{machine}";
     public static string SidebarPanel(string panel, string field) => $"{Sidebar}panel/{panel}/{field}";
     public static string LoginLock(string email) => $"{Login}{email}/lock";
+    public static string LoginUnlockedWeek(string email) => $"{Login}{email}/unlocked-week";
     public static string TabField(string sessionId, string field) => $"{Tab}{sessionId}/{field}";
     public static string GroupField(string groupId, string field) => $"{Group}{groupId}/{field}";
     public static string GroupMember(string groupId, string member) => $"{Group}{groupId}/members/{member}";
@@ -71,7 +75,7 @@ public static class MeshUiKeys
                 [_, "panel", _, var field] => PanelFields.Contains(field),
                 _ => false,
             },
-            "login" => p is [_, _, "lock"],
+            "login" => p is [_, _, var field] && LoginFields.Contains(field),
             "tab" => p is [_, _, var field] && TabFields.Contains(field),
             "group" => p is [_, _, var field] && GroupFields.Contains(field) || p is [_, _, "members", _],
             "setting" => p is [_, var name] && Identifier(name) && !Settings.SettingScope.IsMachineLocal(name),
