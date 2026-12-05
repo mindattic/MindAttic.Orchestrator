@@ -482,6 +482,7 @@ public sealed class AppBusHub(StatusStreamServer stream, TicketActivityFeed feed
                 case StateBus.Members or StateBus.Orgs or StateBus.Settings or StateBus.Reminders or StateBus.Cutoffs or StateBus.Allowances or StateBus.Locks:
                     // The whole of its kind each time: the latest is kept, so a dashboard connecting gets it after the state.
                     var own = OwnStore is null || StateBus.SameStore(StateBus.StoreOf(envelope), OwnStore);
+                    if (own && envelope.Kind == StateBus.Settings) MindAttic.Orchestrator.Settings.JsonStore.ForgetSettings(); // another process saved them (M.ORCH-T2973)
                     // Each send is its own connection and the inbox's listeners relay at once, so two quick changes can arrive in
                     // either order (M.ORCH-T1002): one read before the payload already held is older news, and is dropped, never
                     // kept or applied over the newer one. The check and the publish happen under one lock (M.ORCH-T1013): with the

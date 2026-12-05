@@ -137,11 +137,23 @@ public sealed class JsonStore
             JsonObject? importedVault = null;
             using (var connection = Connect(name))
             {
-                if (Read(connection, null, name) is { } node) value = node.Deserialize<T>(Options) ?? new T();
-                else if (!imported) return false;
-                // LAMP: the Vault's values over the row's (M.ORCH-T1308).
-                if (name == SettingsName && Vault is not null && value is OrchestratorSettings row)
-                    value = (T)(object)Overlay(row, ReadSynced(connection, null), out importedVault);
+                var stamp = name == SettingsName && Vault is not null && typeof(T) == typeof(OrchestratorSettings) ? StampSettings(connection) : null;
+                if (stamp is not null && settingsCache.TryGetValue(CacheKey, out var hit) && hit.Stamp == stamp)
+                {
+                    value = JsonSerializer.Deserialize<T>(hit.Json, Options) ?? new T();
+                    if (value is OrchestratorSettings cached) OrchestratorDb.BusyRetries = Math.Max(0, cached.DbBusyRetries);
+                }
+                else
+                {
+                    if (Read(connection, null, name) is { } node) value = node.Deserialize<T>(Options) ?? new T();
+                    else if (!imported) return false;
+                    // LAMP: the Vault's values over the row's (M.ORCH-T1308).
+                    var file = VaultFile.Missing;
+                    if (name == SettingsName && Vault is not null && value is OrchestratorSettings row)
+                        value = (T)(object)Overlay(row, ReadSynced(connection, null), out importedVault, out file);
+                    if (stamp is not null && file == VaultFile.Read && importedVault is null)
+                        settingsCache[CacheKey] = (stamp, JsonSerializer.Serialize(value, Options));
+                }
             }
             // Imported just now: the row and the Vault agree, which is what a later three-way merge starts from.
             if (importedVault is not null) TryRecordSynced(importedVault);
@@ -199,6 +211,7 @@ public sealed class JsonStore
             });
             Retire(name);
         });
+        if (name == SettingsName) ForgetSettings();
         // Committed: the status bus pushes it to every dashboard (M.ORCH-T891).
         StoreChanges.Note(this, name);
     }
@@ -232,12 +245,13 @@ public sealed class JsonStore
                 catch (JsonException ex) { throw new InvalidDataException($"{Describe(name)} isn't readable JSON; left as it is rather than saved over. Fix or remove it and try again.", ex); }
                 // LAMP (M.ORCH-T1308): the change is made to the settings as they read, the Vault's values over the row's.
                 if (name == SettingsName && Vault is not null && value is OrchestratorSettings row)
-                    value = (T)(object)Overlay(row, ReadSynced(connection, tx), out _);
+                    value = (T)(object)Overlay(row, ReadSynced(connection, tx), out _, out _);
                 value = change(value);
                 Write(connection, tx, name, JsonSerializer.SerializeToNode(value, Options));
                 if (name == SettingsName && value is OrchestratorSettings changed) WriteVault(connection, tx, changed);
             });
         });
+        if (name == SettingsName) ForgetSettings();
         // Committed: the status bus pushes it to every dashboard (M.ORCH-T891).
         StoreChanges.Note(this, name);
     }
@@ -319,6 +333,36 @@ public sealed class JsonStore
 
     // ---- LAMP: the app-level settings live in MindAttic Vault (M.ORCH-T1308) ----
 
+    /// <summary>What the settings were last read from (M.ORCH-T2973): the synced row's <c>written_at</c>, which every settings
+    /// write through a store with a Vault changes, whichever process or mesh node wrote it; the Vault file's time and length; and
+    /// Vault Global as it reads now.</summary>
+    private sealed record SettingsStamp(double? Synced, long VaultTicks, long VaultLength, string? Global);
+
+    /// <summary>The settings as last read, by store and Vault file, kept while their <see cref="SettingsStamp"/> holds, so the
+    /// loops that load them every few seconds no longer read every row, parse the Vault file and merge each time.</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (SettingsStamp Stamp, string Json)> settingsCache = new(StringComparer.OrdinalIgnoreCase);
+
+    private string CacheKey => Db.Path + "|" + Vault!.FilePath;
+
+    /// <summary>Drops every cached settings read, so the next load reads the store and the Vault afresh: a settings write, a Vault
+    /// file change, or a settings change said on the app bus.</summary>
+    public static void ForgetSettings() => settingsCache.Clear();
+
+    /// <summary>The settings' <see cref="SettingsStamp"/> now; null when any part can't be read, which leaves the cache unused.</summary>
+    private SettingsStamp? StampSettings(DbConnection connection)
+    {
+        try
+        {
+            var file = new FileInfo(Vault!.FilePath);
+            if (!file.Exists) return null;
+            if (!TryLoadGlobal(out var g)) return null;
+            var synced = Sql.Scalar(connection, null, "SELECT written_at FROM state WHERE name = @name;", ("@name", VaultSyncedName)) is { } at and not DBNull
+                ? Convert.ToDouble(at, System.Globalization.CultureInfo.InvariantCulture) : (double?)null;
+            return new SettingsStamp(synced, file.LastWriteTimeUtc.Ticks, file.Length, g is null ? null : JsonSerializer.Serialize(g));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or JsonException or InvalidCastException or FormatException) { return null; }
+    }
+
     private (string? Text, JsonObject? Values) vaultCache;
     private bool manifestWritten;
     private readonly System.Threading.Lock vaultGate = new();
@@ -368,11 +412,11 @@ public sealed class JsonStore
     /// left as it is, the rollback) and <paramref name="imported"/> says what was imported. A Vault file that can't be read (a
     /// hand edit's typo, held right now) leaves the row's values in force rather than putting every setting back to its default.
     /// </summary>
-    private OrchestratorSettings Overlay(OrchestratorSettings row, JsonObject? synced, out JsonObject? imported)
+    private OrchestratorSettings Overlay(OrchestratorSettings row, JsonObject? synced, out JsonObject? imported, out VaultFile file)
     {
         imported = null;
         var rowValues = OrchestratorVaultSettings.From(row).ToJson();
-        switch (ReadVault(out var vault))
+        switch (file = ReadVault(out var vault))
         {
             case VaultFile.Missing:
                 try
@@ -457,6 +501,7 @@ public sealed class JsonStore
         };
         FileSystemEventHandler handler = (_, _) =>
         {
+            ForgetSettings();
             try { debounce.Change(300, Timeout.Infinite); }
             catch (ObjectDisposedException) { } // disposed between the event firing and the Change call
         };
