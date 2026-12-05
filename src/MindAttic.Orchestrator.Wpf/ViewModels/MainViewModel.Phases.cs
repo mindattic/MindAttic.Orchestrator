@@ -5,6 +5,7 @@ using System.Windows.Media;
 using MindAttic.Components.Wpf.Mvvm;
 using MindAttic.Orchestrator.Activity;
 using MindAttic.Orchestrator.Budget;
+using MindAttic.Orchestrator.Mesh;
 using MindAttic.Orchestrator.Scheduling;
 using MindAttic.Orchestrator.Sessions;
 using MindAttic.Orchestrator.Settings;
@@ -766,14 +767,40 @@ public sealed partial class MainViewModel
         if (!briefed && plan is not null)
         {
             briefed = true;
-            var last = store.Load<Seen>("dashboard-seen").LastSeenUtc;
+            var last = Newest(SharedLastSeen(MeshUi.Replica.Value(LastSeenKey)), LocalLastSeen());
             if (last != default && Briefing.Compose(next, plan, last) is { } text)
                 Toasts.Insert(0, new ToastViewModel("While you were away", text, Palette.Tickets, null) { Lifetime = TimeSpan.FromMinutes(15) });
         }
         if (next.TakenUtc - seenSavedUtc < TimeSpan.FromMinutes(1)) return;
         seenSavedUtc = next.TakenUtc;
-        try { store.Save("dashboard-seen", new Seen { LastSeenUtc = next.TakenUtc }); }
-        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { }
+        // Newest wins: a node whose clock or snapshot is behind never takes the shared row back.
+        if (SharedLastSeen(MeshUi.Replica.Value(LastSeenKey)) >= next.TakenUtc) return;
+        MeshUi.Replica.Edit(LastSeenKey, System.Text.Json.JsonSerializer.Serialize(next.TakenUtc.ToUniversalTime()));
+    }
+
+    // M.ORCH-T3119: when you last looked is shared, banner/last-seen holding the newest time any node's dashboard was on screen,
+    // so looking at the dashboard on one node counts as seen on every node. The old local dashboard-seen row is still read, so
+    // the first open after the move doesn't lose an away period.
+
+    /// <summary>The shared UI key the dashboard's last-seen time is kept under.</summary>
+    internal static readonly string LastSeenKey = MeshUiKeys.BannerKey("last-seen");
+
+    /// <summary>The time a shared last-seen row holds (UTC), or default when there's none or it doesn't parse.</summary>
+    internal static DateTime SharedLastSeen(string? json)
+    {
+        if (json is null) return default;
+        try { return System.Text.Json.JsonSerializer.Deserialize<DateTime>(json).ToUniversalTime(); }
+        catch (System.Text.Json.JsonException) { return default; }
+    }
+
+    /// <summary>The later of two last-seen times.</summary>
+    internal static DateTime Newest(DateTime a, DateTime b) => a >= b ? a : b;
+
+    /// <summary>The pre-T3119 local last-seen row, or default.</summary>
+    private DateTime LocalLastSeen()
+    {
+        try { return store.Load<Seen>("dashboard-seen").LastSeenUtc; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return default; }
     }
 
     /// <summary>The plan a refresh built off the UI thread for <c>Snapshot</c> (M.ORCH-T1596), used once by <see cref="ApplyPlan"/>.</summary>
