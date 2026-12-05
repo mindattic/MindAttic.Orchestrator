@@ -132,9 +132,10 @@ public static class OwnerInbox
 
     /// <summary>The inputs for <paramref name="snapshot"/> and <paramref name="plan"/>, with the two state rows the inbox reads
     /// (the orphaned tickets and the meter probe's) loaded from <paramref name="store"/>. Never throws: a row that can't be read
-    /// reads as empty.</summary>
+    /// reads as empty. <paramref name="staleKeysDirectory"/> is the gateway folder holding stale-keys.json (null: the machine's own;
+    /// tests pass their own so the machine's live file never leaks in, M.ORCH-T2889).</summary>
     public static OwnerInboxInputs Read(JsonStore store, Snapshot snapshot, SchedulePlan plan, OrchestratorSettings settings, DateTime nowUtc,
-        IReadOnlyList<RemoteConsent>? consents = null)
+        IReadOnlyList<RemoteConsent>? consents = null, string? staleKeysDirectory = null)
     {
         IReadOnlyList<OrphanRecord> orphans = [];
         try { orphans = OrphanWatch.Load(store); }
@@ -142,7 +143,7 @@ public static class OwnerInbox
         return new OwnerInboxInputs(snapshot, plan, nowUtc)
         {
             Settings = settings, Orphans = orphans, SignInAgain = UsageReport.NeedingSignIn(store.Db), Consents = consents ?? [],
-            StaleKeys = TermStaleKeys.Read(null, nowUtc),
+            StaleKeys = TermStaleKeys.Read(staleKeysDirectory, nowUtc),
         };
     }
 
