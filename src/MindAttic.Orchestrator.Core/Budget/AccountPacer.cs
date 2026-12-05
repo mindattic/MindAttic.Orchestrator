@@ -30,6 +30,10 @@ public sealed class AccountPacer
     /// <summary>The login folders whose accounts are paced, each on its own.</summary>
     public AccountDirs Dirs { get; init; } = new();
 
+    /// <summary>Where each login's readings are also kept (<c>usage_samples</c>, under its email, M.ORCH-T3113); null keeps
+    /// them only in the login's samples file.</summary>
+    public Settings.OrchestratorDb? Db { get; init; }
+
     /// <summary>Where transcripts are, to tell a subagent's mark from one whose transcript went quiet.</summary>
     public string? ProjectsDir { get; init; }
 
@@ -86,6 +90,8 @@ public sealed class AccountPacer
             }
             : null;
         public List<UsageSample>? Samples;
+        /// <summary>Whether the week of <see cref="Samples"/> is in the database (the backfill after a start went through).</summary>
+        public bool SamplesInDb;
         /// <summary>Who's signed in to the folder, as of this tick.</summary>
         public string? Account;
         /// <summary>Claude's week at this login's stop line, held until its reset as the hooks latch it, and the account it was
@@ -231,7 +237,9 @@ public sealed class AccountPacer
             reported = ClaudeMeterProbe.Fresher(reported, elsewhere, now);
         var samples = state.Samples ??= LoadSamples(dir, state.Account);
         // The week's percent is kept with each reading, to learn how much of the week a 5-hour point costs (M.ORCH-T666).
-        if (ReportedLimit.Record(samples, reported, events, now, withWeek: true) && write) SaveSamples(dir, state.Account, samples);
+        var recorded = ReportedLimit.Record(samples, reported, events, now, withWeek: true);
+        if (recorded && write) SaveSamples(dir, state.Account, samples);
+        if (write) KeepInDb(dir.Email, state, samples, recorded ? reported : null, now);
         var limit = ReportedLimit.Estimate(samples);
         reported = ReportedLimit.Highest(samples, reported, now);
         // This account's own limit hits (M.ORCH-T774), read from its own sessions' transcripts: before this, a wall Claude
@@ -463,6 +471,22 @@ public sealed class AccountPacer
             return stored is null || (account is not null && stored.Account != account) ? [] : stored.Observations;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return []; }
+    }
+
+    /// <summary>Keeps <paramref name="email"/>'s readings in <c>usage_samples</c> (M.ORCH-T3113): the whole week once after a
+    /// start (a row already kept is left as it was, so a re-run adds none), then each reading just recorded. A held database
+    /// never fails the tick; the backfill is tried again on the next.</summary>
+    private void KeepInDb(string email, State state, List<UsageSample> samples, ReportedUsage? recorded, DateTime now)
+    {
+        if (Db is null) return;
+        IEnumerable<UsageSample> add = state.SamplesInDb ? samples.Where(s => recorded is not null && s.AtUtc == recorded.AtUtc) : samples;
+        if (state.SamplesInDb && recorded is null) return;
+        try
+        {
+            Db.AddUsageSamples(add.ToList(), now - Settings.OrchestratorHistory.KeepSamples, email);
+            state.SamplesInDb = true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Data.Common.DbException) { }
     }
 
     private static void SaveSamples(AccountDir dir, string? account, List<UsageSample> samples)

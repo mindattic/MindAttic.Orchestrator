@@ -400,6 +400,39 @@ public sealed class AccountDirsTests
             "an account signed out of its folder isn't paced");
     }
 
+    /// <summary>M.ORCH-T3113: a per-CLI login's reading also lands in usage_samples under its email, the week already in its
+    /// samples file is backfilled once, and a re-run adds no duplicates.</summary>
+    [Test]
+    public void A_logins_recorded_reading_is_kept_in_the_database_under_its_account_and_a_rerun_adds_none()
+    {
+        var b = dirs.For("b@example.com");
+        dirs.Prepare(b);
+        SignIn(b);
+        var now = DateTime.UtcNow;
+        var older = new UsageSample(now.AddHours(-1), 30, now.AddHours(2), 1_000);
+        File.WriteAllText(b.SamplesPath, JsonSerializer.Serialize(new[] { older }));
+        File.WriteAllText(b.UsagePath, JsonSerializer.Serialize(new
+        {
+            rate_limits = new { five_hour = new { used_percentage = 60, resets_at = new DateTimeOffset(now.AddHours(2)).ToUnixTimeSeconds() } },
+            at = now.AddSeconds(-5).ToString("yyyy-MM-ddTHH:mm:ssZ"),
+        }));
+        var db = new OrchestratorDb(Path.Combine(dir, "orchestrator.db"));
+        var map = new Dictionary<string, string>();
+        var pacer = new AccountPacer { Dirs = dirs, Probe = false, ProjectsDir = Path.Combine(dir, "no-projects"), Db = db };
+        pacer.Tick([], map, new OrchestratorSettings(), now, now.AddHours(-1), write: true);
+
+        var kept = db.LoadUsageSamples("b@example.com");
+        Assert.That(kept, Has.Count.EqualTo(2), "the file's older reading backfilled, the new one added");
+        Assert.That(kept[0].Percent, Is.EqualTo(30));
+        Assert.That(kept[1].Percent, Is.EqualTo(60));
+        Assert.That(db.LoadUsageSamples(), Is.Empty, "not the global login's");
+
+        pacer.Tick([], map, new OrchestratorSettings(), now.AddSeconds(1), now.AddHours(-1), write: true);
+        new AccountPacer { Dirs = dirs, Probe = false, ProjectsDir = Path.Combine(dir, "no-projects"), Db = db }
+            .Tick([], map, new OrchestratorSettings(), now.AddSeconds(2), now.AddHours(-1), write: true);
+        Assert.That(db.LoadUsageSamples("b@example.com"), Has.Count.EqualTo(2), "a re-run and a restart add no duplicates");
+    }
+
     /// <summary>M.ORCH-T1469: before this, every per-CLI login's pace used one shared "typical per session" burn rate, worked
     /// out from the global login's own sessions (<c>StatusAggregator.typicalPerSession</c>) and passed straight through
     /// <see cref="AccountPacer.Tick"/> to every account's own <c>Pacer.Compute</c>. A CLI on a login with little or no spend
