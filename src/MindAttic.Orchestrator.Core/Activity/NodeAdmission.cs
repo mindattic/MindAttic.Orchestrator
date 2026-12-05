@@ -73,30 +73,38 @@ public static class NodeAdmission
     private static string N(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
 
     /// <summary>How many more subagents fit on the node: the least of <see cref="RamFits"/>, <see cref="CommitFits"/> and
-    /// <see cref="HandleFits"/>.</summary>
-    public static int Fits(MemoryReading r, OrchestratorSettings s) => Math.Min(RamFits(r, s), Math.Min(CommitFits(r, s), HandleFits(r, s)));
+    /// <see cref="HandleFits"/>, each at <paramref name="cost"/> (by default this machine's learned cost held to the min/max
+    /// settings, or the configured one: <see cref="AgentCostLearning.Effective(OrchestratorSettings)"/>, M.ORCH-T3159).</summary>
+    public static int Fits(MemoryReading r, OrchestratorSettings s, AgentCost? cost = null)
+    {
+        var c = cost ?? AgentCostLearning.Effective(s);
+        return Math.Min(RamFits(r, s, c), Math.Min(CommitFits(r, s, c), HandleFits(r, s, c)));
+    }
 
     /// <summary>How many more fit in free RAM above <see cref="OrchestratorSettings.MemoryTightGb"/> at
-    /// <see cref="OrchestratorSettings.MemoryPerSubagentGb"/> each; unbounded while the guard is dormant.</summary>
-    public static int RamFits(MemoryReading r, OrchestratorSettings s) =>
-        r.Dormant(s) ? Unbounded : Count(r.FreeGb - s.MemoryTightGb, s.MemoryPerSubagentGb);
+    /// <see cref="OrchestratorSettings.MemoryPerSubagentGb"/> each (or <paramref name="cost"/>'s RAM, learned); unbounded while
+    /// the guard is dormant.</summary>
+    public static int RamFits(MemoryReading r, OrchestratorSettings s, AgentCost? cost = null) =>
+        r.Dormant(s) ? Unbounded : Count(r.FreeGb - s.MemoryTightGb, (cost ?? AgentCostLearning.Effective(s)).RamGb);
 
     /// <summary>How many more fit under the commit hold line in force (the always-judged
     /// <see cref="OrchestratorSettings.AdmissionCommitTightPercent"/>, or the fixed-pagefile
     /// <see cref="OrchestratorSettings.MemoryTightCommitPercent"/> while the guard is awake and it counts, whichever is lower)
-    /// at <see cref="OrchestratorSettings.AdmissionPerSubagentCommitGb"/> each; unbounded when the commit limit is unknown.</summary>
-    public static int CommitFits(MemoryReading r, OrchestratorSettings s)
+    /// at <see cref="OrchestratorSettings.AdmissionPerSubagentCommitGb"/> each (or <paramref name="cost"/>'s commit, learned);
+    /// unbounded when the commit limit is unknown.</summary>
+    public static int CommitFits(MemoryReading r, OrchestratorSettings s, AgentCost? cost = null)
     {
         if (r.CommitLimitGb <= 0) return Unbounded;
         var line = s.AdmissionCommitTightPercent;
         if (r.CommitCounted && !r.Dormant(s)) line = Math.Min(line, s.MemoryTightCommitPercent);
-        return Count(r.CommitLimitGb * line / 100 - r.CommitGb, s.AdmissionPerSubagentCommitGb);
+        return Count(r.CommitLimitGb * line / 100 - r.CommitGb, (cost ?? AgentCostLearning.Effective(s)).CommitGb);
     }
 
     /// <summary>How many more fit under <see cref="OrchestratorSettings.AdmissionHandleTightCount"/> at
-    /// <see cref="OrchestratorSettings.AdmissionPerSubagentHandles"/> each; unbounded when the handle count is unknown.</summary>
-    public static int HandleFits(MemoryReading r, OrchestratorSettings s) =>
-        r.Handles <= 0 ? Unbounded : Count(s.AdmissionHandleTightCount - (double)r.Handles, s.AdmissionPerSubagentHandles);
+    /// <see cref="OrchestratorSettings.AdmissionPerSubagentHandles"/> each (or <paramref name="cost"/>'s handles, learned);
+    /// unbounded when the handle count is unknown.</summary>
+    public static int HandleFits(MemoryReading r, OrchestratorSettings s, AgentCost? cost = null) =>
+        r.Handles <= 0 ? Unbounded : Count(s.AdmissionHandleTightCount - (double)r.Handles, (cost ?? AgentCostLearning.Effective(s)).Handles);
 
     private static int Count(double room, double each) =>
         (int)Math.Clamp(Math.Floor(room / (each > 0 ? each : 1)), 0, Unbounded);

@@ -1166,6 +1166,47 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(100, 10_000_000)]
     public int AdmissionPerSubagentHandles { get; set; } = 20_000;
 
+    /// <summary>Whether the daemon learns what one running agent costs this machine.</summary>
+    [Setting("Learn the cost per agent", Group = "Memory", Order = 12,
+        Help = "The daemon measures what the Claude processes on this machine hold (RAM, commit, handles) divided by the agents running, smooths it, and admission counts with that, held between the min and max below. Off, the per-subagent settings above are used as they are.")]
+    public bool AgentCostLearn { get; set; } = true;
+
+    /// <summary>How far each new reading moves the learned per-agent cost.</summary>
+    [Setting("Cost learning weight", Group = "Memory", Order = 12,
+        Help = "How far each new reading moves the learned per-agent cost (0-1): small is steady, 1 takes each reading as it is.")]
+    [SettingRange(0.01, 1)]
+    public double AgentCostLearnWeight { get; set; } = 0.2;
+
+    /// <summary>The least RAM the learned per-agent cost may be counted at.</summary>
+    [Setting("Learned RAM per agent, min (GB)", Group = "Memory", Order = 12, Help = "The least RAM the learned per-agent cost is counted at.")]
+    [SettingRange(0.05, 64)]
+    public double MemoryPerSubagentMinGb { get; set; } = 0.25;
+
+    /// <summary>The most RAM the learned per-agent cost may be counted at.</summary>
+    [Setting("Learned RAM per agent, max (GB)", Group = "Memory", Order = 12, Help = "The most RAM the learned per-agent cost is counted at.")]
+    [SettingRange(0.05, 64)]
+    public double MemoryPerSubagentMaxGb { get; set; } = 4;
+
+    /// <summary>The least commit charge the learned per-agent cost may be counted at.</summary>
+    [Setting("Learned commit per agent, min (GB)", Group = "Memory", Order = 12, Help = "The least commit charge the learned per-agent cost is counted at.")]
+    [SettingRange(0.05, 64)]
+    public double AdmissionPerSubagentCommitMinGb { get; set; } = 0.5;
+
+    /// <summary>The most commit charge the learned per-agent cost may be counted at.</summary>
+    [Setting("Learned commit per agent, max (GB)", Group = "Memory", Order = 12, Help = "The most commit charge the learned per-agent cost is counted at.")]
+    [SettingRange(0.05, 64)]
+    public double AdmissionPerSubagentCommitMaxGb { get; set; } = 6;
+
+    /// <summary>The fewest kernel handles the learned per-agent cost may be counted at.</summary>
+    [Setting("Learned handles per agent, min", Group = "Memory", Order = 12, Help = "The fewest kernel handles the learned per-agent cost is counted at.")]
+    [SettingRange(100, 10_000_000)]
+    public int AdmissionPerSubagentHandlesMin { get; set; } = 2_000;
+
+    /// <summary>The most kernel handles the learned per-agent cost may be counted at.</summary>
+    [Setting("Learned handles per agent, max", Group = "Memory", Order = 12, Help = "The most kernel handles the learned per-agent cost is counted at.")]
+    [SettingRange(100, 10_000_000)]
+    public int AdmissionPerSubagentHandlesMax { get; set; } = 100_000;
+
     /// <summary>The max server memory the daemon keeps localhost's SQL Server at, applied with sp_configure when it changes.</summary>
     [Setting("SQL Server max memory (MB)", Group = "Memory", Order = 13,
         Help = "The max server memory the daemon keeps localhost's SQL Server at, applied with sp_configure when it changes. 0 (the default) leaves SQL Server's own setting alone; any other value under 4096 is raised to 4096, since 1024 crashed it (error 17300).")]
@@ -2317,6 +2358,14 @@ public sealed class OrchestratorVaultSettings
         AdmissionResumeMarginHandles = s.AdmissionResumeMarginHandles,
         AdmissionPerSubagentCommitGb = s.AdmissionPerSubagentCommitGb,
         AdmissionPerSubagentHandles = s.AdmissionPerSubagentHandles,
+        AgentCostLearn = s.AgentCostLearn,
+        AgentCostLearnWeight = s.AgentCostLearnWeight,
+        MemoryPerSubagentMinGb = s.MemoryPerSubagentMinGb,
+        MemoryPerSubagentMaxGb = s.MemoryPerSubagentMaxGb,
+        AdmissionPerSubagentCommitMinGb = s.AdmissionPerSubagentCommitMinGb,
+        AdmissionPerSubagentCommitMaxGb = s.AdmissionPerSubagentCommitMaxGb,
+        AdmissionPerSubagentHandlesMin = s.AdmissionPerSubagentHandlesMin,
+        AdmissionPerSubagentHandlesMax = s.AdmissionPerSubagentHandlesMax,
         SqlServerMaxMemoryMb = s.SqlServerMaxMemoryMb,
         AuditEveryHours = s.AuditEveryHours,
         GroomAfterDays = s.GroomAfterDays,
@@ -2682,6 +2731,14 @@ public sealed class OrchestratorVaultSettings
         AdmissionResumeMarginHandles = AdmissionResumeMarginHandles,
         AdmissionPerSubagentCommitGb = AdmissionPerSubagentCommitGb,
         AdmissionPerSubagentHandles = AdmissionPerSubagentHandles,
+        AgentCostLearn = AgentCostLearn,
+        AgentCostLearnWeight = AgentCostLearnWeight,
+        MemoryPerSubagentMinGb = MemoryPerSubagentMinGb,
+        MemoryPerSubagentMaxGb = MemoryPerSubagentMaxGb,
+        AdmissionPerSubagentCommitMinGb = AdmissionPerSubagentCommitMinGb,
+        AdmissionPerSubagentCommitMaxGb = AdmissionPerSubagentCommitMaxGb,
+        AdmissionPerSubagentHandlesMin = AdmissionPerSubagentHandlesMin,
+        AdmissionPerSubagentHandlesMax = AdmissionPerSubagentHandlesMax,
         SqlServerMaxMemoryMb = SqlServerMaxMemoryMb,
         AuditEveryHours = AuditEveryHours,
         GroomAfterDays = GroomAfterDays,

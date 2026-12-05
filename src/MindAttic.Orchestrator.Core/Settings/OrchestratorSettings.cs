@@ -1317,6 +1317,42 @@ public sealed record OrchestratorSettings
     [MachineLocal]
     public int AdmissionPerSubagentHandles { get; init; } = 20_000;
 
+    // ── Learned per-agent cost (M.ORCH-T3159): the daemon measures what an agent costs this machine, held within these bounds ──
+
+    /// <summary>Whether the daemon learns what one running agent costs this machine (<see cref="Activity.AgentCostLearning"/>)
+    /// and admission counts with that, held between the min and max settings below; off, admission counts with
+    /// <see cref="MemoryPerSubagentGb"/>, <see cref="AdmissionPerSubagentCommitGb"/> and <see cref="AdmissionPerSubagentHandles"/>.</summary>
+    [MachineLocal]
+    public bool AgentCostLearn { get; init; } = true;
+
+    /// <summary>How far each new reading moves the learned per-agent cost (0-1, an exponential moving average's weight).</summary>
+    [MachineLocal]
+    public double AgentCostLearnWeight { get; init; } = 0.2;
+
+    /// <summary>The least RAM (GB) the learned per-agent cost may be counted at.</summary>
+    [MachineLocal]
+    public double MemoryPerSubagentMinGb { get; init; } = 0.25;
+
+    /// <summary>The most RAM (GB) the learned per-agent cost may be counted at.</summary>
+    [MachineLocal]
+    public double MemoryPerSubagentMaxGb { get; init; } = 4;
+
+    /// <summary>The least commit charge (GB) the learned per-agent cost may be counted at.</summary>
+    [MachineLocal]
+    public double AdmissionPerSubagentCommitMinGb { get; init; } = 0.5;
+
+    /// <summary>The most commit charge (GB) the learned per-agent cost may be counted at.</summary>
+    [MachineLocal]
+    public double AdmissionPerSubagentCommitMaxGb { get; init; } = 6;
+
+    /// <summary>The fewest kernel handles the learned per-agent cost may be counted at.</summary>
+    [MachineLocal]
+    public int AdmissionPerSubagentHandlesMin { get; init; } = 2_000;
+
+    /// <summary>The most kernel handles the learned per-agent cost may be counted at.</summary>
+    [MachineLocal]
+    public int AdmissionPerSubagentHandlesMax { get; init; } = 100_000;
+
     // ── Live-dialed intervals, caps and thresholds (M.ORCH-T1595): each was a constant; its value then is its default ──
 
     /// <summary>How often the memory guard reads the machine (seconds); readings in between reuse the last

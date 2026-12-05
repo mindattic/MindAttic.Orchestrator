@@ -229,6 +229,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                 try { if (probeLease.TryAcquire()) RunHealthProbes(s, DateTime.UtcNow); }
                 catch (Exception ex) { Say(LogEventLevel.Warning, $"health probes: couldn't run them (retrying next tick): {ex.Message}"); }
                 try { WatchMemory(s); } catch (Exception ex) { Say(LogEventLevel.Warning, $"memory guard: couldn't read it (retrying next tick): {ex.Message}"); }
+                try { LearnAgentCost(s, cycler); } catch (Exception ex) { Say(LogEventLevel.Warning, $"agent cost: couldn't learn it (retrying next tick): {ex.Message}"); }
                 try { if (sqlServerKeeper.Observe() is { } kept) Say(kept.StartsWith("couldn't", StringComparison.Ordinal) ? LogEventLevel.Error : LogEventLevel.Warning, kept); }
                 catch (Exception ex) { Say(LogEventLevel.Warning, $"SQL Server keeper: couldn't check it (retrying next tick): {ex.Message}"); }
                 try { CapSqlServerMemory(s); } catch (Exception ex) { Say(LogEventLevel.Warning, $"SQL Server memory cap: couldn't apply it (retrying next tick): {ex.Message}"); }
@@ -1379,6 +1380,39 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         store.Save(Health.HealthLearning.StoreName, book);
         foreach (var m in moves)
             Say(LogEventLevel.Information, $"health line {m.Check}: {m.FromDegraded:0.##}/{m.FromUnhealthy:0.##} -> {m.ToDegraded:0.##}/{m.ToUnhealthy:0.##} ({m.Reason})");
+    }
+
+    private DateTime agentCostLearnedUtc;
+
+    /// <summary>
+    /// Every health sample period, learns what one running agent costs this machine (M.ORCH-T3159,
+    /// <see cref="Activity.AgentCostLearning"/>): the Claude processes' working set, private bytes and handles divided by the
+    /// agents running (each CLI plus the subagents <paramref name="cycler"/> counts), smoothed, kept in the store under this
+    /// machine's name and handed to <see cref="Activity.NodeAdmission"/>, which holds it to the min/max settings. The first pass
+    /// loads what an earlier run learned, so a restart doesn't start over from the configured costs.
+    /// </summary>
+    private void LearnAgentCost(OrchestratorSettings s, ContextCycler cycler)
+    {
+        var now = DateTime.UtcNow;
+        var first = agentCostLearnedUtc == default;
+        if (!first && now - agentCostLearnedUtc < OrchestratorSettings.SecondsSpan(s.HealthSampleSeconds)) return;
+        agentCostLearnedUtc = now;
+        if (!store.TryLoad<Activity.LearnedAgentCosts>(Activity.AgentCostLearning.StoreName, out var book)) return;
+        var machine = Environment.MachineName;
+        var had = book.Of(machine);
+        if (first) Activity.AgentCostLearning.Current = had;
+        if (!s.AgentCostLearn) return;
+        if (Activity.AgentCostLearning.ReadMachine(cycler.Subagents(), now) is not { } sample) return;
+        var learned = Activity.AgentCostLearning.Learn(had, sample, s.AgentCostLearnWeight);
+        book.Machines[machine] = learned;
+        store.Save(Activity.AgentCostLearning.StoreName, book);
+        Activity.AgentCostLearning.Current = learned;
+        // Said only when what admission counts with moves by a tenth or more, so a steady machine stays quiet.
+        var before = Activity.AgentCostLearning.Effective(s, had);
+        var after = Activity.AgentCostLearning.Effective(s, learned);
+        static bool Moved(double a, double b) => Math.Abs(a - b) >= Math.Max(Math.Abs(a), Math.Abs(b)) * 0.1;
+        if (had is null || Moved(before.RamGb, after.RamGb) || Moved(before.CommitGb, after.CommitGb) || Moved(before.Handles, after.Handles))
+            Say(LogEventLevel.Information, $"agent cost: {Activity.AgentCostLearning.Describe(s, learned)} ({sample.Agents} agents running)");
     }
 
     private Activity.MemoryLevel memoryLevel;
