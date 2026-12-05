@@ -246,12 +246,22 @@ public sealed class VirtualizedBody
         foreach (var row in rows) items.Add(row);
     }
 
-    /// <summary>A nested list's own collection and its groups' changes (a group shown or hidden) rebuild the rows too.</summary>
-    private void WatchNested(List<INotifyCollectionChanged> now)
+    /// <summary>A nested list's own collection and its groups' changes (a group shown or hidden) rebuild the rows too. A source
+    /// that is no longer nested is let go (M.ORCH-T3195): its handler comes off and the set stops holding it, so a group or tile
+    /// list that left the page isn't kept alive, nor its changes still rebuilding the body, for as long as the body lives.</summary>
+    private void WatchNested(List<INotifyCollectionChanged> now) => Retarget(watched, now, OnNestedChanged);
+
+    internal static void Retarget(HashSet<INotifyCollectionChanged> watched, List<INotifyCollectionChanged> now, NotifyCollectionChangedEventHandler handler)
     {
+        var current = new HashSet<INotifyCollectionChanged>(now);
+        foreach (var gone in watched.Where(w => !current.Contains(w)).ToList())
+        {
+            gone.CollectionChanged -= handler;
+            watched.Remove(gone);
+        }
         foreach (var source in now)
         {
-            if (watched.Add(source)) source.CollectionChanged += OnNestedChanged;
+            if (watched.Add(source)) source.CollectionChanged += handler;
         }
     }
 
@@ -300,17 +310,26 @@ public sealed class VirtualizedBody
     }
 
     /// <summary>A group's property changes (shown or hidden, its count) as a change of the body's rows.</summary>
-    private sealed class GroupWatch : INotifyCollectionChanged
+    internal sealed class GroupWatch : INotifyCollectionChanged
     {
         private readonly INotifyPropertyChanged group;
+        private PropertyChangedEventHandler? forward;
         public GroupWatch(INotifyPropertyChanged group) => this.group = group;
         public event NotifyCollectionChangedEventHandler? CollectionChanged
         {
-            add { if (value is not null) group.PropertyChanged += Forward(value); }
-            remove { }
+            add
+            {
+                if (value is null || forward is not null) return;
+                forward = (s, _) => value(s, new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
+                group.PropertyChanged += forward;
+            }
+            remove
+            {
+                if (forward is null) return;
+                group.PropertyChanged -= forward;
+                forward = null;
+            }
         }
-        private static PropertyChangedEventHandler Forward(NotifyCollectionChangedEventHandler to) =>
-            (s, _) => to(s, new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
         public override bool Equals(object? obj) => obj is GroupWatch g && ReferenceEquals(g.group, group);
         public override int GetHashCode() => RuntimeHelpers.GetHashCode(group);
     }
