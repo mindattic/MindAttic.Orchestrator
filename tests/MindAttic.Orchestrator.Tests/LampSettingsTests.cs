@@ -416,6 +416,10 @@ public sealed class LampSettingsTests
 
     // ── Manifest ──────────────────────────────────────────────────────────
 
+    /// <summary>Fields whose names hold "key", "password" or "secret" but whose values are not secrets: MeshPeerKeyGraceMinutes
+    /// (M.ORCH-T2849) is a number of minutes a re-admitted peer's previous key stays valid, not the key (M.ORCH-T2891).</summary>
+    static readonly string[] NotSecretsDespiteTheirNames = { nameof(OrchestratorVaultSettings.MeshPeerKeyGraceMinutes) };
+
     [Test]
     public void The_manifest_builds_with_every_field_labeled_grouped_and_no_secrets()
     {
@@ -428,8 +432,10 @@ public sealed class LampSettingsTests
             Assert.That(field.Label, Is.Not.Empty, field.Name);
             Assert.That(field.Group, Is.Not.EqualTo(SettingsManifest.DefaultGroup), field.Name + " sits in a named group");
             Assert.That(field.Kind, Is.Not.EqualTo(SettingKind.Unknown), field.Name + " has an editor");
+            if (NotSecretsDespiteTheirNames.Contains(field.Name)) continue;
             Assert.That(field.Name, Does.Not.Contain("key").IgnoreCase.And.Not.Contain("password").IgnoreCase.And.Not.Contain("secret").IgnoreCase, "no secrets");
         }
+        Assert.That(NotSecretsDespiteTheirNames, Is.SubsetOf(manifest.AllFields().Select(f => f.Name)), "every exemption is still a field");
         Assert.That(manifest.Credentials.Select(c => c.ProviderId), Is.EqualTo(new[] { "claude" }), "Claude's key, from the shared named keys");
         Assert.That(manifest.AllFields().Select(f => f.Group).Distinct(),
             Is.EquivalentTo(new[] { "Budget", "Pacing", "Scheduler", "Logins", "Reviews", "Alerts", "Memory", "Health", "Dashboard", "Folders", "Gateway" }));
