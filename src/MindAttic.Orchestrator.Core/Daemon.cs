@@ -229,6 +229,8 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                 try { if (probeLease.TryAcquire()) RunHealthProbes(s, DateTime.UtcNow); }
                 catch (Exception ex) { Say(LogEventLevel.Warning, $"health probes: couldn't run them (retrying next tick): {ex.Message}"); }
                 try { WatchMemory(s); } catch (Exception ex) { Say(LogEventLevel.Warning, $"memory guard: couldn't read it (retrying next tick): {ex.Message}"); }
+                try { if (sqlServerKeeper.Observe() is { } kept) Say(kept.StartsWith("couldn't", StringComparison.Ordinal) ? LogEventLevel.Error : LogEventLevel.Warning, kept); }
+                catch (Exception ex) { Say(LogEventLevel.Warning, $"SQL Server keeper: couldn't check it (retrying next tick): {ex.Message}"); }
                 try { CapSqlServerMemory(s); } catch (Exception ex) { Say(LogEventLevel.Warning, $"SQL Server memory cap: couldn't apply it (retrying next tick): {ex.Message}"); }
                 try { WatchPagefile(); } catch (Exception ex) { Say(LogEventLevel.Warning, $"pagefile check: couldn't read it (retrying next tick): {ex.Message}"); }
                 try { WatchDisk(s); } catch (Exception ex) { Say(LogEventLevel.Warning, $"disk space watch: couldn't read it (retrying next tick): {ex.Message}"); }
@@ -1410,6 +1412,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
     }
 
     private readonly Activity.SqlServerMemory sqlServerMemory = new();
+    private readonly Activity.SqlServerKeeper sqlServerKeeper = new();
 
     /// <summary>When <see cref="OrchestratorSettings.SqlServerMaxMemoryMb"/> changes (and once at start), keeps localhost's SQL
     /// Server at it (M.ORCH-T1621), never under the 4096 MB floor; 0 leaves it alone. A failure is logged, never thrown.</summary>
@@ -1625,6 +1628,9 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
             }
             orchestratorDbPushWarned = false;
             orchestratorDbSynced = dump;
+            // M.ORCH-T3109: the checkout's copy now equals origin/main's new sync commit; say so in its index, or an agent's
+            // 'git merge origin/main' aborts on the dirty file. Not mid-merge, and only files still byte-identical to the blobs.
+            if (!GitOperationInProgress(repo)) GitPlumbingCommit.MarkMatchingFilesStaged(Runner, repo, entries, SyncTimeout);
             if (outcome == GitPlumbingOutcome.Pushed) Say(LogEventLevel.Information, "orchestrator db sync: committed and pushed data/orchestrator.db");
         }
         catch (System.ComponentModel.Win32Exception ex) { Say(LogEventLevel.Warning, $"couldn't run git for the orchestrator db sync: {ex.Message}"); }
