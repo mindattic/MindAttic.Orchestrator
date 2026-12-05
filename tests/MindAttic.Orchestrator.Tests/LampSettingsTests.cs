@@ -377,6 +377,7 @@ public sealed class LampSettingsTests
         Case("meshPaceStaleSeconds", s => s with { MeshPaceStaleSeconds = 180 }, 180, v => v.MeshPaceStaleSeconds = 60, 60, s => s.MeshPaceStaleSeconds),
         Case("meshOfflinePaceMarginPercent", s => s with { MeshOfflinePaceMarginPercent = 5 }, 5, v => v.MeshOfflinePaceMarginPercent = 10, 10, s => s.MeshOfflinePaceMarginPercent),
         Case("meshOfflinePaceMarginMaxPercent", s => s with { MeshOfflinePaceMarginMaxPercent = 20 }, 20, v => v.MeshOfflinePaceMarginMaxPercent = 10, 10, s => s.MeshOfflinePaceMarginMaxPercent),
+        Case("meshNodeColours", s => s with { MeshNodeColours = "omni=#FFB74D" }, "omni=#FFB74D", v => v.MeshNodeColours = "omni=#4FC3F7", "omni=#4FC3F7", s => s.MeshNodeColours),
         Case("meshHostBackupFolder", s => s with { MeshHostBackupFolder = @"E:\Backup" }, @"E:\Backup", v => v.MeshHostBackupFolder = @"F:\Backup", @"F:\Backup", s => s.MeshHostBackupFolder),
         Case("meshBackupKeepDays", s => s with { MeshBackupKeepDays = 30 }, 30, v => v.MeshBackupKeepDays = 7, 7, s => s.MeshBackupKeepDays),
         Case("meshBackupSshTimeoutSeconds", s => s with { MeshBackupSshTimeoutSeconds = 600 }, 600, v => v.MeshBackupSshTimeoutSeconds = 90, 90, s => s.MeshBackupSshTimeoutSeconds),

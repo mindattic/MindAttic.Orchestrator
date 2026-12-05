@@ -176,7 +176,14 @@
         <mc:MaPanel Title="{Binding HereName}" IsCollapsible="True" mc:MaPanelGroup.PanelKey="machine" mc:MaPanelGroup.IsDraggable="True"
                     Background="{Binding HereTint}" Padding="6,0,6,4" Margin="0,0,0,6">
         <StackPanel>
-        <TextBlock Text="Users" Style="{StaticResource MaMutedText}" FontWeight="SemiBold" Margin="{StaticResource SpaceBXS}" />
+        <!-- This machine's presence colour (M.ORCH-T2957), the swatch every other node shows for it. -->
+        <StackPanel Orientation="Horizontal" Margin="{StaticResource SpaceBXS}">
+            <Border Width="10" Height="10" CornerRadius="2" Margin="0,0,6,0" VerticalAlignment="Center"
+                    Background="{Binding HereSwatch}" ToolTip="This machine's colour on every dashboard"
+                    AutomationProperties.Name="This machine's colour on every dashboard"
+                    Visibility="{Binding HasHereSwatch, Converter={StaticResource Visible}}" />
+            <TextBlock Text="Users" Style="{StaticResource MaMutedText}" FontWeight="SemiBold" />
+        </StackPanel>
         <!-- Users: the flat login strip or the login tree, whichever TreeMenuLayout shows, each capped at half the sidebar. -->
         <Grid>
         <!-- A vertical sidebar (M.ORCH-T1431, in place of M.ORCH-T822's horizontal scroller and its < > arrows): one row per
@@ -883,7 +890,13 @@
                             <!-- A stale copy (M.ORCH-T2655): the shared database or the gateways stopped answering, so this is the last read. -->
                             <TextBlock Text="{Binding MirrorText}" Style="{StaticResource MaMutedText}" FontSize="11" TextWrapping="Wrap"
                                        Visibility="{Binding MirrorText, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
-                            <TextBlock Text="Users" Style="{StaticResource MaMutedText}" FontWeight="SemiBold" Margin="{StaticResource SpaceBXS}" />
+                            <!-- The node's presence colour (M.ORCH-T2957) as a small swatch before its Users heading. -->
+                            <StackPanel Orientation="Horizontal" Margin="{StaticResource SpaceBXS}">
+                                <Border Width="10" Height="10" CornerRadius="2" Margin="0,0,6,0" VerticalAlignment="Center"
+                                        Background="{Binding Swatch}" ToolTip="{Binding SwatchTip}" AutomationProperties.Name="{Binding SwatchTip}"
+                                        Visibility="{Binding Colour, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
+                                <TextBlock Text="Users" Style="{StaticResource MaMutedText}" FontWeight="SemiBold" />
+                            </StackPanel>
                             <ItemsControl Style="{StaticResource MaList}" ItemsSource="{Binding Logins}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate DataType="{x:Type vm:MeshSidebarLogin}">

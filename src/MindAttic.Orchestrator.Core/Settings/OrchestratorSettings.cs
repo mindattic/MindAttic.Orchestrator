@@ -427,6 +427,10 @@ public sealed record OrchestratorSettings
     /// (M.ORCH-T2720); best on another physical disk than the data files. Empty: Backup\MindAttic\mesh-host under the Temp folder.</summary>
     public string MeshHostBackupFolder { get; init; } = "";
 
+    /// <summary>Mesh nodes' presence colours the owner pinned, <c>machine=#RRGGBB</c> entries split by <c>;</c> (M.ORCH-T2957); a node
+    /// not named takes its default from its name (<see cref="Mesh.MeshNodeColours"/>).</summary>
+    public string MeshNodeColours { get; init; } = "";
+
     /// <summary>Seconds between the dashboard's reads of the shared mesh database for its machine x login grid (M.ORCH-T2593).</summary>
     public int MeshDashboardReadSeconds { get; init; } = 30;
 

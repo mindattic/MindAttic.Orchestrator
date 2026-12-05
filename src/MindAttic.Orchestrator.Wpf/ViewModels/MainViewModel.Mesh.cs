@@ -123,7 +123,7 @@ public sealed partial class MainViewModel
             meshSidebarRead = new(rows, [.. members.Select(m => m.Machine)], peers, ReadPeerGateways(settings),
                 members.ToDictionary(m => m.Machine, m => m.DisplayName, StringComparer.OrdinalIgnoreCase), stats, settings.MeshPeerStaleSeconds,
                 MeshPeers.SelfLate(config.Machine, members, now, settings.MeshPeerStaleSeconds), DateTime.UtcNow, settings.MeshMirrorStaleSeconds,
-                settings.MeshMirrorPeerTabs, settings.MeshMirrorRetrySeconds, resources);
+                settings.MeshMirrorPeerTabs, settings.MeshMirrorRetrySeconds, resources, settings.MeshNodeColours);
             meshSchemaRead = MeshSchema.Behind(config.ConnectionString);
             Interlocked.Exchange(ref meshDownSinceTicks, 0);
         }
@@ -141,7 +141,7 @@ public sealed partial class MainViewModel
         IReadOnlyList<MeshPeers.Peer> Peers, IReadOnlyList<Sessions.WallSource> Sources,
         IReadOnlyDictionary<string, string?> DisplayNames, IReadOnlyList<MeshStats.Row> Stats, int StaleSeconds,
         bool SelfLate, DateTime ReadUtc, int MirrorStaleSeconds, bool MirrorTabs, int MirrorRetrySeconds,
-        IReadOnlyList<MeshResources.Row> Resources);
+        IReadOnlyList<MeshResources.Row> Resources, string NodeColours);
 
     private volatile MeshSidebarRead? meshSidebarRead;
     private IReadOnlyList<MeshSidebarMachine> meshSidebarMachines = [];
@@ -161,6 +161,14 @@ public sealed partial class MainViewModel
 
     /// <summary>This machine's pane's subtle tint (M.ORCH-T2773), the same one every other node gives it; transparent outside a mesh.</summary>
     public System.Windows.Media.Brush HereTint => hereTint ?? System.Windows.Media.Brushes.Transparent;
+
+    private string? hereColour;
+
+    /// <summary>This machine's presence colour (M.ORCH-T2957) as its pane's swatch, the same one every other node shows for it; null
+    /// outside a mesh.</summary>
+    public System.Windows.Media.Brush? HereSwatch => MeshSidebar.Swatch(hereColour);
+
+    public bool HasHereSwatch => hereColour is not null;
 
     private static IReadOnlyList<Sessions.WallSource> ReadPeerGateways(OrchestratorSettings settings)
     {
@@ -380,7 +388,7 @@ public sealed partial class MainViewModel
                 said: meshSaid, selfLate: read.SelfLate, mirror: MeshSidebar.Mirror(read.ReadUtc, DateTime.UtcNow, read.MirrorStaleSeconds),
                 openHere: session => new RelayCommand(() => OpenPeerTab(session, MeshSidebar.Name(session.Gateway, meshMachineRead, hereName.Value,
                     read.DisplayNames.TryGetValue(session.Gateway, out var display) ? display : null))),
-                resources: read.Resources, symbols: Root.symbolTabLabels, expansion: meshExpansion);
+                resources: read.Resources, symbols: Root.symbolTabLabels, expansion: meshExpansion, nodeColours: read.NodeColours);
         meshUsageOut = [.. OrgTabs.Select(t => t.MeshUsage()).OfType<MeshLogins.LocalUsage>()];
         // This machine's own pane takes its tint from the same members list as every other pane (M.ORCH-T2773), so it matches the
         // tint the other machines give it.
@@ -389,6 +397,15 @@ public sealed partial class MainViewModel
         {
             hereTint = tint;
             Raise(nameof(HereTint));
+        }
+        var colour = read is not null && meshMachineRead is { } me
+            ? MeshNodeColours.Assign(read.Members.Append(me).Concat(read.Rows.Select(r => r.Machine)), read.NodeColours).GetValueOrDefault(me)
+            : null;
+        if (colour != hereColour)
+        {
+            hereColour = colour;
+            Raise(nameof(HereSwatch));
+            Raise(nameof(HasHereSwatch));
         }
         if (MeshSidebar.Same(groups, meshSidebarMachines)) return;
         meshSidebarMachines = groups;

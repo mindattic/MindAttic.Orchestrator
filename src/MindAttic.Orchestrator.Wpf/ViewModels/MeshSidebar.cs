@@ -159,8 +159,11 @@ public sealed record MeshSidebarPc(IReadOnlyList<DiskVolumes.Volume> Volumes, lo
 /// explains. <see cref="Mirror"/> (M.ORCH-T2655) says the whole pane is a stale copy, and how old, once this dashboard hasn't read the
 /// mesh for a while.</summary>
 public sealed record MeshSidebarMachine(string Machine, string Name, string? Problem, string? Note, IReadOnlyList<MeshSidebarLogin> Logins,
-    MeshSidebarPc? Pc = null, string? Mirror = null, System.Windows.Media.Brush? Tint = null)
+    MeshSidebarPc? Pc = null, string? Mirror = null, System.Windows.Media.Brush? Tint = null, string? Colour = null)
 {
+    /// <summary>The node's presence colour (<see cref="MeshNodeColours"/>, M.ORCH-T2957) as the small swatch on its row; null without one.</summary>
+    public System.Windows.Media.Brush? Swatch => MeshSidebar.Swatch(Colour);
+    public string SwatchTip => $"{Name}'s colour on every dashboard";
     public bool IsMirrorStale => Mirror is not null;
     public string MirrorText => Mirror ?? "";
     public bool HasPc => Pc is not null;
@@ -199,6 +202,16 @@ public static class MeshSidebar
     {
         var (r, g, b) = Hsl(TintHue(machine, machines), 0.65, 0.6);
         var brush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(TintAlpha, r, g, b));
+        brush.Freeze();
+        return brush;
+    }
+
+    /// <summary>A node colour (<c>#RRGGBB</c>) as a frozen brush, or null when it isn't one.</summary>
+    public static System.Windows.Media.Brush? Swatch(string? colour)
+    {
+        if (!MeshNodeColours.IsColour(colour)) return null;
+        var c = Convert.FromHexString(colour![1..]);
+        var brush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(c[0], c[1], c[2]));
         brush.Freeze();
         return brush;
     }
@@ -270,9 +283,10 @@ public static class MeshSidebar
         IReadOnlyDictionary<string, string?>? displayNames = null, IReadOnlyList<MeshStats.Row>? stats = null, int staleSeconds = 0,
         Func<string, string, ICommand?>? add = null, Func<WallSession, ICommand?>? stop = null, IReadOnlyDictionary<string, string>? said = null,
         Func<WallSession, ICommand?>? openHere = null, bool selfLate = false, string? mirror = null,
-        IReadOnlyList<MeshResources.Row>? resources = null, bool symbols = true, MeshNodeExpansion? expansion = null)
+        IReadOnlyList<MeshResources.Row>? resources = null, bool symbols = true, MeshNodeExpansion? expansion = null, string? nodeColours = null)
     {
         var every = members.Concat(rows.Select(r => r.Machine)).Where(m => !string.IsNullOrWhiteSpace(m)).ToList();
+        var colours = MeshNodeColours.Assign(here is null ? every : every.Append(here), nodeColours);
         var machines = every
             .Where(m => here is null || !m.Equals(here, StringComparison.OrdinalIgnoreCase))
             .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -311,7 +325,8 @@ public static class MeshSidebar
                     Machine = machine, Expansion = expansion })
                 .ToList();
             var pc = Pc(machine, name, here, hereName, resources, stats, staleSeconds);
-            list.Add(new(machine, name, problem, note, logins, pc, mirror, Tint(machine, here is null ? every : every.Append(here))));
+            list.Add(new(machine, name, problem, note, logins, pc, mirror, Tint(machine, here is null ? every : every.Append(here)),
+                colours.TryGetValue(machine, out var colour) ? colour : null));
         }
         return list;
     }
@@ -365,7 +380,7 @@ public static class MeshSidebar
     /// <summary>Whether two builds of the groups show the same thing, so an unchanged read doesn't redraw the sidebar.</summary>
     public static bool Same(IReadOnlyList<MeshSidebarMachine> a, IReadOnlyList<MeshSidebarMachine> b) =>
         a.Count == b.Count && a.Zip(b).All(p => p.First.Machine == p.Second.Machine && p.First.Name == p.Second.Name && p.First.Why == p.Second.Why
-            && p.First.Mirror == p.Second.Mirror && p.First.Tint?.ToString() == p.Second.Tint?.ToString()
+            && p.First.Mirror == p.Second.Mirror && p.First.Tint?.ToString() == p.Second.Tint?.ToString() && p.First.Colour == p.Second.Colour
             && p.First.Pc?.Key == p.Second.Pc?.Key
             && p.First.Logins.Count == p.Second.Logins.Count && p.First.Logins.Zip(p.Second.Logins).All(l => l.First.Login == l.Second.Login
                 && ReferenceEquals(l.First.Tab, l.Second.Tab) && l.First.CanAdd == l.Second.CanAdd && l.First.Said == l.Second.Said

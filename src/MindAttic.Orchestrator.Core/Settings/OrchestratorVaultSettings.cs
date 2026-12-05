@@ -441,6 +441,11 @@ public sealed class OrchestratorVaultSettings
         Help = "When the shared Tickets and Mesh databases live on this Windows machine, the folder tools\\mesh-backup-log.ps1 writes their log backups and nightly full backups to. Put it on another physical disk than SQL Server's data files. Empty uses Backup\\MindAttic\\mesh-host under the Temp folder.")]
     public string MeshHostBackupFolder { get; set; } = "";
 
+    /// <summary>Mesh nodes' presence colours the owner pinned (M.ORCH-T2957).</summary>
+    [Setting("Mesh node colours", Group = "Scheduler", Order = 11,
+        Help = "Each mesh node's colour on every dashboard (its sidebar swatch, and where it is looking), as machine=#RRGGBB entries split by semicolons, e.g. SnowCrash=#4FC3F7; Omni=#FFB74D. A node not named takes a default worked out from its name, distinct from the other nodes'.")]
+    public string MeshNodeColours { get; set; } = "";
+
     /// <summary>Seconds between the dashboard's reads of the shared mesh database for its machine x login grid (M.ORCH-T2593).</summary>
     [Setting("Mesh dashboard read (seconds)", Group = "Scheduler", Order = 11,
         Help = "Seconds between the dashboard's reads of the shared mesh database: which logins are signed in on which machine, and whether the database answers at all. Each read runs off the UI thread.")]
@@ -1978,6 +1983,7 @@ public sealed class OrchestratorVaultSettings
         MeshBackupKeepDays = s.MeshBackupKeepDays,
         MeshBackupSshTimeoutSeconds = s.MeshBackupSshTimeoutSeconds,
         MeshHostBackupFolder = s.MeshHostBackupFolder,
+        MeshNodeColours = s.MeshNodeColours,
         MeshDashboardReadSeconds = s.MeshDashboardReadSeconds,
         MeshAgentPublishSeconds = s.MeshAgentPublishSeconds,
         MeshBuildReportSeconds = s.MeshBuildReportSeconds,
@@ -2318,6 +2324,7 @@ public sealed class OrchestratorVaultSettings
         MeshBackupKeepDays = MeshBackupKeepDays,
         MeshBackupSshTimeoutSeconds = MeshBackupSshTimeoutSeconds,
         MeshHostBackupFolder = MeshHostBackupFolder ?? "",
+        MeshNodeColours = MeshNodeColours ?? "",
         MeshDashboardReadSeconds = MeshDashboardReadSeconds,
         MeshAgentPublishSeconds = MeshAgentPublishSeconds,
         MeshBuildReportSeconds = MeshBuildReportSeconds,
