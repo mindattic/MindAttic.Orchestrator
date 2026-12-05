@@ -145,6 +145,7 @@ public sealed partial class MainViewModel
 
     private volatile MeshSidebarRead? meshSidebarRead;
     private IReadOnlyList<MeshSidebarMachine> meshSidebarMachines = [];
+    private readonly MeshNodeExpansion meshExpansion = new();
     private static readonly Lazy<string> hereName = new(MeshSidebar.HereName);
 
     /// <summary>This machine's sidebar pane's title (M.ORCH-T2674): its name, "SnowCrash", in a mesh or not; the pane holds its
@@ -379,7 +380,7 @@ public sealed partial class MainViewModel
                 said: meshSaid, selfLate: read.SelfLate, mirror: MeshSidebar.Mirror(read.ReadUtc, DateTime.UtcNow, read.MirrorStaleSeconds),
                 openHere: session => new RelayCommand(() => OpenPeerTab(session, MeshSidebar.Name(session.Gateway, meshMachineRead, hereName.Value,
                     read.DisplayNames.TryGetValue(session.Gateway, out var display) ? display : null))),
-                resources: read.Resources, symbols: Root.symbolTabLabels);
+                resources: read.Resources, symbols: Root.symbolTabLabels, expansion: meshExpansion);
         meshUsageOut = [.. OrgTabs.Select(t => t.MeshUsage()).OfType<MeshLogins.LocalUsage>()];
         // This machine's own pane takes its tint from the same members list as every other pane (M.ORCH-T2773), so it matches the
         // tint the other machines give it.

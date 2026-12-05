@@ -16,7 +16,8 @@ never a powershell.exe, so this script outlives the Orchestrator updating itself
 The log is <Temp and Cache folder>\MindAttic\Setup\update-<app>.log unless -Log names another.
 
 Exit codes: 0 done; 1 bad arguments or no workspace; 2 no checkout of the app; 3 uncommitted changes; 4 not on main;
-5 git fetch failed; 6 the commit isn't on origin/main; 7 not a fast-forward; 8 no run.ps1; 9 run.ps1 -Redeploy failed.
+5 git fetch failed; 6 the commit isn't on origin/main; 7 not a fast-forward; 8 no run.ps1; 9 run.ps1 -Redeploy failed;
+10 the Orchestrator redeployed but its 'MindAttic.Orchestrator v<N>' desktop shortcut isn't there.
 
 .EXAMPLE
 .\update-node-app.ps1 -App MindAttic.Tickets -Commit 1a2b3c4d
@@ -102,5 +103,24 @@ Say "  $App run.ps1 $($runArgs -join ' ') (MINDATTIC_MESH_SYNC=1)"
 $env:MINDATTIC_MESH_SYNC = '1'
 Invoke-Logged { powershell -NoProfile -ExecutionPolicy Bypass -File $run @runArgs }
 if ($LASTEXITCODE -ne 0) { Stop-Update 9 "$App's run.ps1 -Redeploy failed (exit $LASTEXITCODE); the log is $Log." }
+
+# The Orchestrator's deploy leaves a 'MindAttic.Orchestrator v<N>.lnk' on this user's desktop (run.ps1 Write-VersionShortcut,
+# M.ORCH-T2744), N the installed exe's version; run.ps1's own output isn't seen over ssh, so it is confirmed here (M.ORCH-T2910).
+if ($App -eq 'MindAttic.Orchestrator') {
+    $desktops = @([Environment]::GetFolderPath('DesktopDirectory'), [Environment]::GetFolderPath('CommonDesktopDirectory')) |
+        Where-Object { $_ -and (Test-Path -LiteralPath $_) }
+    $shell = New-Object -ComObject WScript.Shell
+    $shortcut = $null
+    foreach ($lnk in @($desktops | ForEach-Object { Get-ChildItem -LiteralPath $_ -Filter 'MindAttic.Orchestrator v*.lnk' -File -ErrorAction SilentlyContinue })) {
+        $target = $shell.CreateShortcut($lnk.FullName).TargetPath
+        if (-not $target -or -not (Test-Path -LiteralPath $target)) { Say "  $($lnk.FullName) points at $target, which isn't there" 'Yellow'; continue }
+        if ($lnk.BaseName -ne "MindAttic.Orchestrator v$((Get-Item -LiteralPath $target).VersionInfo.FileMajorPart)") {
+            Say "  $($lnk.FullName) doesn't name its target's version ($target)" 'Yellow'; continue
+        }
+        $shortcut = $lnk
+    }
+    if (-not $shortcut) { Stop-Update 10 "$App redeployed, but no 'MindAttic.Orchestrator v<N>.lnk' naming the installed version is on the desktop ($($desktops -join ', '))." }
+    Say "Desktop shortcut: $($shortcut.BaseName)" 'Green'
+}
 Say "$App is at $Commit and redeployed." 'Green'
 exit 0

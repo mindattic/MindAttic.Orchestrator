@@ -76,6 +76,28 @@ public sealed class MeshSidebarTests
     }
 
     [Test]
+    public void A_remote_login_with_clis_expands_and_collapses_like_a_local_one_and_keeps_it_across_rebuilds()
+    {
+        var expansion = new MeshNodeExpansion();
+        IReadOnlyList<MeshSidebarMachine> Build() => MeshSidebar.Remotes("snowcrash", "SnowCrash", ["omni"], [new("omni", "ryan@x.com", true)], [],
+            [new("omni", "Omni", true, null, [Cli("omni", "a", "ryan@x.com")])], _ => null, _ => null, expansion: expansion);
+
+        var login = Build().Single().Logins.Single();
+        Assert.That(login.Clis, Has.Count.EqualTo(1));
+        Assert.That(login, Is.InstanceOf<IExpandableNode>(), "the same node interface this machine's own logins toggle through (M.ORCH-T2908)");
+        Assert.That(login.IsExpanded, Is.True, "a remote node starts expanded, showing its CLIs");
+
+        var raised = new List<string?>();
+        login.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+        ((IExpandableNode)login).IsExpanded = false;
+        Assert.That(login.IsExpanded, Is.False);
+        Assert.That(raised, Is.EqualTo(new[] { nameof(IExpandableNode.IsExpanded) }), "the chevron rebinds");
+
+        Assert.That(Build().Single().Logins.Single().IsExpanded, Is.False, "the next read's rebuild keeps it collapsed");
+        Assert.That(new MeshSidebarLogin("amy@x.com", null, []).IsExpanded, Is.True, "a node with no store still toggles on its own");
+    }
+
+    [Test]
     public void A_lost_or_outdated_machine_is_greyed_with_why()
     {
         var seen = new DateTime(2026, 12, 2, 9, 0, 0, DateTimeKind.Utc);

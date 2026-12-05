@@ -83,6 +83,18 @@ public sealed class MeshBuildReportTests
     }
 
     [Test]
+    public void Keeper_reports_the_install_folders_sidecar_over_a_checkout_head()
+    {
+        // M.ORCH-T2909: a node whose checkout is ahead of the commit it deployed reports the deployed one, and its dirty flag.
+        var dir = App("MindAttic.Orchestrator", """{ "commit": "126b6e61dad43d1a62ad6e12fee0ac7f255af4ad", "dirty": true }""");
+        Directory.CreateDirectory(Path.Combine(dir, ".git"));
+        File.WriteAllText(Path.Combine(dir, ".git", "HEAD"), "6549d09c0000000000000000000000000000000\n");
+        var calls = new List<(string App, string Commit, bool Dirty)>();
+        new MeshBuildReport.Keeper().Pass((app, commit, _, dirty, _) => { calls.Add((app, commit, dirty)); return true; }, root);
+        Assert.That(calls, Is.EqualTo(new[] { ("MindAttic.Orchestrator", "126b6e61dad43d1a62ad6e12fee0ac7f255af4ad", true) }));
+    }
+
+    [Test]
     public void Keeper_tries_again_while_the_schema_is_older()
     {
         App("MindAttic.Vault", Good);

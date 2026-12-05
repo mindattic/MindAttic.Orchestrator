@@ -38,6 +38,25 @@ public sealed record MeshSidebarCli(WallSession Session, ICommand? Open, IComman
     public bool ShowsIcon => Activity is null;
 }
 
+/// <summary>A login node in the sidebar's tree, this machine's own (<see cref="MainViewModel"/>) or another mesh machine's
+/// (<see cref="MeshSidebarLogin"/>): its chevron and header click toggle <see cref="IsExpanded"/> through the one handler
+/// (M.ORCH-T2908).</summary>
+public interface IExpandableNode
+{
+    bool IsExpanded { get; set; }
+}
+
+/// <summary>Whether each other machine's login node is expanded (M.ORCH-T2908), by <see cref="MeshSidebar.SaidKey"/>, so the state
+/// outlives the sidebar's rebuilds and can be written from elsewhere (a mesh-wide sync). A node no one has toggled is expanded.</summary>
+public sealed class MeshNodeExpansion
+{
+    private readonly Dictionary<string, bool> expanded = new(StringComparer.Ordinal);
+
+    public bool IsExpanded(string machine, string login) => !expanded.TryGetValue(MeshSidebar.SaidKey(machine, login), out var open) || open;
+
+    public void Set(string machine, string login, bool open) => expanded[MeshSidebar.SaidKey(machine, login)] = open;
+}
+
 /// <summary>One login signed in on another mesh machine, with its CLIs there. Its usage bars and name are what the node where it is
 /// signed in published (<see cref="Published"/>, M.ORCH-T2814: a login's usage is the login's, and only a node holding its
 /// credentials can read it), greyed with <see cref="UsageStale"/> once old; with nothing published, this dashboard's own tab for it
@@ -45,8 +64,26 @@ public sealed record MeshSidebarCli(WallSession Session, ICommand? Open, IComman
 /// machine's gateway answers; <see cref="Said"/> is the last start's or stop's answer from that machine (a refusal and why), shown
 /// under the login. <see cref="Symbols"/> picks the bars' labels ("Σ"/"λ", else "wk"/"5h") as the SymbolTabLabels setting does.</summary>
 public sealed record MeshSidebarLogin(string Login, MainViewModel? Tab, IReadOnlyList<MeshSidebarCli> Clis, ICommand? Add = null, string? Said = null,
-    MeshLogins.Usage? Published = null, string? UsageStale = null, bool Symbols = true)
+    MeshLogins.Usage? Published = null, string? UsageStale = null, bool Symbols = true, string Machine = "", MeshNodeExpansion? Expansion = null)
+    : IExpandableNode, System.ComponentModel.INotifyPropertyChanged
 {
+    private bool expanded = true;
+
+    public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>Whether its CLIs and "+ Add" show under it (M.ORCH-T2908), kept in <see cref="Expansion"/> by machine and login.</summary>
+    public bool IsExpanded
+    {
+        get => Expansion?.IsExpanded(Machine, Login) ?? expanded;
+        set
+        {
+            if (IsExpanded == value) return;
+            expanded = value;
+            Expansion?.Set(Machine, Login, value);
+            PropertyChanged?.Invoke(this, new(nameof(IsExpanded)));
+        }
+    }
+
     /// <summary>The name the login's own node published, else this dashboard's own name for it (its tab's), else the email's part
     /// before the @ (M.ORCH-T2773: never a raw email in the tree), else "Unknown login".</summary>
     public string Name => Published?.DisplayName is { Length: > 0 } published ? published
@@ -225,14 +262,15 @@ public static class MeshSidebar
     /// database while its gateway answers, and not marked lost at all while <paramref name="selfLate"/> (M.ORCH-T2640).</para>
     /// <para>Remote controls (M.ORCH-T2627), only on a machine whose paired gateway answers: <paramref name="add"/> (machine, login) for
     /// each login signed in there, <paramref name="stop"/> and <paramref name="openHere"/> (M.ORCH-T2656) for each CLI; <paramref name="said"/> holds each login's last answer by
-    /// <see cref="SaidKey"/>.</para></summary>
+    /// <see cref="SaidKey"/>.</para>
+    /// <para>Every login node is expandable as this machine's own are (M.ORCH-T2908), its state kept in <paramref name="expansion"/>.</para></summary>
     public static IReadOnlyList<MeshSidebarMachine> Remotes(string? here, string hereName, IEnumerable<string> members,
         IReadOnlyList<MeshLogins.Row> rows, IReadOnlyList<MeshPeers.Peer> peers, IReadOnlyList<WallSource> sources,
         Func<string, MainViewModel?> tabOf, Func<WallSession, ICommand?> open,
         IReadOnlyDictionary<string, string?>? displayNames = null, IReadOnlyList<MeshStats.Row>? stats = null, int staleSeconds = 0,
         Func<string, string, ICommand?>? add = null, Func<WallSession, ICommand?>? stop = null, IReadOnlyDictionary<string, string>? said = null,
         Func<WallSession, ICommand?>? openHere = null, bool selfLate = false, string? mirror = null,
-        IReadOnlyList<MeshResources.Row>? resources = null, bool symbols = true)
+        IReadOnlyList<MeshResources.Row>? resources = null, bool symbols = true, MeshNodeExpansion? expansion = null)
     {
         var every = members.Concat(rows.Select(r => r.Machine)).Where(m => !string.IsNullOrWhiteSpace(m)).ToList();
         var machines = every
@@ -269,7 +307,8 @@ public static class MeshSidebar
                     .Select(s => new MeshSidebarCli(s, open(s), online ? stop?.Invoke(s) : null, online && s.Streamable ? openHere?.Invoke(s) : null))],
                     online && login.Length > 0 && signedIn.Contains(login, StringComparer.OrdinalIgnoreCase) ? add?.Invoke(machine, login) : null,
                     said is not null && said.TryGetValue(SaidKey(machine, login), out var line) ? line : null)))
-                .Select(p => p.Item2 with { Published = p.Item1, UsageStale = p.Item1 is { } u ? UsageStale(u, staleSeconds) : null, Symbols = symbols })
+                .Select(p => p.Item2 with { Published = p.Item1, UsageStale = p.Item1 is { } u ? UsageStale(u, staleSeconds) : null, Symbols = symbols,
+                    Machine = machine, Expansion = expansion })
                 .ToList();
             var pc = Pc(machine, name, here, hereName, resources, stats, staleSeconds);
             list.Add(new(machine, name, problem, note, logins, pc, mirror, Tint(machine, here is null ? every : every.Append(here))));

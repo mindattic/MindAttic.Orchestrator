@@ -890,7 +890,7 @@ public partial class MainWindow : Window
     {
         var pressed = treeHeaderPressed;
         treeHeaderPressed = null;
-        if (!ReferenceEquals(pressed, sender) || sender is not FrameworkElement { DataContext: MainViewModel vm }) return;
+        if (!ReferenceEquals(pressed, sender) || sender is not FrameworkElement { DataContext: IExpandableNode vm }) return;
         if (IsInsideButton(e.OriginalSource as DependencyObject, (FrameworkElement)sender)) return;
         var now = e.GetPosition(this);
         if (Math.Abs(now.X - treeHeaderPressedAt.X) >= SystemParameters.MinimumHorizontalDragDistance
@@ -916,7 +916,7 @@ public partial class MainWindow : Window
     {
         e.Handled = true;
         treeHeaderPressed = null;
-        if (sender is FrameworkElement { DataContext: MainViewModel vm }) vm.IsExpanded = !vm.IsExpanded;
+        if (sender is FrameworkElement { DataContext: IExpandableNode vm }) vm.IsExpanded = !vm.IsExpanded;
     }
 
     /// <summary>The tree sidebar's child row click (M.ORCH-T1759): selects this item's login, then shows the clicked pane,
