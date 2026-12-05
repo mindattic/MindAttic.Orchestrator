@@ -1205,6 +1205,20 @@ public sealed record OrchestratorSettings
     /// <summary>The default <see cref="TimelapseIntervalMinutes"/>.</summary>
     public const double DefaultTimelapseIntervalMinutes = 15;
 
+    /// <summary>The smallest font, in points, a mirrored CLI tab (one whose session's size another viewer owns) scales its font
+    /// down to so the session's whole grid fits its pane (M.ORCH-T2870, MirrorFontFit); 3 to 72.</summary>
+    public int MirrorFontMinPt { get; init; } = DefaultMirrorFontMinPt;
+
+    /// <summary>The default <see cref="MirrorFontMinPt"/>.</summary>
+    public const int DefaultMirrorFontMinPt = 6;
+
+    /// <summary>The largest font, in points, a mirrored CLI tab scales its font up to so the session's grid fills its pane
+    /// (M.ORCH-T2870); 3 to 72.</summary>
+    public int MirrorFontMaxPt { get; init; } = DefaultMirrorFontMaxPt;
+
+    /// <summary>The default <see cref="MirrorFontMaxPt"/>.</summary>
+    public const int DefaultMirrorFontMaxPt = 14;
+
     /// <summary>Minutes an ended terminal tab stays, for its last lines, before it's closed unasked (M.ORCH-T1599; was a fixed
     /// 24 hours, M.ORCH-T1177): each holds its native renderer (~50 MB) until then.</summary>
     public double EndedTabMinutes { get; init; } = DefaultEndedTabMinutes;

@@ -1582,6 +1582,18 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(2, 4)]
     public int TimelapseFps { get; set; } = OrchestratorSettings.DefaultTimelapseFps;
 
+    /// <summary>The smallest font a mirrored CLI tab scales to so the session's whole grid fits its pane (M.ORCH-T2870).</summary>
+    [Setting("Mirrored tab font, smallest (pt)", Group = "Dashboard", Order = 7,
+        Help = "A CLI tab whose session's size another viewer owns (the same CLI open on another screen) scales its font so the session's whole grid fits the tab, instead of leaving a margin or cutting it off. This is the smallest font it goes down to.")]
+    [SettingRange(3, 72)]
+    public int MirrorFontMinPt { get; set; } = OrchestratorSettings.DefaultMirrorFontMinPt;
+
+    /// <summary>The largest font a mirrored CLI tab scales to so the session's grid fills its pane (M.ORCH-T2870).</summary>
+    [Setting("Mirrored tab font, largest (pt)", Group = "Dashboard", Order = 7,
+        Help = "The largest font a CLI tab whose session's size another viewer owns scales up to so the session's grid fills the tab.")]
+    [SettingRange(3, 72)]
+    public int MirrorFontMaxPt { get; set; } = OrchestratorSettings.DefaultMirrorFontMaxPt;
+
     /// <summary>Minutes between two timelapse frames of the dashboard window.</summary>
     [Setting("Timelapse frame every (minutes)", Group = "Dashboard", Order = 33,
         Help = "Minutes between two timelapse frames of the dashboard window (15 by default, about 20 frames a 5-hour window). A gap while the dashboard is closed is skipped, not filled in.")]
@@ -1888,6 +1900,8 @@ public sealed class OrchestratorVaultSettings
         UiAutomation = s.UiAutomation,
         Timelapse = s.Timelapse,
         TimelapseFps = s.TimelapseFps,
+        MirrorFontMinPt = s.MirrorFontMinPt,
+        MirrorFontMaxPt = s.MirrorFontMaxPt,
         TimelapseIntervalMinutes = s.TimelapseIntervalMinutes,
         EndedTabMinutes = s.EndedTabMinutes,
         HiddenRendererMinutes = s.HiddenRendererMinutes,
@@ -2181,6 +2195,8 @@ public sealed class OrchestratorVaultSettings
         UiAutomation = UiAutomation,
         Timelapse = Timelapse,
         TimelapseFps = TimelapseFps,
+        MirrorFontMinPt = Math.Clamp(MirrorFontMinPt, 3, 72),
+        MirrorFontMaxPt = Math.Clamp(MirrorFontMaxPt, 3, 72),
         TimelapseIntervalMinutes = TimelapseIntervalMinutes,
         EndedTabMinutes = EndedTabMinutes,
         HiddenRendererMinutes = HiddenRendererMinutes,
