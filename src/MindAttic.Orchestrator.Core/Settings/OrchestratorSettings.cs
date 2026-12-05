@@ -1419,6 +1419,14 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public double HealthSampleSeconds { get; init; } = 30;
 
+    /// <summary>Growth per day (MB) in a machine-health figure such as the daemon's working set that <see cref="Health.LeakTrend"/> flags as a leak; 0 turns the test off.</summary>
+    [MeshShared]
+    public double LeakGrowthMbPerDay { get; init; } = 200;
+
+    /// <summary>Growth per day in a handle count that <see cref="Health.LeakTrend"/> flags as a leak; 0 turns the test off.</summary>
+    [MeshShared]
+    public double LeakGrowthHandlesPerDay { get; init; } = 5000;
+
     /// <summary>Hours between the daemon's checks for a system-managed pagefile (M.ORCH-T1493).</summary>
     [MeshShared]
     public double PagefileCheckHours { get; init; } = 24;

@@ -1178,6 +1178,18 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 86400)]
     public double HealthSampleSeconds { get; set; } = 30;
 
+    /// <summary>Growth per day (MB) in a health figure such as a working set that counts as a leak.</summary>
+    [Setting("Flag a leak at (MB per day)", Group = "Alerts", Order = 63,
+        Help = "Growth per day, in MB, of a machine-health figure such as the daemon's working set that is flagged as a leak (a least-squares slope over at least a day of samples). 0 turns the test off.")]
+    [SettingRange(0, 1048576)]
+    public double LeakGrowthMbPerDay { get; set; } = 200;
+
+    /// <summary>Growth per day in a handle count that counts as a leak.</summary>
+    [Setting("Flag a handle leak at (handles per day)", Group = "Alerts", Order = 63,
+        Help = "Growth per day of a handle count that is flagged as a leak (a least-squares slope over at least a day of samples). 0 turns the test off.")]
+    [SettingRange(0, 100000000)]
+    public double LeakGrowthHandlesPerDay { get; set; } = 5000;
+
     /// <summary>Hours between the daemon's checks for a system-managed pagefile, which can fill the disk.</summary>
     [Setting("Check the pagefile every (hours)", Group = "Alerts", Order = 64, Help = "Hours between the daemon's checks for a system-managed pagefile, which can fill the disk.")]
     [SettingRange(1, 8760)]
@@ -2209,6 +2221,8 @@ public sealed class OrchestratorVaultSettings
         MemorySampleSeconds = s.MemorySampleSeconds,
         MemorySettleSeconds = s.MemorySettleSeconds,
         HealthSampleSeconds = s.HealthSampleSeconds,
+        LeakGrowthMbPerDay = s.LeakGrowthMbPerDay,
+        LeakGrowthHandlesPerDay = s.LeakGrowthHandlesPerDay,
         PagefileCheckHours = s.PagefileCheckHours,
         HealthRamDegradedGb = s.HealthRamDegradedGb,
         HealthRamUnhealthyGb = s.HealthRamUnhealthyGb,
@@ -2572,6 +2586,8 @@ public sealed class OrchestratorVaultSettings
         MemorySampleSeconds = MemorySampleSeconds,
         MemorySettleSeconds = MemorySettleSeconds,
         HealthSampleSeconds = HealthSampleSeconds,
+        LeakGrowthMbPerDay = LeakGrowthMbPerDay,
+        LeakGrowthHandlesPerDay = LeakGrowthHandlesPerDay,
         PagefileCheckHours = PagefileCheckHours,
         HealthRamDegradedGb = HealthRamDegradedGb,
         HealthRamUnhealthyGb = HealthRamUnhealthyGb,

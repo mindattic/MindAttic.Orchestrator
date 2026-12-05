@@ -151,6 +151,8 @@ public sealed class LampSettingsTests
         Case("ticketsDbSyncMinutes", s => s with { TicketsDbSyncMinutes = 10 }, 10d, v => v.TicketsDbSyncMinutes = 15, 15d, s => s.TicketsDbSyncMinutes),
         Case("orchestratorDbSyncMinutes", s => s with { OrchestratorDbSyncMinutes = 10 }, 10d, v => v.OrchestratorDbSyncMinutes = 20, 20d, s => s.OrchestratorDbSyncMinutes),
         Case("healthSampleSeconds", s => s with { HealthSampleSeconds = 30 }, 30d, v => v.HealthSampleSeconds = 10, 10d, s => s.HealthSampleSeconds),
+        Case("leakGrowthMbPerDay", s => s with { LeakGrowthMbPerDay = 200 }, 200d, v => v.LeakGrowthMbPerDay = 300, 300d, s => s.LeakGrowthMbPerDay),
+        Case("leakGrowthHandlesPerDay", s => s with { LeakGrowthHandlesPerDay = 5000 }, 5000d, v => v.LeakGrowthHandlesPerDay = 8000, 8000d, s => s.LeakGrowthHandlesPerDay),
         Case("pagefileCheckHours", s => s with { PagefileCheckHours = 24 }, 24d, v => v.PagefileCheckHours = 6, 6d, s => s.PagefileCheckHours),
         Case("healthRamDegradedGb", s => s with { HealthRamDegradedGb = 4 }, 4d, v => v.HealthRamDegradedGb = 6, 6d, s => s.HealthRamDegradedGb),
         Case("healthRamUnhealthyGb", s => s with { HealthRamUnhealthyGb = 2 }, 2d, v => v.HealthRamUnhealthyGb = 1.5, 1.5, s => s.HealthRamUnhealthyGb),
