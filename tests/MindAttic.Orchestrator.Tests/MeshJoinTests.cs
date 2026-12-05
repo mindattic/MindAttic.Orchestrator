@@ -203,6 +203,26 @@ public sealed class MeshJoinTests
     }
 
     [Test]
+    public async Task A_refusal_is_not_believed_while_the_key_held_here_still_works()
+    {
+        using var alphaGateway = new TempDir();
+        using var betaGateway = new TempDir();
+        List<GatewayRemote> onAlpha = [], onBeta = [];
+        await MeshJoin.PairAsync(Beta, onBeta, false, Direct(Alpha, alphaGateway.Path, onAlpha), onBeta.Add, betaGateway.Path, CancellationToken.None);
+        var held = onBeta.Single();
+        List<string> refusing = ["alpha"], cleared = [];
+        List<GatewayRemote> asked = [];
+        var pairer = new MeshLeases.Pairer(onBeta.Add, gatewayDirectory: betaGateway.Path, refusedPeers: () => refusing, repairedPeer: cleared.Add,
+            keyWorks: r => { asked.Add(r); return Task.FromResult(true); });
+
+        var lines = await pairer.Pass(Beta, [held], Direct(Alpha, alphaGateway.Path, onAlpha), 600, yieldSeconds: 900, repairMinutes: 30);
+        Assert.That(asked.Select(r => r.Name), Is.EqualTo(new[] { "alpha" }), "M.ORCH-T2821: the key held here is the one tried");
+        Assert.That(onBeta, Has.Count.EqualTo(1), "a stale client's refusal never re-keys the peer");
+        Assert.That(cleared, Is.EqualTo(new[] { "alpha" }));
+        Assert.That(lines.Select(l => l.Line), Has.Some.StartsWith("mesh: alpha still takes this machine's peer key"));
+    }
+
+    [Test]
     public async Task A_member_on_another_protocol_is_neither_paired_nor_admitted()
     {
         using var gateway = new TempDir();

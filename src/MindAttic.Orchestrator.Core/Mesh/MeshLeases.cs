@@ -299,9 +299,12 @@ public static class MeshLeases
     /// without a manual step. Only once this machine's own row carries its gateway URL (<c>orchestrator mesh serve</c>), since a peer
     /// admits nobody it can't reach back. Like <see cref="Keeper"/>, the pass runs on a background task, never on the daemon's tick.
     /// A peer that refused this machine's peer key (<paramref name="refusedPeers"/>, M.ORCH-T2602) is paired again with a fresh nonce,
-    /// at most once every <c>MeshRepairMinutes</c>, and <paramref name="repairedPeer"/> is told once it is.</summary>
+    /// at most once every <c>MeshRepairMinutes</c>, and <paramref name="repairedPeer"/> is told once it is. A refusal is believed only
+    /// when the key kept here now is refused too (<paramref name="keyWorks"/>, M.ORCH-T2821): a stale client presenting an older key
+    /// never makes this machine pair again, which would re-key the peer and strand every other client.</summary>
     public sealed class Pairer(Action<GatewayRemote> keep, Func<OrchestratorSettings, MeshMembers?>? membersFor = null, MeshJoin.JoinCall? call = null,
-        string? gatewayDirectory = null, Func<IReadOnlyList<string>>? refusedPeers = null, Action<string>? repairedPeer = null)
+        string? gatewayDirectory = null, Func<IReadOnlyList<string>>? refusedPeers = null, Action<string>? repairedPeer = null,
+        Func<GatewayRemote, Task<bool>>? keyWorks = null)
     {
         private readonly Dictionary<string, DateTime> repairedAt = new(StringComparer.OrdinalIgnoreCase);
         private readonly object gate = new();
@@ -353,7 +356,16 @@ public static class MeshLeases
                 {
                     // A peer that refused this machine's key leaves the remotes PairAsync sees, so it pairs again with a fresh nonce;
                     // the refusing side starts it whatever the names, as only it knows its key is dead.
-                    var refusing = refusedPeers?.Invoke() ?? [];
+                    var refusing = (refusedPeers?.Invoke() ?? []).ToList();
+                    if (keyWorks is not null)
+                        foreach (var n in refusing.ToList())
+                        {
+                            if (remotes.FirstOrDefault(r => r.SealedPeerKey is not null && string.Equals(r.Name, n, StringComparison.OrdinalIgnoreCase)) is not { } held
+                                || !await keyWorks(held).ConfigureAwait(false)) continue;
+                            refusing.Remove(n);
+                            repairedPeer?.Invoke(n);
+                            lines.Add((false, $"mesh: {n} still takes this machine's peer key; the refusal came from a client with an older key, so not pairing again"));
+                        }
                     var repairing = refusing
                         .Where(n => !repairedAt.TryGetValue(n, out var at) || now - at >= TimeSpan.FromMinutes(Math.Max(1, repairMinutes)))
                         .ToHashSet(StringComparer.OrdinalIgnoreCase);

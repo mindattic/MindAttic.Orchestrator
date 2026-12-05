@@ -18,7 +18,7 @@ namespace MindAttic.Orchestrator.Mesh;
 public static class MeshSchema
 {
     /// <summary>The schema this build needs; one more with every change to <see cref="Script"/>.</summary>
-    public const int Version = 7;
+    public const int Version = 8;
 
     /// <summary>The oldest schema this build still runs on: version 2 (M.ORCH-T2615) only adds <c>mesh_members.display_name</c>
     /// and <c>mesh_machine_stats</c>, version 3 (M.ORCH-T2624) <c>mesh_pins</c>, which a node on an older database goes
@@ -27,7 +27,8 @@ public static class MeshSchema
     /// version 3 build keeps working on it and this build on a version 3 database goes without them, and version 5
     /// (M.ORCH-T2716) the new tables <c>mesh_agents</c>, <c>mesh_mail</c> and <c>mesh_databases</c> with their owner triggers,
     /// which no older build writes, and version 6 (M.ORCH-T2736) the new table <c>mesh_builds</c> with its owner trigger, and version 7 (M.ORCH-T2771)
-    /// the new table <c>mesh_resources</c> with its owner trigger.</summary>
+    /// the new table <c>mesh_resources</c> with its owner trigger, and version 8 (M.ORCH-T2814) nullable display name and usage
+    /// columns on <c>mesh_logins</c>.</summary>
     public const int Required = 1;
 
     /// <summary>The one line a node whose shared database is behind this build shows and logs.</summary>
@@ -52,6 +53,7 @@ public static class MeshSchema
         yield return Exec(MeshMembers.Schema);
         yield return Exec(MeshBurn.Schema);
         yield return Exec(MeshLogins.Schema);
+        yield return Exec(MeshLogins.UsageSchema);
         yield return Exec(MeshStats.Schema);
         yield return Exec(MeshPins.Schema);
         yield return Exec(MeshAgents.Schema);

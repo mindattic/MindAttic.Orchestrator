@@ -162,6 +162,18 @@ internal static class GatewayApp
 {
     public static string Version { get; } = typeof(GatewayApp).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
 
+    /// <summary>Whether this machine's dashboard runs in an interactive desktop session, for <c>/health</c> (M.ORCH-T2817): the mesh
+    /// handshake fails a node whose dashboard is down or was started unseen in session 0 over SSH.</summary>
+    private static bool DashboardInteractive()
+    {
+        var any = false;
+        foreach (var p in System.Diagnostics.Process.GetProcessesByName("MindAttic.Orchestrator.Desktop"))
+            using (p)
+                try { any |= p.SessionId > 0; }
+                catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        return any;
+    }
+
     /// <summary>How many access checks in a row may fail before a stream is closed (M.ORCH-T984).</summary>
     public const int MaxWatchFailures = 2;
 
@@ -188,7 +200,7 @@ internal static class GatewayApp
 
     private static void Map(WebApplication app, GatewayServices g)
     {
-        app.MapGet("/health", () => Results.Json(new { ok = true, version = Version, protocol = TermGateway.MeshProtocol }));
+        app.MapGet("/health", () => Results.Json(new { ok = true, version = Version, protocol = TermGateway.MeshProtocol, dashboard = DashboardInteractive() }));
 
         // The mesh install key's public half (M.ORCH-T2628; MeshInstallKey.PublicKeyPath in Core), for enable-mesh-install.ps1
         // on a new machine: public, so no token.

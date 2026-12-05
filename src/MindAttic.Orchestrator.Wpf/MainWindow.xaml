@@ -904,8 +904,21 @@
                                                     <TextBlock Text="&#xE77B;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                 </Grid>
+                                                <!-- The bars the login's own node published (M.ORCH-T2814), greyed once older than MeshPeerStaleSeconds. -->
                                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="{StaticResource SpaceLS}"
-                                                            Visibility="{Binding HasUsage, Converter={StaticResource Visible}}">
+                                                            Opacity="{Binding UsageOpacity}" Background="Transparent" mc:MaCallout.ToolTip="{Binding UsageToolTip}"
+                                                            Visibility="{Binding HasPublished, Converter={StaticResource Visible}}">
+                                                    <TextBlock Text="{Binding SigmaLabel}" Style="{StaticResource MaMutedText}" FontSize="10" VerticalAlignment="Center" />
+                                                    <ProgressBar Style="{StaticResource MaProgressBar}" Width="28" Height="5" VerticalAlignment="Center"
+                                                                 Margin="{StaticResource SpaceLXS}" Value="{Binding WeeklyPercent, Mode=OneWay}"
+                                                                 Foreground="{Binding WeeklyBrush}" />
+                                                    <TextBlock Text="{Binding LambdaLabel}" Style="{StaticResource MaMutedText}" FontSize="10" VerticalAlignment="Center" Margin="{StaticResource SpaceLS}" />
+                                                    <ProgressBar Style="{StaticResource MaProgressBar}" Width="28" Height="5" VerticalAlignment="Center"
+                                                                 Margin="{StaticResource SpaceLXS}" Value="{Binding FiveHourPercent, Mode=OneWay}"
+                                                                 Foreground="{Binding FiveHourBrush}" />
+                                                </StackPanel>
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="{StaticResource SpaceLS}"
+                                                            Visibility="{Binding ShowsTabUsage, Converter={StaticResource Visible}}">
                                                     <TextBlock Text="{Binding Tab.UsageSigmaLabel}" Style="{StaticResource MaMutedText}" FontSize="10" VerticalAlignment="Center" />
                                                     <ProgressBar Style="{StaticResource MaProgressBar}" Width="28" Height="5" VerticalAlignment="Center"
                                                                  Margin="{StaticResource SpaceLXS}" Value="{Binding Tab.WeeklyLimitPercent, Mode=OneWay}"

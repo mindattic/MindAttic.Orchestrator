@@ -746,7 +746,12 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         foreach (var (warn, line) in meshDoctor.Tick(settings, DateTime.UtcNow))
             Say(warn ? LogEventLevel.Warning : LogEventLevel.Information, line);
         meshPairer ??= new(remote => Mesh.MeshJoin.Keep(store, remote),
-            refusedPeers: () => Mesh.MeshJoin.Refused(store), repairedPeer: machine => Mesh.MeshJoin.ClearRefused(store, machine));
+            refusedPeers: () => Mesh.MeshJoin.Refused(store), repairedPeer: machine => Mesh.MeshJoin.ClearRefused(store, machine),
+            keyWorks: async held =>
+            {
+                using var client = new Sessions.GatewayClient(held);
+                return !await client.PeerKeyRefusedAsync(CancellationToken.None).ConfigureAwait(false);
+            });
         foreach (var (warn, line) in meshPairer.Tick(settings, DateTime.UtcNow))
             Say(warn ? LogEventLevel.Warning : LogEventLevel.Information, line);
     }

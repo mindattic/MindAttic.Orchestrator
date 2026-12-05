@@ -12,10 +12,10 @@ public sealed class MeshHandshakeTests
     private static readonly IReadOnlyList<(string, string)> Expected = [(App, "0123456")];
 
     private static MeshHandshake.Facts Facts(string commit = Sha, MeshDoctor.Health? gateway = null, MeshDoctor.Verdict doctor = MeshDoctor.Verdict.Ok,
-        bool schema = true, int heartbeatSecondsAgo = 30) =>
+        bool schema = true, int heartbeatSecondsAgo = 30, bool? dashboard = true) =>
         new(T0.AddSeconds(-heartbeatSecondsAgo), T0, null, gateway ?? new(true, false, "Answered in 12 ms"),
             [new("ping omni", MeshDoctor.Verdict.Ok, "Direct"), new("health omni", doctor, "detail")], schema,
-            [new("omni", App, commit, "v42", false, T0, T0)]);
+            [new("omni", App, commit, "v42", false, T0, T0)], Dashboard: dashboard);
 
     private static IReadOnlyList<MeshHandshake.Step> Evaluate(MeshHandshake.Facts f) => MeshHandshake.Evaluate("omni", f, Expected, 600);
 
@@ -23,7 +23,7 @@ public sealed class MeshHandshakeTests
     public void All_ok_passes_every_step()
     {
         var steps = Evaluate(Facts());
-        Assert.That(steps.Select(s => s.Name), Is.EqualTo(new[] { "daemon", "gateway", "doctor", "builds" }));
+        Assert.That(steps.Select(s => s.Name), Is.EqualTo(new[] { "daemon", "gateway", "dashboard", "doctor", "builds" }));
         Assert.That(steps.All(s => s.Ok), Is.True);
     }
 
@@ -33,6 +33,23 @@ public sealed class MeshHandshakeTests
         var failed = Evaluate(Facts(gateway: new(false, false, "connection refused"))).First(s => !s.Ok);
         Assert.That(failed.Name, Is.EqualTo("gateway"));
         Assert.That(failed.Detail, Does.Contain("connection refused"));
+    }
+
+    [Test]
+    public void Dashboard_in_session_0_or_unknown_fails_the_dashboard_step()
+    {
+        var failed = Evaluate(Facts(dashboard: false)).Single(s => !s.Ok);
+        Assert.That(failed.Name, Is.EqualTo("dashboard"));
+        Assert.That(failed.Detail, Does.Contain("session 0"));
+        Assert.That(Evaluate(Facts(dashboard: null)).Single(s => !s.Ok).Name, Is.EqualTo("dashboard"));
+    }
+
+    [Test]
+    public void Only_a_dashboard_outside_session_0_is_interactive()
+    {
+        Assert.That(MindAttic.Orchestrator.Sessions.DashboardPresence.InInteractiveSession([0]), Is.False);
+        Assert.That(MindAttic.Orchestrator.Sessions.DashboardPresence.InInteractiveSession([]), Is.False);
+        Assert.That(MindAttic.Orchestrator.Sessions.DashboardPresence.InInteractiveSession([0, 1]), Is.True);
     }
 
     [Test]
