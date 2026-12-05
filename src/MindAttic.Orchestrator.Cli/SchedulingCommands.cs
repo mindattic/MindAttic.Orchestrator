@@ -613,6 +613,43 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         [Description("How far clear of a level's commit-percent line a reading must be before stepping back down from it (default 5).")]
         public double? MemoryResumeMarginCommit { get; init; }
 
+        // Node admission's lines (M.ORCH-T3155), judged always, settable here (M.ORCH-T3158).
+        [CommandOption("--admission-commit-tight-percent <PERCENT>")]
+        [Description("Commit charge percent at or past which no new work starts, judged always, even below --memory-start-percent (default 95).")]
+        public double? AdmissionCommitTightPercent { get; init; }
+
+        [CommandOption("--admission-commit-critical-percent <PERCENT>")]
+        [Description("Always-judged commit charge percent at or past which the newest /allocate subagent is shed each minute (default 97).")]
+        public double? AdmissionCommitCriticalPercent { get; init; }
+
+        [CommandOption("--admission-commit-emergency-percent <PERCENT>")]
+        [Description("Always-judged commit charge percent at or past which every tool call is refused (default 99).")]
+        public double? AdmissionCommitEmergencyPercent { get; init; }
+
+        [CommandOption("--admission-handle-tight <COUNT>")]
+        [Description("Kernel handles open on the whole machine at or past which no new work starts (default 2000000).")]
+        public int? AdmissionHandleTightCount { get; init; }
+
+        [CommandOption("--admission-handle-critical <COUNT>")]
+        [Description("Machine-wide kernel handles at or past which the newest /allocate subagent is shed each minute (default 2500000).")]
+        public int? AdmissionHandleCriticalCount { get; init; }
+
+        [CommandOption("--admission-handle-emergency <COUNT>")]
+        [Description("Machine-wide kernel handles at or past which every tool call is refused (default 3000000).")]
+        public int? AdmissionHandleEmergencyCount { get; init; }
+
+        [CommandOption("--admission-resume-margin-handles <COUNT>")]
+        [Description("How far under a level's handle line a reading must be before stepping back down from it (default 100000).")]
+        public int? AdmissionResumeMarginHandles { get; init; }
+
+        [CommandOption("--admission-per-subagent-commit-gb <GB>")]
+        [Description("Commit charge one more subagent is assumed to take, for how many more fit under the commit hold line (default 1.5).")]
+        public double? AdmissionPerSubagentCommitGb { get; init; }
+
+        [CommandOption("--admission-per-subagent-handles <COUNT>")]
+        [Description("Kernel handles one more subagent is assumed to open, for how many more fit under the handle hold line (default 20000).")]
+        public int? AdmissionPerSubagentHandles { get; init; }
+
         [CommandOption("--health-ram-degraded-gb <GB>")]
         [Description("Free RAM under which the health screen grades RAM degraded (default 4).")]
         public double? HealthRamDegradedGb { get; init; }
@@ -733,6 +770,54 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
             ? "The weekly line is each member's own cutoff now (90% of the week, 98% of the 5-hour window by default): orchestrator org limit <who> --weekly <pct> --5h <pct>."
         : null;
 
+    /// <summary><paramref name="s"/> with every node-admission flag that was given (M.ORCH-T3158); the same instance when none was.</summary>
+    internal static OrchestratorSettings WithAdmission(OrchestratorSettings s, Settings f) =>
+        f.AdmissionCommitTightPercent is null && f.AdmissionCommitCriticalPercent is null && f.AdmissionCommitEmergencyPercent is null
+        && f.AdmissionHandleTightCount is null && f.AdmissionHandleCriticalCount is null && f.AdmissionHandleEmergencyCount is null
+        && f.AdmissionResumeMarginHandles is null && f.AdmissionPerSubagentCommitGb is null && f.AdmissionPerSubagentHandles is null
+            ? s
+            : s with
+            {
+                AdmissionCommitTightPercent = f.AdmissionCommitTightPercent ?? s.AdmissionCommitTightPercent,
+                AdmissionCommitCriticalPercent = f.AdmissionCommitCriticalPercent ?? s.AdmissionCommitCriticalPercent,
+                AdmissionCommitEmergencyPercent = f.AdmissionCommitEmergencyPercent ?? s.AdmissionCommitEmergencyPercent,
+                AdmissionHandleTightCount = f.AdmissionHandleTightCount ?? s.AdmissionHandleTightCount,
+                AdmissionHandleCriticalCount = f.AdmissionHandleCriticalCount ?? s.AdmissionHandleCriticalCount,
+                AdmissionHandleEmergencyCount = f.AdmissionHandleEmergencyCount ?? s.AdmissionHandleEmergencyCount,
+                AdmissionResumeMarginHandles = f.AdmissionResumeMarginHandles ?? s.AdmissionResumeMarginHandles,
+                AdmissionPerSubagentCommitGb = f.AdmissionPerSubagentCommitGb ?? s.AdmissionPerSubagentCommitGb,
+                AdmissionPerSubagentHandles = f.AdmissionPerSubagentHandles ?? s.AdmissionPerSubagentHandles,
+            };
+
+    /// <summary>Why node admission's numbers can't stand (M.ORCH-T3158), else null: the commit lines go
+    /// 0 &lt; tight &lt;= critical &lt;= emergency &lt;= 100, the handle lines the same way from 10,000, the margin isn't
+    /// negative, and a subagent's commit and handle cost are more than 0. The same ranges as the Settings modal's rows.</summary>
+    internal static string? AdmissionError(OrchestratorSettings s)
+    {
+        if (!(s.AdmissionCommitTightPercent > 0 && s.AdmissionCommitTightPercent <= s.AdmissionCommitCriticalPercent
+            && s.AdmissionCommitCriticalPercent <= s.AdmissionCommitEmergencyPercent && s.AdmissionCommitEmergencyPercent <= 100))
+            return "The admission commit lines go 0 < --admission-commit-tight-percent <= --admission-commit-critical-percent <= --admission-commit-emergency-percent <= 100.";
+        if (!(s.AdmissionHandleTightCount >= 10_000 && s.AdmissionHandleTightCount <= s.AdmissionHandleCriticalCount
+            && s.AdmissionHandleCriticalCount <= s.AdmissionHandleEmergencyCount && s.AdmissionHandleEmergencyCount <= 100_000_000))
+            return "The admission handle lines go 10000 <= --admission-handle-tight <= --admission-handle-critical <= --admission-handle-emergency <= 100000000.";
+        if (!(s.AdmissionResumeMarginHandles >= 0 && s.AdmissionResumeMarginHandles <= 100_000_000))
+            return "--admission-resume-margin-handles is 0 to 100000000.";
+        if (!(s.AdmissionPerSubagentCommitGb >= 0.1 && s.AdmissionPerSubagentCommitGb <= 64))
+            return "--admission-per-subagent-commit-gb is 0.1 to 64.";
+        if (!(s.AdmissionPerSubagentHandles >= 100 && s.AdmissionPerSubagentHandles <= 10_000_000))
+            return "--admission-per-subagent-handles is 100 to 10000000.";
+        return null;
+    }
+
+    /// <summary>The memory guard's node-admission status line (M.ORCH-T3158): the always-judged commit and handle lines,
+    /// their resume margin, and what one more subagent is assumed to cost.</summary>
+    internal static string AdmissionStatus(OrchestratorSettings s) =>
+        $"node admission (always): new work holds past {s.AdmissionCommitTightPercent:0.#}% commit or {s.AdmissionHandleTightCount:N0} handles, " +
+        $"the newest subagent is shed past {s.AdmissionCommitCriticalPercent:0.#}% or {s.AdmissionHandleCriticalCount:N0}, " +
+        $"tool calls are refused past {s.AdmissionCommitEmergencyPercent:0.#}% or {s.AdmissionHandleEmergencyCount:N0}; " +
+        $"{s.AdmissionPerSubagentCommitGb:0.#} GB commit and {s.AdmissionPerSubagentHandles:N0} handles assumed per subagent; " +
+        $"resumes {s.AdmissionResumeMarginHandles:N0} handles clear";
+
     public override int Execute(CommandContext context, Settings settings)
     {
         if (settings.StaleHours is < 0) { AnsiConsole.MarkupLine("[red]--stale-hours can't be negative.[/]"); return 1; }
@@ -828,6 +913,14 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
             if (!(s.MemoryResumeMarginGb >= 0 && s.MemoryResumeMarginCommit >= 0))
             { AnsiConsole.MarkupLine("[red]--memory-resume-margin-gb and --memory-resume-margin-commit can't be negative.[/]"); return 1; }
         }
+        // Node admission's lines (M.ORCH-T3158).
+        var admission = WithAdmission(s, settings);
+        var admissionChanged = !ReferenceEquals(admission, s);
+        if (admissionChanged)
+        {
+            if (AdmissionError(admission) is { } bad) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(bad)}[/]"); return 1; }
+            s = admission;
+        }
         // The health probes' lines (M.ORCH-T2035).
         var healthChanged = settings.HealthRamDegradedGb is not null
             || settings.HealthRamUnhealthyGb is not null
@@ -887,7 +980,7 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         var changed = settings.GroomDays is not null || settings.GitHubIntake is not null || settings.ThrottleAgents is not null || settings.MaxDelay is not null || settings.MaxSubagents is not null
             || settings.DiskWarnGb is not null || settings.DiskCriticalGb is not null || settings.DiskCleanupGb is not null
             || settings.DiskHoldGb is not null || settings.DiskHoldResumeMarginGb is not null
-            || settings.TempRetentionHours is not null || settings.TempRoot is not null || memoryChanged || healthChanged || settings.HeavyProcesses is not null;
+            || settings.TempRetentionHours is not null || settings.TempRoot is not null || memoryChanged || admissionChanged || healthChanged || settings.HeavyProcesses is not null;
         if (settings.GitHubIntake is { } intake) s = s with { GitHubIntake = intake };
         // The ledger sweep's settings (M.ORCH-T1677) and the lease it reads.
         if (settings.ScratchLeaseHours is not null || settings.LedgerSweepDryRun is not null || settings.LedgerSweepQuietMinutes is not null
@@ -1193,6 +1286,7 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
               $"tool calls are refused under {s.MemoryEmergencyGb:0.#} GB or past {s.MemoryEmergencyCommitPercent:0.#}% commit; " +
               $"{s.MemoryPerSubagentGb:0.#} GB assumed per subagent; resumes {s.MemoryResumeMarginGb:0.#} GB / {s.MemoryResumeMarginCommit:0.#} points clear"
             : "off (--memory-guard true)"));
+        AnsiConsole.MarkupLine(Markup.Escape("  " + AdmissionStatus(s)));
         AnsiConsole.MarkupLine($"  health lines (degraded/unhealthy): RAM under {s.HealthRamDegradedGb:0.#}/{s.HealthRamUnhealthyGb:0.#} GB free · " +
             $"commit {s.HealthCommitDegradedPercent:0.#}/{s.HealthCommitUnhealthyPercent:0.#}% · disk under {s.HealthDiskFreeDegradedGb:0.#}/{s.HealthDiskFreeUnhealthyGb:0.#} GB free · " +
             $"links {s.HealthLinkLatencyDegradedMs:0.#}/{s.HealthLinkLatencyUnhealthyMs:0.#} ms");
