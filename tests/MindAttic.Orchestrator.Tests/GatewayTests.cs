@@ -187,6 +187,17 @@ public sealed partial class GatewayTests
         Assert.That(TermBridge.Forwards(TermFrameKind.Output, GatewayAccess.Interact), Is.False, "a host's kind");
     }
 
+    [Test]
+    public void Only_the_gateway_says_a_remote_viewer_is_the_owners()
+    {
+        // M.ORCH-T2806: an owner or peer token's viewer is marked the owner's; a member's claim is cleared.
+        const byte interactive = (byte)TermHelloFlags.Interactive, both = (byte)(TermHelloFlags.Interactive | TermHelloFlags.Owner);
+        Assert.That(TermBridge.OwnerFlags(interactive, owner: true), Is.EqualTo(both));
+        Assert.That(TermBridge.OwnerFlags(both, owner: false), Is.EqualTo(interactive));
+        Assert.That(TermBridge.OwnerFlags(both, owner: true), Is.EqualTo(both));
+        Assert.That(TermBridge.OwnerFlags(interactive, owner: false), Is.EqualTo(interactive));
+    }
+
     // ── the HTTP surface and the bridge, on a TestServer ────────────────────────
 
     [Test]

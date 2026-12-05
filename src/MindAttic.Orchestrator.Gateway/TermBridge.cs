@@ -48,9 +48,11 @@ internal static class TermBridge
     /// it they are dropped.</param>
     /// <param name="revokeReason">Why <paramref name="revoke"/> fired, as the close and the result say it ("access revoked", or
     /// "token expired"); "access revoked" without it.</param>
+    /// <param name="owner">The viewer's token is the owner's or a mesh peer's (M.ORCH-T2806): an interactive protocol 2 Hello goes on
+    /// with <see cref="TermHelloFlags.Owner"/> set; without it the flag is cleared, whatever the viewer sent.</param>
     public static async Task<BridgeResult> RunAsync(WebSocket socket, Stream pipe, GatewayAccess access, GatewayLog log, CancellationToken ct,
         GatewayInputMeter? input = null, CancellationToken revoke = default, BroadcastStream? broadcast = null,
-        Action<string>? refresh = null, Func<string>? revokeReason = null)
+        Action<string>? refresh = null, Func<string>? revokeReason = null, bool owner = false)
     {
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         // The downstream alone is also cancelled on a revoke (M.ORCH-T1060): letting go of the pipe doesn't end a read already
@@ -71,7 +73,7 @@ internal static class TermBridge
             TryDispose(pipe);
             try { downCts.Cancel(); } catch (Exception) { }
         });
-        var up = Task.Run(() => UpstreamAsync(socket, pipe, access, counts, log, input, broadcast, refresh, cts.Token));
+        var up = Task.Run(() => UpstreamAsync(socket, pipe, access, counts, log, input, broadcast, refresh, owner, cts.Token));
         var down = Task.Run(() => DownstreamAsync(socket, pipe, counts, log, broadcast, downCts.Token));
         string endedBy;
         try
@@ -126,7 +128,7 @@ internal static class TermBridge
 
     /// <summary>Viewer to host. Returns how the socket should be closed.</summary>
     private static async Task<Close> UpstreamAsync(WebSocket socket, Stream pipe, GatewayAccess access, Counts counts, GatewayLog log,
-        GatewayInputMeter? input, BroadcastStream? broadcast, Action<string>? refresh, CancellationToken ct)
+        GatewayInputMeter? input, BroadcastStream? broadcast, Action<string>? refresh, bool owner, CancellationToken ct)
     {
         var buffer = new byte[16 * 1024];
         var helloSeen = false;
@@ -162,9 +164,11 @@ internal static class TermBridge
                     if (access < GatewayAccess.Interact)
                         frame = TermProtocol.Frame(TermFrameKind.Hello, TermProtocol.Hello(Math.Max(hello.Protocol, TermProtocol.MultiViewer), 0, 0,
                             interactive: false, TermProtocol.LogSafeId(hello.ViewerId)));
-                    else if (frame.Length > 12 && TermProtocol.LogSafeId(hello.ViewerId) is var clean && clean != hello.ViewerId)
-                        // The size and flags as sent (bytes 0 to 6 of the payload), the id cleaned.
-                        frame = TermProtocol.Frame(TermFrameKind.Hello, [.. frame.AsSpan(5, 7), .. System.Text.Encoding.UTF8.GetBytes(clean)]);
+                    else if (frame.Length >= 12 && OwnerFlags(frame[11], owner) is var flags
+                             && TermProtocol.LogSafeId(hello.ViewerId) is var clean && (clean != hello.ViewerId || flags != frame[11]))
+                        // The size as sent (bytes 0 to 5 of the payload), the flags with Owner as the token says (M.ORCH-T2806),
+                        // the id cleaned.
+                        frame = TermProtocol.Frame(TermFrameKind.Hello, [.. frame.AsSpan(5, 6), flags, .. System.Text.Encoding.UTF8.GetBytes(clean)]);
                 }
                 else if (kind == TermFrameKind.RefreshToken && refresh is not null)
                 {
@@ -194,6 +198,11 @@ internal static class TermBridge
             return new(WebSocketCloseStatus.InternalServerError, "gateway error");
         }
     }
+
+    /// <summary>A viewer's Hello flags with <see cref="TermHelloFlags.Owner"/> set when <paramref name="owner"/>, cleared otherwise
+    /// (M.ORCH-T2806): only the gateway, which knows whose token it is, says a remote viewer is the owner's.</summary>
+    internal static byte OwnerFlags(byte flags, bool owner) =>
+        (byte)(owner ? flags | (byte)TermHelloFlags.Owner : flags & ~(byte)TermHelloFlags.Owner);
 
     /// <summary>Whether a frame after Hello goes on to the host: input, resizing and taking the size (M.ORCH-T930) only from an
     /// interactive viewer, and nothing that isn't a viewer's kind (a second Hello included).</summary>

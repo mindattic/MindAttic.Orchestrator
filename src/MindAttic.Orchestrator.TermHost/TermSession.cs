@@ -485,8 +485,8 @@ internal sealed class TermSession
                 return;
             }
             bool owns;
-            lock (gate) owns = policy.Join(mine.Id, h.Interactive, h.Cols, h.Rows, TermProtocol.MachineOf(h.ViewerId, Environment.MachineName));
-            log.Write($"viewer {mine.Id} connected: protocol {agreed}, {(h.Interactive ? "interactive" : "read-only")}" +
+            lock (gate) owns = policy.Join(mine.Id, h.Interactive, h.Cols, h.Rows, TermProtocol.MachineOf(h.ViewerId, Environment.MachineName), h.Owner);
+            log.Write($"viewer {mine.Id} connected: protocol {agreed}, {(h.Interactive ? "interactive" : "read-only")}{(h.Owner ? ", the owner's" : "")}" +
                       (h.ViewerId.Length > 0 ? $", id {TermProtocol.LogSafeId(h.ViewerId)}" : "") + (owns ? ", owns the size" : ""));
             // The owner's size first, so the replay below is taken at it. Read from the policy, not this Hello (M.ORCH-T2281): an
             // earlier-connected viewer whose Hello was read later can have taken the size since (ViewerPolicy.Join), and a

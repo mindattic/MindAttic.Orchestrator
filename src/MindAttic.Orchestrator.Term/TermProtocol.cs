@@ -80,10 +80,14 @@ public enum TermHelloFlags : byte
     None = 0,
     /// <summary>The viewer may type and own the size; without it the host drops its Input, Resize and TakeSize frames.</summary>
     Interactive = 1,
+    /// <summary>The owner's own viewer (M.ORCH-T2806, docs/MESH_ARCHITECTURE.md c): the local dashboard, or a viewer the gateway let
+    /// in with the owner's or a mesh peer's token (the gateway sets or clears it, whatever the viewer sent). Between two such viewers
+    /// the keyboard passes on the first keystroke, never dropping one.</summary>
+    Owner = 2,
 }
 
-/// <summary>A viewer's Hello. A protocol 1 Hello, which has no flags, is interactive with no id.</summary>
-public sealed record TermHello(ushort Protocol, ushort Cols, ushort Rows, bool Interactive, string ViewerId);
+/// <summary>A viewer's Hello. A protocol 1 Hello, which has no flags, is interactive with no id and not the owner's.</summary>
+public sealed record TermHello(ushort Protocol, ushort Cols, ushort Rows, bool Interactive, string ViewerId, bool Owner = false);
 
 /// <summary>The sticky terminal modes the host tracks from the CLI's output, as the bits of a Modes or Replay frame.</summary>
 [Flags]
@@ -283,14 +287,14 @@ public static class TermProtocol
     }
 
     /// <summary>A protocol 2 viewer's Hello: <see cref="Hello(ushort, ushort, ushort)"/>, then the flags and the viewer's id. For
-    /// a protocol 1 host it is the plain Hello.</summary>
-    public static byte[] Hello(ushort protocol, ushort cols, ushort rows, bool interactive, string viewerId)
+    /// a protocol 1 host it is the plain Hello. <paramref name="owner"/> sets <see cref="TermHelloFlags.Owner"/>.</summary>
+    public static byte[] Hello(ushort protocol, ushort cols, ushort rows, bool interactive, string viewerId, bool owner = false)
     {
         if (protocol < MultiViewer) return Hello(protocol, cols, rows);
         var id = Encoding.UTF8.GetBytes(viewerId);
         var payload = new byte[7 + id.Length];
         Hello(protocol, cols, rows).CopyTo(payload, 0);
-        payload[6] = (byte)(interactive ? TermHelloFlags.Interactive : TermHelloFlags.None);
+        payload[6] = (byte)((interactive ? TermHelloFlags.Interactive : TermHelloFlags.None) | (owner ? TermHelloFlags.Owner : TermHelloFlags.None));
         id.CopyTo(payload, 7);
         return payload;
     }
@@ -301,8 +305,9 @@ public static class TermProtocol
     {
         if (ReadHello(payload) is not { } h) return null;
         var interactive = payload.Length < 7 || ((TermHelloFlags)payload[6] & TermHelloFlags.Interactive) != 0;
+        var owner = payload.Length >= 7 && ((TermHelloFlags)payload[6] & TermHelloFlags.Owner) != 0;
         var id = payload.Length > 7 ? Encoding.UTF8.GetString(payload[7..]) : "";
-        return new TermHello(h.Protocol, h.Cols, h.Rows, interactive, id);
+        return new TermHello(h.Protocol, h.Cols, h.Rows, interactive, id, owner);
     }
 
     /// <summary>A Hello payload; null when it is too short to be one.</summary>

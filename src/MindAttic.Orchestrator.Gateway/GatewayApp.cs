@@ -1157,7 +1157,8 @@ internal static class GatewayApp
         {
             result = await TermBridge.RunAsync(socket, pipe, access, g.Log, http.RequestAborted, input, revoke.Token,
                 // A probe's echo shell holds no secrets and no broadcast setting: its frames pass as they are.
-                probe is not null ? null : new BroadcastStream(session.Id, session.StartedUtc, g.Broadcast, g.Secrets), Refresh, () => endedWhy).ConfigureAwait(false);
+                probe is not null ? null : new BroadcastStream(session.Id, session.StartedUtc, g.Broadcast, g.Secrets), Refresh, () => endedWhy,
+                owner: IsOwner(g, who.Subject)).ConfigureAwait(false);
         }
         finally { g.Watchers.Detach(watcher); }
         await stopWatch.CancelAsync().ConfigureAwait(false);

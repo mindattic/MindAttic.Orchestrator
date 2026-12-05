@@ -14,7 +14,9 @@ namespace MindAttic.Orchestrator.Term.Wpf;
 /// <para>Everything it raises (output, modes, exit, detach) is posted, in order, to the SynchronizationContext captured in
 /// <see cref="Start"/>, the UI thread's: feeding the renderer from the pipe's thread while the UI thread resized it deadlocked
 /// the viewer (Phase 0 lesson 1). Nothing here throws to its caller.</para>
-/// <para>From protocol 2 (M.ORCH-T930) the host serves several viewers: this one says in its Hello whether it is interactive,
+/// <para>From protocol 2 (M.ORCH-T930) the host serves several viewers: this one says in its Hello whether it is interactive
+/// (an interactive one also claims to be the owner's, M.ORCH-T2806: the host's pipe is the owner's alone, and a gateway sets or
+/// clears that flag by the viewer's token),
 /// learns from Size frames whether it owns the session's size (<see cref="SizeChanged"/>; one that doesn't letterboxes), and
 /// takes the size by typing or with <see cref="TakeSize"/>.</para>
 /// <para>A link that drops while the host lives is attached again with a backoff (M.ORCH-T966): see <see cref="RunAsync"/>.</para>
@@ -572,7 +574,7 @@ public sealed class RelayConnection(string name, Func<CancellationToken, Task<St
                 sizeUnsent = false;
                 // Queued under the gate that set the link, so the Hello is the first frame this link carries.
                 outbox.Writer.TryWrite((p, TermProtocol.Frame(TermFrameKind.Hello,
-                    TermProtocol.Hello(protocol, (ushort)(cols > 0 ? cols : 120), (ushort)(rows > 0 ? rows : 30), interactive, TermProtocol.ViewerIdOn(viewerId ?? ViewerId)))));
+                    TermProtocol.Hello(protocol, (ushort)(cols > 0 ? cols : 120), (ushort)(rows > 0 ? rows : 30), interactive, TermProtocol.ViewerIdOn(viewerId ?? ViewerId), owner: interactive))));
             }
 
             while (!closed)

@@ -9,7 +9,9 @@ namespace MindAttic.Orchestrator.TermHost;
 /// <item>One keyboard per session (docs/MESH_ARCHITECTURE.md c, M.ORCH-T2558): the size's owner holds it. Another interactive
 /// viewer's input is dropped while the holder typed within the input handoff (the Vault's InputHandoffSeconds); past it, the
 /// input is delivered and the keyboard passes to that viewer. TakeSize ("Take keyboard") takes it at once. Read-only viewers'
-/// input is always dropped.</item>
+/// input is always dropped. Between two of the owner's own viewers (<see cref="TermHelloFlags.Owner"/>, M.ORCH-T2806) there is no
+/// handoff: the keyboard passes on the first keystroke and none is dropped, since one person can't type on two keyboards at once.
+/// The handoff applies whenever a member's viewer is the sender or the holder.</item>
 /// <item>The size belongs to the interactive viewer that holds the keyboard: the last to send input or TakeSize. The first
 /// interactive viewer to connect takes it while nobody has used it (M.ORCH-T2281). Read-only viewers never do.</item>
 /// <item>Each viewer's Resize is kept as the size it would show; it applies at once only from the owner, and the rest's
@@ -26,6 +28,7 @@ internal sealed class ViewerPolicy
         public DateTime LastInput = DateTime.MinValue;
         public long Active;
         public string Label = "";
+        public bool Owner;
     }
 
     private readonly Dictionary<long, Entry> viewers = [];
@@ -59,12 +62,12 @@ internal sealed class ViewerPolicy
     /// joined and connected after this one (M.ORCH-T2281: ids follow the order viewers connected, while their Hellos are read
     /// side by side, so the first to connect can join second; it still takes the size, as nobody has used it yet). A 0x0 Hello
     /// (the gateway's watcher, even at protocol 1) never takes it.</summary>
-    public bool Join(long id, bool interactive, ushort cols, ushort rows, string label = "")
+    public bool Join(long id, bool interactive, ushort cols, ushort rows, string label = "", bool owner = false)
     {
         (cols, rows) = Clamp(cols, rows);
-        viewers[id] = new Entry { Interactive = interactive, Cols = cols, Rows = rows, Active = ++clock, Label = label };
+        viewers[id] = new Entry { Interactive = interactive, Cols = cols, Rows = rows, Active = ++clock, Label = label, Owner = owner };
         if (!interactive || cols == 0 || rows == 0) return false;
-        if (Owner is { } owner && !(ownerByJoin && id < owner)) return false;
+        if (Owner is { } current && !(ownerByJoin && id < current)) return false;
         Owner = id;
         ownerByJoin = true;
         return true;
@@ -90,11 +93,13 @@ internal sealed class ViewerPolicy
     public InputVerdict Input(long id, DateTime now) => Input(id, now, TimeSpan.FromSeconds(TermProtocol.DefaultInputHandoffSeconds));
 
     /// <summary>One Input frame from <paramref name="id"/> at <paramref name="now"/>: delivered when it holds the keyboard or the
-    /// holder has been idle for <paramref name="handoff"/> (the keyboard then passes to it), dropped otherwise.</summary>
+    /// holder has been idle for <paramref name="handoff"/> (the keyboard then passes to it), or both are the owner's own viewers;
+    /// dropped otherwise.</summary>
     public InputVerdict Input(long id, DateTime now, TimeSpan handoff)
     {
         if (!viewers.TryGetValue(id, out var sender) || !sender.Interactive) return new(false, false);
-        if (Owner is { } holder && holder != id && viewers.TryGetValue(holder, out var held) && held.Interactive && now - held.LastInput < handoff)
+        if (Owner is { } holder && holder != id && viewers.TryGetValue(holder, out var held) && held.Interactive && now - held.LastInput < handoff
+            && !(sender.Owner && held.Owner))
             return new(false, false, Held: true);
         sender.LastInput = now;
         sender.Active = ++clock;

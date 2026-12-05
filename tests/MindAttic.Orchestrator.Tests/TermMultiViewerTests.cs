@@ -203,6 +203,40 @@ public sealed class TermMultiViewerTests
     }
 
     [Test]
+    public void Two_owner_viewers_alternating_within_the_handoff_deliver_every_key()
+    {
+        // M.ORCH-T2806: between the owner's own machines the keyboard passes on the first keystroke, with no TakeSize first.
+        var policy = new ViewerPolicy();
+        policy.Join(1, true, 120, 30, "SNOWCRASH", owner: true);
+        policy.Join(2, true, 80, 24, "OMNI", owner: true);
+        var handoff = TimeSpan.FromSeconds(2);
+
+        for (var i = 0; i < 6; i++)
+        {
+            var typist = i % 2 == 0 ? 1L : 2L;
+            var verdict = policy.Input(typist, T0.AddSeconds(i * 0.3), handoff);
+            Assert.That(verdict.Accept, Is.True, $"key {i} from viewer {typist} goes through");
+            Assert.That(verdict.Held, Is.False);
+            Assert.That(verdict.OwnerChanged, Is.EqualTo(i > 0), "the holder switches with each machine's key");
+            Assert.That(policy.HolderLabel, Is.EqualTo(typist == 1 ? "SNOWCRASH" : "OMNI"), "every viewer is told who is typing");
+        }
+    }
+
+    [Test]
+    public void A_members_keys_inside_the_handoff_still_drop_and_a_member_holder_keeps_it_from_the_owner()
+    {
+        var policy = new ViewerPolicy();
+        policy.Join(1, true, 120, 30, "SNOWCRASH", owner: true);
+        policy.Join(2, true, 80, 24, "ERIN-PC");
+        var handoff = TimeSpan.FromSeconds(2);
+
+        policy.Input(1, T0, handoff);
+        Assert.That(policy.Input(2, T0.AddSeconds(1), handoff).Held, Is.True, "the member waits out the owner's typing");
+        Assert.That(policy.Input(2, T0.AddSeconds(2), handoff).Accept, Is.True, "and takes it once the owner is idle");
+        Assert.That(policy.Input(1, T0.AddSeconds(2.5), handoff).Held, Is.True, "the gap guards the member's typing too");
+    }
+
+    [Test]
     public void A_viewer_takes_the_size_before_its_keys_only_when_it_could()
     {
         Assert.That(MindAttic.Orchestrator.Term.Wpf.RelayConnection.MayTakeSize(ownsSize: false, interactive: true, TermProtocol.MultiViewer), Is.True);
@@ -280,6 +314,15 @@ public sealed class TermMultiViewerTests
         var hello = TermProtocol.ReadViewerHello(TermProtocol.Hello(2, 120, 30, interactive: false, "pop-out-7"));
         Assert.That(hello, Is.EqualTo(new TermHello(2, 120, 30, false, "pop-out-7")));
         Assert.That(TermProtocol.ReadHello(TermProtocol.Hello(2, 120, 30, true, "x")), Is.EqualTo(((ushort)2, (ushort)120, (ushort)30)));
+    }
+
+    [Test]
+    public void A_hello_can_mark_the_owners_viewer()
+    {
+        Assert.That(TermProtocol.ReadViewerHello(TermProtocol.Hello(2, 120, 30, interactive: true, "omni", owner: true)),
+            Is.EqualTo(new TermHello(2, 120, 30, true, "omni", Owner: true)));
+        Assert.That(TermProtocol.ReadViewerHello(TermProtocol.Hello(2, 120, 30, interactive: true, "omni"))!.Owner, Is.False, "not unless it says so");
+        Assert.That(TermProtocol.ReadViewerHello(TermProtocol.Hello(1, 100, 25))!.Owner, Is.False, "a protocol 1 Hello has no flags");
     }
 
     [Test]
