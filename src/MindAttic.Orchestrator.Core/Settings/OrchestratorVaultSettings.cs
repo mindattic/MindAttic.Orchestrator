@@ -1818,6 +1818,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(0, 60000)]
     public double UiStallLogMs { get; set; } = 100;
 
+    /// <summary>Milliseconds a tab's share of a refresh holds the UI thread before giving the turn up to input.</summary>
+    [Setting("Give input a turn during a refresh every (ms)", Group = "Dashboard", Order = 97,
+        Help = "Milliseconds a tab's share of a dashboard refresh may hold the UI thread before it gives the turn up to input (your typing into a CLI tab), then carries on. 16 is one frame; lower keeps typing smoother, higher finishes a refresh sooner.")]
+    [SettingRange(1, 1000)]
+    public double UiApplySliceMs { get; set; } = OrchestratorSettings.DefaultUiApplySliceMs;
+
     /// <summary>The shortest gap in milliseconds from one tab blink to the next, so each still reads as a blink; it also caps how many blinks one refresh queues.</summary>
     [Setting("Blink spacing at least (ms)", Group = "Dashboard", Order = 14,
         Help = "The shortest gap in milliseconds from one tab blink to the next, so each still reads as a blink; it also caps how many blinks one refresh queues.")]
@@ -2153,6 +2159,7 @@ public sealed class OrchestratorVaultSettings
         MeterStatesSeconds = s.MeterStatesSeconds,
         BusyCountRefreshSeconds = s.BusyCountRefreshSeconds,
         UiStallLogMs = s.UiStallLogMs,
+        UiApplySliceMs = s.UiApplySliceMs,
         TestTermHostSweepMinutes = s.TestTermHostSweepMinutes,
         OrgReachSpacingMinutes = s.OrgReachSpacingMinutes,
         AssignedDispatchEnabled = s.AssignedDispatchEnabled,
@@ -2501,6 +2508,7 @@ public sealed class OrchestratorVaultSettings
         MeterStatesSeconds = MeterStatesSeconds,
         BusyCountRefreshSeconds = BusyCountRefreshSeconds,
         UiStallLogMs = UiStallLogMs,
+        UiApplySliceMs = Math.Clamp(UiApplySliceMs, 1, 1000),
         TestTermHostSweepMinutes = TestTermHostSweepMinutes,
         OrgReachSpacingMinutes = OrgReachSpacingMinutes,
         AssignedDispatchEnabled = AssignedDispatchEnabled,

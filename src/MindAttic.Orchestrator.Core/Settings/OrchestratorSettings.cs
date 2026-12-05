@@ -1544,6 +1544,14 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public double UiStallLogMs { get; init; } = 100;
 
+    /// <summary>Milliseconds a tab's share of a dashboard refresh holds the UI thread before giving the turn up to input
+    /// (M.ORCH-T3013, M.ORCH-T3034: UiSlices); 1 to 1000.</summary>
+    [MachineLocal]
+    public double UiApplySliceMs { get; init; } = DefaultUiApplySliceMs;
+
+    /// <summary>The default <see cref="UiApplySliceMs"/>: a frame.</summary>
+    public const double DefaultUiApplySliceMs = 16;
+
     // ── The rest of the sweep (M.ORCH-T1624): each was a constant; its value then is its default ──
 
     /// <summary>Minutes between the daemon's sweeps for TermHosts a test run leaked (M.ORCH-T1623; was

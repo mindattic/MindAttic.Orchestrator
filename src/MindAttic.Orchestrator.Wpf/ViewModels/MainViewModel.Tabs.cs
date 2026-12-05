@@ -296,7 +296,7 @@ public sealed partial class MainViewModel
     private async Task ApplyTabsAsync(Snapshot all, IReadOnlyList<LoginTab> tabs, OrgDirectory nextOrgs, ScopedViews? views)
     {
         // What each step cost (M.ORCH-T2191): a slow pass is logged step by step, and a stall names the step it waited behind.
-        var slices = new UiSlices(ApplySliceBudget, YieldToInput, doing: what => MindAttic.Orchestrator.Term.Wpf.UiStallProbe.Doing(what));
+        var slices = new UiSlices(DashboardTimings.ApplySlice, YieldToInput, doing: what => MindAttic.Orchestrator.Term.Wpf.UiStallProbe.Doing(what));
         var mark = Stopwatch.GetTimestamp();
         var waitedAtMark = TimeSpan.Zero;
         var steps = new List<(string Step, long Ms)>();
@@ -349,7 +349,7 @@ public sealed partial class MainViewModel
             // Each tab in a dispatcher turn of its own at Background priority (M.ORCH-T2933), so keys typed meanwhile go first
             // and a refresh holds input up for one tab's apply at most, not every login's in a row. The caller's refreshing or
             // applyingFigures flag keeps any other pass out until this one is done. Within its turn a tab's apply gives the turn up
-            // again whenever ApplySliceBudget is spent (M.ORCH-T3013), so one slow tab doesn't hold typing for its whole apply.
+            // again whenever DashboardTimings.ApplySlice is spent (M.ORCH-T3013), so one slow tab doesn't hold typing for its whole apply.
             await slices.Yield();
             using (slices.Doing($"{ApplyTabsWork}: applying tab {t.TabTitle}"))
             {
@@ -407,9 +407,6 @@ public sealed partial class MainViewModel
     }
 
     private const string ApplyTabsWork = "applying a refresh to the tabs";
-
-    /// <summary>The longest a tab's apply holds the UI thread before giving the turn up to input (M.ORCH-T3013): a frame.</summary>
-    internal static readonly TimeSpan ApplySliceBudget = TimeSpan.FromMilliseconds(16);
 
     /// <summary>The views of <paramref name="all"/> the tabs in <paramref name="tabs"/> (and the global login's,
     /// <paramref name="global"/>) show, cut off the UI thread with the read (M.ORCH-T2195).</summary>

@@ -36,6 +36,10 @@ internal static class DashboardTimings
     /// <see cref="OrchestratorSettings.UiStallLogMs"/>.</summary>
     public static TimeSpan UiStallLog { get; private set; } = TimeSpan.FromMilliseconds(100);
 
+    /// <summary>The longest a tab's apply holds the UI thread before giving the turn up to input (M.ORCH-T3013):
+    /// <see cref="OrchestratorSettings.UiApplySliceMs"/>.</summary>
+    public static TimeSpan ApplySlice { get; private set; } = TimeSpan.FromMilliseconds(OrchestratorSettings.DefaultUiApplySliceMs);
+
     // The rest of the sweep (M.ORCH-T1624).
 
     /// <summary>The shortest gap from one tab blink to the next: <see cref="OrchestratorSettings.TabBlinkMinSpacingMs"/>.</summary>
@@ -74,6 +78,10 @@ internal static class DashboardTimings
     /// <summary>The timelapse GIF's frame rate (M.ORCH-T1941): <see cref="OrchestratorSettings.TimelapseFrameRate"/>.</summary>
     public static int TimelapseFps { get; private set; } = OrchestratorSettings.DefaultTimelapseFps;
 
+    /// <summary><paramref name="s"/>'s apply slice, kept to 1 to 1000 ms (NaN is the default).</summary>
+    internal static TimeSpan ApplySliceOf(OrchestratorSettings s) => TimeSpan.FromMilliseconds(
+        double.IsNaN(s.UiApplySliceMs) ? OrchestratorSettings.DefaultUiApplySliceMs : Math.Clamp(s.UiApplySliceMs, 1, 1000));
+
     /// <summary>Takes the intervals from <paramref name="s"/>, each kept to at least a second so no timer spins.</summary>
     public static void Apply(OrchestratorSettings s)
     {
@@ -85,6 +93,7 @@ internal static class DashboardTimings
         ElevatedTermWait = OrchestratorSettings.SecondsSpan(s.ElevatedTermWaitSeconds, 5);
         MeterStates = OrchestratorSettings.SecondsSpan(s.MeterStatesSeconds, 1);
         UiStallLog = TimeSpan.FromMilliseconds(Math.Max(0, s.UiStallLogMs));
+        ApplySlice = ApplySliceOf(s);
         // At least 50ms, so a refresh's blink queue stays bounded.
         TabBlinkMinSpacing = OrchestratorSettings.SecondsSpan(s.TabBlinkMinSpacingMs / 1000, 0.05);
         ProjectsRefresh = OrchestratorSettings.SecondsSpan(s.ProjectsRefreshMinutes * 60, 1);
