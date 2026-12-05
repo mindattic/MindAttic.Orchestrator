@@ -698,6 +698,7 @@ watermark is older; a replica older than the prune horizon takes a snapshot.
 |---|---|
 | `sidebar/expand/{machine}\|{login}`, `sidebar/expand-node/{machine}` | `true`/`false` |
 | `sidebar/panel/{panel}/collapsed`, `sidebar/panel/{panel}/order` | bool; fractional index |
+| `sidebar/family/{machine}\|{login}\|{family}`, `sidebar/login-order/{machine}\|{login}` | a repo-family group's `true`/`false`; where a login sits in its machine's group, a fractional index (M.ORCH-T2947) |
 | `login/{email}/lock` | `LoginLock` JSON |
 | `login/{email}/unlocked-week` | the weekly reset its last unlock was in (UTC), so no node's weekly cutoff re-locks it that week (M.ORCH-T2940) |
 | `tab/{sessionId}/name`, `/color`, `/tabcolor`, `/alias`, `/order` | string; order a fractional index |

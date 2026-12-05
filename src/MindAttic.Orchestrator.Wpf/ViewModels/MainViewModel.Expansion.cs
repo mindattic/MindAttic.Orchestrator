@@ -15,6 +15,10 @@ public sealed partial class MainViewModel
     {
         var expansion = new MeshNodeExpansion(MeshUi.Replica);
         expansion.Changed += (_, node) => OnUiThread(() => ApplyExpansion(node.Machine, node.Login));
+        // A repo-family group toggled on another node re-reads that group in place; a login moved on another node re-lays out the
+        // machine groups from the last read (M.ORCH-T2947).
+        expansion.FamilyChanged += (_, group) => OnUiThread(() => ApplyFamilyExpansion(group.Machine, group.Login, group.Family));
+        expansion.LoginOrderChanged += (_, _) => OnUiThread(() => Root.ApplyMeshSidebar());
         return expansion;
     });
 
@@ -31,6 +35,13 @@ public sealed partial class MainViewModel
         if (login is not null && MeshMachineHere is { } here && here.Equals(machine, StringComparison.OrdinalIgnoreCase))
             foreach (var tab in self.OrgTabs.Where(t => t.ScopeEmail is { } email && email.Equals(login, StringComparison.OrdinalIgnoreCase)))
                 tab.ShowSharedExpanded();
+    }
+
+    /// <summary>Shows the shared row of repo family <paramref name="family"/> under <paramref name="machine"/>'s <paramref name="login"/>.</summary>
+    private void ApplyFamilyExpansion(string machine, string login, string family)
+    {
+        foreach (var pane in Root.meshSidebarMachines.Where(m => m.Machine.Equals(machine, StringComparison.OrdinalIgnoreCase)))
+            foreach (var node in pane.Logins.Where(l => l.Login.Equals(login, StringComparison.OrdinalIgnoreCase))) node.RefreshFamily(family);
     }
 
     /// <summary>Shows this login node's shared expanded state, when one was chosen on any node.</summary>
