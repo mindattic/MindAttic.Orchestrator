@@ -12,6 +12,16 @@ namespace MindAttic.Orchestrator.Mesh;
 /// </summary>
 public static class MeshClock
 {
+    private static long lastSkewTicks = long.MinValue;
+
+    /// <summary>The skew (database clock minus this machine's) the last <see cref="Watch"/> read in this process measured; null
+    /// before one has. The UI sync latency puts its <c>now</c> on the store's clock with it (M.ORCH-T3022).</summary>
+    public static TimeSpan? LastSkew
+    {
+        get => Interlocked.Read(ref lastSkewTicks) is var t && t != long.MinValue ? TimeSpan.FromTicks(t) : null;
+        set => Interlocked.Exchange(ref lastSkewTicks, value?.Ticks ?? long.MinValue);
+    }
+
     /// <summary>The database clock minus this machine's, with this machine's read at the midpoint of the round trip from
     /// <paramref name="sentUtc"/> to <paramref name="receivedUtc"/>.</summary>
     public static TimeSpan Skew(DateTime dbUtc, DateTime sentUtc, DateTime receivedUtc) =>
@@ -76,6 +86,7 @@ public static class MeshClock
                 var skew = Skew(db, sent, received);
                 var line = Judge(previous, skew, limitSeconds);
                 previous = skew;
+                LastSkew = skew;
                 if (line is not null) lock (gate) pending.Add((true, line));
             }
             catch (Exception ex) when (ex is SqlException or InvalidOperationException or IOException or UnauthorizedAccessException) { }

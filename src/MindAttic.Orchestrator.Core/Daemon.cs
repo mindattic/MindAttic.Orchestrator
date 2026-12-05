@@ -732,7 +732,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
     {
         var replica = new Mesh.MeshUiReplica(store);
         MeshSettings.Follow(replica, store);
-        return new(replica, store.LoadSettings);
+        return new(replica, store.LoadSettings, new Mesh.MeshUiLatency(store));
     });
 
     private Task shareLocks = Task.CompletedTask;

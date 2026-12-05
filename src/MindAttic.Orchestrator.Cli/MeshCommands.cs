@@ -79,7 +79,8 @@ internal sealed class MeshServeCommand : Command
 
 /// <summary>
 /// <c>orchestrator mesh doctor [--json]</c> (M.ORCH-T2709): runs <see cref="MeshDoctor"/>'s checks of this machine's mesh links and
-/// prints them as a table (or JSON). Exit 0 when all are ok, 1 when any warns, 2 when any fails.
+/// prints them as a table (or JSON). Exit 0 when all are ok, 1 when any warns, 2 when any fails. The ui-latency checks read the
+/// samples this machine's daemon and dashboard kept (M.ORCH-T3022); in JSON each carries its per-peer figures.
 /// </summary>
 internal sealed class MeshDoctorCommand : Command<MeshDoctorCommand.Settings>
 {
@@ -92,10 +93,10 @@ internal sealed class MeshDoctorCommand : Command<MeshDoctorCommand.Settings>
 
     public override int Execute(CommandContext context, Settings settings)
     {
-        var checks = MeshDoctor.Run(new MeshDoctor.Probes(), Ctx.Settings);
+        var checks = MeshDoctor.Run(new MeshDoctor.Probes { UiLatency = () => MeshUiLatency.Load(Ctx.Store()) }, Ctx.Settings);
         if (settings.Json)
         {
-            Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(checks.Select(c => new { check = c.Name, verdict = c.Verdict.ToString().ToLowerInvariant(), detail = c.Detail, fix = c.Fix }),
+            Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(checks.Select(c => new { check = c.Name, verdict = c.Verdict.ToString().ToLowerInvariant(), detail = c.Detail, fix = c.Fix, figures = c.Figures }),
                 new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
             return MeshDoctor.ExitCode(checks);
         }

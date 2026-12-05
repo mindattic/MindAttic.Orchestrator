@@ -18,15 +18,21 @@ namespace MindAttic.Orchestrator.Mesh;
 /// <c>tailscale ping</c> (a DERP relay is a warning: it works, slower) and its gateway's <c>/health</c> over its pinned certificate;
 /// how long the mesh and Tickets databases take to open; both naming the same SQL instance (the fenced close needs one); the OS
 /// resolver agreeing with Tailscale on each member's name (a VPN's DNS can override MagicDNS); on Windows the tailnet-only SQL
-/// firewall rule and no broad inbound 1433 rule; and this machine's clock against the database's. Every probe is a seam in
+/// firewall rule and no broad inbound 1433 rule; this machine's clock against the database's; and, per peer, how long the rows
+/// it wrote to the shared UI state took to show here (p50/p95, M.ORCH-T3022). Every probe is a seam in
 /// <see cref="Probes"/>, so the judgements are tested on fakes.
 /// </summary>
 public static partial class MeshDoctor
 {
     public enum Verdict { Ok, Warn, Fail }
 
-    /// <summary>One check's result: what was checked, its verdict, what was found and (when not ok) what to do.</summary>
-    public sealed record Check(string Name, Verdict Verdict, string Detail, string? Fix = null);
+    /// <summary>One check's result: what was checked, its verdict, what was found and (when not ok) what to do; <see cref="Figures"/>
+    /// carries the numbers behind it for <c>--json</c> when the check has any.</summary>
+    public sealed record Check(string Name, Verdict Verdict, string Detail, string? Fix = null, object? Figures = null);
+
+    /// <summary>The UI sync latency targets (docs/research/MESH_UI_SYNC.md section 7): p50 under 250 ms, p95 under 1 s even on a
+    /// relayed path, and never worse than the 30 s poll.</summary>
+    public const double UiLatencyP50Ms = 250, UiLatencyP95Ms = 1000, UiLatencyPollMs = 30_000;
 
     /// <summary><c>tailscale ping</c>'s pong: the address it came from, the path ("DERP(nyc)" or an ip:port) and its round trip.</summary>
     public sealed record Pong(string Address, string Via, double Ms)
@@ -77,6 +83,9 @@ public static partial class MeshDoctor
             var db = members.DbNow();
             return MeshClock.Skew(db, sent, DateTime.UtcNow);
         };
+        /// <summary>The UI sync latency samples this machine kept (<see cref="MeshUiLatency.Load"/>); none by default, so the check
+        /// only shows where a caller hands them over.</summary>
+        public Func<IReadOnlyList<MeshUiLatency.Sample>> UiLatency { get; init; } = () => [];
     }
 
     /// <summary>Runs every check. A probe that throws is that check's failure; nothing stops the rest.</summary>
@@ -119,6 +128,14 @@ public static partial class MeshDoctor
             : Firewall(p.SqlListens1433(), p.TailscaleAdapterExists(), p.FirewallRules())));
 
         checks.Add(Guard("clock", () => Clock(p.ClockSkew(config), settings.MeshClockOffsetAlertSeconds)));
+        try
+        {
+            checks.AddRange(MeshUiLatency.Summarize(p.UiLatency()).Select(UiLatency));
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            checks.Add(new("ui-latency", Verdict.Fail, "The check itself failed: " + OneLine(ex), "Run it again; report the message if it repeats."));
+        }
         return checks;
     }
 
@@ -242,6 +259,22 @@ public static partial class MeshDoctor
             ? new("clock", Verdict.Warn, $"This machine's clock is {off:+0.0;-0.0;0.0}s off the shared database's (limit {limitSeconds}s).",
                 "Resync this PC's time (w32tm /resync); mesh timing uses the database clock, but logs and alerts read local time.")
             : new("clock", Verdict.Ok, $"Within {limitSeconds}s of the shared database ({off:+0.0;-0.0;0.0}s).");
+    }
+
+    /// <summary>One peer's UI sync latency against <see cref="UiLatencyP50Ms"/>, <see cref="UiLatencyP95Ms"/> and
+    /// <see cref="UiLatencyPollMs"/>, its figures attached.</summary>
+    public static Check UiLatency(MeshUiLatency.PeerFigures f)
+    {
+        var name = $"ui-latency {f.Peer}";
+        var detail = $"p50 {f.P50Ms:0} ms, p95 {f.P95Ms:0} ms (max {f.MaxMs:0} ms) over {f.Rows} row{(f.Rows == 1 ? "" : "s")}: push {f.Push}, hint {f.Hint}, poll {f.Poll}.";
+        var figures = new { peer = f.Peer, rows = f.Rows, p50Ms = Math.Round(f.P50Ms), p95Ms = Math.Round(f.P95Ms), maxMs = Math.Round(f.MaxMs), push = f.Push, hint = f.Hint, poll = f.Poll };
+        if (f.P95Ms > UiLatencyPollMs)
+            return new(name, Verdict.Fail, detail + $" Over the {UiLatencyPollMs / 1000:0} s poll: the timed catch-up isn't keeping up.",
+                $"Check {f.Peer} and this machine reach the shared database (db mesh, ping {f.Peer}) and the daemon runs on both.", figures);
+        if (f.P50Ms > UiLatencyP50Ms || f.P95Ms > UiLatencyP95Ms)
+            return new(name, Verdict.Warn, detail + $" Over target (p50 {UiLatencyP50Ms:0} ms, p95 {UiLatencyP95Ms:0} ms): hints from {f.Peer} may be lost.",
+                $"Check {f.Peer}'s gateway answers (health {f.Peer}) so its mesh-ui pokes arrive; a relayed path (ping {f.Peer}) is slower.", figures);
+        return new(name, Verdict.Ok, detail, null, figures);
     }
 
     private static Check Guard(string name, Func<Check> check)

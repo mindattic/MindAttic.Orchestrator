@@ -111,7 +111,7 @@ public sealed partial class MainViewModel
         });
         replica.NotApplied += (_, refusal) => OnUiThread(() => Toasts.Insert(0, NotAppliedToast(refusal)));
         replica.Overwritten += (_, loss) => OnUiThread(() => Toasts.Insert(0, LostEditToast(loss)));
-        return new(replica, Store.LoadSettings);
+        return new(replica, Store.LoadSettings, new MeshUiLatency(Store));
     }
 
     /// <summary>The toast a lost hot key fight raises (M.ORCH-T3026): which field this dashboard set moments before, and the machine and
