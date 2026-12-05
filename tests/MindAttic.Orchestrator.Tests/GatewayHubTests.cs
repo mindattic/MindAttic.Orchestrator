@@ -553,6 +553,12 @@ public sealed partial class GatewayTests
             lock (Stopped) Stopped.Add(session.Id);
             return new LaunchResult(true, "stopped");
         }
+
+        public Task<LaunchResult> RestartAsync(TermSessionRecord session, CancellationToken ct = default) =>
+            Task.FromResult(new LaunchResult(true, "restarted"));
+
+        public Task<LaunchResult> MoveAsync(TermSessionRecord session, string login, CancellationToken ct = default) =>
+            Task.FromResult(new LaunchResult(true, "moved"));
     }
 
     private sealed class RecordingAudit : IGatewayAudit

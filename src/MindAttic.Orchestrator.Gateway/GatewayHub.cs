@@ -181,6 +181,12 @@ internal interface ISessionLauncher
 
     /// <summary>Ends <paramref name="session"/>'s TermHost (and the CLI under it).</summary>
     LaunchResult Stop(TermSessionRecord session);
+
+    /// <summary>Restarts <paramref name="session"/>'s CLI where it is, on the login it runs on, keeping its session (M.ORCH-T2842).</summary>
+    Task<LaunchResult> RestartAsync(TermSessionRecord session, CancellationToken ct = default);
+
+    /// <summary>Moves <paramref name="session"/>'s CLI to <paramref name="login"/>'s per-CLI login, keeping its session (M.ORCH-T2842).</summary>
+    Task<LaunchResult> MoveAsync(TermSessionRecord session, string login, CancellationToken ct = default);
 }
 
 /// <summary>Neither: a gateway without member sessions (tests, and the default).</summary>
@@ -190,6 +196,10 @@ internal sealed class NoLauncher : ISessionLauncher
     public Task<LaunchResult> StartAsync(string repo, string login, TermLaunchPlan plan, string? prompt, CancellationToken ct) =>
         Task.FromResult(new LaunchResult(false, "This gateway doesn't start CLIs.", NotSupported: true));
     public LaunchResult Stop(TermSessionRecord session) => new(false, "This gateway doesn't stop CLIs.", NotSupported: true);
+    public Task<LaunchResult> RestartAsync(TermSessionRecord session, CancellationToken ct = default) =>
+        Task.FromResult(new LaunchResult(false, "This gateway doesn't restart CLIs.", NotSupported: true));
+    public Task<LaunchResult> MoveAsync(TermSessionRecord session, string login, CancellationToken ct = default) =>
+        Task.FromResult(new LaunchResult(false, "This gateway doesn't move CLIs.", NotSupported: true));
 }
 
 /// <summary>
@@ -202,6 +212,15 @@ internal sealed class NoLauncher : ISessionLauncher
 /// </summary>
 internal sealed class OrchestratorLauncher(MemberSessionLauncher? members = null) : ISessionLauncher
 {
+    /// <summary>Every running process's parent and exe name (seam), to find a session's Launcher host (M.ORCH-T2842).</summary>
+    internal Func<IReadOnlyDictionary<int, (int Parent, string Exe)>> Processes { get; init; } = LauncherTarget.Processes;
+
+    /// <summary>Runs <c>orchestrator restart &lt;target&gt;</c> (seam).</summary>
+    internal Func<string, CancellationToken, Task<(int ExitCode, string Output)>> RunRestart { get; init; } = TicketsRunner.RunRestartAsync;
+
+    /// <summary>Runs <c>orchestrator move &lt;target&gt; --account &lt;login&gt;</c> (seam).</summary>
+    internal Func<string, string, CancellationToken, Task<(int ExitCode, string Output)>> RunMove { get; init; } = TicketsRunner.RunMoveAsync;
+
     public async Task<LaunchResult> StartAsync(string repo, string login, TermLaunchPlan plan, string? prompt, CancellationToken ct)
     {
         if (plan.Kind == TermLaunchKind.MemberUser)
@@ -233,6 +252,27 @@ internal sealed class OrchestratorLauncher(MemberSessionLauncher? members = null
         {
             return new LaunchResult(false, $"Couldn't stop it: {ex.Message}");
         }
+    }
+
+    /// <summary><c>orchestrator restart</c> on the session's Launcher host (or the folder it runs in): its Launcher tab gets a
+    /// restart-resume that keeps its login (M.ORCH-T2842).</summary>
+    public async Task<LaunchResult> RestartAsync(TermSessionRecord session, CancellationToken ct = default)
+    {
+        if (LauncherTarget.Of(session, Processes()) is not { } target)
+            return new LaunchResult(false, $"{session.Id} has no Launcher host or folder to name, so it wasn't restarted.");
+        var (code, output) = await RunRestart(target, ct).ConfigureAwait(false);
+        return new LaunchResult(code == 0, output) { Session = session.Id, Pid = session.HostPid };
+    }
+
+    /// <summary><c>orchestrator move &lt;target&gt; --account &lt;login&gt;</c> on the session's Launcher host (or the folder it runs
+    /// in): its Launcher tab gets a restart-resume onto that login's folder (M.ORCH-T2842).</summary>
+    public async Task<LaunchResult> MoveAsync(TermSessionRecord session, string login, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(login)) return new LaunchResult(false, "Name the login to move it to.");
+        if (LauncherTarget.Of(session, Processes()) is not { } target)
+            return new LaunchResult(false, $"{session.Id} has no Launcher host or folder to name, so it wasn't moved.");
+        var (code, output) = await RunMove(target, login.Trim(), ct).ConfigureAwait(false);
+        return new LaunchResult(code == 0, output) { Session = session.Id, Pid = session.HostPid };
     }
 }
 

@@ -180,4 +180,35 @@ public sealed class AccountMoveTests
         }
         finally { AnsiConsole.Console = previous; }
     }
+
+    [Test]
+    public async Task Restarting_sends_the_tab_a_restart_resume_that_keeps_its_login()
+    {
+        var result = await Mover().RestartAsync(live[0], Now);
+
+        Assert.That(result.Ok, Is.True, result.Message);
+        var message = JsonNode.Parse(sent.Single().Message)!.AsObject();
+        Assert.That((string?)message["type"], Is.EqualTo("restart-resume"));
+        Assert.That((string?)message["reason"], Is.EqualTo("restart"));
+        Assert.That(message.ContainsKey("configDir"), Is.False, "a restart keeps its login");
+        Assert.That(message.ContainsKey("billing"), Is.False, "a restart keeps its billing");
+        Assert.That(AccountMove.Find(live, "77").Single().Pid, Is.EqualTo(4242), "its Launcher tab's pid names it too (M.ORCH-T2842)");
+        Assert.That((await Mover().RestartAsync(live[0] with { Host = null }, Now)).Ok, Is.False, "outside the Launcher only you can restart it");
+    }
+
+    [Test]
+    public void The_restart_command_restarts_a_cli_named_by_its_session()
+    {
+        RestartCommand.Override = () => (Mover(), []);
+        var previous = AnsiConsole.Console;
+        var output = new StringWriter();
+        AnsiConsole.Console = AnsiConsole.Create(new AnsiConsoleSettings { Out = new AnsiConsoleOutput(output), Ansi = AnsiSupport.No, ColorSystem = ColorSystemSupport.NoColors });
+        try
+        {
+            Assert.That(CliApp.Create().Run(["restart", "sess-1"]), Is.EqualTo(0), output.ToString());
+            Assert.That(sent, Has.Count.EqualTo(1));
+            Assert.That(CliApp.Create().Run(["restart", "Nowhere"]), Is.EqualTo(1));
+        }
+        finally { AnsiConsole.Console = previous; RestartCommand.Override = null; }
+    }
 }
