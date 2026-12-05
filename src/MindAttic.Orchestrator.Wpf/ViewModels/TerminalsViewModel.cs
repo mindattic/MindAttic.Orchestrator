@@ -1262,6 +1262,33 @@ public sealed class TerminalsViewModel : ObservableObject
     /// (M.ORCH-T1170), including across a dashboard restart, since ticks keep rising while this process is down too.</summary>
     private static long nextOrder = DateTime.UtcNow.Ticks;
 
+    /// <summary>This machine's name as the mesh's gateways name it: the first half of a local CLI's session key in the mesh-wide
+    /// tab order (M.ORCH-T2802).</summary>
+    internal Func<string> HereGateway { get; set; } = () => Environment.MachineName;
+
+    /// <summary>Where <paramref name="pane"/> sorts by the mesh-wide rule (M.ORCH-T2802); null for a Launcher menu, or a local tab
+    /// whose session isn't known yet.</summary>
+    private TabOrder.Place? PlaceOf(TerminalPaneViewModel pane) =>
+        pane.Request.IsMenu ? null
+        : pane.Remote is { } r ? new TabOrder.Place(pane.Login, r.StartedUtc, r.Key)
+        : pane.Session is { } s ? new TabOrder.Place(pane.Login, s.StartedUtc, TeamWall.KeyOf(HereGateway(), s.Id))
+        : null;
+
+    private static bool SameLogin(string? a, string? b) =>
+        string.Equals(a is { Length: > 0 } ? a : null, b is { Length: > 0 } ? b : null, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The position stamp for a new tab of <paramref name="login"/> at <paramref name="place"/> (M.ORCH-T2802): placed
+    /// among that login's tabs as listed now (<see cref="TabOrder.IndexFor"/>). At the end it is simply the next stamp; before
+    /// another tab, the tabs from there on are restamped after it in their own order, so a person's dragged order is kept.</summary>
+    private long StampAt(string? login, TabOrder.Place place)
+    {
+        var group = Panes.Where(p => SameLogin(p.Login, login)).OrderBy(p => p.Request.Order ?? long.MaxValue).ToList();
+        var at = TabOrder.IndexFor([.. group.Select(PlaceOf)], place);
+        var stamp = Interlocked.Increment(ref nextOrder);
+        if (at < group.Count) Restamp(group.Skip(at));
+        return stamp;
+    }
+
     /// <summary>Opens <paramref name="request"/> as a new terminal tab and brings it up; returns an error, or null. Its CLI
     /// starts in a TermHost off the UI thread and the tab attaches once it registers; without a host, or when it fails, the
     /// tab runs the CLI in this process instead (logged).</summary>
@@ -1272,7 +1299,9 @@ public sealed class TerminalsViewModel : ObservableObject
         // one already running (Reattach/Resume never call this) or keep one already open.
         if (AccountDirs.Normalize(request.Login is { Length: > 0 } own ? own : GlobalLogin()) is { } login && LockedLogins().Contains(login))
             return $"{login} is locked: it can't open a CLI until it's unlocked again.";
-        request = request with { Order = Interlocked.Increment(ref nextOrder) };
+        // Placed by the mesh-wide rule (M.ORCH-T2802): a CLI starting now goes after its login's tabs that started earlier.
+        request = request with { Order = request.IsMenu ? Interlocked.Increment(ref nextOrder)
+            : StampAt(request.Login, new TabOrder.Place(request.Login, DateTime.UtcNow, TeamWall.KeyOf(HereGateway(), ""))) };
         var hosted = false;
         if (UseTermHost)
         {
@@ -1309,7 +1338,10 @@ public sealed class TerminalsViewModel : ObservableObject
             if (show) Opened?.Invoke(open);
             return open;
         }
-        var pane = new TerminalPaneViewModel(request with { Order = Interlocked.Increment(ref nextOrder) }, session, connect, alive, link);
+        // A mirrored tab opens at its place by the mesh-wide rule (M.ORCH-T2802), not appended: the peer's own dashboard lists
+        // its CLIs the same way, so both show them in the same order.
+        var pane = new TerminalPaneViewModel(request with { Order = StampAt(request.Login, new TabOrder.Place(request.Login, session.StartedUtc, session.Key)) },
+            session, connect, alive, link);
         Panes.Add(pane);
         if (show) Opened?.Invoke(pane);
         return pane;
@@ -1519,6 +1551,9 @@ public sealed class TerminalsViewModel : ObservableObject
             if (Panes.Any(p => string.Equals(p.TermId, session.Id, StringComparison.OrdinalIgnoreCase))) return null;
             if (request is { Undocked: true }) return null;
             request ??= TermPaneFile.FromRecord(session);
+            // One started elsewhere (the Launcher) with no recorded position yet is placed by the mesh-wide rule (M.ORCH-T2802).
+            if (request.Order is null && !request.IsMenu)
+                request = request with { Order = StampAt(request.Login, new TabOrder.Place(request.Login, session.StartedUtc, TeamWall.KeyOf(HereGateway(), session.Id))) };
             var pane = new TerminalPaneViewModel(request, session);
             Panes.Add(pane);
             OrchestratorLog.For("Terminals").Information("Reattached {Title:l} to its TermHost {Id:l} (pid {Pid})", request.Title, session.Id, session.HostPid);
