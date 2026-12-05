@@ -192,6 +192,19 @@ public sealed class PaceLedgerTests
     }
 
     [Test]
+    public void A_window_that_reached_the_stop_with_no_gate_events_says_the_gate_logged_nothing()
+    {
+        // M.ORCH-T3117: held 0 / refused 0 must not read as a gate with nothing to do.
+        const string silent = "gate logged nothing at the stop";
+        Assert.That(PaceLedger.Build(End, Pegged(), [], []).Why, Does.Contain("Claude reported 100%").And.Contain(silent), "over");
+        Assert.That(PaceLedger.Build(End, Steady(99), [], []).Why, Does.Contain(silent), "minutes at target, graded ok");
+        Assert.That(PaceLedger.Build(End, Steady(99), [], [new GateEvent(Start.AddHours(4), GateEvent.Held, 30, "Bash")]).Why, Does.Not.Contain(silent), "the gate logged");
+        Assert.That(PaceLedger.Build(End, Steady(70), [], []).Why, Does.Not.Contain(silent), "never reached the stop");
+        var other = new GateEvent(Start.AddHours(4), GateEvent.Held, 30, "Bash", "other@x.com");
+        Assert.That(PaceLedger.Build(End, Pegged(), [], [other]).Why, Does.Not.Contain(silent), "an untagged-owner window keeps every event");
+    }
+
+    [Test]
     public void Counts_the_pace_gates_holds_and_refusals_inside_the_window()
     {
         List<GateEvent> events =

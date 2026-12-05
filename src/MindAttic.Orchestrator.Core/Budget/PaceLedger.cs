@@ -157,6 +157,9 @@ public static class PaceLedger
             final < OkPercent ? (WindowGrade.Under, $"ended at {final:0}%") :
             blip ? (WindowGrade.Ok, $"ended at {final:0}% (peaked at 100% for {atTarget:0.#} min, a turn already running at the stop)") :
             (WindowGrade.Ok, $"ended at {final:0}%");
+        // A silent gate (M.ORCH-T3117): the window reached the stop (graded Over, or minutes at the target) yet the owner's gate
+        // logged no event at all, so "held 0, refused 0" is the gate not recording (M.ORCH-T2887), not a gate with nothing to do.
+        if (gate.Count == 0 && (grade == WindowGrade.Over || atTarget > 0)) why += "; gate logged nothing at the stop";
         return new LedgerWindow(start, endUtc, grade, why, peak, final, fresh, mine.Count, Math.Round(atTarget, 1),
             hit?.HitUtc, weekly?.HitUtc, held.Count, Math.Round(held.Sum(e => e.HeldSeconds) / 60, 1),
             gate.Count(e => e.Decision == GateEvent.Refused), gate.Count(e => e.Decision == GateEvent.PromptAnswered), gaps,
