@@ -3282,7 +3282,8 @@ public static class AgentGate
                         return None
                     return ("[Edit claim] " + str(args.get("file_path") or args.get("notebook_path")) + " is also being edited by another agent: " + edit_claim_holders_text(held) + " (M.ORCH-T1193). "
                             "You both have uncommitted changes in it now: re-read it right before you commit and commit only your own "
-                            "hunks (a private index and git apply --cached), or leave the file to them. You now hold it with them, so "
+                            "hunks with a plain git commit -- <paths> (never GIT_INDEX_FILE, read-tree, commit-tree or update-ref in the shared checkout), "
+                            "or wait for or ask the other agent whose hunks share the file. You now hold it with them, so "
                             "whoever edits it next is warned about you both; each hold lapses when its agent commits it, its subagent "
                             "finishes or its CLI closes, or after " + str(int(life // 60)) + " min without an edit.")
                 if tool in ("Bash", "PowerShell"):
