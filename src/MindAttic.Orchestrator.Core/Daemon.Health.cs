@@ -7,9 +7,8 @@ namespace MindAttic.Orchestrator;
 
 /// <summary>
 /// The health probes on a timer (M.ORCH-T2037): the daemon launches each probe CLI (<c>orchestrator probe machine</c>,
-/// <c>links</c>, <c>azure</c>) as its own hidden process with <c>--once</c> on its own interval
-/// (<see cref="OrchestratorSettings.HealthProbeMachineSeconds"/>, <see cref="OrchestratorSettings.HealthProbeLinksSeconds"/>,
-/// <see cref="OrchestratorSettings.HealthProbeAzureSeconds"/>; 0 turns one off), so the dashboard gets fresh reports over the app
+/// <c>links</c>) as its own hidden process with <c>--once</c> on its own interval
+/// (<see cref="OrchestratorSettings.HealthProbeMachineSeconds"/>, <see cref="OrchestratorSettings.HealthProbeLinksSeconds"/>; 0 turns one off), so the dashboard gets fresh reports over the app
 /// bus without anyone running them. The probe publishes its own report; the daemon only starts it, never waits on it on the tick,
 /// and logs when one couldn't run (Nagios 3, another exit code, no start, or past its timeout and killed) and when it runs again.
 /// A warn or critical exit is the probe's verdict, not a failure, and is left to the report. One daemon runs them
@@ -28,7 +27,6 @@ public sealed partial class Daemon
     [
         ("machine", s.HealthProbeMachineSeconds),
         ("links", s.HealthProbeLinksSeconds),
-        ("azure", s.HealthProbeAzureSeconds),
     ];
 
     /// <summary>The arguments of one daemon run of <paramref name="probe"/>: one check, timed out at its interval (1 s to a day).</summary>

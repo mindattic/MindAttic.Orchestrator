@@ -100,6 +100,42 @@ public sealed record OrchestratorSettings
     /// <summary>The default <see cref="StopBurstMarginPercent"/>.</summary>
     public const double DefaultStopBurstMarginPercent = 98 - DefaultBurstMarginFromPercent;
 
+    /// <summary>How long a CLI moved (or one its tab refused) is left where it is before it can be moved again. (M.ORCH-T2364 made it a setting).</summary>
+    public int RebalanceCoolDownMinutes { get; init; } = DefaultRebalanceCoolDownMinutes;
+
+    /// <summary>The default <see cref="RebalanceCoolDownMinutes"/>.</summary>
+    public const int DefaultRebalanceCoolDownMinutes = 30;
+
+    /// <summary>The fewest points of headroom a move must gain: a target barely better than the source isn't worth a restart. (M.ORCH-T2364 made it a setting).</summary>
+    public double RebalanceMinGainPercent { get; init; } = DefaultRebalanceMinGainPercent;
+
+    /// <summary>The default <see cref="RebalanceMinGainPercent"/>.</summary>
+    public const double DefaultRebalanceMinGainPercent = 10;
+
+    /// <summary>How long a failover asked for at once has to show the CLI billing the key before it's counted as dropped. (M.ORCH-T2364 made it a setting).</summary>
+    public int FailoverConfirmMinutes { get; init; } = DefaultFailoverConfirmMinutes;
+
+    /// <summary>The default <see cref="FailoverConfirmMinutes"/>.</summary>
+    public const int DefaultFailoverConfirmMinutes = 2;
+
+    /// <summary>The same for a failover asked for at the CLI's next idle point (a long turn can hold it that long). (M.ORCH-T2364 made it a setting).</summary>
+    public int FailoverIdleConfirmMinutes { get; init; } = DefaultFailoverIdleConfirmMinutes;
+
+    /// <summary>The default <see cref="FailoverIdleConfirmMinutes"/>.</summary>
+    public const int DefaultFailoverIdleConfirmMinutes = 30;
+
+    /// <summary>How long a failed-over CLI can go unseen (ended, or restarting) before it's forgotten. (M.ORCH-T2364 made it a setting).</summary>
+    public int FailoverGoneMinutes { get; init; } = DefaultFailoverGoneMinutes;
+
+    /// <summary>The default <see cref="FailoverGoneMinutes"/>.</summary>
+    public const int DefaultFailoverGoneMinutes = 10;
+
+    /// <summary>How long before a move back the tab couldn't take is asked again. (M.ORCH-T2364 made it a setting).</summary>
+    public int FailoverBackRetryMinutes { get; init; } = DefaultFailoverBackRetryMinutes;
+
+    /// <summary>The default <see cref="FailoverBackRetryMinutes"/>.</summary>
+    public const int DefaultFailoverBackRetryMinutes = 5;
+
     /// <summary>The share of each account's week kept back (M.ORCH-T609): every CLI on an account stops at
     /// <see cref="WeeklyStopPercent"/> (100 minus this) of that account's week instead of burning it all. 0 to
     /// <see cref="MaxWeeklyReservePercent"/>; applies to each login on its own.</summary>
@@ -107,6 +143,12 @@ public sealed record OrchestratorSettings
 
     /// <summary>The default <see cref="WeeklyReservePercent"/>, and the most it may be set to.</summary>
     public const int DefaultWeeklyReservePercent = 10, MaxWeeklyReservePercent = 50;
+
+    /// <summary>Minutes a login just picked for a new CLI is held from the next pick, until that CLI's hooks record it (M.ORCH-T2839).</summary>
+    public int LoginClaimMinutes { get; init; } = DefaultLoginClaimMinutes;
+
+    /// <summary>The default <see cref="LoginClaimMinutes"/>, and the most it may be set to.</summary>
+    public const int DefaultLoginClaimMinutes = 3, MaxLoginClaimMinutes = 60;
 
     /// <summary>The percent of an account's week at which its CLIs stop: 100 minus <see cref="WeeklyReservePercent"/>
     /// (kept to 0–<see cref="MaxWeeklyReservePercent"/>, so a hand-edited value can't stop it at nothing). Weekly-aware pacing
@@ -309,6 +351,9 @@ public sealed record OrchestratorSettings
     /// <summary>Minutes a join nonce on <c>mesh_members</c> stays good for a peer's <c>/mesh/join</c> (M.ORCH-T2589).</summary>
     public int MeshJoinNonceMinutes { get; init; } = 10;
 
+    /// <summary>Minutes a mesh peer's previous key keeps working after the gateway admits it again (M.ORCH-T2849).</summary>
+    public int MeshPeerKeyGraceMinutes { get; init; } = 15;
+
     /// <summary>Seconds of skew between this machine's clock and the shared database's, or of a jump in it between two checks,
     /// that make <see cref="Mesh.MeshClock"/> warn (M.ORCH-T2638).</summary>
     public int MeshClockOffsetAlertSeconds { get; init; } = 5;
@@ -327,6 +372,12 @@ public sealed record OrchestratorSettings
 
     /// <summary>Seconds <c>orchestrator mesh handshake</c> keeps trying a node before it fails (M.ORCH-T2755).</summary>
     public int MeshHandshakeTimeoutSeconds { get; init; } = 180;
+
+    /// <summary>Seconds each step of <c>orchestrator mesh mirror-check</c> gets before it fails (M.ORCH-T2783).</summary>
+    public int MirrorCheckTimeoutSeconds { get; init; } = 30;
+
+    /// <summary>The most milliseconds a mirror check's typed nonce may take to echo back to the viewer that typed it (M.ORCH-T2783).</summary>
+    public int MirrorEchoMaxMs { get; init; } = 2000;
 
     /// <summary>Seconds a request for the dashboard's own capture waits for it (<c>orchestrator mesh capture</c> and <c>mesh compare</c>,
     /// a peer's <c>GET /mesh/capture</c>; M.ORCH-T2792).</summary>
@@ -359,6 +410,9 @@ public sealed record OrchestratorSettings
 
     /// <summary>Days of pulled shared database backups <c>tools\mesh-backup-pull.ps1</c> keeps (M.ORCH-T2594).</summary>
     public int MeshBackupKeepDays { get; init; } = 14;
+
+    /// <summary>Seconds each ssh call of <c>tools\mesh-backup-pull.ps1</c> may take before it is killed and the run fails (M.ORCH-T2882).</summary>
+    public int MeshBackupSshTimeoutSeconds { get; init; } = 1800;
 
     /// <summary>Where <c>tools\mesh-backup-log.ps1</c> writes the shared databases' backups when they live on this Windows node
     /// (M.ORCH-T2720); best on another physical disk than the data files. Empty: Backup\MindAttic\mesh-host under the Temp folder.</summary>
@@ -398,6 +452,9 @@ public sealed record OrchestratorSettings
 
     /// <summary>Seconds after a mirrored tab whose stream ended is replaced before it may be replaced again (M.ORCH-T2694).</summary>
     public int MeshMirrorRetrySeconds { get; init; } = 30;
+
+    /// <summary>UTF-8 bytes typed into a mirrored tab while its stream is down that are held and sent on reattach; 0 drops them (M.ORCH-T2872).</summary>
+    public int MirrorPendingInputMaxBytes { get; init; } = 4096;
 
     /// <summary>The provider dispatched tickets run on when a dispatch names none: "Claude" (the default), "Codex", "Gemini" or "Kimi".</summary>
     public string DefaultProvider { get; init; } = "Claude";
@@ -560,6 +617,24 @@ public sealed record OrchestratorSettings
     /// <c>claude --resume</c> at its next idle point, and you're toasted (<see cref="Sessions.AccountRebalancer"/>).
     /// False leaves every CLI on its login.</summary>
     public bool RebalanceLogins { get; init; } = true;
+
+    /// <summary>How long a CLI has been idle before /allocate or its mail wakes it (M.ORCH-T2838 made it a setting).</summary>
+    public int AllocateSettleMinutes { get; init; } = DefaultAllocateSettleMinutes;
+
+    /// <summary>The default <see cref="AllocateSettleMinutes"/>.</summary>
+    public const int DefaultAllocateSettleMinutes = 2;
+
+    /// <summary>The least minutes between two wakes of the same /allocate CLI (M.ORCH-T2838 made it a setting).</summary>
+    public int AllocateCooldownMinutes { get; init; } = DefaultAllocateCooldownMinutes;
+
+    /// <summary>The default <see cref="AllocateCooldownMinutes"/>.</summary>
+    public const int DefaultAllocateCooldownMinutes = 10;
+
+    /// <summary>How long a claimed ticket goes with no subagent on it before its CLI is told to start it (M.ORCH-T2838 made it a setting).</summary>
+    public int AllocateClaimIdleMinutes { get; init; } = DefaultAllocateClaimIdleMinutes;
+
+    /// <summary>The default <see cref="AllocateClaimIdleMinutes"/>.</summary>
+    public const int DefaultAllocateClaimIdleMinutes = 5;
 
     /// <summary>Emergency failover to the API key (M.ORCH-T664): when a CLI's login runs out (its 5-hour or weekly limit, or its
     /// pace says stop) and no signed-in login has room to rebalance it onto, the daemon moves that one CLI onto the Vault key,
@@ -839,7 +914,7 @@ public sealed record OrchestratorSettings
     public double MemorySettleSeconds { get; init; } = 60;
 
     /// <summary>How often the daemon scans for tool processes dead agents left behind (seconds; was
-    /// <see cref="Sessions.ProcessReaper.Every"/>): each scan is a WMI query WmiPrvSE pays for (M.ORCH-T117).</summary>
+    /// 60 before M.ORCH-T2825 removed the const): each scan is a WMI query WmiPrvSE pays for (M.ORCH-T117).</summary>
     public double ReapEverySeconds { get; init; } = 60;
 
     /// <summary>Handles past which a tool process under a live agent is reaped as runaway (was
@@ -860,8 +935,43 @@ public sealed record OrchestratorSettings
     public double CliMarksPruneHours { get; init; } = 24;
 
     /// <summary>Minutes between looks for ended sessions' %TEMP%\claude folders to delete (was
-    /// <see cref="Sessions.SessionTempPruner.Every"/>).</summary>
+    /// 10 minutes before M.ORCH-T2825 removed the const).</summary>
     public double SessionTempPruneMinutes { get; init; } = 10;
+
+    /// <summary>Minutes a move of a CLI to another login may wait for the CLI to show up there before it has failed; a move
+    /// restarts the CLI at its next idle point, which can wait out a long turn (was <see cref="Sessions.MoveLocks.Timeout"/>; M.ORCH-T2825).</summary>
+    public double MoveTimeoutMinutes { get; init; } = 30;
+
+    /// <summary>Minutes a move whose CLI has ended may take to come back on the new login before it has failed (was
+    /// <see cref="Sessions.MoveLocks.GoneAfter"/>; M.ORCH-T2825).</summary>
+    public double MoveGoneAfterMinutes { get; init; } = 5;
+
+    /// <summary>Seconds between the Team Wall's looks at this machine's and each gateway's sessions (was
+    /// <see cref="Sessions.TeamWall.RefreshEvery"/>; M.ORCH-T2825).</summary>
+    public double TeamWallRefreshSeconds { get; init; } = 10;
+    /// <summary>Minutes past a window's reset before a CLI that stopped for it is woken, so the meter probe and the status catch up first (was <see cref="Sessions.LimitWaker.Grace"/>; M.ORCH-T2840).</summary>
+    public double LimitWakeGraceMinutes { get; init; } = 1;
+
+    /// <summary>Hours past a window's reset (or the pace's hold) after which a stop is forgotten rather than woken late (was <see cref="Sessions.LimitWaker.Forget"/>; M.ORCH-T2840).</summary>
+    public double LimitWakeForgetHours { get; init; } = 6;
+
+    /// <summary>Minutes past the reset a resume recorded at the wall is due (was <see cref="Sessions.LimitWaker.ResumeDelay"/>; M.ORCH-T2840).</summary>
+    public double LimitResumeDelayMinutes { get; init; } = 1;
+
+    /// <summary>Minutes a new estimate of the reset may move from a resume already recorded before it is rewritten (was <see cref="Sessions.LimitWaker.ResetDrift"/>; M.ORCH-T2840).</summary>
+    public double LimitResetDriftMinutes { get; init; } = 15;
+
+    /// <summary>Minutes past a ScheduleWakeup's due time it still counts as pending for the park check (was
+    /// <see cref="Sessions.ParkCheck.WakeGrace"/>; M.ORCH-T2841).</summary>
+    public double ParkWakeGraceMinutes { get; init; } = 2;
+
+    /// <summary>Days a CronCreate counts as pending for the park check; Claude Code expires a session's recurring jobs after seven (was
+    /// <see cref="Sessions.ParkCheck.CronLife"/>; M.ORCH-T2841).</summary>
+    public double ParkCronLifeDays { get; init; } = 7;
+
+    /// <summary>Hours a ScheduleWakeup whose delay can't be read counts as pending for the park check (was
+    /// <see cref="Sessions.ParkCheck.UnknownWakeLife"/>; M.ORCH-T2841).</summary>
+    public double ParkUnknownWakeLifeHours { get; init; } = 24;
 
     /// <summary>The least minutes between two disk self-cleanups while %TEMP%'s drive is under <see cref="DiskCleanupGb"/>.</summary>
     public double DiskCleanupEveryMinutes { get; init; } = 5;
@@ -891,18 +1001,6 @@ public sealed record OrchestratorSettings
 
     /// <summary>Free space (GB) on any one drive under which the machine probe grades that disk unhealthy.</summary>
     public double HealthDiskFreeUnhealthyGb { get; init; } = 5;
-
-    /// <summary>An Azure SQL database's DTU (or vCore CPU) percent at or past which the database probe grades it degraded.</summary>
-    public double HealthDtuDegradedPercent { get; init; } = 80;
-
-    /// <summary>DTU (or vCore CPU) percent at or past which the database probe grades it unhealthy (the 2026-11-22 stall sat at 100).</summary>
-    public double HealthDtuUnhealthyPercent { get; init; } = 95;
-
-    /// <summary>An Azure SQL database's storage percent (of its max size) at or past which the database probe grades it degraded.</summary>
-    public double HealthStorageDegradedPercent { get; init; } = 80;
-
-    /// <summary>Storage percent at or past which the database probe grades it unhealthy.</summary>
-    public double HealthStorageUnhealthyPercent { get; init; } = 95;
 
     /// <summary>Round-trip milliseconds at or past which the links probe grades a link (dashboard, daemon, TermHost, ticket DB,
     /// Azure) degraded.</summary>
@@ -945,12 +1043,6 @@ public sealed record OrchestratorSettings
     /// <summary>The lowest free GB a learned disk line may go.</summary>
     public double HealthDiskFreeLearnFloorGb { get; init; } = 2;
 
-    /// <summary>The highest DTU percent a learned database-load line may go.</summary>
-    public double HealthDtuLearnCeilingPercent { get; init; } = 99;
-
-    /// <summary>The highest storage percent a learned database-storage line may go.</summary>
-    public double HealthStorageLearnCeilingPercent { get; init; } = 98;
-
     /// <summary>The highest round-trip milliseconds a learned link line may go.</summary>
     public double HealthLinkLatencyLearnCeilingMs { get; init; } = 15000;
 
@@ -961,9 +1053,6 @@ public sealed record OrchestratorSettings
 
     /// <summary>Seconds between the daemon's runs of <c>orchestrator probe links</c> (0: never).</summary>
     public double HealthProbeLinksSeconds { get; init; } = 30;
-
-    /// <summary>Seconds between the daemon's runs of <c>orchestrator probe azure</c> (0: never; each run lists every database through az).</summary>
-    public double HealthProbeAzureSeconds { get; init; } = 300;
 
     // ── Alerts (M.ORCH-T2039): change-only, after N in a row; degraded never alerts ──
 
@@ -1127,6 +1216,20 @@ public sealed record OrchestratorSettings
 
     /// <summary>The default <see cref="TimelapseIntervalMinutes"/>.</summary>
     public const double DefaultTimelapseIntervalMinutes = 15;
+
+    /// <summary>The smallest font, in points, a mirrored CLI tab (one whose session's size another viewer owns) scales its font
+    /// down to so the session's whole grid fits its pane (M.ORCH-T2870, MirrorFontFit); 3 to 72.</summary>
+    public int MirrorFontMinPt { get; init; } = DefaultMirrorFontMinPt;
+
+    /// <summary>The default <see cref="MirrorFontMinPt"/>.</summary>
+    public const int DefaultMirrorFontMinPt = 6;
+
+    /// <summary>The largest font, in points, a mirrored CLI tab scales its font up to so the session's grid fills its pane
+    /// (M.ORCH-T2870); 3 to 72.</summary>
+    public int MirrorFontMaxPt { get; init; } = DefaultMirrorFontMaxPt;
+
+    /// <summary>The default <see cref="MirrorFontMaxPt"/>.</summary>
+    public const int DefaultMirrorFontMaxPt = 14;
 
     /// <summary>Minutes an ended terminal tab stays, for its last lines, before it's closed unasked (M.ORCH-T1599; was a fixed
     /// 24 hours, M.ORCH-T1177): each holds its native renderer (~50 MB) until then.</summary>

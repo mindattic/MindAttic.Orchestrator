@@ -904,8 +904,21 @@
                                                     <TextBlock Text="&#xE77B;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                 </Grid>
+                                                <!-- The bars the login's own node published (M.ORCH-T2814), greyed once older than MeshPeerStaleSeconds. -->
                                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="{StaticResource SpaceLS}"
-                                                            Visibility="{Binding HasUsage, Converter={StaticResource Visible}}">
+                                                            Opacity="{Binding UsageOpacity}" Background="Transparent" mc:MaCallout.ToolTip="{Binding UsageToolTip}"
+                                                            Visibility="{Binding HasPublished, Converter={StaticResource Visible}}">
+                                                    <TextBlock Text="{Binding SigmaLabel}" Style="{StaticResource MaMutedText}" FontSize="10" VerticalAlignment="Center" />
+                                                    <ProgressBar Style="{StaticResource MaProgressBar}" Width="28" Height="5" VerticalAlignment="Center"
+                                                                 Margin="{StaticResource SpaceLXS}" Value="{Binding WeeklyPercent, Mode=OneWay}"
+                                                                 Foreground="{Binding WeeklyBrush}" />
+                                                    <TextBlock Text="{Binding LambdaLabel}" Style="{StaticResource MaMutedText}" FontSize="10" VerticalAlignment="Center" Margin="{StaticResource SpaceLS}" />
+                                                    <ProgressBar Style="{StaticResource MaProgressBar}" Width="28" Height="5" VerticalAlignment="Center"
+                                                                 Margin="{StaticResource SpaceLXS}" Value="{Binding FiveHourPercent, Mode=OneWay}"
+                                                                 Foreground="{Binding FiveHourBrush}" />
+                                                </StackPanel>
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="{StaticResource SpaceLS}"
+                                                            Visibility="{Binding ShowsTabUsage, Converter={StaticResource Visible}}">
                                                     <TextBlock Text="{Binding Tab.UsageSigmaLabel}" Style="{StaticResource MaMutedText}" FontSize="10" VerticalAlignment="Center" />
                                                     <ProgressBar Style="{StaticResource MaProgressBar}" Width="28" Height="5" VerticalAlignment="Center"
                                                                  Margin="{StaticResource SpaceLXS}" Value="{Binding Tab.WeeklyLimitPercent, Mode=OneWay}"
@@ -960,9 +973,28 @@
                                                                         Width="22" Height="18" FontSize="10" VerticalAlignment="Center" Command="{Binding Open}"
                                                                         Visibility="{Binding CanPopOut, Converter={StaticResource Visible}}"
                                                                         mc:MaCallout.ToolTip="{Binding PopOutToolTip}" AutomationProperties.Name="{Binding PopOutToolTip}" />
-                                                                <Grid Width="20" Height="20" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="6,0,7,0">
+                                                                <!-- Its badge as this machine's own CLI rows draw it (M.ORCH-T2847), from its machine's listing or
+                                                                     its title's status glyph; the plain terminal glyph while neither says, never idle. -->
+                                                                <Grid Width="20" Height="20" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="6,0,7,0"
+                                                                      AutomationProperties.Name="{Binding ActivityWord}">
                                                                     <TextBlock Text="&#xE756;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12"
-                                                                               Foreground="{DynamicResource MaMuted}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                                               Foreground="{DynamicResource MaMuted}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                               Visibility="{Binding ShowsIcon, Converter={StaticResource Visible}}" />
+                                                                    <mc:MaBadge Style="{StaticResource MaTag}" Width="18" Height="18" Padding="0" BorderThickness="0" Content="zzz" Background="{DynamicResource MaMuted}"
+                                                                                Foreground="{DynamicResource MaOnAccent}" FontSize="7" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                                Visibility="{Binding ShowsIdleBadge, Converter={StaticResource Visible}}" />
+                                                                    <mc:MaBadge Style="{StaticResource MaTag}" Width="18" Height="18" Padding="0" BorderThickness="0" Background="{DynamicResource MaGood}"
+                                                                                Foreground="{DynamicResource MaOnAccent}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                                Visibility="{Binding ShowsBusyBadge, Converter={StaticResource Visible}}">
+                                                                        <Grid>
+                                                                            <mc:MaSpinner Kind="Ring" Width="14" Height="14" StrokeThickness="1.327" Stroke="{DynamicResource MaOnAccent}" />
+                                                                            <TextBlock Text="{Binding WorkCountText}" FontSize="7" FontWeight="Bold" Foreground="{DynamicResource MaOnAccent}"
+                                                                                       HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.Name="{Binding WorkWord}" />
+                                                                        </Grid>
+                                                                    </mc:MaBadge>
+                                                                    <mc:MaBadge Style="{StaticResource MaTag}" Width="18" Height="18" Padding="0" BorderThickness="0" Content="?" Background="{DynamicResource MaWarn}"
+                                                                                Foreground="{DynamicResource MaOnAccent}" FontSize="9" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                                Visibility="{Binding ShowsAskingBadge, Converter={StaticResource Visible}}" />
                                                                 </Grid>
                                                                 <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,-1,0,0" />
                                                             </DockPanel>
@@ -1363,21 +1395,8 @@
                     <Button x:Name="NoticesButton" Style="{StaticResource MaToolButton}" Click="NoticesButton_Click" VerticalAlignment="Center"
                             mc:MaCallout.ToolTip="{Binding NoticesToolTip}" AutomationProperties.Name="{Binding NoticesToolTip}">
                         <StackPanel Orientation="Horizontal">
-                            <StackPanel.Style>
-                                <Style TargetType="StackPanel">
-                                    <Setter Property="TextElement.Foreground" Value="{DynamicResource MaMuted}" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding HasWarningNotice}" Value="True">
-                                            <Setter Property="TextElement.Foreground" Value="{DynamicResource MaWarn}" />
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding HasErrorNotice}" Value="True">
-                                            <Setter Property="TextElement.Foreground" Value="{DynamicResource MaBad}" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </StackPanel.Style>
-                            <TextBlock Text="&#xEA8F;" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" />
-                            <TextBlock Text="{Binding NoticeCountText}" FontFamily="Segoe UI" FontWeight="SemiBold" VerticalAlignment="Center" Margin="4,0,0,0"
+                            <TextBlock Text="&#xEA8F;" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" Foreground="{Binding NoticeBrush}" />
+                            <TextBlock Text="{Binding NoticeCountText}" FontFamily="Segoe UI" FontWeight="SemiBold" VerticalAlignment="Center" Margin="4,0,0,0" Foreground="{Binding NoticeBrush}"
                                        Visibility="{Binding NoticeCountText, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
                         </StackPanel>
                     </Button>

@@ -19,9 +19,17 @@ try
 {
     using var host = DaemonHost.Start();
     if (host is null) return 0;
-    log.Information("Headless daemon started (pid {Pid}, {Exe:l})", Environment.ProcessId, Environment.ProcessPath);
-    // The loop restarts itself when it fails, so this waits for good unless Daemon.Run ever returns.
-    host.Loop.Join();
+    // Installer.StopInstalledCopies signals this before it would kill us, so a planned stop logs its marker and a start with no
+    // clean stop before it is an unexpected exit (health --week, M.ORCH-T2826).
+    using var exit = new EventWaitHandle(false, EventResetMode.ManualReset, Installer.DashboardExitEvent(Environment.ProcessId));
+    log.Information(MindAttic.Orchestrator.Activity.HealthRecord.StartTemplate, Environment.ProcessId, Environment.ProcessPath);
+    // The loop restarts itself when it fails, so this waits for good unless Daemon.Run ever returns or we are asked to exit.
+    while (host.Loop.IsAlive)
+        if (exit.WaitOne(TimeSpan.FromSeconds(5)))
+        {
+            log.Information(MindAttic.Orchestrator.Activity.HealthRecord.CleanStopTemplate, Environment.ProcessId);
+            break;
+        }
     return 0;
 }
 finally

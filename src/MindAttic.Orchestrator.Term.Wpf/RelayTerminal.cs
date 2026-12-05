@@ -30,7 +30,14 @@ public sealed class RelayTerminal : UserControl, IDisposable
     private bool loaded, disposed;
     private Func<CancellationToken, Task<Stream>>? link;
     private string? viewerId;
+    private int pendingInputMaxBytes;
+    private string? node;
     private short fontPoints = FontSizePoints;
+    // The font the renderer is drawn at: fontPoints, or the fit while this viewer doesn't own the size (M.ORCH-T2876).
+    private short appliedPoints = FontSizePoints;
+    private bool fitActive;
+    private int fitting;
+    private ushort sessionCols, sessionRows;
     private Size? letterboxedAt;
     private int sizeGeneration;
 
@@ -81,8 +88,13 @@ public sealed class RelayTerminal : UserControl, IDisposable
             if (!IsVisible || !ReferenceEquals(renderer, boundRenderer)) return;
             // M.ORCH-T1631: the loss (OwnsSize false) is set on the read thread, letterboxedAt only once FollowSizeAsync runs on the UI thread;
             // a layout pass in between used to reclaim at once, so the letterbox never showed (the flaky letterboxed-viewer test).
-            if (Connection is { OwnsSize: false } && (letterboxedAt is not { } at
-                || (e.NewSize.Width <= at.Width && e.NewSize.Height <= at.Height))) return;
+            if (Connection is { OwnsSize: false } notOwned && (letterboxedAt is not { } at
+                || (e.NewSize.Width <= at.Width && e.NewSize.Height <= at.Height)))
+            {
+                // M.ORCH-T2876: the pane changed size while showing another viewer's grid: fit the font to it again.
+                if (FitFontToPane && sessionCols > 0 && sessionRows > 0) _ = RefitAsync(notOwned, sessionCols, sessionRows);
+                return;
+            }
             try { Connection?.TakeSize(); }
             catch (Exception ex) { OrchestratorLog.For("Terminals").Error(ex, "Taking the size on resize failed; contained"); }
         };
@@ -91,7 +103,7 @@ public sealed class RelayTerminal : UserControl, IDisposable
             try
             {
                 if (disposed || !ReferenceEquals(renderer, Terminal)) return;
-                renderer.SetTheme(Theme, FontFamilyName, fontPoints);
+                renderer.SetTheme(Theme, FontFamilyName, fitActive ? appliedPoints : fontPoints);
                 loaded = true;
                 if (Connection is { } kept)
                 {
@@ -237,15 +249,19 @@ public sealed class RelayTerminal : UserControl, IDisposable
     /// <summary>
     /// Attaches over any frame stream <paramref name="connect"/> opens (M.ORCH-T936): a team gateway's WebSocket, or a pipe for a
     /// viewer that names itself (<paramref name="viewer"/>, the id its Hello carries). <paramref name="name"/> is what logs call
-    /// the link. Otherwise as <see cref="Attach"/>.
+    /// the link. <paramref name="pendingInputMaxBytes"/> above 0 holds keys typed while the link is down, up to that many bytes,
+    /// for the next attach (M.ORCH-T2872, a mirrored tab); 0 drops them. <paramref name="node"/>, another machine's display name,
+    /// has the pane say "Reconnecting to" it once per outage (M.ORCH-T2873). Otherwise as <see cref="Attach"/>.
     /// </summary>
     public void AttachLink(string name, Func<CancellationToken, Task<Stream>> connect, int hostProtocol, Func<bool>? alive = null,
-        bool interactive = true, string? viewer = null)
+        bool interactive = true, string? viewer = null, int pendingInputMaxBytes = 0, string? node = null)
     {
+        this.node = node;
         this.interactive = interactive;
         pipeName = name;
         link = connect;
         viewerId = viewer;
+        this.pendingInputMaxBytes = Math.Max(0, pendingInputMaxBytes);
         hostAlive = alive;
         protocol = TermProtocol.Supported.Contains((ushort)hostProtocol) ? (ushort)hostProtocol : TermProtocol.Version;
         Connect();
@@ -261,11 +277,23 @@ public sealed class RelayTerminal : UserControl, IDisposable
             var points = Math.Clamp(value, (short)3, (short)72);
             if (points == fontPoints) return;
             fontPoints = points;
+            // A fit in force keeps its own size; this one is restored once the viewer owns the size again (M.ORCH-T2876).
+            if (fitActive) return;
+            appliedPoints = points;
             if (!loaded || disposed || !TerminalWindows.AreLive(Terminal)) return;
             try { Terminal.SetTheme(Theme, FontFamilyName, fontPoints); }
             catch (Exception ex) { OrchestratorLog.For("Terminals").Error(ex, "Setting a relay terminal's font failed; contained"); }
         }
     }
+
+    /// <summary>Whether, not owning its session's size, this viewer scales its font so the session's whole grid fits its pane
+    /// (M.ORCH-T2876, <see cref="MirrorFontFit"/>) instead of letterboxing or cropping it; true by default. A Team Wall tile turns
+    /// it off: it fits its own font. Owning the size again restores <see cref="FontPoints"/>.</summary>
+    public bool FitFontToPane { get; set; } = true;
+
+    /// <summary>The font sizes, in points, that fit is kept between: the Vault settings MirrorFontMinPt and MirrorFontMaxPt, set
+    /// by the dashboard as it applies its settings (M.ORCH-T2876). Read at each fit.</summary>
+    public static (short Min, short Max) MirrorFontRange { get; set; } = (6, 14);
 
     /// <summary>Handed each chunk of the CLI's live output as it is decoded, off the UI thread (M.ORCH-T1118,
     /// <see cref="RelayConnection.OutputTap"/>); it must be cheap.</summary>
@@ -304,7 +332,7 @@ public sealed class RelayTerminal : UserControl, IDisposable
     {
         if (disposed || !loaded || pipeName is null || Connection is not null) return;
         var connection = link is { } open
-            ? new RelayConnection(pipeName, open, protocol, hostAlive, interactive, viewerId)
+            ? new RelayConnection(pipeName, open, protocol, hostAlive, interactive, viewerId, pendingInputMaxBytes, node)
             : new RelayConnection(pipeName, protocol, hostAlive, interactive);
         connection.Exited += code => Exited?.Invoke(code);
         connection.Detached += why => { ReconnectingChanged?.Invoke(false); Detached?.Invoke(why); };
@@ -342,9 +370,14 @@ public sealed class RelayTerminal : UserControl, IDisposable
             // M.ORCH-T1646: calls overlap (each awaits the renderer's resize); an older one finishing last used to set AutoResize
             // from its stale 'owned', undoing a newer loss/gain. Only the newest call applies the final AutoResize.
             var generation = ++sizeGeneration;
+            sessionCols = cols;
+            sessionRows = rows;
             letterboxedAt = owned ? null : new Size(Terminal.ActualWidth, Terminal.ActualHeight);
+            // Owning the size again, the renderer goes back to its own font before it sizes itself to the control (M.ORCH-T2876).
+            if (owned && fitActive) RestoreFont();
             if (owned && Terminal.AutoResize) return;
-            if (Terminal.Rows != rows || Terminal.Columns != cols || owned)
+            if (!owned && FitFontToPane) await FitAsync(connection, cols, rows);
+            else if (Terminal.Rows != rows || Terminal.Columns != cols || owned)
             {
                 connection.SuppressResize = true;
                 try
@@ -360,6 +393,100 @@ public sealed class RelayTerminal : UserControl, IDisposable
             if (generation == sizeGeneration) Terminal.AutoResize = owned;
         }
         catch (Exception ex) { OrchestratorLog.For("Terminals").Error(ex, "Following the session's size failed; contained"); }
+    }
+
+    /// <summary>
+    /// Shows the session's <paramref name="cols"/> by <paramref name="rows"/> grid at the font that just fits this pane
+    /// (M.ORCH-T2876): one cell is measured from the renderer's drawn size at its applied font, <see cref="MirrorFontFit"/> picks
+    /// the size within <see cref="MirrorFontRange"/>, and the renderer is re-themed and sized to the grid (its resize kept from the
+    /// host). Rounding can still leave it a little over the pane, so up to three more passes each shrink it a point while it
+    /// overflows. UI thread.
+    /// </summary>
+    private async Task FitAsync(RelayConnection connection, ushort cols, ushort rows)
+    {
+        fitting++;
+        try
+        {
+            var renderer = Terminal;
+            if (!TerminalWindows.AreLive(renderer)) return;
+            var (min, max) = MirrorFontRange;
+            var dpi = VisualTreeHelper.GetDpi(renderer);
+            var paneWidth = Math.Max(0, ActualWidth - SystemParameters.VerticalScrollBarWidth);
+            var paneHeight = ActualHeight;
+            var drawn = RendererSize(renderer);
+            double cellWidth = 0, cellHeight = 0;
+            if (renderer.Columns > 0 && renderer.Rows > 0)
+            {
+                cellWidth = drawn.Width / dpi.DpiScaleX / renderer.Columns;
+                cellHeight = drawn.Height / dpi.DpiScaleY / renderer.Rows;
+            }
+            var fit = MirrorFontFit.Fit(paneWidth, paneHeight, cellWidth, cellHeight, appliedPoints, cols, rows, min, max);
+            fitActive = true;
+            await ApplyFitAsync(connection, renderer, fit, cols, rows);
+            var floor = Math.Max((short)1, Math.Min(min, max));
+            for (var pass = 0; pass < 3; pass++)
+            {
+                if (disposed || !fitActive || !ReferenceEquals(connection, Connection) || connection.OwnsSize
+                    || !ReferenceEquals(renderer, Terminal) || !TerminalWindows.AreLive(renderer) || appliedPoints <= floor) break;
+                drawn = RendererSize(renderer);
+                if (drawn.Width / dpi.DpiScaleX <= paneWidth + 0.5 && drawn.Height / dpi.DpiScaleY <= paneHeight + 0.5) break;
+                await ApplyFitAsync(connection, renderer, (short)(appliedPoints - 1), cols, rows);
+            }
+        }
+        catch (Exception ex) { OrchestratorLog.For("Terminals").Error(ex, "Fitting the font to the pane failed; contained"); }
+        finally { fitting--; }
+    }
+
+    /// <summary>Draws <paramref name="renderer"/> at <paramref name="points"/> and sizes it to the grid, its resize kept from the
+    /// host (<see cref="RelayConnection.SuppressResize"/>).</summary>
+    private async Task ApplyFitAsync(RelayConnection connection, TerminalControl renderer, short points, ushort cols, ushort rows)
+    {
+        connection.SuppressResize = true;
+        try
+        {
+            renderer.AutoResize = false;
+            if (points != appliedPoints)
+            {
+                appliedPoints = points;
+                renderer.SetTheme(Theme, FontFamilyName, points);
+            }
+            await renderer.ResizeAsync(rows, cols, CancellationToken.None);
+        }
+        finally { connection.SuppressResize = false; }
+    }
+
+    /// <summary>The pane changed size while this viewer doesn't own the session's size (M.ORCH-T2876): fits again, unless a fit
+    /// is under way already. Leaves the letterbox mark (letterboxedAt) as it is. UI thread; never throws.</summary>
+    private async Task RefitAsync(RelayConnection connection, ushort cols, ushort rows)
+    {
+        try
+        {
+            if (fitting > 0 || disposed || !ReferenceEquals(connection, Connection) || connection.OwnsSize) return;
+            await FitAsync(connection, cols, rows);
+        }
+        catch (Exception ex) { OrchestratorLog.For("Terminals").Error(ex, "Refitting the font to the pane failed; contained"); }
+    }
+
+    /// <summary>Back to <see cref="FontPoints"/> once this viewer owns the size again (M.ORCH-T2876). UI thread.</summary>
+    private void RestoreFont()
+    {
+        fitActive = false;
+        if (appliedPoints == fontPoints) return;
+        appliedPoints = fontPoints;
+        try { if (loaded && !disposed && TerminalWindows.AreLive(Terminal)) Terminal.SetTheme(Theme, FontFamilyName, fontPoints); }
+        catch (Exception ex) { OrchestratorLog.For("Terminals").Error(ex, "Restoring a relay terminal's font failed; contained"); }
+    }
+
+    // TerminalControl.TerminalRendererSize (the grid's drawn size, in pixels) is private in Microsoft.Terminal.Wpf 1.25.
+    private static readonly System.Reflection.PropertyInfo? RendererSizeProperty = typeof(TerminalControl).GetProperty(
+        "TerminalRendererSize", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+
+    /// <summary>The renderer's drawn grid size in pixels (M.ORCH-T2876); empty when it can't be read, which leaves the fit at
+    /// the current font.</summary>
+    private static Size RendererSize(TerminalControl renderer)
+    {
+        try { return RendererSizeProperty?.GetValue(renderer) is Size size ? size : Size.Empty; }
+        catch { return Size.Empty; }
     }
 
     /// <summary>Sends <paramref name="data"/> to the CLI as typed input (keys or a paste payload).</summary>

@@ -26,6 +26,7 @@ internal sealed record GatewayOptions
           --token-minutes <n>         token lifetime, 1 to 60 (default 15)
           --data-dir <dir>            keys, status, dev certificate and log (default %LOCALAPPDATA%\MindAttic\MindAttic.Orchestrator\gateway)
           --max-start-prompt <n>      the longest opening prompt POST /sessions takes, in characters (default 8000)
+          --mirror-probe-max-minutes <n>  how long a mirror probe's echo shell may live before it is reaped, 1 to 120 (default 10)
         With neither --cert-path nor --cert-thumbprint it serves a self-signed dev certificate: clients pin its SHA-256.
         """;
 
@@ -41,6 +42,12 @@ internal sealed record GatewayOptions
     public int TokenMinutes { get; init; } = 15;
     public string DataDir { get; init; } = TermGateway.DefaultDirectory;
     public int MaxStartPromptChars { get; init; } = TermGateway.DefaultMaxStartPromptChars;
+
+    /// <summary>The default and the bounds of <see cref="MirrorProbeMaxMinutes"/> (M.ORCH-T2784).</summary>
+    public const int DefaultMirrorProbeMaxMinutes = 10, MaxMirrorProbeMinutes = 120;
+
+    /// <summary>How long a mirror probe (<see cref="IMirrorProbes"/>) lives before it is reaped, in minutes.</summary>
+    public int MirrorProbeMaxMinutes { get; init; } = DefaultMirrorProbeMaxMinutes;
 
     // token's own.
     public string Scope { get; init; } = GatewayScopes.Interact;
@@ -90,6 +97,7 @@ internal sealed record GatewayOptions
                 case "--token-minutes" when int.TryParse(value, out var tm) && tm is >= 1 and <= MaxTokenMinutes: o = o with { TokenMinutes = tm }; break;
                 case "--data-dir": o = o with { DataDir = value }; break;
                 case "--max-start-prompt" when int.TryParse(value, out var mp) && mp is >= 1 and <= TermGateway.MaxStartPromptChars: o = o with { MaxStartPromptChars = mp }; break;
+                case "--mirror-probe-max-minutes" when int.TryParse(value, out var pm) && pm is >= 1 and <= MaxMirrorProbeMinutes: o = o with { MirrorProbeMaxMinutes = pm }; break;
                 case "--scope" when GatewayScopes.IsValid(value): o = o with { Scope = value.ToLowerInvariant() }; break;
                 case "--minutes" when int.TryParse(value, out var m) && m is >= 1 and <= MaxTokenMinutes: o = o with { Minutes = m }; break;
                 default: error = $"Bad option or value: {name} {value}"; return null;

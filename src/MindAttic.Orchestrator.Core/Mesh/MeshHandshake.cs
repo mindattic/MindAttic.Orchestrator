@@ -4,20 +4,22 @@ namespace MindAttic.Orchestrator.Mesh;
 /// <c>orchestrator mesh handshake</c> (M.ORCH-T2755, part of M.ORCH-T2751's release gate): whether a node is up on the build it
 /// should run, judged from what was observed of it. In order: its daemon answers (its <c>mesh_members</c> heartbeat is within
 /// <c>MeshPeerStaleSeconds</c> of the database clock, and on this machine its daemon runs), its gateway answers <c>/health</c> over
-/// its pinned certificate, <c>mesh doctor</c> finds nothing failing for it, and its <c>mesh_builds</c> rows show the expected commit
+/// its pinned certificate, its dashboard runs in an interactive desktop session (not session 0, where an SSH redeploy left it unseen,
+/// M.ORCH-T2817), <c>mesh doctor</c> finds nothing failing for it, and its <c>mesh_builds</c> rows show the expected commit
 /// for each app. <see cref="Wait"/> observes again until every step passes or the time is up.
 /// </summary>
 public static class MeshHandshake
 {
-    public const string DaemonStep = "daemon", GatewayStep = "gateway", DoctorStep = "doctor", BuildsStep = "builds";
+    public const string DaemonStep = "daemon", GatewayStep = "gateway", DashboardStep = "dashboard", DoctorStep = "doctor", BuildsStep = "builds";
 
     /// <summary>What was observed of a node. <see cref="HeartbeatUtc"/> is null when it has no <c>mesh_members</c> row, and
     /// <see cref="DbNowUtc"/> is the database clock it is judged against; <see cref="LocalDaemon"/> is set only for this machine.
     /// <see cref="Gateway"/> is null when no gateway is recorded for it. <see cref="Builds"/> are the node's own rows;
     /// <see cref="BuildsSchema"/> false when the shared database is older than <see cref="MeshBuilds.SchemaVersion"/>.
-    /// <see cref="DatabaseProblem"/> says why the shared database couldn't be read, when it couldn't.</summary>
+    /// <see cref="DatabaseProblem"/> says why the shared database couldn't be read, when it couldn't. <see cref="Dashboard"/> is whether its
+    /// dashboard runs in an interactive session (this machine's processes, or its gateway's <c>/health</c>), null when unknown.</summary>
     public sealed record Facts(DateTime? HeartbeatUtc, DateTime DbNowUtc, bool? LocalDaemon, MeshDoctor.Health? Gateway,
-        IReadOnlyList<MeshDoctor.Check> Doctor, bool BuildsSchema, IReadOnlyList<MeshBuilds.Row> Builds, string? DatabaseProblem = null);
+        IReadOnlyList<MeshDoctor.Check> Doctor, bool BuildsSchema, IReadOnlyList<MeshBuilds.Row> Builds, string? DatabaseProblem = null, bool? Dashboard = null);
 
     /// <summary>One step's result.</summary>
     public sealed record Step(string Name, bool Ok, string Detail);
@@ -34,6 +36,7 @@ public static class MeshHandshake
     [
         Daemon(node, facts, staleSeconds),
         Gateway(node, facts.Gateway),
+        Dashboard(node, facts.Dashboard),
         Doctor(node, facts.Doctor),
         Builds(node, facts, expected),
     ];
@@ -78,6 +81,13 @@ public static class MeshHandshake
         : health.PinRefused ? new(GatewayStep, false, "The gateway's certificate isn't the one pinned in mesh_members: " + health.Detail)
         : !health.Ok ? new(GatewayStep, false, "The gateway didn't answer: " + health.Detail)
         : new(GatewayStep, true, health.Detail);
+
+    private static Step Dashboard(string node, bool? interactive) => interactive switch
+    {
+        true => new(DashboardStep, true, "Runs in an interactive desktop session."),
+        false => new(DashboardStep, false, $"{node}'s dashboard isn't running in an interactive desktop session (down, or started unseen in session 0 over SSH): run.ps1 -Redeploy there starts it in the signed-in user's session."),
+        null => new(DashboardStep, false, $"Can't tell whether {node}'s dashboard runs in an interactive session: its gateway didn't say (down, or a build from before M.ORCH-T2817)."),
+    };
 
     private static Step Doctor(string node, IReadOnlyList<MeshDoctor.Check> checks)
     {

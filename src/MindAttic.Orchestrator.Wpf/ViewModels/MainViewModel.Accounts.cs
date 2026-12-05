@@ -54,7 +54,7 @@ public sealed partial class MainViewModel
         IReadOnlyList<AccountRow>? rows = null;
         MindAttic.Orchestrator.Settings.OrchestratorSettings? settings = null;
         (IReadOnlyList<UsageCutoff>, IReadOnlyList<WeeklyAllowance>)? limits = null;
-        try { rows = AccountRoster.Load(aggregator.Db, account); }
+        try { rows = AccountRoster.Load(aggregator.Db, account, (root ?? this).meshAccountsRead); }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or System.Data.Common.DbException) { }
         try { settings = store.LoadSettings(); }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or System.IO.InvalidDataException) { }
@@ -118,6 +118,7 @@ public sealed partial class MainViewModel
                 DashboardTimings.Apply(settings);
                 launcherRespawn.Spacing = DashboardTimings.LauncherSpacing;
                 // Idle CLIs parked (M.ORCH-T2074): the idle time, live from the Vault; 0 never parks one.
+                idleParker?.SetSettings(settings);
                 idleParker?.SetIdleFor(TimeSpan.FromMinutes(Math.Clamp(settings.ParkIdleCliMinutes, 0, Settings.OrchestratorSettings.MaxParkIdleCliMinutes)));
             }
             // Each login's own cutoffs and who's allowed past the weekly one, for the tabs' disabled icon (M.ORCH-T757); kept as

@@ -193,16 +193,19 @@ public static class AgentGate
             # Retried like read_json: CLAUDE_JSON is rewritten often (Claude Code itself, set_aside_key's own replace), and a
             # hook that reads it mid-write sees either a sharing violation (PermissionError) or truncated, undecodable JSON
             # (ValueError) on Windows, not a missing file; without the retry that read {} and config_account() took it for
-            # signed out until the next tool call.
+            # signed out until the next tool call. None (not {}) when the retries ran out still locked or undecodable: that is
+            # "couldn't read it", not "no account configured", and every caller keeps its last known state for it (M.ORCH-T2347).
             for _ in range(20):
                 try:
                     config = json.loads(CLAUDE_JSON.read_text(encoding="utf-8", errors="ignore"))
                     return config if isinstance(config, dict) else {}
                 except (PermissionError, ValueError):
                     time.sleep(0.05)
-                except Exception:
+                except FileNotFoundError:
                     return {}
-            return {}
+                except Exception:
+                    return None  # any other read failure is "couldn't read it", not "no account configured"
+            return None
         def config_account(config):
             # Keyed as ClaudeAccount.Current: a Claude login by account and organization, an API key as "{{Budget.ClaudeAccount.ApiKey}}"; None signed out.
             text = lambda o, k: o.get(k) if isinstance(o, dict) and isinstance(o.get(k), str) and o.get(k) else None
@@ -225,11 +228,17 @@ public static class AgentGate
             if PROFILE_DIR:
                 # A CLI on its own login (M.ORCH-T559) is that one account for its whole life: it has no switches, and the
                 # shared record is the global login's, so it's never written from here.
-                signed = config_account(claude_config()) or ""
+                config = claude_config()
+                if config is None:
+                    return ("", [], {})  # unreadable just now: not cached, so the next call reads it again
+                signed = config_account(config) or ""
                 _account.append((signed, [(0.0, None)] if signed else [], {}))
                 return _account[0]
             try:
-                signed = config_account(claude_config())
+                config = claude_config()
+                if config is None:
+                    return ("", [], {})  # unreadable just now: unknown, not signed out; not cached, the next call retries
+                signed = config_account(config)
                 try:
                     seen = exported_mark("{{Budget.ClaudeAccount.StateName}}", ACCOUNT) or {}  # M.ORCH-T528
                 except Exception:
@@ -548,6 +557,38 @@ public static class AgentGate
         CLOUDS = (("CLAUDE_CODE_USE_BEDROCK", "Amazon Bedrock"), ("CLAUDE_CODE_USE_VERTEX", "Google Vertex AI"),
                   ("CLAUDE_CODE_USE_FOUNDRY", "Microsoft Foundry"), ("CLAUDE_CODE_USE_ANTHROPIC_AWS", "Claude Platform on AWS"),
                   ("CLAUDE_CODE_USE_MANTLE", None))
+        LAST_CONFIG = [None]  # the last ~/.claude.json read that succeeded
+        SAVED_SLIM = [None]  # what billing_config last saved to (or read from) its file
+        def billing_config():
+            # claude_config(), or when it can't be read just now (lock past the retry budget) the last good read: this process's
+            # (LAST_CONFIG), else the one a previous hook process saved, since each hook event is a fresh process (M.ORCH-T2828).
+            # Only what billing reads is saved, and primaryApiKey as a marker, never the key itself.
+            import re
+            config = claude_config()
+            saved = Path.home() / ".claude" / "session-context" / ("billing-last-config-" + re.sub(r"[^A-Za-z0-9]+", "-", str(CLAUDE_JSON)).strip("-")[-80:] + ".json")
+            def load_saved():
+                try:
+                    loaded = read_json(saved)
+                    return loaded if isinstance(loaded, dict) else None
+                except Exception:
+                    return None
+            if config is None:
+                if LAST_CONFIG[0] is None:
+                    LAST_CONFIG[0] = load_saved()
+                return LAST_CONFIG[0] or {}
+            LAST_CONFIG[0] = config  # the full last good read, in memory only
+            slim = dict()
+            for k in ("oauthAccount", "customApiKeyResponses"):
+                if k in config:
+                    slim[k] = config[k]
+            if isinstance(config.get("primaryApiKey"), str) and config.get("primaryApiKey"):
+                slim["primaryApiKey"] = "set"
+            if SAVED_SLIM[0] is None:
+                SAVED_SLIM[0] = load_saved() or dict()
+            if SAVED_SLIM[0] != slim:
+                SAVED_SLIM[0] = slim
+                write_json(saved, slim)  # atomic, creates the folder, never raises
+            return config
         def billing(cwd=None):
             # (auth, source): what this CLI is billed through, by Claude Code's own precedence (code.claude.com/docs/en/iam,
             # "Authentication precedence"): a cloud provider, then ANTHROPIC_AUTH_TOKEN (a gateway), ANTHROPIC_API_KEY,
@@ -565,7 +606,7 @@ public static class AgentGate
                     return "cloud", variable
             if env.get("ANTHROPIC_AUTH_TOKEN"):
                 return "gateway", None
-            config = claude_config()
+            config = billing_config()  # the last good read when unreadable just now (M.ORCH-T2347, M.ORCH-T2828)
             key = env.get("ANTHROPIC_API_KEY")
             if key:
                 # -p (and the SDK) always uses it; interactively only once approved (Claude Code remembers the key's last 20
@@ -827,7 +868,10 @@ public static class AgentGate
                 if PROFILE_DIR.parent.resolve() != (Path.home() / ".claude-accounts").resolve():
                     return None
                 folder_email = PROFILE_DIR.name
-                oauth = claude_config().get("oauthAccount")
+                config = claude_config()
+                if config is None:
+                    return None
+                oauth = config.get("oauthAccount")
                 actual_email = oauth.get("emailAddress") if isinstance(oauth, dict) and isinstance(oauth.get("emailAddress"), str) else None
                 if not folder_email or not actual_email or actual_email.strip().lower() == folder_email.strip().lower():
                     return None
@@ -852,7 +896,7 @@ public static class AgentGate
             # ANTHROPIC_API_KEY aside first; a CLI already running on it is warned to close and reopen. With the billing switch
             # on the API key (M.ORCH-T436) the key is what was chosen: it's left approved, and a CLI on the login is warned
             # instead; it stays until an explicit switch back to Claude Team.
-            config = claude_config()
+            config = billing_config()  # unreadable just now: the last good read, else empty (M.ORCH-T2347, M.ORCH-T2828)
             text = lambda o, k: o.get(k) if isinstance(o, dict) and isinstance(o.get(k), str) and o.get(k) else None
             oauth = config.get("oauthAccount") if isinstance(config.get("oauthAccount"), dict) else {}
             claude_ai = bool(text(oauth, "accountUuid")) and not text(config, "primaryApiKey")
@@ -3237,8 +3281,10 @@ public static class AgentGate
                     if not held:
                         return None
                     return ("[Edit claim] " + str(args.get("file_path") or args.get("notebook_path")) + " is also being edited by another agent: " + edit_claim_holders_text(held) + " (M.ORCH-T1193). "
-                            "You both have uncommitted changes in it now: re-read it right before you commit and commit only your own "
-                            "hunks (a private index and git apply --cached), or leave the file to them. You now hold it with them, so "
+                            "You both have uncommitted changes in it now: re-read it right before you commit. Commit it with a plain "
+                            "git commit -- <paths> only once every uncommitted hunk in it is yours (never GIT_INDEX_FILE, read-tree, "
+                            "commit-tree or update-ref in the shared checkout); while the other agent's hunks share the file, wait for "
+                            "them to commit it or ask them. You now hold it with them, so "
                             "whoever edits it next is warned about you both; each hold lapses when its agent commits it, its subagent "
                             "finishes or its CLI closes, or after " + str(int(life // 60)) + " min without an edit.")
                 if tool in ("Bash", "PowerShell"):
@@ -4305,8 +4351,11 @@ public static class AgentGate
                 DIR.mkdir(parents=True, exist_ok=True)
                 state_file = DIR / (sid + ".state.json")
                 state = load(state_file)
-                state.update(auth=auth, config_dir=str(PROFILE_DIR or ""), billing=line, billing_warn=warn, billing_account=config_account(claude_config()) or "",
-                             pid=state.get("pid") or cli_pid(), cwd=state.get("cwd") or data.get("cwd"))
+                config = claude_config()
+                state.update(pid=state.get("pid") or cli_pid(), cwd=state.get("cwd") or data.get("cwd"))
+                if config is not None:  # unreadable: keep the recorded auth, line and account rather than record a guess (M.ORCH-T2347)
+                    state.update(auth=auth, config_dir=str(PROFILE_DIR or ""), billing=line, billing_warn=warn,
+                                 billing_account=config_account(config) or "")
                 save(state_file, state)
             except Exception:
                 pass
@@ -4561,7 +4610,8 @@ public static class AgentGate
             # line, once (M.ORCH-T486). A state from before the account was recorded beside the line just records it.
             signed = None
             try:
-                signed = config_account(claude_config()) or ""
+                config = claude_config()
+                signed = None if config is None else (config_account(config) or "")  # None: unreadable, unknown
             except Exception:
                 pass
             if "billing" not in state:

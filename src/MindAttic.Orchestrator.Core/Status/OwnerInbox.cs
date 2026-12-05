@@ -3,6 +3,7 @@ using MindAttic.Orchestrator.Budget;
 using MindAttic.Orchestrator.Scheduling;
 using MindAttic.Orchestrator.Sessions;
 using MindAttic.Orchestrator.Settings;
+using MindAttic.Orchestrator.Term;
 using MindAttic.Orchestrator.Tickets;
 using MindAttic.Tickets.Log;
 
@@ -60,6 +61,9 @@ public sealed record OwnerInboxInputs(Snapshot Snapshot, SchedulePlan Plan, Date
     /// <summary>On a member's PC, the host's consent requests on their own CLIs (<c>orchestrator machine consents</c>); empty
     /// when the host wasn't asked.</summary>
     public IReadOnlyList<RemoteConsent> Consents { get; init; } = [];
+
+    /// <summary>Stale mesh peer keys the gateway refused lately and the process that presented each (M.ORCH-T2850).</summary>
+    public IReadOnlyList<TermStaleKey> StaleKeys { get; init; } = [];
 }
 
 /// <summary>
@@ -93,11 +97,14 @@ public static class OwnerInbox
     /// <summary>An active or accepting milestone that has grown since it was activated: told, not asked.</summary>
     public const string MilestoneGrowth = "milestone-growth";
 
+    /// <summary>A stale peer key a process on a mesh machine keeps presenting (M.ORCH-T2850).</summary>
+    public const string StaleKey = "stale-key";
+
     /// <summary>One source of owner-inbox items: what it raises from <paramref name="inputs"/>.</summary>
     public delegate IEnumerable<OwnerInboxItem> Provider(OwnerInboxInputs inputs);
 
     /// <summary>Every source, most pressing first: a ticket two of them name is listed once, by the first.</summary>
-    public static IReadOnlyList<Provider> Providers { get; } = [Orphans, OwnerWaiting, StaleClaims, Approvals, MilestoneAdditions, SignIns, Consents, MilestoneGrowths];
+    public static IReadOnlyList<Provider> Providers { get; } = [Orphans, OwnerWaiting, StaleClaims, Approvals, MilestoneAdditions, SignIns, Consents, StaleKeys, MilestoneGrowths];
 
     /// <summary>The items waiting on the owner, in <paramref name="providers"/>' order (<see cref="Providers"/> when null), each
     /// provider's own order kept; a ticket is listed once and so is a key. A provider that throws adds nothing.</summary>
@@ -135,6 +142,7 @@ public static class OwnerInbox
         return new OwnerInboxInputs(snapshot, plan, nowUtc)
         {
             Settings = settings, Orphans = orphans, SignInAgain = UsageReport.NeedingSignIn(store.Db), Consents = consents ?? [],
+            StaleKeys = TermStaleKeys.Read(null, nowUtc),
         };
     }
 
@@ -244,6 +252,14 @@ public static class OwnerInbox
         }
     }
 
+    /// <summary>A mesh peer key the gateway refused as stale, named with the process that presented it (M.ORCH-T2850).</summary>
+    internal static IEnumerable<OwnerInboxItem> StaleKeys(OwnerInboxInputs i)
+    {
+        foreach (var k in i.StaleKeys.OrderByDescending(k => k.LastUtc))
+            yield return new OwnerInboxItem(StaleKey, k.Key + "|" + k.Agent, $"{k.Agent} from {k.From} keeps presenting a stale mesh key ({k.Key}, {k.Count}x): update or restart it, or re-run the mesh handshake",
+                null, k.LastUtc, "orchestrator mesh handshake");
+    }
+
     /// <summary>What the kind reads as in a list.</summary>
     public static string KindLabel(string kind) => kind switch
     {
@@ -253,6 +269,7 @@ public static class OwnerInbox
         Orphaned => "Orphaned",
         SignIn => "Sign in",
         Consent => "Consent",
+        StaleKey => "Stale key",
         MilestoneAddition => "Milestone addition",
         MilestoneGrowth => "Milestone growth",
         _ => kind,

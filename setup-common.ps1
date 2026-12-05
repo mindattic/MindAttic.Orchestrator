@@ -156,7 +156,7 @@ function Set-DriveFolders {
 }
 
 function Read-FolderChoice([string]$question, [string]$default) {
-    if ($NonInteractive) { Fail "-NonInteractive: '$question' has no answer; pass it (-Workspace / -TempFolder / -ReleaseFolder, or --workspace / --temp to orchestrator node install)." }
+    if ($NonInteractive) { Fail "-NonInteractive: '$question' has no answer; pass it (-Workspace / -TempFolder / -ReleaseFolder / -CacheFolder, or --workspace / --temp to orchestrator node install)." }
     Say ''
     Say $question 'Cyan'
     while ($true) {
@@ -185,7 +185,8 @@ function Set-UserVariable([string]$name, [string]$value) {
 # Sets $script:Workspace and $script:TempFolder (full paths ending in \), creates them, keeps them in $SetupFile and sets
 # MINDATTIC_WORKSPACE and MINDATTIC_TEMP. Takes each from the options (-InstallDrive / -TempDrive, the older drive-letter
 # form, too), else the saved answers (drives.json's drive letters are carried over), else asks; a machine that already
-# has D:\Projects\MindAttic and R: takes those without asking.
+# has saved answers takes those without asking; with none, the proposals are C:\MindAttic\Projects\ and C:\MindAttic\
+# (M.ORCH-T2729), and the Release and Cache folders default to <Temp>\Apps and <Temp>\Cache.
 function Resolve-SetupFolders([switch]$ChooseFolders) {
     Step 'Folders'
     $savedSetup = try { if (Test-Path $SetupFile) { Get-Content $SetupFile -Raw | ConvertFrom-Json } } catch { $null }
@@ -205,9 +206,9 @@ function Resolve-SetupFolders([switch]$ChooseFolders) {
         TempFolder = @("$($savedSetup.TempFolder)", (& $fromLetter $savedDrives.TempDrive 'R' 'R:\' 'MindAttic-R\'))
     }
     $fixedDrives = Get-FixedDrives
-    $largest = ($fixedDrives | Sort-Object Free -Descending | Select-Object -First 1).Letter
-    if (-not $largest) { $largest = 'C' }
-    $known = (Test-Path 'D:\Projects\MindAttic') -and (Test-Path 'R:\')
+    # The defaults are C:-only (M.ORCH-T2729): C:\MindAttic\Projects\ and C:\MindAttic\, still offered at the prompt. A machine
+    # is "known" (not asked) when setup.json or drives.json already holds both answers, not because D: and R: exist.
+    $known = [bool](@($saved['Workspace'] | Where-Object { $_ }) -and @($saved['TempFolder'] | Where-Object { $_ }))
     $asked = $false
 
     foreach ($name in 'Workspace', 'TempFolder') {
@@ -223,8 +224,8 @@ function Resolve-SetupFolders([switch]$ChooseFolders) {
                 if (-not $value) { Say "The $name chosen before ($before) isn't on this machine's fixed drives any more; asking again." 'Yellow' }
             }
             $default = if ($value) { $value }
-                elseif ($name -eq 'Workspace') { if (Test-Path 'D:\Projects\MindAttic') { 'D:\Projects\MindAttic\' } else { "${largest}:\Projects\MindAttic\" } }
-                elseif (Test-Path 'R:\') { 'R:\' } else { "$($script:Workspace.Substring(0, 1)):\MindAttic-Temp\" }
+                elseif ($name -eq 'Workspace') { 'C:\MindAttic\Projects\' }
+                else { 'C:\MindAttic\' }
             if ($ChooseFolders -or (-not $value -and -not $known)) {
                 $question = if ($name -eq 'Workspace') { 'Workspace folder (every repo is a folder inside it)' } else { 'Temp and Cache folder' }
                 $value = Read-FolderChoice $question $default
@@ -251,22 +252,43 @@ function Resolve-SetupFolders([switch]$ChooseFolders) {
     }
     $script:ReleaseFolder = $release
 
+    # The Cache folder (M.ORCH-T2729): where the persistent caches live (NuGet packages), default <Temp folder>\Cache.
+    $cache = $null
+    if ($script:CacheFolder) {
+        $cache = ConvertTo-SetupFolder $script:CacheFolder
+        if (-not $cache) { Fail "'$($script:CacheFolder)' isn't a full folder path on one of this machine's fixed drives (like C:\MindAttic\Cache\)." }
+    } else {
+        if ("$($savedSetup.CacheFolder)") {
+            $cache = ConvertTo-SetupFolder "$($savedSetup.CacheFolder)"
+            if (-not $cache) { Say "The Cache folder chosen before ($($savedSetup.CacheFolder)) isn't on this machine's fixed drives any more; asking again." 'Yellow' }
+        }
+        $default = if ($cache) { $cache } else { "$($script:TempFolder)Cache\" }
+        if ($ChooseFolders -or ($asked -and -not $cache)) {
+            $cache = Read-FolderChoice 'Cache folder (NuGet packages and other persistent caches)' $default
+        } elseif (-not $cache) { $cache = $default }
+    }
+    $script:CacheFolder = $cache
+
     Ensure-SetupFolder $script:Workspace
     Ensure-SetupFolder $script:TempFolder
     Ensure-SetupFolder $script:ReleaseFolder
+    Ensure-SetupFolder $script:CacheFolder
     Set-DriveFolders
     $merged = [ordered]@{}
     if ($savedSetup) { $savedSetup.PSObject.Properties | ForEach-Object { $merged[$_.Name] = $_.Value } }
     $merged['Workspace'] = $script:Workspace
     $merged['TempFolder'] = $script:TempFolder
     $merged['ReleaseFolder'] = $script:ReleaseFolder
+    $merged['CacheFolder'] = $script:CacheFolder
     $null = New-Item -ItemType Directory -Force -Path (Split-Path $SetupFile -Parent)
     [IO.File]::WriteAllText($SetupFile, ($merged | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
     Set-UserVariable 'MINDATTIC_WORKSPACE' $script:Workspace
     Set-UserVariable 'MINDATTIC_TEMP' $script:TempFolder
     Set-UserVariable 'MINDATTIC_RELEASE' $script:ReleaseFolder
+    Set-UserVariable 'MINDATTIC_CACHE' $script:CacheFolder
+    Set-UserVariable 'NUGET_PACKAGES' (Join-Path $script:CacheFolder 'NuGet')
     $how = if ($asked) { 'kept' } else { 'from the options, saved answers or defaults; kept' }
-    Say "Workspace $($script:Workspace), Temp and Cache $($script:TempFolder), Release $($script:ReleaseFolder) ($how in $SetupFile; -ChooseFolders to change)." 'Green'
+    Say "Workspace $($script:Workspace), Temp and Cache $($script:TempFolder), Release $($script:ReleaseFolder), Cache $($script:CacheFolder) ($how in $SetupFile; -ChooseFolders to change)." 'Green'
 }
 
 # Which GitHub account the workspace comes from and which topic marks its roster (M.ORCH-T2612), asked in the user part

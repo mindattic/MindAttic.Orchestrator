@@ -29,7 +29,7 @@ public sealed record ParkVerdict(int Pid, string? SessionId, bool Safe, IReadOnl
 /// <para>Wakes are read from the CLI's own transcripts (every session its process ran, so a <c>/clear</c> doesn't hide one), as
 /// Claude Code keeps them in-process and nowhere else: a ScheduleWakeup is pending until its delay has passed (plus
 /// <see cref="WakeGrace"/>); a CronCreate until a later CronDelete names the id its result gave, it failed, a one-shot one's prompt
-/// came back as a turn, or it is older than <see cref="CronLife"/> (Claude Code's own expiry for a session's recurring jobs). A
+/// came back as a turn, or it is older than <see cref="CronLife"/> (Claude Code's own expiry for a session's recurring jobs); the three spans are the ParkWakeGraceMinutes, ParkCronLifeDays and ParkUnknownWakeLifeHours settings, these defaults when none are given (M.ORCH-T2841). A
 /// <c>/loop</c> runs on those two tools, so a loop still going always has one of them pending. A transcript that can't be found
 /// or read is never taken for "nothing pending".</para>
 /// <para>A pace hold is the context gate's <c>limit_stop</c> on its newest session (the <see cref="LimitWaker"/> wakes it at the
@@ -39,6 +39,10 @@ public static class ParkCheck
 {
     /// <summary>How long past a ScheduleWakeup's due time it still counts: the wake's own turn may not have started yet.</summary>
     public static readonly TimeSpan WakeGrace = TimeSpan.FromMinutes(2);
+
+    private static TimeSpan GraceOf(OrchestratorSettings? s) => s is null ? WakeGrace : OrchestratorSettings.MinutesSpan(s.ParkWakeGraceMinutes, WakeGrace);
+    private static TimeSpan CronLifeOf(OrchestratorSettings? s) => s is null ? CronLife : OrchestratorSettings.MinutesSpan(s.ParkCronLifeDays * 1440, CronLife);
+    private static TimeSpan UnknownLifeOf(OrchestratorSettings? s) => s is null ? UnknownWakeLife : OrchestratorSettings.MinutesSpan(s.ParkUnknownWakeLifeHours * 60, UnknownWakeLife);
 
     /// <summary>A CronCreate older than this no longer counts: Claude Code expires a session's recurring jobs after seven days.</summary>
     public static readonly TimeSpan CronLife = TimeSpan.FromDays(7);
@@ -77,8 +81,11 @@ public static class ParkCheck
 
     /// <summary>The wakes a transcript still holds at <paramref name="nowUtc"/>, one line each: every ScheduleWakeup not yet due
     /// and every CronCreate not yet ended (see <see cref="ParkCheck"/>). Lines that aren't JSON are skipped.</summary>
-    public static IReadOnlyList<string> PendingWakes(IEnumerable<string> transcriptLines, DateTime nowUtc)
+    public static IReadOnlyList<string> PendingWakes(IEnumerable<string> transcriptLines, DateTime nowUtc, OrchestratorSettings? settings = null)
     {
+        var grace = GraceOf(settings);
+        var cronLife = CronLifeOf(settings);
+        var unknownLife = UnknownLifeOf(settings);
         var wakes = new List<(string Id, DateTime DueUtc)>();
         var crons = new List<Cron>();
         var byToolUse = new Dictionary<string, Cron>(StringComparer.Ordinal);
@@ -120,7 +127,7 @@ public static class ParkCheck
                                 case "ScheduleWakeup":
                                     var made = at ?? nowUtc;
                                     var delay = Number(input, "delaySeconds") ?? Number(input, "delay_seconds") ?? Number(input, "seconds");
-                                    wakes.Add((useId, delay is { } d && d >= 0 && d < 1e8 ? made.AddSeconds(d) + WakeGrace : made + UnknownWakeLife));
+                                    wakes.Add((useId, delay is { } d && d >= 0 && d < 1e8 ? made.AddSeconds(d) + grace : made + unknownLife));
                                     break;
                                 case "CronCreate":
                                     var cron = new Cron(at ?? nowUtc, Text(input, "cron") ?? "?", Text(input, "prompt"),
@@ -150,21 +157,21 @@ public static class ParkCheck
         }
         var pending = new List<string>();
         foreach (var (_, due) in wakes.Where(w => w.DueUtc > nowUtc))
-            pending.Add($"a ScheduleWakeup is pending (due by {due - WakeGrace:u})");
-        foreach (var c in crons.Where(c => !c.Ended && nowUtc - c.MadeUtc < CronLife))
+            pending.Add($"a ScheduleWakeup is pending (due by {due - grace:u})");
+        foreach (var c in crons.Where(c => !c.Ended && nowUtc - c.MadeUtc < cronLife))
             pending.Add($"a {(c.Recurring ? "recurring" : "one-shot")} CronCreate ({c.Schedule}) is pending, made {c.MadeUtc:u}");
         return pending;
     }
 
     /// <summary>The wakes still pending across every transcript of <paramref name="sessionIds"/> under <paramref name="projectsDir"/>;
     /// null when any of them can't be found or read.</summary>
-    public static IReadOnlyList<string>? PendingWakes(string projectsDir, IEnumerable<string> sessionIds, DateTime nowUtc)
+    public static IReadOnlyList<string>? PendingWakes(string projectsDir, IEnumerable<string> sessionIds, DateTime nowUtc, OrchestratorSettings? settings = null)
     {
         var all = new List<string>();
         foreach (var session in sessionIds)
         {
             if (TranscriptOf(projectsDir, session) is not { } path) return null;
-            try { all.AddRange(PendingWakes(ReadLines(path), nowUtc)); }
+            try { all.AddRange(PendingWakes(ReadLines(path), nowUtc, settings)); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
         }
         return all;
@@ -185,7 +192,7 @@ public static class ParkCheck
     }
 
     /// <summary>Every open CLI on this machine and whether it may be parked now, read as it stands. Nothing is changed.</summary>
-    public static IReadOnlyList<ParkVerdict> Scan(TimeSpan idleFor, ContextCycler? cycler = null, JsonStore? store = null, int? self = null)
+    public static IReadOnlyList<ParkVerdict> Scan(TimeSpan idleFor, ContextCycler? cycler = null, JsonStore? store = null, int? self = null, OrchestratorSettings? settings = null)
     {
         var now = DateTime.UtcNow;
         cycler ??= new ContextCycler();
@@ -204,7 +211,7 @@ public static class ParkCheck
             var newest = mine.MaxBy(cycler.Newest);
             var facts = new ParkFacts(pid, newest?.SessionId ?? cli.SessionId, cli.Activity, cli.Why, allocate.ContainsKey(pid), newest?.Goal,
                 newest?.LimitStop, resumes is null || resumes.ContainsKey(pid.ToString(CultureInfo.InvariantCulture)),
-                mine.Count == 0 ? null : PendingWakes(cycler.ProjectsDir, mine.Select(s => s.SessionId), now),
+                mine.Count == 0 ? null : PendingWakes(cycler.ProjectsDir, mine.Select(s => s.SessionId), now, settings),
                 newest is { Idle: true } ? newest.TurnUtc : null);
             verdicts.Add(Judge(facts, idleFor, now));
         }

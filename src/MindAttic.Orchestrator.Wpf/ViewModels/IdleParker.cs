@@ -30,6 +30,11 @@ internal sealed class IdleParker
         timer.Tick += (_, _) => { timer.Stop(); _ = ScanAsync(); };
     }
 
+    /// <summary>The current settings, whose Park* wake spans the park check reads (M.ORCH-T2841).</summary>
+    public void SetSettings(Settings.OrchestratorSettings value) => settings = value;
+
+    private Settings.OrchestratorSettings? settings;
+
     /// <summary>The idle time from the settings (ParkIdleCliMinutes, applied at each refresh): zero or less turns parking off;
     /// a change sets the timer again from now.</summary>
     public void SetIdleFor(TimeSpan value)
@@ -58,7 +63,7 @@ internal sealed class IdleParker
         var next = asked;
         try
         {
-            var verdicts = await Task.Run(() => ParkCheck.Scan(asked));
+            var verdicts = await Task.Run(() => ParkCheck.Scan(asked, settings: settings));
             var now = DateTime.UtcNow;
             foreach (var v in verdicts)
             {

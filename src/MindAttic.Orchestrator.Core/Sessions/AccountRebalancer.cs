@@ -51,15 +51,13 @@ public sealed class RebalanceMove
 /// to another person's login, so each person's remainder stays theirs. Only while the fallback is the API key (billing API
 /// mode); otherwise it's said plainly and nothing moves. A failover (and a move back) counts only once the CLI shows it billing
 /// what was asked: a Launcher tab from before M.LNCH-T67 takes the request and drops it, which is toasted ("close and reopen
-/// this tab") and asked again after <see cref="BackRetry"/>.</para>
+/// this tab") and asked again after <see cref="OrchestratorSettings.FailoverBackRetryMinutes"/>.</para>
 /// </summary>
 public sealed class AccountRebalancer(AccountMove mover, LoginPicker? picker = null)
 {
-    /// <summary>How long a CLI moved (or one its tab refused) is left where it is before it can be moved again.</summary>
-    public static readonly TimeSpan CoolDown = TimeSpan.FromMinutes(30);
+    private static TimeSpan CoolDown(OrchestratorSettings s) => TimeSpan.FromMinutes(s.RebalanceCoolDownMinutes);
 
-    /// <summary>The fewest points of headroom a move must gain: a target barely better than the source isn't worth a restart.</summary>
-    public const double MinGain = 10;
+    private static TimeSpan BackRetry(OrchestratorSettings s) => TimeSpan.FromMinutes(s.FailoverBackRetryMinutes);
 
     private readonly LoginPicker picker = picker ?? new LoginPicker(mover.Dirs);
 
@@ -89,12 +87,6 @@ public sealed class AccountRebalancer(AccountMove mover, LoginPicker? picker = n
     /// <summary>The fallback's billing, the mode in force (seam): only <see cref="BillingModes.Api"/> lets a CLI past its own
     /// login's line move to the key (M.ORCH-T681).</summary>
     internal Func<string> FallbackMode { get; init; } = () => mover.Billing.Mode(out _);
-
-    /// <summary>How long a failover asked for at once has to show the CLI billing the key before it's counted as dropped.</summary>
-    public static readonly TimeSpan ConfirmWithin = TimeSpan.FromMinutes(2);
-
-    /// <summary>The same for one asked for at the CLI's next idle point (a long turn can hold it that long).</summary>
-    public static readonly TimeSpan IdleConfirmWithin = TimeSpan.FromMinutes(30);
 
     /// <summary>Claude's meter for a login (null: the global one) (seam).</summary>
     internal Func<AccountDir?, DateTime, ReportedUsage?> Usage { get; init; } = (a, now) => ReportedUsage.Load(now, a?.UsagePath);
@@ -166,12 +158,6 @@ public sealed class AccountRebalancer(AccountMove mover, LoginPicker? picker = n
     /// <summary>The store entry the CLIs failed over to the API key are kept in.</summary>
     public const string FailoversName = "api-failovers";
 
-    /// <summary>How long a failed-over CLI can go unseen (ended, or restarting) before it's forgotten.</summary>
-    public static readonly TimeSpan GoneFor = TimeSpan.FromMinutes(10);
-
-    /// <summary>How long before a move back the tab couldn't take is asked again.</summary>
-    public static readonly TimeSpan BackRetry = TimeSpan.FromMinutes(5);
-
     private List<ApiFailover>? failovers;
     private readonly Dictionary<string, DateTime> backTried = new(StringComparer.Ordinal);
 
@@ -240,7 +226,7 @@ public sealed class AccountRebalancer(AccountMove mover, LoginPicker? picker = n
         OrchestratorSettings settings, DateTime nowUtc, IReadOnlyList<TranscriptSession>? sessions = null)
     {
         // No early return here: outside-use detection (M.ORCH-T682, T702) runs every tick, whatever else is off (M.ORCH-T706).
-        foreach (var old in tried.Where(t => nowUtc - t.Value >= CoolDown).Select(t => t.Key).ToList()) tried.Remove(old);
+        foreach (var old in tried.Where(t => nowUtc - t.Value >= CoolDown(settings)).Select(t => t.Key).ToList()) tried.Remove(old);
 
         IReadOnlyList<AccountDir> signedIn;
         try { signedIn = mover.Dirs.SignedIn(); }
@@ -260,7 +246,7 @@ public sealed class AccountRebalancer(AccountMove mover, LoginPicker? picker = n
 
         // A login a CLI is on its way to stays taken until the CLI is there, or the cool-down passes.
         foreach (var (email, (session, at)) in pending.ToList())
-            if (nowUtc - at >= CoolDown || live.Any(c => c.SessionId == session && string.Equals(LoginOf(c), email, StringComparison.OrdinalIgnoreCase)))
+            if (nowUtc - at >= CoolDown(settings) || live.Any(c => c.SessionId == session && string.Equals(LoginOf(c), email, StringComparison.OrdinalIgnoreCase)))
                 pending.Remove(email);
 
         var paces = accounts.ToDictionary(a => a.Email, a => a.Pace, StringComparer.OrdinalIgnoreCase);
@@ -271,11 +257,11 @@ public sealed class AccountRebalancer(AccountMove mover, LoginPicker? picker = n
 
         var results = new List<Rebalanced>();
         CheckCutoffs(signedIn, DirOf, UsageOf, globalUsage, globalEmail, cutoffs, allowed, settings, nowUtc, results);
-        var onKey = MoveBack(live, DirOf, UsageOf, globalUsage, globalPace, paces, TargetOf, StopOf, AllowedFor, globalEmail, nowUtc, results, locked: !settings.FailoverToApiKey);
+        var onKey = MoveBack(live, DirOf, UsageOf, globalUsage, globalPace, paces, TargetOf, StopOf, AllowedFor, globalEmail, nowUtc, settings, results, locked: !settings.FailoverToApiKey);
         // Rebalancing is off, and failover to the API key is hard-coded off: nothing more to move.
         if (!settings.RebalanceLogins && !settings.FailoverToApiKey) return results;
 
-        var busy = new HashSet<string>(picker.Busy(nowUtc), StringComparer.OrdinalIgnoreCase);
+        var busy = new HashSet<string>(picker.Busy(nowUtc, settings), StringComparer.OrdinalIgnoreCase);
         foreach (var cli in live) if (LoginOf(cli) is { } e) busy.Add(e);
         busy.UnionWith(pending.Keys);
         // A login whose CLI failed over is still that CLI's: it goes back there at the reset.
@@ -334,7 +320,7 @@ public sealed class AccountRebalancer(AccountMove mover, LoginPicker? picker = n
             var toRoom = to is null ? 0 : LoginPicker.Headroom(UsageOf(to), nowUtc, StopOf(to.Email));
             var fromLabel = from ?? AccountMove.GlobalLabel.ToLowerInvariant();
 
-            if (to is not null && toRoom - fromRoom >= MinGain)
+            if (to is not null && toRoom - fromRoom >= settings.RebalanceMinGainPercent)
             {
                 // A login with room is always preferred to the API key.
                 if (!settings.RebalanceLogins) continue;
@@ -433,8 +419,8 @@ public sealed class AccountRebalancer(AccountMove mover, LoginPicker? picker = n
 
     /// <summary>Whether a request asked of a CLI's tab has had its chance and didn't take: the CLI restarted (a new process)
     /// without billing what was asked, or the time for it is up.</summary>
-    private static bool Dropped(CliBilling? cli, int? askedPid, DateTime askedUtc, bool now, DateTime nowUtc) =>
-        cli is not null && askedPid is { } p && cli.Pid != p || nowUtc - askedUtc >= (now ? ConfirmWithin : IdleConfirmWithin);
+    private static bool Dropped(CliBilling? cli, int? askedPid, DateTime askedUtc, bool now, DateTime nowUtc, OrchestratorSettings settings) =>
+        cli is not null && askedPid is { } p && cli.Pid != p || nowUtc - askedUtc >= (now ? TimeSpan.FromMinutes(settings.FailoverConfirmMinutes) : TimeSpan.FromMinutes(settings.FailoverIdleConfirmMinutes));
 
     private static string Gap(TimeSpan gap) =>
         gap.TotalHours >= 1 ? $"{(int)gap.TotalHours}h {gap.Minutes}m" : $"{Math.Max(1, (int)gap.TotalMinutes)}m";
@@ -443,7 +429,7 @@ public sealed class AccountRebalancer(AccountMove mover, LoginPicker? picker = n
     /// still on the key.</summary>
     private HashSet<string> MoveBack(IReadOnlyList<CliBilling> live, Func<string?, AccountDir?> dirOf, Func<AccountDir, ReportedUsage?> usageOf,
         Lazy<ReportedUsage?> globalUsage, Pace? globalPace, IReadOnlyDictionary<string, Pace> paces, Func<string?, int> targetOf, Func<string?, int> stopOf,
-        Func<string?, bool> allowedFor, string? globalEmail, DateTime nowUtc,
+        Func<string?, bool> allowedFor, string? globalEmail, DateTime nowUtc, OrchestratorSettings settings,
         List<Rebalanced> results, bool locked = false)
     {
         // locked: failover to the API key is hard-coded off (M.ORCH-T706). A failover from before that is cancelled if it's still only asked
@@ -481,13 +467,13 @@ public sealed class AccountRebalancer(AccountMove mover, LoginPicker? picker = n
                     results.Add(new(true, f.Line ?? $"rebalance: {cli.Where} moved to the API key: {f.Name}: {f.Why}."));
                     continue;
                 }
-                if (Dropped(cli, f.AskedPid, f.SinceUtc, f.AskedNow, nowUtc))
+                if (Dropped(cli, f.AskedPid, f.SinceUtc, f.AskedNow, nowUtc, settings))
                 {
                     book.Remove(f);
                     changed = true;
                     SetKeyChoice(homeConfig, false);
                     // Asked again once BackRetry passes, not after the whole cool-down.
-                    tried[cli?.SessionId ?? f.SessionId] = nowUtc - CoolDown + BackRetry;
+                    tried[cli?.SessionId ?? f.SessionId] = nowUtc - CoolDown(settings) + BackRetry(settings);
                     var where = cli?.Where ?? LimitWaker.Where(f.Cwd);
                     results.Add(new(false, $"rebalance: the CLI in {where} didn't move to the API key ({f.Name}: {f.Why}): its Launcher tab took the request " +
                                            $"but it {(cli is not null && cli.Pid != f.AskedPid ? "restarted still billing its login" : "never restarted")} " +
@@ -501,7 +487,7 @@ public sealed class AccountRebalancer(AccountMove mover, LoginPicker? picker = n
 
             if (cli is null)
             {
-                if (nowUtc - f.SeenUtc >= GoneFor) { book.Remove(f); changed = true; }
+                if (nowUtc - f.SeenUtc >= TimeSpan.FromMinutes(settings.FailoverGoneMinutes)) { book.Remove(f); changed = true; }
                 continue;
             }
 
@@ -519,7 +505,7 @@ public sealed class AccountRebalancer(AccountMove mover, LoginPicker? picker = n
                                           $"({Gap(backAt - f.SinceUtc)}); it resumed its session on its login."));
                     continue;
                 }
-                if (!Dropped(cli, f.AskedPid, backAt, now: false, nowUtc))
+                if (!Dropped(cli, f.AskedPid, backAt, now: false, nowUtc, settings))
                 {
                     onKey.Add(cli.SessionId);
                     continue;
@@ -548,7 +534,7 @@ public sealed class AccountRebalancer(AccountMove mover, LoginPicker? picker = n
             var homeUsage = home is null ? globalUsage.Value : usageOf(home);
             var homePace = home is null ? globalPace : paces.GetValueOrDefault(home.Email);
             if (!locked && Low(homePace, homeUsage, nowUtc, targetOf(seen.FromEmail), stopOf(seen.FromEmail)) is not null) continue;
-            if (backTried.TryGetValue(seen.SessionId, out var at) && nowUtc - at < BackRetry) continue;
+            if (backTried.TryGetValue(seen.SessionId, out var at) && nowUtc - at < BackRetry(settings)) continue;
 
             backTried[seen.SessionId] = nowUtc;
             bool sent;

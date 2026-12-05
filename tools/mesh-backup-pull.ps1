@@ -34,6 +34,7 @@ param(
     [string]$Dest,
     [int]$KeepDays = 14,
     [int]$LogMinutes = 15,
+    [int]$SshTimeoutSeconds = 1800,
     [switch]$LogsOnly,
     [ValidateSet('Auto', 'Linux', 'Windows')]
     [string]$SourceKind = 'Auto'
@@ -57,16 +58,27 @@ if ($saved -and -not $PSBoundParameters.ContainsKey('KeepDays') -and $saved.mesh
 if ($saved -and -not $PSBoundParameters.ContainsKey('LogMinutes') -and $saved.meshLogBackupMinutes -is [ValueType] -and [int]$saved.meshLogBackupMinutes -ge 1) {
     $LogMinutes = [int]$saved.meshLogBackupMinutes
 }
+if ($saved -and -not $PSBoundParameters.ContainsKey('SshTimeoutSeconds') -and $saved.meshBackupSshTimeoutSeconds -is [ValueType] -and [int]$saved.meshBackupSshTimeoutSeconds -ge 30) {
+    $SshTimeoutSeconds = [int]$saved.meshBackupSshTimeoutSeconds
+}
 $logDir = Join-Path $Dest 'log'
 New-Item -ItemType Directory -Force $logDir | Out-Null
 $log = Join-Path $Dest 'mesh-backup.log'
 function Log($text) { $line = '{0:yyyy-MM-dd HH:mm:ss}  {1}' -f (Get-Date), $text; Add-Content -Path $log -Value $line; Write-Host $line }
 function Invoke-Forced([string]$Command, [string]$OutFile, [string]$ErrFile) {
-    # cmd redirection keeps the stream binary-clean (PowerShell 5.1 would re-encode it).
-    cmd /c "ssh -p $Port -i `"$Key`" -o BatchMode=yes -o ConnectTimeout=30 -o StrictHostKeyChecking=accept-new root@$Server $Command > `"$OutFile`" 2> `"$ErrFile`""
-    $LASTEXITCODE
+    # cmd redirection keeps the stream binary-clean (PowerShell 5.1 would re-encode it). Every call is bounded (M.ORCH-T2678):
+    # ssh itself gives up on a dead link (ConnectTimeout, ServerAlive*), and a call still running after -SshTimeoutSeconds
+    # (the Vault setting MeshBackupSshTimeoutSeconds, else 1800) is killed with its children and fails the whole run, so a hung
+    # ssh cannot hold the scheduled task.
+    $line = "ssh -p $Port -i `"$Key`" -o BatchMode=yes -o ConnectTimeout=30 -o ServerAliveInterval=30 -o ServerAliveCountMax=4 -o StrictHostKeyChecking=accept-new root@$Server $Command > `"$OutFile`" 2> `"$ErrFile`""
+    $p = Start-Process -FilePath "$env:SystemRoot\System32\cmd.exe" -ArgumentList "/c `"$line`"" -WindowStyle Hidden -PassThru
+    if (-not $p.WaitForExit($SshTimeoutSeconds * 1000)) {
+        & taskkill.exe /PID $p.Id /T /F 2>&1 | Out-Null
+        Log "FAIL ssh '$($Command.Split(' ')[0])': no answer in $SshTimeoutSeconds s; killed, run failed"
+        exit 1
+    }
+    $p.ExitCode
 }
-
 function Test-Backup([string]$file) {
     if (-not (Get-Service MSSQLSERVER -EA SilentlyContinue)) { return 'not verified (no local SQL Server)' }
     try {

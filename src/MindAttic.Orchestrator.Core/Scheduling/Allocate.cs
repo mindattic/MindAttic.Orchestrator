@@ -301,6 +301,12 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
         $"then git push origin HEAD:{mainline}. " +
         // Found live (M.ORCH-T178): chained after the push, a rejected push (main moved) still closed the ticket, unlanded, on a pre-rebase hash.
         $"If the push is rejected because {mainline} moved, fetch and merge again (still no stash) and push again. " +
+        // M.ORCH-T2874: the T2132 private-index route (GIT_INDEX_FILE + read-tree + commit-tree + update-ref HEAD) moved HEAD without touching the real index or worktree,
+        // leaving every file origin changed stale on disk and staged as a revert, and a GIT_INDEX_FILE set in one shell call made bare commits of the real index in the next.
+        "Commit only with plain git commit -m \"<subject>\" -- <paths>; never git update-ref or symbolic-ref HEAD, git read-tree, git checkout-index, git commit-tree or GIT_INDEX_FILE in this shared checkout. " +
+        "If a file you changed also holds another ticket's uncommitted hunks, wait for that agent to land them or ask; never sweep them into your commit. " +
+        "Before every push run git diff --stat <parent> <commit> (the commit's parent against the commit): if it names any path outside this ticket's own files, " +
+        "do not push, redo the commit with plain git commit -- <your paths> only; MINDATTIC_SHARED_OK is never a reason to push such a commit. " +
         $"{(model is { IsSonnet: true } ? 5 : 4)}. Only once the push has succeeded, as its own step, " +
         $"mark it finished: tickets ticket close {item.Id} --ref <the commit hash as it landed on {mainline}>. " +
         "You are done only when the push has succeeded and the ticket is closed. " +
@@ -704,7 +710,7 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
             orgs.MayTake(q, login)).ToList();
         var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         // One to the fallback login at a time: the next waits out its hold rather than piling tabs on it.
-        var fallback = !canFallBack || Redelegation.FallbackHeld(store, nowUtc) ? null : LoginRoom.Fallback;
+        var fallback = !canFallBack || Redelegation.FallbackHeld(store, nowUtc, settings) ? null : LoginRoom.Fallback;
         foreach (var item in candidates)
         {
             // Only to a login of the ticket's own org (M.ORCH-T753): never another org's member; the API key stays the one fallback.

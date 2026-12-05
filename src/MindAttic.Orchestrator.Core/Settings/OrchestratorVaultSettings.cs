@@ -56,6 +56,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(0, OrchestratorSettings.MaxWeeklyReservePercent)]
     public int WeeklyReservePercent { get; set; } = OrchestratorSettings.DefaultWeeklyReservePercent;
 
+    /// <summary>Minutes a login just picked for a new CLI is held from the next pick, until that CLI's hooks record it.</summary>
+    [Setting("Login claim hold (minutes)", Group = "Budget", Order = 5,
+        Help = "Minutes a login just picked for a new CLI is held from the next pick, so tabs started back to back don't land on the same account before the first CLI's hooks record it.")]
+    [SettingRange(0, OrchestratorSettings.MaxLoginClaimMinutes)]
+    public int LoginClaimMinutes { get; set; } = OrchestratorSettings.DefaultLoginClaimMinutes;
+
     /// <summary>Only with an Admin API key in the Vault keyring (provider "anthropic-admin"): the daemon reads Anthropic's cost report this often, and the API key's spend is Anthropic's own figures up to then instead of the list-price estimate.</summary>
     [Setting("API key: read Anthropic's bill every (minutes)", Group = "Budget", Order = 6,
         Help = "Only with an Admin API key in the Vault keyring (provider \"anthropic-admin\"): the daemon reads Anthropic's cost report this often, and the API key's spend is Anthropic's own figures up to then instead of the list-price estimate. 0 never reads it.")]
@@ -302,6 +308,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 1440)]
     public int MeshJoinNonceMinutes { get; set; } = 10;
 
+    /// <summary>Minutes a mesh peer's previous key keeps working after the gateway admits it again (M.ORCH-T2849).</summary>
+    [Setting("Mesh peer key grace (minutes)", Group = "Scheduler", Order = 11,
+        Help = "Minutes a peer's previous key keeps working after its gateway admits it again, so clients still holding the old key re-read the new one instead of being locked out.")]
+    [SettingRange(0, 1440)]
+    public int MeshPeerKeyGraceMinutes { get; set; } = 15;
+
     /// <summary>Seconds of clock skew, or of a jump in it, that make <see cref="Mesh.MeshClock"/> alert (M.ORCH-T2638).</summary>
     [Setting("Mesh clock offset alert (seconds)", Group = "Scheduler", Order = 11,
         Help = "Seconds this machine's clock may differ from the shared database's clock, or the difference may jump between two checks (a clock step), before the daemon warns. Mesh leases, nonces and staleness all run on the database clock; keep the server's mesh-clock-check limit the same.")]
@@ -337,6 +349,18 @@ public sealed class OrchestratorVaultSettings
         Help = "Seconds orchestrator mesh handshake keeps checking a node (daemon heartbeat, gateway, mesh doctor, its build's commit) before it fails naming the first check still failing. 0 checks once.")]
     [SettingRange(0, 1800)]
     public int MeshHandshakeTimeoutSeconds { get; set; } = 180;
+
+    /// <summary>Seconds each step of <c>orchestrator mesh mirror-check</c> gets before it fails (M.ORCH-T2783).</summary>
+    [Setting("Mirror check step timeout (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds each step of orchestrator mesh mirror-check gets (start the probe session, attach a viewer, see the typed nonce, a fresh attach's replay, the Typing frame, end the probe) before it fails naming that step.")]
+    [SettingRange(1, 600)]
+    public int MirrorCheckTimeoutSeconds { get; set; } = 30;
+
+    /// <summary>The most milliseconds a mirror check's typed nonce may take to echo back to the viewer that typed it (M.ORCH-T2783).</summary>
+    [Setting("Mirror check echo limit (ms)", Group = "Scheduler", Order = 11,
+        Help = "The most milliseconds orchestrator mesh mirror-check lets the nonce typed through one gateway viewer take to echo back to it; slower fails the echo step.")]
+    [SettingRange(1, 60000)]
+    public int MirrorEchoMaxMs { get; set; } = 2000;
 
     /// <summary>Seconds a request for the dashboard's own capture waits for it (M.ORCH-T2792).</summary>
     [Setting("Mesh capture timeout (seconds)", Group = "Scheduler", Order = 11,
@@ -393,6 +417,12 @@ public sealed class OrchestratorVaultSettings
         Help = "Days the nightly pull of the shared Tickets and Mesh database backups (tools\\mesh-backup-pull.ps1) keeps on this machine; older .bak files are deleted after each pull.")]
     [SettingRange(1, 365)]
     public int MeshBackupKeepDays { get; set; } = 14;
+
+    /// <summary>Seconds each ssh call of <c>tools\mesh-backup-pull.ps1</c> may take before it is killed and the run fails (M.ORCH-T2882).</summary>
+    [Setting("Mesh backup ssh timeout (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds each ssh call of the mesh backup pull (tools\\mesh-backup-pull.ps1) may take; a call still running after this is killed and the pull fails instead of hanging.")]
+    [SettingRange(30, 86400)]
+    public int MeshBackupSshTimeoutSeconds { get; set; } = 1800;
 
     /// <summary>Where <c>tools\mesh-backup-log.ps1</c> writes the shared databases' backups on a Windows host (M.ORCH-T2720).</summary>
     [Setting("Mesh host backup folder", Group = "Scheduler", Order = 11,
@@ -464,6 +494,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 3600)]
     public int MeshMirrorRetrySeconds { get; set; } = 30;
 
+    /// <summary>UTF-8 bytes typed into a mirrored tab while its stream is down that are held and sent once it reattaches (M.ORCH-T2872).</summary>
+    [Setting("Mirrored tab held keys (bytes)", Group = "Scheduler", Order = 11,
+        Help = "Keys typed into a mirrored peer tab while its stream is down are held, up to this many bytes, and sent in order once it reattaches. Past it everything held is dropped (and so is what is typed until it reattaches), with a notice in the pane. 0 drops every key typed while the stream is down, as before.")]
+    [SettingRange(0, 1048576)]
+    public int MirrorPendingInputMaxBytes { get; set; } = 4096;
+
     /// <summary>Context fill at which a session is wrapped up and cycled.</summary>
     [Setting("Cycle context at (%)", Group = "Scheduler", Order = 12, Help = "Context fill at which a session is wrapped up and cycled.")]
     [SettingRange(10, 95)]
@@ -510,6 +546,60 @@ public sealed class OrchestratorVaultSettings
     [Setting("Rebalance when an account runs low", Group = "Logins", Order = 2,
         Help = "A CLI whose login crosses its pace target or weekly stop line moves to a signed-in per-CLI login with more headroom at its next idle point.")]
     public bool RebalanceLogins { get; set; } = true;
+
+    /// <summary>How long a CLI has been idle before /allocate or its mail wakes it.</summary>
+    [Setting("Allocate wake settle (minutes)", Group = "Scheduler", Order = 17,
+        Help = "How long a CLI has been idle before /allocate or its mail wakes it: keep-going has had its say, and a pause between your own prompts isn't interrupted.")]
+    [SettingRange(1, 1440)]
+    public int AllocateSettleMinutes { get; set; } = OrchestratorSettings.DefaultAllocateSettleMinutes;
+
+    /// <summary>The least minutes between two wakes of the same /allocate CLI.</summary>
+    [Setting("Allocate wake cool-down (minutes)", Group = "Scheduler", Order = 18,
+        Help = "The least minutes between two wakes of the same /allocate CLI.")]
+    [SettingRange(1, 1440)]
+    public int AllocateCooldownMinutes { get; set; } = OrchestratorSettings.DefaultAllocateCooldownMinutes;
+
+    /// <summary>How long a claimed ticket goes with no subagent on it before its CLI is told to start it.</summary>
+    [Setting("Allocate claim idle (minutes)", Group = "Scheduler", Order = 19,
+        Help = "How long a claimed ticket goes with no subagent on it before its CLI is told to start it.")]
+    [SettingRange(1, 1440)]
+    public int AllocateClaimIdleMinutes { get; set; } = OrchestratorSettings.DefaultAllocateClaimIdleMinutes;
+
+    /// <summary>How long a CLI moved (or one its tab refused) is left where it is before it can be moved again.</summary>
+    [Setting("Rebalance cool-down (minutes)", Group = "Logins", Order = 3,
+        Help = "How long a CLI moved (or one its tab refused) is left where it is before it can be moved again.")]
+    [SettingRange(1, 1440)]
+    public int RebalanceCoolDownMinutes { get; set; } = OrchestratorSettings.DefaultRebalanceCoolDownMinutes;
+
+    /// <summary>The fewest points of headroom a move must gain: a target barely better than the source isn't worth a restart.</summary>
+    [Setting("Rebalance minimum gain (points)", Group = "Logins", Order = 4,
+        Help = "The fewest points of headroom a move must gain: a target barely better than the source isn't worth a restart.")]
+    [SettingRange(0, 100)]
+    public double RebalanceMinGainPercent { get; set; } = OrchestratorSettings.DefaultRebalanceMinGainPercent;
+
+    /// <summary>How long a failover asked for at once has to show the CLI billing the key before it's counted as dropped.</summary>
+    [Setting("Failover confirm window, at once (minutes)", Group = "Logins", Order = 5,
+        Help = "How long a failover asked for at once has to show the CLI billing the key before it's counted as dropped.")]
+    [SettingRange(1, 1440)]
+    public int FailoverConfirmMinutes { get; set; } = OrchestratorSettings.DefaultFailoverConfirmMinutes;
+
+    /// <summary>The same for a failover asked for at the CLI's next idle point (a long turn can hold it that long).</summary>
+    [Setting("Failover confirm window, at idle (minutes)", Group = "Logins", Order = 6,
+        Help = "The same for a failover asked for at the CLI's next idle point (a long turn can hold it that long).")]
+    [SettingRange(1, 1440)]
+    public int FailoverIdleConfirmMinutes { get; set; } = OrchestratorSettings.DefaultFailoverIdleConfirmMinutes;
+
+    /// <summary>How long a failed-over CLI can go unseen (ended, or restarting) before it's forgotten.</summary>
+    [Setting("Failover forgets an unseen CLI after (minutes)", Group = "Logins", Order = 7,
+        Help = "How long a failed-over CLI can go unseen (ended, or restarting) before it's forgotten.")]
+    [SettingRange(1, 1440)]
+    public int FailoverGoneMinutes { get; set; } = OrchestratorSettings.DefaultFailoverGoneMinutes;
+
+    /// <summary>How long before a move back the tab couldn't take is asked again.</summary>
+    [Setting("Move-back retry (minutes)", Group = "Logins", Order = 8,
+        Help = "How long before a move back the tab couldn't take is asked again.")]
+    [SettingRange(1, 1440)]
+    public int FailoverBackRetryMinutes { get; set; } = OrchestratorSettings.DefaultFailoverBackRetryMinutes;
 
     // ── Reviews ────────────────────────────────────────────────────────────
 
@@ -662,6 +752,66 @@ public sealed class OrchestratorVaultSettings
         Help = "Minutes between looks for ended sessions' %TEMP%\\claude folders to delete.")]
     [SettingRange(1, 10080)]
     public double SessionTempPruneMinutes { get; set; } = 10;
+
+    /// <summary>Minutes a move of a CLI to another login may wait for the CLI to show up there before it has failed.</summary>
+    [Setting("Fail a CLI move after (minutes)", Group = "Scheduler", Order = 99,
+        Help = "Minutes a move of a CLI to another login may wait for the CLI to show up there before it has failed. A move restarts the CLI at its next idle point, which can wait out a long turn.")]
+    [SettingRange(1, 10080)]
+    public double MoveTimeoutMinutes { get; set; } = 30;
+
+    /// <summary>Minutes a move whose CLI has ended may take to come back on the new login before it has failed.</summary>
+    [Setting("Fail a move whose CLI ended after (minutes)", Group = "Scheduler", Order = 99,
+        Help = "Minutes a move whose CLI has ended may take to come back on the new login before it has failed.")]
+    [SettingRange(1, 10080)]
+    public double MoveGoneAfterMinutes { get; set; } = 5;
+
+    /// <summary>Seconds between the Team Wall's looks at this machine's and each gateway's sessions.</summary>
+    [Setting("Team Wall refresh every (s)", Group = "Scheduler", Order = 99,
+        Help = "Seconds between the Team Wall's looks at this machine's registry and each gateway's sessions.")]
+    [SettingRange(1, 3600)]
+    public double TeamWallRefreshSeconds { get; set; } = 10;
+
+    /// <summary>Minutes past a window's reset before a stopped CLI is woken.</summary>
+    [Setting("Wake a stopped CLI after reset + (minutes)", Group = "Scheduler", Order = 99,
+        Help = "Minutes past a window's reset before a CLI that stopped for it is woken, so the meter probe and the status catch up first.")]
+    [SettingRange(0, 1440)]
+    public double LimitWakeGraceMinutes { get; set; } = 1;
+
+    /// <summary>Hours past the reset after which a stop is forgotten.</summary>
+    [Setting("Forget a stop older than (hours)", Group = "Scheduler", Order = 99,
+        Help = "Hours past a window's reset (or the pace's hold) after which a stopped CLI is left alone rather than woken late.")]
+    [SettingRange(0.1, 720)]
+    public double LimitWakeForgetHours { get; set; } = 6;
+
+    /// <summary>Minutes past the reset a resume recorded at the wall is due.</summary>
+    [Setting("Resume recorded at the wall due after reset + (minutes)", Group = "Scheduler", Order = 99,
+        Help = "Minutes past the reset a resume recorded at the wall for a CLI that froze over the limit is due.")]
+    [SettingRange(0, 1440)]
+    public double LimitResumeDelayMinutes { get; set; } = 1;
+
+    /// <summary>How far a new reset estimate may move before a recorded resume is rewritten.</summary>
+    [Setting("Keep a recorded resume within (minutes)", Group = "Scheduler", Order = 99,
+        Help = "How far a new estimate of the reset may move from a resume already recorded for it before that resume is rewritten.")]
+    [SettingRange(0, 1440)]
+    public double LimitResetDriftMinutes { get; set; } = 15;
+
+    /// <summary>Minutes past a ScheduleWakeup's due time it still counts as pending for the park check.</summary>
+    [Setting("Park: wake grace (min)", Group = "Scheduler", Order = 100,
+        Help = "Minutes past a ScheduleWakeup's due time it still counts as pending, so an idle CLI isn't parked just before its wake's turn starts.")]
+    [SettingRange(0, 1440)]
+    public double ParkWakeGraceMinutes { get; set; } = 2;
+
+    /// <summary>Days a CronCreate counts as pending for the park check.</summary>
+    [Setting("Park: cron life (days)", Group = "Scheduler", Order = 101,
+        Help = "Days a CronCreate counts as pending for the park check; Claude Code expires a session's recurring jobs after seven.")]
+    [SettingRange(0.01, 365)]
+    public double ParkCronLifeDays { get; set; } = 7;
+
+    /// <summary>Hours a ScheduleWakeup with an unreadable delay counts as pending for the park check.</summary>
+    [Setting("Park: unknown wake life (h)", Group = "Scheduler", Order = 102,
+        Help = "Hours a ScheduleWakeup whose delay can't be read counts as pending for the park check.")]
+    [SettingRange(0.01, 8760)]
+    public double ParkUnknownWakeLifeHours { get; set; } = 24;
 
     /// <summary>Seconds between copies of the settings, assignments and state into data/orchestrator.db, where the hooks read them.</summary>
     [Setting("Mirror SQL Server into orchestrator.db every (s)", Group = "Scheduler", Order = 100,
@@ -946,26 +1096,6 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(0, 1048576)]
     public double HealthDiskFreeUnhealthyGb { get; set; } = 5;
 
-    /// <summary>An Azure SQL database's DTU (or vCore CPU) percent at or past which the health screen grades it degraded.</summary>
-    [Setting("Database load degraded past (DTU %)", Group = "Health", Order = 7, Help = "An Azure SQL database's DTU (or vCore CPU) percent at or past which the health screen grades it degraded.")]
-    [SettingRange(1, 100)]
-    public double HealthDtuDegradedPercent { get; set; } = 80;
-
-    /// <summary>An Azure SQL database's DTU (or vCore CPU) percent at or past which the health screen grades it unhealthy (and can alert).</summary>
-    [Setting("Database load unhealthy past (DTU %)", Group = "Health", Order = 8, Help = "An Azure SQL database's DTU (or vCore CPU) percent at or past which the health screen grades it unhealthy (and can alert).")]
-    [SettingRange(1, 100)]
-    public double HealthDtuUnhealthyPercent { get; set; } = 95;
-
-    /// <summary>An Azure SQL database's storage percent (of its max size) at or past which the health screen grades it degraded.</summary>
-    [Setting("Database storage degraded past (%)", Group = "Health", Order = 9, Help = "An Azure SQL database's storage percent (of its max size) at or past which the health screen grades it degraded.")]
-    [SettingRange(1, 100)]
-    public double HealthStorageDegradedPercent { get; set; } = 80;
-
-    /// <summary>An Azure SQL database's storage percent at or past which the health screen grades it unhealthy (and can alert).</summary>
-    [Setting("Database storage unhealthy past (%)", Group = "Health", Order = 10, Help = "An Azure SQL database's storage percent at or past which the health screen grades it unhealthy (and can alert).")]
-    [SettingRange(1, 100)]
-    public double HealthStorageUnhealthyPercent { get; set; } = 95;
-
     /// <summary>Round-trip milliseconds at or past which the health screen grades a link (dashboard, daemon, TermHost, ticket DB, Azure) degraded.</summary>
     [Setting("Link degraded past (ms)", Group = "Health", Order = 11, Help = "Round-trip milliseconds at or past which the health screen grades a link (dashboard, daemon, TermHost, ticket DB, Azure) degraded.")]
     [SettingRange(1, 600000)]
@@ -1005,16 +1135,6 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(0, 1048576)]
     public double HealthDiskFreeLearnFloorGb { get; set; } = 2;
 
-    /// <summary>The highest DTU percent a learned database-load line may go.</summary>
-    [Setting("Database load lines learn no higher than (DTU %)", Group = "Health", Order = 19, Help = "The highest DTU percent a learned database-load line may go.")]
-    [SettingRange(1, 100)]
-    public double HealthDtuLearnCeilingPercent { get; set; } = 99;
-
-    /// <summary>The highest storage percent a learned database-storage line may go.</summary>
-    [Setting("Database storage lines learn no higher than (%)", Group = "Health", Order = 20, Help = "The highest storage percent a learned database-storage line may go.")]
-    [SettingRange(1, 100)]
-    public double HealthStorageLearnCeilingPercent { get; set; } = 98;
-
     /// <summary>The highest round-trip milliseconds a learned link line may go.</summary>
     [Setting("Link lines learn no higher than (ms)", Group = "Health", Order = 21, Help = "The highest round-trip milliseconds a learned link line may go.")]
     [SettingRange(1, 600000)]
@@ -1029,11 +1149,6 @@ public sealed class OrchestratorVaultSettings
     [Setting("Run the links probe every (seconds)", Group = "Health", Order = 23, Help = "Seconds between the daemon's runs of orchestrator probe links (status stream, ticket database, daemon tick); 0 never runs it.")]
     [SettingRange(0, 86400)]
     public double HealthProbeLinksSeconds { get; set; } = 30;
-
-    /// <summary>Seconds between the daemon's runs of the Azure probe (0: never).</summary>
-    [Setting("Run the Azure probe every (seconds)", Group = "Health", Order = 24, Help = "Seconds between the daemon's runs of orchestrator probe azure (every Azure SQL database through az); 0 never runs it.")]
-    [SettingRange(0, 86400)]
-    public double HealthProbeAzureSeconds { get; set; } = 300;
 
     /// <summary>Text the alert recipient when a health check turns unhealthy, and when it recovers.</summary>
     [Setting("Text health alerts", Group = "Health", Order = 25, Help = "Text the alert recipient through Psst when a health check turns unhealthy (after the set number in a row), and once when it recovers. Never on every run; degraded never alerts. Off, it's still a dashboard toast and a phone push.")]
@@ -1485,6 +1600,18 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(2, 4)]
     public int TimelapseFps { get; set; } = OrchestratorSettings.DefaultTimelapseFps;
 
+    /// <summary>The smallest font a mirrored CLI tab scales to so the session's whole grid fits its pane (M.ORCH-T2870).</summary>
+    [Setting("Mirrored tab font, smallest (pt)", Group = "Dashboard", Order = 7,
+        Help = "A CLI tab whose session's size another viewer owns (the same CLI open on another screen) scales its font so the session's whole grid fits the tab, instead of leaving a margin or cutting it off. This is the smallest font it goes down to.")]
+    [SettingRange(3, 72)]
+    public int MirrorFontMinPt { get; set; } = OrchestratorSettings.DefaultMirrorFontMinPt;
+
+    /// <summary>The largest font a mirrored CLI tab scales to so the session's grid fills its pane (M.ORCH-T2870).</summary>
+    [Setting("Mirrored tab font, largest (pt)", Group = "Dashboard", Order = 7,
+        Help = "The largest font a CLI tab whose session's size another viewer owns scales up to so the session's grid fills the tab.")]
+    [SettingRange(3, 72)]
+    public int MirrorFontMaxPt { get; set; } = OrchestratorSettings.DefaultMirrorFontMaxPt;
+
     /// <summary>Minutes between two timelapse frames of the dashboard window.</summary>
     [Setting("Timelapse frame every (minutes)", Group = "Dashboard", Order = 33,
         Help = "Minutes between two timelapse frames of the dashboard window (15 by default, about 20 frames a 5-hour window). A gap while the dashboard is closed is skipped, not filled in.")]
@@ -1545,6 +1672,7 @@ public sealed class OrchestratorVaultSettings
         WeeklyReset = s.WeeklyReset,
         WarnPercent = s.WarnPercent,
         WeeklyReservePercent = s.WeeklyReservePercent,
+        LoginClaimMinutes = s.LoginClaimMinutes,
         Pacing = s.Pacing,
         PaceTargetPercent = s.PaceTargetPercent,
         PaceGuardStartPercent = s.PaceGuardStartPercent,
@@ -1584,12 +1712,15 @@ public sealed class OrchestratorVaultSettings
         MeshInviteWaitSeconds = s.MeshInviteWaitSeconds,
         MeshDbCredentialChars = s.MeshDbCredentialChars,
         MeshJoinNonceMinutes = s.MeshJoinNonceMinutes,
+        MeshPeerKeyGraceMinutes = s.MeshPeerKeyGraceMinutes,
         MeshClockOffsetAlertSeconds = s.MeshClockOffsetAlertSeconds,
         MeshDoctorSlowConnectMilliseconds = s.MeshDoctorSlowConnectMilliseconds,
         MeshDoctorIntervalMinutes = s.MeshDoctorIntervalMinutes,
         MeshJoinTimeoutSeconds = s.MeshJoinTimeoutSeconds,
         ReleaseSmokeTimeoutSeconds = s.ReleaseSmokeTimeoutSeconds,
         MeshHandshakeTimeoutSeconds = s.MeshHandshakeTimeoutSeconds,
+        MirrorCheckTimeoutSeconds = s.MirrorCheckTimeoutSeconds,
+        MirrorEchoMaxMs = s.MirrorEchoMaxMs,
         MeshCaptureTimeoutSeconds = s.MeshCaptureTimeoutSeconds,
         MeshDeployParallel = s.MeshDeployParallel,
         MeshDeployTimeoutMinutes = s.MeshDeployTimeoutMinutes,
@@ -1603,6 +1734,7 @@ public sealed class OrchestratorVaultSettings
         MeshOfflinePaceMarginPercent = s.MeshOfflinePaceMarginPercent,
         MeshOfflinePaceMarginMaxPercent = s.MeshOfflinePaceMarginMaxPercent,
         MeshBackupKeepDays = s.MeshBackupKeepDays,
+        MeshBackupSshTimeoutSeconds = s.MeshBackupSshTimeoutSeconds,
         MeshHostBackupFolder = s.MeshHostBackupFolder,
         MeshDashboardReadSeconds = s.MeshDashboardReadSeconds,
         MeshAgentPublishSeconds = s.MeshAgentPublishSeconds,
@@ -1615,6 +1747,7 @@ public sealed class OrchestratorVaultSettings
         MeshPokeDebounceMs = s.MeshPokeDebounceMs,
         MeshMirrorPeerTabs = s.MeshMirrorPeerTabs,
         MeshMirrorRetrySeconds = s.MeshMirrorRetrySeconds,
+        MirrorPendingInputMaxBytes = s.MirrorPendingInputMaxBytes,
         ContextCyclePercent = s.ContextCyclePercent,
         OrphanRedispatches = s.OrphanRedispatches,
         OrphanQuietMinutes = s.OrphanQuietMinutes,
@@ -1624,6 +1757,15 @@ public sealed class OrchestratorVaultSettings
         EditClaimMinutes = s.EditClaimMinutes,
         AutoLogin = s.AutoLogin,
         RebalanceLogins = s.RebalanceLogins,
+        AllocateSettleMinutes = s.AllocateSettleMinutes,
+        AllocateCooldownMinutes = s.AllocateCooldownMinutes,
+        AllocateClaimIdleMinutes = s.AllocateClaimIdleMinutes,
+        RebalanceCoolDownMinutes = s.RebalanceCoolDownMinutes,
+        RebalanceMinGainPercent = s.RebalanceMinGainPercent,
+        FailoverConfirmMinutes = s.FailoverConfirmMinutes,
+        FailoverIdleConfirmMinutes = s.FailoverIdleConfirmMinutes,
+        FailoverGoneMinutes = s.FailoverGoneMinutes,
+        FailoverBackRetryMinutes = s.FailoverBackRetryMinutes,
         ReviewDiffLines = s.ReviewDiffLines,
         RiskyFiles = [.. s.RiskyFiles ?? []],
         // The orchestrator's own overrides of Vault Global's values (M.ORCH-T1328), never the resolved ones.
@@ -1651,6 +1793,16 @@ public sealed class OrchestratorVaultSettings
         TermHostCleanupRetryMinutes = s.TermHostCleanupRetryMinutes,
         CliMarksPruneHours = s.CliMarksPruneHours,
         SessionTempPruneMinutes = s.SessionTempPruneMinutes,
+        MoveTimeoutMinutes = s.MoveTimeoutMinutes,
+        MoveGoneAfterMinutes = s.MoveGoneAfterMinutes,
+        TeamWallRefreshSeconds = s.TeamWallRefreshSeconds,
+        LimitWakeGraceMinutes = s.LimitWakeGraceMinutes,
+        LimitWakeForgetHours = s.LimitWakeForgetHours,
+        LimitResumeDelayMinutes = s.LimitResumeDelayMinutes,
+        LimitResetDriftMinutes = s.LimitResetDriftMinutes,
+        ParkWakeGraceMinutes = s.ParkWakeGraceMinutes,
+        ParkCronLifeDays = s.ParkCronLifeDays,
+        ParkUnknownWakeLifeHours = s.ParkUnknownWakeLifeHours,
         MirrorSeconds = s.MirrorSeconds,
         TicketsDbSyncMinutes = s.TicketsDbSyncMinutes,
         OrchestratorDbSyncMinutes = s.OrchestratorDbSyncMinutes,
@@ -1664,10 +1816,6 @@ public sealed class OrchestratorVaultSettings
         HealthCommitUnhealthyPercent = s.HealthCommitUnhealthyPercent,
         HealthDiskFreeDegradedGb = s.HealthDiskFreeDegradedGb,
         HealthDiskFreeUnhealthyGb = s.HealthDiskFreeUnhealthyGb,
-        HealthDtuDegradedPercent = s.HealthDtuDegradedPercent,
-        HealthDtuUnhealthyPercent = s.HealthDtuUnhealthyPercent,
-        HealthStorageDegradedPercent = s.HealthStorageDegradedPercent,
-        HealthStorageUnhealthyPercent = s.HealthStorageUnhealthyPercent,
         HealthLinkLatencyDegradedMs = s.HealthLinkLatencyDegradedMs,
         HealthLinkLatencyUnhealthyMs = s.HealthLinkLatencyUnhealthyMs,
         HealthLearn = s.HealthLearn,
@@ -1676,12 +1824,9 @@ public sealed class OrchestratorVaultSettings
         HealthRamLearnFloorGb = s.HealthRamLearnFloorGb,
         HealthCommitLearnCeilingPercent = s.HealthCommitLearnCeilingPercent,
         HealthDiskFreeLearnFloorGb = s.HealthDiskFreeLearnFloorGb,
-        HealthDtuLearnCeilingPercent = s.HealthDtuLearnCeilingPercent,
-        HealthStorageLearnCeilingPercent = s.HealthStorageLearnCeilingPercent,
         HealthLinkLatencyLearnCeilingMs = s.HealthLinkLatencyLearnCeilingMs,
         HealthProbeMachineSeconds = s.HealthProbeMachineSeconds,
         HealthProbeLinksSeconds = s.HealthProbeLinksSeconds,
-        HealthProbeAzureSeconds = s.HealthProbeAzureSeconds,
         HealthAlerts = s.HealthAlerts,
         HealthFailureThreshold = s.HealthFailureThreshold,
         HealthSuccessThreshold = s.HealthSuccessThreshold,
@@ -1776,6 +1921,8 @@ public sealed class OrchestratorVaultSettings
         UiAutomation = s.UiAutomation,
         Timelapse = s.Timelapse,
         TimelapseFps = s.TimelapseFps,
+        MirrorFontMinPt = s.MirrorFontMinPt,
+        MirrorFontMaxPt = s.MirrorFontMaxPt,
         TimelapseIntervalMinutes = s.TimelapseIntervalMinutes,
         EndedTabMinutes = s.EndedTabMinutes,
         HiddenRendererMinutes = s.HiddenRendererMinutes,
@@ -1825,6 +1972,7 @@ public sealed class OrchestratorVaultSettings
         WeeklyReset = string.IsNullOrWhiteSpace(WeeklyReset) ? null : WeeklyReset,
         WarnPercent = WarnPercent,
         WeeklyReservePercent = WeeklyReservePercent,
+        LoginClaimMinutes = LoginClaimMinutes,
         Pacing = Pacing,
         PaceTargetPercent = PaceTargetPercent,
         PaceGuardStartPercent = PaceGuardStartPercent,
@@ -1864,12 +2012,15 @@ public sealed class OrchestratorVaultSettings
         MeshInviteWaitSeconds = MeshInviteWaitSeconds,
         MeshDbCredentialChars = MeshDbCredentialChars,
         MeshJoinNonceMinutes = MeshJoinNonceMinutes,
+        MeshPeerKeyGraceMinutes = MeshPeerKeyGraceMinutes,
         MeshClockOffsetAlertSeconds = MeshClockOffsetAlertSeconds,
         MeshDoctorSlowConnectMilliseconds = MeshDoctorSlowConnectMilliseconds,
         MeshDoctorIntervalMinutes = MeshDoctorIntervalMinutes,
         MeshJoinTimeoutSeconds = MeshJoinTimeoutSeconds,
         ReleaseSmokeTimeoutSeconds = ReleaseSmokeTimeoutSeconds,
         MeshHandshakeTimeoutSeconds = MeshHandshakeTimeoutSeconds,
+        MirrorCheckTimeoutSeconds = MirrorCheckTimeoutSeconds,
+        MirrorEchoMaxMs = MirrorEchoMaxMs,
         MeshCaptureTimeoutSeconds = MeshCaptureTimeoutSeconds,
         MeshClaimRetries = MeshClaimRetries,
         MeshDeployParallel = MeshDeployParallel,
@@ -1883,6 +2034,7 @@ public sealed class OrchestratorVaultSettings
         MeshOfflinePaceMarginPercent = MeshOfflinePaceMarginPercent,
         MeshOfflinePaceMarginMaxPercent = MeshOfflinePaceMarginMaxPercent,
         MeshBackupKeepDays = MeshBackupKeepDays,
+        MeshBackupSshTimeoutSeconds = MeshBackupSshTimeoutSeconds,
         MeshHostBackupFolder = MeshHostBackupFolder ?? "",
         MeshDashboardReadSeconds = MeshDashboardReadSeconds,
         MeshAgentPublishSeconds = MeshAgentPublishSeconds,
@@ -1895,6 +2047,7 @@ public sealed class OrchestratorVaultSettings
         MeshPokeDebounceMs = MeshPokeDebounceMs,
         MeshMirrorPeerTabs = MeshMirrorPeerTabs,
         MeshMirrorRetrySeconds = MeshMirrorRetrySeconds,
+        MirrorPendingInputMaxBytes = MirrorPendingInputMaxBytes,
         ContextCyclePercent = ContextCyclePercent,
         OrphanRedispatches = OrphanRedispatches,
         OrphanQuietMinutes = OrphanQuietMinutes,
@@ -1904,6 +2057,15 @@ public sealed class OrchestratorVaultSettings
         EditClaimMinutes = EditClaimMinutes,
         AutoLogin = AutoLogin,
         RebalanceLogins = RebalanceLogins,
+        AllocateSettleMinutes = AllocateSettleMinutes,
+        AllocateCooldownMinutes = AllocateCooldownMinutes,
+        AllocateClaimIdleMinutes = AllocateClaimIdleMinutes,
+        RebalanceCoolDownMinutes = RebalanceCoolDownMinutes,
+        RebalanceMinGainPercent = RebalanceMinGainPercent,
+        FailoverConfirmMinutes = FailoverConfirmMinutes,
+        FailoverIdleConfirmMinutes = FailoverIdleConfirmMinutes,
+        FailoverGoneMinutes = FailoverGoneMinutes,
+        FailoverBackRetryMinutes = FailoverBackRetryMinutes,
         ReviewDiffLines = ReviewDiffLines,
         RiskyFiles = [.. RiskyFiles ?? []],
         NotifyUrl = string.IsNullOrWhiteSpace(NotifyUrl) ? null : NotifyUrl,
@@ -1929,6 +2091,16 @@ public sealed class OrchestratorVaultSettings
         TermHostCleanupRetryMinutes = TermHostCleanupRetryMinutes,
         CliMarksPruneHours = CliMarksPruneHours,
         SessionTempPruneMinutes = SessionTempPruneMinutes,
+        MoveTimeoutMinutes = MoveTimeoutMinutes,
+        MoveGoneAfterMinutes = MoveGoneAfterMinutes,
+        TeamWallRefreshSeconds = TeamWallRefreshSeconds,
+        LimitWakeGraceMinutes = LimitWakeGraceMinutes,
+        LimitWakeForgetHours = LimitWakeForgetHours,
+        LimitResumeDelayMinutes = LimitResumeDelayMinutes,
+        LimitResetDriftMinutes = LimitResetDriftMinutes,
+        ParkWakeGraceMinutes = ParkWakeGraceMinutes,
+        ParkCronLifeDays = ParkCronLifeDays,
+        ParkUnknownWakeLifeHours = ParkUnknownWakeLifeHours,
         MirrorSeconds = MirrorSeconds,
         TicketsDbSyncMinutes = TicketsDbSyncMinutes,
         OrchestratorDbSyncMinutes = OrchestratorDbSyncMinutes,
@@ -1942,10 +2114,6 @@ public sealed class OrchestratorVaultSettings
         HealthCommitUnhealthyPercent = HealthCommitUnhealthyPercent,
         HealthDiskFreeDegradedGb = HealthDiskFreeDegradedGb,
         HealthDiskFreeUnhealthyGb = HealthDiskFreeUnhealthyGb,
-        HealthDtuDegradedPercent = HealthDtuDegradedPercent,
-        HealthDtuUnhealthyPercent = HealthDtuUnhealthyPercent,
-        HealthStorageDegradedPercent = HealthStorageDegradedPercent,
-        HealthStorageUnhealthyPercent = HealthStorageUnhealthyPercent,
         HealthLinkLatencyDegradedMs = HealthLinkLatencyDegradedMs,
         HealthLinkLatencyUnhealthyMs = HealthLinkLatencyUnhealthyMs,
         HealthLearn = HealthLearn,
@@ -1954,12 +2122,9 @@ public sealed class OrchestratorVaultSettings
         HealthRamLearnFloorGb = HealthRamLearnFloorGb,
         HealthCommitLearnCeilingPercent = HealthCommitLearnCeilingPercent,
         HealthDiskFreeLearnFloorGb = HealthDiskFreeLearnFloorGb,
-        HealthDtuLearnCeilingPercent = HealthDtuLearnCeilingPercent,
-        HealthStorageLearnCeilingPercent = HealthStorageLearnCeilingPercent,
         HealthLinkLatencyLearnCeilingMs = HealthLinkLatencyLearnCeilingMs,
         HealthProbeMachineSeconds = HealthProbeMachineSeconds,
         HealthProbeLinksSeconds = HealthProbeLinksSeconds,
-        HealthProbeAzureSeconds = HealthProbeAzureSeconds,
         HealthAlerts = HealthAlerts,
         HealthFailureThreshold = HealthFailureThreshold,
         HealthSuccessThreshold = HealthSuccessThreshold,
@@ -2054,6 +2219,8 @@ public sealed class OrchestratorVaultSettings
         UiAutomation = UiAutomation,
         Timelapse = Timelapse,
         TimelapseFps = TimelapseFps,
+        MirrorFontMinPt = Math.Clamp(MirrorFontMinPt, 3, 72),
+        MirrorFontMaxPt = Math.Clamp(MirrorFontMaxPt, 3, 72),
         TimelapseIntervalMinutes = TimelapseIntervalMinutes,
         EndedTabMinutes = EndedTabMinutes,
         HiddenRendererMinutes = HiddenRendererMinutes,
@@ -2238,6 +2405,12 @@ public sealed class OrchestratorGatewayVaultSettings
     [SettingRange(1, Term.TermGateway.MaxStartPromptChars)]
     public int MaxStartPromptChars { get; set; } = Term.TermGateway.DefaultMaxStartPromptChars;
 
+    /// <summary>How long a mirror probe's echo shell may live before the gateway reaps it (M.ORCH-T2834).</summary>
+    [Setting("Mirror probe lifetime (minutes)", Group = "Gateway", Order = 10,
+        Help = "How long a mirror check's probe shell may live on this machine's gateway before it is reaped, 1 to 120 minutes.")]
+    [SettingRange(1, GatewaySettings.MaxMirrorProbeMaxMinutes)]
+    public int MirrorProbeMaxMinutes { get; set; } = GatewaySettings.DefaultMirrorProbeMaxMinutes;
+
     /// <summary>The Vault copy of <paramref name="g"/>'s fields.</summary>
     public static OrchestratorGatewayVaultSettings From(GatewaySettings g) => new()
     {
@@ -2250,6 +2423,7 @@ public sealed class OrchestratorGatewayVaultSettings
         Owner = g.Owner,
         TokenMinutes = g.TokenMinutes,
         MaxStartPromptChars = g.MaxStartPromptChars,
+        MirrorProbeMaxMinutes = g.MirrorProbeMaxMinutes,
     };
 
     /// <summary><paramref name="g"/> with these values laid over it: a blank bind keeps its own, a blank certificate path, thumbprint or owner clears it.</summary>
@@ -2264,5 +2438,6 @@ public sealed class OrchestratorGatewayVaultSettings
         Owner = string.IsNullOrWhiteSpace(Owner) ? null : Owner,
         TokenMinutes = TokenMinutes,
         MaxStartPromptChars = MaxStartPromptChars,
+        MirrorProbeMaxMinutes = MirrorProbeMaxMinutes,
     };
 }

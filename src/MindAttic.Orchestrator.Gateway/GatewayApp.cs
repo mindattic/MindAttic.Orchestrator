@@ -18,10 +18,15 @@ internal sealed class GatewayServices
     public required IPipeConnector Pipes { get; init; }
     public required GatewayLog Log { get; init; }
     public LoginThrottle Throttle { get; } = new();
+    public LoginThrottle PeerAddressThrottle { get; } = new(maxFailures: LoginThrottle.MaxPeerKeyFailuresPerAddress);
 
     /// <summary>Each session's title as <c>GET /sessions</c> last listed it while not paused, by lower-case id: what it lists
     /// while the session is paused (M.ORCH-T981). Only live sessions are kept.</summary>
     internal ConcurrentDictionary<string, string?> ListedTitles { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>Each hosted CLI's badge as this machine's dashboard shows it, by session id (M.ORCH-T2816): <see cref="TermActivity.Read"/>
+    /// by default, a test's own otherwise.</summary>
+    public Func<IReadOnlyDictionary<string, TermActivityEntry>> ReadActivity { get; init; } = () => TermActivity.Read(DateTime.UtcNow);
 
     /// <summary>Caps how many unauthenticated refusals reach the audit (M.ORCH-T988).</summary>
     public RefusalBudget Refusals { get; } = new();
@@ -67,6 +72,10 @@ internal sealed class GatewayServices
 
     /// <summary>Starts and stops CLIs for members' clients (hub phase 2); none by default.</summary>
     public ISessionLauncher Launcher { get; init; } = NoLauncher.Instance;
+
+    /// <summary>Unlisted echo-shell sessions for <c>orchestrator mesh mirror-check</c> (M.ORCH-T2832), at <c>POST /mesh/mirror-probe</c>;
+    /// none by default.</summary>
+    public IMirrorProbes MirrorProbes { get; init; } = NoMirrorProbes.Instance;
 }
 
 /// <summary>A session as <c>GET /sessions</c> lists it: never its command line, folder, config dir, pipe or host pid.</summary>
@@ -87,7 +96,19 @@ internal sealed record GatewaySession(
     // Hub phase 2 (M.ORCH-T1641), only while it's on (null otherwise, and left out): the member who owns the session, and where an
     // interact grant that waits on their consent stands (ask, pending or denied; gone once they allow it).
     [property: JsonPropertyName("owner")] string? Owner = null,
-    [property: JsonPropertyName("consent")] string? Consent = null);
+    [property: JsonPropertyName("consent")] string? Consent = null,
+    // M.ORCH-T2816: busy, idle or asking and its running subagents, as this machine's dashboard badges it (TermActivity); left out
+    // while unknown (no dashboard running, a Launcher menu, a paused session), which a reader takes as unknown, never idle.
+    [property: JsonPropertyName("activity")] string? Activity = null,
+    [property: JsonPropertyName("subagents")] int? Subagents = null,
+    // M.ORCH-T2833: the agent state behind that badge (TermActivityEntry, M.ORCH-T2831): the agent its CLI runs as, its claude.exe
+    // pid, its model, the ticket it works (masked as the title is) and its context fill; each left out while unknown, and with the
+    // badge while it is paused, a Launcher menu or exited.
+    [property: JsonPropertyName("agent")] string? Agent = null,
+    [property: JsonPropertyName("cliPid")] int? CliPid = null,
+    [property: JsonPropertyName("model")] string? Model = null,
+    [property: JsonPropertyName("ticket")] string? Ticket = null,
+    [property: JsonPropertyName("contextPercent")] double? ContextPercent = null);
 
 internal sealed record TokenRequest(
     [property: JsonPropertyName("ownerKey")] string? OwnerKey,
@@ -110,7 +131,8 @@ internal sealed record TokenResponse(
     [property: JsonPropertyName("token")] string Token,
     [property: JsonPropertyName("subject")] string Subject,
     [property: JsonPropertyName("scope")] string Scope,
-    [property: JsonPropertyName("expiresUtc")] DateTime ExpiresUtc);
+    [property: JsonPropertyName("expiresUtc")] DateTime ExpiresUtc,
+    [property: JsonPropertyName("rekey"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Rekey = false);
 
 /// <summary>
 /// The gateway's HTTP surface (M.ORCH-T933):
@@ -129,6 +151,9 @@ internal sealed record TokenResponse(
 /// that machine, so this machine's dashboards read the mesh at once (<see cref="MeshPokeBus"/>).</item>
 /// <item><c>GET /mesh/capture</c> with a peer's token (M.ORCH-T2792): a PNG of this machine's dashboard, which renders itself
 /// (<c>orchestrator mesh capture</c>), the sidebar's <c>x,y,width,height</c> in its <c>X-Sidebar</c> header; 503 and why when none.</item>
+/// <item><c>POST /mesh/mirror-probe</c> and <c>DELETE /mesh/mirror-probe/{id}</c> with the owner's or a peer's interact token
+/// (M.ORCH-T2832): start an unlisted echo-shell probe (<c>{ session }</c> back) or end one. A probe is never in <c>GET /sessions</c>;
+/// its stream is reached by id with such a token alone, past the broadcast and grants.</item>
 /// <item><c>POST /tickets</c>: <c>{ args, directory? }</c> runs the tickets CLI here for the owner's own client (M.ORCH-T1479):
 /// the owner's interact token, <c>{ exitCode, output }</c> back; or an active org member's interact token for
 /// <see cref="MemberTickets"/>' allowlist, run as them and audited per member (hub phase 1, M.ORCH-T1640).</item>
@@ -146,6 +171,18 @@ internal sealed record TokenResponse(
 internal static class GatewayApp
 {
     public static string Version { get; } = typeof(GatewayApp).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+
+    /// <summary>Whether this machine's dashboard runs in an interactive desktop session, for <c>/health</c> (M.ORCH-T2817): the mesh
+    /// handshake fails a node whose dashboard is down or was started unseen in session 0 over SSH.</summary>
+    private static bool DashboardInteractive()
+    {
+        var any = false;
+        foreach (var p in System.Diagnostics.Process.GetProcessesByName("MindAttic.Orchestrator.Desktop"))
+            using (p)
+                try { any |= p.SessionId > 0; }
+                catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        return any;
+    }
 
     /// <summary>How many access checks in a row may fail before a stream is closed (M.ORCH-T984).</summary>
     public const int MaxWatchFailures = 2;
@@ -173,7 +210,7 @@ internal static class GatewayApp
 
     private static void Map(WebApplication app, GatewayServices g)
     {
-        app.MapGet("/health", () => Results.Json(new { ok = true, version = Version, protocol = TermGateway.MeshProtocol }));
+        app.MapGet("/health", () => Results.Json(new { ok = true, version = Version, protocol = TermGateway.MeshProtocol, dashboard = DashboardInteractive() }));
 
         // The mesh install key's public half (M.ORCH-T2628; MeshInstallKey.PublicKeyPath in Core), for enable-mesh-install.ps1
         // on a new machine: public, so no token.
@@ -189,22 +226,39 @@ internal static class GatewayApp
             {
                 var from = http.Connection.RemoteIpAddress ?? IPAddress.None;
                 // Counted before the key is checked (M.ORCH-T987), so concurrent guesses can't slip past the limit.
-                if (!g.Throttle.TryBegin(from, out var attempt)) return TypedResults.StatusCode(StatusCodes.Status429TooManyRequests);
+                // A peer's key is counted by itself, not its address (M.ORCH-T2850): one stale client of a machine can't lock the machine out.
+                var throttleId = request is not null && string.IsNullOrEmpty(request.OwnerKey) && !string.IsNullOrWhiteSpace(request.PeerKey)
+                    ? LoginThrottle.KeyId(request.PeerKey) : LoginThrottle.Key(from).ToString();
+                // A peer key is also capped per source address, higher than the per-key ceiling, so guessing many different keys stays bounded (M.ORCH-T2860).
+                var perKey = throttleId != LoginThrottle.Key(from).ToString();
+                var addrAttempt = default(LoginThrottle.Attempt);
+                var addrId = LoginThrottle.Key(from).ToString();
+                if (perKey && !g.PeerAddressThrottle.TryBegin(addrId, out addrAttempt)) return TypedResults.StatusCode(StatusCodes.Status429TooManyRequests);
+                if (!g.Throttle.TryBegin(throttleId, out var attempt))
+                {
+                    if (perKey) g.PeerAddressThrottle.Succeeded(addrId, addrAttempt);
+                    return TypedResults.StatusCode(StatusCodes.Status429TooManyRequests);
+                }
                 if (request is null) return TypedResults.BadRequest();
                 string subject;
                 string? forcedScope = null, peerName = null;
+                var superseded = false;
                 if (GatewayKeys.Matches(g.OwnerKey, request.OwnerKey)) subject = g.Options.Owner;
                 else if (string.IsNullOrEmpty(request.OwnerKey) && !string.IsNullOrWhiteSpace(request.PeerKey))
                 {
                     // One of the owner's own mesh peers (docs/MESH_ARCHITECTURE.md b, M.ORCH-T2556): its token's subject is the owner,
                     // but its scope is always peer, which never reaches /branches, /tickets or the owner-key administration.
-                    if (g.PeerKeys.Match(request.PeerKey) is not { } peer)
+                    if (g.PeerKeys.Find(request.PeerKey) is not { } found)
                     {
-                        g.Log.Write($"token refused: unknown or revoked peer key from {from}");
+                        var agent = TermStaleKeys.Agent(http.Request.Headers.UserAgent.ToString());
+                        g.Log.Write($"token refused: unknown or revoked peer key {TermStaleKeys.ShortHash(request.PeerKey)} from {from}, presented by {agent}");
+                        TermStaleKeys.Record(g.Options.DataDir, TermStaleKeys.ShortHash(request.PeerKey), agent, from.ToString(), DateTime.UtcNow);
                         AuditRefusal(g, "", from.ToString(), "unknown or revoked peer key");
                         return TypedResults.Unauthorized();
                     }
-                    g.Log.Write($"peer key of {peer} presented from {from}");
+                    var peer = found.Peer;
+                    superseded = found.Superseded;
+                    g.Log.Write($"peer key of {peer}{(superseded ? " (superseded, in its grace)" : "")} presented from {from}");
                     subject = g.Options.Owner;
                     forcedScope = GatewayScopes.Peer;
                     peerName = peer;
@@ -234,14 +288,15 @@ internal static class GatewayApp
                     AuditRefusal(g, "", from.ToString(), "wrong owner key");
                     return TypedResults.Unauthorized();
                 }
-                g.Throttle.Succeeded(from, attempt);
+                g.Throttle.Succeeded(throttleId, attempt);
+                if (perKey) g.PeerAddressThrottle.Succeeded(addrId, addrAttempt);
                 var scope = forcedScope ?? (request.Scope is null ? GatewayScopes.Interact : request.Scope.ToLowerInvariant());
                 if (!GatewayScopes.IsValid(scope)) return TypedResults.BadRequest();
                 var minutes = Math.Clamp(request.Minutes ?? g.Options.TokenMinutes, 1, GatewayOptions.MaxTokenMinutes);
                 var (token, expires) = g.Tokens.Issue(subject, scope, TimeSpan.FromMinutes(minutes), peerName);
                 g.Log.Write($"token issued to {subject} ({scope}, {minutes} min) for {from}");
                 if (!ReferenceEquals(subject, g.Options.Owner)) g.MemberKeys.Seen(subject);
-                return TypedResults.Ok(new TokenResponse(token, subject, scope, expires));
+                return TypedResults.Ok(new TokenResponse(token, subject, scope, expires, superseded));
             }
             catch (Exception ex)
             {
@@ -350,6 +405,40 @@ internal static class GatewayApp
             }
         });
 
+        app.MapPost("/mesh/mirror-probe", async (HttpContext http) =>
+        {
+            try
+            {
+                if (Authenticate(http, g) is not { } who) { AuditRefusal(g, "", RemoteOf(http), TokenRefusal(http)); return Results.Unauthorized(); }
+                // orchestrator mesh mirror-check (M.ORCH-T2832): only the owner's own interact tokens, a peer's included; a member's is 403.
+                if (!CanProbe(g, who)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+                var started = await g.MirrorProbes.StartAsync(who.Peer ?? who.Subject, http.RequestAborted).ConfigureAwait(false);
+                if (started.Ok) return Results.Json(new { session = started.Session });
+                return Results.Text(started.Output, statusCode: started.NotSupported ? StatusCodes.Status501NotImplemented : StatusCodes.Status503ServiceUnavailable);
+            }
+            catch (Exception ex)
+            {
+                g.Log.Error(ex, "starting a mirror probe failed; contained");
+                return Results.StatusCode(StatusCodes.Status500InternalServerError);
+            }
+        });
+
+        app.MapDelete("/mesh/mirror-probe/{id}", (string id, HttpContext http) =>
+        {
+            try
+            {
+                if (Authenticate(http, g) is not { } who) { AuditRefusal(g, TermProtocol.Sanitize(id), RemoteOf(http), TokenRefusal(http)); return Results.Unauthorized(); }
+                if (!CanProbe(g, who)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+                if (id.Length is 0 or > 64) return Results.BadRequest();
+                return g.MirrorProbes.End(id) ? Results.Json(new { ended = true }) : Results.NotFound();
+            }
+            catch (Exception ex)
+            {
+                g.Log.Error(ex, "ending a mirror probe failed; contained");
+                return Results.StatusCode(StatusCodes.Status500InternalServerError);
+            }
+        });
+
         app.MapPost("/mesh/db-credential",async (MeshDbCredentialRequest? request, HttpContext http) =>
         {
             try
@@ -451,15 +540,19 @@ internal static class GatewayApp
                 var list = new List<GatewaySession>();
                 var broadcast = g.Broadcast.Current;
                 var sessions = g.Sessions.Enumerate();
+                var activity = g.ReadActivity();
                 foreach (var s in sessions)
                 {
                     // Only what the owner shares (M.ORCH-T935): remote watching is opt-in, per session or for all of them.
                     if (!broadcast.IsShared(s.Id)) continue;
                     var (access, decision, consent) = Access(g, who.Subject, who.Scope, s, null);
                     if (access == GatewayAccess.None) continue;
+                    var paused = broadcast.IsPaused(s.Id);
+                    var badge = paused || s.IsMenu || s.Exited ? null : activity.GetValueOrDefault(s.Id);
                     list.Add(new GatewaySession(s.Id, ListedTitle(g, s, broadcast), s.Login, s.Repo, s.Cols, s.Rows, s.State, s.ExitCode, s.StartedUtc, s.Protocol,
-                        access == GatewayAccess.Interact ? GatewayScopes.Interact : GatewayScopes.Watch, broadcast.IsPaused(s.Id), s.IsMenu,
-                        decision.SessionOwner, ConsentText(decision, consent)));
+                        access == GatewayAccess.Interact ? GatewayScopes.Interact : GatewayScopes.Watch, paused, s.IsMenu,
+                        decision.SessionOwner, ConsentText(decision, consent), badge?.Activity, badge?.Subagents,
+                        badge?.Agent, badge?.CliPid, badge?.Model, ListedText(g, s, broadcast, badge?.Ticket), badge?.ContextPercent));
                 }
                 // Titles kept for sessions that ended are let go.
                 if (g.ListedTitles.Count > sessions.Count)
@@ -649,6 +742,10 @@ internal static class GatewayApp
     private static string? PeerOf(GatewayPrincipal who) =>
         who.Scope == GatewayScopes.Peer && !string.IsNullOrWhiteSpace(who.Peer) ? who.Peer.Trim() : null;
 
+    /// <summary>Whether <paramref name="who"/> may start, end or attach to a mirror probe (M.ORCH-T2832): the owner's own interact
+    /// token or a peer's; never a member's.</summary>
+    private static bool CanProbe(GatewayServices g, GatewayPrincipal who) => IsOwner(g, who.Subject) && GatewayScopes.CanInteract(who.Scope);
+
     /// <summary>
     /// What <paramref name="subject"/> holding a <paramref name="scope"/> token may do with <paramref name="s"/> as asked
     /// (<paramref name="requestedMode"/>): the grants' decision (<see cref="IGatewayGrants.Decide"/>), held at watch while an interact
@@ -692,8 +789,16 @@ internal static class GatewayApp
         if (!http.WebSockets.IsWebSocketRequest) { http.Response.StatusCode = StatusCodes.Status400BadRequest; return; }
         var session = g.Sessions.Get(id);
         string? requestedMode = http.Request.Query["mode"];
-        var shared = session is not null && g.Broadcast.Current.IsShared(session.Id);
-        var (access, decision, consent) = session is null || !shared ? (GatewayAccess.None, new GatewayDecision(GatewayAccess.None), ConsentState.None)
+        // A mirror probe (M.ORCH-T2832) is in no registry: only the owner's or a peer's interact token reaches it, by id, past the
+        // broadcast and grants (which never list it), and a member's token finds nothing, as for any id it may not see.
+        var probe = session is null && CanProbe(g, who) ? g.MirrorProbes.Get(id) : null;
+        if (probe is not null) session = probe;
+        var shared = probe is not null || (session is not null && g.Broadcast.Current.IsShared(session.Id));
+        GatewayAccess ProbeAccess(string subject, string scope) =>
+            IsOwner(g, subject) && GatewayScopes.CanInteract(scope) && g.MirrorProbes.Get(id) is not null
+                ? OwnerOnlyGrants.Effective(GatewayAccess.Interact, scope, requestedMode) : GatewayAccess.None;
+        var (access, decision, consent) = probe is not null ? (ProbeAccess(who.Subject, who.Scope), new GatewayDecision(GatewayAccess.Interact), ConsentState.None)
+            : session is null || !shared ? (GatewayAccess.None, new GatewayDecision(GatewayAccess.None), ConsentState.None)
             : Access(g, who.Subject, who.Scope, session, requestedMode);
         var from = http.Connection.RemoteIpAddress?.ToString() ?? "?";
         // Hub phase 2 (M.ORCH-T1641): another member's interact grant on a member's CLI, first used: its owner is asked, and the
@@ -754,7 +859,7 @@ internal static class GatewayApp
         }
         using var socket = accepted;
         var mode = access == GatewayAccess.Interact ? GatewayScopes.Interact : GatewayScopes.Watch;
-        var masked = g.Broadcast.Current.IsMasked(session.Id);
+        var masked = probe is null && g.Broadcast.Current.IsMasked(session.Id);
         g.Log.Write($"attach {session.Id} by {who.Subject} from {from} ({mode}, {(masked ? "masked" : "unmasked")})");
         g.Audit.Write(Record(g, TermGatewayAudit.Attach, who.Subject, session.Id, mode, from));
         // The owner's dashboard shows a "being watched" banner while this lasts (M.ORCH-T935).
@@ -777,7 +882,7 @@ internal static class GatewayApp
                 : !string.Equals(p.Subject.Trim(), who.Subject.Trim(), StringComparison.OrdinalIgnoreCase) ? "another member's token"
                 : IsRevokedMember(g, p.Subject) ? "their member key was revoked"
                 : IsRevokedPeer(g, p) ? "its mesh peer key was revoked"
-                : Access(g, p.Subject, p.Scope, session, requestedMode).Access < access ? "less access than the stream has"
+                : (probe is not null ? ProbeAccess(p.Subject, p.Scope) : Access(g, p.Subject, p.Scope, session, requestedMode).Access) < access ? "less access than the stream has"
                 : null;
             if (refused is not null)
             {
@@ -826,7 +931,7 @@ internal static class GatewayApp
                     }
                     else
                     {
-                        var now = Access(g, who.Subject, holder.Scope, session, requestedMode).Access;
+                        var now = probe is not null ? ProbeAccess(who.Subject, holder.Scope) : Access(g, who.Subject, holder.Scope, session, requestedMode).Access;
                         if (now < access) why = $"dropped to {now}";
                     }
                     failures = 0;
@@ -849,7 +954,8 @@ internal static class GatewayApp
         try
         {
             result = await TermBridge.RunAsync(socket, pipe, access, g.Log, http.RequestAborted, input, revoke.Token,
-                new BroadcastStream(session.Id, session.StartedUtc, g.Broadcast, g.Secrets), Refresh, () => endedWhy).ConfigureAwait(false);
+                // A probe's echo shell holds no secrets and no broadcast setting: its frames pass as they are.
+                probe is not null ? null : new BroadcastStream(session.Id, session.StartedUtc, g.Broadcast, g.Secrets), Refresh, () => endedWhy).ConfigureAwait(false);
         }
         finally { g.Watchers.Detach(watcher); }
         await stopWatch.CancelAsync().ConfigureAwait(false);
@@ -897,6 +1003,11 @@ internal static class GatewayApp
         else g.ListedTitles[key] = raw = s.Title;
         return raw is null || !broadcast.IsMasked(s.Id) ? raw : g.Secrets.MaskText(raw);
     }
+
+    /// <summary>Free text <c>GET /sessions</c> lists beside the title (M.ORCH-T2833, a badge's ticket): masked by the same rule as
+    /// <see cref="ListedTitle"/>, unless the owner turned masking off for <paramref name="s"/>; null stays null.</summary>
+    private static string? ListedText(GatewayServices g, TermSessionRecord s, TermBroadcastSettings broadcast, string? text) =>
+        text is null || !broadcast.IsMasked(s.Id) ? text : g.Secrets.MaskText(text);
 
     private static string TitleKey(string id) => id.Trim().ToLowerInvariant();
 
@@ -1008,23 +1119,26 @@ internal sealed class StreamCredential(string token, GatewayPrincipal holder)
 /// client is usually given. <see cref="TryBegin"/> counts an attempt before its key is checked and <see cref="Succeeded"/> takes
 /// it back, so concurrent guesses can't slip past the limit.
 /// </summary>
-internal sealed class LoginThrottle(Func<DateTime>? clock = null, int capacity = LoginThrottle.Capacity)
+internal sealed class LoginThrottle(Func<DateTime>? clock = null, int capacity = LoginThrottle.Capacity, int maxFailures = LoginThrottle.MaxFailures)
 {
     public const int MaxFailures = 5;
     public const int Capacity = 4096;
+    /// <summary>Failed peer-key presentations one address may make (M.ORCH-T2860), above the per-key ceiling so a machine's stale keys don't lock it out.</summary>
+    public const int MaxPeerKeyFailuresPerAddress = 30;
     public static readonly TimeSpan Window = TimeSpan.FromMinutes(5);
     private readonly Func<DateTime> now = clock ?? (() => DateTime.UtcNow);
     private readonly int capacity = Math.Max(1, capacity);
+    private readonly int max = Math.Max(1, maxFailures);
     private readonly System.Threading.Lock gate = new();
-    private readonly Dictionary<IPAddress, Entry> entries = [];
+    private readonly Dictionary<string, Entry> entries = [];
     // Least recently failed first.
-    private readonly LinkedList<IPAddress> order = new();
+    private readonly LinkedList<string> order = new();
 
-    private sealed class Entry(LinkedListNode<IPAddress> node)
+    private sealed class Entry(LinkedListNode<string> node, int size)
     {
-        public readonly DateTime[] Times = new DateTime[MaxFailures];
+        public readonly DateTime[] Times = new DateTime[size];
         public int Next;
-        public readonly LinkedListNode<IPAddress> Node = node;
+        public readonly LinkedListNode<string> Node = node;
     }
 
     /// <summary>How many addresses are tracked (for tests).</summary>
@@ -1033,9 +1147,15 @@ internal sealed class LoginThrottle(Func<DateTime>? clock = null, int capacity =
         get { lock (gate) return entries.Count; }
     }
 
-    public bool Blocked(IPAddress from)
+    public bool Blocked(IPAddress from) => Blocked(Key(from).ToString());
+
+    /// <summary>Counted per presented key rather than per address (M.ORCH-T2850): a peer's stale key locks out only itself, never
+    /// the other clients of the same machine. <paramref name="key"/> is the key's hash, never the key.</summary>
+    public static string KeyId(string presentedKey) => "key:" + MindAttic.Orchestrator.Term.TermMemberKeys.Hash(presentedKey);
+
+    public bool Blocked(string id)
     {
-        lock (gate) return entries.TryGetValue(Key(from), out var e) && Recent(e) >= MaxFailures;
+        lock (gate) return entries.TryGetValue(id, out var e) && Recent(e) >= max;
     }
 
     /// <summary>An owner key is about to be checked: false when the address is blocked; otherwise the attempt counts as a failure
@@ -1044,13 +1164,16 @@ internal sealed class LoginThrottle(Func<DateTime>? clock = null, int capacity =
 
     /// <summary>As <see cref="TryBegin(IPAddress)"/>, also giving back the counted attempt so <see cref="Succeeded(IPAddress, Attempt)"/>
     /// takes back this caller's own slot, never another concurrent caller's.</summary>
-    public bool TryBegin(IPAddress from, out Attempt attempt)
+    public bool TryBegin(IPAddress from, out Attempt attempt) => TryBegin(Key(from).ToString(), out attempt);
+
+    /// <summary>As <see cref="TryBegin(IPAddress, out Attempt)"/> for an id such as <see cref="KeyId"/>'s.</summary>
+    public bool TryBegin(string id, out Attempt attempt)
     {
         lock (gate)
         {
-            var key = Key(from);
+            var key = id;
             attempt = default;
-            if (entries.TryGetValue(key, out var e) && Recent(e) >= MaxFailures) return false;
+            if (entries.TryGetValue(key, out var e) && Recent(e) >= max) return false;
             attempt = Record(key, e);
             return true;
         }
@@ -1059,39 +1182,45 @@ internal sealed class LoginThrottle(Func<DateTime>? clock = null, int capacity =
     /// <summary>One counted attempt: the slot it took and the time written there.</summary>
     public readonly record struct Attempt(int Slot, DateTime At);
 
-    public void Failed(IPAddress from)
+    public void Failed(IPAddress from) => Failed(Key(from).ToString());
+
+    public void Failed(string id)
     {
         lock (gate)
         {
-            var key = Key(from);
+            var key = id;
             Record(key, entries.GetValueOrDefault(key));
         }
     }
 
-    public void Succeeded(IPAddress from, Attempt attempt)
+    public void Succeeded(IPAddress from, Attempt attempt) => Succeeded(Key(from).ToString(), attempt);
+
+    public void Succeeded(string id, Attempt attempt)
     {
         lock (gate)
         {
-            var key = Key(from);
+            var key = id;
             if (!entries.TryGetValue(key, out var e)) return;
             if (e.Times[attempt.Slot] == attempt.At)
             {
                 e.Times[attempt.Slot] = default;
-                if (attempt.Slot == (e.Next + MaxFailures - 1) % MaxFailures) e.Next = attempt.Slot;
+                if (attempt.Slot == (e.Next + max - 1) % max) e.Next = attempt.Slot;
             }
             if (Array.TrueForAll(e.Times, t => t == default) && entries.Remove(key)) order.Remove(e.Node);
         }
     }
 
-    public void Succeeded(IPAddress from)
+    public void Succeeded(IPAddress from) => Succeeded(Key(from).ToString());
+
+    public void Succeeded(string id)
     {
         lock (gate)
         {
             // Takes back only the attempt TryBegin just counted, not the address's other failures (M.ORCH-T1966): a right key
             // from a shared address must not wipe a guesser's count. Records go in order, so the newest is at Next - 1.
-            var key = Key(from);
+            var key = id;
             if (!entries.TryGetValue(key, out var e)) return;
-            var last = (e.Next + MaxFailures - 1) % MaxFailures;
+            var last = (e.Next + max - 1) % max;
             if (e.Times[last] != default)
             {
                 e.Times[last] = default;
@@ -1101,7 +1230,7 @@ internal sealed class LoginThrottle(Func<DateTime>? clock = null, int capacity =
         }
     }
 
-    private Attempt Record(IPAddress key, Entry? e)
+    private Attempt Record(string key, Entry? e)
     {
         if (e is null)
         {
@@ -1110,7 +1239,7 @@ internal sealed class LoginThrottle(Func<DateTime>? clock = null, int capacity =
                 entries.Remove(oldest.Value);
                 order.RemoveFirst();
             }
-            e = new Entry(order.AddLast(key));
+            e = new Entry(order.AddLast(key), max);
             entries[key] = e;
         }
         else
@@ -1120,7 +1249,7 @@ internal sealed class LoginThrottle(Func<DateTime>? clock = null, int capacity =
         }
         var attempt = new Attempt(e.Next, now());
         e.Times[attempt.Slot] = attempt.At;
-        e.Next = (e.Next + 1) % MaxFailures;
+        e.Next = (e.Next + 1) % max;
         return attempt;
     }
 

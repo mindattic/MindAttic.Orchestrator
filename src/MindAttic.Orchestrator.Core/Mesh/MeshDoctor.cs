@@ -35,7 +35,7 @@ public static partial class MeshDoctor
     }
 
     /// <summary>A gateway's <c>/health</c> answer: whether it answered ok, whether its certificate failed the pin, and what it said.</summary>
-    public sealed record Health(bool Ok, bool PinRefused, string Detail);
+    public sealed record Health(bool Ok, bool PinRefused, string Detail, bool? Dashboard = null);
 
     /// <summary>One inbound allow rule of Windows Firewall with explicit TCP local ports.</summary>
     public sealed record FirewallRule(string Name, string DisplayName, bool Enabled, string LocalPorts, string Interfaces);
@@ -285,14 +285,16 @@ public static partial class MeshDoctor
             var ms = watch.Elapsed.TotalMilliseconds;
             if (!response.IsSuccessStatusCode) return new(false, false, $"{(int)response.StatusCode} {response.ReasonPhrase}");
             string? version = null, protocol = null;
+            bool? dashboard = null;
             try
             {
                 using var doc = JsonDocument.Parse(text);
                 if (doc.RootElement.TryGetProperty("version", out var v)) version = v.ToString();
                 if (doc.RootElement.TryGetProperty("protocol", out var pr)) protocol = pr.ToString();
+                if (doc.RootElement.TryGetProperty("dashboard", out var d) && d.ValueKind is JsonValueKind.True or JsonValueKind.False) dashboard = d.GetBoolean();
             }
             catch (JsonException) { }
-            return new(true, false, $"Answered in {ms:0} ms" + (version is null ? "" : $", version {version}") + (protocol is null ? "" : $", protocol {protocol}"));
+            return new(true, false, $"Answered in {ms:0} ms" + (version is null ? "" : $", version {version}") + (protocol is null ? "" : $", protocol {protocol}"), dashboard);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or UriFormatException or InvalidOperationException)
         {

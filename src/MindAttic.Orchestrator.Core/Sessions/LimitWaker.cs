@@ -56,9 +56,20 @@ public sealed class LimitWaker(ContextCycler cycler, JsonStore store)
     /// stopped and when it resets, and when it was recorded. Due at <see cref="ResumeDelay"/> past the reset.</summary>
     public sealed record ScheduledResume(string SessionId, string Window, DateTime UntilUtc, DateTime StoppedUtc)
     {
-        /// <summary>When to resume it (UTC): <see cref="ResumeDelay"/> past the window's reset.</summary>
-        public DateTime DueUtc => UntilUtc + ResumeDelay;
+        /// <summary>When to resume it (UTC): <paramref name="delay"/> past the window's reset (M.ORCH-T2840).</summary>
+        public DateTime DueUtc(TimeSpan delay) => UntilUtc + delay;
     }
+
+    /// <summary>The grace, forget, resume-delay and reset-drift spans for <paramref name="s"/> (the static defaults when null).</summary>
+    private void Apply(OrchestratorSettings? s)
+    {
+        grace = s is null ? Grace : OrchestratorSettings.SecondsSpan(s.LimitWakeGraceMinutes * 60);
+        forget = s is null ? Forget : OrchestratorSettings.SecondsSpan(s.LimitWakeForgetHours * 3600);
+        resumeDelay = s is null ? ResumeDelay : OrchestratorSettings.SecondsSpan(s.LimitResumeDelayMinutes * 60);
+        resetDrift = s is null ? ResetDrift : OrchestratorSettings.SecondsSpan(s.LimitResetDriftMinutes * 60);
+    }
+
+    private TimeSpan grace = Grace, forget = Forget, resumeDelay = ResumeDelay, resetDrift = ResetDrift;
 
     private Dictionary<string, DateTime>? woken;
 
@@ -78,8 +89,9 @@ public sealed class LimitWaker(ContextCycler cycler, JsonStore store)
     /// <summary>What to wake now, woken: the newest session of each live CLI, idle, recorded as stopped for a window whose
     /// reset is at least <see cref="Grace"/> and at most <see cref="Forget"/> past (or the pace held on past it until lately), while <paramref name="pace"/> doesn't stop
     /// . A resume nudge is left for each one's hook unless <paramref name="nudge"/> is false, which only says each.</summary>
-    public IReadOnlyList<Wake> Tick(Pace? pace, bool nudge, DateTime nowUtc)
+    public IReadOnlyList<Wake> Tick(Pace? pace, bool nudge, DateTime nowUtc, OrchestratorSettings? settings = null)
     {
+        Apply(settings);
         if (pace is { Stop: true })
         {
             if (!holding) holdStartUtc = nowUtc;
@@ -108,8 +120,8 @@ public sealed class LimitWaker(ContextCycler cycler, JsonStore store)
 
         var newest = Newest();
         var due = newest
-            .Where(c => c is { Idle: true, LimitStop: { } stop } && nowUtc - stop.UntilUtc >= Grace &&
-                        nowUtc - HeldPast(stop.UntilUtc) <= Forget &&
+            .Where(c => c is { Idle: true, LimitStop: { } stop } && nowUtc - stop.UntilUtc >= grace &&
+                        nowUtc - HeldPast(stop.UntilUtc) <= forget &&
                         !woken.ContainsKey(Key(c.SessionId, stop)))
             .Where(c => IsAlive(c.Pid!.Value))
             .Select(c => (Context: c, Stop: c.LimitStop!))
@@ -118,14 +130,14 @@ public sealed class LimitWaker(ContextCycler cycler, JsonStore store)
         // The resumes recorded at the wall, once due: each is delivered once, unless its CLI is woken above or has closed, was
         // /clear-ed or prompted since the reset (it's going again), or it's long past (M.ORCH-T595).
         var scheduleChanged = false;
-        foreach (var (pidKey, resume) in scheduled.Where(s => nowUtc >= s.Value.DueUtc).ToList())
+        foreach (var (pidKey, resume) in scheduled.Where(s => nowUtc >= s.Value.DueUtc(resumeDelay)).ToList())
         {
             scheduled.Remove(pidKey);
             scheduleChanged = true;
             var stop = new LimitStop(resume.Window, resume.UntilUtc, resume.StoppedUtc);
             if (!int.TryParse(pidKey, NumberStyles.Integer, CultureInfo.InvariantCulture, out var pid) || due.Any(d => d.Context.Pid == pid) ||
                 newest.FirstOrDefault(c => c.Pid == pid) is not { } c || c.SessionId != resume.SessionId || c.TurnUtc >= resume.UntilUtc ||
-                nowUtc - HeldPast(resume.UntilUtc) > Forget || woken.ContainsKey(Key(c.SessionId, stop)) || !IsAlive(pid))
+                nowUtc - HeldPast(resume.UntilUtc) > forget || woken.ContainsKey(Key(c.SessionId, stop)) || !IsAlive(pid))
                 continue;
             due.Add((c, stop));
         }
@@ -183,7 +195,7 @@ public sealed class LimitWaker(ContextCycler cycler, JsonStore store)
             if (!working || c.TurnUtc >= resetUtc) continue;
             var key = c.Pid!.Value.ToString(CultureInfo.InvariantCulture);
             if (scheduled.TryGetValue(key, out var known) && known.SessionId == c.SessionId &&
-                (known.UntilUtc - resetUtc).Duration() <= ResetDrift) continue;
+                (known.UntilUtc - resetUtc).Duration() <= resetDrift) continue;
             if (!IsAlive(c.Pid.Value)) continue;
             scheduled[key] = new ScheduledResume(c.SessionId, window, resetUtc, nowUtc);
             changed = true;
@@ -200,7 +212,7 @@ public sealed class LimitWaker(ContextCycler cycler, JsonStore store)
     /// <summary>What <see cref="Forget"/> counts from for a window that reset at <paramref name="untilUtc"/>: the end of the hold
     /// that was on when it reset (within <see cref="Grace"/>), else the reset itself.</summary>
     private DateTime HeldPast(DateTime untilUtc) =>
-        holdStartUtc is { } start && heldUtc is { } held && start <= untilUtc + Grace && held > untilUtc ? held : untilUtc;
+        holdStartUtc is { } start && heldUtc is { } held && start <= untilUtc + grace && held > untilUtc ? held : untilUtc;
 
     /// <summary>When the context gate last wrote the session's state, its start included (1601 when it's gone since).</summary>
     private DateTime Written(string sessionId) => File.GetLastWriteTimeUtc(Path.Combine(cycler.Directory, sessionId + ".state.json"));

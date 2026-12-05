@@ -21,8 +21,20 @@ public sealed record TermPeerKey
     /// <summary>When it was revoked (UTC); null while it works.</summary>
     [JsonPropertyName("revokedUtc")] public DateTime? RevokedUtc { get; init; }
 
-    /// <summary>Whether it still mints tokens: true until it is revoked.</summary>
-    [JsonIgnore] public bool IsLive => RevokedUtc is null;
+    /// <summary>When a newer key for the same peer replaced this one (UTC, M.ORCH-T2849); null for the peer's current key.</summary>
+    [JsonPropertyName("supersededUtc")] public DateTime? SupersededUtc { get; init; }
+
+    /// <summary>Until when a superseded key still mints tokens (UTC); null with <see cref="SupersededUtc"/>.</summary>
+    [JsonPropertyName("graceUntilUtc")] public DateTime? GraceUntilUtc { get; init; }
+
+    /// <summary>Whether it is the peer's current key: not revoked and not superseded.</summary>
+    [JsonIgnore] public bool IsLive => RevokedUtc is null && SupersededUtc is null;
+
+    /// <summary>Whether it is a key a newer one replaced.</summary>
+    [JsonIgnore] public bool IsSuperseded => SupersededUtc is not null;
+
+    /// <summary>Whether it still mints tokens at <paramref name="nowUtc"/>: the current key, or a superseded one inside its grace.</summary>
+    public bool Accepts(DateTime nowUtc) => RevokedUtc is null && (SupersededUtc is null || GraceUntilUtc is { } g && g > nowUtc);
 }
 
 /// <summary>The peer keys file's contents.</summary>
@@ -55,9 +67,9 @@ public static class TermPeerKeys
     /// <summary>A peer's name as keys are filed under it: trimmed, lower case.</summary>
     public static string Normalize(string? peer) => peer?.Trim().ToLowerInvariant() ?? "";
 
-    /// <summary>Mints a new key for <paramref name="peer"/>, replacing (and so revoking) any key it had, and returns it: the only time
-    /// it is ever seen.</summary>
-    public static string Mint(string peer, DateTime nowUtc, string? directory = null)
+    /// <summary>Mints a new key for <paramref name="peer"/> and returns it: the only time it is ever seen. The key it had is replaced;
+    /// with a <paramref name="grace"/> above zero it is kept, marked superseded, and still works for that long (M.ORCH-T2849).</summary>
+    public static string Mint(string peer, DateTime nowUtc, string? directory = null, TimeSpan grace = default)
     {
         var who = Normalize(peer);
         if (who.Length == 0) throw new ArgumentException("A peer needs a name.", nameof(peer));
@@ -65,6 +77,8 @@ public static class TermPeerKeys
         Update(directory, file => file with
         {
             Keys = [.. file.Keys.Where(k => k is not null && Normalize(k.Peer) != who)
+                .Concat(grace > TimeSpan.Zero ? file.Keys.Where(k => k is not null && Normalize(k.Peer) == who && k.RevokedUtc is null && k.IsLive)
+                    .Select(k => k with { SupersededUtc = nowUtc, GraceUntilUtc = nowUtc + grace }) : [])
                 .Append(new TermPeerKey { Peer = who, Hash = TermMemberKeys.Hash(key), CreatedUtc = nowUtc })
                 .OrderBy(k => k.Peer, StringComparer.Ordinal)],
         });
@@ -80,7 +94,7 @@ public static class TermPeerKeys
         {
             Keys = [.. file.Keys.Where(k => k is not null).Select(k =>
             {
-                if (Normalize(k.Peer) != who || !k.IsLive) return k;
+                if (Normalize(k.Peer) != who || k.RevokedUtc is not null) return k;
                 revoked = true;
                 return k with { RevokedUtc = nowUtc };
             })],
@@ -108,17 +122,22 @@ public static class TermPeerKeys
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
     }
 
-    /// <summary>The peer whose live key <paramref name="presented"/> is, or null; every live entry is compared in constant time.</summary>
-    public static string? Match(TermPeerKeyFile? file, string? presented)
+    /// <summary>The peer whose key <paramref name="presented"/> is (the current one, or a superseded one inside its grace), or null; every
+    /// entry is compared in constant time.</summary>
+    public static string? Match(TermPeerKeyFile? file, string? presented, DateTime? nowUtc = null) => Find(file, presented, nowUtc)?.Peer;
+
+    /// <summary><see cref="Match"/> with whether the key matched is a superseded one (M.ORCH-T2849): its token carries a hint to re-read the key.</summary>
+    public static (string Peer, bool Superseded)? Find(TermPeerKeyFile? file, string? presented, DateTime? nowUtc = null)
     {
         if (file is null || string.IsNullOrWhiteSpace(presented) || presented.Length > 256 || !presented.Trim().StartsWith(Prefix, StringComparison.Ordinal)) return null;
+        var now = nowUtc ?? DateTime.UtcNow;
         var given = Encoding.ASCII.GetBytes(TermMemberKeys.Hash(presented));
-        string? found = null;
+        (string, bool)? found = null;
         foreach (var k in file.Keys)
         {
-            if (k is null || !k.IsLive || string.IsNullOrEmpty(k.Hash)) continue;
+            if (k is null || !k.Accepts(now) || string.IsNullOrEmpty(k.Hash)) continue;
             var expected = Encoding.ASCII.GetBytes(k.Hash);
-            if (expected.Length == given.Length && CryptographicOperations.FixedTimeEquals(expected, given)) found ??= Normalize(k.Peer);
+            if (expected.Length == given.Length && CryptographicOperations.FixedTimeEquals(expected, given)) found ??= (Normalize(k.Peer), k.IsSuperseded);
         }
         return found;
     }

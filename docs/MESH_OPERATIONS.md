@@ -579,9 +579,11 @@ on the same build, both paired (`orchestrator mesh doctor` clean on each), with 
 | 3 | On A, at once (inside `InputHandoffSeconds`), type ` world`. | Nothing is dropped: the first key moves the keyboard back to A, B's tab shows "Keyboard taken by A", and both show `hello world`. |
 | 4 | Resize B's window while B holds the keyboard. | The CLI redraws to B's size; A letterboxes. Type one key on A: the CLI redraws to A's size and B letterboxes. |
 | 5 | Press Enter on B. | The prompt runs once; the output streams to both PCs. |
-| 6 | Close the tab on B. | The CLI keeps running on A (its tab on A is untouched). B does not open it again until it has a new id. |
-| 7 | Repeat 1 to 6 with the CLI started on B and typed into from A. | Same results, PCs swapped. |
-| 8 | Only on a scratch mesh: run `orchestrator mesh remove B` on A, then type into A's CLI from B's tab. | Nothing reaches A; B's stream is refused once A has revoked B's key. Pair again with `orchestrator mesh join --again`. |
+| 6 | Watch B's tab while the prompt runs, then once it ends; then have the CLI ask something (a permission prompt). | B's tab shows the same badge as A's own tab, within one mesh read (M.ORCH-T2816): busy (with its subagent count) while it works, the idle badge at its prompt, asking while it waits on the person. Never a permanent zzz. With A's dashboard closed, B falls back to the title's glyph (spinner busy, ✳ or ⏸ idle) or shows no badge. |
+| 7 | On B, open the tab's menu (right-click or its ⋯). | Rename and Change Color name only B's tab. Copy PID, Pop out and Move to are greyed, each tooltip saying the CLI runs on A; Undock and the broadcast items aren't there. Dragging the tab onto another login in B's sidebar says to move it from A. |
+| 8 | Close the tab on B. | The CLI keeps running on A (its tab on A is untouched). B does not open it again until it has a new id. |
+| 9 | Repeat 1 to 8 with the CLI started on B and typed into from A. | Same results, PCs swapped. |
+| 10 | Only on a scratch mesh: run `orchestrator mesh remove B` on A, then type into A's CLI from B's tab. | Nothing reaches A; B's stream is refused once A has revoked B's key. Pair again with `orchestrator mesh join --again`. |
 
 A tab that shows "watch only" in step 1 means the peer key is missing or revoked (`orchestrator mesh join --again`), or
 the CLI's gateway is older than M.ORCH-T2556. Keys that only land after a second press mean that PC runs a build older
@@ -772,6 +774,7 @@ settings.
 | Mesh deploy timeout, minutes (`MeshDeployTimeoutMinutes`) | 30 | How long `orchestrator mesh deploy` gives one node's update before reporting it failed. Range 5 to 240. |
 | Mesh database credential, characters (`MeshDbCredentialChars`) | 40 | Length of the random password `orchestrator mesh db grant` makes for a peer's login. Range 32 to 128. |
 | Mesh join nonce, minutes (`MeshJoinNonceMinutes`) | 10 | How long the join nonce a PC writes on its member row stays good. Range 1 to 1440. |
+| Mesh peer key grace, minutes (`MeshPeerKeyGraceMinutes`) | 15 | How long a peer's previous key keeps working after the gateway admits it again; the key is marked superseded in `peers.json`, and a token minted with it tells the client to re-read its sealed key. 0 replaces the key at once. Range 0 to 1440. |
 | Mesh clock offset alert, seconds (`MeshClockOffsetAlertSeconds`) | 5 | How far this PC's clock may be off the shared database's, or the gap may jump between two reads, before it warns. See "Clocks". Range 1 to 3600. |
 | Mesh doctor slow connect, ms (`MeshDoctorSlowConnectMilliseconds`) | 1500 | How long opening the mesh or Tickets database may take before `orchestrator mesh doctor` warns it is slow. See "Mesh doctor". Range 50 to 60000. |
 | Mesh doctor interval, minutes (`MeshDoctorIntervalMinutes`) | 10 | How often the daemon runs the mesh doctor itself and lists its warnings in the dashboard. 0 turns it off. See "Mesh doctor". Range 0 to 1440. |
@@ -784,6 +787,7 @@ settings.
 | Mesh pace stale, seconds (`MeshPaceStaleSeconds`) | 120 | A PC's published burn older than this stops counting toward cluster pace; a PC whose own read is older paces alone. Range 10 to 3600. |
 | Mesh offline pace margin, % (`MeshOfflinePaceMarginPercent`) | 3 | Points below each cutoff at which a PC that cannot read the cluster stops new work. Range 0 to 50. |
 | Mesh backups kept, days (`MeshBackupKeepDays`) | 14 | Days of pulled `.bak` and `.trn` files `tools\mesh-backup-pull.ps1` keeps, and of log backups the server keeps. Range 1 to 365. |
+| Mesh backup ssh timeout, seconds (`MeshBackupSshTimeoutSeconds`) | 1800 | Seconds each ssh call of `tools\mesh-backup-pull.ps1` may take; one still running after that is killed and the pull fails. Range 30 to 86400. The pull reads it from `settings.json`; `-SshTimeoutSeconds` overrides it. |
 | Mesh host backup folder (`MeshHostBackupFolder`) | empty | When the shared databases are on this Windows node, where `tools\mesh-backup-log.ps1` writes their backups; best on another physical disk than the data files. Empty: `%MINDATTIC_TEMP%Backup\MindAttic\mesh-host`. |
 | Log backup interval, minutes (`meshLogBackupMinutes` in `settings.json`) | 15 | How often the server backs each database's log up; pushed to the server by every pull. Range 1 to 1440. Not on the Vault page yet (M.ORCH-T2642): set it in the rig's `settings.json`. |
 | Mesh dashboard read, seconds (`MeshDashboardReadSeconds`) | 30 | How often the dashboard reads the shared server for the logins grid and the outage banner. Range 5 to 3600. |

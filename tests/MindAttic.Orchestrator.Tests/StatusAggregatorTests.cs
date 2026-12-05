@@ -796,7 +796,7 @@ public sealed class StatusAggregatorTests
         Transcript("s1", Path.Combine(ws, "A"), TimeSpan.FromMinutes(2), 50_000, 60_000, 70_000);
         Config("""{"oauthAccount":{"accountUuid":"a","emailAddress":"amy@example.com"}}""");
         var account = SignIn();
-        SignedInSince("a", TimeSpan.FromHours(1));
+        SignedInSince("a", TimeSpan.FromHours(3));
         var fiveReset = Seconds(DateTime.UtcNow.AddMinutes(33));
         var at = Seconds(DateTime.UtcNow.AddMinutes(-1));
         // A limit the running 5-hour window's own earlier readings imply (as PacedOnReports' tests seed it), so the block's

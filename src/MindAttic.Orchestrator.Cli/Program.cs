@@ -75,9 +75,11 @@ internal static class CliApp
                     a.Equals("--5h", StringComparison.OrdinalIgnoreCase) ? "--five-hour"
                     : a.StartsWith("--5h=", StringComparison.OrdinalIgnoreCase) ? "--five-hour" + a[4..]
                     : a)];
-            // "release" returns a ticket to the queue, so "release smoke" (M.ORCH-T2756) is the hidden release-smoke command.
-            if (all.Count >= 2 && all[0].Equals("release", StringComparison.OrdinalIgnoreCase) && all[1].Equals("smoke", StringComparison.OrdinalIgnoreCase))
-                all = ["release-smoke", .. all.Skip(2)];
+            // "release" returns a ticket to the queue, so "release smoke" (M.ORCH-T2756) is the hidden release-smoke command and
+            // "release gate" the hidden release-gate one (M.ORCH-T2754: as a "release" branch it was never reached).
+            if (all.Count >= 2 && all[0].Equals("release", StringComparison.OrdinalIgnoreCase)
+                && (all[1].Equals("smoke", StringComparison.OrdinalIgnoreCase) || all[1].Equals("gate", StringComparison.OrdinalIgnoreCase)))
+                all = ["release-" + all[1].ToLowerInvariant(), .. all.Skip(2)];
             return app.Run(MembersOrgFirst(all));
         }
 
@@ -121,6 +123,7 @@ internal static class CliApp
             config.AddCommand<InboxCommand>("inbox").WithDescription("Everything waiting on the owner right now (M.ORCH-T1689): tickets to approve, tickets parked as waiting-on-owner, stale and orphaned tickets nobody picked up, logins to sign in again, consent requests; each with the command that answers it. --json for scripts.");
             config.AddCommand<DispatchCommand>("dispatch").WithDescription("Start a session on a ticket, in its repo's own checkout on main.");
             config.AddCommand<ReleaseCommand>("release").WithDescription("Return a ticket to the queue; --remove-worktree also deletes its old clean worktree (one made before tickets were worked on main).");
+            config.AddCommand<ReleaseGateCommand>("release-gate").IsHidden().WithDescription("orchestrator release gate [[--run]] [[--json]]: the release gate Deploy Latest waits on (M.ORCH-T2751). Resolve and record the candidate: each core app's main-line suite green on that exact commit with nothing skipped and the commit on origin/main, with how long ago it went green; then every step's status and reason. Exit 0 all passed, 2 a step failed (M.ORCH-T2752); --run also runs step 3, mesh and tickets schema --check against the shared databases (M.ORCH-T2754).");
             config.AddCommand<ReleaseSmokeCommand>("release-smoke").IsHidden().WithDescription("orchestrator release smoke [[--json]]: against this machine's installed build, the dashboard window responds, the daemon and the gateway answer, a CLI under a TermHost on an idle login replies on the cheapest model, and a note on the scratch smoke ticket reads back; one line per check, exit 2 naming the first failure (ReleaseSmokeTimeoutSeconds each, M.ORCH-T2756).");
             config.AddCommand<DaemonCommand>("daemon").WithDescription("Keep the budget file, pace and hooks fresh without the dashboard open.");
             config.AddCommand<SettingsCommand>("settings").WithDescription("Show or change scheduler settings.");
@@ -164,7 +167,7 @@ internal static class CliApp
                 m.AddCommand<MeshServeCommand>("serve").WithDescription("Turn the gateway on at this machine's Tailscale address and record its URL and certificate pin in mesh_members (M.ORCH-T2588).");
                 m.AddCommand<MeshJoinCommand>("join").WithDescription("Pair with every other mesh member: each admits this machine at its /mesh/join and both keep the other as a peer remote (M.ORCH-T2590); --again pairs anew with members already paired.");
                 m.AddCommand<MeshRemoveCommand>("remove").WithDescription("Take a machine out of the mesh (M.ORCH-T2591): remove <machine> deletes its mesh_members row, revokes its peer key on every peer and here (its tokens stop at once), drops its remotes and its SQL login (or prints the T-SQL).");
-                m.AddCommand<MeshStartCommand>("start").WithDescription("Start a CLI on another mesh machine (M.ORCH-T2715): start <machine> <repo> [--login <who>] [--prompt <text> | --prompt-file <path>], through that machine's gateway on this machine's peer key; prints the session and agent id it started (orchestrator tell reaches it).");
+                m.AddCommand<MeshStartCommand>("start").WithDescription("Start a CLI on another mesh machine (M.ORCH-T2715): start <machine> <repo> [[--login <who>]] [[--prompt <text> | --prompt-file <path>]], through that machine's gateway on this machine's peer key; prints the session and agent id it started (orchestrator tell reaches it).");
                 m.AddCommand<MeshDeployCommand>("deploy").WithDescription("deploy --app <core repo>[[,<core repo>...]] [[--commit <sha>]] [[--user U]]: run node update on every other online member in parallel (MeshDeployParallel at a time), bringing each app to this node's deployed commit (its .publish.json) or --commit; one line per node, each node's log under <Temp folder>\\MindAttic\\MeshDeploy; offline nodes are listed, never this node's deploy touched; exit 4 when a node failed (M.ORCH-T2739).");
                 m.AddCommand<MeshDoctorCommand>("doctor").WithDescription("Check this machine's mesh links (M.ORCH-T2709): Tailscale, each member's ping (direct or relayed) and pinned /health, database open times, Mesh and Tickets on one instance, DNS vs MagicDNS, the SQL firewall rule and clock skew. Exit 0 ok, 1 warn, 2 fail; --json.");
                 m.AddCommand<MeshVersionsCommand>("versions").WithDescription("Every node's build of each core app from mesh_builds (M.ORCH-T2737): short commit and version label per node and app, builds behind their app's newest clean publish marked; --json.");
@@ -187,11 +190,6 @@ internal static class CliApp
                     d.AddCommand<MeshDbReceiveCommand>("receive").IsHidden().WithDescription("The gateway's /mesh/db-credential runs it: keeps a granted credential from --from <machine>, read on standard input, only when that machine hosts the database.");
                 });
                 m.AddCommand<MeshAdmitCommand>("admit").IsHidden().WithDescription("The gateway's /mesh/join runs it (M.ORCH-T2589): admit <machine> --nonce <nonce>, the joiner's peer key on standard input; prints the key minted for it.");
-            });
-            config.AddBranch("release", r =>
-            {
-                r.SetDescription("The release gate Deploy Latest waits on (M.ORCH-T2751): a candidate commit per core app and each step's status.");
-                r.AddCommand<ReleaseGateCommand>("gate").WithDescription("Resolve and record the candidate: each core app's main-line suite green on that exact commit with nothing skipped and the commit on origin/main, with how long ago it went green; then every step's status and reason. Exit 0 all passed, 2 a step failed; --json (M.ORCH-T2752).");
             });
             config.AddBranch("node", n =>
             {
@@ -251,13 +249,13 @@ internal static class CliApp
                 c.SetDefaultCommand<ClisCommand>();
                 c.AddCommand<SendKeysCommand>("send-keys").WithDescription("Type TEXT then Enter into an open CLI's input from outside it (TARGET: a pid or repo, orchestrator clis lists both); M.ORCH-T2262. No idle/focus gating: fires the moment it's called.");
             });
+            config.AddCommand<HealthWeekCommand>("health").WithDescription("--week: daemon starts, daemon loop deaths, dashboard crashes and CLI crashes over the last 7 days, from the MindAttic.Log database (M.ORCH-T2367).");
             config.AddCommand<MemoryCommand>("memory").WithDescription("What each hosted CLI's whole process tree holds (private and working-set MB, by exe), beside the dashboard, the daemon, the hubs and the other MindAttic processes; --json for scripts (M.ORCH-T1733).");
             config.AddBranch("probe", p =>
             {
                 p.SetDescription("Health probes (M.ORCH-T1935, docs/HEALTH.md): each takes its readings, grades them against the health lines, publishes a health report on the app bus and prints it; [[--once]] exits with the Nagios code (0 ok, 1 warn, 2 critical, 3 couldn't run), [[--json]] prints health+json, [[--interval <s>]] sets the loop period.");
                 p.AddCommand<MachineProbeCommand>("machine").WithDescription("Free RAM, commit charge, kernel handles and each fixed drive's free space (memory:free, memory:commit, memory:handles, disk:free), M.ORCH-T2022.");
                 p.AddCommand<LinksProbeCommand>("links").WithDescription("Latencies the daemon depends on: the status stream and one ticket-database read (link:latency probe->daemon, probe->tickets-db) and the daemon's tick so far or last (daemon:tick, s), degraded past the slow-tick line and unhealthy past the pace gates' stale line, M.ORCH-T2032.");
-                p.AddCommand<AzureProbeCommand>("azure").WithAlias("azure-sql").WithDescription("Every Azure SQL database's state, load and storage (sqldb:state, sqldb:dtu, sqldb:storage), one report per database; az not signed in reads degraded (M.ORCH-T2029).");
             });
             config.AddCommand<BusyCommand>("busy").WithDescription("Whether any Claude CLI on this machine (any login) is still working: mid-turn, a subagent running, an /allocate claim in flight, or holding on a prompt. Exits 1 when any is working or can't be read, 0 when all are idle; the calling CLI is left out. --wait polls until all are idle. run.ps1 runs it before a redeploy (M.ORCH-T873).");
             config.AddBranch("db", d =>
@@ -494,7 +492,7 @@ internal sealed class StartCommand : Command<StartCommand.Settings>
             (configDir, email) = (dir.Directory, dir.Email);
         }
         // No --account: the Auto login (M.ORCH-T605) puts it on a per-CLI login no CLI runs on yet, else the global one.
-        else if (new LoginPicker(dirs, LiveOverride) { Allowances = () => WeeklyAllowances.Active(Ctx.Store(), DateTime.UtcNow), Cutoffs = () => UsageCutoffs.Load(Ctx.Store()) }.ForNewTab(provider, Ctx.Settings.AutoLogin, DateTime.UtcNow, out pickNote, Ctx.Settings.WeeklyStopPercent) is { } auto)
+        else if (new LoginPicker(dirs, LiveOverride) { Settings = Ctx.Settings, Allowances = () => WeeklyAllowances.Active(Ctx.Store(), DateTime.UtcNow), Cutoffs = () => UsageCutoffs.Load(Ctx.Store()) }.ForNewTab(provider, Ctx.Settings.AutoLogin, DateTime.UtcNow, out pickNote, Ctx.Settings.WeeklyStopPercent) is { } auto)
             (configDir, email) = (auto.Directory, auto.Email);
         // No login of its own has room: never the global login, a member's own seat (M.ORCH-T747); the API key when billing is on (M.ORCH-T706), else it waits.
         if (settings.Account is null && configDir is null && provider == "Claude"

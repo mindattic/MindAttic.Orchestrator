@@ -306,7 +306,7 @@ The same core drives a CLI, deployed as `orchestrator.exe` in `<Release folder>\
 | `gateway remote add <name> <url> --pin <sha256> [--person <who>] [--token <token>]`, `gateway remote remove <name>`, `gateway remote list [--check]` | the teammates' gateways the dashboard's Team Wall watches (M.ORCH-T936); a token left out is asked for and kept DPAPI-sealed; `list` shows name, person, URL, pin and token expiry, `--check` also asks each for its sessions |
 | `broadcast [share\|unshare\|pause\|resume <session\|all>] [mask\|unmask <session>]` | what the team gateway shows remote viewers (M.ORCH-T935), nothing by default; without an action, every hosted session's choices and who is watching |
 | `db`, `db migrate [--server localhost] [--database <name>] [--connection <string>] [--replace]`, `db back` | where the orchestrator's data is kept: bare shows SQL Server or `data/orchestrator.db` (SQLite) with each table's rows; `migrate` copies the data into SQL Server (the database is created), checks every table's row count, then uses it on this machine, `--replace` copies over a database that already holds data; `back` copies it back and stops using SQL Server |
-| `probe machine`, `probe links`, `probe azure` (alias `azure-sql`), each `[--once] [--json] [--interval <seconds>]` | health probes (M.ORCH-T1935, [docs/HEALTH.md](HEALTH.md)): each takes its readings, grades them against the health lines, publishes a health report on the app bus and prints it; `--once` exits with the Nagios code (0 ok, 1 warn, 2 critical, 3 couldn't run); `--json` prints health+json; `machine` is free RAM, commit charge, handles and drive space (M.ORCH-T2022), `links` the latencies the daemon depends on and its tick (M.ORCH-T2032), `azure` every Azure SQL database's state, load and storage (M.ORCH-T2029) |
+| `probe machine`, `probe links`, each `[--once] [--json] [--interval <seconds>]` | health probes (M.ORCH-T1935, [docs/HEALTH.md](HEALTH.md)): each takes its readings, grades them against the health lines, publishes a health report on the app bus and prints it; `--once` exits with the Nagios code (0 ok, 1 warn, 2 critical, 3 couldn't run); `--json` prints health+json; `machine` is free RAM, commit charge, handles and drive space (M.ORCH-T2022), `links` the latencies the daemon depends on and its tick (M.ORCH-T2032); Azure is gone (M.ORCH-T2422, M.ORCH-T2423) |
 | `workspace export` | write `docs\workspace-repos.json` in the workspace root repo from the repos on disk (commit and push it so new machines get them) |
 | `workspace export-context-gate [--check]` | write the generated `context-gate.py` (default settings) over MindAttic.Agency's shared/hooks copy and the `mindattic-agent-standard` mirror, to commit there; `--check` only compares and exits 1 when a copy differs (M.ORCH-T1605) |
 | `workspace build <folder> [--root URL] [--install-apps]` / `workspace install-apps` | clone the workspace root, then every repo it lists, into a folder; on a partial workspace, only what's missing; `install-apps` runs every other app's `run.ps1` |
@@ -437,8 +437,6 @@ Health lines (graded by the probes, [docs/HEALTH.md](HEALTH.md)):
 | `--health-ram-degraded-gb <GB>` / `--health-ram-unhealthy-gb <GB>` | 4 / 2 | free RAM under which RAM grades degraded / unhealthy |
 | `--health-commit-degraded-percent <pct>` / `--health-commit-unhealthy-percent <pct>` | 80 / 90 | commit charge at or past which it grades degraded / unhealthy |
 | `--health-disk-degraded-gb <GB>` / `--health-disk-unhealthy-gb <GB>` | 20 / 5 | free space on a drive under which it grades degraded / unhealthy |
-| `--health-dtu-degraded-percent <pct>` / `--health-dtu-unhealthy-percent <pct>` | 80 / 95 | an Azure SQL database's DTU (or vCore CPU) percent |
-| `--health-storage-degraded-percent <pct>` / `--health-storage-unhealthy-percent <pct>` | 80 / 95 | an Azure SQL database's storage percent |
 | `--health-link-degraded-ms <MS>` / `--health-link-unhealthy-ms <MS>` | 1000 / 5000 | round-trip milliseconds of a link |
 | `--health-tick-degraded-seconds <S>` / `--health-tick-unhealthy-seconds <S>` | 60 / 180 | a daemon tick this long |
 | `--health-learn <true\|false>` | true | learn the lines from the probes' history, each within its bound |
@@ -452,7 +450,7 @@ Health lines (graded by the probes, [docs/HEALTH.md](HEALTH.md)):
 | `--health-dtu-learn-ceiling-percent <pct>` | 99 | highest DTU percent a learned line may go |
 | `--health-storage-learn-ceiling-percent <pct>` | 98 | highest storage percent a learned line may go |
 | `--health-link-learn-ceiling-ms <MS>` | 15000 | highest round-trip milliseconds a learned link line may go |
-| `--health-probe-machine-seconds <S>` / `--health-probe-links-seconds <S>` / `--health-probe-azure-seconds <S>` | 30 / 30 / 300 | seconds between the daemon's runs of each probe (`0` never) |
+| `--health-probe-machine-seconds <S>` / `--health-probe-links-seconds <S>` | 30 / 30 | seconds between the daemon's runs of each probe (`0` never) |
 | `--health-alerts <true\|false>` | true | text the alert recipient through Psst when a check turns unhealthy and when it recovers |
 | `--health-failure-threshold <N>` | 2 | unhealthy results in a row before a check alerts (1 to 100) |
 | `--health-success-threshold <N>` | 1 | results in a row back out of unhealthy before the recovery alert (1 to 100) |

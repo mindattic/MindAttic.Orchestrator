@@ -22,10 +22,6 @@ public enum HealthCheck
     CommitPercent,
     /// <summary>Free space on one drive (GB); lower is worse.</summary>
     DiskFreeGb,
-    /// <summary>An Azure SQL database's DTU (or vCore CPU) percent; higher is worse.</summary>
-    DtuPercent,
-    /// <summary>An Azure SQL database's storage percent of its max size; higher is worse.</summary>
-    StoragePercent,
     /// <summary>A link's round trip in milliseconds; higher is worse.</summary>
     LinkLatencyMs,
 }
@@ -49,13 +45,13 @@ public sealed record HealthLine(double Degraded, double Unhealthy, bool LowerIsW
 
 /// <summary>
 /// The lines every health probe grades its readings against (M.ORCH-T2035, part of the health dashboard M.ORCH-T1935): free
-/// RAM, commit charge, each disk's free space, each Azure SQL database's DTU and storage percent, and each link's latency. Each
+/// RAM, commit charge, each disk's free space, and each link's latency. Each
 /// line is a setting (<see cref="OrchestratorSettings"/>, shown in Vault.Desktop's Orchestrator tab under Health and set with
 /// <c>orchestrator settings --health-*</c>); probes call <see cref="Of"/> on the settings they just read, so a change applies
 /// on their next run.
 /// </summary>
-public sealed record HealthThresholds(HealthLine RamFreeGb, HealthLine CommitPercent, HealthLine DiskFreeGb, HealthLine DtuPercent,
-    HealthLine StoragePercent, HealthLine LinkLatencyMs, HealthLine? DaemonTickSeconds = null)
+public sealed record HealthThresholds(HealthLine RamFreeGb, HealthLine CommitPercent, HealthLine DiskFreeGb,
+    HealthLine LinkLatencyMs, HealthLine? DaemonTickSeconds = null)
 {
     /// <summary>The line the daemon's tick length (seconds) is graded on: degraded once a tick is that long, unhealthy at the
     /// second line (M.ORCH-T2032; settings <c>--health-tick-degraded-seconds</c> and <c>--health-tick-unhealthy-seconds</c>).</summary>
@@ -66,8 +62,6 @@ public sealed record HealthThresholds(HealthLine RamFreeGb, HealthLine CommitPer
         new(s.HealthRamDegradedGb, s.HealthRamUnhealthyGb, LowerIsWorse: true),
         new(s.HealthCommitDegradedPercent, s.HealthCommitUnhealthyPercent, LowerIsWorse: false),
         new(s.HealthDiskFreeDegradedGb, s.HealthDiskFreeUnhealthyGb, LowerIsWorse: true),
-        new(s.HealthDtuDegradedPercent, s.HealthDtuUnhealthyPercent, LowerIsWorse: false),
-        new(s.HealthStorageDegradedPercent, s.HealthStorageUnhealthyPercent, LowerIsWorse: false),
         new(s.HealthLinkLatencyDegradedMs, s.HealthLinkLatencyUnhealthyMs, LowerIsWorse: false),
         new(s.HealthTickDegradedSeconds, s.HealthTickUnhealthySeconds, LowerIsWorse: false));
 
@@ -78,8 +72,8 @@ public sealed record HealthThresholds(HealthLine RamFreeGb, HealthLine CommitPer
         var configured = Of(s);
         if (!s.HealthLearn || learned is null || learned.Lines.Count == 0) return configured;
         HealthLine L(HealthCheck c) => HealthLearning.Effective(s, c, configured[c], learned);
-        return new(L(HealthCheck.RamFreeGb), L(HealthCheck.CommitPercent), L(HealthCheck.DiskFreeGb), L(HealthCheck.DtuPercent),
-            L(HealthCheck.StoragePercent), L(HealthCheck.LinkLatencyMs), configured.DaemonTickSeconds);
+        return new(L(HealthCheck.RamFreeGb), L(HealthCheck.CommitPercent), L(HealthCheck.DiskFreeGb),
+            L(HealthCheck.LinkLatencyMs), configured.DaemonTickSeconds);
     }
 
     /// <summary>The lines as <paramref name="store"/>'s settings set them and as its daemon has learned them; the configured
@@ -97,16 +91,12 @@ public sealed record HealthThresholds(HealthLine RamFreeGb, HealthLine CommitPer
             return "The disk lines go 0 <= --health-disk-unhealthy-gb <= --health-disk-degraded-gb.";
         if (!(s.HealthCommitDegradedPercent > 0 && s.HealthCommitDegradedPercent <= s.HealthCommitUnhealthyPercent && s.HealthCommitUnhealthyPercent <= 100))
             return "The commit lines go 0 < --health-commit-degraded-percent <= --health-commit-unhealthy-percent <= 100.";
-        if (!(s.HealthDtuDegradedPercent > 0 && s.HealthDtuDegradedPercent <= s.HealthDtuUnhealthyPercent && s.HealthDtuUnhealthyPercent <= 100))
-            return "The DTU lines go 0 < --health-dtu-degraded-percent <= --health-dtu-unhealthy-percent <= 100.";
-        if (!(s.HealthStorageDegradedPercent > 0 && s.HealthStorageDegradedPercent <= s.HealthStorageUnhealthyPercent && s.HealthStorageUnhealthyPercent <= 100))
-            return "The storage lines go 0 < --health-storage-degraded-percent <= --health-storage-unhealthy-percent <= 100.";
         if (!(s.HealthLinkLatencyDegradedMs > 0 && s.HealthLinkLatencyDegradedMs <= s.HealthLinkLatencyUnhealthyMs))
             return "The link lines go 0 < --health-link-degraded-ms <= --health-link-unhealthy-ms.";
         if (!(s.HealthRamLearnFloorGb >= 0 && s.HealthDiskFreeLearnFloorGb >= 0))
             return "--health-ram-learn-floor-gb and --health-disk-learn-floor-gb can't be negative.";
-        if (!(s.HealthCommitLearnCeilingPercent <= 100 && s.HealthDtuLearnCeilingPercent <= 100 && s.HealthStorageLearnCeilingPercent <= 100))
-            return "--health-commit-learn-ceiling-percent, --health-dtu-learn-ceiling-percent and --health-storage-learn-ceiling-percent are at most 100.";
+        if (!(s.HealthCommitLearnCeilingPercent <= 100))
+            return "--health-commit-learn-ceiling-percent is at most 100.";
         if (!(s.HealthLinkLatencyLearnCeilingMs > 0))
             return "--health-link-learn-ceiling-ms is over 0.";
         if (!(s.HealthLearnPercentile >= 50 && s.HealthLearnPercentile < 100 && s.HealthLearnChangesKept >= 1))
@@ -115,8 +105,8 @@ public sealed record HealthThresholds(HealthLine RamFreeGb, HealthLine CommitPer
             return "The daemon tick lines go 0 < --health-tick-degraded-seconds <= --health-tick-unhealthy-seconds.";
         if (!(s.HealthLearnMinSamples >= 1 && s.HealthLearnMarginPercent >= 0 && s.HealthLearnMarginPercent <= 100))
             return "--health-learn-min-samples is at least 1 and --health-learn-margin-percent 0 to 100.";
-        if (!new[] { s.HealthProbeMachineSeconds, s.HealthProbeLinksSeconds, s.HealthProbeAzureSeconds }.All(v => v >= 0 && v <= 86_400))
-            return "--health-probe-machine-seconds, --health-probe-links-seconds and --health-probe-azure-seconds are 0 (off) to 86400.";
+        if (!new[] { s.HealthProbeMachineSeconds, s.HealthProbeLinksSeconds }.All(v => v >= 0 && v <= 86_400))
+            return "--health-probe-machine-seconds and --health-probe-links-seconds are 0 (off) to 86400.";
         if (!(s.HealthFailureThreshold is >= 1 and <= 100 && s.HealthSuccessThreshold is >= 1 and <= 100))
             return "--health-failure-threshold and --health-success-threshold are 1 to 100.";
         return null;
@@ -131,8 +121,6 @@ public sealed record HealthThresholds(HealthLine RamFreeGb, HealthLine CommitPer
         HealthCheck.RamFreeGb => RamFreeGb,
         HealthCheck.CommitPercent => CommitPercent,
         HealthCheck.DiskFreeGb => DiskFreeGb,
-        HealthCheck.DtuPercent => DtuPercent,
-        HealthCheck.StoragePercent => StoragePercent,
         HealthCheck.LinkLatencyMs => LinkLatencyMs,
         _ => throw new ArgumentOutOfRangeException(nameof(check), check, null),
     };

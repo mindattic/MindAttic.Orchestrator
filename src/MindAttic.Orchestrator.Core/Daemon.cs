@@ -318,7 +318,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                     // A moved CLI that landed on its new login gets its tickets back to start again in their repos' checkouts; one that
                     // didn't land in time is unlocked with its old owner keeping them (M.ORCH-T637).
                     ReportMoves(snapshot.Agents, DateTime.UtcNow);
-                    ReportWakes(waker.Tick(snapshot.Pace, s.ResumeAfterReset, DateTime.UtcNow));
+                    ReportWakes(waker.Tick(snapshot.Pace, s.ResumeAfterReset, DateTime.UtcNow, s));
                     // An idle /allocate CLI let stop when its next handed out nothing is sent back once next has work for it
                     // (M.ORCH-T523): keep-going acts only as a turn ends, so nothing asked it again when room opened.
                     ReportAllocateWakes(pilotWaker.Tick(plan, s, DateTime.UtcNow, snapshot));
@@ -326,7 +326,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                     // them now (M.ORCH-T529: two sat unstarted at a projected 65% of 98% until the user asked).
                     ReportAllocateWakes(pilotWaker.TickClaims(snapshot, plan, s, DateTime.UtcNow), alert: false);
                     // The agent mailbox (M.ORCH-T1745): each live agent's unread mail left for its CLI's next prompt, marked read once taken.
-                    try { DeliverMail(cycler, DateTime.UtcNow); ReportQueuedWakes(); }
+                    try { DeliverMail(cycler, s, DateTime.UtcNow); ReportQueuedWakes(); }
                     catch (Exception ex) { Say(LogEventLevel.Warning, $"mail: couldn't deliver it (retrying next tick): {ex.Message}"); }
                     // A dispatch whose CLI or tab exited mid-task (closed, crashed, slept) is orphaned: said at once, and handed back to
                     // the repo's /allocate CLI or started again in a new tab in its repo's checkout (M.ORCH-T748), as a window's stop is resumed.
@@ -534,6 +534,8 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                 tick.Lap("milestone checks");
                 RunFeatureGate(testsLease.TryAcquire(), mainTests.Running.Count > 0, snapshot, s, options.WorkspaceRoot);
                 tick.Lap("feature gate");
+                RunReleaseGate(testsLease.TryAcquire(), mainTests.Running.Count > 0, s, options.WorkspaceRoot);
+                tick.Lap("release gate");
                 // Off (the default): nothing; turned off mid-build, the builds running are still recorded, none start.
                 // Where a merged branch's ticket is closed (M.ORCH-T1661): branch tickets stay open until the host's merge.
                 branchMerges.WorkspaceRoot = options.WorkspaceRoot;
@@ -746,7 +748,12 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         foreach (var (warn, line) in meshDoctor.Tick(settings, DateTime.UtcNow))
             Say(warn ? LogEventLevel.Warning : LogEventLevel.Information, line);
         meshPairer ??= new(remote => Mesh.MeshJoin.Keep(store, remote),
-            refusedPeers: () => Mesh.MeshJoin.Refused(store), repairedPeer: machine => Mesh.MeshJoin.ClearRefused(store, machine));
+            refusedPeers: () => Mesh.MeshJoin.Refused(store), repairedPeer: machine => Mesh.MeshJoin.ClearRefused(store, machine),
+            keyWorks: async held =>
+            {
+                using var client = new Sessions.GatewayClient(held);
+                return !await client.PeerKeyRefusedAsync(CancellationToken.None).ConfigureAwait(false);
+            });
         foreach (var (warn, line) in meshPairer.Tick(settings, DateTime.UtcNow))
             Say(warn ? LogEventLevel.Warning : LogEventLevel.Information, line);
     }
@@ -853,7 +860,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         try
         {
             var handback = new MoveHandback(store);
-            foreach (var end in new MoveLocks(store).Reconcile(agents, nowUtc))
+            foreach (var end in new MoveLocks(store) { Tuning = tunables }.Reconcile(agents, nowUtc))
             {
                 var result = handback.Deliver(end);
                 var warn = !end.Landed || result.Tickets.Count > 0;
@@ -1258,7 +1265,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
 
     private DateTime? sessionTempPrunedUtc;
 
-    /// <summary>On start and every <see cref="SessionTempPruner.Every"/> after, deletes the %TEMP%\claude folders of sessions
+    /// <summary>On start and every <see cref="OrchestratorSettings.SessionTempPruneMinutes"/> after, deletes the %TEMP%\claude folders of sessions
     /// that have ended (M.ORCH-T473): Claude Code leaves each one's scratchpad and background-command logs there for good. Judged
     /// by liveness (M.ORCH-T1467, see <see cref="SessionLiveness"/>), plus the age rule of <see cref="OrchestratorSettings.TempRetentionHours"/>
     /// for sessions not running (M.ORCH-T1466); each deletion goes in the disk-cleanup log.</summary>

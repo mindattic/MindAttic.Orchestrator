@@ -49,6 +49,9 @@ public sealed partial class MainViewModel
     /// <summary>Only orange messages are: the icon shows in MaWarn.</summary>
     public bool HasWarningNotice => StatusNotices.Count > 0 && !HasErrorNotice;
 
+    /// <summary>The icon's colour: MaBad with a red message, MaWarn with only orange ones, else MaMuted.</summary>
+    public System.Windows.Media.Brush NoticeBrush => HasErrorNotice ? Palette.Over : HasWarningNotice ? Palette.Waiting : Palette.Quiet;
+
     /// <summary>The icon's tooltip.</summary>
     public string NoticesToolTip => StatusNotices.Count switch
     {
@@ -69,6 +72,7 @@ public sealed partial class MainViewModel
         Raise(nameof(NoticeCountText));
         Raise(nameof(HasErrorNotice));
         Raise(nameof(HasWarningNotice));
+        Raise(nameof(NoticeBrush));
         Raise(nameof(NoticesToolTip));
     }
 }

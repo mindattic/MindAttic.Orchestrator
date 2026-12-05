@@ -10,10 +10,10 @@ public sealed class HealthThresholdsTests
     [Test]
     public void Probes_grade_against_the_lines_the_settings_hold()
     {
-        var t = HealthThresholds.Of(new OrchestratorSettings() with { HealthDtuDegradedPercent = 50, HealthDtuUnhealthyPercent = 70 });
-        Assert.That(t.Grade(HealthCheck.DtuPercent, 49), Is.EqualTo(HealthGrade.Healthy));
-        Assert.That(t.Grade(HealthCheck.DtuPercent, 50), Is.EqualTo(HealthGrade.Degraded));
-        Assert.That(t.Grade(HealthCheck.DtuPercent, 100), Is.EqualTo(HealthGrade.Unhealthy));
+        var t = HealthThresholds.Of(new OrchestratorSettings() with { HealthCommitDegradedPercent = 50, HealthCommitUnhealthyPercent = 70 });
+        Assert.That(t.Grade(HealthCheck.CommitPercent, 49), Is.EqualTo(HealthGrade.Healthy));
+        Assert.That(t.Grade(HealthCheck.CommitPercent, 50), Is.EqualTo(HealthGrade.Degraded));
+        Assert.That(t.Grade(HealthCheck.CommitPercent, 100), Is.EqualTo(HealthGrade.Unhealthy));
     }
 
     [Test]
@@ -31,7 +31,7 @@ public sealed class HealthThresholdsTests
     public void Misordered_lines_are_a_problem_the_cli_refuses()
     {
         Assert.That(HealthThresholds.Problem(new OrchestratorSettings()), Is.Null);
-        Assert.That(HealthThresholds.Problem(new OrchestratorSettings() with { HealthStorageDegradedPercent = 99, HealthStorageUnhealthyPercent = 90 }), Is.Not.Null);
+        Assert.That(HealthThresholds.Problem(new OrchestratorSettings() with { HealthCommitDegradedPercent = 99, HealthCommitUnhealthyPercent = 90 }), Is.Not.Null);
         Assert.That(HealthThresholds.Problem(new OrchestratorSettings() with { HealthRamUnhealthyGb = 8 }), Is.Not.Null);
         Assert.That(HealthThresholds.Problem(new OrchestratorSettings() with { HealthLearnPercentile = 100 }), Is.Not.Null);
         Assert.That(HealthThresholds.Problem(new OrchestratorSettings() with { HealthLearnPercentile = 40 }), Is.Not.Null);

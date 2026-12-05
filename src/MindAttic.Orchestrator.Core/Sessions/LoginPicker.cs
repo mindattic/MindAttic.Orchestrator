@@ -1,5 +1,6 @@
 using System.Globalization;
 using MindAttic.Orchestrator.Budget;
+using MindAttic.Orchestrator.Settings;
 
 namespace MindAttic.Orchestrator.Sessions;
 
@@ -15,13 +16,17 @@ public sealed record LoginPick(AccountDir? Account, string Reason)
 /// A new Claude CLI goes on a signed-in per-CLI login (<see cref="AccountDirs"/>) that no live CLI runs on yet, the one with
 /// the most headroom first (the smaller of what's left of its 5-hour window and its week, by Claude's own meter for it);
 /// when every signed-in account already has a CLI, or has nothing left, or none is signed in, there is no login for it:
-/// never the global login (a member's own seat), the API key only when API billing is on, else it waits (M.ORCH-T747). A login just picked is held for <see cref="ClaimFor"/>, so tabs started back to back don't all land on the same
+/// never the global login (a member's own seat), the API key only when API billing is on, else it waits (M.ORCH-T747). A login just picked is held for <see cref="ClaimFor(OrchestratorSettings?)"/>, so tabs started back to back don't all land on the same
 /// account before their CLIs' hooks have recorded which login they run on.
 /// </summary>
 public sealed class LoginPicker(AccountDirs? dirs = null, Func<IEnumerable<string?>>? liveConfigDirs = null)
 {
     /// <summary>How long a pick holds its account for the CLI being started on it, until that CLI's hooks say so themselves.</summary>
-    public static readonly TimeSpan ClaimFor = TimeSpan.FromMinutes(3);
+    public static TimeSpan ClaimFor(OrchestratorSettings? settings) =>
+        TimeSpan.FromMinutes(Math.Clamp(settings?.LoginClaimMinutes ?? OrchestratorSettings.DefaultLoginClaimMinutes, 0, OrchestratorSettings.MaxLoginClaimMinutes));
+
+    /// <summary>The settings whose <c>LoginClaimMinutes</c> is the hold; null: the default.</summary>
+    public OrchestratorSettings? Settings { get; init; }
 
     /// <summary>The file in an account's folder that says when it was last picked for a new CLI (UTC, round-trip format).</summary>
     public const string ClaimName = "cli-picked-at.txt";
@@ -29,7 +34,7 @@ public sealed class LoginPicker(AccountDirs? dirs = null, Func<IEnumerable<strin
     /// <summary>The per-CLI login folders it picks from; the real ones unless a test passes its own.</summary>
     public AccountDirs Dirs { get; } = dirs ?? new AccountDirs();
 
-    private static int DefaultWeeklyStop => Settings.OrchestratorSettings.WeeklyStopFor(Settings.OrchestratorSettings.DefaultWeeklyReservePercent);
+    private static int DefaultWeeklyStop => OrchestratorSettings.WeeklyStopFor(OrchestratorSettings.DefaultWeeklyReservePercent);
 
     private readonly Func<IEnumerable<string?>> live = liveConfigDirs ?? LiveFromContextGate;
 
@@ -60,8 +65,8 @@ public sealed class LoginPicker(AccountDirs? dirs = null, Func<IEnumerable<strin
         return cycler.OnOwnLogin().Where(kv => cycler.SessionRunning(kv.Key) == true).Select(kv => (string?)kv.Value).ToList();
     }
 
-    /// <summary>The accounts (by email) a live CLI runs on, or that were picked for a CLI within <see cref="ClaimFor"/>.</summary>
-    public IReadOnlySet<string> Busy(DateTime nowUtc)
+    /// <summary>The accounts (by email) a live CLI runs on, or that were picked for a CLI within <see cref="ClaimFor(OrchestratorSettings?)"/>.</summary>
+    public IReadOnlySet<string> Busy(DateTime nowUtc, OrchestratorSettings? settings = null)
     {
         var busy = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         IEnumerable<string?> dirsInUse;
@@ -69,13 +74,14 @@ public sealed class LoginPicker(AccountDirs? dirs = null, Func<IEnumerable<strin
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { dirsInUse = []; }
         foreach (var dir in dirsInUse)
             if (Dirs.Of(dir) is { } account) busy.Add(account.Email);
+        var hold = ClaimFor(settings ?? Settings);
         foreach (var account in Dirs.All())
-            if (ClaimedAt(account) is { } at && nowUtc - at < ClaimFor && at <= nowUtc + TimeSpan.FromMinutes(1)) busy.Add(account.Email);
+            if (ClaimedAt(account) is { } at && nowUtc - at < hold && at <= nowUtc + TimeSpan.FromMinutes(1)) busy.Add(account.Email);
         return busy;
     }
 
     /// <summary>
-    /// Picks the login a new Claude CLI should run on now; with <paramref name="claim"/>, holds it (<see cref="ClaimFor"/>)
+    /// Picks the login a new Claude CLI should run on now; with <paramref name="claim"/>, holds it (<see cref="ClaimFor(OrchestratorSettings?)"/>)
     /// for the CLI about to start. Never throws for an unreadable folder: anything it can't read gets no login of its own.
     /// <paramref name="weeklyStopPercent"/> is where every account's CLIs stop in its week (M.ORCH-T609: 100 minus the weekly
     /// reserve setting, 90% by default); an account at or past it has no headroom, so it's never picked.
@@ -94,7 +100,7 @@ public sealed class LoginPicker(AccountDirs? dirs = null, Func<IEnumerable<strin
             signedIn = [.. signedIn.Where(a => eligible(a.Email))];
             if (signedIn.Count == 0) return new(null, $"no per-CLI login of its org is signed in: {Fallback()}");
         }
-        var busy = Busy(nowUtc);
+        var busy = Busy(nowUtc, Settings);
         // A login the user let past its weekly target (M.ORCH-T694) has its week up to the wall to give.
         IReadOnlyList<WeeklyAllowance> allowed;
         try { allowed = Allowances?.Invoke() ?? []; }
@@ -102,7 +108,7 @@ public sealed class LoginPicker(AccountDirs? dirs = null, Func<IEnumerable<strin
         IReadOnlyList<UsageCutoff>? cutoffs = null;
         try { cutoffs = Cutoffs?.Invoke(); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { }
-        int StopOf(string? email) => WeeklyAllowances.For(allowed, email, nowUtc) is not null ? Settings.OrchestratorSettings.WeeklyStopFor(0)
+        int StopOf(string? email) => WeeklyAllowances.For(allowed, email, nowUtc) is not null ? OrchestratorSettings.WeeklyStopFor(0)
             : cutoffs is null ? stop : UsageCutoffs.WeeklyFor(cutoffs, email, stop);
         var chosen = Choose(signedIn, busy, a => ReportedUsage.Load(nowUtc, a.UsagePath), nowUtc, stop, StopOf);
         if (chosen is null)

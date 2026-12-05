@@ -25,10 +25,6 @@ public static partial class ProcessReaper
     /// <summary>The default runaway-search age; live, <see cref="Settings.OrchestratorSettings.ReapSearchMaxMinutes"/>.</summary>
     public static readonly TimeSpan MaxAge = TimeSpan.FromMinutes(30);
 
-    /// <summary>The default scan interval; live, <see cref="Settings.OrchestratorSettings.ReapEverySeconds"/>: a leak takes
-    /// minutes to matter (M.ORCH-T117: every 15s, as a WMI query, it was a steady CPU cost of its own).</summary>
-    public static readonly TimeSpan Every = TimeSpan.FromSeconds(60);
-
     /// <summary>Ancestor hops to walk looking for a live Claude CLI before giving up on telling either way.</summary>
     private const int MaxAncestorHops = 20;
 

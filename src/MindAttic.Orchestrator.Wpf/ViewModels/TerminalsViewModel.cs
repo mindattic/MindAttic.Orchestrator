@@ -57,16 +57,22 @@ public sealed class TerminalPaneViewModel : ObservableObject
     /// <summary>Another mesh machine's CLI as a tab here (M.ORCH-T2656): its relay streams through that machine's gateway
     /// (<paramref name="connect"/>), typeable only when the grant allows it and while this viewer holds the keyboard, and attaches
     /// again while <paramref name="alive"/> (the gateway still lists it). <paramref name="link"/>, the gateway client, goes with
-    /// the tab. Closing the tab only lets go of the stream; the CLI runs on there.</summary>
+    /// the tab. Closing the tab only lets go of the stream; the CLI runs on there. <paramref name="node"/>, the machine's display
+    /// name, is what a reconnecting tab says it is reconnecting to (M.ORCH-T2873).</summary>
     internal TerminalPaneViewModel(PaneRequest request, WallSession remote, Func<CancellationToken, Task<System.IO.Stream>> connect,
-        Func<bool> alive, IDisposable? link) : this(request, hosted: true)
+        Func<bool> alive, IDisposable? link, string? node = null, int pendingInputMaxBytes = 0) : this(request, hosted: true)
     {
         Remote = remote;
+        RemoteNode = string.IsNullOrWhiteSpace(node) ? null : node.Trim();
         remoteLink = link;
         Relay!.OutputTap = null;
+        // Keys typed while the stream is down are held for the next attach (M.ORCH-T2872); this machine's own tabs keep 0.
         Relay.AttachLink(remote.Key, connect, remote.Protocol, () => !killRequested && alive(), interactive: remote.CanInteract,
-            viewer: $"tab-{Environment.ProcessId}");
+            viewer: $"tab-{Environment.ProcessId}", pendingInputMaxBytes: pendingInputMaxBytes, node: RemoteNode);
     }
+
+    /// <summary>The display name of the mesh machine a remote tab streams from (M.ORCH-T2873); null for this machine's own tabs.</summary>
+    public string? RemoteNode { get; }
 
     private readonly IDisposable? remoteLink;
 
@@ -397,7 +403,10 @@ public sealed class TerminalPaneViewModel : ObservableObject
 
     /// <summary>What the pane's state line says: parked, ended, input not sent, reconnecting or another viewer typing; empty
     /// when none applies.</summary>
-    public string StateText => Parked ? "parked: show it to resume" : Ended ? SessionControl.EndedText(ExitCode) : InputNotSent ? "not sent, reconnecting" : Reconnecting ? "reconnecting" : TypingText;
+    public string StateText => Parked ? "parked: show it to resume" : Ended ? SessionControl.EndedText(ExitCode) : InputNotSent ? "not sent, reconnecting" : Reconnecting ? ReconnectingText(RemoteNode) : TypingText;
+
+    /// <summary>The state line while reconnecting (M.ORCH-T2873): "Reconnecting to RIG" for another machine's CLI, else "reconnecting".</summary>
+    internal static string ReconnectingText(string? node) => string.IsNullOrWhiteSpace(node) ? "reconnecting" : $"Reconnecting to {node}";
 
     /// <summary>Set while this CLI itself is between logins (M.ORCH-T1884's own same-login reorder, past its 500ms
     /// threshold, <see cref="SetReorderPending"/>); the other half of <see cref="IsMoving"/>.</summary>
@@ -491,7 +500,8 @@ public sealed class TerminalPaneViewModel : ObservableObject
 
     /// <summary>A live CLI not known to the status read yet (M.ORCH-T1961): a General Prompt (or any CLI) opened and sitting at
     /// its prompt has no session, so no agent row, until its first prompt; it's idle, not unknown. Never a Launcher menu pane.</summary>
-    private bool PaneFresh => !paneKnown && !Request.IsMenu && !Ended;
+    // A mirrored peer CLI (M.ORCH-T2816) is never presumed idle: only its machine's listing says what it is.
+    private bool PaneFresh => !paneKnown && !Request.IsMenu && !Ended && !IsRemote;
 
     /// <summary>The shows pane idle badge: idle at a prompt, or a live CLI nobody has prompted yet (<see cref="PaneFresh"/>).</summary>
     public bool ShowsPaneIdleBadge => !IsPresumedBusy && (paneKnown || PaneFresh) && !paneBusy && !paneAsking;
@@ -569,6 +579,42 @@ public sealed class TerminalPaneViewModel : ObservableObject
         Raise(nameof(ShowsPaneBusyBadge)); Raise(nameof(ShowsPaneGoalBadge)); Raise(nameof(PaneGoalTip));
         Raise(nameof(ShowsPaneAskingBadge)); Raise(nameof(ShowsPaneIdleBadge)); Raise(nameof(PaneActivityWord));
         Raise(nameof(PaneWorkCountText)); Raise(nameof(PaneWorkWord));
+        BadgesChanged?.Invoke();
+    }
+
+    /// <summary>Raised when any pane's badges change, so this machine's published badges (<see cref="Term.TermActivity"/>) follow.</summary>
+    internal static event Action? BadgesChanged;
+
+    /// <summary>This CLI's badge as its machine's gateway lists it to the mesh (M.ORCH-T2816): asking, busy (a goal's included) or
+    /// idle, as the badges here read; null while none shows (not known yet, a Launcher menu, ended, another machine's CLI).
+    /// With it, the agent state behind it (M.ORCH-T2831) from its last status read: agent, CLI pid, model, ticket, context fill.</summary>
+    internal Term.TermActivityEntry? PublishedActivity =>
+        IsRemote || Ended || Request.IsMenu ? null
+        : ShowsPaneAskingBadge ? WithAgentState(new(Term.TermActivity.Asking, paneSubagents))
+        : PaneWorking ? WithAgentState(new(Term.TermActivity.Busy, paneSubagents))
+        : ShowsPaneIdleBadge ? WithAgentState(new(Term.TermActivity.Idle, paneSubagents))
+        : null;
+
+    private Term.TermActivityEntry WithAgentState(Term.TermActivityEntry entry) => statusRow is not { } row ? entry : entry with
+    {
+        Agent = row.Agent, CliPid = row.CliPid, Model = row.Model, Ticket = row.TicketId,
+        ContextPercent = row.ContextPercent is { } p ? Math.Round(p, 1) : null,
+    };
+
+    /// <summary>Sets a mirrored peer CLI's badges from its machine's latest listing (M.ORCH-T2816): busy, idle or asking with its
+    /// subagents as that machine's dashboard shows them; no badge at all while the listing doesn't say (an older gateway, no
+    /// dashboard there). A presumption from an Enter typed here ends as a local one does.</summary>
+    internal void ApplyRemoteActivity(WallSession listed, DateTime nowUtc)
+    {
+        if (!IsRemote || Ended) return;
+        var known = listed.Activity is not null;
+        var asking = listed.Activity == Term.TermActivity.Asking;
+        var busy = asking || listed.Activity == Term.TermActivity.Busy;
+        var subagents = known ? listed.Subagents : 0;
+        if (presumedSinceUtc is { } since && known && EndsPresumption(since, busy, nowUtc)) SetPresumed(null);
+        if (known == paneKnown && busy == paneBusy && asking == paneAsking && subagents == paneSubagents) return;
+        paneKnown = known; paneBusy = busy; paneAsking = asking; paneSubagents = subagents;
+        RaiseBadges();
     }
 
     /// <summary>Sets this pane's own status from its matched <see cref="AgentBoardRow"/> (by <see cref="SessionId"/>,
@@ -1232,6 +1278,33 @@ public sealed class TerminalsViewModel : ObservableObject
     /// (M.ORCH-T1170), including across a dashboard restart, since ticks keep rising while this process is down too.</summary>
     private static long nextOrder = DateTime.UtcNow.Ticks;
 
+    /// <summary>This machine's name as the mesh's gateways name it: the first half of a local CLI's session key in the mesh-wide
+    /// tab order (M.ORCH-T2802).</summary>
+    internal Func<string> HereGateway { get; set; } = () => Environment.MachineName;
+
+    /// <summary>Where <paramref name="pane"/> sorts by the mesh-wide rule (M.ORCH-T2802); null for a Launcher menu, or a local tab
+    /// whose session isn't known yet.</summary>
+    private TabOrder.Place? PlaceOf(TerminalPaneViewModel pane) =>
+        pane.Request.IsMenu ? null
+        : pane.Remote is { } r ? new TabOrder.Place(pane.Login, r.StartedUtc, r.Key)
+        : pane.Session is { } s ? new TabOrder.Place(pane.Login, s.StartedUtc, TeamWall.KeyOf(HereGateway(), s.Id))
+        : null;
+
+    private static bool SameLogin(string? a, string? b) =>
+        string.Equals(a is { Length: > 0 } ? a : null, b is { Length: > 0 } ? b : null, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The position stamp for a new tab of <paramref name="login"/> at <paramref name="place"/> (M.ORCH-T2802): placed
+    /// among that login's tabs as listed now (<see cref="TabOrder.IndexFor"/>). At the end it is simply the next stamp; before
+    /// another tab, the tabs from there on are restamped after it in their own order, so a person's dragged order is kept.</summary>
+    private long StampAt(string? login, TabOrder.Place place)
+    {
+        var group = Panes.Where(p => SameLogin(p.Login, login)).OrderBy(p => p.Request.Order ?? long.MaxValue).ToList();
+        var at = TabOrder.IndexFor([.. group.Select(PlaceOf)], place);
+        var stamp = Interlocked.Increment(ref nextOrder);
+        if (at < group.Count) Restamp(group.Skip(at));
+        return stamp;
+    }
+
     /// <summary>Opens <paramref name="request"/> as a new terminal tab and brings it up; returns an error, or null. Its CLI
     /// starts in a TermHost off the UI thread and the tab attaches once it registers; without a host, or when it fails, the
     /// tab runs the CLI in this process instead (logged).</summary>
@@ -1242,7 +1315,9 @@ public sealed class TerminalsViewModel : ObservableObject
         // one already running (Reattach/Resume never call this) or keep one already open.
         if (AccountDirs.Normalize(request.Login is { Length: > 0 } own ? own : GlobalLogin()) is { } login && LockedLogins().Contains(login))
             return $"{login} is locked: it can't open a CLI until it's unlocked again.";
-        request = request with { Order = Interlocked.Increment(ref nextOrder) };
+        // Placed by the mesh-wide rule (M.ORCH-T2802): a CLI starting now goes after its login's tabs that started earlier.
+        request = request with { Order = request.IsMenu ? Interlocked.Increment(ref nextOrder)
+            : StampAt(request.Login, new TabOrder.Place(request.Login, DateTime.UtcNow, TeamWall.KeyOf(HereGateway(), ""))) };
         var hosted = false;
         if (UseTermHost)
         {
@@ -1269,9 +1344,11 @@ public sealed class TerminalsViewModel : ObservableObject
 
     /// <summary>Opens another mesh machine's CLI <paramref name="session"/> as a tab here (M.ORCH-T2656) and brings it up; one
     /// already open on it is brought up instead (and <paramref name="link"/> let go). Nothing starts or ends on that machine.
-    /// <paramref name="show"/> false opens it without bringing it up (a mirrored peer CLI, M.ORCH-T2694).</summary>
+    /// <paramref name="show"/> false opens it without bringing it up (a mirrored peer CLI, M.ORCH-T2694). Keys typed while its
+    /// stream is down are held up to <paramref name="pendingInputMaxBytes"/> for the next attach (M.ORCH-T2872). <paramref name="node"/>,
+    /// the machine's display name, is what the tab says it is reconnecting to while its stream is down (M.ORCH-T2873).</summary>
     internal TerminalPaneViewModel OpenRemote(WallSession session, PaneRequest request, Func<CancellationToken, Task<System.IO.Stream>> connect,
-        Func<bool> alive, IDisposable? link, bool show = true)
+        Func<bool> alive, IDisposable? link, string? node, bool show = true, int pendingInputMaxBytes = 0)
     {
         if (Panes.FirstOrDefault(p => !p.Ended && p.Remote?.Key == session.Key) is { } open)
         {
@@ -1279,7 +1356,10 @@ public sealed class TerminalsViewModel : ObservableObject
             if (show) Opened?.Invoke(open);
             return open;
         }
-        var pane = new TerminalPaneViewModel(request with { Order = Interlocked.Increment(ref nextOrder) }, session, connect, alive, link);
+        // A mirrored tab opens at its place by the mesh-wide rule (M.ORCH-T2802), not appended: the peer's own dashboard lists
+        // its CLIs the same way, so both show them in the same order.
+        var pane = new TerminalPaneViewModel(request with { Order = StampAt(request.Login, new TabOrder.Place(request.Login, session.StartedUtc, session.Key)) },
+            session, connect, alive, link, node, pendingInputMaxBytes);
         Panes.Add(pane);
         if (show) Opened?.Invoke(pane);
         return pane;
@@ -1489,6 +1569,9 @@ public sealed class TerminalsViewModel : ObservableObject
             if (Panes.Any(p => string.Equals(p.TermId, session.Id, StringComparison.OrdinalIgnoreCase))) return null;
             if (request is { Undocked: true }) return null;
             request ??= TermPaneFile.FromRecord(session);
+            // One started elsewhere (the Launcher) with no recorded position yet is placed by the mesh-wide rule (M.ORCH-T2802).
+            if (request.Order is null && !request.IsMenu)
+                request = request with { Order = StampAt(request.Login, new TabOrder.Place(request.Login, session.StartedUtc, TeamWall.KeyOf(HereGateway(), session.Id))) };
             var pane = new TerminalPaneViewModel(request, session);
             Panes.Add(pane);
             OrchestratorLog.For("Terminals").Information("Reattached {Title:l} to its TermHost {Id:l} (pid {Pid})", request.Title, session.Id, session.HostPid);
@@ -1841,6 +1924,41 @@ public sealed class TerminalsViewModel : ObservableObject
         foreach (var pane in Panes.Where(p => !p.Ended && p.SessionId == session).ToList()) pane.ApplyPushedState(state);
     }
 
+    /// <summary>Where this machine's own CLIs' badges are published for its gateway to list (M.ORCH-T2816, <see cref="Term.TermActivity"/>):
+    /// the dashboard sets it; null (a test's) publishes nothing.</summary>
+    internal string? ActivityPath { get; set; }
+
+    private string? publishedActivity;
+    private DateTime publishedActivityUtc;
+    private System.Windows.Threading.DispatcherTimer? publishTimer;
+
+    /// <summary>Publishes the badges a moment after any of them changes, so a burst of changes is one write.</summary>
+    internal void SchedulePublishActivity()
+    {
+        if (ActivityPath is null) return;
+        if (publishTimer is null)
+        {
+            publishTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+            publishTimer.Tick += (_, _) => { publishTimer.Stop(); PublishActivity(DateTime.UtcNow); };
+        }
+        if (!publishTimer.IsEnabled) publishTimer.Start();
+    }
+
+    /// <summary>Writes every live hosted CLI's badge (<see cref="TerminalPaneViewModel.PublishedActivity"/>) by its TermHost session
+    /// id: when they changed, and at least every third of <see cref="Term.TermActivity.FreshFor"/> so the gateway keeps believing them.</summary>
+    internal void PublishActivity(DateTime nowUtc)
+    {
+        if (ActivityPath is not { } path) return;
+        var map = new SortedDictionary<string, Term.TermActivityEntry>(StringComparer.OrdinalIgnoreCase);
+        foreach (var pane in Panes)
+            if (pane.TermId is { Length: > 0 } id && pane.PublishedActivity is { } entry) map[id] = entry;
+        var text = string.Join(";", map.Select(e => $"{e.Key}={e.Value.ChangeKey}"));
+        if (text == publishedActivity && nowUtc - publishedActivityUtc < Term.TermActivity.FreshFor / 3) return;
+        if (!Term.TermActivity.Write(map, path)) return;
+        publishedActivity = text;
+        publishedActivityUtc = nowUtc;
+    }
+
     /// <summary>What a pushed notice says its session is now: the re-read <paramref name="turn"/>, or, when there was none, the
     /// notice's hint ("working", "idle", "asking"); null when neither says anything.</summary>
     internal static TerminalPaneViewModel.PushedState? PushedStateOf(Status.AgentStateNotice notice, (bool Busy, bool Asking)? turn, DateTime atUtc)
@@ -1918,6 +2036,7 @@ public sealed class TerminalsViewModel : ObservableObject
         }
         trackedPids = Panes.Where(p => !p.Ended).SelectMany(p => new[] { p.HostPid, p.StatusRow?.CliPid })
             .OfType<int>().Distinct().ToArray();
+        PublishActivity(DateTime.UtcNow);
         if (moved) LoginsChanged?.Invoke();
         if (learned) SessionsLearned?.Invoke();
     }

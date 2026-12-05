@@ -1,5 +1,6 @@
 using System.Windows.Input;
 using MindAttic.Components.Wpf.Mvvm;
+using MindAttic.Orchestrator.Budget;
 using MindAttic.Orchestrator.Mesh;
 using MindAttic.Orchestrator.Settings;
 using Sessions = MindAttic.Orchestrator.Sessions;
@@ -31,6 +32,8 @@ public sealed partial class MainViewModel
     private Task? meshReadTask;
     private DateTime meshReadUtc = DateTime.MinValue;
     private volatile MeshLogins.Grid? meshGridRead;
+    /// <summary>Every mesh node's account readings from the last mesh read (M.ORCH-T2877); null outside a mesh.</summary>
+    private volatile IReadOnlyList<AccountRow>? meshAccountsRead;
     private string? meshMachineRead;
     private Timer? meshTimer;
 
@@ -40,6 +43,7 @@ public sealed partial class MainViewModel
         if (MeshConfig.Load() is not { } config)
         {
             meshGridRead = null;
+            meshAccountsRead = null;
             meshSidebarRead = null;
             meshSchemaRead = null;
             Interlocked.Exchange(ref meshDownSinceTicks, 0);
@@ -97,13 +101,23 @@ public sealed partial class MainViewModel
         var timeoutSeconds = settings.MeshConnectTimeoutSeconds;
         try
         {
-            var rows = new MeshLogins(config, timeoutSeconds).Read();
+            var logins = new MeshLogins(config, timeoutSeconds);
+            if (meshUsageOut is { Count: > 0 } usage) logins.PublishUsage(usage);
+            var rows = logins.Read();
             var mesh = new MeshMembers(config, timeoutSeconds);
             var members = mesh.List().Select(m => m with { LastSeen = DateTime.SpecifyKind(m.LastSeen, DateTimeKind.Utc) }).ToList();
             var now = DateTime.SpecifyKind(mesh.DbNow(), DateTimeKind.Utc);
             var peers = MeshPeers.Build(config.Machine, members, [], now, settings.MeshPeerStaleSeconds, 0, null).Peers;
             var stats = new MeshStats(config, timeoutSeconds).Read();
             var resources = new MeshResources(config, timeoutSeconds).Read();
+            // Each node's roster readings (M.ORCH-T2877): this machine's own local roster goes out (never a merged one), and every
+            // node's comes back for ReadAccounts, so a login's bars show the newest reading any node has.
+            var accounts = new MeshAccounts(config, timeoutSeconds);
+            IReadOnlyList<AccountRow>? local = null;
+            try { local = AccountRoster.Load(aggregator.Db); }
+            catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or System.Data.Common.DbException and not Microsoft.Data.SqlClient.SqlException) { }
+            if (local is not null) accounts.Publish(local);
+            meshAccountsRead = [.. accounts.Read().Select(r => r.Reading)];
             meshMachineRead = config.Machine;
             meshGridRead = MeshLogins.Grid.From(rows, members.Select(m => m.Machine));
             meshSidebarRead = new(rows, [.. members.Select(m => m.Machine)], peers, ReadPeerGateways(settings),
@@ -171,6 +185,17 @@ public sealed partial class MainViewModel
         }
     }
 
+    // ── Each signed-in login's usage and name, published for the other nodes (M.ORCH-T2814) ──
+    // Taken from this dashboard's own tabs on the UI thread as each mesh read lands; the next read writes them onto this machine's
+    // mesh_logins rows (only those signed in here), so every node shows them in this machine's pane.
+
+    private volatile IReadOnlyList<MeshLogins.LocalUsage>? meshUsageOut;
+
+    /// <summary>What this tab shows for its login: its title, the weekly and 5-hour figures and their resets; null with no login or no figures.</summary>
+    internal MeshLogins.LocalUsage? MeshUsage() =>
+        ScopeEmail is { Length: > 0 } email && (WeekUsed is not null || FiveHourUsed is not null)
+            ? new(email, TabFaceTitle, WeekUsed, FiveHourUsed, WeekReset, FiveHourResetUtc) : null;
+
     private MainViewModel? OrgTabFor(string login) =>
         OrgTabs.FirstOrDefault(t => t.ScopeEmail is { } email && email.Equals(login, StringComparison.OrdinalIgnoreCase));
 
@@ -227,7 +252,8 @@ public sealed partial class MainViewModel
     {
         try
         {
-            if (GatewayRemotes.Find(Store.LoadSettings().Gateway, session.Gateway) is not { } remote)
+            var settings = Store.LoadSettings();
+            if (GatewayRemotes.Find(settings.Gateway, session.Gateway) is not { } remote)
             {
                 meshSaid[MeshSidebar.SaidKey(session.Gateway, session.Login ?? "")] = $"Couldn't open {session.Repo ?? session.Id} here: no gateway to {machineName} is paired here.";
                 ApplyMeshSidebar();
@@ -238,8 +264,15 @@ public sealed partial class MainViewModel
             var id = session.Id;
             var key = session.Key;
             var watch = !session.CanInteract;
+            var gateway = session.Gateway;
+            // An unreachable gateway keeps the tab reattaching (M.ORCH-T2873); one that answers without the CLI ends it.
+            bool Alive()
+            {
+                var source = meshSidebarRead?.Sources.FirstOrDefault(s => string.Equals(s.Gateway, gateway, StringComparison.OrdinalIgnoreCase));
+                return MeshSidebar.KeepReattaching(source is not null, source?.Online == true, source?.Sessions.Any(x => x.Key == key) == true);
+            }
             return Root.AllTerminals.OpenRemote(session, MeshSidebar.TabRequest(session, machineName), ct => client.ConnectAsync(id, watch, ct),
-                () => meshSidebarRead?.Sources.Any(s => s.Online && s.Sessions.Any(x => x.Key == key)) == true, client, show);
+                Alive, client, machineName, show, settings.MirrorPendingInputMaxBytes);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -291,6 +324,9 @@ public sealed partial class MainViewModel
                 try { terminals.Close(pane); }
                 finally { mirrorClosing = false; }
             }
+            var listed = read.Sources.Where(s => s.Online).SelectMany(s => s.Sessions).GroupBy(s => s.Key).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+            foreach (var pane in terminals.Panes.Where(p => p.Remote is not null && !p.Ended))
+                if (listed.TryGetValue(pane.Remote!.Key, out var now)) pane.ApplyRemoteActivity(now, read.ReadUtc);
             if (!read.MirrorTabs) return;
             foreach (var session in live)
             {
@@ -343,7 +379,8 @@ public sealed partial class MainViewModel
                 said: meshSaid, selfLate: read.SelfLate, mirror: MeshSidebar.Mirror(read.ReadUtc, DateTime.UtcNow, read.MirrorStaleSeconds),
                 openHere: session => new RelayCommand(() => OpenPeerTab(session, MeshSidebar.Name(session.Gateway, meshMachineRead, hereName.Value,
                     read.DisplayNames.TryGetValue(session.Gateway, out var display) ? display : null))),
-                resources: read.Resources);
+                resources: read.Resources, symbols: Root.symbolTabLabels);
+        meshUsageOut = [.. OrgTabs.Select(t => t.MeshUsage()).OfType<MeshLogins.LocalUsage>()];
         // This machine's own pane takes its tint from the same members list as every other pane (M.ORCH-T2773), so it matches the
         // tint the other machines give it.
         var tint = read is not null && meshMachineRead is { } self ? MeshSidebar.Tint(self, read.Members) : null;

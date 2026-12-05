@@ -98,5 +98,8 @@ internal static class DashboardTimings
         Timelapse = s.Timelapse;
         TimelapseInterval = OrchestratorSettings.SecondsSpan(s.TimelapseIntervalMinutes * 60, 60);
         TimelapseFps = s.TimelapseFrameRate;
+        // The font a viewer that doesn't own its session's size is fitted between (M.ORCH-T2876).
+        MindAttic.Orchestrator.Term.Wpf.RelayTerminal.MirrorFontRange =
+            ((short)Math.Clamp(s.MirrorFontMinPt, 3, 72), (short)Math.Clamp(s.MirrorFontMaxPt, 3, 72));
     }
 }

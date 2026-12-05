@@ -54,6 +54,34 @@ public sealed record WallSession
     /// the wall first lost it. The tile stays, greyed and labelled, and comes back on its own once a look reaches the machine again.</summary>
     public DateTime? LostSinceUtc { get; init; }
 
+    /// <summary>A remote CLI's badge as its machine's dashboard shows it (M.ORCH-T2816): <see cref="TermActivity.Busy"/>,
+    /// <see cref="TermActivity.Idle"/> or <see cref="TermActivity.Asking"/>; null while unknown (an older gateway, no dashboard
+    /// there, this machine's own), which shows no badge rather than idle.</summary>
+    public string? Activity { get; init; }
+
+    /// <summary>Its running subagents, with <see cref="Activity"/>.</summary>
+    public int Subagents { get; init; }
+
+    /// <summary>A remote CLI's agent state as its gateway lists it (M.ORCH-T2833): the agent it runs as, its claude.exe pid, its
+    /// model, the ticket it works and its context fill; each null while unknown, from an older gateway, or for this machine's own.</summary>
+    public string? Agent { get; init; }
+    /// <summary>See <see cref="Agent"/>.</summary>
+    public int? CliPid { get; init; }
+    /// <summary>See <see cref="Agent"/>.</summary>
+    public string? Model { get; init; }
+    /// <summary>See <see cref="Agent"/>.</summary>
+    public string? Ticket { get; init; }
+    /// <summary>See <see cref="Agent"/>.</summary>
+    public double? ContextPercent { get; init; }
+
+    /// <summary>Its title as a row names it: without the CLI's leading status glyph or the login-initials prefix
+    /// (<see cref="TeamWall.ReadTitle"/>); null when it has none.</summary>
+    public string? Name => TeamWall.ReadTitle(Title).Name;
+
+    /// <summary>The badge to show: <see cref="Activity"/> when its gateway sent one, else what its title's status glyph says, else
+    /// null (no badge).</summary>
+    public string? ShownActivity => Activity ?? TeamWall.ReadTitle(Title).Activity;
+
     /// <summary>Whether it's one of this machine's own sessions.</summary>
     public bool IsLocal => Gateway == TeamWall.LocalGateway;
 
@@ -86,11 +114,44 @@ public static class TeamWall
     /// <summary>The most tiles that stream at once, however large the window.</summary>
     public const int MaxStreaming = 12;
 
-    /// <summary>How often the wall looks at every source's session list (the streams themselves are live).</summary>
+    /// <summary>The default for how often the wall looks at every source's session list (the streams themselves are live); live, <see cref="Settings.OrchestratorSettings.TeamWallRefreshSeconds"/> (M.ORCH-T2825).</summary>
     public static readonly TimeSpan RefreshEvery = TimeSpan.FromSeconds(10);
 
     /// <summary>The smallest a tile is drawn, in device-independent pixels: the grid fits as many as these allow.</summary>
     public const double MinTileWidth = 420, MinTileHeight = 260;
+
+    /// <summary>
+    /// A CLI's terminal title split for a row (M.ORCH-T2816): the leading status glyph the CLI draws there (a braille spinner while
+    /// it works, <c>✳</c> or <c>⏸</c> at its prompt) read as <see cref="TermActivity.Busy"/> or <see cref="TermActivity.Idle"/>, any
+    /// other leading symbol dropped unread, and a login-initials prefix (<c>"RD: "</c>, one to four capitals) dropped, since the row
+    /// already sits under its login. Null name for a blank title; null activity when no glyph says.
+    /// </summary>
+    public static (string? Name, string? Activity) ReadTitle(string? title)
+    {
+        if (string.IsNullOrWhiteSpace(title)) return (null, null);
+        var text = title.Trim();
+        string? activity = null;
+        var at = 0;
+        while (at < text.Length && (char.IsWhiteSpace(text[at]) || IsGlyph(text, at)))
+        {
+            if (!char.IsWhiteSpace(text[at]))
+                activity ??= text[at] is >= '⠀' and <= '⣿' ? TermActivity.Busy
+                    : text[at] is '✳' or '⏸' ? TermActivity.Idle : null;
+            at += char.IsSurrogatePair(text, at) ? 2 : 1;
+        }
+        var name = text[at..];
+        var colon = name.IndexOf(": ", StringComparison.Ordinal);
+        if (colon is >= 1 and <= 4 && name[..colon].All(c => c is >= 'A' and <= 'Z')) name = name[(colon + 2)..].TrimStart();
+        return (name.Length > 0 ? name : null, activity);
+    }
+
+    private static bool IsGlyph(string text, int at)
+    {
+        var category = char.GetUnicodeCategory(text, at);
+        return category is System.Globalization.UnicodeCategory.OtherSymbol or System.Globalization.UnicodeCategory.MathSymbol
+            or System.Globalization.UnicodeCategory.PrivateUse or System.Globalization.UnicodeCategory.Surrogate
+            or System.Globalization.UnicodeCategory.NonSpacingMark or System.Globalization.UnicodeCategory.Format;
+    }
 
     /// <summary>A tile's key, <c>gateway/id</c>.</summary>
     public static string KeyOf(string gateway, string id) => gateway + "/" + id;
@@ -134,6 +195,13 @@ public static class TeamWall
         StartedUtc = s.StartedUtc,
         CanInteract = string.Equals(s.Access, "interact", StringComparison.OrdinalIgnoreCase),
         IsMenu = s.IsMenu,
+        Activity = s.Activity is TermActivity.Busy or TermActivity.Idle or TermActivity.Asking ? s.Activity : null,
+        Subagents = Math.Max(0, s.Subagents ?? 0),
+        Agent = s.Agent,
+        CliPid = s.CliPid,
+        Model = s.Model,
+        Ticket = s.Ticket,
+        ContextPercent = s.ContextPercent,
     };
 
     /// <summary>

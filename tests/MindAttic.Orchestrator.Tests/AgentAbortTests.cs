@@ -88,7 +88,7 @@ public sealed class AgentAbortTests
         Assert.That(AgentAbort.Due(cooling, Trend(118), Now.AddMinutes(-3), after, Now), Is.True);
         Assert.That(AgentAbort.Due(cooling, Trend(118), Now.AddMinutes(-1), after, Now), Is.False, "the throttle gets its minutes first");
         Assert.That(AgentAbort.Due(cooling with { CoolOffPercent = null }, Trend(118), Now.AddHours(-1), after, Now), Is.False, "no cool-off");
-        Assert.That(AgentAbort.Due(cooling with { Stop = true }, Trend(118), Now.AddHours(-1), after, Now), Is.False, "the hard cutoff has it");
+        Assert.That(AgentAbort.Due(cooling with { Stop = true }, Trend(118), Now.AddMinutes(-1), after, Now), Is.True, "the hard cutoff fires at once (M.ORCH-T2779), whatever the cool-off wait");
         Assert.That(AgentAbort.Due(cooling, Trend(118) with { Ended = true }, Now.AddHours(-1), after, Now), Is.False, "no window running");
         Assert.That(AgentAbort.Due(cooling, null, Now.AddHours(-1), after, Now), Is.False);
     }

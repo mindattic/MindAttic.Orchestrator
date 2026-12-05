@@ -116,6 +116,9 @@ internal interface IPeerKeys
     /// <summary>The peer whose live key <paramref name="presented"/> is, or null.</summary>
     string? Match(string? presented);
 
+    /// <summary><see cref="Match"/> with whether the key is a superseded one still inside its grace (M.ORCH-T2849).</summary>
+    (string Peer, bool Superseded)? Find(string? presented);
+
     /// <summary>Whether <paramref name="peer"/> still holds a live key (M.ORCH-T2591): its tokens stop working the moment it doesn't.</summary>
     bool IsLive(string peer);
 }
@@ -125,6 +128,7 @@ internal sealed class NoPeerKeys : IPeerKeys
 {
     public static readonly NoPeerKeys Instance = new();
     public string? Match(string? presented) => null;
+    public (string Peer, bool Superseded)? Find(string? presented) => null;
     public bool IsLive(string peer) => false;
 }
 
@@ -139,8 +143,10 @@ internal sealed class PeerKeysFile(string directory) : IPeerKeys
 
     public string? Match(string? presented) => TermPeerKeys.Match(Current(), presented);
 
+    public (string Peer, bool Superseded)? Find(string? presented) => TermPeerKeys.Find(Current(), presented);
+
     public bool IsLive(string peer) =>
-        Current()?.Keys.Any(k => k is not null && k.IsLive && TermPeerKeys.Normalize(k.Peer) == TermPeerKeys.Normalize(peer)) == true;
+        Current()?.Keys.Any(k => k is not null && k.Accepts(DateTime.UtcNow) && TermPeerKeys.Normalize(k.Peer) == TermPeerKeys.Normalize(peer)) == true;
 
     private TermPeerKeyFile? Current()
     {

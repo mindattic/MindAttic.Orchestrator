@@ -61,11 +61,17 @@ public sealed class MoveLocks(JsonStore store)
     /// <summary>The store's state row the moves in progress are kept in.</summary>
     public const string StateName = "account-moves";
 
-    /// <summary>A move restarts the CLI at its next idle point, which can wait out a long turn.</summary>
+    /// <summary>The default move timeout; live, <see cref="OrchestratorSettings.MoveTimeoutMinutes"/> (M.ORCH-T2825). A move restarts the CLI at its next idle point, which can wait out a long turn.</summary>
     public static readonly TimeSpan Timeout = TimeSpan.FromMinutes(30);
 
-    /// <summary>How long a move whose CLI has ended may take to come back on the new login before it has failed.</summary>
+    /// <summary>The default for how long a move whose CLI has ended may take to come back; live, <see cref="OrchestratorSettings.MoveGoneAfterMinutes"/> (M.ORCH-T2825).</summary>
     public static readonly TimeSpan GoneAfter = TimeSpan.FromMinutes(5);
+
+    /// <summary>The settings the timeouts are read from; null keeps <see cref="Timeout"/> and <see cref="GoneAfter"/> (M.ORCH-T2825).</summary>
+    public OrchestratorSettings? Tuning { get; init; }
+
+    private TimeSpan TimeoutNow => Tuning is { } t ? OrchestratorSettings.SecondsSpan(t.MoveTimeoutMinutes * 60, 60) : Timeout;
+    private TimeSpan GoneAfterNow => Tuning is { } t ? OrchestratorSettings.SecondsSpan(t.MoveGoneAfterMinutes * 60, 60) : GoneAfter;
 
     /// <summary>The orchestrator store the moves are kept in.</summary>
     public JsonStore Store { get; } = store;
@@ -143,9 +149,9 @@ public sealed class MoveLocks(JsonStore store)
                 // happens to start there isn't handed its claims while the moved one is also in view (bughunt 2026-10-27).
                 if ((seen.FirstOrDefault(r => Landed(m, r) && (r.SessionId == m.SessionId || (m.HostPid is { } host && r.Host?.ProcessId == host)))
                      ?? seen.FirstOrDefault(r => Landed(m, r))) is { } row) end = new MoveEnd(m, true, row, "");
-                else if (nowUtc - m.StartedUtc > Timeout)
-                    end = new MoveEnd(m, false, null, $"its CLI didn't show up on {m.ToName} within {Timeout.TotalMinutes:0} minutes");
-                else if (nowUtc - m.StartedUtc > GoneAfter && !IsAlive(m.Pid))
+                else if (nowUtc - m.StartedUtc > TimeoutNow)
+                    end = new MoveEnd(m, false, null, $"its CLI didn't show up on {m.ToName} within {TimeoutNow.TotalMinutes:0.#} minutes");
+                else if (nowUtc - m.StartedUtc > GoneAfterNow && !IsAlive(m.Pid))
                     end = new MoveEnd(m, false, null, $"its CLI ended and didn't come back on {m.ToName}");
                 if (end is null) continue;
                 all.Remove(m);

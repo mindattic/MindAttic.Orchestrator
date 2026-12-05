@@ -21,8 +21,13 @@ namespace MindAttic.Orchestrator.Term.Wpf;
 /// <para>The link is any <see cref="Stream"/> of frames (M.ORCH-T936): the host's pipe, or a team gateway's WebSocket
 /// (<c>WebSocketFrameStream</c>, one frame per message), opened afresh by <c>connect</c> on every attach.</para>
 /// </summary>
+/// <para>With <c>pendingInputMaxBytes</c> above 0 (a mirrored tab, M.ORCH-T2872), keys typed while the link is down are held, up
+/// to that many UTF-8 bytes, and sent in order once an attach reaches the live stream (<see cref="PendingInput"/>); 0, a local
+/// TermHost tab's, drops them as before.</para>
+/// <para>With <c>node</c> set (another machine's CLI, M.ORCH-T2873), each outage writes one "Reconnecting to <c>node</c>" line into
+/// the pane; the next attach's replay starts with a full reset (ESC c), which clears it.</para>
 public sealed class RelayConnection(string name, Func<CancellationToken, Task<Stream>> connect, ushort protocol = TermProtocol.Version,
-    Func<bool>? hostAlive = null, bool interactive = true, string? viewerId = null)
+    Func<bool>? hostAlive = null, bool interactive = true, string? viewerId = null, int pendingInputMaxBytes = 0, string? node = null)
     : ITerminalConnection
 {
     /// <summary>A viewer of the TermHost serving <paramref name="pipeName"/> on this machine.</summary>
@@ -486,6 +491,7 @@ public sealed class RelayConnection(string name, Func<CancellationToken, Task<St
             if (drop.Final || exited || !HostAlive())
             {
                 ended = true;
+                pending?.Clear();
                 UnmuteAtEnd();
                 Post(() => Detached?.Invoke(drop.Why));
                 return;
@@ -499,6 +505,12 @@ public sealed class RelayConnection(string name, Func<CancellationToken, Task<St
             if (drop.Live && DateTime.UtcNow - started >= StableLink) attempt = 0;
             var wait = ReconnectDelay(attempt++);
             var why = drop.Why;
+            // Once per outage (M.ORCH-T2873): a reattach that reaches the live stream clears 'noticed' again.
+            if (!noticed && !string.IsNullOrWhiteSpace(node))
+            {
+                noticed = true;
+                Raise(ReconnectingNotice(node));
+            }
             Post(() => Reconnecting?.Invoke(why));
             try { await Task.Delay(wait).ConfigureAwait(false); }
             catch (Exception) { }
@@ -506,12 +518,19 @@ public sealed class RelayConnection(string name, Func<CancellationToken, Task<St
             if (!HostAlive())
             {
                 ended = true;
+                pending?.Clear();
                 UnmuteAtEnd();
                 Post(() => Detached?.Invoke(why + "; the host is gone"));
                 return;
             }
         }
     }
+
+    // Whether this outage's "Reconnecting to" line has been written (M.ORCH-T2873); the reader task alone touches it.
+    private bool noticed;
+
+    /// <summary>The line a remote pane shows while its link is down (M.ORCH-T2873), on its own line in yellow.</summary>
+    internal static string ReconnectingNotice(string node) => $"\r\n\u001b[33mReconnecting to {node.Trim()}…\u001b[0m\r\n";
 
     /// <summary>Whether the host is still alive, by the probe; false without one, or when it throws.</summary>
     private bool HostAlive()
@@ -591,7 +610,9 @@ public sealed class RelayConnection(string name, Func<CancellationToken, Task<St
                         break;
                     case TermFrameKind.Live:
                         live = true;
+                        noticed = false;
                         Post(() => Attached?.Invoke());
+                        FlushPendingInput();
                         break;
                     case TermFrameKind.Output:
                         Emit(payload, live: true);
@@ -706,34 +727,73 @@ public sealed class RelayConnection(string name, Func<CancellationToken, Task<St
     }
 
     /// <summary>Input was typed or pasted while there was no link to send it on (connecting or reconnecting, M.ORCH-T979): it
-    /// was dropped, never queued, since stale keystrokes replayed into a CLI later could do anything.</summary>
+    /// was dropped, never queued, since stale keystrokes replayed into a CLI later could do anything. With a pending-input bound
+    /// (M.ORCH-T2872) it is raised only when the held keys passed it, once per outage.</summary>
     public event Action? InputDropped;
 
+    // Keys held while the link is down (M.ORCH-T2872); null when the bound is 0. 'inputGate' covers WriteInput and the flush on
+    // Live, so keys typed while the held ones are being sent queue behind them, never ahead.
+    private readonly PendingInput? pending = pendingInputMaxBytes > 0 ? new PendingInput(pendingInputMaxBytes) : null;
+    private readonly object inputGate = new();
+
     /// <summary>Sends text to the CLI: the renderer's key sequences, or a paste payload (chunked, in order). With no link it is
-    /// dropped and <see cref="InputDropped"/> raised (not once the connection is closed or has ended). Whether there is a link
-    /// is decided by <see cref="Send"/> itself, atomically with queueing (bughunt 2026-10-28): a link dropping between a
-    /// separate check and the send used to let a keystroke vanish with no drop raised at all.</summary>
+    /// dropped and <see cref="InputDropped"/> raised (not once the connection is closed or has ended), or, with a pending-input
+    /// bound, held for the next attach (and so is everything typed while anything is held). Whether there is a link is decided
+    /// by <see cref="Send"/> itself, atomically with queueing (bughunt 2026-10-28): a link dropping between a separate check and
+    /// the send used to let a keystroke vanish with no drop raised at all.</summary>
     public void WriteInput(string data)
     {
         // A watch-only viewer never sends input: a protocol 1 host's Hello has no flags, so it can't drop it there (bughunt 2026-10-27).
         if (string.IsNullOrEmpty(data) || !interactive) return;
-        // The first keystroke takes the keyboard (M.ORCH-T2793): the host handles frames in order, so the TakeSize lands first and
-        // these keys are never dropped as another viewer's handoff.
-        TakeSize();
-        var at = 0;
-        while (at < data.Length)
+        lock (inputGate)
         {
-            var length = Math.Min(InputChunkChars, data.Length - at);
-            // Never split a surrogate pair across two frames.
-            if (at + length < data.Length && char.IsHighSurrogate(data[at + length - 1])) length--;
-            if (!Send(TermFrameKind.Input, Encoding.UTF8.GetBytes(data, at, length)))
+            // Held keys (or an outage that already overflowed) go first: these wait behind them.
+            if (pending is { } waiting && (waiting.Any || waiting.Overflowed))
             {
-                if (!closed && !ended) Post(() => { if (!closed && !ended) InputDropped?.Invoke(); });
+                HoldInput(data);
                 return;
             }
-            at += length;
+            // The first keystroke takes the keyboard (M.ORCH-T2793): the host handles frames in order, so the TakeSize lands first
+            // and these keys are never dropped as another viewer's handoff.
+            TakeSize();
+            var at = 0;
+            while (at < data.Length)
+            {
+                var length = Math.Min(InputChunkChars, data.Length - at);
+                // Never split a surrogate pair across two frames.
+                if (at + length < data.Length && char.IsHighSurrogate(data[at + length - 1])) length--;
+                if (!Send(TermFrameKind.Input, Encoding.UTF8.GetBytes(data, at, length)))
+                {
+                    if (at > 0) InputTap?.Invoke(data[..at]);
+                    if (pending is not null) HoldInput(data[at..]);
+                    else if (!closed && !ended) Post(() => { if (!closed && !ended) InputDropped?.Invoke(); });
+                    return;
+                }
+                at += length;
+            }
+            InputTap?.Invoke(data);
         }
-        InputTap?.Invoke(data);
+    }
+
+    /// <summary>Under <see cref="inputGate"/>: holds keys for the next attach; past the bound says so once, in the pane too.</summary>
+    private void HoldInput(string data)
+    {
+        if (closed || ended || pending is null) return;
+        if (pending.Hold(data) != PendingInput.Outcome.Overflowed) return;
+        OrchestratorLog.For("Terminals").Information("Keys typed into {Pipe:l} while its link was down passed {Bytes} bytes; dropped", name, pending.MaxBytes);
+        Raise($"\r\n\u001b[33mKeys typed while reconnecting passed {pending.MaxBytes} bytes: none of them will be sent.\u001b[0m\r\n");
+        Post(() => { if (!closed && !ended) InputDropped?.Invoke(); });
+    }
+
+    /// <summary>An attach reached the live stream: sends what was held while the link was down, in order, through
+    /// <see cref="WriteInput"/> (anything typed meanwhile waits on the same lock, behind it).</summary>
+    private void FlushPendingInput()
+    {
+        if (pending is null) return;
+        lock (inputGate)
+        {
+            if (pending.Take() is { } text && !closed && !ended) WriteInput(text);
+        }
     }
 
     /// <summary>Handed each piece of input once it is sent (M.ORCH-T1413), on the caller's thread; it must be cheap.</summary>
@@ -776,6 +836,7 @@ public sealed class RelayConnection(string name, Func<CancellationToken, Task<St
     {
         // The writer never holds 'gate' while it writes, so this lock can't wait on a stalled write; the cancel breaks one.
         closed = true;
+        pending?.Clear();
         try { sending.Cancel(); }
         catch (ObjectDisposedException) { }
         // The writer's already-broad catches (OperationCanceledException, ObjectDisposedException, ...) cover whatever this

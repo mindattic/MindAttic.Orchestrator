@@ -177,7 +177,20 @@ public sealed class LoginPickerTests
         Assert.That(Picker.Pick(Now, claim: true).Account?.Email, Is.EqualTo("a@example.com"));
         Assert.That(Picker.Pick(Now.AddSeconds(5), claim: true).Account?.Email, Is.EqualTo("b@example.com"), "tabs started back to back spread");
         Assert.That(Picker.Pick(Now.AddSeconds(10)).Account, Is.Null, "both held");
-        Assert.That(Picker.Pick(Now + LoginPicker.ClaimFor + TimeSpan.FromSeconds(1)).Account?.Email, Is.EqualTo("a@example.com"));
+        Assert.That(Picker.Pick(Now + LoginPicker.ClaimFor(null) + TimeSpan.FromSeconds(1)).Account?.Email, Is.EqualTo("a@example.com"));
+    }
+
+    [Test]
+    public void The_claim_hold_follows_LoginClaimMinutes_kept_within_its_bounds()
+    {
+        Account("a@example.com");
+        var ten = new Settings.OrchestratorSettings { LoginClaimMinutes = 10 };
+        var picker = new LoginPicker(dirs, () => live) { ApiBilling = () => apiBilling, Settings = ten };
+        Assert.That(picker.Pick(Now, claim: true).Account?.Email, Is.EqualTo("a@example.com"));
+        Assert.That(picker.Pick(Now.AddMinutes(5)).Account, Is.Null, "still held past the default 3 minutes");
+        Assert.That(picker.Pick(Now.AddMinutes(10).AddSeconds(1)).Account?.Email, Is.EqualTo("a@example.com"));
+        Assert.That(LoginPicker.ClaimFor(new Settings.OrchestratorSettings { LoginClaimMinutes = 999 }), Is.EqualTo(TimeSpan.FromMinutes(Settings.OrchestratorSettings.MaxLoginClaimMinutes)));
+        Assert.That(LoginPicker.ClaimFor(new Settings.OrchestratorSettings { LoginClaimMinutes = -4 }), Is.EqualTo(TimeSpan.Zero));
     }
 
     [Test]

@@ -89,6 +89,40 @@ public sealed partial class GatewayTests
     }
 
     [Test]
+    public void A_stale_peer_key_locks_out_only_itself_not_its_address()
+    {
+        var now = DateTime.UtcNow;
+        var throttle = new LoginThrottle(() => now);
+        var stale = LoginThrottle.KeyId("pk1_stale");
+        for (var i = 0; i < LoginThrottle.MaxFailures; i++) Assert.That(throttle.TryBegin(stale, out _), Is.True);
+        Assert.That(throttle.TryBegin(stale, out _), Is.False, "the stale key is locked out");
+        Assert.That(throttle.TryBegin(LoginThrottle.KeyId("pk1_fresh"), out _), Is.True, "another key from the same machine");
+        Assert.That(throttle.TryBegin(IPAddress.Parse("10.0.0.9")), Is.True, "the address itself is untouched");
+        now += LoginThrottle.Window + TimeSpan.FromSeconds(1);
+        Assert.That(throttle.TryBegin(stale, out _), Is.True);
+    }
+
+    [Test]
+    public void A_stale_key_notice_names_the_process_and_reaches_the_owner_inbox()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "stalekeys-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var now = DateTime.UtcNow;
+            var key = TermStaleKeys.ShortHash("pk1_old");
+            TermStaleKeys.Record(dir, key, "MindAttic.Orchestrator.TermViewer/1.0", "100.1.2.3", now);
+            TermStaleKeys.Record(dir, key, "MindAttic.Orchestrator.TermViewer/1.0", "100.1.2.3", now);
+            TermStaleKeys.Record(dir, key, null, "100.1.2.3", now);
+            var read = TermStaleKeys.Read(dir, now);
+            Assert.That(read, Has.Count.EqualTo(2));
+            Assert.That(read.Single(e => e.Agent.StartsWith("MindAttic")).Count, Is.EqualTo(2));
+            Assert.That(read.Any(e => e.Agent == "unknown client"));
+            Assert.That(TermStaleKeys.Read(dir, now + TermStaleKeys.Keep + TimeSpan.FromMinutes(1)), Is.Empty);
+        }
+        finally { try { Directory.Delete(dir, true); } catch (IOException) { } }
+    }
+
+    [Test]
     public void Concurrent_owner_key_attempts_cant_slip_past_the_limit()
     {
         var throttle = new LoginThrottle();
@@ -511,8 +545,11 @@ public sealed partial class GatewayTests
         /// <param name="grants">The grants (M.ORCH-T934); the owner alone by default.</param>
         /// <param name="audit">Where audit records go; nowhere by default.</param>
         /// <param name="session">The session in place of the default "s1".</param>
+        /// <param name="readActivity">The dashboard's badges by session id (M.ORCH-T2859); none by default, so a test never reads this
+        /// machine's real term-activity.json.</param>
         public static async Task<TestGateway> StartAsync(IGatewayGrants? grants = null, IGatewayAudit? audit = null, TimeSpan? auditInterval = null,
-            TermSessionRecord? session = null, GatewayTokens? tokens = null, ISessionSource? sessions = null, IPeerKeys? peerKeys = null, IMeshJoin? meshJoin = null)
+            TermSessionRecord? session = null, GatewayTokens? tokens = null, ISessionSource? sessions = null, IPeerKeys? peerKeys = null, IMeshJoin? meshJoin = null,
+            Func<IReadOnlyDictionary<string, TermActivityEntry>>? readActivity = null)
         {
             var gateway = session is null ? new TestGateway() : new TestGateway { Session = session };
             gateway.Services = new GatewayServices
@@ -530,6 +567,7 @@ public sealed partial class GatewayTests
                 Watchers = gateway.Watchers,
                 PeerKeys = peerKeys ?? NoPeerKeys.Instance,
                 MeshJoin = meshJoin ?? NoMeshJoin.Instance,
+                ReadActivity = readActivity ?? (() => new Dictionary<string, TermActivityEntry>()),
             };
             var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = [], EnvironmentName = "Testing" });
             builder.WebHost.UseTestServer();
@@ -594,6 +632,107 @@ public sealed partial class GatewayTests
 
         gateway.Broadcast.Current = gateway.Broadcast.Current.Pause("s1", false, DateTime.UtcNow);
         Assert.That(await http.GetStringAsync("/sessions"), Does.Contain("new title set during the pause"));
+    }
+
+    // ── /sessions agent state (M.ORCH-T2833, tests M.ORCH-T2859) ────────────────
+
+    private static TermActivityEntry Badge(string? ticket = "M.ORCH-T2833") => new(TermActivity.Busy, 2)
+    {
+        Agent = "agt-implementer", CliPid = 4321, Model = "claude-opus-5-5", Ticket = ticket, ContextPercent = 42.5,
+    };
+
+    private static System.Text.Json.JsonElement Listed(string body, string id) =>
+        System.Text.Json.JsonDocument.Parse(body).RootElement.EnumerateArray().Single(e => e.GetProperty("id").GetString() == id);
+
+    [Test]
+    public async Task Sessions_lists_the_agent_state_behind_the_badge()
+    {
+        var menu = Session("m1") with { IsMenu = true };
+        var exited = Session("x1") with { State = TermSessionStates.Exited, ExitCode = 0 };
+        var activity = new Dictionary<string, TermActivityEntry> { ["s1"] = Badge(), ["m1"] = Badge(), ["x1"] = Badge() };
+        await using var gateway = await TestGateway.StartAsync(sessions: new FixedSessions(Session("s1"), menu, exited), readActivity: () => activity);
+        gateway.Broadcast.Current = gateway.Broadcast.Current.Share("m1", true).Share("x1", true);
+        using var http = gateway.Server.CreateClient();
+        http.DefaultRequestHeaders.Authorization = new("Bearer", gateway.Token(GatewayScopes.Watch));
+
+        var body = await http.GetStringAsync("/sessions");
+        var s1 = Listed(body, "s1");
+        Assert.That(s1.GetProperty("activity").GetString(), Is.EqualTo(TermActivity.Busy));
+        Assert.That(s1.GetProperty("subagents").GetInt32(), Is.EqualTo(2));
+        Assert.That(s1.GetProperty("agent").GetString(), Is.EqualTo("agt-implementer"));
+        Assert.That(s1.GetProperty("cliPid").GetInt32(), Is.EqualTo(4321));
+        Assert.That(s1.GetProperty("model").GetString(), Is.EqualTo("claude-opus-5-5"));
+        Assert.That(s1.GetProperty("ticket").GetString(), Is.EqualTo("M.ORCH-T2833"), "unmasked for s1, as the title is");
+        Assert.That(s1.GetProperty("contextPercent").GetDouble(), Is.EqualTo(42.5));
+
+        foreach (var id in new[] { "m1", "x1" })
+        {
+            var left = Listed(body, id);
+            foreach (var field in new[] { "activity", "subagents", "agent", "cliPid", "model", "ticket", "contextPercent" })
+                Assert.That(left.TryGetProperty(field, out var value) && value.ValueKind != System.Text.Json.JsonValueKind.Null, Is.False,
+                    $"{id}: {field} is left out for a Launcher menu or an exited CLI");
+        }
+    }
+
+    [Test]
+    public async Task Sessions_masks_the_ticket_as_the_title_and_leaves_the_agent_state_out_while_paused()
+    {
+        var activity = new Dictionary<string, TermActivityEntry> { ["s1"] = Badge("M.ORCH-T2833 with " + FakeGitHubToken) };
+        await using var gateway = await TestGateway.StartAsync(readActivity: () => activity);
+        gateway.Broadcast.Current = new TermBroadcastSettings().Share("s1", true); // masked, as by default
+        using var http = gateway.Server.CreateClient();
+        http.DefaultRequestHeaders.Authorization = new("Bearer", gateway.Token(GatewayScopes.Watch));
+
+        var body = await http.GetStringAsync("/sessions");
+        Assert.That(body, Does.Not.Contain(FakeGitHubToken));
+        Assert.That(Listed(body, "s1").GetProperty("ticket").GetString(), Does.StartWith("M.ORCH-T2833 with "));
+        Assert.That(Listed(body, "s1").GetProperty("agent").GetString(), Is.EqualTo("agt-implementer"), "only the free text is masked");
+
+        gateway.Broadcast.Current = gateway.Broadcast.Current.Pause("s1", true, DateTime.UtcNow);
+        var paused = Listed(await http.GetStringAsync("/sessions"), "s1");
+        foreach (var field in new[] { "activity", "subagents", "agent", "cliPid", "model", "ticket", "contextPercent" })
+            Assert.That(paused.TryGetProperty(field, out var value) && value.ValueKind != System.Text.Json.JsonValueKind.Null, Is.False,
+                $"{field} is left out while paused");
+    }
+
+    private static readonly System.Text.Json.JsonSerializerOptions ClientJson = new() { PropertyNameCaseInsensitive = true };
+
+    [Test]
+    public async Task The_agent_state_round_trips_through_RemoteSessionInfo_onto_the_wall()
+    {
+        var activity = new Dictionary<string, TermActivityEntry> { ["s1"] = Badge() };
+        await using var gateway = await TestGateway.StartAsync(readActivity: () => activity);
+        using var http = gateway.Server.CreateClient();
+        http.DefaultRequestHeaders.Authorization = new("Bearer", gateway.Token(GatewayScopes.Watch));
+
+        var listed = System.Text.Json.JsonSerializer.Deserialize<List<RemoteSessionInfo>>(await http.GetStringAsync("/sessions"), ClientJson)!;
+        var info = listed.Single();
+        Assert.That(info.Agent, Is.EqualTo("agt-implementer"));
+        Assert.That(info.CliPid, Is.EqualTo(4321));
+        Assert.That(info.Model, Is.EqualTo("claude-opus-5-5"));
+        Assert.That(info.Ticket, Is.EqualTo("M.ORCH-T2833"));
+        Assert.That(info.ContextPercent, Is.EqualTo(42.5));
+
+        var tile = TeamWall.FromRemote(new GatewayRemote { Name = "jordan", Url = "https://100.64.0.2:7443" }, info);
+        Assert.That(tile.Activity, Is.EqualTo(TermActivity.Busy));
+        Assert.That(tile.Subagents, Is.EqualTo(2));
+        Assert.That(tile.Agent, Is.EqualTo("agt-implementer"));
+        Assert.That(tile.CliPid, Is.EqualTo(4321));
+        Assert.That(tile.Model, Is.EqualTo("claude-opus-5-5"));
+        Assert.That(tile.Ticket, Is.EqualTo("M.ORCH-T2833"));
+        Assert.That(tile.ContextPercent, Is.EqualTo(42.5));
+    }
+
+    [Test]
+    public void An_older_gateways_listing_without_the_agent_state_leaves_it_null()
+    {
+        const string older = """[{"id":"s1","title":"a session","state":"running","cols":120,"rows":30,"protocol":2,"access":"watch","paused":false,"isMenu":false}]""";
+        var info = System.Text.Json.JsonSerializer.Deserialize<List<RemoteSessionInfo>>(older, ClientJson)!.Single();
+        Assert.That(new object?[] { info.Agent, info.CliPid, info.Model, info.Ticket, info.ContextPercent }, Is.All.Null);
+
+        var tile = TeamWall.FromRemote(new GatewayRemote { Name = "jordan", Url = "https://100.64.0.2:7443" }, info);
+        Assert.That(new object?[] { tile.Activity, tile.Agent, tile.CliPid, tile.Model, tile.Ticket, tile.ContextPercent }, Is.All.Null);
+        Assert.That(tile.Subagents, Is.Zero);
     }
 
     /// <summary>Hands the gateway one end of an in-memory duplex pipe per connect, and keeps the host's end for the test.</summary>

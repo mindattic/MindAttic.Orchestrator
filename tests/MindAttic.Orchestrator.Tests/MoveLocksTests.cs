@@ -123,7 +123,7 @@ public sealed class MoveLocksTests
         Assert.That(why, Does.Contain("moving to Bea"), "the moving CLI claims nothing until it lands");
 
         var pilots = new Dictionary<int, IReadOnlyList<string>> { [7] = ["A"] };
-        Assert.That(AllocateWaker.IdleClaims(snap, plan, pilots, Now), Is.Empty, "its idle claims aren't put to the repo's other /allocate CLI");
+        Assert.That(AllocateWaker.IdleClaims(snap, plan, pilots, Now, new OrchestratorSettings()), Is.Empty, "its idle claims aren't put to the repo's other /allocate CLI");
     }
 
     [Test]

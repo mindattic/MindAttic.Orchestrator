@@ -47,8 +47,8 @@ public sealed class HealthLearningTests
     public void Readings_inside_the_line_keep_it_configured_and_too_few_leave_it_alone()
     {
         var s = new OrchestratorSettings();
-        Assert.That(HealthLearning.Learn(s, HealthCheck.DtuPercent, Many(40))!.Value.Line, Is.EqualTo(HealthThresholds.Of(s).DtuPercent));
-        Assert.That(HealthLearning.Learn(s, HealthCheck.DtuPercent, Many(99, s.HealthLearnMinSamples - 1)), Is.Null);
+        Assert.That(HealthLearning.Learn(s, HealthCheck.CommitPercent, Many(40))!.Value.Line, Is.EqualTo(HealthThresholds.Of(s).CommitPercent));
+        Assert.That(HealthLearning.Learn(s, HealthCheck.CommitPercent, Many(99, s.HealthLearnMinSamples - 1)), Is.Null);
     }
 
     [Test]

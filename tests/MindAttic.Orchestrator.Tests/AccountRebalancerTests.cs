@@ -194,7 +194,7 @@ public sealed class AccountRebalancerTests
     {
         SignedIn("b@x.com");
         usage[""] = Used(20, week: 95);          // headroom 0
-        usage["b@x.com"] = Used(20, week: 90);   // headroom 5: under MinGain
+        usage["b@x.com"] = Used(20, week: 90);   // headroom 5: under the minimum gain
 
         Assert.That(Rebalancer().Tick(null, [], [], settings, Now).Where(m => m.Cutoff is null), Is.Empty);
     }
@@ -214,7 +214,7 @@ public sealed class AccountRebalancerTests
         Assert.That(sent, Has.Count.EqualTo(1));
 
         // Past the cool-down the first one is free to move again (it never arrived), and b is free again.
-        Assert.That(rebalancer.Tick(null, [], [], settings, Now + AccountRebalancer.CoolDown + TimeSpan.FromMinutes(1)), Has.Count.EqualTo(1));
+        Assert.That(rebalancer.Tick(null, [], [], settings, Now + TimeSpan.FromMinutes(OrchestratorSettings.DefaultRebalanceCoolDownMinutes) + TimeSpan.FromMinutes(1)), Has.Count.EqualTo(1));
     }
 
     [Test]

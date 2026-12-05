@@ -14,7 +14,7 @@ public static class MeshJoin
     /// <summary>Why <paramref name="machine"/> isn't admitted, or null with <paramref name="keyForCaller"/> (the peer key minted for
     /// it, the only time it is seen) and <paramref name="remote"/> (the joiner as this machine's peer remote) set.</summary>
     public static string? Admit(MeshMembers members, string machine, string nonce, string peerKeyForYou, int windowMinutes, string? gatewayDirectory,
-        DateTime nowUtc, out string? keyForCaller, out GatewayRemote? remote)
+        DateTime nowUtc, out string? keyForCaller, out GatewayRemote? remote, int graceMinutes = 0)
     {
         keyForCaller = null;
         remote = null;
@@ -30,7 +30,7 @@ public static class MeshJoin
         // Only mesh_<who> can write who's row (MeshOwners), so a nonce found there proves the caller is who: it may replace the key
         // who held, which is how a reinstalled machine or a stale key pairs again. Spent here, so it admits once.
         if (!members.SpendNonce(who, nonce, windowMinutes)) return $"the nonce on {who}'s mesh_members row was already used; join again";
-        keyForCaller = TermPeerKeys.Mint(who, nowUtc, gatewayDirectory);
+        keyForCaller = TermPeerKeys.Mint(who, nowUtc, gatewayDirectory, TimeSpan.FromMinutes(Math.Max(0, graceMinutes)));
         remote = PeerRemote(row, peerKeyForYou);
         return null;
     }

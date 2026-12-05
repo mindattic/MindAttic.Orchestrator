@@ -20,21 +20,58 @@ public sealed record MeshSidebarCli(WallSession Session, ICommand? Open, IComman
     public string StopToolTip => $"End {Title} on the machine it runs on";
     public bool CanOpenHere => OpenHere is not null;
     public string OpenHereToolTip => $"Open {Title} as a tab here" + (Session.CanInteract ? "" : " (watch only)");
-    public string Title => !string.IsNullOrWhiteSpace(Session.Title) ? Session.Title! : !string.IsNullOrWhiteSpace(Session.Repo) ? Session.Repo! : Session.Id;
-    public string ToolTip => (Session.CanInteract ? "Open and type into " : "Watch ") + $"{Title} ({Session.State})";
+    /// <summary>Its title without the CLI's status glyph or login-initials prefix (M.ORCH-T2847), else its repo, else its id.</summary>
+    public string Title => Session.Name ?? (!string.IsNullOrWhiteSpace(Session.Repo) ? Session.Repo! : Session.Id);
+    public string ToolTip => (Session.CanInteract ? "Open and type into " : "Watch ") + $"{Title} ({Session.State})"
+        + (ActivityWord.Length > 0 ? $". {ActivityWord}" : "");
+
+    /// <summary>Its badge as a local CLI row draws it (M.ORCH-T2847), from <see cref="WallSession.ShownActivity"/>: none while
+    /// unknown, never idle.</summary>
+    public string? Activity => Session.ShownActivity;
+    public bool ShowsBusyBadge => Activity == Term.TermActivity.Busy;
+    public bool ShowsIdleBadge => Activity == Term.TermActivity.Idle;
+    public bool ShowsAskingBadge => Activity == Term.TermActivity.Asking;
+    /// <summary>Inside the busy ring, the CLI plus its running subagents, as a local row counts them.</summary>
+    public string WorkCountText => MainViewModel.CountText(1 + Math.Max(0, Session.Subagents));
+    public string WorkWord => MainViewModel.ThinkingWordOf(1, Math.Max(0, Session.Subagents));
+    public string ActivityWord => ShowsAskingBadge ? "Blocked waiting on you" : ShowsBusyBadge ? "Busy" : ShowsIdleBadge ? "Idle" : "";
+    public bool ShowsIcon => Activity is null;
 }
 
-/// <summary>One login signed in on another mesh machine, with its CLIs there. <see cref="Tab"/> is this dashboard's own tab for the
-/// same login, whose usage bars it shows: a login's usage is the login's, wherever it is signed in. <see cref="Add"/> starts a CLI
-/// on it there (M.ORCH-T2627), offered while it is signed in there and that machine's gateway answers; <see cref="Said"/> is the last
-/// start's or stop's answer from that machine (a refusal and why), shown under the login.</summary>
-public sealed record MeshSidebarLogin(string Login, MainViewModel? Tab, IReadOnlyList<MeshSidebarCli> Clis, ICommand? Add = null, string? Said = null)
+/// <summary>One login signed in on another mesh machine, with its CLIs there. Its usage bars and name are what the node where it is
+/// signed in published (<see cref="Published"/>, M.ORCH-T2814: a login's usage is the login's, and only a node holding its
+/// credentials can read it), greyed with <see cref="UsageStale"/> once old; with nothing published, this dashboard's own tab for it
+/// (<see cref="Tab"/>). <see cref="Add"/> starts a CLI on it there (M.ORCH-T2627), offered while it is signed in there and that
+/// machine's gateway answers; <see cref="Said"/> is the last start's or stop's answer from that machine (a refusal and why), shown
+/// under the login. <see cref="Symbols"/> picks the bars' labels ("Σ"/"λ", else "wk"/"5h") as the SymbolTabLabels setting does.</summary>
+public sealed record MeshSidebarLogin(string Login, MainViewModel? Tab, IReadOnlyList<MeshSidebarCli> Clis, ICommand? Add = null, string? Said = null,
+    MeshLogins.Usage? Published = null, string? UsageStale = null, bool Symbols = true)
 {
-    /// <summary>This dashboard's own name for the login (its tab's), else the email's part before the @ (M.ORCH-T2773: never a
-    /// raw email in the tree), else "Unknown login".</summary>
-    public string Name => Tab?.TabFaceTitle is { Length: > 0 } name ? name
+    /// <summary>The name the login's own node published, else this dashboard's own name for it (its tab's), else the email's part
+    /// before the @ (M.ORCH-T2773: never a raw email in the tree), else "Unknown login".</summary>
+    public string Name => Published?.DisplayName is { Length: > 0 } published ? published
+        : Tab?.TabFaceTitle is { Length: > 0 } name ? name
         : LoginLook.DefaultAlias(Login) is { Length: > 0 } alias ? alias : Login.Length > 0 ? Login : "Unknown login";
-    public bool HasUsage => Tab is not null;
+    public bool HasUsage => HasPublished || Tab is not null;
+    public bool HasPublished => Published is not null;
+    /// <summary>Whether the bars bind to this dashboard's own tab: only when nothing was published.</summary>
+    public bool ShowsTabUsage => Published is null && Tab is not null;
+    public double WeeklyPercent => Math.Max(0, Published?.WeeklyPercent ?? 0);
+    public double FiveHourPercent => Math.Max(0, Published?.FiveHourPercent ?? 0);
+    public System.Windows.Media.Brush WeeklyBrush => MainViewModel.BandBrush(Published?.WeeklyPercent);
+    public System.Windows.Media.Brush FiveHourBrush => MainViewModel.BandBrush(Published?.FiveHourPercent);
+    public string SigmaLabel => Symbols ? "Σ" : "wk";
+    public string LambdaLabel => Symbols ? "λ" : "5h";
+    public bool IsUsageStale => UsageStale is not null;
+    public double UsageOpacity => IsUsageStale ? 0.5 : 1.0;
+    /// <summary>The bars' figures and resets as published, or why they're greyed.</summary>
+    public string UsageToolTip => Published is not { } p ? Login
+        : $"Weekly {Percent(p.WeeklyPercent)}{Resets(p.WeeklyResetsUtc)}; 5-hour {Percent(p.FiveHourPercent)}{Resets(p.FiveHourResetsUtc)}"
+          + (UsageStale is { } stale ? $". {stale}" : "");
+    internal string UsageKey => $"{(Published is { } p ? p with { AgeSeconds = 0 } : null)}|{UsageStale}|{Symbols}";
+
+    private static string Percent(double? percent) => percent is { } p ? $"{p:0}% used" : "not known";
+    private static string Resets(DateTime? utc) => utc is { } r ? $", resets {r.ToLocalTime():ddd HH:mm}" : "";
     /// <summary>The login's stripe, the same colour as its own node in this machine's tree; muted when this machine has no tab for it.</summary>
     public System.Windows.Media.Brush? Stripe => Tab?.TabBrush ?? System.Windows.Application.Current?.TryFindResource("MaMuted") as System.Windows.Media.Brush;
     public bool CanAdd => Add is not null;
@@ -74,13 +111,8 @@ public sealed record MeshSidebarPc(IReadOnlyList<DiskVolumes.Volume> Volumes, lo
     public string CpuToolTip => "Processor load over that machine's last measuring interval.";
     public bool IsStale => Stale is not null;
     public double Opacity => IsStale ? 0.5 : 1.0;
-    /// <summary>How old the reading is, to the minute ("Measured just now", "Measured 4 min ago"), or why it's greyed.</summary>
-    public string Why => Stale ?? AgeSeconds switch
-    {
-        < 60 => "Measured just now",
-        < 120 => "Measured a minute ago",
-        _ => $"Measured {MeshSidebar.Age(AgeSeconds)} ago",
-    };
+    /// <summary>Why the reading is greyed, or empty: a live reading is taken as current, so its age isn't shown (M.ORCH-T2846).</summary>
+    public string Why => Stale ?? "";
     internal string Key => $"{RamFree}|{RamTotal}|{CpuPercent:0}|{Why}|" + string.Join(",", Volumes.Select(v => $"{v.Letter}:{v.Free}/{v.Size}/{string.Join("+", v.Aliases)}"));
 }
 
@@ -107,6 +139,12 @@ public static class MeshSidebar
 {
     /// <summary>The alpha of a machine pane's tint (M.ORCH-T2773): very subtle, just enough to tell two panes apart.</summary>
     public const byte TintAlpha = 0x18;
+
+    /// <summary>Whether a peer CLI's tab keeps attaching again after its stream drops (M.ORCH-T2873): while the last sidebar read
+    /// knows the CLI's machine (<paramref name="sourceKnown"/>), and either its gateway still lists the CLI (<paramref name="listed"/>)
+    /// or the gateway didn't answer (<paramref name="online"/> false), so an unreachable gateway keeps the tab reattaching with
+    /// backoff instead of ending it. Only a gateway that answers without the CLI, or a machine no longer read, ends it.</summary>
+    public static bool KeepReattaching(bool sourceKnown, bool online, bool listed) => sourceKnown && (listed || !online);
 
     /// <summary>A machine's tint hue in degrees (M.ORCH-T2773): its place among every mesh machine's key in name order, spread by the
     /// golden angle, so any two machines differ by at least 137.5° mod 360 and each machine gets the same hue on every node
@@ -155,7 +193,7 @@ public static class MeshSidebar
     /// folder of this machine's, so nothing here takes it for one of its own CLIs (a General Prompt, a Launcher).</summary>
     public static PaneRequest TabRequest(WallSession session, string machineName)
     {
-        var what = !string.IsNullOrWhiteSpace(session.Repo) ? session.Repo! : !string.IsNullOrWhiteSpace(session.Title) ? session.Title! : session.Id;
+        var what = !string.IsNullOrWhiteSpace(session.Repo) ? session.Repo! : session.Name ?? session.Id;
         return new($"{machineName}: {what}", $"{machineName}:{what}")
         {
             Repo = what,
@@ -194,7 +232,7 @@ public static class MeshSidebar
         IReadOnlyDictionary<string, string?>? displayNames = null, IReadOnlyList<MeshStats.Row>? stats = null, int staleSeconds = 0,
         Func<string, string, ICommand?>? add = null, Func<WallSession, ICommand?>? stop = null, IReadOnlyDictionary<string, string>? said = null,
         Func<WallSession, ICommand?>? openHere = null, bool selfLate = false, string? mirror = null,
-        IReadOnlyList<MeshResources.Row>? resources = null)
+        IReadOnlyList<MeshResources.Row>? resources = null, bool symbols = true)
     {
         var every = members.Concat(rows.Select(r => r.Machine)).Where(m => !string.IsNullOrWhiteSpace(m)).ToList();
         var machines = every
@@ -225,18 +263,34 @@ public static class MeshSidebar
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .OrderBy(l => l.Length == 0)
                 .ThenBy(l => l, StringComparer.OrdinalIgnoreCase)
-                .Select(login => new MeshSidebarLogin(login, login.Length == 0 ? null : tabOf(login), [.. sessions
+                .Select(login => (Published(login, machine, rows), new MeshSidebarLogin(login, login.Length == 0 ? null : tabOf(login), [.. sessions
                     .Where(s => (s.Login ?? "").Equals(login, StringComparison.OrdinalIgnoreCase))
                     .OrderBy(s => s.StartedUtc)
                     .Select(s => new MeshSidebarCli(s, open(s), online ? stop?.Invoke(s) : null, online && s.Streamable ? openHere?.Invoke(s) : null))],
                     online && login.Length > 0 && signedIn.Contains(login, StringComparer.OrdinalIgnoreCase) ? add?.Invoke(machine, login) : null,
-                    said is not null && said.TryGetValue(SaidKey(machine, login), out var line) ? line : null))
+                    said is not null && said.TryGetValue(SaidKey(machine, login), out var line) ? line : null)))
+                .Select(p => p.Item2 with { Published = p.Item1, UsageStale = p.Item1 is { } u ? UsageStale(u, staleSeconds) : null, Symbols = symbols })
                 .ToList();
             var pc = Pc(machine, name, here, hereName, resources, stats, staleSeconds);
             list.Add(new(machine, name, problem, note, logins, pc, mirror, Tint(machine, here is null ? every : every.Append(here))));
         }
         return list;
     }
+
+    /// <summary>A login's published name and usage (M.ORCH-T2814): <paramref name="machine"/>'s own row for it when that has some,
+    /// else the freshest any node published, so a login known on any node shows by its name everywhere; null when none did.</summary>
+    public static MeshLogins.Usage? Published(string login, string machine, IReadOnlyList<MeshLogins.Row> rows)
+    {
+        if (login.Length == 0) return null;
+        var mine = rows.Where(r => r.Usage is not null && r.Login.Equals(login, StringComparison.OrdinalIgnoreCase)).ToList();
+        return (mine.FirstOrDefault(r => r.Machine.Equals(machine, StringComparison.OrdinalIgnoreCase))
+            ?? mine.OrderBy(r => r.Usage!.AgeSeconds).FirstOrDefault())?.Usage;
+    }
+
+    /// <summary>Why a published usage reading is greyed ("Published 12 min ago"), or null while it's within
+    /// <paramref name="staleSeconds"/> (0: never stale).</summary>
+    public static string? UsageStale(MeshLogins.Usage usage, int staleSeconds) =>
+        staleSeconds <= 0 || usage.AgeSeconds <= staleSeconds ? null : $"Published {Age(usage.AgeSeconds)} ago";
 
     /// <summary>Another machine's Resources section (M.ORCH-T2813): its own <c>mesh_resources</c> row, else its <c>mesh_machine_stats</c>
     /// row, else none. Never this machine's (by key or by name): its pane shows its own figures, measured here.</summary>
@@ -276,5 +330,7 @@ public static class MeshSidebar
             && p.First.Pc?.Key == p.Second.Pc?.Key
             && p.First.Logins.Count == p.Second.Logins.Count && p.First.Logins.Zip(p.Second.Logins).All(l => l.First.Login == l.Second.Login
                 && ReferenceEquals(l.First.Tab, l.Second.Tab) && l.First.CanAdd == l.Second.CanAdd && l.First.Said == l.Second.Said
-                && l.First.Clis.Select(c => (c.Session.Key, c.Title, c.Session.State, c.CanStop, c.CanOpenHere)).SequenceEqual(l.Second.Clis.Select(c => (c.Session.Key, c.Title, c.Session.State, c.CanStop, c.CanOpenHere)))));
+                && l.First.UsageKey == l.Second.UsageKey
+                && l.First.Clis.Select(c => (c.Session.Key, c.Title, c.Session.State, c.CanStop, c.CanOpenHere, c.Activity, c.Session.Subagents))
+                    .SequenceEqual(l.Second.Clis.Select(c => (c.Session.Key, c.Title, c.Session.State, c.CanStop, c.CanOpenHere, c.Activity, c.Session.Subagents)))));
 }

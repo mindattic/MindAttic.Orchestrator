@@ -36,6 +36,13 @@ public sealed record GatewaySettings
     /// this machine's gateway takes, and what this machine sends.</summary>
     public int MaxStartPromptChars { get; init; } = Term.TermGateway.DefaultMaxStartPromptChars;
 
+    /// <summary>The default and the bounds of <see cref="MirrorProbeMaxMinutes"/>, matching the gateway's own
+    /// <c>--mirror-probe-max-minutes</c> (M.ORCH-T2784).</summary>
+    public const int DefaultMirrorProbeMaxMinutes = 10, MaxMirrorProbeMaxMinutes = 120;
+
+    /// <summary>How long a mirror probe's echo shell may live before the gateway reaps it, 1 to 120 minutes (M.ORCH-T2834).</summary>
+    public int MirrorProbeMaxMinutes { get; init; } = DefaultMirrorProbeMaxMinutes;
+
     /// <summary>Teammates' gateways this machine's Team Wall watches (M.ORCH-T936), changed with <c>orchestrator gateway remote
     /// add|remove|list</c>. Not part of <see cref="Arguments"/>: they never restart this machine's gateway. Each token is sealed
     /// with DPAPI for this Windows user (<see cref="GatewayRemote.SealedToken"/>), so this list still holds no plain secret.</summary>
@@ -52,6 +59,8 @@ public sealed record GatewaySettings
         args.AddRange(["--token-minutes", Math.Clamp(TokenMinutes, 1, 60).ToString(System.Globalization.CultureInfo.InvariantCulture)]);
         if (MaxStartPromptChars != Term.TermGateway.DefaultMaxStartPromptChars)
             args.AddRange(["--max-start-prompt", Math.Clamp(MaxStartPromptChars, 1, Term.TermGateway.MaxStartPromptChars).ToString(System.Globalization.CultureInfo.InvariantCulture)]);
+        if (MirrorProbeMaxMinutes != DefaultMirrorProbeMaxMinutes)
+            args.AddRange(["--mirror-probe-max-minutes", Math.Clamp(MirrorProbeMaxMinutes, 1, MaxMirrorProbeMaxMinutes).ToString(System.Globalization.CultureInfo.InvariantCulture)]);
         return args;
     }
 }

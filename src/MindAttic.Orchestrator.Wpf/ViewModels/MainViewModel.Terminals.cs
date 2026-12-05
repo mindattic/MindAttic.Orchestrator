@@ -31,6 +31,8 @@ public sealed partial class MainViewModel
             AllTerminals.Panes.CollectionChanged += (_, _) => SyncTerminals();
             AllTerminals.Recolored += RaiseTaskAccents;
             TerminalPaneViewModel.PresumptionChanged += () => { foreach (var t in loginTabs) t.RaiseTabStatus(); };
+            AllTerminals.ActivityPath = Term.TermActivity.DefaultPath;
+            TerminalPaneViewModel.BadgesChanged += AllTerminals.SchedulePublishActivity;
             WatchForLastTab();
             // Idle CLIs parked past ParkIdleCliMinutes (M.ORCH-T2074): off until the first refresh applies the setting.
             idleParker = new IdleParker(AllTerminals);

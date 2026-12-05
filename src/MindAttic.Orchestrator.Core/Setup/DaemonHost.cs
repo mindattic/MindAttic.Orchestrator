@@ -42,6 +42,8 @@ public sealed class DaemonHost : IDisposable
         var host = new DaemonHost(mutex);
         host.loop.Start();
         ThreadPool.QueueUserWorkItem(_ => PruneExtractions());
+        // A compact health row every HealthSampleSeconds, for health --week's peaks and lows (M.ORCH-T2826).
+        Activity.HealthRecord.StartKeeping();
         return host;
     }
 
