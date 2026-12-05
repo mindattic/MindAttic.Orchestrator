@@ -302,6 +302,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 1440)]
     public int MeshJoinNonceMinutes { get; set; } = 10;
 
+    /// <summary>Minutes a mesh peer's previous key keeps working after the gateway admits it again (M.ORCH-T2849).</summary>
+    [Setting("Mesh peer key grace (minutes)", Group = "Scheduler", Order = 11,
+        Help = "Minutes a peer's previous key keeps working after its gateway admits it again, so clients still holding the old key re-read the new one instead of being locked out.")]
+    [SettingRange(0, 1440)]
+    public int MeshPeerKeyGraceMinutes { get; set; } = 15;
+
     /// <summary>Seconds of clock skew, or of a jump in it, that make <see cref="Mesh.MeshClock"/> alert (M.ORCH-T2638).</summary>
     [Setting("Mesh clock offset alert (seconds)", Group = "Scheduler", Order = 11,
         Help = "Seconds this machine's clock may differ from the shared database's clock, or the difference may jump between two checks (a clock step), before the daemon warns. Mesh leases, nonces and staleness all run on the database clock; keep the server's mesh-clock-check limit the same.")]
@@ -1675,6 +1681,7 @@ public sealed class OrchestratorVaultSettings
         MeshInviteWaitSeconds = s.MeshInviteWaitSeconds,
         MeshDbCredentialChars = s.MeshDbCredentialChars,
         MeshJoinNonceMinutes = s.MeshJoinNonceMinutes,
+        MeshPeerKeyGraceMinutes = s.MeshPeerKeyGraceMinutes,
         MeshClockOffsetAlertSeconds = s.MeshClockOffsetAlertSeconds,
         MeshDoctorSlowConnectMilliseconds = s.MeshDoctorSlowConnectMilliseconds,
         MeshDoctorIntervalMinutes = s.MeshDoctorIntervalMinutes,
@@ -1969,6 +1976,7 @@ public sealed class OrchestratorVaultSettings
         MeshInviteWaitSeconds = MeshInviteWaitSeconds,
         MeshDbCredentialChars = MeshDbCredentialChars,
         MeshJoinNonceMinutes = MeshJoinNonceMinutes,
+        MeshPeerKeyGraceMinutes = MeshPeerKeyGraceMinutes,
         MeshClockOffsetAlertSeconds = MeshClockOffsetAlertSeconds,
         MeshDoctorSlowConnectMilliseconds = MeshDoctorSlowConnectMilliseconds,
         MeshDoctorIntervalMinutes = MeshDoctorIntervalMinutes,

@@ -223,7 +223,7 @@ internal sealed class MeshAdmitCommand : Command<MeshAdmitCommand.Settings>
         try
         {
             refusal = MeshJoin.Admit(new MeshMembers(config, s.MeshConnectTimeoutSeconds), settings.Machine, settings.Nonce, peerKey, s.MeshJoinNonceMinutes,
-                null, DateTime.UtcNow, out key, out remote);
+                null, DateTime.UtcNow, out key, out remote, s.MeshPeerKeyGraceMinutes);
         }
         catch (SqlException ex) { Console.Error.WriteLine(MeshTls.Explain(ex, config.ConnectionString)); return 3; }
         catch (MeshSchemaException ex) { Console.Error.WriteLine(ex.Message); return 3; }

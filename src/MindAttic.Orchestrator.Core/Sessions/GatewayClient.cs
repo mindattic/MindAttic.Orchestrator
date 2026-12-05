@@ -54,6 +54,18 @@ public sealed record RemoteSessionInfo
 
     /// <summary>Its running subagents, sent with <see cref="Activity"/>; null with it.</summary>
     [JsonPropertyName("subagents")] public int? Subagents { get; init; }
+
+    /// <summary>The agent state behind the badge (M.ORCH-T2833): the agent its CLI runs as; null while unknown there, with no
+    /// badge, or from an older gateway that doesn't send it.</summary>
+    [JsonPropertyName("agent")] public string? Agent { get; init; }
+    /// <summary>Its claude.exe process id on its machine; null as <see cref="Agent"/> is.</summary>
+    [JsonPropertyName("cliPid")] public int? CliPid { get; init; }
+    /// <summary>The model its CLI runs; null as <see cref="Agent"/> is.</summary>
+    [JsonPropertyName("model")] public string? Model { get; init; }
+    /// <summary>The ticket it works, masked as its title is; null as <see cref="Agent"/> is.</summary>
+    [JsonPropertyName("ticket")] public string? Ticket { get; init; }
+    /// <summary>How full its context is, in percent; null as <see cref="Agent"/> is.</summary>
+    [JsonPropertyName("contextPercent")] public double? ContextPercent { get; init; }
 }
 
 /// <summary>A consent request waiting on this member as a session owner (<c>GET /consents</c>, hub phase 2, M.ORCH-T1641).</summary>
@@ -105,7 +117,7 @@ public sealed class GatewayClient : IDisposable
     private readonly string? pin;
     private readonly string? ownerKey;
     private readonly string? memberKey;
-    private readonly string? peerKey;
+    private volatile string? peerKey;
     private readonly SemaphoreSlim minting = new(1, 1);
     private volatile string? mintProblem;
 
@@ -168,15 +180,26 @@ public sealed class GatewayClient : IDisposable
         try
         {
             if (token is { } again && GatewayRemotes.ExpiresUtc(again) is { } e2 && e2 - DateTime.UtcNow > TimeSpan.FromMinutes(10)) return;
-            using var request = new HttpRequestMessage(HttpMethod.Post, BaseUrl + "/auth/token")
+            // A peer key the gateway refuses, or accepts only as a superseded one, is re-read from the settings store and the mint
+            // tried once more (M.ORCH-T2849): the key may have been replaced since this client read it.
+            var retried = false;
+            HttpResponseMessage response;
+            while (true)
             {
-                Content = ownerKey is not null ? JsonContent.Create(new { ownerKey, scope = "interact", minutes = MintMinutes })
-                    : peerKey is not null ? JsonContent.Create(new { peerKey, scope = "peer", minutes = MintMinutes })
-                    : JsonContent.Create(new { memberKey, scope = "interact", minutes = MintMinutes }),
-            };
-            using var bounded = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            bounded.CancelAfter(ListTimeout);
-            using var response = await http.SendAsync(request, bounded.Token).ConfigureAwait(false);
+                using var request = new HttpRequestMessage(HttpMethod.Post, BaseUrl + "/auth/token")
+                {
+                    Content = ownerKey is not null ? JsonContent.Create(new { ownerKey, scope = "interact", minutes = MintMinutes })
+                        : peerKey is not null ? JsonContent.Create(new { peerKey, scope = "peer", minutes = MintMinutes })
+                        : JsonContent.Create(new { memberKey, scope = "interact", minutes = MintMinutes }),
+                };
+                using var bounded = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                bounded.CancelAfter(ListTimeout);
+                response = await http.SendAsync(request, bounded.Token).ConfigureAwait(false);
+                if (response.StatusCode != HttpStatusCode.Unauthorized || retried || peerKey is null || !ReReadPeerKey()) break;
+                response.Dispose();
+                retried = true;
+            }
+            using var held = response;
             if (!response.IsSuccessStatusCode)
             {
                 var before = mintProblem;
@@ -206,11 +229,26 @@ public sealed class GatewayClient : IDisposable
             {
                 token = fresh;
                 mintProblem = null;
+                // The gateway marks a token minted with a superseded key: pick up the newer key now, while the old one still works.
+                if (peerKey is not null && doc.RootElement.TryGetProperty("rekey", out var hint) && hint.ValueKind == JsonValueKind.True) ReReadPeerKey();
             }
         }
         catch (HttpRequestException ex) { mintProblem = Describe(ex); }
         catch (Exception ex) when (ex is JsonException or OperationCanceledException or InvalidOperationException) { mintProblem = "no token: " + ex.GetType().Name; }
         finally { minting.Release(); }
+    }
+
+    /// <summary>Reads this remote's sealed peer key again from the settings store (M.ORCH-T2849); true when it is a different key than the
+    /// one held, which is then the one used. False with no store to read, no key there, or the same key.</summary>
+    private bool ReReadPeerKey()
+    {
+        try
+        {
+            if ((latest is not null ? latest() : GatewayRemotes.Find(new JsonStore().LoadSettings().Gateway, Remote.Name)) is not { } now || GatewayRemotes.PeerKey(now) is not { Length: > 0 } fresh || fresh == peerKey) return false;
+            peerKey = fresh;
+            return true;
+        }
+        catch (Exception) { return false; }
     }
 
     /// <summary>Whether the gateway refuses this machine's peer key outright (M.ORCH-T2821): one fresh <c>POST /auth/token</c> with it,

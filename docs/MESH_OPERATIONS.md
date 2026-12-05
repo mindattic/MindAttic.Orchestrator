@@ -772,6 +772,7 @@ settings.
 | Mesh deploy timeout, minutes (`MeshDeployTimeoutMinutes`) | 30 | How long `orchestrator mesh deploy` gives one node's update before reporting it failed. Range 5 to 240. |
 | Mesh database credential, characters (`MeshDbCredentialChars`) | 40 | Length of the random password `orchestrator mesh db grant` makes for a peer's login. Range 32 to 128. |
 | Mesh join nonce, minutes (`MeshJoinNonceMinutes`) | 10 | How long the join nonce a PC writes on its member row stays good. Range 1 to 1440. |
+| Mesh peer key grace, minutes (`MeshPeerKeyGraceMinutes`) | 15 | How long a peer's previous key keeps working after the gateway admits it again; the key is marked superseded in `peers.json`, and a token minted with it tells the client to re-read its sealed key. 0 replaces the key at once. Range 0 to 1440. |
 | Mesh clock offset alert, seconds (`MeshClockOffsetAlertSeconds`) | 5 | How far this PC's clock may be off the shared database's, or the gap may jump between two reads, before it warns. See "Clocks". Range 1 to 3600. |
 | Mesh doctor slow connect, ms (`MeshDoctorSlowConnectMilliseconds`) | 1500 | How long opening the mesh or Tickets database may take before `orchestrator mesh doctor` warns it is slow. See "Mesh doctor". Range 50 to 60000. |
 | Mesh doctor interval, minutes (`MeshDoctorIntervalMinutes`) | 10 | How often the daemon runs the mesh doctor itself and lists its warnings in the dashboard. 0 turns it off. See "Mesh doctor". Range 0 to 1440. |

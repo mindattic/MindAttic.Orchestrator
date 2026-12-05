@@ -345,6 +345,9 @@ public sealed record OrchestratorSettings
     /// <summary>Minutes a join nonce on <c>mesh_members</c> stays good for a peer's <c>/mesh/join</c> (M.ORCH-T2589).</summary>
     public int MeshJoinNonceMinutes { get; init; } = 10;
 
+    /// <summary>Minutes a mesh peer's previous key keeps working after the gateway admits it again (M.ORCH-T2849).</summary>
+    public int MeshPeerKeyGraceMinutes { get; init; } = 15;
+
     /// <summary>Seconds of skew between this machine's clock and the shared database's, or of a jump in it between two checks,
     /// that make <see cref="Mesh.MeshClock"/> warn (M.ORCH-T2638).</summary>
     public int MeshClockOffsetAlertSeconds { get; init; } = 5;

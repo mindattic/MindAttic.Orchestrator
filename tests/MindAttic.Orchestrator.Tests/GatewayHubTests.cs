@@ -340,6 +340,7 @@ public sealed partial class GatewayTests
     private sealed class LivePeer(string peer) : IPeerKeys
     {
         public string? Match(string? presented) => null;
+        public (string Peer, bool Superseded)? Find(string? presented) => null;
         public bool IsLive(string name) => name == peer;
     }
 

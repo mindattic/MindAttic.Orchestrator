@@ -130,7 +130,8 @@ internal sealed record TokenResponse(
     [property: JsonPropertyName("token")] string Token,
     [property: JsonPropertyName("subject")] string Subject,
     [property: JsonPropertyName("scope")] string Scope,
-    [property: JsonPropertyName("expiresUtc")] DateTime ExpiresUtc);
+    [property: JsonPropertyName("expiresUtc")] DateTime ExpiresUtc,
+    [property: JsonPropertyName("rekey"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Rekey = false);
 
 /// <summary>
 /// The gateway's HTTP surface (M.ORCH-T933):
@@ -231,12 +232,13 @@ internal static class GatewayApp
                 if (request is null) return TypedResults.BadRequest();
                 string subject;
                 string? forcedScope = null, peerName = null;
+                var superseded = false;
                 if (GatewayKeys.Matches(g.OwnerKey, request.OwnerKey)) subject = g.Options.Owner;
                 else if (string.IsNullOrEmpty(request.OwnerKey) && !string.IsNullOrWhiteSpace(request.PeerKey))
                 {
                     // One of the owner's own mesh peers (docs/MESH_ARCHITECTURE.md b, M.ORCH-T2556): its token's subject is the owner,
                     // but its scope is always peer, which never reaches /branches, /tickets or the owner-key administration.
-                    if (g.PeerKeys.Match(request.PeerKey) is not { } peer)
+                    if (g.PeerKeys.Find(request.PeerKey) is not { } found)
                     {
                         var agent = TermStaleKeys.Agent(http.Request.Headers.UserAgent.ToString());
                         g.Log.Write($"token refused: unknown or revoked peer key {TermStaleKeys.ShortHash(request.PeerKey)} from {from}, presented by {agent}");
@@ -244,7 +246,9 @@ internal static class GatewayApp
                         AuditRefusal(g, "", from.ToString(), "unknown or revoked peer key");
                         return TypedResults.Unauthorized();
                     }
-                    g.Log.Write($"peer key of {peer} presented from {from}");
+                    var peer = found.Peer;
+                    superseded = found.Superseded;
+                    g.Log.Write($"peer key of {peer}{(superseded ? " (superseded, in its grace)" : "")} presented from {from}");
                     subject = g.Options.Owner;
                     forcedScope = GatewayScopes.Peer;
                     peerName = peer;
@@ -281,7 +285,7 @@ internal static class GatewayApp
                 var (token, expires) = g.Tokens.Issue(subject, scope, TimeSpan.FromMinutes(minutes), peerName);
                 g.Log.Write($"token issued to {subject} ({scope}, {minutes} min) for {from}");
                 if (!ReferenceEquals(subject, g.Options.Owner)) g.MemberKeys.Seen(subject);
-                return TypedResults.Ok(new TokenResponse(token, subject, scope, expires));
+                return TypedResults.Ok(new TokenResponse(token, subject, scope, expires, superseded));
             }
             catch (Exception ex)
             {

@@ -17,6 +17,7 @@ public sealed partial class GatewayTests
     {
         public bool Revoked { get; set; }
         public string? Match(string? presented) => presented == key && !Revoked ? peer : null;
+        public (string Peer, bool Superseded)? Find(string? presented) => presented == key && !Revoked ? (peer, false) : null;
         public bool IsLive(string name) => name == peer && !Revoked;
     }
 
@@ -80,6 +81,22 @@ public sealed partial class GatewayTests
         Assert.That(GatewayScopes.CanInteract(GatewayScopes.Peer), Is.True);
         Assert.That(GatewayScopes.ToAccess(GatewayScopes.Peer), Is.EqualTo(GatewayAccess.Interact));
         Assert.That(GatewayScopes.CanInteract(GatewayScopes.Watch), Is.False);
+    }
+
+    [Test]
+    public void A_superseded_peer_key_matches_only_inside_its_grace()
+    {
+        using var dir = new TempDir();
+        var first = TermPeerKeys.Mint("laptop", Now, dir.Path);
+        var second = TermPeerKeys.Mint("laptop", Now.AddMinutes(1), dir.Path, TimeSpan.FromMinutes(15));
+        Assert.That(TermPeerKeys.TryRead(dir.Path, out var file), Is.True);
+        Assert.That(TermPeerKeys.Find(file, first, Now.AddMinutes(10)), Is.EqualTo(("laptop", true)), "the old key still works, marked superseded");
+        Assert.That(TermPeerKeys.Find(file, second, Now.AddMinutes(10)), Is.EqualTo(("laptop", false)));
+        Assert.That(TermPeerKeys.Match(file, first, Now.AddMinutes(17)), Is.Null, "past its grace it matches nothing");
+        Assert.That(TermPeerKeys.Match(file, second, Now.AddMinutes(17)), Is.EqualTo("laptop"));
+        Assert.That(TermPeerKeys.Revoke("laptop", Now.AddMinutes(5), dir.Path), Is.True);
+        TermPeerKeys.TryRead(dir.Path, out file);
+        Assert.That(TermPeerKeys.Match(file, first, Now.AddMinutes(6)), Is.Null, "revoking takes the key in its grace too");
     }
 
     [Test]
