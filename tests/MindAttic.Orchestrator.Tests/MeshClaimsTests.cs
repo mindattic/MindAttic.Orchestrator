@@ -132,12 +132,23 @@ public sealed class MeshClaimsTests
     public void The_commit_gate_close_check_refuses_another_machine_or_another_cli_here()
     {
         var ticket = Ticket();
-        var rig = Peer("test-rig");
+        var rig = new MeshClaims(config with { Machine = "test-rig" }, 10, 30) { IsCliAlive = _ => true };
         Assert.That(rig.CloseRefusal(ticket, "s1"), Is.Null, "never claimed: closes freely");
         Assert.That(rig.Claim(ticket, "Repo", 1, "s1", null).Granted, Is.True);
         Assert.That(rig.CloseRefusal(ticket, "s1"), Is.Null, "the holding session closes it");
         Assert.That(rig.CloseRefusal(ticket, "s2"), Does.Contain("another CLI on this machine"));
         Assert.That(Peer("test-laptop").CloseRefusal(ticket, "s1"), Does.Contain("claimed on test-rig"));
+    }
+
+    [Test]
+    public void A_claim_whose_cli_is_gone_does_not_refuse_the_resumed_session()
+    {
+        // M.ORCH-T2904: after a crash the resumed CLI has a new session id; its dead predecessor's claim mustn't block its close.
+        var ticket = Ticket();
+        var rig = new MeshClaims(config with { Machine = "test-rig" }, 10, 30) { IsCliAlive = pid => pid != 30868 };
+        Assert.That(rig.Claim(ticket, "Repo", 30868, "s-before-crash", null).Granted, Is.True);
+        Assert.That(rig.CloseRefusal(ticket, "s-resumed"), Is.Null, "the claim's CLI is gone");
+        Assert.That(Peer("test-laptop").CloseRefusal(ticket, "s-resumed"), Does.Contain("claimed on test-rig"), "another machine's claim still refuses");
     }
 
     [Test]

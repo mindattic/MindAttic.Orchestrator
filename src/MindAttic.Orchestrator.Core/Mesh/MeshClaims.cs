@@ -21,6 +21,10 @@ namespace MindAttic.Orchestrator.Mesh;
 public sealed class MeshClaims(MeshConfig config, int leaseMinutes, int graceMinutes, int connectTimeoutSeconds = 0, int peerStaleSeconds = 600,
     int claimRetries = 0)
 {
+    /// <summary>Whether a claim's CLI (its pid on this machine) is still running; a claim whose CLI is gone doesn't refuse a close
+    /// (M.ORCH-T2904). Tests swap it.</summary>
+    internal Func<int, bool> IsCliAlive { get; init; } = Sessions.ContextCycler.IsClaude;
+
     /// <summary>The mesh protocol this build speaks, recorded on <c>mesh_members</c> (M.ORCH-T2568 refuses claims across a skew).</summary>
     public const int Protocol = Term.TermGateway.MeshProtocol;
 
@@ -274,7 +278,10 @@ public sealed class MeshClaims(MeshConfig config, int leaseMinutes, int graceMin
         if (reader.GetInt32(3) == 1)
             return $"{ticket.ToUpperInvariant()}'s claim predates the database's last restore (restore epoch); the daemon's next pass " +
                 "claims it again for the CLI still working it, then it closes";
-        if (session is { Length: > 0 } && held is { Length: > 0 } && !string.Equals(session, held, StringComparison.OrdinalIgnoreCase))
+        // A claim here whose CLI is gone (a crash, a kill) is orphaned: the CLI resumed after it gets a new session id, so refusing
+        // on the session alone would leave its landed tickets unclosable (M.ORCH-T2904).
+        if (session is { Length: > 0 } && held is { Length: > 0 } && !string.Equals(session, held, StringComparison.OrdinalIgnoreCase)
+            && (cli is not { } holderPid || IsCliAlive(holderPid)))
             return $"{ticket.ToUpperInvariant()} is claimed by another CLI on this machine{who}, session {held}; only that CLI closes it";
         return null;
     }
