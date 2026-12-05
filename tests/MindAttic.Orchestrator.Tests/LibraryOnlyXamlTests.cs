@@ -31,7 +31,7 @@ public sealed class LibraryOnlyXamlTests
     private static readonly HashSet<string> Markup =
     [
         "Application", "ResourceDictionary", "DataTemplate", "ItemsPanelTemplate", "Style", "Setter", "Trigger", "DataTrigger",
-        "MultiTrigger", "MultiDataTrigger", "Condition", "Binding", "MultiBinding", "KeyBinding", "BooleanToVisibilityConverter",
+        "MultiTrigger", "MultiDataTrigger", "Condition", "Binding", "MultiBinding", "KeyBinding", "MouseBinding", "BooleanToVisibilityConverter",
         "Thickness", "Double",
     ];
 

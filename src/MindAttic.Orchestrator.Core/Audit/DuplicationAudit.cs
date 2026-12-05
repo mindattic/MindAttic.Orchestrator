@@ -18,7 +18,8 @@ public static class DuplicationAudit
     /// <summary>The least share of the smaller file's distinct windows that must be shared for a pair to count as a near copy.</summary>
     public const double MinSimilarity = 0.5;
     private const int MaxFileBytes = 400 * 1024;
-    private const int MaxFilesPerWindow = 12;
+    /// <summary>A copy held by more files than this is flagged widespread (likely shared boilerplate) but still reported (M.ORCH-T2335).</summary>
+    public const int WidespreadFiles = 12;
 
     private static readonly HashSet<string> Extensions = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -61,7 +62,7 @@ public static class DuplicationAudit
             var files = g.ToList();
             foreach (var f in files) claimed.Add(f.Id);
             representatives.Add(files[0].Id);
-            groups.Add(new DuplicateGroup([.. files.Select(f => new DuplicateFile(f.Repo, f.Path, f.Lines))], true, 1, files[0].Lines, HomeFor(files[0].Path)));
+            groups.Add(new DuplicateGroup([.. files.Select(f => new DuplicateFile(f.Repo, f.Path, f.Lines))], true, 1, files[0].Lines, HomeFor(files[0].Path), files.Count > WidespreadFiles));
         }
 
         // Near copies: count shared windows per cross-repo file pair through an inverted index.
@@ -73,8 +74,9 @@ public static class DuplicationAudit
         var shared = new Dictionary<(int, int), int>();
         foreach (var ids in index.Values)
         {
-            // A window in many files is boilerplate (a common ctor, a standard Main), not a copy.
-            if (ids.Count < 2 || ids.Count > MaxFilesPerWindow) continue;
+            // A window in many files is probably boilerplate, but it is still the most-duplicated code: kept, and the
+            // group it ends up in is flagged Widespread (M.ORCH-T2335).
+            if (ids.Count < 2) continue;
             for (var i = 0; i < ids.Count; i++)
                 for (var j = i + 1; j < ids.Count; j++)
                 {
@@ -113,7 +115,7 @@ public static class DuplicationAudit
             var members = cluster.SelectMany(e => new[] { e.A, e.B }).Distinct().Select(i => sources[i]).OrderBy(f => f.Repo, StringComparer.OrdinalIgnoreCase).ToList();
             groups.Add(new DuplicateGroup(
                 [.. members.Select(f => new DuplicateFile(f.Repo, f.Path, f.Lines))],
-                false, cluster.Min(e => e.Similarity), cluster.Max(e => e.Lines), HomeFor(members[0].Path)));
+                false, cluster.Min(e => e.Similarity), cluster.Max(e => e.Lines), HomeFor(members[0].Path), members.Count > WidespreadFiles));
         }
 
         return ([.. groups

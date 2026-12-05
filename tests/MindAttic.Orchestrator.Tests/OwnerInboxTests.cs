@@ -173,9 +173,10 @@ public sealed class OwnerInboxTests
     {
         store.Save(OrphanWatch.StoreName, new List<OrphanRecord> { new("A-T1", "A", Repo, Now) { State = OrphanRecord.NeedsYou, Why = "needs you" } });
         var snap = Snap(T("A-T1", "fix"));
-        var inputs = OwnerInbox.Read(store, snap, Scheduler.Plan(snap, Settings, []), Settings, Now);
+        var inputs = OwnerInbox.Read(store, snap, Scheduler.Plan(snap, Settings, []), Settings, Now, staleKeysDirectory: Path.Combine(dir, "gateway"));
         Assert.That(inputs.Orphans.Select(o => o.TicketId), Is.EqualTo(new[] { "A-T1" }));
         Assert.That(inputs.SignInAgain, Is.Empty);
+        Assert.That(inputs.StaleKeys, Is.Empty, "the test's own gateway folder, never the machine's stale-keys.json");
         Assert.That(OwnerInbox.Build(inputs).Select(i => i.Key), Is.EqualTo(new[] { "orphaned|A-T1" }));
     }
 

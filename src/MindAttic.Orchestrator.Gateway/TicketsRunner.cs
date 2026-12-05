@@ -115,6 +115,27 @@ internal static class TicketsRunner
         return args;
     }
 
+    /// <summary>Restarts a running CLI here where it is (M.ORCH-T2842): <c>orchestrator restart &lt;target&gt;</c>, the target a
+    /// session id, a pid, or the repo folder it runs in.</summary>
+    public static async Task<(int ExitCode, string Output)> RunRestartAsync(string target, CancellationToken ct)
+    {
+        if (OrchestratorExe() is not { } exe) return (127, "The orchestrator CLI isn't installed on the host (MindAttic.Orchestrator's run.ps1 installs it).");
+        return await RunExeAsync(exe, "orchestrator", RestartArguments(target), null, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Moves a running CLI here to another login (M.ORCH-T2842): <c>orchestrator move &lt;target&gt; --account &lt;login&gt;</c>.</summary>
+    public static async Task<(int ExitCode, string Output)> RunMoveAsync(string target, string login, CancellationToken ct)
+    {
+        if (OrchestratorExe() is not { } exe) return (127, "The orchestrator CLI isn't installed on the host (MindAttic.Orchestrator's run.ps1 installs it).");
+        return await RunExeAsync(exe, "orchestrator", MoveArguments(target, login), null, ct).ConfigureAwait(false);
+    }
+
+    /// <summary><see cref="RunRestartAsync"/>'s arguments.</summary>
+    internal static IReadOnlyList<string> RestartArguments(string target) => ["restart", target];
+
+    /// <summary><see cref="RunMoveAsync"/>'s arguments.</summary>
+    internal static IReadOnlyList<string> MoveArguments(string target, string login) => ["move", target, "--account", login];
+
     /// <summary>Runs <c>orchestrator mesh admit &lt;machine&gt; --nonce &lt;nonce&gt;</c> here (M.ORCH-T2589), the joiner's peer key on its
     /// standard input so it never shows on a command line.</summary>
     public static async Task<(int ExitCode, string Output)> RunMeshAdmitAsync(string machine, string nonce, string peerKeyForYou, CancellationToken ct)

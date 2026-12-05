@@ -101,6 +101,34 @@ public sealed class AccountMove(AccountDirs? dirs = null, BillingSwitch? billing
         ["requestedAt"] = nowUtc.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture),
     });
 
+    /// <summary>The restart-resume request that restarts <paramref name="cli"/> where it is (M.ORCH-T2842): <c>"reason":"restart"</c>
+    /// with no <c>configDir</c> and no <c>billing</c>, so the Launcher keeps its login and billing mode and only resumes it.</summary>
+    public static string RestartMessage(CliBilling cli, DateTime nowUtc) => JsonSerializer.Serialize(new JsonObject
+    {
+        ["type"] = "restart-resume",
+        ["reason"] = "restart",
+        ["session"] = cli.SessionId,
+        ["cliPid"] = cli.Pid,
+        ["cwd"] = cli.Cwd,
+        ["requestedAt"] = nowUtc.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture),
+    });
+
+    /// <summary>
+    /// Restarts <paramref name="cli"/> on the login it runs on (M.ORCH-T2842): its Launcher tab is sent <see cref="RestartMessage"/>
+    /// and ends it at its next idle point, starting <c>claude --resume</c> on the same session. Refused for a CLI outside the Launcher.
+    /// </summary>
+    public async Task<AccountMoveResult> RestartAsync(CliBilling cli, DateTime nowUtc)
+    {
+        if (cli.Host is null)
+            return new(false, $"The CLI in {cli.Where} (pid {cli.Pid}) isn't in a Launcher tab, so only you can restart it: close it and reopen it (claude --resume {cli.SessionId}).");
+        bool sent;
+        try { sent = await Send(cli.Host, RestartMessage(cli, nowUtc)).ConfigureAwait(false); }
+        catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException or OperationCanceledException) { sent = false; }
+        return sent
+            ? new(true, $"Asked the Launcher to restart the CLI in {cli.Where} (pid {cli.Pid}): it restarts with claude --resume at its next idle point, on the same login, keeping its session.")
+            : new(false, $"Couldn't ask the Launcher tab running the CLI in {cli.Where} (pid {cli.Pid}) to restart it (no control pipe): close it and reopen it (claude --resume {cli.SessionId}).");
+    }
+
     /// <summary>
     /// The restart-resume request of an emergency failover (M.ORCH-T664): <c>"reason":"failover"</c> with the <c>billing</c> this
     /// one CLI is to bill (<c>api</c> onto the Vault key, <c>team</c> back to its login) whatever <c>billing.json</c>'s mode says,
@@ -142,14 +170,14 @@ public sealed class AccountMove(AccountDirs? dirs = null, BillingSwitch? billing
         LiveOverride?.Invoke(hosts, nowUtc) ?? Billing.LiveClis(hosts, nowUtc);
 
     /// <summary>
-    /// The live CLIs <paramref name="repoOrPid"/> names: a claude.exe process id, a session id, or a repo (the folder it runs
-    /// in, by name or full path, case-insensitive).
+    /// The live CLIs <paramref name="repoOrPid"/> names: a claude.exe process id or its Launcher tab's process id (M.ORCH-T2842),
+    /// a session id, or a repo (the folder it runs in, by name or full path, case-insensitive).
     /// </summary>
     public static IReadOnlyList<CliBilling> Find(IReadOnlyList<CliBilling> live, string repoOrPid)
     {
         var key = repoOrPid.Trim();
         if (int.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out var pid))
-            return [.. live.Where(c => c.Pid == pid)];
+            return live.Where(c => c.Pid == pid).ToList() is { Count: > 0 } byPid ? byPid : [.. live.Where(c => c.Host?.ProcessId == pid)];
         if (live.Where(c => string.Equals(c.SessionId, key, StringComparison.OrdinalIgnoreCase)).ToList() is { Count: > 0 } bySession)
             return bySession;
         var full = key.TrimEnd('\\', '/');

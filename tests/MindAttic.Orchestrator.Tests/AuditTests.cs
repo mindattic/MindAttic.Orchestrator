@@ -241,6 +241,22 @@ public sealed class AuditTests
     }
 
     [Test]
+    public void A_copy_held_by_more_files_than_the_cap_is_reported_and_flagged_widespread()
+    {
+        // M.ORCH-T2335: windows shared by more than 12 files were dropped, hiding the most-duplicated code.
+        var n = DuplicationAudit.WidespreadFiles + 3;
+        var repos = Enumerable.Range(0, n)
+            .Select(i => Repo($"W{i}", new() { ["src/Util.cs"] = Code("Util", extra: i) }))
+            .ToArray();
+
+        var (groups, _) = DuplicationAudit.Run(repos);
+
+        var g = groups.Single();
+        Assert.That(g.RepoCount, Is.EqualTo(n));
+        Assert.That(g.Widespread, Is.True);
+    }
+
+    [Test]
     public void Near_copies_in_many_repos_cluster_into_one_finding()
     {
         var repos = Enumerable.Range(0, 4)
@@ -251,6 +267,7 @@ public sealed class AuditTests
 
         Assert.That(groups, Has.Count.EqualTo(1));
         Assert.That(groups[0].RepoCount, Is.EqualTo(4));
+        Assert.That(groups[0].Widespread, Is.False);
     }
 
     [Test]

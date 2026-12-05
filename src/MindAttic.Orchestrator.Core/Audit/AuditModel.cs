@@ -21,13 +21,15 @@ public sealed record MissingFinding(string File, string Repo, int HaveIt, int El
 /// <summary>One file in a <see cref="DuplicateGroup"/>: the <c>Repo</c> it lives in, its <c>Path</c> there and its <c>Lines</c> count.</summary>
 public sealed record DuplicateFile(string Repo, string Path, int Lines);
 
-/// <summary>The same code living in more than one repo.</summary>
+/// <summary>The same code living in more than one repo. <c>Widespread</c> marks a copy held by more files than
+/// <see cref="DuplicationAudit.WidespreadFiles"/>: likely shared boilerplate, still reported (M.ORCH-T2335).</summary>
 public sealed record DuplicateGroup(
     IReadOnlyList<DuplicateFile> Files,
     bool Identical,
     double Similarity,
     int SharedLines,
-    string SuggestedHome)
+    string SuggestedHome,
+    bool Widespread = false)
 {
     /// <summary>How many distinct repos hold a copy.</summary>
     public int RepoCount => Files.Select(f => f.Repo).Distinct(StringComparer.OrdinalIgnoreCase).Count();

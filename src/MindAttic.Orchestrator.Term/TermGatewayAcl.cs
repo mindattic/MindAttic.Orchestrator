@@ -106,6 +106,9 @@ public static class TermGatewayAudit
     /// <summary>Hub phase 2 (M.ORCH-T1641): a CLI started or stopped through the gateway, and a consent asked for or answered.</summary>
     public const string Start = "start", Stop = "stop", Consent = "consent";
 
+    /// <summary>A CLI restarted where it is, or moved to another login, through the gateway (M.ORCH-T2798).</summary>
+    public const string Restart = "restart", Move = "move";
+
     /// <summary>The ACL snapshot's and the audit spool's file names, in the gateway's folder.</summary>
     public const string AclFile = "acl.json", SpoolFile = "audit.jsonl";
     private const string DrainingSuffix = ".draining";
