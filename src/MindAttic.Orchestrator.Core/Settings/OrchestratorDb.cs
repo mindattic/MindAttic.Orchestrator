@@ -146,6 +146,50 @@ public sealed class OrchestratorDb(string path)
             });
     }
 
+    // ---- the tables kept out of the committed file (M.ORCH-T3040) ----
+
+    /// <summary>The tables only this machine reads, kept in the machine-local file (<see cref="LocalStore"/>) even with SQL Server
+    /// configured: <c>resources</c>, whose rows are this machine's paths, and <c>agent_messages</c>, the mailbox this machine's daemon
+    /// delivers to the CLIs running here (mail for another machine goes through <c>mesh_mail</c>).</summary>
+    internal static readonly string[] MachineTables = ["resources", "agent_messages"];
+
+    /// <summary>An open connection to <c>term_audit</c>'s store: SQL Server once configured, where every node reads it, else the
+    /// machine-local file (<see cref="LocalStore"/>), so the gateway's audit, written with every view, never changes the committed one.</summary>
+    public DbConnection OpenUntracked() => Server is { } server ? server.Open() : LocalStore.Open();
+
+    /// <summary>Runs <paramref name="change"/> in one write transaction on <see cref="OpenUntracked"/>'s store; no dump is written.</summary>
+    public void WriteUntracked(Action<DbConnection, DbTransaction> change)
+    {
+        if (Server is null) LocalStore.Write((connection, tx) => change(connection, tx), dump: false);
+        else WriteData(change, dump: false);
+    }
+
+    /// <summary>Moves the <see cref="MachineTables"/> rows and <c>term_audit</c>'s this file still holds (written before
+    /// M.ORCH-T3040) into <paramref name="local"/>, in one transaction across both files, the newer copy of a row kept.</summary>
+    private void MoveMachineRows(OrchestratorDb local)
+    {
+        string[] tables = [.. MachineTables, "term_audit"];
+        using (var connection = Open())
+            if (Convert.ToInt64(Sql.Scalar(connection, null, "SELECT " + string.Join(" + ", tables.Select(t => $"(SELECT COUNT(*) FROM {t})")) + ";"),
+                    CultureInfo.InvariantCulture) == 0) return;
+        using var lc = local.Open();
+        Sql.Run(lc, null, "ATTACH DATABASE @path AS tracked;", ("@path", Path));
+        try
+        {
+            using var tx = lc.BeginTransaction(deferred: false);
+            // A release is a resource row's last write; a message changes only when it's read; an audit record never changes.
+            Sql.Run(lc, tx, "INSERT INTO main.resources AS cur SELECT * FROM tracked.resources WHERE true ON CONFLICT (machine, kind, path) DO UPDATE SET " +
+                "owner = excluded.owner, ticket = excluded.ticket, created_utc = excluded.created_utc, expires_utc = excluded.expires_utc, released_utc = excluded.released_utc " +
+                "WHERE COALESCE(excluded.released_utc, excluded.created_utc) > COALESCE(cur.released_utc, cur.created_utc);");
+            Sql.Run(lc, tx, "INSERT INTO main.agent_messages AS cur SELECT * FROM tracked.agent_messages WHERE true ON CONFLICT (id) DO UPDATE SET " +
+                "read_utc = excluded.read_utc WHERE cur.read_utc IS NULL;");
+            Sql.Run(lc, tx, "INSERT INTO main.term_audit SELECT * FROM tracked.term_audit WHERE true ON CONFLICT (id) DO NOTHING;");
+            foreach (var table in tables) Sql.Run(lc, tx, $"DELETE FROM tracked.{table};");
+            tx.Commit();
+        }
+        finally { Sql.Run(lc, null, "DETACH DATABASE tracked;"); }
+    }
+
     // ---- the organization tables, shared through the mesh connection (M.ORCH-T2580) ----
 
     /// <summary>This machine's mesh config when this is the live database and the machine is in a mesh
@@ -769,6 +813,7 @@ public sealed class OrchestratorDb(string path)
             try
             {
                 MoveLocalRows(store);
+                MoveMachineRows(store);
                 LocalStores[LocalPath] = (store, now + LocalMoveEvery);
             }
             catch (Exception ex) when (ex is DbException or IOException or UnauthorizedAccessException) { }
@@ -832,6 +877,7 @@ public sealed class OrchestratorDb(string path)
         ("term_grants", "owner, viewer, session", ""),
         ("reminders", "id", ""),
         ("roles", "name", ""),
+        ("agents", "id", ""),
         ("state", "name", " WHERE name NOT IN (" + string.Join(", ", Volatile.Select(v => "'" + v + "'")) + ")"),
     ];
 

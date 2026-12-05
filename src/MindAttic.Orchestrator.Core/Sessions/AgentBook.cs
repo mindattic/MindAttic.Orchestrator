@@ -37,7 +37,8 @@ public sealed record Agent
 /// <summary>
 /// The <c>agents</c> table (M.ORCH-T1742) in <c>orchestrator.db</c> (SQL Server once configured, else the SQLite file, as
 /// <see cref="OrchestratorDb.OpenData"/> picks), behind <c>orchestrator agents new|list|pause|resume|retire</c> (M.ORCH-T1744).
-/// A retired agent's row is kept, state <see cref="Terminated"/>, so its id still names it. Not in the dump: heartbeats churn.
+/// A retired agent's row is kept, state <see cref="Terminated"/>, so its id still names it. In the dump (M.ORCH-T3040): every node's dashboard
+/// and CLI read the agents, and only <c>agents new|pause|resume|retire</c> writes them, so a change is history committed with the dump.
 /// </summary>
 public sealed class AgentBook(OrchestratorDb db)
 {
@@ -86,7 +87,7 @@ public sealed class AgentBook(OrchestratorDb db)
                 StateUtc = nowUtc,
             };
             Save(connection, tx, added);
-        }, dump: false);
+        });
         return added;
     }
 
@@ -120,7 +121,7 @@ public sealed class AgentBook(OrchestratorDb db)
             if (Problem(agent.State, state) is { } why) { problem = $"{agent.Id} {why}."; return false; }
             saved = agent with { State = state, StateUtc = nowUtc, Unit = state == Terminated ? null : agent.Unit };
             Save(connection, tx, saved);
-            return false; // not in the dump
+            return true;
         });
         return (saved, problem);
     }

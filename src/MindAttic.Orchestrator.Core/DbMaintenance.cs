@@ -7,7 +7,7 @@ namespace MindAttic.Orchestrator;
 /// <summary>
 /// Every <see cref="OrchestratorSettings.DbMaintenanceHours"/> (M.ORCH-T1681, roadmap Phase 4), run from <see cref="LogPruner"/>:
 /// age-prunes the orchestrator database's rows that otherwise only ever grow, then VACUUMs its SQLite file once enough of it is
-/// free pages. <c>term_audit</c> (by <c>at_utc</c>) is pruned on the store of the orchestrator's data (SQL Server once configured,
+/// free pages. <c>term_audit</c> (by <c>at_utc</c>) is pruned where <see cref="OrchestratorDb.OpenUntracked"/> keeps it (SQL Server once configured,
 /// else the file); <c>gate_events</c>, which the hooks write and only the machine-local file keeps, on that file; <c>usage_history</c> (by day)
 /// and <c>ticket_costs</c> (by last use) only when <see cref="OrchestratorSettings.DbHistoryKeepDays"/> is above 0, since they're
 /// token history kept for good by default. Nothing here changes SQL Server's configuration, and SQL Server is never vacuumed.
@@ -27,11 +27,7 @@ public static class DbMaintenance
         {
             var cutoff = Cutoff(nowUtc, s.DbEventKeepDays);
             var audit = 0;
-            db.WriteDataIf((connection, tx) =>
-            {
-                audit = Sql.Run(connection, tx, "DELETE FROM term_audit WHERE at_utc < @cutoff;", ("@cutoff", cutoff));
-                return false; // term_audit isn't in the dump
-            });
+            db.WriteUntracked((connection, tx) => audit = Sql.Run(connection, tx, "DELETE FROM term_audit WHERE at_utc < @cutoff;", ("@cutoff", cutoff)));
             deleted.Add(("term_audit", audit));
             var gate = 0;
             db.LocalStore.Write((connection, tx) => gate = Sql.Run(connection, tx, "DELETE FROM gate_events WHERE at < @cutoff;", ("@cutoff", cutoff)), dump: false);

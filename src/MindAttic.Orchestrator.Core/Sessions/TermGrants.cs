@@ -124,7 +124,7 @@ public static class TermGrants
         var (records, commit) = TermGatewayAudit.Drain(directory);
         var added = 0;
         if (records.Count > 0)
-            db.WriteDataIf((connection, tx) =>
+            db.WriteUntracked((connection, tx) =>
             {
                 foreach (var r in records)
                 {
@@ -138,7 +138,6 @@ public static class TermGrants
                         ("@remote", r.Remote is null ? null : Clip(r.Remote, 64)), ("@frames", r.Frames), ("@bytes", r.Bytes), ("@detail", r.Detail));
                     added++;
                 }
-                return false; // term_audit isn't in the dump
             });
         commit();
         return added;
@@ -148,7 +147,7 @@ public static class TermGrants
     /// (the newest ones).</summary>
     public static IReadOnlyList<TermGatewayAuditRecord> Audit(OrchestratorDb db, DateTime? sinceUtc, int limit = 200)
     {
-        using var connection = db.OpenData();
+        using var connection = db.OpenUntracked();
         var n = Math.Clamp(limit, 1, 100_000);
         var where = sinceUtc is null ? "" : " WHERE at_utc >= @since";
         var columns = "id, at_utc, event, viewer, owner, session, level, remote, frames, bytes, detail";

@@ -30,8 +30,9 @@ public sealed record AgentMessage
 }
 
 /// <summary>
-/// The agent mailbox (M.ORCH-T1745): the <c>agent_messages</c> table in <c>orchestrator.db</c> (SQL Server once configured, else the
-/// SQLite file, as <see cref="OrchestratorDb.OpenData"/> picks). <c>orchestrator mail send</c> leaves a message for an agent; the
+/// The agent mailbox (M.ORCH-T1745): the <c>agent_messages</c> table in the untracked machine-local file
+/// (<see cref="OrchestratorDb.LocalStore"/>, M.ORCH-T3040): this machine's daemon delivers it to the CLIs running here, and mail for
+/// another machine goes through <c>mesh_mail</c> (<see cref="Mesh.MeshMailRelay"/>). <c>orchestrator mail send</c> leaves a message for an agent; the
 /// daemon hands each live agent's unread mail to its CLI as a <c>nudge-&lt;pid&gt;-mail.txt</c> file (<see cref="CliNudges"/>),
 /// which its next prompt takes, and marks it read once taken. It replaces model-addressed SendMessage for pipeline traffic.
 /// </summary>
@@ -68,7 +69,7 @@ public sealed class Mailbox(OrchestratorDb db)
             Body = body.Trim(),
             SentUtc = Utc(nowUtc),
         };
-        db.WriteData((connection, tx) => Sql.Upsert(connection, tx, Table, ["id"],
+        db.LocalStore.Write((connection, tx) => Sql.Upsert(connection, tx, Table, ["id"],
             ("id", message.Id), ("to_agent", message.To), ("from_agent", message.From), ("unit", message.Unit),
             ("body", message.Body), ("sent_utc", Text(message.SentUtc)), ("read_utc", null)), dump: false);
         return message;
@@ -86,14 +87,14 @@ public sealed class Mailbox(OrchestratorDb db)
     /// <summary>Message <paramref name="id"/>, or null.</summary>
     public AgentMessage? Find(string id)
     {
-        using var connection = db.OpenData();
+        using var connection = db.LocalStore.Open();
         return Sql.Read(connection, null, $"SELECT {Columns} FROM {Table} WHERE id = @id;", Row, ("@id", id.Trim())).FirstOrDefault();
     }
 
     /// <summary>The messages read at or after <paramref name="sinceUtc"/>.</summary>
     public IReadOnlyList<AgentMessage> ReadSince(DateTime sinceUtc)
     {
-        using var connection = db.OpenData();
+        using var connection = db.LocalStore.Open();
         return Sql.Read(connection, null, $"SELECT {Columns} FROM {Table} WHERE read_utc IS NOT NULL AND read_utc >= @at;", Row,
             ("@at", Text(Utc(sinceUtc))));
     }
@@ -101,7 +102,7 @@ public sealed class Mailbox(OrchestratorDb db)
     /// <summary>Agent <paramref name="to"/>'s unread messages, oldest first.</summary>
     public IReadOnlyList<AgentMessage> Unread(string to)
     {
-        using var connection = db.OpenData();
+        using var connection = db.LocalStore.Open();
         return [.. Sql.Read(connection, null, $"SELECT {Columns} FROM {Table} WHERE to_agent = @to AND read_utc IS NULL;", Row,
                 ("@to", to.Trim().ToLowerInvariant()))
             .OrderBy(m => m.SentUtc).ThenBy(m => m.Id, StringComparer.Ordinal)];
@@ -110,7 +111,7 @@ public sealed class Mailbox(OrchestratorDb db)
     /// <summary>Every unread message, by the agent it's for, each oldest first.</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<AgentMessage>> UnreadByAgent()
     {
-        using var connection = db.OpenData();
+        using var connection = db.LocalStore.Open();
         return Sql.Read(connection, null, $"SELECT {Columns} FROM {Table} WHERE read_utc IS NULL;", Row)
             .GroupBy(m => m.To, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => (IReadOnlyList<AgentMessage>)[.. g.OrderBy(m => m.SentUtc).ThenBy(m => m.Id, StringComparer.Ordinal)],
@@ -121,7 +122,7 @@ public sealed class Mailbox(OrchestratorDb db)
     /// at most <paramref name="limit"/>.</summary>
     public IReadOnlyList<AgentMessage> List(string? to = null, bool all = false, int limit = 50)
     {
-        using var connection = db.OpenData();
+        using var connection = db.LocalStore.Open();
         var where = new List<string>();
         var args = new List<(string, object?)>();
         if (!string.IsNullOrWhiteSpace(to)) { where.Add("to_agent = @to"); args.Add(("@to", to.Trim().ToLowerInvariant())); }
@@ -138,7 +139,7 @@ public sealed class Mailbox(OrchestratorDb db)
         var list = ids.Where(i => !string.IsNullOrWhiteSpace(i)).Select(i => i.Trim()).Distinct(StringComparer.Ordinal).ToList();
         if (list.Count == 0) return 0;
         var marked = 0;
-        db.WriteData((connection, tx) =>
+        db.LocalStore.Write((connection, tx) =>
         {
             marked = 0; // a busy retry runs this again
             foreach (var id in list)
