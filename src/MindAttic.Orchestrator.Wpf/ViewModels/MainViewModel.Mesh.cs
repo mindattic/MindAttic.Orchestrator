@@ -112,12 +112,6 @@ public sealed partial class MainViewModel
         // Not for a shared toast's own row (M.ORCH-T3118): two nodes clearing the same toast isn't a fight worth a toast of its own.
         replica.NotApplied += (_, refusal) => { if (!SharedToasts.IsKey(refusal.Op.Key)) OnUiThread(() => Toasts.Insert(0, NotAppliedToast(refusal))); };
         replica.Overwritten += (_, loss) => { if (!SharedToasts.IsKey(loss.Key)) OnUiThread(() => Toasts.Insert(0, LostEditToast(loss))); };
-        // A line typed into a busy CLI's pane is queued here (M.ORCH-T3165), as this machine, and sent to the other nodes at once.
-        TerminalPaneViewModel.EnqueuePrompt = (session, text) =>
-        {
-            PromptQueue.Add(replica, session, text, hereName.Value);
-            MeshUi.Tick();
-        };
         return new(replica, Store.LoadSettings, new MeshUiLatency(Store));
     }
 

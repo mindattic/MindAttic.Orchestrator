@@ -748,35 +748,11 @@ public sealed class RelayConnection(string name, Func<CancellationToken, Task<St
     /// dropped and <see cref="InputDropped"/> raised (not once the connection is closed or has ended), or, with a pending-input
     /// bound, held for the next attach (and so is everything typed while anything is held). Whether there is a link is decided
     /// by <see cref="Send"/> itself, atomically with queueing (bughunt 2026-10-28): a link dropping between a separate check and
-    /// the send used to let a keystroke vanish with no drop raised at all. <see cref="InputDivert"/> sees it first, and what it
-    /// takes is never sent.</summary>
+    /// the send used to let a keystroke vanish with no drop raised at all.</summary>
     public void WriteInput(string data)
     {
         // A watch-only viewer never sends input: a protocol 1 host's Hello has no flags, so it can't drop it there (bughunt 2026-10-27).
         if (string.IsNullOrEmpty(data) || !interactive) return;
-        if (InputDivert is { } divert)
-        {
-            bool taken;
-            try { taken = divert(data); }
-            catch (Exception ex)
-            {
-                OrchestratorLog.For("Terminals").Debug("An input divert on {Pipe:l} failed: {Message:l}", name, ex.Message);
-                taken = false;
-            }
-            if (taken) return;
-        }
-        SendInput(data);
-    }
-
-    /// <summary>Checked by <see cref="WriteInput"/> before it sends anything (M.ORCH-T3165), on the caller's thread: answering true
-    /// takes the input (it is not sent), false lets it through. The dashboard turns it on while its CLI is busy, so a line typed
-    /// then is queued rather than typed into the running turn. Never consulted for keys held across an outage, which already
-    /// passed it. What it throws is contained and the input sent.</summary>
-    public Func<string, bool>? InputDivert { get; set; }
-
-    /// <summary>Sends input past <see cref="InputDivert"/>: what <see cref="WriteInput"/> does once the divert let it through.</summary>
-    private void SendInput(string data)
-    {
         lock (inputGate)
         {
             // Held keys (or an outage that already overflowed) go first: these wait behind them.
@@ -818,13 +794,13 @@ public sealed class RelayConnection(string name, Func<CancellationToken, Task<St
     }
 
     /// <summary>An attach reached the live stream: sends what was held while the link was down, in order, through
-    /// <see cref="SendInput"/> (anything typed meanwhile waits on the same lock, behind it).</summary>
+    /// <see cref="WriteInput"/> (anything typed meanwhile waits on the same lock, behind it).</summary>
     private void FlushPendingInput()
     {
         if (pending is null) return;
         lock (inputGate)
         {
-            if (pending.Take() is { } text && !closed && !ended) SendInput(text);
+            if (pending.Take() is { } text && !closed && !ended) WriteInput(text);
         }
     }
 

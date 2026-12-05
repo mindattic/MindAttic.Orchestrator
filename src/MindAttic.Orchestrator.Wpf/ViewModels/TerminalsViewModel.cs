@@ -628,90 +628,11 @@ public sealed class TerminalPaneViewModel : ObservableObject
         Raise(nameof(ShowsPaneBusyBadge)); Raise(nameof(ShowsPaneGoalBadge)); Raise(nameof(PaneGoalTip));
         Raise(nameof(ShowsPaneAskingBadge)); Raise(nameof(ShowsPaneIdleBadge)); Raise(nameof(PaneActivityWord));
         Raise(nameof(PaneWorkCountText)); Raise(nameof(PaneWorkWord));
-        UpdateBusyDivert();
         BadgesChanged?.Invoke();
     }
 
-    // ── Typing while busy (M.ORCH-T3165) ────────────────────────────────────
-    // While this pane's own badge reads Busy (PaneWorking, never while asking, never a Launcher menu), what is typed into it is
-    // diverted from the CLI into a BusyLineCapture: the half-typed line shows in the strip under the terminal, and a plain Enter
-    // queues it (PromptQueue.Add on the shared UI replica, under QueueSessionId) instead of typing it into the running turn.
-    // Ctrl+C and other control chords still reach the CLI. Once the CLI reads idle again, a half-typed line is handed to it as
-    // typed keys. Idle typing is never touched.
-
-    private readonly Term.Wpf.BusyLineCapture busyLine = new();
-    private bool diverting;
-    private string busyLineText = "";
-    private Action<string, string>? enqueue;
-
-    /// <summary>Queues a captured line for a CLI: (queue session id, text). Set once by the dashboard's root to
-    /// <see cref="PromptQueue.Add(MeshUiReplica, string, string, string, DateTime?)"/> on its shared UI replica
-    /// (MainViewModel.Mesh.cs); null diverts nothing.</summary>
-    internal static Action<string, string>? EnqueuePrompt { get; set; }
-
-    /// <summary>This pane's own way to queue a line; <see cref="EnqueuePrompt"/> unless set (tests).</summary>
-    internal Action<string, string>? Enqueue
-    {
-        get => enqueue ?? EnqueuePrompt;
-        set => enqueue = value;
-    }
-
-    /// <summary>The line typed while its CLI is busy, not yet queued with Enter; empty when none.</summary>
-    public string BusyLineText
-    {
-        get => busyLineText;
-        private set
-        {
-            if (!Set(ref busyLineText, value)) return;
-            Raise(nameof(ShowsBusyLine));
-        }
-    }
-
-    /// <summary>Whether the strip under the terminal shows <see cref="BusyLineText"/>.</summary>
-    public bool ShowsBusyLine => busyLineText.Length > 0;
-
-    /// <summary>Whether typing is diverted into the busy line now.</summary>
-    internal bool DivertsInput => diverting;
-
     /// <summary>The key its prompt queue is kept under: a mirrored pane's remote session id, else its own session id.</summary>
     public string? QueueSessionId => Remote is { } remote ? remote.Id : SessionId is { Length: > 0 } id ? id : null;
-
-    /// <summary>Busy as its own badge reads it, never asking, never a menu or ended pane, with somewhere to queue the line.</summary>
-    private bool ShouldDivert => PaneWorking && !paneAsking && !Request.IsMenu && !Ended && QueueSessionId is { Length: > 0 } && Enqueue is not null;
-
-    /// <summary>Turns the divert on or off as the badge changes; once its CLI reads idle (or asks nothing and works on nothing), a
-    /// half-typed line is handed to it as typed keys, and an ended pane's is dropped. On the UI thread.</summary>
-    private void UpdateBusyDivert()
-    {
-        diverting = ShouldDivert;
-        if (diverting || busyLine.Text is not { Length: > 0 } rest) return;
-        if (Ended || Request.IsMenu)
-        {
-            busyLine.Clear();
-            BusyLineText = "";
-            return;
-        }
-        if (PaneWorking || paneAsking) return;
-        busyLine.Clear();
-        BusyLineText = "";
-        WriteInput(rest.Contains('\n') && Bracketed ? $"\u001b[200~{rest}\u001b[201~" : rest);
-    }
-
-    /// <summary>The relay's input divert (<see cref="Term.Wpf.RelayTerminal.InputDivert"/>): while <see cref="DivertsInput"/>, feeds
-    /// <paramref name="data"/> to the busy line and answers true (not sent), queueing a line a plain Enter submitted; a control chord
-    /// (Ctrl+C) answers false so it still reaches the CLI. Off the UI thread, or not diverting, it takes nothing.</summary>
-    internal bool DivertInput(string data)
-    {
-        if (!diverting || !Control.Dispatcher.CheckAccess()) return false;
-        var found = busyLine.Feed(data);
-        BusyLineText = busyLine.Text;
-        if (found.Submitted is { } line && !string.IsNullOrWhiteSpace(line) && QueueSessionId is { Length: > 0 } session && Enqueue is { } queue)
-        {
-            try { queue(session, line); }
-            catch (Exception ex) { OrchestratorLog.For("Terminals").Error(ex, "Queueing a line typed into {Title:l} failed; contained", Title); }
-        }
-        return !found.PassThrough;
-    }
 
     /// <summary>Raised when any pane's badges change, so this machine's published badges (<see cref="Term.TermActivity"/>) follow.</summary>
     internal static event Action? BadgesChanged;
@@ -976,8 +897,6 @@ public sealed class TerminalPaneViewModel : ObservableObject
         // Claude's usage figures read off its screen (M.ORCH-T1118): fed on the relay's reader thread, parsed on the pool.
         if (Request.Provider == "Claude") relay.OutputTap = (screen ??= new Budget.ScreenUsageScanner(OnScreenUsage)).Feed;
         relay.InputTap = OnInputSent;
-        // Typed while its CLI is busy, a line is queued rather than sent (M.ORCH-T3165).
-        relay.InputDivert = DivertInput;
         relay.ReleaseHiddenAfter = DashboardTimings.HiddenRenderer;
         relay.Paused = !isSelected;
         Relay = relay;
