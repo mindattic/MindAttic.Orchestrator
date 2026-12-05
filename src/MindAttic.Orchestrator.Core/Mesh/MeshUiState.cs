@@ -1,3 +1,6 @@
+using Microsoft.Data.SqlClient;
+using MindAttic.Orchestrator.Settings;
+
 namespace MindAttic.Orchestrator.Mesh;
 
 /// <summary>
@@ -9,8 +12,10 @@ namespace MindAttic.Orchestrator.Mesh;
 /// application lock taken before the revision, so revisions commit in order and a reader that has seen revision N has seen every
 /// revision below it. No owner trigger (any machine may set any field, like <c>mesh_pins</c>); a trigger stamps <c>set_by</c> with
 /// the caller's machine so it can't be forged. On a shared database older than <see cref="SchemaVersion"/> there is no shared UI state.
+/// A replica merges what it reads with <see cref="Apply(IDictionary{string, Row}, Row)"/>: keep a key's row only when its revision
+/// is higher, so the order, the number of times and the path rows arrive by never change the result (M.ORCH-T3019).
 /// </summary>
-public static class MeshUiState
+public sealed class MeshUiState(MeshConfig config, int connectTimeoutSeconds = 0, int opsSeenDays = 7)
 {
     /// <summary>The schema version that has <c>mesh_ui_state</c> (M.ORCH-T3018).</summary>
     public const int SchemaVersion = 10;
@@ -111,4 +116,142 @@ public static class MeshUiState
 
     /// <summary>The sequence, both tables, the <c>set_by</c> trigger and <c>mesh_ui_set</c>, each made only when missing.</summary>
     internal static readonly string Schema = string.Join("\n", Tables, Create("mesh_ui_state_set_by", SetByTrigger), Create("mesh_ui_set", SetProcedure));
+
+    /// <summary>The scope every key lives in until hub-and-spoke gives each organization its own.</summary>
+    public const string OwnerScope = "owner";
+
+    /// <summary>One shared field as the store holds it and the wire carries it: its JSON value (null on a tombstone), the revision
+    /// that ordered it, the op that wrote it, the machine and person who did, and the store's time it was written (display only).</summary>
+    public sealed record Row(string Scope, string Key, string? Value, bool Deleted, long Rev, Guid OpId, string SetBy, string? SetByUser, DateTime SetAt);
+
+    /// <summary>The rows above <see cref="From"/> up to <see cref="To"/> in restore epoch <see cref="Epoch"/>; <see cref="From"/> 0 is a
+    /// whole snapshot, which replaces a replica rather than merging into it.</summary>
+    public sealed record Batch(long Epoch, long From, long To, IReadOnlyList<Row> Rows)
+    {
+        public bool IsSnapshot => From == 0;
+    }
+
+    public enum Status { Applied, Duplicate, Conflict }
+
+    /// <summary>What a write did: its revision (the newer row's on a <see cref="Status.Conflict"/>, the first one's on a
+    /// <see cref="Status.Duplicate"/>) and the key's row as it stands after it.</summary>
+    public sealed record Result(Status Status, long Rev, Row? Current);
+
+    /// <summary>Built from this machine's mesh config; null when it isn't in a mesh.</summary>
+    public static MeshUiState? For(OrchestratorSettings settings, MeshConfig? config = null) =>
+        (config ?? MeshConfig.Load()) is { } c ? new MeshUiState(c, settings.MeshConnectTimeoutSeconds, settings.MeshUiOpsSeenDays) : null;
+
+    /// <summary>Whether <paramref name="have"/> gives way to <paramref name="incoming"/>: nothing held yet, or a higher revision.</summary>
+    public static bool Keeps(Row? have, Row incoming) => have is null || incoming.Rev > have.Rev;
+
+    /// <summary>Merges <paramref name="row"/> into <paramref name="rows"/> (one scope, keyed by <see cref="Row.Key"/>) when it is
+    /// newer than what is held; true when it changed anything.</summary>
+    public static bool Apply(IDictionary<string, Row> rows, Row row)
+    {
+        if (!Keeps(rows.TryGetValue(row.Key, out var have) ? have : null, row)) return false;
+        rows[row.Key] = row;
+        return true;
+    }
+
+    /// <summary>Takes <paramref name="value"/> (JSON) as <paramref name="key"/>'s value, last writer wins; a retry with the same
+    /// <paramref name="opId"/> changes nothing and answers the first revision. Throws <see cref="MeshSchemaException"/> on a shared
+    /// database older than <see cref="SchemaVersion"/>, <see cref="SqlException"/> when it can't be reached.</summary>
+    public Result Set(string key, string value, Guid opId, string? byUser = null, string scope = OwnerScope) =>
+        Write(scope, key, value, false, opId, null, "lww", byUser);
+
+    /// <summary>Removes <paramref name="key"/>, leaving a tombstone that carries the revision, last writer wins.</summary>
+    public Result Delete(string key, Guid opId, string? byUser = null, string scope = OwnerScope) =>
+        Write(scope, key, null, true, opId, null, "lww", byUser);
+
+    /// <summary>A replayed offline edit: written only when <paramref name="key"/> has not changed since revision
+    /// <paramref name="baseRev"/> (0: the writer saw no row), otherwise <see cref="Status.Conflict"/> with the newer row, which stands.
+    /// A null <paramref name="value"/> deletes.</summary>
+    public Result SetIfUnchanged(string key, string? value, long baseRev, Guid opId, string? byUser = null, string scope = OwnerScope) =>
+        Write(scope, key, value, value is null, opId, baseRev, "if-unchanged", byUser);
+
+    /// <summary>The current restore epoch (<see cref="MeshClaims"/>'s <c>mesh_meta</c> row; 0 when never bumped).</summary>
+    public long Epoch()
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = EpochSql + "SELECT @epoch;";
+        return Convert.ToInt64(command.ExecuteScalar());
+    }
+
+    /// <summary>Every row of <paramref name="scope"/>, tombstones included, as a snapshot.</summary>
+    public Batch Snapshot(string scope = OwnerScope) => Since(-1, 0, scope);
+
+    /// <summary>The rows of <paramref name="scope"/> above <paramref name="watermark"/>, when <paramref name="epoch"/> is still the
+    /// store's restore epoch and the store knows the watermark; otherwise (a restore or a move rewound the revisions) a whole
+    /// snapshot. <see cref="Batch.To"/> is the highest revision returned, or the watermark when nothing is newer.</summary>
+    public Batch Since(long epoch, long watermark, string scope = OwnerScope)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = EpochSql + """
+            DECLARE @top BIGINT = ISNULL((SELECT MAX(rev) FROM dbo.mesh_ui_state WHERE scope = @scope), 0);
+            DECLARE @from BIGINT = CASE WHEN @epoch = @e AND @w > 0 AND @w <= @top THEN @w ELSE 0 END;
+            SELECT @epoch, @from;
+            SELECT scope, k, v, deleted, rev, op_id, set_by, set_by_ui, set_at FROM dbo.mesh_ui_state
+            WHERE scope = @scope AND rev > @from ORDER BY rev;
+            """;
+        command.Parameters.AddWithValue("@scope", scope);
+        command.Parameters.AddWithValue("@e", epoch);
+        command.Parameters.AddWithValue("@w", watermark);
+        using var reader = command.ExecuteReader();
+        reader.Read();
+        var (storeEpoch, from) = (reader.GetInt64(0), reader.GetInt64(1));
+        reader.NextResult();
+        var rows = new List<Row>();
+        while (reader.Read()) rows.Add(ReadRow(reader));
+        return new(storeEpoch, from, rows.Count > 0 ? rows[^1].Rev : from, rows);
+    }
+
+    private const string EpochSql = $"DECLARE @epoch BIGINT = ISNULL((SELECT value FROM dbo.mesh_meta WHERE name = N'{MeshClaims.EpochRow}'), 0);\n";
+
+    private Result Write(string scope, string key, string? value, bool deleted, Guid opId, long? baseRev, string mode, string? byUser)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "EXEC dbo.mesh_ui_set @scope = @scope, @k = @k, @v = @v, @deleted = @d, @op_id = @op, @base_rev = @b, " +
+            "@mode = @m, @set_by_ui = @u, @keep_days = @keep;";
+        command.Parameters.AddWithValue("@scope", scope);
+        command.Parameters.AddWithValue("@k", key);
+        command.Parameters.AddWithValue("@v", (object?)value ?? DBNull.Value);
+        command.Parameters.AddWithValue("@d", deleted);
+        command.Parameters.AddWithValue("@op", opId);
+        command.Parameters.AddWithValue("@b", (object?)baseRev ?? DBNull.Value);
+        command.Parameters.AddWithValue("@m", mode);
+        command.Parameters.AddWithValue("@u", (object?)byUser ?? DBNull.Value);
+        command.Parameters.AddWithValue("@keep", Math.Max(1, opsSeenDays));
+        using var reader = command.ExecuteReader();
+        reader.Read();
+        var status = reader.GetString(0) switch { "applied" => Status.Applied, "duplicate" => Status.Duplicate, _ => Status.Conflict };
+        Row? current = reader.IsDBNull(4) ? null : new(scope, key, reader.IsDBNull(2) ? null : reader.GetString(2), reader.GetBoolean(3),
+            reader.GetInt64(4), reader.GetGuid(5), reader.GetString(6), reader.IsDBNull(7) ? null : reader.GetString(7), reader.GetDateTime(8));
+        return new(status, reader.GetInt64(1), current);
+    }
+
+    private static Row ReadRow(SqlDataReader r) => new(r.GetString(0), r.GetString(1), r.IsDBNull(2) ? null : r.GetString(2), r.GetBoolean(3),
+        r.GetInt64(4), r.GetGuid(5), r.GetString(6), r.IsDBNull(7) ? null : r.GetString(7), r.GetDateTime(8));
+
+    private SqlConnection Open()
+    {
+        var connection = new SqlConnection(connectTimeoutSeconds > 0
+            ? new SqlConnectionStringBuilder(config.ConnectionString) { ConnectTimeout = connectTimeoutSeconds }.ConnectionString
+            : config.ConnectionString);
+        try
+        {
+            connection.Open();
+            MeshSchema.Ensure(connection, config.ConnectionString);
+            if (!MeshSchema.Has(config.ConnectionString, SchemaVersion))
+                throw new MeshSchemaException(MeshSchema.Behind(config.ConnectionString) + "; shared UI state needs schema version " + SchemaVersion);
+            return connection;
+        }
+        catch
+        {
+            connection.Dispose();
+            throw;
+        }
+    }
 }

@@ -179,3 +179,150 @@ public sealed class MeshUiSchemaTests
         Assert.That(Scalar($"SELECT set_by FROM dbo.mesh_ui_state WHERE scope = N'owner' AND k = N'{k}';"), Is.EqualTo(written.SetBy));
     }
 }
+
+/// <summary>M.ORCH-T3019: the keep-the-higher-revision rule makes replicas converge whatever order, duplicates or path rows take.</summary>
+public sealed class MeshUiApplyTests
+{
+    private static MeshUiState.Row Row(string key, long rev, string? value = "1", bool deleted = false) =>
+        new(MeshUiState.OwnerScope, key, value, deleted, rev, Guid.NewGuid(), "rig", null, DateTime.UtcNow);
+
+    private static Dictionary<string, MeshUiState.Row> Fold(IEnumerable<MeshUiState.Row> rows)
+    {
+        var replica = new Dictionary<string, MeshUiState.Row>(StringComparer.Ordinal);
+        foreach (var row in rows) MeshUiState.Apply(replica, row);
+        return replica;
+    }
+
+    private static List<MeshUiState.Row> History(Random random, int writes, int keys) =>
+        Enumerable.Range(1, writes).Select(rev => Row("k" + random.Next(keys), rev, "\"v" + rev + "\"", random.Next(5) == 0)).ToList();
+
+    private static string Describe(Dictionary<string, MeshUiState.Row> replica) =>
+        string.Join(";", replica.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => $"{p.Key}={p.Value.Rev}:{p.Value.Value}:{p.Value.Deleted}"));
+
+    [Test]
+    public void A_higher_revision_replaces_and_a_lower_or_equal_one_is_ignored()
+    {
+        var replica = new Dictionary<string, MeshUiState.Row>();
+        Assert.That(MeshUiState.Apply(replica, Row("a", 5, "\"five\"")), Is.True);
+        Assert.That(MeshUiState.Apply(replica, Row("a", 3, "\"three\"")), Is.False);
+        Assert.That(MeshUiState.Apply(replica, Row("a", 5, "\"again\"")), Is.False);
+        Assert.That(MeshUiState.Apply(replica, Row("a", 9, null, deleted: true)), Is.True);
+        Assert.That(replica["a"].Deleted, Is.True, "a tombstone is kept with its revision");
+        Assert.That(MeshUiState.Apply(replica, Row("a", 7, "\"late\"")), Is.False, "an older write never resurrects a deleted key");
+    }
+
+    [Test]
+    public void Shuffled_and_duplicated_deliveries_converge_on_the_same_state([Range(1, 20)] int seed)
+    {
+        var random = new Random(seed);
+        var history = History(random, 200, 12);
+        var expected = Describe(Fold(history));
+        var shuffled = history.Concat(history.Where(_ => random.Next(2) == 0)).OrderBy(_ => random.Next()).ToList();
+        Assert.That(Describe(Fold(shuffled)), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void Dropped_rows_are_filled_by_a_catch_up_from_the_store([Range(1, 20)] int seed)
+    {
+        var random = new Random(seed);
+        var history = History(random, 200, 12);
+        var store = Fold(history);
+        var replica = Fold(history.Where(_ => random.Next(3) != 0).OrderBy(_ => random.Next()));
+        foreach (var row in store.Values.OrderBy(_ => random.Next())) MeshUiState.Apply(replica, row);
+        Assert.That(Describe(replica), Is.EqualTo(Describe(store)), "the store's rows bring any replica to the same state");
+    }
+
+    [Test]
+    public void Two_replicas_fed_the_same_rows_by_different_paths_agree([Range(1, 10)] int seed)
+    {
+        var random = new Random(seed);
+        var history = History(random, 120, 6);
+        var pushed = Fold(history.OrderBy(_ => random.Next()));
+        var polled = Fold(history.Chunk(17).Reverse().SelectMany(c => c));
+        Assert.That(Describe(pushed), Is.EqualTo(Describe(polled)));
+    }
+}
+
+/// <summary>M.ORCH-T3019, in a throwaway database: the core store writes, retries, conflicts, reads deltas and snapshots, and turns
+/// a delta into a snapshot when the restore epoch changes or the watermark is past anything the store holds.</summary>
+[Category("Mesh")]
+public sealed class MeshUiStateStoreTests
+{
+    private MeshConfig? config;
+    private string? database;
+    private MeshUiState store = null!;
+
+    [OneTimeSetUp]
+    public void OneTimeSetUp()
+    {
+        config = MeshTestDb.Create("alpha", out database!);
+        store = new MeshUiState(config);
+    }
+
+    [OneTimeTearDown]
+    public void OneTimeTearDown() => MeshTestDb.Drop(config, database);
+
+    private static string Scope() => "t" + Guid.NewGuid().ToString("N")[..12];
+
+    [Test]
+    public void Set_retry_and_delete_answer_as_the_procedure_does()
+    {
+        var scope = Scope();
+        var op = Guid.NewGuid();
+        var first = store.Set("sidebar/expand/a|b", "true", op, "ryan@example", scope);
+        Assert.That(first.Status, Is.EqualTo(MeshUiState.Status.Applied));
+        Assert.That(first.Current!.Value, Is.EqualTo("true"));
+        Assert.That(first.Current.SetByUser, Is.EqualTo("ryan@example"));
+        Assert.That(store.Set("sidebar/expand/a|b", "true", op, scope: scope).Status, Is.EqualTo(MeshUiState.Status.Duplicate));
+        var gone = store.Delete("sidebar/expand/a|b", Guid.NewGuid(), scope: scope);
+        Assert.That(gone.Current!.Deleted, Is.True);
+        Assert.That(gone.Rev, Is.GreaterThan(first.Rev));
+    }
+
+    [Test]
+    public void SetIfUnchanged_keeps_a_newer_online_value()
+    {
+        var scope = Scope();
+        var seen = store.Set("tab/s1/name", "\"one\"", Guid.NewGuid(), scope: scope).Rev;
+        var online = store.Set("tab/s1/name", "\"two\"", Guid.NewGuid(), scope: scope);
+        var replay = store.SetIfUnchanged("tab/s1/name", "\"offline\"", seen, Guid.NewGuid(), scope: scope);
+        Assert.That(replay.Status, Is.EqualTo(MeshUiState.Status.Conflict));
+        Assert.That(replay.Current!.Value, Is.EqualTo("\"two\""));
+        Assert.That(replay.Rev, Is.EqualTo(online.Rev));
+        Assert.That(store.SetIfUnchanged("tab/s2/name", "\"new\"", 0, Guid.NewGuid(), scope: scope).Status, Is.EqualTo(MeshUiState.Status.Applied));
+    }
+
+    [Test]
+    public void Since_returns_only_newer_rows_in_order_and_a_snapshot_returns_all()
+    {
+        var scope = Scope();
+        store.Set("a", "1", Guid.NewGuid(), scope: scope);
+        var b = store.Set("b", "2", Guid.NewGuid(), scope: scope);
+        var c = store.Set("a", "3", Guid.NewGuid(), scope: scope);
+        var epoch = store.Epoch();
+        var delta = store.Since(epoch, b.Rev, scope);
+        Assert.That(delta.IsSnapshot, Is.False);
+        Assert.That(delta.Rows.Select(r => (r.Key, r.Value)), Is.EqualTo(new[] { ("a", (string?)"3") }));
+        Assert.That(delta.To, Is.EqualTo(c.Rev));
+        var nothing = store.Since(epoch, c.Rev, scope);
+        Assert.That(nothing.Rows, Is.Empty);
+        Assert.That(nothing.To, Is.EqualTo(c.Rev));
+        var snapshot = store.Snapshot(scope);
+        Assert.That(snapshot.IsSnapshot, Is.True);
+        Assert.That(snapshot.Rows.Select(r => (r.Key, r.Rev)), Is.EquivalentTo(new[] { ("a", c.Rev), ("b", b.Rev) }));
+    }
+
+    [Test]
+    public void A_watermark_past_the_store_or_from_another_epoch_gets_a_snapshot()
+    {
+        var scope = Scope();
+        var row = store.Set("x", "1", Guid.NewGuid(), scope: scope);
+        var epoch = store.Epoch();
+        Assert.That(store.Since(epoch, row.Rev + 1_000_000, scope).IsSnapshot, Is.True, "a watermark the store never reached");
+        new MeshClaims(config!, 10, 30).BumpEpoch();
+        var after = store.Since(epoch, row.Rev, scope);
+        Assert.That(after.IsSnapshot, Is.True);
+        Assert.That(after.Epoch, Is.EqualTo(epoch + 1));
+        Assert.That(after.Rows.Select(r => r.Key), Is.EqualTo(new[] { "x" }));
+    }
+}

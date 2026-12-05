@@ -460,6 +460,10 @@ public sealed record OrchestratorSettings
     /// <summary>Milliseconds a burst of changes is gathered into one poke to the other mesh machines (M.ORCH-T2693).</summary>
     public int MeshPokeDebounceMs { get; init; } = 1000;
 
+    /// <summary>Days the shared database remembers a UI write's op id after a later write replaced its row, so a late retry
+    /// is still answered with its first revision (M.ORCH-T3019).</summary>
+    public int MeshUiOpsSeenDays { get; init; } = 7;
+
     /// <summary>Whether every shared CLI on another mesh machine opens as a tab of the dashboard on its own (M.ORCH-T2694).</summary>
     public bool MeshMirrorPeerTabs { get; init; } = true;
 

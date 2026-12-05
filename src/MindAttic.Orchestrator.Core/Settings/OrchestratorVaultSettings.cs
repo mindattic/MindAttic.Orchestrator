@@ -500,6 +500,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(500, 60000)]
     public int MeshPokeDebounceMs { get; set; } = 1000;
 
+    /// <summary>Days the shared database remembers a UI write's op id after a later write replaced its row (M.ORCH-T3019).</summary>
+    [Setting("Mesh UI op memory (days)", Group = "Scheduler", Order = 11,
+        Help = "Days the shared database remembers each shared-UI write's id after a later write replaced it, so a retry that arrives late (a node offline that long) is recognised and changes nothing.")]
+    [SettingRange(1, 365)]
+    public int MeshUiOpsSeenDays { get; set; } = 7;
+
     /// <summary>Whether every shared CLI on another mesh machine opens as a tab here on its own (M.ORCH-T2694).</summary>
     [Setting("Mirror peers' CLIs as tabs", Group = "Scheduler", Order = 11,
         Help = "Every CLI another of your mesh machines shares opens as a tab of this dashboard on its own, live and typeable as \"Open as a tab here\" opens it, and closes when it ends there or that machine goes stale. A mirrored tab you close stays closed until that CLI restarts.")]
@@ -1993,6 +1999,7 @@ public sealed class OrchestratorVaultSettings
         MeshMirrorStaleSeconds = s.MeshMirrorStaleSeconds,
         MeshPokeTimeoutSeconds = s.MeshPokeTimeoutSeconds,
         MeshPokeDebounceMs = s.MeshPokeDebounceMs,
+        MeshUiOpsSeenDays = s.MeshUiOpsSeenDays,
         MeshMirrorPeerTabs = s.MeshMirrorPeerTabs,
         MeshMirrorRetrySeconds = s.MeshMirrorRetrySeconds,
         MirrorPendingInputMaxBytes = s.MirrorPendingInputMaxBytes,
@@ -2334,6 +2341,7 @@ public sealed class OrchestratorVaultSettings
         MeshMirrorStaleSeconds = MeshMirrorStaleSeconds,
         MeshPokeTimeoutSeconds = MeshPokeTimeoutSeconds,
         MeshPokeDebounceMs = MeshPokeDebounceMs,
+        MeshUiOpsSeenDays = MeshUiOpsSeenDays,
         MeshMirrorPeerTabs = MeshMirrorPeerTabs,
         MeshMirrorRetrySeconds = MeshMirrorRetrySeconds,
         MirrorPendingInputMaxBytes = MirrorPendingInputMaxBytes,
