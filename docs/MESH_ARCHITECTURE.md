@@ -57,6 +57,10 @@ not built: each machine still claims from the shared database through its own /a
     milestone 2. The Hetzner database must exist first; its provisioning is an owner-assisted ops task.
 14. **Every login on every machine, signed in by hand.** All Team Premium seats and the Ultra login go on each machine.
     The owner signs each one in on each machine the first time. Credentials are never copied between machines.
+15. **A session outlives its host node** (i). Peers that mirror a CLI shadow its transcript, output tail and own
+    uncommitted paths. When its host is lost, the tab freezes; "Resume here" fences the session to this node with a
+    generation bump, hands its claims over, and starts `claude --resume` with the same agent id and scrollback. A new CLI
+    starts where it was opened unless "Start on" picks a peer; placement picks once it exists.
 
 ---
 
@@ -537,6 +541,87 @@ NUnit tests:
 8. The rig alone (laptop off) works as before, with tickets read and written on the Hetzner database.
 9. Restore drill: restore the latest backup to a scratch instance and compare row counts with the live database.
 
+## i. Session continuity
+
+Written under M.ORCH-T2811 (2026-12-04) for feature M.ORCH-T2810, "A session outlives its host node", in epic M.ORCH-T2776.
+Today each CLI has exactly one host node: its TermHost, ConPTY and Claude process live there, and every other dashboard
+is a viewer through that node's gateway (M.ORCH-T2694 mirrors it as a tab). That stays the model for live I/O. This
+section decides what happens when the host goes away.
+
+**The decision.**
+- **What viewers see.** A mirrored tab whose host is lost stays open at its last frame and scrollback, greyed, labelled
+  "SNOWCRASH unreachable since 14:02" (the same lost-peer rule as M.ORCH-T2567). Keys typed into it follow PendingInput
+  (M.ORCH-T2807): held up to its byte bound and delivered on reattach, discarded past it, and always discarded when the
+  session is resumed elsewhere, so they never reach a different copy of the agent. If the host
+  comes back (a lid reopened, a link restored) before anyone resumes the session, the tab goes live again by itself and
+  nothing was lost, because the process never stopped. Once the host has been lost for `SessionResumeAfterMinutes`
+  (a Vault setting, default 10) and this machine holds a shadow of the session, the tab offers **Resume here**.
+- **Resume is a new process on the same conversation, not a moved process.** Claude's state is its transcript, so a
+  session resumes as `claude --resume <session>` on another node, the same mechanism as Move to account and restart
+  (AccountMove.cs, class summary). Nothing tries to carry a live ConPTY or process across machines.
+- **The transcript is shadowed while the host is alive.** A host that is asleep or off cannot hand anything over, so
+  every peer that mirrors a session pulls its transcript tail through the host's gateway every `SessionShadowSeconds`
+  (Vault, default 30) on the peer token: `GET /sessions/{id}/shadow?offset=N` returns the JSONL bytes after N (whole
+  lines only) and the tail of the TermHost output (the `ReplayBudget` bytes a newly attached viewer gets). The peer keeps
+  them under `%LOCALAPPDATA%\MindAttic\Orchestrator\shadows\<machine>\<session>\`. At most the last shadow interval is
+  missing at resume; the scrollback still shows it. Nothing goes into the shared database.
+- **Uncommitted work is shadowed too, but only the session's own.** Checkouts are shared by several agents, so the
+  whole working tree is never copied. The shadow carries a binary `git diff` plus untracked files limited to the paths
+  the commit gate records as this session's uncommitted changes (commit-gate.py's per-session record), with the HEAD it
+  applies to, capped at `SessionShadowPatchMaxKb` (Vault, default 2048). At resume the node merges origin/main into its
+  own checkout and applies the patch with `git apply --3way`; any path that does not apply cleanly, or that another live
+  agent here has dirty, is saved to the ticket's scratch folder and named in the resumed CLI's opening prompt.
+- **One host per session, fenced like a claim.** A new shared table `mesh_session_hosts` (session id, machine, agent id,
+  generation, renewed, moved_from; schema v8, an expand only) holds which node runs each session. The host's daemon
+  renews its rows every `ClaimLeaseMinutes / 3` on the database clock. Resume is one conditional UPDATE that moves the row
+  to this machine and adds one to the generation, and succeeds only when `renewed + SessionResumeAfterMinutes < now`.
+  Two peers resuming at once cannot both win; the loser's tab simply follows the winner.
+- **Claims hand over with a generation bump.** Every `mesh_claims` row the session held moves to the resuming machine in
+  one conditional UPDATE (`holder = @from AND generation = @g`, `generation + 1`). This is allowed before
+  `ClaimOrphanGraceMinutes` only because the session host was taken over: the grace exists to avoid doing a ticket
+  twice, and a resume continues the same work. The resumed session's commit gate records the new generation as its own,
+  so the old host's close and its `Mesh-Claim` pushes are fenced as stale (M.ORCH-T2632).
+- **The same session, the same agent, the same tab.** The resumed CLI keeps the Claude session id (the tab's key), runs
+  on the same login when it is signed in on this node (`mesh_logins`), otherwise on another signed-in login as Move to
+  account does, and keeps the `agt-` id: the Launcher starts it with that id and this node's `agents` row is filled from
+  `mesh_agents`. Its replay is seeded from the shadow's output tail plus a divider, "resumed on OMNI 14:20 (was
+  SNOWCRASH)", so scrollback carries across. Every other dashboard reattaches the same tab to the new host, by session
+  key. Pacing gates the resume like any start.
+- **The old host returns.** Its renew affects no row, so its daemon interrupts that CLI, ends it, keeps its tab
+  read-only as "continued on OMNI at 14:20", and sends mesh mail (M.ORCH-T2716) to the resumed session listing the
+  session's uncommitted paths still in its checkout and their ticket. Nothing there is reverted; the resumed agent or the
+  owner decides.
+- **Resume is manual by default.** `SessionAutoResume` (Vault, off) lets a peer resume by itself once the host is lost
+  past `ClaimOrphanGraceMinutes`, the takeover UPDATE picking exactly one peer. It is off because a closed lid would
+  otherwise fork every session it held.
+- **Where a CLI opened from either dashboard starts.** Before placement exists, on the machine whose dashboard was
+  clicked, unless the new-CLI menu's **Start on** picks a peer (each online peer listed with its free RAM and whether the
+  login is signed in there; started through `POST /sessions` on the peer token, M.ORCH-T2616). Either way it shows on both
+  dashboards at once through the mirror, so where it runs is a chip, not a difference. Once the placement scorer exists
+  (M.ORCH-T2573 to M.ORCH-T2576), **Start on: Best** uses it for interactive CLIs too, with the opening machine as the last
+  tiebreak (the person is typing there), and a resume with no node picked uses the same scorer minus the lost host.
+
+**Why.** Claude already keeps a conversation in a file and resumes it, so continuity is a file-copy problem, not a
+process-migration one. The file has to leave the host before the host goes away, so peers that already mirror the tab
+also pull its transcript. Fencing the session like a claim reuses the one rule the mesh trusts, the conditional UPDATE on
+the database clock with a generation, so a host that wakes late can never carry on beside its successor.
+
+**Rejected alternatives.**
+- *Migrate the live process (checkpoint and restore).* Windows has no such facility for a ConPTY and its child tree,
+  and Claude's real state is the transcript anyway.
+- *Run every session on both nodes at once.* Two agents doing the same work, double the spend and conflicting edits.
+- *Keep transcripts or terminal output in the shared database.* It holds directory and state only (epic M.ORCH-T2776's
+  note); transcripts run to megabytes, and the database is the mesh's single point of failure.
+- *Fetch the transcript only at resume time.* The host is asleep or off by then.
+- *Copy the whole working tree, or push WIP commits to main or a branch.* Checkouts are shared, so the tree holds other
+  agents' work; WIP on main breaks one commit per ticket, and branches are never used.
+- *Resume automatically as soon as the host is lost.* A lid close would fork the session and both copies would work.
+
+**Tasks** (filed proposed under M.ORCH-T2810): M.ORCH-T2861 session host lease, M.ORCH-T2862 session shadow,
+M.ORCH-T2863 shadow of the session's uncommitted work, M.ORCH-T2864 lost-host tab, M.ORCH-T2865 Resume here,
+M.ORCH-T2866 claim hand-over, M.ORCH-T2867 the old host returns, M.ORCH-T2868 Start on, M.ORCH-T2869 auto-resume,
+M.ORCH-T2871 acceptance steps.
+
 ## Build plan
 
 **Milestone 1, "rig and laptop work completely":** both machines remain standalone-capable, each types into the other's
@@ -555,6 +640,7 @@ and migration come first. There is no authority machine and no failover to build
 | d | No login over its limits M.ORCH-T2551 (under M.ORCH-T2550) | T2570 publish login burn, T2571 pace on cluster burn, T2572 show cluster usage | 1 |
 | e | Tickets go to the best machine and login M.ORCH-T2553 (under M.ORCH-T2552) | T2573 machine headroom, T2574 scorer, T2575 dispatch, T2576 work until thresholds | **2** |
 | h | Rig and laptop work as one M.ORCH-T2555 (under M.ORCH-T2554) | T2577 acceptance checklist | 1 (checklist steps 1-9), extended in 2 |
+| i | A session outlives its host node M.ORCH-T2810 (under M.ORCH-T2776) | T2861 session host lease, T2862 session shadow, T2863 work shadow, T2864 lost-host tab, T2865 Resume here, T2866 claim hand-over, T2867 old host returns, T2868 Start on, T2869 auto-resume, T2871 acceptance | after 1; Best in 2 |
 
 **Tickets this design changes.**
 - **New: provision the shared ticket database.** Owner-assisted ops item: Hetzner Cloud Linux server (Gadfly's existing box in Falkenstein, shared; owner decision 2026-12-02),
