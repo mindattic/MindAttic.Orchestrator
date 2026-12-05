@@ -291,6 +291,9 @@ public sealed partial class MainViewModel
                 try { terminals.Close(pane); }
                 finally { mirrorClosing = false; }
             }
+            var listed = read.Sources.Where(s => s.Online).SelectMany(s => s.Sessions).GroupBy(s => s.Key).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+            foreach (var pane in terminals.Panes.Where(p => p.Remote is not null && !p.Ended))
+                if (listed.TryGetValue(pane.Remote!.Key, out var now)) pane.ApplyRemoteActivity(now, read.ReadUtc);
             if (!read.MirrorTabs) return;
             foreach (var session in live)
             {
@@ -304,9 +307,6 @@ public sealed partial class MainViewModel
                     if ((terminals.SelectedPane is { } shown && ended.Contains(shown)) || (mirrorRetried.TryGetValue(session.Key, out var at) &&
                         read.ReadUtc - at < TimeSpan.FromSeconds(Math.Max(1, read.MirrorRetrySeconds)))) continue;
                     mirrorRetried[session.Key] = read.ReadUtc;
-            var listed = read.Sources.Where(s => s.Online).SelectMany(s => s.Sessions).GroupBy(s => s.Key).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
-            foreach (var pane in terminals.Panes.Where(p => p.Remote is not null && !p.Ended))
-                if (listed.TryGetValue(pane.Remote!.Key, out var now)) pane.ApplyRemoteActivity(now, read.ReadUtc);
                     foreach (var pane in ended)
                     {
                         mirrorClosing = true;

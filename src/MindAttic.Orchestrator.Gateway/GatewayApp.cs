@@ -459,27 +459,27 @@ internal static class GatewayApp
                 var list = new List<GatewaySession>();
                 var broadcast = g.Broadcast.Current;
                 var sessions = g.Sessions.Enumerate();
+                var activity = g.ReadActivity();
                 foreach (var s in sessions)
                 {
                     // Only what the owner shares (M.ORCH-T935): remote watching is opt-in, per session or for all of them.
                     if (!broadcast.IsShared(s.Id)) continue;
                     var (access, decision, consent) = Access(g, who.Subject, who.Scope, s, null);
                     if (access == GatewayAccess.None) continue;
+                    var paused = broadcast.IsPaused(s.Id);
+                    var badge = paused || s.IsMenu || s.Exited ? null : activity.GetValueOrDefault(s.Id);
                     list.Add(new GatewaySession(s.Id, ListedTitle(g, s, broadcast), s.Login, s.Repo, s.Cols, s.Rows, s.State, s.ExitCode, s.StartedUtc, s.Protocol,
                         access == GatewayAccess.Interact ? GatewayScopes.Interact : GatewayScopes.Watch, paused, s.IsMenu,
                         decision.SessionOwner, ConsentText(decision, consent), badge?.Activity, badge?.Subagents));
                 }
                 // Titles kept for sessions that ended are let go.
                 if (g.ListedTitles.Count > sessions.Count)
-                var activity = g.ReadActivity();
                 {
                     var live = sessions.Select(s => TitleKey(s.Id)).ToHashSet(StringComparer.Ordinal);
                     foreach (var key in g.ListedTitles.Keys) if (!live.Contains(key)) g.ListedTitles.TryRemove(key, out _);
                 }
                 return Results.Json(list);
             }
-                    var paused = broadcast.IsPaused(s.Id);
-                    var badge = paused || s.IsMenu || s.Exited ? null : activity.GetValueOrDefault(s.Id);
             catch (Exception ex)
             {
                 g.Log.Error(ex, "listing sessions failed; contained");
