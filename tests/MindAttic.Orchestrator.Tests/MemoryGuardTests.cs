@@ -27,7 +27,8 @@ public sealed class MemoryGuardTests
     public void Below_the_start_line_of_ram_used_the_guard_is_dormant_and_caps_nothing()
     {
         // M.ORCH-T1591: full speed until near the edge; the start line is a Vault setting.
-        var calm = new MemoryReading(0.5, 99, true, UsedPercent: 60);
+        // Commit under its always-judged line (M.ORCH-T3155 judges commit even while dormant).
+        var calm = new MemoryReading(0.5, 90, true, UsedPercent: 60);
         Assert.That(MemoryGuard.Judge(calm, S, margin: false).Level, Is.EqualTo(MemoryLevel.Ok));
         var pace = Allowing(8, running: 3);
         Assert.That(Pacer.CapByMemory(pace, new MemoryState(MemoryLevel.Ok, new MemoryReading(2, 50, true, UsedPercent: 60), ""), S).SubagentAllowance, Is.EqualTo(8));
@@ -57,10 +58,12 @@ public sealed class MemoryGuardTests
     }
 
     [Test]
-    public void A_system_managed_pagefiles_commit_is_not_counted()
+    public void A_system_managed_pagefiles_commit_counts_only_against_the_always_judged_lines()
     {
-        // Its limit grows with the pagefile, so 106% of RAM committed with 6 GB free is fine (seen live 2026-11-06).
-        Assert.That(MemoryGuard.Judge(Free(6.3, 106, counted: false), S, margin: false).Level, Is.EqualTo(MemoryLevel.Ok));
+        // Its limit grows with the pagefile, so the fixed-pagefile lines (80/88/94) don't count (seen live 2026-11-06)...
+        Assert.That(MemoryGuard.Judge(Free(6.3, 90, counted: false), S, margin: false).Level, Is.EqualTo(MemoryLevel.Ok));
+        // ...but near the limit it does: 12-04's commit exhaustion slipped past (M.ORCH-T3155).
+        Assert.That(MemoryGuard.Judge(Free(6.3, 99, counted: false), S, margin: false).Level, Is.EqualTo(MemoryLevel.Emergency));
     }
 
     [Test]

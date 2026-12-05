@@ -139,6 +139,21 @@ public static partial class MachineHealth
         return (mem.ullAvailPhys / (1024.0 * 1024 * 1024), commit, mem.dwMemoryLoad);
     }
 
+    /// <summary>Free and in-use physical RAM, commit charge and the commit limit (GB), and every kernel handle open on the machine,
+    /// from one GetPerformanceInfo call (M.ORCH-T3155): no process walk, cheap enough to read every few seconds. Null when Windows
+    /// can't say.</summary>
+    public static (double FreeGb, double UsedPercent, double CommitGb, double CommitLimitGb, long Handles)? Performance()
+    {
+        var info = new PERFORMANCE_INFORMATION { cb = (uint)Marshal.SizeOf<PERFORMANCE_INFORMATION>() };
+        if (!GetPerformanceInfo(ref info, info.cb)) return null;
+        const double Gb = 1024.0 * 1024 * 1024;
+        var page = (double)info.PageSize;
+        var total = (double)info.PhysicalTotal;
+        var avail = (double)info.PhysicalAvailable;
+        var used = total <= 0 ? 100 : Math.Round(100.0 * (total - avail) / total);
+        return (avail * page / Gb, used, info.CommitTotal * page / Gb, info.CommitLimit * page / Gb, info.HandleCount);
+    }
+
     /// <summary>Physical RAM in use, as Windows itself reports it (dwMemoryLoad): the percent of total physical memory
     /// that's not free, for the dashboard's menu bar (M.ORCH-T1499). Null when Windows can't say.</summary>
     public static double? RamUtilizationPercent()
@@ -201,4 +216,17 @@ public static partial class MachineHealth
     [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX buffer);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PERFORMANCE_INFORMATION
+    {
+        public uint cb;
+        public nuint CommitTotal, CommitLimit, CommitPeak, PhysicalTotal, PhysicalAvailable, SystemCache,
+            KernelTotal, KernelPaged, KernelNonpaged, PageSize;
+        public uint HandleCount, ProcessCount, ThreadCount;
+    }
+
+    [LibraryImport("kernel32.dll", EntryPoint = "K32GetPerformanceInfo", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetPerformanceInfo(ref PERFORMANCE_INFORMATION info, uint size);
 }

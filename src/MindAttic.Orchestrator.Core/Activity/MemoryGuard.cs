@@ -18,18 +18,23 @@ public enum MemoryLevel
 
 /// <summary>Free physical RAM, and commit charge as a percent of the commit limit; the commit is only
 /// <paramref name="CommitCounted"/> while the pagefile has a fixed size (a system-managed one moves the limit as it grows).
-/// <paramref name="UsedPercent"/> is physical RAM in use (Windows' memory load); unknown reads as 100, so the guard stays awake.</summary>
-public sealed record MemoryReading(double FreeGb, double CommitPercent, bool CommitCounted, bool Simulated = false, double UsedPercent = 100)
+/// <paramref name="UsedPercent"/> is physical RAM in use (Windows' memory load); unknown reads as 100, so the guard stays awake.
+/// <paramref name="CommitGb"/> and <paramref name="CommitLimitGb"/> are the commit charge and limit and <paramref name="Handles"/>
+/// the machine's kernel handles (M.ORCH-T3155), each 0 when unknown.</summary>
+public sealed record MemoryReading(double FreeGb, double CommitPercent, bool CommitCounted, bool Simulated = false, double UsedPercent = 100,
+    double CommitGb = 0, double CommitLimitGb = 0, long Handles = 0)
 {
     /// <summary>Under <see cref="OrchestratorSettings.MemoryGuardStartPercent"/> of RAM in use the guard is dormant (M.ORCH-T1591):
     /// no level, no subagent cap. Windows 11 fills RAM on purpose, so at the line the guard first reclaims memory
     /// (<see cref="MemoryReclaim"/>); it only scales work back if the free-RAM lines are still crossed.</summary>
     public bool Dormant(OrchestratorSettings s) => UsedPercent < s.MemoryGuardStartPercent;
 
-    /// <summary>The reading in one line: GB of RAM free, the commit percent when it counts, and "(simulated)" when it is.</summary>
+    /// <summary>The reading in one line: GB of RAM free, the commit percent when it counts or its limit is known, the machine's
+    /// handles when known, and "(simulated)" when it is.</summary>
     public string Describe() =>
         $"{FreeGb.ToString("0.0", CultureInfo.InvariantCulture)} GB RAM free" +
-        (CommitCounted ? $", commit {CommitPercent.ToString("0", CultureInfo.InvariantCulture)}%" : "") +
+        (CommitCounted || CommitLimitGb > 0 ? $", commit {CommitPercent.ToString("0", CultureInfo.InvariantCulture)}%" : "") +
+        (Handles > 0 ? $", {Handles.ToString("N0", CultureInfo.InvariantCulture)} handles" : "") +
         (Simulated ? " (simulated)" : "");
 }
 
@@ -169,22 +174,21 @@ public sealed class MemoryGuard
         return new(next, r, next == MemoryLevel.Ok ? r.Describe() : $"recovering: {r.Describe()}");
     }
 
-    /// <summary>The level <paramref name="r"/> reads at on its own, with the step-down margin or without.</summary>
+    /// <summary>The level <paramref name="r"/> reads at on its own, with the step-down margin or without: free RAM, commit
+    /// charge and kernel handles, judged by <see cref="NodeAdmission.Judge"/> (M.ORCH-T3155).</summary>
     public static (MemoryLevel Level, string Why) Judge(MemoryReading r, OrchestratorSettings s, bool margin)
     {
-        if (r.Dormant(s)) return (MemoryLevel.Ok, r.Describe());
-        var (gb, pts) = margin ? (s.MemoryResumeMarginGb, s.MemoryResumeMarginCommit) : (0.0, 0.0);
-        bool Under(double line, double commitLine) => r.FreeGb < line + gb || (r.CommitCounted && r.CommitPercent >= commitLine - pts);
-        var level = Under(s.MemoryEmergencyGb, s.MemoryEmergencyCommitPercent) ? MemoryLevel.Emergency
-            : Under(s.MemoryCriticalGb, s.MemoryCriticalCommitPercent) ? MemoryLevel.Critical
-            : Under(s.MemoryTightGb, s.MemoryTightCommitPercent) ? MemoryLevel.Tight
-            : MemoryLevel.Ok;
-        return (level, r.Describe());
+        var v = NodeAdmission.Judge(r, s, margin);
+        return (v.Level, v.Why);
     }
 
-    /// <summary>How many more subagents fit in free RAM before the hold line, at <see cref="OrchestratorSettings.MemoryPerSubagentGb"/> each.</summary>
-    public static int Fits(MemoryReading r, OrchestratorSettings s) =>
-        (int)Math.Clamp(Math.Floor((r.FreeGb - s.MemoryTightGb) / Math.Max(0.1, s.MemoryPerSubagentGb)), 0, 1000);
+    /// <summary>How many more subagents fit on the node: the least of the RAM, commit and handle fits (<see cref="NodeAdmission.Fits"/>).</summary>
+    public static int Fits(MemoryReading r, OrchestratorSettings s) => NodeAdmission.Fits(r, s);
+
+    /// <summary>The admission verdict now with this guard's hysteresis: <see cref="Observe"/>'s level, and how many more fit
+    /// (none past <see cref="MemoryLevel.Ok"/>); null while the guard is off or the machine can't be read.</summary>
+    public NodeVerdict? Admit(OrchestratorSettings s, DateTime nowUtc) =>
+        Observe(s, nowUtc) is { } m ? new(m.Level, m.Level > MemoryLevel.Ok ? 0 : NodeAdmission.Fits(m.Reading, s), m.Why, m.Reading) : null;
 
     /// <summary>Why a new CLI mayn't start now (M.ORCH-T1496), or null: short of RAM a new one (each holds 0.5-1 GB, more with
     /// its subagents) is what tips the machine into paging.</summary>
@@ -205,20 +209,7 @@ public sealed class MemoryGuard
         _ => "",
     };
 
-    private static DateTime unboundedReadUtc = DateTime.MinValue;
-    private static bool unbounded;
-
-    private static MemoryReading? ReadMachine()
-    {
-        var now = DateTime.UtcNow;
-        if (now - unboundedReadUtc > TimeSpan.FromMinutes(10))
-        {
-            unbounded = MachineHealth.PagefileUnbounded();
-            unboundedReadUtc = now;
-        }
-        if (Simulated(now) is { } fake) return new MemoryReading(fake, 0, CommitCounted: false, Simulated: true);
-        return MachineHealth.Memory() is { } m ? new MemoryReading(m.FreeGb, m.CommitPercent, CommitCounted: !unbounded, UsedPercent: m.UsedPercent) : null;
-    }
+    private static MemoryReading? ReadMachine() => NodeAdmission.ReadMachine();
 
     /// <summary>The simulated free RAM in <see cref="SimulatePath"/>, while it's fresh; null otherwise.</summary>
     internal static double? Simulated(DateTime nowUtc)

@@ -1106,6 +1106,60 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(0, 3600)]
     public double MemorySettleSeconds { get; set; } = 60;
 
+    /// <summary>Commit charge at or past which no new work starts, judged always (below the guard's start line and with a system-managed pagefile too).</summary>
+    [Setting("Always hold new work past (commit %)", Group = "Memory", Order = 12,
+        Help = "Commit charge (percent of the commit limit as it stands now) at or past which no new work starts, judged always: below the guard's start line and with a system-managed pagefile too. Near the edge only, so it never holds work back while there's room.")]
+    [SettingRange(1, 100)]
+    public double AdmissionCommitTightPercent { get; set; } = 95;
+
+    /// <summary>Always-judged commit charge percent at or past which the newest /allocate subagent is stopped each minute.</summary>
+    [Setting("Always shed a subagent past (commit %)", Group = "Memory", Order = 12,
+        Help = "Commit charge percent, judged always, at or past which the newest /allocate subagent is stopped each minute.")]
+    [SettingRange(1, 100)]
+    public double AdmissionCommitCriticalPercent { get; set; } = 97;
+
+    /// <summary>Always-judged commit charge percent at or past which every agent's tool calls are refused.</summary>
+    [Setting("Always refuse tool calls past (commit %)", Group = "Memory", Order = 12,
+        Help = "Commit charge percent, judged always, at or past which every agent's tool calls are refused until it recovers.")]
+    [SettingRange(1, 100)]
+    public double AdmissionCommitEmergencyPercent { get; set; } = 99;
+
+    /// <summary>Kernel handles open on the whole machine at or past which no new work starts.</summary>
+    [Setting("Hold new work past (handles)", Group = "Memory", Order = 12,
+        Help = "Kernel handles open on the whole machine at or past which no new work starts; running work finishes. Judged always.")]
+    [SettingRange(10_000, 100_000_000)]
+    public int AdmissionHandleTightCount { get; set; } = 2_000_000;
+
+    /// <summary>Machine-wide kernel handles at or past which the newest /allocate subagent is stopped each minute.</summary>
+    [Setting("Shed a subagent past (handles)", Group = "Memory", Order = 12,
+        Help = "Kernel handles open on the whole machine at or past which the newest /allocate subagent is stopped each minute.")]
+    [SettingRange(10_000, 100_000_000)]
+    public int AdmissionHandleCriticalCount { get; set; } = 2_500_000;
+
+    /// <summary>Machine-wide kernel handles at or past which every agent's tool calls are refused.</summary>
+    [Setting("Refuse tool calls past (handles)", Group = "Memory", Order = 12,
+        Help = "Kernel handles open on the whole machine at or past which every agent's tool calls are refused until they come back down.")]
+    [SettingRange(10_000, 100_000_000)]
+    public int AdmissionHandleEmergencyCount { get; set; } = 3_000_000;
+
+    /// <summary>How far under a level's handle line a reading must be before the guard steps back down from it.</summary>
+    [Setting("Resume margin (handles)", Group = "Memory", Order = 12,
+        Help = "How far under a level's handle line a reading must be before the guard steps back down from it.")]
+    [SettingRange(0, 100_000_000)]
+    public int AdmissionResumeMarginHandles { get; set; } = 100_000;
+
+    /// <summary>Commit charge one more subagent is assumed to take.</summary>
+    [Setting("Commit per subagent (GB)", Group = "Memory", Order = 12,
+        Help = "Commit charge one more subagent is assumed to take: it starts only while the commit charge plus this stays under the commit hold line.")]
+    [SettingRange(0.1, 64)]
+    public double AdmissionPerSubagentCommitGb { get; set; } = 1.5;
+
+    /// <summary>Kernel handles one more subagent is assumed to open.</summary>
+    [Setting("Handles per subagent", Group = "Memory", Order = 12,
+        Help = "Kernel handles one more subagent is assumed to open: it starts only while the machine's handles plus this stay under the handle hold line.")]
+    [SettingRange(100, 10_000_000)]
+    public int AdmissionPerSubagentHandles { get; set; } = 20_000;
+
     /// <summary>The max server memory the daemon keeps localhost's SQL Server at, applied with sp_configure when it changes.</summary>
     [Setting("SQL Server max memory (MB)", Group = "Memory", Order = 13,
         Help = "The max server memory the daemon keeps localhost's SQL Server at, applied with sp_configure when it changes. 0 (the default) leaves SQL Server's own setting alone; any other value under 4096 is raised to 4096, since 1024 crashed it (error 17300).")]
@@ -2219,6 +2273,15 @@ public sealed class OrchestratorVaultSettings
         MemoryEmergencyCommitPercent = s.MemoryEmergencyCommitPercent,
         MemoryResumeMarginGb = s.MemoryResumeMarginGb,
         MemoryResumeMarginCommit = s.MemoryResumeMarginCommit,
+        AdmissionCommitTightPercent = s.AdmissionCommitTightPercent,
+        AdmissionCommitCriticalPercent = s.AdmissionCommitCriticalPercent,
+        AdmissionCommitEmergencyPercent = s.AdmissionCommitEmergencyPercent,
+        AdmissionHandleTightCount = s.AdmissionHandleTightCount,
+        AdmissionHandleCriticalCount = s.AdmissionHandleCriticalCount,
+        AdmissionHandleEmergencyCount = s.AdmissionHandleEmergencyCount,
+        AdmissionResumeMarginHandles = s.AdmissionResumeMarginHandles,
+        AdmissionPerSubagentCommitGb = s.AdmissionPerSubagentCommitGb,
+        AdmissionPerSubagentHandles = s.AdmissionPerSubagentHandles,
         SqlServerMaxMemoryMb = s.SqlServerMaxMemoryMb,
         AuditEveryHours = s.AuditEveryHours,
         GroomAfterDays = s.GroomAfterDays,
@@ -2570,6 +2633,15 @@ public sealed class OrchestratorVaultSettings
         MemoryEmergencyCommitPercent = MemoryEmergencyCommitPercent,
         MemoryResumeMarginGb = MemoryResumeMarginGb,
         MemoryResumeMarginCommit = MemoryResumeMarginCommit,
+        AdmissionCommitTightPercent = AdmissionCommitTightPercent,
+        AdmissionCommitCriticalPercent = AdmissionCommitCriticalPercent,
+        AdmissionCommitEmergencyPercent = AdmissionCommitEmergencyPercent,
+        AdmissionHandleTightCount = AdmissionHandleTightCount,
+        AdmissionHandleCriticalCount = AdmissionHandleCriticalCount,
+        AdmissionHandleEmergencyCount = AdmissionHandleEmergencyCount,
+        AdmissionResumeMarginHandles = AdmissionResumeMarginHandles,
+        AdmissionPerSubagentCommitGb = AdmissionPerSubagentCommitGb,
+        AdmissionPerSubagentHandles = AdmissionPerSubagentHandles,
         SqlServerMaxMemoryMb = SqlServerMaxMemoryMb,
         AuditEveryHours = AuditEveryHours,
         GroomAfterDays = GroomAfterDays,

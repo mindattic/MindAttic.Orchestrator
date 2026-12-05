@@ -1270,6 +1270,48 @@ public sealed record OrchestratorSettings
     [MachineLocal]
     public double MemoryResumeMarginCommit { get; init; } = 5;
 
+    // ── Node admission (M.ORCH-T3155): commit charge and kernel handles judged always, a hard cutoff only near exhaustion ──
+
+    /// <summary>Commit charge (percent of the commit limit as it stands now) at or past which no new work starts
+    /// (<see cref="Activity.MemoryLevel.Tight"/>), judged always: below <see cref="MemoryGuardStartPercent"/> and with a
+    /// system-managed pagefile too, where the <see cref="MemoryTightCommitPercent"/> lines don't count (12-04: commit ran out
+    /// past the dormant guard). Near the edge only, so it never holds work back while there's room.</summary>
+    [MachineLocal]
+    public double AdmissionCommitTightPercent { get; init; } = 95;
+
+    /// <summary>Always-judged commit charge percent for <see cref="Activity.MemoryLevel.Critical"/>.</summary>
+    [MachineLocal]
+    public double AdmissionCommitCriticalPercent { get; init; } = 97;
+
+    /// <summary>Always-judged commit charge percent for <see cref="Activity.MemoryLevel.Emergency"/>.</summary>
+    [MachineLocal]
+    public double AdmissionCommitEmergencyPercent { get; init; } = 99;
+
+    /// <summary>Kernel handles open on the whole machine at or past which no new work starts
+    /// (<see cref="Activity.MemoryLevel.Tight"/>), judged always.</summary>
+    [MachineLocal]
+    public int AdmissionHandleTightCount { get; init; } = 2_000_000;
+
+    /// <summary>Machine-wide kernel handles for <see cref="Activity.MemoryLevel.Critical"/>.</summary>
+    [MachineLocal]
+    public int AdmissionHandleCriticalCount { get; init; } = 2_500_000;
+
+    /// <summary>Machine-wide kernel handles for <see cref="Activity.MemoryLevel.Emergency"/>.</summary>
+    [MachineLocal]
+    public int AdmissionHandleEmergencyCount { get; init; } = 3_000_000;
+
+    /// <summary>How far under a level's handle line a reading must be before the guard steps back down from it.</summary>
+    [MachineLocal]
+    public int AdmissionResumeMarginHandles { get; init; } = 100_000;
+
+    /// <summary>Commit charge (GB) one more subagent is assumed to take, for how many more fit under the commit hold line.</summary>
+    [MachineLocal]
+    public double AdmissionPerSubagentCommitGb { get; init; } = 1.5;
+
+    /// <summary>Kernel handles one more subagent is assumed to open, for how many more fit under the handle hold line.</summary>
+    [MachineLocal]
+    public int AdmissionPerSubagentHandles { get; init; } = 20_000;
+
     // ── Live-dialed intervals, caps and thresholds (M.ORCH-T1595): each was a constant; its value then is its default ──
 
     /// <summary>How often the memory guard reads the machine (seconds); readings in between reuse the last
