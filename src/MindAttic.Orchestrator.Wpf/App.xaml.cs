@@ -83,8 +83,17 @@ public partial class App : Application
         var log = OrchestratorLog.For("Dashboard");
         // Handled = true contains a bad tab close or binding error to that one operation: left unhandled, WPF terminates
         // the process after this event and every open terminal dies with it (M.ORCH-T859).
+        var renderFaults = new Services.RenderFaults();
         DispatcherUnhandledException += (_, args) =>
         {
+            // A failed render thread throws on every window move until the process ends: folded into one line a burst, with
+            // the memory it ran short of, and one session-restore write rather than one per throw (M.ORCH-T2977).
+            if (Services.RenderFaults.IsRenderFault(args.Exception))
+            {
+                args.Handled = true;
+                if (renderFaults.Contain(args.Exception)) SessionRestore.Crash("render-fault");
+                return;
+            }
             log.Error(args.Exception, "Dashboard hit an unhandled exception on the UI thread; contained, not crashing the window or its terminals");
             args.Handled = true;
             // Contained, but the session-restore file is brought up to date anyway, in case it wasn't the last (M.ORCH-T862).

@@ -131,7 +131,7 @@ public static partial class MachineHealth
 
     /// <summary>Free physical RAM (GB) and commit charge (% of the commit limit) alone, without walking every process:
     /// cheap enough for <see cref="MemoryGuard"/> to read every few seconds. Null when Windows can't say.</summary>
-    internal static (double FreeGb, double CommitPercent, double UsedPercent)? Memory()
+    public static (double FreeGb, double CommitPercent, double UsedPercent)? Memory()
     {
         var mem = new MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>() };
         if (!GlobalMemoryStatusEx(ref mem)) return null;
