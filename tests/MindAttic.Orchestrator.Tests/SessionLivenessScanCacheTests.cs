@@ -7,12 +7,16 @@ namespace MindAttic.Orchestrator.Tests;
 public sealed class SessionLivenessScanCacheTests
 {
     private static readonly DateTime T0 = new(2026, 12, 4, 12, 0, 0, DateTimeKind.Utc);
+    // Per test: NUnit shares one fixture instance across the tests (which may run at once), so a field would add up their scans.
     private int scans;
+
+    [SetUp]
+    public void ResetScans() => scans = 0;
 
     private IReadOnlyList<SessionLiveness.Proc>? Scan()
     {
-        scans++;
-        return [new SessionLiveness.Proc(10, "claude.exe", $"claude --resume scan{scans}")];
+        var n = Interlocked.Increment(ref scans);
+        return [new SessionLiveness.Proc(10, "claude.exe", $"claude --resume scan{n}")];
     }
 
     [Test]
