@@ -257,6 +257,15 @@ public sealed record OrchestratorSettings
     /// <summary>The longest one tool call is held while throttling.</summary>
     public int MaxAgentDelaySeconds { get; init; } = 300;
 
+    /// <summary>The login's 5-hour use under which no tool call is held, whatever the burn (M.ORCH-T2943: held 3-45s at 28% used).
+    /// From here to <see cref="PaceTargetPercent"/> the hold <see cref="Budget.Pacer.AgentDelay"/> works out grows by
+    /// <see cref="ThrottleRampExponent"/>, so it starts tiny and is full near the cutoff.</summary>
+    public double ThrottleStartPercent { get; init; } = 50;
+
+    /// <summary>How the per-call hold grows from <see cref="ThrottleStartPercent"/> to <see cref="PaceTargetPercent"/> (M.ORCH-T2943):
+    /// the hold is scaled by the share of that stretch used, raised to this; 1 is a straight ramp, higher holds back later.</summary>
+    public double ThrottleRampExponent { get; init; } = 2.0;
+
     /// <summary>The most subagents that may run at once across every CLI, however much room the pace has; under it,
     /// the allowance is worked out live from the pace (<see cref="Budget.Pace.SubagentAllowance"/>).</summary>
     public int MaxSubagents { get; init; } = 16;

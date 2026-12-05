@@ -83,6 +83,8 @@ public sealed class LampSettingsTests
         Case("weeklyAwareLinePercent", s => s with { WeeklyAwareLinePercent = 70 }, 70, v => v.WeeklyAwareLinePercent = 60, 60, s => s.WeeklyAwareLinePercent),
         Case("paceCurveK", s => s with { PaceCurveK = 0.1 }, 0.1, v => v.PaceCurveK = 0.8, 0.8, s => s.PaceCurveK),
         Case("maxAgentDelaySeconds", s => s with { MaxAgentDelaySeconds = 120 }, 120, v => v.MaxAgentDelaySeconds = 30, 30, s => s.MaxAgentDelaySeconds),
+        Case("throttleStartPercent", s => s with { ThrottleStartPercent = 60 }, 60.0, v => v.ThrottleStartPercent = 40, 40.0, s => s.ThrottleStartPercent),
+        Case("throttleRampExponent", s => s with { ThrottleRampExponent = 3 }, 3.0, v => v.ThrottleRampExponent = 1, 1.0, s => s.ThrottleRampExponent),
         Case("agentAbort", s => s with { AgentAbort = false }, false, v => v.AgentAbort = true, true, s => s.AgentAbort),
         Case("agentAbortAfterMinutes", s => s with { AgentAbortAfterMinutes = 7 }, 7, v => v.AgentAbortAfterMinutes = 12, 12, s => s.AgentAbortAfterMinutes),
         Case("headroomPerSubagentPercent", s => s with { HeadroomPerSubagentPercent = 3 }, 3d, v => v.HeadroomPerSubagentPercent = 5, 5d, s => s.HeadroomPerSubagentPercent),

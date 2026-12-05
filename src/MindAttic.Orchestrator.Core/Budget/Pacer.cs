@@ -42,6 +42,15 @@ public sealed record Pace(
     /// <summary>Seconds running agents wait before each tool call so the burn lasts until the reset; 0 runs them free.</summary>
     public double AgentDelaySeconds { get; init; }
 
+    /// <summary>The login's 5-hour use <see cref="AgentDelaySeconds"/> was ramped by (M.ORCH-T2943); null with no 5-hour window.</summary>
+    public double? HoldUsedPercent { get; init; }
+
+    /// <summary>The 5-hour use under which no tool call is held (<see cref="OrchestratorSettings.ThrottleStartPercent"/>).</summary>
+    public double HoldStartPercent { get; init; }
+
+    /// <summary>Why tool calls are held, for the hold's text: "(72% used; holds start at 50%)"; empty with no 5-hour use.</summary>
+    public string HoldReason => HoldUsedPercent is { } used ? $" ({used:0}% used; holds start at {HoldStartPercent:0.#}%)" : "";
+
     /// <summary>How many subagents may run at once across every CLI right now (the gate holds a new one past it);
     /// null when unpaced, so nothing is held.</summary>
     public int? SubagentAllowance { get; init; }
@@ -140,7 +149,7 @@ public sealed record Pace(
         var a when DormantPercent is { } used => $"Subagents: up to {a} may run at once across all agents ({Subagents} running now). Usage is at " +
             $"{used:0}%, under the {GuardStartPercent:0}% line where pacing starts, so run at full speed: a subagent on every ticket you've claimed " +
             "or been handed, and parallel subagents for independent pieces." +
-            (AgentDelaySeconds > 0 ? $" Tool calls are still held about {AgentDelaySeconds:0}s each: the burn is outpacing the curve even this early." : ""),
+            (AgentDelaySeconds > 0 ? $" Tool calls are still held about {AgentDelaySeconds:0.#}s each{HoldReason}: the burn is outpacing the curve even this early." : ""),
         0 => $"Subagents: none new right now ({Note}). Finish with the {Subagents} running; a new one waits until there's room.",
         var a when CoolOffPercent is { } hot => $"Subagents: {a} at once across all agents ({Subagents} running now). Cooling off: this login's " +
             $"{CoolOffClis} CLIs together are on course to end the 5-hour window near {hot:0}%, past its {TargetPercent:0}% pace line, so new " +
@@ -253,7 +262,11 @@ public static class Pacer
             return new Pace(PaceMode.Over, 0, 0, recent, null, spent.Name, spent.ResetUtc,
                 $"Past the {spent.Name} limit until {Clock(spent.ResetUtc, nowUtc)}.",
                 $"Past the {spent.Name} limit until {Clock(spent.ResetUtc, nowUtc)}. Finish the current step and stop at a clean point.")
-            { AgentDelaySeconds = AgentDelay(b.ControlFreshPerHour, 0, recentDelaySeconds, s), SubagentAllowance = 0, Subagents = subagents, Stop = true };
+            {
+                AgentDelaySeconds = AgentDelay(b.ControlFreshPerHour, 0, recentDelaySeconds, StopPercentOf(b), s),
+                HoldUsedPercent = StopPercentOf(b), HoldStartPercent = s.ThrottleStartPercent,
+                SubagentAllowance = 0, Subagents = subagents, Stop = true,
+            };
 
         var target = Math.Clamp(s.PaceTargetPercent, 1, 100) / 100.0;
         // Weekly-aware (M.ORCH-T666): a week past its line with less room than this window's share lowers the window's ceiling;
@@ -301,11 +314,13 @@ public static class Pacer
                 ? $"Coasting: the {gov.Name} window is ahead of its front-loaded curve; held until the curve catches up (resets {Clock(gov.ResetUtc, nowUtc)})."
                 : $"Coasting: {rates}; not even one more session fits.",
         };
-        var delay = AgentDelay(b.ControlFreshPerHour, sustainable, recentDelaySeconds, s);
+        var used = StopPercentOf(b);
+        var delay = AgentDelay(b.ControlFreshPerHour, sustainable, recentDelaySeconds, used, s);
+        var holdReason = $" ({used:0}% used; holds start at {s.ThrottleStartPercent:0.#}%)";
         var agentNote = $"Usage is running ahead of the {gov.Name} limit (resets {Clock(gov.ResetUtc, nowUtc)}); the orchestrator is stretching it" +
-                        (delay > 0 ? $" by holding each tool call about {delay:0}s" : "") +
+                        (delay > 0 ? $" by holding each tool call about {delay:0.#}s{holdReason}" : "") +
                         ". Keep working normally; the subagent allowance says how many subagents may run at once.";
-        if (delay > 0) note += $" Agents held {delay:0}s per tool call.";
+        if (delay > 0) note += $" Agents held {delay:0.#}s per tool call{holdReason}.";
         // A stop Claude's own number doesn't show yet says what it's judged by (M.ORCH-T1110).
         if (atTarget && b.StopBlockPercent is { } judged && b.BlockPercent / 100.0 < target)
             note += $" Claude last reported {b.BlockPercent:0.#}%; the tokens spent since and the next minute's burn put it at {judged:0.#}%.";
@@ -319,7 +334,8 @@ public static class Pacer
         var allowance = atTarget ? 0 : SubagentAllowance(sustainable, demand, perSession, subagents, s.MaxSubagents);
         return new Pace(mode, cap, sustainable, recent, perSession, gov.Name, gov.ResetUtc, note, agentNote)
         {
-            RoomTokens = room, AgentDelaySeconds = delay, SubagentAllowance = allowance, Subagents = subagents,
+            RoomTokens = room, AgentDelaySeconds = delay, HoldUsedPercent = used, HoldStartPercent = s.ThrottleStartPercent,
+            SubagentAllowance = allowance, Subagents = subagents,
             SpareSessions = SpareSessions(sustainable, demand, perSession),
             Stop = atTarget,
             Weekly = week, WeeklyRoomTokens = weekRoom,
@@ -525,10 +541,11 @@ public static class Pacer
         var slowed = (int)Math.Clamp((long)pace.Subagents - Math.Max(1, (long)Math.Ceiling(Math.Min(overBy, 1000) / 10)), 1, room);
         // In week-points an hour: what's left to the target over the hours left, against the week's own recent burn.
         var sustainable = Math.Max(0, u.TargetPercent - u.NowPercent) / Math.Max(1.0 / 60, (u.EndUtc - u.NowUtc).TotalHours);
-        var hold = Math.Max(pace.AgentDelaySeconds, AgentDelay(Math.Max(0, u.PercentPerHour), sustainable, recentDelaySeconds, s));
+        // No 5-hour window, so no 5-hour ramp: the week's own pace line is this hold's start.
+        var hold = Math.Max(pace.AgentDelaySeconds, AgentDelay(Math.Max(0, u.PercentPerHour), sustainable, recentDelaySeconds, null, s));
         var note = $"{pace.Note} Weekly pace: this login has no 5-hour window, and its week is at {u.NowPercent:0}%, above the " +
                    $"{line:0}% its line to {u.TargetPercent:0}% at the reset is at now, so new subagents start slower ({slowed} at once)" +
-                   (hold > 0 ? $" and tool calls wait about {hold:0}s each" : "") + " until it's back under.";
+                   (hold > 0 ? $" and tool calls wait about {hold:0.#}s each" : "") + " until it's back under.";
         return pace with
         {
             Mode = pace.IsPaced ? pace.Mode : PaceMode.Open,
@@ -601,16 +618,33 @@ public static class Pacer
     /// already reflects the delay agents were under, so the demand they'd burn unheld is estimated first
     /// (a step of <see cref="StepSeconds"/> plus the wait burns what <see cref="StepSeconds"/> alone
     /// would); judging the held rate instead would release the hold the moment it worked, and oscillate.
-    /// Zero as soon as that demand fits.
+    /// Zero as soon as that demand fits, and while the login's 5-hour use is under
+    /// <see cref="OrchestratorSettings.ThrottleStartPercent"/>; from there it is scaled by <see cref="HoldRamp"/> (M.ORCH-T2943).
     /// </summary>
-    public static double AgentDelay(double recent, double sustainable, double recentDelaySeconds, OrchestratorSettings s)
+    /// <param name="usedPercent">The login's 5-hour use; null with no 5-hour window, which holds unramped.</param>
+    public static double AgentDelay(double recent, double sustainable, double recentDelaySeconds, double? usedPercent, OrchestratorSettings s)
     {
         var max = Math.Max(0, s.MaxAgentDelaySeconds);
         if (!s.ThrottleAgents || max == 0) return 0;
-        if (sustainable <= 0) return recent > 0 ? max : 0;
+        var ramp = usedPercent is { } used ? HoldRamp(used, s) : 1;
+        if (ramp <= 0) return 0;
+        if (sustainable <= 0) return recent > 0 ? max * ramp : 0;
         var demand = Unheld(recent, recentDelaySeconds);
         if (demand <= sustainable) return 0;
-        return Math.Round(Math.Min(max, StepSeconds * (demand / sustainable - 1)));
+        return Math.Round(Math.Min(max, StepSeconds * (demand / sustainable - 1))) * ramp;
+    }
+
+    /// <summary>The share of the per-call hold that applies at <paramref name="usedPercent"/> of the 5-hour window (M.ORCH-T2943): 0
+    /// under <see cref="OrchestratorSettings.ThrottleStartPercent"/>, ((used - start) / (target - start)) ^
+    /// <see cref="OrchestratorSettings.ThrottleRampExponent"/> up to <see cref="OrchestratorSettings.PaceTargetPercent"/>, 1 from there.</summary>
+    internal static double HoldRamp(double usedPercent, OrchestratorSettings s)
+    {
+        var start = double.IsFinite(s.ThrottleStartPercent) ? Math.Clamp(s.ThrottleStartPercent, 0, 97) : 50;
+        var target = (double)Math.Clamp(s.PaceTargetPercent, 1, 100);
+        if (usedPercent < start) return 0;
+        if (target <= start) return 1;
+        var exponent = double.IsFinite(s.ThrottleRampExponent) ? Math.Clamp(s.ThrottleRampExponent, 0.5, 4) : 2;
+        return Math.Clamp(Math.Pow(Math.Clamp((usedPercent - start) / (target - start), 0, 1), exponent), 0, 1);
     }
 
     /// <summary>

@@ -150,10 +150,17 @@ public sealed class PacerTests
     {
         // M.ORCH-T706 hard-coded this off; M.ORCH-T1750 restored it (2026-11-17) after a lone CLI with no subagents to
         // cap ran a window from ~20% to 91.6% while its pace line sat at 34% unheld.
-        var over = Pace(10.5, 4, new OrchestratorSettings { BlockBudget = 11_000, PaceTargetPercent = 100 }, E(10, 1000), E(10.4, 1000));
-        Assert.That(over.AgentDelaySeconds, Is.EqualTo(40), "three times what fits: held so the burn stretches toward the reset");
+        var under = Pace(10.5, 4, new OrchestratorSettings { BlockBudget = 11_000, PaceTargetPercent = 100 }, E(10, 1000), E(10.4, 1000));
+        Assert.That(under.AgentDelaySeconds, Is.Zero, "under the 50% throttle start nothing is held (M.ORCH-T2943)");
 
-        var off = Pace(10.5, 4, new OrchestratorSettings { BlockBudget = 11_000, PaceTargetPercent = 100, ThrottleAgents = false }, E(10, 1000), E(10.4, 1000));
+        var ramped = new OrchestratorSettings { BlockBudget = 11_000, PaceTargetPercent = 100, ThrottleStartPercent = 0 };
+        var over = Pace(10.5, 4, ramped, E(10, 1000), E(10.4, 1000));
+        Assert.That(over.HoldUsedPercent, Is.GreaterThan(0));
+        Assert.That(over.AgentDelaySeconds, Is.EqualTo(40 * Pacer.HoldRamp(over.HoldUsedPercent!.Value, ramped)).Within(1e-9).And.GreaterThan(0),
+            "three times what fits: held so the burn stretches toward the reset, scaled by how far up the ramp the window is");
+        Assert.That(over.Note, Does.Contain("% used; holds start at 0%"));
+
+        var off = Pace(10.5, 4, ramped with { ThrottleAgents = false }, E(10, 1000), E(10.4, 1000));
         Assert.That(off.AgentDelaySeconds, Is.Zero, "--throttle-agents false still runs to the cutoff unheld");
     }
 
@@ -168,7 +175,7 @@ public sealed class PacerTests
 
         const double burst = 97_500;
         var settings = new OrchestratorSettings { MaxAgentDelaySeconds = 300 };
-        var delay = Pacer.AgentDelay(burst, sustainable, 0, settings);
+        var delay = Pacer.AgentDelay(burst, sustainable, 0, null, settings); // the hold before M.ORCH-T2943's usage ramp
         Assert.That(delay, Is.EqualTo(80).And.LessThan(settings.MaxAgentDelaySeconds), "proportional to the overage, not pegged to the ceiling");
 
         // Held this long between 20-second steps, the burst's own next measured rate becomes exactly the sustainable one.

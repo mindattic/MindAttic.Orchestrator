@@ -94,18 +94,50 @@ public sealed class PacerHelperTests
         // M.ORCH-T706 hard-coded this off; restored by M.ORCH-T1750 (a lone CLI with no subagents to cap ran a window
         // from ~20% to 91.6% while its pace line sat at 34%, since nothing else holds a CLI's own main thread back).
         Assert.That(new OrchestratorSettings().ThrottleAgents, Is.True);
-        Assert.That(Pacer.AgentDelay(100_000, 2000, 0, new OrchestratorSettings { MaxAgentDelaySeconds = 300 }), Is.EqualTo(300), "far over demand hits the ceiling");
-        Assert.That(Pacer.AgentDelay(100, 0, 0, new OrchestratorSettings { MaxAgentDelaySeconds = 300 }), Is.EqualTo(300), "no room at all hits the ceiling too");
+        Assert.That(Pacer.AgentDelay(100_000, 2000, 0, 98, new OrchestratorSettings { MaxAgentDelaySeconds = 300 }), Is.EqualTo(300), "far over demand hits the ceiling");
+        Assert.That(Pacer.AgentDelay(100, 0, 0, 98, new OrchestratorSettings { MaxAgentDelaySeconds = 300 }), Is.EqualTo(300), "no room at all hits the ceiling too");
     }
 
     [Test]
     public void With_agent_throttling_off_nobody_is_held()
     {
         var off = new OrchestratorSettings { ThrottleAgents = false };
-        Assert.That(Pacer.AgentDelay(100_000, 2000, 0, off), Is.Zero);
-        Assert.That(Pacer.AgentDelay(100, 0, 0, off), Is.Zero, "not even out of room");
-        Assert.That(Pacer.AgentDelay(100_000, 2000, 0, new OrchestratorSettings { MaxAgentDelaySeconds = 0 }), Is.Zero, "a zero ceiling is off too");
-        Assert.That(Pacer.AgentDelay(100_000, 2000, 0, new OrchestratorSettings { MaxAgentDelaySeconds = -5 }), Is.Zero, "and so is a negative one");
+        Assert.That(Pacer.AgentDelay(100_000, 2000, 0, 98, off), Is.Zero);
+        Assert.That(Pacer.AgentDelay(100, 0, 0, 98, off), Is.Zero, "not even out of room");
+        Assert.That(Pacer.AgentDelay(100_000, 2000, 0, 98, new OrchestratorSettings { MaxAgentDelaySeconds = 0 }), Is.Zero, "a zero ceiling is off too");
+        Assert.That(Pacer.AgentDelay(100_000, 2000, 0, 98, new OrchestratorSettings { MaxAgentDelaySeconds = -5 }), Is.Zero, "and so is a negative one");
+        Assert.That(Pacer.AgentDelay(100_000, 2000, 0, 97, off), Is.Zero, "not even far up the ramp");
+    }
+
+    [Test]
+    public void No_hold_under_the_throttle_start_however_fast_the_burn()
+    {
+        // M.ORCH-T2943: tool calls were held 3-45s at 28% used.
+        var s = new OrchestratorSettings();
+        Assert.That((s.ThrottleStartPercent, s.ThrottleRampExponent), Is.EqualTo((50.0, 2.0)));
+        Assert.That(Pacer.AgentDelay(1e9, 2000, 0, 28, s), Is.Zero, "the incident: a huge burn at 28%");
+        Assert.That(Pacer.AgentDelay(100, 0, 0, 49.9, s), Is.Zero, "not even out of room, just under the start");
+        Assert.That(Pacer.AgentDelay(1e9, 2000, 0, 50, s), Is.Zero, "the start line itself holds nothing yet");
+    }
+
+    [Test]
+    public void The_hold_ramps_from_tiny_past_the_start_to_full_near_the_target()
+    {
+        var s = new OrchestratorSettings { MaxAgentDelaySeconds = 300 };
+        Assert.That(Pacer.AgentDelay(1e9, 2000, 0, 51, s), Is.GreaterThan(0).And.LessThan(1), "just past 50%: a fraction of a second");
+        Assert.That(Pacer.AgentDelay(1e9, 2000, 0, 97, s), Is.EqualTo(300 * Math.Pow(47.0 / 48, 2)).Within(1e-9), "a point under the 98% target: nearly all of it");
+        Assert.That(Pacer.AgentDelay(1e9, 2000, 0, 98, s), Is.EqualTo(300), "at the target: the full hold");
+        Assert.That(Pacer.AgentDelay(1000, 2000, 0, 97, s), Is.Zero, "demand that fits is never held, however far up the ramp");
+    }
+
+    [TestCase(1.0, 150.0)]
+    [TestCase(2.0, 75.0)]
+    [TestCase(4.0, 18.75)]
+    public void The_ramp_exponent_shapes_the_hold_halfway_up(double exponent, double expected)
+    {
+        // 74% is halfway from the 50% start to the 98% target.
+        var s = new OrchestratorSettings { MaxAgentDelaySeconds = 300, ThrottleRampExponent = exponent };
+        Assert.That(Pacer.AgentDelay(1e9, 2000, 0, 74, s), Is.EqualTo(expected).Within(1e-9));
     }
 
     // ── TypicalPerSession ───────────────────────────────────────────────────
