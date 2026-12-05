@@ -33,6 +33,18 @@ public sealed class OrchestratorHistoryTests
     }
 
     [Test]
+    public void Readings_lists_a_windows_readings_at_or_above_the_minimum_for_one_account()
+    {
+        var db = new OrchestratorDb(Path.Combine(temps.New(), "orchestrator.db"));
+        var end = Base.AddHours(10);
+        db.AddUsageSamples([Sample(0, 99), Sample(301, 99), Sample(310, 97.9), Sample(320, 98), Sample(330, 100), Sample(601, 99)], DateTime.MinValue);
+        db.AddUsageSamples([Sample(340, 99)], DateTime.MinValue, "a@example.com");
+        Assert.That(db.LoadReadings(end).Select(s => s.Percent), Is.EqualTo(new[] { 99.0, 98.0, 100.0 }), "global login; the 5 hours to end; 98 and up");
+        Assert.That(db.LoadReadings(end, minPercent: 99).Select(s => s.Percent), Is.EqualTo(new[] { 99.0, 100.0 }));
+        Assert.That(db.LoadReadings(end, "a@example.com").Select(s => s.AtUtc), Is.EqualTo(new[] { Base.AddMinutes(340) }));
+    }
+
+    [Test]
     public void A_logins_readings_round_trip_under_its_account()
     {
         var db = new OrchestratorDb(Path.Combine(temps.New(), "orchestrator.db"));

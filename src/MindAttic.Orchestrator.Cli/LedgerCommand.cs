@@ -20,10 +20,36 @@ internal sealed class LedgerCommand : Command<LedgerCommand.Settings>
         [CommandOption("--csv <FILE>")]
         [Description("Also write every recorded window to a CSV file.")]
         public string? Csv { get; init; }
+
+        [CommandArgument(0, "[readings]")]
+        [Description("'readings' lists the meter readings of one 5-hour window instead of the grades.")]
+        public string? Verb { get; init; }
+
+        [CommandArgument(1, "[end]")]
+        [Description("readings: the window's end, local time (e.g. \"Nov 28 02:30\"); default now.")]
+        public string? End { get; init; }
+
+        [CommandOption("--account <EMAIL>")]
+        [Description("readings: a login's readings by its email; default the global login's.")]
+        public string? Account { get; init; }
+
+        [CommandOption("--min <PERCENT>")]
+        [Description("readings: list only readings at or above this percent.")]
+        [DefaultValue(98.0)]
+        public double Min { get; init; } = 98;
     }
 
     public override int Execute(CommandContext context, Settings settings)
     {
+        if (settings.Verb is { } verb)
+        {
+            if (!verb.Equals("readings", StringComparison.OrdinalIgnoreCase))
+            {
+                AnsiConsole.MarkupLine($"[red]Unknown ledger argument '{Markup.Escape(verb)}'; the one it takes is 'readings'.[/]");
+                return 2;
+            }
+            return Readings(settings);
+        }
         var store = Ctx.Store();
         var now = DateTime.UtcNow;
         var db = new OrchestratorDb(OrchestratorDb.LivePath);
@@ -80,6 +106,30 @@ internal sealed class LedgerCommand : Command<LedgerCommand.Settings>
         }
         return rows.Any(r => r.Grade == WindowGrade.Over && now - r.EndUtc <= TimeSpan.FromDays(Math.Clamp(settings.Days, 1, 36500))) ? 1 : 0;
     }
+
+    /// <summary>"ledger readings [end]": the time and percent of each reading in the 5 hours up to <c>end</c> at or above --min (M.ORCH-T3114).</summary>
+    private static int Readings(Settings settings)
+    {
+        var end = DateTime.UtcNow;
+        if (settings.End is { } text)
+        {
+            if (!DateTime.TryParse(text, CultureInfo.CurrentCulture, DateTimeStyles.AssumeLocal | DateTimeStyles.AdjustToUniversal, out end))
+            {
+                AnsiConsole.MarkupLine($"[red]Couldn't read '{Markup.Escape(text)}' as a time; try \"Nov 28 02:30\".[/]");
+                return 2;
+            }
+            // A date with no year means this year; one that lands in the future means last year's.
+            if (end > DateTime.UtcNow && !HasYear(text)) end = end.AddYears(-1);
+        }
+        var readings = new OrchestratorDb(OrchestratorDb.LivePath).LoadReadings(end, settings.Account, settings.Min);
+        AnsiConsole.MarkupLine($"[bold]Readings[/] at or above {settings.Min:0.##}% in the 5 hours to {end.ToLocalTime():MMM d HH:mm}"
+            + (settings.Account is { } a ? $" for {Markup.Escape(a)}" : "") + $": {readings.Count}");
+        foreach (var r in readings)
+            AnsiConsole.WriteLine($"{r.AtUtc.ToLocalTime():MMM d HH:mm:ss}  {r.Percent:0.##}%");
+        return 0;
+    }
+
+    private static bool HasYear(string text) => System.Text.RegularExpressions.Regex.IsMatch(text, @"\b\d{4}\b");
 
     private static string[] Row(LedgerWindow w, string? running)
     {

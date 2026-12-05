@@ -106,6 +106,9 @@ Every 5-hour window is spent to its target and never past the limit, for every l
 - **S1.4.1 Grade every window** — M.ORCH-T2435 — built
   As the owner, I want each finished window graded ok, under, blind or over and a limit hit filed as a fix at once, so
   that pacing failures are seen. Evidence: `orchestrator ledger`.
+  `orchestrator ledger readings [end] [--account EMAIL] [--min 98]` lists the time and percent of every meter reading
+  (`usage_samples`) in the 5 hours up to `end` (local time, e.g. `Nov 28 02:30`; default now) at or above `--min`
+  (default 98), for one login's readings by email or, without `--account`, the global login's (M.ORCH-T3114).
 - **S1.4.2 Watch the pace live** — M.ORCH-T2436 — built
   As the owner, I want `orchestrator pace-watch` to print the delay and every hold or refusal, so that I can see
   pacing's effect. Evidence: docs/FEATURES.md.

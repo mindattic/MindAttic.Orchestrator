@@ -47,6 +47,15 @@ public static class OrchestratorHistory
             .OrderBy(s => s.AtUtc).ToList();
     }
 
+    /// <summary>The readings of the 5-hour window ending at <paramref name="endUtc"/> (its last 5 hours, both ends included) for
+    /// <paramref name="account"/> (null: the global login) that are at or above <paramref name="minPercent"/>, oldest first
+    /// (M.ORCH-T3114): what lists a window's 98-100% readings.</summary>
+    public static List<UsageSample> LoadReadings(this OrchestratorDb db, DateTime endUtc, string? account = null, double minPercent = 98)
+    {
+        var from = endUtc - TimeSpan.FromHours(5);
+        return [.. db.LoadUsageSamples(account).Where(s => s.AtUtc >= from && s.AtUtc <= endUtc && s.Percent >= minPercent)];
+    }
+
     /// <summary>What the samples table holds now for <paramref name="account"/> (null: the global login), cheaply (its row
     /// count and newest reading), so a reader rereads it only once another process has added or trimmed some; false when the
     /// database couldn't be read now.</summary>
