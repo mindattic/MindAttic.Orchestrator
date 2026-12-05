@@ -32,6 +32,8 @@ public sealed class SnapshotFile(string path)
 
     private static readonly JsonSerializerOptions Json = new()
     {
+        // GetTypeInfo below runs before any serialization has filled in a resolver, so name the reflection one (else it throws NotSupportedException).
+        TypeInfoResolver = new System.Text.Json.Serialization.Metadata.DefaultJsonTypeInfoResolver(),
         NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
         Converters = { new ReadOnlySetConverter() },
     };
