@@ -95,7 +95,7 @@ public sealed partial class MainViewModel
     internal static void EndPresence()
     {
         if (presenceRoot is not { presence: { } publisher } vm) return;
-        vm.presenceTimer?.Stop();
+        vm.StopTimers();
         try
         {
             if (!publisher.Clear()) return;
