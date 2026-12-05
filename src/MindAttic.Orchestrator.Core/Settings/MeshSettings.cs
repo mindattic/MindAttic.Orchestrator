@@ -67,11 +67,14 @@ public static class MeshSettings
 
     /// <summary>Writes each of <see cref="Changes"/> to the shared UI state through this machine's replica, sending it at once;
     /// an edit the store doesn't take now stays in the replica's outbox and is sent on its next pass. Nothing outside a mesh.
-    /// Returns how many settings were shared.</summary>
+    /// Only the live store shares (<see cref="OrchestratorDb.MeshShare"/>, or a test's own TestMesh): a scratch store (the test
+    /// suite's temp stores, any folder of its own) never reaches this machine's mesh config, since a value saved there is nobody's
+    /// choice (M.ORCH-T3209: a test run's ThemeChoice.Save and <c>settings --provider codex</c> wrote Theme "Light" and
+    /// DefaultProvider "Codex" over the mesh, and every node's daemon followed). Returns how many settings were shared.</summary>
     public static int Share(JsonStore store, OrchestratorSettings before, OrchestratorSettings after)
     {
         var changes = Changes(before, after);
-        if (changes.Count == 0 || MeshUiState.For(after) is not { } state) return 0;
+        if (changes.Count == 0 || store.Db.MeshShare is not { } mesh || MeshUiState.For(after, mesh) is not { } state) return 0;
         var replica = new MeshUiReplica(store);
         foreach (var (key, value) in changes) replica.Edit(key, value);
         try { replica.Flush(state, after); }

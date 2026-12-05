@@ -53,4 +53,33 @@ public class MeshSettingsTests
         foreach (var (key, value) in MeshSettings.Changes(before, after)) other = MeshSettings.Apply(other, key, value, out _);
         Assert.That(MeshSettings.Changes(after, other), Is.Empty);
     }
+
+    [Test]
+    [NonParallelizable] // sets this process's mesh connection variable
+    public void A_scratch_store_never_shares_its_settings_into_this_machines_mesh()
+    {
+        // M.ORCH-T3209: a test run's temp store (ThemeChoice.Save, settings --provider codex) shared Theme "Light" and
+        // DefaultProvider "Codex" through MeshConfig.Load(), this machine's real mesh, and every node's daemon followed it.
+        var dir = Path.Combine(Path.GetTempPath(), "orch-meshsettings-" + Guid.NewGuid().ToString("N"));
+        var previous = Environment.GetEnvironmentVariable(MeshConfig.EnvVar);
+        Environment.SetEnvironmentVariable(MeshConfig.EnvVar, "Server=127.0.0.1,1;Database=scratch;Integrated Security=true;Connect Timeout=1");
+        try
+        {
+            Assert.That(MeshConfig.Load(), Is.Not.Null, "this process sees a mesh, as a mesh node running the suite does");
+            var store = new JsonStore(dir);
+            var before = store.LoadSettingsToChange();
+            var after = MeshSettings.Save(store, s => s with { Theme = "Light", DefaultProvider = "Codex" });
+            Assert.Multiple(() =>
+            {
+                Assert.That(store.LoadSettings().Theme, Is.EqualTo("Light"), "the scratch store keeps its own change");
+                Assert.That(MeshSettings.Share(store, before, after), Is.Zero);
+                Assert.That(new MeshUiReplica(store).Outbox, Is.Empty, "nothing waits to be sent to the mesh either");
+            });
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(MeshConfig.EnvVar, previous);
+            if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+        }
+    }
 }
