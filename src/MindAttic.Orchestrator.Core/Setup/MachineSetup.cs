@@ -36,7 +36,7 @@ public sealed partial class MachineSetup(Action<string> say, string? workspaceRo
     /// <summary>The commit subject the daemon's database sync uses, so a handoff's commit passes the commit-msg hook.</summary>
     public const string OrchestratorDbSyncSubject = "Sync data/orchestrator.db: the orchestrator's settings, state and history (M.ORCH-T524)";
 
-    private static readonly TimeSpan GitTimeout = TimeSpan.FromMinutes(2);
+    private static TimeSpan GitTimeout => Sessions.SessionTimings.MachineSetupGitTimeout;
 
     /// <summary>The folder holding every project's checkout, which setup clones into and scans.</summary>
     public string WorkspaceRoot { get; } = workspaceRoot ?? OrchestratorOptions.Load().WorkspaceRoot;
@@ -402,15 +402,15 @@ public sealed partial class MachineSetup(Action<string> say, string? workspaceRo
     private bool PushData(string orchestratorExe)
     {
         say("Copying the orchestrator's data into data/orchestrator.db (orchestrator db back)…");
-        var back = Run(orchestratorExe, ["db", "back"], TimeSpan.FromMinutes(10));
+        var back = Run(orchestratorExe, ["db", "back"], Sessions.SessionTimings.MachineSetupDbBackTimeout);
         say("  " + FirstLine(back.Output));
         if (back.Code != 0) { say("orchestrator db back failed; nothing was changed. Fix it and run this again."); return false; }
         if (!CommitAndPush(OrchestratorRepo, [OrchestratorDb.RelativePath, OrchestratorDb.DumpRelativePath], OrchestratorDbSyncSubject)) return false;
 
         say("Copying the ticket data into data/Tickets.db (tickets db server back), then tickets db sync…");
-        var tickets = Run("tickets", ["db", "server", "back"], TimeSpan.FromMinutes(10));
+        var tickets = Run("tickets", ["db", "server", "back"], Sessions.SessionTimings.MachineSetupDbBackTimeout);
         say("  " + FirstLine(tickets.Output));
-        var sync = Run("tickets", ["db", "sync"], TimeSpan.FromMinutes(5));
+        var sync = Run("tickets", ["db", "sync"], Sessions.SessionTimings.MachineSetupDbSyncTimeout);
         say("  " + FirstLine(sync.Output));
         if (sync.Code != 0) { say("tickets db sync didn't push; run it again (tickets db sync) before setting up the host."); return false; }
         return true;
@@ -475,10 +475,10 @@ public sealed partial class MachineSetup(Action<string> say, string? workspaceRo
 
     private void OpenFirewall(int port)
     {
-        var rule = Run("netsh", ["advfirewall", "firewall", "show", "rule", $"name={FirewallRule}"], TimeSpan.FromSeconds(20));
+        var rule = Run("netsh", ["advfirewall", "firewall", "show", "rule", $"name={FirewallRule}"], Sessions.SessionTimings.MachineSetupNetshTimeout);
         if (rule.Code == 0 && rule.Output.Contains(FirewallRule, StringComparison.OrdinalIgnoreCase))
-            Run("netsh", ["advfirewall", "firewall", "delete", "rule", $"name={FirewallRule}"], TimeSpan.FromSeconds(20));
-        var add = Run("netsh", ["advfirewall", "firewall", "add", "rule", $"name={FirewallRule}", "dir=in", "action=allow", "protocol=TCP", $"localport={port}"], TimeSpan.FromSeconds(20));
+            Run("netsh", ["advfirewall", "firewall", "delete", "rule", $"name={FirewallRule}"], Sessions.SessionTimings.MachineSetupNetshTimeout);
+        var add = Run("netsh", ["advfirewall", "firewall", "add", "rule", $"name={FirewallRule}", "dir=in", "action=allow", "protocol=TCP", $"localport={port}"], Sessions.SessionTimings.MachineSetupNetshTimeout);
         say(add.Code == 0 ? $"Firewall: inbound TCP {port} allowed." : $"Firewall: couldn't open TCP {port} (run as administrator, or setup-host.ps1 does it): {FirstLine(add.Output)}");
     }
 

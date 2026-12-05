@@ -848,6 +848,24 @@ public sealed record OrchestratorSettings
     /// <summary>Seconds each git command of a project commit may run before it's given up on (M.ORCH-T2899).</summary>
     public int ProjectCommitGitSeconds { get; init; } = 120;
 
+    /// <summary>Seconds each git command of a machine handoff, connect or pull may run before it's given up on (M.ORCH-T2906).</summary>
+    public int MachineSetupGitSeconds { get; init; } = 120;
+
+    /// <summary>Minutes a machine handoff's <c>orchestrator db back</c> and <c>tickets db server back</c> may each run (M.ORCH-T2906).</summary>
+    public int MachineSetupDbBackMinutes { get; init; } = 10;
+
+    /// <summary>Minutes a machine handoff's <c>tickets db sync</c> may run (M.ORCH-T2906).</summary>
+    public int MachineSetupDbSyncMinutes { get; init; } = 5;
+
+    /// <summary>Seconds each netsh call opening the host's gateway firewall rule may run (M.ORCH-T2906).</summary>
+    public int MachineSetupNetshSeconds { get; init; } = 20;
+
+    /// <summary>Seconds each winget ask of the daily SQL Server check may run (M.ORCH-T2906).</summary>
+    public int SqlFreshnessWingetSeconds { get; init; } = 180;
+
+    /// <summary>Seconds each git command of the daily SQL Server check may run (M.ORCH-T2906).</summary>
+    public int SqlFreshnessGitSeconds { get; init; } = 120;
+
     /// <summary>Where alerts go off the desktop: a URL that takes a plain-text POST, like an ntfy.sh topic
     /// (https://ntfy.sh/your-topic) for phone pushes. Null sends nothing.</summary>
     public string? NotifyUrl { get; init; }

@@ -90,4 +90,22 @@ public static class SessionTimings
 
     /// <summary><see cref="OrchestratorSettings.ProjectCommitGitSeconds"/>.</summary>
     public static TimeSpan ProjectCommitGitTimeout => TimeSpan.FromSeconds(settings.ProjectCommitGitSeconds);
+
+    /// <summary><see cref="OrchestratorSettings.MachineSetupGitSeconds"/>.</summary>
+    public static TimeSpan MachineSetupGitTimeout => TimeSpan.FromSeconds(settings.MachineSetupGitSeconds);
+
+    /// <summary><see cref="OrchestratorSettings.MachineSetupDbBackMinutes"/>.</summary>
+    public static TimeSpan MachineSetupDbBackTimeout => TimeSpan.FromMinutes(settings.MachineSetupDbBackMinutes);
+
+    /// <summary><see cref="OrchestratorSettings.MachineSetupDbSyncMinutes"/>.</summary>
+    public static TimeSpan MachineSetupDbSyncTimeout => TimeSpan.FromMinutes(settings.MachineSetupDbSyncMinutes);
+
+    /// <summary><see cref="OrchestratorSettings.MachineSetupNetshSeconds"/>.</summary>
+    public static TimeSpan MachineSetupNetshTimeout => TimeSpan.FromSeconds(settings.MachineSetupNetshSeconds);
+
+    /// <summary><see cref="OrchestratorSettings.SqlFreshnessWingetSeconds"/>.</summary>
+    public static TimeSpan SqlFreshnessWingetTimeout => TimeSpan.FromSeconds(settings.SqlFreshnessWingetSeconds);
+
+    /// <summary><see cref="OrchestratorSettings.SqlFreshnessGitSeconds"/>.</summary>
+    public static TimeSpan SqlFreshnessGitTimeout => TimeSpan.FromSeconds(settings.SqlFreshnessGitSeconds);
 }

@@ -1446,6 +1446,42 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(10, 3600)]
     public int ProjectCommitGitSeconds { get; set; } = 120;
 
+    /// <summary>Seconds each git command of a machine handoff, connect or pull may run (M.ORCH-T2906).</summary>
+    [Setting("Machine setup git timeout (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How long each git command of orchestrator machine handoff, connect or pull may run before it's given up on.")]
+    [SettingRange(10, 3600)]
+    public int MachineSetupGitSeconds { get; set; } = 120;
+
+    /// <summary>Minutes a machine handoff's database backups may each run (M.ORCH-T2906).</summary>
+    [Setting("Machine handoff db back timeout (minutes)", Group = "Scheduler", Order = 12,
+        Help = "How long a machine handoff's orchestrator db back and tickets db server back may each run before it's given up on.")]
+    [SettingRange(1, 240)]
+    public int MachineSetupDbBackMinutes { get; set; } = 10;
+
+    /// <summary>Minutes a machine handoff's tickets db sync may run (M.ORCH-T2906).</summary>
+    [Setting("Machine handoff db sync timeout (minutes)", Group = "Scheduler", Order = 12,
+        Help = "How long a machine handoff's tickets db sync may run before it's given up on.")]
+    [SettingRange(1, 240)]
+    public int MachineSetupDbSyncMinutes { get; set; } = 5;
+
+    /// <summary>Seconds each netsh call for the gateway firewall rule may run (M.ORCH-T2906).</summary>
+    [Setting("Firewall rule netsh timeout (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How long each netsh call that opens the host's gateway firewall rule may run before it's given up on.")]
+    [SettingRange(5, 600)]
+    public int MachineSetupNetshSeconds { get; set; } = 20;
+
+    /// <summary>Seconds each winget ask of the daily SQL Server check may run (M.ORCH-T2906).</summary>
+    [Setting("SQL Server check winget timeout (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How long each winget show or search of the daily SQL Server check may run before it's given up on.")]
+    [SettingRange(10, 3600)]
+    public int SqlFreshnessWingetSeconds { get; set; } = 180;
+
+    /// <summary>Seconds each git command of the daily SQL Server check may run (M.ORCH-T2906).</summary>
+    [Setting("SQL Server check git timeout (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How long each git command of the daily SQL Server check may run before it's given up on.")]
+    [SettingRange(10, 3600)]
+    public int SqlFreshnessGitSeconds { get; set; } = 120;
+
     /// <summary>Hourly, file GitHub issues labelled "orchestrator" and CI runs that failed on main as tickets.</summary>
     [Setting("GitHub intake", Group = "Alerts", Order = 7,
         Help = "Hourly, file GitHub issues labelled \"orchestrator\" and CI runs that failed on main as tickets.")]
@@ -2126,6 +2162,12 @@ public sealed class OrchestratorVaultSettings
         TermGrantDefaultInteractMinutes = s.TermGrantDefaultInteractMinutes,
         TermGrantMaxForDays = s.TermGrantMaxForDays,
         ProjectCommitGitSeconds = s.ProjectCommitGitSeconds,
+        MachineSetupGitSeconds = s.MachineSetupGitSeconds,
+        MachineSetupDbBackMinutes = s.MachineSetupDbBackMinutes,
+        MachineSetupDbSyncMinutes = s.MachineSetupDbSyncMinutes,
+        MachineSetupNetshSeconds = s.MachineSetupNetshSeconds,
+        SqlFreshnessWingetSeconds = s.SqlFreshnessWingetSeconds,
+        SqlFreshnessGitSeconds = s.SqlFreshnessGitSeconds,
         GitHubIntake = s.GitHubIntake,
         SqlFreshnessCheck = s.SqlFreshnessCheck,
         SqlFreshnessCheckAt = s.SqlFreshnessCheckAt,
@@ -2456,6 +2498,12 @@ public sealed class OrchestratorVaultSettings
         TermGrantDefaultInteractMinutes = TermGrantDefaultInteractMinutes,
         TermGrantMaxForDays = TermGrantMaxForDays,
         ProjectCommitGitSeconds = ProjectCommitGitSeconds,
+        MachineSetupGitSeconds = MachineSetupGitSeconds,
+        MachineSetupDbBackMinutes = MachineSetupDbBackMinutes,
+        MachineSetupDbSyncMinutes = MachineSetupDbSyncMinutes,
+        MachineSetupNetshSeconds = MachineSetupNetshSeconds,
+        SqlFreshnessWingetSeconds = SqlFreshnessWingetSeconds,
+        SqlFreshnessGitSeconds = SqlFreshnessGitSeconds,
         GitHubIntake = GitHubIntake,
         SqlFreshnessCheck = SqlFreshnessCheck,
         SqlFreshnessCheckAt = string.IsNullOrWhiteSpace(SqlFreshnessCheckAt) ? OrchestratorSettings.DefaultSqlFreshnessCheckAt : SqlFreshnessCheckAt.Trim(),
