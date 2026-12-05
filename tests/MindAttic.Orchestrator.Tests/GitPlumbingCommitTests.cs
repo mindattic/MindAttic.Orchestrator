@@ -71,6 +71,37 @@ public sealed class GitPlumbingCommitTests
     }
 
     [Test]
+    public void A_checkout_copy_marked_staged_lets_the_next_merge_take_the_sync_commit()
+    {
+        // M.ORCH-T3109: the dirty dump aborted every agent's 'git merge origin/main' after a sync.
+        File.WriteAllText(Path.Combine(repo, "other.txt"), "an agent's uncommitted edit\n");
+        File.WriteAllBytes(Path.Combine(repo, "data", "orchestrator.db"), [4, 5, 6]);
+        File.WriteAllText(Path.Combine(repo, "data", "orchestrator.sql"), "-- new\n");
+        var entries = GitPlumbingCommit.HashFiles(ProcessRunner.Default, repo, Files, Timeout, out var error);
+        Assert.That(entries, Is.Not.Null, error);
+        Assert.That(GitPlumbingCommit.CommitBlobsTo(ProcessRunner.Default, repo, "main", entries!, Subject, Timeout, out var message), Is.EqualTo(GitPlumbingOutcome.Pushed), message);
+        Assert.That(Dispatcher.Git(repo, "merge", "--no-edit", "origin/main").Code, Is.Not.Zero, "unmarked, the merge aborts");
+
+        var staged = GitPlumbingCommit.MarkMatchingFilesStaged(ProcessRunner.Default, repo, entries!, Timeout);
+
+        Assert.That(staged, Is.EquivalentTo(Files));
+        var (code, output) = Dispatcher.Git(repo, "merge", "--no-edit", "origin/main");
+        Assert.That(code, Is.Zero, output);
+        Assert.That(Rev(repo, "HEAD"), Is.EqualTo(Rev(origin, "main")));
+        Assert.That(File.ReadAllText(Path.Combine(repo, "other.txt")), Is.EqualTo("an agent's uncommitted edit\n"), "other edits survive");
+    }
+
+    [Test]
+    public void A_file_changed_since_it_was_pushed_is_not_marked_staged()
+    {
+        File.WriteAllText(Path.Combine(repo, "data", "orchestrator.sql"), "-- new\n");
+        var entries = GitPlumbingCommit.HashFiles(ProcessRunner.Default, repo, ["data/orchestrator.sql"], Timeout, out var error)!;
+        File.WriteAllText(Path.Combine(repo, "data", "orchestrator.sql"), "-- newer\n");
+        Assert.That(GitPlumbingCommit.MarkMatchingFilesStaged(ProcessRunner.Default, repo, entries, Timeout), Is.Empty, error);
+        Assert.That(Dispatcher.Git(repo, "diff", "--cached", "--name-only").Output.Trim(), Is.Empty);
+    }
+
+    [Test]
     public void A_push_racing_another_is_rebuilt_on_the_new_tip()
     {
         var other = Clone("B");

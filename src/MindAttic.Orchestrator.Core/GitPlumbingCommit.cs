@@ -83,6 +83,26 @@ public static class GitPlumbingCommit
         }
     }
 
+    /// <summary>
+    /// Tells the checkout's real index that each of <paramref name="entries"/> whose working-tree file still hashes to its blob
+    /// (so it is byte-identical to the commit just pushed) is that blob (<c>git update-index --add --cacheinfo</c>; no file is
+    /// written). Without it the file shows as modified against HEAD, and a later <c>git merge origin/main</c> that brings in the
+    /// sync commit aborts with "local changes would be overwritten"; with the index already at the incoming blob, the merge takes
+    /// it (M.ORCH-T3109). Touches only those index entries, never HEAD, other paths or the working tree; a file that has moved
+    /// on since, or an index that is locked, is left as it is. Returns the paths staged.
+    /// </summary>
+    public static IReadOnlyList<string> MarkMatchingFilesStaged(IProcessRunner runner, string repo, IReadOnlyList<(string Path, string Blob)> entries, TimeSpan timeout)
+    {
+        var staged = new List<string>();
+        foreach (var (path, blob) in entries)
+        {
+            var now = runner.Run("git", ["-C", repo, "hash-object", "--", path], timeout);
+            if (!Ok(now) || now.Output.Trim() != blob) continue;
+            if (Ok(runner.Run("git", ["-C", repo, "update-index", "--add", "--cacheinfo", $"100644,{blob},{path}"], timeout))) staged.Add(path);
+        }
+        return staged;
+    }
+
     private static bool Ok(ProcessResult r) => r.ExitCode == 0 && !r.TimedOut;
 
     private static string Text(ProcessResult r) => r.TimedOut ? "timed out" : (r.Output + r.Error).Trim();

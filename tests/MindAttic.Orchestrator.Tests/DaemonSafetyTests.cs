@@ -231,14 +231,19 @@ public sealed class DaemonSafetyTests
             "rev-parse parent^{tree}",
             $"commit-tree newtree -p parent -m {Daemon.OrchestratorDbSyncSubject}",
             "push -q origin commit:refs/heads/main",
+            // M.ORCH-T3109: files still identical to what was pushed are marked so in the checkout's own index.
+            "hash-object -- data/orchestrator.db",
+            "update-index --add --cacheinfo 100644,blob-data/orchestrator.db,data/orchestrator.db",
+            "hash-object -- data/orchestrator.sql",
+            "update-index --add --cacheinfo 100644,blob-data/orchestrator.sql,data/orchestrator.sql",
         }), "only the database and its dump, committed on origin/main's tip and pushed by hash");
         Assert.That(runner.Calls.All(c => c.File == "git" && c.Args[1] == repo));
-        Assert.That(runner.Calls.Where(c => c.Args[2] is "read-tree" or "update-index" or "write-tree").All(c => c.Env?.ContainsKey("GIT_INDEX_FILE") == true),
-            "the index work happens in a private index, never the checkout's");
+        Assert.That(runner.Calls.Take(11).Where(c => c.Args[2] is "read-tree" or "update-index" or "write-tree").All(c => c.Env?.ContainsKey("GIT_INDEX_FILE") == true),
+            "the commit is built in a private index; only the after-push marking uses the checkout's");
         Assert.That(said.Last(), Is.EqualTo((LogEventLevel.Information, "orchestrator db sync: committed and pushed data/orchestrator.db")));
 
         daemon.SyncOrchestratorDbIfDue(repo, dbPath, now.AddMinutes(30));
-        Assert.That(runner.Calls, Has.Count.EqualTo(11), "an unchanged dump isn't committed again");
+        Assert.That(runner.Calls, Has.Count.EqualTo(15), "an unchanged dump isn't committed again");
     }
 
     [Test]
