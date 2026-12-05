@@ -1356,6 +1356,48 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 300)]
     public int TermLauncherRegisterWaitSeconds { get; set; } = 5;
 
+    /// <summary>Seconds a look at a gateway's /sessions may take before it counts as offline (M.ORCH-T2898).</summary>
+    [Setting("Gateway list timeout (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How long a look at a gateway's session list may take before that gateway counts as offline.")]
+    [SettingRange(1, 120)]
+    public int GatewayListSeconds { get; set; } = 6;
+
+    /// <summary>Seconds opening a stream through a gateway may take (M.ORCH-T2898).</summary>
+    [Setting("Gateway stream connect timeout (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How long opening a stream to a CLI through a gateway may take.")]
+    [SettingRange(1, 300)]
+    public int GatewayConnectSeconds { get; set; } = 10;
+
+    /// <summary>Minutes a token minted with a gateway key lasts (the gateway's most is 60) (M.ORCH-T2898).</summary>
+    [Setting("Gateway token life (minutes)", Group = "Scheduler", Order = 12,
+        Help = "How long a token this machine mints from a gateway key lasts before it is renewed; the gateway grants at most 60.")]
+    [SettingRange(1, 60)]
+    public int GatewayMintMinutes { get; set; } = 60;
+
+    /// <summary>Minutes a tickets command run on the host through its gateway may take, end to end (M.ORCH-T2898).</summary>
+    [Setting("Gateway tickets command timeout (minutes)", Group = "Scheduler", Order = 12,
+        Help = "How long a tickets command run on the host through its gateway may take, end to end.")]
+    [SettingRange(1, 60)]
+    public int GatewayTicketsMinutes { get; set; } = 4;
+
+    /// <summary>Minutes the gateway supervisor waits before its first restart of an exited gateway (M.ORCH-T2898).</summary>
+    [Setting("Gateway restart first wait (minutes)", Group = "Scheduler", Order = 12,
+        Help = "After the team gateway exits, how long the supervisor waits before its first restart; the wait doubles with each failure.")]
+    [SettingRange(1, 60)]
+    public int GatewayFirstRetryMinutes { get; set; } = 1;
+
+    /// <summary>The longest, in minutes, the gateway supervisor waits between restarts (M.ORCH-T2898).</summary>
+    [Setting("Gateway restart longest wait (minutes)", Group = "Scheduler", Order = 12,
+        Help = "The longest the gateway supervisor waits between restarts of a gateway that keeps exiting.")]
+    [SettingRange(1, 1440)]
+    public int GatewayMaxRetryMinutes { get; set; } = 30;
+
+    /// <summary>Minutes a gateway must run to count as healthy, so its restart wait starts over (M.ORCH-T2898).</summary>
+    [Setting("Gateway healthy after (minutes)", Group = "Scheduler", Order = 12,
+        Help = "A team gateway that has run this long counts as healthy, so its restart wait starts over.")]
+    [SettingRange(1, 1440)]
+    public int GatewayHealthyMinutes { get; set; } = 10;
+
     /// <summary>Hourly, file GitHub issues labelled "orchestrator" and CI runs that failed on main as tickets.</summary>
     [Setting("GitHub intake", Group = "Alerts", Order = 7,
         Help = "Hourly, file GitHub issues labelled \"orchestrator\" and CI runs that failed on main as tickets.")]
@@ -2021,6 +2063,13 @@ public sealed class OrchestratorVaultSettings
         TermSessionStillUpSeconds = s.TermSessionStillUpSeconds,
         TermSessionPollSeconds = s.TermSessionPollSeconds,
         TermLauncherRegisterWaitSeconds = s.TermLauncherRegisterWaitSeconds,
+        GatewayListSeconds = s.GatewayListSeconds,
+        GatewayConnectSeconds = s.GatewayConnectSeconds,
+        GatewayMintMinutes = s.GatewayMintMinutes,
+        GatewayTicketsMinutes = s.GatewayTicketsMinutes,
+        GatewayFirstRetryMinutes = s.GatewayFirstRetryMinutes,
+        GatewayMaxRetryMinutes = s.GatewayMaxRetryMinutes,
+        GatewayHealthyMinutes = s.GatewayHealthyMinutes,
         GitHubIntake = s.GitHubIntake,
         SqlFreshnessCheck = s.SqlFreshnessCheck,
         SqlFreshnessCheckAt = s.SqlFreshnessCheckAt,
@@ -2336,6 +2385,13 @@ public sealed class OrchestratorVaultSettings
         TermSessionStillUpSeconds = TermSessionStillUpSeconds,
         TermSessionPollSeconds = TermSessionPollSeconds,
         TermLauncherRegisterWaitSeconds = TermLauncherRegisterWaitSeconds,
+        GatewayListSeconds = GatewayListSeconds,
+        GatewayConnectSeconds = GatewayConnectSeconds,
+        GatewayMintMinutes = GatewayMintMinutes,
+        GatewayTicketsMinutes = GatewayTicketsMinutes,
+        GatewayFirstRetryMinutes = GatewayFirstRetryMinutes,
+        GatewayMaxRetryMinutes = GatewayMaxRetryMinutes,
+        GatewayHealthyMinutes = GatewayHealthyMinutes,
         GitHubIntake = GitHubIntake,
         SqlFreshnessCheck = SqlFreshnessCheck,
         SqlFreshnessCheckAt = string.IsNullOrWhiteSpace(SqlFreshnessCheckAt) ? OrchestratorSettings.DefaultSqlFreshnessCheckAt : SqlFreshnessCheckAt.Trim(),

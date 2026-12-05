@@ -45,4 +45,25 @@ public static class SessionTimings
 
     /// <summary><see cref="OrchestratorSettings.TermLauncherRegisterWaitSeconds"/>.</summary>
     public static TimeSpan TermLauncherRegisterWait => TimeSpan.FromSeconds(settings.TermLauncherRegisterWaitSeconds);
+
+    /// <summary><see cref="OrchestratorSettings.GatewayListSeconds"/>.</summary>
+    public static TimeSpan GatewayListTimeout => TimeSpan.FromSeconds(settings.GatewayListSeconds);
+
+    /// <summary><see cref="OrchestratorSettings.GatewayConnectSeconds"/>.</summary>
+    public static TimeSpan GatewayConnectTimeout => TimeSpan.FromSeconds(settings.GatewayConnectSeconds);
+
+    /// <summary><see cref="OrchestratorSettings.GatewayMintMinutes"/>.</summary>
+    public static int GatewayMintMinutes => settings.GatewayMintMinutes;
+
+    /// <summary><see cref="OrchestratorSettings.GatewayTicketsMinutes"/>.</summary>
+    public static TimeSpan GatewayTicketsTimeout => TimeSpan.FromMinutes(settings.GatewayTicketsMinutes);
+
+    /// <summary><see cref="OrchestratorSettings.GatewayFirstRetryMinutes"/>.</summary>
+    public static TimeSpan GatewayFirstRetry => TimeSpan.FromMinutes(settings.GatewayFirstRetryMinutes);
+
+    /// <summary><see cref="OrchestratorSettings.GatewayMaxRetryMinutes"/>.</summary>
+    public static TimeSpan GatewayMaxRetry => TimeSpan.FromMinutes(settings.GatewayMaxRetryMinutes);
+
+    /// <summary><see cref="OrchestratorSettings.GatewayHealthyMinutes"/>.</summary>
+    public static TimeSpan GatewayHealthy => TimeSpan.FromMinutes(settings.GatewayHealthyMinutes);
 }

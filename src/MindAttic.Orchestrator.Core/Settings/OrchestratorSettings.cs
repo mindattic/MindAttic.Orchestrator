@@ -803,6 +803,27 @@ public sealed record OrchestratorSettings
     /// <summary>Seconds starting a hosted CLI waits, by default, for its host to register (M.ORCH-T2897).</summary>
     public int TermLauncherRegisterWaitSeconds { get; init; } = 5;
 
+    /// <summary>Seconds a look at a gateway's /sessions may take before it counts as offline (M.ORCH-T2898).</summary>
+    public int GatewayListSeconds { get; init; } = 6;
+
+    /// <summary>Seconds opening a stream through a gateway may take (M.ORCH-T2898).</summary>
+    public int GatewayConnectSeconds { get; init; } = 10;
+
+    /// <summary>Minutes a token minted with a gateway key lasts (the gateway's most is 60) (M.ORCH-T2898).</summary>
+    public int GatewayMintMinutes { get; init; } = 60;
+
+    /// <summary>Minutes a tickets command run on the host through its gateway may take, end to end (M.ORCH-T2898).</summary>
+    public int GatewayTicketsMinutes { get; init; } = 4;
+
+    /// <summary>Minutes the gateway supervisor waits before its first restart of an exited gateway (M.ORCH-T2898).</summary>
+    public int GatewayFirstRetryMinutes { get; init; } = 1;
+
+    /// <summary>The longest, in minutes, the gateway supervisor waits between restarts (M.ORCH-T2898).</summary>
+    public int GatewayMaxRetryMinutes { get; init; } = 30;
+
+    /// <summary>Minutes a gateway must run to count as healthy, so its restart wait starts over (M.ORCH-T2898).</summary>
+    public int GatewayHealthyMinutes { get; init; } = 10;
+
     /// <summary>Where alerts go off the desktop: a URL that takes a plain-text POST, like an ntfy.sh topic
     /// (https://ntfy.sh/your-topic) for phone pushes. Null sends nothing.</summary>
     public string? NotifyUrl { get; init; }

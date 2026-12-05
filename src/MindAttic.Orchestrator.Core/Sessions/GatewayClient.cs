@@ -106,10 +106,10 @@ public sealed record GatewayListing(bool Online, IReadOnlyList<RemoteSessionInfo
 public sealed class GatewayClient : IDisposable
 {
     /// <summary>How long a look at <c>/sessions</c> may take before the gateway counts as offline.</summary>
-    public static readonly TimeSpan ListTimeout = TimeSpan.FromSeconds(6);
+    public static TimeSpan ListTimeout => SessionTimings.GatewayListTimeout;
 
     /// <summary>How long opening a stream may take.</summary>
-    public static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(10);
+    public static TimeSpan ConnectTimeout => SessionTimings.GatewayConnectTimeout;
 
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
     private readonly HttpClient http;
@@ -176,7 +176,7 @@ public sealed class GatewayClient : IDisposable
     public bool SelfRenewing => ownerKey is not null || memberKey is not null || peerKey is not null;
 
     /// <summary>A token minted with the owner key lasts this long (the gateway's most).</summary>
-    public const int MintMinutes = 60;
+    public static int MintMinutes => SessionTimings.GatewayMintMinutes;
 
     /// <summary>
     /// With the owner key (the owner's own host, M.ORCH-T1473), a member key or a mesh peer key (M.ORCH-T2556), a fresh token from <c>POST /auth/token</c> whenever there is none
@@ -343,7 +343,7 @@ public sealed class GatewayClient : IDisposable
         };
 
     /// <summary>How long a tickets command run on the host may take, end to end.</summary>
-    public static readonly TimeSpan TicketsTimeout = TimeSpan.FromMinutes(4);
+    public static TimeSpan TicketsTimeout => SessionTimings.GatewayTicketsTimeout;
 
     /// <summary>
     /// Runs the tickets CLI on the host with <paramref name="args"/> (M.ORCH-T1479), in the workspace folder
