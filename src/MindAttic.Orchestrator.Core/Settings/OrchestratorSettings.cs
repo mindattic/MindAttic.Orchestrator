@@ -1299,6 +1299,11 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public double SessionTempPruneMinutes { get; init; } = 10;
 
+    /// <summary>Seconds the daemon's temp pruning, ledger sweep and disk cleanup share one whole-machine process scan before
+    /// another is run; a Claude CLI starting or exiting runs a new one sooner (M.ORCH-T2976). 0 scans for each job.</summary>
+    [MeshShared]
+    public double LivenessScanCacheSeconds { get; init; } = 45;
+
     /// <summary>Minutes a move of a CLI to another login may wait for the CLI to show up there before it has failed; a move
     /// restarts the CLI at its next idle point, which can wait out a long turn (was <see cref="Sessions.MoveLocks.Timeout"/>; M.ORCH-T2825).</summary>
     [MeshShared]

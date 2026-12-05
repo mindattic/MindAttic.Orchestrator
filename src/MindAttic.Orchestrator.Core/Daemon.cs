@@ -1280,7 +1280,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         sessionTempPrunedUtc = DateTime.UtcNow;
         var dir = Path.Combine(TempDir, "claude");
         // With the age rule (TempRetentionHours, M.ORCH-T1466): sessions not running and past it go too, whatever the free space.
-        var r = SessionTempPruner.Prune(dir, SessionLiveness.Current(workspaceRoot), dryRun: false, Activity.DiskCleanup.LogPath, tunables.TempRetentionHours);
+        var r = SessionTempPruner.Prune(dir, SessionLiveness.Shared(workspaceRoot, tunables.LivenessScanCacheSeconds), dryRun: false, Activity.DiskCleanup.LogPath, tunables.TempRetentionHours);
         if (r.Deleted > 0 || r.Scratch.Count > 0)
             Say(LogEventLevel.Information, $"deleted {r.Deleted} ended or aged sessions' folders and {r.Scratch.Count} aged scratch entries under {dir} ({r.Bytes / 1048576.0:0.#} MB)");
         // An ended session's folder kept because something still uses it: said when that set changes, not every look.
@@ -1454,7 +1454,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         {
             try
             {
-                var r = Activity.DiskCleanup.Run(SessionLiveness.Current(workspaceRoot), dryRun: false, Activity.DiskCleanup.LogPath, TempDir, out _, s.TempRetentionHours);
+                var r = Activity.DiskCleanup.Run(SessionLiveness.Shared(workspaceRoot, s.LivenessScanCacheSeconds), dryRun: false, Activity.DiskCleanup.LogPath, TempDir, out _, s.TempRetentionHours);
                 var text = Activity.DiskCleanup.Describe(r);
                 Say(r.FreedBytes > 0 ? LogEventLevel.Warning : LogEventLevel.Information, $"disk self-cleanup: {text}");
                 if (r.FreedBytes > 0 || r.NotOurs.Count > 0) Alert("Disk self-cleanup", text, urgent: false);

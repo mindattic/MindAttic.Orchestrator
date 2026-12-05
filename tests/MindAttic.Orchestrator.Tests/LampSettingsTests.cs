@@ -146,6 +146,7 @@ public sealed class LampSettingsTests
         Case("termHostCleanupRetryMinutes", s => s with { TermHostCleanupRetryMinutes = 5 }, 5d, v => v.TermHostCleanupRetryMinutes = 10, 10d, s => s.TermHostCleanupRetryMinutes),
         Case("cliMarksPruneHours", s => s with { CliMarksPruneHours = 24 }, 24d, v => v.CliMarksPruneHours = 12, 12d, s => s.CliMarksPruneHours),
         Case("sessionTempPruneMinutes", s => s with { SessionTempPruneMinutes = 10 }, 10d, v => v.SessionTempPruneMinutes = 20, 20d, s => s.SessionTempPruneMinutes),
+        Case("livenessScanCacheSeconds", s => s with { LivenessScanCacheSeconds = 45 }, 45d, v => v.LivenessScanCacheSeconds = 90, 90d, s => s.LivenessScanCacheSeconds),
         Case("mirrorSeconds", s => s with { MirrorSeconds = 60 }, 60d, v => v.MirrorSeconds = 30, 30d, s => s.MirrorSeconds),
         Case("ticketsDbSyncMinutes", s => s with { TicketsDbSyncMinutes = 10 }, 10d, v => v.TicketsDbSyncMinutes = 15, 15d, s => s.TicketsDbSyncMinutes),
         Case("orchestratorDbSyncMinutes", s => s with { OrchestratorDbSyncMinutes = 10 }, 10d, v => v.OrchestratorDbSyncMinutes = 20, 20d, s => s.OrchestratorDbSyncMinutes),

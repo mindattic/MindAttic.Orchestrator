@@ -782,6 +782,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 10080)]
     public double SessionTempPruneMinutes { get; set; } = 10;
 
+    /// <summary>Seconds the daemon's liveness jobs share one process scan (M.ORCH-T2976).</summary>
+    [Setting("Share one process scan for (seconds)", Group = "Scheduler", Order = 99,
+        Help = "Seconds the temp pruning, ledger sweep and disk cleanup reuse one whole-machine process scan before running another; a Claude CLI starting or exiting forces a new one. 0 scans for each job.")]
+    [SettingRange(0, 600)]
+    public double LivenessScanCacheSeconds { get; set; } = 45;
+
     /// <summary>Minutes a move of a CLI to another login may wait for the CLI to show up there before it has failed.</summary>
     [Setting("Fail a CLI move after (minutes)", Group = "Scheduler", Order = 99,
         Help = "Minutes a move of a CLI to another login may wait for the CLI to show up there before it has failed. A move restarts the CLI at its next idle point, which can wait out a long turn.")]
@@ -2061,6 +2067,7 @@ public sealed class OrchestratorVaultSettings
         TermHostCleanupRetryMinutes = s.TermHostCleanupRetryMinutes,
         CliMarksPruneHours = s.CliMarksPruneHours,
         SessionTempPruneMinutes = s.SessionTempPruneMinutes,
+        LivenessScanCacheSeconds = s.LivenessScanCacheSeconds,
         MoveTimeoutMinutes = s.MoveTimeoutMinutes,
         MoveGoneAfterMinutes = s.MoveGoneAfterMinutes,
         TeamWallRefreshSeconds = s.TeamWallRefreshSeconds,
@@ -2403,6 +2410,7 @@ public sealed class OrchestratorVaultSettings
         TermHostCleanupRetryMinutes = TermHostCleanupRetryMinutes,
         CliMarksPruneHours = CliMarksPruneHours,
         SessionTempPruneMinutes = SessionTempPruneMinutes,
+        LivenessScanCacheSeconds = LivenessScanCacheSeconds,
         MoveTimeoutMinutes = MoveTimeoutMinutes,
         MoveGoneAfterMinutes = MoveGoneAfterMinutes,
         TeamWallRefreshSeconds = TeamWallRefreshSeconds,

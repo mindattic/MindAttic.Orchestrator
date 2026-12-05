@@ -124,7 +124,7 @@ public sealed class DiskGuard
             // A stamp that can't be written (the disk is full) only means the next process prunes again.
             try { File.WriteAllText(StampPath, ""); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-            var r = DiskCleanup.Run(SessionLiveness.Current(OrchestratorOptions.Load().WorkspaceRoot), dryRun: false, DiskCleanup.LogPath, null, out _, s.TempRetentionHours);
+            var r = DiskCleanup.Run(SessionLiveness.Shared(OrchestratorOptions.Load().WorkspaceRoot, s.LivenessScanCacheSeconds), dryRun: false, DiskCleanup.LogPath, null, out _, s.TempRetentionHours);
             return DiskCleanup.Describe(r);
         }
         finally { mutex.ReleaseMutex(); }

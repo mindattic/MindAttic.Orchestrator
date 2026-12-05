@@ -37,7 +37,7 @@ public sealed partial class Daemon
         var options = Activity.LedgerSweepOptions.From(tunables, TempDir) with { LogPath = Activity.DiskCleanup.LogPath, Logged = ledgerSweepLogged };
         ledgerSweep = Task.Run(() =>
         {
-            var owners = Activity.LedgerOwners.Live(store, workspaceRoot, SessionLiveness.Current(workspaceRoot));
+            var owners = Activity.LedgerOwners.Live(store, workspaceRoot, SessionLiveness.Shared(workspaceRoot, tunables.LivenessScanCacheSeconds));
             return Activity.LedgerSweeper.Sweep(new Activity.ResourceLedger(store.Db), owners, options);
         });
     }

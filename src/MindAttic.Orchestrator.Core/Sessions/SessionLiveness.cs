@@ -64,16 +64,56 @@ public sealed class SessionLiveness(
     internal sealed record Proc(int Pid, string Name, string? CommandLine);
 
     /// <summary>Liveness as the machine has it now. <paramref name="workspaceRoot"/> is where repos' <c>.agent</c> handoffs are.</summary>
-    public static SessionLiveness Current(string? workspaceRoot)
+    public static SessionLiveness Current(string? workspaceRoot) => Read(workspaceRoot, ClaudePids(), Processes());
+
+    /// <summary>Liveness for the daemon's jobs (temp pruning, the ledger sweep, disk cleanup), sharing one whole-machine
+    /// command-line scan (WMI, 169-513 ms) for up to <paramref name="cacheSeconds"/> (M.ORCH-T2976). The session states and
+    /// the Claude CLIs running are read fresh each call; a Claude CLI starting or exiting since the scan forces a new one.</summary>
+    public static SessionLiveness Shared(string? workspaceRoot, double cacheSeconds)
+    {
+        var claudePids = ClaudePids();
+        return Read(workspaceRoot, claudePids, Scans.Get(claudePids, cacheSeconds, DateTime.UtcNow, Processes));
+    }
+
+    private static SessionLiveness Read(string? workspaceRoot, HashSet<int> claudePids, IReadOnlyList<Proc>? procs)
     {
         var states = ReadStates(MarksDirectories());
-        var procs = Processes();
+        return Decide(states, claudePids, procs, () => Referenced(states, claudePids, workspaceRoot));
+    }
+
+    private static HashSet<int> ClaudePids()
+    {
         var claudePids = new HashSet<int>();
         foreach (var p in System.Diagnostics.Process.GetProcesses())
             using (p)
                 try { if (Providers.IsClaudeProcess(p.ProcessName)) claudePids.Add(p.Id); }
                 catch (InvalidOperationException) { } // exited while listed
-        return Decide(states, claudePids, procs, () => Referenced(states, claudePids, workspaceRoot));
+        return claudePids;
+    }
+
+    /// <summary>The one process scan the daemon's jobs share.</summary>
+    internal static readonly ScanCache Scans = new();
+
+    /// <summary>The last command-line scan, reused while it is younger than the cache and the Claude CLIs running are the
+    /// ones it saw; callers at the same time wait for one scan.</summary>
+    internal sealed class ScanCache
+    {
+        private readonly object gate = new();
+        private (DateTime AtUtc, HashSet<int> ClaudePids, IReadOnlyList<Proc>? Procs)? last;
+
+        public IReadOnlyList<Proc>? Get(IReadOnlySet<int> claudePids, double cacheSeconds, DateTime nowUtc, Func<IReadOnlyList<Proc>?> scan)
+        {
+            lock (gate)
+            {
+                if (last is { } l && cacheSeconds > 0 && nowUtc >= l.AtUtc && (nowUtc - l.AtUtc).TotalSeconds < cacheSeconds
+                    && l.ClaudePids.SetEquals(claudePids))
+                    return l.Procs;
+                var procs = scan();
+                // A scan that failed isn't kept: the next caller tries again.
+                last = procs is null ? null : (nowUtc, [.. claudePids], procs);
+                return procs;
+            }
+        }
     }
 
     /// <summary>The rules, over what was read (pure, for tests). <paramref name="procs"/> is null when command lines couldn't be
