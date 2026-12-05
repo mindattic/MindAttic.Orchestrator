@@ -193,11 +193,14 @@ public static class LoginLocks
     /// <summary>
     /// Imports <paramref name="store"/>'s local book into the shared one (<see cref="Seeds"/>, each written only while its row is
     /// unchanged), pokes the peers, then mirrors the shared book back into the local one. Nothing to import and a replica not yet
-    /// caught up: nothing is read or written. Run by the daemon after each catch-up of <paramref name="replica"/>; throws what
+    /// caught up: nothing is read or written. First takes in the edits other processes queued in the replica's row
+    /// (<see cref="MeshUiReplica.Sync"/>), so an unlock still waiting for the store is mirrored as an unlock, not undone by the
+    /// copy-back (M.ORCH-T3043). Run by the daemon after each catch-up of <paramref name="replica"/>; throws what
     /// <see cref="MeshUiState"/> throws, before mirroring, so a failed import is tried again next time.
     /// </summary>
     public static int Share(JsonStore store, MeshUiReplica replica, OrchestratorSettings settings, MeshUiState? state = null)
     {
+        replica.Sync();
         var seeds = Seeds(LoadBook(store), replica.Rows);
         if (seeds.Count == 0 && replica.Watermark <= 0) return 0;
         var written = 0;

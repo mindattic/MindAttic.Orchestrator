@@ -153,6 +153,25 @@ public sealed class LoginLockSharedTests
     }
 
     [Test]
+    public void An_unlock_the_store_couldnt_take_isnt_relocked_by_the_daemons_copy_back()
+    {
+        var shared = new Shared();
+        var node = Node();
+        LoginLocks.Lock(node, Erin, "Erin", LoginLocks.ReasonManual, "you", null, Now, shared.Write);
+        CatchUp(node, shared);
+        var daemon = new MeshUiReplica(node);
+
+        Assert.That(LoginLocks.Unlock(node, Erin, "Erin", "you", Now.AddMinutes(5), WeekReset, (_, _) => throw new TimeoutException("store down")),
+            Is.Not.Null, "the CLI's unlock queues in its own replica");
+        LoginLocks.Share(node, daemon, new OrchestratorSettings());
+
+        Assert.That(node.Load<LoginLockBook>(LoginLocks.StateName).Locks, Is.Empty, "the copy-back mirrors the pending unlock (M.ORCH-T3043)");
+        Assert.That(daemon.Pending(MeshUiKeys.LoginLock(Erin)), Is.Not.Null, "the daemon took in the CLI's queued unlock");
+        Assert.That(new MeshUiReplica(node).Pending(MeshUiKeys.LoginLock(Erin)), Is.Not.Null, "and it's still kept");
+        Assert.That(LoginLocks.Load(node), Is.Empty);
+    }
+
+    [Test]
     public void The_login_family_takes_its_lock_and_unlocked_week_only()
     {
         Assert.That(MeshUiKeys.IsShared(MeshUiKeys.LoginLock(Erin)), Is.True);

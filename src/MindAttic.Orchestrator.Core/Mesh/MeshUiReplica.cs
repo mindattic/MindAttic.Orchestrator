@@ -18,6 +18,10 @@ namespace MindAttic.Orchestrator.Mesh;
 /// After an outage or an epoch change the outbox replays <c>if-unchanged</c> against each edit's <see cref="Op.BaseRev"/>; an edit
 /// the store refuses raises <see cref="NotApplied"/> with the row that stands, and <see cref="Offline"/> says the store can't be
 /// reached (M.ORCH-T3024).
+/// Every process on the machine (daemon, dashboard, CLI) keeps its replica in the same row, so a save never replaces it: it reads
+/// the row in one write transaction and merges, rows by revision and the outbox by op id, taking in the other processes' pending
+/// edits and keeping its own; an edit leaves the row only once a process got the store's answer for it or replaced it with a newer
+/// edit of its key (M.ORCH-T3043). <see cref="Sync"/> takes in what the others kept without anything of its own to save.
 /// </summary>
 public sealed class MeshUiReplica
 {
@@ -62,10 +66,13 @@ public sealed class MeshUiReplica
     private readonly JsonStore? store;
     private readonly Dictionary<string, MeshUiState.Row> rows = new(StringComparer.Ordinal);
     private readonly List<Op> outbox = [];
+    private readonly HashSet<Guid> unsaved = [];
+    private readonly HashSet<Guid> dropped = [];
     private long epoch;
     private long watermark;
     private bool caughtUp;
     private bool offline;
+    private bool replaced;
 
     /// <summary>Raised once per key whose row changed, on the thread that applied it.</summary>
     public event EventHandler<Change>? Changed;
@@ -144,8 +151,10 @@ public sealed class MeshUiReplica
         {
             var old = Shown(key);
             op = new(Guid.NewGuid(), key, value, value is null, rows.GetValueOrDefault(key)?.Rev ?? 0, now, 0, now, offline);
+            foreach (var superseded in outbox.Where(o => o.Key == key)) Drop(superseded.OpId);
             outbox.RemoveAll(o => o.Key == key);
             outbox.Add(op);
+            unsaved.Add(op.OpId);
             change = new(key, old, PendingRow(op));
             Keep();
         }
@@ -168,6 +177,7 @@ public sealed class MeshUiReplica
     /// store answered.</summary>
     public int Flush(Func<Op, MeshUiState.Result> send, int backoffMs, int backoffMaxMs, DateTime? now = null, Func<long>? storeEpoch = null)
     {
+        Sync();
         var at = now ?? DateTime.UtcNow;
         List<Op> due;
         bool live;
@@ -268,6 +278,7 @@ public sealed class MeshUiReplica
             var old = Shown(op.Key);
             if (result.Status == MeshUiState.Status.Conflict && result.Current is { } standing) refused = new(op, standing);
             outbox.RemoveAll(o => o.OpId == op.OpId);
+            Drop(op.OpId);
             if (result.Current is { } current && current.Scope == Scope && current.Key == op.Key) MeshUiState.Apply(rows, current);
             var now = Shown(op.Key);
             if (!Equals(old, now)) changes.Add(new(op.Key, old, now));
@@ -317,6 +328,7 @@ public sealed class MeshUiReplica
                 rows.Clear();
                 foreach (var (key, row) in next) rows[key] = row;
                 (epoch, watermark) = (batch.Epoch, batch.To);
+                replaced = true;
             }
             else
             {
@@ -362,11 +374,96 @@ public sealed class MeshUiReplica
 
     private static bool Shared(MeshUiState.Row row) => MeshUiKeys.IsShared(row.Key);
 
+    /// <summary>Takes in what the other processes on this machine kept in the row since this one last read it: their pending edits
+    /// and rows newer than the ones held, without writing. Raises <see cref="Changed"/> for each key now shown differently.</summary>
+    public IReadOnlyList<Change> Sync()
+    {
+        if (store is null) return [];
+        var changes = new List<Change>();
+        lock (gate)
+        {
+            var before = new Dictionary<string, MeshUiState.Row>(rows, StringComparer.Ordinal);
+            foreach (var op in outbox) before[op.Key] = PendingRow(op);
+            try
+            {
+                if (store.TryLoad<Saved>(StateName, out var saved) && saved.Scope == Scope) Absorb(saved);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or DbException) { }
+            var keys = new HashSet<string>(before.Keys, StringComparer.Ordinal);
+            keys.UnionWith(rows.Keys);
+            keys.UnionWith(outbox.Select(o => o.Key));
+            foreach (var key in keys)
+                if (before.GetValueOrDefault(key) is var old && Shown(key) is var now && !Equals(old, now)) changes.Add(new(key, old, now));
+        }
+        Raise(changes);
+        return changes;
+    }
+
+    private static Op Later(Op held, Op kept) =>
+        (kept.Attempts > held.Attempts ? kept : held) with { Replay = held.Replay || kept.Replay };
+
+    private void Drop(Guid opId)
+    {
+        unsaved.Remove(opId);
+        dropped.Add(opId);
+    }
+
+    /// <summary>Saves the replica merged with what the row holds now, in one write transaction, and takes the merge in.</summary>
     private void Keep()
     {
         if (store is null) return;
-        try { store.Save(StateName, new Saved { Scope = Scope, Epoch = epoch, Watermark = watermark, Rows = [.. rows.Values.OrderBy(r => r.Rev)], Outbox = [.. outbox] }); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DbException) { }
+        try
+        {
+            store.Update<Saved>(StateName, saved =>
+            {
+                if (saved.Scope == Scope) Absorb(saved);
+                (saved.Scope, saved.Epoch, saved.Watermark) = (Scope, epoch, watermark);
+                saved.Rows = [.. rows.Values.OrderBy(r => r.Rev)];
+                saved.Outbox = [.. outbox];
+            });
+        }
+        catch (InvalidDataException)
+        {
+            try { store.Save(StateName, new Saved { Scope = Scope, Epoch = epoch, Watermark = watermark, Rows = [.. rows.Values.OrderBy(r => r.Rev)], Outbox = [.. outbox] }); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DbException) { return; }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DbException) { return; }
+        unsaved.Clear();
+        dropped.Clear();
+        replaced = false;
+    }
+
+    /// <summary>Merges <paramref name="saved"/>, kept by any process, into this replica. Rows: within one epoch each key keeps its
+    /// higher revision and the watermark the higher one (unless this replica just replaced its rows with a snapshot); a later epoch's
+    /// rows replace these. Outbox: every kept edit stays, in this replica's state when it holds it too, except those this replica
+    /// answered or replaced; this replica's edits not kept yet are added; an edit held here but no longer kept was answered or
+    /// replaced by another process and goes. Of two edits of one key the later stands. An edit held both here and in the row keeps
+    /// the copy that failed more sends, marked for replay when either is.</summary>
+    private void Absorb(Saved saved)
+    {
+        if (saved.Epoch == epoch && !replaced)
+        {
+            foreach (var row in saved.Rows.Where(Shared)) MeshUiState.Apply(rows, row);
+            watermark = Math.Max(watermark, saved.Watermark);
+        }
+        else if (saved.Epoch > epoch)
+        {
+            if (caughtUp) ReplayAll();
+            rows.Clear();
+            foreach (var row in saved.Rows.Where(Shared)) MeshUiState.Apply(rows, row);
+            (epoch, watermark) = (saved.Epoch, saved.Watermark);
+        }
+        caughtUp |= watermark > 0;
+        var mine = outbox.ToDictionary(o => o.OpId);
+        var merged = new List<Op>();
+        foreach (var op in saved.Outbox ?? [])
+            if (MeshUiKeys.IsShared(op.Key) && !dropped.Contains(op.OpId) && !merged.Exists(o => o.OpId == op.OpId))
+                merged.Add(mine.GetValueOrDefault(op.OpId) is { } held ? Later(held, op) : op);
+        merged.AddRange(outbox.Where(o => unsaved.Contains(o.OpId) && !merged.Exists(m => m.OpId == o.OpId)));
+        foreach (var group in merged.GroupBy(o => o.Key, StringComparer.Ordinal).Where(g => g.Count() > 1))
+            foreach (var older in group.OrderByDescending(o => o.At).Skip(1)) Drop(older.OpId);
+        outbox.Clear();
+        outbox.AddRange(merged.Where(o => !dropped.Contains(o.OpId)).OrderBy(o => o.At));
     }
 
     private void Raise(List<Change> changes)

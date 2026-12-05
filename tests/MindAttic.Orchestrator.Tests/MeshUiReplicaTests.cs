@@ -222,6 +222,55 @@ public sealed class MeshUiOutboxTests
     }
 
     [Test]
+    public void Two_replicas_on_one_store_each_queue_an_edit_offline_and_both_replay()
+    {
+        var store = new JsonStore(Path.Combine(temps.New(), "store"));
+        var server = new FakeStore { Down = true };
+        var (daemon, cli) = (new MeshUiReplica(store), new MeshUiReplica(store));
+        var mine = daemon.Edit("banner/a", "\"daemon\"");
+        var theirs = cli.Edit("banner/b", "\"cli\"");
+        Assert.That(daemon.Flush(server.Send, 500, 30000, At), Is.EqualTo(0));
+        Assert.That(cli.Flush(server.Send, 500, 30000, At), Is.EqualTo(0));
+        Assert.That(new MeshUiReplica(store).Outbox.Select(o => o.OpId), Is.EquivalentTo(new[] { mine.OpId, theirs.OpId }),
+            "neither save dropped the other's edit (M.ORCH-T3043)");
+
+        server.Down = false;
+        Assert.That(daemon.Flush(server.Send, 500, 30000, At.AddMinutes(5)), Is.EqualTo(2), "the daemon replays the CLI's edit too");
+        Assert.That(server.Rows["banner/a"].OpId, Is.EqualTo(mine.OpId));
+        Assert.That(server.Rows["banner/b"].OpId, Is.EqualTo(theirs.OpId));
+        Assert.That(server.Replays.Skip(server.Replays.Count - 2), Is.All.True, "both waited through the outage, so both replay if-unchanged");
+        Assert.That(new MeshUiReplica(store).Outbox, Is.Empty);
+        var sends = server.Sends;
+        Assert.That(cli.Flush(server.Send, 500, 30000, At.AddMinutes(10)), Is.EqualTo(0));
+        Assert.That(cli.Outbox, Is.Empty, "an edit another process got answered leaves this one's outbox too");
+        Assert.That(server.Sends, Is.EqualTo(sends), "and isn't sent twice");
+    }
+
+    [Test]
+    public void A_process_saving_its_snapshot_keeps_another_process_pending_edit()
+    {
+        var store = new JsonStore(Path.Combine(temps.New(), "store"));
+        var server = new FakeStore();
+        server.Write("banner/x", "\"x\"");
+        var daemon = new MeshUiReplica(store);
+        var cli = new MeshUiReplica(store);
+        var op = cli.Edit("banner/a", "\"mine\"");
+        daemon.Apply(server.Since(0));
+        var kept = new MeshUiReplica(store);
+        Assert.That(kept.Pending("banner/a")?.OpId, Is.EqualTo(op.OpId), "the daemon's save merged the CLI's outbox in (M.ORCH-T3043)");
+        Assert.That(kept.Value("banner/x"), Is.EqualTo("\"x\""), "and kept its own snapshot");
+        Assert.That(kept.Watermark, Is.EqualTo(server.Rev));
+        Assert.That(daemon.Pending("banner/a")?.OpId, Is.EqualTo(op.OpId));
+
+        daemon.Apply(server.Write("banner/y", "\"y\""));
+        var next = cli.Edit("banner/b", "\"two\"");
+        kept = new MeshUiReplica(store);
+        Assert.That(kept.Value("banner/x"), Is.EqualTo("\"x\""), "the CLI's save kept the daemon's rows");
+        Assert.That(kept.Value("banner/y"), Is.EqualTo("\"y\""));
+        Assert.That(kept.Outbox.Select(o => o.OpId), Is.EquivalentTo(new[] { op.OpId, next.OpId }));
+    }
+
+    [Test]
     public void A_duplicate_op_id_is_idempotent()
     {
         var server = new FakeStore();
