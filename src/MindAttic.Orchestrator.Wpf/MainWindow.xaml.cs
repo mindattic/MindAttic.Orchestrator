@@ -204,6 +204,8 @@ public partial class MainWindow : Window
         PreviewKeyDown += TerminalCopy.OnPreviewKeyDown;
         // Ctrl+Shift+B pauses or resumes the shown CLI's remote broadcast (M.ORCH-T935), even while its terminal holds focus.
         PreviewKeyDown += OnBroadcastKey;
+        // F2 renames the selected CLI tab (M.ORCH-T2524), the Explorer convention, even while its terminal holds focus.
+        PreviewKeyDown += OnRenameKey;
         // Only the kept chords act while a terminal holds focus (M.ORCH-T846): the zoom keys and Esc go to the CLI.
         TerminalKeyboard.GateBindings(this, TerminalPanesHost);
         // Focus stays on the shown CLI's terminal (M.ORCH-T846): back to it after the window is activated, a person's tab is
@@ -2008,6 +2010,19 @@ public partial class MainWindow : Window
         if (model.AllTerminals.SelectedPane is not { IsHosted: true } pane) return;
         model.AllTerminals.TogglePauseCommand.Execute(pane);
         e.Handled = true;
+    }
+
+    /// <summary>F2 (M.ORCH-T2524): opens the Rename tab modal on the selected CLI tab, the same as its right-click menu's
+    /// Rename…, wherever focus is but a text box; not on the Launcher's tab (it has no Rename…) or while a modal or page covers
+    /// the terminals.</summary>
+    private void OnRenameKey(object sender, KeyEventArgs e)
+    {
+        if (e.Handled || e.Key != Key.F2 || Keyboard.Modifiers != ModifierKeys.None) return;
+        if (Keyboard.FocusedElement is TextBoxBase or PasswordBox) return;
+        if (TerminalPanesHost.Visibility != Visibility.Visible) return;
+        if (model.AllTerminals.SelectedPane is not { } pane || pane.Request.IsMenu) return;
+        e.Handled = true;
+        OpenRenameTab(pane);
     }
 
     /// <summary>The broadcast items of a hosted CLI tab's right-click menu (M.ORCH-T935): share it with remote viewers, mask
