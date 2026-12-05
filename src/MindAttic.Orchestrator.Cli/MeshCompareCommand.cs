@@ -110,27 +110,32 @@ internal sealed class MeshCompareCommand : AsyncCommand<MeshCompareCommand.Setti
         public bool NoLive { get; init; }
     }
 
+    /// <summary>The paired mesh peer <paramref name="node"/> names, or the one paired peer when it's left out; null (and why, said to the
+    /// console, <paramref name="verb"/> as in "the node to compare with") when there's no such peer, or more than one to pick from.</summary>
+    internal static GatewayRemote? ResolvePeer(OrchestratorSettings s, string? node, string verb)
+    {
+        var here = MeshConfig.Load()?.Machine ?? Environment.MachineName;
+        var peers = s.Gateway.Remotes.Where(r => r.SealedPeerKey is not null && !string.Equals(r.Name, here, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (node is { Length: > 0 } named)
+        {
+            var remote = GatewayRemotes.Find(s.Gateway, named.Trim());
+            if (remote is null) { AnsiConsole.MarkupLine($"[red]No mesh machine named {Markup.Escape(named)} is known here: orchestrator mesh join pairs this machine with the mesh's members.[/]"); return null; }
+            if (remote.SealedPeerKey is null) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(remote.Name)} is a gateway remote here but not a paired mesh peer: run orchestrator mesh join (--again to pair anew).[/]"); return null; }
+            return remote;
+        }
+        if (peers.Count == 1) return peers[0];
+        AnsiConsole.MarkupLine(peers.Count == 0
+            ? $"[red]This machine has no paired mesh peer to {Markup.Escape(verb)} (orchestrator mesh join).[/]"
+            : $"[red]Name the node to {Markup.Escape(verb)}: {Markup.Escape(string.Join(", ", peers.Select(p => p.Name)))}.[/]");
+        return null;
+    }
+
     public override async Task<int> ExecuteAsync(CommandContext context, Settings settings)
     {
         var store = Ctx.Store();
         var s = store.LoadSettings();
         var here = MeshConfig.Load()?.Machine ?? Environment.MachineName;
-        var peers = s.Gateway.Remotes.Where(r => r.SealedPeerKey is not null && !string.Equals(r.Name, here, StringComparison.OrdinalIgnoreCase)).ToList();
-        GatewayRemote? remote;
-        if (settings.Node is { Length: > 0 } named)
-        {
-            remote = GatewayRemotes.Find(s.Gateway, named.Trim());
-            if (remote is null) { AnsiConsole.MarkupLine($"[red]No mesh machine named {Markup.Escape(named)} is known here: orchestrator mesh join pairs this machine with the mesh's members.[/]"); return 1; }
-            if (remote.SealedPeerKey is null) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(remote.Name)} is a gateway remote here but not a paired mesh peer: run orchestrator mesh join (--again to pair anew).[/]"); return 1; }
-        }
-        else if (peers.Count == 1) remote = peers[0];
-        else
-        {
-            AnsiConsole.MarkupLine(peers.Count == 0
-                ? "[red]This machine has no paired mesh peer to compare with (orchestrator mesh join).[/]"
-                : $"[red]Name the node to compare with: {Markup.Escape(string.Join(", ", peers.Select(p => p.Name)))}.[/]");
-            return 1;
-        }
+        if (ResolvePeer(s, settings.Node, "compare with") is not { } remote) return 1;
 
         var timeout = TimeSpan.FromSeconds(s.MeshCaptureTimeoutSeconds);
         var local = DashboardCapture.RequestAsync(timeout, CancellationToken.None);

@@ -589,6 +589,30 @@ A tab that shows "watch only" in step 1 means the peer key is missing or revoked
 the CLI's gateway is older than M.ORCH-T2556. Keys that only land after a second press mean that PC runs a build older
 than M.ORCH-T2793.
 
+### Automated check: `orchestrator mesh mirror-check`
+
+`orchestrator mesh mirror-check <node>` (M.ORCH-T3105) runs the heart of the test above without a person at either
+keyboard. On this machine's peer key it asks the node's gateway for a probe session (`POST /mesh/mirror-probe`: an unlisted
+echo shell in a scratch folder, never in `GET /sessions`), attaches two viewers to it from here, A and B, and then:
+
+| Step | Passes when |
+| --- | --- |
+| start probe | the node's gateway answers with a session id |
+| attach A, attach B | each viewer gets its Replay and Live |
+| type | a fresh nonce and Enter go through A |
+| live output | B's live output shows the nonce |
+| replay | a third, fresh attach's Replay holds it |
+| typing | B gets a Typing frame naming this machine as the keyboard's holder |
+| echo | A's own output echoes the nonce within `MirrorEchoMaxMs` (default 2000) |
+| end probe | the probe session is ended (always, once it started) |
+
+Each step gets `MirrorCheckTimeoutSeconds` (default 30). It prints one line per step and a last line naming the first
+failure; `--json` prints the result (steps, nonce, echo time). Exit 0 when every step passed, 2 naming the first failing
+step, 1 when the node isn't a paired peer. With no node named it checks the one paired peer.
+
+A `start probe` that fails with "older than this one" means the node's gateway predates M.ORCH-T2832; a 403 means the
+peer key isn't accepted as the owner's (`orchestrator mesh join --again`).
+
 ## Cross-machine mail
 
 `orchestrator tell <who> "<text>"` (M.ORCH-T2717) reaches a CLI on another PC of the mesh as it reaches one here.
