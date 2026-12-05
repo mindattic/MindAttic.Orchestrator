@@ -229,17 +229,16 @@ The daemon texts you through Psst when a new item appears, once per item.
 
 ## Health probes
 
-What it is for: reading the machine, the daemon's links and Azure SQL, grading each reading, and publishing a health report
+What it is for: reading the machine, the daemon's links, grading each reading, and publishing a health report
 on the app bus. The contract, grades, wire format and reuse choices are in [docs/HEALTH.md](HEALTH.md); this is only the
 command line.
 
 ```
-orchestrator probe machine|links|azure [--once] [--json] [--interval <s>]
+orchestrator probe machine|links [--once] [--json] [--interval <s>]
 ```
 
 - `machine`: free RAM, commit charge, kernel handles and each fixed drive's free space.
 - `links`: status stream and ticket-database latency, and the daemon's tick time.
-- `azure` (alias `azure-sql`): each Azure SQL database's state, load and storage; `az` not signed in reads degraded.
 - `--once` runs one check and exits with the Nagios code: 0 ok, 1 warn, 2 critical, 3 the probe could not run. Without it
   the probe loops until Ctrl+C. `--interval` is 1 to 86400 seconds, default the health sample setting (30). `--json`
   prints health+json instead of the summary line.
