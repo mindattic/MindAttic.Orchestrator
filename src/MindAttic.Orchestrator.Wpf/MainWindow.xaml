@@ -186,8 +186,8 @@
         <StackPanel>
         <!-- This machine's presence colour (M.ORCH-T2957), the swatch every other node shows for it. -->
         <StackPanel Orientation="Horizontal" Margin="{StaticResource SpaceBXS}">
-            <Border Width="10" Height="10" CornerRadius="2" Margin="0,0,6,0" VerticalAlignment="Center"
-                    Background="{Binding HereSwatch}" ToolTip="This machine's colour on every dashboard"
+            <Path Width="10" Height="10" Data="M0,0 H10 V10 H0 Z" Margin="0,0,6,0" VerticalAlignment="Center"
+                    Fill="{Binding HereSwatch}" ToolTip="This machine's colour on every dashboard"
                     AutomationProperties.Name="This machine's colour on every dashboard"
                     Visibility="{Binding HasHereSwatch, Converter={StaticResource Visible}}" />
             <TextBlock Text="Users" Style="{StaticResource MaMutedText}" FontWeight="SemiBold" />
@@ -906,8 +906,8 @@
                                        Visibility="{Binding MirrorText, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
                             <!-- The node's presence colour (M.ORCH-T2957) as a small swatch before its Users heading. -->
                             <StackPanel Orientation="Horizontal" Margin="{StaticResource SpaceBXS}">
-                                <Border Width="10" Height="10" CornerRadius="2" Margin="0,0,6,0" VerticalAlignment="Center"
-                                        Background="{Binding Swatch}" ToolTip="{Binding SwatchTip}" AutomationProperties.Name="{Binding SwatchTip}"
+                                <Path Width="10" Height="10" Data="M0,0 H10 V10 H0 Z" Margin="0,0,6,0" VerticalAlignment="Center"
+                                        Fill="{Binding Swatch}" ToolTip="{Binding SwatchTip}" AutomationProperties.Name="{Binding SwatchTip}"
                                         Visibility="{Binding Colour, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
                                 <TextBlock Text="Users" Style="{StaticResource MaMutedText}" FontWeight="SemiBold" />
                             </StackPanel>
