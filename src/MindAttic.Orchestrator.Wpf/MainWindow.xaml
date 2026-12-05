@@ -1401,6 +1401,12 @@
                                                  light, leaving this cell blank (M.ORCH-T1829): the home glyph that used to stand in for them
                                                  read as a stray/wrong icon (the owner's report), so it's gone, not merely hidden. -->
                                         </Grid>
+                                        <!-- Its CLI's prompt queue (M.ORCH-T3166): "N queued" beside the badge while prompts wait, from the
+                                             shared UI state (TerminalPaneViewModel.Queue), so every node shows the same count. -->
+                                        <TextBlock x:Name="TerminalTabQueueCount" Text="{Binding QueueCountText}" Style="{StaticResource MaMutedText}" FontSize="11"
+                                                   Margin="{StaticResource SpaceRS}" VerticalAlignment="Center" AutomationProperties.Name="{Binding QueueCountText}"
+                                                   mc:MaCallout.ToolTip="Prompts waiting to be sent to this CLI once it's free"
+                                                   Visibility="{Binding HasQueue, Converter={StaticResource Visible}}" />
                                         <!-- Double-click the name to rename it in place (M.ORCH-T1432): the TextBox swaps in for the TextBlock in
                                              the same cell; Enter keeps it, Esc or leaving it cancels (TerminalTabName_* in MainWindow.xaml.cs). -->
                                         <Grid VerticalAlignment="Center">

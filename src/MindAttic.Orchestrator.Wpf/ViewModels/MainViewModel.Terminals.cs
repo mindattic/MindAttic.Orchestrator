@@ -31,6 +31,8 @@ public sealed partial class MainViewModel
             AllTerminals.CloseFailed += (_, why) => Toasts.Insert(0, new ToastViewModel("CLI not ended", why, Palette.Over, null));
             AllTerminals.Panes.CollectionChanged += (_, _) => SyncTerminals();
             AllTerminals.Recolored += RaiseTaskAccents;
+            // Each CLI tab's "N queued" (M.ORCH-T3166), from the shared UI state, so it shows on every node.
+            AllTerminals.QueueReplica = MeshUi.Replica;
             TerminalPaneViewModel.PresumptionChanged += () => { foreach (var t in loginTabs) t.RaiseTabStatus(); };
             AllTerminals.ActivityPath = Term.TermActivity.DefaultPath;
             TerminalPaneViewModel.BadgesChanged += AllTerminals.SchedulePublishActivity;

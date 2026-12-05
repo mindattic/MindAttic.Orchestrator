@@ -100,6 +100,37 @@ public sealed class TerminalPaneViewModel : ObservableObject
 
     public bool HasViewers => viewers.Count > 0;
 
+    private PromptQueueViewModel? queue;
+
+    /// <summary>Its CLI's prompt queue (M.ORCH-T3166), shared by every pane on the same <see cref="QueueSessionId"/>; null while the
+    /// session isn't known or the dashboard has no shared UI replica. Set by <see cref="TerminalsViewModel"/>.</summary>
+    public PromptQueueViewModel? Queue
+    {
+        get => queue;
+        internal set
+        {
+            if (ReferenceEquals(queue, value)) return;
+            if (queue is not null) queue.PropertyChanged -= OnQueueChanged;
+            queue = value;
+            if (queue is not null) queue.PropertyChanged += OnQueueChanged;
+            Raise();
+            Raise(nameof(QueueCountText));
+            Raise(nameof(HasQueue));
+        }
+    }
+
+    private void OnQueueChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(PromptQueueViewModel.CountText)) return;
+        Raise(nameof(QueueCountText));
+        Raise(nameof(HasQueue));
+    }
+
+    /// <summary>"N queued" beside the tab's badge while its CLI has prompts waiting; empty otherwise.</summary>
+    public string QueueCountText => queue?.CountText ?? "";
+
+    public bool HasQueue => queue?.HasItems == true;
+
     /// <summary>Windows Terminal's default Campbell scheme (shared with the standalone TermViewer, M.ORCH-T960).</summary>
     internal static TerminalTheme Campbell => TerminalThemes.Campbell;
 
@@ -1173,6 +1204,52 @@ public sealed class TerminalsViewModel : ObservableObject
         CloseCommand = new RelayCommand(p => { if (p is TerminalPaneViewModel pane) CloseAsked(pane); });
     }
 
+    private MeshUiReplica? queueReplica;
+    private readonly Dictionary<string, PromptQueueViewModel> queues = new(StringComparer.Ordinal);
+
+    /// <summary>The shared UI replica each pane's prompt queue is read from (M.ORCH-T3166): set, every pane gets the
+    /// <see cref="PromptQueueViewModel"/> of its <see cref="TerminalPaneViewModel.QueueSessionId"/>, one per session id, kept while a
+    /// pane shows that CLI; null (the default, and in tests that don't set it) shows no queue.</summary>
+    internal MeshUiReplica? QueueReplica
+    {
+        get => queueReplica;
+        set
+        {
+            if (ReferenceEquals(queueReplica, value)) return;
+            if (queueReplica is null) Panes.CollectionChanged += (_, _) => SyncQueues();
+            foreach (var q in queues.Values) q.Dispose();
+            queues.Clear();
+            foreach (var pane in Panes) pane.Queue = null;
+            queueReplica = value;
+            SyncQueues();
+        }
+    }
+
+    /// <summary>Runs a queue's re-read on the UI thread; null posts to the application's dispatcher. Tests run it at once.</summary>
+    internal Action<Action>? QueueDispatch { get; init; }
+
+    /// <summary>The queue view model shown for <paramref name="sessionId"/>; null when no pane shows that CLI.</summary>
+    internal PromptQueueViewModel? QueueOf(string sessionId) => queues.GetValueOrDefault(sessionId);
+
+    /// <summary>Gives every pane the queue of its session id (one per id, made on first use) and lets go of any no live pane shows.</summary>
+    internal void SyncQueues()
+    {
+        if (queueReplica is not { } replica) return;
+        var used = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var pane in Panes)
+        {
+            if (pane.Ended || pane.Request.IsMenu || pane.QueueSessionId is not { } id) { pane.Queue = null; continue; }
+            if (!queues.TryGetValue(id, out var q)) queues[id] = q = new PromptQueueViewModel(replica, id, QueueDispatch);
+            pane.Queue = q;
+            used.Add(id);
+        }
+        foreach (var id in queues.Keys.Where(k => !used.Contains(k)).ToList())
+        {
+            queues[id].Dispose();
+            queues.Remove(id);
+        }
+    }
+
     /// <summary>Asks before a tab's close ends its CLI (M.ORCH-T1437): true closes it now, false leaves it open. Null closes
     /// unasked (tests); the window sets one that opens its Close CLI modal and answers false, closing the tab itself from the
     /// modal's Close (M.ORCH-T1442).</summary>
@@ -2127,6 +2204,7 @@ public sealed class TerminalsViewModel : ObservableObject
                 // The session its CLI is in now (a /clear starts a new one): what a restore resumes it on (M.ORCH-T862).
                 pane.SessionId = session;
                 learned = true;
+                SyncQueues();
             }
             // This one CLI's own status badge (M.ORCH-T1272), from the same agent row its session matches: this tick's freshly
             // resolved session, or, when SessionOf missed this tick (a transient process-tree read failure, or the context
