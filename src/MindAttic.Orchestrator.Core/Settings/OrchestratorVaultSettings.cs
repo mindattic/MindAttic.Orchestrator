@@ -2357,6 +2357,12 @@ public sealed class OrchestratorGatewayVaultSettings
     [SettingRange(1, Term.TermGateway.MaxStartPromptChars)]
     public int MaxStartPromptChars { get; set; } = Term.TermGateway.DefaultMaxStartPromptChars;
 
+    /// <summary>How long a mirror probe's echo shell may live before the gateway reaps it (M.ORCH-T2834).</summary>
+    [Setting("Mirror probe lifetime (minutes)", Group = "Gateway", Order = 10,
+        Help = "How long a mirror check's probe shell may live on this machine's gateway before it is reaped, 1 to 120 minutes.")]
+    [SettingRange(1, GatewaySettings.MaxMirrorProbeMaxMinutes)]
+    public int MirrorProbeMaxMinutes { get; set; } = GatewaySettings.DefaultMirrorProbeMaxMinutes;
+
     /// <summary>The Vault copy of <paramref name="g"/>'s fields.</summary>
     public static OrchestratorGatewayVaultSettings From(GatewaySettings g) => new()
     {
@@ -2369,6 +2375,7 @@ public sealed class OrchestratorGatewayVaultSettings
         Owner = g.Owner,
         TokenMinutes = g.TokenMinutes,
         MaxStartPromptChars = g.MaxStartPromptChars,
+        MirrorProbeMaxMinutes = g.MirrorProbeMaxMinutes,
     };
 
     /// <summary><paramref name="g"/> with these values laid over it: a blank bind keeps its own, a blank certificate path, thumbprint or owner clears it.</summary>
@@ -2383,5 +2390,6 @@ public sealed class OrchestratorGatewayVaultSettings
         Owner = string.IsNullOrWhiteSpace(Owner) ? null : Owner,
         TokenMinutes = TokenMinutes,
         MaxStartPromptChars = MaxStartPromptChars,
+        MirrorProbeMaxMinutes = MirrorProbeMaxMinutes,
     };
 }
