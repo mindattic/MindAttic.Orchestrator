@@ -30,6 +30,7 @@ public sealed class RelayTerminal : UserControl, IDisposable
     private bool loaded, disposed;
     private Func<CancellationToken, Task<Stream>>? link;
     private string? viewerId;
+    private int pendingInputMaxBytes;
     private short fontPoints = FontSizePoints;
     private Size? letterboxedAt;
     private int sizeGeneration;
@@ -237,15 +238,17 @@ public sealed class RelayTerminal : UserControl, IDisposable
     /// <summary>
     /// Attaches over any frame stream <paramref name="connect"/> opens (M.ORCH-T936): a team gateway's WebSocket, or a pipe for a
     /// viewer that names itself (<paramref name="viewer"/>, the id its Hello carries). <paramref name="name"/> is what logs call
-    /// the link. Otherwise as <see cref="Attach"/>.
+    /// the link. <paramref name="pendingInputMaxBytes"/> above 0 holds keys typed while the link is down, up to that many bytes,
+    /// for the next attach (M.ORCH-T2872, a mirrored tab); 0 drops them. Otherwise as <see cref="Attach"/>.
     /// </summary>
     public void AttachLink(string name, Func<CancellationToken, Task<Stream>> connect, int hostProtocol, Func<bool>? alive = null,
-        bool interactive = true, string? viewer = null)
+        bool interactive = true, string? viewer = null, int pendingInputMaxBytes = 0)
     {
         this.interactive = interactive;
         pipeName = name;
         link = connect;
         viewerId = viewer;
+        this.pendingInputMaxBytes = Math.Max(0, pendingInputMaxBytes);
         hostAlive = alive;
         protocol = TermProtocol.Supported.Contains((ushort)hostProtocol) ? (ushort)hostProtocol : TermProtocol.Version;
         Connect();
@@ -304,7 +307,7 @@ public sealed class RelayTerminal : UserControl, IDisposable
     {
         if (disposed || !loaded || pipeName is null || Connection is not null) return;
         var connection = link is { } open
-            ? new RelayConnection(pipeName, open, protocol, hostAlive, interactive, viewerId)
+            ? new RelayConnection(pipeName, open, protocol, hostAlive, interactive, viewerId, pendingInputMaxBytes)
             : new RelayConnection(pipeName, protocol, hostAlive, interactive);
         connection.Exited += code => Exited?.Invoke(code);
         connection.Detached += why => { ReconnectingChanged?.Invoke(false); Detached?.Invoke(why); };

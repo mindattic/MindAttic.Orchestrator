@@ -444,6 +444,9 @@ public sealed record OrchestratorSettings
     /// <summary>Seconds after a mirrored tab whose stream ended is replaced before it may be replaced again (M.ORCH-T2694).</summary>
     public int MeshMirrorRetrySeconds { get; init; } = 30;
 
+    /// <summary>UTF-8 bytes typed into a mirrored tab while its stream is down that are held and sent on reattach; 0 drops them (M.ORCH-T2872).</summary>
+    public int MirrorPendingInputMaxBytes { get; init; } = 4096;
+
     /// <summary>The provider dispatched tickets run on when a dispatch names none: "Claude" (the default), "Codex", "Gemini" or "Kimi".</summary>
     public string DefaultProvider { get; init; } = "Claude";
 

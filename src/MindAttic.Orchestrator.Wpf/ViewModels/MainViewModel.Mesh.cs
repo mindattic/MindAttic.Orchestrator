@@ -240,7 +240,8 @@ public sealed partial class MainViewModel
     {
         try
         {
-            if (GatewayRemotes.Find(Store.LoadSettings().Gateway, session.Gateway) is not { } remote)
+            var settings = Store.LoadSettings();
+            if (GatewayRemotes.Find(settings.Gateway, session.Gateway) is not { } remote)
             {
                 meshSaid[MeshSidebar.SaidKey(session.Gateway, session.Login ?? "")] = $"Couldn't open {session.Repo ?? session.Id} here: no gateway to {machineName} is paired here.";
                 ApplyMeshSidebar();
@@ -252,7 +253,8 @@ public sealed partial class MainViewModel
             var key = session.Key;
             var watch = !session.CanInteract;
             return Root.AllTerminals.OpenRemote(session, MeshSidebar.TabRequest(session, machineName), ct => client.ConnectAsync(id, watch, ct),
-                () => meshSidebarRead?.Sources.Any(s => s.Online && s.Sessions.Any(x => x.Key == key)) == true, client, show);
+                () => meshSidebarRead?.Sources.Any(s => s.Online && s.Sessions.Any(x => x.Key == key)) == true, client, show,
+                settings.MirrorPendingInputMaxBytes);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

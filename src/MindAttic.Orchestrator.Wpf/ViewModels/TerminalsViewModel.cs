@@ -59,13 +59,14 @@ public sealed class TerminalPaneViewModel : ObservableObject
     /// again while <paramref name="alive"/> (the gateway still lists it). <paramref name="link"/>, the gateway client, goes with
     /// the tab. Closing the tab only lets go of the stream; the CLI runs on there.</summary>
     internal TerminalPaneViewModel(PaneRequest request, WallSession remote, Func<CancellationToken, Task<System.IO.Stream>> connect,
-        Func<bool> alive, IDisposable? link) : this(request, hosted: true)
+        Func<bool> alive, IDisposable? link, int pendingInputMaxBytes = 0) : this(request, hosted: true)
     {
         Remote = remote;
         remoteLink = link;
         Relay!.OutputTap = null;
+        // Keys typed while the stream is down are held for the next attach (M.ORCH-T2872); this machine's own tabs keep 0.
         Relay.AttachLink(remote.Key, connect, remote.Protocol, () => !killRequested && alive(), interactive: remote.CanInteract,
-            viewer: $"tab-{Environment.ProcessId}");
+            viewer: $"tab-{Environment.ProcessId}", pendingInputMaxBytes: pendingInputMaxBytes);
     }
 
     private readonly IDisposable? remoteLink;
@@ -1335,9 +1336,10 @@ public sealed class TerminalsViewModel : ObservableObject
 
     /// <summary>Opens another mesh machine's CLI <paramref name="session"/> as a tab here (M.ORCH-T2656) and brings it up; one
     /// already open on it is brought up instead (and <paramref name="link"/> let go). Nothing starts or ends on that machine.
-    /// <paramref name="show"/> false opens it without bringing it up (a mirrored peer CLI, M.ORCH-T2694).</summary>
+    /// <paramref name="show"/> false opens it without bringing it up (a mirrored peer CLI, M.ORCH-T2694). Keys typed while its
+    /// stream is down are held up to <paramref name="pendingInputMaxBytes"/> for the next attach (M.ORCH-T2872).</summary>
     internal TerminalPaneViewModel OpenRemote(WallSession session, PaneRequest request, Func<CancellationToken, Task<System.IO.Stream>> connect,
-        Func<bool> alive, IDisposable? link, bool show = true)
+        Func<bool> alive, IDisposable? link, bool show = true, int pendingInputMaxBytes = 0)
     {
         if (Panes.FirstOrDefault(p => !p.Ended && p.Remote?.Key == session.Key) is { } open)
         {
@@ -1348,7 +1350,7 @@ public sealed class TerminalsViewModel : ObservableObject
         // A mirrored tab opens at its place by the mesh-wide rule (M.ORCH-T2802), not appended: the peer's own dashboard lists
         // its CLIs the same way, so both show them in the same order.
         var pane = new TerminalPaneViewModel(request with { Order = StampAt(request.Login, new TabOrder.Place(request.Login, session.StartedUtc, session.Key)) },
-            session, connect, alive, link);
+            session, connect, alive, link, pendingInputMaxBytes);
         Panes.Add(pane);
         if (show) Opened?.Invoke(pane);
         return pane;

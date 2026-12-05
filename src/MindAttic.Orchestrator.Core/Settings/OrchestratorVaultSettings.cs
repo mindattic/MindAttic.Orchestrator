@@ -482,6 +482,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 3600)]
     public int MeshMirrorRetrySeconds { get; set; } = 30;
 
+    /// <summary>UTF-8 bytes typed into a mirrored tab while its stream is down that are held and sent once it reattaches (M.ORCH-T2872).</summary>
+    [Setting("Mirrored tab held keys (bytes)", Group = "Scheduler", Order = 11,
+        Help = "Keys typed into a mirrored peer tab while its stream is down are held, up to this many bytes, and sent in order once it reattaches. Past it everything held is dropped (and so is what is typed until it reattaches), with a notice in the pane. 0 drops every key typed while the stream is down, as before.")]
+    [SettingRange(0, 1048576)]
+    public int MirrorPendingInputMaxBytes { get; set; } = 4096;
+
     /// <summary>Context fill at which a session is wrapped up and cycled.</summary>
     [Setting("Cycle context at (%)", Group = "Scheduler", Order = 12, Help = "Context fill at which a session is wrapped up and cycled.")]
     [SettingRange(10, 95)]
@@ -1727,6 +1733,7 @@ public sealed class OrchestratorVaultSettings
         MeshPokeDebounceMs = s.MeshPokeDebounceMs,
         MeshMirrorPeerTabs = s.MeshMirrorPeerTabs,
         MeshMirrorRetrySeconds = s.MeshMirrorRetrySeconds,
+        MirrorPendingInputMaxBytes = s.MirrorPendingInputMaxBytes,
         ContextCyclePercent = s.ContextCyclePercent,
         OrphanRedispatches = s.OrphanRedispatches,
         OrphanQuietMinutes = s.OrphanQuietMinutes,
@@ -2024,6 +2031,7 @@ public sealed class OrchestratorVaultSettings
         MeshPokeDebounceMs = MeshPokeDebounceMs,
         MeshMirrorPeerTabs = MeshMirrorPeerTabs,
         MeshMirrorRetrySeconds = MeshMirrorRetrySeconds,
+        MirrorPendingInputMaxBytes = MirrorPendingInputMaxBytes,
         ContextCyclePercent = ContextCyclePercent,
         OrphanRedispatches = OrphanRedispatches,
         OrphanQuietMinutes = OrphanQuietMinutes,
