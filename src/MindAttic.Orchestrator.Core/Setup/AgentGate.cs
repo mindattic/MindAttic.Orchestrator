@@ -558,6 +558,31 @@ public static class AgentGate
                   ("CLAUDE_CODE_USE_FOUNDRY", "Microsoft Foundry"), ("CLAUDE_CODE_USE_ANTHROPIC_AWS", "Claude Platform on AWS"),
                   ("CLAUDE_CODE_USE_MANTLE", None))
         LAST_CONFIG = [None]  # the last ~/.claude.json read that succeeded
+        def billing_config():
+            # claude_config(), or when it can't be read just now (lock past the retry budget) the last good read: this process's
+            # (LAST_CONFIG), else the one a previous hook process saved, since each hook event is a fresh process (M.ORCH-T2828).
+            # Only what billing reads is saved, and primaryApiKey as a marker, never the key itself.
+            import re
+            config = claude_config()
+            saved =Path.home() / ".claude" / "session-context" / ("billing-last-config-" + re.sub(r"[^A-Za-z0-9]+", "-", str(CLAUDE_JSON)).strip("-")[-80:] + ".json")
+            if config is None:
+                if LAST_CONFIG[0] is None:
+                    try:
+                        loaded = read_json(saved)
+                        LAST_CONFIG[0] = loaded if isinstance(loaded, dict) else None
+                    except Exception:
+                        pass
+                return LAST_CONFIG[0] or {}
+            slim = dict()
+            for k in ("oauthAccount", "customApiKeyResponses"):
+                if k in config:
+                    slim[k] = config[k]
+            if isinstance(config.get("primaryApiKey"), str) and config.get("primaryApiKey"):
+                slim["primaryApiKey"] = "set"
+            if LAST_CONFIG[0] != slim:
+                LAST_CONFIG[0] = slim
+                write_json(saved, slim)
+            return config
         def billing(cwd=None):
             # (auth, source): what this CLI is billed through, by Claude Code's own precedence (code.claude.com/docs/en/iam,
             # "Authentication precedence"): a cloud provider, then ANTHROPIC_AUTH_TOKEN (a gateway), ANTHROPIC_API_KEY,
@@ -575,12 +600,7 @@ public static class AgentGate
                     return "cloud", variable
             if env.get("ANTHROPIC_AUTH_TOKEN"):
                 return "gateway", None
-            config = claude_config()
-            if config is None:
-                # Unreadable just now: keep the last login-derived answer rather than guessing "signed out" (M.ORCH-T2347).
-                config = LAST_CONFIG[0] or {}
-            else:
-                LAST_CONFIG[0] = config
+            config = billing_config()  # the last good read when unreadable just now (M.ORCH-T2347, M.ORCH-T2828)
             key = env.get("ANTHROPIC_API_KEY")
             if key:
                 # -p (and the SDK) always uses it; interactively only once approved (Claude Code remembers the key's last 20
@@ -870,9 +890,7 @@ public static class AgentGate
             # ANTHROPIC_API_KEY aside first; a CLI already running on it is warned to close and reopen. With the billing switch
             # on the API key (M.ORCH-T436) the key is what was chosen: it's left approved, and a CLI on the login is warned
             # instead; it stays until an explicit switch back to Claude Team.
-            config = claude_config()
-            if config is None:
-                config = LAST_CONFIG[0] or {}  # unreadable just now: the last good read, else empty (M.ORCH-T2347)
+            config = billing_config()  # unreadable just now: the last good read, else empty (M.ORCH-T2347, M.ORCH-T2828)
             text = lambda o, k: o.get(k) if isinstance(o, dict) and isinstance(o.get(k), str) and o.get(k) else None
             oauth = config.get("oauthAccount") if isinstance(config.get("oauthAccount"), dict) else {}
             claude_ai = bool(text(oauth, "accountUuid")) and not text(config, "primaryApiKey")
