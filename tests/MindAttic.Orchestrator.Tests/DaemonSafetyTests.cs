@@ -37,11 +37,17 @@ public sealed class DaemonSafetyTests
 
     private sealed class FakeRunner(Func<(string File, IReadOnlyList<string> Args, TimeSpan Timeout), ProcessResult> run) : IProcessRunner
     {
-        public List<(string File, IReadOnlyList<string> Args, TimeSpan Timeout)> Calls { get; } = [];
+        public List<(string File, IReadOnlyList<string> Args, TimeSpan Timeout, IReadOnlyDictionary<string, string?>? Env)> Calls { get; } = [];
 
         public ProcessResult Run(string file, IReadOnlyList<string> args, TimeSpan timeout)
         {
-            Calls.Add((file, args, timeout));
+            Calls.Add((file, args, timeout, null));
+            return run((file, args, timeout));
+        }
+
+        public ProcessResult Run(string file, IReadOnlyList<string> args, TimeSpan timeout, IReadOnlyDictionary<string, string?> environment)
+        {
+            Calls.Add((file, args, timeout, environment));
             return run((file, args, timeout));
         }
     }
@@ -178,16 +184,33 @@ public sealed class DaemonSafetyTests
         Assert.That(runner.Calls, Has.Count.EqualTo(2), "an unchanged database isn't synced again");
     }
 
-    [Test]
-    public void The_orchestrator_db_is_committed_with_its_dump_when_the_dump_changed()
+    /// <summary>Answers the plumbing sync's git calls as a repo whose origin/main lacks the new dump would.</summary>
+    private static ProcessResult Plumbing((string File, IReadOnlyList<string> Args, TimeSpan Timeout) c) => c.Args[2] switch
+    {
+        "hash-object" => new ProcessResult(0, "blob-" + c.Args[^1] + "\n", "", false),
+        "rev-parse" when c.Args.Contains("--verify") => new ProcessResult(0, "parent\n", "", false),
+        "rev-parse" => new ProcessResult(0, "oldtree\n", "", false),
+        "write-tree" => new ProcessResult(0, "newtree\n", "", false),
+        "commit-tree" => new ProcessResult(0, "commit\n", "", false),
+        _ => new ProcessResult(0, "", "", false),
+    };
+
+    private string OrchestratorRepo(out string dbPath, string dump)
     {
         var repo = Path.Combine(dir, "MindAttic.Orchestrator");
         Directory.CreateDirectory(Path.Combine(repo, "data"));
-        var dbPath = Path.Combine(repo, "data", "orchestrator.db");
+        dbPath = Path.Combine(repo, "data", "orchestrator.db");
         new OrchestratorDb(dbPath).Dump(); // a real database: the sync locks it
-        File.WriteAllText(Path.Combine(repo, "data", "orchestrator.sql"), "-- dump\nINSERT 1;\n");
-        var committedDump = "-- dump\r\n";
-        var runner = new FakeRunner(c => c.Args.Contains("show") ? new ProcessResult(0, committedDump, "", false) : new ProcessResult(0, "", "", false));
+        File.WriteAllText(Path.Combine(repo, "data", "orchestrator.sql"), dump);
+        return repo;
+    }
+
+    [Test]
+    public void The_orchestrator_db_is_committed_onto_origin_main_without_touching_the_checkout()
+    {
+        // M.ORCH-T2856: the sync's merge --abort in the shared checkout wiped agents' uncommitted edits.
+        var repo = OrchestratorRepo(out var dbPath, "-- dump\nINSERT 1;\n");
+        var runner = new FakeRunner(Plumbing);
         var daemon = Make(runner: runner);
         var now = DateTime.UtcNow;
 
@@ -195,137 +218,75 @@ public sealed class DaemonSafetyTests
         Assert.That(runner.Calls, Is.Empty, "a database the environment moves elsewhere isn't committed");
 
         daemon.SyncOrchestratorDbIfDue(repo, dbPath, now);
-        string[] files = ["data/orchestrator.db", "data/orchestrator.sql"];
-        Assert.That(runner.Calls.Select(c => string.Join(' ', c.Args)), Is.EqualTo(new[]
+        Assert.That(runner.Calls.Select(c => string.Join(' ', c.Args.Skip(2))), Is.EqualTo(new[]
         {
-            $"-C {repo} show HEAD:data/orchestrator.sql",
-            $"-C {repo} add -- {string.Join(' ', files)}",
-            $"-C {repo} commit -q -m {Daemon.OrchestratorDbSyncSubject} -- {string.Join(' ', files)}",
-            $"-C {repo} fetch -q origin",
-            $"-C {repo} merge -q --no-edit origin/main",
-            $"-C {repo} push -q",
-        }), "only the database and its dump go in the commit");
-        Assert.That(runner.Calls.All(c => c.File == "git"));
+            "hash-object -w -- data/orchestrator.db",
+            "hash-object -w -- data/orchestrator.sql",
+            "fetch -q origin +refs/heads/main:refs/remotes/origin/main",
+            "rev-parse --verify -q refs/remotes/origin/main^{commit}",
+            "read-tree parent",
+            "update-index --add --cacheinfo 100644,blob-data/orchestrator.db,data/orchestrator.db",
+            "update-index --add --cacheinfo 100644,blob-data/orchestrator.sql,data/orchestrator.sql",
+            "write-tree",
+            "rev-parse parent^{tree}",
+            $"commit-tree newtree -p parent -m {Daemon.OrchestratorDbSyncSubject}",
+            "push -q origin commit:refs/heads/main",
+        }), "only the database and its dump, committed on origin/main's tip and pushed by hash");
+        Assert.That(runner.Calls.All(c => c.File == "git" && c.Args[1] == repo));
+        Assert.That(runner.Calls.Where(c => c.Args[2] is "read-tree" or "update-index" or "write-tree").All(c => c.Env?.ContainsKey("GIT_INDEX_FILE") == true),
+            "the index work happens in a private index, never the checkout's");
+        Assert.That(said.Last(), Is.EqualTo((LogEventLevel.Information, "orchestrator db sync: committed and pushed data/orchestrator.db")));
 
         daemon.SyncOrchestratorDbIfDue(repo, dbPath, now.AddMinutes(30));
-        Assert.That(runner.Calls, Has.Count.EqualTo(6), "an unchanged dump isn't committed again");
-
-        // The same text as the commit's (git handing it back with CRLF): nothing to commit.
-        File.WriteAllText(Path.Combine(repo, "data", "orchestrator.sql"), "-- dump\n");
-        daemon.SyncOrchestratorDbIfDue(repo, dbPath, now.AddMinutes(45));
-        Assert.That(runner.Calls, Has.Count.EqualTo(7));
-        Assert.That(runner.Calls[^1].Args, Does.Contain("show"));
+        Assert.That(runner.Calls, Has.Count.EqualTo(11), "an unchanged dump isn't committed again");
     }
 
     [Test]
-    public void An_orchestrator_db_commit_that_fails_unstages_it()
+    public void An_orchestrator_db_sync_that_cant_push_warns_once_and_is_tried_again()
     {
-        var repo = Path.Combine(dir, "MindAttic.Orchestrator");
-        Directory.CreateDirectory(Path.Combine(repo, "data"));
-        var dbPath = Path.Combine(repo, "data", "orchestrator.db");
-        new OrchestratorDb(dbPath).Dump(); // a real database: the sync locks it
-        File.WriteAllText(Path.Combine(repo, "data", "orchestrator.sql"), "-- new\n");
-        var runner = new FakeRunner(c => c.Args.Contains("commit") ? new ProcessResult(1, "", "hook refused", false) : new ProcessResult(0, "-- old\n", "", false));
-        Make(runner: runner).SyncOrchestratorDbIfDue(repo, dbPath, DateTime.UtcNow);
-        Assert.That(runner.Calls[^1].Args, Is.EqualTo(new[] { "-C", repo, "reset", "-q", "--", "data/orchestrator.db", "data/orchestrator.sql" }));
-        Assert.That(said, Has.Some.Matches<(LogEventLevel Level, string Line)>(x => x.Line.Contains("git commit failed: hook refused")));
-    }
-
-    [Test]
-    public void A_failed_push_of_the_orchestrator_db_is_tried_again()
-    {
-        // M.ORCH-T538: the dump counted as synced even when the push failed, so a quiet db stayed unpushed.
-        var repo = Path.Combine(dir, "MindAttic.Orchestrator");
-        Directory.CreateDirectory(Path.Combine(repo, "data"));
-        var dbPath = Path.Combine(repo, "data", "orchestrator.db");
-        new OrchestratorDb(dbPath).Dump();
-        File.WriteAllText(Path.Combine(repo, "data", "orchestrator.sql"), "-- new\n");
-        var committed = "-- old\n";
-        var pushes = 0;
-        var runner = new FakeRunner(c =>
-        {
-            if (c.Args.Contains("commit")) committed = "-- new\n";
-            if (c.Args.Contains("push")) return ++pushes == 1 ? new ProcessResult(1, "", "network down", false) : new ProcessResult(0, "", "", false);
-            return c.Args.Contains("show") ? new ProcessResult(0, committed, "", false) : new ProcessResult(0, "", "", false);
-        });
+        // M.ORCH-T538: only a push that lands counts the dump as synced.
+        var repo = OrchestratorRepo(out var dbPath, "-- new\n");
+        var down = true;
+        var runner = new FakeRunner(c => down && c.Args[2] == "push" ? new ProcessResult(1, "", "network down", false) : Plumbing(c));
         var daemon = Make(runner: runner);
         var now = DateTime.UtcNow;
 
         daemon.SyncOrchestratorDbIfDue(repo, dbPath, now);
-        Assert.That(pushes, Is.EqualTo(1));
-        Assert.That(said.Last().Line, Does.Contain("push failed"));
-
         daemon.SyncOrchestratorDbIfDue(repo, dbPath, now.AddMinutes(11));
-        Assert.That(pushes, Is.EqualTo(2), "the committed but unpushed db is pushed on the next try");
-        Assert.That(runner.Calls.Count(c => c.Args.Contains("commit")), Is.EqualTo(1), "not committed again");
-        Assert.That(said.Last(), Is.EqualTo((LogEventLevel.Information, "orchestrator db sync: pushed data/orchestrator.db")));
+        Assert.That(runner.Calls.Count(c => c.Args[2] == "push"), Is.EqualTo(6), "each try rebuilds and pushes up to three times");
+        Assert.That(said.Count(x => x.Line.Contains("isn't pushed")), Is.EqualTo(1), "warned once");
+        Assert.That(said.Last().Line, Does.Contain("network down"));
 
+        down = false;
         daemon.SyncOrchestratorDbIfDue(repo, dbPath, now.AddMinutes(22));
-        Assert.That(pushes, Is.EqualTo(2), "once pushed, an unchanged dump isn't pushed again");
+        Assert.That(said.Last(), Is.EqualTo((LogEventLevel.Information, "orchestrator db sync: committed and pushed data/orchestrator.db")));
+        var calls = runner.Calls.Count;
+        daemon.SyncOrchestratorDbIfDue(repo, dbPath, now.AddMinutes(33));
+        Assert.That(runner.Calls, Has.Count.EqualTo(calls), "once pushed, an unchanged dump isn't pushed again");
     }
 
     [Test]
-    public void An_orchestrator_db_sync_that_cant_merge_main_aborts_and_warns_once()
+    public void A_merge_or_rebase_in_progress_is_seen()
     {
-        // M.ORCH-T620: main moves under the checkout, so the push must follow a fetch and merge (M.ORCH-T624: not a rebase --autostash, which fails on the live dirty db).
-        var repo = Path.Combine(dir, "MindAttic.Orchestrator");
-        Directory.CreateDirectory(Path.Combine(repo, "data"));
-        var dbPath = Path.Combine(repo, "data", "orchestrator.db");
-        new OrchestratorDb(dbPath).Dump();
-        File.WriteAllText(Path.Combine(repo, "data", "orchestrator.sql"), "-- new\n");
-        var committed = "-- old\n";
-        var runner = new FakeRunner(c =>
-        {
-            if (c.Args.Contains("commit")) committed = "-- new\n";
-            if (c.Args.Contains("merge") && !c.Args.Contains("--abort")) return new ProcessResult(1, "", "conflict", false);
-            return c.Args.Contains("show") ? new ProcessResult(0, committed, "", false) : new ProcessResult(0, "", "", false);
-        });
-        var daemon = Make(runner: runner);
-        var now = DateTime.UtcNow;
-
-        daemon.SyncOrchestratorDbIfDue(repo, dbPath, now);
-        daemon.SyncOrchestratorDbIfDue(repo, dbPath, now.AddMinutes(11));
-        Assert.That(runner.Calls.Any(c => c.Args.Contains("push")), Is.False, "a push that would be rejected isn't tried");
-        Assert.That(runner.Calls.Count(c => c.Args.Contains("--abort")), Is.EqualTo(2));
-        Assert.That(said.Count(x => x.Line.Contains("couldn't merge origin/main")), Is.EqualTo(1), "warned once");
-    }
-
-    [Test]
-    public void An_orchestrator_db_sync_leaves_a_merge_in_progress_alone()
-    {
-        // M.ORCH-T721: the retry's merge --abort threw away a merge the user was resolving in the checkout.
-        var repo = Path.Combine(dir, "MindAttic.Orchestrator");
-        Directory.CreateDirectory(Path.Combine(repo, "data"));
+        var repo = Path.Combine(dir, "repo");
         Directory.CreateDirectory(Path.Combine(repo, ".git"));
-        File.WriteAllText(Path.Combine(repo, ".git", "MERGE_HEAD"), "abc\n");
-        var dbPath = Path.Combine(repo, "data", "orchestrator.db");
-        new OrchestratorDb(dbPath).Dump();
-        File.WriteAllText(Path.Combine(repo, "data", "orchestrator.sql"), "-- new\n");
-        var runner = new FakeRunner(c => c.Args.Contains("show") ? new ProcessResult(0, "-- new\n", "", false) : new ProcessResult(0, "", "", false));
-        var daemon = Make(runner: runner);
-        var now = DateTime.UtcNow;
-        // Committed already but unpushed: the retry path.
-        daemon.SyncOrchestratorDbIfDue(repo, dbPath, now);
-        Assert.That(runner.Calls.Any(c => c.Args.Contains("merge") || c.Args.Contains("fetch") || c.Args.Contains("push")), Is.False);
-        Directory.Delete(Path.Combine(repo, ".git"), true);
         Assert.That(Daemon.GitOperationInProgress(repo), Is.False);
+        File.WriteAllText(Path.Combine(repo, ".git", "MERGE_HEAD"), "abc\n");
+        Assert.That(Daemon.GitOperationInProgress(repo), Is.True);
+        File.Delete(Path.Combine(repo, ".git", "MERGE_HEAD"));
         Directory.CreateDirectory(Path.Combine(repo, ".git", "rebase-merge"));
         Assert.That(Daemon.GitOperationInProgress(repo), Is.True);
     }
 
     [Test]
-    public void The_orchestrator_db_is_staged_holding_its_write_lock()
+    public void The_orchestrator_db_is_hashed_holding_its_write_lock()
     {
-        // M.ORCH-T536: git add read the file while the daemon and hooks could be mid-write, so a commit could take half a write.
-        var repo = Path.Combine(dir, "MindAttic.Orchestrator");
-        Directory.CreateDirectory(Path.Combine(repo, "data"));
-        var dbPath = Path.Combine(repo, "data", "orchestrator.db");
-        new OrchestratorDb(dbPath).Dump();
-        File.WriteAllText(Path.Combine(repo, "data", "orchestrator.sql"), "-- new\n");
+        // M.ORCH-T536: git read the file while the daemon and hooks could be mid-write, so a commit could take half a write.
+        var repo = OrchestratorRepo(out var dbPath, "-- new\n");
         bool? writeBlocked = null;
         var runner = new FakeRunner(c =>
         {
-            if (c.Args.Contains("add"))
+            if (c.Args[2] == "hash-object")
             {
                 using var other = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={dbPath};Pooling=False;Default Timeout=1");
                 other.Open();
@@ -333,12 +294,11 @@ public sealed class DaemonSafetyTests
                 try { OrchestratorDb.Execute(other, "BEGIN IMMEDIATE; ROLLBACK;"); writeBlocked = false; }
                 catch (Microsoft.Data.Sqlite.SqliteException) { writeBlocked = true; }
             }
-            return c.Args.Contains("show") ? new ProcessResult(0, "-- old\n", "", false) : new ProcessResult(0, "", "", false);
+            return Plumbing(c);
         });
         Make(runner: runner).SyncOrchestratorDbIfDue(repo, dbPath, DateTime.UtcNow);
-        Assert.That(writeBlocked, Is.True, "no other write can run while git stages the database");
-        Assert.That(runner.Calls.Select(c => c.Args[2]), Is.EqualTo(new[] { "show", "add", "commit", "fetch", "merge", "push" }));
-        Assert.DoesNotThrow(() => new OrchestratorDb(dbPath).SaveState("after", "{}"), "the lock is let go once it's staged");
+        Assert.That(writeBlocked, Is.True, "no other write can run while git reads the database");
+        Assert.DoesNotThrow(() => new OrchestratorDb(dbPath).SaveState("after", "{}"), "the lock is let go once it's hashed");
     }
 
     [Test]

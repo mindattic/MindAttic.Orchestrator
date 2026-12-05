@@ -20,6 +20,11 @@ public interface IProcessRunner
     /// <summary>Runs <paramref name="file"/> with <paramref name="args"/>; past <paramref name="timeout"/> the whole tree is killed and
     /// <see cref="ProcessResult.TimedOut"/> is set. A missing program throws <see cref="System.ComponentModel.Win32Exception"/>.</summary>
     ProcessResult Run(string file, IReadOnlyList<string> args, TimeSpan timeout);
+
+    /// <summary>As <see cref="Run(string, IReadOnlyList{string}, TimeSpan)"/>, with <paramref name="environment"/> set (a null value
+    /// removes the variable) for this run only. A runner that can't set it throws rather than run without it.</summary>
+    ProcessResult Run(string file, IReadOnlyList<string> args, TimeSpan timeout, IReadOnlyDictionary<string, string?> environment) =>
+        throw new NotSupportedException($"{GetType().Name} can't set a child's environment.");
 }
 
 /// <summary>
@@ -48,10 +53,18 @@ public sealed class ProcessRunner : IProcessRunner
     private static readonly TimeSpan MaxWait = TimeSpan.FromMilliseconds(int.MaxValue);
 
     /// <summary>Runs <paramref name="file"/> with <paramref name="args"/> in its own job, ending its tree at <paramref name="timeout"/> (see <see cref="IProcessRunner.Run"/>).</summary>
-    public ProcessResult Run(string file, IReadOnlyList<string> args, TimeSpan timeout)
+    public ProcessResult Run(string file, IReadOnlyList<string> args, TimeSpan timeout) => Run(file, args, timeout, new Dictionary<string, string?>());
+
+    /// <inheritdoc/>
+    public ProcessResult Run(string file, IReadOnlyList<string> args, TimeSpan timeout, IReadOnlyDictionary<string, string?> environment)
     {
         var psi = new ProcessStartInfo(file) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
         foreach (var a in args) psi.ArgumentList.Add(a);
+        foreach (var (name, value) in environment)
+        {
+            if (value is null) psi.Environment.Remove(name);
+            else psi.Environment[name] = value;
+        }
         // Made before the process, held to the end of the run: if this process dies first, the job closes and the tree ends.
         var job = JobObject.TryCreate(out _);
         try { return Run(psi, timeout, job); }

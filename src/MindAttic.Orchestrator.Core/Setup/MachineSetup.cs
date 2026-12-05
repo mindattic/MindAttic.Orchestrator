@@ -419,36 +419,10 @@ public sealed partial class MachineSetup(Action<string> say, string? workspaceRo
     private bool CommitAndPush(string repo, string[] files, string subject)
     {
         if (!Directory.Exists(repo)) { say($"No {repo}; nothing to push."); return true; }
-        if (Run("git", ["-C", repo, "diff", "--quiet", "HEAD", "--", .. files], GitTimeout).Code != 0)
-        {
-            var add = Run("git", ["-C", repo, "add", "--", .. files], GitTimeout);
-            var commit = add.Code == 0 ? Run("git", ["-C", repo, "commit", "-q", "-m", subject, "--", .. files], GitTimeout) : add;
-            if (commit.Code != 0)
-            {
-                Run("git", ["-C", repo, "reset", "-q", "--", .. files], GitTimeout);
-                say($"Couldn't commit {string.Join(", ", files)} in {Path.GetFileName(repo)}: {FirstLine(commit.Output)}");
-                return false;
-            }
-        }
-        // Another branch would be merged with origin/main and pushed as main (M.ORCH-T2297).
-        var branch = Run("git", ["-C", repo, "rev-parse", "--abbrev-ref", "HEAD"], GitTimeout);
-        if (branch.Code != 0 || branch.Output.Trim() != "main")
-        {
-            say($"{Path.GetFileName(repo)} isn't on main ({FirstLine(branch.Output)}); committed there but not pushed. Switch it to main and push.");
-            return false;
-        }
-        // Agents push to main from this checkout too: take theirs in first (a merge, as the daemon's sync does).
-        Run("git", ["-C", repo, "fetch", "-q", "origin"], GitTimeout);
-        var merge = Run("git", ["-C", repo, "merge", "-q", "--no-edit", "origin/main"], GitTimeout);
-        if (merge.Code != 0)
-        {
-            Run("git", ["-C", repo, "merge", "--abort"], GitTimeout);
-            say($"Couldn't merge origin/main in {Path.GetFileName(repo)}: {FirstLine(merge.Output)}");
-            return false;
-        }
-        var push = Run("git", ["-C", repo, "push", "-q", "origin", "HEAD:main"], GitTimeout);
-        if (push.Code != 0) { say($"Couldn't push {Path.GetFileName(repo)}: {FirstLine(push.Output)}"); return false; }
-        say($"Pushed {string.Join(" and ", files)} from {Path.GetFileName(repo)}.");
+        // Agents keep uncommitted edits in this checkout: the commit goes onto origin/main without a merge, reset or checkout here (M.ORCH-T2856).
+        var outcome = GitPlumbingCommit.CommitFilesTo(ProcessRunner.Default, repo, "main", files, subject, GitTimeout, out var message);
+        if (outcome == GitPlumbingOutcome.Failed) { say($"Couldn't push {string.Join(", ", files)} from {Path.GetFileName(repo)}: {FirstLine(message)}"); return false; }
+        say(outcome == GitPlumbingOutcome.Pushed ? $"Pushed {string.Join(" and ", files)} from {Path.GetFileName(repo)}." : $"{string.Join(" and ", files)} already on origin/main.");
         return true;
     }
 

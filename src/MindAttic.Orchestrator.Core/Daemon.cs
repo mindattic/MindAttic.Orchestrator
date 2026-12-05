@@ -1508,8 +1508,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
     }
 
     private string? orchestratorDbSynced;
-    private bool orchestratorDbUnpushed;
-    private bool orchestratorDbIntegrateWarned;
+    private bool orchestratorDbPushWarned;
     private DateTime orchestratorDbTriedUtc;
 
     private Task? orchestratorDbSyncPass;
@@ -1532,9 +1531,9 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
 
     /// <summary>
     /// Every 10 minutes, when <c>data/orchestrator.sql</c> (rewritten with each change to the database) differs from the commit's,
-    /// commits <c>data/orchestrator.db</c> and the dump in the main checkout at <paramref name="repo"/> and pushes, as
-    /// <c>tickets db sync</c> does for Tickets.db (M.ORCH-T490). Only those two paths go in the commit (other staged work is
-    /// left as it was), and a commit that doesn't land unstages them. A database <see cref="Settings.OrchestratorDb.EnvVar"/> (<paramref name="dbPath"/>)
+    /// commits <c>data/orchestrator.db</c> and the dump from the main checkout at <paramref name="repo"/> onto origin/main and pushes, as
+    /// <c>tickets db sync</c> does for Tickets.db (M.ORCH-T490). Only those two paths go in the commit, built by
+    /// <see cref="GitPlumbingCommit"/> without touching the checkout's HEAD, index or working tree (M.ORCH-T2856). A database <see cref="Settings.OrchestratorDb.EnvVar"/> (<paramref name="dbPath"/>)
     /// moves elsewhere isn't committed. <paramref name="final"/> (the daemon stopping) doesn't wait out the interval.
     /// </summary>
     internal void SyncOrchestratorDbIfDue(string repo, string dbPath, DateTime nowUtc, bool final = false)
@@ -1559,7 +1558,6 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         if (dump == orchestratorDbSynced) return;
         orchestratorDbTriedUtc = nowUtc;
         string[] files = shared ? [Settings.OrchestratorDb.DumpRelativePath] : [Settings.OrchestratorDb.RelativePath, Settings.OrchestratorDb.DumpRelativePath];
-        ProcessResult Git(params string[] args) => Runner.Run("git", ["-C", repo, .. args], SyncTimeout);
         // M.ORCH-T2569: in a mesh one machine at a time commits the file, holding the dump_commit lease; without it, nothing is staged.
         var mesh = Mesh.MeshClaims.For(tunables);
         var dumpKey = Mesh.MeshLeases.DumpCommitKey(Path.GetFileName(Path.TrimEndingDirectorySeparator(repo)));
@@ -1572,81 +1570,30 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         }
         try
         {
-            var head = Git("show", "HEAD:" + Settings.OrchestratorDb.DumpRelativePath);
-            if (head.ExitCode == 0 && Same(head.Output, dump))
+            // M.ORCH-T2856: the commit is built on origin/main in a private index and pushed by hash, never merged, reset or
+            // checked out here: agents keep uncommitted edits in this checkout, and the old merge --abort (reset --merge)
+            // wiped them. The local main just falls behind until an agent's own merge takes the sync commit in.
+            // The blobs are written under the database's write lock, so they never take a write's half-applied pages (M.ORCH-T536).
+            (string Path, string Blob)[]? entries;
+            string error;
+            try { (entries, error) = new Settings.OrchestratorDb(dbPath).HoldingWrites(() => (GitPlumbingCommit.HashFiles(Runner, repo, files, SyncTimeout, out var e), e)); }
+            catch (System.Data.Common.DbException ex) { Say(LogEventLevel.Warning, $"orchestrator db sync: couldn't lock the database: {ex.Message}"); return; }
+            if (entries is null) { Say(LogEventLevel.Warning, $"orchestrator db sync: {error}"); return; }
+            // Only a push that lands counts the dump as synced (M.ORCH-T538): a failed one is tried again on the next try.
+            var outcome = GitPlumbingCommit.CommitBlobsTo(Runner, repo, "main", entries, OrchestratorDbSyncSubject, SyncTimeout, out var message);
+            if (outcome == GitPlumbingOutcome.Failed)
             {
-                // Committed already; a commit whose push failed is pushed again until one lands (M.ORCH-T538).
-                if (orchestratorDbUnpushed) Push(retry: true);
-                else orchestratorDbSynced = dump;
+                if (!orchestratorDbPushWarned)
+                    Say(LogEventLevel.Warning, $"orchestrator db sync: data/orchestrator.db isn't pushed (retrying every {tunables.OrchestratorDbSyncMinutes} minutes, not warning again): {message}");
+                orchestratorDbPushWarned = true;
                 return;
             }
-            try
-            {
-                // Staged and committed under the database's write lock, so the commit never takes a write's half-applied pages
-                // (M.ORCH-T536): the commit reads the working tree, which a write between the add and the commit would tear (M.ORCH-T719).
-                ProcessResult add, commit = default!;
-                try
-                {
-                    (add, commit) = new Settings.OrchestratorDb(dbPath).HoldingWrites(() =>
-                    {
-                        var added = Git(["add", "--", .. files]);
-                        if (added.ExitCode != 0 || added.TimedOut) return (added, default!);
-                        return (added, Git(["commit", "-q", "-m", OrchestratorDbSyncSubject, "--", .. files]));
-                    });
-                }
-                catch (System.Data.Common.DbException ex) { throw new InvalidOperationException("couldn't lock the database: " + ex.Message); }
-                if (add.ExitCode != 0 || add.TimedOut) throw new InvalidOperationException("git add failed: " + (add.Output + add.Error).Trim());
-                if (commit.ExitCode != 0 || commit.TimedOut) throw new InvalidOperationException("git commit failed: " + (commit.Output + commit.Error).Trim());
-            }
-            catch (InvalidOperationException ex)
-            {
-                Git(["reset", "-q", "--", .. files]);
-                Say(LogEventLevel.Warning, $"orchestrator db sync: {ex.Message}");
-                return;
-            }
-            Push(retry: false);
+            orchestratorDbPushWarned = false;
+            orchestratorDbSynced = dump;
+            if (outcome == GitPlumbingOutcome.Pushed) Say(LogEventLevel.Information, "orchestrator db sync: committed and pushed data/orchestrator.db");
         }
         catch (System.ComponentModel.Win32Exception ex) { Say(LogEventLevel.Warning, $"couldn't run git for the orchestrator db sync: {ex.Message}"); }
         finally { if (mesh is not null && lease is { } held) Mesh.MeshLeases.ReleaseDumpCommit(mesh, dumpKey, held); }
-        // Only a push that lands counts the dump as synced (M.ORCH-T538): a failed one is tried again on the next try.
-        void Push(bool retry)
-        {
-            // Agents push to main from their checkouts (this one's included, M.ORCH-T1122), so main moves under this checkout: integrate origin/main first or every
-            // push is rejected as non-fast-forward (M.ORCH-T620). A merge, not a rebase --autostash: the daemon keeps the
-            // dirty data/ files open and changing so the autostash itself fails (M.ORCH-T624), and incoming commits never touch
-            // them, so no stash is needed (merge commits pass the commit-msg hook).
-            // Not while the user is resolving a merge, rebase, cherry-pick or revert here: the merge --abort below would throw
-            // away their resolutions (M.ORCH-T721). Tried again on the next try.
-            if (GitOperationInProgress(repo))
-            {
-                orchestratorDbUnpushed = true;
-                return;
-            }
-            var fetch = Git("fetch", "-q", "origin");
-            if (fetch.ExitCode == 0 && !fetch.TimedOut)
-            {
-                var rebase = Git("merge", "-q", "--no-edit", "origin/main");
-                if (rebase.ExitCode != 0 || rebase.TimedOut)
-                {
-                    Git("merge", "--abort");
-                    orchestratorDbUnpushed = true;
-                    if (!orchestratorDbIntegrateWarned)
-                        Say(LogEventLevel.Warning, $"orchestrator db sync: couldn't merge origin/main, so data/orchestrator.db isn't pushed (retrying every 10 minutes, not warning again): {(rebase.Output + rebase.Error).Trim()}");
-                    orchestratorDbIntegrateWarned = true;
-                    return;
-                }
-                orchestratorDbIntegrateWarned = false;
-            }
-            var push = Git("push", "-q");
-            var ok = push.ExitCode == 0 && !push.TimedOut;
-            orchestratorDbUnpushed = !ok;
-            if (ok) orchestratorDbSynced = dump;
-            Say(ok ? LogEventLevel.Information : LogEventLevel.Warning,
-                ok ? (retry ? "orchestrator db sync: pushed data/orchestrator.db" : "orchestrator db sync: committed and pushed data/orchestrator.db")
-                    : $"orchestrator db sync: committed data/orchestrator.db; push failed (retrying in 10 minutes): {(push.Output + push.Error).Trim()}");
-        }
-        // git may hand the committed text back with CRLF (core.autocrlf).
-        static bool Same(string a, string b) => a.ReplaceLineEndings("\n") == b.ReplaceLineEndings("\n");
     }
 
     private Task? sqlFreshnessRun;
