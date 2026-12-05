@@ -158,7 +158,7 @@ public sealed class MeshUiSchemaTests
 
     [Test]
     public void An_unknown_mode_is_refused() =>
-        Assert.Throws<SqlException>(() => Set("x/" + Guid.NewGuid(), "1", Guid.NewGuid(), "merge"));
+        Assert.Throws<SqlException>(() => Set("banner/" + Guid.NewGuid(), "1", Guid.NewGuid(), "merge"));
 
     [Test]
     public void A_node_with_data_rights_writes_through_the_procedure_and_cannot_forge_set_by()
@@ -203,12 +203,12 @@ public sealed class MeshUiApplyTests
     public void A_higher_revision_replaces_and_a_lower_or_equal_one_is_ignored()
     {
         var replica = new Dictionary<string, MeshUiState.Row>();
-        Assert.That(MeshUiState.Apply(replica, Row("a", 5, "\"five\"")), Is.True);
-        Assert.That(MeshUiState.Apply(replica, Row("a", 3, "\"three\"")), Is.False);
-        Assert.That(MeshUiState.Apply(replica, Row("a", 5, "\"again\"")), Is.False);
-        Assert.That(MeshUiState.Apply(replica, Row("a", 9, null, deleted: true)), Is.True);
+        Assert.That(MeshUiState.Apply(replica, Row("banner/a", 5, "\"five\"")), Is.True);
+        Assert.That(MeshUiState.Apply(replica, Row("banner/a", 3, "\"three\"")), Is.False);
+        Assert.That(MeshUiState.Apply(replica, Row("banner/a", 5, "\"again\"")), Is.False);
+        Assert.That(MeshUiState.Apply(replica, Row("banner/a", 9, null, deleted: true)), Is.True);
         Assert.That(replica["a"].Deleted, Is.True, "a tombstone is kept with its revision");
-        Assert.That(MeshUiState.Apply(replica, Row("a", 7, "\"late\"")), Is.False, "an older write never resurrects a deleted key");
+        Assert.That(MeshUiState.Apply(replica, Row("banner/a", 7, "\"late\"")), Is.False, "an older write never resurrects a deleted key");
     }
 
     [Test]
@@ -296,33 +296,33 @@ public sealed class MeshUiStateStoreTests
     public void Since_returns_only_newer_rows_in_order_and_a_snapshot_returns_all()
     {
         var scope = Scope();
-        store.Set("a", "1", Guid.NewGuid(), scope: scope);
-        var b = store.Set("b", "2", Guid.NewGuid(), scope: scope);
-        var c = store.Set("a", "3", Guid.NewGuid(), scope: scope);
+        store.Set("banner/a", "1", Guid.NewGuid(), scope: scope);
+        var b = store.Set("banner/b", "2", Guid.NewGuid(), scope: scope);
+        var c = store.Set("banner/a", "3", Guid.NewGuid(), scope: scope);
         var epoch = store.Epoch();
         var delta = store.Since(epoch, b.Rev, scope);
         Assert.That(delta.IsSnapshot, Is.False);
-        Assert.That(delta.Rows.Select(r => (r.Key, r.Value)), Is.EqualTo(new[] { ("a", (string?)"3") }));
+        Assert.That(delta.Rows.Select(r => (r.Key, r.Value)), Is.EqualTo(new[] { ("banner/a", (string?)"3") }));
         Assert.That(delta.To, Is.EqualTo(c.Rev));
         var nothing = store.Since(epoch, c.Rev, scope);
         Assert.That(nothing.Rows, Is.Empty);
         Assert.That(nothing.To, Is.EqualTo(c.Rev));
         var snapshot = store.Snapshot(scope);
         Assert.That(snapshot.IsSnapshot, Is.True);
-        Assert.That(snapshot.Rows.Select(r => (r.Key, r.Rev)), Is.EquivalentTo(new[] { ("a", c.Rev), ("b", b.Rev) }));
+        Assert.That(snapshot.Rows.Select(r => (r.Key, r.Rev)), Is.EquivalentTo(new[] { ("banner/a", c.Rev), ("banner/b", b.Rev) }));
     }
 
     [Test]
     public void A_watermark_past_the_store_or_from_another_epoch_gets_a_snapshot()
     {
         var scope = Scope();
-        var row = store.Set("x", "1", Guid.NewGuid(), scope: scope);
+        var row = store.Set("banner/x", "1", Guid.NewGuid(), scope: scope);
         var epoch = store.Epoch();
         Assert.That(store.Since(epoch, row.Rev + 1_000_000, scope).IsSnapshot, Is.True, "a watermark the store never reached");
         new MeshClaims(config!, 10, 30).BumpEpoch();
         var after = store.Since(epoch, row.Rev, scope);
         Assert.That(after.IsSnapshot, Is.True);
         Assert.That(after.Epoch, Is.EqualTo(epoch + 1));
-        Assert.That(after.Rows.Select(r => r.Key), Is.EqualTo(new[] { "x" }));
+        Assert.That(after.Rows.Select(r => r.Key), Is.EqualTo(new[] { "banner/x" }));
     }
 }

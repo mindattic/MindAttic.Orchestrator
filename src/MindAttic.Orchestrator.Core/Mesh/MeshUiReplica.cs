@@ -10,7 +10,8 @@ namespace MindAttic.Orchestrator.Mesh;
 /// with <see cref="CatchUp"/>. A batch from another epoch, or a snapshot, replaces the rows; a delta merges by
 /// <see cref="MeshUiState.Apply(IDictionary{string, MeshUiState.Row}, MeshUiState.Row)"/>, so a row only ever moves to a higher
 /// revision. A pushed row merges the same way but leaves the watermark alone, since rows below it may not have arrived yet.
-/// <see cref="Changed"/> is raised once per key whose row changed, after the lock is released.
+/// <see cref="Changed"/> is raised once per key whose row changed, after the lock is released. A row whose key is outside
+/// <see cref="MeshUiKeys"/> is refused wherever it comes from: the store, a push or the kept copy (M.ORCH-T3027).
 /// </summary>
 public sealed class MeshUiReplica
 {
@@ -53,7 +54,7 @@ public sealed class MeshUiReplica
             if (store.TryLoad<Saved>(StateName, out var saved) && saved.Scope == scope)
             {
                 (epoch, watermark) = (saved.Epoch, saved.Watermark);
-                foreach (var row in saved.Rows) MeshUiState.Apply(rows, row);
+                foreach (var row in saved.Rows.Where(Shared)) MeshUiState.Apply(rows, row);
                 caughtUp = saved.Watermark > 0;
             }
         }
@@ -92,7 +93,7 @@ public sealed class MeshUiReplica
             if (batch.IsSnapshot || batch.Epoch != epoch)
             {
                 var next = new Dictionary<string, MeshUiState.Row>(StringComparer.Ordinal);
-                foreach (var row in batch.Rows) MeshUiState.Apply(next, row);
+                foreach (var row in batch.Rows.Where(Shared)) MeshUiState.Apply(next, row);
                 foreach (var (key, old) in rows)
                     if (!next.TryGetValue(key, out var now)) changes.Add(new(key, old, null));
                     else if (old.Value != now.Value || old.Deleted != now.Deleted) changes.Add(new(key, old, now));
@@ -130,7 +131,7 @@ public sealed class MeshUiReplica
     private void Merge(IEnumerable<MeshUiState.Row> incoming, List<Change> changes)
     {
         var before = new Dictionary<string, MeshUiState.Row?>(StringComparer.Ordinal);
-        foreach (var row in incoming.Where(r => r.Scope == Scope))
+        foreach (var row in incoming.Where(r => r.Scope == Scope && Shared(r)))
         {
             var old = rows.GetValueOrDefault(row.Key);
             if (!MeshUiState.Apply(rows, row)) continue;
@@ -138,6 +139,8 @@ public sealed class MeshUiReplica
         }
         foreach (var (key, old) in before) changes.Add(new(key, old, rows[key]));
     }
+
+    private static bool Shared(MeshUiState.Row row) => MeshUiKeys.IsShared(row.Key);
 
     private void Keep()
     {

@@ -155,7 +155,9 @@ public sealed class MeshUiState(MeshConfig config, int connectTimeoutSeconds = 0
 
     /// <summary>Takes <paramref name="value"/> (JSON) as <paramref name="key"/>'s value, last writer wins; a retry with the same
     /// <paramref name="opId"/> changes nothing and answers the first revision. Throws <see cref="MeshSchemaException"/> on a shared
-    /// database older than <see cref="SchemaVersion"/>, <see cref="SqlException"/> when it can't be reached.</summary>
+    /// database older than <see cref="SchemaVersion"/>, <see cref="SqlException"/> when it can't be reached, and, before touching the
+    /// store, <see cref="ArgumentException"/> for a key outside <see cref="MeshUiKeys"/> (so do <see cref="Delete"/> and
+    /// <see cref="SetIfUnchanged"/>).</summary>
     public Result Set(string key, string value, Guid opId, string? byUser = null, string scope = OwnerScope) =>
         Write(scope, key, value, false, opId, null, "lww", byUser);
 
@@ -211,6 +213,7 @@ public sealed class MeshUiState(MeshConfig config, int connectTimeoutSeconds = 0
 
     private Result Write(string scope, string key, string? value, bool deleted, Guid opId, long? baseRev, string mode, string? byUser)
     {
+        MeshUiKeys.Require(key);
         using var connection = Open();
         using var command = connection.CreateCommand();
         command.CommandText = "EXEC dbo.mesh_ui_set @scope = @scope, @k = @k, @v = @v, @deleted = @d, @op_id = @op, @base_rev = @b, " +
