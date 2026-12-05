@@ -119,11 +119,36 @@ public static class AccountRoster
     /// <summary>How far the weekly percent moves before the row is refreshed.</summary>
     public const double Step = 1;
 
-    /// <summary>Every row, the signed-in account (<paramref name="current"/>) first, then by label.</summary>
-    public static IReadOnlyList<AccountRow> Load(OrchestratorDb db, string? current = null)
+    /// <summary>Every row, the signed-in account (<paramref name="current"/>) first, then by label; with <paramref name="shared"/>
+    /// (the mesh nodes' readings, <c>mesh_accounts</c>, M.ORCH-T2812), each row takes the latest reading of its account any node
+    /// has (<see cref="Merge"/>).</summary>
+    public static IReadOnlyList<AccountRow> Load(OrchestratorDb db, string? current = null, IEnumerable<AccountRow>? shared = null)
     {
         using var connection = db.OpenData();
-        return [.. Rows(connection).OrderBy(r => r.Account != current).ThenBy(r => r.Label, StringComparer.OrdinalIgnoreCase)];
+        var rows = Rows(connection);
+        return [.. (shared is null ? rows : Merge(rows, shared)).OrderBy(r => r.Account != current).ThenBy(r => r.Label, StringComparer.OrdinalIgnoreCase)];
+    }
+
+    /// <summary>Each of <paramref name="local"/>'s rows with the newest of <paramref name="shared"/>'s readings of the same account
+    /// (by account key, or by email when both have one) in place of its own, when that one was read later (M.ORCH-T2812): the 5-hour
+    /// and weekly percents, their resets and the read time move together, everything else stays this machine's. Accounts only another
+    /// node knows are left out.</summary>
+    public static IReadOnlyList<AccountRow> Merge(IReadOnlyList<AccountRow> local, IEnumerable<AccountRow> shared)
+    {
+        var readings = shared.Where(s => s.ReadUtc is not null).ToList();
+        return [.. local.Select(row =>
+        {
+            var newest = readings.Where(s => s.Account == row.Account ||
+                    (s.Email is not null && row.Email is not null && string.Equals(s.Email, row.Email, StringComparison.OrdinalIgnoreCase)))
+                .MaxBy(s => s.ReadUtc);
+            return newest is not null && (row.ReadUtc is not { } read || newest.ReadUtc > read)
+                ? row with
+                {
+                    FiveHourPercent = newest.FiveHourPercent, FiveHourResetUtc = newest.FiveHourResetUtc,
+                    WeekPercent = newest.WeekPercent, WeekResetUtc = newest.WeekResetUtc, ReadUtc = newest.ReadUtc,
+                }
+                : row;
+        })];
     }
 
     /// <summary>Whether <paramref name="reading"/>'s week has moved from <paramref name="row"/>'s by <see cref="Step"/> or more
