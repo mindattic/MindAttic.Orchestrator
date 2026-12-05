@@ -834,7 +834,7 @@ public sealed record OrchestratorSettings
     public int BackgroundJobMarkLifeHours { get; init; } = 48;
 
     /// <summary>Hours after which a subagent mark is a stop that never came (M.ORCH-T2899).</summary>
-    public int SubagentMarkLifeHours { get; init; } = 6;
+    public int SubagentMarkLifeHours { get; init; } = Setup.AgentGate.SubagentMarkLifeHours;
 
     /// <summary>Minutes a subagent may write nothing before it counts as gone (M.ORCH-T2899).</summary>
     public int SubagentIdleLifeMinutes { get; init; } = 20;

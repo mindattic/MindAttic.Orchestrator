@@ -1420,7 +1420,7 @@ public sealed class OrchestratorVaultSettings
     [Setting("Subagent mark life (hours)", Group = "Scheduler", Order = 12,
         Help = "A running-subagent mark older than this is a stop that never came (its CLI was killed mid-run) and stops counting.")]
     [SettingRange(1, 168)]
-    public int SubagentMarkLifeHours { get; set; } = 6;
+    public int SubagentMarkLifeHours { get; set; } = Setup.AgentGate.SubagentMarkLifeHours;
 
     /// <summary>Minutes a subagent may write nothing before it counts as gone (M.ORCH-T2899).</summary>
     [Setting("Subagent idle life (minutes)", Group = "Scheduler", Order = 12,

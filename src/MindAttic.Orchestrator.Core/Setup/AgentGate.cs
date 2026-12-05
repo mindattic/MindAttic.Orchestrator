@@ -56,10 +56,12 @@ public static class AgentGate
         int StatusLineRefreshSeconds = AgentGate.StatusLineRefreshSeconds,
         int StopLatchFallbackSeconds = AgentGate.StopLatchFallbackSeconds,
         int SlotLifeSeconds = AgentGate.SlotLifeSeconds,
-        int WantLifeSeconds = AgentGate.WantLifeSeconds)
+        int WantLifeSeconds = AgentGate.WantLifeSeconds,
+        int SubagentMarkLifeHours = AgentGate.SubagentMarkLifeHours)
     {
         public static GateTunables From(Settings.OrchestratorSettings s) => new(
-            s.StopHookBudgetSeconds, s.MaxHoldSeconds, s.StatusLineRefreshSeconds, s.StopLatchFallbackSeconds, s.SlotLifeSeconds, s.WantLifeSeconds);
+            s.StopHookBudgetSeconds, s.MaxHoldSeconds, s.StatusLineRefreshSeconds, s.StopLatchFallbackSeconds, s.SlotLifeSeconds, s.WantLifeSeconds,
+            s.SubagentMarkLifeHours);
     }
 
     /// <summary>The timings the next written scripts carry; set from the settings before <see cref="Ensure"/> runs.</summary>
@@ -3004,6 +3006,10 @@ public static class AgentGate
     /// refreshes its own every 5 seconds.</summary>
     public const int WantLifeSeconds = 20;
 
+    /// <summary>Hours after which a running-subagent mark is a stop that never came, in the hooks as in
+    /// <see cref="Sessions.ContextCycler.SubagentMarkLife"/> (M.ORCH-T2907).</summary>
+    public const int SubagentMarkLifeHours = 6;
+
     /// <summary>Where the hooks keep the advisory per-path edit claims (in <c>~/.claude/session-context</c>, shared by every
     /// login on the machine, as the checkouts are): one <c>&lt;hash of the path&gt;.json</c> per claimed file (M.ORCH-T1193).</summary>
     public const string EditClaimDirName = "edit-claims";
@@ -3827,7 +3833,7 @@ public static class AgentGate
                     marks += list(sub.iterdir()) if sub.exists() else []
                 for m in marks:
                     try:
-                        if m.read_text().strip() == str(pid) and time.time() - m.stat().st_mtime < {{{(int)Sessions.ContextCycler.SubagentMarkLife.TotalSeconds}}}:
+                        if m.read_text().strip() == str(pid) and time.time() - m.stat().st_mtime < {{{Tunables.SubagentMarkLifeHours * 3600}}}:
                             n += 1
                     except Exception:
                         pass  # gone while counted: its stop came
