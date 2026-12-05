@@ -82,6 +82,23 @@ public sealed class TerminalPaneViewModel : ObservableObject
     /// <summary>Whether it streams another mesh machine's CLI: no TermHost here, never restored, parked or undocked.</summary>
     public bool IsRemote => Remote is not null;
 
+    private IReadOnlyList<PresenceMark> viewers = [];
+
+    /// <summary>The other mesh nodes that have this CLI on screen (M.ORCH-T2961), one mark each in the node's colour.</summary>
+    public IReadOnlyList<PresenceMark> Viewers
+    {
+        get => viewers;
+        internal set
+        {
+            if (viewers.SequenceEqual(value)) return;
+            viewers = value;
+            Raise();
+            Raise(nameof(HasViewers));
+        }
+    }
+
+    public bool HasViewers => viewers.Count > 0;
+
     /// <summary>Windows Terminal's default Campbell scheme (shared with the standalone TermViewer, M.ORCH-T960).</summary>
     internal static TerminalTheme Campbell => TerminalThemes.Campbell;
 

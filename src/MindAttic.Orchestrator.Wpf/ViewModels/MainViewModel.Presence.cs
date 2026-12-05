@@ -5,6 +5,13 @@ using MindAttic.Orchestrator.Settings;
 
 namespace MindAttic.Orchestrator.Wpf.ViewModels;
 
+/// <summary>Another mesh node that has a CLI on screen (M.ORCH-T2961): a mark in its presence colour, its name on hover.</summary>
+public sealed record PresenceMark(string Machine, string Name, string? Colour)
+{
+    public System.Windows.Media.Brush? Swatch => MeshSidebar.Swatch(Colour) ?? System.Windows.Media.Brushes.Gray;
+    public string Tip => $"{Name} is looking at this CLI";
+}
+
 public sealed partial class MainViewModel
 {
     // ── Which CLI this dashboard shows, published for the other nodes (M.ORCH-T2959) ──
@@ -24,10 +31,43 @@ public sealed partial class MainViewModel
         presenceRoot = this;
         AllTerminals.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(TerminalsViewModel.SelectedPane)) PublishPresence(); };
         AllTerminals.Panes.CollectionChanged += (_, _) => PublishPresence();
+        MeshUi.Replica.Changed += (_, change) =>
+        {
+            if (change.Key.StartsWith(MeshUiKeys.Presence, StringComparison.Ordinal)) OnUiThread(ShowPresence);
+        };
         presenceTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
-        presenceTimer.Tick += (_, _) => PublishPresence();
+        presenceTimer.Tick += (_, _) => { PublishPresence(); ShowPresence(); };
         presenceTimer.Start();
         PublishPresence();
+    }
+
+    /// <summary>The marks for each CLI, by session key: every other live node that has it on screen, in its colour and name,
+    /// from the replica's presence rows and the last mesh read's members, names and colours; empty outside a mesh.</summary>
+    internal IReadOnlyDictionary<string, IReadOnlyList<PresenceMark>> PresenceMarks()
+    {
+        if (root is not null) return root.PresenceMarks();
+        if (meshSidebarRead is not { } read || meshMachineRead is not { } self) return new Dictionary<string, IReadOnlyList<PresenceMark>>();
+        var settings = Store.TryLoadSettings(out var s) ? s : new OrchestratorSettings();
+        var others = MeshPresence.Others(MeshUi.Replica.Rows, self, DateTime.UtcNow, settings.PresenceExpirySeconds, read.Members);
+        var colours = MeshNodeColours.Assign(read.Members.Append(self).Concat(read.Rows.Select(r => r.Machine)), read.NodeColours);
+        return MeshPresence.Viewers(others).ToDictionary(v => v.Key, v => (IReadOnlyList<PresenceMark>)[.. v.Value.Select(m =>
+            new PresenceMark(m, MeshSidebar.Name(m, self, hereName.Value, read.DisplayNames.TryGetValue(m, out var display) ? display : null),
+                colours.GetValueOrDefault(m)))], StringComparer.Ordinal);
+    }
+
+    /// <summary>Puts each tab's marks on it (M.ORCH-T2961). Never throws.</summary>
+    private void ShowPresence()
+    {
+        try
+        {
+            var marks = PresenceMarks();
+            foreach (var pane in AllTerminals.Panes)
+                pane.Viewers = AllTerminals.SessionKeyOf(pane) is { } key && marks.TryGetValue(key, out var m) ? m : [];
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            OrchestratorLog.For("Dashboard").Error(ex, "Showing the other nodes' presence failed; contained");
+        }
     }
 
     /// <summary>Writes this dashboard's presence row when it changed or is due for renewal, or clears it; never throws.</summary>
