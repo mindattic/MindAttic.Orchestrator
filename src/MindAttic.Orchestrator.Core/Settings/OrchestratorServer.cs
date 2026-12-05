@@ -201,8 +201,9 @@ public sealed class OrchestratorServer(string connectionString)
             status nvarchar(64) NOT NULL, joined_at float NOT NULL, updated_at float NOT NULL, alias nvarchar(max) NULL
             """, null),
         ("usage_samples", """
-            at nvarchar(64) NOT NULL PRIMARY KEY, "percent" float NOT NULL, reset nvarchar(64) NOT NULL, window_fresh bigint NOT NULL
-            """, null),
+            at nvarchar(64) NOT NULL, "percent" float NOT NULL, reset nvarchar(64) NOT NULL, window_fresh bigint NOT NULL,
+            account nvarchar(386) NULL
+            """, "CREATE INDEX usage_samples_key ON usage_samples (at, account);"),
         ("pace_ledger", """
             end_utc nvarchar(64) NOT NULL, account nvarchar(450) NULL, start_utc nvarchar(64) NOT NULL, grade nvarchar(64) NOT NULL,
             why nvarchar(max) NOT NULL, peak_percent float NULL, final_percent float NULL, fresh bigint NOT NULL, samples bigint NOT NULL,
@@ -274,8 +275,9 @@ public sealed class OrchestratorServer(string connectionString)
     /// <c>assignments.account</c> (M.ORCH-T668); 4, <c>organizations</c> and <c>org_members</c> (M.ORCH-T655); 5, <c>term_grants</c>
     /// and <c>term_audit</c> (M.ORCH-T934); 6, <c>resources</c> (M.ORCH-T1676); 7, <c>reminders</c> (M.ORCH-T1932); 8, <c>roles</c> and
     /// <c>agents</c> (M.ORCH-T1742); 9, <c>assignments.agent</c> (M.ORCH-T1743); 10, <c>assignments.role</c> (M.ORCH-T1746);
-    /// 11, <c>agent_messages</c> (M.ORCH-T1745); 12, <c>members.alias</c> (M.ORCH-T2221).</summary>
-    public const int SchemaVersion = 12;
+    /// 11, <c>agent_messages</c> (M.ORCH-T1745); 12, <c>members.alias</c> (M.ORCH-T2221); 13, <c>usage_samples.account</c>, each
+    /// reading keyed by its time and its login (M.ORCH-T3112).</summary>
+    public const int SchemaVersion = 13;
 
     /// <summary>The changes to tables already there, one step per version past 1, as SQLite's migrations add them: a column
     /// added to a table there is one more step here (an <c>ALTER TABLE ... ADD</c>, also added to its <see cref="Tables"/> row so
@@ -293,6 +295,17 @@ public sealed class OrchestratorServer(string connectionString)
         ("assignments", "IF COL_LENGTH(N'assignments', N'role') IS NULL ALTER TABLE assignments ADD role nvarchar(128) NULL;"), // 10: the role each is worked as (M.ORCH-T1746)
         ("agent_messages", ""), // 11: agent_messages, the agent mailbox, a new table (created with the rest below; M.ORCH-T1745)
         ("members", "IF COL_LENGTH(N'members', N'alias') IS NULL ALTER TABLE members ADD alias nvarchar(max) NULL;"), // 12: a member's alias (M.ORCH-T2221)
+        // 13: which login each meter reading is for (M.ORCH-T3112; NULL: the global login), the key widened from the time alone
+        // to (at, account): the old primary key (its name the server's own) dropped, the column added, the new index made.
+        ("usage_samples", """
+            IF COL_LENGTH(N'usage_samples', N'account') IS NULL
+            BEGIN
+                DECLARE @pk sysname = (SELECT name FROM sys.key_constraints WHERE parent_object_id = OBJECT_ID(N'usage_samples') AND type = 'PK');
+                IF @pk IS NOT NULL EXEC (N'ALTER TABLE usage_samples DROP CONSTRAINT ' + QUOTENAME(@pk));
+                ALTER TABLE usage_samples ADD account nvarchar(386) NULL;
+                EXEC (N'CREATE INDEX usage_samples_key ON usage_samples (at, account);');
+            END
+            """),
     ];
 
     private void EnsureSchema(SqlConnection connection)

@@ -27,39 +27,49 @@ public static class OrchestratorHistory
 
     // ---- usage_samples ----
 
-    /// <summary>Every meter reading kept, oldest first; false (and none) when the database couldn't be read now.</summary>
-    public static bool TryLoadUsageSamples(this OrchestratorDb db, out List<UsageSample> samples) =>
-        Try(() => db.LoadUsageSamples(), out samples);
+    // Each reading is for one login (M.ORCH-T3112): account null is the global login's, the readings this table always held
+    // (StatusAggregator and PaceLedgerWatch read those alone, as before); else a per-CLI login's, by its account email.
+    // COALESCE, not ISNULL or IFNULL: both SQLite and SQL Server have it.
+    private const string ForAccount = "COALESCE(account, '') = COALESCE(@account, '')";
 
-    /// <summary>Every meter reading kept, oldest first; throws when the database can't be read (<see cref="TryLoadUsageSamples"/> doesn't).</summary>
-    public static List<UsageSample> LoadUsageSamples(this OrchestratorDb db)
+    /// <summary>Every meter reading kept for <paramref name="account"/> (null: the global login), oldest first; false (and none)
+    /// when the database couldn't be read now.</summary>
+    public static bool TryLoadUsageSamples(this OrchestratorDb db, out List<UsageSample> samples, string? account = null) =>
+        Try(() => db.LoadUsageSamples(account), out samples);
+
+    /// <summary>Every meter reading kept for <paramref name="account"/> (null: the global login), oldest first; throws when the
+    /// database can't be read (<see cref="TryLoadUsageSamples"/> doesn't).</summary>
+    public static List<UsageSample> LoadUsageSamples(this OrchestratorDb db, string? account = null)
     {
         using var connection = db.OpenData();
-        return Sql.Read(connection, null, "SELECT at, \"percent\", reset, window_fresh FROM usage_samples ORDER BY at;",
-            r => new UsageSample(Time(r.GetString(0)), Sql.Real(r, 1), Time(r.GetString(2)), Sql.Long(r, 3)))
+        return Sql.Read(connection, null, $"SELECT at, \"percent\", reset, window_fresh FROM usage_samples WHERE {ForAccount} ORDER BY at;",
+            r => new UsageSample(Time(r.GetString(0)), Sql.Real(r, 1), Time(r.GetString(2)), Sql.Long(r, 3)), ("@account", account))
             .OrderBy(s => s.AtUtc).ToList();
     }
 
-    /// <summary>What the samples table holds now, cheaply (its row count and newest reading), so a reader rereads it only once
-    /// another process has added or trimmed some; false when the database couldn't be read now.</summary>
-    public static bool TryUsageSamplesStamp(this OrchestratorDb db, out (long Count, string Last) stamp) =>
+    /// <summary>What the samples table holds now for <paramref name="account"/> (null: the global login), cheaply (its row
+    /// count and newest reading), so a reader rereads it only once another process has added or trimmed some; false when the
+    /// database couldn't be read now.</summary>
+    public static bool TryUsageSamplesStamp(this OrchestratorDb db, out (long Count, string Last) stamp, string? account = null) =>
         Try(() =>
         {
             using var connection = db.OpenData();
-            return Sql.Read(connection, null, "SELECT count(*), COALESCE(max(at), '') FROM usage_samples;", r => (Sql.Long(r, 0), r.GetString(1))).Single();
+            return Sql.Read(connection, null, $"SELECT count(*), COALESCE(max(at), '') FROM usage_samples WHERE {ForAccount};",
+                r => (Sql.Long(r, 0), r.GetString(1)), ("@account", account)).Single();
         }, out stamp);
 
-    /// <summary>Adds the readings not kept yet (a reading is keyed by its time) and drops those older than <paramref name="keepFromUtc"/>.</summary>
-    public static void AddUsageSamples(this OrchestratorDb db, IEnumerable<UsageSample> samples, DateTime keepFromUtc) =>
+    /// <summary>Adds <paramref name="account"/>'s readings not kept yet (null: the global login; a reading is keyed by its time
+    /// and its login) and drops that login's older than <paramref name="keepFromUtc"/>.</summary>
+    public static void AddUsageSamples(this OrchestratorDb db, IEnumerable<UsageSample> samples, DateTime keepFromUtc, string? account = null) =>
         db.WriteData((connection, tx) =>
         {
-            foreach (var s in samples) InsertSample(connection, tx, s);
-            Sql.Run(connection, tx, "DELETE FROM usage_samples WHERE at < @from;", ("@from", Text(keepFromUtc)));
+            foreach (var s in samples) InsertSample(connection, tx, s, account);
+            Sql.Run(connection, tx, $"DELETE FROM usage_samples WHERE at < @from AND {ForAccount};", ("@from", Text(keepFromUtc)), ("@account", account));
         });
 
-    private static void InsertSample(DbConnection connection, DbTransaction tx, UsageSample s) =>
-        Sql.InsertIfMissing(connection, tx, "usage_samples", ["at"],
-            ("at", Text(s.AtUtc)), ("percent", s.Percent), ("reset", Text(s.ResetUtc)), ("window_fresh", s.WindowFresh));
+    private static void InsertSample(DbConnection connection, DbTransaction tx, UsageSample s, string? account = null) =>
+        Sql.InsertIfMissing(connection, tx, "usage_samples", ["at", "account"],
+            ("at", Text(s.AtUtc)), ("account", account), ("percent", s.Percent), ("reset", Text(s.ResetUtc)), ("window_fresh", s.WindowFresh));
 
     // ---- pace_ledger ----
 

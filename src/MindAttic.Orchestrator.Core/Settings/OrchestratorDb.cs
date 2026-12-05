@@ -779,6 +779,24 @@ public sealed class OrchestratorDb(string path)
         """
         ALTER TABLE members ADD COLUMN alias TEXT;
         """,
+        // 24: which login each meter reading is for (M.ORCH-T3112): NULL for the global login (the readings this table always
+        // held, which StatusAggregator and PaceLedgerWatch still read alone), else the per-CLI login's account email, so its
+        // readings reach the table too instead of only its own JSON file. A reading is keyed by its time and its login, so the
+        // table is rebuilt (SQLite can't change a primary key); rows already there keep NULL. Safe to repeat: a table that
+        // already has the column is rebuilt the same way.
+        """
+        CREATE TABLE usage_samples_rebuilt (
+            at           TEXT NOT NULL,
+            percent      REAL NOT NULL,
+            reset        TEXT NOT NULL,
+            window_fresh INTEGER NOT NULL,
+            account      TEXT
+        );
+        INSERT INTO usage_samples_rebuilt (at, percent, reset, window_fresh) SELECT at, percent, reset, window_fresh FROM usage_samples;
+        DROP TABLE usage_samples;
+        ALTER TABLE usage_samples_rebuilt RENAME TO usage_samples;
+        CREATE UNIQUE INDEX usage_samples_key ON usage_samples (at, IFNULL(account, ''));
+        """,
     ];
 
     /// <summary>State rows rewritten every daemon tick or dashboard minute, left out of the dump so they don't produce a
@@ -891,7 +909,7 @@ public sealed class OrchestratorDb(string path)
     [
         ("accounts", "id", ""),
         ("members", "email", ""),
-        ("usage_samples", "at", ""),
+        ("usage_samples", "at, account", ""),
         ("pace_ledger", "end_utc, account", ""),
         ("usage_history", "day, repo, provider, account, before_utc", ""),
         ("ticket_costs", "session_id", ""),

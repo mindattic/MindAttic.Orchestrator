@@ -32,6 +32,58 @@ public sealed class OrchestratorHistoryTests
         Assert.That(db.LoadUsageSamples(), Is.EqualTo(new[] { Sample(2), Sample(3) }), "the first trimmed; a reading already kept isn't replaced");
     }
 
+    [Test]
+    public void A_logins_readings_round_trip_under_its_account()
+    {
+        var db = new OrchestratorDb(Path.Combine(temps.New(), "orchestrator.db"));
+        db.AddUsageSamples([Sample(1, 20), Sample(2, 30)], DateTime.MinValue, "a@example.com");
+        db.AddUsageSamples([Sample(2, 99)], DateTime.MinValue, "a@example.com");
+        Assert.That(db.LoadUsageSamples("a@example.com"), Is.EqualTo(new[] { Sample(1, 20), Sample(2, 30) }), "kept as written; one already kept isn't replaced");
+        Assert.That(db.TryLoadUsageSamples(out var loaded, "a@example.com"), Is.True);
+        Assert.That(loaded, Is.EqualTo(new[] { Sample(1, 20), Sample(2, 30) }));
+        Assert.That(db.TryUsageSamplesStamp(out var stamp, "a@example.com"), Is.True);
+        Assert.That(stamp.Count, Is.EqualTo(2));
+    }
+
+    [Test]
+    public void The_global_logins_readings_and_a_per_login_accounts_are_kept_apart()
+    {
+        var db = new OrchestratorDb(Path.Combine(temps.New(), "orchestrator.db"));
+        db.AddUsageSamples([Sample(1, 10), Sample(2, 11)], DateTime.MinValue);
+        db.AddUsageSamples([Sample(2, 50), Sample(3, 51)], DateTime.MinValue, "a@example.com");
+        db.AddUsageSamples([Sample(3, 70)], DateTime.MinValue, "b@example.com");
+
+        Assert.That(db.LoadUsageSamples(), Is.EqualTo(new[] { Sample(1, 10), Sample(2, 11) }), "the global login's alone, as before");
+        Assert.That(db.LoadUsageSamples("a@example.com"), Is.EqualTo(new[] { Sample(2, 50), Sample(3, 51) }), "the same time under another login is its own reading");
+        Assert.That(db.LoadUsageSamples("b@example.com"), Is.EqualTo(new[] { Sample(3, 70) }));
+        Assert.That(db.TryUsageSamplesStamp(out var global), Is.True);
+        Assert.That(global.Count, Is.EqualTo(2), "the global stamp counts only the global login's");
+
+        db.AddUsageSamples([], Base.AddMinutes(3), "a@example.com");
+        Assert.That(db.LoadUsageSamples("a@example.com"), Is.EqualTo(new[] { Sample(3, 51) }), "a login's trim drops its own old readings");
+        Assert.That(db.LoadUsageSamples(), Has.Count.EqualTo(2), "and leaves the global login's alone");
+    }
+
+    [Test]
+    public void Step_24_keeps_a_version_23_databases_readings_as_the_global_logins()
+    {
+        var path = Path.Combine(temps.New(), "orchestrator.db");
+        var db = new OrchestratorDb(path);
+        db.AddUsageSamples([Sample(1), Sample(2)], DateTime.MinValue);
+        using (var c = db.Open())
+            OrchestratorDb.Execute(c, """
+                CREATE TABLE old_samples (at TEXT PRIMARY KEY, percent REAL NOT NULL, reset TEXT NOT NULL, window_fresh INTEGER NOT NULL);
+                INSERT INTO old_samples SELECT at, percent, reset, window_fresh FROM usage_samples;
+                DROP TABLE usage_samples;
+                ALTER TABLE old_samples RENAME TO usage_samples;
+                PRAGMA user_version = 23;
+                """);
+        var again = new OrchestratorDb(path);
+        Assert.That(again.LoadUsageSamples(), Is.EqualTo(new[] { Sample(1), Sample(2) }), "the old readings are the global login's");
+        again.AddUsageSamples([Sample(1, 40)], DateTime.MinValue, "a@example.com");
+        Assert.That(again.LoadUsageSamples("a@example.com"), Is.EqualTo(new[] { Sample(1, 40) }), "a login's reading at a time already kept is added");
+    }
+
     /// <summary>One writer process (<see cref="SnapshotWriterProgram.HistoryVerb"/>): <paramref name="count"/> meter readings and
     /// ledger windows of its own, each its own transaction, as the daemon and the dashboard each write theirs.</summary>
     internal static int Writer(string dbPath, int offset, int count)
