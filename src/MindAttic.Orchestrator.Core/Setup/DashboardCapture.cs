@@ -97,7 +97,7 @@ public static class DashboardCapture
     /// <summary>The Windows sessions a dashboard may run in: this process's own first, then each one a dashboard process runs in.</summary>
     internal static IEnumerable<int> DashboardSessions()
     {
-        var sessions = new List<int> { Process.GetCurrentProcess().SessionId };
+        var sessions = new List<int> { SingleInstance.CurrentSessionId() };
         foreach (var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Installer.ExeName)))
             using (p)
                 try { if (!sessions.Contains(p.SessionId)) sessions.Add(p.SessionId); }

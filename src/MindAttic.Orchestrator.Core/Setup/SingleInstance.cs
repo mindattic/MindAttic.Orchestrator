@@ -48,7 +48,14 @@ public sealed partial class SingleInstance : IDisposable
     public static string MutexName(string name) => name + ".Instance";
 
     /// <summary>The hand-off pipe: per name and per Windows session, as the <c>Local\</c> mutex and event are.</summary>
-    internal static string PipeName(string name) => PipeName(name, System.Diagnostics.Process.GetCurrentProcess().SessionId);
+    internal static string PipeName(string name) => PipeName(name, CurrentSessionId());
+
+    /// <summary>This process's Windows session id; the <see cref="System.Diagnostics.Process"/> it reads it from is disposed (M.ORCH-T3199).</summary>
+    internal static int CurrentSessionId()
+    {
+        using var me = System.Diagnostics.Process.GetCurrentProcess();
+        return me.SessionId;
+    }
 
     internal static string PipeName(string name, int sessionId) => name.Replace('\\', '.') + ".HandOff." + sessionId;
 
@@ -117,7 +124,7 @@ public sealed partial class SingleInstance : IDisposable
     /// session 0, asking the dashboard to capture itself).</summary>
     public static bool TryHandOff(string name, IReadOnlyList<string> args, int sessionId)
     {
-        if (sessionId == System.Diagnostics.Process.GetCurrentProcess().SessionId) return TryHandOff(name, args);
+        if (sessionId == CurrentSessionId()) return TryHandOff(name, args);
         if (args.Count == 0 || !EventWaitHandle.TryOpenExisting(InSession(ShowEvent(name), sessionId), out var show)) return false;
         using (show) return TrySend(PipeName(name, sessionId), args, pipeNamed: true);
     }

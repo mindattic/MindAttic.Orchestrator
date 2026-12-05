@@ -337,7 +337,8 @@ public partial class App : Application
             Thread.Sleep(RenderRestartExitWithin);
             log.Warning("The dashboard didn't exit within {Seconds} s of its render-fault restart; killing it", RenderRestartExitWithin.TotalSeconds);
             OrchestratorLog.Stop();
-            Process.GetCurrentProcess().Kill();
+            using var self = Process.GetCurrentProcess();
+            self.Kill();
         }) { IsBackground = true, Name = "Render restart exit watchdog" }.Start();
         Shutdown();
     }
