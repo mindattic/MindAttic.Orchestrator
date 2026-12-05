@@ -76,8 +76,13 @@ public sealed partial class MainViewModel
         if (!tabOrderWatched)
         {
             tabOrderWatched = true;
-            replica.Changed += (_, change) => { if (TabOrder.IsSharedKey(change.Key)) QueueTabOrderSync(); };
+            replica.Changed += (_, change) =>
+            {
+                if (TabOrder.IsSharedKey(change.Key)) QueueTabOrderSync();
+                else if (SharedColors.IsTabKey(change.Key) || SharedColors.LoginOf(change.Key) is not null) QueueSharedColors();
+            };
         }
+        ApplySharedCliColors(replica);
         foreach (var t in loginTabs)
             t.Terminals.SyncTo(TabOrder.Arrange([.. owners[t].OrderBy(p => p.Request.Order ?? long.MaxValue)], AllTerminals.SessionKeyOf,
                 key => TabOrder.OrderFrom(replica.Value(TabOrder.SharedKey(key)))));

@@ -31,7 +31,7 @@ public partial class MainWindow
             "Drop this tab's own colour: it takes its login's again",
             color =>
             {
-                if (!model.AllTerminals.Recolor(pane, color))
+                if (!model.RecolorCli(pane, color))
                     OrchestratorLog.For("Dashboard").Information("{Title:l} already has that colour", pane.Title);
             });
         menu.ToolTip = "This CLI's own colour: its tab and its Task List rows";

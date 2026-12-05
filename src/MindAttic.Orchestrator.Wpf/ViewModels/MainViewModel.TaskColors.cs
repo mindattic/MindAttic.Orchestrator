@@ -76,8 +76,79 @@ public sealed partial class MainViewModel
             AccountsMessage = $"Couldn't change {TabTitle}'s colour: {ex.Message}";
             return;
         }
+        ShareColor(SharedColors.LoginKey(login.Email), color);
         NoteLocalChange();
         await RefreshAsync();
         RaiseTaskAccents();
+    }
+
+    // M.ORCH-T2945: the colours a Task List row is painted in are shared, so every node paints a ticket alike. A pick here is
+    // written to the shared UI state; a row from any node is applied here: a CLI's to its tab, a login's to its login folders.
+
+    /// <summary>Writes <paramref name="color"/> (null: no pick) as the shared row <paramref name="key"/>; nothing outside a mesh.</summary>
+    private void ShareColor(string key, string? color)
+    {
+        if (Mesh.MeshConfig.Load() is null) return;
+        Root.MeshUi.Replica.Edit(key, SharedColors.ValueOf(color));
+        Root.MeshUi.Tick();
+    }
+
+    /// <summary>Change Color on a CLI tab here (<see cref="TerminalsViewModel.Recolor"/>), shared under its session key. False
+    /// when the colour didn't change.</summary>
+    internal bool RecolorCli(TerminalPaneViewModel pane, string? color)
+    {
+        if (!Root.AllTerminals.Recolor(pane, color)) return false;
+        if (Root.AllTerminals.SessionKeyOf(pane) is { } key) ShareColor(SharedColors.TabKey(key), pane.Request.CustomColor);
+        return true;
+    }
+
+    /// <summary>Every CLI tab here whose session has a colour row in the shared UI state takes that colour, kept as Change Color
+    /// keeps one but not said back to the store. Returns how many changed.</summary>
+    private int ApplySharedCliColors(Mesh.MeshUiReplica replica)
+    {
+        var all = Root.AllTerminals;
+        var changed = 0;
+        foreach (var pane in all.Panes.ToList())
+            if (all.SessionKeyOf(pane) is { } key && SharedColors.From(replica.Get(SharedColors.TabKey(key))) is (true, var hex) && all.Recolor(pane, hex))
+                changed++;
+        return changed;
+    }
+
+    private int sharedColorsQueued;
+
+    /// <summary>A shared colour row changed: applied once on the UI thread, however many rows a catch-up brought.</summary>
+    private void QueueSharedColors()
+    {
+        if (Interlocked.Exchange(ref sharedColorsQueued, 1) == 1) return;
+        OnUiThread(() =>
+        {
+            Interlocked.Exchange(ref sharedColorsQueued, 0);
+            _ = ApplySharedColorsAsync();
+        });
+    }
+
+    /// <summary>Every CLI tab and every person's login takes the colour the shared UI state holds for it, when it holds one.</summary>
+    private async Task ApplySharedColorsAsync()
+    {
+        var self = Root;
+        var replica = self.MeshUi.Replica;
+        self.ApplySharedCliColors(replica);
+        var changed = false;
+        foreach (var t in self.loginTabs)
+        {
+            if (t.OwnLogin() is not { } login || !Directory.Exists(login.Folder) || SharedColors.From(replica.Get(SharedColors.LoginKey(login.Email))) is not (true, var hex)
+                || string.Equals(hex, t.TabColorHex, StringComparison.OrdinalIgnoreCase)) continue;
+            try
+            {
+                LoginLook.SetTabColor(t.OwnLoginDirs(), login.Folder, login.Email, hex, aggregator.Db);
+                changed = true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or System.Data.Common.DbException)
+            {
+                OrchestratorLog.For("Dashboard").Warning(ex, "Applying {Email:l}'s shared colour failed; contained", login.Email);
+            }
+        }
+        if (changed) await self.RefreshAsync();
+        self.RaiseTaskAccents();
     }
 }

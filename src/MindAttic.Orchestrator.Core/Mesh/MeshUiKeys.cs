@@ -5,7 +5,7 @@ namespace MindAttic.Orchestrator.Mesh;
 /// <see cref="MeshUiReplica"/> holds is a path in one of these families, one field per row; any other key is refused.
 /// <list type="bullet">
 /// <item><c>sidebar/expand/{machine}|{login}</c>, <c>sidebar/expand-node/{machine}</c>, <c>sidebar/panel/{panel}/collapsed|order</c></item>
-/// <item><c>login/{email}/lock|unlocked-week</c></item>
+/// <item><c>login/{email}/lock|unlocked-week|color</c></item>
 /// <item><c>tab/{sessionId}/name|color|tabcolor|alias|order</c></item>
 /// <item><c>group/{groupId}/name|color|order|collapsed</c>, <c>group/{groupId}/members/{x}</c></item>
 /// <item><c>setting/{Name}</c>, unless the setting is <see cref="Settings.MachineLocalAttribute">machine-local</see></item>
@@ -33,8 +33,8 @@ public static class MeshUiKeys
     /// <summary>Every shared key family, by its prefix.</summary>
     public static readonly IReadOnlyList<string> Families = [Sidebar, Login, Tab, Group, Setting, Banner, Badge, Presence];
 
-    /// <summary>The fields a <c>login/{email}/</c> key may name: its lock and the weekly reset it was last unlocked in (M.ORCH-T2940).</summary>
-    public static readonly IReadOnlyList<string> LoginFields = ["lock", "unlocked-week"];
+    /// <summary>The fields a <c>login/{email}/</c> key may name: its lock, the weekly reset it was last unlocked in (M.ORCH-T2940) and its tab colour (M.ORCH-T2945).</summary>
+    public static readonly IReadOnlyList<string> LoginFields = ["lock", "unlocked-week", "color"];
 
     /// <summary>The fields a <c>tab/{sessionId}/</c> key may name.</summary>
     public static readonly IReadOnlyList<string> TabFields = ["name", "color", "tabcolor", "alias", "order"];
@@ -55,6 +55,7 @@ public static class MeshUiKeys
     public static string SidebarPanel(string panel, string field) => $"{Sidebar}panel/{panel}/{field}";
     public static string LoginLock(string email) => $"{Login}{email}/lock";
     public static string LoginUnlockedWeek(string email) => $"{Login}{email}/unlocked-week";
+    public static string LoginColor(string email) => $"{Login}{email}/color";
     public static string TabField(string sessionId, string field) => $"{Tab}{sessionId}/{field}";
     public static string GroupField(string groupId, string field) => $"{Group}{groupId}/{field}";
     public static string GroupMember(string groupId, string member) => $"{Group}{groupId}/members/{member}";
