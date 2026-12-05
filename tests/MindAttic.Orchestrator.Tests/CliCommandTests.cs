@@ -81,14 +81,24 @@ public sealed class CliCommandTests
     [Test]
     public void Every_commands_help_renders_without_a_markup_error()
     {
-        string[] commands =
-        [
-            "status", "start", "send", "budget", "queue", "dispatch", "release", "daemon", "settings", "audit",
-            "next", "dryrun", "show", "mockup", "report", "billing", "clis",
-            "ledger", "remind", "orgs", "orgs add", "orgs member", "members", "members add", "members set", "members remove", "workspace", "workspace export", "workspace install-apps", "workspace build",
-        ];
-        foreach (var command in commands)
-            Assert.That(Run([.. command.Split(' '), "--help"]), Is.Zero, command + ": " + output);
+        // M.ORCH-T2905: walks every listed command and branch from the help's own COMMANDS sections, so a new command
+        // whose description has an unescaped '[...]' fails here rather than crashing its --help (mesh did, M.ORCH-T2851).
+        var pending = new Queue<string[]>([[]]);
+        var rendered = 0;
+        while (pending.TryDequeue(out var path))
+        {
+            output.GetStringBuilder().Clear();
+            Assert.That(Run([.. path, "--help"]), Is.Zero, string.Join(' ', path) + ": " + output);
+            rendered++;
+            var inCommands = false;
+            foreach (var line in output.ToString().Split('\n'))
+            {
+                if (line.StartsWith("COMMANDS:")) { inCommands = true; continue; }
+                var command = System.Text.RegularExpressions.Regex.Match(line, @"^ {4}([a-z][\w-]*)");
+                if (inCommands && command.Success) pending.Enqueue([.. path, command.Groups[1].Value]);
+            }
+        }
+        Assert.That(rendered, Is.GreaterThan(50));
     }
 
     /// <summary>M.ORCH-T762: every ticket function is MindAttic.Tickets' (its CLI and Tickets Desktop); the orchestrator keeps only
