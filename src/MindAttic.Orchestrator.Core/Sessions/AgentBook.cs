@@ -35,8 +35,9 @@ public sealed record Agent
 }
 
 /// <summary>
-/// The <c>agents</c> table (M.ORCH-T1742) in <c>orchestrator.db</c> (SQL Server once configured, else the SQLite file, as
-/// <see cref="OrchestratorDb.OpenData"/> picks), behind <c>orchestrator agents new|list|pause|resume|retire</c> (M.ORCH-T1744).
+/// The <c>agents</c> table (M.ORCH-T1742): in a mesh the shared mesh database, so every node lists the same agents (M.ORCH-T3046),
+/// else <c>orchestrator.db</c> (SQL Server once configured, else the SQLite file), as <see cref="OrchestratorDb.OpenAgents"/> picks;
+/// behind <c>orchestrator agents new|list|pause|resume|retire</c> (M.ORCH-T1744).
 /// A retired agent's row is kept, state <see cref="Terminated"/>, so its id still names it. In the dump (M.ORCH-T3040): every node's dashboard
 /// and CLI read the agents, and only <c>agents new|pause|resume|retire</c> writes them, so a change is history committed with the dump.
 /// </summary>
@@ -68,7 +69,7 @@ public sealed class AgentBook(OrchestratorDb db)
         if (id is not null && AgentIds.Normalize(id) is null) throw new ArgumentException($"\"{id}\" isn't an agent id.");
         nowUtc = Utc(nowUtc);
         Agent added = null!;
-        db.WriteData((connection, tx) =>
+        db.WriteAgentsIf((connection, tx) =>
         {
             var chosen = AgentIds.Normalize(id);
             if (chosen is not null && Find(connection, tx, chosen) is not null) throw new ArgumentException($"{chosen} is already an agent.");
@@ -87,6 +88,7 @@ public sealed class AgentBook(OrchestratorDb db)
                 StateUtc = nowUtc,
             };
             Save(connection, tx, added);
+            return true;
         });
         return added;
     }
@@ -94,14 +96,14 @@ public sealed class AgentBook(OrchestratorDb db)
     /// <summary>The agent <paramref name="id"/> (any case); null when there's none.</summary>
     public Agent? Find(string id)
     {
-        using var connection = db.OpenData();
+        using var connection = db.OpenAgents();
         return Find(connection, null, id);
     }
 
     /// <summary>Every agent, retired ones last, each group newest first.</summary>
     public IReadOnlyList<Agent> All()
     {
-        using var connection = db.OpenData();
+        using var connection = db.OpenAgents();
         return [.. Sql.Read(connection, null, $"SELECT {Columns} FROM {Table};", Row)
             .OrderBy(a => a.Terminated ? 1 : 0).ThenByDescending(a => a.CreatedUtc).ThenBy(a => a.Id, StringComparer.Ordinal)];
     }
@@ -115,7 +117,7 @@ public sealed class AgentBook(OrchestratorDb db)
         nowUtc = Utc(nowUtc);
         Agent? saved = null;
         string? problem = null;
-        db.WriteDataIf((connection, tx) =>
+        db.WriteAgentsIf((connection, tx) =>
         {
             if (Find(connection, tx, id) is not { } agent) { problem = $"There's no agent {id.Trim()}."; return false; }
             if (Problem(agent.State, state) is { } why) { problem = $"{agent.Id} {why}."; return false; }

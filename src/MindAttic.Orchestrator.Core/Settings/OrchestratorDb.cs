@@ -208,23 +208,47 @@ public sealed class OrchestratorDb(string path)
     public void WriteShared(Action<DbConnection, DbTransaction> change) => WriteSharedIf((connection, tx) => { change(connection, tx); return true; });
 
     /// <summary><see cref="WriteShared"/>, the change saying whether it changed anything.</summary>
-    public void WriteSharedIf(Func<DbConnection, DbTransaction, bool> change)
+    public void WriteSharedIf(Func<DbConnection, DbTransaction, bool> change) => WriteMeshIf(change, agents: false);
+
+    /// <summary>An open connection to the <c>agents</c> table (M.ORCH-T3046): the shared mesh database in a mesh whose schema
+    /// has it (<see cref="Mesh.MeshOrgTables.SharesAgents"/>), else the store of the orchestrator's data (<see cref="OpenData"/>).</summary>
+    public DbConnection OpenAgents()
+    {
+        if (MeshShare is not { } mesh) return OpenData();
+        var connection = Mesh.MeshOrgTables.Open(mesh, this);
+        if (Mesh.MeshOrgTables.SharesAgents(mesh)) return connection;
+        connection.Dispose();
+        return OpenData();
+    }
+
+    /// <summary>Runs <paramref name="change"/> to the <c>agents</c> table in one write transaction, in <see cref="OpenAgents"/>'s
+    /// store, the change saying whether it changed anything.</summary>
+    public void WriteAgentsIf(Func<DbConnection, DbTransaction, bool> change) => WriteMeshIf(change, agents: true);
+
+    private void WriteMeshIf(Func<DbConnection, DbTransaction, bool> change, bool agents)
     {
         if (MeshShare is not { } mesh)
         {
             WriteDataIf(change);
             return;
         }
+        var unshared = false;
         var changed = WithBusyRetry(() =>
         {
             using var connection = Mesh.MeshOrgTables.Open(mesh, this);
+            if (agents && !Mesh.MeshOrgTables.SharesAgents(mesh))
+            {
+                unshared = true;
+                return false;
+            }
             using var tx = connection.BeginTransaction();
             Mesh.MeshOrgTables.Lock(connection, tx);
             var c = change(connection, tx);
             CommitChange(tx);
             return c;
         });
-        if (changed)
+        if (unshared) WriteDataIf(change);
+        else if (changed)
             try { WriteSharedDump(); }
             catch (Exception ex) when (ex is DbException or IOException or UnauthorizedAccessException) { }
     }
@@ -244,7 +268,8 @@ public sealed class OrchestratorDb(string path)
     {
         if (MeshShare is not { } mesh) return false;
         using var connection = Mesh.MeshOrgTables.Open(mesh, this);
-        WriteDump(Dump(connection, null, SharedDumpTables, SharedDumpHeader));
+        WriteDump(Dump(connection, null, Mesh.MeshOrgTables.SharesAgents(mesh) ? [.. SharedDumpTables, (Sessions.AgentBook.Table, "id", "")] : SharedDumpTables,
+            SharedDumpHeader));
         return true;
     }
 
