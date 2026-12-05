@@ -44,6 +44,7 @@ public sealed partial class UiStallProbe : IDisposable
     // stall is a native window message (a terminal's own window) or the thread held outside it (a GC, a page fault).
     private volatile int running = -1;
     private volatile int seenRunning = -2;
+    private volatile string? seenNative;
     private TimeSpan gcAtSend;
     private (uint Faults, long WorkingSet, long Private) memoryAtSend;
     private long lastLine;
@@ -61,7 +62,8 @@ public sealed partial class UiStallProbe : IDisposable
         dispatcher.Hooks.OperationStarted += (_, e) => running = (int)e.Operation.Priority;
         dispatcher.Hooks.OperationCompleted += (_, _) => running = -1;
         dispatcher.Hooks.OperationAborted += (_, _) => running = -1;
-        timer = new Timer(_ => Tick(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        WatchNativeMessages();
+        timer =new Timer(_ => Tick(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
     }
 
     /// <summary>Watches for the next few seconds: called on real input, the only time a stall keeps anyone waiting.</summary>
@@ -93,10 +95,12 @@ public sealed partial class UiStallProbe : IDisposable
                 // Still unanswered: what the thread is in right now is what the ping waits behind.
                 if (work is { } now) seen = now;
                 seenRunning = running;
+                if (seenRunning == -1) seenNative = NativeMessage();
                 return;
             }
             seen = null;
             seenRunning = -2;
+            seenNative = null;
             gcAtSend = GC.GetTotalPauseDuration();
             memoryAtSend = Memory();
             Interlocked.Exchange(ref sent, Stopwatch.GetTimestamp());
@@ -134,7 +138,7 @@ public sealed partial class UiStallProbe : IDisposable
             var memory = Memory();
             // Page faults with the working set growing and private bytes flat are memory paged back in (the machine is short of
             // RAM); with private bytes growing they are new allocations.
-            worstWork = $"{seen ?? Where(seenRunning)}; the GC paused {(long)gc.TotalMilliseconds}ms of it, {memory.Faults - memoryAtSend.Faults} page faults, " +
+            worstWork = $"{seen ?? (seenRunning == -1 && seenNative is { } native ? native : Where(seenRunning))}; the GC paused {(long)gc.TotalMilliseconds}ms of it, {memory.Faults - memoryAtSend.Faults} page faults, " +
                 $"working set {(memory.WorkingSet - memoryAtSend.WorkingSet) / Mb:+0;-0;0} MB, private {(memory.Private - memoryAtSend.Private) / Mb:+0;-0;0} MB";
         }
         // One line per ten thresholds at most, so a jammed thread doesn't flood the log; the line carries the worst of the rest.
@@ -182,5 +186,9 @@ public sealed partial class UiStallProbe : IDisposable
     private static partial bool K32GetProcessMemoryInfo(IntPtr process, ref ProcessMemoryCounters counters, uint size);
 
     /// <inheritdoc/>
-    public void Dispose() => timer.Dispose();
+    public void Dispose()
+    {
+        timer.Dispose();
+        UnwatchNativeMessages();
+    }
 }
