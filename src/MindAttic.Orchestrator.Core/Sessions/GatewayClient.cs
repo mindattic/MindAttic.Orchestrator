@@ -157,7 +157,8 @@ public sealed class GatewayClient : IDisposable
     {
         try
         {
-            var name = new string(System.Diagnostics.Process.GetCurrentProcess().ProcessName.Where(c => char.IsLetterOrDigit(c) || c is '.' or '_' or '-').ToArray());
+            using var me = System.Diagnostics.Process.GetCurrentProcess();
+            var name = new string(me.ProcessName.Where(c => char.IsLetterOrDigit(c) || c is '.' or '_' or '-').ToArray());
             return $"MindAttic.Orchestrator ({(name.Length == 0 ? "process" : name)} pid {Environment.ProcessId})";
         }
         catch (Exception) { return "MindAttic.Orchestrator"; }

@@ -142,7 +142,13 @@ public sealed class DispatchLease(string directory, string name = "dispatch.lock
         catch (System.ComponentModel.Win32Exception) { return true; } // live, but not ours to look into
     }
 
-    private static readonly double? OwnStart = Started(Process.GetCurrentProcess());
+    private static readonly double? OwnStart = StartedOwn();
+
+    private static double? StartedOwn()
+    {
+        using var me = Process.GetCurrentProcess();
+        return Started(me);
+    }
 
     private static double? Started(Process process)
     {
