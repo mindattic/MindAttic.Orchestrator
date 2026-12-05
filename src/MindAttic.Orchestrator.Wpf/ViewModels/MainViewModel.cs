@@ -643,15 +643,20 @@ public sealed partial class MainViewModel : ObservableObject, IExpandableNode
 
     /// <summary>This tab's view of the workspace's snapshot <paramref name="all"/>: <paramref name="next"/>, the part on its login.
     /// <paramref name="reposKey"/>, when known, digests <paramref name="next"/>'s repos (M.ORCH-T2195): the same as the last
-    /// applied, the repo cards are left as they are and only their "ago" labels move to the snapshot's time.</summary>
-    private void Apply(Snapshot all, Snapshot next, string? reposKey)
+    /// applied, the repo cards are left as they are and only their "ago" labels move to the snapshot's time. Between its steps
+    /// it gives the UI thread's turn up whenever <paramref name="slices"/>' budget is spent (M.ORCH-T3013).</summary>
+    private async Task ApplyAsync(Snapshot all, Snapshot next, string? reposKey, UiSlices slices)
     {
         full = all;
         var first = snapshot is null;
         var reposSame = !first && reposKey is not null && reposKey == appliedReposKey;
         appliedReposKey = reposKey;
         if (reposSame)
-            foreach (var tile in tiles.Values) tile.Tick(next.TakenUtc);
+            foreach (var tile in tiles.Values.ToList())
+            {
+                tile.Tick(next.TakenUtc);
+                await slices.Check();
+            }
         else
         {
             foreach (var repo in next.Repos)
@@ -661,6 +666,7 @@ public sealed partial class MainViewModel : ObservableObject, IExpandableNode
                 tile.Update(repo, next.TakenUtc);
                 if (before == RepoState.Working && repo.State == RepoState.Waiting)
                     Toasts.Insert(0, new ToastViewModel($"{repo.Name} needs you", "The agent finished its turn and is waiting.", Palette.Waiting, tile));
+                await slices.Check();
             }
             foreach (var gone in tiles.Keys.Except(next.Repos.Select(r => r.Name), StringComparer.OrdinalIgnoreCase).ToList())
             {
@@ -670,18 +676,28 @@ public sealed partial class MainViewModel : ObservableObject, IExpandableNode
         }
         snapshot = next;
         SyncLiveActivity(next);
+        await slices.Check();
         if (!reposSame) Regroup();
+        await slices.Check();
         ApplyPhases(next);
+        await slices.Check();
         ApplyBilling(next);
         ApplyAccounts(all, DateTime.UtcNow);
+        await slices.Check();
         // Who's out of room is read with the roster, just above (M.ORCH-T668).
-        if (IsGlobalTab) ApplyUserTickets();
-        // Each terminal learns its CLI and follows it to the login it runs on (M.ORCH-T810).
-        if (IsGlobalTab) AllTerminals.Update(all);
+        if (IsGlobalTab)
+        {
+            ApplyUserTickets();
+            await slices.Check();
+            // Each terminal learns its CLI and follows it to the login it runs on (M.ORCH-T810).
+            AllTerminals.Update(all);
+            await slices.Check();
+        }
         // After the phases' own toasts (pace, budget, stuck, audit, Needs you), or they'd go past the cap (M.ORCH-T340).
         PruneToasts(Toasts, DateTime.UtcNow);
         Raise(nameof(WorkingCount)); Raise(nameof(WaitingCount)); Raise(nameof(HostCount));
         Raise(nameof(TicketCount)); Raise(nameof(RepoCount)); Raise(nameof(TokensToday));
+        await slices.Check();
         Raise(nameof(TokensDetail)); Raise(nameof(Warnings)); Raise(nameof(WorkspaceProblems)); Raise(nameof(HasWarnings)); Raise(nameof(WarningsText));
         Raise(nameof(TabTrailing)); Raise(nameof(TabTip)); Raise(nameof(TabHoverTip)); Raise(nameof(CliTooltipDelayMs));
         Raise(nameof(LoginTreeGutter));

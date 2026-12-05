@@ -296,13 +296,16 @@ public sealed partial class MainViewModel
     private async Task ApplyTabsAsync(Snapshot all, IReadOnlyList<LoginTab> tabs, OrgDirectory nextOrgs, ScopedViews? views)
     {
         // What each step cost (M.ORCH-T2191): a slow pass is logged step by step, and a stall names the step it waited behind.
+        var slices = new UiSlices(ApplySliceBudget, YieldToInput, doing: what => MindAttic.Orchestrator.Term.Wpf.UiStallProbe.Doing(what));
         var mark = Stopwatch.GetTimestamp();
+        var waitedAtMark = TimeSpan.Zero;
         var steps = new List<(string Step, long Ms)>();
+        // The UI thread's own time: the turns given up to input meanwhile left out.
         void Took(string step)
         {
             var at = Stopwatch.GetTimestamp();
-            steps.Add((step, (long)Stopwatch.GetElapsedTime(mark, at).TotalMilliseconds));
-            mark = at;
+            steps.Add((step, (long)(Stopwatch.GetElapsedTime(mark, at) - (slices.Waited - waitedAtMark)).TotalMilliseconds));
+            (mark, waitedAtMark) = (at, slices.Waited);
         }
         workspace = all;
         using (Doing("applying the orgs")) ApplyOrgs(nextOrgs);
@@ -345,19 +348,19 @@ public sealed partial class MainViewModel
         {
             // Each tab in a dispatcher turn of its own at Background priority (M.ORCH-T2933), so keys typed meanwhile go first
             // and a refresh holds input up for one tab's apply at most, not every login's in a row. The caller's refreshing or
-            // applyingFigures flag keeps any other pass out until this one is done.
-            await YieldToInput();
-            mark = Stopwatch.GetTimestamp();
-            using (Doing($"applying tab {t.TabTitle}"))
+            // applyingFigures flag keeps any other pass out until this one is done. Within its turn a tab's apply gives the turn up
+            // again whenever ApplySliceBudget is spent (M.ORCH-T3013), so one slow tab doesn't hold typing for its whole apply.
+            await slices.Yield();
+            using (slices.Doing($"{ApplyTabsWork}: applying tab {t.TabTitle}"))
             {
                 var org = t.OrgId;
                 if (cut?.Of(org, t.ScopeEmail) is { } ready)
-                    t.Apply(ready.Org, ready.View, ready.ReposKey);
+                    await t.ApplyAsync(ready.Org, ready.View, ready.ReposKey, slices);
                 else
                 {
                     if (!byOrg.TryGetValue(org, out var orgAll)) byOrg[org] = orgAll = OrgScope.For(all, orgs, org, options.WorkingWindow, options.WaitingWindow);
                     // The API key's person is scoped to its own login folder's sessions, as any per-CLI login (M.ORCH-T906).
-                    t.Apply(orgAll, LoginScope.For(orgAll, t.ScopeEmail, options.WorkingWindow, options.WaitingWindow), null);
+                    await t.ApplyAsync(orgAll, LoginScope.For(orgAll, t.ScopeEmail, options.WorkingWindow, options.WaitingWindow), null, slices);
                 }
                 // Its token-growth signal from the count this refresh read (M.ORCH-T757): no read of its own. Feeds TabActivity's
                 // "spending" input (Blinker.Grew), not just the now-removed blink animation.
@@ -366,8 +369,7 @@ public sealed partial class MainViewModel
             }
             Took($"tab {t.TabTitle}");
         }
-        await YieldToInput();
-        mark = Stopwatch.GetTimestamp();
+        await slices.Yield();
         using var tail = Doing("");
         using (Doing("UpdateOrgPills")) UpdateOrgPills();
         Took("UpdateOrgPills");
@@ -388,7 +390,6 @@ public sealed partial class MainViewModel
         if (NewlyDisconnected(wasSignedIn, loginTabs.Select(t => t.tab)) is { Count: > 0 } disconnected)
             using (Doing("AutoSignIn")) AutoSignIn(disconnected);
         Took("AutoSignIn");
-        // The UI thread's own time, the turns the tabs waited for between them left out.
         if (steps.Sum(s => s.Ms) is var total && total > SlowApplyTabsThreshold.TotalMilliseconds)
             OrchestratorLog.For("Dashboard").Information("Applying a refresh to the tabs took {Ms}ms: {Steps:l}", total,
                 string.Join(", ", steps.Where(s => s.Ms > 0).OrderByDescending(s => s.Ms).Select(s => $"{s.Step} {s.Ms}ms")));
@@ -406,6 +407,9 @@ public sealed partial class MainViewModel
     }
 
     private const string ApplyTabsWork = "applying a refresh to the tabs";
+
+    /// <summary>The longest a tab's apply holds the UI thread before giving the turn up to input (M.ORCH-T3013): a frame.</summary>
+    internal static readonly TimeSpan ApplySliceBudget = TimeSpan.FromMilliseconds(16);
 
     /// <summary>The views of <paramref name="all"/> the tabs in <paramref name="tabs"/> (and the global login's,
     /// <paramref name="global"/>) show, cut off the UI thread with the read (M.ORCH-T2195).</summary>
