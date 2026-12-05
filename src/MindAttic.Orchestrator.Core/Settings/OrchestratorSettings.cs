@@ -752,6 +752,24 @@ public sealed record OrchestratorSettings
     /// setting since M.ORCH-T1681). 0 leaves each login's own value alone.</summary>
     public int TranscriptKeepDays { get; init; } = Setup.AgentGate.TranscriptKeepDays;
 
+    /// <summary>Seconds the context gate's Stop hook lets its slow asks run in all, under its hook timeout (M.ORCH-T2829).</summary>
+    public int StopHookBudgetSeconds { get; init; } = Setup.AgentGate.StopHookBudgetSeconds;
+
+    /// <summary>The longest, in seconds, the pace gate holds a prompt before letting it through (M.ORCH-T2829).</summary>
+    public int MaxHoldSeconds { get; init; } = Setup.AgentGate.MaxHoldSeconds;
+
+    /// <summary>How often, in seconds, Claude Code re-runs the status line, written as its <c>refreshInterval</c> when unset (M.ORCH-T2829).</summary>
+    public int StatusLineRefreshSeconds { get; init; } = Setup.AgentGate.StatusLineRefreshSeconds;
+
+    /// <summary>Seconds a stop from an orchestrator that didn't say when its window resets stays latched (M.ORCH-T2829).</summary>
+    public int StopLatchFallbackSeconds { get; init; } = Setup.AgentGate.StopLatchFallbackSeconds;
+
+    /// <summary>Seconds a subagent slot let through without its SubagentStart is kept before it's taken as unused (M.ORCH-T2829).</summary>
+    public int SlotLifeSeconds { get; init; } = Setup.AgentGate.SlotLifeSeconds;
+
+    /// <summary>Seconds a held Agent call's want mark lasts unrefreshed before it's taken as no longer waiting (M.ORCH-T2829).</summary>
+    public int WantLifeSeconds { get; init; } = Setup.AgentGate.WantLifeSeconds;
+
     /// <summary>Where alerts go off the desktop: a URL that takes a plain-text POST, like an ntfy.sh topic
     /// (https://ntfy.sh/your-topic) for phone pushes. Null sends nothing.</summary>
     public string? NotifyUrl { get; init; }

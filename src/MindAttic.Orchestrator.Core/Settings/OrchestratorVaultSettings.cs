@@ -1254,6 +1254,42 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(0, 36500)]
     public int TranscriptKeepDays { get; set; } = Setup.AgentGate.TranscriptKeepDays;
 
+    /// <summary>Seconds the context gate's Stop hook lets its slow asks run in all (M.ORCH-T2829).</summary>
+    [Setting("Stop hook budget (seconds)", Group = "Scheduler", Order = 12,
+        Help = "Seconds the context gate's Stop hook lets its slow asks (the ticket database, the workspace scan, the next ticket) run in all, so it still saves and answers before Claude Code kills the hook at 60 seconds.")]
+    [SettingRange(5, 50)]
+    public int StopHookBudgetSeconds { get; set; } = Setup.AgentGate.StopHookBudgetSeconds;
+
+    /// <summary>The longest, in seconds, the pace gate holds a prompt (M.ORCH-T2829).</summary>
+    [Setting("Longest pace hold (seconds)", Group = "Scheduler", Order = 12,
+        Help = "The longest the pace gate holds a prompt or tool call before letting it through; kept under the hook's 330-second timeout so a hold is never cut off as a failure.")]
+    [SettingRange(10, 320)]
+    public int MaxHoldSeconds { get; set; } = Setup.AgentGate.MaxHoldSeconds;
+
+    /// <summary>How often, in seconds, Claude Code re-runs the status line (M.ORCH-T2829).</summary>
+    [Setting("Status line refresh (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How often Claude Code re-runs the status line, written as its refreshInterval in each login's settings.json when it has none; an idle tab's usage stays fresh at this pace.")]
+    [SettingRange(5, 3600)]
+    public int StatusLineRefreshSeconds { get; set; } = Setup.AgentGate.StatusLineRefreshSeconds;
+
+    /// <summary>Seconds a stop without a reset time stays latched (M.ORCH-T2829).</summary>
+    [Setting("Stop latch fallback (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How long a stop from an orchestrator that didn't say when its window resets stays latched in the hooks.")]
+    [SettingRange(30, 86400)]
+    public int StopLatchFallbackSeconds { get; set; } = Setup.AgentGate.StopLatchFallbackSeconds;
+
+    /// <summary>Seconds an unused subagent slot is kept (M.ORCH-T2829).</summary>
+    [Setting("Subagent slot life (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How long a subagent slot the gate let through is kept waiting for its SubagentStart before it's taken as never used and freed.")]
+    [SettingRange(10, 3600)]
+    public int SlotLifeSeconds { get; set; } = Setup.AgentGate.SlotLifeSeconds;
+
+    /// <summary>Seconds an unrefreshed want mark lasts (M.ORCH-T2829).</summary>
+    [Setting("Subagent want life (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How long a held Agent call's want mark lasts without being refreshed (a waiting gate refreshes its own every 5 seconds) before it's taken as no longer waiting.")]
+    [SettingRange(10, 600)]
+    public int WantLifeSeconds { get; set; } = Setup.AgentGate.WantLifeSeconds;
+
     /// <summary>Hourly, file GitHub issues labelled "orchestrator" and CI runs that failed on main as tickets.</summary>
     [Setting("GitHub intake", Group = "Alerts", Order = 7,
         Help = "Hourly, file GitHub issues labelled \"orchestrator\" and CI runs that failed on main as tickets.")]
@@ -1902,6 +1938,12 @@ public sealed class OrchestratorVaultSettings
         DbHistoryKeepDays = s.DbHistoryKeepDays,
         DbVacuumMinFreePercent = s.DbVacuumMinFreePercent,
         TranscriptKeepDays = s.TranscriptKeepDays,
+        StopHookBudgetSeconds = s.StopHookBudgetSeconds,
+        MaxHoldSeconds = s.MaxHoldSeconds,
+        StatusLineRefreshSeconds = s.StatusLineRefreshSeconds,
+        StopLatchFallbackSeconds = s.StopLatchFallbackSeconds,
+        SlotLifeSeconds = s.SlotLifeSeconds,
+        WantLifeSeconds = s.WantLifeSeconds,
         GitHubIntake = s.GitHubIntake,
         SqlFreshnessCheck = s.SqlFreshnessCheck,
         SqlFreshnessCheckAt = s.SqlFreshnessCheckAt,
@@ -2200,6 +2242,12 @@ public sealed class OrchestratorVaultSettings
         DbHistoryKeepDays = DbHistoryKeepDays,
         DbVacuumMinFreePercent = DbVacuumMinFreePercent,
         TranscriptKeepDays = TranscriptKeepDays,
+        StopHookBudgetSeconds = StopHookBudgetSeconds,
+        MaxHoldSeconds = MaxHoldSeconds,
+        StatusLineRefreshSeconds = StatusLineRefreshSeconds,
+        StopLatchFallbackSeconds = StopLatchFallbackSeconds,
+        SlotLifeSeconds = SlotLifeSeconds,
+        WantLifeSeconds = WantLifeSeconds,
         GitHubIntake = GitHubIntake,
         SqlFreshnessCheck = SqlFreshnessCheck,
         SqlFreshnessCheckAt = string.IsNullOrWhiteSpace(SqlFreshnessCheckAt) ? OrchestratorSettings.DefaultSqlFreshnessCheckAt : SqlFreshnessCheckAt.Trim(),
