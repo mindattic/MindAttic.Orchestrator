@@ -243,7 +243,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                 foreach (var e in ReapTestHostsIfDue(s))
                     Say(LogEventLevel.Warning, $"ended leaked test TermHost pid {e.Host.Pid} in {e.Cwd}: {e.Reason}");
                 tick.Lap("leaked test TermHosts");
-                PruneSessionTempIfDue(options.WorkspaceRoot);
+                PruneSessionTempInBackground(options.WorkspaceRoot);
                 tick.Lap("ended sessions' temp folders");
                 SweepLedgerIfDue(options.WorkspaceRoot);
                 tick.Lap("ledger sweep");
@@ -472,15 +472,9 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                 }
                 knownStuck.IntersectWith(stuck.Select(x => x.SessionId + x.Loop.Tool + x.Loop.Input));
 
-                // Beside the watchdog: every reminder due, missed ones too (the machine slept), is texted through Psst (M.ORCH-T477).
-                try { if (remindLease.TryAcquire()) reminders.Tick(DateTime.UtcNow); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Say(LogEventLevel.Warning, $"reminders: {ex.Message}"); }
-                // And the reminders that nag (M.ORCH-T1934), by the same lease holder: each due one toasted, pushed and texted.
-                try { if (remindLease.TryAcquire()) ReportNags(s, options.WorkspaceRoot, DateTime.UtcNow); }
-                catch (Exception ex) { Say(LogEventLevel.Warning, $"reminders that nag: couldn't deliver them (retrying next minute): {ex.Message}"); }
-
-                // The owner inbox (M.ORCH-T1689): what newly waits on the owner is texted through Psst, once per item.
-                ReportInbox(snapshot, plan, s, DateTime.UtcNow);
+                // Beside the watchdog: every reminder due, missed ones too (the machine slept), is texted through Psst (M.ORCH-T477),
+                // with the nags and the owner inbox, on their own task (M.ORCH-T2969).
+                RemindInBackground(remindLease, reminders, snapshot, plan, s, options.WorkspaceRoot);
 
                 // An hour and half an hour before the reset: a window on course to end under its target with nothing for any
                 // CLI to work is said, never acted on (M.ORCH-T176).
@@ -492,7 +486,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                 tick.Lap("audit");
                 if (gitChores)
                 {
-                    SyncTicketsDbIfDue(options);
+                    SyncTicketsDbInBackground(MindAttic.Tickets.Data.TicketsDb.DefaultPath(options.WorkspaceRoot), options.WorkspaceRoot);
                     // The database everything writes (M.ORCH-T535), committed in the checkout that holds it.
                     if (Settings.OrchestratorDb.LivePath is var live && Settings.OrchestratorDb.RepoOf(live) is { } dbRepo)
                         SyncOrchestratorDbInBackground(dbRepo, live);
@@ -522,8 +516,8 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                 tick.Lap("allocate");
                 // Who works each ticket, in the ticket database for Tickets Desktop's link back (M.ORCH-T766): kept in step with the
                 // assignments as they stand after this tick's moves, redispatches and reaping (a claim gone stale is cleared). One
-                // daemon writes it, the one that wakes the CLIs.
-                if (wakeLease.TryAcquire()) SyncWorking(options.WorkspaceRoot, plan);
+                // daemon writes it, the one that wakes the CLIs, on its own task (M.ORCH-T2969).
+                if (wakeLease.TryAcquire()) SyncWorkingInBackground(options.WorkspaceRoot, plan);
                 tick.Lap("who works the tickets");
                 // M.ORCH-T2565: this machine's claims in the shared mesh database renewed, or released once no CLI here works them.
                 if (wakeLease.TryAcquire()) KeepMeshLeases(s, snapshot);
@@ -575,6 +569,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         }
         // Ended before the leases it refreshes under are let go.
         beside?.Join();
+        DrainChores();
         // A change made since the last sync isn't left for the next start (M.ORCH-T2200).
         try
         {
@@ -1488,9 +1483,6 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
             Say(LogEventLevel.Warning, $"mirroring SQL Server into orchestrator.db: {ex.Message}");
         }
     }
-
-    private void SyncTicketsDbIfDue(OrchestratorOptions options) =>
-        SyncTicketsDbIfDue(MindAttic.Tickets.Data.TicketsDb.DefaultPath(options.WorkspaceRoot), DateTime.UtcNow, options.WorkspaceRoot);
 
     /// <summary>The sync for the database at <paramref name="path"/>. One that runs past <see cref="SyncTimeout"/> is killed and
     /// logged, and the database isn't counted as synced, so the next try (10 minutes on) runs it again. The sync is told
