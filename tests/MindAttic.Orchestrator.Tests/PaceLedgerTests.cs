@@ -29,11 +29,26 @@ public sealed class PaceLedgerTests
 
     private static LimitObservation Hit(DateTime at, DateTime reset) => new(LimitKind.Session, at, reset, 9_000_000);
 
+    // 100% from 2 hours in to the end: the meter sat at the stop for three hours.
+    private static List<UsageSample> Pegged(DateTime? end = null)
+    {
+        var e = end ?? End;
+        return [new(e.AddHours(-4), 50, e, 5_000_000), new(e.AddHours(-3), 100, e, 10_000_000), new(e.AddHours(-1), 100, e, 10_000_000)];
+    }
+
     [TestCase(98, WindowGrade.Ok, TestName = "98% with no hit is ok")]
     [TestCase(70, WindowGrade.Under, TestName = "70% is under")]
-    [TestCase(100, WindowGrade.Over, TestName = "Claude reporting 100% is over")]
+    [TestCase(100, WindowGrade.Ok, TestName = "Claude reporting 100% only in the last report, no exempt call, is an in-flight overshoot, ok (M.ORCH-T2885)")]
     public void Grades_a_window_by_where_it_ended(double final, WindowGrade grade) =>
         Assert.That(PaceLedger.Build(End, Steady(final), [], []).Grade, Is.EqualTo(grade));
+
+    [Test]
+    public void Sitting_at_100_percent_is_over_and_a_blip_with_an_exempt_call_at_the_stop_is_over()
+    {
+        Assert.That(PaceLedger.Build(End, Pegged(), [], []).Grade, Is.EqualTo(WindowGrade.Over));
+        var exempt = new GateEvent(End.AddMinutes(-3), GateEvent.Exempt, 0, "Bash");
+        Assert.That(PaceLedger.Build(End, Steady(100), [], [exempt]).Grade, Is.EqualTo(WindowGrade.Over));
+    }
 
     [Test]
     public void An_over_window_records_what_got_past_the_stop()
@@ -56,7 +71,7 @@ public sealed class PaceLedgerTests
     {
         var h = new Harness(temp.New());
         h.Store.SaveLimits([]);
-        h.Watch.Db.AddUsageSamples(Steady(100), DateTime.MinValue);
+        h.Watch.Db.AddUsageSamples(Pegged(), DateTime.MinValue);
         h.Watch.Tick(End.AddMinutes(5));
         Assert.That(h.Filed, Has.Some.StartsWith("[pace-ledger over ").And.Contain("1 points past the 99% stop").And.Contain("exempt calls logged at or above it").And.Contain("no refusal logged"));
     }
@@ -423,7 +438,7 @@ public sealed class PaceLedgerTests
         Directory.CreateDirectory(b.Directory);
         File.WriteAllText(b.ConfigPath, """{"oauthAccount":{"accountUuid":"acct-b"}}""");
         var bEnd = End.AddMinutes(5);
-        File.WriteAllText(b.SamplesPath, System.Text.Json.JsonSerializer.Serialize(Steady(100, bEnd)));
+        File.WriteAllText(b.SamplesPath, System.Text.Json.JsonSerializer.Serialize(Pegged(bEnd)));
         // Tagged with the account it's for (M.ORCH-T774 review): a bare array of hits couldn't say whose they were, so a
         // re-signed folder would keep reading the previous account's.
         File.WriteAllText(b.LimitsPath, System.Text.Json.JsonSerializer.Serialize(new { Account = "acct-b", Observations = new[] { Hit(bEnd.AddMinutes(-20), bEnd) } }));
@@ -458,7 +473,7 @@ public sealed class PaceLedgerTests
         // The folder is signed in as a new account now, "acct-c", but its limits.json is still tagged "acct-b" from before.
         File.WriteAllText(b.ConfigPath, """{"oauthAccount":{"accountUuid":"acct-c"}}""");
         var bEnd = End.AddMinutes(5);
-        File.WriteAllText(b.SamplesPath, System.Text.Json.JsonSerializer.Serialize(Steady(100, bEnd)));
+        File.WriteAllText(b.SamplesPath, System.Text.Json.JsonSerializer.Serialize(Pegged(bEnd)));
         File.WriteAllText(b.LimitsPath, System.Text.Json.JsonSerializer.Serialize(new { Account = "acct-b", Observations = new[] { Hit(bEnd.AddMinutes(-20), bEnd) } }));
         var watch = new PaceLedgerWatch(h.Store, "unused", (l, s) => h.Said.Add((l, s)), (t, _, u) => h.Alerts.Add((t, u)))
         {
@@ -487,7 +502,7 @@ public sealed class PaceLedgerTests
         Directory.CreateDirectory(a.Directory);
         File.WriteAllText(a.ConfigPath, config);
         File.WriteAllText(a.SamplesPath, System.Text.Json.JsonSerializer.Serialize(Steady(70, End.AddMinutes(5))));
-        h.Watch.Db.AddUsageSamples(Steady(100), DateTime.MinValue);
+        h.Watch.Db.AddUsageSamples(Pegged(), DateTime.MinValue);
         var watch = new PaceLedgerWatch(h.Store, "unused", (l, s) => h.Said.Add((l, s)), (t, _, u) => h.Alerts.Add((t, u)))
         {
             EventsPath = h.Watch.EventsPath,

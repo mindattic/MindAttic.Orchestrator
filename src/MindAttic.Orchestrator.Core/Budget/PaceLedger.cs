@@ -143,12 +143,19 @@ public static class PaceLedger
                 atTarget += ((i + 1 < mine.Count ? mine[i + 1].AtUtc : nowUtc is { } n && n < endUtc ? n : endUtc) - mine[i].AtUtc).TotalMinutes;
 
         var held = gate.Where(e => e.Decision == GateEvent.Held).ToList();
+        // A whole-percent blip (M.ORCH-T2885): the stop is 98 and reports are whole numbers, so a turn already running when the
+        // meter crossed can end it at 100. Peaking at exactly 100 for less than MinGap with no exempt call logged at or above
+        // the stop is that in-flight overshoot, tolerated by design (M.ORCH-T959, T2002, T2884), not a draw past the stop.
+        var blip = peak is 100 && atTarget < MinGap.TotalMinutes
+            && mine.FirstOrDefault(s => s.Percent >= TargetPercent) is { } crossed
+            && !gate.Any(e => e.Decision == GateEvent.Exempt && e.AtUtc >= crossed.AtUtc);
         var (grade, why) =
             hit is not null ? (WindowGrade.Over, $"hit the 5-hour limit at {Formatting.ResetTime(hit.HitUtc, hit.HitUtc)}") :
-            peak >= 100 ? (WindowGrade.Over, "Claude reported 100%") :
+            peak >= 100 && !blip ? (WindowGrade.Over, "Claude reported 100%") :
             gaps.Count > 0 ? (WindowGrade.Blind, $"Claude's meter unseen for {Formatting.Span(gaps.Aggregate(TimeSpan.Zero, (t, g) => t + g.Length))} while {Formatting.Tokens(gaps.Sum(g => g.Fresh))} were spent") :
             final is null ? (WindowGrade.Under, "no reports from Claude's meter") :
             final < OkPercent ? (WindowGrade.Under, $"ended at {final:0}%") :
+            blip ? (WindowGrade.Ok, $"ended at {final:0}% (peaked at 100% for {atTarget:0.#} min, a turn already running at the stop)") :
             (WindowGrade.Ok, $"ended at {final:0}%");
         return new LedgerWindow(start, endUtc, grade, why, peak, final, fresh, mine.Count, Math.Round(atTarget, 1),
             hit?.HitUtc, weekly?.HitUtc, held.Count, Math.Round(held.Sum(e => e.HeldSeconds) / 60, 1),
