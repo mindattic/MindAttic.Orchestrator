@@ -732,12 +732,13 @@ public sealed record OrchestratorSettings
     public const double DefaultLoginTreeGutterPx = 10;
 
     /// <summary>How often the daemon reads the ticket database's change version, reading its change feed only when it moved
-    /// (M.ORCH-T2401).</summary>
+    /// (M.ORCH-T2401); a ticket change from a local writer on the app bus has it read at once, so this is the safety net
+    /// (M.ORCH-T2974).</summary>
     [MeshShared]
     public int TicketFeedPollSeconds { get; init; } = DefaultTicketFeedPollSeconds;
 
     /// <summary>The default <see cref="TicketFeedPollSeconds"/>.</summary>
-    public const int DefaultTicketFeedPollSeconds = 3;
+    public const int DefaultTicketFeedPollSeconds = 20;
 
     /// <summary>Whether the Team Wall (M.ORCH-T936) leaves out the Launcher's own menu pane (M.ORCH-T1256): off by default
     /// (included, as it always was before this setting existed), since the Launcher is itself a live CLI someone may want to

@@ -436,7 +436,11 @@ public sealed class AppBusHub(StatusStreamServer stream, TicketActivityFeed feed
             {
                 case AppBus.Ticket:
                     if (envelope.PayloadAs<TicketBusEvent>() is not { Id.Length: > 0 } change) return;
-                    if (change.Source != "tickets-db") feed.Published(change);
+                    if (change.Source != "tickets-db")
+                    {
+                        feed.Published(change);
+                        WakeFeed();
+                    }
                     stream.Publish(envelope);
                     TicketChanged?.Invoke();
                     return;
@@ -524,11 +528,23 @@ public sealed class AppBusHub(StatusStreamServer stream, TicketActivityFeed feed
     /// <summary>A change the feed read from the ticket database, sent to every subscriber.</summary>
     public void PublishFromFeed(TicketBusEvent change) => Take(StatusEnvelope.Of(AppBus.Ticket, change, AppBus.Version));
 
+    private readonly SemaphoreSlim feedWake = new(0, 1);
+
+    /// <summary>Has <see cref="FollowFeedAsync"/> read the feed now rather than at its next poll (M.ORCH-T2974); wakes that come
+    /// while one is pending are one wake.</summary>
+    public void WakeFeed()
+    {
+        try { feedWake.Release(); }
+        catch (SemaphoreFullException) { }
+    }
+
     /// <summary>
     /// Reads the ticket database's change feed until <paramref name="ct"/> ends, publishing each change: it asks the store's change
-    /// version every <paramref name="every"/> (a Vault setting, asked each time) and reads the feed only when it moved
-    /// (M.ORCH-T2401), not on the database file's moves, which on SQL Server come late (the local copy is written after the
-    /// server) or not at all. <paramref name="workspaceRoot"/> is asked each time, as the daemon's workspace can change while it runs.
+    /// version and reads the feed only when it moved (M.ORCH-T2401), not on the database file's moves, which on SQL Server come late
+    /// (the local copy is written after the server) or not at all. It asks as soon as a ticket change from a local writer comes on
+    /// the bus (<see cref="WakeFeed"/>, M.ORCH-T2974), and every <paramref name="every"/> (a Vault setting, asked each time) as the
+    /// safety net for writers that publish nothing. <paramref name="workspaceRoot"/> is asked each time, as the daemon's workspace
+    /// can change while it runs.
     /// </summary>
     public async Task FollowFeedAsync(Func<string?> workspaceRoot, Func<TimeSpan> every, CancellationToken ct)
     {
@@ -539,7 +555,7 @@ public sealed class AppBusHub(StatusStreamServer stream, TicketActivityFeed feed
             TimeSpan wait;
             try { wait = every(); }
             catch (Exception ex) when (ex is not OutOfMemoryException) { wait = TimeSpan.FromSeconds(MindAttic.Orchestrator.Settings.OrchestratorSettings.DefaultTicketFeedPollSeconds); log.Debug(ex, "Reading the feed's poll setting failed"); }
-            try { await Task.Delay(wait > TimeSpan.Zero ? wait : TimeSpan.FromSeconds(1), ct).ConfigureAwait(false); }
+            try { await feedWake.WaitAsync(wait > TimeSpan.Zero ? wait : TimeSpan.FromSeconds(1), ct).ConfigureAwait(false); }
             catch (OperationCanceledException) { return; }
         }
     }

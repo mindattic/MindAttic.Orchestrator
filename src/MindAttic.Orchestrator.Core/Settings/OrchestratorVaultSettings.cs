@@ -1578,7 +1578,7 @@ public sealed class OrchestratorVaultSettings
 
     /// <summary>How often the daemon asks the ticket database whether anything changed.</summary>
     [Setting("Ticket change check every (s)", Group = "Scheduler", Order = 116,
-        Help = "How often the daemon asks the ticket database for its change version; the change feed is read only when it moved, and each change then reaches every app.")]
+        Help = "How often the daemon asks the ticket database for its change version; the change feed is read only when it moved, and each change then reaches every app. A ticket change from this machine's own writers on the app bus has it asked at once, so this is only the safety net for writers that publish nothing.")]
     [SettingRange(1, 300)]
     public int TicketFeedPollSeconds { get; set; } = OrchestratorSettings.DefaultTicketFeedPollSeconds;
 
