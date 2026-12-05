@@ -2,8 +2,10 @@ using System.ComponentModel;
 using System.IO;
 using MindAttic.Orchestrator;
 using MindAttic.Orchestrator.Billing;
+using MindAttic.Orchestrator.Mesh;
 using MindAttic.Orchestrator.Scheduling;
 using MindAttic.Orchestrator.Sessions;
+using MindAttic.Orchestrator.Settings;
 using MindAttic.Orchestrator.Term;
 using Spectre.Console;
 using Spectre.Console.Cli;
@@ -15,6 +17,11 @@ using Spectre.Console.Cli;
 /// pid or a repo name, matched against the same roster <c>orchestrator clis</c> lists; it must resolve to exactly one open
 /// CLI running under a TermHost (a dashboard-hosted tab, M.ORCH-T924), or the command fails with a clear message rather than
 /// guessing.
+/// <para>Mesh-wide (M.ORCH-T2809): TARGET may also be <c>machine\who\repo</c> (e.g. <c>SnowCrash\Erin\ThinkTank</c>: the CLI on
+/// that mesh machine running repo on who's login, who an email, the part before the @, or a member's name or alias), or a
+/// session or agent id the mesh's agent directory (<c>mesh_agents</c>) places on another machine. Such keys go as the same frames
+/// through that machine's gateway with this machine's peer key, attributed to this machine; exit 2 says why when the machine
+/// can't be reached or the CLI isn't there.</para>
 /// <para>No idle/focus gating: it fires the moment it is called. M.ORCH-T864 moved automated nudges away from typing
 /// straight into a CLI's input because that used to land mid-sentence over whatever the user was live-typing; this command
 /// reintroduces direct injection by explicit design (confirmed with the user, 2026-11-26) for intentional, caller-initiated
@@ -26,7 +33,7 @@ internal sealed class SendKeysCommand : AsyncCommand<SendKeysCommand.Settings>
     public sealed class Settings : CommandSettings
     {
         [CommandArgument(0, "<TARGET>")]
-        [Description("A CLI's pid, or its repo name (orchestrator clis lists both); must match exactly one open, hosted CLI.")]
+        [Description("A CLI's pid or repo name (orchestrator clis lists both), MACHINE\\WHO\\REPO for one on any mesh machine, or a session or agent id the mesh places elsewhere; must match exactly one open, hosted CLI.")]
         public string Target { get; init; } = "";
 
         [CommandArgument(1, "<TEXT>")]
@@ -42,7 +49,22 @@ internal sealed class SendKeysCommand : AsyncCommand<SendKeysCommand.Settings>
             ? r
             : new CliRosterFile(now, CliRoster.Build(cycler, new BillingSwitch(cycler.Directory), new HostSessionScanner(OrchestratorOptions.Load()).Scan(), now));
 
-        var (row, cliError) = SendKeysTarget.ResolveCli(roster.Clis, settings.Target);
+        var target = settings.Target;
+        if (SendKeysRemote.ParsePath(target) is { } path)
+        {
+            if (!SendKeysRemote.IsHere(path.Machine)) return await SendToPeerAsync(path.Machine, $"{path.Who}\\{path.Repo}",
+                sessions => SendKeysRemote.PickByPath(sessions, path.Repo, path.Who, MemberEmail(path.Who)), settings.Text).ConfigureAwait(false);
+            var (pid, localError) = SendKeysRemote.LocalPid(MailTargets.Live(cycler, new AccountDirs()), path.Repo, path.Who, MemberEmail(path.Who));
+            if (pid is null) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(localError!)}[/]"); return 1; }
+            target = pid.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        var (row, cliError) = SendKeysTarget.ResolveCli(roster.Clis, target);
+        if (row is null && !int.TryParse(target.Trim(), out _) && MeshRow(target) is { } elsewhere)
+        {
+            if (elsewhere.Row is not { } mesh) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(elsewhere.Error!)}[/]"); return 2; }
+            return await SendToPeerAsync(mesh.Machine, target.Trim(), sessions => SendKeysRemote.PickByRow(sessions, mesh), settings.Text).ConfigureAwait(false);
+        }
         if (row is null) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(cliError!)}[/]"); return 1; }
 
         var (session, sessionError) = SendKeysTarget.ResolveSession(row, TermSessions.Enumerate());
@@ -59,6 +81,152 @@ internal sealed class SendKeysCommand : AsyncCommand<SendKeysCommand.Settings>
         }
         AnsiConsole.MarkupLine($"[green]Sent to {Markup.Escape(row.Repo)} (pid {row.Pid}).[/]");
         return 0;
+    }
+
+    /// <summary>The mesh's agent directory row for a session or agent id on another machine; null when this machine isn't in a
+    /// mesh or the directory doesn't know it (or places it here), so the local error stands.</summary>
+    private static (MeshAgents.Row? Row, string? Error)? MeshRow(string target)
+    {
+        if (MeshAgents.For(Ctx.Settings) is not { } agents) return null;
+        try
+        {
+            var (row, error) = SendKeysRemote.PickRow(agents.BySession(target), agents.ByAgent(target), target);
+            return (row is null && error is null) || (row is not null && SendKeysRemote.IsHere(row.Machine)) ? null : (row, error);
+        }
+        catch (Exception ex) when (ex is Microsoft.Data.SqlClient.SqlException or InvalidOperationException or TimeoutException)
+        {
+            return (null, $"No open CLI here matches {target.Trim()}, and the mesh's agent directory can't be read: {ex.Message}");
+        }
+    }
+
+    /// <summary>The login email a member's name or alias resolves to; null when it names none (an email is itself).</summary>
+    private static string? MemberEmail(string who) =>
+        who.Contains('@', StringComparison.Ordinal) ? who.Trim()
+            : OrgChoice.Resolve(null) is { } scope && OrgHelpCommand.Resolve(who, scope) is { } person ? person.Email : null;
+
+    /// <summary>Delivers the keys through mesh machine <paramref name="machine"/>'s gateway; 0 when sent, 2 (said in red) when not.</summary>
+    private static async Task<int> SendToPeerAsync(string machine, string what,
+        Func<IReadOnlyList<RemoteSessionInfo>, (RemoteSessionInfo? Session, string? Error)> pick, string text)
+    {
+        var store = Ctx.Store();
+        var remote = GatewayRemotes.Find(store.LoadSettings().Gateway, machine.Trim());
+        if (remote is null) { AnsiConsole.MarkupLine($"[red]No mesh machine named {Markup.Escape(machine.Trim())} is known here: orchestrator mesh join pairs this machine with the mesh's members.[/]"); return 2; }
+        if (remote.SealedPeerKey is null) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(remote.Name)} is a gateway remote here but not a paired mesh peer: run orchestrator mesh join (--again to pair anew).[/]"); return 2; }
+        using var client = new GatewayClient(remote, () => GatewayRemotes.Find(store.LoadSettings().Gateway, remote.Name), () => MeshJoin.NoteRefused(store, remote.Name));
+        var (code, message) = await SendKeysRemote.DeliverAsync(new SendKeysRemote.GatewayPeer(client), what, pick, text, CancellationToken.None).ConfigureAwait(false);
+        AnsiConsole.MarkupLine(code == 0 ? $"[green]{Markup.Escape(message)}[/]" : $"[red]{Markup.Escape(message)}[/]");
+        return code;
+    }
+}
+
+/// <summary>
+/// <c>send-keys</c> to a CLI hosted on another mesh machine (M.ORCH-T2809): parsing <c>machine\who\repo</c>, picking the session
+/// from that machine's gateway listing, and sending the keys over its gateway stream.
+/// </summary>
+internal static class SendKeysRemote
+{
+    /// <summary>What delivery needs of a mesh machine's gateway, so tests run it against a fake.</summary>
+    internal interface IPeer
+    {
+        string Name { get; }
+        Task<GatewayListing> ListAsync(CancellationToken ct);
+        Task<Stream> ConnectAsync(string sessionId, CancellationToken ct);
+    }
+
+    /// <summary>A real gateway, opened with this machine's peer key; its streams are interactive.</summary>
+    internal sealed class GatewayPeer(GatewayClient client) : IPeer
+    {
+        public string Name => client.Remote.Name;
+        public Task<GatewayListing> ListAsync(CancellationToken ct) => client.ListAsync(ct);
+        public Task<Stream> ConnectAsync(string sessionId, CancellationToken ct) => client.ConnectAsync(sessionId, watch: false, ct);
+    }
+
+    /// <summary><c>machine\who\repo</c> (backslashes or slashes, three non-empty parts); null for any other target.</summary>
+    internal static (string Machine, string Who, string Repo)? ParsePath(string target)
+    {
+        var parts = target.Trim().Split('\\', '/');
+        return parts.Length == 3 && parts.All(p => p.Trim().Length > 0) ? (parts[0].Trim(), parts[1].Trim(), parts[2].Trim()) : null;
+    }
+
+    /// <summary>Whether <paramref name="machine"/> names this machine.</summary>
+    internal static bool IsHere(string machine) => string.Equals(machine.Trim(), Environment.MachineName, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Whether a CLI's <paramref name="login"/> is who's: the email <paramref name="email"/> who resolved to, who as an
+    /// email, or who as the part before the @.</summary>
+    internal static bool IsLogin(string? login, string who, string? email)
+    {
+        if (string.IsNullOrWhiteSpace(login)) return false;
+        login = login.Trim();
+        if (email is not null && login.Equals(email.Trim(), StringComparison.OrdinalIgnoreCase)) return true;
+        if (login.Equals(who.Trim(), StringComparison.OrdinalIgnoreCase)) return true;
+        var at = login.IndexOf('@');
+        return at > 0 && login[..at].Equals(who.Trim(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>The one live gateway session running <paramref name="repo"/> on who's login; null with why for none or several.</summary>
+    internal static (RemoteSessionInfo? Session, string? Error) PickByPath(IReadOnlyList<RemoteSessionInfo> sessions, string repo, string who, string? email) =>
+        Single([.. sessions.Where(s => string.Equals(s.Repo?.Trim(), repo.Trim(), StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(s.State, "exited", StringComparison.OrdinalIgnoreCase) && IsLogin(s.Login, who, email))],
+            $"{repo.Trim()} on {who.Trim()}'s login");
+
+    /// <summary>The gateway session of a directory row: the one whose CLI has the row's pid, else the one running its agent.</summary>
+    internal static (RemoteSessionInfo? Session, string? Error) PickByRow(IReadOnlyList<RemoteSessionInfo> sessions, MeshAgents.Row row)
+    {
+        List<RemoteSessionInfo> matches = row.Pid is { } pid ? [.. sessions.Where(s => s.CliPid == pid)] : [];
+        if (matches.Count == 0 && !string.IsNullOrWhiteSpace(row.AgentId))
+            matches = [.. sessions.Where(s => string.Equals(s.Agent?.Trim(), row.AgentId.Trim(), StringComparison.OrdinalIgnoreCase))];
+        return Single(matches, $"agent {row.AgentId ?? "?"} (pid {row.Pid?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "?"})");
+    }
+
+    private static (RemoteSessionInfo? Session, string? Error) Single(List<RemoteSessionInfo> matches, string what) => matches.Count switch
+    {
+        0 => (null, $"no hosted CLI there runs {what}: it ended, or isn't a dashboard tab"),
+        1 => (matches[0], null),
+        _ => (null, $"{matches.Count} hosted CLIs there run {what}: name a session or agent id instead"),
+    };
+
+    /// <summary>The directory row TARGET names, by session id first, then agent id; (null, null) when it names none, an error
+    /// when the agent runs in more than one CLI.</summary>
+    internal static (MeshAgents.Row? Row, string? Error) PickRow(MeshAgents.Row? bySession, IReadOnlyList<MeshAgents.Row> byAgent, string target) =>
+        bySession is not null ? (bySession, null) : byAgent.Count switch
+        {
+            0 => (null, null),
+            1 => (byAgent[0], null),
+            _ => (null, $"Agent {target.Trim()} runs in {byAgent.Count} CLIs ({string.Join(", ", byAgent.Select(r => r.Machine))}): name a session id instead."),
+        };
+
+    /// <summary>The pid of the one CLI on this machine running <paramref name="repo"/> on who's login; null with why otherwise.</summary>
+    internal static (int? Pid, string? Error) LocalPid(IReadOnlyList<LiveCli> live, string repo, string who, string? email)
+    {
+        var matches = live.Where(c => string.Equals(c.Folder, repo.Trim(), StringComparison.OrdinalIgnoreCase) && IsLogin(c.Login, who, email))
+            .Select(c => c.Pid).Distinct().ToList();
+        return matches.Count switch
+        {
+            0 => (null, $"No open CLI here runs {repo.Trim()} on {who.Trim()}'s login (orchestrator clis lists them)."),
+            1 => (matches[0], null),
+            _ => (null, $"{matches.Count} open CLIs here run {repo.Trim()} on {who.Trim()}'s login: name the pid instead."),
+        };
+    }
+
+    /// <summary>Lists <paramref name="peer"/>'s sessions, picks the target, and types the text then Enter over its gateway stream:
+    /// (0, what was sent) or (2, why not): the machine unreachable, the CLI not there, or the stream failing.</summary>
+    internal static async Task<(int Code, string Message)> DeliverAsync(IPeer peer, string what,
+        Func<IReadOnlyList<RemoteSessionInfo>, (RemoteSessionInfo? Session, string? Error)> pick, string text, CancellationToken ct)
+    {
+        var listing = await peer.ListAsync(ct).ConfigureAwait(false);
+        if (!listing.Online) return (2, $"Couldn't reach {peer.Name}: {listing.Problem ?? "no answer"}.");
+        var (session, error) = pick(listing.Sessions);
+        if (session is null) return (2, $"{peer.Name}: {error}.");
+        try
+        {
+            await TermSendKeys.SendAsync(c => peer.ConnectAsync(session.Id, c), text).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException or TimeoutException or OperationCanceledException or InvalidDataException or UnauthorizedAccessException
+                                   or InvalidOperationException or System.Net.WebSockets.WebSocketException)
+        {
+            return (2, $"Couldn't send to {what} on {peer.Name}: {ex.Message}.");
+        }
+        return (0, $"Sent to {what} on {peer.Name} (session {session.Id}).");
     }
 }
 
