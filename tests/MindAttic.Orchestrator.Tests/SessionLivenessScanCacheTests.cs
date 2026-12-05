@@ -59,9 +59,12 @@ public sealed class SessionLivenessScanCacheTests
         cache.Get(new HashSet<int>(), 0, T0, Scan);
         Assert.That(scans, Is.EqualTo(2));
 
+        // A fresh cache: the zero-second scans above were kept at T0, so a 45-second call on this cache would be served by them
+        // and never run the failing scan (M.ORCH-T3174).
+        var empty = new SessionLiveness.ScanCache();
         var failed = 0;
-        cache.Get(new HashSet<int>(), 45, T0, () => { failed++; return null; });
-        cache.Get(new HashSet<int>(), 45, T0, () => { failed++; return null; });
+        Assert.That(empty.Get(new HashSet<int>(), 45, T0, () => { failed++; return null; }), Is.Null);
+        Assert.That(empty.Get(new HashSet<int>(), 45, T0, () => { failed++; return null; }), Is.Null);
         Assert.That(failed, Is.EqualTo(2));
     }
 
