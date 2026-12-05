@@ -1398,6 +1398,54 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 1440)]
     public int GatewayHealthyMinutes { get; set; } = 10;
 
+    /// <summary>Seconds before its mark a background job's shell may have started (M.ORCH-T2899).</summary>
+    [Setting("Background job started before (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How long before its mark a background job's shell may have started and still be matched to it: the hook runs once the tool has started the shell, and a pegged machine can take a while.")]
+    [SettingRange(10, 3600)]
+    public int BackgroundJobStartedBeforeSeconds { get; set; } = 300;
+
+    /// <summary>Seconds after its mark a background job's shell may have started (M.ORCH-T2899).</summary>
+    [Setting("Background job started after (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How long after its mark a background job's shell may have started (clocks and rounding); a shell started later belongs to a later call.")]
+    [SettingRange(1, 300)]
+    public int BackgroundJobStartedAfterSeconds { get; set; } = 10;
+
+    /// <summary>Hours after which a background job mark never counts and is deleted (M.ORCH-T2899).</summary>
+    [Setting("Background job mark life (hours)", Group = "Scheduler", Order = 12,
+        Help = "A background job mark older than this never counts and is deleted, even when its process can't be checked.")]
+    [SettingRange(1, 720)]
+    public int BackgroundJobMarkLifeHours { get; set; } = 48;
+
+    /// <summary>Hours after which a subagent mark is a stop that never came (M.ORCH-T2899).</summary>
+    [Setting("Subagent mark life (hours)", Group = "Scheduler", Order = 12,
+        Help = "A running-subagent mark older than this is a stop that never came (its CLI was killed mid-run) and stops counting.")]
+    [SettingRange(1, 168)]
+    public int SubagentMarkLifeHours { get; set; } = 6;
+
+    /// <summary>Minutes a subagent may write nothing before it counts as gone (M.ORCH-T2899).</summary>
+    [Setting("Subagent idle life (minutes)", Group = "Scheduler", Order = 12,
+        Help = "A running subagent that has written nothing for this long counts as gone though no SubagentStop came; kept above a held tool call plus the Bash tool's 10-minute limit.")]
+    [SettingRange(11, 1440)]
+    public int SubagentIdleLifeMinutes { get; set; } = 20;
+
+    /// <summary>Minutes an interact grant lasts when no --for is given (M.ORCH-T2899).</summary>
+    [Setting("Interact grant default (minutes)", Group = "Scheduler", Order = 12,
+        Help = "How long an interact grant on a hosted CLI lasts when no --for is given.")]
+    [SettingRange(1, 43200)]
+    public int TermGrantDefaultInteractMinutes { get; set; } = 60;
+
+    /// <summary>The longest, in days, a grant may be given for (M.ORCH-T2899).</summary>
+    [Setting("Grant longest (days)", Group = "Scheduler", Order = 12,
+        Help = "The longest a grant on a hosted CLI may be given for.")]
+    [SettingRange(1, 365)]
+    public int TermGrantMaxForDays { get; set; } = 30;
+
+    /// <summary>Seconds each git command of a project commit may run before it's given up on (M.ORCH-T2899).</summary>
+    [Setting("Project commit git timeout (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How long each git command of a project commit may run before it's given up on.")]
+    [SettingRange(10, 3600)]
+    public int ProjectCommitGitSeconds { get; set; } = 120;
+
     /// <summary>Hourly, file GitHub issues labelled "orchestrator" and CI runs that failed on main as tickets.</summary>
     [Setting("GitHub intake", Group = "Alerts", Order = 7,
         Help = "Hourly, file GitHub issues labelled \"orchestrator\" and CI runs that failed on main as tickets.")]
@@ -2070,6 +2118,14 @@ public sealed class OrchestratorVaultSettings
         GatewayFirstRetryMinutes = s.GatewayFirstRetryMinutes,
         GatewayMaxRetryMinutes = s.GatewayMaxRetryMinutes,
         GatewayHealthyMinutes = s.GatewayHealthyMinutes,
+        BackgroundJobStartedBeforeSeconds = s.BackgroundJobStartedBeforeSeconds,
+        BackgroundJobStartedAfterSeconds = s.BackgroundJobStartedAfterSeconds,
+        BackgroundJobMarkLifeHours = s.BackgroundJobMarkLifeHours,
+        SubagentMarkLifeHours = s.SubagentMarkLifeHours,
+        SubagentIdleLifeMinutes = s.SubagentIdleLifeMinutes,
+        TermGrantDefaultInteractMinutes = s.TermGrantDefaultInteractMinutes,
+        TermGrantMaxForDays = s.TermGrantMaxForDays,
+        ProjectCommitGitSeconds = s.ProjectCommitGitSeconds,
         GitHubIntake = s.GitHubIntake,
         SqlFreshnessCheck = s.SqlFreshnessCheck,
         SqlFreshnessCheckAt = s.SqlFreshnessCheckAt,
@@ -2392,6 +2448,14 @@ public sealed class OrchestratorVaultSettings
         GatewayFirstRetryMinutes = GatewayFirstRetryMinutes,
         GatewayMaxRetryMinutes = GatewayMaxRetryMinutes,
         GatewayHealthyMinutes = GatewayHealthyMinutes,
+        BackgroundJobStartedBeforeSeconds = BackgroundJobStartedBeforeSeconds,
+        BackgroundJobStartedAfterSeconds = BackgroundJobStartedAfterSeconds,
+        BackgroundJobMarkLifeHours = BackgroundJobMarkLifeHours,
+        SubagentMarkLifeHours = SubagentMarkLifeHours,
+        SubagentIdleLifeMinutes = SubagentIdleLifeMinutes,
+        TermGrantDefaultInteractMinutes = TermGrantDefaultInteractMinutes,
+        TermGrantMaxForDays = TermGrantMaxForDays,
+        ProjectCommitGitSeconds = ProjectCommitGitSeconds,
         GitHubIntake = GitHubIntake,
         SqlFreshnessCheck = SqlFreshnessCheck,
         SqlFreshnessCheckAt = string.IsNullOrWhiteSpace(SqlFreshnessCheckAt) ? OrchestratorSettings.DefaultSqlFreshnessCheckAt : SqlFreshnessCheckAt.Trim(),

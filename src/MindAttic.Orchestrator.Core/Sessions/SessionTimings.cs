@@ -66,4 +66,28 @@ public static class SessionTimings
 
     /// <summary><see cref="OrchestratorSettings.GatewayHealthyMinutes"/>.</summary>
     public static TimeSpan GatewayHealthy => TimeSpan.FromMinutes(settings.GatewayHealthyMinutes);
+
+    /// <summary><see cref="OrchestratorSettings.BackgroundJobStartedBeforeSeconds"/>.</summary>
+    public static TimeSpan BackgroundJobStartedBefore => TimeSpan.FromSeconds(settings.BackgroundJobStartedBeforeSeconds);
+
+    /// <summary><see cref="OrchestratorSettings.BackgroundJobStartedAfterSeconds"/>.</summary>
+    public static TimeSpan BackgroundJobStartedAfter => TimeSpan.FromSeconds(settings.BackgroundJobStartedAfterSeconds);
+
+    /// <summary><see cref="OrchestratorSettings.BackgroundJobMarkLifeHours"/>.</summary>
+    public static TimeSpan BackgroundJobMarkLife => TimeSpan.FromHours(settings.BackgroundJobMarkLifeHours);
+
+    /// <summary><see cref="OrchestratorSettings.SubagentMarkLifeHours"/>.</summary>
+    public static TimeSpan SubagentMarkLife => TimeSpan.FromHours(settings.SubagentMarkLifeHours);
+
+    /// <summary><see cref="OrchestratorSettings.SubagentIdleLifeMinutes"/>.</summary>
+    public static TimeSpan SubagentIdleLife => TimeSpan.FromMinutes(settings.SubagentIdleLifeMinutes);
+
+    /// <summary><see cref="OrchestratorSettings.TermGrantDefaultInteractMinutes"/>.</summary>
+    public static TimeSpan TermGrantDefaultInteract => TimeSpan.FromMinutes(settings.TermGrantDefaultInteractMinutes);
+
+    /// <summary><see cref="OrchestratorSettings.TermGrantMaxForDays"/>.</summary>
+    public static TimeSpan TermGrantMaxFor => TimeSpan.FromDays(settings.TermGrantMaxForDays);
+
+    /// <summary><see cref="OrchestratorSettings.ProjectCommitGitSeconds"/>.</summary>
+    public static TimeSpan ProjectCommitGitTimeout => TimeSpan.FromSeconds(settings.ProjectCommitGitSeconds);
 }

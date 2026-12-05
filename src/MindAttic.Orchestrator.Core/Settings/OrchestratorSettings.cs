@@ -824,6 +824,30 @@ public sealed record OrchestratorSettings
     /// <summary>Minutes a gateway must run to count as healthy, so its restart wait starts over (M.ORCH-T2898).</summary>
     public int GatewayHealthyMinutes { get; init; } = 10;
 
+    /// <summary>Seconds before its mark a background job's shell may have started (M.ORCH-T2899).</summary>
+    public int BackgroundJobStartedBeforeSeconds { get; init; } = 300;
+
+    /// <summary>Seconds after its mark a background job's shell may have started (M.ORCH-T2899).</summary>
+    public int BackgroundJobStartedAfterSeconds { get; init; } = 10;
+
+    /// <summary>Hours after which a background job mark never counts and is deleted (M.ORCH-T2899).</summary>
+    public int BackgroundJobMarkLifeHours { get; init; } = 48;
+
+    /// <summary>Hours after which a subagent mark is a stop that never came (M.ORCH-T2899).</summary>
+    public int SubagentMarkLifeHours { get; init; } = 6;
+
+    /// <summary>Minutes a subagent may write nothing before it counts as gone (M.ORCH-T2899).</summary>
+    public int SubagentIdleLifeMinutes { get; init; } = 20;
+
+    /// <summary>Minutes an interact grant lasts when no --for is given (M.ORCH-T2899).</summary>
+    public int TermGrantDefaultInteractMinutes { get; init; } = 60;
+
+    /// <summary>The longest, in days, a grant may be given for (M.ORCH-T2899).</summary>
+    public int TermGrantMaxForDays { get; init; } = 30;
+
+    /// <summary>Seconds each git command of a project commit may run before it's given up on (M.ORCH-T2899).</summary>
+    public int ProjectCommitGitSeconds { get; init; } = 120;
+
     /// <summary>Where alerts go off the desktop: a URL that takes a plain-text POST, like an ntfy.sh topic
     /// (https://ntfy.sh/your-topic) for phone pushes. Null sends nothing.</summary>
     public string? NotifyUrl { get; init; }

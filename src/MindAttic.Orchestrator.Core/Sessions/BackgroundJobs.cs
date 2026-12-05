@@ -18,13 +18,13 @@ public static class BackgroundJobs
 
     /// <summary>How long before its mark the job's shell may have started: the hook runs once the tool has started it, and a
     /// pegged machine can take a while to get to it.</summary>
-    public static readonly TimeSpan StartedBefore = TimeSpan.FromMinutes(5);
+    public static TimeSpan StartedBefore => SessionTimings.BackgroundJobStartedBefore;
 
     /// <summary>How long after its mark the job's shell may have started (clocks and rounding): a shell started later is a later call's.</summary>
-    public static readonly TimeSpan StartedAfter = TimeSpan.FromSeconds(10);
+    public static TimeSpan StartedAfter => SessionTimings.BackgroundJobStartedAfter;
 
     /// <summary>A mark older than this never counts and is deleted, even when the process check can't be made.</summary>
-    public static readonly TimeSpan MarkLife = TimeSpan.FromHours(48);
+    public static TimeSpan MarkLife => SessionTimings.BackgroundJobMarkLife;
 
     /// <summary>The shells a background Bash or PowerShell call runs in.</summary>
     private static readonly string[] Shells = ["bash.exe", "sh.exe", "powershell.exe", "pwsh.exe"];
