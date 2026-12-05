@@ -162,7 +162,7 @@ public sealed class SimMachine(MeshLab lab, string name, int lease, int grace, i
     public MeshClaims Mesh => new(Config, lease, grace, Partitioned ? 1 : 0, staleSeconds);
 
     /// <summary>This machine's claims on the shared database, ignoring any partition.</summary>
-    public MeshClaims Claims => new(lab.Config with { Machine = Name }, lease, grace, 0, staleSeconds);
+    public MeshClaims Claims => new(lab.Config with { Machine = Name }, lease, grace, 0, staleSeconds) { IsCliAlive = _ => true };
 
     public MeshMembers Members => new(Config, Partitioned ? 1 : 0);
 
