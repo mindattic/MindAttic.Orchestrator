@@ -16,6 +16,7 @@ internal sealed class ViewerLink : IDisposable
     private readonly HostLog log;
     private readonly Channel<byte[]> queue = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = false });
     private long backlog;
+    private int inFlight;
     private int closed;
 
     public ViewerLink(Stream pipe, HostLog log)
@@ -58,11 +59,15 @@ internal sealed class ViewerLink : IDisposable
         var frame = TermProtocol.Frame(kind, payload);
         if (Interlocked.Add(ref backlog, frame.Length) > MaxBacklog)
         {
+            // The frame that tipped it over is never queued, so it is counted out again (M.ORCH-T3201).
+            Interlocked.Add(ref backlog, -frame.Length);
             log.Write($"viewer dropped: over {MaxBacklog / (1024 * 1024)} MB of output waiting");
             Dispose();
             return false;
         }
-        return queue.Writer.TryWrite(frame);
+        if (queue.Writer.TryWrite(frame)) return true;
+        Interlocked.Add(ref backlog, -frame.Length);
+        return false;
     }
 
     /// <summary>Stops taking frames and closes the pipe once the queued ones are written.</summary>
@@ -70,16 +75,15 @@ internal sealed class ViewerLink : IDisposable
 
     private async Task WriteLoopAsync()
     {
-        var inFlight = 0;
         try
         {
             await foreach (var frame in queue.Reader.ReadAllAsync().ConfigureAwait(false))
             {
-                inFlight = frame.Length;
+                Volatile.Write(ref inFlight, frame.Length);
+                if (IsClosed) ReleaseInFlight();
                 await pipe.WriteAsync(frame).ConfigureAwait(false);
                 await pipe.FlushAsync().ConfigureAwait(false);
-                Interlocked.Add(ref backlog, -frame.Length);
-                inFlight = 0;
+                ReleaseInFlight();
                 if (frame[0] == (byte)TermFrameKind.Exit)
                 {
                     Volatile.Write(ref exitWritten, true);
@@ -92,9 +96,16 @@ internal sealed class ViewerLink : IDisposable
         finally
         {
             // The frame whose write failed is never sent either.
-            if (inFlight != 0) Interlocked.Add(ref backlog, -inFlight);
+            ReleaseInFlight();
             Dispose();
         }
+    }
+
+    /// <summary>Counts the frame the writer holds out of the backlog, once, whichever of the writer and Dispose gets there first.</summary>
+    private void ReleaseInFlight()
+    {
+        var n = Interlocked.Exchange(ref inFlight, 0);
+        if (n != 0) Interlocked.Add(ref backlog, -n);
     }
 
     public void Dispose()
@@ -103,6 +114,8 @@ internal sealed class ViewerLink : IDisposable
         queue.Writer.TryComplete();
         // A viewer that is gone holds none of the output it never read (the writer may be reading too, hence a shared reader).
         while (queue.Reader.TryRead(out var unsent)) Interlocked.Add(ref backlog, -unsent.Length);
+        // Nor the frame stuck in the writer's write: it is counted out now, not when that write fails later (M.ORCH-T3201).
+        ReleaseInFlight();
         try { pipe.Dispose(); } catch (Exception ex) when (ex is IOException or ObjectDisposedException) { }
     }
 }
