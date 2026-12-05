@@ -917,6 +917,18 @@ public sealed record OrchestratorSettings
     /// <see cref="Sessions.TeamWall.RefreshEvery"/>; M.ORCH-T2825).</summary>
     public double TeamWallRefreshSeconds { get; init; } = 10;
 
+    /// <summary>Minutes past a ScheduleWakeup's due time it still counts as pending for the park check (was
+    /// <see cref="Sessions.ParkCheck.WakeGrace"/>; M.ORCH-T2841).</summary>
+    public double ParkWakeGraceMinutes { get; init; } = 2;
+
+    /// <summary>Days a CronCreate counts as pending for the park check; Claude Code expires a session's recurring jobs after seven (was
+    /// <see cref="Sessions.ParkCheck.CronLife"/>; M.ORCH-T2841).</summary>
+    public double ParkCronLifeDays { get; init; } = 7;
+
+    /// <summary>Hours a ScheduleWakeup whose delay can't be read counts as pending for the park check (was
+    /// <see cref="Sessions.ParkCheck.UnknownWakeLife"/>; M.ORCH-T2841).</summary>
+    public double ParkUnknownWakeLifeHours { get; init; } = 24;
+
     /// <summary>The least minutes between two disk self-cleanups while %TEMP%'s drive is under <see cref="DiskCleanupGb"/>.</summary>
     public double DiskCleanupEveryMinutes { get; init; } = 5;
 

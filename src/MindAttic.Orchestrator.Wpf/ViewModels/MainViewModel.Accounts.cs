@@ -118,6 +118,7 @@ public sealed partial class MainViewModel
                 DashboardTimings.Apply(settings);
                 launcherRespawn.Spacing = DashboardTimings.LauncherSpacing;
                 // Idle CLIs parked (M.ORCH-T2074): the idle time, live from the Vault; 0 never parks one.
+                idleParker?.SetSettings(settings);
                 idleParker?.SetIdleFor(TimeSpan.FromMinutes(Math.Clamp(settings.ParkIdleCliMinutes, 0, Settings.OrchestratorSettings.MaxParkIdleCliMinutes)));
             }
             // Each login's own cutoffs and who's allowed past the weekly one, for the tabs' disabled icon (M.ORCH-T757); kept as

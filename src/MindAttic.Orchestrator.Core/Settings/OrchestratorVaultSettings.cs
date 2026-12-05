@@ -729,6 +729,24 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 3600)]
     public double TeamWallRefreshSeconds { get; set; } = 10;
 
+    /// <summary>Minutes past a ScheduleWakeup's due time it still counts as pending for the park check.</summary>
+    [Setting("Park: wake grace (min)", Group = "Scheduler", Order = 100,
+        Help = "Minutes past a ScheduleWakeup's due time it still counts as pending, so an idle CLI isn't parked just before its wake's turn starts.")]
+    [SettingRange(0, 1440)]
+    public double ParkWakeGraceMinutes { get; set; } = 2;
+
+    /// <summary>Days a CronCreate counts as pending for the park check.</summary>
+    [Setting("Park: cron life (days)", Group = "Scheduler", Order = 101,
+        Help = "Days a CronCreate counts as pending for the park check; Claude Code expires a session's recurring jobs after seven.")]
+    [SettingRange(0.01, 365)]
+    public double ParkCronLifeDays { get; set; } = 7;
+
+    /// <summary>Hours a ScheduleWakeup with an unreadable delay counts as pending for the park check.</summary>
+    [Setting("Park: unknown wake life (h)", Group = "Scheduler", Order = 102,
+        Help = "Hours a ScheduleWakeup whose delay can't be read counts as pending for the park check.")]
+    [SettingRange(0.01, 8760)]
+    public double ParkUnknownWakeLifeHours { get; set; } = 24;
+
     /// <summary>Seconds between copies of the settings, assignments and state into data/orchestrator.db, where the hooks read them.</summary>
     [Setting("Mirror SQL Server into orchestrator.db every (s)", Group = "Scheduler", Order = 100,
         Help = "Seconds between copies of the settings, assignments and state into data/orchestrator.db, where the hooks read them.")]
@@ -1693,6 +1711,9 @@ public sealed class OrchestratorVaultSettings
         MoveTimeoutMinutes = s.MoveTimeoutMinutes,
         MoveGoneAfterMinutes = s.MoveGoneAfterMinutes,
         TeamWallRefreshSeconds = s.TeamWallRefreshSeconds,
+        ParkWakeGraceMinutes = s.ParkWakeGraceMinutes,
+        ParkCronLifeDays = s.ParkCronLifeDays,
+        ParkUnknownWakeLifeHours = s.ParkUnknownWakeLifeHours,
         MirrorSeconds = s.MirrorSeconds,
         TicketsDbSyncMinutes = s.TicketsDbSyncMinutes,
         OrchestratorDbSyncMinutes = s.OrchestratorDbSyncMinutes,
@@ -1975,6 +1996,9 @@ public sealed class OrchestratorVaultSettings
         MoveTimeoutMinutes = MoveTimeoutMinutes,
         MoveGoneAfterMinutes = MoveGoneAfterMinutes,
         TeamWallRefreshSeconds = TeamWallRefreshSeconds,
+        ParkWakeGraceMinutes = ParkWakeGraceMinutes,
+        ParkCronLifeDays = ParkCronLifeDays,
+        ParkUnknownWakeLifeHours = ParkUnknownWakeLifeHours,
         MirrorSeconds = MirrorSeconds,
         TicketsDbSyncMinutes = TicketsDbSyncMinutes,
         OrchestratorDbSyncMinutes = OrchestratorDbSyncMinutes,

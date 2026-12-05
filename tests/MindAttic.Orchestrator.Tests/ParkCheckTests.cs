@@ -1,4 +1,5 @@
 using MindAttic.Orchestrator.Sessions;
+using MindAttic.Orchestrator.Settings;
 using NUnit.Framework;
 
 namespace MindAttic.Orchestrator.Tests;
@@ -78,6 +79,7 @@ public sealed class ParkCheckTests
         Assert.That(ParkCheck.PendingWakes([create, result, Use(Now.AddMinutes(-5), "d1", "CronDelete", """{"id":"abc123"}""")], Now), Is.Empty);
         Assert.That(ParkCheck.PendingWakes([create, Result(made, "c1", "failed", error: true)], Now), Is.Empty);
         Assert.That(ParkCheck.PendingWakes([create, result], made + ParkCheck.CronLife + TimeSpan.FromMinutes(1)), Is.Empty);
+        Assert.That(ParkCheck.PendingWakes([create, result], made.AddDays(2), new OrchestratorSettings { ParkCronLifeDays = 1 }), Is.Empty);
     }
 
     [Test]
