@@ -80,6 +80,7 @@ public sealed partial class MainViewModel
             {
                 if (TabOrder.IsSharedKey(change.Key)) QueueTabOrderSync();
                 else if (SharedColors.IsTabKey(change.Key) || SharedColors.LoginOf(change.Key) is not null) QueueSharedColors();
+                else if (IsNoticeKey(change.Key)) RaiseNoticesOnEveryTab();
             };
         }
         ApplySharedCliColors(replica);

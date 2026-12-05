@@ -12,7 +12,7 @@ namespace MindAttic.Orchestrator.Wpf;
 /// </summary>
 internal sealed class NoticesWindow : Window
 {
-    internal NoticesWindow(IReadOnlyList<StatusNotice> notices)
+    internal NoticesWindow(IReadOnlyList<StatusNotice> notices, Action<StatusNotice>? dismiss = null)
     {
         Title = "Notifications";
         Width = 720;
@@ -34,13 +34,14 @@ internal sealed class NoticesWindow : Window
         }
         foreach (var notice in notices)
         {
+            var item = new StackPanel();
             var text = new TextBox
             {
                 Text = notice.Text, IsReadOnly = true, TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold,
                 BorderThickness = new Thickness(0), Background = System.Windows.Media.Brushes.Transparent, Padding = new Thickness(0),
             };
             text.SetResourceReference(ForegroundProperty, notice.IsError ? "MaBad" : "MaWarn");
-            list.Children.Add(text);
+            item.Children.Add(text);
             if (notice.Detail.Length > 0)
             {
                 var detail = new TextBox
@@ -49,9 +50,23 @@ internal sealed class NoticesWindow : Window
                     BorderThickness = new Thickness(0), Background = System.Windows.Media.Brushes.Transparent, Padding = new Thickness(0),
                 };
                 detail.SetResourceReference(ForegroundProperty, "MaText");
-                list.Children.Add(detail);
+                item.Children.Add(detail);
             }
-            list.Children.Add(new Border { Height = 12 });
+            // Dismissed on every node until its message changes (M.ORCH-T2953).
+            if (dismiss is not null && notice.Id.Length > 0)
+            {
+                var button = new Button { Content = "Dismiss", HorizontalAlignment = HorizontalAlignment.Left, ToolTip = "Hides this message on every machine in the mesh until it changes" };
+                button.SetResourceReference(StyleProperty, "MaButton");
+                button.SetResourceReference(MarginProperty, "SpaceTS");
+                button.Click += (_, _) =>
+                {
+                    dismiss(notice);
+                    list.Children.Remove(item);
+                };
+                item.Children.Add(button);
+            }
+            item.Children.Add(new Border { Height = 12 });
+            list.Children.Add(item);
         }
         var scroll = new ScrollViewer
         {
