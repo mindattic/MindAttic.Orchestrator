@@ -71,6 +71,10 @@ internal sealed class GatewayServices
 
     /// <summary>Starts and stops CLIs for members' clients (hub phase 2); none by default.</summary>
     public ISessionLauncher Launcher { get; init; } = NoLauncher.Instance;
+
+    /// <summary>Unlisted echo-shell sessions for <c>orchestrator mesh mirror-check</c> (M.ORCH-T2832), at <c>POST /mesh/mirror-probe</c>;
+    /// none by default.</summary>
+    public IMirrorProbes MirrorProbes { get; init; } = NoMirrorProbes.Instance;
 }
 
 /// <summary>A session as <c>GET /sessions</c> lists it: never its command line, folder, config dir, pipe or host pid.</summary>
@@ -137,6 +141,9 @@ internal sealed record TokenResponse(
 /// that machine, so this machine's dashboards read the mesh at once (<see cref="MeshPokeBus"/>).</item>
 /// <item><c>GET /mesh/capture</c> with a peer's token (M.ORCH-T2792): a PNG of this machine's dashboard, which renders itself
 /// (<c>orchestrator mesh capture</c>), the sidebar's <c>x,y,width,height</c> in its <c>X-Sidebar</c> header; 503 and why when none.</item>
+/// <item><c>POST /mesh/mirror-probe</c> and <c>DELETE /mesh/mirror-probe/{id}</c> with the owner's or a peer's interact token
+/// (M.ORCH-T2832): start an unlisted echo-shell probe (<c>{ session }</c> back) or end one. A probe is never in <c>GET /sessions</c>;
+/// its stream is reached by id with such a token alone, past the broadcast and grants.</item>
 /// <item><c>POST /tickets</c>: <c>{ args, directory? }</c> runs the tickets CLI here for the owner's own client (M.ORCH-T1479):
 /// the owner's interact token, <c>{ exitCode, output }</c> back; or an active org member's interact token for
 /// <see cref="MemberTickets"/>' allowlist, run as them and audited per member (hub phase 1, M.ORCH-T1640).</item>
@@ -355,6 +362,40 @@ internal static class GatewayApp
             finally
             {
                 try { File.Delete(file); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            }
+        });
+
+        app.MapPost("/mesh/mirror-probe", async (HttpContext http) =>
+        {
+            try
+            {
+                if (Authenticate(http, g) is not { } who) { AuditRefusal(g, "", RemoteOf(http), TokenRefusal(http)); return Results.Unauthorized(); }
+                // orchestrator mesh mirror-check (M.ORCH-T2832): only the owner's own interact tokens, a peer's included; a member's is 403.
+                if (!CanProbe(g, who)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+                var started = await g.MirrorProbes.StartAsync(who.Peer ?? who.Subject, http.RequestAborted).ConfigureAwait(false);
+                if (started.Ok) return Results.Json(new { session = started.Session });
+                return Results.Text(started.Output, statusCode: started.NotSupported ? StatusCodes.Status501NotImplemented : StatusCodes.Status503ServiceUnavailable);
+            }
+            catch (Exception ex)
+            {
+                g.Log.Error(ex, "starting a mirror probe failed; contained");
+                return Results.StatusCode(StatusCodes.Status500InternalServerError);
+            }
+        });
+
+        app.MapDelete("/mesh/mirror-probe/{id}", (string id, HttpContext http) =>
+        {
+            try
+            {
+                if (Authenticate(http, g) is not { } who) { AuditRefusal(g, TermProtocol.Sanitize(id), RemoteOf(http), TokenRefusal(http)); return Results.Unauthorized(); }
+                if (!CanProbe(g, who)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+                if (id.Length is 0 or > 64) return Results.BadRequest();
+                return g.MirrorProbes.End(id) ? Results.Json(new { ended = true }) : Results.NotFound();
+            }
+            catch (Exception ex)
+            {
+                g.Log.Error(ex, "ending a mirror probe failed; contained");
+                return Results.StatusCode(StatusCodes.Status500InternalServerError);
             }
         });
 
@@ -660,6 +701,10 @@ internal static class GatewayApp
     private static string? PeerOf(GatewayPrincipal who) =>
         who.Scope == GatewayScopes.Peer && !string.IsNullOrWhiteSpace(who.Peer) ? who.Peer.Trim() : null;
 
+    /// <summary>Whether <paramref name="who"/> may start, end or attach to a mirror probe (M.ORCH-T2832): the owner's own interact
+    /// token or a peer's; never a member's.</summary>
+    private static bool CanProbe(GatewayServices g, GatewayPrincipal who) => IsOwner(g, who.Subject) && GatewayScopes.CanInteract(who.Scope);
+
     /// <summary>
     /// What <paramref name="subject"/> holding a <paramref name="scope"/> token may do with <paramref name="s"/> as asked
     /// (<paramref name="requestedMode"/>): the grants' decision (<see cref="IGatewayGrants.Decide"/>), held at watch while an interact
@@ -703,8 +748,16 @@ internal static class GatewayApp
         if (!http.WebSockets.IsWebSocketRequest) { http.Response.StatusCode = StatusCodes.Status400BadRequest; return; }
         var session = g.Sessions.Get(id);
         string? requestedMode = http.Request.Query["mode"];
-        var shared = session is not null && g.Broadcast.Current.IsShared(session.Id);
-        var (access, decision, consent) = session is null || !shared ? (GatewayAccess.None, new GatewayDecision(GatewayAccess.None), ConsentState.None)
+        // A mirror probe (M.ORCH-T2832) is in no registry: only the owner's or a peer's interact token reaches it, by id, past the
+        // broadcast and grants (which never list it), and a member's token finds nothing, as for any id it may not see.
+        var probe = session is null && CanProbe(g, who) ? g.MirrorProbes.Get(id) : null;
+        if (probe is not null) session = probe;
+        var shared = probe is not null || (session is not null && g.Broadcast.Current.IsShared(session.Id));
+        GatewayAccess ProbeAccess(string subject, string scope) =>
+            IsOwner(g, subject) && GatewayScopes.CanInteract(scope) && g.MirrorProbes.Get(id) is not null
+                ? OwnerOnlyGrants.Effective(GatewayAccess.Interact, scope, requestedMode) : GatewayAccess.None;
+        var (access, decision, consent) = probe is not null ? (ProbeAccess(who.Subject, who.Scope), new GatewayDecision(GatewayAccess.Interact), ConsentState.None)
+            : session is null || !shared ? (GatewayAccess.None, new GatewayDecision(GatewayAccess.None), ConsentState.None)
             : Access(g, who.Subject, who.Scope, session, requestedMode);
         var from = http.Connection.RemoteIpAddress?.ToString() ?? "?";
         // Hub phase 2 (M.ORCH-T1641): another member's interact grant on a member's CLI, first used: its owner is asked, and the
@@ -765,7 +818,7 @@ internal static class GatewayApp
         }
         using var socket = accepted;
         var mode = access == GatewayAccess.Interact ? GatewayScopes.Interact : GatewayScopes.Watch;
-        var masked = g.Broadcast.Current.IsMasked(session.Id);
+        var masked = probe is null && g.Broadcast.Current.IsMasked(session.Id);
         g.Log.Write($"attach {session.Id} by {who.Subject} from {from} ({mode}, {(masked ? "masked" : "unmasked")})");
         g.Audit.Write(Record(g, TermGatewayAudit.Attach, who.Subject, session.Id, mode, from));
         // The owner's dashboard shows a "being watched" banner while this lasts (M.ORCH-T935).
@@ -788,7 +841,7 @@ internal static class GatewayApp
                 : !string.Equals(p.Subject.Trim(), who.Subject.Trim(), StringComparison.OrdinalIgnoreCase) ? "another member's token"
                 : IsRevokedMember(g, p.Subject) ? "their member key was revoked"
                 : IsRevokedPeer(g, p) ? "its mesh peer key was revoked"
-                : Access(g, p.Subject, p.Scope, session, requestedMode).Access < access ? "less access than the stream has"
+                : (probe is not null ? ProbeAccess(p.Subject, p.Scope) : Access(g, p.Subject, p.Scope, session, requestedMode).Access) < access ? "less access than the stream has"
                 : null;
             if (refused is not null)
             {
@@ -837,7 +890,7 @@ internal static class GatewayApp
                     }
                     else
                     {
-                        var now = Access(g, who.Subject, holder.Scope, session, requestedMode).Access;
+                        var now = probe is not null ? ProbeAccess(who.Subject, holder.Scope) : Access(g, who.Subject, holder.Scope, session, requestedMode).Access;
                         if (now < access) why = $"dropped to {now}";
                     }
                     failures = 0;
@@ -860,7 +913,8 @@ internal static class GatewayApp
         try
         {
             result = await TermBridge.RunAsync(socket, pipe, access, g.Log, http.RequestAborted, input, revoke.Token,
-                new BroadcastStream(session.Id, session.StartedUtc, g.Broadcast, g.Secrets), Refresh, () => endedWhy).ConfigureAwait(false);
+                // A probe's echo shell holds no secrets and no broadcast setting: its frames pass as they are.
+                probe is not null ? null : new BroadcastStream(session.Id, session.StartedUtc, g.Broadcast, g.Secrets), Refresh, () => endedWhy).ConfigureAwait(false);
         }
         finally { g.Watchers.Detach(watcher); }
         await stopWatch.CancelAsync().ConfigureAwait(false);

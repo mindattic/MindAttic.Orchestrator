@@ -63,6 +63,8 @@ try
     var members = new MemberSessionLauncher(LogonRunAs.Instance, CredentialManagerMemberCredentials.Instance, memberHosts,
         termHostExe: GatewayTermHost.Find, workspaceRoot: () => TicketsRunner.WorkspaceRoot, registryRoot: () => TermMemberHosts.DefaultRegistryRoot,
         peerSid: () => TermPipeAcl.CurrentUser.Value, startWait: StartWait);
+    // M.ORCH-T2832: orchestrator mesh mirror-check's echo-shell probes, reaped past --mirror-probe-max-minutes.
+    using var mirrorProbes = new TermHostMirrorProbes(GatewayTermHost.Find, TimeSpan.FromMinutes(options.MirrorProbeMaxMinutes), log);
     var services = new GatewayServices
     {
         Options = options,
@@ -90,6 +92,7 @@ try
         // a TermHost under the member's own Windows account). Only reachable while the ACL snapshot carries the hub policy.
         Launcher = new OrchestratorLauncher(members),
         SessionAccounts = new MemberAwareAccounts(HostUserAccounts.Instance, memberHosts),
+        MirrorProbes = mirrorProbes,
     };
 
     var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = [], ContentRootPath = AppContext.BaseDirectory });
