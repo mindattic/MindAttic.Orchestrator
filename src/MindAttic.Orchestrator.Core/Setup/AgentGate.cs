@@ -2577,35 +2577,119 @@ public static class AgentGate
             except Exception:
                 pass
             return None
+        def perf_now():
+            # (commit charge as a percent of the commit limit, the machine's kernel handles), read live in one GetPerformanceInfo
+            # call as the daemon's NodeAdmission reads them (M.ORCH-T3157); each None when unknown. MINDATTIC_FAKE_COMMIT_PERCENT
+            # and MINDATTIC_FAKE_HANDLES stand in for tests; a fresh memory-simulate file leaves both unknown, as the daemon does.
+            def fake(name, cast):
+                try:
+                    v = os.environ.get(name)
+                    return cast(float(v)) if v else None
+                except ValueError:
+                    return None
+            commit, handles = fake("MINDATTIC_FAKE_COMMIT_PERCENT", float), fake("MINDATTIC_FAKE_HANDLES", int)
+            if commit is not None and handles is not None:
+                return commit, handles or None
+            try:
+                sim = Path(os.environ.get("LOCALAPPDATA") or "") / "MindAttic" / "Orchestrator" / "memory-simulate.txt"
+                if time.time() - sim.stat().st_mtime < {{(int)Activity.MemoryGuard.SimulateFor.TotalSeconds}}:
+                    return commit, handles or None
+            except Exception:
+                pass
+            try:
+                import ctypes
+                class PERFORMANCE_INFORMATION(ctypes.Structure):
+                    _fields_ = [("cb", ctypes.c_ulong)] + [(n, ctypes.c_size_t) for n in (
+                        "CommitTotal", "CommitLimit", "CommitPeak", "PhysicalTotal", "PhysicalAvailable", "SystemCache",
+                        "KernelTotal", "KernelPaged", "KernelNonpaged", "PageSize")] + [(n, ctypes.c_ulong) for n in ("HandleCount", "ProcessCount", "ThreadCount")]
+                p = PERFORMANCE_INFORMATION()
+                p.cb = ctypes.sizeof(PERFORMANCE_INFORMATION)
+                try:
+                    read = ctypes.windll.kernel32.K32GetPerformanceInfo
+                except AttributeError:
+                    read = ctypes.windll.psapi.GetPerformanceInfo
+                if read(ctypes.byref(p), p.cb):
+                    if commit is None and p.CommitLimit > 0:
+                        commit = 100.0 * p.CommitTotal / p.CommitLimit
+                    if handles is None:
+                        handles = int(p.HandleCount)
+            except Exception:
+                pass
+            return commit, handles or None
         def memory_now(s):
-            # (level, free GB or None, the lines) now: the worse of the daemon's level and the live reading's. A fresh status
-            # without the guard's lines is a daemon with the guard off (or from before it): nothing is held for memory then.
+            # (level, free GB or None, the lines, what the live reading crossed) now: the worse of the daemon's level and the live
+            # reading's. A fresh status without the guard's lines is a daemon with the guard off (or from before it): nothing is
+            # held for memory then. Free RAM is judged only past the start line of RAM in use, but commit charge and kernel
+            # handles always (M.ORCH-T3157, as the daemon's NodeAdmission does since M.ORCH-T3155): on 12-04 commit ran out while
+            # the guard sat dormant. The fixed-pagefile commit lines count only while the daemon says the commit counts.
             if s and not isinstance(s.get("memory_lines"), dict):
-                return "ok", None, None
+                return "ok", None, None, []
             lines = dict(tight_gb={{MemoryDefault(s => s.MemoryTightGb)}}, critical_gb={{MemoryDefault(s => s.MemoryCriticalGb)}},
                          emergency_gb={{MemoryDefault(s => s.MemoryEmergencyGb)}}, per_subagent_gb={{MemoryDefault(s => s.MemoryPerSubagentGb)}},
-                         start_percent={{MemoryDefault(s => s.MemoryGuardStartPercent)}})
+                         start_percent={{MemoryDefault(s => s.MemoryGuardStartPercent)}},
+                         commit_tight_percent={{MemoryDefault(s => s.AdmissionCommitTightPercent)}},
+                         commit_critical_percent={{MemoryDefault(s => s.AdmissionCommitCriticalPercent)}},
+                         commit_emergency_percent={{MemoryDefault(s => s.AdmissionCommitEmergencyPercent)}},
+                         handles_tight={{MemoryDefault(s => s.AdmissionHandleTightCount)}}, handles_critical={{MemoryDefault(s => s.AdmissionHandleCriticalCount)}},
+                         handles_emergency={{MemoryDefault(s => s.AdmissionHandleEmergencyCount)}},
+                         fixed_commit_tight_percent={{MemoryDefault(s => s.MemoryTightCommitPercent)}},
+                         fixed_commit_critical_percent={{MemoryDefault(s => s.MemoryCriticalCommitPercent)}},
+                         fixed_commit_emergency_percent={{MemoryDefault(s => s.MemoryEmergencyCommitPercent)}}, commit_counted=0.0)
             if s:
                 try:
                     lines.update({str(k): float(v) for k, v in s["memory_lines"].items()})
                 except Exception:
                     pass
+            def past(value, tight, critical, emergency):
+                # The worst line value is at or past, and that line.
+                for level, line in (("emergency", emergency), ("critical", critical), ("tight", tight)):
+                    if value >= line:
+                        return level, line
+                return "ok", tight
             free = free_ram_gb()
             # Dormant under the start line of RAM in use (M.ORCH-T1591): full speed until near the edge.
             load = ram_load_percent()
-            if load is not None and load < lines.get("start_percent", 0):
+            awake = not (load is not None and load < lines.get("start_percent", 0))
+            if not awake:
                 free = None
             live = ("ok" if free is None else "emergency" if free < lines["emergency_gb"] else "critical" if free < lines["critical_gb"]
                     else "tight" if free < lines["tight_gb"] else "ok")
+            crossed = []
+            if live != "ok":
+                crossed.append(format(free, ".1f") + " GB RAM free")
+            commit, handles = perf_now()
+            judged = []
+            if commit is not None:
+                judged.append(("commit", commit, lines["commit_tight_percent"], lines["commit_critical_percent"], lines["commit_emergency_percent"]))
+                if awake and lines.get("commit_counted"):
+                    judged.append(("commit", commit, lines["fixed_commit_tight_percent"], lines["fixed_commit_critical_percent"], lines["fixed_commit_emergency_percent"]))
+            if handles is not None:
+                judged.append(("handles", handles, lines["handles_tight"], lines["handles_critical"], lines["handles_emergency"]))
+            for what, value, tight, critical, emergency in judged:
+                level, line = past(value, tight, critical, emergency)
+                if level == "ok":
+                    continue
+                live = max(live, level, key=MEMORY_LEVELS.index)
+                text = ("commit charge " + format(value, ".0f") + "%, past the " + format(line, "g") + "% line" if what == "commit"
+                        else format(int(value), ",") + " handles, past the " + format(int(line), ",") + " line")
+                if text not in crossed:
+                    crossed.append(text)
             daemon = s.get("memory_level") if s and s.get("memory_level") in MEMORY_LEVELS else "ok"
-            return max(live, daemon, key=MEMORY_LEVELS.index), free, lines
+            return max(live, daemon, key=MEMORY_LEVELS.index), free, lines, crossed
         def free_text(free):
             return (format(free, ".1f") + " GB RAM free") if free is not None else "RAM low"
+        def short_text(free, crossed):
+            # What the memory guard holds for, in a few words: free RAM as before, or what commit or handles crossed.
+            if crossed and any(not c.endswith("GB RAM free") for c in crossed):
+                return "memory is short (" + "; ".join(crossed) + ")"
+            return "RAM is low (" + free_text(free) + ")"
         def memory_stop_note(s):
-            level, free, _ = memory_now(s)
+            level, free, _, crossed = memory_now(s)
             if level != "emergency":
                 return None
-            return ("RAM emergency (" + free_text(free) + "): tool calls are refused until memory recovers, so the machine doesn't page "
+            what = ("Memory emergency (" + "; ".join(crossed) + ")" if crossed and any(not c.endswith("GB RAM free") for c in crossed)
+                    else "RAM emergency (" + free_text(free) + ")")
+            return (what + ": tool calls are refused until memory recovers, so the machine doesn't page "
                     "itself to a full disk. End your turn now with one short line saying where you stopped; your uncommitted work stays where it is.")
 
         # The disk floor (M.ORCH-T1679/T1692): under it no new subagent starts, as at the memory guard's tight level. Free disk is
@@ -2682,11 +2766,14 @@ public static class AgentGate
             RESERVED_LOCK = RESERVED.parent / "memory-reserved.lock"
             def reserve_for_memory():
                 # True once this subagent's RAM is reserved; False to keep waiting, with why.
-                level, free, lines = memory_now(status())
-                if lines is None or free is None:
+                level, free, lines, crossed = memory_now(status())
+                if lines is None:
                     return True, None
+                # Past ok holds even with the RAM side dormant: commit and handles are never dormant (M.ORCH-T3157).
                 if level != "ok":
-                    return False, "RAM is low (" + free_text(free) + ")"
+                    return False, short_text(free, crossed)
+                if free is None:
+                    return True, None
                 RESERVED.mkdir(parents=True, exist_ok=True)
                 give_up = time.monotonic() + 5
                 while True:

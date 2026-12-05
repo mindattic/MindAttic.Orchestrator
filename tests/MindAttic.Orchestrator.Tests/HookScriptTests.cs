@@ -76,6 +76,9 @@ public sealed class HookScriptTests
         // Plenty of free RAM unless a test says otherwise (M.ORCH-T1495), whatever the machine running the tests has; and
         // never this machine's memory-simulate file.
         psi.Environment["MINDATTIC_FAKE_FREE_RAM_GB"] = "64";
+        // And a low commit charge with the handles unknown (M.ORCH-T3157), whatever this machine's are.
+        psi.Environment["MINDATTIC_FAKE_COMMIT_PERCENT"] = "0";
+        psi.Environment["MINDATTIC_FAKE_HANDLES"] = "0";
         psi.Environment["LOCALAPPDATA"] = dir;
         foreach (var (k, v) in env ?? new Dictionary<string, string>()) psi.Environment[k] = v;
         var p = Process.Start(psi)!;
@@ -3011,6 +3014,46 @@ public sealed class HookScriptTests
 
         Status(new { subagent_allowance = 8, subagents_running = 0 });
         Assert.That(GateHeld(agent, 2, FreeRam(0.5)).Output, Does.Not.Contain("RAM"), "a fresh status without lines: the guard is off");
+    }
+
+    // ── Commit charge and kernel handles in the pace gate, never dormant (M.ORCH-T3157) ────────────────────
+
+    private static Dictionary<string, string> Machine(double commitPercent, long handles = 0) => new()
+    {
+        ["MINDATTIC_FAKE_COMMIT_PERCENT"] = commitPercent.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        ["MINDATTIC_FAKE_HANDLES"] = handles.ToString(System.Globalization.CultureInfo.InvariantCulture),
+    };
+
+    [Test]
+    public void Past_the_commit_line_a_new_subagent_waits_then_is_refused_with_RAM_to_spare()
+    {
+        var agent = new { tool_name = "Agent", tool_input = new { prompt = "x" } };
+        var (output, took) = GateHeld(agent, 2, Machine(96));
+        Assert.That(output, Does.Contain("\"deny\"").And.Contain("Memory is short (commit charge 96%, past the 95% line)"));
+        Assert.That(took, Is.GreaterThanOrEqualTo(TimeSpan.FromSeconds(1.9)), "held for MAX_HOLD first");
+        Assert.That(Gate(new { tool_name = "Read", tool_input = new { file_path = "x" } }, Machine(96)).Output, Does.Not.Contain("deny"), "other tools run on");
+        Assert.That(Gate(agent, Machine(50)).Output, Does.Not.Contain("deny"), "under the line it starts at once");
+    }
+
+    [Test]
+    public void A_commit_emergency_refuses_every_tool_call_and_lifts_when_commit_falls()
+    {
+        var read = new { tool_name = "Read", tool_input = new { file_path = "x" } };
+        var (output, _) = GateHeld(read, 2, Machine(99.4));
+        Assert.That(output, Does.Contain("\"deny\"").And.Contain("Memory emergency (commit charge 99%, past the 99% line)").And.Contain("End your turn now"));
+        Assert.That(Gate(read, Machine(60)).Output, Does.Not.Contain("deny"), "never latched");
+    }
+
+    [Test]
+    public void Past_the_handle_line_a_new_subagent_waits_and_the_daemons_handle_lines_are_used()
+    {
+        var agent = new { tool_name = "Agent", tool_input = new { prompt = "x" } };
+        Assert.That(GateHeld(agent, 2, Machine(10, 2_100_000)).Output, Does.Contain("Memory is short (2,100,000 handles, past the 2,000,000 line)"));
+
+        Status(new { memory_level = "ok", memory_lines = new { tight_gb = 4.0, critical_gb = 2.0, emergency_gb = 1.0, per_subagent_gb = 1.0,
+            handles_tight = 50_000.0, handles_critical = 80_000.0, handles_emergency = 90_000.0 } });
+        Assert.That(GateHeld(agent, 2, Machine(10, 60_000)).Output, Does.Contain("60,000 handles, past the 50,000 line"), "the daemon's own line");
+        Assert.That(Gate(agent, Machine(10, 40_000)).Output, Does.Not.Contain("deny"), "under it a subagent starts");
     }
 
     /// <summary>M.ORCH-T1528: a Bash or PowerShell call run in the background is marked with its task id, its CLI and when; a

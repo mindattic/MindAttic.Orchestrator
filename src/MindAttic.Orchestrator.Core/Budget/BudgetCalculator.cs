@@ -503,8 +503,9 @@ public sealed class RateLimitStatusWriter(string? path = null)
     private DateTime lastWrittenUtc;
 
     /// <summary>With a <paramref name="pace"/>, also tells running agents whether to conserve: rl-check.py
-    /// prints <c>pace_note</c> into every prompt while the pace isn't open.</summary>
-    public void Write(BudgetStatus status, Pace? pace = null)
+    /// prints <c>pace_note</c> into every prompt while the pace isn't open. <paramref name="settings"/> are the lines the memory
+    /// guard judged by, published for the hooks' own live check of commit charge and handles (M.ORCH-T3157).</summary>
+    public void Write(BudgetStatus status, Pace? pace = null, OrchestratorSettings? settings = null)
     {
         // The file means "this much of a limit is used". With no budget there's no limit to report,
         // so withdraw a file this writer produced rather than leave stale numbers behind. A stop still has to reach the
@@ -606,12 +607,28 @@ public sealed class RateLimitStatusWriter(string? path = null)
             body["memory_free_gb"] = Math.Round(memory.Reading.FreeGb * 2, MidpointRounding.AwayFromZero) / 2;
             if (memory.Reading.CommitCounted) body["memory_commit_percent"] = Math.Round(memory.Reading.CommitPercent);
             if (memory.Level > Activity.MemoryLevel.Ok) body["memory_note"] = Activity.MemoryGuard.Note(memory, pace.Subagents);
-            body["memory_lines"] = new Dictionary<string, double>
+            var lines = new Dictionary<string, double>
             {
                 ["tight_gb"] = memory.Lines.TightGb, ["critical_gb"] = memory.Lines.CriticalGb,
                 ["emergency_gb"] = memory.Lines.EmergencyGb, ["per_subagent_gb"] = memory.Lines.PerSubagentGb,
                 ["start_percent"] = memory.Lines.StartPercent,
+                // The fixed-pagefile commit lines count only while the commit does (a fixed pagefile) and RAM is past the start
+                // line; the gate reads both live itself (M.ORCH-T3157).
+                ["fixed_commit_tight_percent"] = memory.Lines.TightCommitPercent, ["fixed_commit_critical_percent"] = memory.Lines.CriticalCommitPercent,
+                ["fixed_commit_emergency_percent"] = memory.Lines.EmergencyCommitPercent, ["commit_counted"] = memory.Reading.CommitCounted ? 1 : 0,
             };
+            // Commit charge and kernel handles are judged always (NodeAdmission, M.ORCH-T3155), never dormant on commit: the gate
+            // checks both live against these (M.ORCH-T3157). Without the settings it uses their defaults.
+            if (settings is not null)
+            {
+                lines["commit_tight_percent"] = settings.AdmissionCommitTightPercent;
+                lines["commit_critical_percent"] = settings.AdmissionCommitCriticalPercent;
+                lines["commit_emergency_percent"] = settings.AdmissionCommitEmergencyPercent;
+                lines["handles_tight"] = settings.AdmissionHandleTightCount;
+                lines["handles_critical"] = settings.AdmissionHandleCriticalCount;
+                lines["handles_emergency"] = settings.AdmissionHandleEmergencyCount;
+            }
+            body["memory_lines"] = lines;
         }
         // The disk floor (M.ORCH-T1692), paced or not: the gates hold new subagents while the daemon holds for disk, and check
         // free disk live against these lines themselves, as they do RAM. No lines is a floor that's off.

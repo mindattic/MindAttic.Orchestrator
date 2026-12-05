@@ -330,7 +330,7 @@ public sealed class AccountPacer
         if (locked is not null) pace = LockedPace(pace, dir.Email, locked);
         if (write)
         {
-            state.Writer.Write(budget, pace);
+            state.Writer.Write(budget, pace, settings);
             state.Marks.PruneSubagentMarks();
             // No statusline on this login has reported lately while it spends (a CLI waiting on its subagents): ask Claude.
             state.Meter?.Tick(ClaudeMeterProbe.SeenAt(reported, samples, now), events, now, samples: samples);
