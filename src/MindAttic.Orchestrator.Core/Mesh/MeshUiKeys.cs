@@ -8,7 +8,7 @@ namespace MindAttic.Orchestrator.Mesh;
 /// <item><c>login/{email}/lock</c></item>
 /// <item><c>tab/{sessionId}/name|color|tabcolor|alias|order</c></item>
 /// <item><c>group/{groupId}/name|color|order|collapsed</c>, <c>group/{groupId}/members/{x}</c></item>
-/// <item><c>setting/{Name}</c></item>
+/// <item><c>setting/{Name}</c>, unless the setting is <see cref="Settings.MachineLocalAttribute">machine-local</see></item>
 /// <item><c>banner/{id}</c>, <c>badge/{target}/{kind}</c></item>
 /// </list>
 /// The one UI state local to a machine, which CLI is selected or open, is never a key, and neither is ephemeral view state
@@ -74,7 +74,7 @@ public static class MeshUiKeys
             "login" => p is [_, _, "lock"],
             "tab" => p is [_, _, var field] && TabFields.Contains(field),
             "group" => p is [_, _, var field] && GroupFields.Contains(field) || p is [_, _, "members", _],
-            "setting" => p is [_, var name] && Identifier(name),
+            "setting" => p is [_, var name] && Identifier(name) && !Settings.SettingScope.IsMachineLocal(name),
             "banner" => p.Length == 2,
             "badge" => p.Length == 3,
             _ => false,
