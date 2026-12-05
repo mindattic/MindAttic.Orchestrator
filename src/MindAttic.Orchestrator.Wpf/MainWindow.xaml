@@ -1490,8 +1490,17 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <Grid x:Name="TerminalUsageChart" Grid.Row="1" Margin="{StaticResource SpaceTS}"
+                    <!-- Typed while the shown CLI is busy (M.ORCH-T3165): the half-typed line, one line under the terminal; Enter
+                         queues it, and once the CLI is idle again it is typed into it. Collapsed while there is none. -->
+                    <DockPanel x:Name="BusyLineStrip" Grid.Row="1" DataContext="{Binding Terminals.SelectedPane}" Margin="{StaticResource SpaceTS}"
+                               Visibility="{Binding ShowsBusyLine, Converter={StaticResource Visible}, FallbackValue=Collapsed}"
+                               AutomationProperties.Name="Line typed while the CLI is busy" AutomationProperties.LiveSetting="Polite">
+                        <TextBlock DockPanel.Dock="Left" Text="Queued on Enter:" Style="{StaticResource MaMutedText}" Margin="{StaticResource SpaceRS}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="BusyLineText" Text="{Binding BusyLineText}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <Grid x:Name="TerminalUsageChart" Grid.Row="2" Margin="{StaticResource SpaceTS}"
                           Height="{Binding ActualHeight, ElementName=TerminalFrame, Converter={x:Static local:TerminalChartHeight.Converter}}"
                           Visibility="{Binding ShowsClaudeMeters, Converter={StaticResource Visible}}">
                         <mc:MaLineChart Compact="True" HorizontalAlignment="Stretch"

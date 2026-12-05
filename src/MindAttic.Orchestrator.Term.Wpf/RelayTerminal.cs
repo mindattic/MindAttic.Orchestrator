@@ -302,6 +302,10 @@ public sealed class RelayTerminal : UserControl, IDisposable
     /// <summary>Handed each piece of input this viewer sent (M.ORCH-T1413, <see cref="RelayConnection.InputTap"/>).</summary>
     public Action<string>? InputTap { get; set; }
 
+    /// <summary>Sees each piece of input before it is sent and answers true to take it (M.ORCH-T3165,
+    /// <see cref="RelayConnection.InputDivert"/>): what the dashboard queues while its CLI is busy. Kept for a connection made later.</summary>
+    public Func<string, bool>? InputDivert { get; set; }
+
     /// <summary>Whether this viewer is out of sight (M.ORCH-T1734, <see cref="RelayConnection.Paused"/>): it draws nothing and
     /// resizes nothing until it is shown again, then catches up. Kept for a connection made later. Paused past
     /// <see cref="ReleaseHiddenAfter"/>, its renderer is released, and made again when it is shown (M.ORCH-T1737). UI thread.</summary>
@@ -344,6 +348,7 @@ public sealed class RelayTerminal : UserControl, IDisposable
         // Each live chunk to whoever reads the screen (M.ORCH-T1118), on the reader's thread.
         connection.OutputTap = text => OutputTap?.Invoke(text);
         connection.InputTap = data => InputTap?.Invoke(data);
+        connection.InputDivert = data => InputDivert?.Invoke(data) == true;
         connection.Paused = paused;
         Connection = connection;
         boundRenderer = Terminal;
@@ -509,7 +514,8 @@ public sealed class RelayTerminal : UserControl, IDisposable
         boundRenderer = null;
         OutputTap = null;
         InputTap = null;
-        if (Connection is { } closed) { closed.OutputTap = null; closed.InputTap = null; }
+        InputDivert = null;
+        if (Connection is { } closed) { closed.OutputTap = null; closed.InputTap = null; closed.InputDivert = null; }
         try
         {
             grid.Children.Clear();
