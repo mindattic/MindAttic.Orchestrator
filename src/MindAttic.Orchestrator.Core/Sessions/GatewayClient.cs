@@ -635,6 +635,48 @@ public sealed class GatewayClient : IDisposable
         catch (HttpRequestException ex) { return (null, "it can't be reached: " + Describe(ex)); }
     }
 
+    /// <summary>Starts an unlisted echo-shell probe session on this gateway's machine for <c>orchestrator mesh mirror-check</c>
+    /// (M.ORCH-T3104): <c>POST /mesh/mirror-probe</c>, its <c>{ session }</c>, or null and why not. Never throws but on cancellation.</summary>
+    public async Task<(string? Session, string? Error)> StartMirrorProbeAsync(CancellationToken ct)
+    {
+        var (code, body) = await SendRawAsync(HttpMethod.Post, "/mesh/mirror-probe", null, ct).ConfigureAwait(false);
+        if (code == 200)
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(body);
+                if (doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("session", out var s)
+                    && s.ValueKind == JsonValueKind.String && s.GetString() is { Length: > 0 } session)
+                    return (session, null);
+            }
+            catch (JsonException) { }
+            return (null, "it answered without a session id");
+        }
+        return (null, MirrorProbeProblem(code, body));
+    }
+
+    /// <summary>Ends mirror probe <paramref name="sessionId"/> on this gateway's machine (M.ORCH-T3104): <c>DELETE /mesh/mirror-probe/{id}</c>.
+    /// Whether it ended, and why not. Never throws but on cancellation.</summary>
+    public async Task<(bool Ok, string Why)> EndMirrorProbeAsync(string sessionId, CancellationToken ct)
+    {
+        var (code, body) = await SendRawAsync(HttpMethod.Delete, "/mesh/mirror-probe/" + Uri.EscapeDataString(sessionId.Trim()), null, ct).ConfigureAwait(false);
+        return code switch
+        {
+            200 => (true, ""),
+            404 => (false, "no such probe there (it already ended, or its Orchestrator is older than this one)"),
+            _ => (false, MirrorProbeProblem(code, body)),
+        };
+    }
+
+    internal static string MirrorProbeProblem(int code, string body) => code switch
+    {
+        < 0 => body,
+        404 => "its Orchestrator is older than this one (no /mesh/mirror-probe): update that machine",
+        401 => "it didn't accept this machine's peer key (not paired with it, or its key was revoked): pair again with orchestrator mesh join --again",
+        403 => "it only runs mirror probes for its owner's own tokens and its mesh peers' keys",
+        _ => body.Trim() is { Length: > 0 } text ? $"it answered {code}: {text}" : $"it answered {code}",
+    };
+
     /// <summary>The response header <c>GET /mesh/capture</c> names the sidebar's rectangle in (<c>x,y,width,height</c>).</summary>
     public const string CaptureSidebarHeader = "X-Sidebar";
 
