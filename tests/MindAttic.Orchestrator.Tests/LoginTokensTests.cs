@@ -268,4 +268,19 @@ public sealed class LoginTokensTests
             LoginCommand.TokensOverride = realOverride;
         }
     }
+
+    [Test]
+    public void PruneGates_drops_idle_gates_past_the_cap_and_keeps_held_ones()
+    {
+        var gates = new System.Collections.Concurrent.ConcurrentDictionary<string, SemaphoreSlim>();
+        for (var i = 0; i < 10; i++) gates[$"idle{i}"] = new SemaphoreSlim(1, 1);
+        var held = gates["held"] = new SemaphoreSlim(1, 1);
+        held.Wait();
+
+        LoginTokens.PruneGates(gates, 20);
+        Assert.That(gates.Count, Is.EqualTo(11), "at or under the cap nothing is dropped");
+
+        LoginTokens.PruneGates(gates, 5);
+        Assert.That(gates.Keys, Is.EqualTo(new[] { "held" }), "past the cap only the gate someone holds stays");
+    }
 }

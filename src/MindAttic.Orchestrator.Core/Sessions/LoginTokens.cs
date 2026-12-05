@@ -94,6 +94,19 @@ public sealed partial class LoginTokens(TokenStore? store = null)
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, SemaphoreSlim> Gates = new();
 
+    /// <summary>Most gates kept at once; past it the idle ones are dropped (M.ORCH-T3183), so a long run touching many store folders
+    /// doesn't hold a semaphore per folder forever.</summary>
+    internal const int MaxGates = 64;
+
+    /// <summary>Drops every idle gate (nobody holds or waits on it) once <paramref name="gates"/> holds more than <paramref name="max"/>.
+    /// A held gate stays, and a dropped one is simply recreated by the next caller; the cross-process mutex still serializes.</summary>
+    internal static void PruneGates(System.Collections.Concurrent.ConcurrentDictionary<string, SemaphoreSlim> gates, int max)
+    {
+        if (gates.Count <= max) return;
+        foreach (var (key, gate) in gates)
+            if (gate.CurrentCount == 1) _ = gates.TryRemove(new KeyValuePair<string, SemaphoreSlim>(key, gate));
+    }
+
     /// <summary>How long a save or read waits on the store's locks before saying it's busy.</summary>
     private static readonly TimeSpan BusyWait = TimeSpan.FromSeconds(60);
 
@@ -106,6 +119,7 @@ public sealed partial class LoginTokens(TokenStore? store = null)
         var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(key)))[..24];
         // In-process callers queue here first (M.ORCH-T1992): on a pegged machine a dozen threads each polling the named mutex
         // starved one another past its wait; now only one thread per store at a time ever waits on the cross-process mutex.
+        PruneGates(Gates, MaxGates);
         var gate = Gates.GetOrAdd(hash, _ => new SemaphoreSlim(1, 1));
         if (!gate.Wait(BusyWait)) throw new StoreBusyException();
         try
