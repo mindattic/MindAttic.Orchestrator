@@ -263,6 +263,15 @@ internal static class CliApp
                 c.SetDescription("Every open Claude CLI and whether /allocate is on in it (the roster the daemon keeps in orchestrator.db).");
                 c.SetDefaultCommand<ClisCommand>();
                 c.AddCommand<SendKeysCommand>("send-keys").WithDescription("Type TEXT then Enter into an open CLI's input from outside it (TARGET: a pid or repo, orchestrator clis lists both, or machine\\who\\repo or a session or agent id on any mesh machine, M.ORCH-T2809); M.ORCH-T2262. No idle/focus gating: fires the moment it's called.");
+                c.AddBranch("queue", q =>
+                {
+                    q.SetDescription("A CLI's prompt queue in the shared UI state, synced to every mesh node (M.ORCH-T3153): TARGET as send-keys takes it, or a session id; ITEM an item's id or a unique start of it. Exit 1 not in a mesh, 2 no single CLI, 3 the shared database didn't answer, 4 no such item.");
+                    q.AddCommand<PromptQueueListCommand>("list").WithDescription("Position, id, state, who queued it and text of each item in TARGET's queue ([[--json]]).");
+                    q.AddCommand<PromptQueueAddCommand>("add").WithDescription("Queue TEXT last in TARGET's queue (add <TARGET> <TEXT>).");
+                    q.AddCommand<PromptQueueMoveCommand>("move").WithDescription("Move an item (move <TARGET> <ITEM> --before ITEM|--after ITEM|--first|--last).");
+                    q.AddCommand<PromptQueueEditCommand>("edit").WithDescription("Replace an item's text, keeping its place (edit <TARGET> <ITEM> <TEXT>).");
+                    q.AddCommand<PromptQueueCancelCommand>("cancel").WithDescription("Cancel an item before it is sent (cancel <TARGET> <ITEM>).");
+                });
             });
             config.AddCommand<HealthWeekCommand>("health").WithDescription("--week: daemon starts, daemon loop deaths, dashboard crashes and CLI crashes over the last 7 days, from the MindAttic.Log database (M.ORCH-T2367).");
             config.AddCommand<MemoryCommand>("memory").WithDescription("What each hosted CLI's whole process tree holds (private and working-set MB, by exe), beside the dashboard, the daemon, the hubs and the other MindAttic processes; --json for scripts (M.ORCH-T1733).");
