@@ -179,8 +179,14 @@ public sealed class RelayConnection(string name, Func<CancellationToken, Task<St
             if (pumping) return;
             pumping = true;
         }
-        context.Post(_ => Pump(), null);
+        if (dispatcher is { } d) d.BeginInvoke(DrawPriority, Pump);
+        else context.Post(_ => Pump(), null);
     }
+
+    /// <summary>The priority a batch's first turn is drawn at (M.ORCH-T2919): Input, never the context's Normal. WPF runs Normal
+    /// work ahead of keystrokes still in the window's queue but Input work only once none is waiting, so every chunk a streaming
+    /// CLI wrote used to be parsed before the keys typed meanwhile reached it.</summary>
+    internal const System.Windows.Threading.DispatcherPriority DrawPriority = System.Windows.Threading.DispatcherPriority.Input;
 
     private static void Run(Action action)
     {
@@ -189,7 +195,7 @@ public sealed class RelayConnection(string name, Func<CancellationToken, Task<St
     }
 
     /// <summary>The most output (chars) drawn in one UI turn (M.ORCH-T2199): a bigger batch (a redraw, a replay) is drawn in
-    /// parts, the rest posted below input priority, so keys typed meanwhile get in between. The renderer's parser streams, so
+    /// parts, the rest posted below input priority (the first at <see cref="DrawPriority"/>), so keys typed meanwhile get in between. The renderer's parser streams, so
     /// a part may end mid-sequence; it never ends mid-surrogate-pair.</summary>
     internal const int MaxDrawChars = 64 * 1024;
 
