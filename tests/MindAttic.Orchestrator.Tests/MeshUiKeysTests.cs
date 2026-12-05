@@ -10,7 +10,7 @@ public sealed class MeshUiKeysTests
 {
     [Test]
     public void The_registry_lists_exactly_the_shared_families() =>
-        Assert.That(MeshUiKeys.Families, Is.EqualTo(new[] { "sidebar/", "login/", "tab/", "group/", "setting/", "banner/", "badge/", "presence/" }));
+        Assert.That(MeshUiKeys.Families, Is.EqualTo(new[] { "sidebar/", "login/", "tab/", "group/", "setting/", "banner/", "badge/", "presence/", "queue/" }));
 
     private static readonly string[] SharedKeys =
     [
@@ -33,6 +33,7 @@ public sealed class MeshUiKeysTests
         MeshUiKeys.BannerKey("weekly-90"),
         MeshUiKeys.BadgeKey("ryan@example.com", "limit"),
         MeshUiKeys.PresenceKey("rig"),
+        MeshUiKeys.QueueItem("4f2a", "9c1e"),
     ];
 
     [Test]
@@ -42,6 +43,7 @@ public sealed class MeshUiKeysTests
         Assert.That(MeshUiKeys.Families, Is.All.Matches<string>(f => SharedKeys.Any(k => k.StartsWith(f, StringComparison.Ordinal))),
             "every family has a shape in the list above");
         Assert.That(MeshUiKeys.TabField("s1", "name"), Is.EqualTo("tab/s1/name"), "j.5's tab key");
+        Assert.That(MeshUiKeys.QueueItem("s1", "i1"), Is.EqualTo("queue/s1/i1"), "j.5's queue key (M.ORCH-T3132)");
     }
 
     [TestCase("")]
@@ -65,6 +67,12 @@ public sealed class MeshUiKeysTests
     [TestCase("badge/target")]
     [TestCase("presence/")]
     [TestCase("presence/rig/selected")]
+    [TestCase("queue/")]
+    [TestCase("queue/4f2a")]
+    [TestCase("queue/4f2a/")]
+    [TestCase("queue//9c1e")]
+    [TestCase("queue/4f2a/9c1e/text")]
+    [TestCase("queue/4f2a/ 9c1e")]
     public void Any_other_key_is_refused(string key) => Assert.That(MeshUiKeys.IsShared(key), Is.False);
 
     [Test]

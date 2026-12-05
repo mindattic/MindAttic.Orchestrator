@@ -1,0 +1,141 @@
+using System.Text.Json;
+
+namespace MindAttic.Orchestrator.Mesh;
+
+/// <summary>
+/// One prompt waiting in a CLI's queue (M.ORCH-T3132): its item id, the text to deliver, its fractional order key
+/// (<see cref="FractionalIndex"/>), who queued it, when, and its state (<see cref="PromptQueue.Queued"/> or
+/// <see cref="PromptQueue.Sending"/>). It is the JSON value of the shared row <c>queue/{sessionId}/{id}</c>.
+/// </summary>
+public sealed record QueuedPrompt(string Id, string Text, string Order, string By, DateTime At, string State)
+{
+    /// <summary>Whether the sender has taken it (it can no longer be edited).</summary>
+    public bool IsSending => State == PromptQueue.Sending;
+}
+
+/// <summary>
+/// The per-CLI prompt queue kept in the shared UI state (docs/MESH_ARCHITECTURE.md j.5, M.ORCH-T3120/M.ORCH-T3132): each item is
+/// one <c>queue/{sessionId}/{itemId}</c> row holding a <see cref="QueuedPrompt"/>, so the queue syncs to every node and survives a
+/// restart with the replica. <see cref="Items(IReadOnlyDictionary{string, MeshUiState.Row}, string)"/> reads a CLI's queue in
+/// order; the rest write through <see cref="MeshUiReplica.Edit"/>, one row per change: adding writes a key after the last item's,
+/// moving writes one between the new neighbours', and cancelling or removing a delivered item writes a tombstone.
+/// </summary>
+public static class PromptQueue
+{
+    /// <summary>Waiting to be delivered: may still be edited, moved or cancelled.</summary>
+    public const string Queued = "queued";
+
+    /// <summary>Taken by the node delivering it.</summary>
+    public const string Sending = "sending";
+
+    private static readonly JsonSerializerOptions json = new(JsonSerializerDefaults.Web);
+
+    /// <summary><paramref name="prompt"/> as the row's JSON value.</summary>
+    public static string ToJson(QueuedPrompt prompt) => JsonSerializer.Serialize(prompt with { At = prompt.At.ToUniversalTime() }, json);
+
+    /// <summary>The prompt a row's JSON value holds; null when it isn't one (bad JSON, no id, a bad order key or state).</summary>
+    public static QueuedPrompt? Parse(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        try
+        {
+            return JsonSerializer.Deserialize<QueuedPrompt>(value, json) is { } p
+                && !string.IsNullOrEmpty(p.Id) && p.Text is not null && FractionalIndex.IsValid(p.Order)
+                && p.State is Queued or Sending
+                ? p with { By = p.By ?? "" }
+                : null;
+        }
+        catch (JsonException) { return null; }
+    }
+
+    /// <summary>The items of <paramref name="sessionId"/>'s queue held in <paramref name="rows"/> (a replica's
+    /// <see cref="MeshUiReplica.Rows"/>), tombstones and unreadable rows left out, in queue order
+    /// (<see cref="FractionalIndex.Compare"/>, ties by row key).</summary>
+    public static IReadOnlyList<QueuedPrompt> Items(IReadOnlyDictionary<string, MeshUiState.Row> rows, string sessionId)
+    {
+        var prefix = MeshUiKeys.QueuePrefix(sessionId);
+        var items = new List<(string Key, QueuedPrompt Prompt)>();
+        foreach (var (key, row) in rows)
+            if (!row.Deleted && key.StartsWith(prefix, StringComparison.Ordinal) && Parse(row.Value) is { } p && p.Id == key[prefix.Length..])
+                items.Add((key, p));
+        items.Sort((a, b) => FractionalIndex.Compare(a.Prompt.Order, a.Key, b.Prompt.Order, b.Key));
+        return [.. items.Select(i => i.Prompt)];
+    }
+
+    /// <summary>The items of <paramref name="sessionId"/>'s queue as <paramref name="replica"/> shows them, pending edits included.</summary>
+    public static IReadOnlyList<QueuedPrompt> Items(MeshUiReplica replica, string sessionId) => Items(replica.Rows, sessionId);
+
+    /// <summary>One item of <paramref name="sessionId"/>'s queue; null when it isn't there (never added, cancelled or delivered).</summary>
+    public static QueuedPrompt? Get(MeshUiReplica replica, string sessionId, string itemId) =>
+        Parse(replica.Value(MeshUiKeys.QueueItem(sessionId, itemId))) is { } p && p.Id == itemId ? p : null;
+
+    /// <summary>Queues <paramref name="text"/> at the end of <paramref name="sessionId"/>'s queue, as <paramref name="by"/>, and answers the item.</summary>
+    public static QueuedPrompt Add(MeshUiReplica replica, string sessionId, string text, string by, DateTime? at = null)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var items = Items(replica, sessionId);
+        var order = FractionalIndex.After(items.Count > 0 ? items[^1].Order : null);
+        var prompt = new QueuedPrompt(Guid.NewGuid().ToString("N"), text, order, by ?? "", (at ?? DateTime.UtcNow).ToUniversalTime(), Queued);
+        Write(replica, sessionId, prompt);
+        return prompt;
+    }
+
+    /// <summary>Moves item <paramref name="itemId"/> to position <paramref name="index"/> (0 is first; past the end is last) among the
+    /// others, writing an order key between its new neighbours'. Answers the moved item; null when it isn't queued.</summary>
+    public static QueuedPrompt? Move(MeshUiReplica replica, string sessionId, string itemId, int index)
+    {
+        var items = Items(replica, sessionId);
+        var item = items.FirstOrDefault(i => i.Id == itemId);
+        if (item is null) return null;
+        var others = items.Where(i => i.Id != itemId).ToList();
+        var at = Math.Clamp(index, 0, others.Count);
+        var before = at > 0 ? others[at - 1].Order : null;
+        // Two items queued at once on two nodes can tie; the new key then goes just past the tie, before the next distinct key.
+        var after = others.Skip(at).Select(o => o.Order).FirstOrDefault(o => before is null || string.CompareOrdinal(o, before) > 0);
+        var order = FractionalIndex.Between(before, after);
+        var moved = item with { Order = order };
+        Write(replica, sessionId, moved);
+        return moved;
+    }
+
+    /// <summary>Replaces item <paramref name="itemId"/>'s text, keeping its place. Answers the edited item; null when it isn't there
+    /// or is already <see cref="Sending"/>.</summary>
+    public static QueuedPrompt? Edit(MeshUiReplica replica, string sessionId, string itemId, string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        if (Get(replica, sessionId, itemId) is not { IsSending: false } item) return null;
+        var edited = item with { Text = text };
+        Write(replica, sessionId, edited);
+        return edited;
+    }
+
+    /// <summary>Cancels item <paramref name="itemId"/> before it is sent, leaving a tombstone. Answers whether it was queued.</summary>
+    public static bool Cancel(MeshUiReplica replica, string sessionId, string itemId)
+    {
+        if (Get(replica, sessionId, itemId) is not { IsSending: false }) return false;
+        replica.Edit(MeshUiKeys.QueueItem(sessionId, itemId), null);
+        return true;
+    }
+
+    /// <summary>Marks item <paramref name="itemId"/> as taken by its sender. Answers the item; null when it isn't there.</summary>
+    public static QueuedPrompt? MarkSending(MeshUiReplica replica, string sessionId, string itemId)
+    {
+        if (Get(replica, sessionId, itemId) is not { } item) return null;
+        if (item.IsSending) return item;
+        var sending = item with { State = Sending };
+        Write(replica, sessionId, sending);
+        return sending;
+    }
+
+    /// <summary>Removes item <paramref name="itemId"/> once delivered (or given up), whatever its state, leaving a tombstone.
+    /// Answers whether it was there.</summary>
+    public static bool Remove(MeshUiReplica replica, string sessionId, string itemId)
+    {
+        if (Get(replica, sessionId, itemId) is null) return false;
+        replica.Edit(MeshUiKeys.QueueItem(sessionId, itemId), null);
+        return true;
+    }
+
+    private static void Write(MeshUiReplica replica, string sessionId, QueuedPrompt prompt) =>
+        replica.Edit(MeshUiKeys.QueueItem(sessionId, prompt.Id), ToJson(prompt));
+}

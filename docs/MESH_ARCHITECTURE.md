@@ -706,6 +706,7 @@ watermark is older; a replica older than the prune horizon takes a snapshot.
 | `setting/{Name}` | the setting's JSON, for every setting not marked `[MachineLocal]` |
 | `banner/{id}`, `badge/{target}/{kind}` | JSON |
 | `presence/{machine}` | `{focused, open, at}`: the CLI (`gateway/id`) that machine's dashboard shows, written only by it (M.ORCH-T2959) |
+| `queue/{sessionId}/{itemId}` | `{id, text, order, by, at, state}`: one prompt waiting in that CLI's queue, `order` a fractional index, `state` `queued` or `sending`; cancelled or delivered, the row is a tombstone (`PromptQueue`, M.ORCH-T3132) |
 
 Local to each machine, never in the table: **which CLI is selected or open** (open tabs in this window, the active
 one, "open here"); ephemeral view state (scroll, hover, focus, half-typed text, a drag in progress, window size,
