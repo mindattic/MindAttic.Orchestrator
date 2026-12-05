@@ -558,30 +558,36 @@ public static class AgentGate
                   ("CLAUDE_CODE_USE_FOUNDRY", "Microsoft Foundry"), ("CLAUDE_CODE_USE_ANTHROPIC_AWS", "Claude Platform on AWS"),
                   ("CLAUDE_CODE_USE_MANTLE", None))
         LAST_CONFIG = [None]  # the last ~/.claude.json read that succeeded
+        SAVED_SLIM = [None]  # what billing_config last saved to (or read from) its file
         def billing_config():
             # claude_config(), or when it can't be read just now (lock past the retry budget) the last good read: this process's
             # (LAST_CONFIG), else the one a previous hook process saved, since each hook event is a fresh process (M.ORCH-T2828).
             # Only what billing reads is saved, and primaryApiKey as a marker, never the key itself.
             import re
             config = claude_config()
-            saved =Path.home() / ".claude" / "session-context" / ("billing-last-config-" + re.sub(r"[^A-Za-z0-9]+", "-", str(CLAUDE_JSON)).strip("-")[-80:] + ".json")
+            saved = Path.home() / ".claude" / "session-context" / ("billing-last-config-" + re.sub(r"[^A-Za-z0-9]+", "-", str(CLAUDE_JSON)).strip("-")[-80:] + ".json")
+            def load_saved():
+                try:
+                    loaded = read_json(saved)
+                    return loaded if isinstance(loaded, dict) else None
+                except Exception:
+                    return None
             if config is None:
                 if LAST_CONFIG[0] is None:
-                    try:
-                        loaded = read_json(saved)
-                        LAST_CONFIG[0] = loaded if isinstance(loaded, dict) else None
-                    except Exception:
-                        pass
+                    LAST_CONFIG[0] = load_saved()
                 return LAST_CONFIG[0] or {}
+            LAST_CONFIG[0] = config  # the full last good read, in memory only
             slim = dict()
             for k in ("oauthAccount", "customApiKeyResponses"):
                 if k in config:
                     slim[k] = config[k]
             if isinstance(config.get("primaryApiKey"), str) and config.get("primaryApiKey"):
                 slim["primaryApiKey"] = "set"
-            if LAST_CONFIG[0] != slim:
-                LAST_CONFIG[0] = slim
-                write_json(saved, slim)
+            if SAVED_SLIM[0] is None:
+                SAVED_SLIM[0] = load_saved() or dict()
+            if SAVED_SLIM[0] != slim:
+                SAVED_SLIM[0] = slim
+                write_json(saved, slim)  # atomic, creates the folder, never raises
             return config
         def billing(cwd=None):
             # (auth, source): what this CLI is billed through, by Claude Code's own precedence (code.claude.com/docs/en/iam,
