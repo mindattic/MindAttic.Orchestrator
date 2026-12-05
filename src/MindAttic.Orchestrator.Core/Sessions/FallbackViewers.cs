@@ -42,6 +42,21 @@ public static class DashboardPresence
         catch (Exception ex) when (ex is IOException or WaitHandleCannotBeOpenedException or ArgumentException) { return false; }
     }
 
+    /// <summary>Whether a dashboard runs in an interactive desktop session (M.ORCH-T2817): one started over SSH runs in session 0,
+    /// where nobody sees it, so it doesn't count. Asks every dashboard process, whoever started it. Never throws.</summary>
+    public static bool InInteractiveSession()
+    {
+        var sessions = new List<int>();
+        foreach (var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Installer.ExeName)))
+            using (p)
+                try { sessions.Add(p.SessionId); }
+                catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        return InInteractiveSession(sessions);
+    }
+
+    /// <summary>Whether any of these dashboard processes' session ids is an interactive one (not session 0, the services').</summary>
+    internal static bool InInteractiveSession(IEnumerable<int> sessionIds) => sessionIds.Any(id => id > 0);
+
     internal static bool IsUp(string name)
     {
         try

@@ -32,6 +32,11 @@
         dashboard, daemon and gateway running from there (never a TermHost or TermViewer, so running CLIs keep going); after,
         it points the user PATH's Cli entry, every scheduled task and shortcut that ran from there at the new install, and
         starts the dashboard again if it stopped one. The old folder is left for the owner to delete;
+      - starts the dashboard again whenever one was up before the install and isn't after, whatever stopped it;
+      - run over SSH (session 0, a mesh deploy; M.ORCH-T2817): stops the dashboard, daemon, gateway, TermViewers and test hosts
+        an earlier remote run left in session 0 (never a TermHost), starts the daemon and dashboard in the signed-in user's
+        desktop session through a one-shot Interactive scheduled task (interactive-session.ps1; with nobody signed in, at the
+        next logon), and checks one daemon and one gateway are left;
       - leaves one desktop shortcut, 'MindAttic.Orchestrator v{N}', opening the installed dashboard, after deleting every older
         'MindAttic.Orchestrator v*' one on this user's and the Public desktop (M.ORCH-T2744).
 
@@ -130,6 +135,7 @@ function Find-DeployLib {
 }
 
 . (Find-DeployLib)
+. (Join-Path $PSScriptRoot 'interactive-session.ps1')
 
 # The main checkout, from git's common dir: run from a worktree, the launcher and the deploy folders still name the real repo.
 function Get-MainCheckout {
@@ -413,8 +419,10 @@ function Test-ClisIdle([string]$BusyExe = $cliExe) {
 # Starts something that outlives this script (the dashboard). A hosted CLI runs inside a kill-on-close job (M.ORCH-T1674),
 # and Start-Process can't ask to leave it, so a dashboard a deploy started from a CLI ended with that CLI's host. The
 # deployed CLI's `spawn` starts it outside the job instead (M.ORCH-T1691). A CLI from before that verb (a first deploy),
-# or none, answers non-zero without starting anything, and Start-Process does it as before.
+# or none, answers non-zero without starting anything, and Start-Process does it as before. From session 0 (over SSH) it starts in
+# the signed-in user's desktop session instead, where it is seen (M.ORCH-T2817).
 function Start-Outliving([string]$path) {
+    if (Test-SessionZero) { $null = Start-Interactive $path; return }
     if (Test-Path $cliExe) {
         try {
             & $cliExe spawn -- $path *> $null
@@ -498,7 +506,8 @@ function Install-StagedCli {
 # whether a dashboard was stopped, so it can be started again from the new install.
 function Stop-OldInstall {
     if (-not (Test-Path -LiteralPath $oldAppDir) -or (Test-SamePath $oldAppDir $appDir)) { return $false }
-    $dashboard = @(Get-Process -Name 'MindAttic.Orchestrator.Desktop' -ErrorAction SilentlyContinue |
+    # The old folder's dashboard runs as MindAttic.Orchestrator.Desktop or, started from an older shortcut, MindAttic.Orchestrator.
+    $dashboard = @(Get-Process -Name 'MindAttic.Orchestrator.Desktop', 'MindAttic.Orchestrator' -ErrorAction SilentlyContinue |
         Where-Object { $_.Path -and $_.Path.StartsWith("$oldAppDir\", [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0
     foreach ($name in 'MindAttic.Orchestrator.Desktop', 'MindAttic.Orchestrator', 'MindAttic.Orchestrator.Daemon', 'MindAttic.Orchestrator.Gateway') {
         Stop-From $name "$oldAppDir\"
@@ -752,7 +761,9 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
         if ($IgnoreBusyClis) { $installArgs += '--ignore-busy' }
         # Without Run Release the installer starts a dashboard it stopped again (M.ORCH-T1030); with it, the menu's Run Release
         # opens it (the Release exe hands over to the installed copy, which is this build).
-        if ($RunRelease) { $installArgs += '--no-dashboard-restart' }
+        # From session 0 the installer would start it there, unseen; Repair-InteractiveApps starts it in the user's session.
+        if ($RunRelease -or (Test-SessionZero)) { $installArgs += '--no-dashboard-restart' }
+        $dashboardWasUp = Test-DashboardUp
         $oldDashboardStopped = Stop-OldInstall
         # The installer checks again, just before it stops anything, and exits 3 when a CLI started working since (M.ORCH-T873).
         while ($true) {
@@ -768,7 +779,11 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
         if ($exitCode -eq 0 -and $installed) {
             Write-Host "Installed $installed" -ForegroundColor Green
             Move-OldInstallPointers
-            if ($oldDashboardStopped -and -not $RunRelease) { Start-Outliving $installed }
+            # Whatever stopped it (the old folder's move, the installer, M.ORCH-T2817), a dashboard that was up is up again.
+            if (($dashboardWasUp -or $oldDashboardStopped) -and -not $RunRelease -and -not (Test-SessionZero) -and -not (Wait-DashboardUp 10)) {
+                Write-Host 'Starting the dashboard again from the new install.' -ForegroundColor Cyan
+                Start-Outliving $installed
+            }
         }
         else { Write-Host 'Install FAILED; see its log, %APPDATA%\MindAttic\Logging\MindAttic.Orchestrator\MindAttic.Log.db (MindAttic.Log.Reader opens it).' -ForegroundColor Red; $script:failed = $true }
     } elseif (-not $script:failed) {
@@ -786,6 +801,8 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
             Write-Host "  (--write-settings-manifest exited $LASTEXITCODE; the daemon imports the settings on its next start)" -ForegroundColor DarkYellow
         }
     }
+
+    if (-not $script:failed -and (Test-SessionZero) -and (Find-Installed)) { Repair-InteractiveApps (Split-Path -Parent (Find-Installed)) }
 
     if (-not $script:failed) {
         Write-VersionShortcut (Find-Installed)
