@@ -262,8 +262,80 @@ public sealed record MeshSidebarFamily(string Machine, string Login, string Fami
         }
     }
 
+    /// <summary>Whether the sidebar draws its collapsible header row (M.ORCH-T3169): a group of CLIs in no repo has none, its
+    /// CLIs sitting straight under the login.</summary>
+    public bool HasHeader => Family.Length > 0;
+
     /// <summary>Re-reads <see cref="IsExpanded"/> after its shared row changed on another node.</summary>
     internal void RefreshExpanded() => PropertyChanged?.Invoke(this, new(nameof(IsExpanded)));
+}
+
+/// <summary>One repo family's panes under one of this machine's own login nodes (M.ORCH-T3169), the local twin of
+/// <see cref="MeshSidebarFamily"/>: its expanded state is the same shared key (<c>sidebar/family/{machine}|{login}|{family}</c>)
+/// through <see cref="MainViewModel.MeshExpansion"/>, so collapsing it here collapses it on every node's copy of this machine's
+/// tree. A group with no family (the Launcher, a CLI in no repo) has no header and always shows.</summary>
+public sealed class SidebarPaneFamily : IExpandableNode, System.ComponentModel.INotifyPropertyChanged
+{
+    private readonly MainViewModel owner;
+    private bool expanded = true;
+
+    public SidebarPaneFamily(MainViewModel owner, string family, string name, IReadOnlyList<TerminalPaneViewModel> panes)
+    {
+        this.owner = owner;
+        Family = family;
+        Name = name;
+        Panes = panes;
+    }
+
+    public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary><see cref="TabOrder.Family"/> of its panes' repo; empty for none.</summary>
+    public string Family { get; }
+    /// <summary>Its prefix as its first pane's repo spells it.</summary>
+    public string Name { get; }
+    public IReadOnlyList<TerminalPaneViewModel> Panes { get; }
+    public bool HasHeader => Family.Length > 0;
+
+    public bool IsExpanded
+    {
+        get => !HasHeader || (owner.FamilyScope is { } s ? owner.MeshExpansion.IsFamilyExpanded(s.Machine, s.Login, Family) : expanded);
+        set
+        {
+            if (!HasHeader || IsExpanded == value) return;
+            expanded = value;
+            if (owner.FamilyScope is { } s) owner.MeshExpansion.SetFamily(s.Machine, s.Login, Family, value);
+            PropertyChanged?.Invoke(this, new(nameof(IsExpanded)));
+        }
+    }
+
+    /// <summary>Re-reads <see cref="IsExpanded"/> after its shared row changed on another node.</summary>
+    internal void RefreshExpanded() => PropertyChanged?.Invoke(this, new(nameof(IsExpanded)));
+
+    /// <summary><paramref name="panes"/> (in their own order) cut into runs of one repo family each, as
+    /// <see cref="MeshSidebar.Families"/> cuts another machine's CLIs.</summary>
+    public static IReadOnlyList<SidebarPaneFamily> Cut(MainViewModel owner, IEnumerable<TerminalPaneViewModel> panes)
+    {
+        var list = new List<SidebarPaneFamily>();
+        var run = new List<TerminalPaneViewModel>();
+        string? family = null;
+        void Close()
+        {
+            if (run.Count == 0) return;
+            var repo = (run[0].Request.IsMenu ? "" : run[0].Request.Repo ?? "").Trim();
+            var dot = repo.IndexOf('.');
+            list.Add(new(owner, family!, dot > 0 ? repo[..dot] : repo, [.. run]));
+            run.Clear();
+        }
+        foreach (var pane in panes)
+        {
+            var f = pane.Request.IsMenu ? "" : TabOrder.Family(pane.Request.Repo);
+            if (family is not null && f != family) Close();
+            family = f;
+            run.Add(pane);
+        }
+        Close();
+        return list;
+    }
 }
 
 /// <summary>Another mesh machine's Resources section: its volumes, RAM and CPU as that machine measured and published them to

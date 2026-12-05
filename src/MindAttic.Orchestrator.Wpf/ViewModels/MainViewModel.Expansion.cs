@@ -42,6 +42,27 @@ public sealed partial class MainViewModel
     {
         foreach (var pane in Root.meshSidebarMachines.Where(m => m.Machine.Equals(machine, StringComparison.OrdinalIgnoreCase)))
             foreach (var node in pane.Logins.Where(l => l.Login.Equals(login, StringComparison.OrdinalIgnoreCase))) node.RefreshFamily(family);
+        if (MeshMachineHere is { } here && here.Equals(machine, StringComparison.OrdinalIgnoreCase))
+            foreach (var tab in Root.OrgTabs.Where(t => t.ScopeEmail is { } email && email.Equals(login, StringComparison.OrdinalIgnoreCase)))
+                foreach (var group in tab.PaneFamilies.Where(f => f.Family.Equals(family, StringComparison.OrdinalIgnoreCase))) group.RefreshExpanded();
+    }
+
+    // ── This machine's own login node's panes in repo-family groups (M.ORCH-T3169) ──
+
+    private IReadOnlyList<SidebarPaneFamily> paneFamilies = [];
+
+    /// <summary>This login's panes cut into repo-family groups, each a collapsible header in the sidebar tree whose expanded state
+    /// is shared by every mesh node (<c>sidebar/family/{machine}|{login}|{family}</c>); rebuilt as <see cref="Terminals"/> changes.</summary>
+    public IReadOnlyList<SidebarPaneFamily> PaneFamilies => paneFamilies;
+
+    /// <summary>The machine and login this node's family groups are keyed by; null outside a mesh or on a tab with no login.</summary>
+    internal (string Machine, string Login)? FamilyScope =>
+        ScopeEmail is { Length: > 0 } email && MeshMachineHere is { Length: > 0 } here ? (here, email) : null;
+
+    private void RebuildPaneFamilies()
+    {
+        paneFamilies = SidebarPaneFamily.Cut(this, Terminals.Panes);
+        Raise(nameof(PaneFamilies));
     }
 
     /// <summary>Shows this login node's shared expanded state, when one was chosen on any node.</summary>
