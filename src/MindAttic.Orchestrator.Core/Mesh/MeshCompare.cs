@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 
 namespace MindAttic.Orchestrator.Mesh;
 
@@ -78,4 +79,62 @@ public static class MeshCompare
 
     /// <summary>The whole of <paramref name="image"/> as a region, for a capture whose sidebar wasn't reported.</summary>
     public static PixelRect Whole(Bgra32 image) => new(0, 0, image.Width, image.Height);
+
+    /// <summary>Reads <c>orchestrator ui dump --json</c>'s output (M.ORCH-T2997), its first JSON object, so text around it (a warning on
+    /// standard error the gateway appended) is passed over; null when it holds no such dump.</summary>
+    public static UiDump? ParseDump(string? text)
+    {
+        var start = text?.IndexOf('{') ?? -1;
+        if (start < 0) return null;
+        try
+        {
+            var reader = new Utf8JsonReader(System.Text.Encoding.UTF8.GetBytes(text![start..]));
+            var dump = JsonSerializer.Deserialize<UiDump>(ref reader, DumpJson);
+            return dump is { Scope: not null, Rows: not null } && dump.Rows.All(r => r is { Key: not null }) ? dump : null;
+        }
+        catch (JsonException) { return null; }
+        catch (NotSupportedException) { return null; }
+    }
+
+    private static readonly JsonSerializerOptions DumpJson = new(JsonSerializerDefaults.Web);
+
+    /// <summary>Every key whose value, revision or deleted flag differs between <paramref name="here"/> and <paramref name="peer"/>, or
+    /// that only one of them holds (M.ORCH-T2997), in key order. Empty when the two have converged.</summary>
+    public static IReadOnlyList<StateDifference> DiffState(IEnumerable<MeshUiState.Row> here, IEnumerable<MeshUiState.Row> peer)
+    {
+        var mine = Latest(here);
+        var theirs = Latest(peer);
+        var differences = new List<StateDifference>();
+        foreach (var key in mine.Keys.Union(theirs.Keys, StringComparer.Ordinal).OrderBy(k => k, StringComparer.Ordinal))
+        {
+            mine.TryGetValue(key, out var a);
+            theirs.TryGetValue(key, out var b);
+            var fields = new List<string>();
+            if (a is null || b is null) fields.Add(a is null ? "missing here" : "missing on peer");
+            else
+            {
+                if (!string.Equals(a.Value, b.Value, StringComparison.Ordinal)) fields.Add("value");
+                if (a.Rev != b.Rev) fields.Add("rev");
+                if (a.Deleted != b.Deleted) fields.Add("deleted");
+            }
+            if (fields.Count > 0) differences.Add(new StateDifference(key, fields, a, b));
+        }
+        return differences;
+    }
+
+    private static Dictionary<string, MeshUiState.Row> Latest(IEnumerable<MeshUiState.Row> rows)
+    {
+        var byKey = new Dictionary<string, MeshUiState.Row>(StringComparer.Ordinal);
+        foreach (var row in rows)
+            if (!byKey.TryGetValue(row.Key, out var seen) || row.Rev > seen.Rev) byKey[row.Key] = row;
+        return byKey;
+    }
 }
+
+/// <summary>A node's shared UI state as <c>orchestrator ui dump --json</c> prints it: its scope, restore epoch, watermark and every row,
+/// tombstones included.</summary>
+public sealed record UiDump(string Scope, long Epoch, long Watermark, IReadOnlyList<MeshUiState.Row> Rows);
+
+/// <summary>A key two nodes disagree on (M.ORCH-T2997): which of <c>value</c>, <c>rev</c> and <c>deleted</c> differ, or
+/// <c>missing here</c>/<c>missing on peer</c>, with each node's row (null where it has none).</summary>
+public sealed record StateDifference(string Key, IReadOnlyList<string> Fields, MeshUiState.Row? Here, MeshUiState.Row? Peer);

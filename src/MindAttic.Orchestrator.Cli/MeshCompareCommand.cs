@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using MindAttic.Orchestrator.Mesh;
@@ -46,8 +47,10 @@ internal sealed class MeshCaptureCommand : AsyncCommand<MeshCaptureCommand.Setti
 /// <c>orchestrator mesh compare [node] [--out dir]</c> (M.ORCH-T2792): this machine's dashboard and a mesh peer's (through its
 /// gateway's <c>GET /mesh/capture</c>, on this machine's peer key), each rendered by the dashboard itself, written as
 /// <c>&lt;node&gt;.png</c>, <c>&lt;here&gt;.png</c> and a side-by-side <c>compare.png</c>, with the mean pixel difference of the two
-/// sidebars (0 identical, 100 black against white). With no node named, the one paired peer. Exit 2 naming a node that couldn't
-/// be captured, and why.
+/// sidebars (0 identical, 100 black against white). Beside them it compares the two nodes' shared UI state (M.ORCH-T2997): this
+/// machine's <c>orchestrator ui dump --json</c> and the peer's through its gateway's <c>GET /mesh/ui-dump</c>, naming every key whose
+/// value, revision or deleted flag differs (<c>--json</c> prints it all as JSON). With no node named, the one paired peer. Exit 1
+/// when the states differ; 2 naming a node that couldn't be captured or whose state couldn't be read, and why.
 /// </summary>
 internal sealed class MeshCompareCommand : AsyncCommand<MeshCompareCommand.Settings>
 {
@@ -66,6 +69,10 @@ internal sealed class MeshCompareCommand : AsyncCommand<MeshCompareCommand.Setti
         [CommandOption("--out <DIR>")]
         [System.ComponentModel.Description("The folder for the PNGs (default: compare\\<time> under the Orchestrator's data folder).")]
         public string? Out { get; init; }
+
+        [CommandOption("--json")]
+        [System.ComponentModel.Description("Print the files, the pixel difference and every differing shared UI key as JSON.")]
+        public bool Json { get; init; }
     }
 
     public override async Task<int> ExecuteAsync(CommandContext context, Settings settings)
@@ -92,13 +99,26 @@ internal sealed class MeshCompareCommand : AsyncCommand<MeshCompareCommand.Setti
 
         var timeout = TimeSpan.FromSeconds(s.MeshCaptureTimeoutSeconds);
         var local = DashboardCapture.RequestAsync(timeout, CancellationToken.None);
+        var localDump = Task.Run(() => UiCli.CaughtUp(out _, out _) is { } replica ? MeshCompare.ParseDump(UiCli.DumpJson(replica)) : null);
         (byte[]? Png, PixelRect? Sidebar, string? Error) peer;
+        (string? Json, string? Error) peerDumpText;
         // The peer's gateway runs mesh capture there, which waits up to that machine's own timeout; allow for the trip as well.
         using (var client = new GatewayClient(remote, () => GatewayRemotes.Find(store.LoadSettings().Gateway, remote.Name), () => MeshJoin.NoteRefused(store, remote.Name)))
+        {
             peer = await client.CaptureAsync(timeout + TimeSpan.FromSeconds(30), CancellationToken.None);
+            peerDumpText = await client.UiDumpAsync(timeout + TimeSpan.FromSeconds(30), CancellationToken.None);
+        }
         var mine = await local;
+        var mineDump = await localDump;
         if (mine.Png is null) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(here)} couldn't be captured:[/] {Markup.Escape(mine.Error ?? "")}."); return 2; }
         if (peer.Png is null) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(remote.Name)} couldn't be captured:[/] {Markup.Escape(peer.Error ?? "")}."); return 2; }
+        if (mineDump is null) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(here)}'s shared UI state couldn't be read.[/]"); return 2; }
+        var peerDump = MeshCompare.ParseDump(peerDumpText.Json);
+        if (peerDump is null)
+        {
+            AnsiConsole.MarkupLine($"[red]{Markup.Escape(remote.Name)}'s shared UI state couldn't be read:[/] {Markup.Escape(peerDumpText.Error ?? "its answer wasn't a ui dump")}.");
+            return 2;
+        }
 
         string dir;
         try
@@ -126,14 +146,42 @@ internal sealed class MeshCompareCommand : AsyncCommand<MeshCompareCommand.Setti
         await File.WriteAllBytesAsync(peerPath, peer.Png);
         await File.WriteAllBytesAsync(comparePath, Encode(MeshCompare.SideBySide(a, b, Gap, GapColour)));
 
+        var score = MeshCompare.MeanDifference(a, mine.Sidebar ?? MeshCompare.Whole(a), b, peer.Sidebar ?? MeshCompare.Whole(b));
+        var region = mine.Sidebar is not null && peer.Sidebar is not null ? "sidebar" : "whole window (a sidebar wasn't reported)";
+        var differences = MeshCompare.DiffState(mineDump.Rows, peerDump.Rows);
+        if (settings.Json)
+        {
+            Console.Out.WriteLine(JsonSerializer.Serialize(new
+            {
+                Here = new { Machine = here, Png = herePath, mineDump.Scope, mineDump.Epoch, mineDump.Watermark, Keys = mineDump.Rows.Count },
+                Peer = new { Machine = remote.Name, Png = peerPath, peerDump.Scope, peerDump.Epoch, peerDump.Watermark, Keys = peerDump.Rows.Count },
+                Compare = comparePath,
+                Region = mine.Sidebar is not null && peer.Sidebar is not null ? "sidebar" : "window",
+                MeanPixelDifference = score,
+                Identical = differences.Count == 0,
+                Differences = differences.Select(d => new { d.Key, d.Fields, Here = Side(d.Here), Peer = Side(d.Peer) }),
+            }, UiCli.Indented));
+            return differences.Count == 0 ? 0 : 1;
+        }
         Console.Out.WriteLine(herePath);
         Console.Out.WriteLine(peerPath);
         Console.Out.WriteLine(comparePath);
-        var score = MeshCompare.MeanDifference(a, mine.Sidebar ?? MeshCompare.Whole(a), b, peer.Sidebar ?? MeshCompare.Whole(b));
-        var region = mine.Sidebar is not null && peer.Sidebar is not null ? "sidebar" : "whole window (a sidebar wasn't reported)";
         Console.Out.WriteLine(score is { } d ? $"Mean pixel difference, {region}: {d:0.00} (0 identical, 100 opposite)." : $"Mean pixel difference, {region}: none (the regions share no pixels).");
-        return 0;
+        if (differences.Count == 0)
+        {
+            Console.Out.WriteLine($"Shared UI state: identical ({mineDump.Rows.Count} keys, watermark {mineDump.Watermark}).");
+            return 0;
+        }
+        Console.Out.WriteLine($"Shared UI state: {differences.Count} key{(differences.Count == 1 ? "" : "s")} differ ({here} | {remote.Name}):");
+        foreach (var diff in differences)
+            Console.Out.WriteLine($"  {diff.Key} [{string.Join(", ", diff.Fields)}]: {Describe(diff.Here)} | {Describe(diff.Peer)}");
+        return 1;
     }
+
+    private static object? Side(MeshUiState.Row? row) => row is null ? null : new { row.Value, row.Rev, row.Deleted, row.SetBy, row.SetAt };
+
+    private static string Describe(MeshUiState.Row? row) => row is null ? "(none)"
+        : $"{(row.Deleted ? "(deleted)" : UiCli.Plain(row.Value ?? "null"))} rev {row.Rev}";
 
     private static string FileName(string name) => string.Concat(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
 

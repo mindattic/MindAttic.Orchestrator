@@ -164,6 +164,8 @@ internal sealed record TokenResponse(
 /// (M.ORCH-T3021): it wrote the shared UI state, raised here as <c>mesh-ui</c> so the daemon and dashboards catch up.</item>
 /// <item><c>GET /mesh/capture</c> with a peer's token (M.ORCH-T2792): a PNG of this machine's dashboard, which renders itself
 /// (<c>orchestrator mesh capture</c>), the sidebar's <c>x,y,width,height</c> in its <c>X-Sidebar</c> header; 503 and why when none.</item>
+/// <item><c>GET /mesh/ui-dump</c> with a peer's token (M.ORCH-T2997): this machine's shared UI state as <c>orchestrator ui dump
+/// --json</c> prints it, for <c>orchestrator mesh compare</c>; 503 and why when it couldn't be read.</item>
 /// <item><c>POST /mesh/mirror-probe</c> and <c>DELETE /mesh/mirror-probe/{id}</c> with the owner's or a peer's interact token
 /// (M.ORCH-T2832): start an unlisted echo-shell probe (<c>{ session }</c> back) or end one. A probe is never in <c>GET /sessions</c>;
 /// its stream is reached by id with such a token alone, past the broadcast and grants.</item>
@@ -415,6 +417,22 @@ internal static class GatewayApp
             finally
             {
                 try { File.Delete(file); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            }
+        });
+
+        app.MapGet("/mesh/ui-dump", async (HttpContext http) =>
+        {
+            try
+            {
+                if (Authenticate(http, g) is not { } who) { AuditRefusal(g, "", RemoteOf(http), TokenRefusal(http)); return Results.Unauthorized(); }
+                if (PeerOf(who) is null) return Results.StatusCode(StatusCodes.Status403Forbidden);
+                var (code, output) = await TicketsRunner.RunUiDumpAsync(http.RequestAborted).ConfigureAwait(false);
+                return code == 0 ? Results.Text(output.Trim(), "application/json") : Results.Text(output.Trim(), statusCode: StatusCodes.Status503ServiceUnavailable);
+            }
+            catch (Exception ex)
+            {
+                g.Log.Error(ex, "a UI state dump failed; contained");
+                return Results.StatusCode(StatusCodes.Status500InternalServerError);
             }
         });
 

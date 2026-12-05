@@ -90,4 +90,87 @@ public sealed class MeshCompareTests
     [TestCase("-1,2,3,4")]
     [TestCase("a,b,c,d")]
     public void Malformed_rectangles_are_refused(string? text) => Assert.That(PixelRect.TryParse(text), Is.Null);
+
+    private static MeshUiState.Row Row(string key, string? value, long rev, bool deleted = false) =>
+        new("mesh", key, value, deleted, rev, Guid.NewGuid(), "SNOWCRASH", null, new DateTime(2026, 12, 4, 0, 0, 0, DateTimeKind.Utc));
+
+    [Test]
+    public void Converged_states_have_no_differences_whatever_the_row_order()
+    {
+        var here = new[] { Row("tab/a/name", "\"A\"", 1), Row("banner/x", null, 2, deleted: true) };
+        var peer = new[] { Row("banner/x", null, 2, deleted: true), Row("tab/a/name", "\"A\"", 1) };
+
+        Assert.That(MeshCompare.DiffState(here, peer), Is.Empty);
+    }
+
+    [Test]
+    public void Each_differing_field_and_a_key_only_one_node_holds_is_named_in_key_order()
+    {
+        var here = new[]
+        {
+            Row("tab/a/name", "\"A\"", 3), Row("tab/b/name", "\"B\"", 4), Row("banner/x", "\"hi\"", 5),
+            Row("group/g/order", "1", 6), Row("setting/Only", "true", 7),
+        };
+        var peer = new[]
+        {
+            Row("tab/a/name", "\"Z\"", 3), Row("tab/b/name", "\"B\"", 9), Row("banner/x", "\"hi\"", 5, deleted: true),
+            Row("group/g/order", "2", 8), Row("sidebar/panel/p/collapsed", "true", 10),
+        };
+
+        var diff = MeshCompare.DiffState(here, peer);
+
+        Assert.That(diff.Select(d => d.Key), Is.EqualTo(new[] { "banner/x", "group/g/order", "setting/Only", "sidebar/panel/p/collapsed", "tab/a/name", "tab/b/name" }));
+        Assert.That(diff[0].Fields, Is.EqualTo(new[] { "deleted" }));
+        Assert.That(diff[1].Fields, Is.EqualTo(new[] { "value", "rev" }));
+        Assert.That(diff[2].Fields, Is.EqualTo(new[] { "missing on peer" }));
+        Assert.That(diff[2].Peer, Is.Null);
+        Assert.That(diff[3].Fields, Is.EqualTo(new[] { "missing here" }));
+        Assert.That(diff[3].Here, Is.Null);
+        Assert.That(diff[4].Fields, Is.EqualTo(new[] { "value" }));
+        Assert.That(diff[5].Fields, Is.EqualTo(new[] { "rev" }));
+        Assert.That(diff[5].Here!.Rev, Is.EqualTo(4));
+        Assert.That(diff[5].Peer!.Rev, Is.EqualTo(9));
+    }
+
+    [Test]
+    public void A_key_listed_twice_is_compared_by_its_newest_row()
+    {
+        var here = new[] { Row("tab/a/name", "\"old\"", 1), Row("tab/a/name", "\"new\"", 2) };
+        var peer = new[] { Row("tab/a/name", "\"new\"", 2) };
+
+        Assert.That(MeshCompare.DiffState(here, peer), Is.Empty);
+    }
+
+    [Test]
+    public void A_ui_dump_is_read_back_with_text_after_it_passed_over()
+    {
+        const string text = """
+            {
+              "scope": "mesh",
+              "epoch": 2,
+              "watermark": 7,
+              "rows": [
+                { "scope": "mesh", "key": "tab/a/name", "value": "\"A\"", "deleted": false, "rev": 7, "opId": "6f1c1c3e-0000-0000-0000-000000000001",
+                  "setBy": "OMNI", "setByUser": null, "setAt": "2026-12-04T00:00:00Z" },
+                { "scope": "mesh", "key": "banner/x", "value": null, "deleted": true, "rev": 5, "opId": "6f1c1c3e-0000-0000-0000-000000000002",
+                  "setBy": "SNOWCRASH", "setByUser": "ryan", "setAt": "2026-12-04T00:00:00Z" }
+              ]
+            }
+            warning: something on standard error {}
+            """;
+
+        var dump = MeshCompare.ParseDump(text);
+
+        Assert.That(dump, Is.Not.Null);
+        Assert.That((dump!.Scope, dump.Epoch, dump.Watermark), Is.EqualTo(("mesh", 2L, 7L)));
+        Assert.That(dump.Rows.Select(r => (r.Key, r.Value, r.Deleted, r.Rev)),
+            Is.EqualTo(new[] { ("tab/a/name", (string?)"\"A\"", false, 7L), ("banner/x", (string?)null, true, 5L) }));
+    }
+
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase("No capture: the dashboard isn't running.")]
+    [TestCase("{ \"scope\": \"mesh\" }")]
+    [TestCase("{ not json")]
+    public void Text_that_isnt_a_ui_dump_is_refused(string? text) => Assert.That(MeshCompare.ParseDump(text), Is.Null);
 }
