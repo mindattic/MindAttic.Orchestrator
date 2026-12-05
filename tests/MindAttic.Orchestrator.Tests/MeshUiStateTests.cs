@@ -207,7 +207,7 @@ public sealed class MeshUiApplyTests
         Assert.That(MeshUiState.Apply(replica, Row("banner/a", 3, "\"three\"")), Is.False);
         Assert.That(MeshUiState.Apply(replica, Row("banner/a", 5, "\"again\"")), Is.False);
         Assert.That(MeshUiState.Apply(replica, Row("banner/a", 9, null, deleted: true)), Is.True);
-        Assert.That(replica["a"].Deleted, Is.True, "a tombstone is kept with its revision");
+        Assert.That(replica["banner/a"].Deleted, Is.True, "a tombstone is kept with its revision");
         Assert.That(MeshUiState.Apply(replica, Row("banner/a", 7, "\"late\"")), Is.False, "an older write never resurrects a deleted key");
     }
 
