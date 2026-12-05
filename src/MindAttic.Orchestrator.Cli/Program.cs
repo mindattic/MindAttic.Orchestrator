@@ -262,7 +262,7 @@ internal static class CliApp
             {
                 c.SetDescription("Every open Claude CLI and whether /allocate is on in it (the roster the daemon keeps in orchestrator.db).");
                 c.SetDefaultCommand<ClisCommand>();
-                c.AddCommand<SendKeysCommand>("send-keys").WithDescription("Type TEXT then Enter into an open CLI's input from outside it (TARGET: a pid or repo, orchestrator clis lists both, or machine\\who\\repo or a session or agent id on any mesh machine, M.ORCH-T2809); M.ORCH-T2262. No idle/focus gating: fires the moment it's called.");
+                c.AddCommand<SendKeysCommand>("send-keys").WithDescription("Type TEXT then Enter into an open CLI's input from outside it (TARGET: a pid or repo, orchestrator clis lists both, or machine\\who\\repo or a session or agent id on any mesh machine, M.ORCH-T2809); M.ORCH-T2262. Idle with an empty queue, it types straight in; busy, asking, unknown or with prompts already queued, the text waits in that CLI's prompt queue (prints queued #n, M.ORCH-T3163); --now types it at once regardless.");
                 c.AddBranch("queue", q =>
                 {
                     q.SetDescription("A CLI's prompt queue in the shared UI state, synced to every mesh node (M.ORCH-T3153): TARGET as send-keys takes it, or a session id; ITEM an item's id or a unique start of it. Exit 1 not in a mesh, 2 no single CLI, 3 the shared database didn't answer, 4 no such item.");

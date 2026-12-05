@@ -22,11 +22,16 @@ using Spectre.Console.Cli;
 /// session or agent id the mesh's agent directory (<c>mesh_agents</c>) places on another machine. Such keys go as the same frames
 /// through that machine's gateway with this machine's peer key, attributed to this machine; exit 2 says why when the machine
 /// can't be reached or the CLI isn't there.</para>
-/// <para>No idle/focus gating: it fires the moment it is called. M.ORCH-T864 moved automated nudges away from typing
-/// straight into a CLI's input because that used to land mid-sentence over whatever the user was live-typing; this command
-/// reintroduces direct injection by explicit design (confirmed with the user, 2026-11-26) for intentional, caller-initiated
-/// use, never background nudging -- the same trust boundary the local pipe itself already carries (HostPipes.cs,
-/// ElevatedPipeSecurity: same user, same session).</para>
+/// <para>Queued unless idle (M.ORCH-T3163): before typing it reads the target's badge -- a local CLI's from
+/// <see cref="TermActivity"/> by its session id, a mesh one's from its gateway listing (<see cref="RemoteSessionInfo.Activity"/>).
+/// Idle with nothing waiting in its queue types straight through; busy, asking, unknown, or a non-empty queue adds TEXT to the
+/// CLI's prompt queue instead (<see cref="PromptQueue.Add"/> through this machine's <see cref="MeshUiReplica"/>, caught up and
+/// flushed as <c>orchestrator ui set</c> does, keyed by the target's session id) and prints <c>queued #n for &lt;cli&gt;</c>, so the
+/// text waits its turn rather than landing mid-turn. <c>--now</c> keeps the old immediate send, whatever the CLI is doing.</para>
+/// <para>M.ORCH-T864 moved automated nudges away from typing straight into a CLI's input because that used to land mid-sentence
+/// over whatever the user was live-typing; this command reintroduces direct injection by explicit design (confirmed with the
+/// user, 2026-11-26) for intentional, caller-initiated use, never background nudging -- the same trust boundary the local pipe
+/// itself already carries (HostPipes.cs, ElevatedPipeSecurity: same user, same session).</para>
 /// </summary>
 internal sealed class SendKeysCommand : AsyncCommand<SendKeysCommand.Settings>
 {
@@ -39,6 +44,10 @@ internal sealed class SendKeysCommand : AsyncCommand<SendKeysCommand.Settings>
         [CommandArgument(1, "<TEXT>")]
         [Description("Typed into the CLI's input, then Enter -- as if it were pasted and Enter pressed right after.")]
         public string Text { get; init; } = "";
+
+        [CommandOption("--now")]
+        [Description("Type it straight in whatever the CLI is doing (busy, asking, or with prompts queued), skipping its queue.")]
+        public bool Now { get; init; }
     }
 
     public override async Task<int> ExecuteAsync(CommandContext context, Settings settings)
@@ -49,11 +58,16 @@ internal sealed class SendKeysCommand : AsyncCommand<SendKeysCommand.Settings>
             ? r
             : new CliRosterFile(now, CliRoster.Build(cycler, new BillingSwitch(cycler.Directory), new HostSessionScanner(OrchestratorOptions.Load()).Scan(), now));
 
+        MeshUiReplica? replica = null;
+        MeshUiState? state = null;
+        if (!settings.Now && MeshUiState.For(Ctx.Settings) is not null && (replica = UiCli.CaughtUp(out state, out var queueExit)) is null) return queueExit;
+        var queue = settings.Now ? null : new SendKeysQueue(replica, state is { } shared ? r => Flush(r, shared) : null);
+
         var target = settings.Target;
         if (SendKeysRemote.ParsePath(target) is { } path)
         {
             if (!SendKeysRemote.IsHere(path.Machine)) return await SendToPeerAsync(path.Machine, $"{path.Who}\\{path.Repo}",
-                sessions => SendKeysRemote.PickByPath(sessions, path.Repo, path.Who, MemberEmail(path.Who)), settings.Text).ConfigureAwait(false);
+                sessions => SendKeysRemote.PickByPath(sessions, path.Repo, path.Who, MemberEmail(path.Who)), settings.Text, queue).ConfigureAwait(false);
             var (pid, localError) = SendKeysRemote.LocalPid(MailTargets.Live(cycler, new AccountDirs()), path.Repo, path.Who, MemberEmail(path.Who));
             if (pid is null) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(localError!)}[/]"); return 1; }
             target = pid.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -63,12 +77,15 @@ internal sealed class SendKeysCommand : AsyncCommand<SendKeysCommand.Settings>
         if (row is null && !int.TryParse(target.Trim(), out _) && MeshRow(target) is { } elsewhere)
         {
             if (elsewhere.Row is not { } mesh) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(elsewhere.Error!)}[/]"); return 2; }
-            return await SendToPeerAsync(mesh.Machine, target.Trim(), sessions => SendKeysRemote.PickByRow(sessions, mesh), settings.Text).ConfigureAwait(false);
+            return await SendToPeerAsync(mesh.Machine, target.Trim(), sessions => SendKeysRemote.PickByRow(sessions, mesh), settings.Text, queue).ConfigureAwait(false);
         }
         if (row is null) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(cliError!)}[/]"); return 1; }
 
         var (session, sessionError) = SendKeysTarget.ResolveSession(row, TermSessions.Enumerate());
         if (session is null) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(sessionError!)}[/]"); return 1; }
+
+        var activity = TermActivity.Read(DateTime.UtcNow).TryGetValue(session.Id, out var badge) ? badge.Activity : null;
+        if (queue?.Route(session.Id, activity, settings.Text, $"{row.Repo} (pid {row.Pid})") is { } queued) return Say(queued);
 
         try
         {
@@ -81,6 +98,22 @@ internal sealed class SendKeysCommand : AsyncCommand<SendKeysCommand.Settings>
         }
         AnsiConsole.MarkupLine($"[green]Sent to {Markup.Escape(row.Repo)} (pid {row.Pid}).[/]");
         return 0;
+    }
+
+    /// <summary>Sends this machine's pending shared UI edits (the queued prompt) and pokes the mesh peers, as <c>orchestrator ui
+    /// set</c> does, so every node's queue shows it now.</summary>
+    private static void Flush(MeshUiReplica replica, MeshUiState state)
+    {
+        var keys = replica.Outbox.Select(o => o.Key).ToList();
+        replica.Flush(state, Ctx.Settings);
+        UiCli.PokePeers(keys.Select(k => replica.Get(k)?.Rev ?? 0).DefaultIfEmpty(0).Max(), replica.Epoch);
+    }
+
+    /// <summary>Prints a result green (0) or red, and answers its code.</summary>
+    private static int Say((int Code, string Message) result)
+    {
+        AnsiConsole.MarkupLine(result.Code == 0 ? $"[green]{Markup.Escape(result.Message)}[/]" : $"[red]{Markup.Escape(result.Message)}[/]");
+        return result.Code;
     }
 
     /// <summary>The mesh's agent directory row for a session or agent id on another machine; null when this machine isn't in a
@@ -106,16 +139,14 @@ internal sealed class SendKeysCommand : AsyncCommand<SendKeysCommand.Settings>
 
     /// <summary>Delivers the keys through mesh machine <paramref name="machine"/>'s gateway; 0 when sent, 2 (said in red) when not.</summary>
     private static async Task<int> SendToPeerAsync(string machine, string what,
-        Func<IReadOnlyList<RemoteSessionInfo>, (RemoteSessionInfo? Session, string? Error)> pick, string text)
+        Func<IReadOnlyList<RemoteSessionInfo>, (RemoteSessionInfo? Session, string? Error)> pick, string text, SendKeysQueue? queue)
     {
         var store = Ctx.Store();
         var remote = GatewayRemotes.Find(store.LoadSettings().Gateway, machine.Trim());
         if (remote is null) { AnsiConsole.MarkupLine($"[red]No mesh machine named {Markup.Escape(machine.Trim())} is known here: orchestrator mesh join pairs this machine with the mesh's members.[/]"); return 2; }
         if (remote.SealedPeerKey is null) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(remote.Name)} is a gateway remote here but not a paired mesh peer: run orchestrator mesh join (--again to pair anew).[/]"); return 2; }
         using var client = new GatewayClient(remote, () => GatewayRemotes.Find(store.LoadSettings().Gateway, remote.Name), () => MeshJoin.NoteRefused(store, remote.Name));
-        var (code, message) = await SendKeysRemote.DeliverAsync(new SendKeysRemote.GatewayPeer(client), what, pick, text, CancellationToken.None).ConfigureAwait(false);
-        AnsiConsole.MarkupLine(code == 0 ? $"[green]{Markup.Escape(message)}[/]" : $"[red]{Markup.Escape(message)}[/]");
-        return code;
+        return Say(await SendKeysRemote.DeliverAsync(new SendKeysRemote.GatewayPeer(client), what, pick, text, CancellationToken.None, queue).ConfigureAwait(false));
     }
 }
 
@@ -209,14 +240,18 @@ internal static class SendKeysRemote
     }
 
     /// <summary>Lists <paramref name="peer"/>'s sessions, picks the target, and types the text then Enter over its gateway stream:
-    /// (0, what was sent) or (2, why not): the machine unreachable, the CLI not there, or the stream failing.</summary>
+    /// (0, what was sent) or (2, why not): the machine unreachable, the CLI not there, or the stream failing. With a
+    /// <paramref name="queue"/> (no <c>--now</c>, M.ORCH-T3163), a session the listing doesn't badge idle, or one with prompts
+    /// waiting, gets the text queued under its session id instead, and nothing is opened.</summary>
     internal static async Task<(int Code, string Message)> DeliverAsync(IPeer peer, string what,
-        Func<IReadOnlyList<RemoteSessionInfo>, (RemoteSessionInfo? Session, string? Error)> pick, string text, CancellationToken ct)
+        Func<IReadOnlyList<RemoteSessionInfo>, (RemoteSessionInfo? Session, string? Error)> pick, string text, CancellationToken ct,
+        SendKeysQueue? queue = null)
     {
         var listing = await peer.ListAsync(ct).ConfigureAwait(false);
         if (!listing.Online) return (2, $"Couldn't reach {peer.Name}: {listing.Problem ?? "no answer"}.");
         var (session, error) = pick(listing.Sessions);
         if (session is null) return (2, $"{peer.Name}: {error}.");
+        if (queue?.Route(session.Id, session.Activity, text, $"{what} on {peer.Name}") is { } queued) return queued;
         try
         {
             await TermSendKeys.SendAsync(c => peer.ConnectAsync(session.Id, c), text).ConfigureAwait(false);
@@ -227,6 +262,35 @@ internal static class SendKeysRemote
             return (2, $"Couldn't send to {what} on {peer.Name}: {ex.Message}.");
         }
         return (0, $"Sent to {what} on {peer.Name} (session {session.Id}).");
+    }
+}
+
+/// <summary>
+/// <c>send-keys</c>'s queue-unless-idle rule (M.ORCH-T3163): whether TEXT goes straight in or waits in the target CLI's prompt
+/// queue (<see cref="PromptQueue"/>, keyed by its TermHost session id), and the adding. Built only without <c>--now</c>;
+/// <paramref name="replica"/> is null when this machine isn't in a mesh (no queue: an idle CLI is still typed into, any other is
+/// refused), and <paramref name="flush"/> sends a new item to the shared database (null in tests).
+/// </summary>
+internal sealed class SendKeysQueue(MeshUiReplica? replica, Action<MeshUiReplica>? flush = null)
+{
+    /// <summary>Whether TEXT waits: unless <paramref name="now"/>, when the badge isn't idle (busy, asking, or unknown) or
+    /// <paramref name="waiting"/> prompts are already queued ahead of it.</summary>
+    internal static bool ShouldQueue(string? activity, int waiting, bool now = false) =>
+        !now && (waiting > 0 || !string.Equals(activity?.Trim(), TermActivity.Idle, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Null when <paramref name="text"/> should be typed now (the CLI idle with an empty queue); otherwise the result:
+    /// (0, <c>queued #n for &lt;cli&gt;</c>) once it is added at the end of <paramref name="sessionId"/>'s queue, as this machine, or
+    /// (3, why) when there is no queue here to add it to.</summary>
+    internal (int Code, string Message)? Route(string sessionId, string? activity, string text, string cli)
+    {
+        var waiting = replica is null ? 0 : PromptQueue.Items(replica, sessionId).Count;
+        if (!ShouldQueue(activity, waiting)) return null;
+        if (replica is null)
+            return (3, $"{cli} is {activity ?? "in an unknown state"} and this machine isn't in a mesh, so it has no queue to wait in: pass --now to type it anyway.");
+        var item = PromptQueue.Add(replica, sessionId, text, Environment.MachineName);
+        var position = PromptQueue.Items(replica, sessionId).Select(i => i.Id).ToList().IndexOf(item.Id) + 1;
+        flush?.Invoke(replica);
+        return (0, $"queued #{position} for {cli}");
     }
 }
 

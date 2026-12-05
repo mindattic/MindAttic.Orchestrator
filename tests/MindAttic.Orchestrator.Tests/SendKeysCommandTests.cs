@@ -60,8 +60,9 @@ public sealed class SendKeysCommandTests
 
     // ── Mesh-wide (M.ORCH-T2809) ────────────────────────────────────────
 
-    private static RemoteSessionInfo Remote(string id, string repo, string? login, int? cliPid = null, string? agent = null, string state = "running") =>
-        new() { Id = id, Repo = repo, Login = login, CliPid = cliPid, Agent = agent, State = state };
+    private static RemoteSessionInfo Remote(string id, string repo, string? login, int? cliPid = null, string? agent = null, string state = "running",
+        string? activity = null) =>
+        new() { Id = id, Repo = repo, Login = login, CliPid = cliPid, Agent = agent, State = state, Activity = activity };
 
     private static MeshAgents.Row MeshRow(string machine, string session, string? agent, int? pid) =>
         new(machine, session, agent, pid, "claude", "ThinkTank", "ohleo199@mindattic.com", null, DateTime.UtcNow);
@@ -195,5 +196,85 @@ public sealed class SendKeysCommandTests
         Assert.That(code, Is.EqualTo(2));
         Assert.That(message, Does.Contain("no hosted CLI there runs ThinkTank"));
         Assert.That(gone.Connected, Is.Empty, "nothing is opened for a target that isn't there");
+    }
+
+    // ── Queued unless idle (M.ORCH-T3163) ───────────────────────────────
+
+    [Test]
+    public void An_idle_cli_with_an_empty_queue_is_typed_into_directly()
+    {
+        var replica = new MeshUiReplica(null);
+        var flushed = 0;
+        var queue = new SendKeysQueue(replica, _ => flushed++);
+
+        Assert.That(queue.Route("s1", TermActivity.Idle, "go", "Prose (pid 700)"), Is.Null, "typed now");
+        Assert.That(PromptQueue.Items(replica, "s1"), Is.Empty);
+        Assert.That(flushed, Is.Zero, "nothing to send to the shared database");
+    }
+
+    [Test]
+    public void A_busy_asking_or_unknown_cli_gets_the_text_queued_under_its_session_id()
+    {
+        var replica = new MeshUiReplica(null);
+        var flushed = 0;
+        var queue = new SendKeysQueue(replica, _ => flushed++);
+
+        Assert.That(queue.Route("s1", TermActivity.Busy, "go", "Prose (pid 700)"), Is.EqualTo((0, "queued #1 for Prose (pid 700)")));
+        Assert.That(queue.Route("s2", TermActivity.Asking, "yes", "Gadfly (pid 800)"), Is.EqualTo((0, "queued #1 for Gadfly (pid 800)")));
+        Assert.That(queue.Route("s3", null, "hi", "Prose (pid 900)")?.Message, Is.EqualTo("queued #1 for Prose (pid 900)"), "unknown is never idle");
+
+        var item = PromptQueue.Items(replica, "s1").Single();
+        Assert.That((item.Text, item.State, item.By), Is.EqualTo(("go", PromptQueue.Queued, Environment.MachineName)));
+        Assert.That(PromptQueue.Items(replica, "s2").Single().Text, Is.EqualTo("yes"));
+        Assert.That(flushed, Is.EqualTo(3), "each queued item is flushed to the shared database");
+    }
+
+    [Test]
+    public void An_idle_cli_with_prompts_already_queued_gets_the_text_queued_behind_them()
+    {
+        var replica = new MeshUiReplica(null);
+        PromptQueue.Add(replica, "s1", "first", "elsewhere");
+        var queue = new SendKeysQueue(replica);
+
+        Assert.That(queue.Route("s1", TermActivity.Idle, "second", "Prose (pid 700)"), Is.EqualTo((0, "queued #2 for Prose (pid 700)")));
+        Assert.That(PromptQueue.Items(replica, "s1").Select(i => i.Text), Is.EqualTo(new[] { "first", "second" }), "in order, after the first");
+    }
+
+    [Test]
+    public void Now_types_straight_in_whatever_the_cli_is_doing()
+    {
+        Assert.That(SendKeysQueue.ShouldQueue(TermActivity.Busy, 3, now: true), Is.False);
+        Assert.That(SendKeysQueue.ShouldQueue(null, 0, now: true), Is.False);
+        Assert.That(SendKeysQueue.ShouldQueue(TermActivity.Busy, 0), Is.True, "without --now, busy queues");
+        Assert.That(SendKeysQueue.ShouldQueue("IDLE", 0), Is.False, "idle, any case, with an empty queue types now");
+        Assert.That(SendKeysQueue.ShouldQueue(TermActivity.Idle, 1), Is.True, "a non-empty queue queues");
+    }
+
+    [Test]
+    public void Without_a_mesh_an_idle_cli_is_still_typed_into_and_a_busy_one_is_refused_with_a_hint_at_now()
+    {
+        var queue = new SendKeysQueue(null);
+        Assert.That(queue.Route("s1", TermActivity.Idle, "go", "Prose (pid 700)"), Is.Null);
+        var refused = queue.Route("s1", TermActivity.Busy, "go", "Prose (pid 700)");
+        Assert.That(refused?.Code, Is.EqualTo(3));
+        Assert.That(refused?.Message, Does.Contain("--now"));
+    }
+
+    [Test]
+    public async Task A_busy_remote_target_is_queued_under_the_remote_session_id_and_nothing_is_opened()
+    {
+        var replica = new MeshUiReplica(null);
+        var peer = new FakePeer(new GatewayListing(true,
+            [Remote("other", "Prose", "ohleo199@mindattic.com", activity: TermActivity.Idle),
+             Remote("think", "ThinkTank", "ohleo199@mindattic.com", activity: TermActivity.Busy)], null), "unused");
+
+        var (code, message) = await SendKeysRemote.DeliverAsync(peer, @"Erin\ThinkTank",
+            s => SendKeysRemote.PickByPath(s, "ThinkTank", "Erin", "ohleo199@mindattic.com"), "go", CancellationToken.None, new SendKeysQueue(replica));
+
+        Assert.That(code, Is.EqualTo(0));
+        Assert.That(message, Is.EqualTo(@"queued #1 for Erin\ThinkTank on snowcrash"));
+        Assert.That(PromptQueue.Items(replica, "think").Single().Text, Is.EqualTo("go"), "keyed by the remote session id");
+        Assert.That(PromptQueue.Items(replica, "other"), Is.Empty);
+        Assert.That(peer.Connected, Is.Empty, "queued, not typed");
     }
 }
