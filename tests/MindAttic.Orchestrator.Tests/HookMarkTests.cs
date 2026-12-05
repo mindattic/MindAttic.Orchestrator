@@ -112,8 +112,8 @@ public sealed class HookMarkTests
     private const string WaitsOutTheQueue = """
         DB_BUDGET = 25.0
         _short_tx = state_tx
-        def state_tx(timeout=2, table="state"):
-            return _short_tx(20, table)
+        def state_tx(timeout=2, table="state", path=None):
+            return _short_tx(20, table, path)
 
         """;
 
@@ -176,8 +176,8 @@ public sealed class HookMarkTests
                 return result
             def close(self):
                 self.db.close()
-        def state_tx(timeout=2, table="state"):
-            db = _orig_tx(timeout, table)
+        def state_tx(timeout=2, table="state", path=None):
+            db = _orig_tx(timeout, table, path)
             return _Racing(db) if db is not None else None
 
         """;
