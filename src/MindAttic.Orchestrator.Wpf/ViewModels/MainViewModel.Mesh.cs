@@ -420,6 +420,7 @@ public sealed partial class MainViewModel
     private void ApplyMeshSidebar()
     {
         var read = meshSidebarRead;
+        var marks = PresenceMarks();
         var groups = read is null ? []
             : MeshSidebar.Remotes(meshMachineRead, hereName.Value, read.Members, read.Rows, read.Peers, read.Sources, OrgTabFor,
                 session => new RelayCommand(() => Sessions.TeamWall.PopOut(session, session.CanInteract)),
@@ -430,7 +431,8 @@ public sealed partial class MainViewModel
                 said: meshSaid, selfLate: read.SelfLate, mirror: MeshSidebar.Mirror(read.ReadUtc, DateTime.UtcNow, read.MirrorStaleSeconds),
                 openHere: session => new RelayCommand(() => OpenPeerTab(session, MeshSidebar.Name(session.Gateway, meshMachineRead, hereName.Value,
                     read.DisplayNames.TryGetValue(session.Gateway, out var display) ? display : null))),
-                resources: read.Resources, symbols: Root.symbolTabLabels, expansion: MeshExpansion, nodeColours: read.NodeColours);
+                resources: read.Resources, symbols: Root.symbolTabLabels, expansion: MeshExpansion, nodeColours: read.NodeColours,
+                viewers: key => marks.TryGetValue(key, out var m) ? m : []);
         foreach (var tab in OrgTabs) tab.ShowSharedExpanded();
         meshUsageOut = [.. OrgTabs.Select(t => t.MeshUsage()).OfType<MeshLogins.LocalUsage>()];
         // This machine's own pane takes its tint from the same members list as every other pane (M.ORCH-T2773), so it matches the

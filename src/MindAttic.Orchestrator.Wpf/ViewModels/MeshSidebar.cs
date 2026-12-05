@@ -36,6 +36,10 @@ public sealed record MeshSidebarCli(WallSession Session, ICommand? Open, IComman
     public string WorkWord => MainViewModel.ThinkingWordOf(1, Math.Max(0, Session.Subagents));
     public string ActivityWord => ShowsAskingBadge ? "Blocked waiting on you" : ShowsBusyBadge ? "Busy" : ShowsIdleBadge ? "Idle" : "";
     public bool ShowsIcon => Activity is null;
+
+    /// <summary>The other mesh nodes that have this CLI on screen (M.ORCH-T2962), one mark each in the node's colour.</summary>
+    public IReadOnlyList<PresenceMark> Viewers { get; init; } = [];
+    public bool HasViewers => Viewers.Count > 0;
 }
 
 /// <summary>A login node in the sidebar's tree, this machine's own (<see cref="MainViewModel"/>) or another mesh machine's
@@ -136,6 +140,10 @@ public sealed record MeshSidebarLogin(string Login, MainViewModel? Tab, IReadOnl
 
     /// <summary>Re-reads <see cref="IsExpanded"/> after its shared row changed on another node.</summary>
     internal void RefreshExpanded() => PropertyChanged?.Invoke(this, new(nameof(IsExpanded)));
+
+    /// <summary>Every other mesh node that has one of its CLIs on screen (M.ORCH-T2962), one mark per node.</summary>
+    public IReadOnlyList<PresenceMark> Viewers => [.. Clis.SelectMany(c => c.Viewers).DistinctBy(v => v.Machine).OrderBy(v => v.Machine, StringComparer.OrdinalIgnoreCase)];
+    public bool HasViewers => Clis.Any(c => c.HasViewers);
 
     /// <summary>The name the login's own node published, else this dashboard's own name for it (its tab's), else the email's part
     /// before the @ (M.ORCH-T2773: never a raw email in the tree), else "Unknown login".</summary>
@@ -357,7 +365,8 @@ public static class MeshSidebar
         IReadOnlyDictionary<string, string?>? displayNames = null, IReadOnlyList<MeshStats.Row>? stats = null, int staleSeconds = 0,
         Func<string, string, ICommand?>? add = null, Func<WallSession, ICommand?>? stop = null, IReadOnlyDictionary<string, string>? said = null,
         Func<WallSession, ICommand?>? openHere = null, bool selfLate = false, string? mirror = null,
-        IReadOnlyList<MeshResources.Row>? resources = null, bool symbols = true, MeshNodeExpansion? expansion = null, string? nodeColours = null)
+        IReadOnlyList<MeshResources.Row>? resources = null, bool symbols = true, MeshNodeExpansion? expansion = null, string? nodeColours = null,
+        Func<string, IReadOnlyList<PresenceMark>>? viewers = null)
     {
         var every = members.Concat(rows.Select(r => r.Machine)).Where(m => !string.IsNullOrWhiteSpace(m)).ToList();
         var colours = MeshNodeColours.Assign(here is null ? every : every.Append(here), nodeColours);
@@ -392,7 +401,8 @@ public static class MeshSidebar
                 .Select(login => (Published(login, machine, rows), new MeshSidebarLogin(login, login.Length == 0 ? null : tabOf(login), [.. sessions
                     .Where(s => (s.Login ?? "").Equals(login, StringComparison.OrdinalIgnoreCase))
                     .OrderBy(s => s.StartedUtc)
-                    .Select(s => new MeshSidebarCli(s, open(s), online ? stop?.Invoke(s) : null, online && s.Streamable ? openHere?.Invoke(s) : null))],
+                    .Select(s => new MeshSidebarCli(s, open(s), online ? stop?.Invoke(s) : null, online && s.Streamable ? openHere?.Invoke(s) : null)
+                        { Viewers = viewers?.Invoke(s.Key) ?? [] })],
                     online && login.Length > 0 && signedIn.Contains(login, StringComparer.OrdinalIgnoreCase) ? add?.Invoke(machine, login) : null,
                     said is not null && said.TryGetValue(SaidKey(machine, login), out var line) ? line : null)))
                 .Select(p => p.Item2 with { Published = p.Item1, UsageStale = p.Item1 is { } u ? UsageStale(u, staleSeconds) : null, Symbols = symbols,
@@ -459,6 +469,8 @@ public static class MeshSidebar
             && p.First.Logins.Count == p.Second.Logins.Count && p.First.Logins.Zip(p.Second.Logins).All(l => l.First.Login == l.Second.Login
                 && ReferenceEquals(l.First.Tab, l.Second.Tab) && l.First.CanAdd == l.Second.CanAdd && l.First.Said == l.Second.Said
                 && l.First.UsageKey == l.Second.UsageKey
-                && l.First.Clis.Select(c => (c.Session.Key, c.Title, c.Session.State, c.CanStop, c.CanOpenHere, c.Activity, c.Session.Subagents))
-                    .SequenceEqual(l.Second.Clis.Select(c => (c.Session.Key, c.Title, c.Session.State, c.CanStop, c.CanOpenHere, c.Activity, c.Session.Subagents)))));
+                && l.First.Clis.Select(c => (c.Session.Key, c.Title, c.Session.State, c.CanStop, c.CanOpenHere, c.Activity, c.Session.Subagents, ViewersKey(c)))
+                    .SequenceEqual(l.Second.Clis.Select(c => (c.Session.Key, c.Title, c.Session.State, c.CanStop, c.CanOpenHere, c.Activity, c.Session.Subagents, ViewersKey(c))))));
+
+    private static string ViewersKey(MeshSidebarCli cli) => string.Join(",", cli.Viewers.Select(v => $"{v.Machine}={v.Name}={v.Colour}"));
 }

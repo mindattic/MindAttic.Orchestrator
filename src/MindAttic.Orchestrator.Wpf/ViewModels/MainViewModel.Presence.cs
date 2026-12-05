@@ -63,6 +63,7 @@ public sealed partial class MainViewModel
             var marks = PresenceMarks();
             foreach (var pane in AllTerminals.Panes)
                 pane.Viewers = AllTerminals.SessionKeyOf(pane) is { } key && marks.TryGetValue(key, out var m) ? m : [];
+            ShowSidebarPresence();
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
