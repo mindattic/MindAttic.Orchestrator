@@ -54,5 +54,5 @@ internal static class NodeExec
         NodeInstall.SshArgs(keyFile, target, NodeInstall.PowerShell(Script(command)));
 
     internal static string Script(string command) =>
-        $"$global:LASTEXITCODE = 0; {command}\nif (-not $?) {{ if ($LASTEXITCODE) {{ exit $LASTEXITCODE }} exit 1 }}; exit $LASTEXITCODE";
+        $"$ProgressPreference = 'SilentlyContinue'; $global:LASTEXITCODE = 0; {command}\nif (-not $?) {{ if ($LASTEXITCODE) {{ exit $LASTEXITCODE }} exit 1 }}; exit $LASTEXITCODE";
 }
