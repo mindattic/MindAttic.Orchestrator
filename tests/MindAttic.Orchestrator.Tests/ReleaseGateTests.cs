@@ -82,6 +82,48 @@ public sealed class ReleaseGateTests
     }
 
     [Test]
+    public void Schema_checks_pass_only_on_exit_zero_and_name_why_otherwise()
+    {
+        const string mesh = ReleaseGate.MeshSchemaCheck, tickets = ReleaseGate.TicketsSchemaCheck;
+        Assert.That(ReleaseGate.SchemaCheckFailure(mesh, 0, "Schema version 6, this login holds data rights only."), Is.Null);
+        Assert.That(ReleaseGate.SchemaCheckFailure(tickets, 0, ""), Is.Null);
+        Assert.That(ReleaseGate.SchemaCheckFailure(mesh, 2, "The schema is version 5; this build needs 6.\n"),
+            Is.EqualTo($"{mesh}: owner step due: The schema is version 5; this build needs 6."));
+        Assert.That(ReleaseGate.SchemaCheckFailure(tickets, 2, "This machine's login is db_owner; node logins get data rights only."),
+            Does.StartWith($"{tickets}: owner step due: ").And.Contain("db_owner"));
+        Assert.That(ReleaseGate.SchemaCheckFailure(tickets, 3, "The ticket database didn't answer: timeout\r\n  more"),
+            Is.EqualTo($"{tickets}: the shared database didn't answer: The ticket database didn't answer: timeout more"));
+        Assert.That(ReleaseGate.SchemaCheckFailure(mesh, 1, "This machine isn't in a mesh."), Is.EqualTo($"{mesh}: not configured here: This machine isn't in a mesh."));
+        Assert.That(ReleaseGate.SchemaCheckFailure(mesh, -1, "timed out after 2 min"), Is.EqualTo($"{mesh}: exited -1: timed out after 2 min"));
+        Assert.That(ReleaseGate.SchemaCheckFailure(mesh, 5, null), Is.EqualTo($"{mesh}: exited 5"));
+        Assert.That(ReleaseGate.SchemaCheckFailure(mesh, 2, new string('x', 500))!.Length, Is.LessThan(400), "long output is cut");
+    }
+
+    [Test]
+    public void A_tickets_cli_without_the_schema_check_is_missing()
+    {
+        Assert.That(ReleaseGate.SchemaCheckFailure(ReleaseGate.TicketsSchemaCheck, -1, "Error: Unknown command 'schema'."), Is.EqualTo(ReleaseGate.TicketsCheckMissing));
+        Assert.That(ReleaseGate.SchemaCheckFailure(ReleaseGate.TicketsSchemaCheck, 255, "Error: Unknown option 'check'."), Is.EqualTo(ReleaseGate.TicketsCheckMissing));
+        Assert.That(ReleaseGate.SchemaCheckFailure(ReleaseGate.MeshSchemaCheck, -1, "Error: Unknown command 'schema'."), Is.EqualTo($"{ReleaseGate.MeshSchemaCheck}: missing"));
+    }
+
+    [Test]
+    public void The_schema_step_passes_only_when_both_checks_do()
+    {
+        var gate = new ReleaseGate();
+        gate.RecordStep(ReleaseGate.SchemaStep, [null, null], Now);
+        Assert.That((gate.Steps[ReleaseGate.SchemaStep].Status, gate.Steps[ReleaseGate.SchemaStep].Reason), Is.EqualTo((ReleaseGate.Pass, (string?)null)));
+
+        gate.RecordStep(ReleaseGate.SchemaStep, [null, ReleaseGate.TicketsCheckMissing], Now.AddMinutes(1));
+        Assert.That(gate.Steps[ReleaseGate.SchemaStep].Status, Is.EqualTo(ReleaseGate.Fail));
+        Assert.That(gate.Steps[ReleaseGate.SchemaStep].Reason, Is.EqualTo(ReleaseGate.TicketsCheckMissing));
+        Assert.That(gate.Steps[ReleaseGate.SchemaStep].At, Is.EqualTo(Now.AddMinutes(1)));
+
+        gate.RecordStep(ReleaseGate.SchemaStep, ["mesh: a", "tickets: b"], Now);
+        Assert.That(gate.Steps[ReleaseGate.SchemaStep].Reason, Is.EqualTo("mesh: a; tickets: b"));
+    }
+
+    [Test]
     public void Age_is_brief()
     {
         Assert.That(ReleaseGate.Age(Now.AddMinutes(-5), Now), Is.EqualTo("5m"));

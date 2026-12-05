@@ -75,9 +75,11 @@ internal static class CliApp
                     a.Equals("--5h", StringComparison.OrdinalIgnoreCase) ? "--five-hour"
                     : a.StartsWith("--5h=", StringComparison.OrdinalIgnoreCase) ? "--five-hour" + a[4..]
                     : a)];
-            // "release" returns a ticket to the queue, so "release smoke" (M.ORCH-T2756) is the hidden release-smoke command.
-            if (all.Count >= 2 && all[0].Equals("release", StringComparison.OrdinalIgnoreCase) && all[1].Equals("smoke", StringComparison.OrdinalIgnoreCase))
-                all = ["release-smoke", .. all.Skip(2)];
+            // "release" returns a ticket to the queue, so "release smoke" (M.ORCH-T2756) is the hidden release-smoke command and
+            // "release gate" the hidden release-gate one (M.ORCH-T2754: as a "release" branch it was never reached).
+            if (all.Count >= 2 && all[0].Equals("release", StringComparison.OrdinalIgnoreCase)
+                && (all[1].Equals("smoke", StringComparison.OrdinalIgnoreCase) || all[1].Equals("gate", StringComparison.OrdinalIgnoreCase)))
+                all = ["release-" + all[1].ToLowerInvariant(), .. all.Skip(2)];
             return app.Run(MembersOrgFirst(all));
         }
 
@@ -121,6 +123,7 @@ internal static class CliApp
             config.AddCommand<InboxCommand>("inbox").WithDescription("Everything waiting on the owner right now (M.ORCH-T1689): tickets to approve, tickets parked as waiting-on-owner, stale and orphaned tickets nobody picked up, logins to sign in again, consent requests; each with the command that answers it. --json for scripts.");
             config.AddCommand<DispatchCommand>("dispatch").WithDescription("Start a session on a ticket, in its repo's own checkout on main.");
             config.AddCommand<ReleaseCommand>("release").WithDescription("Return a ticket to the queue; --remove-worktree also deletes its old clean worktree (one made before tickets were worked on main).");
+            config.AddCommand<ReleaseGateCommand>("release-gate").IsHidden().WithDescription("orchestrator release gate [[--run]] [[--json]]: the release gate Deploy Latest waits on (M.ORCH-T2751). Resolve and record the candidate: each core app's main-line suite green on that exact commit with nothing skipped and the commit on origin/main, with how long ago it went green; then every step's status and reason. Exit 0 all passed, 2 a step failed (M.ORCH-T2752); --run also runs step 3, mesh and tickets schema --check against the shared databases (M.ORCH-T2754).");
             config.AddCommand<ReleaseSmokeCommand>("release-smoke").IsHidden().WithDescription("orchestrator release smoke [[--json]]: against this machine's installed build, the dashboard window responds, the daemon and the gateway answer, a CLI under a TermHost on an idle login replies on the cheapest model, and a note on the scratch smoke ticket reads back; one line per check, exit 2 naming the first failure (ReleaseSmokeTimeoutSeconds each, M.ORCH-T2756).");
             config.AddCommand<DaemonCommand>("daemon").WithDescription("Keep the budget file, pace and hooks fresh without the dashboard open.");
             config.AddCommand<SettingsCommand>("settings").WithDescription("Show or change scheduler settings.");
@@ -187,11 +190,6 @@ internal static class CliApp
                     d.AddCommand<MeshDbReceiveCommand>("receive").IsHidden().WithDescription("The gateway's /mesh/db-credential runs it: keeps a granted credential from --from <machine>, read on standard input, only when that machine hosts the database.");
                 });
                 m.AddCommand<MeshAdmitCommand>("admit").IsHidden().WithDescription("The gateway's /mesh/join runs it (M.ORCH-T2589): admit <machine> --nonce <nonce>, the joiner's peer key on standard input; prints the key minted for it.");
-            });
-            config.AddBranch("release", r =>
-            {
-                r.SetDescription("The release gate Deploy Latest waits on (M.ORCH-T2751): a candidate commit per core app and each step's status.");
-                r.AddCommand<ReleaseGateCommand>("gate").WithDescription("Resolve and record the candidate: each core app's main-line suite green on that exact commit with nothing skipped and the commit on origin/main, with how long ago it went green; then every step's status and reason. Exit 0 all passed, 2 a step failed; --json (M.ORCH-T2752).");
             });
             config.AddBranch("node", n =>
             {

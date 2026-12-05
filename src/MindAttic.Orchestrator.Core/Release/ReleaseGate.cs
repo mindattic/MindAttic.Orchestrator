@@ -6,7 +6,8 @@ namespace MindAttic.Orchestrator.Release;
 /// The release gate's state (M.ORCH-T2751), the JsonStore record <see cref="StateName"/>: the candidate commit of each core app
 /// and each gate step's status, reason and time. Deploy Latest offers the candidate only once every step passed. Step 1,
 /// <see cref="GreenStep"/> (M.ORCH-T2752): each core app's main-line suite (<see cref="MainlineTests"/>) completed green on that
-/// exact commit, skipping nothing, and the commit is on origin/main.
+/// exact commit, skipping nothing, and the commit is on origin/main. Step 3, <see cref="SchemaStep"/> (M.ORCH-T2754): the mesh
+/// and tickets schema checks pass against the shared databases.
 /// </summary>
 public sealed class ReleaseGate
 {
@@ -92,6 +93,52 @@ public sealed class ReleaseGate
         if (!same) Steps.Clear();
         Candidates = next;
         Steps[GreenStep] = new StepState { Status = r.Passed ? Pass : Fail, Reason = r.Passed ? null : string.Join("; ", r.Failures), At = nowUtc };
+    }
+
+    /// <summary>Step 3 (M.ORCH-T2754): the shared databases' schemas suit the candidate: <see cref="MeshSchemaCheck"/> and
+    /// <see cref="TicketsSchemaCheck"/> both report nothing due.</summary>
+    public const string SchemaStep = "schema";
+
+    public const string MeshSchemaCheck = "orchestrator mesh schema --check";
+    public const string TicketsSchemaCheck = "tickets db schema --check";
+
+    /// <summary>The schema step's reason when the tickets CLI has no <c>db schema --check</c>.</summary>
+    public const string TicketsCheckMissing = "tickets schema check missing";
+
+    /// <summary>
+    /// Why one schema check's run fails the step, or null when it passed. Both checks share one convention: exit 0 the schema is
+    /// current and this login holds data rights only, 2 the owner step is due (the schema is behind or the login is db_owner),
+    /// 3 the database didn't answer, 1 not configured here; anything else (a crash, a timeout as -1) is a failure too. A CLI
+    /// that doesn't know the command at all is "missing" (<see cref="TicketsCheckMissing"/> for the tickets one).
+    /// </summary>
+    public static string? SchemaCheckFailure(string check, int exitCode, string? output)
+    {
+        if (exitCode == 0) return null;
+        var text = OneLine(output);
+        if (text.Contains("Unknown command", StringComparison.OrdinalIgnoreCase) || text.Contains("Unknown option", StringComparison.OrdinalIgnoreCase))
+            return check == TicketsSchemaCheck ? TicketsCheckMissing : $"{check}: missing";
+        var said = text.Length > 0 ? ": " + text : "";
+        return exitCode switch
+        {
+            2 => $"{check}: owner step due{said}",
+            3 => $"{check}: the shared database didn't answer{said}",
+            1 => $"{check}: not configured here{said}",
+            _ => $"{check}: exited {exitCode}{said}",
+        };
+    }
+
+    /// <summary>Records step <paramref name="step"/> at <paramref name="nowUtc"/>: passed when <paramref name="failures"/> is
+    /// empty (nulls are passes), else failed with every failure as its reason.</summary>
+    public void RecordStep(string step, IEnumerable<string?> failures, DateTime nowUtc)
+    {
+        var why = failures.Where(f => f is { Length: > 0 }).ToList();
+        Steps[step] = new StepState { Status = why.Count == 0 ? Pass : Fail, Reason = why.Count == 0 ? null : string.Join("; ", why), At = nowUtc };
+    }
+
+    private static string OneLine(string? output)
+    {
+        var text = string.Join(" ", (output ?? "").Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0));
+        return text.Length > 300 ? text[..297] + "..." : text;
     }
 
     /// <summary>How long ago <paramref name="at"/> was, briefly ("3h 12m", "2d 4h"); "unknown" without one.</summary>
