@@ -211,7 +211,7 @@ public sealed class MeshSidebarTests
         Assert.That(pc.RamUsedPercent, Is.EqualTo(50.0).Within(0.01));
         Assert.That(pc.HasCpu, Is.True);
         Assert.That(pc.CpuText, Is.EqualTo("42% busy"));
-        Assert.That(pc.Why, Is.EqualTo("Measured just now"));
+        Assert.That(pc.Why, Is.EqualTo(""));
     }
 
     [Test]
@@ -231,10 +231,10 @@ public sealed class MeshSidebarTests
     }
 
     [Test]
-    public void A_stale_resources_reading_is_greyed_and_an_old_fresh_one_says_its_age()
+    public void A_stale_resources_reading_is_greyed_and_a_fresh_one_shows_no_age()
     {
         Assert.That(Resourced([OmniResources with { AgeSeconds = 720 }], null).Pc!.IsStale, Is.True);
-        Assert.That(Resourced([OmniResources with { AgeSeconds = 300 }], null).Pc!.Why, Is.EqualTo("Measured 5 min ago"));
+        Assert.That(Resourced([OmniResources with { AgeSeconds = 300 }], null).Pc!.Why, Is.EqualTo(""));
     }
 
     [Test]
