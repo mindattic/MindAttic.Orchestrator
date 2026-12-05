@@ -6,8 +6,10 @@ namespace MindAttic.Orchestrator.Release;
 /// The release gate's state (M.ORCH-T2751), the JsonStore record <see cref="StateName"/>: the candidate commit of each core app
 /// and each gate step's status, reason and time. Deploy Latest offers the candidate only once every step passed. Step 1,
 /// <see cref="GreenStep"/> (M.ORCH-T2752): each core app's main-line suite (<see cref="MainlineTests"/>) completed green on that
-/// exact commit, skipping nothing, and the commit is on origin/main. Step 3, <see cref="SchemaStep"/> (M.ORCH-T2754): the mesh
-/// and tickets schema checks pass against the shared databases.
+/// exact commit, skipping nothing, and the commit is on origin/main. Step 2, <see cref="BuildStep"/> (M.ORCH-T2753): a clean
+/// Release build of every core app's solution at its candidate commit. Step 3, <see cref="SchemaStep"/> (M.ORCH-T2754): the mesh
+/// and tickets schema checks pass against the shared databases. The daemon (<see cref="ReleaseGateRunner"/>) runs steps 2 and 3
+/// once per candidate set (<see cref="RanFor"/>), and again only when asked (<see cref="RunRequested"/>).
 /// </summary>
 public sealed class ReleaseGate
 {
@@ -39,6 +41,19 @@ public sealed class ReleaseGate
 
     /// <summary>Each step's last outcome, by step name.</summary>
     public Dictionary<string, StepState> Steps { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The candidate set (<see cref="KeyOf"/>) the daemon last started steps 2 and 3 for; null when it hasn't for this one.</summary>
+    public string? RanFor { get; set; }
+
+    /// <summary>Set by <c>orchestrator release gate --run</c>: the daemon runs steps 2 and 3 again for the same candidate set.</summary>
+    public bool RunRequested { get; set; }
+
+    /// <summary>A candidate set's identity: each app and its commit, in a fixed order, case ignored.</summary>
+    public static string KeyOf(IEnumerable<KeyValuePair<string, string>> commits) =>
+        string.Join(",", commits.OrderBy(c => c.Key, StringComparer.OrdinalIgnoreCase).Select(c => $"{c.Key}@{c.Value}".ToLowerInvariant()));
+
+    /// <summary>This record's candidate set as <see cref="KeyOf"/> names it ("" when there's none).</summary>
+    public string CandidateKey => KeyOf(Candidates.Select(c => KeyValuePair.Create(c.Key, c.Value.Commit)));
 
     /// <summary>What <see cref="Candidate"/> found: each app it could offer, and why each other one can't be.</summary>
     public sealed record Resolution(IReadOnlyList<(string App, string Commit, DateTime? GreenAt)> Greens, IReadOnlyList<string> Failures)
@@ -90,9 +105,62 @@ public sealed class ReleaseGate
         var next = r.Passed ? r.Greens.ToDictionary(g => g.App, g => new AppCommit { Commit = g.Commit, GreenAt = g.GreenAt }, StringComparer.OrdinalIgnoreCase)
             : new Dictionary<string, AppCommit>(StringComparer.OrdinalIgnoreCase);
         var same = next.Count == Candidates.Count && next.All(n => Candidates.TryGetValue(n.Key, out var c) && string.Equals(c.Commit, n.Value.Commit, StringComparison.OrdinalIgnoreCase));
-        if (!same) Steps.Clear();
+        if (!same)
+        {
+            Steps.Clear();
+            RanFor = null;
+        }
         Candidates = next;
         Steps[GreenStep] = new StepState { Status = r.Passed ? Pass : Fail, Reason = r.Passed ? null : string.Join("; ", r.Failures), At = nowUtc };
+    }
+
+    /// <summary>Step 2 (M.ORCH-T2753): a clean Release build of every core app's solution at its candidate commit.</summary>
+    public const string BuildStep = "build";
+
+    /// <summary>
+    /// Whether nothing would change if <paramref name="r"/> were recorded and the daemon has nothing to start: the same candidate
+    /// set and step 1 outcome, and (with <paramref name="started"/>) steps 2 and 3 already started for it and not asked again.
+    /// The daemon skips the write then.
+    /// </summary>
+    public bool Settled(Resolution r, bool started = true)
+    {
+        var key = r.Passed ? KeyOf(r.Greens.Select(g => KeyValuePair.Create(g.App, g.Commit))) : "";
+        var reason = r.Passed ? null : string.Join("; ", r.Failures);
+        return Steps.TryGetValue(GreenStep, out var green) && green.Status == (r.Passed ? Pass : Fail) && green.Reason == reason
+            && CandidateKey == key && (!started || !r.Passed || RanFor == key && !RunRequested);
+    }
+
+    /// <summary>
+    /// Steps 2 and 3's due candidate set, each app's commit, or null when none is: step 1 must have passed, and the set must be
+    /// one the daemon hasn't started them for (or asked again). Taking it marks it started, so it runs once.
+    /// </summary>
+    public IReadOnlyDictionary<string, string>? TakeDue()
+    {
+        if (Candidates.Count == 0 || !Steps.TryGetValue(GreenStep, out var green) || green.Status != Pass) return null;
+        var key = CandidateKey;
+        if (RanFor == key && !RunRequested) return null;
+        RanFor = key;
+        RunRequested = false;
+        return Candidates.ToDictionary(c => c.Key, c => c.Value.Commit, StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Records <paramref name="step"/> for the candidate set <paramref name="ranFor"/> a run started with, unless the
+    /// candidate changed while it ran: then its result is for other commits and nothing is recorded (false).</summary>
+    public bool RecordRun(IReadOnlyDictionary<string, string> ranFor, string step, IEnumerable<string?> failures, DateTime nowUtc)
+    {
+        if (KeyOf(ranFor) != CandidateKey) return false;
+        RecordStep(step, failures, nowUtc);
+        return true;
+    }
+
+    /// <summary>Why one app's Release build fails step 2, or null when it built: its first errors, else the end of its output;
+    /// a build stopped at its time limit, or one that couldn't start, says so.</summary>
+    public static string? BuildFailure(string app, string commit, ProcessResult r, TimeSpan timeout)
+    {
+        if (r.TimedOut && !r.Exited) return $"{app} at {Short(commit)}: the Release build ran past {timeout.TotalMinutes:0} minutes and was stopped";
+        if (r.ExitCode == 0) return null;
+        var errors = MainlineTests.BuildErrors(r.Output + "\n" + r.Error);
+        return $"{app} at {Short(commit)}: the Release build failed (exit {r.ExitCode})" + (errors.Length > 0 ? ": " + errors : "");
     }
 
     /// <summary>Step 3 (M.ORCH-T2754): the shared databases' schemas suit the candidate: <see cref="MeshSchemaCheck"/> and

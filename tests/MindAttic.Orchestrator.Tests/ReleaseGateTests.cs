@@ -1,3 +1,4 @@
+using MindAttic.Orchestrator;
 using MindAttic.Orchestrator.Release;
 using MindAttic.Orchestrator.Scheduling;
 using NUnit.Framework;
@@ -121,6 +122,110 @@ public sealed class ReleaseGateTests
 
         gate.RecordStep(ReleaseGate.SchemaStep, ["mesh: a", "tickets: b"], Now);
         Assert.That(gate.Steps[ReleaseGate.SchemaStep].Reason, Is.EqualTo("mesh: a; tickets: b"));
+    }
+
+    private static ReleaseGate PassingGate(string vault = "a1", string tickets = "b1")
+    {
+        var gate = new ReleaseGate();
+        gate.Record(Resolve(new() { ["MindAttic.Vault"] = Green(vault), ["MindAttic.Tickets"] = Green(tickets) }), Now);
+        return gate;
+    }
+
+    [Test]
+    public void Steps_two_and_three_are_due_once_per_candidate_set_and_again_only_when_asked()
+    {
+        var gate = PassingGate();
+        var due = gate.TakeDue();
+        Assert.That(due, Is.EqualTo(new Dictionary<string, string> { ["MindAttic.Vault"] = "a1", ["MindAttic.Tickets"] = "b1" }));
+        Assert.That(gate.TakeDue(), Is.Null, "the same set runs once");
+        Assert.That(gate.Settled(Resolve(new() { ["MindAttic.Vault"] = Green("a1"), ["MindAttic.Tickets"] = Green("b1") })), Is.True);
+
+        gate.RunRequested = true;
+        Assert.That(gate.TakeDue(), Is.Not.Null, "orchestrator release gate --run asks again");
+        Assert.That(gate.RunRequested, Is.False);
+
+        gate.Record(Resolve(new() { ["MindAttic.Vault"] = Green("a2"), ["MindAttic.Tickets"] = Green("b1") }), Now.AddMinutes(1));
+        Assert.That(gate.TakeDue()!["MindAttic.Vault"], Is.EqualTo("a2"), "a new candidate is due");
+
+        gate.Record(Resolve(new() { ["MindAttic.Vault"] = new() { Tested = "a3", Green = "a2" }, ["MindAttic.Tickets"] = Green("b1") }), Now.AddMinutes(2));
+        Assert.That(gate.TakeDue(), Is.Null, "no candidate, nothing to build");
+    }
+
+    [Test]
+    public void The_build_step_passes_when_every_app_built()
+    {
+        var gate = PassingGate();
+        var due = gate.TakeDue()!;
+        var ok = new ProcessResult(0, "Build succeeded.", "", false) { Exited = true };
+        var built = due.Select(d => ReleaseGate.BuildFailure(d.Key, d.Value, ok, TimeSpan.FromMinutes(90))).ToList();
+        Assert.That(gate.RecordRun(due, ReleaseGate.BuildStep, built, Now.AddMinutes(5)), Is.True);
+        Assert.That((gate.Steps[ReleaseGate.BuildStep].Status, gate.Steps[ReleaseGate.BuildStep].Reason), Is.EqualTo((ReleaseGate.Pass, (string?)null)));
+    }
+
+    [Test]
+    public void One_app_that_fails_to_build_fails_the_step_naming_it_and_its_errors()
+    {
+        var gate = PassingGate("aaaaaaa1");
+        var due = gate.TakeDue()!;
+        var broken = new ProcessResult(1, "noise\nVault\\A.cs(3,5): error CS0103: The name 'x' does not exist\n", "", false) { Exited = true };
+        var ok = new ProcessResult(0, "", "", false) { Exited = true };
+        var results = new[] { ReleaseGate.BuildFailure("MindAttic.Vault", due["MindAttic.Vault"], broken, TimeSpan.FromMinutes(90)),
+            ReleaseGate.BuildFailure("MindAttic.Tickets", due["MindAttic.Tickets"], ok, TimeSpan.FromMinutes(90)) };
+        Assert.That(gate.RecordRun(due, ReleaseGate.BuildStep, results, Now), Is.True);
+        Assert.That(gate.Steps[ReleaseGate.BuildStep].Status, Is.EqualTo(ReleaseGate.Fail));
+        Assert.That(gate.Steps[ReleaseGate.BuildStep].Reason, Does.StartWith("MindAttic.Vault at aaaaaaa: the Release build failed (exit 1): ").And.Contain("error CS0103"));
+
+        Assert.That(ReleaseGate.BuildFailure("MindAttic.Tickets", "b1", ProcessResult.Killed, TimeSpan.FromMinutes(90)),
+            Is.EqualTo("MindAttic.Tickets at b1: the Release build ran past 90 minutes and was stopped"));
+    }
+
+    [Test]
+    public void A_candidate_that_changed_mid_run_discards_the_result()
+    {
+        var gate = PassingGate();
+        var due = gate.TakeDue()!;
+        gate.Record(Resolve(new() { ["MindAttic.Vault"] = Green("a2"), ["MindAttic.Tickets"] = Green("b1") }), Now.AddMinutes(1));
+        Assert.That(gate.RecordRun(due, ReleaseGate.BuildStep, [null, null], Now.AddMinutes(2)), Is.False);
+        Assert.That(gate.Steps.ContainsKey(ReleaseGate.BuildStep), Is.False);
+        Assert.That(gate.RanFor, Is.Null, "the new set is due");
+    }
+
+    [Test]
+    public void A_run_builds_each_app_at_its_commit_then_checks_the_schemas()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "release-gate-test-" + Guid.NewGuid().ToString("N"));
+        var git = new List<string>();
+        var built = new List<string>();
+        var runner = new ReleaseGateRunner(null!)
+        {
+            Git = (repo, args) =>
+            {
+                git.Add(string.Join(" ", args));
+                return args[0] == "ls-tree" ? (0, Path.GetFileName(repo) + ".slnx\nsrc\n") : (0, "");
+            },
+            BuildSolution = sln =>
+            {
+                built.Add(sln);
+                return Path.GetFileName(sln) == "MindAttic.Tickets.slnx" ? new ProcessResult(1, "x.cs(1,1): error CS1002: ; expected", "", false) { Exited = true }
+                    : new ProcessResult(0, "", "", false) { Exited = true };
+            },
+            SchemaChecks = () => [null, ReleaseGate.TicketsCheckMissing],
+            Apps = Apps,
+        };
+        try
+        {
+            var o = runner.Run(new Dictionary<string, string> { ["MindAttic.Tickets"] = "b1", ["MindAttic.Vault"] = "a1" }, Path.Combine(root, "ws"), Path.Combine(root, "wt"));
+            Assert.That(built, Is.EqualTo(new[] { Path.Combine(root, "wt", "MindAttic.Vault", ReleaseGateRunner.WorktreeName, "MindAttic.Vault.slnx"),
+                Path.Combine(root, "wt", "MindAttic.Tickets", ReleaseGateRunner.WorktreeName, "MindAttic.Tickets.slnx") }), "core-app order, each in its own release-build tree");
+            Assert.That(git, Does.Contain($"worktree add --detach {Path.Combine(root, "wt", "MindAttic.Vault", ReleaseGateRunner.WorktreeName)} a1"));
+            Assert.That(o.Build[0], Is.Null);
+            Assert.That(o.Build[1], Does.StartWith("MindAttic.Tickets at b1: the Release build failed"));
+            Assert.That(o.Schema, Is.EqualTo(new[] { null, ReleaseGate.TicketsCheckMissing }));
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
     }
 
     [Test]
