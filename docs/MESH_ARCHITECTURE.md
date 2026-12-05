@@ -847,6 +847,13 @@ and migration come first. There is no authority machine and no failover to build
   `subst`, a DefineDosDevice mapping) is an alias of the volume it lives on, never a drive, and letters with the same volume
   ID are one volume. `DiskWatch.LocalRoots` (the menu bar's drives and the v2 `mesh_machine_stats` row) uses the same fold.
   `mesh_machine_stats` stays until every node publishes `mesh_resources` (the contract step).
+- **Account readings table (M.ORCH-T2812, M.ORCH-T2877).** Schema version 9, an expand only: `mesh_accounts` (machine,
+  account, email, five_hour_percent, five_hour_reset, week_percent, week_reset, read_at, published; key machine + account)
+  with an owner trigger, so a machine writes only its own readings. `Mesh/MeshAccounts.cs` has `Publish` (this machine's own
+  local roster, never a merged one; a row only moves forward to a newer `read_at`) and `Read` (every node's rows). Each
+  dashboard mesh read publishes and reads them, and the accounts panel loads `AccountRoster.Load(db, current, shared)`, whose
+  `Merge` takes the newest reading of each account any node has, so a login's bars agree on every node. Below version 9
+  nothing is published or read; outside a mesh the roster is the local one.
 - **Shared databases on a Linux box or a Windows node, and moving them (M.ORCH-T2719).** `setup-node.ps1 -ServerKind
   Windows` (default `Linux`, unchanged): on the host node it runs the schema and login T-SQL locally as the SQL Server's
   sysadmin, opens TCP 1433 on the Tailscale adapter only (`enable-sql-tailnet.ps1`) and sets a ten-year self-signed RSA

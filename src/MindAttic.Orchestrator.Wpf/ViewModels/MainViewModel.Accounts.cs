@@ -54,7 +54,7 @@ public sealed partial class MainViewModel
         IReadOnlyList<AccountRow>? rows = null;
         MindAttic.Orchestrator.Settings.OrchestratorSettings? settings = null;
         (IReadOnlyList<UsageCutoff>, IReadOnlyList<WeeklyAllowance>)? limits = null;
-        try { rows = AccountRoster.Load(aggregator.Db, account); }
+        try { rows = AccountRoster.Load(aggregator.Db, account, (root ?? this).meshAccountsRead); }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or System.Data.Common.DbException) { }
         try { settings = store.LoadSettings(); }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or System.IO.InvalidDataException) { }

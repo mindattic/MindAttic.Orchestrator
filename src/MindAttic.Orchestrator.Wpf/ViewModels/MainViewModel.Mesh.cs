@@ -1,5 +1,6 @@
 using System.Windows.Input;
 using MindAttic.Components.Wpf.Mvvm;
+using MindAttic.Orchestrator.Budget;
 using MindAttic.Orchestrator.Mesh;
 using MindAttic.Orchestrator.Settings;
 using Sessions = MindAttic.Orchestrator.Sessions;
@@ -31,6 +32,8 @@ public sealed partial class MainViewModel
     private Task? meshReadTask;
     private DateTime meshReadUtc = DateTime.MinValue;
     private volatile MeshLogins.Grid? meshGridRead;
+    /// <summary>Every mesh node's account readings from the last mesh read (M.ORCH-T2877); null outside a mesh.</summary>
+    private volatile IReadOnlyList<AccountRow>? meshAccountsRead;
     private string? meshMachineRead;
     private Timer? meshTimer;
 
@@ -40,6 +43,7 @@ public sealed partial class MainViewModel
         if (MeshConfig.Load() is not { } config)
         {
             meshGridRead = null;
+            meshAccountsRead = null;
             meshSidebarRead = null;
             meshSchemaRead = null;
             Interlocked.Exchange(ref meshDownSinceTicks, 0);
@@ -106,6 +110,14 @@ public sealed partial class MainViewModel
             var peers = MeshPeers.Build(config.Machine, members, [], now, settings.MeshPeerStaleSeconds, 0, null).Peers;
             var stats = new MeshStats(config, timeoutSeconds).Read();
             var resources = new MeshResources(config, timeoutSeconds).Read();
+            // Each node's roster readings (M.ORCH-T2877): this machine's own local roster goes out (never a merged one), and every
+            // node's comes back for ReadAccounts, so a login's bars show the newest reading any node has.
+            var accounts = new MeshAccounts(config, timeoutSeconds);
+            IReadOnlyList<AccountRow>? local = null;
+            try { local = AccountRoster.Load(aggregator.Db); }
+            catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or System.Data.Common.DbException and not Microsoft.Data.SqlClient.SqlException) { }
+            if (local is not null) accounts.Publish(local);
+            meshAccountsRead = [.. accounts.Read().Select(r => r.Reading)];
             meshMachineRead = config.Machine;
             meshGridRead = MeshLogins.Grid.From(rows, members.Select(m => m.Machine));
             meshSidebarRead = new(rows, [.. members.Select(m => m.Machine)], peers, ReadPeerGateways(settings),
