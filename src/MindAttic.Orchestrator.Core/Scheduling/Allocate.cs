@@ -711,7 +711,7 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
             orgs.MayTake(q, login)).ToList();
         var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         // One to the fallback login at a time: the next waits out its hold rather than piling tabs on it.
-        var fallback = !canFallBack || Redelegation.FallbackHeld(store, nowUtc) ? null : LoginRoom.Fallback;
+        var fallback = !canFallBack || Redelegation.FallbackHeld(store, nowUtc, settings) ? null : LoginRoom.Fallback;
         foreach (var item in candidates)
         {
             // Only to a login of the ticket's own org (M.ORCH-T753): never another org's member; the API key stays the one fallback.

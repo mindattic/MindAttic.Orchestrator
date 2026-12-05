@@ -56,6 +56,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(0, OrchestratorSettings.MaxWeeklyReservePercent)]
     public int WeeklyReservePercent { get; set; } = OrchestratorSettings.DefaultWeeklyReservePercent;
 
+    /// <summary>Minutes a login just picked for a new CLI is held from the next pick, until that CLI's hooks record it.</summary>
+    [Setting("Login claim hold (minutes)", Group = "Budget", Order = 5,
+        Help = "Minutes a login just picked for a new CLI is held from the next pick, so tabs started back to back don't land on the same account before the first CLI's hooks record it.")]
+    [SettingRange(0, OrchestratorSettings.MaxLoginClaimMinutes)]
+    public int LoginClaimMinutes { get; set; } = OrchestratorSettings.DefaultLoginClaimMinutes;
+
     /// <summary>Only with an Admin API key in the Vault keyring (provider "anthropic-admin"): the daemon reads Anthropic's cost report this often, and the API key's spend is Anthropic's own figures up to then instead of the list-price estimate.</summary>
     [Setting("API key: read Anthropic's bill every (minutes)", Group = "Budget", Order = 6,
         Help = "Only with an Admin API key in the Vault keyring (provider \"anthropic-admin\"): the daemon reads Anthropic's cost report this often, and the API key's spend is Anthropic's own figures up to then instead of the list-price estimate. 0 never reads it.")]
@@ -1660,6 +1666,7 @@ public sealed class OrchestratorVaultSettings
         WeeklyReset = s.WeeklyReset,
         WarnPercent = s.WarnPercent,
         WeeklyReservePercent = s.WeeklyReservePercent,
+        LoginClaimMinutes = s.LoginClaimMinutes,
         Pacing = s.Pacing,
         PaceTargetPercent = s.PaceTargetPercent,
         PaceGuardStartPercent = s.PaceGuardStartPercent,
@@ -1958,6 +1965,7 @@ public sealed class OrchestratorVaultSettings
         WeeklyReset = string.IsNullOrWhiteSpace(WeeklyReset) ? null : WeeklyReset,
         WarnPercent = WarnPercent,
         WeeklyReservePercent = WeeklyReservePercent,
+        LoginClaimMinutes = LoginClaimMinutes,
         Pacing = Pacing,
         PaceTargetPercent = PaceTargetPercent,
         PaceGuardStartPercent = PaceGuardStartPercent,

@@ -494,7 +494,7 @@ internal sealed class StartCommand : Command<StartCommand.Settings>
             (configDir, email) = (dir.Directory, dir.Email);
         }
         // No --account: the Auto login (M.ORCH-T605) puts it on a per-CLI login no CLI runs on yet, else the global one.
-        else if (new LoginPicker(dirs, LiveOverride) { Allowances = () => WeeklyAllowances.Active(Ctx.Store(), DateTime.UtcNow), Cutoffs = () => UsageCutoffs.Load(Ctx.Store()) }.ForNewTab(provider, Ctx.Settings.AutoLogin, DateTime.UtcNow, out pickNote, Ctx.Settings.WeeklyStopPercent) is { } auto)
+        else if (new LoginPicker(dirs, LiveOverride) { Settings = Ctx.Settings, Allowances = () => WeeklyAllowances.Active(Ctx.Store(), DateTime.UtcNow), Cutoffs = () => UsageCutoffs.Load(Ctx.Store()) }.ForNewTab(provider, Ctx.Settings.AutoLogin, DateTime.UtcNow, out pickNote, Ctx.Settings.WeeklyStopPercent) is { } auto)
             (configDir, email) = (auto.Directory, auto.Email);
         // No login of its own has room: never the global login, a member's own seat (M.ORCH-T747); the API key when billing is on (M.ORCH-T706), else it waits.
         if (settings.Account is null && configDir is null && provider == "Claude"

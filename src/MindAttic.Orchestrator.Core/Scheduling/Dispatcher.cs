@@ -231,7 +231,7 @@ public sealed class Dispatcher(SessionControl sessions, JsonStore store)
             // One CLI per account (M.ORCH-T605): a Claude tab goes on a free per-CLI login. With none free it never lands on the
             // global login, a member's own seat (M.ORCH-T747): the API key when the owner has API billing on (M.ORCH-T706), else it waits.
             var loaded = store.LoadSettings();
-            var chosen = (Logins ?? new LoginPicker { Allowances = () => Budget.WeeklyAllowances.Active(store, DateTime.UtcNow), Cutoffs = () => Budget.UsageCutoffs.Load(store) }).ForNewTab(provider, loaded.AutoLogin, DateTime.UtcNow, out _, loaded.WeeklyStopPercent, eligible);
+            var chosen = (Logins ?? new LoginPicker { Settings = loaded, Allowances = () => Budget.WeeklyAllowances.Active(store, DateTime.UtcNow), Cutoffs = () => Budget.UsageCutoffs.Load(store) }).ForNewTab(provider, loaded.AutoLogin, DateTime.UtcNow, out _, loaded.WeeklyStopPercent, eligible);
             var dir = chosen?.Directory;
             picked = chosen?.Email;
             apiBillingOn = ApiBillingOn();

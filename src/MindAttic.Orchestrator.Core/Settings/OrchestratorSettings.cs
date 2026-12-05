@@ -144,6 +144,12 @@ public sealed record OrchestratorSettings
     /// <summary>The default <see cref="WeeklyReservePercent"/>, and the most it may be set to.</summary>
     public const int DefaultWeeklyReservePercent = 10, MaxWeeklyReservePercent = 50;
 
+    /// <summary>Minutes a login just picked for a new CLI is held from the next pick, until that CLI's hooks record it (M.ORCH-T2839).</summary>
+    public int LoginClaimMinutes { get; init; } = DefaultLoginClaimMinutes;
+
+    /// <summary>The default <see cref="LoginClaimMinutes"/>, and the most it may be set to.</summary>
+    public const int DefaultLoginClaimMinutes = 3, MaxLoginClaimMinutes = 60;
+
     /// <summary>The percent of an account's week at which its CLIs stop: 100 minus <see cref="WeeklyReservePercent"/>
     /// (kept to 0–<see cref="MaxWeeklyReservePercent"/>, so a hand-edited value can't stop it at nothing). Weekly-aware pacing
     /// lands the week on this same line (<see cref="WeeklyAwareTarget"/>, M.ORCH-T680), so on or off it's one line.</summary>

@@ -86,14 +86,14 @@ public static class Redelegation
     }
 
     /// <summary>How long a ticket sent to the fallback login holds it from the next (a tab per call would pile up while the first
-    /// one's CLI starts and its spend shows), as a pick holds a per-CLI login (<see cref="Sessions.LoginPicker.ClaimFor"/>).</summary>
-    public static TimeSpan FallbackHold => Sessions.LoginPicker.ClaimFor;
+    /// one's CLI starts and its spend shows), as a pick holds a per-CLI login (<see cref="Sessions.LoginPicker.ClaimFor(Settings.OrchestratorSettings?)"/>).</summary>
+    public static TimeSpan FallbackHold(Settings.OrchestratorSettings? settings = null) => Sessions.LoginPicker.ClaimFor(settings);
 
     /// <summary>Whether a ticket went to the fallback login within <see cref="FallbackHold"/> of <paramref name="nowUtc"/>.</summary>
-    public static bool FallbackHeld(JsonStore store, DateTime nowUtc) =>
+    public static bool FallbackHeld(JsonStore store, DateTime nowUtc, Settings.OrchestratorSettings? settings = null) =>
         Load(store).TryGetValue(FallbackKey, out var text) &&
         DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var at) &&
-        nowUtc - at.ToUniversalTime() < FallbackHold && at.ToUniversalTime() <= nowUtc + TimeSpan.FromMinutes(1);
+        nowUtc - at.ToUniversalTime() < FallbackHold(settings) && at.ToUniversalTime() <= nowUtc + TimeSpan.FromMinutes(1);
 
     /// <summary>Records <paramref name="text"/> for <paramref name="ticket"/>, dropping tickets no longer assigned, and when it went
     /// to the fallback login (<paramref name="fellBackUtc"/>). Best effort.</summary>

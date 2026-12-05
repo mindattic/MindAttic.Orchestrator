@@ -177,7 +177,7 @@ public sealed class LoginPickerTests
         Assert.That(Picker.Pick(Now, claim: true).Account?.Email, Is.EqualTo("a@example.com"));
         Assert.That(Picker.Pick(Now.AddSeconds(5), claim: true).Account?.Email, Is.EqualTo("b@example.com"), "tabs started back to back spread");
         Assert.That(Picker.Pick(Now.AddSeconds(10)).Account, Is.Null, "both held");
-        Assert.That(Picker.Pick(Now + LoginPicker.ClaimFor + TimeSpan.FromSeconds(1)).Account?.Email, Is.EqualTo("a@example.com"));
+        Assert.That(Picker.Pick(Now + LoginPicker.ClaimFor(null) + TimeSpan.FromSeconds(1)).Account?.Email, Is.EqualTo("a@example.com"));
     }
 
     [Test]

@@ -101,7 +101,7 @@ internal sealed class NextCommand : Command<NextCommand.Settings>
         var login = own?.Email ?? snapshot.GlobalEmail;
         // A login a ticket was just sent to (picked within LoginPicker.ClaimFor) takes no second one until its CLI's spend shows.
         var justPicked = dirs.All().Where(d => MindAttic.Orchestrator.Sessions.LoginPicker.ClaimedAt(d) is { } at &&
-                DateTime.UtcNow - at < MindAttic.Orchestrator.Sessions.LoginPicker.ClaimFor)
+                DateTime.UtcNow - at < MindAttic.Orchestrator.Sessions.LoginPicker.ClaimFor(orchestratorSettings))
             .Select(d => d.Email).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var logins = snapshot.Accounts.Where(a => own is null || !a.Email.Equals(own.Email, StringComparison.OrdinalIgnoreCase))
             .Select(a => LoginRoom.Of(a, orchestratorSettings))

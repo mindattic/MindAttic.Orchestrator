@@ -261,7 +261,7 @@ public sealed class AccountRebalancer(AccountMove mover, LoginPicker? picker = n
         // Rebalancing is off, and failover to the API key is hard-coded off: nothing more to move.
         if (!settings.RebalanceLogins && !settings.FailoverToApiKey) return results;
 
-        var busy = new HashSet<string>(picker.Busy(nowUtc), StringComparer.OrdinalIgnoreCase);
+        var busy = new HashSet<string>(picker.Busy(nowUtc, settings), StringComparer.OrdinalIgnoreCase);
         foreach (var cli in live) if (LoginOf(cli) is { } e) busy.Add(e);
         busy.UnionWith(pending.Keys);
         // A login whose CLI failed over is still that CLI's: it goes back there at the reset.
