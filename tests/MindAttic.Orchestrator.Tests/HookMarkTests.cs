@@ -64,6 +64,7 @@ public sealed class HookMarkTests
     public void The_stop_latch_file_is_read_in_once_into_its_state_row_and_kept_as_bak()
     {
         Db.Open().Dispose();
+        Db.LocalStore.Open().Dispose();
         var until = DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeSeconds();
         File.WriteAllText(Latch, "{\"claude-week@\": {\"until\": " + until + ", \"percent\": 99.5, \"account\": \"\", \"epoch\": 0}}");
 
@@ -87,6 +88,7 @@ public sealed class HookMarkTests
     public void The_key_set_aside_file_is_read_in_once_and_still_read_by_the_hooks()
     {
         Db.Open().Dispose();
+        Db.LocalStore.Open().Dispose();
         File.WriteAllText(SetAside, """{"old": 1}""");
         Hook(Add(AgentGate.ApiKeySetAsideStateName, AgentGate.ApiKeySetAsideName, "new"));
 
@@ -119,6 +121,7 @@ public sealed class HookMarkTests
     public void Hooks_writing_at_once_each_add_their_entry_in_one_write_transaction()
     {
         Db.Open().Dispose();
+        Db.LocalStore.Open().Dispose();
         File.WriteAllText(SetAside, """{"old": 1}""");
         var writers = Enumerable.Range(0, 8).Select(i => Start(WaitsOutTheQueue + Add(AgentGate.ApiKeySetAsideStateName, AgentGate.ApiKeySetAsideName, "k" + i))).ToList();
         foreach (var p in writers)
@@ -137,8 +140,9 @@ public sealed class HookMarkTests
     public void A_hook_reads_the_committed_latch_mid_write_and_a_write_while_held_goes_to_the_file_then_is_read_in()
     {
         Db.Open().Dispose();
+        Db.LocalStore.Open().Dispose();
         Hook(LatchClaude);
-        using (var connection = Db.Open())
+        using (var connection = Db.LocalStore.Open())
         {
             // Another process mid-write on the same row: the hook reads what was committed, at once; its own write can't wait.
             OrchestratorDb.Execute(connection, "BEGIN IMMEDIATE; UPDATE state SET value = '{}' WHERE name = 'stop-latch';");
@@ -184,6 +188,7 @@ public sealed class HookMarkTests
         // M.ORCH-T544: the file was moved to .bak after the commit whatever it held by then, so a mark another hook kept as
         // the file between the read and the move was lost.
         Db.Open().Dispose();
+        Db.LocalStore.Open().Dispose();
         File.WriteAllText(SetAside, """{"old": 1}""");
         Hook(WrittenAtCommit(AgentGate.ApiKeySetAsideName, """{"old": 1, "late": 2}""") + Add(AgentGate.ApiKeySetAsideStateName, AgentGate.ApiKeySetAsideName, "new"));
         Assert.That(File.Exists(SetAside), Is.True, "the later write is still the file");
@@ -383,6 +388,7 @@ public sealed class HookMarkTests
     public void The_billing_file_is_read_in_once_kept_as_bak_and_still_exported_with_every_write()
     {
         Db.Open().Dispose();
+        Db.LocalStore.Open().Dispose();
         File.WriteAllText(BillingFile, """{"mode": "api", "since": 1000, "login": "a", "by": "dashboard"}""");
         Assert.That(ModeFile.Read()!.Mode, Is.EqualTo("api"));
         Assert.That(Row(Billing.BillingModeFile.StateName)!["mode"]!.GetValue<string>(), Is.EqualTo("api"), "read in");
@@ -405,8 +411,9 @@ public sealed class HookMarkTests
     public void A_billing_write_while_the_database_is_held_is_the_file_alone_and_reads_as_the_newer()
     {
         Db.Open().Dispose();
+        Db.LocalStore.Open().Dispose();
         ModeFile.Write(new Billing.BillingState("team", DateTime.UtcNow, "b", "test"));
-        using (var connection = Db.Open())
+        using (var connection = Db.LocalStore.Open())
         {
             OrchestratorDb.Execute(connection, "BEGIN IMMEDIATE; UPDATE state SET value = '{}' WHERE name = 'billing';");
             Assert.That(Hook(HookBilling + """print(exported_mark("billing", BILLING)["mode"])"""), Is.EqualTo("team"), "read mid-write: the committed mode");
@@ -424,6 +431,7 @@ public sealed class HookMarkTests
     public void The_account_record_is_a_row_the_hooks_and_the_orchestrator_share_and_its_file_is_still_written()
     {
         Db.Open().Dispose();
+        Db.LocalStore.Open().Dispose();
         File.WriteAllText(Path.Combine(dir, ".claude.json"), """{"oauthAccount": {"accountUuid": "A", "organizationUuid": "O"}}""");
         var account = new Budget.ClaudeAccount { ConfigPath = Path.Combine(dir, ".claude.json"), StatePath = Path.Combine(Marks, Budget.ClaudeAccount.FileName) };
         Assert.That(account.Read(DateTime.UtcNow)!.Account, Is.EqualTo("A/O"));
@@ -517,6 +525,7 @@ public sealed class HookMarkTests
     public void The_meter_probe_writes_its_reading_to_a_row_and_never_replaces_the_statuslines_file()
     {
         Db.Open().Dispose();
+        Db.LocalStore.Open().Dispose();
         var now = DateTime.UtcNow;
         var reset = now.AddHours(3);
         File.WriteAllText(UsageFile, Usage(40, now.AddMinutes(-30), reset));
@@ -538,6 +547,7 @@ public sealed class HookMarkTests
     public void The_hooks_stop_on_the_probes_reading_in_the_database_when_the_statuslines_file_is_older()
     {
         Db.Open().Dispose();
+        Db.LocalStore.Open().Dispose();
         var now = DateTime.UtcNow;
         var reset = now.AddHours(1);
         File.WriteAllText(UsageFile, Usage(80, now.AddMinutes(-10), reset));
@@ -546,7 +556,7 @@ public sealed class HookMarkTests
         Db.SaveState(Budget.ReportedUsage.StateName, Usage(99.4, now, reset));
         Assert.That(Hook("""print(claude_stop()[0])"""), Is.EqualTo("99.4"), "the probe's later 99% is");
 
-        using var connection = Db.Open();
+        using var connection = Db.LocalStore.Open();
         OrchestratorDb.Execute(connection, "BEGIN IMMEDIATE; UPDATE state SET value = '{}' WHERE name = 'claude-usage';");
         Assert.That(Hook("""print(claude_usage()["rate_limits"]["five_hour"]["used_percentage"])"""), Is.EqualTo("99.4"), "read mid-write: the committed reading");
         OrchestratorDb.Execute(connection, "ROLLBACK;");
@@ -556,7 +566,8 @@ public sealed class HookMarkTests
     public void A_latch_lift_with_nothing_latched_opens_no_write_transaction()
     {
         Db.Open().Dispose();
-        using var connection = Db.Open();
+        Db.LocalStore.Open().Dispose();
+        using var connection = Db.LocalStore.Open();
         // A script that does nothing is the baseline, so a slow machine's interpreter start isn't read as a wait on the lock (the
         // wait it would make is state_tx's 2 seconds, well over the 1 second allowed past the baseline) (M.ORCH-T2767).
         var baseline = Stopwatch.StartNew();

@@ -8,11 +8,11 @@ internal static class StoreFaults
 {
     /// <summary>Puts <paramref name="text"/> in as <paramref name="name"/>'s state value as it stands, readable JSON or not.</summary>
     public static void Garble(JsonStore store, string name, string text) =>
-        Sql(store, "INSERT OR REPLACE INTO state (name, value, written_at) VALUES ($name, $text, 1760533200);", ("$name", name), ("$text", text));
+        Sql(store, OrchestratorDb.IsLocal(name), "INSERT OR REPLACE INTO state (name, value, written_at) VALUES ($name, $text, 1760533200);", ("$name", name), ("$text", text));
 
     /// <summary>Puts <paramref name="text"/> in as setting <paramref name="name"/>'s row as it stands, readable JSON or not.</summary>
     public static void GarbleSetting(JsonStore store, string name, string text) =>
-        Sql(store, "INSERT OR REPLACE INTO settings (name, value) VALUES ($name, $text);", ("$name", name), ("$text", text));
+        Sql(store, false, "INSERT OR REPLACE INTO settings (name, value) VALUES ($name, $text);", ("$name", name), ("$text", text));
 
     /// <summary>Until disposed, saving <paramref name="name"/> fails as a held database does.</summary>
     public static IDisposable Unwritable(JsonStore store, string name)
@@ -22,12 +22,12 @@ internal static class StoreFaults
         var settings = name == JsonStore.SettingsName;
         string[] ons = settings ? ["INSERT", "DELETE"] : ["INSERT", "UPDATE"];
         foreach (var on in ons)
-            Sql(store, settings
+            Sql(store, !settings && OrchestratorDb.IsLocal(name), settings
                 ? $"CREATE TRIGGER {trigger}_{on} BEFORE {on} ON settings BEGIN SELECT RAISE(ABORT, 'database is locked'); END;"
                 : $"CREATE TRIGGER {trigger}_{on} BEFORE {on} ON state WHEN NEW.name = '{name.Replace("'", "''")}' BEGIN SELECT RAISE(ABORT, 'database is locked'); END;");
         return new Undo(() =>
         {
-            foreach (var on in ons) Sql(store, $"DROP TRIGGER {trigger}_{on};");
+            foreach (var on in ons) Sql(store, !settings && OrchestratorDb.IsLocal(name), $"DROP TRIGGER {trigger}_{on};");
         });
     }
 
@@ -43,9 +43,10 @@ internal static class StoreFaults
         return string.Join("\n", lines);
     }
 
-    private static void Sql(JsonStore store, string sql, params (string Name, object Value)[] parameters)
+    /// <summary>Runs <paramref name="sql"/> in the machine-local file when <paramref name="local"/> (a state row of OrchestratorDb.Local, M.ORCH-T3037), else the database.</summary>
+    private static void Sql(JsonStore store, bool local, string sql, params (string Name, object Value)[] parameters)
     {
-        using var connection = store.Db.Open();
+        using var connection = local ? store.Db.LocalStore.Open() : store.Db.Open();
         using var command = connection.CreateCommand();
         command.CommandText = sql;
         foreach (var (n, v) in parameters) command.Parameters.AddWithValue(n, v);
