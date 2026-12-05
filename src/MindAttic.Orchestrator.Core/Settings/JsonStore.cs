@@ -295,6 +295,7 @@ public sealed class JsonStore
     /// orchestrator's data (SQL Server once configured, M.ORCH-T658).</summary>
     private DbConnection Connect(string name)
     {
+        if (OrchestratorDb.IsLocal(name)) return Db.LocalStore.Open();
         if (IsVolatile(name)) return Db.Open();
         // SQL Server down: read this machine's copy (written on every change, so at worst a minute behind) rather than take
         // the defaults for the truth, which would put every budget, block and pace setting back to its default.
@@ -309,7 +310,8 @@ public sealed class JsonStore
     /// state row is copied into this machine's file for the hooks.</summary>
     private void WriteTo(string name, Action<DbConnection, DbTransaction> change)
     {
-        if (IsVolatile(name)) Db.Write((connection, tx) => change(connection, tx), dump: false);
+        if (OrchestratorDb.IsLocal(name)) Db.LocalStore.Write((connection, tx) => change(connection, tx), dump: false);
+        else if (IsVolatile(name)) Db.Write((connection, tx) => change(connection, tx), dump: false);
         // The settings' write also records the Vault values they were synced at (LAMP), copied for the hooks alike.
         else if (name == SettingsName && Vault is not null) Db.WriteData(change, true, SettingsName, "state:" + VaultSyncedName);
         else Db.WriteData(change, true, name is SettingsName or AssignmentsName ? name : "state:" + name);

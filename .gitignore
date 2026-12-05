@@ -17,3 +17,5 @@ data/*.db-journal
 data/*.db-wal
 data/*.db-shm
 data/*.sql.tmp
+# The machine-local volatile rows beside it (M.ORCH-T2975).
+data/*.local.db

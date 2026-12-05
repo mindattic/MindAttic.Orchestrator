@@ -729,7 +729,63 @@ public sealed class OrchestratorDb(string path)
          Budget.PacePlan.StateName, // each login's windows, planned against actual end percent (M.ORCH-T669)
          Sessions.ProcessReaper.SeenStore.StateName, // this machine's processes seen under an agent, rewritten as they come and go (M.ORCH-T1678)
          Health.DaemonTick.StateName, // the daemon's tick timing, written at each tick's start and end for the links probe (M.ORCH-T2032)
-         Mesh.MeshJoin.RefusedStateName]; // the peers that refused this machine's peer key, for the daemon to pair again (M.ORCH-T2602)
+         Mesh.MeshJoin.RefusedStateName, // the peers that refused this machine's peer key, for the daemon to pair again (M.ORCH-T2602)
+         Mesh.MeshUiReplica.StateName]; // this machine's replica of the shared UI state, caught up from the mesh (M.ORCH-T3020)
+
+    /// <summary>The volatile rows no hook reads or writes, kept in the untracked machine-local file beside the database
+    /// (<see cref="LocalPath"/>) instead of the committed one, so their writes never leave the checkout's tracked
+    /// <c>data/orchestrator.db</c> changed (M.ORCH-T2975). The rest of <see cref="Volatile"/> stays here: the hooks open this
+    /// file by path.</summary>
+    internal static readonly string[] Local =
+        ["dashboard-seen", Sessions.CliRoster.StateName, "handoff", "terminal-panes", Sessions.MoveLocks.StateName,
+         Budget.AccountPacer.ProbeStateName, Budget.PacePlan.StateName, Sessions.ProcessReaper.SeenStore.StateName,
+         Health.DaemonTick.StateName, Mesh.MeshJoin.RefusedStateName, Mesh.MeshUiReplica.StateName];
+
+    /// <summary>Whether <paramref name="name"/>'s <c>state</c> row is kept in the machine-local file (<see cref="Local"/>).</summary>
+    public static bool IsLocal(string name) => Local.Contains(name);
+
+    /// <summary>The machine-local file beside the database (<c>orchestrator.local.db</c>), never committed.</summary>
+    public string LocalPath => System.IO.Path.ChangeExtension(Path, ".local.db");
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, OrchestratorDb> LocalStores = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The machine-local file (<see cref="LocalPath"/>) the <see cref="Local"/> rows are kept in. The first use in a
+    /// process moves any of those rows this file still holds (an install from before M.ORCH-T2975) into it, the newer copy of a
+    /// row kept; one that can't be moved now is tried again on the next use.</summary>
+    public OrchestratorDb LocalStore
+    {
+        get
+        {
+            if (LocalStores.TryGetValue(LocalPath, out var store)) return store;
+            store = new OrchestratorDb(LocalPath);
+            try
+            {
+                MoveLocalRows(store);
+                LocalStores.TryAdd(LocalPath, store);
+            }
+            catch (Exception ex) when (ex is DbException or IOException or UnauthorizedAccessException) { }
+            return store;
+        }
+    }
+
+    private void MoveLocalRows(OrchestratorDb local)
+    {
+        var names = "name IN (" + string.Join(", ", Local.Select(n => "'" + n + "'")) + ")";
+        using (var connection = Open())
+            if (Convert.ToInt64(Sql.Scalar(connection, null, $"SELECT COUNT(*) FROM state WHERE {names};"), CultureInfo.InvariantCulture) == 0) return;
+        Write((connection, tx) =>
+        {
+            var rows = Sql.Read(connection, tx, $"SELECT name, value, written_at FROM state WHERE {names};", r => (Name: r.GetString(0), Value: r.GetString(1), At: Sql.Real(r, 2)));
+            local.Write((lc, ltx) =>
+            {
+                foreach (var (name, value, at) in rows)
+                    Sql.Run(lc, ltx, "INSERT INTO state (name, value, written_at) VALUES (@name, @value, @at) " +
+                        "ON CONFLICT (name) DO UPDATE SET value = excluded.value, written_at = excluded.written_at WHERE excluded.written_at > state.written_at;",
+                        ("@name", name), ("@value", value), ("@at", at));
+            }, dump: false);
+            Sql.Run(connection, tx, $"DELETE FROM state WHERE {names};");
+        }, dump: false);
+    }
 
     /// <summary>Every table, with the order the dump lists its rows in: by key, so a change shows up as a few lines in its diff.</summary>
     private static readonly (string Table, string Order, string Where)[] Tables =
@@ -898,7 +954,7 @@ public sealed class OrchestratorDb(string path)
     public (string Value, DateTime WrittenUtc)? LoadState(string name)
     {
         // A volatile row is this machine's, kept in this file; the rest are the orchestrator's data (M.ORCH-T658).
-        using var connection = Volatile.Contains(name) ? Open() : OpenData();
+        using var connection = IsLocal(name) ? LocalStore.Open() : Volatile.Contains(name) ? Open() : OpenData();
         return Sql.Read(connection, null, "SELECT value, written_at FROM state WHERE name = @name;",
                 r => (r.GetString(0), DateTime.UnixEpoch.AddTicks((long)(Sql.Real(r, 1) * TimeSpan.TicksPerSecond))), ("@name", name))
             .Select(row => ((string, DateTime)?)row).FirstOrDefault();
@@ -908,14 +964,16 @@ public sealed class OrchestratorDb(string path)
     public void SaveState(string name, string json)
     {
         (string, object?)[] row = [("name", name), ("value", json), ("written_at", (DateTime.UtcNow - DateTime.UnixEpoch).Ticks / (double)TimeSpan.TicksPerSecond)];
-        if (Volatile.Contains(name)) Write((connection, tx) => Sql.Upsert(connection, tx, "state", ["name"], row), dump: false);
+        if (IsLocal(name)) LocalStore.Write((connection, tx) => Sql.Upsert(connection, tx, "state", ["name"], row), dump: false);
+        else if (Volatile.Contains(name)) Write((connection, tx) => Sql.Upsert(connection, tx, "state", ["name"], row), dump: false);
         else WriteData((connection, tx) => Sql.Upsert(connection, tx, "state", ["name"], row), true, "state:" + name);
     }
 
     /// <summary>Drops <paramref name="name"/>'s <c>state</c> value.</summary>
     public void DeleteState(string name)
     {
-        if (Volatile.Contains(name)) Write((connection, tx) => Sql.Run(connection, tx, "DELETE FROM state WHERE name = @name;", ("@name", name)), dump: false);
+        if (IsLocal(name)) LocalStore.Write((connection, tx) => Sql.Run(connection, tx, "DELETE FROM state WHERE name = @name;", ("@name", name)), dump: false);
+        else if (Volatile.Contains(name)) Write((connection, tx) => Sql.Run(connection, tx, "DELETE FROM state WHERE name = @name;", ("@name", name)), dump: false);
         else WriteData((connection, tx) => Sql.Run(connection, tx, "DELETE FROM state WHERE name = @name;", ("@name", name)), true, "state:" + name);
     }
 
