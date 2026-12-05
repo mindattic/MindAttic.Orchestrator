@@ -15,12 +15,19 @@ public sealed class RenderFaultsTests
 
     private sealed class Throwing(Exception ex) : DrawingVisual
     {
+        // Drawn content under the point: WPF skips HitTestCore for a visual whose bounds are empty (M.ORCH-T3059).
+        public Throwing(Exception ex, bool _) : this(ex)
+        {
+            using var dc = RenderOpen();
+            dc.DrawRectangle(Brushes.Black, null, new Rect(0, 0, 10, 10));
+        }
+
         protected override HitTestResult HitTestCore(PointHitTestParameters hitTestParameters) => throw ex;
     }
 
     private static Exception FromMedia(Exception ex)
     {
-        try { VisualTreeHelper.HitTest(new Throwing(ex), new Point(0, 0)); }
+        try { VisualTreeHelper.HitTest(new Throwing(ex, true), new Point(0, 0)); }
         catch (Exception thrown) { return thrown; }
         Assert.Fail("the hit test didn't throw");
         return null!;
