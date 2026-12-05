@@ -30,7 +30,8 @@ public sealed class LandSyncTests
         other = Clone("B");
         File.WriteAllText(Path.Combine(other, "data", "orchestrator.sql"), "-- synced\n");
         File.WriteAllBytes(Path.Combine(other, "data", "orchestrator.db"), [7, 8, 9]);
-        Git(other, "commit", "-qam", "sync");
+        // Commit just the two data files: the sync commit must not carry other.txt, or the merge rightly refuses the agent's edit.
+        Git(other, "commit", "-qm", "sync", "--", "data/orchestrator.sql", "data/orchestrator.db");
         Git(other, "push", "-q", "origin", "main");
         Git(repo, "fetch", "-q", "origin");
     }
@@ -93,12 +94,13 @@ public sealed class LandSyncTests
     private string Clone(string name)
     {
         var path = Path.Combine(dir, name);
-        Git(dir, "clone", "-q", origin, path);
+        // Pin line endings at clone time, before the checkout: a machine whose effective core.autocrlf is true (e.g. Git for
+        // Windows' system config with no global override) checks a committed LF file out with CRLF line endings (M.ORCH-T3175),
+        // and pinning it only after the clone left other.txt CRLF on disk, so B's sync commit took it in as a change and the
+        // merge then refused the agent's edit to it (M.ORCH-T3200).
+        Git(dir, "clone", "-q", "-c", "core.autocrlf=false", origin, path);
         Git(path, "config", "user.email", "t@t");
         Git(path, "config", "user.name", "t");
-        // Pin line endings: a machine whose effective core.autocrlf is true (e.g. Git for Windows' system config with no
-        // global override) checks a committed LF file out with CRLF line endings (M.ORCH-T3175).
-        Git(path, "config", "core.autocrlf", "false");
         Directory.CreateDirectory(Path.Combine(dir, "no-hooks"));
         Git(path, "config", "core.hooksPath", Path.Combine(dir, "no-hooks"));
         Git(path, "symbolic-ref", "HEAD", "refs/heads/main");
