@@ -547,10 +547,10 @@ public sealed partial class MainViewModel : ObservableObject, IExpandableNode
                 views = CutViews(built, loginTabsRead, globalTab, orgDirectory);
                 return (built, loginTabsRead, orgDirectory, driveReads, ram, paused);
             }), () => localChanges);
+            precomputedPlan = planned;
+            await ApplyTabsAsync(next, tabs, nextOrgs, views);
             using (MindAttic.Orchestrator.Term.Wpf.UiStallProbe.Doing("a refresh: applying what it read"))
             {
-                precomputedPlan = planned;
-                ApplyTabs(next, tabs, nextOrgs, views);
                 // The memory guard's level (M.ORCH-T1498): the daemon's, stepped, as the snapshot's pace carries it; else this process's own.
                 // And the disk floor's hold (M.ORCH-T1692): the daemon's, as the snapshot's pace carries it; else this process's own.
                 SetHostStats(driveReads, ram, next.Pace?.Memory ?? MemoryGuard.Shared.Last, allocatePausedNow, next.Pace?.Disk ?? DiskGuard.Shared.Last);

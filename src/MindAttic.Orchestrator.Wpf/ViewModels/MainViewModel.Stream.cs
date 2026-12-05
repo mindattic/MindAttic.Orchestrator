@@ -91,7 +91,7 @@ public sealed partial class MainViewModel
             });
             // A read that landed meanwhile showed something as new or newer.
             if (refreshing || workspace is not { } now || now.TakenUtc >= patched.TakenUtc) return false;
-            ApplyTabs(patched, tabs, lastOrgs, views);
+            await ApplyTabsAsync(patched, tabs, lastOrgs, views);
             return false;
         }
         finally

@@ -293,12 +293,10 @@ public sealed partial class MainViewModel
     /// settings as they stood before this refresh until some later, unrelated push or poll happened to run another pass.</summary>
     internal static IEnumerable<T> ApplyOrderOf<T>(IEnumerable<T> tabs, T root) => tabs.OrderBy(t => ReferenceEquals(t, root) ? 0 : 1);
 
-    private void ApplyTabs(Snapshot all, IReadOnlyList<LoginTab> tabs, OrgDirectory nextOrgs, ScopedViews? views)
+    private async Task ApplyTabsAsync(Snapshot all, IReadOnlyList<LoginTab> tabs, OrgDirectory nextOrgs, ScopedViews? views)
     {
-        using var stall = Doing("");
         // What each step cost (M.ORCH-T2191): a slow pass is logged step by step, and a stall names the step it waited behind.
-        var started = Stopwatch.GetTimestamp();
-        var mark = started;
+        var mark = Stopwatch.GetTimestamp();
         var steps = new List<(string Step, long Ms)>();
         void Took(string step)
         {
@@ -345,22 +343,32 @@ public sealed partial class MainViewModel
         // this loop is no longer tied to loginTabs' own order, which sits the tab by name since M.ORCH-T752.
         foreach (var t in ApplyOrderOf(loginTabs.ToList(), this))
         {
-            using var tabStall = Doing($"applying tab {t.TabTitle}");
-            var org = t.OrgId;
-            if (cut?.Of(org, t.ScopeEmail) is { } ready)
-                t.Apply(ready.Org, ready.View, ready.ReposKey);
-            else
+            // Each tab in a dispatcher turn of its own at Background priority (M.ORCH-T2933), so keys typed meanwhile go first
+            // and a refresh holds input up for one tab's apply at most, not every login's in a row. The caller's refreshing or
+            // applyingFigures flag keeps any other pass out until this one is done.
+            await YieldToInput();
+            mark = Stopwatch.GetTimestamp();
+            using (Doing($"applying tab {t.TabTitle}"))
             {
-                if (!byOrg.TryGetValue(org, out var orgAll)) byOrg[org] = orgAll = OrgScope.For(all, orgs, org, options.WorkingWindow, options.WaitingWindow);
-                // The API key's person is scoped to its own login folder's sessions, as any per-CLI login (M.ORCH-T906).
-                t.Apply(orgAll, LoginScope.For(orgAll, t.ScopeEmail, options.WorkingWindow, options.WaitingWindow), null);
+                var org = t.OrgId;
+                if (cut?.Of(org, t.ScopeEmail) is { } ready)
+                    t.Apply(ready.Org, ready.View, ready.ReposKey);
+                else
+                {
+                    if (!byOrg.TryGetValue(org, out var orgAll)) byOrg[org] = orgAll = OrgScope.For(all, orgs, org, options.WorkingWindow, options.WaitingWindow);
+                    // The API key's person is scoped to its own login folder's sessions, as any per-CLI login (M.ORCH-T906).
+                    t.Apply(orgAll, LoginScope.For(orgAll, t.ScopeEmail, options.WorkingWindow, options.WaitingWindow), null);
+                }
+                // Its token-growth signal from the count this refresh read (M.ORCH-T757): no read of its own. Feeds TabActivity's
+                // "spending" input (Blinker.Grew), not just the now-removed blink animation.
+                t.CountTabTokens(now);
+                t.RaiseTabStatus();
             }
-            // Its token-growth signal from the count this refresh read (M.ORCH-T757): no read of its own. Feeds TabActivity's
-            // "spending" input (Blinker.Grew), not just the now-removed blink animation.
-            t.CountTabTokens(now);
-            t.RaiseTabStatus();
             Took($"tab {t.TabTitle}");
         }
+        await YieldToInput();
+        mark = Stopwatch.GetTimestamp();
+        using var tail = Doing("");
         using (Doing("UpdateOrgPills")) UpdateOrgPills();
         Took("UpdateOrgPills");
         // Each login's Agents panel (M.ORCH-T1747), from the agents its read found.
@@ -380,12 +388,21 @@ public sealed partial class MainViewModel
         if (NewlyDisconnected(wasSignedIn, loginTabs.Select(t => t.tab)) is { Count: > 0 } disconnected)
             using (Doing("AutoSignIn")) AutoSignIn(disconnected);
         Took("AutoSignIn");
-        if (Stopwatch.GetElapsedTime(started) is var total && total > SlowApplyTabsThreshold)
-            OrchestratorLog.For("Dashboard").Information("Applying a refresh to the tabs took {Ms}ms: {Steps:l}", (long)total.TotalMilliseconds,
+        // The UI thread's own time, the turns the tabs waited for between them left out.
+        if (steps.Sum(s => s.Ms) is var total && total > SlowApplyTabsThreshold.TotalMilliseconds)
+            OrchestratorLog.For("Dashboard").Information("Applying a refresh to the tabs took {Ms}ms: {Steps:l}", total,
                 string.Join(", ", steps.Where(s => s.Ms > 0).OrderByDescending(s => s.Ms).Select(s => $"{s.Step} {s.Ms}ms")));
 
         static MindAttic.Orchestrator.Term.Wpf.UiStallProbe.Scope Doing(string step) =>
             MindAttic.Orchestrator.Term.Wpf.UiStallProbe.Doing(step.Length == 0 ? ApplyTabsWork : $"{ApplyTabsWork}: {step}");
+    }
+
+    /// <summary>Ends this dispatcher turn and resumes at Background priority, behind any input queued meanwhile; nothing off a
+    /// running WPF dispatcher (a test), where nothing would resume it.</summary>
+    private static async Task YieldToInput()
+    {
+        if (System.Windows.Application.Current?.Dispatcher is { } ui && ui.CheckAccess())
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
     }
 
     private const string ApplyTabsWork = "applying a refresh to the tabs";

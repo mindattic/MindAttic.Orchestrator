@@ -76,7 +76,7 @@ public sealed partial class MainViewModel
             });
             // A read or pushed figures that landed meanwhile applied the roster as it is now themselves.
             if (refreshing || !ReferenceEquals(workspace, shown)) return false;
-            ApplyTabs(shown, tabs, lastOrgs ?? orgsNow, views);
+            await ApplyTabsAsync(shown, tabs, lastOrgs ?? orgsNow, views);
             return false;
         }
         finally
