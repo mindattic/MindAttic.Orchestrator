@@ -41,4 +41,89 @@ public sealed partial class MainViewModel
         foreach (var name in new[] { nameof(NotificationsCount), nameof(HasNotifications), nameof(NotificationsBadge), nameof(NotificationsTitle) })
             RaiseOnEveryTab(name);
     }
+
+    // M.ORCH-T3118: every toast is a shared row, banner/toast-{id} (SharedToasts), so the badge and list read the same on every node;
+    // dismissing, opening or pruning one deletes its row, and a row another node deleted takes the toast away here too.
+
+    /// <summary>Publishes <paramref name="toast"/>, raised by a tab here, as its shared row.</summary>
+    private void PublishToast(ToastViewModel toast)
+    {
+        if (toast.IsShared) return;
+        var replica = Root.MeshUi.Replica;
+        var key = SharedToasts.Key(toast.Id);
+        if (replica.Value(key) is not null) return;
+        replica.Edit(key, SharedToasts.ValueOf(SharedToasts.RowOf(toast)));
+        Root.MeshUi.Tick();
+    }
+
+    /// <summary>Deletes <paramref name="toast"/>'s shared row, so it goes from every node; nothing when it has none.</summary>
+    private void UnpublishToast(ToastViewModel toast) => UnpublishToasts([toast.Id]);
+
+    private void UnpublishToasts(IEnumerable<string> ids)
+    {
+        var replica = Root.MeshUi.Replica;
+        var any = false;
+        foreach (var id in ids)
+        {
+            var key = SharedToasts.Key(id);
+            if (replica.Value(key) is null) continue;
+            replica.Edit(key, null);
+            any = true;
+        }
+        if (any) Root.MeshUi.Tick();
+    }
+
+    /// <summary>Prunes <see cref="AllToasts"/> (<see cref="PruneToasts"/>) and deletes the shared rows of the toasts it dropped.</summary>
+    private void PruneAllToasts()
+    {
+        var all = Root.allToasts;
+        var before = all.ToList();
+        PruneToasts(all, DateTime.UtcNow);
+        var dropped = before.Where(t => !all.Contains(t)).ToList();
+        foreach (var t in dropped)
+            foreach (var tab in Root.loginTabs) tab.Toasts.Remove(t);
+        UnpublishToasts(dropped.Select(t => t.Id));
+    }
+
+    private int sharedToastsQueued;
+
+    /// <summary>A shared toast row changed, here or on a peer, or the refresh ticked: one <see cref="SyncSharedToasts"/> on the UI thread.</summary>
+    private void QueueSharedToasts()
+    {
+        var self = Root;
+        if (Interlocked.Exchange(ref self.sharedToastsQueued, 1) == 1) return;
+        OnUiThread(() =>
+        {
+            Interlocked.Exchange(ref self.sharedToastsQueued, 0);
+            self.SyncSharedToasts();
+        });
+    }
+
+    /// <summary>Makes <see cref="AllToasts"/> the shared rows' toasts (<see cref="SharedToasts.Live"/>): a row with no toast here becomes
+    /// one (its repo card found by name), a toast whose row is gone, expired or past the cap goes from every tab, and expired rows are
+    /// deleted. Newest first.</summary>
+    private void SyncSharedToasts()
+    {
+        var all = allToasts;
+        var replica = MeshUi.Replica;
+        var live = SharedToasts.Live(replica.Rows, DateTime.UtcNow, ToastLifetime, MaxToasts, out var expired);
+        var ids = live.Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var gone in all.Where(t => !ids.Contains(t.Id) && (t.IsShared || replica.Get(SharedToasts.Key(t.Id)) is { Deleted: true } || expired.Contains(t.Id))).ToList())
+        {
+            foreach (var tab in loginTabs) tab.Toasts.Remove(gone);
+            all.Remove(gone);
+        }
+        foreach (var (id, row) in live)
+            if (!all.Any(t => t.Id == id))
+                all.Add(SharedToasts.ToastOf(id, row, row.Repo is { } repo ? TileNamed(repo) : null));
+        var ordered = all.OrderByDescending(t => t.CreatedUtc).ThenBy(t => t.Id, StringComparer.Ordinal).ToList();
+        for (var i = 0; i < ordered.Count; i++)
+            if (!ReferenceEquals(all[i], ordered[i])) all.Move(all.IndexOf(ordered[i]), i);
+        UnpublishToasts(expired);
+        RaiseNotificationCounts();
+    }
+
+    /// <summary>The repo card named <paramref name="repo"/> on any tab here; null when none shows it.</summary>
+    private RepoTileViewModel? TileNamed(string repo) =>
+        tiles.GetValueOrDefault(repo) ?? loginTabs.Select(t => t.tiles.GetValueOrDefault(repo)).FirstOrDefault(x => x is not null);
 }

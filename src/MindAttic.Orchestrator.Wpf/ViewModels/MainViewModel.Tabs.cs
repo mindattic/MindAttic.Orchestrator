@@ -963,28 +963,31 @@ public sealed partial class MainViewModel
         if (e.Action == NotifyCollectionChangedAction.Reset)
         {
             for (var i = all.Count - 1; i >= 0; i--)
-                if (!Root.loginTabs.Any(tab => tab.Toasts.Contains(all[i]))) all.RemoveAt(i);
+                if (!all[i].IsShared && !Root.loginTabs.Any(tab => tab.Toasts.Contains(all[i]))) { UnpublishToast(all[i]); all.RemoveAt(i); }
             RaiseNotificationCounts();
             return;
         }
         if (e.OldItems is not null && e.Action != NotifyCollectionChangedAction.Move)
-            foreach (var t in e.OldItems.OfType<ToastViewModel>()) all.Remove(t);
+            foreach (var t in e.OldItems.OfType<ToastViewModel>()) { all.Remove(t); UnpublishToast(t); }
         if (e.Action != NotifyCollectionChangedAction.Add || e.NewItems is null) { RaiseNotificationCounts(); return; }
         foreach (var t in e.NewItems.OfType<ToastViewModel>())
         {
             if (Root.loginTabs.Count > 1) t.Tab ??= TabTitle;
             if (!all.Contains(t)) all.Insert(0, t);
+            PublishToast(t);
             Root.ToastRaised?.Invoke(this, t);
         }
-        PruneToasts(all, DateTime.UtcNow);
+        PruneAllToasts();
         RaiseNotificationCounts();
     }
 
-    /// <summary>Takes <paramref name="toast"/> away everywhere: from whichever tab raised it and from <see cref="AllToasts"/>.</summary>
+    /// <summary>Takes <paramref name="toast"/> away everywhere: from whichever tab raised it, from <see cref="AllToasts"/> and, through
+    /// its shared row (M.ORCH-T3118), from every node.</summary>
     private void RemoveToast(ToastViewModel toast)
     {
         foreach (var tab in Root.loginTabs) tab.Toasts.Remove(toast);
         Root.allToasts.Remove(toast);
+        UnpublishToast(toast);
         RaiseNotificationCounts();
     }
 

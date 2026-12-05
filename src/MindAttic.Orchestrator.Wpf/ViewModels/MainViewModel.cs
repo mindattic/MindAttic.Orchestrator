@@ -62,6 +62,16 @@ public sealed class ToastViewModel(string title, string body, Brush accent, Repo
     /// more than one tab.</summary>
     public string? Tab { get; set; }
 
+    /// <summary>Its id, the <c>{id}</c> of its shared row <c>banner/toast-{id}</c> (M.ORCH-T3118).</summary>
+    public string Id { get; init; } = Guid.NewGuid().ToString("N");
+
+    /// <summary>Built from a shared row, not raised by a tab here (M.ORCH-T3118): it lives only in <see cref="MainViewModel.AllToasts"/>,
+    /// doesn't flash the window, and isn't pruned by this machine's view of its repo.</summary>
+    public bool IsShared { get; init; }
+
+    /// <summary>Its title without the tab tag.</summary>
+    public string RawTitle => title;
+
     /// <summary>Its title, tagged with its <see cref="Tab"/> ("Jordan · Repo needs you") when it has one.</summary>
     public string Title => Tab is null ? title : $"{Tab} · {title}";
     /// <summary>The toast's message under its title.</summary>
@@ -74,7 +84,12 @@ public sealed class ToastViewModel(string title, string body, Brush accent, Repo
 
     /// <summary>The one ticket an alert with no repo to open is about (M.ORCH-T762): clicking it opens that ticket in Tickets Desktop.
     /// Null when it names none, or more than one.</summary>
-    public string? TicketId { get; } = target is null ? MindAttic.Orchestrator.Tickets.TicketsDesktop.OnlyTicketIn(title + " " + body) : null;
+    public string? TicketId => SharedTicketId ?? ticketId;
+
+    private readonly string? ticketId = target is null ? MindAttic.Orchestrator.Tickets.TicketsDesktop.OnlyTicketIn(title + " " + body) : null;
+
+    /// <summary>The ticket its shared row named (M.ORCH-T3118), for a toast built from one.</summary>
+    public string? SharedTicketId { get; init; }
 }
 
 public sealed partial class MainViewModel : ObservableObject, IExpandableNode
@@ -692,6 +707,8 @@ public sealed partial class MainViewModel : ObservableObject, IExpandableNode
             // Each terminal learns its CLI and follows it to the login it runs on (M.ORCH-T810).
             AllTerminals.Update(all);
             await slices.Check();
+            // Shared toasts (M.ORCH-T3118) expire here too, with none of their rows changing.
+            QueueSharedToasts();
         }
         // After the phases' own toasts (pace, budget, stuck, audit, Needs you), or they'd go past the cap (M.ORCH-T340).
         PruneToasts(Toasts, DateTime.UtcNow);
@@ -710,8 +727,9 @@ public sealed partial class MainViewModel : ObservableObject, IExpandableNode
     /// and then the oldest past <see cref="MaxToasts"/>.</summary>
     internal static void PruneToasts(IList<ToastViewModel> toasts, DateTime nowUtc)
     {
+        // A shared toast (M.ORCH-T3118) isn't dropped for its repo here: that repo's state on this machine says nothing about the node that raised it.
         foreach (var stale in toasts.Where(t => nowUtc - t.CreatedUtc > (t.Lifetime ?? ToastLifetime) ||
-                                                t.Target is { State: not RepoState.Waiting }).ToList())
+                                                t is { IsShared: false, Target.State: not RepoState.Waiting }).ToList())
             toasts.Remove(stale);
         while (toasts.Count > MaxToasts) toasts.RemoveAt(toasts.Count - 1);
     }

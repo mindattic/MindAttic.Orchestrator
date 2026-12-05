@@ -109,8 +109,9 @@ public sealed partial class MainViewModel
             meshUiOffline = offline;
             RaiseOnEveryTab(nameof(MeshUiOfflineText));
         });
-        replica.NotApplied += (_, refusal) => OnUiThread(() => Toasts.Insert(0, NotAppliedToast(refusal)));
-        replica.Overwritten += (_, loss) => OnUiThread(() => Toasts.Insert(0, LostEditToast(loss)));
+        // Not for a shared toast's own row (M.ORCH-T3118): two nodes clearing the same toast isn't a fight worth a toast of its own.
+        replica.NotApplied += (_, refusal) => { if (!SharedToasts.IsKey(refusal.Op.Key)) OnUiThread(() => Toasts.Insert(0, NotAppliedToast(refusal))); };
+        replica.Overwritten += (_, loss) => { if (!SharedToasts.IsKey(loss.Key)) OnUiThread(() => Toasts.Insert(0, LostEditToast(loss))); };
         return new(replica, Store.LoadSettings, new MeshUiLatency(Store));
     }
 

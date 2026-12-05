@@ -81,7 +81,9 @@ public sealed partial class MainViewModel
                 if (TabOrder.IsSharedKey(change.Key)) QueueTabOrderSync();
                 else if (SharedColors.IsTabKey(change.Key) || SharedColors.LoginOf(change.Key) is not null) QueueSharedColors();
                 else if (IsNoticeKey(change.Key)) RaiseNoticesOnEveryTab();
+                else if (SharedToasts.IsKey(change.Key)) QueueSharedToasts();
             };
+            QueueSharedToasts(); // the toasts other nodes (or this one's last run) left up (M.ORCH-T3118)
         }
         ApplySharedCliColors(replica);
         foreach (var t in loginTabs)
