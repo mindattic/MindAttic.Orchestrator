@@ -1,6 +1,7 @@
 using System.Windows.Controls;
 using System.Windows.Threading;
 using MindAttic.Components.Wpf.Controls;
+using MindAttic.Orchestrator.Mesh;
 using MindAttic.Orchestrator.Settings;
 using MindAttic.Orchestrator.Wpf;
 using NUnit.Framework;
@@ -116,6 +117,63 @@ public sealed class SidebarPanelsTests
 
         Assert.That(group.Items.Cast<object>().Select(Key), Is.EqualTo(new[] { "machine", "orgs" }));
         Assert.That(machine.IsExpanded, Is.False);
+    }
+
+    /// <summary>Hands every edit <paramref name="from"/> made to <paramref name="to"/> as the store's rows would arrive.</summary>
+    private static void Push(MeshUiReplica from, MeshUiReplica to, ref long rev)
+    {
+        foreach (var op in from.Outbox)
+            to.Apply(new MeshUiState.Row(MeshUiState.OwnerScope, op.Key, op.Value, op.Deleted, ++rev, op.OpId, "a", null, DateTime.UtcNow));
+    }
+
+    private static MaPanelGroup Group(params MaPanel[] panels)
+    {
+        var group = new MaPanelGroup();
+        foreach (var p in panels) group.Items.Add(p);
+        return group;
+    }
+
+    [Test]
+    public void A_drag_or_a_collapse_on_one_node_shows_on_the_other_through_the_shared_state()
+    {
+        var store = Store();
+        store.SaveSettings(store.LoadSettingsToChange() with { SidebarPanelOrder = ["machine", "orgs", "tickets"], SidebarCollapsedPanels = ["tickets"] });
+        var (a, b) = (new MeshUiReplica(null), new MeshUiReplica(null));
+        var onA = Group(Panel("orgs"), Panel("machine"), Panel("tickets"));
+        MainWindow.AttachSidebarPanels(onA, store, a);
+        Assert.That(onA.Items.Cast<object>().Select(Key), Is.EqualTo(new[] { "machine", "orgs", "tickets" }), "the local layout is imported once");
+        Assert.That(((MaPanel)onA.Items[2]).IsExpanded, Is.False);
+
+        var rev = 1L;
+        Push(a, b, ref rev);
+        var onB = Group(Panel("orgs"), Panel("machine"), Panel("tickets"));
+        MainWindow.AttachSidebarPanels(onB, Store(), b);
+        Assert.That(onB.Items.Cast<object>().Select(Key), Is.EqualTo(new[] { "machine", "orgs", "tickets" }));
+        Assert.That(b.Outbox, Is.Empty, "a node whose shared state holds a layout imports nothing");
+
+        var before = a.Outbox.Count;
+        Assert.That(onA.MovePanel((MaPanel)onA.Items[2], 0), Is.True);
+        ((MaPanel)onA.Items[1]).IsExpanded = false;
+        Pump();
+        Assert.That(a.Outbox.Count(o => o.Key.EndsWith("/order", StringComparison.Ordinal)), Is.EqualTo(3), "one order key per panel, the moved one's replaced");
+        Push(a, b, ref rev);
+        Pump();
+        Assert.That(onB.Items.Cast<object>().Select(Key), Is.EqualTo(new[] { "tickets", "machine", "orgs" }), "applied in place on the other node");
+        Assert.That(((MaPanel)onB.Items[1]).IsExpanded, Is.False);
+        Assert.That(before, Is.EqualTo(4));
+    }
+
+    [Test]
+    public void Order_writes_move_one_panel_between_its_neighbours_and_renumber_only_when_they_must()
+    {
+        var held = new Dictionary<string, string> { ["a"] = "a", ["b"] = "b", ["c"] = "c" };
+        Assert.That(MainWindow.PanelOrderWrites(["a", "b", "c"], held.GetValueOrDefault), Is.Empty);
+        var moved = MainWindow.PanelOrderWrites(["c", "a", "b"], held.GetValueOrDefault);
+        Assert.That(moved.Select(w => w.Key), Is.EqualTo(new[] { "c" }));
+        Assert.That(string.CompareOrdinal(moved[0].Order, "a"), Is.LessThan(0));
+        var added = MainWindow.PanelOrderWrites(["a", "new", "b", "c"], held.GetValueOrDefault);
+        Assert.That(added.Select(w => w.Key), Is.EqualTo(new[] { "new" }), "a panel with no order slots in between");
+        Assert.That(MainWindow.PanelOrderWrites(["x", "y"], _ => null), Has.Count.EqualTo(2), "nothing held: a fresh sequence");
     }
 
     private static void Pump() => Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
