@@ -1111,7 +1111,10 @@ public static class AgentGate
             # events, not another account's sharing the same machine-wide log.
             try:
                 import sqlite3
-                path = local_db()
+                # Only the machine-local file takes an event (M.ORCH-T3116): the committed database a hook used to fall back to
+                # before the orchestrator made the local one is replaced by a git pull or sync, taking the rows with it (the
+                # 2026-12-04 events behind M.ORCH-T2887); without the local file the event goes to the log, which the daemon reads in.
+                path = ORCH_LOCAL_DB
                 if os.path.isfile(path):
                     started = time.monotonic()
                     try:

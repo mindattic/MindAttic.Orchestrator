@@ -2500,6 +2500,21 @@ public sealed class HookScriptTests
     }
 
     [Test]
+    public void With_no_local_file_yet_a_hold_goes_to_the_log_not_the_committed_database()
+    {
+        // M.ORCH-T3116: a hook writing gate_events into the committed database (before the orchestrator made the local file) lost
+        // them when a pull replaced it (M.ORCH-T2887); the log is read into the local file by the daemon instead.
+        OrchDb.Open().Dispose(); // the committed database exists, the local file doesn't
+        Assert.That(File.Exists(OrchDb.LocalPath), Is.False, "no local file");
+        Status(new { pace_delay_seconds = 2 });
+        Assert.That(Gate(ReadCall).Took, Is.GreaterThanOrEqualTo(TimeSpan.FromSeconds(1.9)));
+        Assert.That(File.ReadAllLines(Path.Combine(Marks, AgentGate.GateLogName)).First(), Does.Contain("\"decision\": \"held\""), "the event is in the log");
+        Assert.That(File.Exists(OrchDb.LocalPath), Is.False, "the hook doesn't make the local file");
+        using var connection = OrchDb.Open();
+        Assert.That(MindAttic.Orchestrator.Settings.Sql.Scalar(connection, null, "SELECT COUNT(*) FROM gate_events;"), Is.EqualTo(0L), "none in the committed database");
+    }
+
+    [Test]
     public void A_held_calls_gate_event_is_tagged_with_the_signed_in_account()
     {
         // M.ORCH-T774: a per-CLI login's own window can only tell its held and refused calls from another account's sharing
