@@ -126,6 +126,12 @@ public static class MeshSidebar
     /// <summary>The alpha of a machine pane's tint (M.ORCH-T2773): very subtle, just enough to tell two panes apart.</summary>
     public const byte TintAlpha = 0x18;
 
+    /// <summary>Whether a peer CLI's tab keeps attaching again after its stream drops (M.ORCH-T2873): while the last sidebar read
+    /// knows the CLI's machine (<paramref name="sourceKnown"/>), and either its gateway still lists the CLI (<paramref name="listed"/>)
+    /// or the gateway didn't answer (<paramref name="online"/> false), so an unreachable gateway keeps the tab reattaching with
+    /// backoff instead of ending it. Only a gateway that answers without the CLI, or a machine no longer read, ends it.</summary>
+    public static bool KeepReattaching(bool sourceKnown, bool online, bool listed) => sourceKnown && (listed || !online);
+
     /// <summary>A machine's tint hue in degrees (M.ORCH-T2773): its place among every mesh machine's key in name order, spread by the
     /// golden angle, so any two machines differ by at least 137.5° mod 360 and each machine gets the same hue on every node
     /// (every node reads the same members). A machine missing from <paramref name="machines"/> takes the next place.</summary>

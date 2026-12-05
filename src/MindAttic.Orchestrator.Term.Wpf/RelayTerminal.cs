@@ -31,6 +31,7 @@ public sealed class RelayTerminal : UserControl, IDisposable
     private Func<CancellationToken, Task<Stream>>? link;
     private string? viewerId;
     private int pendingInputMaxBytes;
+    private string? node;
     private short fontPoints = FontSizePoints;
     // The font the renderer is drawn at: fontPoints, or the fit while this viewer doesn't own the size (M.ORCH-T2876).
     private short appliedPoints = FontSizePoints;
@@ -249,11 +250,13 @@ public sealed class RelayTerminal : UserControl, IDisposable
     /// Attaches over any frame stream <paramref name="connect"/> opens (M.ORCH-T936): a team gateway's WebSocket, or a pipe for a
     /// viewer that names itself (<paramref name="viewer"/>, the id its Hello carries). <paramref name="name"/> is what logs call
     /// the link. <paramref name="pendingInputMaxBytes"/> above 0 holds keys typed while the link is down, up to that many bytes,
-    /// for the next attach (M.ORCH-T2872, a mirrored tab); 0 drops them. Otherwise as <see cref="Attach"/>.
+    /// for the next attach (M.ORCH-T2872, a mirrored tab); 0 drops them. <paramref name="node"/>, another machine's display name,
+    /// has the pane say "Reconnecting to" it once per outage (M.ORCH-T2873). Otherwise as <see cref="Attach"/>.
     /// </summary>
     public void AttachLink(string name, Func<CancellationToken, Task<Stream>> connect, int hostProtocol, Func<bool>? alive = null,
-        bool interactive = true, string? viewer = null, int pendingInputMaxBytes = 0)
+        bool interactive = true, string? viewer = null, int pendingInputMaxBytes = 0, string? node = null)
     {
+        this.node = node;
         this.interactive = interactive;
         pipeName = name;
         link = connect;
@@ -329,7 +332,7 @@ public sealed class RelayTerminal : UserControl, IDisposable
     {
         if (disposed || !loaded || pipeName is null || Connection is not null) return;
         var connection = link is { } open
-            ? new RelayConnection(pipeName, open, protocol, hostAlive, interactive, viewerId, pendingInputMaxBytes)
+            ? new RelayConnection(pipeName, open, protocol, hostAlive, interactive, viewerId, pendingInputMaxBytes, node)
             : new RelayConnection(pipeName, protocol, hostAlive, interactive);
         connection.Exited += code => Exited?.Invoke(code);
         connection.Detached += why => { ReconnectingChanged?.Invoke(false); Detached?.Invoke(why); };

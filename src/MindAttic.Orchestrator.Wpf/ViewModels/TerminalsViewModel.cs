@@ -57,17 +57,22 @@ public sealed class TerminalPaneViewModel : ObservableObject
     /// <summary>Another mesh machine's CLI as a tab here (M.ORCH-T2656): its relay streams through that machine's gateway
     /// (<paramref name="connect"/>), typeable only when the grant allows it and while this viewer holds the keyboard, and attaches
     /// again while <paramref name="alive"/> (the gateway still lists it). <paramref name="link"/>, the gateway client, goes with
-    /// the tab. Closing the tab only lets go of the stream; the CLI runs on there.</summary>
+    /// the tab. Closing the tab only lets go of the stream; the CLI runs on there. <paramref name="node"/>, the machine's display
+    /// name, is what a reconnecting tab says it is reconnecting to (M.ORCH-T2873).</summary>
     internal TerminalPaneViewModel(PaneRequest request, WallSession remote, Func<CancellationToken, Task<System.IO.Stream>> connect,
-        Func<bool> alive, IDisposable? link, int pendingInputMaxBytes = 0) : this(request, hosted: true)
+        Func<bool> alive, IDisposable? link, string? node = null, int pendingInputMaxBytes = 0) : this(request, hosted: true)
     {
         Remote = remote;
+        RemoteNode = string.IsNullOrWhiteSpace(node) ? null : node.Trim();
         remoteLink = link;
         Relay!.OutputTap = null;
         // Keys typed while the stream is down are held for the next attach (M.ORCH-T2872); this machine's own tabs keep 0.
         Relay.AttachLink(remote.Key, connect, remote.Protocol, () => !killRequested && alive(), interactive: remote.CanInteract,
-            viewer: $"tab-{Environment.ProcessId}", pendingInputMaxBytes: pendingInputMaxBytes);
+            viewer: $"tab-{Environment.ProcessId}", pendingInputMaxBytes: pendingInputMaxBytes, node: RemoteNode);
     }
+
+    /// <summary>The display name of the mesh machine a remote tab streams from (M.ORCH-T2873); null for this machine's own tabs.</summary>
+    public string? RemoteNode { get; }
 
     private readonly IDisposable? remoteLink;
 
@@ -398,7 +403,10 @@ public sealed class TerminalPaneViewModel : ObservableObject
 
     /// <summary>What the pane's state line says: parked, ended, input not sent, reconnecting or another viewer typing; empty
     /// when none applies.</summary>
-    public string StateText => Parked ? "parked: show it to resume" : Ended ? SessionControl.EndedText(ExitCode) : InputNotSent ? "not sent, reconnecting" : Reconnecting ? "reconnecting" : TypingText;
+    public string StateText => Parked ? "parked: show it to resume" : Ended ? SessionControl.EndedText(ExitCode) : InputNotSent ? "not sent, reconnecting" : Reconnecting ? ReconnectingText(RemoteNode) : TypingText;
+
+    /// <summary>The state line while reconnecting (M.ORCH-T2873): "Reconnecting to RIG" for another machine's CLI, else "reconnecting".</summary>
+    internal static string ReconnectingText(string? node) => string.IsNullOrWhiteSpace(node) ? "reconnecting" : $"Reconnecting to {node}";
 
     /// <summary>Set while this CLI itself is between logins (M.ORCH-T1884's own same-login reorder, past its 500ms
     /// threshold, <see cref="SetReorderPending"/>); the other half of <see cref="IsMoving"/>.</summary>
@@ -1337,9 +1345,10 @@ public sealed class TerminalsViewModel : ObservableObject
     /// <summary>Opens another mesh machine's CLI <paramref name="session"/> as a tab here (M.ORCH-T2656) and brings it up; one
     /// already open on it is brought up instead (and <paramref name="link"/> let go). Nothing starts or ends on that machine.
     /// <paramref name="show"/> false opens it without bringing it up (a mirrored peer CLI, M.ORCH-T2694). Keys typed while its
-    /// stream is down are held up to <paramref name="pendingInputMaxBytes"/> for the next attach (M.ORCH-T2872).</summary>
+    /// stream is down are held up to <paramref name="pendingInputMaxBytes"/> for the next attach (M.ORCH-T2872). <paramref name="node"/>,
+    /// the machine's display name, is what the tab says it is reconnecting to while its stream is down (M.ORCH-T2873).</summary>
     internal TerminalPaneViewModel OpenRemote(WallSession session, PaneRequest request, Func<CancellationToken, Task<System.IO.Stream>> connect,
-        Func<bool> alive, IDisposable? link, bool show = true, int pendingInputMaxBytes = 0)
+        Func<bool> alive, IDisposable? link, string? node, bool show = true, int pendingInputMaxBytes = 0)
     {
         if (Panes.FirstOrDefault(p => !p.Ended && p.Remote?.Key == session.Key) is { } open)
         {
@@ -1350,7 +1359,7 @@ public sealed class TerminalsViewModel : ObservableObject
         // A mirrored tab opens at its place by the mesh-wide rule (M.ORCH-T2802), not appended: the peer's own dashboard lists
         // its CLIs the same way, so both show them in the same order.
         var pane = new TerminalPaneViewModel(request with { Order = StampAt(request.Login, new TabOrder.Place(request.Login, session.StartedUtc, session.Key)) },
-            session, connect, alive, link, pendingInputMaxBytes);
+            session, connect, alive, link, node, pendingInputMaxBytes);
         Panes.Add(pane);
         if (show) Opened?.Invoke(pane);
         return pane;
