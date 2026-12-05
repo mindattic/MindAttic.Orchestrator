@@ -17,7 +17,8 @@ namespace MindAttic.Orchestrator.Mesh;
 /// merge underneath but are not shown, so the value never flicks back; the store's answer then shows whichever row is newer.
 /// After an outage or an epoch change the outbox replays <c>if-unchanged</c> against each edit's <see cref="Op.BaseRev"/>; an edit
 /// the store refuses raises <see cref="NotApplied"/> with the row that stands, and <see cref="Offline"/> says the store can't be
-/// reached (M.ORCH-T3024).
+/// reached (M.ORCH-T3024). An incoming row from another write that overwrites a field whose edit the store answered within
+/// <see cref="LostEditWindow"/> raises <see cref="Overwritten"/> with the machine that changed it, so a hot key fight shows (M.ORCH-T3026).
 /// Every process on the machine (daemon, dashboard, CLI) keeps its replica in the same row, so a save never replaces it: it reads
 /// the row in one write transaction and merges, rows by revision and the outbox by op id, taking in the other processes' pending
 /// edits and keeping its own; an edit leaves the row only once a process got the store's answer for it or replaced it with a newer
@@ -62,8 +63,31 @@ public sealed class MeshUiReplica
         return $"not applied: changed on {machine} at {at.ToLocalTime():HH:mm}";
     }
 
+    /// <summary>A field this replica wrote moments before (<see cref="Mine"/>, the store's row for its own op) that an incoming row from
+    /// another write (<see cref="Theirs"/>) has just overwritten: the loser of a hot key fight (docs/research/MESH_UI_SYNC.md 3.3 and 6,
+    /// M.ORCH-T3026). The losing op stays in <c>mesh_ui_ops_seen</c>; <see cref="Theirs"/> carries the machine the trigger stamped.</summary>
+    public sealed record LostEdit(string Key, MeshUiState.Row Mine, MeshUiState.Row Theirs)
+    {
+        /// <summary>"changed on laptop at 21:14", in this machine's time.</summary>
+        public string Text => ChangedByText(Theirs);
+    }
+
+    /// <summary>What the user is told when <paramref name="theirs"/> overwrote a field this machine had just set: the machine and time.</summary>
+    public static string ChangedByText(MeshUiState.Row theirs)
+    {
+        var at = theirs.SetAt.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(theirs.SetAt, DateTimeKind.Utc) : theirs.SetAt;
+        var machine = string.IsNullOrWhiteSpace(theirs.SetBy) ? "another machine" : theirs.SetBy;
+        return $"changed on {machine} at {at.ToLocalTime():HH:mm}";
+    }
+
+    /// <summary>How long after the store answers one of this replica's edits an incoming row overwriting it counts as a
+    /// <see cref="LostEdit"/> ("moments before"); later overwrites are ordinary changes.</summary>
+    public TimeSpan LostEditWindow { get; set; } = TimeSpan.FromSeconds(60);
+
     private readonly object gate = new();
     private readonly JsonStore? store;
+    private readonly Dictionary<string, (Guid OpId, DateTime At)> acked = new(StringComparer.Ordinal);
+    private readonly List<LostEdit> lost = [];
     private readonly Dictionary<string, MeshUiState.Row> rows = new(StringComparer.Ordinal);
     private readonly List<Op> outbox = [];
     private readonly HashSet<Guid> unsaved = [];
@@ -79,6 +103,10 @@ public sealed class MeshUiReplica
 
     /// <summary>Raised when a replayed edit is refused, on the thread that flushed it.</summary>
     public event EventHandler<Refusal>? NotApplied;
+
+    /// <summary>Raised when an incoming row overwrites a field this replica set within <see cref="LostEditWindow"/>, on the thread
+    /// that applied it, after <see cref="Changed"/>.</summary>
+    public event EventHandler<LostEdit>? Overwritten;
 
     /// <summary>Raised with the new <see cref="Offline"/> whenever it flips, on the thread that found out.</summary>
     public event EventHandler<bool>? OfflineChanged;
@@ -287,6 +315,8 @@ public sealed class MeshUiReplica
             outbox.RemoveAll(o => o.OpId == op.OpId);
             Drop(op.OpId);
             if (result.Current is { } current && current.Scope == Scope && current.Key == op.Key) MeshUiState.Apply(rows, current);
+            if (result.Status != MeshUiState.Status.Conflict && rows.GetValueOrDefault(op.Key) is { } stands && stands.OpId == op.OpId)
+                acked[op.Key] = (op.OpId, DateTime.UtcNow);
             var now = Shown(op.Key);
             if (!Equals(old, now)) changes.Add(new(op.Key, old, now));
             Keep();
@@ -331,6 +361,8 @@ public sealed class MeshUiReplica
                     else if (old.Value != now.Value || old.Deleted != now.Deleted) changes.Add(new(key, old, now));
                 foreach (var (key, now) in next)
                     if (!rows.ContainsKey(key) && !IsPending(key)) changes.Add(new(key, null, now));
+                foreach (var (key, old) in rows)
+                    if (next.TryGetValue(key, out var now)) NoteLost(key, old, now);
                 if (caughtUp && batch.Epoch != epoch) ReplayAll();
                 rows.Clear();
                 foreach (var (key, row) in next) rows[key] = row;
@@ -366,11 +398,24 @@ public sealed class MeshUiReplica
         {
             var old = rows.GetValueOrDefault(row.Key);
             if (!MeshUiState.Apply(rows, row)) continue;
+            NoteLost(row.Key, old, row);
             before.TryAdd(row.Key, old);
         }
         foreach (var (key, old) in before)
             if (!IsPending(key)) changes.Add(new(key, old, rows[key]));
         return before.Count > 0;
+    }
+
+    /// <summary>Queues a <see cref="LostEdit"/> when <paramref name="now"/>, another op's row, replaced <paramref name="old"/>, the row of
+    /// an edit of this replica the store answered within <see cref="LostEditWindow"/>, with a different value, while no newer edit of
+    /// the key waits. Under the lock; <see cref="Raise"/> announces it.</summary>
+    private void NoteLost(string key, MeshUiState.Row? old, MeshUiState.Row now)
+    {
+        if (old is null || !acked.TryGetValue(key, out var mine) || old.OpId != mine.OpId || now.OpId == mine.OpId) return;
+        acked.Remove(key);
+        if (IsPending(key) || DateTime.UtcNow - mine.At > LostEditWindow) return;
+        if (old.Value == now.Value && old.Deleted == now.Deleted) return;
+        lost.Add(new(key, old, now));
     }
 
     private bool IsPending(string key) => outbox.Exists(o => o.Key == key);
@@ -450,7 +495,11 @@ public sealed class MeshUiReplica
     {
         if (saved.Epoch == epoch && !replaced)
         {
-            foreach (var row in saved.Rows.Where(Shared)) MeshUiState.Apply(rows, row);
+            foreach (var row in saved.Rows.Where(Shared))
+            {
+                var old = rows.GetValueOrDefault(row.Key);
+                if (MeshUiState.Apply(rows, row)) NoteLost(row.Key, old, row);
+            }
             watermark = Math.Max(watermark, saved.Watermark);
         }
         else if (saved.Epoch > epoch)
@@ -476,5 +525,13 @@ public sealed class MeshUiReplica
     private void Raise(List<Change> changes)
     {
         foreach (var change in changes) Changed?.Invoke(this, change);
+        List<LostEdit> losses;
+        lock (gate)
+        {
+            if (lost.Count == 0) return;
+            losses = [.. lost];
+            lost.Clear();
+        }
+        foreach (var loss in losses) Overwritten?.Invoke(this, loss);
     }
 }

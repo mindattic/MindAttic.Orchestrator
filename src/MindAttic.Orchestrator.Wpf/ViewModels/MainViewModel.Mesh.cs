@@ -110,8 +110,14 @@ public sealed partial class MainViewModel
             RaiseOnEveryTab(nameof(MeshUiOfflineText));
         });
         replica.NotApplied += (_, refusal) => OnUiThread(() => Toasts.Insert(0, NotAppliedToast(refusal)));
+        replica.Overwritten += (_, loss) => OnUiThread(() => Toasts.Insert(0, LostEditToast(loss)));
         return new(replica, Store.LoadSettings);
     }
+
+    /// <summary>The toast a lost hot key fight raises (M.ORCH-T3026): which field this dashboard set moments before, and the machine and
+    /// time whose later write now stands.</summary>
+    internal static ToastViewModel LostEditToast(MeshUiReplica.LostEdit loss) =>
+        new($"{loss.Key} {loss.Text}", "You changed this field moments ago; another machine changed it right after, so its value stands on every node.", Palette.Waiting, null);
 
     /// <summary>The toast a refused replay raises: which field, and the machine and time that changed it meanwhile.</summary>
     internal static ToastViewModel NotAppliedToast(MeshUiReplica.Refusal refusal) =>
