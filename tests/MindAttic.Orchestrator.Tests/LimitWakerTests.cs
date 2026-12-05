@@ -171,7 +171,7 @@ public sealed class LimitWakerTests
         var waker = Waker();
         Assert.That(waker.Tick(Wall, true, Now), Is.Empty, "held: nothing woken at the wall");
         var resume = waker.Scheduled!["42"];
-        Assert.That((resume.SessionId, resume.UntilUtc, resume.DueUtc), Is.EqualTo(("frozen", Reset, Reset.AddMinutes(1))));
+        Assert.That((resume.SessionId, resume.UntilUtc, resume.DueUtc(LimitWaker.ResumeDelay)), Is.EqualTo(("frozen", Reset, Reset.AddMinutes(1))));
 
         Assert.That(waker.Tick(Open, true, Reset.AddSeconds(30)), Is.Empty, "not due before reset + 1 minute");
         var w = waker.Tick(Open, true, Reset.AddMinutes(1)).Single();

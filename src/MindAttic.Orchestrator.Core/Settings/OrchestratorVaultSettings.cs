@@ -747,6 +747,30 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 3600)]
     public double TeamWallRefreshSeconds { get; set; } = 10;
 
+    /// <summary>Minutes past a window's reset before a stopped CLI is woken.</summary>
+    [Setting("Wake a stopped CLI after reset + (minutes)", Group = "Scheduler", Order = 99,
+        Help = "Minutes past a window's reset before a CLI that stopped for it is woken, so the meter probe and the status catch up first.")]
+    [SettingRange(0, 1440)]
+    public double LimitWakeGraceMinutes { get; set; } = 1;
+
+    /// <summary>Hours past the reset after which a stop is forgotten.</summary>
+    [Setting("Forget a stop older than (hours)", Group = "Scheduler", Order = 99,
+        Help = "Hours past a window's reset (or the pace's hold) after which a stopped CLI is left alone rather than woken late.")]
+    [SettingRange(0.1, 720)]
+    public double LimitWakeForgetHours { get; set; } = 6;
+
+    /// <summary>Minutes past the reset a resume recorded at the wall is due.</summary>
+    [Setting("Resume recorded at the wall due after reset + (minutes)", Group = "Scheduler", Order = 99,
+        Help = "Minutes past the reset a resume recorded at the wall for a CLI that froze over the limit is due.")]
+    [SettingRange(0, 1440)]
+    public double LimitResumeDelayMinutes { get; set; } = 1;
+
+    /// <summary>How far a new reset estimate may move before a recorded resume is rewritten.</summary>
+    [Setting("Keep a recorded resume within (minutes)", Group = "Scheduler", Order = 99,
+        Help = "How far a new estimate of the reset may move from a resume already recorded for it before that resume is rewritten.")]
+    [SettingRange(0, 1440)]
+    public double LimitResetDriftMinutes { get; set; } = 15;
+
     /// <summary>Minutes past a ScheduleWakeup's due time it still counts as pending for the park check.</summary>
     [Setting("Park: wake grace (min)", Group = "Scheduler", Order = 100,
         Help = "Minutes past a ScheduleWakeup's due time it still counts as pending, so an idle CLI isn't parked just before its wake's turn starts.")]
@@ -1732,6 +1756,10 @@ public sealed class OrchestratorVaultSettings
         MoveTimeoutMinutes = s.MoveTimeoutMinutes,
         MoveGoneAfterMinutes = s.MoveGoneAfterMinutes,
         TeamWallRefreshSeconds = s.TeamWallRefreshSeconds,
+        LimitWakeGraceMinutes = s.LimitWakeGraceMinutes,
+        LimitWakeForgetHours = s.LimitWakeForgetHours,
+        LimitResumeDelayMinutes = s.LimitResumeDelayMinutes,
+        LimitResetDriftMinutes = s.LimitResetDriftMinutes,
         ParkWakeGraceMinutes = s.ParkWakeGraceMinutes,
         ParkCronLifeDays = s.ParkCronLifeDays,
         ParkUnknownWakeLifeHours = s.ParkUnknownWakeLifeHours,
@@ -2020,6 +2048,10 @@ public sealed class OrchestratorVaultSettings
         MoveTimeoutMinutes = MoveTimeoutMinutes,
         MoveGoneAfterMinutes = MoveGoneAfterMinutes,
         TeamWallRefreshSeconds = TeamWallRefreshSeconds,
+        LimitWakeGraceMinutes = LimitWakeGraceMinutes,
+        LimitWakeForgetHours = LimitWakeForgetHours,
+        LimitResumeDelayMinutes = LimitResumeDelayMinutes,
+        LimitResetDriftMinutes = LimitResetDriftMinutes,
         ParkWakeGraceMinutes = ParkWakeGraceMinutes,
         ParkCronLifeDays = ParkCronLifeDays,
         ParkUnknownWakeLifeHours = ParkUnknownWakeLifeHours,

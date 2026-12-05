@@ -934,6 +934,17 @@ public sealed record OrchestratorSettings
     /// <summary>Seconds between the Team Wall's looks at this machine's and each gateway's sessions (was
     /// <see cref="Sessions.TeamWall.RefreshEvery"/>; M.ORCH-T2825).</summary>
     public double TeamWallRefreshSeconds { get; init; } = 10;
+    /// <summary>Minutes past a window's reset before a CLI that stopped for it is woken, so the meter probe and the status catch up first (was <see cref="Sessions.LimitWaker.Grace"/>; M.ORCH-T2840).</summary>
+    public double LimitWakeGraceMinutes { get; init; } = 1;
+
+    /// <summary>Hours past a window's reset (or the pace's hold) after which a stop is forgotten rather than woken late (was <see cref="Sessions.LimitWaker.Forget"/>; M.ORCH-T2840).</summary>
+    public double LimitWakeForgetHours { get; init; } = 6;
+
+    /// <summary>Minutes past the reset a resume recorded at the wall is due (was <see cref="Sessions.LimitWaker.ResumeDelay"/>; M.ORCH-T2840).</summary>
+    public double LimitResumeDelayMinutes { get; init; } = 1;
+
+    /// <summary>Minutes a new estimate of the reset may move from a resume already recorded before it is rewritten (was <see cref="Sessions.LimitWaker.ResetDrift"/>; M.ORCH-T2840).</summary>
+    public double LimitResetDriftMinutes { get; init; } = 15;
 
     /// <summary>Minutes past a ScheduleWakeup's due time it still counts as pending for the park check (was
     /// <see cref="Sessions.ParkCheck.WakeGrace"/>; M.ORCH-T2841).</summary>
