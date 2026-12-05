@@ -181,6 +181,19 @@ public sealed class LoginPickerTests
     }
 
     [Test]
+    public void The_claim_hold_follows_LoginClaimMinutes_kept_within_its_bounds()
+    {
+        Account("a@example.com");
+        var ten = new Settings.OrchestratorSettings { LoginClaimMinutes = 10 };
+        var picker = new LoginPicker(dirs, () => live) { ApiBilling = () => apiBilling, Settings = ten };
+        Assert.That(picker.Pick(Now, claim: true).Account?.Email, Is.EqualTo("a@example.com"));
+        Assert.That(picker.Pick(Now.AddMinutes(5)).Account, Is.Null, "still held past the default 3 minutes");
+        Assert.That(picker.Pick(Now.AddMinutes(10).AddSeconds(1)).Account?.Email, Is.EqualTo("a@example.com"));
+        Assert.That(LoginPicker.ClaimFor(new Settings.OrchestratorSettings { LoginClaimMinutes = 999 }), Is.EqualTo(TimeSpan.FromMinutes(Settings.OrchestratorSettings.MaxLoginClaimMinutes)));
+        Assert.That(LoginPicker.ClaimFor(new Settings.OrchestratorSettings { LoginClaimMinutes = -4 }), Is.EqualTo(TimeSpan.Zero));
+    }
+
+    [Test]
     public void An_unclaimed_pick_holds_nothing()
     {
         Account("a@example.com");
