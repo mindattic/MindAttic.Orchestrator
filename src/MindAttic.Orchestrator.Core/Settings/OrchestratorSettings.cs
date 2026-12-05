@@ -1671,6 +1671,20 @@ public sealed record OrchestratorSettings
     /// <summary>The default <see cref="TimelapseIntervalMinutes"/>.</summary>
     public const double DefaultTimelapseIntervalMinutes = 15;
 
+    /// <summary>How many times the Desktop may restart itself into session restore after its render thread failed, inside
+    /// <see cref="RenderRestartWindowMinutes"/> (M.ORCH-T3041); past it the window is left up, dead, as before. 0 never restarts.</summary>
+    [MachineLocal]
+    public int RenderRestartMax { get; init; } = 3;
+
+    /// <summary>The window, in minutes, <see cref="RenderRestartMax"/> counts restarts over (M.ORCH-T3041).</summary>
+    [MachineLocal]
+    public double RenderRestartWindowMinutes { get; init; } = 60;
+
+    /// <summary>Seconds a render-fault restart waits before relaunching while the commit charge is at or past
+    /// <see cref="MemoryCriticalCommitPercent"/>, so the new Desktop isn't started into the same shortage (M.ORCH-T3041).</summary>
+    [MachineLocal]
+    public double RenderRestartCommitWaitSeconds { get; init; } = 20;
+
     /// <summary>The smallest font, in points, a mirrored CLI tab (one whose session's size another viewer owns) scales its font
     /// down to so the session's whole grid fits its pane (M.ORCH-T2870, MirrorFontFit); 3 to 72.</summary>
     [MeshShared]

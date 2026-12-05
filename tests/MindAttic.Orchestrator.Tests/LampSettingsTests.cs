@@ -347,6 +347,9 @@ public sealed class LampSettingsTests
         Case("mirrorFontMinPt", s => s with { MirrorFontMinPt = 8 }, 8, v => v.MirrorFontMinPt = 5, 5, s => s.MirrorFontMinPt),
         Case("mirrorFontMaxPt", s => s with { MirrorFontMaxPt = 18 }, 18, v => v.MirrorFontMaxPt = 12, 12, s => s.MirrorFontMaxPt),
         Case("timelapseIntervalMinutes", s => s with { TimelapseIntervalMinutes = 30 }, 30d, v => v.TimelapseIntervalMinutes = 5, 5d, s => s.TimelapseIntervalMinutes),
+        Case("renderRestartMax", s => s with { RenderRestartMax = 3 }, 3, v => v.RenderRestartMax = 5, 5, s => s.RenderRestartMax),
+        Case("renderRestartWindowMinutes", s => s with { RenderRestartWindowMinutes = 60 }, 60d, v => v.RenderRestartWindowMinutes = 120, 120d, s => s.RenderRestartWindowMinutes),
+        Case("renderRestartCommitWaitSeconds", s => s with { RenderRestartCommitWaitSeconds = 20 }, 20d, v => v.RenderRestartCommitWaitSeconds = 45, 45d, s => s.RenderRestartCommitWaitSeconds),
         Case("memberUntil", s => s with { MemberUntil = "old@mindattic.com=2026-12-01" }, "old@mindattic.com=2026-12-01",
             v => v.MemberUntil = "new@mindattic.com=2027-01-15T08:00;other@mindattic.com=2027-02-01", "new@mindattic.com=2027-01-15T08:00;other@mindattic.com=2027-02-01", s => s.MemberUntil),
         // Mesh and shared CLIs

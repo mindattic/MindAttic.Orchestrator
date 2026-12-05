@@ -1899,6 +1899,24 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 300)]
     public double TimelapseIntervalMinutes { get; set; } = OrchestratorSettings.DefaultTimelapseIntervalMinutes;
 
+    /// <summary>Restarts the Desktop may make after a render-thread failure inside the window below.</summary>
+    [Setting("Restart after a render failure at most (times)", Group = "Dashboard", Order = 94,
+        Help = "How many times the Desktop restarts itself into session restore, inside the window below, when its render thread fails (it stops drawing for good once that happens). Past it the window stays up, not drawing. 0 never restarts.")]
+    [SettingRange(0, 100)]
+    public int RenderRestartMax { get; set; } = 3;
+
+    /// <summary>The window the render-failure restarts are counted over.</summary>
+    [Setting("Count render-failure restarts over (minutes)", Group = "Dashboard", Order = 95,
+        Help = "Minutes the render-failure restart limit above counts restarts over.")]
+    [SettingRange(1, 10080)]
+    public double RenderRestartWindowMinutes { get; set; } = 60;
+
+    /// <summary>Seconds a render-failure restart waits while the commit charge is critical.</summary>
+    [Setting("Wait before a render-failure restart under critical commit (seconds)", Group = "Dashboard", Order = 96,
+        Help = "Seconds a render-failure restart waits before starting the new Desktop while the commit charge is at or past the Memory group's shed-a-subagent line, so it isn't started into the same shortage.")]
+    [SettingRange(0, 600)]
+    public double RenderRestartCommitWaitSeconds { get; set; } = 20;
+
     /// <summary>Minutes between the daemon's sweeps for TermHosts left running in orch-test-* temp folders.</summary>
     [Setting("Sweep for leaked test TermHosts every (minutes)", Group = "Dashboard", Order = 91,
         Help = "Minutes between the daemon's sweeps for TermHosts left running in orch-test-* temp folders. Each sweep is a WMI query.")]
@@ -2252,6 +2270,9 @@ public sealed class OrchestratorVaultSettings
         MirrorFontMinPt = s.MirrorFontMinPt,
         MirrorFontMaxPt = s.MirrorFontMaxPt,
         TimelapseIntervalMinutes = s.TimelapseIntervalMinutes,
+        RenderRestartMax = s.RenderRestartMax,
+        RenderRestartWindowMinutes = s.RenderRestartWindowMinutes,
+        RenderRestartCommitWaitSeconds = s.RenderRestartCommitWaitSeconds,
         EndedTabMinutes = s.EndedTabMinutes,
         HiddenRendererMinutes = s.HiddenRendererMinutes,
         ParkIdleCliMinutes = s.ParkIdleCliMinutes,
@@ -2597,6 +2618,9 @@ public sealed class OrchestratorVaultSettings
         MirrorFontMinPt = Math.Clamp(MirrorFontMinPt, 3, 72),
         MirrorFontMaxPt = Math.Clamp(MirrorFontMaxPt, 3, 72),
         TimelapseIntervalMinutes = TimelapseIntervalMinutes,
+        RenderRestartMax = RenderRestartMax,
+        RenderRestartWindowMinutes = RenderRestartWindowMinutes,
+        RenderRestartCommitWaitSeconds = RenderRestartCommitWaitSeconds,
         EndedTabMinutes = EndedTabMinutes,
         HiddenRendererMinutes = HiddenRendererMinutes,
         ParkIdleCliMinutes = ParkIdleCliMinutes,

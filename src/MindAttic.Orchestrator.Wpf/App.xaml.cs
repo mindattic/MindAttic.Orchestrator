@@ -91,7 +91,10 @@ public partial class App : Application
             if (Services.RenderFaults.IsRenderFault(args.Exception))
             {
                 args.Handled = true;
-                if (renderFaults.Contain(args.Exception)) SessionRestore.Crash("render-fault");
+                if (!renderFaults.Contain(args.Exception)) return;
+                SessionRestore.Crash("render-fault");
+                // It never draws again, so it restarts into session restore, within the loop guard (M.ORCH-T3041).
+                RestartAfterRenderFault(log);
                 return;
             }
             log.Error(args.Exception, "Dashboard hit an unhandled exception on the UI thread; contained, not crashing the window or its terminals");
@@ -283,6 +286,59 @@ public partial class App : Application
 
     /// <summary>This process is the dashboard (not the daemon or an install run): it writes the session-restore file.</summary>
     private bool dashboard;
+
+    /// <summary>A render-fault restart is under way: later faults leave it be.</summary>
+    private bool renderRestarting;
+
+    /// <summary>How long this Desktop may take to exit after starting its replacement before it is killed, so two never stay up.</summary>
+    private static readonly TimeSpan RenderRestartExitWithin = TimeSpan.FromSeconds(10);
+
+    /// <summary>The render thread failed (M.ORCH-T3041): unless the loop guard says otherwise, waits out a critical commit charge,
+    /// then starts this exe again (it reopens the tabs from the session-restore file, written unclean) and exits.</summary>
+    private void RestartAfterRenderFault(Serilog.ILogger log)
+    {
+        if (renderRestarting || !dashboard || Environment.ProcessPath is not { } exe) return;
+        Services.RenderRestart.Decision decision;
+        try { decision = new Services.RenderRestart().Next(new JsonStore().LoadSettings(), DateTimeOffset.UtcNow, MindAttic.Orchestrator.Activity.MachineHealth.Memory()?.CommitPercent); }
+        catch (Exception ex) { log.Error(ex, "Deciding whether to restart after the render-thread failure failed; staying up"); return; }
+        if (!decision.Restart)
+        {
+            log.Warning("Dashboard render thread failed; not restarting: {Why:l}", decision.Why);
+            return;
+        }
+        renderRestarting = true;
+        log.Warning("Dashboard render thread failed; restarting into session restore: {Why:l}", decision.Why);
+        _ = Task.Delay(decision.Delay).ContinueWith(_ => Dispatcher.BeginInvoke(() => Relaunch(exe, log)), TaskScheduler.Default);
+    }
+
+    /// <summary>Saves session restore unclean, starts <paramref name="exe"/>, frees the single-instance mutex its Claim waits on,
+    /// and exits; killed if the exit hangs. A failed start keeps this one up.</summary>
+    private void Relaunch(string exe, Serilog.ILogger log)
+    {
+        SessionRestore.Crash("render-fault-restart");
+        try
+        {
+            var started = MindAttic.Orchestrator.Term.Breakaway.Start(new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe)! });
+            log.Information("Started the replacement dashboard (pid {Pid}, outside this process's job: {BrokeAway}); this one exits", started.Pid, started.BrokeAway);
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
+        {
+            log.Error(ex, "Couldn't start the replacement dashboard after the render-thread failure; staying up");
+            renderRestarting = false;
+            return;
+        }
+        SessionRestore.Exit(clean: false, "render-fault-restart");
+        instance?.Dispose();
+        instance = null;
+        new Thread(() =>
+        {
+            Thread.Sleep(RenderRestartExitWithin);
+            log.Warning("The dashboard didn't exit within {Seconds} s of its render-fault restart; killing it", RenderRestartExitWithin.TotalSeconds);
+            OrchestratorLog.Stop();
+            Process.GetCurrentProcess().Kill();
+        }) { IsBackground = true, Name = "Render restart exit watchdog" }.Start();
+        Shutdown();
+    }
 
     /// <summary>Releases the app's hooks and, for the dashboard, saves session restore before exit.</summary>
     protected override void OnExit(ExitEventArgs e)
