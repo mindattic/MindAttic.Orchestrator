@@ -220,6 +220,31 @@ public sealed class DeployScriptTests
         var script = File.ReadAllText(DeployScript());
         Assert.That(script, Does.Contain("Write-PublishSidecar -Repo $script:repo -Target $Out"));
         Assert.That(script, Does.Not.Contain("Write-PublishSidecar -Repo $repo "));
+        Assert.That(script, Does.Contain("Set-SidecarIdentity (Join-Path $Out '.publish.json') $script:repo"));
+    }
+
+    [Test]
+    public void Sidecar_names_the_app_and_the_built_trees_version()
+    {
+        // M.ORCH-T3035: the deploy worktree's folder ('deploy') was the sidecar's repo, and the handshake's builds step showed the
+        // install folder's exe version (the previous build's); the sidecar now carries the built tree's own version.ps1 answer.
+        string Q(string s) => "'" + s.Replace("'", "''") + "'";
+        var tree = Path.Combine(dir, "deploy");
+        Directory.CreateDirectory(tree);
+        File.WriteAllText(Path.Combine(tree, "version.ps1"), "'v538'");
+        var sidecar = Path.Combine(dir, ".publish.json");
+        File.WriteAllText(sidecar, """{ "repo": "deploy", "mode": "release", "commit": "224b0ba34e1f19da0b6d09c5b47845431a46fc06", "dirty": false }""");
+
+        RunFunction("Set-SidecarIdentity", $"Set-SidecarIdentity {Q(sidecar)} {Q(tree)}");
+
+        var read = MindAttic.Orchestrator.Mesh.MeshBuildReport.ReadSidecar(dir);
+        Assert.That(read?.Commit, Is.EqualTo("224b0ba34e1f19da0b6d09c5b47845431a46fc06"));
+        Assert.That(read?.Version, Is.EqualTo("v538"));
+        Assert.That(File.ReadAllText(sidecar), Does.Contain("\"MindAttic.Orchestrator\"").And.Not.Contain("\"deploy\""));
+
+        File.WriteAllText(Path.Combine(tree, "version.ps1"), "throw 'git rev-list failed.'");
+        RunFunction("Set-SidecarIdentity", $"Set-SidecarIdentity {Q(sidecar)} {Q(tree)}");
+        Assert.That(MindAttic.Orchestrator.Mesh.MeshBuildReport.ReadSidecar(dir)?.Version, Is.Null, "no version rather than a wrong one");
     }
 
     /// <summary>Takes <paramref name="function"/> out of run.ps1 by the PowerShell parser, runs each call with it, and

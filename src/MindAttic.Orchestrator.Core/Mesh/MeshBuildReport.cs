@@ -9,7 +9,7 @@ namespace MindAttic.Orchestrator.Mesh;
 /// <summary>
 /// This machine's side of <see cref="MeshBuilds"/> (M.ORCH-T2737): reads each core app's <c>&lt;Release folder&gt;\&lt;repo&gt;\.publish.json</c>
 /// (written by deploy-lib.ps1's <c>Write-PublishSidecar</c>) and reports the commit it was built from. The label beside it is display
-/// only: the Orchestrator's <c>vN</c>, the other apps' own product version.
+/// only: the Orchestrator's <c>vN</c> (the sidecar's <c>version</c>, M.ORCH-T3035), the other apps' own product version.
 /// </summary>
 public static class MeshBuildReport
 {
@@ -18,8 +18,9 @@ public static class MeshBuildReport
 
     public const string SidecarName = ".publish.json";
 
-    /// <summary>What an app's <c>.publish.json</c> says about its build. <see cref="PublishedUtc"/> is null when the file has none.</summary>
-    public sealed record Sidecar(string Commit, bool Dirty, DateTime? PublishedUtc);
+    /// <summary>What an app's <c>.publish.json</c> says about its build. <see cref="PublishedUtc"/> is null when the file has none;
+    /// <see cref="Version"/> is the built commit's <c>vN</c> that run.ps1 writes for the Orchestrator, null when absent or malformed.</summary>
+    public sealed record Sidecar(string Commit, bool Dirty, DateTime? PublishedUtc, string? Version = null);
 
     /// <summary>The sidecar in <paramref name="appDir"/>; null when it's missing, unreadable, not JSON or has no commit.</summary>
     public static Sidecar? ReadSidecar(string appDir)
@@ -36,19 +37,26 @@ public static class MeshBuildReport
             DateTime? published = root.TryGetProperty("publishedAt", out var p) && p.ValueKind == JsonValueKind.String
                 && DateTime.TryParse(p.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal | DateTimeStyles.AdjustToUniversal, out var at)
                 ? DateTime.SpecifyKind(at, DateTimeKind.Utc) : null;
-            return new(commit.GetString()!.Trim(), dirty, published);
+            var version = root.TryGetProperty("version", out var v) && v.ValueKind == JsonValueKind.String
+                && System.Text.RegularExpressions.Regex.IsMatch(v.GetString()!.Trim(), @"^v\d+$") ? v.GetString()!.Trim() : null;
+            return new(commit.GetString()!.Trim(), dirty, published, version);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException) { return null; }
     }
 
-    /// <summary><paramref name="app"/>'s display label from its deployed exe in <paramref name="appDir"/> (<c>&lt;app&gt;.exe</c> first, else
-    /// the first by name): the Orchestrator's <c>v{major}</c>, any other's product version without its <c>+commit</c>. Null when none.</summary>
-    public static string? Label(string app, string appDir)
+    /// <summary><paramref name="app"/>'s display label: the sidecar's <see cref="Sidecar.Version"/> when it has one, the version of the
+    /// commit that was built (M.ORCH-T3035); otherwise from its deployed exe in <paramref name="appDir"/> (the Orchestrator's
+    /// <see cref="Setup.Installer.ExeName"/>, not the legacy copy a locked file can leave on the previous build; any other's
+    /// <c>&lt;app&gt;.exe</c> first, else the first by name): the Orchestrator's <c>v{major}</c>, any other's product version without its
+    /// <c>+commit</c>. Null when none.</summary>
+    public static string? Label(string app, string appDir, Sidecar? sidecar = null)
     {
+        if (sidecar?.Version is { } built) return built;
         try
         {
+            var main = app == "MindAttic.Orchestrator" ? Path.GetFileNameWithoutExtension(Setup.Installer.ExeName) : app;
             var exe = Directory.EnumerateFiles(appDir, "*.exe")
-                .OrderBy(f => string.Equals(Path.GetFileNameWithoutExtension(f), app, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+                .OrderBy(f => string.Equals(Path.GetFileNameWithoutExtension(f), main, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
                 .ThenBy(f => f, StringComparer.OrdinalIgnoreCase).FirstOrDefault();
             if (exe is null) return null;
             var info = FileVersionInfo.GetVersionInfo(exe);
@@ -102,7 +110,7 @@ public static class MeshBuildReport
             {
                 var dir = Path.Combine(folder, app);
                 if (ReadSidecar(dir) is not { } sidecar || reported.TryGetValue(app, out var was) && was == sidecar) continue;
-                var label = Label(app, dir);
+                var label = Label(app, dir, sidecar);
                 try
                 {
                     if (!reporter(app, sidecar.Commit, label, sidecar.Dirty, sidecar.PublishedUtc)) return;

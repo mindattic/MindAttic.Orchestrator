@@ -679,11 +679,23 @@ function Invoke-PreBuild([string]$Config, [string]$Out) {
     if ($UiOnly -and $Config -eq 'Release' -and (Test-Path $installedDaemon)) { Copy-Item -LiteralPath $installedDaemon -Destination $Out -Force }
 }
 
+# The sidecar's repo is the app's name, not the build tree's folder (the deploy worktree's is 'deploy'), and its version is the vN of
+# the commit built, counted in that tree by its own version.ps1: mesh_builds reports it rather than whatever exe the install folder
+# holds, so a handshake names the release's version (M.ORCH-T3035).
+function Set-SidecarIdentity([string]$Path, [string]$Tree) {
+    $sidecar = Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json
+    $sidecar.repo = 'MindAttic.Orchestrator'
+    $version = try { "$(& (Join-Path $Tree 'version.ps1'))".Trim() } catch { '' }
+    $sidecar | Add-Member -NotePropertyName version -NotePropertyValue $(if ($version -match '^v\d+$') { $version } else { $null }) -Force
+    $sidecar | ConvertTo-Json | Set-Content -LiteralPath $Path -Encoding UTF8
+}
+
 # ── PostBuild: the Release build is the drag-and-drop exe; install it ───────
 function Invoke-PostBuild([string]$Config, [string]$Out) {
     # The sidecar names the commit actually built (the deploy worktree's), not the checkout's. $script:repo, since a bare $repo
     # resolves to deploy-lib's Invoke-AppRunStep -Repo (the main checkout, dirty with agents' edits) up the call stack (M.ORCH-T2920).
     Write-PublishSidecar -Repo $script:repo -Target $Out -Mode $(if ($Config -eq 'Release') { 'release' } else { 'dev' }) -Config $Config -Kind 'dotnet'
+    Set-SidecarIdentity (Join-Path $Out '.publish.json') $script:repo
     if ($Config -ne 'Release') { return }
     $artifact = Join-Path $Out 'MindAttic.Orchestrator.Desktop.exe'
     $daemonArtifact = Join-Path $Out 'MindAttic.Orchestrator.Daemon.exe'

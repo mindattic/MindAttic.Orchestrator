@@ -95,6 +95,17 @@ public sealed class MeshBuildReportTests
     }
 
     [Test]
+    public void Keeper_labels_the_orchestrator_with_the_sidecars_version_over_a_stale_exe()
+    {
+        // M.ORCH-T3035: the install folder's exe (here none at all) can still be the previous build; the sidecar's vN is the built commit's.
+        App("MindAttic.Orchestrator", """{ "repo": "MindAttic.Orchestrator", "commit": "224b0ba34e1f19da0b6d09c5b47845431a46fc06", "dirty": false, "version": "v538" }""");
+        App("MindAttic.Vault", """{ "commit": "abc", "version": "1.2.3" }""");
+        var labels = new List<(string App, string? Label)>();
+        new MeshBuildReport.Keeper().Pass((app, _, label, _, _) => { labels.Add((app, label)); return true; }, root);
+        Assert.That(labels, Is.EquivalentTo(new (string, string?)[] { ("MindAttic.Vault", null), ("MindAttic.Orchestrator", "v538") }));
+    }
+
+    [Test]
     public void Keeper_tries_again_while_the_schema_is_older()
     {
         App("MindAttic.Vault", Good);
