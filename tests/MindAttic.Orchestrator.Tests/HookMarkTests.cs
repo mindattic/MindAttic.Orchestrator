@@ -557,10 +557,15 @@ public sealed class HookMarkTests
     {
         Db.Open().Dispose();
         using var connection = Db.Open();
+        // A script that does nothing is the baseline, so a slow machine's interpreter start isn't read as a wait on the lock (the
+        // wait it would make is state_tx's 2 seconds, well over the 1 second allowed past the baseline) (M.ORCH-T2767).
+        var baseline = Stopwatch.StartNew();
+        Hook("pass");
+        baseline.Stop();
         OrchestratorDb.Execute(connection, "BEGIN IMMEDIATE;");
         var clock = Stopwatch.StartNew();
         Hook("""latch("orchestrator", None)""");
-        Assert.That(clock.Elapsed, Is.LessThan(TimeSpan.FromSeconds(1.8)), "nothing to lift: no wait on the write lock");
+        Assert.That(clock.Elapsed, Is.LessThan(baseline.Elapsed + TimeSpan.FromSeconds(1.0)), "nothing to lift: no wait on the write lock");
         OrchestratorDb.Execute(connection, "ROLLBACK;");
         Assert.That(File.Exists(Latch), Is.False);
     }
