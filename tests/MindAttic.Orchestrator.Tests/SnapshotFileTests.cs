@@ -63,6 +63,17 @@ public sealed class SnapshotFileTests
         File.WriteAllText(path, json.ToJsonString());
     }
 
+    /// <summary>The published file of the part <paramref name="part"/> the head names now.</summary>
+    private string PartFile(string part) => Directory.GetFiles(dir, $"snapshot.{part}.*.json").Single();
+
+    private void RewritePart(string part, Action<JsonObject> edit)
+    {
+        var file = PartFile(part);
+        var json = JsonNode.Parse(File.ReadAllBytes(file))!.AsObject();
+        edit(json);
+        File.WriteAllText(file, json.ToJsonString());
+    }
+
     private Snapshot? ReadWithoutThrowing(DateTime now)
     {
         Snapshot? read = null;
@@ -225,7 +236,7 @@ public sealed class SnapshotFileTests
     {
         var now = Now;
         new SnapshotFile(path).Write(Sample(now, repos: 2));
-        Rewrite(json => json["Events"]!.AsArray().RemoveAt(1));
+        RewritePart(SnapshotFile.EventsPart, json => json["Events"]!.AsArray().RemoveAt(1));
 
         Assert.That(ReadWithoutThrowing(now), Is.Null);
     }
@@ -235,7 +246,7 @@ public sealed class SnapshotFileTests
     {
         var now = Now;
         new SnapshotFile(path).Write(Sample(now, repos: 2));
-        Rewrite(json => json["Events"]![1]!.AsArray().RemoveAt(1));
+        RewritePart(SnapshotFile.EventsPart, json => json["Events"]![1]!.AsArray().RemoveAt(1));
 
         Assert.That(ReadWithoutThrowing(now), Is.Null);
     }
@@ -245,7 +256,7 @@ public sealed class SnapshotFileTests
     {
         var now = Now;
         new SnapshotFile(path).Write(Sample(now, repos: 1));
-        Rewrite(json => json["Events"]![0]![0]![0]!.AsArray().RemoveAt(4));
+        RewritePart(SnapshotFile.EventsPart, json => json["Events"]![0]![0]![0]!.AsArray().RemoveAt(4));
 
         Assert.That(ReadWithoutThrowing(now), Is.Null);
     }
@@ -379,5 +390,85 @@ public sealed class SnapshotFileTests
         // Not necessarily either writer's last: a write that loses the swap race is dropped, and the next one publishes.
         Assert.That(last!.Warnings.Single(), Does.Match("^(one|two)-\\d+$"));
         Assert.That(Directory.GetFiles(dir, "*.tmp"), Is.Empty, "a writer left its temp file behind");
+    }
+
+    [Test]
+    public void Each_part_goes_to_its_own_file_beside_the_head()
+    {
+        var now = Now;
+        new SnapshotFile(path).Write(Sample(now));
+
+        foreach (var part in SnapshotFile.Parts) Assert.That(PartFile(part), Does.Exist, part);
+        var head = JsonNode.Parse(File.ReadAllBytes(path))!.AsObject();
+        Assert.That(head["Snapshot"]!.AsObject().Select(kv => kv.Key), Does.Contain("Warnings").And.Not.Contain("Repos").And.Not.Contain("Costs"),
+            "the head holds the figures, not the repos or the costs (M.ORCH-T2971)");
+        Assert.That(head["Events"], Is.Null);
+    }
+
+    [Test]
+    public void A_part_that_did_not_change_is_not_written_again()
+    {
+        var now = Now;
+        var file = new SnapshotFile(path);
+        file.Write(Sample(now, marker: "a"));
+        var old = now.AddMinutes(-30);
+        foreach (var part in SnapshotFile.Parts) File.SetLastWriteTimeUtc(PartFile(part), old);
+
+        // Only the figures moved: a new head, every part as it was.
+        file.Write(Sample(now, marker: "b") with { TakenUtc = now.AddSeconds(18) });
+
+        foreach (var part in SnapshotFile.Parts)
+            Assert.That(File.GetLastWriteTimeUtc(PartFile(part)), Is.EqualTo(old), $"the unchanged {part} part was rewritten");
+        Assert.That(new SnapshotFile(path).Read(now.AddSeconds(18))!.Warnings, Is.EqualTo(new[] { "b" }));
+    }
+
+    [Test]
+    public void A_changed_part_is_written_anew_and_the_old_one_swept_once_past_KeepParts()
+    {
+        var now = Now;
+        var file = new SnapshotFile(path);
+        file.Write(Sample(now, repos: 1));
+        var first = PartFile("repos");
+        file.Write(Sample(now, repos: 2));
+        var second = Directory.GetFiles(dir, "snapshot.repos.*.json").Single(f => f != first);
+        Assert.That(first, Does.Exist, "a part only just replaced stays for a reader of the head before");
+
+        File.SetLastWriteTimeUtc(first, DateTime.UtcNow - file.KeepParts - TimeSpan.FromSeconds(5));
+        file.Write(Sample(now, repos: 2, marker: "again"));
+
+        Assert.That(first, Does.Not.Exist, "a part no head names is swept once it's older than KeepParts");
+        Assert.That(second, Does.Exist, "the part the head names is never swept");
+        Assert.That(new SnapshotFile(path).Read(now)!.Repos, Has.Count.EqualTo(2));
+    }
+
+    [Test]
+    public void The_rest_digest_comes_from_the_part_versions_and_ignores_the_figures()
+    {
+        var now = Now;
+        var file = new SnapshotFile(path);
+        var written = file.Write(Sample(now));
+        var read = new SnapshotFile(path).Read(now)!;
+
+        Assert.That(written, Is.Not.Null);
+        Assert.That(read.RestVersion, Is.EqualTo(written));
+        Assert.That(MindAttic.Orchestrator.Status.SnapshotFigures.Of(read).Rest, Is.EqualTo(written), "the figures carry the version, not a second serialization");
+        Assert.That(file.Write(Sample(now, marker: "other") with { TakenUtc = now.AddSeconds(5) }), Is.EqualTo(written), "figures alone don't move it");
+        Assert.That(file.Write(Sample(now) with { Approved = new HashSet<string>(["R0-T1"]) }), Is.Not.EqualTo(written), "the queue does");
+    }
+
+    [Test]
+    public void A_part_gone_from_under_a_new_head_keeps_the_snapshot_already_read()
+    {
+        var now = Now;
+        var reader = new SnapshotFile(path);
+        new SnapshotFile(path).Write(Sample(now, repos: 1));
+        var first = reader.Read(now);
+        Assert.That(first, Is.Not.Null);
+        var before = PartFile("repos");
+
+        new SnapshotFile(path).Write(Sample(now, repos: 2));
+        File.Delete(Directory.GetFiles(dir, "snapshot.repos.*.json").Single(f => f != before));
+
+        Assert.That(reader.Read(now), Is.SameAs(first));
     }
 }

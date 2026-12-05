@@ -227,7 +227,11 @@ public sealed class StatusAggregator(OrchestratorOptions options, JsonStore? sto
             return KnownRepos(WithLiveBilling(WithLiveQueue(shared), DateTime.UtcNow));
         }
         var snapshot = Build(nowUtc ?? DateTime.UtcNow);
-        if (nowUtc is null && statusLease is { IsHeld: true } && statusLease.TryAcquire()) Published.Write(snapshot);
+        if (nowUtc is null && statusLease is { IsHeld: true } && statusLease.TryAcquire())
+        {
+            if (lastSettings is { } set) Published.KeepParts = TimeSpan.FromSeconds(set.SnapshotPartKeepSeconds);
+            snapshot = snapshot with { RestVersion = Published.Write(snapshot) };
+        }
         return KnownRepos(snapshot);
     }
 

@@ -1806,6 +1806,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 3600)]
     public double UtilizationMinSpacingSeconds { get; set; } = 60;
 
+    /// <summary>Seconds a published status-snapshot part the latest snapshot no longer names is kept before it's deleted (M.ORCH-T2971).</summary>
+    [Setting("Old snapshot parts kept (s)", Group = "Dashboard", Order = 15,
+        Help = "The status snapshot every dashboard and CLI shows is published in parts, each rewritten only when it changes. A part the latest snapshot no longer uses is deleted after this many seconds, once any window still reading the snapshot before has finished with it.")]
+    [SettingRange(30, 3600)]
+    public int SnapshotPartKeepSeconds { get; set; } = 120;
+
     /// <summary>Minutes a read of the Open Project menu's roster (and GitHub's wip topic) is kept before opening the menu reads it again.</summary>
     [Setting("Reread the project roster after (minutes)", Group = "Dashboard", Order = 16,
         Help = "Minutes a read of the Open Project menu's roster (and GitHub's wip topic) is kept before opening the menu reads it again.")]
@@ -2110,6 +2116,7 @@ public sealed class OrchestratorVaultSettings
         FeatureGateTimeoutMinutes = s.FeatureGateTimeoutMinutes,
         ApiCostReadMinutes = s.ApiCostReadMinutes,
         UtilizationMinSpacingSeconds = s.UtilizationMinSpacingSeconds,
+        SnapshotPartKeepSeconds = s.SnapshotPartKeepSeconds,
         SyncTimeoutSeconds = s.SyncTimeoutSeconds,
         RefreshMinGapSeconds = s.RefreshMinGapSeconds,
         RemoteBranchBuilds = s.RemoteBranchBuilds,
@@ -2450,6 +2457,7 @@ public sealed class OrchestratorVaultSettings
         FeatureGateTimeoutMinutes = FeatureGateTimeoutMinutes,
         ApiCostReadMinutes = ApiCostReadMinutes,
         UtilizationMinSpacingSeconds = UtilizationMinSpacingSeconds,
+        SnapshotPartKeepSeconds = SnapshotPartKeepSeconds,
         SyncTimeoutSeconds = SyncTimeoutSeconds,
         RefreshMinGapSeconds = RefreshMinGapSeconds,
         RemoteBranchBuilds = RemoteBranchBuilds,

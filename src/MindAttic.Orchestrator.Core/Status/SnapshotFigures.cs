@@ -68,10 +68,11 @@ public sealed record SnapshotFigures
     /// <summary>The snapshot's counts, for tiles that show them without the repos.</summary>
     public FigureCounts Counts { get; init; } = new();
 
-    /// <summary><paramref name="s"/>'s figures, with the digest of the rest.</summary>
+    /// <summary><paramref name="s"/>'s figures, with the digest of the rest: its published parts' versions when it was published
+    /// (M.ORCH-T2971), rather than serializing it a second time.</summary>
     public static SnapshotFigures Of(Snapshot s) => new()
     {
-        TakenUtc = s.TakenUtc, Rest = RestOf(s),
+        TakenUtc = s.TakenUtc, Rest = s.RestVersion ?? RestOf(s),
         Budget = s.Budget, Pace = s.Pace, Utilization = s.Utilization, ProviderUsage = s.ProviderUsage, Accounts = s.Accounts,
         Agents = s.Agents, Moves = s.Moves, Billing = s.Billing, Account = s.Account, GlobalEmail = s.GlobalEmail,
         OwnLogins = s.OwnLogins, Warnings = s.Warnings, Counts = FigureCounts.Of(s),

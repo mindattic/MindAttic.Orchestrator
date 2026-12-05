@@ -206,6 +206,11 @@ public sealed record Snapshot(DateTime TakenUtc, IReadOnlyList<RepoStatus> Repos
     /// <summary>What dispatched tickets have cost, learned from their sessions; feeds estimates.</summary>
     public Budget.TicketCosts Costs { get; init; } = new([]);
 
+    /// <summary>The digest of everything here beyond the figures, from the versions of the published parts it was written or read
+    /// as (<see cref="SnapshotFile"/>, M.ORCH-T2971); null for a snapshot never published, whose digest is worked out from it.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? RestVersion { get; init; }
+
     /// <summary>Uncached usage by day, repo and provider, a year back (the transcripts only reach 7 days).</summary>
     public IReadOnlyList<Budget.DayUsage> History { get; init; } = [];
 

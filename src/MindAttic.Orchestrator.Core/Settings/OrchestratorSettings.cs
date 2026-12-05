@@ -1277,6 +1277,10 @@ public sealed record OrchestratorSettings
     /// UtilizationSeries.MinSpacing).</summary>
     public double UtilizationMinSpacingSeconds { get; init; } = 60;
 
+    /// <summary>Seconds a published status-snapshot part the latest snapshot no longer names is kept before it's deleted, for a
+    /// reader that read the snapshot before to finish with it (M.ORCH-T2971).</summary>
+    public int SnapshotPartKeepSeconds { get; init; } = 120;
+
     /// <summary>Seconds <c>tickets db sync</c> and the orchestrator.db commit's git calls may run before they're killed, so a
     /// hung push can't stall the daemon's loop (was Daemon.SyncTimeout).</summary>
     public double SyncTimeoutSeconds { get; init; } = 120;

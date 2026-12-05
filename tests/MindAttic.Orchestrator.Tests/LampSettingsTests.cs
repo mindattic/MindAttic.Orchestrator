@@ -203,6 +203,7 @@ public sealed class LampSettingsTests
         Case("apiCostReadMinutes", s => s with { ApiCostReadMinutes = 15 }, 15d, v => v.ApiCostReadMinutes = 60, 60d, s => s.ApiCostReadMinutes),
         Case("utilizationMinSpacingSeconds", s => s with { UtilizationMinSpacingSeconds = 60 }, 60d, v => v.UtilizationMinSpacingSeconds = 30, 30d,
             s => s.UtilizationMinSpacingSeconds),
+        Case("snapshotPartKeepSeconds", s => s with { SnapshotPartKeepSeconds = 300 }, 300, v => v.SnapshotPartKeepSeconds = 60, 60, s => s.SnapshotPartKeepSeconds),
         Case("syncTimeoutSeconds", s => s with { SyncTimeoutSeconds = 120 }, 120d, v => v.SyncTimeoutSeconds = 300, 300d, s => s.SyncTimeoutSeconds),
         Case("refreshMinGapSeconds", s => s with { RefreshMinGapSeconds = 10 }, 10d, v => v.RefreshMinGapSeconds = 5, 5d, s => s.RefreshMinGapSeconds),
         // Assigned branches' tasks and their feature test gate (M.ORCH-T2397/M.ORCH-T2398)
