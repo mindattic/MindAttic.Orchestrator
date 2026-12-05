@@ -213,6 +213,26 @@ public sealed class GatewayClient : IDisposable
         finally { minting.Release(); }
     }
 
+    /// <summary>Whether the gateway refuses this machine's peer key outright (M.ORCH-T2821): one fresh <c>POST /auth/token</c> with it,
+    /// true only on a 401. An unreachable or throttling gateway proves nothing, so it answers false, as does a remote with no peer key.
+    /// Never throws.</summary>
+    public async Task<bool> PeerKeyRefusedAsync(CancellationToken ct)
+    {
+        if (peerKey is null || BaseUrl is null) return false;
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, BaseUrl + "/auth/token")
+            {
+                Content = JsonContent.Create(new { peerKey, scope = "peer", minutes = 1 }),
+            };
+            using var bounded = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            bounded.CancelAfter(ListTimeout);
+            using var response = await http.SendAsync(request, bounded.Token).ConfigureAwait(false);
+            return response.StatusCode == HttpStatusCode.Unauthorized;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or ObjectDisposedException) { return false; }
+    }
+
     /// <summary>When the token says it expires (unverified); null when it doesn't say.</summary>
     public DateTime? TokenExpiresUtc => GatewayRemotes.ExpiresUtc(token);
 
