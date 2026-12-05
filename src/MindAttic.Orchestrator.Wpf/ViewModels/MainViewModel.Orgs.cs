@@ -125,7 +125,7 @@ public sealed partial class MainViewModel
     /// org's first.</summary>
     private void SyncOrgTabs()
     {
-        var wanted = loginTabs.Where(t => orgs.InOrg(selectedOrgId, t.tab)).ToList();
+        var wanted = ArrangedHere(loginTabs.Where(t => orgs.InOrg(selectedOrgId, t.tab)).ToList());
         // Move the selection off a tab leaving the strip before it's removed from the bound collection: a still-selected item
         // removed from a Selector-bound collection is the crash of M.ORCH-T859 (M.ORCH-T869).
         if (!wanted.Contains(SelectedTab) && wanted.Count > 0) Select(wanted[0]);
@@ -147,5 +147,49 @@ public sealed partial class MainViewModel
         {
             t.Raise(nameof(SelectedOrg)); t.Raise(nameof(HasLoginTabs)); t.Raise(nameof(IsOrgEmpty)); t.Raise(nameof(OrgEmptyText));
         }
+    }
+
+    // -- Login order shared by the mesh (M.ORCH-T3172) --
+    // A login dragged up or down within its machine's group writes sidebar/login-order/{machine}|{login} (MeshSidebar.MoveLogin), and
+    // every node lays that machine's logins out by it: other machines' groups through MeshSidebar.Remotes, this machine's own login
+    // nodes (the strip and the tree, both bound to OrgTabs) here.
+
+    /// <summary><paramref name="tabs"/> (this machine's login tabs as listed by default) laid out by the shared login order, the same
+    /// <see cref="TabOrder.Arrange"/> rule <see cref="MeshSidebar.ArrangeLogins"/> lays other machines' groups out by; unchanged
+    /// outside a mesh. The global login's tab, with no login, keeps its slot.</summary>
+    private List<MainViewModel> ArrangedHere(List<MainViewModel> tabs)
+    {
+        if (Root.meshMachineRead is not { } here) return tabs;
+        var expansion = MeshExpansion;
+        if (!Root.followsLoginOrder)
+        {
+            // A login moved on another node re-lays this machine's own login nodes out too, once its rows reach this replica.
+            Root.followsLoginOrder = true;
+            expansion.LoginOrderChanged += (_, machine) => OnUiThread(() => Root.FollowLoginOrder(machine));
+        }
+        return [.. TabOrder.Arrange(tabs, t => t.ScopeEmail is { Length: > 0 } email ? email : null, login => expansion.LoginOrder(here, login))];
+    }
+
+    private bool followsLoginOrder;
+
+    /// <summary>Re-lists this machine's login nodes when the shared order of <paramref name="machine"/>'s logins moved and that is this
+    /// machine; nothing when they already sit that way.</summary>
+    private void FollowLoginOrder(string machine)
+    {
+        if (meshMachineRead is not { } here || !here.Equals(machine, StringComparison.OrdinalIgnoreCase) || orgTabs.Count < 2) return;
+        if (!ArrangedHere([.. orgTabs]).SequenceEqual(orgTabs)) SyncOrgTabs();
+    }
+
+    /// <summary>Shares a drag of <paramref name="moved"/> among <paramref name="machine"/>'s logins (null: this machine's), now listed as
+    /// <paramref name="logins"/> (M.ORCH-T3172): writes its order keys (<see cref="MeshSidebar.MoveLogin"/>) and lays the group out
+    /// again here at once, as every other node does when the rows reach it. Nothing outside a mesh, where there is no shared order.</summary>
+    internal void MoveSidebarLogin(string? machine, IReadOnlyList<string> logins, string moved)
+    {
+        var self = Root;
+        if (self.meshMachineRead is not { } here || moved.Length == 0) return;
+        var group = machine ?? here;
+        MeshSidebar.MoveLogin(group, logins, moved, MeshExpansion);
+        if (group.Equals(here, StringComparison.OrdinalIgnoreCase)) self.SyncOrgTabs();
+        else self.ApplyMeshSidebar();
     }
 }

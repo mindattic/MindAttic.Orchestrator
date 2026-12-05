@@ -199,6 +199,8 @@ public partial class MainWindow : Window
         // Ctrl+drag a CLI/Launcher tab or a login's own header onto another login's row to switch to it (M.ORCH-T1757),
         // the tree sidebar's own rows too (M.ORCH-T1768 note 6: TreeMenuLayout, on by default, had no equivalent at all).
         LoginDragDrop.Attach(this, LoginTabStrip, TerminalTabs, LoginTree);
+        // A plain drag of a login's row up or down within its machine's group reorders it on every mesh node (M.ORCH-T3172).
+        LoginReorderDrag.Attach(this, LoginTree, MeshMachineGroups);
         PreviewKeyDown += TerminalPaste.OnPreviewKeyDown;
         // Ctrl+C / Ctrl+X with a selection copy / cut it (M.ORCH-T867, M.ORCH-T866); with none they still reach the CLI (^C, ^X).
         PreviewKeyDown += TerminalCopy.OnPreviewKeyDown;
