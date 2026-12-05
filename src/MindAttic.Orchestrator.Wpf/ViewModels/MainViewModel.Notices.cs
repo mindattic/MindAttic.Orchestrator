@@ -4,7 +4,7 @@ using MindAttic.Orchestrator.Mesh;
 namespace MindAttic.Orchestrator.Wpf.ViewModels;
 
 /// <summary>One red (<paramref name="IsError"/>) or orange status-bar message in full, with what its tooltip says.</summary>
-public sealed record StatusNotice(bool IsError, string Text, string Detail);
+public sealed record StatusNotice(bool IsError, string Text, string Detail, string Id = "");
 
 /// <summary>
 /// The status bar's notifications icon (M.ORCH-T2723): every red and orange message, which show only there since M.ORCH-T2731,
@@ -22,18 +22,18 @@ public sealed partial class MainViewModel
         {
             var notices = new List<StatusNotice>();
             var workspace = WorkspaceProblems;
-            if (workspace.Count > 0) notices.Add(new(true, WarningsText.Replace(", hover for details", ""), string.Join(Environment.NewLine, workspace)));
+            if (workspace.Count > 0) notices.Add(new(true, WarningsText.Replace(", hover for details", ""), string.Join(Environment.NewLine, workspace), "workspace"));
             var failed = Warnings.Where(w => MeshDoctor.VerdictOf(w) == MeshDoctor.Verdict.Fail).ToList();
-            if (failed.Count > 0) notices.Add(new(true, MeshLine(failed.Count, "failed check", "failed checks"), string.Join(Environment.NewLine, failed)));
-            if (DiskHoldText.Length > 0) notices.Add(new(true, DiskHoldText, DiskHoldToolTip));
-            if (MeshDownText.Length > 0) notices.Add(new(true, MeshDownText, MeshDownToolTip));
-            if (MeshSchemaText.Length > 0) notices.Add(new(false, MeshSchemaText, ""));
-            if (MeshUiOfflineText.Length > 0) notices.Add(new(false, MeshUiOfflineText, "The shared UI state (sidebar, tab names, locks, settings) can't reach the mesh's store; this dashboard keeps working on its own copy and queues each edit. Once the store answers the queued edits replay, and one another machine changed meanwhile keeps the newer value and says so."));
-            if (AllocatePausedText.Length > 0) notices.Add(new(false, AllocatePausedText, AllocatePausedToolTip));
-            if (TicketsLoadingText.Length > 0) notices.Add(new(false, TicketsLoadingText, "The ticket database is slow to answer; the dashboard fills in once it does"));
+            if (failed.Count > 0) notices.Add(new(true, MeshLine(failed.Count, "failed check", "failed checks"), string.Join(Environment.NewLine, failed), "mesh-failed"));
+            if (DiskHoldText.Length > 0) notices.Add(new(true, DiskHoldText, DiskHoldToolTip, "disk-hold"));
+            if (MeshDownText.Length > 0) notices.Add(new(true, MeshDownText, MeshDownToolTip, "mesh-down"));
+            if (MeshSchemaText.Length > 0) notices.Add(new(false, MeshSchemaText, "", "mesh-schema"));
+            if (MeshUiOfflineText.Length > 0) notices.Add(new(false, MeshUiOfflineText, "The shared UI state (sidebar, tab names, locks, settings) can't reach the mesh's store; this dashboard keeps working on its own copy and queues each edit. Once the store answers the queued edits replay, and one another machine changed meanwhile keeps the newer value and says so.", "mesh-ui-offline"));
+            if (AllocatePausedText.Length > 0) notices.Add(new(false, AllocatePausedText, AllocatePausedToolTip, "allocate-paused"));
+            if (TicketsLoadingText.Length > 0) notices.Add(new(false, TicketsLoadingText, "The ticket database is slow to answer; the dashboard fills in once it does", "tickets-loading"));
             var warned = Warnings.Where(w => MeshDoctor.VerdictOf(w) == MeshDoctor.Verdict.Warn).ToList();
-            if (warned.Count > 0) notices.Add(new(false, MeshLine(warned.Count, "warning", "warnings"), string.Join(Environment.NewLine, warned)));
-            return notices;
+            if (warned.Count > 0) notices.Add(new(false, MeshLine(warned.Count, "warning", "warnings"), string.Join(Environment.NewLine, warned), "mesh-warn"));
+            return Undismissed(notices, id => MeshUi.Replica.Value(NoticeKey(id)));
         }
     }
 
@@ -66,9 +66,50 @@ public sealed partial class MainViewModel
         string.Join(Environment.NewLine + Environment.NewLine, notices.Select(n =>
             $"[{(n.IsError ? "Error" : "Warning")}] {n.Text}" + (n.Detail.Length > 0 ? Environment.NewLine + n.Detail : "")));
 
+    // M.ORCH-T2953: a dismissal is shared, banner/notice-{id} holding the message dismissed, so dismissing it on one node clears it
+    // on every node; it shows again once its message changes.
+
+    /// <summary>The shared UI key a notice's dismissal is kept under.</summary>
+    internal static string NoticeKey(string id) => MeshUiKeys.BannerKey("notice-" + id);
+
+    /// <summary><paramref name="notices"/> without the ones dismissed: those whose shared row (<paramref name="dismissedOf"/>, by id)
+    /// holds their message as it reads now.</summary>
+    internal static List<StatusNotice> Undismissed(IEnumerable<StatusNotice> notices, Func<string, string?> dismissedOf) =>
+        [.. notices.Where(n => n.Id.Length == 0 || DismissedText(dismissedOf(n.Id)) != n.Text)];
+
+    private static string? DismissedText(string? json)
+    {
+        if (json is null) return null;
+        try { return System.Text.Json.JsonSerializer.Deserialize<string>(json); }
+        catch (System.Text.Json.JsonException) { return null; }
+    }
+
+    /// <summary>Dismisses <paramref name="notice"/> on every node, until its message changes.</summary>
+    internal void DismissNotice(StatusNotice notice)
+    {
+        if (notice.Id.Length == 0) return;
+        MeshUi.Replica.Edit(NoticeKey(notice.Id), System.Text.Json.JsonSerializer.Serialize(notice.Text));
+        MeshUi.Tick();
+    }
+
+    /// <summary>Whether <paramref name="key"/> is a notice's shared dismissal.</summary>
+    internal static bool IsNoticeKey(string key) => key.StartsWith(MeshUiKeys.Banner + "notice-", StringComparison.Ordinal);
+
+    /// <summary>A dismissal changed, here or on a peer: every tab's icon and list read the notices again.</summary>
+    private void RaiseNoticesOnEveryTab() => OnUiThread(() =>
+    {
+        foreach (var t in Root.loginTabs) t.RaiseNotices();
+        Root.RaiseNotices();
+    });
+
     private void OnNoticeSourceChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is not { } name || !NoticeSources.Contains(name)) return;
+        RaiseNotices();
+    }
+
+    private void RaiseNotices()
+    {
         Raise(nameof(StatusNotices));
         Raise(nameof(NoticeCountText));
         Raise(nameof(HasErrorNotice));
