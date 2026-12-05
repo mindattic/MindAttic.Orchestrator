@@ -336,7 +336,7 @@ public sealed class OrchestratorServer(string connectionString)
             }
             tx.Commit();
         }
-        lock (Ready) Ready.Add(ConnectionString);
+        lock (Ready) { Ready.Add(ConnectionString); CacheBound.Trim(Ready, ConnectionString); }
     }
 
     /// <summary>Creates the database on <paramref name="connection"/>'s server when it isn't there, with a binary collation so

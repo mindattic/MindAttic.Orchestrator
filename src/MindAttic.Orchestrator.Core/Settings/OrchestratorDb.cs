@@ -78,6 +78,18 @@ public sealed class OrchestratorDb(string path)
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, OrchestratorServer> Servers = new(StringComparer.Ordinal);
 
+    /// <summary>The one <see cref="OrchestratorServer"/> for <paramref name="connectionString"/>; the cache holds at most
+    /// <see cref="CacheBound.Max"/> of them (M.ORCH-T3186).</summary>
+    internal static OrchestratorServer ServerFor(string connectionString)
+    {
+        var server = Servers.GetOrAdd(connectionString, s => new OrchestratorServer(s));
+        CacheBound.Trim(Servers, connectionString);
+        return server;
+    }
+
+    /// <summary>How many servers, local stores and ready schemas are cached (M.ORCH-T3186).</summary>
+    internal static (int Servers, int LocalStores) CachedCounts => (Servers.Count, LocalStores.Count);
+
     /// <summary>Whether this is the live database every process opens (not a test's or a scratch one), the one SQL Server
     /// takes over from.</summary>
     public bool IsLive => Environment.GetEnvironmentVariable(EnvVar) is not { Length: > 0 } &&
@@ -85,7 +97,7 @@ public sealed class OrchestratorDb(string path)
 
     /// <summary>The orchestrator's SQL Server database, the store of its data, when this is the live database and this machine
     /// has one configured (<see cref="OrchestratorServer.Configured"/>); null keeps everything in this SQLite file.</summary>
-    public OrchestratorServer? Server => TestServer ?? (IsLive && Setup.MachineTopology.Current.UsesSqlServer && OrchestratorServer.Configured() is { } c ? Servers.GetOrAdd(c, s => new OrchestratorServer(s)) : null);
+    public OrchestratorServer? Server => TestServer ?? (IsLive && Setup.MachineTopology.Current.UsesSqlServer && OrchestratorServer.Configured() is { } c ? ServerFor(c) : null);
 
     /// <summary>A scratch SQL Server database for a test's scratch file, which the live setting never reaches.</summary>
     internal OrchestratorServer? TestServer { get; init; }
@@ -858,6 +870,7 @@ public sealed class OrchestratorDb(string path)
                 MoveLocalRows(store);
                 MoveMachineRows(store);
                 LocalStores[LocalPath] = (store, now + LocalMoveEvery);
+                CacheBound.Trim(LocalStores, LocalPath);
             }
             catch (Exception ex) when (ex is DbException or IOException or UnauthorizedAccessException) { }
             return store;

@@ -149,7 +149,7 @@ public sealed class JsonStore
                     if (name == SettingsName && Vault is not null && value is OrchestratorSettings row)
                         value = (T)(object)Overlay(row, ReadSynced(connection, null), out importedVault, out file);
                     if (stamp is not null && file == VaultFile.Read && importedVault is null)
-                        settingsCache[CacheKey] = (stamp, JsonSerializer.Serialize(value, Options));
+                        CacheSettingsFor(CacheKey, stamp, JsonSerializer.Serialize(value, Options));
                 }
             }
             // Imported just now: the row and the Vault agree, which is what a later three-way merge starts from.
@@ -331,6 +331,19 @@ public sealed class JsonStore
     /// <summary>Drops every cached settings read, so the next load reads the store and the Vault afresh: a settings write, a Vault
     /// file change, or a settings change said on the app bus.</summary>
     public static void ForgetSettings() => settingsCache.Clear();
+
+    /// <summary>How many settings reads are cached (M.ORCH-T3186: bounded by <c>CacheBound.Max</c>).</summary>
+    internal static int CachedSettingsCount => settingsCache.Count;
+
+    /// <summary>Caches a read under <paramref name="key"/> with an empty stamp (for tests of the bound).</summary>
+    internal static void CacheSettingsForTest(string key, string json) => CacheSettingsFor(key, new SettingsStamp(null, 0, 0, null), json);
+
+    /// <summary>Caches one settings read under <paramref name="key"/>, as <see cref="TryLoad{T}"/> does.</summary>
+    private static void CacheSettingsFor(string key, SettingsStamp stamp, string json)
+    {
+        settingsCache[key] = (stamp, json);
+        CacheBound.Trim(settingsCache, key);
+    }
 
     /// <summary>The settings' <see cref="SettingsStamp"/> now; null when any part can't be read, which leaves the cache unused.</summary>
     private SettingsStamp? StampSettings(DbConnection connection)

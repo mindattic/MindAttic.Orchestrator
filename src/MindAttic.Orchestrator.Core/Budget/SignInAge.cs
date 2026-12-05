@@ -20,6 +20,9 @@ public sealed record SignInAge(DateTime? SinceUtc, DateTime ExpiresUtc)
 
     private static readonly ConcurrentDictionary<string, (DateTime Stamp, SignInAge? Age)> Cache = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>How many logins' sign-in ages are cached (M.ORCH-T3186: bounded by <c>CacheBound.Max</c>).</summary>
+    internal static int CachedCount => Cache.Count;
+
     /// <summary>The age of the sign-in saved at <paramref name="credentialsPath"/>, recording its start on first sight; null
     /// with none saved, no refresh expiry, or an unreadable file. Re-read only when the credentials file changes.</summary>
     public static SignInAge? Of(string credentialsPath, DateTime nowUtc)
@@ -30,6 +33,7 @@ public sealed record SignInAge(DateTime? SinceUtc, DateTime ExpiresUtc)
             if (Cache.TryGetValue(credentialsPath, out var hit) && hit.Stamp == stamp) return hit.Age;
             var age = Read(credentialsPath, nowUtc);
             Cache[credentialsPath] = (stamp, age);
+            Settings.CacheBound.Trim(Cache, credentialsPath);
             return age;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return null; }
