@@ -18,6 +18,7 @@ internal sealed class GatewayServices
     public required IPipeConnector Pipes { get; init; }
     public required GatewayLog Log { get; init; }
     public LoginThrottle Throttle { get; } = new();
+    public LoginThrottle PeerAddressThrottle { get; } = new(maxFailures: LoginThrottle.MaxPeerKeyFailuresPerAddress);
 
     /// <summary>Each session's title as <c>GET /sessions</c> last listed it while not paused, by lower-case id: what it lists
     /// while the session is paused (M.ORCH-T981). Only live sessions are kept.</summary>
@@ -228,7 +229,16 @@ internal static class GatewayApp
                 // A peer's key is counted by itself, not its address (M.ORCH-T2850): one stale client of a machine can't lock the machine out.
                 var throttleId = request is not null && string.IsNullOrEmpty(request.OwnerKey) && !string.IsNullOrWhiteSpace(request.PeerKey)
                     ? LoginThrottle.KeyId(request.PeerKey) : LoginThrottle.Key(from).ToString();
-                if (!g.Throttle.TryBegin(throttleId, out var attempt)) return TypedResults.StatusCode(StatusCodes.Status429TooManyRequests);
+                // A peer key is also capped per source address, higher than the per-key ceiling, so guessing many different keys stays bounded (M.ORCH-T2860).
+                var perKey = throttleId != LoginThrottle.Key(from).ToString();
+                var addrAttempt = default(LoginThrottle.Attempt);
+                var addrId = LoginThrottle.Key(from).ToString();
+                if (perKey && !g.PeerAddressThrottle.TryBegin(addrId, out addrAttempt)) return TypedResults.StatusCode(StatusCodes.Status429TooManyRequests);
+                if (!g.Throttle.TryBegin(throttleId, out var attempt))
+                {
+                    if (perKey) g.PeerAddressThrottle.Succeeded(addrId, addrAttempt);
+                    return TypedResults.StatusCode(StatusCodes.Status429TooManyRequests);
+                }
                 if (request is null) return TypedResults.BadRequest();
                 string subject;
                 string? forcedScope = null, peerName = null;
@@ -279,6 +289,7 @@ internal static class GatewayApp
                     return TypedResults.Unauthorized();
                 }
                 g.Throttle.Succeeded(throttleId, attempt);
+                if (perKey) g.PeerAddressThrottle.Succeeded(addrId, addrAttempt);
                 var scope = forcedScope ?? (request.Scope is null ? GatewayScopes.Interact : request.Scope.ToLowerInvariant());
                 if (!GatewayScopes.IsValid(scope)) return TypedResults.BadRequest();
                 var minutes = Math.Clamp(request.Minutes ?? g.Options.TokenMinutes, 1, GatewayOptions.MaxTokenMinutes);
@@ -1108,21 +1119,24 @@ internal sealed class StreamCredential(string token, GatewayPrincipal holder)
 /// client is usually given. <see cref="TryBegin"/> counts an attempt before its key is checked and <see cref="Succeeded"/> takes
 /// it back, so concurrent guesses can't slip past the limit.
 /// </summary>
-internal sealed class LoginThrottle(Func<DateTime>? clock = null, int capacity = LoginThrottle.Capacity)
+internal sealed class LoginThrottle(Func<DateTime>? clock = null, int capacity = LoginThrottle.Capacity, int maxFailures = LoginThrottle.MaxFailures)
 {
     public const int MaxFailures = 5;
     public const int Capacity = 4096;
+    /// <summary>Failed peer-key presentations one address may make (M.ORCH-T2860), above the per-key ceiling so a machine's stale keys don't lock it out.</summary>
+    public const int MaxPeerKeyFailuresPerAddress = 30;
     public static readonly TimeSpan Window = TimeSpan.FromMinutes(5);
     private readonly Func<DateTime> now = clock ?? (() => DateTime.UtcNow);
     private readonly int capacity = Math.Max(1, capacity);
+    private readonly int max = Math.Max(1, maxFailures);
     private readonly System.Threading.Lock gate = new();
     private readonly Dictionary<string, Entry> entries = [];
     // Least recently failed first.
     private readonly LinkedList<string> order = new();
 
-    private sealed class Entry(LinkedListNode<string> node)
+    private sealed class Entry(LinkedListNode<string> node, int size)
     {
-        public readonly DateTime[] Times = new DateTime[MaxFailures];
+        public readonly DateTime[] Times = new DateTime[size];
         public int Next;
         public readonly LinkedListNode<string> Node = node;
     }
@@ -1141,7 +1155,7 @@ internal sealed class LoginThrottle(Func<DateTime>? clock = null, int capacity =
 
     public bool Blocked(string id)
     {
-        lock (gate) return entries.TryGetValue(id, out var e) && Recent(e) >= MaxFailures;
+        lock (gate) return entries.TryGetValue(id, out var e) && Recent(e) >= max;
     }
 
     /// <summary>An owner key is about to be checked: false when the address is blocked; otherwise the attempt counts as a failure
@@ -1159,7 +1173,7 @@ internal sealed class LoginThrottle(Func<DateTime>? clock = null, int capacity =
         {
             var key = id;
             attempt = default;
-            if (entries.TryGetValue(key, out var e) && Recent(e) >= MaxFailures) return false;
+            if (entries.TryGetValue(key, out var e) && Recent(e) >= max) return false;
             attempt = Record(key, e);
             return true;
         }
@@ -1190,7 +1204,7 @@ internal sealed class LoginThrottle(Func<DateTime>? clock = null, int capacity =
             if (e.Times[attempt.Slot] == attempt.At)
             {
                 e.Times[attempt.Slot] = default;
-                if (attempt.Slot == (e.Next + MaxFailures - 1) % MaxFailures) e.Next = attempt.Slot;
+                if (attempt.Slot == (e.Next + max - 1) % max) e.Next = attempt.Slot;
             }
             if (Array.TrueForAll(e.Times, t => t == default) && entries.Remove(key)) order.Remove(e.Node);
         }
@@ -1206,7 +1220,7 @@ internal sealed class LoginThrottle(Func<DateTime>? clock = null, int capacity =
             // from a shared address must not wipe a guesser's count. Records go in order, so the newest is at Next - 1.
             var key = id;
             if (!entries.TryGetValue(key, out var e)) return;
-            var last = (e.Next + MaxFailures - 1) % MaxFailures;
+            var last = (e.Next + max - 1) % max;
             if (e.Times[last] != default)
             {
                 e.Times[last] = default;
@@ -1225,7 +1239,7 @@ internal sealed class LoginThrottle(Func<DateTime>? clock = null, int capacity =
                 entries.Remove(oldest.Value);
                 order.RemoveFirst();
             }
-            e = new Entry(order.AddLast(key));
+            e = new Entry(order.AddLast(key), max);
             entries[key] = e;
         }
         else
@@ -1235,7 +1249,7 @@ internal sealed class LoginThrottle(Func<DateTime>? clock = null, int capacity =
         }
         var attempt = new Attempt(e.Next, now());
         e.Times[attempt.Slot] = attempt.At;
-        e.Next = (e.Next + 1) % MaxFailures;
+        e.Next = (e.Next + 1) % max;
         return attempt;
     }
 
