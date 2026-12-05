@@ -579,9 +579,11 @@ on the same build, both paired (`orchestrator mesh doctor` clean on each), with 
 | 3 | On A, at once (inside `InputHandoffSeconds`), type ` world`. | Nothing is dropped: the first key moves the keyboard back to A, B's tab shows "Keyboard taken by A", and both show `hello world`. |
 | 4 | Resize B's window while B holds the keyboard. | The CLI redraws to B's size; A letterboxes. Type one key on A: the CLI redraws to A's size and B letterboxes. |
 | 5 | Press Enter on B. | The prompt runs once; the output streams to both PCs. |
-| 6 | Close the tab on B. | The CLI keeps running on A (its tab on A is untouched). B does not open it again until it has a new id. |
-| 7 | Repeat 1 to 6 with the CLI started on B and typed into from A. | Same results, PCs swapped. |
-| 8 | Only on a scratch mesh: run `orchestrator mesh remove B` on A, then type into A's CLI from B's tab. | Nothing reaches A; B's stream is refused once A has revoked B's key. Pair again with `orchestrator mesh join --again`. |
+| 6 | Watch B's tab while the prompt runs, then once it ends; then have the CLI ask something (a permission prompt). | B's tab shows the same badge as A's own tab, within one mesh read (M.ORCH-T2816): busy (with its subagent count) while it works, the idle badge at its prompt, asking while it waits on the person. Never a permanent zzz. With A's dashboard closed, B falls back to the title's glyph (spinner busy, ✳ or ⏸ idle) or shows no badge. |
+| 7 | On B, open the tab's menu (right-click or its ⋯). | Rename and Change Color name only B's tab. Copy PID, Pop out and Move to are greyed, each tooltip saying the CLI runs on A; Undock and the broadcast items aren't there. Dragging the tab onto another login in B's sidebar says to move it from A. |
+| 8 | Close the tab on B. | The CLI keeps running on A (its tab on A is untouched). B does not open it again until it has a new id. |
+| 9 | Repeat 1 to 8 with the CLI started on B and typed into from A. | Same results, PCs swapped. |
+| 10 | Only on a scratch mesh: run `orchestrator mesh remove B` on A, then type into A's CLI from B's tab. | Nothing reaches A; B's stream is refused once A has revoked B's key. Pair again with `orchestrator mesh join --again`. |
 
 A tab that shows "watch only" in step 1 means the peer key is missing or revoked (`orchestrator mesh join --again`), or
 the CLI's gateway is older than M.ORCH-T2556. Keys that only land after a second press mean that PC runs a build older

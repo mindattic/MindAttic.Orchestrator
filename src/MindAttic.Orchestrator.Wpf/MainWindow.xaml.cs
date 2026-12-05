@@ -1104,6 +1104,7 @@ public partial class MainWindow : Window
     /// <summary>A tree CLI dropped on another login (M.ORCH-T1849): after a Yes/No, the same move as its right-click "Move to".</summary>
     private async Task TransferAsync(TerminalPaneViewModel pane, MainViewModel from, MainViewModel to)
     {
+        if (RemoteMachine(pane) is { } elsewhere) { from.SayMove($"{pane.Title} runs on {elsewhere}: move it from {elsewhere}'s dashboard."); return; }
         if (!to.IsTabSignedIn) { from.SayMove($"{to.TabTitle} isn't signed in, so {pane.Title} can't move there."); return; }
         if (pane.HostPid is not { } host || from.AgentOfHost(host) is not { } agent)
         {
@@ -1599,12 +1600,14 @@ public partial class MainWindow : Window
             }
             var tab = owner ?? Shown;
             var agent = pane.HostPid is { } host ? tab.AgentOfHost(host) : null;
+            var elsewhere = RemoteMachine(pane);
             var menu = DropdownMenu(container, $"Move the {pane.Name} CLI to", placement);
             // Copy PID (M.ORCH-T1518): the CLI's own pid, which CLIs address each other by (MINDATTIC_CLI_PID, nudge-<pid>-*.txt).
-            AddCopyPidItems(menu, agent?.CliPid, pane.HostPid);
+            AddCopyPidItems(menu, agent?.CliPid, pane.HostPid, elsewhere);
             // Rename… (M.ORCH-T1509): a little modal for the tab's own name, kept across reattach, undock/dock and restarts.
             var rename = DropdownItem("", "Rename…");
-            rename.ToolTip = "Give this tab a name of your own (double-clicking its name does too)";
+            rename.ToolTip = elsewhere is null ? "Give this tab a name of your own (double-clicking its name does too)"
+                : $"Give this tab a name of your own on this dashboard while it's open; the CLI on {elsewhere} keeps its own";
             rename.Click += (_, _) => OpenRenameTab(pane);
             menu.Items.Add(rename);
             menu.Items.Add(PaneColorMenu(pane)); // Change Color (M.ORCH-T1594)
@@ -1623,6 +1626,17 @@ public partial class MainWindow : Window
             menu.Items.Add(DropdownSeparator());
             AddPopOutItems(menu, pane);
             AddBroadcastItems(menu, pane);
+            if (elsewhere is not null)
+            {
+                // A mirrored peer CLI (M.ORCH-T2848): its logins are that machine's, so it moves (and pins) from there.
+                var away = DropdownItem("", "Move to");
+                away.IsEnabled = false;
+                away.ToolTip = $"This CLI runs on {elsewhere}: move it to another login from {elsewhere}'s dashboard";
+                ToolTipService.SetShowOnDisabled(away, true);
+                menu.Items.Add(away);
+                menu.IsOpen = true;
+                return;
+            }
             if (agent is null)
             {
                 var wait = DropdownItem("", "Move to");
@@ -1656,6 +1670,9 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>The machine a mirrored peer CLI's tab runs on (M.ORCH-T2848), by its display name; null for this machine's own.</summary>
+    private static string? RemoteMachine(TerminalPaneViewModel pane) => pane.Remote is { } remote ? pane.RemoteNode ?? remote.Gateway : null;
+
     /// <summary>"Dock <title>" for each undocked hosted CLI (M.ORCH-T1448).</summary>
     private void AddDockItems(ContextMenu menu, IReadOnlyList<(TermSessionRecord Session, string Title)> undocked)
     {
@@ -1673,10 +1690,16 @@ public partial class MainWindow : Window
 
     /// <summary>"Copy PID n" (M.ORCH-T1518): the CLI's pid, copied as just the number; disabled until the CLI's first turn makes it known.
     /// Then "Copy host PID n" when the tab's TermHost is known, which helps meanwhile.</summary>
-    private static void AddCopyPidItems(ContextMenu menu, int? cliPid, int? hostPid)
+    private static void AddCopyPidItems(ContextMenu menu, int? cliPid, int? hostPid, string? elsewhere = null)
     {
         var cli = DropdownItem("", cliPid is { } pid ? $"Copy PID {pid}" : "Copy PID");
-        if (cliPid is { } known)
+        if (elsewhere is not null)
+        {
+            cli.IsEnabled = false;
+            cli.ToolTip = $"This CLI runs on {elsewhere}: its PID is that machine's, which no CLI here can address it by";
+            ToolTipService.SetShowOnDisabled(cli, true);
+        }
+        else if (cliPid is { } known)
         {
             cli.ToolTip = "This CLI's process id, the one other CLIs address it by (MINDATTIC_CLI_PID, nudge-<pid>-*.txt): click to copy it";
             cli.Click += (_, _) => CopyPid(known);
@@ -1713,7 +1736,8 @@ public partial class MainWindow : Window
             if (session is null || session.Protocol < TermProtocol.MultiViewer)
             {
                 item.IsEnabled = false;
-                item.ToolTip = session is null ? "Only a hosted CLI can be popped out" : "This CLI's host serves one viewer; it can be popped out once restarted on a newer host";
+                item.ToolTip = RemoteMachine(pane) is { } elsewhere ? $"This CLI runs on {elsewhere}: pop it out from {elsewhere}'s dashboard"
+                    : session is null ? "Only a hosted CLI can be popped out" : "This CLI's host serves one viewer; it can be popped out once restarted on a newer host";
                 ToolTipService.SetShowOnDisabled(item, true);
             }
             else
