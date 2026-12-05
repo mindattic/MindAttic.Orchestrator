@@ -20,9 +20,9 @@ public sealed class MeshSyncSoakScriptTests
 
     private static string Run(string body)
     {
-        var script = "$ErrorActionPreference = 'Stop'\n" + $". '{SoakScript().Replace("'", "''")}'\n" + body;
+        var script = "$ErrorActionPreference = 'Stop'\n$ProgressPreference = 'SilentlyContinue'\n" + $". '{SoakScript().Replace("'", "''")}'\n" + body;
         var psi = new ProcessStartInfo("powershell.exe",
-            "-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(script)))
+            "-NoProfile -NonInteractive -OutputFormat Text -ExecutionPolicy Bypass -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(script)))
         {
             UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true,
         };
@@ -102,15 +102,15 @@ public sealed class MeshSyncSoakScriptTests
     public void A_run_is_green_only_when_every_node_converges_within_its_targets()
     {
         const string rounds =
-            "function R($w, $r, $apply, $seen, $compare = 0, $doctor = 0) { [pscustomobject]@{ Writer = $w; Reader = $r; ApplyMs = $apply; ConvergeMs = $seen; Compare = $compare; Doctor = $doctor } }\n";
+            "function New-Round($w, $r, $apply, $seen, $compare = 0, $doctor = 0) { [pscustomobject]@{ Writer = $w; Reader = $r; ApplyMs = $apply; ConvergeMs = $seen; Compare = $compare; Doctor = $doctor } }\n";
         var output = Run(rounds +
-            "$good = @((R 'here' 'omni' 20 300), (R 'omni' 'here' 30 400))\n" +
+            "$good = @((New-Round 'here' 'omni' 20 300), (New-Round 'omni' 'here' 30 400))\n" +
             "$v = Get-RunVerdict $good @('here', 'omni') 'Direct' 100 500 1000\n" +
             "\"$($v.Green)\"; Format-RunSummary 1 $v 2 'Direct' 100\n" +
-            "$slow = @((R 'here' 'omni' 20 700), (R 'omni' 'here' 30 400))\n" +
+            "$slow = @((New-Round 'here' 'omni' 20 700), (New-Round 'omni' 'here' 30 400))\n" +
             "\"$((Get-RunVerdict $slow @('here', 'omni') 'Direct' 100 500 1000).Green)\"\n" +
             "\"$((Get-RunVerdict $slow @('here', 'omni') 'Derp' 100 500 1000).Green)\"\n" +
-            "$bad = @((R 'here' 'omni' 150 $null 1 2), (R 'omni' 'here' 30 400))\n" +
+            "$bad = @((New-Round 'here' 'omni' 150 $null 1 2), (New-Round 'omni' 'here' 30 400))\n" +
             "(Get-RunVerdict $bad @('here', 'omni') 'Derp' 100 500 1000).Reasons\n");
         var lines = output.Split('\n');
         Assert.That(lines[0], Is.EqualTo("True"));
