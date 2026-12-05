@@ -63,6 +63,9 @@ internal sealed class GatewayServices
     /// <summary>Hands a mesh peer's poke at <c>POST /mesh/poke</c> to this machine's dashboards (M.ORCH-T2693); none by default.</summary>
     public Action<MeshPokeEvent> MeshPoked { get; init; } = _ => { };
 
+    /// <summary>The shared UI state <c>GET /mesh/ui/stream</c> serves (M.ORCH-T3030); none by default, and then the endpoint answers 503.</summary>
+    public MeshUiMirror? MeshUi { get; init; }
+
     /// <summary>The session owners' consents to other members' interact grants (hub phase 2, M.ORCH-T1641), in memory.</summary>
     public GatewayConsents Consents { get; init; } = new();
 
@@ -162,6 +165,8 @@ internal sealed record TokenResponse(
 /// <item><c>POST /mesh/poke</c>: <c>{ what }</c> (members, sessions or stats) with a peer's token (M.ORCH-T2693): something changed on
 /// that machine, so this machine's dashboards read the mesh at once (<see cref="MeshPokeBus"/>); <c>{ what: "ui", rev, epoch }</c>
 /// (M.ORCH-T3021): it wrote the shared UI state, raised here as <c>mesh-ui</c> so the daemon and dashboards catch up.</item>
+/// <item><c>GET /mesh/ui/stream</c>, a WebSocket, with a peer's token (M.ORCH-T3030): the shared UI state's rows, a catch-up from
+/// the client's epoch and watermark and then each row as it commits (<see cref="GatewayUiStream"/>, <see cref="MeshUiStreamWire"/>).</item>
 /// <item><c>GET /mesh/capture</c> with a peer's token (M.ORCH-T2792): a PNG of this machine's dashboard, which renders itself
 /// (<c>orchestrator mesh capture</c>), the sidebar's <c>x,y,width,height</c> in its <c>X-Sidebar</c> header; 503 and why when none.</item>
 /// <item><c>GET /mesh/ui-dump</c> with a peer's token (M.ORCH-T2997): this machine's shared UI state as <c>orchestrator ui dump
@@ -390,6 +395,16 @@ internal static class GatewayApp
             {
                 g.Log.Error(ex, "a mesh poke failed; contained");
                 return Results.StatusCode(StatusCodes.Status500InternalServerError);
+            }
+        });
+
+        app.Map(MeshUiStreamWire.Path, async (HttpContext http) =>
+        {
+            try { await UiStreamAsync(http, g).ConfigureAwait(false); }
+            catch (Exception ex)
+            {
+                g.Log.Error(ex, "a UI stream failed; contained");
+                if (!http.Response.HasStarted) http.Response.StatusCode = StatusCodes.Status500InternalServerError;
             }
         });
 
@@ -918,6 +933,31 @@ internal static class GatewayApp
             ConsentState.Denied => "denied",
             _ => "ask",
         };
+
+    /// <summary><c>GET /mesh/ui/stream</c> (M.ORCH-T3030): only a peer's token, like <c>POST /mesh/poke</c>; refused again, and closed
+    /// with 1008, once its token no longer validates or its peer key is revoked.</summary>
+    private static async Task UiStreamAsync(HttpContext http, GatewayServices g)
+    {
+        if (Authenticate(http, g) is not { } who)
+        {
+            AuditRefusal(g, "", RemoteOf(http), TokenRefusal(http));
+            http.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return;
+        }
+        if (PeerOf(who) is not { } peer) { http.Response.StatusCode = StatusCodes.Status403Forbidden; return; }
+        if (!http.WebSockets.IsWebSocketRequest) { http.Response.StatusCode = StatusCodes.Status400BadRequest; return; }
+        if (g.MeshUi is not { } mirror) { http.Response.StatusCode = StatusCodes.Status503ServiceUnavailable; return; }
+        var token = BearerToken(http)!;
+        using var socket = await http.WebSockets.AcceptWebSocketAsync(new WebSocketAcceptContext
+        {
+            KeepAliveInterval = TimeSpan.FromSeconds(g.Options.UiStreamPingSeconds),
+            KeepAliveTimeout = TimeSpan.FromSeconds(g.Options.UiStreamTimeoutSeconds),
+        }).ConfigureAwait(false);
+        g.Log.Write($"UI stream to peer {peer} from {RemoteOf(http)}");
+        string? Refused() => g.Tokens.Validate(token) is not { } p ? "token expired or revoked" : IsRevokedPeer(g, p) ? "its mesh peer key was revoked" : null;
+        await GatewayUiStream.ServeAsync(socket, mirror, Refused, g.AuditInterval, http.RequestAborted).ConfigureAwait(false);
+        g.Log.Write($"UI stream to peer {peer} ended");
+    }
 
     private static async Task StreamAsync(HttpContext http, string id, GatewayServices g)
     {

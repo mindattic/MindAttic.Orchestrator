@@ -43,6 +43,16 @@ public sealed record GatewaySettings
     /// <summary>How long a mirror probe's echo shell may live before the gateway reaps it, 1 to 120 minutes (M.ORCH-T2834).</summary>
     public int MirrorProbeMaxMinutes { get; init; } = DefaultMirrorProbeMaxMinutes;
 
+    /// <summary>The defaults and the bounds of <see cref="UiStreamPingSeconds"/> and <see cref="UiStreamTimeoutSeconds"/>, matching the
+    /// gateway's own <c>--ui-stream-ping-seconds</c> and <c>--ui-stream-timeout-seconds</c> (M.ORCH-T3030).</summary>
+    public const int DefaultUiStreamPingSeconds = 15, MaxUiStreamPingSeconds = 300, DefaultUiStreamTimeoutSeconds = 30, MaxUiStreamTimeoutSeconds = 600;
+
+    /// <summary>How often the gateway's <c>GET /mesh/ui/stream</c> pings each peer, 1 to 300 seconds.</summary>
+    public int UiStreamPingSeconds { get; init; } = DefaultUiStreamPingSeconds;
+
+    /// <summary>How long a UI stream's ping may go unanswered before the gateway drops it as dead, 1 to 600 seconds.</summary>
+    public int UiStreamTimeoutSeconds { get; init; } = DefaultUiStreamTimeoutSeconds;
+
     /// <summary>Teammates' gateways this machine's Team Wall watches (M.ORCH-T936), changed with <c>orchestrator gateway remote
     /// add|remove|list</c>. Not part of <see cref="Arguments"/>: they never restart this machine's gateway. Each token is sealed
     /// with DPAPI for this Windows user (<see cref="GatewayRemote.SealedToken"/>), so this list still holds no plain secret.</summary>
@@ -61,6 +71,10 @@ public sealed record GatewaySettings
             args.AddRange(["--max-start-prompt", Math.Clamp(MaxStartPromptChars, 1, Term.TermGateway.MaxStartPromptChars).ToString(System.Globalization.CultureInfo.InvariantCulture)]);
         if (MirrorProbeMaxMinutes != DefaultMirrorProbeMaxMinutes)
             args.AddRange(["--mirror-probe-max-minutes", Math.Clamp(MirrorProbeMaxMinutes, 1, MaxMirrorProbeMaxMinutes).ToString(System.Globalization.CultureInfo.InvariantCulture)]);
+        if (UiStreamPingSeconds != DefaultUiStreamPingSeconds)
+            args.AddRange(["--ui-stream-ping-seconds", Math.Clamp(UiStreamPingSeconds, 1, MaxUiStreamPingSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture)]);
+        if (UiStreamTimeoutSeconds != DefaultUiStreamTimeoutSeconds)
+            args.AddRange(["--ui-stream-timeout-seconds", Math.Clamp(UiStreamTimeoutSeconds, 1, MaxUiStreamTimeoutSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture)]);
         return args;
     }
 }

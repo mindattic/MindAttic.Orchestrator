@@ -550,9 +550,11 @@ public sealed partial class GatewayTests
         /// <param name="tabDirectory">Where the tab files are (M.ORCH-T2795); a folder that doesn't exist by default, so a test never
         /// reads this machine's real ones.</param>
         /// <param name="meshPoked">Where the gateway's pokes go; nowhere by default.</param>
+        /// <param name="meshUi">The shared UI state <c>GET /mesh/ui/stream</c> serves (M.ORCH-T3030); none by default.</param>
         public static async Task<TestGateway> StartAsync(IGatewayGrants? grants = null, IGatewayAudit? audit = null, TimeSpan? auditInterval = null,
             TermSessionRecord? session = null, GatewayTokens? tokens = null, ISessionSource? sessions = null, IPeerKeys? peerKeys = null, IMeshJoin? meshJoin = null,
-            Func<IReadOnlyDictionary<string, TermActivityEntry>>? readActivity = null, string? tabDirectory = null, Action<MeshPokeEvent>? meshPoked = null)
+            Func<IReadOnlyDictionary<string, TermActivityEntry>>? readActivity = null, string? tabDirectory = null, Action<MeshPokeEvent>? meshPoked = null,
+            MeshUiMirror? meshUi = null)
         {
             var gateway = session is null ? new TestGateway() : new TestGateway { Session = session };
             gateway.Services = new GatewayServices
@@ -573,6 +575,7 @@ public sealed partial class GatewayTests
                 ReadActivity = readActivity ?? (() => new Dictionary<string, TermActivityEntry>()),
                 TabDirectory = tabDirectory ?? Path.Combine(Path.GetTempPath(), "gateway-no-tabs-" + Guid.NewGuid().ToString("N")),
                 MeshPoked = meshPoked ?? (_ => { }),
+                MeshUi = meshUi,
             };
             var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = [], EnvironmentName = "Testing" });
             builder.WebHost.UseTestServer();

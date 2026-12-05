@@ -2810,6 +2810,18 @@ public sealed class OrchestratorGatewayVaultSettings
     [SettingRange(1, GatewaySettings.MaxMirrorProbeMaxMinutes)]
     public int MirrorProbeMaxMinutes { get; set; } = GatewaySettings.DefaultMirrorProbeMaxMinutes;
 
+    /// <summary>How often the gateway's UI stream pings each peer (M.ORCH-T3030).</summary>
+    [Setting("UI stream ping (seconds)", Group = "Gateway", Order = 11,
+        Help = "How often this machine's gateway pings each peer dashboard streaming the shared UI state from it, 1 to 300 seconds.")]
+    [SettingRange(1, GatewaySettings.MaxUiStreamPingSeconds)]
+    public int UiStreamPingSeconds { get; set; } = GatewaySettings.DefaultUiStreamPingSeconds;
+
+    /// <summary>How long a UI stream's ping may go unanswered before the gateway drops it (M.ORCH-T3030).</summary>
+    [Setting("UI stream timeout (seconds)", Group = "Gateway", Order = 12,
+        Help = "How long a peer may leave a UI stream ping unanswered before this machine's gateway drops the stream as dead, 1 to 600 seconds; the peer then falls back to pokes and the timed catch-up.")]
+    [SettingRange(1, GatewaySettings.MaxUiStreamTimeoutSeconds)]
+    public int UiStreamTimeoutSeconds { get; set; } = GatewaySettings.DefaultUiStreamTimeoutSeconds;
+
     /// <summary>The Vault copy of <paramref name="g"/>'s fields.</summary>
     public static OrchestratorGatewayVaultSettings From(GatewaySettings g) => new()
     {
@@ -2823,6 +2835,8 @@ public sealed class OrchestratorGatewayVaultSettings
         TokenMinutes = g.TokenMinutes,
         MaxStartPromptChars = g.MaxStartPromptChars,
         MirrorProbeMaxMinutes = g.MirrorProbeMaxMinutes,
+        UiStreamPingSeconds = g.UiStreamPingSeconds,
+        UiStreamTimeoutSeconds = g.UiStreamTimeoutSeconds,
     };
 
     /// <summary><paramref name="g"/> with these values laid over it: a blank bind keeps its own, a blank certificate path, thumbprint or owner clears it.</summary>
@@ -2838,5 +2852,7 @@ public sealed class OrchestratorGatewayVaultSettings
         TokenMinutes = TokenMinutes,
         MaxStartPromptChars = MaxStartPromptChars,
         MirrorProbeMaxMinutes = MirrorProbeMaxMinutes,
+        UiStreamPingSeconds = UiStreamPingSeconds,
+        UiStreamTimeoutSeconds = UiStreamTimeoutSeconds,
     };
 }

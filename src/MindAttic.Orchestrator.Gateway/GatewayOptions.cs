@@ -27,6 +27,8 @@ internal sealed record GatewayOptions
           --data-dir <dir>            keys, status, dev certificate and log (default %LOCALAPPDATA%\MindAttic\MindAttic.Orchestrator\gateway)
           --max-start-prompt <n>      the longest opening prompt POST /sessions takes, in characters (default 8000)
           --mirror-probe-max-minutes <n>  how long a mirror probe's echo shell may live before it is reaped, 1 to 120 (default 10)
+          --ui-stream-ping-seconds <n>    how often GET /mesh/ui/stream pings its peer, 1 to 300 (default 15)
+          --ui-stream-timeout-seconds <n> how long a ping may go unanswered before the stream is dropped, 1 to 600 (default 30)
         With neither --cert-path nor --cert-thumbprint it serves a self-signed dev certificate: clients pin its SHA-256.
         """;
 
@@ -48,6 +50,15 @@ internal sealed record GatewayOptions
 
     /// <summary>How long a mirror probe (<see cref="IMirrorProbes"/>) lives before it is reaped, in minutes.</summary>
     public int MirrorProbeMaxMinutes { get; init; } = DefaultMirrorProbeMaxMinutes;
+
+    /// <summary>The defaults and the bounds of <see cref="UiStreamPingSeconds"/> and <see cref="UiStreamTimeoutSeconds"/> (M.ORCH-T3030).</summary>
+    public const int DefaultUiStreamPingSeconds = 15, MaxUiStreamPingSeconds = 300, DefaultUiStreamTimeoutSeconds = 30, MaxUiStreamTimeoutSeconds = 600;
+
+    /// <summary>How often <c>GET /mesh/ui/stream</c> sends a WebSocket ping, in seconds.</summary>
+    public int UiStreamPingSeconds { get; init; } = DefaultUiStreamPingSeconds;
+
+    /// <summary>How long a ping may go unanswered before the UI stream is dropped as dead, in seconds.</summary>
+    public int UiStreamTimeoutSeconds { get; init; } = DefaultUiStreamTimeoutSeconds;
 
     // token's own.
     public string Scope { get; init; } = GatewayScopes.Interact;
@@ -98,6 +109,8 @@ internal sealed record GatewayOptions
                 case "--data-dir": o = o with { DataDir = value }; break;
                 case "--max-start-prompt" when int.TryParse(value, out var mp) && mp is >= 1 and <= TermGateway.MaxStartPromptChars: o = o with { MaxStartPromptChars = mp }; break;
                 case "--mirror-probe-max-minutes" when int.TryParse(value, out var pm) && pm is >= 1 and <= MaxMirrorProbeMinutes: o = o with { MirrorProbeMaxMinutes = pm }; break;
+                case "--ui-stream-ping-seconds" when int.TryParse(value, out var ps) && ps is >= 1 and <= MaxUiStreamPingSeconds: o = o with { UiStreamPingSeconds = ps }; break;
+                case "--ui-stream-timeout-seconds" when int.TryParse(value, out var ts) && ts is >= 1 and <= MaxUiStreamTimeoutSeconds: o = o with { UiStreamTimeoutSeconds = ts }; break;
                 case "--scope" when GatewayScopes.IsValid(value): o = o with { Scope = value.ToLowerInvariant() }; break;
                 case "--minutes" when int.TryParse(value, out var m) && m is >= 1 and <= MaxTokenMinutes: o = o with { Minutes = m }; break;
                 default: error = $"Bad option or value: {name} {value}"; return null;
