@@ -37,10 +37,12 @@ public sealed class LoginLockSharedTests
         public MeshUiState.Batch Batch() => new(0, 1, rev, [.. Rows.Values]);
     }
 
-    /// <summary>A node's store whose replica has caught up from the mesh once.</summary>
+    /// <summary>A node's store whose replica has caught up from the mesh once. Each node has its own database file: replicas on
+    /// one file are one machine's processes, which take in each other's rows and edits (M.ORCH-T3043).</summary>
     private JsonStore Node()
     {
-        var store = new JsonStore(temps.New());
+        var dir = temps.New();
+        var store = new JsonStore(dir, new OrchestratorDb(Path.Combine(dir, "orchestrator.db")));
         new MeshUiReplica(store).Apply(new MeshUiState.Batch(0, 0, 1, []));
         return store;
     }
