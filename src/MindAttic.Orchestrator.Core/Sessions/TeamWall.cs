@@ -62,6 +62,18 @@ public sealed record WallSession
     /// <summary>Its running subagents, with <see cref="Activity"/>.</summary>
     public int Subagents { get; init; }
 
+    /// <summary>A remote CLI's agent state as its gateway lists it (M.ORCH-T2833): the agent it runs as, its claude.exe pid, its
+    /// model, the ticket it works and its context fill; each null while unknown, from an older gateway, or for this machine's own.</summary>
+    public string? Agent { get; init; }
+    /// <summary>See <see cref="Agent"/>.</summary>
+    public int? CliPid { get; init; }
+    /// <summary>See <see cref="Agent"/>.</summary>
+    public string? Model { get; init; }
+    /// <summary>See <see cref="Agent"/>.</summary>
+    public string? Ticket { get; init; }
+    /// <summary>See <see cref="Agent"/>.</summary>
+    public double? ContextPercent { get; init; }
+
     /// <summary>Its title as a row names it: without the CLI's leading status glyph or the login-initials prefix
     /// (<see cref="TeamWall.ReadTitle"/>); null when it has none.</summary>
     public string? Name => TeamWall.ReadTitle(Title).Name;
@@ -185,6 +197,11 @@ public static class TeamWall
         IsMenu = s.IsMenu,
         Activity = s.Activity is TermActivity.Busy or TermActivity.Idle or TermActivity.Asking ? s.Activity : null,
         Subagents = Math.Max(0, s.Subagents ?? 0),
+        Agent = s.Agent,
+        CliPid = s.CliPid,
+        Model = s.Model,
+        Ticket = s.Ticket,
+        ContextPercent = s.ContextPercent,
     };
 
     /// <summary>
