@@ -710,7 +710,8 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
     # Installing restarts the dashboard: while another CLI is still working nothing at all is installed (not the CLI, the TermHost,
     # the Gateway or the TermViewer either), so a refused deploy leaves the old build whole. The staged CLI answers when there is one.
     $installed = Find-Installed
-    $step = Get-InstallStep $artifact $installed $true ([bool]$Force)
+    # -Commit names the exact build this node must run (mesh deploy, M.ORCH-T2909): an install that is newer on disk doesn't keep it out.
+    $step = Get-InstallStep $artifact $installed $true ([bool]$Force -or [bool]$Commit)
     # A daemon-only change (Program.cs, say) still installs: the dashboard exe is copied over unchanged and the daemon exe takes the new
     # build (M.ORCH-T1944). As is an install that has no daemon exe yet, or one that isn't this build.
     if ($step -eq 'current' -and -not $UiOnly -and (Test-Path $daemonArtifact)) {
@@ -806,8 +807,12 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
 
     if (-not $script:failed) {
         Write-VersionShortcut (Find-Installed)
-        # The install folder names the build it now holds, so the next deploy's kept copy is labelled with its commit.
-        if ($replacing) { Copy-Item -LiteralPath (Join-Path $Out '.publish.json') -Destination $appDir -Force -ErrorAction SilentlyContinue }
+        # The install folder names the build it now holds, so the next deploy's kept copy is labelled with its commit and the daemon
+        # reports it to mesh_builds. Also when nothing was replaced but the installed exe is this build (M.ORCH-T2909): the same
+        # binaries from another commit would otherwise leave the folder naming the commit it was first installed from.
+        $holdsThisBuild = $replacing -or ((Find-Installed) -and (Test-Path $artifact) -and
+            (Get-FileHash $artifact).Hash -eq (Get-FileHash (Find-Installed)).Hash)
+        if ($holdsThisBuild) { Copy-Item -LiteralPath (Join-Path $Out '.publish.json') -Destination $appDir -Force -ErrorAction SilentlyContinue }
         Remove-OldPreviousBuilds
     }
 
