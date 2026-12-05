@@ -17,6 +17,7 @@ public sealed class MilestoneAcceptanceTests
     private JsonStore store = null!;
     private readonly List<string> built = [];
     private int catFile;
+    private string head = Head;
     private string? held;
 
     [SetUp]
@@ -29,6 +30,7 @@ public sealed class MilestoneAcceptanceTests
         store = new JsonStore(Path.Combine(dir, "store"));
         built.Clear();
         catFile = 0;
+        head = Head;
         held = null;
     }
 
@@ -43,7 +45,7 @@ public sealed class MilestoneAcceptanceTests
     {
         Git = (path, args) => args[0] switch
         {
-            "rev-parse" => (0, Head + "\n"),
+            "rev-parse" => (0, head + "\n"),
             "ls-tree" => (0, "A.slnx\nsrc\n"),
             "cat-file" => (catFile, ""),
             _ => (0, ""),
@@ -217,6 +219,29 @@ public sealed class MilestoneAcceptanceTests
         Assert.That(lines, Is.Empty, "nothing changed, so the daemon says nothing");
         Assert.That(checks.RunDue(() => null), Is.Empty, "no ticket database");
         Assert.That(checks.RunDue(() => throw new IOException("locked")), Is.Empty, "a database that can't be read");
+    }
+
+    [Test]
+    public void The_daemon_says_a_result_only_when_it_changes_not_when_the_same_result_is_seen_at_a_newer_commit()
+    {
+        using (var db = Tickets())
+        {
+            var m = db.ActivateMilestone(db.AddMilestone("First playable", "It runs", ["A"]).Id);
+            db.AddMilestoneCheck(m.Id, MilestoneCheckKinds.Exists, "the readme is there", ["A"], "docs/README.md");
+        }
+        var checks = Make();
+        IReadOnlyList<MilestoneAcceptance.Line> Due() => checks.RunDue(() => TicketsDb.Open(TicketsDb.DefaultPath(dir)));
+
+        Assert.That(Due().Select(l => (l.Warn, l.Text.Contains("is pass"))), Is.EqualTo(new[] { (false, true) }), "unknown to pass is said");
+
+        head = "1234567fedcba";
+        Assert.That(Due(), Is.Empty, "a pass seen again at a newer commit isn't said again");
+        using (var db = TicketsDb.Open(TicketsDb.DefaultPath(dir)))
+            Assert.That(db.MilestoneChecks(db.Milestones().Single().Id).Single().Evidence, Does.Contain("at 1234567"), "its evidence is still recorded");
+
+        catFile = 128;
+        Assert.That(Due().Select(l => (l.Warn, l.Text.Contains("is fail"))), Is.EqualTo(new[] { (true, true) }), "pass to fail is said");
+        Assert.That(Due(), Is.Empty);
     }
 
     [Test]

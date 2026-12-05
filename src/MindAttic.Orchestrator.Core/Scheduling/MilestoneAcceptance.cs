@@ -64,8 +64,9 @@ public sealed class MilestoneAcceptance(JsonStore store)
         public bool Failed => Result == MilestoneCheckResults.Fail;
     }
 
-    /// <summary>A check as it stands after its run, what the run came to, and whether that was written to the database.</summary>
-    public sealed record Checked(MilestoneCheck Check, Outcome Outcome, bool Recorded);
+    /// <summary>A check as it stands after its run, what the run came to, whether that was written to the database, and whether
+    /// its result (not only its evidence, such as the commit it was seen at) changed (M.ORCH-T2979).</summary>
+    public sealed record Checked(MilestoneCheck Check, Outcome Outcome, bool Recorded, bool ResultChanged = false);
 
     /// <summary>What <c>orchestrator milestone accept</c> came to: reached only when every check passed.</summary>
     public sealed record Acceptance(Milestone Milestone, IReadOnlyList<Checked> Checks, bool Reached)
@@ -131,7 +132,8 @@ public sealed class MilestoneAcceptance(JsonStore store)
         return new Target(null, null, text);
     }
 
-    /// <summary>Runs the active and accepting milestones' build and exists checks; a line for each result that changed. Nothing
+    /// <summary>Runs the active and accepting milestones' build and exists checks; a line for each result that changed, none for
+    /// new evidence of the same result (a pass seen again at a newer commit, M.ORCH-T2979). Nothing
     /// (after one read) when there's no such milestone, and nothing at all when the ticket database can't be read.</summary>
     public IReadOnlyList<Line> RunDue(Func<TicketsDb?> openTickets)
     {
@@ -141,7 +143,7 @@ public sealed class MilestoneAcceptance(JsonStore store)
             using var db = openTickets();
             if (db is null) return lines;
             foreach (var m in db.Milestones().Where(m => m.State is MilestoneStates.Active or MilestoneStates.Accepting))
-                foreach (var c in Run(db, m).Where(c => c.Recorded))
+                foreach (var c in Run(db, m).Where(c => c.ResultChanged))
                     lines.Add(new Line(c.Outcome.Failed, $"milestone checks: {m.Id} #{c.Check.Number} ({c.Check.Kind}) is {c.Check.Result}: {c.Outcome.Evidence}"));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException
@@ -159,7 +161,8 @@ public sealed class MilestoneAcceptance(JsonStore store)
         {
             var outcome = Evaluate(check, accept, by);
             var changed = outcome.Result is not null && (outcome.Result != check.Result || outcome.Evidence != (check.Evidence ?? ""));
-            done.Add(new Checked(changed ? db.SetMilestoneCheckResult(milestone.Id, check.Number, outcome.Result!, outcome.Evidence) : check, outcome, changed));
+            done.Add(new Checked(changed ? db.SetMilestoneCheckResult(milestone.Id, check.Number, outcome.Result!, outcome.Evidence) : check, outcome, changed,
+                changed && outcome.Result != check.Result));
         }
         return done;
     }
