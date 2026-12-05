@@ -64,8 +64,18 @@ public sealed class DeployScriptTests
             var returned = ps.WaitForExit(60_000);
             if (!returned) ps.Kill(entireProcessTree: true);
 
-            for (var i = 0; i < 100 && !File.Exists(pidFile); i++) Thread.Sleep(100);
-            if (File.Exists(pidFile) && int.TryParse(File.ReadAllText(pidFile).Trim(), out var pid)) childPid = pid;
+            // The child may still hold the file open while writing it (M.ORCH-T2769): read shared and retry until it parses.
+            for (var i = 0; i < 100 && childPid is null; i++)
+            {
+                try
+                {
+                    using var fs = new FileStream(pidFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                    using var sr = new StreamReader(fs);
+                    if (int.TryParse(sr.ReadToEnd().Trim(), out var pid)) childPid = pid;
+                }
+                catch (IOException) { }
+                if (childPid is null) Thread.Sleep(100);
+            }
 
             Assert.That(returned, Is.True, "the install step waited on what the installer started, not the installer alone");
             Assert.That(stdout.Result, Does.Contain("exit=3"), "the installer's own exit code comes back; stderr: " + stderr.Result);
