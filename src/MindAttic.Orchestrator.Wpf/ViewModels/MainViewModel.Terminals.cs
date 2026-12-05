@@ -27,6 +27,7 @@ public sealed partial class MainViewModel
             AllTerminals = new TerminalsViewModel { GlobalLogin = () => workspace?.GlobalEmail };
             AllTerminals.Opened += ShowPane;
             AllTerminals.LoginsChanged += SyncTerminals;
+            AllTerminals.Dragged += ShareTabOrder;
             AllTerminals.CloseFailed += (_, why) => Toasts.Insert(0, new ToastViewModel("CLI not ended", why, Palette.Over, null));
             AllTerminals.Panes.CollectionChanged += (_, _) => SyncTerminals();
             AllTerminals.Recolored += RaiseTaskAccents;
@@ -71,8 +72,15 @@ public sealed partial class MainViewModel
     {
         if (!IsGlobalTab) { Root.SyncTerminals(); return; }
         var owners = AllTerminals.Panes.ToLookup(OwnerOf);
+        var replica = MeshUi.Replica;
+        if (!tabOrderWatched)
+        {
+            tabOrderWatched = true;
+            replica.Changed += (_, change) => { if (TabOrder.IsSharedKey(change.Key)) QueueTabOrderSync(); };
+        }
         foreach (var t in loginTabs)
-            t.Terminals.SyncTo([.. owners[t].OrderBy(p => p.Request.Order ?? long.MaxValue)]);
+            t.Terminals.SyncTo(TabOrder.Arrange([.. owners[t].OrderBy(p => p.Request.Order ?? long.MaxValue)], AllTerminals.SessionKeyOf,
+                key => TabOrder.OrderFrom(replica.Value(TabOrder.SharedKey(key)))));
         foreach (var t in loginTabs)
         {
             t.Terminals.RefreshLast(); // a pane moved between logins (M.ORCH-T1955)
@@ -81,6 +89,32 @@ public sealed partial class MainViewModel
             t.Raise(nameof(ShowsGeneralPromptPlaceholder));
         }
         ShowChosenPane();
+    }
+
+    private int tabOrderSyncQueued;
+    private bool tabOrderWatched;
+
+    /// <summary>A tab's shared order changed (M.ORCH-T2944): one resync on the UI thread, however many rows a catch-up brought.</summary>
+    private void QueueTabOrderSync()
+    {
+        if (Interlocked.Exchange(ref tabOrderSyncQueued, 1) == 1) return;
+        OnUiThread(() =>
+        {
+            Interlocked.Exchange(ref tabOrderSyncQueued, 0);
+            SyncTerminals();
+        });
+    }
+
+    /// <summary>A tab was dragged here (M.ORCH-T2944): its new place goes to the shared UI state, so every node lays the tab out
+    /// there; nothing outside a mesh.</summary>
+    private void ShareTabOrder(IReadOnlyList<TerminalPaneViewModel> panes, TerminalPaneViewModel moved)
+    {
+        if (Mesh.MeshConfig.Load() is null || AllTerminals.SessionKeyOf(moved) is not { } key) return;
+        var replica = MeshUi.Replica;
+        foreach (var (k, order) in TabOrder.Moved([.. panes.Select(AllTerminals.SessionKeyOf)], key,
+                     k => TabOrder.OrderFrom(replica.Value(TabOrder.SharedKey(k)))))
+            replica.Edit(TabOrder.SharedKey(k), TabOrder.ValueOf(order));
+        MeshUi.Tick();
     }
 
     /// <summary>Whether this login's tree node shows the disabled "Launcher (signed out)" row (M.ORCH-T1950): every org

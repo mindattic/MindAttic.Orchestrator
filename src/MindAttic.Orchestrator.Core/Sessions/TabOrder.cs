@@ -39,4 +39,69 @@ public static class TabOrder
     /// <summary><paramref name="places"/> in the rule's order (stable): how a fresh dashboard lists them.</summary>
     public static IReadOnlyList<Place> Sorted(IEnumerable<Place> places) =>
         [.. places.Order(Comparer<Place>.Create(Compare))];
+
+    /// <summary>The shared UI state's key for where the tab of session <paramref name="sessionKey"/> (<c>gateway/id</c>) sits
+    /// (M.ORCH-T2944): <c>tab/{gateway|id}/order</c>, the same on every node that lists it.</summary>
+    public static string SharedKey(string sessionKey) => Mesh.MeshUiKeys.TabField(sessionKey.Replace('/', '|'), "order");
+
+    /// <summary>Whether <paramref name="key"/> is a tab's shared order key.</summary>
+    public static bool IsSharedKey(string key) =>
+        key.StartsWith(Mesh.MeshUiKeys.Tab, StringComparison.Ordinal) && key.EndsWith("/order", StringComparison.Ordinal);
+
+    /// <summary>The order key a shared row's value (a JSON string) holds; null for none or for a value that isn't one.</summary>
+    public static string? OrderFrom(string? json)
+    {
+        if (json is null) return null;
+        try { return System.Text.Json.JsonSerializer.Deserialize<string>(json) is { } o && Mesh.FractionalIndex.IsValid(o) ? o : null; }
+        catch (System.Text.Json.JsonException) { return null; }
+    }
+
+    /// <summary>The shared row's value for order key <paramref name="order"/>.</summary>
+    public static string ValueOf(string order) => System.Text.Json.JsonSerializer.Serialize(order);
+
+    /// <summary>
+    /// <paramref name="items"/> (as listed now) laid out by the shared order (M.ORCH-T2944): the slots of the items that have a
+    /// valid order key in <paramref name="orderOf"/> are refilled with those items in <see cref="Mesh.FractionalIndex.Compare"/>
+    /// order, ties by session key; an item without one (a tab only this node has, or one nobody has dragged) keeps its slot.
+    /// </summary>
+    public static IReadOnlyList<T> Arrange<T>(IReadOnlyList<T> items, Func<T, string?> keyOf, Func<string, string?> orderOf)
+    {
+        var shared = new List<(int Slot, T Item, string Key, string Order)>();
+        for (var i = 0; i < items.Count; i++)
+            if (keyOf(items[i]) is { } key && orderOf(key) is { } order && Mesh.FractionalIndex.IsValid(order))
+                shared.Add((i, items[i], key, order));
+        if (shared.Count < 2) return items;
+        var sorted = shared.Order(Comparer<(int Slot, T Item, string Key, string Order)>.Create((a, b) =>
+            Mesh.FractionalIndex.Compare(a.Order, a.Key, b.Order, b.Key))).ToList();
+        var result = items.ToArray();
+        for (var i = 0; i < shared.Count; i++) result[shared[i].Slot] = sorted[i].Item;
+        return result;
+    }
+
+    /// <summary>
+    /// The shared order keys to write after a drag left the tabs as <paramref name="keys"/> (session keys in their new order, a
+    /// null for one with none, such as a Launcher menu) with <paramref name="moved"/> the one dragged (M.ORCH-T2944): one key
+    /// between its neighbours' when both sides already sort around it, so a move writes one row; else a fresh ascending key
+    /// for every tab.
+    /// </summary>
+    public static IReadOnlyList<(string Key, string Order)> Moved(IReadOnlyList<string?> keys, string moved, Func<string, string?> orderOf)
+    {
+        var listed = keys.OfType<string>().ToList();
+        var at = listed.IndexOf(moved);
+        if (at < 0) return [];
+        string? Valid(string k) => orderOf(k) is { } o && Mesh.FractionalIndex.IsValid(o) ? o : null;
+        var orders = listed.Select(Valid).ToList();
+        var others = orders.Where((_, i) => i != at).ToList();
+        var ascending = others.All(o => o is not null)
+            && others.Zip(others.Skip(1)).All(p => string.CompareOrdinal(p.First, p.Second) < 0);
+        if (ascending)
+        {
+            var before = at > 0 ? orders[at - 1] : null;
+            var after = at < orders.Count - 1 ? orders[at + 1] : null;
+            if (before is null || after is null || string.CompareOrdinal(before, after) < 0)
+                return [(moved, Mesh.FractionalIndex.Between(before, after))];
+        }
+        var fresh = Mesh.FractionalIndex.Sequence(listed.Count);
+        return [.. listed.Select((k, i) => (k, fresh[i]))];
+    }
 }

@@ -42,4 +42,49 @@ public class TabOrderTests
             Assert.That(TabOrder.IndexFor([], P("a@x", 10, "PC2/5")), Is.EqualTo(0));
         });
     }
+
+    [Test]
+    public void A_tabs_shared_order_key_is_a_registered_tab_field_and_its_value_round_trips()
+    {
+        var key = TabOrder.SharedKey("SNOWCRASH/abc-1");
+        Assert.Multiple(() =>
+        {
+            Assert.That(key, Is.EqualTo("tab/SNOWCRASH|abc-1/order"));
+            Assert.That(Mesh.MeshUiKeys.IsShared(key), Is.True);
+            Assert.That(TabOrder.IsSharedKey(key), Is.True);
+            Assert.That(TabOrder.IsSharedKey("tab/SNOWCRASH|abc-1/name"), Is.False);
+            Assert.That(TabOrder.OrderFrom(TabOrder.ValueOf("V")), Is.EqualTo("V"));
+            Assert.That(TabOrder.OrderFrom("not json"), Is.Null);
+            Assert.That(TabOrder.OrderFrom(TabOrder.ValueOf("A0")), Is.Null);
+        });
+    }
+
+    [Test]
+    public void Shared_order_lays_out_the_tabs_both_nodes_have_and_a_tab_only_one_has_keeps_its_slot()
+    {
+        var orders = new Dictionary<string, string> { ["A/1"] = "V", ["B/2"] = "F" };
+        var shown = new[] { "A/1", "A/only", "B/2" };
+        var arranged = TabOrder.Arrange(shown, k => k, k => orders.GetValueOrDefault(k));
+        Assert.That(arranged, Is.EqualTo(new[] { "B/2", "A/only", "A/1" }));
+    }
+
+    [Test]
+    public void A_drag_between_ordered_neighbours_writes_one_row_and_otherwise_orders_every_tab()
+    {
+        var orders = new Dictionary<string, string> { ["a"] = "F", ["b"] = "V", ["c"] = "k" };
+        var one = TabOrder.Moved(["b", "c", "a"], "a", k => orders.GetValueOrDefault(k));
+        Assert.Multiple(() =>
+        {
+            Assert.That(one, Has.Count.EqualTo(1));
+            Assert.That(one[0].Key, Is.EqualTo("a"));
+            Assert.That(string.CompareOrdinal(one[0].Order, "k"), Is.GreaterThan(0));
+        });
+
+        var all = TabOrder.Moved([null, "x", "y", "z"], "y", _ => null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(all.Select(w => w.Key), Is.EqualTo(new[] { "x", "y", "z" }));
+            Assert.That(all.Select(w => w.Order), Is.Ordered.Using((IComparer<string>)StringComparer.Ordinal));
+        });
+    }
 }

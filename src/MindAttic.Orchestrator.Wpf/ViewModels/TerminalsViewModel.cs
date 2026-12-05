@@ -1176,6 +1176,15 @@ public sealed class TerminalsViewModel : ObservableObject
     /// <summary>A terminal's CLI was seen on another login than the one it was on (moved): it goes to that person's page.</summary>
     public event Action? LoginsChanged;
 
+    /// <summary>A tab was dragged (M.ORCH-T2944): its person's tabs in their new order, and the one moved.</summary>
+    public event Action<IReadOnlyList<TerminalPaneViewModel>, TerminalPaneViewModel>? Dragged;
+
+    internal void RaiseDragged(IReadOnlyList<TerminalPaneViewModel> panes, TerminalPaneViewModel moved) => Dragged?.Invoke(panes, moved);
+
+    /// <summary>The session key (<c>gateway/id</c>) the mesh knows <paramref name="pane"/>'s tab by; null for a Launcher menu or a
+    /// local tab whose session isn't known yet.</summary>
+    internal string? SessionKeyOf(TerminalPaneViewModel pane) => PlaceOf(pane)?.Key;
+
     /// <summary>Closes the pane passed, asking first unless the ConfirmCliClose setting is off (<see
     /// cref="CloseAsked"/>).</summary>
     public ICommand CloseCommand { get; }
@@ -2253,6 +2262,7 @@ public sealed class PersonTerminalsViewModel : ObservableObject
 
         Panes.Move(from, newIndex);
         all.Restamp(Panes);
+        all.RaiseDragged([.. Panes], moved);
         return true;
     }
 }
