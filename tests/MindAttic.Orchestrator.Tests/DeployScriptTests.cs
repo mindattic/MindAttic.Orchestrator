@@ -212,6 +212,16 @@ public sealed class DeployScriptTests
         Assert.That(File.Exists(Path.Combine(Path.GetDirectoryName(DeployScript())!, "run.bat")), Is.True, "run.bat (Write-RunBat) sits beside run.ps1");
     }
 
+    [Test]
+    public void PostBuild_sidecar_reads_the_deploy_worktree_not_the_checkout()
+    {
+        // M.ORCH-T2920: PostBuild runs inside deploy-lib's Invoke-AppRunStep, whose -Repo is the main checkout; a bare $repo
+        // found that one by dynamic scope, so every release's .publish.json said dirty from agents' uncommitted edits.
+        var script = File.ReadAllText(DeployScript());
+        Assert.That(script, Does.Contain("Write-PublishSidecar -Repo $script:repo -Target $Out"));
+        Assert.That(script, Does.Not.Contain("Write-PublishSidecar -Repo $repo "));
+    }
+
     /// <summary>Takes <paramref name="function"/> out of run.ps1 by the PowerShell parser, runs each call with it, and
     /// returns what they printed, line by line. Nothing else in the script runs.</summary>
     private static string[] RunFunction(string function, params string[] calls)

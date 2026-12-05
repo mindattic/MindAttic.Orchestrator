@@ -681,8 +681,9 @@ function Invoke-PreBuild([string]$Config, [string]$Out) {
 
 # ── PostBuild: the Release build is the drag-and-drop exe; install it ───────
 function Invoke-PostBuild([string]$Config, [string]$Out) {
-    # The sidecar names the commit actually built (the deploy worktree's), not the checkout's.
-    Write-PublishSidecar -Repo $repo -Target $Out -Mode $(if ($Config -eq 'Release') { 'release' } else { 'dev' }) -Config $Config -Kind 'dotnet'
+    # The sidecar names the commit actually built (the deploy worktree's), not the checkout's. $script:repo, since a bare $repo
+    # resolves to deploy-lib's Invoke-AppRunStep -Repo (the main checkout, dirty with agents' edits) up the call stack (M.ORCH-T2920).
+    Write-PublishSidecar -Repo $script:repo -Target $Out -Mode $(if ($Config -eq 'Release') { 'release' } else { 'dev' }) -Config $Config -Kind 'dotnet'
     if ($Config -ne 'Release') { return }
     $artifact = Join-Path $Out 'MindAttic.Orchestrator.Desktop.exe'
     $daemonArtifact = Join-Path $Out 'MindAttic.Orchestrator.Daemon.exe'
