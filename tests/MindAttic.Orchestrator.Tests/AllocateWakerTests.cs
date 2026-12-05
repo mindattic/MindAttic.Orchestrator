@@ -76,7 +76,7 @@ public sealed class AllocateWakerTests
 
         Assert.That(waker.Tick(Plan(4, 0, T("A-T1")), Settings, Now.AddMinutes(2)), Is.Empty, "not again inside the cooldown");
         State("idle", Now.AddMinutes(5)); // it stopped again
-        Assert.That(waker.Tick(Plan(4, 0, T("A-T1")), Settings, Now.AddMinutes(1) + AllocateWaker.Cooldown), Has.Count.EqualTo(1),
+        Assert.That(waker.Tick(Plan(4, 0, T("A-T1")), Settings, Now.AddMinutes(1) + AllocateWaker.Cooldown(Settings)), Has.Count.EqualTo(1),
             "once the cooldown is past it's asked again");
     }
 

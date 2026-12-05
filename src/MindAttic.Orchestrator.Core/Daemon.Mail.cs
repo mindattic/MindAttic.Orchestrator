@@ -1,5 +1,6 @@
 using System.Text.Json;
 using MindAttic.Orchestrator.Sessions;
+using MindAttic.Orchestrator.Settings;
 using Serilog.Events;
 
 namespace MindAttic.Orchestrator;
@@ -34,7 +35,7 @@ public sealed partial class Daemon
     /// one the hook dropped unread, so they're left again); a file still there is rewritten when the unread set changed or it went
     /// stale. Returns the messages marked read.
     /// </summary>
-    internal int DeliverMail(ContextCycler cycler, DateTime nowUtc, Func<SessionContext, bool>? isAlive = null)
+    internal int DeliverMail(ContextCycler cycler, OrchestratorSettings settings, DateTime nowUtc, Func<SessionContext, bool>? isAlive = null)
     {
         if (nowUtc - mailLookedUtc < MailEvery) return 0;
         mailLookedUtc = nowUtc;
@@ -73,7 +74,7 @@ public sealed partial class Daemon
             keep.Add(pid);
             // Idle (settled, not waiting on a window nor running a /goal): it only takes its mail at its next prompt, so a wake
             // is queued for it (M.ORCH-T2067), said to you once per idle stretch.
-            if (session is { Idle: true, LimitStop: null, Goal: null } && nowUtc - session.TurnUtc >= AllocateWaker.Settle)
+            if (session is { Idle: true, LimitStop: null, Goal: null } && nowUtc - session.TurnUtc >= AllocateWaker.Settle(settings))
             {
                 idle.Add(pid);
                 WakeQueue.Enqueue(pid, session.TurnUtc, MailKind, MailWakeLine(agent, LimitWaker.Where(session.Cwd), messages.Count), nowUtc);

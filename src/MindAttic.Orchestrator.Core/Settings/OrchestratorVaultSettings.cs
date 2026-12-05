@@ -523,6 +523,24 @@ public sealed class OrchestratorVaultSettings
         Help = "A CLI whose login crosses its pace target or weekly stop line moves to a signed-in per-CLI login with more headroom at its next idle point.")]
     public bool RebalanceLogins { get; set; } = true;
 
+    /// <summary>How long a CLI has been idle before /allocate or its mail wakes it.</summary>
+    [Setting("Allocate wake settle (minutes)", Group = "Scheduler", Order = 17,
+        Help = "How long a CLI has been idle before /allocate or its mail wakes it: keep-going has had its say, and a pause between your own prompts isn't interrupted.")]
+    [SettingRange(1, 1440)]
+    public int AllocateSettleMinutes { get; set; } = OrchestratorSettings.DefaultAllocateSettleMinutes;
+
+    /// <summary>The least minutes between two wakes of the same /allocate CLI.</summary>
+    [Setting("Allocate wake cool-down (minutes)", Group = "Scheduler", Order = 18,
+        Help = "The least minutes between two wakes of the same /allocate CLI.")]
+    [SettingRange(1, 1440)]
+    public int AllocateCooldownMinutes { get; set; } = OrchestratorSettings.DefaultAllocateCooldownMinutes;
+
+    /// <summary>How long a claimed ticket goes with no subagent on it before its CLI is told to start it.</summary>
+    [Setting("Allocate claim idle (minutes)", Group = "Scheduler", Order = 19,
+        Help = "How long a claimed ticket goes with no subagent on it before its CLI is told to start it.")]
+    [SettingRange(1, 1440)]
+    public int AllocateClaimIdleMinutes { get; set; } = OrchestratorSettings.DefaultAllocateClaimIdleMinutes;
+
     /// <summary>How long a CLI moved (or one its tab refused) is left where it is before it can be moved again.</summary>
     [Setting("Rebalance cool-down (minutes)", Group = "Logins", Order = 3,
         Help = "How long a CLI moved (or one its tab refused) is left where it is before it can be moved again.")]
@@ -1675,6 +1693,9 @@ public sealed class OrchestratorVaultSettings
         EditClaimMinutes = s.EditClaimMinutes,
         AutoLogin = s.AutoLogin,
         RebalanceLogins = s.RebalanceLogins,
+        AllocateSettleMinutes = s.AllocateSettleMinutes,
+        AllocateCooldownMinutes = s.AllocateCooldownMinutes,
+        AllocateClaimIdleMinutes = s.AllocateClaimIdleMinutes,
         RebalanceCoolDownMinutes = s.RebalanceCoolDownMinutes,
         RebalanceMinGainPercent = s.RebalanceMinGainPercent,
         FailoverConfirmMinutes = s.FailoverConfirmMinutes,
@@ -1962,6 +1983,9 @@ public sealed class OrchestratorVaultSettings
         EditClaimMinutes = EditClaimMinutes,
         AutoLogin = AutoLogin,
         RebalanceLogins = RebalanceLogins,
+        AllocateSettleMinutes = AllocateSettleMinutes,
+        AllocateCooldownMinutes = AllocateCooldownMinutes,
+        AllocateClaimIdleMinutes = AllocateClaimIdleMinutes,
         RebalanceCoolDownMinutes = RebalanceCoolDownMinutes,
         RebalanceMinGainPercent = RebalanceMinGainPercent,
         FailoverConfirmMinutes = FailoverConfirmMinutes,

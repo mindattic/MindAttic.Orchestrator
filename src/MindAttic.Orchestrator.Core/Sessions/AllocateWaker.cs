@@ -19,10 +19,10 @@ public sealed class AllocateWaker(ContextCycler cycler, JsonStore store)
 {
     /// <summary>How long a CLI has been idle before it's woken: keep-going has already had its say at the stop, and a pause
     /// between your own prompts isn't interrupted.</summary>
-    public static readonly TimeSpan Settle = TimeSpan.FromMinutes(2);
+    public static TimeSpan Settle(OrchestratorSettings s) => OrchestratorSettings.SecondsSpan(s.AllocateSettleMinutes * 60, 60);
 
     /// <summary>The least time between two wakes of the same CLI.</summary>
-    public static readonly TimeSpan Cooldown = TimeSpan.FromMinutes(10);
+    public static TimeSpan Cooldown(OrchestratorSettings s) => OrchestratorSettings.SecondsSpan(s.AllocateCooldownMinutes * 60, 60);
 
     /// <summary>Whether the CLI process is still running (seam).</summary>
     internal Func<int, bool> IsAlive { get; init; } = ContextCycler.IsClaude;
@@ -50,7 +50,7 @@ public sealed class AllocateWaker(ContextCycler cycler, JsonStore store)
     private readonly Dictionary<int, DateTime> saidFor = [];
 
     /// <summary>CLIs nudged within <see cref="Cooldown"/>: skipped this pass, but their nudge still stands until their hook takes it.</summary>
-    private IEnumerable<int> CoolingDown(DateTime nowUtc) => wokenUtc.Where(w => nowUtc - w.Value < Cooldown).Select(w => w.Key).ToList();
+    private IEnumerable<int> CoolingDown(OrchestratorSettings settings, DateTime nowUtc) => wokenUtc.Where(w => nowUtc - w.Value < Cooldown(settings)).Select(w => w.Key).ToList();
 
     /// <summary>Which idle CLIs have work now: the nudge is left for each one's hook, and said to you once per idle stretch.</summary>
     public IReadOnlyList<Wake> Tick(SchedulePlan plan, OrchestratorSettings settings, DateTime nowUtc, Snapshot? snapshot = null)
@@ -83,8 +83,8 @@ public sealed class AllocateWaker(ContextCycler cycler, JsonStore store)
             // A CLI on its way to another login (M.ORCH-T637) is locked: it's handed its tickets back once it lands.
             if (moving.Contains(pid)) continue;
             if (!newest.TryGetValue(pid, out var c) || c is not { Idle: true, LimitStop: null, Goal: null }) continue;
-            if (nowUtc - c.TurnUtc < Settle) continue;
-            if (wokenUtc.TryGetValue(pid, out var last) && nowUtc - last < Cooldown) continue;
+            if (nowUtc - c.TurnUtc < Settle(settings)) continue;
+            if (wokenUtc.TryGetValue(pid, out var last) && nowUtc - last < Cooldown(settings)) continue;
             if (!IsAlive(pid)) continue;
             // As its own `orchestrator next --claim` plans it (M.ORCH-T640): a CLI on a login of its own is held to that account's
             // pace and allowance, not the global login's, or the nudge fired every tick for a claim that was answered "no room".
@@ -106,7 +106,7 @@ public sealed class AllocateWaker(ContextCycler cycler, JsonStore store)
                 unthrottled: cycler.IsUnthrottled(pid), self: c.SessionId, cli: pid, pilots: pilots, onSince: since, loginOf: loginOf, login: email, orgs: orgs);
             if (handed.Count > 0) due.Add((pid, c, repos, [.. handed.Select(h => h.Item.Id)]));
         }
-        CliNudges.Retain(cycler.Directory, "work", due.Select(d => d.Pid).Concat(CoolingDown(nowUtc))); // a CLI inside its cooldown keeps the nudge it was just left
+        CliNudges.Retain(cycler.Directory, "work", due.Select(d => d.Pid).Concat(CoolingDown(settings, nowUtc))); // a CLI inside its cooldown keeps the nudge it was just left
         if (due.Count == 0) return [];
 
         var wakes = new List<Wake>();
@@ -127,7 +127,7 @@ public sealed class AllocateWaker(ContextCycler cycler, JsonStore store)
     }
 
     /// <summary>How long a claimed ticket goes with no subagent on it before its CLI is told to start it (M.ORCH-T529).</summary>
-    public static readonly TimeSpan ClaimIdle = TimeSpan.FromMinutes(5);
+    public static TimeSpan ClaimIdle(OrchestratorSettings s) => OrchestratorSettings.SecondsSpan(s.AllocateClaimIdleMinutes * 60, 60);
 
     private readonly Dictionary<int, string> saidClaims = [];
 
@@ -153,12 +153,12 @@ public sealed class AllocateWaker(ContextCycler cycler, JsonStore store)
         var orgRoom = orgs.Active ? OrgRooms(snapshot, plan, settings, orgs, PlanOf(settings)) : null;
         var globalProjected = orgRoom is null ? UnderTarget.Projected(snapshot, plan) : null;
         if (orgRoom is null ? globalProjected is null || !UnderTarget.HasRoom(plan) : orgRoom.Count == 0)
-        { CliNudges.Retain(cycler.Directory, "claims", CoolingDown(nowUtc)); return []; }
+        { CliNudges.Retain(cycler.Directory, "claims", CoolingDown(settings, nowUtc)); return []; }
         var pilots = Pilots?.Invoke() ?? cycler.AllocateClis();
         if (pilots.Count == 0) { CliNudges.Retain(cycler.Directory, "claims", []); return []; }
         var cliLogins = orgs.Active ? LoginsOf(pilots.Keys, snapshot.GlobalEmail) : null;
-        var idle = IdleClaims(snapshot, plan, pilots, nowUtc, orgs.Active ? orgs : null, cliLogins);
-        if (idle.Count == 0) { CliNudges.Retain(cycler.Directory, "claims", CoolingDown(nowUtc)); return []; }
+        var idle = IdleClaims(snapshot, plan, pilots, nowUtc, settings, orgs.Active ? orgs : null, cliLogins);
+        if (idle.Count == 0) { CliNudges.Retain(cycler.Directory, "claims", CoolingDown(settings, nowUtc)); return []; }
         var newest = Newest();
         // No more tickets put to the CLIs than the allowance has room for: the global login's, or each org's logins' own.
         var room = orgRoom is null ? plan.Pace!.SubagentAllowance!.Value - plan.Pace.Subagents : 0;
@@ -173,7 +173,7 @@ public sealed class AllocateWaker(ContextCycler cycler, JsonStore store)
             if (moving.Contains(pid)) continue; // locked while it moves (M.ORCH-T637)
             newest.TryGetValue(pid, out var c);
             if (c is not null && (c.LimitStop is not null || c.Goal is not null)) continue;
-            if (wokenUtc.TryGetValue(pid, out var last) && nowUtc - last < Cooldown) continue;
+            if (wokenUtc.TryGetValue(pid, out var last) && nowUtc - last < Cooldown(settings)) continue;
             if (!IsAlive(pid)) continue;
             List<QueueItem> items;
             double projected;
@@ -199,7 +199,7 @@ public sealed class AllocateWaker(ContextCycler cycler, JsonStore store)
             }
             due.Add((pid, c?.Cwd, items, projected));
         }
-        CliNudges.Retain(cycler.Directory, "claims", due.Select(d => d.Pid).Concat(CoolingDown(nowUtc))); // a CLI inside its cooldown keeps the nudge it was just left
+        CliNudges.Retain(cycler.Directory, "claims", due.Select(d => d.Pid).Concat(CoolingDown(settings, nowUtc))); // a CLI inside its cooldown keeps the nudge it was just left
         if (due.Count == 0) return [];
 
         var wakes = new List<Wake>();
@@ -209,14 +209,14 @@ public sealed class AllocateWaker(ContextCycler cycler, JsonStore store)
             var tickets = string.Join(", ", ids);
             var them = ids.Count == 1 ? "it" : "them";
             var projected = d.Projected;
-            if (settings.ResumeAfterReset) CliNudges.Leave(cycler.Directory, d.Pid, "claims", ClaimsPrompt(d.Items, projected, settings.PaceTargetPercent));
+            if (settings.ResumeAfterReset) CliNudges.Leave(cycler.Directory, d.Pid, "claims", ClaimsPrompt(d.Items, projected, settings.PaceTargetPercent, ClaimIdle(settings)));
             wokenUtc[d.Pid] = nowUtc;
             if (saidClaims.TryGetValue(d.Pid, out var was) && was == tickets) continue;
             saidClaims[d.Pid] = tickets;
             var where = LimitWaker.Where(d.Cwd);
             wakes.Add(new Wake(d.Pid, where, ids,
                 $"The window is on course for {projected:0}% of its {settings.PaceTargetPercent}% target while the /allocate CLI in {where} has {tickets} claimed with no subagent " +
-                $"on {them} for {ClaimIdle.TotalMinutes:0}+ min. It's told to start {them} at its next prompt; nothing is typed into its box."));
+                $"on {them} for {ClaimIdle(settings).TotalMinutes:0}+ min. It's told to start {them} at its next prompt; nothing is typed into its box."));
         }
         return wakes;
     }
@@ -234,9 +234,10 @@ public sealed class AllocateWaker(ContextCycler cycler, JsonStore store)
     /// <paramref name="cliLogins"/>), that fallback is only an /allocate CLI of the ticket's own org; with none, it's nobody's here.
     /// </summary>
     internal static IReadOnlyList<(int Cli, QueueItem Item)> IdleClaims(Snapshot snapshot, SchedulePlan plan,
-        IReadOnlyDictionary<int, IReadOnlyList<string>> pilots, DateTime nowUtc, OrgRouting? orgs = null,
+        IReadOnlyDictionary<int, IReadOnlyList<string>> pilots, DateTime nowUtc, OrchestratorSettings settings, OrgRouting? orgs = null,
         IReadOnlyDictionary<int, string?>? cliLogins = null)
     {
+        var claimIdle = ClaimIdle(settings);
         var worked = plan.Worked.Select(w => w.TicketId).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var idle = new List<(int, QueueItem)>();
         foreach (var q in plan.Queue)
@@ -244,9 +245,9 @@ public sealed class AllocateWaker(ContextCycler cycler, JsonStore store)
             if (q.Assignment is not { Worktree: true, Pilot: null } a || !q.IsAssigned || worked.Contains(q.Id)) continue;
             // Its CLI is moving to another login (M.ORCH-T637): handed back to it once it lands, never put to another CLI meanwhile.
             if (q.Moving is not null) continue;
-            if (nowUtc - a.StartedUtc < ClaimIdle) continue;
+            if (nowUtc - a.StartedUtc < claimIdle) continue;
             // By repo and ticket in the shared checkout (M.ORCH-T1122), where the /allocate CLI's own session works too.
-            if (Scheduling.TicketActivity.Active(a, snapshot, at => nowUtc - at < ClaimIdle)) continue;
+            if (Scheduling.TicketActivity.Active(a, snapshot, at => nowUtc - at < claimIdle)) continue;
             var claimer = a.Cli is { } made && pilots.ContainsKey(made) ? made
                 : OwnerOf(q.Repo, orgs is { Active: true } ? OfOrg(pilots, orgs, cliLogins, q) : pilots);
             if (claimer is { } cli) idle.Add((cli, q));
@@ -322,10 +323,10 @@ public sealed class AllocateWaker(ContextCycler cycler, JsonStore store)
     }
 
     /// <summary>What a CLI holding idle claims is told, as hook context (<see cref="CliNudges"/>).</summary>
-    public static string ClaimsPrompt(IReadOnlyList<QueueItem> items, double projected, int targetPercent) =>
+    public static string ClaimsPrompt(IReadOnlyList<QueueItem> items, double projected, int targetPercent, TimeSpan claimIdle) =>
         $"This 5-hour window is on course to end near {projected:0}%, under its {targetPercent}% target, and the pace has room for more subagents, " +
         $"but {(items.Count == 1 ? "a ticket" : $"{items.Count} tickets")} this CLI claimed {(items.Count == 1 ? "has" : "have")} had no subagent on {(items.Count == 1 ? "it" : "them")} " +
-        $"for {ClaimIdle.TotalMinutes:0}+ min: " + string.Join("; ", items.Select(i =>
+        $"for {claimIdle.TotalMinutes:0}+ min: " + string.Join("; ", items.Select(i =>
             $"{i.Id} (in {i.Assignment!.Directory}{(i.Assignment.Model is { } m ? $", model {m}" : "")})")) + ". " +
         "Start a subagent on each now, all in one message, each on the model named and with the prompt orchestrator next printed for it when it was claimed " +
         "(if that's gone: work the ticket in the repo's own checkout on main, touching and staging by path only its own files, fetch + merge --no-edit origin/main (never a stash), " +
