@@ -133,6 +133,10 @@ public sealed partial class MainlineTests(JsonStore store)
     /// and starts at a later check, its landings coalesced.</summary>
     internal Func<string?> Held { get; init; } = () => null;
 
+    /// <summary>Held from reading <see cref="Held"/> until a run is recorded (M.ORCH-T3012). The daemon gives the feature gate the
+    /// same lock: the gate runs off the tick, and each one's Held reads whether the other runs, so neither starts beside the other.</summary>
+    internal object StartLock { get; init; } = new();
+
     private string? heldSaid;
 
     private readonly Dictionary<string, Run> running = new(StringComparer.OrdinalIgnoreCase);
@@ -248,19 +252,22 @@ public sealed partial class MainlineTests(JsonStore store)
                 // The solution comes from the commit being built, tracked files only: the repo's own folder may be behind
                 // origin or hold an untracked or ignored generated solution the fresh worktree doesn't have (M.ORCH-T598).
                 if (running.Count + bisects.Count >= MaxRunning) continue;
-                if (Held() is { } why)
+                lock (StartLock)
                 {
-                    if (heldSaid is null) lines.Add(new Line(false, $"main tests: holding {name}'s full suite (and any others due): {why}"));
-                    heldSaid = why;
-                    continue;
+                    if (Held() is { } why)
+                    {
+                        if (heldSaid is null) lines.Add(new Line(false, $"main tests: holding {name}'s full suite (and any others due): {why}"));
+                        heldSaid = why;
+                        continue;
+                    }
+                    var (listed, tracked) = Git(path, ["ls-tree", "--name-only", head]);
+                    if (listed != 0 || SolutionIn(tracked.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) is not { } solution) continue;
+                    var since = Since(path, st.Green ?? st.Tested, head);
+                    var tree = Path.Combine(worktreeRoot, name, WorktreeName);
+                    running[name] = new Run(name, path, mainline, head, since, Spawn(() =>
+                        Prepare(path, tree, head) is { } error ? new SuiteResult(false, [], new HashSet<string>(), error)
+                            : (RunSuite ?? DefaultRunSuite)(Path.Combine(tree, solution))));
                 }
-                var (listed, tracked) = Git(path, ["ls-tree", "--name-only", head]);
-                if (listed != 0 || SolutionIn(tracked.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) is not { } solution) continue;
-                var since = Since(path, st.Green ?? st.Tested, head);
-                var tree = Path.Combine(worktreeRoot, name, WorktreeName);
-                running[name] = new Run(name, path, mainline, head, since, Spawn(() =>
-                    Prepare(path, tree, head) is { } error ? new SuiteResult(false, [], new HashSet<string>(), error)
-                        : (RunSuite ?? DefaultRunSuite)(Path.Combine(tree, solution))));
                 lines.Add(new Line(false, $"main tests: running {name}'s full suite on {mainline} at {Short(head)}"));
             }
         }

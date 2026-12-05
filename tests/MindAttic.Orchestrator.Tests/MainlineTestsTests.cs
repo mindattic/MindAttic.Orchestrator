@@ -117,6 +117,33 @@ public sealed class MainlineTestsTests
     }
 
     [Test]
+    public void A_suite_starts_only_under_the_start_lock_shared_with_the_feature_gate()
+    {
+        // M.ORCH-T3012: the feature gate runs off the tick, so Held and the run being recorded are one step under the shared lock.
+        var m = Make();
+        var startLock = new object();
+        var heldOutsideLock = false;
+        var tests = new MainlineTests(store)
+        {
+            Git = m.Git, MainlineOf = m.MainlineOf, RunSuite = m.RunSuite, Spawn = m.Spawn, StartLock = startLock,
+            Held = () => { heldOutsideLock |= !Monitor.IsEntered(startLock); return null; },
+        };
+        Tick(tests, Now);
+        head = "bbbbbbb2";
+
+        Task<IReadOnlyList<MainlineTests.Line>> blocked;
+        lock (startLock)
+        {
+            blocked = Task.Run(() => Tick(tests, Now.AddMinutes(5)));
+            Assert.That(blocked.Wait(TimeSpan.FromMilliseconds(300)), Is.False, "the start waits while the feature gate holds the lock");
+            Assert.That(runs, Is.Empty);
+        }
+        Assert.That(blocked.Wait(TimeSpan.FromSeconds(10)), Is.True);
+        Assert.That(runs, Has.Count.EqualTo(1), "once the lock is free the suite starts");
+        Assert.That(heldOutsideLock, Is.False, "Held was only read under the lock");
+    }
+
+    [Test]
     public void No_more_suites_run_at_once_than_MaxRunning()
     {
         var m = Make();

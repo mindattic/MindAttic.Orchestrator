@@ -81,7 +81,7 @@ public sealed partial class Daemon
     /// <summary>Waits out the chores still running as the daemon stops, so a sync isn't cut off mid-commit.</summary>
     private void DrainChores()
     {
-        foreach (var chore in new[] { ticketsDbChore, workingChore, remindersChore, sessionTempChore })
+        foreach (var chore in new[] { ticketsDbChore, workingChore, remindersChore, sessionTempChore, featureGateChore })
             chore?.Drain(SyncTimeout);
     }
 }

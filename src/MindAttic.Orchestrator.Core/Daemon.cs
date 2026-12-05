@@ -129,6 +129,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         {
             MaxRunning = 1,
             Held = () => MachineHeld() ?? (featureGate?.Running is { } gated ? $"the feature gate is running {gated}'s suite" : null),
+            StartLock = suiteStartLock,
         };
         // The remote host's work-branch builds (M.ORCH-T1501), off unless RemoteBranchBuilds; one daemon builds them.
         using var branchLease = new DispatchLease(store.Directory, BranchBuilds.LeaseName, store.Db);
@@ -526,7 +527,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                 tick.Lap("main-line tests");
                 RunMilestoneChecks(testsLease.TryAcquire(), mainTests.Running.Count > 0, snapshot, s, options.WorkspaceRoot);
                 tick.Lap("milestone checks");
-                RunFeatureGate(testsLease.TryAcquire(), mainTests.Running.Count > 0, snapshot, s, options.WorkspaceRoot);
+                RunFeatureGateInBackground(testsLease.TryAcquire(), mainTests, snapshot, s, options.WorkspaceRoot);
                 tick.Lap("feature gate");
                 RunReleaseGate(testsLease.TryAcquire(), mainTests.Running.Count > 0, s, options.WorkspaceRoot);
                 tick.Lap("release gate");

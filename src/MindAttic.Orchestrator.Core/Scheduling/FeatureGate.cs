@@ -50,6 +50,10 @@ public sealed class FeatureGate(JsonStore store)
     /// <summary>Why no suite may start now (the machine held, a main-line suite running); null lets one.</summary>
     internal Func<string?> Held { get; init; } = () => null;
 
+    /// <summary>Held from reading <see cref="Held"/> until a run is recorded (M.ORCH-T3012): the daemon gives the main-line tests
+    /// the same lock (<see cref="MainlineTests.StartLock"/>), so a suite never starts beside one of theirs.</summary>
+    internal object StartLock { get; init; } = new();
+
     /// <summary>How long one suite may run (FeatureGateTimeoutMinutes; the daemon sets it before each tick).</summary>
     internal TimeSpan Timeout { get; set; } = MainlineTests.SuiteTimeout;
 
@@ -108,17 +112,21 @@ public sealed class FeatureGate(JsonStore store)
             return lines;
         }
         if (due is not { } next) return lines;
-        if (Held() is { } why)
-        {
-            if (heldSaid is null) lines.Add(new(false, $"feature gate: holding {next.Container}'s suite: {why}"));
-            heldSaid = why;
-            return lines;
-        }
-        heldSaid = null;
         var path = paths[next.Repo];
-        var mainline = MainlineOf(path);
-        var tree = Path.Combine(worktreeRoot, next.Repo, WorktreeName);
-        running = new Run(next.Container, next.Repo, path, mainline, Spawn(() => RunOnMain(path, mainline, tree)));
+        string mainline;
+        lock (StartLock)
+        {
+            if (Held() is { } why)
+            {
+                if (heldSaid is null) lines.Add(new(false, $"feature gate: holding {next.Container}'s suite: {why}"));
+                heldSaid = why;
+                return lines;
+            }
+            heldSaid = null;
+            mainline = MainlineOf(path);
+            var tree = Path.Combine(worktreeRoot, next.Repo, WorktreeName);
+            running = new Run(next.Container, next.Repo, path, mainline, Spawn(() => RunOnMain(path, mainline, tree)));
+        }
         lines.Add(new(false, $"feature gate: every task of {next.Container} is done; running {next.Repo}'s full suite on {mainline}"));
         return lines;
     }
