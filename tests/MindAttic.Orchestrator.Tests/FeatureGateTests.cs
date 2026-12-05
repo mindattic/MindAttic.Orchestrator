@@ -101,6 +101,33 @@ public sealed class FeatureGateTests
     }
 
     [Test]
+    public void A_repeated_read_failure_is_said_once_and_counted_on_recovery()
+    {
+        // M.ORCH-T3036: the mesh login failing every check was a warning a minute.
+        var gate = Make(new object(), () => "held");
+        var failure = "Login failed for user 'mesh_snowcrash'.";
+        TicketsDb? Open() => failure is null ? TicketsDb.Open(TicketsDb.DefaultPath(dir)) : throw new InvalidOperationException(failure);
+        IReadOnlyList<MainlineTests.Line> At(int minute) =>
+            gate.Tick([("A", repo)], Path.Combine(dir, "wt"), Open, Now.AddMinutes(minute));
+
+        var first = At(0);
+        Assert.That(first.Single().Warn, Is.True);
+        Assert.That(first.Single().Text, Does.Contain("couldn't read the gated tickets").And.Contain("mesh_snowcrash"));
+        Assert.That(At(1), Is.Empty);
+        Assert.That(At(2), Is.Empty);
+
+        failure = "the network path was not found";
+        Assert.That(At(3).Single().Text, Does.Contain("the network path was not found"), "a new message is said");
+        Assert.That(At(4), Is.Empty);
+
+        failure = null;
+        var back = At(5);
+        Assert.That(back.Select(l => l.Text), Has.Some.Contains("reading the gated tickets again").And.Contains("repeated 1 more time"));
+        Assert.That(back.Where(l => l.Text.Contains("reading the gated tickets again")).Single().Warn, Is.False);
+        Assert.That(At(6).Select(l => l.Text), Has.None.Contains("reading the gated tickets again"));
+    }
+
+    [Test]
     public void The_daemon_runs_the_feature_gate_off_its_tick()
     {
         var said = new List<(LogEventLevel Level, string Line)>();

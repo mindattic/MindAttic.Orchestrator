@@ -68,6 +68,10 @@ public sealed class FeatureGate(JsonStore store)
     private DateTime checkedUtc = DateTime.MinValue;
     private string? heldSaid;
 
+    /// <summary>The gated tickets' read failure last said (M.ORCH-T3036), and how often it has repeated since without being said again.</summary>
+    private string? readFailure;
+    private int readFailureRepeats;
+
     /// <summary>The container whose suite is running now; null when none is.</summary>
     public string? Running => running?.Container;
 
@@ -108,8 +112,21 @@ public sealed class FeatureGate(JsonStore store)
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.Data.Common.DbException)
         {
-            lines.Add(new(true, $"feature gate: couldn't read the gated tickets: {ex.Message}"));
+            if (ex.Message != readFailure)
+            {
+                lines.Add(new(true, $"feature gate: couldn't read the gated tickets: {ex.Message}"));
+                readFailure = ex.Message;
+                readFailureRepeats = 0;
+            }
+            else readFailureRepeats++;
             return lines;
+        }
+        if (readFailure is not null)
+        {
+            lines.Add(new(false, $"feature gate: reading the gated tickets again" +
+                (readFailureRepeats > 0 ? $" (the failure repeated {readFailureRepeats} more time{(readFailureRepeats == 1 ? "" : "s")})" : "")));
+            readFailure = null;
+            readFailureRepeats = 0;
         }
         if (due is not { } next) return lines;
         var path = paths[next.Repo];
