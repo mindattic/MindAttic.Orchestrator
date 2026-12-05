@@ -14,6 +14,12 @@ A Windows daemon, WPF dashboard and CLI that keeps Claude agents working the wor
 org's logins on the owner's PC. `MindAttic.Orchestrator.SIDEBAR` is a second checkout of this repo and has no charter
 of its own.
 
+Its core, planned (owner, 2026-12-04): a team's CLIs on N PCs are ONE synchronized app. Every dashboard on every mesh
+node shows the same UI state, pushed live; only the CLI each machine has selected or open stays local; each dashboard
+shows which CLI the other nodes are looking at, in their colours (presence); every deploy reaches every node. That is
+epic M.ORCH-T2912 (SPEC.md E22), designed in [research/MESH_UI_SYNC.md](research/MESH_UI_SYNC.md), and it sits ahead
+of this milestone's epics in the queue (see §4).
+
 ## 2. The milestone: MindAttic.Orchestrator 1.0, a week unattended {#milestone}
 - **Milestone:** MS-23, "MindAttic.Orchestrator 1.0: a week unattended"
 - **Published means:** an internal tool deployed by `run.ps1 -Redeploy` to `R:\MindAttic\Apps\MindAttic.Orchestrator\{Debug,Release}`,
@@ -36,6 +42,7 @@ of its own.
 ## 4. Epics, in priority order
 | Priority | Epic (ticket) | What it delivers | Features |
 |---|---|---|---|
+| 1100 | M.ORCH-T2912 Mesh-wide synchronized UI (planned; outside MS-23's acceptance, the owner's top priority) | a team's CLIs on N PCs as one app: shared UI state pushed live, presence, every deploy on every node | M.ORCH-T2923 Shared UI state engine, M.ORCH-T2935 Every dashboard state is shared, M.ORCH-T2955 Presence: who looks where, M.ORCH-T2963 Repos group by family, M.ORCH-T2964 Every deploy reaches every node, M.ORCH-T2965 Lean core for CLIs on N PCs, M.ORCH-T2988 Sync proven bulletproof, M.ORCH-T3002 Docs match the synchronized mesh (acceptance in SPEC.md E22) |
 | 900 | M.ORCH-T2350 Allocation runs correctly unattended | only leaf work dispatched, safe landings, robust pace hooks | M.ORCH-T2354 Dispatch only leaf work (990, done), M.ORCH-T2355 Safe shared-checkout landing (980), M.ORCH-T2356 Pace hook robustness (970) |
 | 800 | M.ORCH-T2351 Week-long stability | Vault tunables, no dead dashboard work, week-run evidence, complete audits, green main | M.ORCH-T2357 Tunables as Vault settings (890), M.ORCH-T2358 Lean dashboard (880), M.ORCH-T2359 Week-run evidence (870), M.ORCH-T2363 Audit reports are complete (860), M.ORCH-T2377 Main suite stays green (850) |
 | 700 | M.ORCH-T2352 Runs local-first from R: | deploy on the shared deploy-lib to R:, consumers moved, C: removed, no Azure paths | M.ORCH-T2360 R: layout and run menu (790), M.ORCH-T2361 Consumers moved, C: removed (780), M.ORCH-T2421 No Azure paths remain (770), M.ORCH-T2419 Follows GridGame's rename (760) |
@@ -78,3 +85,5 @@ MS-110 Orchestrator 3.0: the right agent on the right model, across repos), is i
 - 2026-11-30 — MAT-T365 consolidation (MAT-T360): 51 open (41 Orchestrator + 10 SIDEBAR) → done 2, superseded 11,
   wont-do 3, kept 33 (4 proposed test fixes joined M.ORCH-T2377), left-claimed 0; new milestone gap M.ORCH-T2421 Retire
   Azure paths (2 tasks); spec: built 58 stories (+5 built epics), MS-23 23 tasks, MS-109 13 stories, MS-110 8 stories.
+- 2026-12-04 — the owner names the mesh as one synchronized app the product's core ("the only thing that matters");
+  epic M.ORCH-T2912 joins §4 at priority 1100 and SPEC.md as E22 (M.ORCH-T3003).

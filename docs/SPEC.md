@@ -20,6 +20,13 @@ expert agent and model with the best record for it on whichever login has room, 
 repos with proof, and pauses, recovers and reports on its own, while the machine and every login stay inside their
 limits.
 
+**The core (owner, 2026-12-04: "the only thing that matters"):** a team's CLIs running on N PCs are ONE synchronized
+app. Every dashboard on every mesh node shows the same UI state, pushed live between nodes within about a second; the
+only thing local to each machine is which CLI it has selected or open. Each dashboard shows, in each other node's own
+colour, which CLI that node is looking at (presence), and every deploy reaches every node. This is planned, not built:
+epic [M.ORCH-T2912](#e22-mesh-wide-synchronized-ui--morch-t2912--planned-1100) below, designed in
+[research/MESH_UI_SYNC.md](research/MESH_UI_SYNC.md) (M.ORCH-T2914).
+
 ## 2. Scope boundary
 ### 2.1 In the product
 - Pacing and the hard stop for every login (5-hour target, weekly reserve, subagent allowance, pace ledger).
@@ -32,6 +39,8 @@ limits.
 - Roles and named agents with mail; milestones with evidence checks.
 - Jobs and pipelines, a job scheduler with recovery, governance (MS-109); experts, many models, cross-repo jobs
   (MS-110).
+- The mesh as one app (planned, E22): every dashboard's UI state replicated across all mesh nodes, presence (who looks
+  where, in each node's colour), and every deploy reaching every node.
 
 ### 2.2 Never in the product
 - **Azure anything** (Azure SQL probe, Azure SQL export, Blob backups, Kickstart): Azure was decommissioned
@@ -311,6 +320,42 @@ wont-do feature F16.1 Launcher handoff, M.ORCH-T2362, is superseded by the TermH
   Given every MS-110 story is closed, when the owner runs one cross-repo job on mixed vendors' models, then it lands
   library first, docs are current and the owner signs off the finished Orchestrator.
 
+### E22. Mesh-wide synchronized UI — M.ORCH-T2912 — planned (1100)
+The product's core: the Orchestrator acts like one app living on two or more computers at once, so a team can run as
+many CLIs as RAM and tokens allow across its PCs and still work them from any dashboard. Shared UI state lives in one
+replicated store with change notifications, pushed over the existing gateway and peer keys; conflicts settle
+last-writer-wins by the store's clock; an offline node catches up on reconnect. Design:
+[research/MESH_UI_SYNC.md](research/MESH_UI_SYNC.md) (M.ORCH-T2914, closed). Not in MS-23; top priority by the owner's
+note on the epic. Given two dashboards side by side (`orchestrator mesh compare`), when any UI value other than the CLI
+selection changes on one, then it appears on the other within a second and mesh compare reads identical sidebars.
+- **F22.1 Shared UI state engine** — M.ORCH-T2923 — planned: stories M.ORCH-T2925..T2931, T3029, T2968.
+  Given a shared value changed on any node, when a second passes, then every other node shows it; a node that was away
+  catches up on return; concurrent edits settle the same everywhere; the selected or open CLI never crosses nodes.
+- **F22.2 Every dashboard state is shared** — M.ORCH-T2935 — planned: stories M.ORCH-T2936 (expand and collapse),
+  T2939 (locks), T2942 (tab order and colours), T2946 (ordering, groups and filters), T2949 (settings), T2952
+  (notices, banners and badges), T2972. Given two dashboards side by side, when any of these changes on one, then the
+  other shows it within a second and `orchestrator mesh compare` reads identical sidebars.
+- **F22.3 Presence: who looks where** — M.ORCH-T2955 — planned: stories M.ORCH-T2956 (each node has a colour and
+  name), T2958 (each node publishes its view), T2960 (dashboards show presence), T2978. The selection stays per
+  machine; who is looking where is shared, ephemeral state (MESH_UI_SYNC.md §2.6, §5). Given two nodes, when a CLI is
+  selected on one, then the other marks that CLI in the first node's colour within a second, and the mark goes when the
+  selection moves or the node leaves.
+- **F22.4 Repos group by family** — M.ORCH-T2963 — planned: task M.ORCH-T2913. Given repos sharing a prefix, when the
+  sidebar lists them, then they cluster under one family group whose collapsed state rides the shared store.
+- **F22.5 Every deploy reaches every node** — M.ORCH-T2964 — planned: M.ORCH-T2909, T2910, T2911 built; M.ORCH-T2920,
+  T2984 open; the automatic rollout is M.ORCH-T2735. Given one `orchestrator mesh deploy`, when it finishes, then
+  `mesh handshake` is green at builds and every node has its vN shortcut.
+- **F22.6 Lean core for CLIs on N PCs** — M.ORCH-T2965 — planned: M.ORCH-T2915 (review, `docs/research/STREAMLINE.md`),
+  T2966, T2967, T2986. Given the streamline lands, when it is measured, then STREAMLINE.md shows before/after CPU, RAM
+  and refresh cost on both mesh nodes.
+- **F22.7 Sync proven bulletproof** — M.ORCH-T2988 — planned: M.ORCH-T2989 (automated two-node sync tests), T2996
+  (field soak), T3001. Given the sync tests and soak, when the owner runs them, then the tests pass and two soak runs
+  in a row are green.
+- **F22.8 Docs match the synchronized mesh** — M.ORCH-T3002 — planned: M.ORCH-T3003..T3011. Given the epic's
+  behaviour as built, when the docs, code comments, dissertation and Pages brochure are read, then they describe it.
+- **S22.9 Synchronized UI works as one** — M.ORCH-T3017 — planned, worked last. Given every feature above is closed,
+  when two dashboards run side by side, then the epic's acceptance holds end to end.
+
 ### Added by MAT-T477 (owner stories and cross-repo links)
 - **F M.ORCH-T2522 Job and ticket events travel over Relay** (epic M.ORCH-T2475, MS-109)
   - S M.ORCH-T2523 Events reach every app over Relay: requires Relay's client library (M.RLY-T87); related M.RLY-T88. Given Relay is running, when a ticket closes or a job changes state, then the event appears on the Relay bus and Tickets Desktop shows it without the named pipe.
@@ -358,6 +403,9 @@ Open tickets filed after the last spec pass, listed under their parent until the
 3. **MS-110 — MindAttic.Orchestrator 3.0: the right agent on the right model, across repos** (planned): E20-E21.
    The finished product.
 
+Outside that sequence and ahead of it in the queue: **E22, the mesh as one synchronized app** (M.ORCH-T2912, priority
+1100, planned), the owner's top priority since 2026-12-04.
+
 ## 8. Change log
 | Date | Change to scope | Ticket |
 |---|---|---|
@@ -367,3 +415,4 @@ Open tickets filed after the last spec pass, listed under their parent until the
 | 2026-11-30 | MAT-T477 owner story for Relay adoption | MAT-T477 |
 | 2026-11-30 | MAT-T478 spec drift repaired: 12 open tickets filed after the spec listed in section 4 | MAT-T478 |
 | 2026-11-30 | The Roadmap belongs to Tickets (the plan's owner): RoadmapPage, RoadmapViewModel, RoadmapTree, RoadmapSource and the six Roadmap settings removed; the Roadmap entry opens Tickets Desktop's roadmap | M.ORCH-T2525 |
+| 2026-12-04 | The product's core named: a team's CLIs on N PCs as one synchronized app (only the CLI selection per machine, presence, every deploy on every node); epic E22 M.ORCH-T2912 added with its eight features and acceptance | M.ORCH-T3003 |
