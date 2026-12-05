@@ -402,6 +402,7 @@ public sealed class LampSettingsTests
         Case("meshUiPokeCoalesceMs", s => s with { MeshUiPokeCoalesceMs = 200 }, 200, v => v.MeshUiPokeCoalesceMs = 20, 20, s => s.MeshUiPokeCoalesceMs),
         Case("meshUiOutboxBackoffMs", s => s with { MeshUiOutboxBackoffMs = 1000 }, 1000, v => v.MeshUiOutboxBackoffMs = 250, 250, s => s.MeshUiOutboxBackoffMs),
         Case("meshUiOutboxBackoffMaxMs", s => s with { MeshUiOutboxBackoffMaxMs = 60000 }, 60000, v => v.MeshUiOutboxBackoffMaxMs = 10000, 10000, s => s.MeshUiOutboxBackoffMaxMs),
+        Case("promptQueueSettleSeconds", s => s with { PromptQueueSettleSeconds = 5 }, 5, v => v.PromptQueueSettleSeconds = 10, 10, s => s.PromptQueueSettleSeconds),
         Case("meshMirrorPeerTabs", s => s with { MeshMirrorPeerTabs = false }, false, v => v.MeshMirrorPeerTabs = true, true, s => s.MeshMirrorPeerTabs),
         Case("meshMirrorRetrySeconds", s => s with { MeshMirrorRetrySeconds = 60 }, 60, v => v.MeshMirrorRetrySeconds = 10, 10, s => s.MeshMirrorRetrySeconds),
         // Folders

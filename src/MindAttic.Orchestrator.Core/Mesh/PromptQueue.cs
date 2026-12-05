@@ -11,6 +11,10 @@ public sealed record QueuedPrompt(string Id, string Text, string Order, string B
 {
     /// <summary>Whether the sender has taken it (it can no longer be edited).</summary>
     public bool IsSending => State == PromptQueue.Sending;
+
+    /// <summary>The mesh machine that took it for sending (M.ORCH-T3134), so one that crashed mid-send knows its own leftover on
+    /// restart; null while queued.</summary>
+    public string? Node { get; init; }
 }
 
 /// <summary>
@@ -117,12 +121,13 @@ public static class PromptQueue
         return true;
     }
 
-    /// <summary>Marks item <paramref name="itemId"/> as taken by its sender. Answers the item; null when it isn't there.</summary>
-    public static QueuedPrompt? MarkSending(MeshUiReplica replica, string sessionId, string itemId)
+    /// <summary>Marks item <paramref name="itemId"/> as taken by its sender, stamped with <paramref name="node"/> (the machine
+    /// delivering it). Answers the item; null when it isn't there. One already sending is answered as it is.</summary>
+    public static QueuedPrompt? MarkSending(MeshUiReplica replica, string sessionId, string itemId, string? node = null)
     {
         if (Get(replica, sessionId, itemId) is not { } item) return null;
         if (item.IsSending) return item;
-        var sending = item with { State = Sending };
+        var sending = item with { State = Sending, Node = node };
         Write(replica, sessionId, sending);
         return sending;
     }

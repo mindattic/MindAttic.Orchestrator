@@ -524,6 +524,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1000, 600000)]
     public int MeshUiOutboxBackoffMaxMs { get; set; } = 30000;
 
+    /// <summary>Seconds a hosted CLI stays idle before its next queued prompt is typed into it (M.ORCH-T3134).</summary>
+    [Setting("Prompt queue settle (s)", Group = "Scheduler", Order = 11,
+        Help = "Seconds a CLI must have sat idle at its prompt, and since the last queued prompt was typed into it, before the next queued prompt is delivered.")]
+    [SettingRange(1, 120)]
+    public int PromptQueueSettleSeconds { get; set; } = 3;
+
     /// <summary>Whether every shared CLI on another mesh machine opens as a tab here on its own (M.ORCH-T2694).</summary>
     [Setting("Mirror peers' CLIs as tabs", Group = "Scheduler", Order = 11,
         Help = "Every CLI another of your mesh machines shares opens as a tab of this dashboard on its own, live and typeable as \"Open as a tab here\" opens it, and closes when it ends there or that machine goes stale. A mirrored tab you close stays closed until that CLI restarts.")]
@@ -2135,6 +2141,7 @@ public sealed class OrchestratorVaultSettings
         MeshUiPokeCoalesceMs = s.MeshUiPokeCoalesceMs,
         MeshUiOutboxBackoffMs = s.MeshUiOutboxBackoffMs,
         MeshUiOutboxBackoffMaxMs = s.MeshUiOutboxBackoffMaxMs,
+        PromptQueueSettleSeconds = s.PromptQueueSettleSeconds,
         MeshMirrorPeerTabs = s.MeshMirrorPeerTabs,
         MeshMirrorRetrySeconds = s.MeshMirrorRetrySeconds,
         PresenceIdleMinutes = s.PresenceIdleMinutes,
@@ -2499,6 +2506,7 @@ public sealed class OrchestratorVaultSettings
         MeshUiPokeCoalesceMs = MeshUiPokeCoalesceMs,
         MeshUiOutboxBackoffMs = MeshUiOutboxBackoffMs,
         MeshUiOutboxBackoffMaxMs = MeshUiOutboxBackoffMaxMs,
+        PromptQueueSettleSeconds = Math.Clamp(PromptQueueSettleSeconds, 1, 120),
         MeshMirrorPeerTabs = MeshMirrorPeerTabs,
         MeshMirrorRetrySeconds = MeshMirrorRetrySeconds,
         PresenceIdleMinutes = PresenceIdleMinutes,

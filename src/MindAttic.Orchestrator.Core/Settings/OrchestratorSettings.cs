@@ -565,6 +565,11 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public int MeshUiOutboxBackoffMaxMs { get; init; } = 30000;
 
+    /// <summary>Seconds a hosted CLI must have stayed idle, and since the last queued prompt typed into it, before the next one
+    /// is delivered (M.ORCH-T3134).</summary>
+    [MeshShared]
+    public int PromptQueueSettleSeconds { get; init; } = 3;
+
     /// <summary>Whether every shared CLI on another mesh machine opens as a tab of the dashboard on its own (M.ORCH-T2694).</summary>
     [MeshShared]
     public bool MeshMirrorPeerTabs { get; init; } = true;
