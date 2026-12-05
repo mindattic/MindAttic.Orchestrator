@@ -1120,6 +1120,26 @@ public sealed class HookScriptTests
             Assert.That(Gate(Bash(c)).Output, Does.Not.Contain("main line is main"), c);
     }
 
+    /// <summary>M.ORCH-T3198: a retried landing merge run with autostash wiped every other agent's uncommitted edits in the
+    /// shared checkout. In a workspace repo's own checkout, whatever stashes or throws the whole tree away is refused.</summary>
+    [Test]
+    public void Stash_autostash_and_whole_tree_discards_are_refused_in_a_shared_checkout()
+    {
+        var shared = Path.Combine(ws, "MindAttic.Tickets");
+        object Bash(string command, string cwd) => new { tool_name = "Bash", tool_input = new { command }, cwd };
+        foreach (var c in new[] { "git stash", "git stash push -m x", "git stash pop", "git -c merge.autoStash=true merge origin/main",
+                                  "git -c rebase.autostash pull", "git merge --autostash origin/main", "git pull --rebase --autostash",
+                                  "git reset --hard origin/main", "git checkout -- .", "git checkout origin/main -- :/", "git restore .",
+                                  "git restore --worktree .", "git clean -fd", "git config merge.autostash true", "cd x && git stash" })
+            Assert.That(Gate(Bash(c, shared)).Output, Does.Contain("\"deny\"").And.Contain("orchestrator land-sync"), c);
+        foreach (var c in new[] { "git stash list", "git stash show -p x", "git merge --no-edit origin/main", "git -c merge.autoStash=false merge origin/main",
+                                  "git reset --soft HEAD~1", "git checkout HEAD -- src/a.cs", "git restore --staged .", "git restore src/a.cs",
+                                  "git config merge.autostash", "git commit -m \"never git stash; land with merge\" -- a.cs", "echo git stash" })
+            Assert.That(Gate(Bash(c, shared)).Output, Does.Not.Contain("shared by agents"), c);
+        Assert.That(Gate(Bash("git stash", Path.Combine(dir, "elsewhere"))).Output, Does.Not.Contain("shared by agents"),
+            "a folder outside the workspace isn't a shared checkout");
+    }
+
     [Test]
     public void A_heredocs_body_is_not_read_as_a_search_but_a_search_on_a_later_line_is()
     {

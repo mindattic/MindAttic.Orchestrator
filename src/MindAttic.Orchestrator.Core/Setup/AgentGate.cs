@@ -2216,6 +2216,64 @@ public static class AgentGate
             print(json.dumps(dict(hookSpecificOutput=dict(hookEventName="PreToolUse", permissionDecision="deny", permissionDecisionReason=why))))
             raise SystemExit(0)
 
+        # M.ORCH-T3198: the git commands that sweep a shared checkout's uncommitted work (every agent's, not just the caller's).
+        SHARED_TREE_LAND = ("Land with git fetch origin main, then orchestrator land-sync, then git merge --no-edit origin/main "
+                            "(git refuses that merge safely when an incoming change touches a file someone has dirty: wait a moment "
+                            "and retry); undo your own edits file by file (git checkout HEAD -- <your path>).")
+        def shared_tree_refusal(command, cwd):
+            # A heredoc's body is data, and a separator inside quotes (a commit message) doesn't start a command.
+            c = re.sub(r"<<-?\s*([\"']?)(\w+)\1[^\n]*\n.*?\n\s*\2\s*(?=\n|$)", "", command, flags=re.S)
+            c = re.sub(r"@([\"'])\s*\n.*?\n\1@", "", c, flags=re.S)
+            c = re.sub(r"\"[^\"]*\"|'[^']*'", lambda m: re.sub(r"[;\n|&]", " ", m.group(0)), c)
+            whole = re.compile(r"[\"']?(?:\.|\./|\.\\|\*|:/|:/\*|:\(top\)|:\(top\)\*|:/\.)[\"']?")
+            truthy = lambda v: v is None or v.strip("\"'").lower() not in ("false", "no", "off", "0")
+            for segment in re.split(r"[;\n|]|&&", c):
+                m = re.match(r"\s*(?:&\s*)?['\"]?git(?:\.exe)?['\"]?((?:\s+(?:-C\s+(?:\"[^\"]*\"|'[^']*'|\S+)|-c\s+\S+|--?[\w-]+(?:=\S+)?))*)\s+([\w-]+)(.*)", segment, re.S)
+                if not m:
+                    continue
+                opts, sub, rest = m.group(1), m.group(2).lower(), m.group(3)
+                words = [w[1:-1] if len(w) > 1 and w[0] == w[-1] and w[0] in "\"'" else w for w in re.findall(r"\"[^\"]*\"|'[^']*'|\S+", rest)]
+                # Only a workspace repo's own checkout is shared: the folder git -C names (from the cwd), or the cwd itself.
+                where = cwd
+                for d in re.findall(r"-C\s+(\"[^\"]*\"|'[^']*'|\S+)", opts):
+                    d = d.strip("\"'")
+                    where = os.path.join(where, d) if where and not re.match(r"^(?:[A-Za-z]:|[\\/])", d) else d
+                if not where or not repo_of(where, worktrees=False):
+                    continue
+                why = None
+                autostash = [v for v in re.findall(r"-c\s+['\"]?(?:merge|rebase)\.autostash(?:=([^\s'\"]*))?", opts, re.I)]
+                if any(truthy(v or None) for v in autostash):
+                    why = "-c merge.autoStash/rebase.autoStash stashes every agent's uncommitted edits around the merge"
+                elif sub == "stash" and not (words and words[0].lower() in ("list", "show")):
+                    why = "git stash takes every agent's uncommitted edits out of the shared tree, not just yours"
+                elif sub in ("merge", "pull", "rebase") and any(w.lower() == "--autostash" for w in words):
+                    why = f"git {sub} --autostash stashes every agent's uncommitted edits around it, and a failed or retried run leaves them in a dangling stash"
+                elif sub == "config" and len(words) > 1 and re.fullmatch(r"(?:merge|rebase)\.autostash", words[-2], re.I) \
+                        and not any(w in ("--get", "--get-all", "--get-regexp", "--unset", "--unset-all", "get", "unset") for w in words) \
+                        and truthy(words[-1]):
+                    # Setting it (git config [--global] merge.autoStash true): reading or unsetting it changes nothing.
+                    why = "turning autostash on makes every merge stash the other agents' uncommitted edits"
+                elif sub == "reset" and any(w.lower() == "--hard" for w in words):
+                    why = "git reset --hard throws away every agent's uncommitted edits in the shared tree"
+                elif sub == "checkout":
+                    paths = words[words.index("--") + 1:] if "--" in words else [w for w in words if not w.startswith("-")]
+                    if any(w in ("-f", "--force") for w in words):
+                        why = "git checkout --force throws away every agent's uncommitted edits in the shared tree"
+                    elif any(whole.fullmatch(p) for p in paths):
+                        why = "git checkout on the whole tree throws away every agent's uncommitted edits, not just yours"
+                elif sub == "restore":
+                    staged_only = any(w in ("--staged", "-S") or re.fullmatch(r"-[A-Za-z]*S[A-Za-z]*", w) for w in words) \
+                        and not any(w in ("--worktree", "-W") or re.fullmatch(r"-[A-Za-z]*W[A-Za-z]*", w) for w in words)
+                    paths = words[words.index("--") + 1:] if "--" in words else [w for w in words if not w.startswith("-")]
+                    if not staged_only and any(whole.fullmatch(p) for p in paths):
+                        why = "git restore on the whole tree throws away every agent's uncommitted edits, not just yours"
+                elif sub == "clean" and any(w == "--force" or re.fullmatch(r"-[A-Za-z]*f[A-Za-z]*", w) for w in words):
+                    why = "git clean deletes every agent's new, not yet added files in the shared tree"
+                if why:
+                    return (f"Refused in a checkout shared by agents ({repo_of(where, worktrees=False)}): {why}. Never stash, autostash, "
+                            f"reset --hard, or check out or restore the whole tree here. " + SHARED_TREE_LAND)
+            return None
+
         # The orchestrator's last-resort cool-off (M.ORCH-T786): a subagent it aborted to pull its login's 5-hour trend back under
         # the pace line has every tool call refused from here on, so it stops between calls (never mid-write or mid-commit, as a
         # call already running finishes) and its uncommitted work stays as it is. Its claim is already released
@@ -2344,6 +2402,15 @@ public static class AgentGate
                 if re.match(r"\s*(?:&\s*)?['\"]?git(?:\.exe)?['\"]?(?:\s+(?:-C\s+(?:\"[^\"]*\"|'[^']*'|\S+)|-c\s+\S+|--?[\w-]+(?:=\S+)?))*\s+push\b", segment) and re.search(r"(?:\s|:|\+|refs/heads/|['\"])master(?![\w./-])", segment) and not re.search(r"--delete\b", segment):
                     refuse("Every MindAttic repo's main line is main now (renamed from master 2026-10-16); pushing master would "
                            "recreate a stray branch. Push main instead: git push origin HEAD:main.")
+
+        # A repo's own checkout is shared by every agent working it, so its uncommitted edits are theirs too (M.ORCH-T3198: a
+        # retried landing merge run with autostash left five dangling 'WIP on main' stashes and every other agent's uncommitted
+        # edits vanished with no error). Whatever stashes, autostashes, or throws the whole tree's changes away is refused there;
+        # /allocate's worktrees and folders outside the workspace aren't shared, so they're left alone.
+        if tool in ("Bash", "PowerShell"):
+            refusal = shared_tree_refusal(str((data.get("tool_input") or {}).get("command") or ""), data.get("cwd") or "")
+            if refusal:
+                refuse(refusal)
 
         # Advisory edit claims (M.ORCH-T1193): with EditClaims "Block", a subagent's edit of a file another live agent has claimed
         # in a shared checkout is refused, naming the holder. Warn (the default) and Off refuse nothing here; the context gate warns.
