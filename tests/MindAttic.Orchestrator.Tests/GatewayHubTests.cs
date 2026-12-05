@@ -371,6 +371,96 @@ public sealed partial class GatewayTests
         Assert.That(gateway.Launcher.Stopped, Is.EqualTo(new[] { "s1" }));
     }
 
+    // ── restart and move through the gateway (M.ORCH-T2798) ──────────────────
+
+    [Test]
+    public async Task A_mesh_peer_restarts_and_moves_a_cli_here_without_a_hub_policy()
+    {
+        using var dir = new TempDir();
+        TermGatewayAudit.WriteAcl(Acl(), dir.Path);
+        await using var gateway = await HubGateway.StartAsync(dir.Path);
+        using var peer = gateway.PeerHttp(Omni);
+
+        var restarted = await peer.PostAsync("/sessions/s1/restart", null);
+        Assert.That(restarted.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(await restarted.Content.ReadAsStringAsync(), Does.Contain("\"exitCode\":0").And.Contain("restarted"));
+        Assert.That(gateway.Launcher.Restarted, Is.EqualTo(new[] { "s1" }));
+
+        Assert.That((await peer.PostAsync("/sessions/s1/move", Json($"{{\"login\":\"{Erin}\"}}"))).StatusCode, Is.EqualTo(HttpStatusCode.OK),
+            "a peer acts as the owner, so any login");
+        Assert.That(gateway.Launcher.Moved, Is.EqualTo(new[] { ("s1", Erin) }));
+        Assert.That(gateway.Audit.Records.Select(r => r.Event), Does.Contain(TermGatewayAudit.Restart).And.Contain(TermGatewayAudit.Move));
+    }
+
+    [Test]
+    public async Task The_owner_restarts_and_moves_any_cli()
+    {
+        using var dir = new TempDir();
+        TermGatewayAudit.WriteAcl(HubAcl(trusted: true), dir.Path);
+        await using var gateway = await HubGateway.StartAsync(dir.Path);
+        using var owner = gateway.Http(Owner);
+        Assert.That((await owner.PostAsync("/sessions/s1/restart", null)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That((await owner.PostAsync("/sessions/s1/move", Json($"{{\"login\":\"{Erin}\"}}"))).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(gateway.Launcher.Restarted, Is.EqualTo(new[] { "s1" }));
+        Assert.That(gateway.Launcher.Moved, Is.EqualTo(new[] { ("s1", Erin) }));
+    }
+
+    [Test]
+    public async Task A_member_restarts_and_moves_only_their_own_cli_and_only_to_their_own_login()
+    {
+        using var dir = new TempDir();
+        TermGatewayAudit.WriteAcl(HubAcl(trusted: true), dir.Path);
+        await using var gateway = await HubGateway.StartAsync(dir.Path);
+        using (var erin = gateway.Http(Erin))
+        {
+            Assert.That((await erin.PostAsync("/sessions/s1/restart", null)).StatusCode, Is.EqualTo(HttpStatusCode.NotFound), "s1 is Sam's");
+            Assert.That((await erin.PostAsync("/sessions/s1/move", Json($"{{\"login\":\"{Erin}\"}}"))).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        }
+        using (var watcher = gateway.Http(Sam, GatewayScopes.Watch))
+            Assert.That((await watcher.PostAsync("/sessions/s1/restart", null)).StatusCode, Is.EqualTo(HttpStatusCode.NotFound), "a watch token never controls a CLI");
+        Assert.That(gateway.Launcher.Restarted, Is.Empty);
+        Assert.That(gateway.Launcher.Moved, Is.Empty);
+
+        using var sam = gateway.Http(Sam);
+        Assert.That((await sam.PostAsync("/sessions/s1/restart", null)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(gateway.Launcher.Restarted, Is.EqualTo(new[] { "s1" }));
+        var theirs = await sam.PostAsync("/sessions/s1/move", Json($"{{\"login\":\"{Erin}\"}}"));
+        Assert.That(theirs.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+        Assert.That(await theirs.Content.ReadAsStringAsync(), Does.Contain("only to their own logins"));
+        Assert.That((await sam.PostAsync("/sessions/s1/move", Json("{\"login\":\"not-an-email\"}"))).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That((await sam.PostAsync("/sessions/s1/move", Json("{}"))).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest), "a move names a login");
+        Assert.That((await sam.PostAsync("/sessions/s1/move", Json($"{{\"login\":\"{Sam}\"}}"))).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(gateway.Launcher.Moved, Is.EqualTo(new[] { ("s1", Sam) }));
+    }
+
+    [Test]
+    public async Task A_gateway_that_cant_restart_or_move_answers_501()
+    {
+        using var dir = new TempDir();
+        TermGatewayAudit.WriteAcl(Acl(), dir.Path);
+        await using var gateway = await HubGateway.StartAsync(dir.Path);
+        gateway.Launcher.Unsupported = true;
+        using var peer = gateway.PeerHttp(Omni);
+        var restart = await peer.PostAsync("/sessions/s1/restart", null);
+        Assert.That(restart.StatusCode, Is.EqualTo(HttpStatusCode.NotImplemented));
+        Assert.That(await restart.Content.ReadAsStringAsync(), Does.Contain("\"exitCode\":1").And.Contain("doesn't restart"));
+        Assert.That((await peer.PostAsync("/sessions/s1/move", Json($"{{\"login\":\"{Sam}\"}}"))).StatusCode, Is.EqualTo(HttpStatusCode.NotImplemented));
+    }
+
+    [Test]
+    public void A_restart_or_move_answer_maps_to_an_exit_code_and_a_line()
+    {
+        Assert.That(Sessions.GatewayClient.ControlAnswer("omni", 200, "{\"exitCode\":0,\"output\":\"restarted\"}", "restart"), Is.EqualTo((0, "restarted")));
+        var gone = Sessions.GatewayClient.ControlAnswer("omni", 404, "", "restart");
+        Assert.That(gone.ExitCode, Is.EqualTo(1));
+        Assert.That(gone.Output, Does.Contain("No CLI of yours").And.Contain("update that machine"));
+        Assert.That(Sessions.GatewayClient.ControlAnswer("omni", 401, "", "move").Output, Does.Contain("didn't accept"));
+        Assert.That(Sessions.GatewayClient.ControlAnswer("omni", 400, "", "move").Output, Does.Contain("name a signed-in login"));
+        Assert.That(Sessions.GatewayClient.ControlAnswer("omni", 403, "{\"exitCode\":1,\"output\":\"The host refused it: members move CLIs only to their own logins.\"}", "move").Output,
+            Does.Contain("only to their own logins"), "a refusal's own reason comes through");
+        Assert.That(Sessions.GatewayClient.ControlAnswer("omni", -1, "unreachable", "move"), Is.EqualTo((1, "unreachable")));
+    }
+
     [Test]
     public async Task A_revoked_mesh_peer_starts_nothing()
     {
@@ -554,11 +644,23 @@ public sealed partial class GatewayTests
             return new LaunchResult(true, "stopped");
         }
 
-        public Task<LaunchResult> RestartAsync(TermSessionRecord session, CancellationToken ct = default) =>
-            Task.FromResult(new LaunchResult(true, "restarted"));
+        public List<string> Restarted { get; } = [];
+        public List<(string Session, string Login)> Moved { get; } = [];
+        public bool Unsupported { get; set; }
 
-        public Task<LaunchResult> MoveAsync(TermSessionRecord session, string login, CancellationToken ct = default) =>
-            Task.FromResult(new LaunchResult(true, "moved"));
+        public Task<LaunchResult> RestartAsync(TermSessionRecord session, CancellationToken ct = default)
+        {
+            if (Unsupported) return Task.FromResult(new LaunchResult(false, "This gateway doesn't restart CLIs.", NotSupported: true));
+            lock (Restarted) Restarted.Add(session.Id);
+            return Task.FromResult(new LaunchResult(true, "restarted"));
+        }
+
+        public Task<LaunchResult> MoveAsync(TermSessionRecord session, string login, CancellationToken ct = default)
+        {
+            if (Unsupported) return Task.FromResult(new LaunchResult(false, "This gateway doesn't move CLIs.", NotSupported: true));
+            lock (Moved) Moved.Add((session.Id, login));
+            return Task.FromResult(new LaunchResult(true, "moved"));
+        }
     }
 
     private sealed class RecordingAudit : IGatewayAudit

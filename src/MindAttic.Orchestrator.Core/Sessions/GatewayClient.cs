@@ -512,6 +512,32 @@ public sealed class GatewayClient : IDisposable
         return PeerAnswer(Remote.Name, code, text, "stop", stop: true);
     }
 
+    /// <summary>Restarts CLI <paramref name="sessionId"/> where it is on this gateway's machine (M.ORCH-T2798): <c>POST /sessions/{id}/restart</c>,
+    /// through a peer key or a member's own token. Exit 0 and the host's output when it took it; 1 and why. Never throws but on cancellation.</summary>
+    public async Task<(int ExitCode, string Output)> RestartAsync(string sessionId, CancellationToken ct)
+    {
+        var (code, text) = await SendRawAsync(HttpMethod.Post, "/sessions/" + Uri.EscapeDataString(sessionId.Trim()) + "/restart", null, ct).ConfigureAwait(false);
+        return ControlAnswer(Remote.Name, code, text, "restart");
+    }
+
+    /// <summary>Moves CLI <paramref name="sessionId"/> on this gateway's machine to <paramref name="login"/> (M.ORCH-T2798):
+    /// <c>POST /sessions/{id}/move</c>. Comes back as <see cref="RestartAsync"/> does.</summary>
+    public async Task<(int ExitCode, string Output)> MoveAsync(string sessionId, string login, CancellationToken ct)
+    {
+        var (code, text) = await SendRawAsync(HttpMethod.Post, "/sessions/" + Uri.EscapeDataString(sessionId.Trim()) + "/move", new { login }, ct).ConfigureAwait(false);
+        return ControlAnswer(Remote.Name, code, text, "move");
+    }
+
+    /// <summary>A restart or move answer as an exit code and a line: 404 is no such CLI of the caller's, or a gateway from before them.</summary>
+    internal static (int ExitCode, string Output) ControlAnswer(string machine, int code, string text, string what)
+    {
+        if (code < 0) return (1, text);
+        if (code == 404) return (1, $"No CLI of yours with that id on {machine} (it may have ended), or its Orchestrator is older than this one (no {what}): update that machine.");
+        if (code == 401) return (1, $"{machine} didn't accept this machine's token or peer key.");
+        if (code == 400) return (1, $"{machine} didn't take the {what}: name a signed-in login (an email).");
+        return HubAnswer(code, text, what);
+    }
+
     /// <summary>A peer's answer to a remote start or stop as an exit code and a line: a start answered 404 comes from a peer whose
     /// gateway predates remote starts (it only knew the hub's), so it says to update that machine rather than failing obscurely.</summary>
     internal static (int ExitCode, string Output) PeerAnswer(string machine, int code, string text, string what, bool stop)

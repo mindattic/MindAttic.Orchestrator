@@ -664,10 +664,7 @@ internal static class GatewayApp
                 var by = peer is null ? "" : $"peer {peer}: ";
                 var session = g.Sessions.Get(id);
                 // Only the machine owner or the member who owns the CLI, either with an interact token (M.ORCH-T2304); anyone else can't tell it's there.
-                var mine = session is not null && GatewayScopes.CanInteract(who.Scope) && (IsOwner(g, who.Subject)
-                    || (g.Grants.IsActiveMember(who.Subject)
-                        && g.Grants.Decide(who.Subject, session, g.SessionAccounts.AccountOf(session)).SessionOwner == TermMemberKeys.Normalize(who.Subject)));
-                if (!mine)
+                if (!CanControl(g, who, session))
                 {
                     g.Audit.Write(Record(g, TermGatewayAudit.Refused, who.Subject, TermProtocol.Sanitize(id), "none", from,
                         detail: by + (session is null ? "stop: no such session" : "stop: not their CLI")));
@@ -686,6 +683,14 @@ internal static class GatewayApp
                 return Results.StatusCode(StatusCodes.Status500InternalServerError);
             }
         });
+
+        // Restart and Move to (M.ORCH-T2798): the host's own orchestrator restart / orchestrator move on the CLI, with stop's rules
+        // (a mesh peer or the machine owner, or the member who owns the CLI, each with an interact token; anyone else gets 404).
+        app.MapPost("/sessions/{id}/restart", (string id, HttpContext http) =>
+            ControlAsync(g, id, http, TermGatewayAudit.Restart, null, (s, _, ct) => g.Launcher.RestartAsync(s, ct)));
+
+        app.MapPost("/sessions/{id}/move", (string id, MoveRequest? request, HttpContext http) =>
+            ControlAsync(g, id, http, TermGatewayAudit.Move, request?.Login ?? "", (s, login, ct) => g.Launcher.MoveAsync(s, login!, ct)));
 
         app.MapGet("/consents", (HttpContext http) =>
         {
@@ -737,6 +742,69 @@ internal static class GatewayApp
     /// <summary>Whether <paramref name="subject"/> is the machine owner.</summary>
     private static bool IsOwner(GatewayServices g, string subject) =>
         string.Equals(subject.Trim(), g.Options.Owner.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Whether <paramref name="who"/> may stop, restart or move <paramref name="session"/> (M.ORCH-T2304, M.ORCH-T2798): the
+    /// machine owner (a mesh peer acts as the owner) or the active member who owns the CLI, either with an interact token.</summary>
+    private static bool CanControl(GatewayServices g, GatewayPrincipal who, TermSessionRecord? session) =>
+        session is not null && GatewayScopes.CanInteract(who.Scope) && (IsOwner(g, who.Subject)
+            || (g.Grants.IsActiveMember(who.Subject)
+                && g.Grants.Decide(who.Subject, session, g.SessionAccounts.AccountOf(session)).SessionOwner == TermMemberKeys.Normalize(who.Subject)));
+
+    /// <summary>
+    /// <c>POST /sessions/{id}/restart</c> and <c>POST /sessions/{id}/move</c> (M.ORCH-T2798): who may is <see cref="CanControl"/>
+    /// (anyone else gets 404, as <c>DELETE /sessions/{id}</c>); a move (<paramref name="login"/> not null) names a login like
+    /// <c>POST /sessions</c> does (400 otherwise) and a member may move only to their own logins (403). The host's own restart or
+    /// Move-to path runs, audited by who and what, and the answer is its exit code and output: 200, 501 when this gateway can't,
+    /// 409 when it failed.
+    /// </summary>
+    private static async Task<IResult> ControlAsync(GatewayServices g, string id, HttpContext http, string what, string? login,
+        Func<TermSessionRecord, string?, CancellationToken, Task<LaunchResult>> run)
+    {
+        try
+        {
+            if (Authenticate(http, g) is not { } who)
+            {
+                AuditRefusal(g, TermProtocol.Sanitize(id), RemoteOf(http), TokenRefusal(http));
+                return Results.Unauthorized();
+            }
+            var peer = PeerOf(who);
+            if (g.Grants.Hub is null && peer is null) return Results.NotFound();
+            var from = RemoteOf(http);
+            var by = peer is null ? "" : $"peer {peer}: ";
+            var session = g.Sessions.Get(id);
+            if (!CanControl(g, who, session))
+            {
+                g.Audit.Write(Record(g, TermGatewayAudit.Refused, who.Subject, TermProtocol.Sanitize(id), "none", from,
+                    detail: by + (session is null ? $"{what}: no such session" : $"{what}: not their CLI")));
+                return Results.NotFound();
+            }
+            var onto = "";
+            if (login is not null)
+            {
+                login = TermMemberKeys.Normalize(login);
+                if (login.Length is 0 or > 256 || !login.Contains('@', StringComparison.Ordinal)) return Results.BadRequest();
+                if (peer is null && !IsOwner(g, who.Subject) && !g.Grants.LoginsOf(who.Subject).Contains(login))
+                {
+                    const string why = "members move CLIs only to their own logins";
+                    g.Log.Write($"{what} {session!.Id} for {who.Subject} from {from} refused: {why}");
+                    g.Audit.Write(Record(g, TermGatewayAudit.Refused, who.Subject, session.Id, "none", from, detail: $"{what}: {why}"));
+                    return Results.Json(new TicketsResponse(1, $"The host refused it: {why}."), statusCode: StatusCodes.Status403Forbidden);
+                }
+                onto = $" to {login}";
+            }
+            var result = await run(session!, login, http.RequestAborted).ConfigureAwait(false);
+            g.Log.Write($"{what} {session!.Id}{onto} for {who.Subject} {by}from {from}: {(result.Ok ? "done" : result.Output)}");
+            g.Audit.Write(Record(g, what, who.Subject, session.Id, GatewayScopes.Interact, from,
+                detail: by + what + onto + ": " + (result.Ok ? "done" : result.NotSupported ? "not supported" : "failed")));
+            return Results.Json(new TicketsResponse(result.Ok ? 0 : 1, result.Output),
+                statusCode: result.Ok ? StatusCodes.Status200OK : result.NotSupported ? StatusCodes.Status501NotImplemented : StatusCodes.Status409Conflict);
+        }
+        catch (Exception ex)
+        {
+            g.Log.Error(ex, $"a CLI {what} failed; contained");
+            return Results.StatusCode(StatusCodes.Status500InternalServerError);
+        }
+    }
 
     /// <summary>The mesh machine behind a peer-scoped token (M.ORCH-T2616), its name as its peer key was minted for; null for any other token.</summary>
     private static string? PeerOf(GatewayPrincipal who) =>

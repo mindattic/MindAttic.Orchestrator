@@ -50,6 +50,10 @@ internal sealed record StartRequest(
     [property: JsonPropertyName("login")] string? Login,
     [property: JsonPropertyName("prompt")] string? Prompt = null);
 
+/// <summary><c>POST /sessions/{id}/move</c>'s body (M.ORCH-T2798): the login to move the CLI to.</summary>
+internal sealed record MoveRequest(
+    [property: JsonPropertyName("login")] string? Login);
+
 /// <summary><c>POST /sessions</c>'s answer: <see cref="TicketsResponse"/>'s exit code and output (what an older client reads), and since
 /// M.ORCH-T2715 the started CLI's session id, agent id and TermHost pid when the start named them, and whether the opening prompt was
 /// taken (an older gateway never says so, which is how a client tells its prompt was dropped).</summary>
