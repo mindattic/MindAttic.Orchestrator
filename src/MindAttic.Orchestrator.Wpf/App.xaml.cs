@@ -347,6 +347,7 @@ public partial class App : Application
     {
         // Closed on its own: written once more, marked clean, so the next start offers nothing (M.ORCH-T862).
         if (dashboard) SessionRestore.Exit(clean: true, "exit");
+        if (dashboard) ViewModels.MainViewModel.EndPresence();
         OrchestratorLog.Stop();
         daemonHost?.Dispose();
         exitSignal?.Dispose();

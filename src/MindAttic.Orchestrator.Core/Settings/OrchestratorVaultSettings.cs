@@ -535,6 +535,18 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 3600)]
     public int MeshMirrorRetrySeconds { get; set; } = 30;
 
+    /// <summary>Minutes without input after which this dashboard stops publishing which CLI it has selected (M.ORCH-T2959).</summary>
+    [Setting("Presence idle (minutes)", Group = "Scheduler", Order = 11,
+        Help = "Minutes without keyboard or mouse input after which the other mesh dashboards stop showing which CLI this one is looking at; it shows again on the next input.")]
+    [SettingRange(1, 1440)]
+    public int PresenceIdleMinutes { get; set; } = 10;
+
+    /// <summary>Seconds a node's published selection stands without renewal (M.ORCH-T2959).</summary>
+    [Setting("Presence expiry (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds another dashboard's mark stands without being renewed, so a dashboard that crashed or lost the mesh stops showing as looking at a CLI; each dashboard renews its own a few times within this.")]
+    [SettingRange(15, 3600)]
+    public int PresenceExpirySeconds { get; set; } = 60;
+
     /// <summary>UTF-8 bytes typed into a mirrored tab while its stream is down that are held and sent once it reattaches (M.ORCH-T2872).</summary>
     [Setting("Mirrored tab held keys (bytes)", Group = "Scheduler", Order = 11,
         Help = "Keys typed into a mirrored peer tab while its stream is down are held, up to this many bytes, and sent in order once it reattaches. Past it everything held is dropped (and so is what is typed until it reattaches), with a notice in the pane. 0 drops every key typed while the stream is down, as before.")]
@@ -2059,6 +2071,8 @@ public sealed class OrchestratorVaultSettings
         MeshUiOutboxBackoffMaxMs = s.MeshUiOutboxBackoffMaxMs,
         MeshMirrorPeerTabs = s.MeshMirrorPeerTabs,
         MeshMirrorRetrySeconds = s.MeshMirrorRetrySeconds,
+        PresenceIdleMinutes = s.PresenceIdleMinutes,
+        PresenceExpirySeconds = s.PresenceExpirySeconds,
         MirrorPendingInputMaxBytes = s.MirrorPendingInputMaxBytes,
         ContextCyclePercent = s.ContextCyclePercent,
         OrphanRedispatches = s.OrphanRedispatches,
@@ -2410,6 +2424,8 @@ public sealed class OrchestratorVaultSettings
         MeshUiOutboxBackoffMaxMs = MeshUiOutboxBackoffMaxMs,
         MeshMirrorPeerTabs = MeshMirrorPeerTabs,
         MeshMirrorRetrySeconds = MeshMirrorRetrySeconds,
+        PresenceIdleMinutes = PresenceIdleMinutes,
+        PresenceExpirySeconds = PresenceExpirySeconds,
         MirrorPendingInputMaxBytes = MirrorPendingInputMaxBytes,
         ContextCyclePercent = ContextCyclePercent,
         OrphanRedispatches = OrphanRedispatches,

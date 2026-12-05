@@ -454,6 +454,9 @@ internal sealed class MeshRemoveCommand : Command<MeshRemoveCommand.Settings>
         try { AnsiConsole.MarkupLine(new MeshMembers(config, s.MeshConnectTimeoutSeconds).Remove(machine) ? $"[green]Deleted[/] {Markup.Escape(machine)}'s mesh_members row." : $"[grey]{Markup.Escape(machine)} had no mesh_members row.[/]"); }
         catch (SqlException ex) { problems++; AnsiConsole.MarkupLine($"[yellow]The shared database didn't answer ({Markup.Escape(ex.Message)}); its row stays until this runs again.[/]"); }
         catch (MeshSchemaException ex) { problems++; AnsiConsole.MarkupLine($"[yellow]{Markup.Escape(ex.Message)}[/]"); }
+        // Its presence row goes with it (M.ORCH-T2959); every dashboard ignores a non-member's row meanwhile anyway.
+        try { MeshUiState.For(s, config)?.Delete(MeshUiKeys.PresenceKey(machine), Guid.NewGuid()); }
+        catch (Exception ex) when (ex is SqlException or MeshSchemaException) { }
 
         foreach (var peer in s.Gateway.Remotes.Where(r => r.SealedPeerKey is not null && !string.Equals(r.Name, machine, StringComparison.OrdinalIgnoreCase)))
         {

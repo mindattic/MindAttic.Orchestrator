@@ -226,6 +226,7 @@ public partial class MainWindow : Window
         // The consent-polling GatewayClient a member's PC opens (M.ORCH-T2325): made once, reused for the dashboard's
         // whole life (MainViewModel.HostStats.cs), so only released here, at the window's own close.
         Closed += (_, _) => model.DisposeConsentClient();
+        Loaded += (_, _) => model.StartPresence();
         // Armed by real input only (M.ORCH-T2206), handled or not, and idle while nobody can type into the window.
         AddHandler(PreviewKeyDownEvent, new KeyEventHandler((_, _) => stalls.Arm()), handledEventsToo: true);
         AddHandler(PreviewMouseDownEvent, new MouseButtonEventHandler((_, _) => stalls.Arm()), handledEventsToo: true);

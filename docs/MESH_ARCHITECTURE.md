@@ -704,12 +704,15 @@ watermark is older; a replica older than the prune horizon takes a snapshot.
 | `group/{groupId}/name`, `/color`, `/order`, `/collapsed`, `/members/{x}` | per field |
 | `setting/{Name}` | the setting's JSON, for every setting not marked `[MachineLocal]` |
 | `banner/{id}`, `badge/{target}/{kind}` | JSON |
+| `presence/{machine}` | `{focused, open, at}`: the CLI (`gateway/id`) that machine's dashboard shows, written only by it (M.ORCH-T2959) |
 
 Local to each machine, never in the table: **which CLI is selected or open** (open tabs in this window, the active
 one, "open here"); ephemeral view state (scroll, hover, focus, half-typed text, a drag in progress, window size,
 position, monitor and DPI, the phone layout over RDP); machine facts and secrets (paths, ports, keys, the SQL login,
-resource thresholds: settings marked `[MachineLocal]`). Presence ("open on rig") is shared but not state: published with
-a 60 s expiry or over the stream, never stored as anyone's selection. The registry of key families and the
+resource thresholds: settings marked `[MachineLocal]`). Presence ("open on rig") is shared but not state: each dashboard's own
+`presence/{machine}` row, renewed within `PresenceExpirySeconds` (60) and cleared when it shows no CLI, is idle past
+`PresenceIdleMinutes`, exits or is removed from the mesh; readers drop a stale or non-member row, and it is never applied as
+anyone's selection (M.ORCH-T2959). The registry of key families and the
 `[MachineLocal]` list is M.ORCH-T2930's work (M.ORCH-T3027); a key outside the registry is refused.
 
 **Tab name and colour through the host (M.ORCH-T2794, M.ORCH-T2796).** Today the host's `terms\<id>.pane` file is the

@@ -573,6 +573,14 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public int MeshMirrorRetrySeconds { get; init; } = 30;
 
+    /// <summary>Minutes without input after which this dashboard stops publishing which CLI it has selected (M.ORCH-T2959).</summary>
+    [MeshShared]
+    public int PresenceIdleMinutes { get; init; } = 10;
+
+    /// <summary>Seconds a node's published selection stands without renewal before others drop it (M.ORCH-T2959).</summary>
+    [MeshShared]
+    public int PresenceExpirySeconds { get; init; } = 60;
+
     /// <summary>UTF-8 bytes typed into a mirrored tab while its stream is down that are held and sent on reattach; 0 drops them (M.ORCH-T2872).</summary>
     [MeshShared]
     public int MirrorPendingInputMaxBytes { get; init; } = 4096;

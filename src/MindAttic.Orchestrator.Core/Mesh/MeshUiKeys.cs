@@ -10,9 +10,11 @@ namespace MindAttic.Orchestrator.Mesh;
 /// <item><c>group/{groupId}/name|color|order|collapsed</c>, <c>group/{groupId}/members/{x}</c></item>
 /// <item><c>setting/{Name}</c>, unless the setting is <see cref="Settings.MachineLocalAttribute">machine-local</see></item>
 /// <item><c>banner/{id}</c>, <c>badge/{target}/{kind}</c></item>
+/// <item><c>presence/{machine}</c>: which CLI that machine's dashboard shows (<see cref="MeshPresence"/>), written only by that machine</item>
 /// </list>
 /// The one UI state local to a machine, which CLI is selected or open, is never a key, and neither is ephemeral view state
-/// (<see cref="Local"/>): no family has a field for it, so a key naming it is refused like any unknown key.
+/// (<see cref="Local"/>): no family has a field for it, so a key naming it is refused like any unknown key. Another machine's
+/// <c>presence/</c> row only marks what it shows; it is never applied as this machine's selection.
 /// </summary>
 public static class MeshUiKeys
 {
@@ -26,9 +28,10 @@ public static class MeshUiKeys
     public const string Setting = "setting/";
     public const string Banner = "banner/";
     public const string Badge = "badge/";
+    public const string Presence = "presence/";
 
     /// <summary>Every shared key family, by its prefix.</summary>
-    public static readonly IReadOnlyList<string> Families = [Sidebar, Login, Tab, Group, Setting, Banner, Badge];
+    public static readonly IReadOnlyList<string> Families = [Sidebar, Login, Tab, Group, Setting, Banner, Badge, Presence];
 
     /// <summary>The fields a <c>login/{email}/</c> key may name: its lock and the weekly reset it was last unlocked in (M.ORCH-T2940).</summary>
     public static readonly IReadOnlyList<string> LoginFields = ["lock", "unlocked-week"];
@@ -58,6 +61,7 @@ public static class MeshUiKeys
     public static string SettingKey(string name) => Setting + name;
     public static string BannerKey(string id) => Banner + id;
     public static string BadgeKey(string target, string kind) => $"{Badge}{target}/{kind}";
+    public static string PresenceKey(string machine) => Presence + machine;
 
     /// <summary>Whether <paramref name="key"/> is one of the registered shapes, each variable part non-empty and free of
     /// <c>/</c>, control characters and surrounding blanks.</summary>
@@ -81,6 +85,7 @@ public static class MeshUiKeys
             "setting" => p is [_, var name] && Identifier(name) && !Settings.SettingScope.IsMachineLocal(name),
             "banner" => p.Length == 2,
             "badge" => p.Length == 3,
+            "presence" => p.Length == 2,
             _ => false,
         };
     }
