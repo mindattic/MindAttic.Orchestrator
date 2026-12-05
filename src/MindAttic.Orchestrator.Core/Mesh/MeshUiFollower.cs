@@ -11,14 +11,33 @@ namespace MindAttic.Orchestrator.Mesh;
 /// succeeds again. With a <see cref="MeshUiLatency"/> each row another machine wrote is logged with its latency and path: a
 /// catch-up a hint asked for is <c>hint</c>, any other <c>poll</c>, a row handed to <see cref="Pushed"/> <c>push</c>; a catch-up that
 /// replaced the rows (first read, another epoch) is not measured, since those rows were written long before (M.ORCH-T3022).
+/// Each pass also keeps a <see cref="MeshUiStreamClient"/> link open to every paired peer's UI stream (M.ORCH-T3031), whose batches
+/// <see cref="Streamed"/> applies by the max-revision rule and measures as <c>push</c>; a link that drops, or a batch that leaves a
+/// gap, asks for a catch-up, so the hints and the timed pass stay the fallback.
 /// </summary>
-public sealed class MeshUiFollower(MeshUiReplica replica, Func<OrchestratorSettings> settings, MeshUiLatency? latency = null)
+public sealed class MeshUiFollower
 {
     private static readonly Serilog.ILogger log = OrchestratorLog.For("MeshUi");
+    private readonly MeshUiReplica replica;
+    private readonly Func<OrchestratorSettings> settings;
+    private readonly MeshUiLatency? latency;
+    private readonly MeshUiStreamClient? streams;
     private readonly Lock gate = new();
     private bool running, again, failing, hinted;
     private string? self;
     private Task pending = Task.CompletedTask;
+
+    /// <param name="stream">Whether to subscribe to the peers' UI streams (on for the daemon and the dashboard).</param>
+    public MeshUiFollower(MeshUiReplica replica, Func<OrchestratorSettings> settings, MeshUiLatency? latency = null, bool stream = true)
+    {
+        this.replica = replica;
+        this.settings = settings;
+        this.latency = latency;
+        streams = stream ? new MeshUiStreamClient(replica, Tick, Streamed) : null;
+    }
+
+    /// <summary>The links to the peers' UI streams; null when this follower doesn't stream.</summary>
+    public MeshUiStreamClient? Streams => streams;
 
     /// <summary>The replica it keeps.</summary>
     public MeshUiReplica Replica => replica;
@@ -45,6 +64,17 @@ public sealed class MeshUiFollower(MeshUiReplica replica, Func<OrchestratorSetti
         return changes;
     }
 
+    /// <summary>A batch from a peer's UI stream: applied by <see cref="MeshUiStreamClient.Take"/>, the rows it changed measured as
+    /// <c>push</c> (not a snapshot that replaced the rows); one that leaves a gap or can't be used asks for a catch-up.</summary>
+    public MeshUiStreamClient.Route Streamed(Term.MeshUiStreamBatch batch)
+    {
+        var (route, changes) = MeshUiStreamClient.Take(replica, batch);
+        if (route is MeshUiStreamClient.Route.Merge or MeshUiStreamClient.Route.Push)
+            latency?.Record(changes, MeshUiLatency.Push, self ??= MeshConfig.Load()?.Machine);
+        if (route is MeshUiStreamClient.Route.Push or MeshUiStreamClient.Route.Ignore) Tick();
+        return route;
+    }
+
     /// <summary>The timed pass: reads every row above the watermark (nothing when the store's revision isn't higher).</summary>
     public void Tick() => Request();
 
@@ -69,7 +99,9 @@ public sealed class MeshUiFollower(MeshUiReplica replica, Func<OrchestratorSetti
             {
                 var current = settings();
                 var config = MeshConfig.Load();
-                if (MeshUiState.For(current, config) is { } state)
+                var state = MeshUiState.For(current, config);
+                streams?.Sync(state is null ? [] : MeshUiStreamClient.Peers(current), settings);
+                if (state is not null)
                 {
                     replica.Flush(state, current);
                     var (epoch, watermark) = (replica.Epoch, replica.Watermark);

@@ -60,8 +60,9 @@ public static class TermGateway
     public const int DefaultPort = 7443;
 
     /// <summary>The mesh protocol this build speaks, in <c>/health</c> and on <c>mesh_members</c> (M.ORCH-T2568). Bump it when a change
-    /// to the shared tables or the peer calls can't work with the previous build.</summary>
-    public const int MeshProtocol = 1;
+    /// to the shared tables or the peer calls can't work with the previous build. 2: the shared UI state streams between peers over
+    /// <c>GET /mesh/ui/stream</c> on schema 10 (M.ORCH-T3031).</summary>
+    public const int MeshProtocol = 2;
 
     /// <summary>The longest opening prompt a remote start (<c>POST /sessions</c>, M.ORCH-T2715) takes unless the Vault's
     /// Gateway.MaxStartPromptChars says otherwise.</summary>

@@ -7,7 +7,7 @@ using Spectre.Console.Cli;
 /// <summary>
 /// <c>orchestrator mesh handshake &lt;node&gt;|--here --app &lt;repo&gt;[,...] --commit &lt;sha&gt;[,...] [--timeout s] [--json]</c>
 /// (M.ORCH-T2755): waits up to <c>MeshHandshakeTimeoutSeconds</c> (Vault; <c>--timeout</c> overrides) until the node's daemon
-/// answers, its gateway answers, its dashboard runs in an interactive desktop session (M.ORCH-T2817), <c>mesh doctor</c> passes for it and its <c>mesh_builds</c> rows show each app's expected commit
+/// answers, it speaks mesh protocol 2 on a schema-10 shared database (M.ORCH-T3031), its gateway answers, its dashboard runs in an interactive desktop session (M.ORCH-T2817), <c>mesh doctor</c> passes for it and its <c>mesh_builds</c> rows show each app's expected commit
 /// (<see cref="MeshHandshake"/>). Exit 0 when all pass, 2 naming the first that failed, 1 on bad arguments or no mesh here.
 /// </summary>
 internal sealed class MeshHandshakeCommand : Command<MeshHandshakeCommand.Settings>
@@ -61,6 +61,7 @@ internal sealed class MeshHandshakeCommand : Command<MeshHandshakeCommand.Settin
             var dbNow = DateTime.UtcNow;
             IReadOnlyList<MeshBuilds.Row> rows = [];
             var schema = false;
+            var uiSchema = false;
             string? problem = null;
             try
             {
@@ -70,6 +71,7 @@ internal sealed class MeshHandshakeCommand : Command<MeshHandshakeCommand.Settin
                 dbNow = members.DbNow();
                 rows = builds.List();
                 schema = MeshSchema.Has(config.ConnectionString, MeshBuilds.SchemaVersion);
+                uiSchema = MeshSchema.Has(config.ConnectionString, MeshUiState.SchemaVersion);
             }
             catch (SqlException ex) { problem = MeshTls.Explain(ex, config.ConnectionString); }
             catch (MeshSchemaException ex) { problem = ex.Message; }
@@ -77,7 +79,8 @@ internal sealed class MeshHandshakeCommand : Command<MeshHandshakeCommand.Settin
             var facts = new MeshHandshake.Facts(member?.LastSeen, dbNow, settings.Here ? Installer.DaemonRunning() : null, gateway,
                 MeshHandshake.DoctorChecksFor(MeshDoctor.Run(new MeshDoctor.Probes(), s), node, settings.Here), schema,
                 [.. rows.Where(r => string.Equals(r.Machine, node, StringComparison.OrdinalIgnoreCase))], problem,
-                settings.Here ? MindAttic.Orchestrator.Sessions.DashboardPresence.InInteractiveSession() : gateway?.Dashboard);
+                settings.Here ? MindAttic.Orchestrator.Sessions.DashboardPresence.InInteractiveSession() : gateway?.Dashboard,
+                member?.Protocol, uiSchema);
             return MeshHandshake.Evaluate(node, facts, expected, s.MeshPeerStaleSeconds);
         }
 

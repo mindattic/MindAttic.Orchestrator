@@ -4,22 +4,26 @@ namespace MindAttic.Orchestrator.Mesh;
 /// <c>orchestrator mesh handshake</c> (M.ORCH-T2755, part of M.ORCH-T2751's release gate): whether a node is up on the build it
 /// should run, judged from what was observed of it. In order: its daemon answers (its <c>mesh_members</c> heartbeat is within
 /// <c>MeshPeerStaleSeconds</c> of the database clock, and on this machine its daemon runs), its gateway answers <c>/health</c> over
-/// its pinned certificate, its dashboard runs in an interactive desktop session (not session 0, where an SSH redeploy left it unseen,
+/// its pinned certificate, it speaks this build's mesh protocol (<see cref="MeshClaims.Protocol"/>, 2) on a shared database at
+/// schema <see cref="MeshUiState.SchemaVersion"/> (10), so the UI stream works with it (M.ORCH-T3031), its dashboard runs in an interactive desktop session (not session 0, where an SSH redeploy left it unseen,
 /// M.ORCH-T2817), <c>mesh doctor</c> finds nothing failing for it, and its <c>mesh_builds</c> rows show the expected commit
 /// for each app. <see cref="Wait"/> observes again until every step passes or the time is up.
 /// </summary>
 public static class MeshHandshake
 {
-    public const string DaemonStep = "daemon", GatewayStep = "gateway", DashboardStep = "dashboard", DoctorStep = "doctor", BuildsStep = "builds";
+    public const string DaemonStep = "daemon", ProtocolStep = "protocol", GatewayStep = "gateway", DashboardStep = "dashboard", DoctorStep = "doctor", BuildsStep = "builds";
 
     /// <summary>What was observed of a node. <see cref="HeartbeatUtc"/> is null when it has no <c>mesh_members</c> row, and
     /// <see cref="DbNowUtc"/> is the database clock it is judged against; <see cref="LocalDaemon"/> is set only for this machine.
     /// <see cref="Gateway"/> is null when no gateway is recorded for it. <see cref="Builds"/> are the node's own rows;
     /// <see cref="BuildsSchema"/> false when the shared database is older than <see cref="MeshBuilds.SchemaVersion"/>.
     /// <see cref="DatabaseProblem"/> says why the shared database couldn't be read, when it couldn't. <see cref="Dashboard"/> is whether its
-    /// dashboard runs in an interactive session (this machine's processes, or its gateway's <c>/health</c>), null when unknown.</summary>
+    /// dashboard runs in an interactive session (this machine's processes, or its gateway's <c>/health</c>), null when unknown.
+    /// <see cref="Protocol"/> is the mesh protocol its <c>mesh_members</c> row says it speaks (null without a row), and
+    /// <see cref="UiSchema"/> whether the shared database is at <see cref="MeshUiState.SchemaVersion"/> or later (M.ORCH-T3031).</summary>
     public sealed record Facts(DateTime? HeartbeatUtc, DateTime DbNowUtc, bool? LocalDaemon, MeshDoctor.Health? Gateway,
-        IReadOnlyList<MeshDoctor.Check> Doctor, bool BuildsSchema, IReadOnlyList<MeshBuilds.Row> Builds, string? DatabaseProblem = null, bool? Dashboard = null);
+        IReadOnlyList<MeshDoctor.Check> Doctor, bool BuildsSchema, IReadOnlyList<MeshBuilds.Row> Builds, string? DatabaseProblem = null, bool? Dashboard = null,
+        int? Protocol = null, bool UiSchema = false);
 
     /// <summary>One step's result.</summary>
     public sealed record Step(string Name, bool Ok, string Detail);
@@ -35,6 +39,7 @@ public static class MeshHandshake
     public static IReadOnlyList<Step> Evaluate(string node, Facts facts, IReadOnlyList<(string App, string Commit)> expected, int staleSeconds) =>
     [
         Daemon(node, facts, staleSeconds),
+        Protocol(node, facts),
         Gateway(node, facts.Gateway),
         Dashboard(node, facts.Dashboard),
         Doctor(node, facts.Doctor),
@@ -74,6 +79,18 @@ public static class MeshHandshake
         return MeshCompat.IsStale(seen, f.DbNowUtc, staleSeconds)
             ? new(DaemonStep, false, $"{node}'s daemon last wrote its heartbeat {ago:0}s ago (over MeshPeerStaleSeconds, {staleSeconds}s).")
             : new(DaemonStep, true, $"Heartbeat {Math.Max(0, ago):0}s ago.");
+    }
+
+    private static Step Protocol(string node, Facts f)
+    {
+        if (f.DatabaseProblem is { } problem) return new(ProtocolStep, false, "Couldn't read mesh_members: " + problem);
+        if (f.Protocol is not { } speaks) return new(ProtocolStep, false, $"{node} hasn't recorded the mesh protocol it speaks in mesh_members.");
+        if (speaks != MeshClaims.Protocol)
+            return new(ProtocolStep, false, $"{node} speaks mesh protocol {speaks}, not {MeshClaims.Protocol} (the shared UI stream, M.ORCH-T3031): "
+                + (speaks < MeshClaims.Protocol ? "update it." : "this machine's build is older; update it."));
+        if (!f.UiSchema)
+            return new(ProtocolStep, false, $"Schema v{MeshUiState.SchemaVersion} needed: the shared database has no mesh_ui_state yet (orchestrator mesh schema --check says whether the owner step is due).");
+        return new(ProtocolStep, true, $"Mesh protocol {speaks}, shared database at schema v{MeshUiState.SchemaVersion} or later.");
     }
 
     private static Step Gateway(string node, MeshDoctor.Health? health) =>

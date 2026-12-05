@@ -12,10 +12,10 @@ public sealed class MeshHandshakeTests
     private static readonly IReadOnlyList<(string, string)> Expected = [(App, "0123456")];
 
     private static MeshHandshake.Facts Facts(string commit = Sha, MeshDoctor.Health? gateway = null, MeshDoctor.Verdict doctor = MeshDoctor.Verdict.Ok,
-        bool schema = true, int heartbeatSecondsAgo = 30, bool? dashboard = true) =>
+        bool schema = true, int heartbeatSecondsAgo = 30, bool? dashboard = true, int? protocol = MeshClaims.Protocol, bool uiSchema = true) =>
         new(T0.AddSeconds(-heartbeatSecondsAgo), T0, null, gateway ?? new(true, false, "Answered in 12 ms"),
             [new("ping omni", MeshDoctor.Verdict.Ok, "Direct"), new("health omni", doctor, "detail")], schema,
-            [new("omni", App, commit, "v42", false, T0, T0)], Dashboard: dashboard);
+            [new("omni", App, commit, "v42", false, T0, T0)], Dashboard: dashboard, Protocol: protocol, UiSchema: uiSchema);
 
     private static IReadOnlyList<MeshHandshake.Step> Evaluate(MeshHandshake.Facts f) => MeshHandshake.Evaluate("omni", f, Expected, 600);
 
@@ -23,8 +23,21 @@ public sealed class MeshHandshakeTests
     public void All_ok_passes_every_step()
     {
         var steps = Evaluate(Facts());
-        Assert.That(steps.Select(s => s.Name), Is.EqualTo(new[] { "daemon", "gateway", "dashboard", "doctor", "builds" }));
+        Assert.That(steps.Select(s => s.Name), Is.EqualTo(new[] { "daemon", "protocol", "gateway", "dashboard", "doctor", "builds" }));
         Assert.That(steps.All(s => s.Ok), Is.True);
+    }
+
+    [Test]
+    public void A_node_without_protocol_2_or_schema_10_fails_the_protocol_step()
+    {
+        Assert.That(MeshClaims.Protocol, Is.EqualTo(2));
+        var old = Evaluate(Facts(protocol: 1)).Single(s => !s.Ok);
+        Assert.That(old.Name, Is.EqualTo("protocol"));
+        Assert.That(old.Detail, Does.Contain("protocol 1").And.Contain("not 2"));
+        Assert.That(Evaluate(Facts(protocol: null)).Single(s => !s.Ok).Name, Is.EqualTo("protocol"));
+        var schema = Evaluate(Facts(uiSchema: false)).Single(s => !s.Ok);
+        Assert.That(schema.Name, Is.EqualTo("protocol"));
+        Assert.That(schema.Detail, Does.Contain("v10"));
     }
 
     [Test]

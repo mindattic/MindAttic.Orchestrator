@@ -767,6 +767,37 @@ public sealed class GatewayClient : IDisposable
         }
     }
 
+    /// <summary>
+    /// Opens this mesh peer's shared UI stream (M.ORCH-T3031): a WebSocket to <c>GET /mesh/ui/stream</c> with a token minted from
+    /// this machine's peer key, over the pinned certificate, Ping/Pong every <paramref name="keepAlive"/> so a dead link is found.
+    /// The caller sends the hello and reads the batches (<see cref="Term.MeshUiStreamWire"/>). Throws when it can't be opened
+    /// (offline, refused, a build from before the stream).
+    /// </summary>
+    public async Task<ClientWebSocket> OpenUiStreamAsync(TimeSpan keepAlive, CancellationToken ct)
+    {
+        if (BaseUrl is null) throw new InvalidOperationException($"Gateway {Remote.Name}'s URL isn't an https address.");
+        await MintIfDueAsync(ct).ConfigureAwait(false);
+        if (token is null) throw new InvalidOperationException(mintProblem ?? $"Gateway {Remote.Name} has no token this Windows user can open.");
+        var url = new Uri("wss" + BaseUrl["https".Length..] + Term.MeshUiStreamWire.Path);
+        var socket = new ClientWebSocket();
+        try
+        {
+            socket.Options.SetRequestHeader("Authorization", "Bearer " + token);
+            socket.Options.RemoteCertificateValidationCallback = (_, cert, _, errors) => Trusted(cert, errors);
+            socket.Options.KeepAliveInterval = keepAlive;
+            socket.Options.KeepAliveTimeout = keepAlive * 2;
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(ConnectTimeout);
+            await socket.ConnectAsync(url, timeout.Token).ConfigureAwait(false);
+            return socket;
+        }
+        catch
+        {
+            socket.Dispose();
+            throw;
+        }
+    }
+
     /// <summary>The member's token for this gateway as the settings hold it now: only while the remote still names the same
     /// gateway (URL and pin), so a token meant for another one never goes to this one. Null when there is none.</summary>
     internal string? FreshToken()
