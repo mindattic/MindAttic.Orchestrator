@@ -76,6 +76,9 @@ internal sealed class GatewayServices
     /// <summary>Unlisted echo-shell sessions for <c>orchestrator mesh mirror-check</c> (M.ORCH-T2832), at <c>POST /mesh/mirror-probe</c>;
     /// none by default.</summary>
     public IMirrorProbes MirrorProbes { get; init; } = NoMirrorProbes.Instance;
+
+    /// <summary>Where the hosted sessions' tab files are (M.ORCH-T2795, <see cref="TermTab"/>): the sessions folder when null.</summary>
+    public string? TabDirectory { get; init; }
 }
 
 /// <summary>A session as <c>GET /sessions</c> lists it: never its command line, folder, config dir, pipe or host pid.</summary>
@@ -108,7 +111,16 @@ internal sealed record GatewaySession(
     [property: JsonPropertyName("cliPid")] int? CliPid = null,
     [property: JsonPropertyName("model")] string? Model = null,
     [property: JsonPropertyName("ticket")] string? Ticket = null,
-    [property: JsonPropertyName("contextPercent")] double? ContextPercent = null);
+    [property: JsonPropertyName("contextPercent")] double? ContextPercent = null,
+    // M.ORCH-T2795: the tab name (masked as the title is) and #RRGGBB colour its host keeps with it (TermTab); left out when it has none.
+    [property: JsonPropertyName("tabName")] string? TabName = null,
+    [property: JsonPropertyName("tabColor")] string? TabColor = null);
+
+/// <summary><c>PUT /sessions/{id}/tab</c>'s body (M.ORCH-T2795): a name and a <c>#RRGGBB</c> colour, each left as it is when absent
+/// and cleared when "".</summary>
+internal sealed record TabRequest(
+    [property: JsonPropertyName("name")] string? Name,
+    [property: JsonPropertyName("color")] string? Color);
 
 internal sealed record TokenRequest(
     [property: JsonPropertyName("ownerKey")] string? OwnerKey,
@@ -549,10 +561,12 @@ internal static class GatewayApp
                     if (access == GatewayAccess.None) continue;
                     var paused = broadcast.IsPaused(s.Id);
                     var badge = paused || s.IsMenu || s.Exited ? null : activity.GetValueOrDefault(s.Id);
+                    var tab = TermTab.Read(s.Id, g.TabDirectory);
                     list.Add(new GatewaySession(s.Id, ListedTitle(g, s, broadcast), s.Login, s.Repo, s.Cols, s.Rows, s.State, s.ExitCode, s.StartedUtc, s.Protocol,
                         access == GatewayAccess.Interact ? GatewayScopes.Interact : GatewayScopes.Watch, paused, s.IsMenu,
                         decision.SessionOwner, ConsentText(decision, consent), badge?.Activity, badge?.Subagents,
-                        badge?.Agent, badge?.CliPid, badge?.Model, ListedText(g, s, broadcast, badge?.Ticket), badge?.ContextPercent));
+                        badge?.Agent, badge?.CliPid, badge?.Model, ListedText(g, s, broadcast, badge?.Ticket), badge?.ContextPercent,
+                        ListedText(g, s, broadcast, tab.Name), tab.Color));
                 }
                 // Titles kept for sessions that ended are let go.
                 if (g.ListedTitles.Count > sessions.Count)
@@ -565,6 +579,47 @@ internal static class GatewayApp
             catch (Exception ex)
             {
                 g.Log.Error(ex, "listing sessions failed; contained");
+                return Results.StatusCode(StatusCodes.Status500InternalServerError);
+            }
+        });
+
+        // A session's tab name and colour (M.ORCH-T2795), kept in its tab file here so every dashboard showing it agrees: a shared
+        // session the caller may type into (a watcher gets 403, anyone who can't see it 404); then a sessions poke so they refresh.
+        app.MapPut("/sessions/{id}/tab", (string id, TabRequest? request, HttpContext http) =>
+        {
+            try
+            {
+                if (Authenticate(http, g) is not { } who)
+                {
+                    AuditRefusal(g, TermProtocol.Sanitize(id), RemoteOf(http), TokenRefusal(http));
+                    return Results.Unauthorized();
+                }
+                var from = RemoteOf(http);
+                var session = g.Sessions.Get(id);
+                var access = session is not null && g.Broadcast.Current.IsShared(session.Id) ? Access(g, who.Subject, who.Scope, session, null).Access : GatewayAccess.None;
+                if (access != GatewayAccess.Interact)
+                {
+                    g.Audit.Write(Record(g, TermGatewayAudit.Refused, who.Subject, TermProtocol.Sanitize(id), "none", from,
+                        detail: access == GatewayAccess.None ? "tab: no such session" : "tab: watch only"));
+                    return access == GatewayAccess.None ? Results.NotFound() : Results.StatusCode(StatusCodes.Status403Forbidden);
+                }
+                if (request is null || (request.Name is null && request.Color is null)) return Results.BadRequest();
+                var result = TermTab.Write(session!.Id, request.Name, request.Color, g.TabDirectory);
+                if (result != TermTabResult.Saved)
+                    return result switch
+                    {
+                        TermTabResult.Invalid => Results.BadRequest(),
+                        TermTabResult.NoTab => Results.Conflict(),
+                        _ => Results.StatusCode(StatusCodes.Status500InternalServerError),
+                    };
+                g.Audit.Write(Record(g, TermGatewayAudit.Tab, who.Subject, session.Id, GatewayScopes.Interact, from,
+                    detail: "tab:" + (request.Name is null ? "" : " name") + (request.Color is null ? "" : " colour")));
+                g.MeshPoked(new MeshPokeEvent { What = MeshPokeBus.Sessions });
+                return Results.Ok();
+            }
+            catch (Exception ex)
+            {
+                g.Log.Error(ex, $"setting session {TermProtocol.Sanitize(id)}'s tab failed; contained");
                 return Results.StatusCode(StatusCodes.Status500InternalServerError);
             }
         });

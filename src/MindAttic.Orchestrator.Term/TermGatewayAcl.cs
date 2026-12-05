@@ -109,6 +109,9 @@ public static class TermGatewayAudit
     /// <summary>A CLI restarted where it is, or moved to another login, through the gateway (M.ORCH-T2798).</summary>
     public const string Restart = "restart", Move = "move";
 
+    /// <summary>A hosted session's tab name or colour set through the gateway (M.ORCH-T2795).</summary>
+    public const string Tab = "tab";
+
     /// <summary>The ACL snapshot's and the audit spool's file names, in the gateway's folder.</summary>
     public const string AclFile = "acl.json", SpoolFile = "audit.jsonl";
     private const string DrainingSuffix = ".draining";

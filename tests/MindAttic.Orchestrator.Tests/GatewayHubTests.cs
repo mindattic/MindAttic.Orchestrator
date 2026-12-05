@@ -595,6 +595,7 @@ public sealed partial class GatewayTests
                 SessionAccounts = new FixedAccount(SamAccount),
                 Launcher = gateway.Launcher,
                 PeerKeys = new LivePeer(Omni),
+                TabDirectory = Path.Combine(Path.GetTempPath(), "gateway-no-tabs-" + Guid.NewGuid().ToString("N")),
             };
             var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = [], EnvironmentName = "Testing" });
             builder.WebHost.UseTestServer();
