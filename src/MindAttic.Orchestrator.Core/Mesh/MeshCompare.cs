@@ -122,6 +122,29 @@ public static class MeshCompare
         return differences;
     }
 
+    /// <summary>Where a running dashboard's <paramref name="live"/> replica falls short of <paramref name="store"/>, its node's fresh
+    /// catch-up (M.ORCH-T3042): another restore epoch (key <see cref="EpochKey"/>), every row that differs as <see cref="DiffState"/>
+    /// names it (here is the store, peer the dashboard), and each edit still waiting in its outbox (<c>pending</c>, the store's row as
+    /// here and the edit as peer), in key order. Empty when the dashboard holds what the store does.</summary>
+    public static IReadOnlyList<StateDifference> DiffLive(UiDump store, UiDump live)
+    {
+        var differences = new List<StateDifference>();
+        if (store.Epoch != live.Epoch) differences.Add(new StateDifference(EpochKey, ["epoch"], null, null));
+        var rows = DiffState(store.Rows, live.Rows).ToList();
+        var current = Latest(store.Rows);
+        foreach (var op in live.Outbox ?? [])
+        {
+            current.TryGetValue(op.Key, out var standing);
+            rows.Add(new StateDifference(op.Key, ["pending"], standing,
+                new MeshUiState.Row(live.Scope, op.Key, op.Value, op.Deleted, op.BaseRev, op.OpId, "", null, op.At)));
+        }
+        differences.AddRange(rows.OrderBy(d => d.Key, StringComparer.Ordinal));
+        return differences;
+    }
+
+    /// <summary>The key <see cref="DiffLive"/> names a restore-epoch difference under.</summary>
+    public const string EpochKey = "(epoch)";
+
     private static Dictionary<string, MeshUiState.Row> Latest(IEnumerable<MeshUiState.Row> rows)
     {
         var byKey = new Dictionary<string, MeshUiState.Row>(StringComparer.Ordinal);
@@ -132,8 +155,9 @@ public static class MeshCompare
 }
 
 /// <summary>A node's shared UI state as <c>orchestrator ui dump --json</c> prints it: its scope, restore epoch, watermark and every row,
-/// tombstones included.</summary>
-public sealed record UiDump(string Scope, long Epoch, long Watermark, IReadOnlyList<MeshUiState.Row> Rows);
+/// tombstones included; a running dashboard's replica (<c>orchestrator mesh replica</c>, M.ORCH-T3042) adds the edits it hasn't had
+/// the store's answer for.</summary>
+public sealed record UiDump(string Scope, long Epoch, long Watermark, IReadOnlyList<MeshUiState.Row> Rows, IReadOnlyList<MeshUiReplica.Op>? Outbox = null);
 
 /// <summary>A key two nodes disagree on (M.ORCH-T2997): which of <c>value</c>, <c>rev</c> and <c>deleted</c> differ, or
 /// <c>missing here</c>/<c>missing on peer</c>, with each node's row (null where it has none).</summary>

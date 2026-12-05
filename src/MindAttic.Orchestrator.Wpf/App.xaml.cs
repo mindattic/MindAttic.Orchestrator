@@ -265,6 +265,8 @@ public partial class App : Application
             if (MainWindow is not { } window) return;
             // orchestrator mesh capture (M.ORCH-T2792): the window renders itself where it is, never brought forward.
             if (window is MainWindow captured && DashboardRequest.CaptureNonce(args) is { } capture) { captured.CaptureRequested(capture); return; }
+            // orchestrator mesh replica (M.ORCH-T3042): the replica this dashboard holds, answered where it is.
+            if (window is MainWindow asked && DashboardRequest.ReplicaNonce(args) is { } replica) { asked.ReplicaRequested(replica); return; }
             DashboardWindow.Restore(window);
             if (window is MainWindow main && StartRequest.Repo(args) is { } repo) _ = main.StartRepoAsync(repo);
             if (window is MainWindow shown && DashboardRequest.ShowTarget(args) is { } target) _ = shown.ShowAsync(target);

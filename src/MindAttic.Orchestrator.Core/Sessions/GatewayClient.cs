@@ -606,15 +606,17 @@ public sealed class GatewayClient : IDisposable
     }
 
     /// <summary>This mesh peer's shared UI state (M.ORCH-T2997): <c>GET /mesh/ui-dump</c> through its peer key, the JSON its
-    /// <c>orchestrator ui dump --json</c> printed, or null and why not. Never throws but on cancellation.</summary>
-    public async Task<(string? Json, string? Error)> UiDumpAsync(TimeSpan timeout, CancellationToken ct)
+    /// <c>orchestrator ui dump --json</c> printed, or null and why not; <paramref name="live"/>, its running dashboard's own replica
+    /// (<c>GET /mesh/ui-live</c>, M.ORCH-T3042). Never throws but on cancellation.</summary>
+    public async Task<(string? Json, string? Error)> UiDumpAsync(TimeSpan timeout, CancellationToken ct, bool live = false)
     {
+        var route = live ? "/mesh/ui-live" : "/mesh/ui-dump";
         if (BaseUrl is null) return (null, $"its gateway URL ({Remote.Url}) isn't an https address");
         await MintIfDueAsync(ct).ConfigureAwait(false);
         if (token is null) return (null, "couldn't get a token from it: " + (mintProblem ?? "no peer key here (orchestrator mesh join)"));
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, BaseUrl + "/mesh/ui-dump");
+            using var request = new HttpRequestMessage(HttpMethod.Get, BaseUrl + route);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             using var bounded = CancellationTokenSource.CreateLinkedTokenSource(ct);
             bounded.CancelAfter(timeout);
@@ -623,7 +625,7 @@ public sealed class GatewayClient : IDisposable
             if (response.StatusCode == HttpStatusCode.OK) return (text, null);
             return (null, (int)response.StatusCode switch
             {
-                404 => "its Orchestrator is older than this one (no /mesh/ui-dump): update that machine",
+                404 => $"its Orchestrator is older than this one (no {route}): update that machine",
                 401 => "it didn't accept this machine's peer key (not paired with it, or its key was revoked): pair again with orchestrator mesh join --again",
                 403 => "it only gives its UI state to its mesh peers' keys",
                 _ => text.Length > 0 ? text : $"it answered {(int)response.StatusCode}",

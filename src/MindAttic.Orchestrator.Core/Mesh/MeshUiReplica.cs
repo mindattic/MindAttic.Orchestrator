@@ -126,6 +126,13 @@ public sealed class MeshUiReplica
         }
     }
 
+    /// <summary>What this replica holds (M.ORCH-T3042): its scope, epoch, watermark, the rows the store answered (pending edits not laid
+    /// over them, tombstones included) by revision, and the outbox.</summary>
+    public UiDump Dump()
+    {
+        lock (gate) return new(Scope, epoch, watermark, [.. rows.Values.OrderBy(r => r.Rev)], [.. outbox]);
+    }
+
     /// <summary>A copy of the edits the store hasn't answered yet, oldest first.</summary>
     public IReadOnlyList<Op> Outbox { get { lock (gate) return [.. outbox]; } }
 

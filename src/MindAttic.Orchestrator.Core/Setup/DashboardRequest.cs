@@ -48,6 +48,13 @@ public static partial class DashboardRequest
     /// <summary>The nonce after <c>--capture</c>, or null when there's none or it isn't well formed.</summary>
     public static string? CaptureNonce(IReadOnlyList<string> args) => NonceAfter(args, CaptureArg);
 
+    /// <summary><c>--ui-replica &lt;nonce&gt;</c> (M.ORCH-T3042): <c>orchestrator ui dump --live</c> asks the running dashboard for its own
+    /// shared UI replica, written under that nonce (<see cref="DashboardReplica"/>), without bringing it forward.</summary>
+    public const string ReplicaArg = "--ui-replica";
+
+    /// <summary>The nonce after <c>--ui-replica</c>, or null when there's none or it isn't well formed.</summary>
+    public static string? ReplicaNonce(IReadOnlyList<string> args) => NonceAfter(args, ReplicaArg);
+
     private static string? NonceAfter(IReadOnlyList<string> args, string option)
     {
         for (var i = 0; i < args.Count; i++)

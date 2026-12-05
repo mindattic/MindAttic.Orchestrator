@@ -365,6 +365,22 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary><c>--ui-replica &lt;nonce&gt;</c> (M.ORCH-T3042): the shared UI replica this dashboard holds, as it holds it (rows, epoch,
+    /// watermark and outbox), written under that nonce for the asking <c>orchestrator mesh replica</c>.</summary>
+    public void ReplicaRequested(string nonce)
+    {
+        try
+        {
+            var dump = model.MeshUi.Replica.Dump();
+            _ = Task.Run(() => Setup.DashboardReplica.Write(new(nonce, dump, null)));
+        }
+        catch (Exception ex)
+        {
+            OrchestratorLog.For("Replica").Error(ex, "Reading the dashboard's UI replica for a CLI failed; contained");
+            Setup.DashboardReplica.Write(new(nonce, null, $"reading it failed: {ex.Message}"));
+        }
+    }
+
     /// <summary><c>--start &lt;repo&gt;</c> (M.ORCH-T767): a CLI in that workspace repo, as Start opens one; anything else is refused.</summary>
     public Task StartRepoAsync(string repo) => model.StartRepoAsync(repo);
 

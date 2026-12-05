@@ -44,13 +44,44 @@ internal sealed class MeshCaptureCommand : AsyncCommand<MeshCaptureCommand.Setti
 }
 
 /// <summary>
+/// <c>orchestrator mesh replica [--json]</c> (M.ORCH-T3042): the shared UI replica the running dashboard holds, as it holds it (asked
+/// down its pipe, so this works from the gateway in session 0 too): scope, restore epoch, watermark, the rows the store answered and
+/// the edits still waiting for its answer. The gateway's <c>GET /mesh/ui-live</c> runs it. Exit 2 naming why there's none.
+/// </summary>
+internal sealed class MeshReplicaCommand : AsyncCommand<MeshReplicaCommand.Settings>
+{
+    public sealed class Settings : CommandSettings
+    {
+        [CommandOption("--json")]
+        [System.ComponentModel.Description("Print the scope, epoch, watermark, every row and the outbox as JSON.")]
+        public bool Json { get; init; }
+    }
+
+    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings)
+    {
+        var (dump, error) = await DashboardReplica.RequestAsync(TimeSpan.FromSeconds(Ctx.Settings.MeshCaptureTimeoutSeconds), CancellationToken.None);
+        if (dump is null) { Console.Out.WriteLine($"No replica: {error}."); return 2; }
+        if (settings.Json) { Console.Out.WriteLine(JsonSerializer.Serialize(dump, UiCli.Indented)); return 0; }
+        var pending = dump.Outbox ?? [];
+        Console.Out.WriteLine($"Scope {dump.Scope}, restore epoch {dump.Epoch}, watermark {dump.Watermark}, {dump.Rows.Count} rows, {pending.Count} pending.");
+        foreach (var row in dump.Rows.OrderBy(r => r.Key, StringComparer.Ordinal))
+            Console.Out.WriteLine($"  {row.Key} = {(row.Deleted ? "(deleted)" : UiCli.Plain(row.Value ?? "null"))} rev {row.Rev}");
+        foreach (var op in pending)
+            Console.Out.WriteLine($"  pending {op.Key} = {(op.Deleted ? "(deleted)" : UiCli.Plain(op.Value ?? "null"))} on rev {op.BaseRev}, {op.Attempts} attempt{(op.Attempts == 1 ? "" : "s")}");
+        return 0;
+    }
+}
+
+/// <summary>
 /// <c>orchestrator mesh compare [node] [--out dir]</c> (M.ORCH-T2792): this machine's dashboard and a mesh peer's (through its
 /// gateway's <c>GET /mesh/capture</c>, on this machine's peer key), each rendered by the dashboard itself, written as
 /// <c>&lt;node&gt;.png</c>, <c>&lt;here&gt;.png</c> and a side-by-side <c>compare.png</c>, with the mean pixel difference of the two
 /// sidebars (0 identical, 100 black against white). Beside them it compares the two nodes' shared UI state (M.ORCH-T2997): this
 /// machine's <c>orchestrator ui dump --json</c> and the peer's through its gateway's <c>GET /mesh/ui-dump</c>, naming every key whose
-/// value, revision or deleted flag differs (<c>--json</c> prints it all as JSON). With no node named, the one paired peer. Exit 1
-/// when the states differ; 2 naming a node that couldn't be captured or whose state couldn't be read, and why.
+/// value, revision or deleted flag differs (<c>--json</c> prints it all as JSON). Unless <c>--no-live</c>, it also reads each node's
+/// running dashboard's own replica (M.ORCH-T3042: <c>orchestrator mesh replica</c> here, the peer's <c>GET /mesh/ui-live</c>) and
+/// diffs each against its node's catch-up (another epoch, a missed or stale row, an edit still pending) and the two against each
+/// other, so a dashboard that missed a row shows. With no node named, the one paired peer. Exit 1 when the states differ; 2 naming a node that couldn't be captured or whose state couldn't be read, and why.
 /// </summary>
 internal sealed class MeshCompareCommand : AsyncCommand<MeshCompareCommand.Settings>
 {
@@ -73,6 +104,10 @@ internal sealed class MeshCompareCommand : AsyncCommand<MeshCompareCommand.Setti
         [CommandOption("--json")]
         [System.ComponentModel.Description("Print the files, the pixel difference and every differing shared UI key as JSON.")]
         public bool Json { get; init; }
+
+        [CommandOption("--no-live")]
+        [System.ComponentModel.Description("Skip the running dashboards' own replicas; compare only each node's fresh catch-up.")]
+        public bool NoLive { get; init; }
     }
 
     public override async Task<int> ExecuteAsync(CommandContext context, Settings settings)
@@ -100,13 +135,16 @@ internal sealed class MeshCompareCommand : AsyncCommand<MeshCompareCommand.Setti
         var timeout = TimeSpan.FromSeconds(s.MeshCaptureTimeoutSeconds);
         var local = DashboardCapture.RequestAsync(timeout, CancellationToken.None);
         var localDump = Task.Run(() => UiCli.CaughtUp(out _, out _) is { } replica ? MeshCompare.ParseDump(UiCli.DumpJson(replica)) : null);
+        var localLive = settings.NoLive ? null : DashboardReplica.RequestAsync(timeout, CancellationToken.None);
         (byte[]? Png, PixelRect? Sidebar, string? Error) peer;
         (string? Json, string? Error) peerDumpText;
+        (string? Json, string? Error) peerLiveText = default;
         // The peer's gateway runs mesh capture there, which waits up to that machine's own timeout; allow for the trip as well.
         using (var client = new GatewayClient(remote, () => GatewayRemotes.Find(store.LoadSettings().Gateway, remote.Name), () => MeshJoin.NoteRefused(store, remote.Name)))
         {
             peer = await client.CaptureAsync(timeout + TimeSpan.FromSeconds(30), CancellationToken.None);
             peerDumpText = await client.UiDumpAsync(timeout + TimeSpan.FromSeconds(30), CancellationToken.None);
+            if (localLive is not null) peerLiveText = await client.UiDumpAsync(timeout + TimeSpan.FromSeconds(30), CancellationToken.None, live: true);
         }
         var mine = await local;
         var mineDump = await localDump;
@@ -118,6 +156,19 @@ internal sealed class MeshCompareCommand : AsyncCommand<MeshCompareCommand.Setti
         {
             AnsiConsole.MarkupLine($"[red]{Markup.Escape(remote.Name)}'s shared UI state couldn't be read:[/] {Markup.Escape(peerDumpText.Error ?? "its answer wasn't a ui dump")}.");
             return 2;
+        }
+        UiDump? mineLive = null, peerLive = null;
+        if (localLive is not null)
+        {
+            var (dump, error) = await localLive;
+            if (dump is null) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(here)}'s dashboard replica couldn't be read:[/] {Markup.Escape(error ?? "")}."); return 2; }
+            mineLive = dump;
+            peerLive = MeshCompare.ParseDump(peerLiveText.Json);
+            if (peerLive is null)
+            {
+                AnsiConsole.MarkupLine($"[red]{Markup.Escape(remote.Name)}'s dashboard replica couldn't be read:[/] {Markup.Escape(peerLiveText.Error ?? "its answer wasn't a replica")}.");
+                return 2;
+            }
         }
 
         string dir;
@@ -149,6 +200,10 @@ internal sealed class MeshCompareCommand : AsyncCommand<MeshCompareCommand.Setti
         var score = MeshCompare.MeanDifference(a, mine.Sidebar ?? MeshCompare.Whole(a), b, peer.Sidebar ?? MeshCompare.Whole(b));
         var region = mine.Sidebar is not null && peer.Sidebar is not null ? "sidebar" : "whole window (a sidebar wasn't reported)";
         var differences = MeshCompare.DiffState(mineDump.Rows, peerDump.Rows);
+        IReadOnlyList<StateDifference> liveHere = mineLive is null ? [] : MeshCompare.DiffLive(mineDump, mineLive);
+        IReadOnlyList<StateDifference> livePeer = peerLive is null ? [] : MeshCompare.DiffLive(peerDump, peerLive);
+        IReadOnlyList<StateDifference> liveBetween = mineLive is null || peerLive is null ? [] : MeshCompare.DiffState(mineLive.Rows, peerLive.Rows);
+        var identical = differences.Count == 0 && liveHere.Count == 0 && livePeer.Count == 0 && liveBetween.Count == 0;
         if (settings.Json)
         {
             Console.Out.WriteLine(JsonSerializer.Serialize(new
@@ -158,25 +213,42 @@ internal sealed class MeshCompareCommand : AsyncCommand<MeshCompareCommand.Setti
                 Compare = comparePath,
                 Region = mine.Sidebar is not null && peer.Sidebar is not null ? "sidebar" : "window",
                 MeanPixelDifference = score,
-                Identical = differences.Count == 0,
-                Differences = differences.Select(d => new { d.Key, d.Fields, Here = Side(d.Here), Peer = Side(d.Peer) }),
+                Identical = identical,
+                Differences = Sides(differences),
+                Live = mineLive is null || peerLive is null ? null : new
+                {
+                    Here = new { mineLive.Epoch, mineLive.Watermark, Keys = mineLive.Rows.Count, Pending = mineLive.Outbox?.Count ?? 0, Differences = Sides(liveHere) },
+                    Peer = new { peerLive.Epoch, peerLive.Watermark, Keys = peerLive.Rows.Count, Pending = peerLive.Outbox?.Count ?? 0, Differences = Sides(livePeer) },
+                    Between = Sides(liveBetween),
+                },
             }, UiCli.Indented));
-            return differences.Count == 0 ? 0 : 1;
+            return identical ? 0 : 1;
         }
         Console.Out.WriteLine(herePath);
         Console.Out.WriteLine(peerPath);
         Console.Out.WriteLine(comparePath);
         Console.Out.WriteLine(score is { } d ? $"Mean pixel difference, {region}: {d:0.00} (0 identical, 100 opposite)." : $"Mean pixel difference, {region}: none (the regions share no pixels).");
-        if (differences.Count == 0)
+        if (differences.Count == 0) Console.Out.WriteLine($"Shared UI state: identical ({mineDump.Rows.Count} keys, watermark {mineDump.Watermark}).");
+        else Print("Shared UI state", differences, here, remote.Name);
+        if (mineLive is not null && peerLive is not null)
         {
-            Console.Out.WriteLine($"Shared UI state: identical ({mineDump.Rows.Count} keys, watermark {mineDump.Watermark}).");
-            return 0;
+            Print($"{here}'s dashboard replica (epoch {mineLive.Epoch}, watermark {mineLive.Watermark})", liveHere, "store", "dashboard");
+            Print($"{remote.Name}'s dashboard replica (epoch {peerLive.Epoch}, watermark {peerLive.Watermark})", livePeer, "store", "dashboard");
+            Print("Dashboard replicas", liveBetween, here, remote.Name);
         }
-        Console.Out.WriteLine($"Shared UI state: {differences.Count} key{(differences.Count == 1 ? "" : "s")} differ ({here} | {remote.Name}):");
+        return identical ? 0 : 1;
+    }
+
+    private static void Print(string what, IReadOnlyList<StateDifference> differences, string left, string right)
+    {
+        if (differences.Count == 0) { Console.Out.WriteLine($"{what}: matches."); return; }
+        Console.Out.WriteLine($"{what}: {differences.Count} key{(differences.Count == 1 ? "" : "s")} differ ({left} | {right}):");
         foreach (var diff in differences)
             Console.Out.WriteLine($"  {diff.Key} [{string.Join(", ", diff.Fields)}]: {Describe(diff.Here)} | {Describe(diff.Peer)}");
-        return 1;
     }
+
+    private static IEnumerable<object> Sides(IEnumerable<StateDifference> differences) =>
+        differences.Select(d => new { d.Key, d.Fields, Here = Side(d.Here), Peer = Side(d.Peer) });
 
     private static object? Side(MeshUiState.Row? row) => row is null ? null : new { row.Value, row.Rev, row.Deleted, row.SetBy, row.SetAt };
 
