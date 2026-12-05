@@ -898,8 +898,13 @@
                                         <Border Grid.Column="0" Style="{StaticResource MaAccentBar}" Width="3" CornerRadius="0" SnapsToDevicePixels="False"
                                                 Background="{Binding Stripe}" Margin="0,2,6,2" />
                                         <StackPanel Grid.Column="1">
-                                            <DockPanel>
-                                                <TextBlock DockPanel.Dock="Left" Width="14" />
+                                            <!-- Expands and collapses as this machine's own login nodes do (M.ORCH-T2908): the same chevron
+                                                 and header-click handlers, on the node's own IsExpanded (MeshSidebarLogin). -->
+                                            <DockPanel Cursor="Hand" Background="Transparent" MouseLeftButtonDown="LoginTreeHeader_MouseLeftButtonDown"
+                                                       MouseLeftButtonUp="LoginTreeHeader_MouseLeftButtonUp">
+                                                <TextBlock DockPanel.Dock="Left" Text="{Binding IsExpanded, Converter={x:Static vm:Converters.Chevron}}" Width="14"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center" Cursor="Hand"
+                                                           MouseLeftButtonDown="LoginTreeChevron_MouseLeftButtonDown" />
                                                 <Grid DockPanel.Dock="Left" Width="20" Height="20" VerticalAlignment="Center" Margin="{StaticResource SpaceLS}">
                                                     <TextBlock Text="&#xE77B;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -934,7 +939,8 @@
                                             <!-- That machine's answer to the last start or stop here: done, or its refusal and why. -->
                                             <TextBlock Text="{Binding SaidText}" Style="{StaticResource MaMutedText}" FontSize="11" TextWrapping="Wrap" Margin="14,0,0,0"
                                                        Visibility="{Binding SaidText, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
-                                            <ItemsControl Style="{StaticResource MaList}" ItemsSource="{Binding Clis}" Margin="0,2,0,0">
+                                            <ItemsControl Style="{StaticResource MaList}" ItemsSource="{Binding Clis}" Margin="0,2,0,0"
+                                                          Visibility="{Binding IsExpanded, Converter={StaticResource Visible}}">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate DataType="{x:Type vm:MeshSidebarCli}">
                                                         <!-- A CLI row, as one of this machine's own (TreePaneRow): a click opens it as a tab here
@@ -1005,6 +1011,7 @@
                                             <!-- "+ Add" (M.ORCH-T2627), the node's last leaf as on this machine's own tree (an "L" elbow): starts a
                                                  CLI on this login on that machine through its gateway's peer key. Disabled, not hidden, when it can't. -->
                                             <Grid x:Name="MeshAddLeaf" Cursor="Hand" Background="Transparent" Margin="0,0,0,2" IsEnabled="{Binding CanAdd}"
+                                                  Visibility="{Binding IsExpanded, Converter={StaticResource Visible}}"
                                                   ToolTipService.ShowOnDisabled="True" mc:MaCallout.ToolTip="{Binding AddToolTip}" AutomationProperties.Name="{Binding AddToolTip}">
                                                 <Grid.InputBindings>
                                                     <MouseBinding Gesture="LeftClick" Command="{Binding Add}" />

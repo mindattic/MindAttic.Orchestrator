@@ -77,7 +77,7 @@ public sealed class ToastViewModel(string title, string body, Brush accent, Repo
     public string? TicketId { get; } = target is null ? MindAttic.Orchestrator.Tickets.TicketsDesktop.OnlyTicketIn(title + " " + body) : null;
 }
 
-public sealed partial class MainViewModel : ObservableObject
+public sealed partial class MainViewModel : ObservableObject, IExpandableNode
 {
     private static readonly TimeSpan ToastLifetime = TimeSpan.FromMinutes(2);
 
