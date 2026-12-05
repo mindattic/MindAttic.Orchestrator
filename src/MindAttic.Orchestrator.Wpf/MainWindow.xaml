@@ -387,7 +387,7 @@
                                  one with the usage bars, so in a narrow sidebar the two drew over each other. -->
                             <DockPanel Grid.Column="2" Margin="{StaticResource SpaceLS}">
                                 <!-- Every other mesh node that has it on screen (M.ORCH-T2962): a mark in its colour, its name on hover. -->
-                                <ItemsControl DockPanel.Dock="Right" ItemsSource="{Binding LoginViewers}" ItemsPanel="{StaticResource PresenceMarkPanel}" ItemTemplate="{StaticResource PresenceMarkTemplate}"
+                                <ItemsControl DockPanel.Dock="Right" ItemsSource="{Binding LoginViewers}" Style="{StaticResource MaList}" ItemsPanel="{StaticResource PresenceMarkPanel}" ItemTemplate="{StaticResource PresenceMarkTemplate}"
                                               Margin="6,0,0,0" VerticalAlignment="Center" Visibility="{Binding HasLoginViewers, Converter={StaticResource Visible}}" />
                                 <!-- A plain person icon (M.ORCH-T1973, owner: "users shouldn't be a spinner with the accumulated
                                      CLIs, just a person icon"), in the slot the flat strip's status badges use: what's active
@@ -660,7 +660,7 @@
                                                     mc:MaCallout.ToolTip="Close this terminal, ending its CLI"
                                                     Visibility="{Binding ShowsCloseButton, Converter={StaticResource Visible}}" />
                                             <!-- Every other mesh node that has it on screen (M.ORCH-T2962): a mark in its colour, its name on hover. -->
-                                            <ItemsControl DockPanel.Dock="Right" ItemsSource="{Binding Viewers}" ItemsPanel="{StaticResource PresenceMarkPanel}" ItemTemplate="{StaticResource PresenceMarkTemplate}"
+                                            <ItemsControl DockPanel.Dock="Right" ItemsSource="{Binding Viewers}" Style="{StaticResource MaList}" ItemsPanel="{StaticResource PresenceMarkPanel}" ItemTemplate="{StaticResource PresenceMarkTemplate}"
                                                           Margin="6,0,0,0" VerticalAlignment="Center" Visibility="{Binding HasViewers, Converter={StaticResource Visible}}" />
                                             <!-- M.ORCH-T1883/M.ORCH-T1884's own moving placeholder: in the ellipsis/close buttons' own
                                                  slot (both hidden, ShowsCloseButton/ShowsMoreButton, while this is shown). -->
@@ -930,7 +930,7 @@
                                             <DockPanel Cursor="Hand" Background="Transparent" MouseLeftButtonDown="LoginTreeHeader_MouseLeftButtonDown"
                                                        MouseLeftButtonUp="LoginTreeHeader_MouseLeftButtonUp">
                                                 <!-- Every other mesh node that has it on screen (M.ORCH-T2962): a mark in its colour, its name on hover. -->
-                                                <ItemsControl DockPanel.Dock="Right" ItemsSource="{Binding Viewers}" ItemsPanel="{StaticResource PresenceMarkPanel}" ItemTemplate="{StaticResource PresenceMarkTemplate}"
+                                                <ItemsControl DockPanel.Dock="Right" ItemsSource="{Binding Viewers}" Style="{StaticResource MaList}" ItemsPanel="{StaticResource PresenceMarkPanel}" ItemTemplate="{StaticResource PresenceMarkTemplate}"
                                                               Margin="6,0,0,0" VerticalAlignment="Center" Visibility="{Binding HasViewers, Converter={StaticResource Visible}}" />
                                                 <TextBlock DockPanel.Dock="Left" Text="{Binding IsExpanded, Converter={x:Static vm:Converters.Chevron}}" Width="14"
                                                            HorizontalAlignment="Center" VerticalAlignment="Center" Cursor="Hand"
@@ -1005,7 +1005,7 @@
                                                                         Visibility="{Binding CanStop, Converter={StaticResource Visible}}"
                                                                         mc:MaCallout.ToolTip="{Binding StopToolTip}" AutomationProperties.Name="{Binding StopToolTip}" />
                                                                 <!-- Every other mesh node that has it on screen (M.ORCH-T2962): a mark in its colour, its name on hover. -->
-                                                                <ItemsControl DockPanel.Dock="Right" ItemsSource="{Binding Viewers}" ItemsPanel="{StaticResource PresenceMarkPanel}" ItemTemplate="{StaticResource PresenceMarkTemplate}"
+                                                                <ItemsControl DockPanel.Dock="Right" ItemsSource="{Binding Viewers}" Style="{StaticResource MaList}" ItemsPanel="{StaticResource PresenceMarkPanel}" ItemTemplate="{StaticResource PresenceMarkTemplate}"
                                                                               Margin="6,0,0,0" VerticalAlignment="Center" Visibility="{Binding HasViewers, Converter={StaticResource Visible}}" />
                                                                 <!-- Pop out into its own window (the Team Wall's pop-out, M.ORCH-T936). -->
                                                                 <Button DockPanel.Dock="Right" Style="{StaticResource MaToolButton}" Content="&#xE8A7;" Margin="4,-2,0,-2"
@@ -1235,7 +1235,7 @@
                                                 mc:MaCallout.ToolTip="Close this terminal, ending its CLI"
                                                 Visibility="{Binding ShowsCloseButton, Converter={StaticResource Visible}}" />
                                         <!-- Every other mesh node that has this CLI on screen (M.ORCH-T2961): a mark in its colour, its name on hover. -->
-                                        <ItemsControl DockPanel.Dock="Right" ItemsSource="{Binding Viewers}" ItemsPanel="{StaticResource PresenceMarkPanel}" ItemTemplate="{StaticResource PresenceMarkTemplate}"
+                                        <ItemsControl DockPanel.Dock="Right" ItemsSource="{Binding Viewers}" Style="{StaticResource MaList}" ItemsPanel="{StaticResource PresenceMarkPanel}" ItemTemplate="{StaticResource PresenceMarkTemplate}"
                                                       Margin="6,0,0,0" VerticalAlignment="Center" Visibility="{Binding HasViewers, Converter={StaticResource Visible}}" />
                                         <!-- M.ORCH-T1883/M.ORCH-T1884's own moving placeholder: in the ellipsis/close buttons' own
                                              slot (both hidden, ShowsCloseButton/ShowsMoreButton, while this is shown), the tree
