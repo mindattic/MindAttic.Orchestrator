@@ -14,7 +14,7 @@ INSERT INTO members (email, name, role, tier, status, joined_at, updated_at, ali
 INSERT INTO org_members (provider, login, org_id, person, added_utc) VALUES ('Claude', 'api-key@mindattic.vault', 'default', 'API key', '2026-11-17T01:17:06.9201469Z');
 
 -- mesh_members
-INSERT INTO mesh_members (machine, protocol, version, key_fingerprint, joined) VALUES ('omni', 1, '1.0.0.0', NULL, '2026-12-04T18:49:29.9329253');
+INSERT INTO mesh_members (machine, protocol, version, key_fingerprint, joined) VALUES ('omni', 2, '1.0.0.0', NULL, '2026-12-04T18:49:29.9329253');
 INSERT INTO mesh_members (machine, protocol, version, key_fingerprint, joined) VALUES ('snowcrash', 2, '1.0.0.0', NULL, '2026-12-03T05:04:26.5219585');
 
 -- agents
