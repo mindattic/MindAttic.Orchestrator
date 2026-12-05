@@ -97,13 +97,8 @@ public sealed record MeshSidebarPc(IReadOnlyList<DiskVolumes.Volume> Volumes, lo
     public string CpuToolTip => "Processor load over that machine's last measuring interval.";
     public bool IsStale => Stale is not null;
     public double Opacity => IsStale ? 0.5 : 1.0;
-    /// <summary>How old the reading is, to the minute ("Measured just now", "Measured 4 min ago"), or why it's greyed.</summary>
-    public string Why => Stale ?? AgeSeconds switch
-    {
-        < 60 => "Measured just now",
-        < 120 => "Measured a minute ago",
-        _ => $"Measured {MeshSidebar.Age(AgeSeconds)} ago",
-    };
+    /// <summary>Why the reading is greyed, or empty: a live reading is taken as current, so its age isn't shown (M.ORCH-T2846).</summary>
+    public string Why => Stale ?? "";
     internal string Key => $"{RamFree}|{RamTotal}|{CpuPercent:0}|{Why}|" + string.Join(",", Volumes.Select(v => $"{v.Letter}:{v.Free}/{v.Size}/{string.Join("+", v.Aliases)}"));
 }
 
