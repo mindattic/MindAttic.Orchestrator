@@ -421,6 +421,35 @@ public sealed class LampSettingsTests
             v => v.Gateway.DevCertNames = ["100.64.0.9"], new[] { "100.64.0.9" }, s => s.Gateway.DevCertNames),
         Case("gateway:owner", s => s with { Gateway = s.Gateway with { Owner = "ryan" } }, "ryan", v => v.Gateway.Owner = "jordan", "jordan", s => s.Gateway.Owner),
         Case("gateway:tokenMinutes", s => s with { Gateway = s.Gateway with { TokenMinutes = 30 } }, 30, v => v.Gateway.TokenMinutes = 5, 5, s => s.Gateway.TokenMinutes),
+        // Settings added without a case of their own (M.ORCH-T2895)
+        Case("loginClaimMinutes", s => s with { LoginClaimMinutes = 7 }, 7, v => v.LoginClaimMinutes = 3, 3, s => s.LoginClaimMinutes),
+        Case("meshPeerKeyGraceMinutes", s => s with { MeshPeerKeyGraceMinutes = 16 }, 16, v => v.MeshPeerKeyGraceMinutes = 3, 3, s => s.MeshPeerKeyGraceMinutes),
+        Case("mirrorCheckTimeoutSeconds", s => s with { MirrorCheckTimeoutSeconds = 31 }, 31, v => v.MirrorCheckTimeoutSeconds = 3, 3, s => s.MirrorCheckTimeoutSeconds),
+        Case("mirrorEchoMaxMs", s => s with { MirrorEchoMaxMs = 2001 }, 2001, v => v.MirrorEchoMaxMs = 3, 3, s => s.MirrorEchoMaxMs),
+        Case("mirrorPendingInputMaxBytes", s => s with { MirrorPendingInputMaxBytes = 4097 }, 4097, v => v.MirrorPendingInputMaxBytes = 3, 3, s => s.MirrorPendingInputMaxBytes),
+        Case("allocateSettleMinutes", s => s with { AllocateSettleMinutes = 13 }, 13, v => v.AllocateSettleMinutes = 3, 3, s => s.AllocateSettleMinutes),
+        Case("allocateCooldownMinutes", s => s with { AllocateCooldownMinutes = 14 }, 14, v => v.AllocateCooldownMinutes = 3, 3, s => s.AllocateCooldownMinutes),
+        Case("allocateClaimIdleMinutes", s => s with { AllocateClaimIdleMinutes = 15 }, 15, v => v.AllocateClaimIdleMinutes = 3, 3, s => s.AllocateClaimIdleMinutes),
+        Case("rebalanceCoolDownMinutes", s => s with { RebalanceCoolDownMinutes = 17 }, 17, v => v.RebalanceCoolDownMinutes = 3, 3, s => s.RebalanceCoolDownMinutes),
+        Case("failoverConfirmMinutes", s => s with { FailoverConfirmMinutes = 18 }, 18, v => v.FailoverConfirmMinutes = 3, 3, s => s.FailoverConfirmMinutes),
+        Case("failoverIdleConfirmMinutes", s => s with { FailoverIdleConfirmMinutes = 19 }, 19, v => v.FailoverIdleConfirmMinutes = 3, 3, s => s.FailoverIdleConfirmMinutes),
+        Case("failoverGoneMinutes", s => s with { FailoverGoneMinutes = 21 }, 21, v => v.FailoverGoneMinutes = 3, 3, s => s.FailoverGoneMinutes),
+        Case("failoverBackRetryMinutes", s => s with { FailoverBackRetryMinutes = 22 }, 22, v => v.FailoverBackRetryMinutes = 3, 3, s => s.FailoverBackRetryMinutes),
+        Case("rebalanceMinGainPercent", s => s with { RebalanceMinGainPercent = 11 }, 11d, v => v.RebalanceMinGainPercent = 12, 12d, s => s.RebalanceMinGainPercent),
+        Case("moveTimeoutMinutes", s => s with { MoveTimeoutMinutes = 31 }, 31d, v => v.MoveTimeoutMinutes = 12, 12d, s => s.MoveTimeoutMinutes),
+        Case("moveGoneAfterMinutes", s => s with { MoveGoneAfterMinutes = 6 }, 6d, v => v.MoveGoneAfterMinutes = 12, 12d, s => s.MoveGoneAfterMinutes),
+        Case("teamWallRefreshSeconds", s => s with { TeamWallRefreshSeconds = 11 }, 11d, v => v.TeamWallRefreshSeconds = 12, 12d, s => s.TeamWallRefreshSeconds),
+        Case("limitWakeGraceMinutes", s => s with { LimitWakeGraceMinutes = 2 }, 2d, v => v.LimitWakeGraceMinutes = 12, 12d, s => s.LimitWakeGraceMinutes),
+        Case("limitWakeForgetHours", s => s with { LimitWakeForgetHours = 7 }, 7d, v => v.LimitWakeForgetHours = 12, 12d, s => s.LimitWakeForgetHours),
+        Case("limitResumeDelayMinutes", s => s with { LimitResumeDelayMinutes = 2 }, 2d, v => v.LimitResumeDelayMinutes = 12, 12d, s => s.LimitResumeDelayMinutes),
+        Case("limitResetDriftMinutes", s => s with { LimitResetDriftMinutes = 16 }, 16d, v => v.LimitResetDriftMinutes = 12, 12d, s => s.LimitResetDriftMinutes),
+        Case("parkWakeGraceMinutes", s => s with { ParkWakeGraceMinutes = 3 }, 3d, v => v.ParkWakeGraceMinutes = 12, 12d, s => s.ParkWakeGraceMinutes),
+        Case("parkCronLifeDays", s => s with { ParkCronLifeDays = 8 }, 8d, v => v.ParkCronLifeDays = 12, 12d, s => s.ParkCronLifeDays),
+        Case("parkUnknownWakeLifeHours", s => s with { ParkUnknownWakeLifeHours = 25 }, 25d, v => v.ParkUnknownWakeLifeHours = 12, 12d, s => s.ParkUnknownWakeLifeHours),
+        Case("gateway:mirrorProbeMaxMinutes", s => s with { Gateway = s.Gateway with { MirrorProbeMaxMinutes = 11 } }, 11, v => v.Gateway.MirrorProbeMaxMinutes = 3, 3, s => s.Gateway.MirrorProbeMaxMinutes),
+        Case("gateway:uiStreamPingSeconds", s => s with { Gateway = s.Gateway with { UiStreamPingSeconds = 16 } }, 16, v => v.Gateway.UiStreamPingSeconds = 3, 3, s => s.Gateway.UiStreamPingSeconds),
+        Case("gateway:uiStreamTimeoutSeconds", s => s with { Gateway = s.Gateway with { UiStreamTimeoutSeconds = 31 } }, 31, v => v.Gateway.UiStreamTimeoutSeconds = 3, 3, s => s.Gateway.UiStreamTimeoutSeconds),
+        Case("gateway:uiFollowPollMs", s => s with { Gateway = s.Gateway with { UiFollowPollMs = 1001 } }, 1001, v => v.Gateway.UiFollowPollMs = 200, 200, s => s.Gateway.UiFollowPollMs),
     ];
 
     [TestCaseSource(nameof(Cases))]
@@ -469,7 +498,14 @@ public sealed class LampSettingsTests
 
     /// <summary>Fields whose names hold "key", "password" or "secret" but whose values are not secrets: MeshPeerKeyGraceMinutes
     /// (M.ORCH-T2849) is a number of minutes a re-admitted peer's previous key stays valid, not the key (M.ORCH-T2891).</summary>
-    static readonly string[] NotSecretsDespiteTheirNames = { nameof(OrchestratorVaultSettings.MeshPeerKeyGraceMinutes) };
+    static readonly string[] NotSecretsDespiteTheirNames =
+    {
+        nameof(OrchestratorVaultSettings.MeshPeerKeyGraceMinutes), nameof(OrchestratorVaultSettings.TermSendKeysTimeoutSeconds),
+        nameof(OrchestratorVaultSettings.TermSendKeysTrailingFrameMs),
+    };
+
+    /// <summary>The manifest's name for a setting: the prefix and the property name in camel case.</summary>
+    static string ManifestName(string property) => Prefix + char.ToLowerInvariant(property[0]) + property[1..];
 
     [Test]
     public void The_manifest_builds_with_every_field_labeled_grouped_and_no_secrets()
@@ -483,10 +519,10 @@ public sealed class LampSettingsTests
             Assert.That(field.Label, Is.Not.Empty, field.Name);
             Assert.That(field.Group, Is.Not.EqualTo(SettingsManifest.DefaultGroup), field.Name + " sits in a named group");
             Assert.That(field.Kind, Is.Not.EqualTo(SettingKind.Unknown), field.Name + " has an editor");
-            if (NotSecretsDespiteTheirNames.Contains(field.Name)) continue;
+            if (NotSecretsDespiteTheirNames.Select(ManifestName).Contains(field.Name)) continue;
             Assert.That(field.Name, Does.Not.Contain("key").IgnoreCase.And.Not.Contain("password").IgnoreCase.And.Not.Contain("secret").IgnoreCase, "no secrets");
         }
-        Assert.That(NotSecretsDespiteTheirNames, Is.SubsetOf(manifest.AllFields().Select(f => f.Name)), "every exemption is still a field");
+        Assert.That(NotSecretsDespiteTheirNames.Select(ManifestName), Is.SubsetOf(manifest.AllFields().Select(f => f.Name)), "every exemption is still a field");
         Assert.That(manifest.Credentials.Select(c => c.ProviderId), Is.EqualTo(new[] { "claude" }), "Claude's key, from the shared named keys");
         Assert.That(manifest.AllFields().Select(f => f.Group).Distinct(),
             Is.EquivalentTo(new[] { "Budget", "Pacing", "Scheduler", "Logins", "Reviews", "Alerts", "Memory", "Health", "Dashboard", "Folders", "Gateway" }));
