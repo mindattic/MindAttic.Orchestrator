@@ -79,6 +79,8 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
             PreviewUnheard = r => Task.Run(() => Status.ShowPreviewFallback.Show(r)),
             // A hosted CLI here started or ended (M.ORCH-T2693): every paired mesh peer's dashboard reads the mesh at once.
             TermSessionChanged = () => Mesh.MeshPoker.Poke(Term.MeshPokeBus.Sessions, store.LoadSettings),
+            // A peer wrote the shared UI state (M.ORCH-T3021): this machine's replica catches up unless it holds that revision.
+            MeshUiHinted = hint => MeshUi.Hinted(hint.Rev, hint.Epoch),
         };
         using var inbox = status is null ? null : new Status.StatusInbox { Relay = e => hub!.Take(e) }
             .On(Status.StatusInbox.Poke, _ => waiter.Poke())
@@ -523,6 +525,8 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                 // M.ORCH-T2565: this machine's claims in the shared mesh database renewed, or released once no CLI here works them.
                 if (wakeLease.TryAcquire()) KeepMeshLeases(s, snapshot);
                 tick.Lap("mesh leases");
+                // M.ORCH-T3021: the shared UI state read above the replica's watermark, off this thread, so a lost poke costs one tick.
+                MeshUi.Tick();
                 RunMainlineTests(mainTests, testsLease, snapshot, s, options.WorkspaceRoot);
                 tick.Lap("main-line tests");
                 RunMilestoneChecks(testsLease.TryAcquire(), mainTests.Running.Count > 0, snapshot, s, options.WorkspaceRoot);
@@ -714,6 +718,10 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
     }
 
     private readonly Mesh.MeshLeases.Keeper meshLeases = new(outageFile: Mesh.MeshLeases.Keeper.OutageFilePath);
+
+    // M.ORCH-T3021: this machine's copy of the shared UI state, caught up on each peer's mesh-ui hint and on every tick.
+    private Mesh.MeshUiFollower? meshUi;
+    private Mesh.MeshUiFollower MeshUi => LazyInitializer.EnsureInitialized(ref meshUi, () => new(new Mesh.MeshUiReplica(store), store.LoadSettings));
 
     /// <summary>Renews, releases and fills in this machine's claims in the shared mesh database (M.ORCH-T2565); nothing without
     /// a mesh config.</summary>

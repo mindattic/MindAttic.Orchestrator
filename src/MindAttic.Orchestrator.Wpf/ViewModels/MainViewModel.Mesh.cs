@@ -58,6 +58,7 @@ public sealed partial class MainViewModel
             meshReadAgain = false;
             meshReadTask = Task.Run(() =>
             {
+                MeshUi.Tick();
                 ReadMesh(config, settings);
                 System.Windows.Application.Current?.Dispatcher.BeginInvoke(new Action(ApplyMesh), System.Windows.Threading.DispatcherPriority.Background);
             });
@@ -83,6 +84,16 @@ public sealed partial class MainViewModel
     }
 
     private volatile bool meshReadAgain;
+
+    // M.ORCH-T3021: the dashboard's copy of the shared UI state, caught up on each peer's mesh-ui hint and on every mesh read.
+    private MeshUiFollower? meshUi;
+
+    /// <summary>The shared UI state as this dashboard holds it (one, on the root).</summary>
+    internal MeshUiFollower MeshUi => root?.MeshUi ?? LazyInitializer.EnsureInitialized(ref meshUi, () => new(new MeshUiReplica(Store), Store.LoadSettings));
+
+    /// <summary>A peer wrote revision <paramref name="rev"/> of the shared UI state in epoch <paramref name="epoch"/>: catches up
+    /// off the UI thread unless that's held already.</summary>
+    public void OnMeshUiHint(long? rev, long? epoch) => MeshUi.Hinted(rev, epoch);
 
     /// <summary>The mesh's own timer, run whether or not the refresh is: a read when one is due, then armed again for the next.</summary>
     private void OnMeshTimer()

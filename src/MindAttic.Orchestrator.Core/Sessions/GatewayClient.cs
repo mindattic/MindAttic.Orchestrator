@@ -457,10 +457,12 @@ public sealed class GatewayClient : IDisposable
     }
 
     /// <summary>Tells this mesh peer that <paramref name="what"/> changed here (M.ORCH-T2693), so its dashboards read the mesh at once;
-    /// whether it took it, and why not. Never throws but on cancellation.</summary>
-    public async Task<(bool Ok, string Why)> PokeAsync(string what, CancellationToken ct)
+    /// whether it took it, and why not; a <c>ui</c> poke names the shared UI state's revision and epoch (M.ORCH-T3021). Never throws but
+    /// on cancellation.</summary>
+    public async Task<(bool Ok, string Why)> PokeAsync(string what, CancellationToken ct, long? rev = null, long? epoch = null)
     {
-        var (code, body) = await SendRawAsync(HttpMethod.Post, "/mesh/poke", new { what }, ct).ConfigureAwait(false);
+        object request = rev is null ? new { what } : new { what, rev, epoch };
+        var (code, body) = await SendRawAsync(HttpMethod.Post, "/mesh/poke", request, ct).ConfigureAwait(false);
         return code switch
         {
             200 => (true, ""),

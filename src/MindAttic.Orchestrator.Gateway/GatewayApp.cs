@@ -160,7 +160,8 @@ internal sealed record TokenResponse(
 /// <item><c>POST /mesh/remove</c>: <c>{ machine }</c> with the owner's or a peer's token (M.ORCH-T2591): revokes that machine's peer
 /// key here and drops its peer remote; its tokens stop working on the next request.</item>
 /// <item><c>POST /mesh/poke</c>: <c>{ what }</c> (members, sessions or stats) with a peer's token (M.ORCH-T2693): something changed on
-/// that machine, so this machine's dashboards read the mesh at once (<see cref="MeshPokeBus"/>).</item>
+/// that machine, so this machine's dashboards read the mesh at once (<see cref="MeshPokeBus"/>); <c>{ what: "ui", rev, epoch }</c>
+/// (M.ORCH-T3021): it wrote the shared UI state, raised here as <c>mesh-ui</c> so the daemon and dashboards catch up.</item>
 /// <item><c>GET /mesh/capture</c> with a peer's token (M.ORCH-T2792): a PNG of this machine's dashboard, which renders itself
 /// (<c>orchestrator mesh capture</c>), the sidebar's <c>x,y,width,height</c> in its <c>X-Sidebar</c> header; 503 and why when none.</item>
 /// <item><c>POST /mesh/mirror-probe</c> and <c>DELETE /mesh/mirror-probe/{id}</c> with the owner's or a peer's interact token
@@ -379,8 +380,8 @@ internal static class GatewayApp
                 if (Authenticate(http, g) is not { } who) { AuditRefusal(g, "", RemoteOf(http), TokenRefusal(http)); return Results.Unauthorized(); }
                 // Another of the owner's mesh machines says something changed there (M.ORCH-T2693): only a peer's token.
                 if (PeerOf(who) is not { } peer) return Results.StatusCode(StatusCodes.Status403Forbidden);
-                if (!MeshPokeBus.IsWhat(request?.What)) return Results.BadRequest();
-                g.MeshPoked(new MeshPokeEvent { What = request!.What!, From = peer });
+                if (MeshPokeBus.Parse(request?.What, request?.Rev, request?.Epoch, peer) is not { } poke) return Results.BadRequest();
+                g.MeshPoked(poke);
                 return Results.Json(new { ok = true });
             }
             catch (Exception ex)

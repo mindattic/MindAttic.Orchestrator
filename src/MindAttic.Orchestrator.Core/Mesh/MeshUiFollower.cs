@@ -1,0 +1,72 @@
+using MindAttic.Orchestrator.Settings;
+
+namespace MindAttic.Orchestrator.Mesh;
+
+/// <summary>
+/// Keeps a <see cref="MeshUiReplica"/> caught up with the shared UI state (M.ORCH-T3021, docs/MESH_ARCHITECTURE.md "j. Shared UI
+/// state"): <see cref="Hinted"/> on a peer's <c>mesh-ui</c> poke, unless the replica already holds that revision, and
+/// <see cref="Tick"/> on every timed pass, which reads whatever is above the watermark, so a node converges even when every poke
+/// is lost. One catch-up at a time, off the caller's thread; a request during one runs one more straight after. Nothing without
+/// a mesh config; a failed read is logged once until one succeeds again.
+/// </summary>
+public sealed class MeshUiFollower(MeshUiReplica replica, Func<OrchestratorSettings> settings)
+{
+    private static readonly Serilog.ILogger log = OrchestratorLog.For("MeshUi");
+    private readonly Lock gate = new();
+    private bool running, again, failing;
+    private Task pending = Task.CompletedTask;
+
+    /// <summary>The replica it keeps.</summary>
+    public MeshUiReplica Replica => replica;
+
+    /// <summary>The catch-up running or run last.</summary>
+    public Task Pending { get { lock (gate) return pending; } }
+
+    /// <summary>Whether a hint naming revision <paramref name="rev"/> of epoch <paramref name="epoch"/> is news to a replica at
+    /// <paramref name="replicaWatermark"/> of <paramref name="replicaEpoch"/>: a hint without a revision always is.</summary>
+    public static bool IsNews(long? rev, long? epoch, long replicaEpoch, long replicaWatermark) =>
+        rev is not { } r || epoch != replicaEpoch || r > replicaWatermark;
+
+    /// <summary>A peer wrote revision <paramref name="rev"/> of epoch <paramref name="epoch"/>: catches up unless that's held already.</summary>
+    public void Hinted(long? rev, long? epoch)
+    {
+        if (IsNews(rev, epoch, replica.Epoch, replica.Watermark)) Request();
+    }
+
+    /// <summary>The timed pass: reads every row above the watermark (nothing when the store's revision isn't higher).</summary>
+    public void Tick() => Request();
+
+    private void Request()
+    {
+        lock (gate)
+        {
+            if (running) { again = true; return; }
+            running = true;
+            pending = Task.Run(Run);
+        }
+    }
+
+    private void Run()
+    {
+        while (true)
+        {
+            lock (gate) again = false;
+            try
+            {
+                if (MeshUiState.For(settings()) is { } state) replica.CatchUp(state);
+                failing = false;
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                if (!failing) log.Information("Couldn't read the shared UI state: {Message:l}", ex.Message);
+                failing = true;
+            }
+            lock (gate)
+            {
+                if (again) continue;
+                running = false;
+                return;
+            }
+        }
+    }
+}

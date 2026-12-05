@@ -25,8 +25,12 @@ internal sealed record MeshDbCredentialRequest(
     public override string ToString() => $"MeshDbCredentialRequest {{ Name = {Name}, Host = {Host}, Database = {Database}, Login = {Login}, Password = *** }}";
 }
 
-/// <summary><c>POST /mesh/poke</c>'s body (M.ORCH-T2693): what changed on the peer, <c>members</c>, <c>sessions</c> or <c>stats</c>.</summary>
-internal sealed record MeshPokeRequest([property: JsonPropertyName("what")] string? What);
+/// <summary><c>POST /mesh/poke</c>'s body (M.ORCH-T2693): what changed on the peer, <c>members</c>, <c>sessions</c>, <c>stats</c> or
+/// <c>ui</c>, the last with the shared UI state's revision and restore epoch (M.ORCH-T3021).</summary>
+internal sealed record MeshPokeRequest(
+    [property: JsonPropertyName("what")] string? What,
+    [property: JsonPropertyName("rev")] long? Rev = null,
+    [property: JsonPropertyName("epoch")] long? Epoch = null);
 
 /// <summary><c>POST /mesh/join</c>'s answer: the peer key this machine minted for the joiner.</summary>
 internal sealed record MeshJoinResponse([property: JsonPropertyName("peerKey")] string PeerKey);

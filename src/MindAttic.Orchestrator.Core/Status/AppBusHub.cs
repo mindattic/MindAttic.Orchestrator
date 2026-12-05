@@ -171,6 +171,9 @@ public sealed class AppBusHub(StatusStreamServer stream, TicketActivityFeed feed
     /// <summary>Called after a hosted CLI here started or ended (M.ORCH-T2693), off the hub's lock: the daemon pokes the mesh peers.</summary>
     public Action? TermSessionChanged { get; init; }
 
+    /// <summary>Called with each <c>mesh-ui</c> hint a peer's poke raised (M.ORCH-T3021): the daemon catches its replica up.</summary>
+    public Action<Term.MeshPokeEvent>? MeshUiHinted { get; init; }
+
     /// <summary>The presences this hub has taken (M.ORCH-T2031), for the links probe run in the daemon.</summary>
     public AppPresences Presences { get; init; } = new();
 
@@ -458,6 +461,11 @@ public sealed class AppBusHub(StatusStreamServer stream, TicketActivityFeed feed
                     return;
                 case AppBus.Health:
                     TakeHealth(envelope);
+                    return;
+                case Term.MeshPokeBus.UiKind:
+                    // A peer wrote the shared UI state (M.ORCH-T3021): the latest hint kept for dashboards that connect after it.
+                    stream.Publish(envelope, Term.MeshPokeBus.UiKind);
+                    if (envelope.PayloadAs<Term.MeshPokeEvent>() is { } hint) MeshUiHinted?.Invoke(hint);
                     return;
                 case AppBus.ShowPreview:
                     // Relayed to every subscriber like any request; when no viewer that handles it is present, the daemon, which runs

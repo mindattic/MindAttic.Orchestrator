@@ -447,6 +447,8 @@ public partial class MainWindow : Window
         bus.On<Term.TermWatchersEvent>(Term.TermWatchersBus.Kind, (_, watchers) => model.AllTerminals.OnWatchers(watchers), Term.TermWatchersBus.Version);
         // Another mesh machine poked this one's gateway (M.ORCH-T2693): read the mesh now, not at the next timed read.
         bus.On<Term.MeshPokeEvent>(Term.MeshPokeBus.Kind, (_, _) => model.RequestMeshRefresh(), Term.MeshPokeBus.Version);
+        // Another mesh machine wrote the shared UI state (M.ORCH-T3021): catch the replica up now.
+        bus.On<Term.MeshPokeEvent>(Term.MeshPokeBus.UiKind, (_, hint) => model.OnMeshUiHint(hint.Rev, hint.Epoch), Term.MeshPokeBus.Version);
         // The roster, the orgs, the settings and the reminders (M.ORCH-T891), pushed by whoever changed them: with
         // these, nothing the dashboard shows needs a timed read while the stream is up.
         bus.On<Status.MembersPayload>(Status.StateBus.Members, (_, p) => OnPushedState(p), Status.StateBus.Version)

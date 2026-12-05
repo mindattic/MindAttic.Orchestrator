@@ -506,6 +506,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 365)]
     public int MeshUiOpsSeenDays { get; set; } = 7;
 
+    /// <summary>Milliseconds shared-UI writes are gathered into one hint poke to the other mesh machines (M.ORCH-T3021).</summary>
+    [Setting("Mesh UI poke gather (ms)", Group = "Scheduler", Order = 11,
+        Help = "Milliseconds this machine gathers shared-UI changes (a panel expanded, a lock taken) before telling the other mesh machines, so they show the change within a second. A missed hint only waits for the next timed read.")]
+    [SettingRange(0, 1000)]
+    public int MeshUiPokeCoalesceMs { get; set; } = 50;
+
     /// <summary>Whether every shared CLI on another mesh machine opens as a tab here on its own (M.ORCH-T2694).</summary>
     [Setting("Mirror peers' CLIs as tabs", Group = "Scheduler", Order = 11,
         Help = "Every CLI another of your mesh machines shares opens as a tab of this dashboard on its own, live and typeable as \"Open as a tab here\" opens it, and closes when it ends there or that machine goes stale. A mirrored tab you close stays closed until that CLI restarts.")]
@@ -2006,6 +2012,7 @@ public sealed class OrchestratorVaultSettings
         MeshPokeTimeoutSeconds = s.MeshPokeTimeoutSeconds,
         MeshPokeDebounceMs = s.MeshPokeDebounceMs,
         MeshUiOpsSeenDays = s.MeshUiOpsSeenDays,
+        MeshUiPokeCoalesceMs = s.MeshUiPokeCoalesceMs,
         MeshMirrorPeerTabs = s.MeshMirrorPeerTabs,
         MeshMirrorRetrySeconds = s.MeshMirrorRetrySeconds,
         MirrorPendingInputMaxBytes = s.MirrorPendingInputMaxBytes,
@@ -2349,6 +2356,7 @@ public sealed class OrchestratorVaultSettings
         MeshPokeTimeoutSeconds = MeshPokeTimeoutSeconds,
         MeshPokeDebounceMs = MeshPokeDebounceMs,
         MeshUiOpsSeenDays = MeshUiOpsSeenDays,
+        MeshUiPokeCoalesceMs = MeshUiPokeCoalesceMs,
         MeshMirrorPeerTabs = MeshMirrorPeerTabs,
         MeshMirrorRetrySeconds = MeshMirrorRetrySeconds,
         MirrorPendingInputMaxBytes = MirrorPendingInputMaxBytes,

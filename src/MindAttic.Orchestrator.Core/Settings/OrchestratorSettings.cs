@@ -551,6 +551,11 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public int MeshUiOpsSeenDays { get; init; } = 7;
 
+    /// <summary>Milliseconds shared-UI writes are gathered into one hint poke to the other mesh machines (M.ORCH-T3021); never behind
+    /// <see cref="MeshPokeDebounceMs"/>.</summary>
+    [MeshShared]
+    public int MeshUiPokeCoalesceMs { get; init; } = 50;
+
     /// <summary>Whether every shared CLI on another mesh machine opens as a tab of the dashboard on its own (M.ORCH-T2694).</summary>
     [MeshShared]
     public bool MeshMirrorPeerTabs { get; init; } = true;

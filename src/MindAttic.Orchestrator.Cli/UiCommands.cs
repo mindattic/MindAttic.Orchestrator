@@ -130,8 +130,13 @@ internal static class UiCli
     }
 
     /// <summary>Tells the mesh peers a shared UI revision was written here, so their replicas catch up now rather than at their
-    /// next timed read. Peers learn of the write through that timed read until the UI poke (M.ORCH-T3021) is wired in here.</summary>
-    internal static void PokePeers(long rev, long epoch) { }
+    /// next timed read (M.ORCH-T3021); waits for the poke to go, as the command exits straight after.</summary>
+    internal static void PokePeers(long rev, long epoch)
+    {
+        if (rev < 1) return;
+        MeshPoker.PokeUi(rev, epoch, () => Ctx.Settings);
+        MeshPoker.Flush(Ctx.Settings);
+    }
 }
 
 internal sealed class UiGetCommand : Command<UiGetCommand.Settings>

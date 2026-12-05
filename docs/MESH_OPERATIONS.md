@@ -798,6 +798,7 @@ settings.
 | Mail wait poll, seconds (`MeshMailWaitPollSeconds`) | 2 | How often `orchestrator tell --wait` looks at whether its message was delivered and read. Range 1 to 60. |
 | Mesh poke timeout, seconds (`MeshPokeTimeoutSeconds`) | 3 | How long a PC waits on each peer's gateway when it pokes it to read the mesh now (M.ORCH-T2693). Range 1 to 60. |
 | Mesh poke gather, ms (`MeshPokeDebounceMs`) | 1000 | How long a PC gathers changes before one poke goes to every peer. Range 500 to 60000, so a peer never asks the gateway before it has reread a sharing change. |
+| Mesh UI poke gather, ms (`MeshUiPokeCoalesceMs`) | 50 | How long a PC gathers shared-UI writes before one `ui` poke, naming the newest revision, goes to every peer at once (M.ORCH-T3021). Not behind the 1000 ms gather above. A lost poke only waits for the peer's next timed catch-up. Range 0 to 1000. |
 | Mirror peers' CLIs as tabs (`MeshMirrorPeerTabs`) | on | Every CLI another PC shares opens as a tab of this dashboard by itself, and closes when it ends there (M.ORCH-T2694). |
 | Remote start prompt limit, characters (`Gateway.MaxStartPromptChars`, Gateway group) | 8000 | The longest opening prompt `orchestrator mesh start` sends, and this PC's gateway takes. See "Starting a CLI on another PC". Range 1 to 16000. |
 | Keyboard handoff, seconds (`InputHandoffSeconds`, Gateway group) | 2 | How long a keyboard holder must be idle before another viewer's keys take it. Applies to CLIs started after the change. Range 0 to 3600. |
