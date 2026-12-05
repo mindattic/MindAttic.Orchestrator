@@ -16,6 +16,16 @@ internal static class GitRefs
     private static readonly ConcurrentDictionary<string, (string Stamp, string Mainline)> Mainlines =
         new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Caches <paramref name="repoPath"/>'s mainline, keeping at most <see cref="Settings.CacheBound.Max"/> repos (M.ORCH-T3188).</summary>
+    internal static void Remember(string repoPath, string stamp, string mainline)
+    {
+        Mainlines[repoPath] = (stamp, mainline);
+        Settings.CacheBound.Trim(Mainlines, repoPath);
+    }
+
+    /// <summary>How many repos' mainlines are cached.</summary>
+    internal static int CachedCount => Mainlines.Count;
+
     /// <summary>The commit <paramref name="refName"/> (e.g. "refs/remotes/origin/main" or "HEAD") points at, or null when the
     /// repo has no such ref. False when only git can tell.</summary>
     public static bool TryResolve(string repoPath, string refName, out string? sha)
@@ -48,7 +58,7 @@ internal static class GitRefs
                 return true;
             }
             if (!TryMainline(dirs, out mainline)) return false;
-            Mainlines[repoPath] = (stamp, mainline);
+            Remember(repoPath, stamp, mainline);
             return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)

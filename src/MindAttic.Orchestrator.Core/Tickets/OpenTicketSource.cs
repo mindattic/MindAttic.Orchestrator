@@ -379,13 +379,25 @@ public sealed class OpenTicketSource
     // read takes status, summary and the rest from the ticket cache and reads tickets only for a repo with one filed since.
     private static readonly Dictionary<string, Dictionary<string, (int Order, Ticket Ticket)>> filed = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>The filed records of the database at <paramref name="path"/>, made when there are none yet; at most
+    /// <see cref="Settings.CacheBound.Max"/> databases are kept (M.ORCH-T3188). The caller holds the lock on <see cref="filed"/>.</summary>
+    internal static Dictionary<string, (int Order, Ticket Ticket)> KnownFor(string path)
+    {
+        if (!filed.TryGetValue(path, out var known)) filed[path] = known = new(StringComparer.OrdinalIgnoreCase);
+        Settings.CacheBound.Trim(filed, path);
+        return known;
+    }
+
+    /// <summary>How many databases' filed records are cached.</summary>
+    internal static int FiledCount { get { lock (filed) return filed.Count; } }
+
     /// <summary>Every ticket (repo, then log order) as the cache's <paramref name="rows"/> have it, its filed record from
     /// <see cref="filed"/>; a repo with a ticket not known there yet is read again, alone.</summary>
     private static List<(string Repo, Ticket Ticket)> TicketsOf(TicketsDb db, string path, IReadOnlyCollection<TicketRow> rows)
     {
         lock (filed)
         {
-            if (!filed.TryGetValue(path, out var known)) filed[path] = known = new(StringComparer.OrdinalIgnoreCase);
+            var known = KnownFor(path);
             var fresh = rows.Where(r => !known.ContainsKey(r.Id)).Select(r => r.Repo).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             if (fresh.Count > 0)
                 foreach (var (_, ticket) in known.Count == 0 ? db.Tickets() : [.. fresh.SelectMany(r => db.Tickets(r))])

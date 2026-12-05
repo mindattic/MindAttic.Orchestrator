@@ -34,6 +34,17 @@ public static class MeshOrgTables
 
     private static readonly ConcurrentDictionary<string, bool> Ready = new(StringComparer.Ordinal);
 
+    /// <summary>Notes <paramref name="ready"/> as set up, keeping at most <see cref="CacheBound.Max"/> (M.ORCH-T3188); a
+    /// dropped one is just set up again on its next open.</summary>
+    internal static void MarkReady(string ready)
+    {
+        Ready[ready] = true;
+        CacheBound.Trim(Ready, ready);
+    }
+
+    /// <summary>How many connections are noted as set up.</summary>
+    internal static int ReadyCount => Ready.Count;
+
     /// <summary>An open connection to the shared tables, created (and this machine's rows copied in, once) the first time in each
     /// process. Throws <see cref="SqlException"/> when the shared database can't be reached.</summary>
     public static SqlConnection Open(MeshConfig config, OrchestratorDb local)
@@ -50,7 +61,7 @@ public static class MeshOrgTables
                 MeshSchema.Ensure(connection, config.ConnectionString);
                 Seed(connection, SeededName(config.Machine), local, Keys);
                 if (SharesAgents(config)) Seed(connection, AgentsSeededName(config.Machine), local, AgentKeys);
-                Ready[ready] = true;
+                MarkReady(ready);
             }
             return connection;
         }

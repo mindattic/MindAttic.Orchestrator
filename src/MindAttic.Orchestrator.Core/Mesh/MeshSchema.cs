@@ -18,7 +18,7 @@ namespace MindAttic.Orchestrator.Mesh;
 public static class MeshSchema
 {
     /// <summary>The schema this build needs; one more with every change to <see cref="Script"/>.</summary>
-    public const int Version = 11;
+    public const int Version = 12;
 
     /// <summary>The oldest schema this build still runs on: version 2 (M.ORCH-T2615) only adds <c>mesh_members.display_name</c>
     /// and <c>mesh_machine_stats</c>, version 3 (M.ORCH-T2624) <c>mesh_pins</c>, which a node on an older database goes
@@ -32,7 +32,9 @@ public static class MeshSchema
     /// shared UI state (<see cref="MeshUiState"/>): the <c>mesh_ui_rev</c> sequence, the new tables <c>mesh_ui_state</c> and
     /// <c>mesh_ui_ops_seen</c>, the <c>set_by</c> trigger and the <c>mesh_ui_set</c> procedure, which no older build uses, and version 11
     /// (<see cref="MeshOrgTables.AgentsVersion"/>, M.ORCH-T3046) the new shared table <c>agents</c>, which an older build never
-    /// reads there and this build on an older database keeps in each machine's own store.</summary>
+    /// reads there and this build on an older database keeps in each machine's own store, and version 12
+    /// (<see cref="MeshResources.AdmissionSchemaVersion"/>, M.ORCH-T3138) nullable commit, handle and admission columns on
+    /// <c>mesh_resources</c>, which an older build neither writes nor reads and this build on an older database goes without.</summary>
     public const int Required = 1;
 
     /// <summary>The one line a node whose shared database is behind this build shows and logs.</summary>
@@ -65,6 +67,7 @@ public static class MeshSchema
         yield return Exec(MeshDatabases.Schema);
         yield return Exec(MeshBuilds.Schema);
         yield return Exec(MeshResources.Schema);
+        yield return Exec(MeshResources.AdmissionSchema);
         yield return Exec(MeshAccounts.Schema);
         foreach (var t in OrchestratorServer.Tables.Where(t => MeshOrgTables.Tables.Contains(t.Table) && t.Table != Sessions.AgentBook.Table))
             yield return OrgTable(t);
@@ -116,10 +119,21 @@ public static class MeshSchema
             using var command = connection.CreateCommand();
             command.CommandText = Script;
             command.ExecuteNonQuery();
-            Found[key] = Version;
+            Record(key, Version);
         }
-        else Found[key] = state.Version;
+        else Record(key, state.Version);
     }
+
+    /// <summary>Notes the schema version <paramref name="key"/>'s database has, keeping at most <see cref="CacheBound.Max"/>
+    /// databases (M.ORCH-T3188); a dropped one is just asked again.</summary>
+    internal static void Record(string key, int version)
+    {
+        Found[key] = version;
+        CacheBound.Trim(Found, key);
+    }
+
+    /// <summary>How many databases' versions are noted.</summary>
+    internal static int FoundCount => Found.Count;
 
     /// <summary>Whether <paramref name="key"/>'s database, as <see cref="Ensure"/> last found it, has <paramref name="version"/>'s
     /// tables and columns.</summary>
