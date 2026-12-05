@@ -45,6 +45,9 @@ public sealed partial class UiStallProbe : IDisposable
     private volatile int running = -1;
     private volatile int seenRunning = -2;
     private volatile string? seenNative;
+    // The operation itself (M.ORCH-T2934), so one no Doing labels is still named by the method it runs.
+    private volatile DispatcherOperation? operation;
+    private volatile string? seenOperation;
     private TimeSpan gcAtSend;
     private (uint Faults, long WorkingSet, long Private) memoryAtSend;
     private long lastLine;
@@ -59,11 +62,11 @@ public sealed partial class UiStallProbe : IDisposable
         this.dispatcher = dispatcher;
         this.threshold = threshold;
         // On the dispatcher's own thread (the window's constructor): its hooks are raised there.
-        dispatcher.Hooks.OperationStarted += (_, e) => running = (int)e.Operation.Priority;
-        dispatcher.Hooks.OperationCompleted += (_, _) => running = -1;
-        dispatcher.Hooks.OperationAborted += (_, _) => running = -1;
+        dispatcher.Hooks.OperationStarted += (_, e) => (operation, running) = (e.Operation, (int)e.Operation.Priority);
+        dispatcher.Hooks.OperationCompleted += (_, _) => (operation, running) = (null, -1);
+        dispatcher.Hooks.OperationAborted += (_, _) => (operation, running) = (null, -1);
         WatchNativeMessages();
-        timer =new Timer(_ => Tick(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        timer = new Timer(_ => Tick(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
     }
 
     /// <summary>Watches for the next few seconds: called on real input, the only time a stall keeps anyone waiting.</summary>
@@ -96,11 +99,13 @@ public sealed partial class UiStallProbe : IDisposable
                 if (work is { } now) seen = now;
                 seenRunning = running;
                 if (seenRunning == -1) seenNative = NativeMessage();
+                else if (work is null && OperationName(operation) is { } name) seenOperation = name;
                 return;
             }
             seen = null;
             seenRunning = -2;
             seenNative = null;
+            seenOperation = null;
             gcAtSend = GC.GetTotalPauseDuration();
             memoryAtSend = Memory();
             Interlocked.Exchange(ref sent, Stopwatch.GetTimestamp());
@@ -138,7 +143,9 @@ public sealed partial class UiStallProbe : IDisposable
             var memory = Memory();
             // Page faults with the working set growing and private bytes flat are memory paged back in (the machine is short of
             // RAM); with private bytes growing they are new allocations.
-            worstWork = $"{seen ?? (seenRunning == -1 && seenNative is { } native ? native : Where(seenRunning))}; the GC paused {(long)gc.TotalMilliseconds}ms of it, {memory.Faults - memoryAtSend.Faults} page faults, " +
+            var where = seenRunning == -1 && seenNative is { } native ? native
+                : seenOperation is { } named ? $"{Where(seenRunning)}: {named}" : Where(seenRunning);
+            worstWork = $"{seen ?? where}; the GC paused {(long)gc.TotalMilliseconds}ms of it, {memory.Faults - memoryAtSend.Faults} page faults, " +
                 $"working set {(memory.WorkingSet - memoryAtSend.WorkingSet) / Mb:+0;-0;0} MB, private {(memory.Private - memoryAtSend.Private) / Mb:+0;-0;0} MB";
         }
         // One line per ten thresholds at most, so a jammed thread doesn't flood the log; the line carries the worst of the rest.

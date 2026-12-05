@@ -547,18 +547,22 @@ public sealed partial class MainViewModel : ObservableObject, IExpandableNode
                 views = CutViews(built, loginTabsRead, globalTab, orgDirectory);
                 return (built, loginTabsRead, orgDirectory, driveReads, ram, paused);
             }), () => localChanges);
-            precomputedPlan = planned;
-            ApplyTabs(next, tabs, nextOrgs, views);
-            // The memory guard's level (M.ORCH-T1498): the daemon's, stepped, as the snapshot's pace carries it; else this process's own.
-            // And the disk floor's hold (M.ORCH-T1692): the daemon's, as the snapshot's pace carries it; else this process's own.
-            SetHostStats(driveReads, ram, next.Pace?.Memory ?? MemoryGuard.Shared.Last, allocatePausedNow, next.Pace?.Disk ?? DiskGuard.Shared.Last);
-            ApplyInbox();
-            ApplyPlans();
-            // What a pushed snapshot's figures are laid over until the next read (M.ORCH-T872).
-            (lastMembers, lastOrgs, restShown) = (readMembers, nextOrgs, rest);
+            using (MindAttic.Orchestrator.Term.Wpf.UiStallProbe.Doing("a refresh: applying what it read"))
+            {
+                precomputedPlan = planned;
+                ApplyTabs(next, tabs, nextOrgs, views);
+                // The memory guard's level (M.ORCH-T1498): the daemon's, stepped, as the snapshot's pace carries it; else this process's own.
+                // And the disk floor's hold (M.ORCH-T1692): the daemon's, as the snapshot's pace carries it; else this process's own.
+                SetHostStats(driveReads, ram, next.Pace?.Memory ?? MemoryGuard.Shared.Last, allocatePausedNow, next.Pace?.Disk ?? DiskGuard.Shared.Last);
+                ApplyInbox();
+                ApplyPlans();
+                // What a pushed snapshot's figures are laid over until the next read (M.ORCH-T872).
+                (lastMembers, lastOrgs, restShown) = (readMembers, nextOrgs, rest);
+            }
             await TickAllocateAsync(next);
-            foreach (var tab in LoginTabs)
-                if (tab.StatusMessage.StartsWith("Refresh failed:", StringComparison.Ordinal)) tab.StatusMessage = "";
+            using (MindAttic.Orchestrator.Term.Wpf.UiStallProbe.Doing("a refresh: clearing its failure messages"))
+                foreach (var tab in LoginTabs)
+                    if (tab.StatusMessage.StartsWith("Refresh failed:", StringComparison.Ordinal)) tab.StatusMessage = "";
             // Found dead (bughunt, M.ORCH-T1538): clock was started and never read, so a slow refresh never left a trace.
             if (clock.Elapsed > SlowRefreshThreshold)
                 OrchestratorLog.For("Dashboard").Warning("A refresh took {Ms}ms", clock.ElapsedMilliseconds);
