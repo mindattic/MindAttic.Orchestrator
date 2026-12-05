@@ -221,26 +221,17 @@ public sealed class JsonStoreTests
     }
 
     [Test]
-    public void A_hook_reads_state_only_while_fresh_and_old_files_until_they_are_read_in()
+    public void A_hook_reads_state_only_while_fresh()
     {
         var store = new JsonStore(dir);
         var env = new Dictionary<string, string?> { ["APPDATA"] = Path.GetDirectoryName(Path.GetDirectoryName(dir)) };
-        // Before any daemon read the files in: the hook reads the old files under %APPDATA%\MindAttic\MindAttic.Orchestrator.
-        var live = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(dir))!, "MindAttic", "MindAttic.Orchestrator");
-        Directory.CreateDirectory(live);
-        System.IO.File.WriteAllText(Path.Combine(live, "settings.json"), """{ "KeepGoing": false }""");
-        System.IO.File.WriteAllText(Path.Combine(live, "assignments.json"), """[ { "TicketId": "Y-T1" } ]""");
         const string Read = """print(json.dumps([orch_settings().get("KeepGoing"), orch_assignments(), orch_state("stale-tickets", 600)]))""";
-        Assert.That(Hook(Read, env), Is.EqualTo("""[false, ["Y-T1"], null]"""));
-
         store.SaveSettings(new OrchestratorSettings { KeepGoing = true });
-        store.SaveAssignments([]);
+        store.SaveAssignments([new Assignment("Y-T1", "Y", "", "Claude", DateTime.UtcNow, false)]);
         store.Save(Daemon.StaleTicketsName, new List<string> { "Z-T1" });
-        Assert.That(Hook(Read, env), Is.EqualTo("""[true, ["Y-T1"], ["Z-T1"]]"""), "the settings rows win; an empty table beside an unread file: the file");
-        System.IO.File.Delete(Path.Combine(live, "assignments.json"));
-        Assert.That(Hook(Read, env), Is.EqualTo("""[true, [], ["Z-T1"]]"""));
+        Assert.That(Hook(Read, env), Is.EqualTo("""[true, ["Y-T1"], ["Z-T1"]]"""));
 
-        using (var connection = store.Db.Open())
+        using (var connection = store.Db.LocalStore.Open())
         using (var command = connection.CreateCommand())
         {
             command.CommandText = "UPDATE state SET written_at = written_at - 3600 WHERE name = 'stale-tickets';";

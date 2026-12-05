@@ -1018,7 +1018,7 @@ public static class AgentGate
     internal static string WorkspacePython => $$"""
         # The orchestrator's database (M.ORCH-T524), found as OrchestratorDb.StatePath finds it: MINDATTIC_ORCHESTRATOR_DB when
         # set, else the main checkout's data/orchestrator.db under the default workspace (never a worktree's copy), else the
-        # machine-local one beside the old JSON files.
+        # machine-local one in the store's folder under %APPDATA%.
         ORCH_DIR = Path(os.environ.get("APPDATA", "")) / "MindAttic" / "MindAttic.Orchestrator"
         def orchestrator_db():
             if os.environ.get("{{Settings.OrchestratorDb.EnvVar}}"):
@@ -1081,38 +1081,25 @@ public static class AgentGate
                     _held["long"] = True
                 return None
         def orch_settings():
-            # The orchestrator's settings, one row per setting; a settings.json no daemon has read in yet is read instead.
-            rows = orch_rows("SELECT name, value FROM settings")
-            if rows:
-                out = {}
-                for name, value in rows:
-                    try:
-                        out[name] = json.loads(value)
-                    except Exception:
-                        pass
-                return out
-            try:
-                s = json.loads((ORCH_DIR / "settings.json").read_text(encoding="utf-8-sig"))
-                return s if isinstance(s, dict) else {}
-            except Exception:
-                return {}
+            # The orchestrator's settings, one row per setting; empty when they can't be read.
+            out = {}
+            for name, value in orch_rows("SELECT name, value FROM settings") or []:
+                try:
+                    out[name] = json.loads(value)
+                except Exception:
+                    pass
+            return out
         def orch_state(name, max_age=None):
             # A state value the orchestrator keeps (allocate holds, stale claims, ...); None when it isn't kept, can't be read,
-            # or was written more than max_age seconds ago (a daemon that stopped). Its old file until a daemon reads it in.
+            # or was written more than max_age seconds ago (a daemon that stopped).
             rows = orch_rows("SELECT value, written_at FROM state WHERE name = ?", (name,), path=state_db(name))
-            if rows:
-                value, at = rows[0]
-                if max_age is not None and time.time() - at > max_age:
-                    return None
-                try:
-                    return json.loads(value)
-                except Exception:
-                    return None
-            f = ORCH_DIR / (name + ".json")
+            if not rows:
+                return None
+            value, at = rows[0]
+            if max_age is not None and time.time() - at > max_age:
+                return None
             try:
-                if max_age is not None and time.time() - f.stat().st_mtime > max_age:
-                    return None
-                return json.loads(f.read_text(encoding="utf-8-sig"))
+                return json.loads(value)
             except Exception:
                 return None
         GATE_LOG = Path.home() / ".claude" / "session-context" / "{{GateLogName}}"
@@ -1576,15 +1563,8 @@ public static class AgentGate
                 if db is not None:
                     slot_done(db)
         def orch_assignments():
-            # The tickets the orchestrator has handed out; assignments.json until a daemon reads it in.
-            f = ORCH_DIR / "assignments.json"
-            rows = orch_rows("SELECT ticket_id FROM assignments")
-            if rows is not None and (rows or not f.exists()):
-                return [r[0] or "" for r in rows]
-            try:
-                return [(a.get("TicketId") or "") for a in json.loads(f.read_text(encoding="utf-8-sig")) or []]
-            except Exception:
-                return []
+            # The tickets the orchestrator has handed out.
+            return [r[0] or "" for r in orch_rows("SELECT ticket_id FROM assignments") or []]
 
         # The folders the orchestrator is set to (settings' WorkspaceRoot and WorktreeRoot), not always the default ones
         # (M.ORCH-T409); MINDATTIC_WORKSPACE still overrides both, its worktrees beside it as before.

@@ -334,29 +334,25 @@ public sealed class HookScriptTests
         var uss = Path.Combine(ws, "UnitySolarSystem");
         Directory.CreateDirectory(Marks);
         File.WriteAllText(Path.Combine(Marks, $"allocate-{Cli}"), "UnitySolarSystem");
-        var store = Path.Combine(dir, "MindAttic", "MindAttic.Orchestrator");
-        Directory.CreateDirectory(store);
-        var holds = Path.Combine(store, Daemon.AllocateHoldsName + ".json");
-        var settings = Path.Combine(store, "settings.json");
         object Asking(string sid) => new { hook_event_name = "Stop", session_id = sid, cwd = uss, last_assistant_message = "Shall I start the next one?" };
         Status(new { });
         string Asked(string sid) => Gate(Asking(sid), AgentGate.ContextScriptName).Output;
 
         Assert.That(Asked("h1"), Does.Contain("\"block\""), "nothing held: it's work");
         // Written as the daemon writes it, so the names the hook reads are the ones it gets.
-        new MindAttic.Orchestrator.Settings.JsonStore(store).Save(Daemon.AllocateHoldsName,
+        new JsonStore(Store).Save(Daemon.AllocateHoldsName,
             new Daemon.AllocateHolds(false, [new MindAttic.Orchestrator.Scheduling.WorkedTicket("U.SPC-T1", "other", null, "filed", Filed: true)], []));
         Assert.That(Asked("h2"), Is.Empty, "another live session filed it and is fixing it: next won't hand it out");
         Assert.That(Asked("other"), Does.Contain("\"block\""), "the session that filed it isn't held from it");
-        new MindAttic.Orchestrator.Settings.JsonStore(store).Save(Daemon.AllocateHoldsName,
+        new JsonStore(Store).Save(Daemon.AllocateHoldsName,
             new Daemon.AllocateHolds(false, [new MindAttic.Orchestrator.Scheduling.WorkedTicket("U.SPC-T1", "started", null, "started on it")], []));
         Assert.That(Asked("started"), Is.Empty, "but the one it was started on is its own work, not one for its subagents (M.ORCH-T328)");
-        File.WriteAllText(holds, """{"Quiet":true,"Worked":[],"LivePilot":[]}""");
+        Saved(Daemon.AllocateHoldsName, """{"Quiet":true,"Worked":[],"LivePilot":[]}""");
         Assert.That(Asked("h3"), Is.Empty, "quiet hours");
-        File.WriteAllText(holds, """{"Quiet":false,"Worked":[],"LivePilot":[]}""");
-        File.WriteAllText(settings, """{ "Allocate": false }""");
+        Saved(Daemon.AllocateHoldsName, """{"Quiet":false,"Worked":[],"LivePilot":[]}""");
+        Saved(JsonStore.SettingsName, """{ "Allocate": false }""");
         Assert.That(Asked("h4"), Is.Empty, "allocate paused");
-        File.WriteAllText(settings, """{ "AllocateSkip": ["unitysolarsystem"] }""");
+        Saved(JsonStore.SettingsName, """{ "AllocateSkip": ["unitysolarsystem"] }""");
         Assert.That(Asked("h5"), Is.Empty, "a skipped repo");
     }
 
@@ -448,17 +444,16 @@ public sealed class HookScriptTests
         var uss = Path.Combine(ws, "UnitySolarSystem");
         Directory.CreateDirectory(Marks);
         File.WriteAllText(Path.Combine(Marks, $"allocate-{Cli}"), "UnitySolarSystem");
-        var store = Path.Combine(dir, "MindAttic", "MindAttic.Orchestrator");
-        Directory.CreateDirectory(store);
-        File.WriteAllText(Path.Combine(store, "assignments.json"), """[{"TicketId":"U.SPC-T1","Repo":"UnitySolarSystem"}]""");
+        Claimed("U.SPC-T1");
         object Asking(string sid) => new { hook_event_name = "Stop", session_id = sid, cwd = uss, last_assistant_message = "Shall I start the next one?" };
         Status(new { });
 
         Assert.That(Gate(Asking("s1"), AgentGate.ContextScriptName).Output, Is.Empty, "claimed and live: being worked");
-        File.WriteAllText(Path.Combine(store, Daemon.StaleTicketsName + ".json"), """["U.SPC-T1"]""");
+        Saved(Daemon.StaleTicketsName, """["U.SPC-T1"]""");
         Assert.That(Gate(Asking("s2"), AgentGate.ContextScriptName).Output, Does.Contain("\"block\""), "its claim went stale: next hands it out again");
         // The daemon stopped (the dashboard may still keep rl-status.json fresh): its list stops being rewritten each minute.
-        File.SetLastWriteTimeUtc(Path.Combine(store, Daemon.StaleTicketsName + ".json"), DateTime.UtcNow.AddMinutes(-10));
+        using (var connection = new JsonStore(Store).Db.LocalStore.Open())
+            OrchestratorDb.Execute(connection, $"UPDATE state SET written_at = written_at - 600 WHERE name = '{Daemon.StaleTicketsName}';");
         Assert.That(Gate(Asking("s3"), AgentGate.ContextScriptName).Output, Is.Empty,
             "a list left by a daemon that stopped isn't trusted: the ticket may have been claimed afresh since");
     }
@@ -549,9 +544,7 @@ public sealed class HookScriptTests
     {
         // M.ORCH-T694: past the 90% target (a 10% reserve) the gate refuses; /org allow has the daemon write the wall (100) as
         // that login's weekly line, and the gate lets its calls through, the latch from the refusal included.
-        var settings = Path.Combine(dir, "MindAttic", "MindAttic.Orchestrator", "settings.json");
-        Directory.CreateDirectory(Path.GetDirectoryName(settings)!);
-        File.WriteAllText(settings, JsonSerializer.Serialize(new { WorkspaceRoot = ws, WeeklyReservePercent = 10 }));
+        Saved(JsonStore.SettingsName, new { WorkspaceRoot = ws, WeeklyReservePercent = 10 });
         File.WriteAllText(Path.Combine(Claude, "claude-usage.json"), JsonSerializer.Serialize(new
         {
             rate_limits = new
@@ -576,9 +569,7 @@ public sealed class HookScriptTests
     public void With_weekly_aware_pacing_on_the_gate_stops_the_week_at_its_target_from_the_reserve_not_a_fixed_line()
     {
         // M.ORCH-T680: weekly-aware pacing's target is 100 minus the weekly reserve; the gate used a fixed 98% with it on.
-        var settings = Path.Combine(dir, "MindAttic", "MindAttic.Orchestrator", "settings.json");
-        Directory.CreateDirectory(Path.GetDirectoryName(settings)!);
-        File.WriteAllText(settings, JsonSerializer.Serialize(new { WorkspaceRoot = ws, WeeklyAwarePacing = true, WeeklyReservePercent = 10 }));
+        Saved(JsonStore.SettingsName, new { WorkspaceRoot = ws, WeeklyAwarePacing = true, WeeklyReservePercent = 10 });
         void Week(double percent) => File.WriteAllText(Path.Combine(Claude, "claude-usage.json"), JsonSerializer.Serialize(new
         {
             rate_limits = new
@@ -808,11 +799,6 @@ public sealed class HookScriptTests
             "import sqlite3,sys; d=sqlite3.connect(sys.argv[1]); d.execute(\"update tickets set type='feature'\"); d.commit()", db }, UseShellExecute = false })!)
             mk.WaitForExit(20_000);
         Assert.That(Gate(Asking("w5"), AgentGate.ContextScriptName).Output, Is.Empty, "a feature you haven't approved isn't work");
-        var settings = Path.Combine(dir, "MindAttic", "MindAttic.Orchestrator", "settings.json");
-        Directory.CreateDirectory(Path.GetDirectoryName(settings)!);
-        File.WriteAllText(settings, """{ "Approved": ["u.spc-t1"] }""");
-        Assert.That(Gate(Asking("w7"), AgentGate.ContextScriptName).Output, Is.Empty,
-            "settings.json's old approvals aren't read: approval lives in the database's queue (M.ORCH-T384)");
         using (var mk = Process.Start(new ProcessStartInfo("python") { ArgumentList = { "-I", "-c",
             "import sqlite3,sys; d=sqlite3.connect(sys.argv[1]); d.execute('create table ticket_queue(ticket_id,approval,priority,updated)'); " +
             "d.execute(\"insert into ticket_queue values('u.spc-t1','approved',0,'')\"); d.commit()", db }, UseShellExecute = false })!)
@@ -1552,15 +1538,13 @@ public sealed class HookScriptTests
         Status(new { subagent_allowance = 3, subagents_running = 2 });
         Assert.That(Reason(Stopped("c2")), Does.Contain("2 workable tickets remain"), "room for one more: kept going");
 
-        var assignments = Path.Combine(dir, "MindAttic", "MindAttic.Orchestrator", "assignments.json");
-        Directory.CreateDirectory(Path.GetDirectoryName(assignments)!);
-        File.WriteAllText(assignments, """[ { "TicketId": "U.SPC-T1", "Repo": "UnitySolarSystem" } ]""");
+        Claimed("U.SPC-T1");
         Assert.That(Reason(Stopped("c3")), Does.Contain("1 workable ticket remain (U.SPC-T2)"), "a claimed ticket is being worked, not left");
-        File.WriteAllText(assignments, """[ { "TicketId": "U.SPC-T1" }, { "TicketId": "u.spc-t2" } ]""");
+        Claimed("U.SPC-T1", "u.spc-t2");
         Assert.That(Stopped("c4"), Is.Empty, "every ticket is claimed by a running subagent");
 
         // Running `orchestrator next` after a nudge isn't work: when it hands out nothing, the next stop is let go.
-        File.WriteAllText(assignments, "[]");
+        Claimed();
         Turn("c5", "go");
         Assert.That(Stopped("c5"), Does.Contain("\"block\""));
         Ran("c5", "orchestrator next --repos \"UnitySolarSystem\" --claim");
@@ -1881,13 +1865,11 @@ public sealed class HookScriptTests
     {
         // M.ORCH-T409: with the workspace anywhere but D:\Projects\MindAttic, the hooks found no repo and no tickets.
         Tickets(("U.SPC-T1", "UnitySolarSystem"), ("M.TIX-T7", "MindAttic.Tickets"));
-        var settings = Path.Combine(dir, "MindAttic", "MindAttic.Orchestrator", "settings.json");
-        Directory.CreateDirectory(Path.GetDirectoryName(settings)!);
-        File.WriteAllText(settings, JsonSerializer.Serialize(new { WorkspaceRoot = ws }));
+        Saved(JsonStore.SettingsName, new { WorkspaceRoot = ws });
         var close = new { tool_name = "Bash", tool_input = new { command = "tickets ticket close M.TIX-T7 --ref abc123" }, cwd = Path.Combine(ws, "UnitySolarSystem") };
 
         Assert.That(Gate(close, new Dictionary<string, string> { ["MINDATTIC_WORKSPACE"] = "" }).Output,
-            Does.Contain("\"deny\"").And.Contain("belongs to MindAttic.Tickets"), "settings.json's workspace, with no MINDATTIC_WORKSPACE");
+            Does.Contain("\"deny\"").And.Contain("belongs to MindAttic.Tickets"), "the settings' workspace, with no MINDATTIC_WORKSPACE");
     }
 
     [Test]
@@ -1980,10 +1962,7 @@ public sealed class HookScriptTests
         Assert.That(GateHeld(Skill("run"), 2).Output, Does.Contain("\"deny\""), "at the stop an exempt skill is refused too");
         Status(new { pace_delay_seconds = 60 });
 
-        var settings = Path.Combine(dir, "MindAttic", "MindAttic.Orchestrator", "settings.json");
-        Directory.CreateDirectory(Path.GetDirectoryName(settings)!);
-        // With a byte-order mark, as a hand edit in PowerShell 5.1 or Notepad saves it, read as the orchestrator reads it (M.ORCH-T411).
-        File.WriteAllText(settings, """{ "ExemptCommands": ["bughunt"] }""", new System.Text.UTF8Encoding(true));
+        Saved(JsonStore.SettingsName, """{ "ExemptCommands": ["bughunt"] }""");
         var listed = Gate(Skill("bughunt"));
         Assert.That((listed.Output, listed.Took < TimeSpan.FromSeconds(10)), Is.EqualTo(("", true)), "the settings list is read live, with or without the slash");
         Assert.That(GateHeld(Skill("run"), 2).Took, Is.GreaterThanOrEqualTo(TimeSpan.FromSeconds(1.9)), "and replaces the defaults");
@@ -2242,9 +2221,7 @@ public sealed class HookScriptTests
         // M.ORCH-T1491: orchestrator settings --allocate false hands no CLI anything; "Allocation is off" never said whether it
         // was this CLI's own or the global pause, and /allocate on recorded fine with no word that nothing would come of it.
         SignedIn("{" + TeamLogin + "}");
-        var settings = Path.Combine(dir, "MindAttic", "MindAttic.Orchestrator", "settings.json");
-        Directory.CreateDirectory(Path.GetDirectoryName(settings)!);
-        File.WriteAllText(settings, """{ "Allocate": false }""");
+        Saved(JsonStore.SettingsName, """{ "Allocate": false }""");
         string FullMessage() => JsonDocument.Parse(Gate(Starting, AgentGate.ContextScriptName).Output).RootElement.GetProperty("systemMessage").GetString()!;
         const string Resume = "orchestrator settings --allocate true resumes it.";
         Assert.That(FullMessage(), Does.Contain("\n[Orchestrator] Allocation is off in this CLI, and paused globally for every CLI: " + Resume + "\n"));
@@ -2261,7 +2238,7 @@ public sealed class HookScriptTests
             "recorded here all the same, so it starts once the switch is back on");
 
         Assert.That(Gate(Said("/allocate off"), AgentGate.ContextScriptName).Output, Does.Not.Contain("paused globally"), "turning it off needs no word");
-        File.WriteAllText(settings, """{ "Allocate": true }""");
+        Saved(JsonStore.SettingsName, """{ "Allocate": true }""");
         Assert.That(Gate(Said("/allocate"), AgentGate.ContextScriptName).Output, Does.Not.Contain("paused globally"), "on, nothing extra is said");
         Assert.That(FullMessage(), Does.Contain("\n[Orchestrator] Allocation is on in this CLI.\n"));
     }
@@ -2714,11 +2691,22 @@ public sealed class HookScriptTests
 
     private string ApiLedger => Path.Combine(Store, Billing.ApiSpendLedger.FileName);
 
+    /// <summary>Keeps <paramref name="value"/> under <paramref name="name"/> in the scratch store's database, as the daemon does:
+    /// the settings a row per key (only those given), any other name a state row written now.</summary>
+    private void Saved(string name, object value) =>
+        new JsonStore(Store).Save(name, value as System.Text.Json.Nodes.JsonNode ?? JsonSerializer.SerializeToNode(value));
+
+    private void Saved(string name, string json) => Saved(name, System.Text.Json.Nodes.JsonNode.Parse(json)!);
+
+    /// <summary>The tickets the orchestrator has handed out, as its assignments.</summary>
+    private void Claimed(params string[] tickets) =>
+        new JsonStore(Store).SaveAssignments([.. tickets.Select(t => new Assignment(t, "UnitySolarSystem", "", "Claude", DateTime.UtcNow, false))]);
+
     /// <summary>The key's starting credit, as <c>orchestrator billing credit</c> sets it (null: none set).</summary>
     private void ApiCredit(double? usd, DateTime? since)
     {
         Directory.CreateDirectory(Store);
-        File.WriteAllText(Path.Combine(Store, "settings.json"), JsonSerializer.Serialize(new { WorkspaceRoot = ws, ApiCreditUsd = usd, ApiCreditSinceUtc = since }));
+        Saved(JsonStore.SettingsName, new { WorkspaceRoot = ws, ApiCreditUsd = usd, ApiCreditSinceUtc = since });
     }
 
     /// <summary>The daemon's spend ledger (api-spend.json) holding one session's dollars per hour.</summary>
