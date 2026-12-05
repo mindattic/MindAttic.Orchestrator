@@ -219,6 +219,7 @@ internal sealed class TeamWallWindow : Window
             var ct = lifetime.Token;
             var settings = this.settings ??= await Task.Run(store.LoadSettings, ct).ConfigureAwait(true);
             staleAfter = TimeSpan.FromMinutes(Math.Max(0, settings.ActivityStaleMinutes));
+            timer.Interval = OrchestratorSettings.SecondsSpan(settings.TeamWallRefreshSeconds, 1);
             var remotes = settings.Gateway.Remotes;
             SyncClients(remotes);
             var local = Task.Run(LocalSource, ct);

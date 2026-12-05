@@ -102,7 +102,7 @@ public static class TeamWall
     /// <summary>The most tiles that stream at once, however large the window.</summary>
     public const int MaxStreaming = 12;
 
-    /// <summary>How often the wall looks at every source's session list (the streams themselves are live).</summary>
+    /// <summary>The default for how often the wall looks at every source's session list (the streams themselves are live); live, <see cref="Settings.OrchestratorSettings.TeamWallRefreshSeconds"/> (M.ORCH-T2825).</summary>
     public static readonly TimeSpan RefreshEvery = TimeSpan.FromSeconds(10);
 
     /// <summary>The smallest a tile is drawn, in device-independent pixels: the grid fits as many as these allow.</summary>

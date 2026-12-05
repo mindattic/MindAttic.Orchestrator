@@ -37,9 +37,6 @@ public enum TempAge
 /// </summary>
 public static class SessionTempPruner
 {
-    /// <summary>How often the daemon looks for ended sessions' folders.</summary>
-    public static readonly TimeSpan Every = TimeSpan.FromMinutes(10);
-
     /// <summary>Claude Code's temp folder, <c>%TEMP%\claude</c>, holding each project's session folders.</summary>
     public static string BaseDir() => Path.Combine(Path.GetTempPath(), "claude");
 

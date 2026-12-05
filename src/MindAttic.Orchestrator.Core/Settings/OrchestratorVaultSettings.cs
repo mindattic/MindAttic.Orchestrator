@@ -711,6 +711,24 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 10080)]
     public double SessionTempPruneMinutes { get; set; } = 10;
 
+    /// <summary>Minutes a move of a CLI to another login may wait for the CLI to show up there before it has failed.</summary>
+    [Setting("Fail a CLI move after (minutes)", Group = "Scheduler", Order = 99,
+        Help = "Minutes a move of a CLI to another login may wait for the CLI to show up there before it has failed. A move restarts the CLI at its next idle point, which can wait out a long turn.")]
+    [SettingRange(1, 10080)]
+    public double MoveTimeoutMinutes { get; set; } = 30;
+
+    /// <summary>Minutes a move whose CLI has ended may take to come back on the new login before it has failed.</summary>
+    [Setting("Fail a move whose CLI ended after (minutes)", Group = "Scheduler", Order = 99,
+        Help = "Minutes a move whose CLI has ended may take to come back on the new login before it has failed.")]
+    [SettingRange(1, 10080)]
+    public double MoveGoneAfterMinutes { get; set; } = 5;
+
+    /// <summary>Seconds between the Team Wall's looks at this machine's and each gateway's sessions.</summary>
+    [Setting("Team Wall refresh every (s)", Group = "Scheduler", Order = 99,
+        Help = "Seconds between the Team Wall's looks at this machine's registry and each gateway's sessions.")]
+    [SettingRange(1, 3600)]
+    public double TeamWallRefreshSeconds { get; set; } = 10;
+
     /// <summary>Seconds between copies of the settings, assignments and state into data/orchestrator.db, where the hooks read them.</summary>
     [Setting("Mirror SQL Server into orchestrator.db every (s)", Group = "Scheduler", Order = 100,
         Help = "Seconds between copies of the settings, assignments and state into data/orchestrator.db, where the hooks read them.")]
@@ -1672,6 +1690,9 @@ public sealed class OrchestratorVaultSettings
         TermHostCleanupRetryMinutes = s.TermHostCleanupRetryMinutes,
         CliMarksPruneHours = s.CliMarksPruneHours,
         SessionTempPruneMinutes = s.SessionTempPruneMinutes,
+        MoveTimeoutMinutes = s.MoveTimeoutMinutes,
+        MoveGoneAfterMinutes = s.MoveGoneAfterMinutes,
+        TeamWallRefreshSeconds = s.TeamWallRefreshSeconds,
         MirrorSeconds = s.MirrorSeconds,
         TicketsDbSyncMinutes = s.TicketsDbSyncMinutes,
         OrchestratorDbSyncMinutes = s.OrchestratorDbSyncMinutes,
@@ -1951,6 +1972,9 @@ public sealed class OrchestratorVaultSettings
         TermHostCleanupRetryMinutes = TermHostCleanupRetryMinutes,
         CliMarksPruneHours = CliMarksPruneHours,
         SessionTempPruneMinutes = SessionTempPruneMinutes,
+        MoveTimeoutMinutes = MoveTimeoutMinutes,
+        MoveGoneAfterMinutes = MoveGoneAfterMinutes,
+        TeamWallRefreshSeconds = TeamWallRefreshSeconds,
         MirrorSeconds = MirrorSeconds,
         TicketsDbSyncMinutes = TicketsDbSyncMinutes,
         OrchestratorDbSyncMinutes = OrchestratorDbSyncMinutes,

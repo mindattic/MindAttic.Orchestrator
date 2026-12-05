@@ -881,7 +881,7 @@ public sealed record OrchestratorSettings
     public double MemorySettleSeconds { get; init; } = 60;
 
     /// <summary>How often the daemon scans for tool processes dead agents left behind (seconds; was
-    /// <see cref="Sessions.ProcessReaper.Every"/>): each scan is a WMI query WmiPrvSE pays for (M.ORCH-T117).</summary>
+    /// 60 before M.ORCH-T2825 removed the const): each scan is a WMI query WmiPrvSE pays for (M.ORCH-T117).</summary>
     public double ReapEverySeconds { get; init; } = 60;
 
     /// <summary>Handles past which a tool process under a live agent is reaped as runaway (was
@@ -902,8 +902,20 @@ public sealed record OrchestratorSettings
     public double CliMarksPruneHours { get; init; } = 24;
 
     /// <summary>Minutes between looks for ended sessions' %TEMP%\claude folders to delete (was
-    /// <see cref="Sessions.SessionTempPruner.Every"/>).</summary>
+    /// 10 minutes before M.ORCH-T2825 removed the const).</summary>
     public double SessionTempPruneMinutes { get; init; } = 10;
+
+    /// <summary>Minutes a move of a CLI to another login may wait for the CLI to show up there before it has failed; a move
+    /// restarts the CLI at its next idle point, which can wait out a long turn (was <see cref="Sessions.MoveLocks.Timeout"/>; M.ORCH-T2825).</summary>
+    public double MoveTimeoutMinutes { get; init; } = 30;
+
+    /// <summary>Minutes a move whose CLI has ended may take to come back on the new login before it has failed (was
+    /// <see cref="Sessions.MoveLocks.GoneAfter"/>; M.ORCH-T2825).</summary>
+    public double MoveGoneAfterMinutes { get; init; } = 5;
+
+    /// <summary>Seconds between the Team Wall's looks at this machine's and each gateway's sessions (was
+    /// <see cref="Sessions.TeamWall.RefreshEvery"/>; M.ORCH-T2825).</summary>
+    public double TeamWallRefreshSeconds { get; init; } = 10;
 
     /// <summary>The least minutes between two disk self-cleanups while %TEMP%'s drive is under <see cref="DiskCleanupGb"/>.</summary>
     public double DiskCleanupEveryMinutes { get; init; } = 5;

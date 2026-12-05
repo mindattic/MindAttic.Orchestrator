@@ -853,7 +853,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         try
         {
             var handback = new MoveHandback(store);
-            foreach (var end in new MoveLocks(store).Reconcile(agents, nowUtc))
+            foreach (var end in new MoveLocks(store) { Tuning = tunables }.Reconcile(agents, nowUtc))
             {
                 var result = handback.Deliver(end);
                 var warn = !end.Landed || result.Tickets.Count > 0;
@@ -1258,7 +1258,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
 
     private DateTime? sessionTempPrunedUtc;
 
-    /// <summary>On start and every <see cref="SessionTempPruner.Every"/> after, deletes the %TEMP%\claude folders of sessions
+    /// <summary>On start and every <see cref="OrchestratorSettings.SessionTempPruneMinutes"/> after, deletes the %TEMP%\claude folders of sessions
     /// that have ended (M.ORCH-T473): Claude Code leaves each one's scratchpad and background-command logs there for good. Judged
     /// by liveness (M.ORCH-T1467, see <see cref="SessionLiveness"/>), plus the age rule of <see cref="OrchestratorSettings.TempRetentionHours"/>
     /// for sessions not running (M.ORCH-T1466); each deletion goes in the disk-cleanup log.</summary>
