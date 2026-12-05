@@ -97,6 +97,180 @@ public sealed class MeshUiReplicaTests
     }
 }
 
+/// <summary>M.ORCH-T3023: a local edit shows at once pending with its op id, waits in the kept outbox, retries with jittered backoff,
+/// and a lower-revision row arriving for a pending key never flicks the value back.</summary>
+public sealed class MeshUiOutboxTests
+{
+    private readonly TempDirs temps = new();
+
+    [TearDown]
+    public void TearDown() => temps.DeleteAll();
+
+    /// <summary>A little after any edit a test makes, so every new edit is due.</summary>
+    private readonly DateTime At = DateTime.UtcNow.AddMinutes(1);
+
+    /// <summary>mesh_ui_set in memory: one revision clock, last writer wins, an op id already seen answers its first revision.</summary>
+    private sealed class FakeStore
+    {
+        public readonly Dictionary<string, MeshUiState.Row> Rows = new(StringComparer.Ordinal);
+        private readonly Dictionary<Guid, long> seen = [];
+        public long Rev;
+        public bool Down;
+        public int Sends;
+
+        public MeshUiState.Result Send(MeshUiReplica.Op op)
+        {
+            Sends++;
+            if (Down) throw new TimeoutException("store unreachable");
+            if (seen.TryGetValue(op.OpId, out var first)) return new(MeshUiState.Status.Duplicate, first, Rows.GetValueOrDefault(op.Key));
+            var row = Write(op.Key, op.Deleted ? null : op.Value, op.OpId);
+            seen[op.OpId] = row.Rev;
+            return new(MeshUiState.Status.Applied, row.Rev, row);
+        }
+
+        public MeshUiState.Row Write(string key, string? value, Guid? opId = null)
+        {
+            var row = new MeshUiState.Row(MeshUiState.OwnerScope, key, value, value is null, ++Rev, opId ?? Guid.NewGuid(), "rig", null, new DateTime(2026, 12, 4, 21, 0, 0, DateTimeKind.Utc));
+            Rows[key] = row;
+            return row;
+        }
+
+        public MeshUiState.Batch Since(long watermark) =>
+            new(1, watermark, Rev, [.. Rows.Values.Where(r => r.Rev > watermark).OrderBy(r => r.Rev)]);
+    }
+
+    [Test]
+    public void An_edit_shows_at_once_pending_with_its_op_id()
+    {
+        var replica = new MeshUiReplica(null);
+        var seen = new List<MeshUiReplica.Change>();
+        replica.Changed += (_, change) => seen.Add(change);
+        var op = replica.Edit("banner/a", "\"mine\"");
+        Assert.That(replica.Value("banner/a"), Is.EqualTo("\"mine\""));
+        Assert.That(replica.Pending("banner/a")!.OpId, Is.EqualTo(op.OpId));
+        Assert.That(replica.Get("banner/a")!.OpId, Is.EqualTo(op.OpId));
+        Assert.That(seen.Single().New!.Value, Is.EqualTo("\"mine\""));
+        Assert.Throws<ArgumentException>(() => replica.Edit("selected", "\"x\""), "a key outside the registry is refused");
+    }
+
+    [Test]
+    public void A_pending_key_survives_a_lower_revision_row_and_shows_the_newer_after_the_ack()
+    {
+        var server = new FakeStore();
+        server.Write("banner/a", "\"old\"");
+        var replica = new MeshUiReplica(null);
+        replica.Apply(server.Since(0));
+        replica.Edit("banner/a", "\"mine\"");
+        var stale = server.Write("banner/a", "\"theirs\"");
+        Assert.That(replica.Apply(stale), Is.Empty, "a pending key's row merges underneath unannounced");
+        Assert.That(replica.Apply(server.Since(0)), Is.Empty);
+        Assert.That(replica.Value("banner/a"), Is.EqualTo("\"mine\""), "the value never flicks back while pending");
+        Assert.That(replica.Flush(server.Send, 500, 30000, At), Is.EqualTo(1));
+        Assert.That(replica.Pending("banner/a"), Is.Null);
+        Assert.That(replica.Value("banner/a"), Is.EqualTo("\"mine\""), "the ack is newer than the row that arrived while pending");
+        Assert.That(replica.Get("banner/a")!.Rev, Is.EqualTo(server.Rev));
+        Assert.That(replica.Apply(stale), Is.Empty, "a lower revision after the ack changes nothing");
+    }
+
+    [Test]
+    public void A_failed_send_backs_off_and_retries_later()
+    {
+        var server = new FakeStore { Down = true };
+        var replica = new MeshUiReplica(null);
+        replica.Edit("banner/a", "1");
+        replica.Edit("banner/b", "2");
+        Assert.That(replica.Flush(server.Send, 500, 30000, At), Is.EqualTo(0));
+        Assert.That(server.Sends, Is.EqualTo(1), "an unreachable store stops the pass");
+        Assert.That(replica.Outbox.Select(o => o.Attempts), Is.EqualTo(new[] { 1, 1 }));
+        Assert.That(replica.Outbox.All(o => o.NextAt >= At.AddMilliseconds(250) && o.NextAt <= At.AddMilliseconds(500)), Is.True);
+        server.Down = false;
+        Assert.That(replica.Flush(server.Send, 500, 30000, At.AddMilliseconds(100)), Is.EqualTo(0), "nothing is due yet");
+        Assert.That(replica.Flush(server.Send, 500, 30000, At.AddSeconds(1)), Is.EqualTo(2));
+        Assert.That(replica.Outbox, Is.Empty);
+        Assert.That(server.Rows["banner/b"].Value, Is.EqualTo("2"));
+    }
+
+    [Test]
+    public void Backoff_doubles_up_to_the_cap_with_jitter_in_the_upper_half()
+    {
+        Assert.That(MeshUiReplica.Backoff(1, 500, 30000, 0), Is.EqualTo(TimeSpan.FromMilliseconds(250)));
+        Assert.That(MeshUiReplica.Backoff(1, 500, 30000, 1), Is.EqualTo(TimeSpan.FromMilliseconds(500)));
+        Assert.That(MeshUiReplica.Backoff(3, 500, 30000, 1), Is.EqualTo(TimeSpan.FromMilliseconds(2000)));
+        Assert.That(MeshUiReplica.Backoff(40, 500, 30000, 1), Is.EqualTo(TimeSpan.FromMilliseconds(30000)));
+    }
+
+    [Test]
+    public void The_outbox_replays_after_a_restart()
+    {
+        var store = new JsonStore(Path.Combine(temps.New(), "store"));
+        var server = new FakeStore();
+        var first = new MeshUiReplica(store);
+        var op = first.Edit("tab/s/name", "\"build\"");
+        first.Edit("banner/gone", null);
+        var restarted = new MeshUiReplica(store);
+        Assert.That(restarted.Pending("tab/s/name")!.OpId, Is.EqualTo(op.OpId), "the same op id, so a send before the restart isn't doubled");
+        Assert.That(restarted.Value("tab/s/name"), Is.EqualTo("\"build\""));
+        Assert.That(restarted.Get("banner/gone")!.Deleted, Is.True);
+        Assert.That(restarted.Flush(server.Send, 500, 30000, At.AddMinutes(1)), Is.EqualTo(2));
+        Assert.That(server.Rows["tab/s/name"].OpId, Is.EqualTo(op.OpId));
+        Assert.That(server.Rows["banner/gone"].Deleted, Is.True);
+        Assert.That(new MeshUiReplica(store).Outbox, Is.Empty, "the answered outbox is kept empty");
+    }
+
+    [Test]
+    public void A_duplicate_op_id_is_idempotent()
+    {
+        var server = new FakeStore();
+        var replica = new MeshUiReplica(null);
+        var op = replica.Edit("banner/a", "\"mine\"");
+        var first = server.Send(op);
+        Assert.That(replica.Flush(_ => throw new TimeoutException("the answer was lost"), 500, 30000, At), Is.EqualTo(0));
+        Assert.That(replica.Flush(server.Send, 500, 30000, At.AddMinutes(1)), Is.EqualTo(1));
+        Assert.That(server.Rev, Is.EqualTo(first.Rev), "the retry took no new revision");
+        Assert.That(replica.Get("banner/a")!.Rev, Is.EqualTo(first.Rev), "the duplicate answers the first revision");
+        Assert.That(replica.Outbox, Is.Empty);
+    }
+
+    [Test]
+    public void Replicas_converge_when_rows_are_shuffled_duplicated_or_dropped()
+    {
+        var random = new Random(3023);
+        var server = new FakeStore();
+        var keys = new[] { "banner/a", "banner/b", "banner/c", "tab/s/name" };
+        var a = new MeshUiReplica(null);
+        var b = new MeshUiReplica(null);
+        a.Apply(server.Since(0));
+        b.Apply(server.Since(0));
+        var pushed = new List<MeshUiState.Row>();
+        long caughtUpTo = 0;
+        for (var i = 0; i < 60; i++)
+        {
+            var key = keys[random.Next(keys.Length)];
+            var value = random.Next(5) == 0 ? null : $"{i}";
+            switch (random.Next(3))
+            {
+                case 0: a.Edit(key, value); break;
+                case 1: b.Edit(key, value); break;
+                default: pushed.Add(server.Write(key, value)); break;
+            }
+            if (random.Next(4) == 0) a.Flush(server.Send, 1, 1, At.AddMinutes(i));
+            if (random.Next(4) == 0) b.Flush(server.Send, 1, 1, At.AddMinutes(i));
+            if (i == 30) { a.Apply(server.Since(0)); caughtUpTo = server.Rev; }
+        }
+        a.Flush(server.Send, 1, 1, At.AddDays(1));
+        b.Flush(server.Send, 1, 1, At.AddDays(1));
+        var all = server.Rows.Values.Concat(pushed).ToList();
+        foreach (var row in all.Concat(all).OrderBy(_ => random.Next()).Where(_ => random.Next(3) > 0)) a.Apply(row);
+        a.Apply(server.Since(caughtUpTo));
+        foreach (var row in all.OrderBy(r => r.Rev)) b.Apply(row);
+        Assert.That(a.Outbox, Is.Empty);
+        Assert.That(b.Outbox, Is.Empty);
+        var expected = server.Rows.ToDictionary(p => p.Key, p => (p.Value.Value, p.Value.Rev));
+        Assert.That(a.Rows.ToDictionary(p => p.Key, p => (p.Value.Value, p.Value.Rev)), Is.EquivalentTo(expected));
+        Assert.That(b.Rows.ToDictionary(p => p.Key, p => (p.Value.Value, p.Value.Rev)), Is.EquivalentTo(expected));
+    }
+}
+
 /// <summary>M.ORCH-T3020, in a throwaway database: a replica catches up from the store with a snapshot first, then deltas, and
 /// takes a snapshot again after the restore epoch is bumped.</summary>
 [Category("Mesh")]

@@ -512,6 +512,18 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(0, 1000)]
     public int MeshUiPokeCoalesceMs { get; set; } = 50;
 
+    /// <summary>Milliseconds before the first retry of a shared-UI edit the shared database didn't take (M.ORCH-T3023).</summary>
+    [Setting("Mesh UI retry first wait (ms)", Group = "Scheduler", Order = 11,
+        Help = "Milliseconds a shared-UI edit (a panel expanded, a tab renamed) that couldn't reach the shared database waits before it's sent again. The edit shows here at once either way; each further failure doubles the wait, with a random part so machines don't retry together.")]
+    [SettingRange(50, 60000)]
+    public int MeshUiOutboxBackoffMs { get; set; } = 500;
+
+    /// <summary>The longest wait between retries of a shared-UI edit (M.ORCH-T3023).</summary>
+    [Setting("Mesh UI retry longest wait (ms)", Group = "Scheduler", Order = 11,
+        Help = "The longest a shared-UI edit waits between tries while the shared database can't be reached; the doubling wait stops growing here.")]
+    [SettingRange(1000, 600000)]
+    public int MeshUiOutboxBackoffMaxMs { get; set; } = 30000;
+
     /// <summary>Whether every shared CLI on another mesh machine opens as a tab here on its own (M.ORCH-T2694).</summary>
     [Setting("Mirror peers' CLIs as tabs", Group = "Scheduler", Order = 11,
         Help = "Every CLI another of your mesh machines shares opens as a tab of this dashboard on its own, live and typeable as \"Open as a tab here\" opens it, and closes when it ends there or that machine goes stale. A mirrored tab you close stays closed until that CLI restarts.")]
@@ -2019,6 +2031,8 @@ public sealed class OrchestratorVaultSettings
         MeshPokeDebounceMs = s.MeshPokeDebounceMs,
         MeshUiOpsSeenDays = s.MeshUiOpsSeenDays,
         MeshUiPokeCoalesceMs = s.MeshUiPokeCoalesceMs,
+        MeshUiOutboxBackoffMs = s.MeshUiOutboxBackoffMs,
+        MeshUiOutboxBackoffMaxMs = s.MeshUiOutboxBackoffMaxMs,
         MeshMirrorPeerTabs = s.MeshMirrorPeerTabs,
         MeshMirrorRetrySeconds = s.MeshMirrorRetrySeconds,
         MirrorPendingInputMaxBytes = s.MirrorPendingInputMaxBytes,
@@ -2364,6 +2378,8 @@ public sealed class OrchestratorVaultSettings
         MeshPokeDebounceMs = MeshPokeDebounceMs,
         MeshUiOpsSeenDays = MeshUiOpsSeenDays,
         MeshUiPokeCoalesceMs = MeshUiPokeCoalesceMs,
+        MeshUiOutboxBackoffMs = MeshUiOutboxBackoffMs,
+        MeshUiOutboxBackoffMaxMs = MeshUiOutboxBackoffMaxMs,
         MeshMirrorPeerTabs = MeshMirrorPeerTabs,
         MeshMirrorRetrySeconds = MeshMirrorRetrySeconds,
         MirrorPendingInputMaxBytes = MirrorPendingInputMaxBytes,

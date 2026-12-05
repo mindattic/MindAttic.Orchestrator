@@ -6,8 +6,9 @@ namespace MindAttic.Orchestrator.Mesh;
 /// Keeps a <see cref="MeshUiReplica"/> caught up with the shared UI state (M.ORCH-T3021, docs/MESH_ARCHITECTURE.md "j. Shared UI
 /// state"): <see cref="Hinted"/> on a peer's <c>mesh-ui</c> poke, unless the replica already holds that revision, and
 /// <see cref="Tick"/> on every timed pass, which reads whatever is above the watermark, so a node converges even when every poke
-/// is lost. One catch-up at a time, off the caller's thread; a request during one runs one more straight after. Nothing without
-/// a mesh config; a failed read is logged once until one succeeds again.
+/// is lost. Each pass first sends the replica's due outbox edits (M.ORCH-T3023). One catch-up at a time, off the caller's thread;
+/// a request during one runs one more straight after. Nothing without a mesh config; a failed read is logged once until one
+/// succeeds again.
 /// </summary>
 public sealed class MeshUiFollower(MeshUiReplica replica, Func<OrchestratorSettings> settings)
 {
@@ -53,7 +54,12 @@ public sealed class MeshUiFollower(MeshUiReplica replica, Func<OrchestratorSetti
             lock (gate) again = false;
             try
             {
-                if (MeshUiState.For(settings()) is { } state) replica.CatchUp(state);
+                var current = settings();
+                if (MeshUiState.For(current) is { } state)
+                {
+                    replica.Flush(state, current);
+                    replica.CatchUp(state);
+                }
                 failing = false;
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)

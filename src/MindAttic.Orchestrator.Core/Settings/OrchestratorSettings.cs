@@ -556,6 +556,15 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public int MeshUiPokeCoalesceMs { get; init; } = 50;
 
+    /// <summary>Milliseconds before the first retry of a shared-UI edit the shared database didn't take; each failure doubles it, with
+    /// jitter (M.ORCH-T3023).</summary>
+    [MeshShared]
+    public int MeshUiOutboxBackoffMs { get; init; } = 500;
+
+    /// <summary>The longest wait in milliseconds between retries of a shared-UI edit (M.ORCH-T3023).</summary>
+    [MeshShared]
+    public int MeshUiOutboxBackoffMaxMs { get; init; } = 30000;
+
     /// <summary>Whether every shared CLI on another mesh machine opens as a tab of the dashboard on its own (M.ORCH-T2694).</summary>
     [MeshShared]
     public bool MeshMirrorPeerTabs { get; init; } = true;
