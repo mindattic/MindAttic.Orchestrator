@@ -32,9 +32,10 @@ not built: each machine still claims from the shared database through its own /a
    with every member. Each peer also checks through Tailscale whois that the caller belongs to the owner's Tailscale user
    and that a fresh nonce the joiner wrote with its own login matches. Being on the tailnet is not enough to join.
 7. **Interact works everywhere, and one machine holds the keyboard.** Every wall surface (tile, phone card, pop-out)
-   can type. Whoever typed last holds the keyboard. Another machine takes it once the holder has been idle for a short
-   gap, or at once with "Take keyboard". Every viewer sees who is typing. The owner's own machines need no consent
-   prompts. Member consent rules are unchanged.
+   can type. Whoever typed last holds the keyboard. Between the owner's own machines the keyboard passes on the first
+   keystroke and no key is dropped; a member's viewer takes it once the holder has been idle for a short gap, or at
+   once with "Take keyboard". Every viewer sees who is typing. The owner's own machines need no consent prompts.
+   Member consent rules are unchanged.
 8. **Pacing is per login across the whole cluster.** Each machine publishes each login's burn and running subagents to
    the shared database. Every peer reads all of it and computes the same pace per login and the same split of the
    subagent allowance, by a deterministic rule. A machine that cannot reach the database falls back to a stricter local
@@ -284,6 +285,12 @@ makes revocation local and leaves the owner key's power where it is.
   The keyboard then passes to the new typist. Keystrokes from a non-holder inside that window are dropped. Every
   viewer's frame shows "Typing: RIG" (the holder's machine name). "Take keyboard" takes it at once, and the previous
   holder sees "Keyboard taken by LAPTOP". Resize follows the keyboard holder.
+- **The owner's own viewers never drop a key (M.ORCH-T2804, approved 2026-12-05).** A viewer whose Hello marks it the
+  owner (the local dashboard, or a peer-token viewer through the gateway) takes the keyboard on its first keystroke,
+  and that keystroke is delivered. The idle gap above applies only when a member's viewer is involved: a member's keys
+  inside `InputHandoffSeconds` of another viewer's typing still drop, and a member holding the keyboard keeps it from
+  an owner viewer for the same gap. Attribution is unchanged: every viewer still gets the Typing frame naming the
+  holder's machine, so a switch between SnowCrash and Omni shows on both screens.
 - **No consent between the owner's own peers.** HubPolicy and TermHubPolicy govern org members' CLIs and Windows
   accounts on a host (src/MindAttic.Orchestrator.Core/Setup/HubPolicy.cs:8, src/MindAttic.Orchestrator.Term/TermHubPolicy.cs:5).
   A peer token's subject is the owner, so those rules never fire for it. Member grants and consents work unchanged on
@@ -291,13 +298,19 @@ makes revocation local and leaves the owner key's power where it is.
 
 **Why.** It is one person on several screens, so the hazard is interleaved keystrokes, not someone else typing.
 Last-typist-wins with an idle gap matches how the owner moves between machines, and nobody has to remember a "take
-control" step.
+control" step. One person cannot type on two physical keyboards at once, so between the owner's own machines the
+interleaving the gap guards against cannot happen, and dropped keys are the only failure the gap could cause. In the
+owner's words (2026-12-05): "I should be able to type prompts into a CLI and hit enter and see the same thing on both
+interfaces". Members keep the gap because two different people can interleave.
 
 **Rejected alternatives.**
 - *Free-for-all (every viewer's input delivered).* Two half-typed lines interleave into one prompt sent to an agent with
   commit rights.
 - *A strict lock released by hand.* The owner walks away from the rig and finds the laptop locked out.
 - *Watch-only tiles plus pop-out to type.* This is today's behaviour, and the owner asked for the opposite.
+- *The idle gap for the owner's own machines too.* It silently drops the first keys typed on the other machine, which
+  breaks "it doesn't matter which computer you are typing on" (M.ORCH-T2804).
+- *No gap for anyone.* Two people would interleave, as in the free-for-all above.
 
 ## d. Cluster-wide pacing
 
@@ -1018,6 +1031,8 @@ and migration come first. There is no authority machine and no failover to build
 3. **Defaults kept as starting values, tuned once it runs.** Claim lease 10 minutes (`ClaimLeaseMinutes`), orphan
    grace 30 minutes (`ClaimOrphanGraceMinutes`), keyboard handoff 2 seconds (`InputHandoffSeconds`), offline pace
    margin 3 points (`MeshOfflinePaceMarginPercent`; since M.ORCH-T2636 the floor of a derived margin). All are Vault settings.
+   **Changed 2026-12-05 (M.ORCH-T2804, approved by the owner):** the keyboard handoff gap now applies only when a
+   member's viewer is involved; between the owner's own machines the keyboard passes on the first keystroke (c).
 
 ### New open questions
 
