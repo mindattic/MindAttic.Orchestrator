@@ -400,7 +400,7 @@ public static class MeshSidebar
                 .ThenBy(l => l, StringComparer.OrdinalIgnoreCase)
                 .Select(login => (Published(login, machine, rows), new MeshSidebarLogin(login, login.Length == 0 ? null : tabOf(login), [.. sessions
                     .Where(s => (s.Login ?? "").Equals(login, StringComparison.OrdinalIgnoreCase))
-                    .OrderBy(s => s.StartedUtc)
+                    .Order(CliOrder)
                     .Select(s => new MeshSidebarCli(s, open(s), online ? stop?.Invoke(s) : null, online && s.Streamable ? openHere?.Invoke(s) : null)
                         { Viewers = viewers?.Invoke(s.Key) ?? [] })],
                     online && login.Length > 0 && signedIn.Contains(login, StringComparer.OrdinalIgnoreCase) ? add?.Invoke(machine, login) : null,
@@ -414,6 +414,11 @@ public static class MeshSidebar
         }
         return list;
     }
+
+    /// <summary>How a login's CLIs are listed under it (M.ORCH-T2913): the mesh-wide tab rule (<see cref="TabOrder"/>), so every
+    /// repo family's CLIs (Dissertation.*, REA.*, GTFO.*) sit together, each family by start time, the same on every node.</summary>
+    public static readonly IComparer<WallSession> CliOrder = Comparer<WallSession>.Create((a, b) =>
+        TabOrder.Compare(new TabOrder.Place(a.Login, a.StartedUtc, a.Key, a.Repo), new TabOrder.Place(b.Login, b.StartedUtc, b.Key, b.Repo)));
 
     /// <summary>A login's published name and usage (M.ORCH-T2814): <paramref name="machine"/>'s own row for it when that has some,
     /// else the freshest any node published, so a login known on any node shows by its name everywhere; null when none did.</summary>

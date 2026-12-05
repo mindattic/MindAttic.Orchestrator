@@ -2,23 +2,38 @@ namespace MindAttic.Orchestrator.Sessions;
 
 /// <summary>
 /// The one mesh-wide rule a new tab is placed by (M.ORCH-T2802), local and mirrored alike, so every dashboard in the mesh lists
-/// the same CLIs in the same order: by login, then by when its session started, ties broken by its session key
-/// (<c>gateway/id</c>). A new tab goes in just before the first tab already shown that sorts after it, never by moving the tabs
-/// already there, so an order the person dragged into place is kept; tabs whose place isn't known are passed over.
+/// the same CLIs in the same order: by login, then by its repo's family (M.ORCH-T2913: the dotted prefix, so every
+/// Dissertation.* CLI sits together, likewise REA.* and GTFO.*), then by when its session started, ties broken by its session
+/// key (<c>gateway/id</c>). A new tab goes in just before the first tab already shown that sorts after it, never by moving the
+/// tabs already there, so an order the person dragged into place is kept; tabs whose place isn't known are passed over.
 /// </summary>
 public static class TabOrder
 {
     /// <summary>Where a tab sorts: its CLI's login (null is the global login, after every named one), when its session started
-    /// (UTC; <see cref="DateTime.MinValue"/> while unknown, which sorts after every known time) and its session key.</summary>
-    public readonly record struct Place(string? Login, DateTime StartedUtc, string Key);
+    /// (UTC; <see cref="DateTime.MinValue"/> while unknown, which sorts after every known time), its session key and its repo
+    /// (null or empty for a CLI in no repo, after every repo's family).</summary>
+    public readonly record struct Place(string? Login, DateTime StartedUtc, string Key, string? Repo = null);
 
-    /// <summary>The mesh-wide rule: login (case-insensitive, null last), then start time (unknown last), then session key
-    /// (case-insensitive ordinal).</summary>
+    /// <summary>A repo's family (M.ORCH-T2913): its name up to the first dot, lower-cased ("Dissertation.Web" and "Dissertation"
+    /// are both "dissertation"); empty for no repo.</summary>
+    public static string Family(string? repo)
+    {
+        var name = (repo ?? "").Trim();
+        var dot = name.IndexOf('.');
+        return (dot > 0 ? name[..dot] : name).ToLowerInvariant();
+    }
+
+    /// <summary>The mesh-wide rule: login (case-insensitive, null last), then repo family (ordinal, no repo last), then start time
+    /// (unknown last), then session key (case-insensitive ordinal).</summary>
     public static int Compare(Place a, Place b)
     {
         if (a.Login is null != b.Login is null) return a.Login is null ? 1 : -1;
         var login = string.Compare(a.Login, b.Login, StringComparison.OrdinalIgnoreCase);
         if (login != 0) return login;
+        string fa = Family(a.Repo), fb = Family(b.Repo);
+        if (fa.Length == 0 != (fb.Length == 0)) return fa.Length == 0 ? 1 : -1;
+        var family = string.CompareOrdinal(fa, fb);
+        if (family != 0) return family;
         var started = When(a).CompareTo(When(b));
         if (started != 0) return started;
         return string.Compare(a.Key, b.Key, StringComparison.OrdinalIgnoreCase);

@@ -31,6 +31,20 @@ public class TabOrderTests
     }
 
     [Test]
+    public void A_logins_CLIs_cluster_by_repo_family_each_family_by_start_time_and_no_repo_last()
+    {
+        TabOrder.Place R(int minutes, string? repo) => new("a@x", T0.AddMinutes(minutes), $"PC1/{minutes}", repo);
+        var tabs = new[] { R(1, "REA.Core"), R(2, "Dissertation.Web"), R(3, null), R(4, "rea"), R(5, "Dissertation"), R(6, "Gadfly") };
+        Assert.Multiple(() =>
+        {
+            Assert.That(TabOrder.Family("Dissertation.Web.Api"), Is.EqualTo("dissertation"));
+            Assert.That(TabOrder.Family(" Gadfly "), Is.EqualTo("gadfly"));
+            Assert.That(TabOrder.Family(null), Is.EqualTo(""));
+            Assert.That(TabOrder.Sorted(tabs), Is.EqualTo(new[] { tabs[1], tabs[4], tabs[5], tabs[0], tabs[3], tabs[2] }));
+        });
+    }
+
+    [Test]
     public void A_new_tab_goes_before_the_first_shown_tab_that_sorts_after_it_and_a_dragged_order_is_left_alone()
     {
         // Dragged: the later CLI first. Unknown places (null) are passed over.

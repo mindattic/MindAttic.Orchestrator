@@ -1312,8 +1312,8 @@ public sealed class TerminalsViewModel : ObservableObject
     /// whose session isn't known yet.</summary>
     private TabOrder.Place? PlaceOf(TerminalPaneViewModel pane) =>
         pane.Request.IsMenu ? null
-        : pane.Remote is { } r ? new TabOrder.Place(pane.Login, r.StartedUtc, r.Key)
-        : pane.Session is { } s ? new TabOrder.Place(pane.Login, s.StartedUtc, TeamWall.KeyOf(HereGateway(), s.Id))
+        : pane.Remote is { } r ? new TabOrder.Place(pane.Login, r.StartedUtc, r.Key, pane.Request.Repo)
+        : pane.Session is { } s ? new TabOrder.Place(pane.Login, s.StartedUtc, TeamWall.KeyOf(HereGateway(), s.Id), pane.Request.Repo)
         : null;
 
     private static bool SameLogin(string? a, string? b) =>
@@ -1341,9 +1341,9 @@ public sealed class TerminalsViewModel : ObservableObject
         // one already running (Reattach/Resume never call this) or keep one already open.
         if (AccountDirs.Normalize(request.Login is { Length: > 0 } own ? own : GlobalLogin()) is { } login && LockedLogins().Contains(login))
             return $"{login} is locked: it can't open a CLI until it's unlocked again.";
-        // Placed by the mesh-wide rule (M.ORCH-T2802): a CLI starting now goes after its login's tabs that started earlier.
+        // Placed by the mesh-wide rule (M.ORCH-T2802): a CLI starting now goes among its repo family's tabs (M.ORCH-T2913), after those that started earlier.
         request = request with { Order = request.IsMenu ? Interlocked.Increment(ref nextOrder)
-            : StampAt(request.Login, new TabOrder.Place(request.Login, DateTime.UtcNow, TeamWall.KeyOf(HereGateway(), ""))) };
+            : StampAt(request.Login, new TabOrder.Place(request.Login, DateTime.UtcNow, TeamWall.KeyOf(HereGateway(), ""), request.Repo)) };
         var hosted = false;
         if (UseTermHost)
         {
@@ -1384,7 +1384,7 @@ public sealed class TerminalsViewModel : ObservableObject
         }
         // A mirrored tab opens at its place by the mesh-wide rule (M.ORCH-T2802), not appended: the peer's own dashboard lists
         // its CLIs the same way, so both show them in the same order.
-        var pane = new TerminalPaneViewModel(request with { Order = StampAt(request.Login, new TabOrder.Place(request.Login, session.StartedUtc, session.Key)) },
+        var pane = new TerminalPaneViewModel(request with { Order = StampAt(request.Login, new TabOrder.Place(request.Login, session.StartedUtc, session.Key, request.Repo)) },
             session, connect, alive, link, node, pendingInputMaxBytes);
         Panes.Add(pane);
         if (show) Opened?.Invoke(pane);
@@ -1597,7 +1597,7 @@ public sealed class TerminalsViewModel : ObservableObject
             request ??= TermPaneFile.FromRecord(session);
             // One started elsewhere (the Launcher) with no recorded position yet is placed by the mesh-wide rule (M.ORCH-T2802).
             if (request.Order is null && !request.IsMenu)
-                request = request with { Order = StampAt(request.Login, new TabOrder.Place(request.Login, session.StartedUtc, TeamWall.KeyOf(HereGateway(), session.Id))) };
+                request = request with { Order = StampAt(request.Login, new TabOrder.Place(request.Login, session.StartedUtc, TeamWall.KeyOf(HereGateway(), session.Id), request.Repo)) };
             var pane = new TerminalPaneViewModel(request, session);
             Panes.Add(pane);
             OrchestratorLog.For("Terminals").Information("Reattached {Title:l} to its TermHost {Id:l} (pid {Pid})", request.Title, session.Id, session.HostPid);
