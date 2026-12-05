@@ -61,6 +61,9 @@ not built: each machine still claims from the shared database through its own /a
     uncommitted paths. When its host is lost, the tab freezes; "Resume here" fences the session to this node with a
     generation bump, hands its claims over, and starts `claude --resume` with the same agent id and scrollback. A new CLI
     starts where it was opened unless "Start on" picks a peer; placement picks once it exists.
+16. **The dashboard is one app on every node** (j). Every piece of UI state is a keyed field in `mesh_ui_state`, ordered
+    by one database sequence, last writer wins per field, pushed to every node within about a second and caught up from
+    the store. Only the selected or open CLI is local to a machine.
 
 ---
 
@@ -621,6 +624,122 @@ the database clock with a generation, so a host that wakes late can never carry 
 M.ORCH-T2863 shadow of the session's uncommitted work, M.ORCH-T2864 lost-host tab, M.ORCH-T2865 Resume here,
 M.ORCH-T2866 claim hand-over, M.ORCH-T2867 the old host returns, M.ORCH-T2868 Start on, M.ORCH-T2869 auto-resume,
 M.ORCH-T2871 acceptance steps.
+
+## j. Shared UI state
+
+Adopted under M.ORCH-T2925 (2026-12-04) for epic M.ORCH-T2912, "Mesh-wide synchronized UI", from the research and design
+in docs/research/MESH_UI_SYNC.md (M.ORCH-T2914). This section is the authoritative contract; the research note keeps the
+reasoning and sources. The owner's rule: the dashboard is one app across every node, every piece of UI state is shared
+and pushed live, and **the selected or open CLI is the only UI state local to a machine**.
+
+**1. The store.** The shared mesh database is the dedicated server. Schema version 10 (`MeshSchema.Has(key, 10)`, applied
+by the owner through setup-node like every version) adds:
+- `mesh_ui_rev`, a `bigint` sequence: the one clock that orders UI writes.
+- `mesh_ui_state (scope, k, v, deleted, rev, op_id, set_by, set_by_ui, set_at)`, primary key `(scope, k)`: one row per
+  field holding its latest value as JSON (`v`), a tombstone when `deleted = 1`. `scope` is `owner` today (an org id
+  later, as the interest filter for hub-and-spoke). `op_id` is the writer's GUID idempotency key (unique), `rev` is
+  indexed for catch-up, `set_at` is the database's time for display and latency metrics only.
+- `mesh_ui_ops_seen (op_id, rev, at)`: recent op ids, so a retried write that has since been superseded is still
+  recognised; pruned after `MeshUiOpsSeenDays` (default 7).
+- A trigger that stamps `set_by` with `ORIGINAL_LOGIN()` so it can't be forged. No owner trigger: like `mesh_pins`, any
+  machine may set any shared field.
+- The procedure `mesh_ui_set(@scope, @k, @v, @deleted, @op_id, @base_rev, @mode)`, below.
+
+**2. The push path and its fallback read.** Stage 1 (hint): after a write, the writer sends the existing
+`POST /mesh/poke` with `what = "ui"`, `rev` and `epoch` to every remote with a sealed peer key, in parallel, coalesced
+for at most `MeshUiPokeCoalesceMs` (default 50) and never behind the 1000 ms `MeshPokeDebounceMs`. The receiving gateway
+raises `mesh-ui` on the local app bus; the dashboard and daemon read `rev > watermark` from the store. Stage 2 (rows):
+`GET /mesh/ui/stream`, a WebSocket on 7443 with the same peer-token auth as `/sessions/{id}/stream`, carries the rows
+themselves; on connect the client sends `{epoch, watermark}` and gets a catch-up batch first; Ping/Pong every 15 s,
+30 s timeout, jittered exponential redial, hints and the poll while it is down (`TermGateway.MeshProtocol = 2`). Always,
+as the floor: `MeshTick` reads `rev > watermark` every `MeshDashboardReadSeconds` (30). Push makes sync fast; the poll
+makes it certain. A failed push is logged and dropped, never buffered: the store is the replay buffer.
+
+**3. Clock and conflict rule.** Order is `mesh_ui_rev`, taken inside the write's transaction: a Lamport clock with one
+process. No two machines' wall clocks are compared. Each key is a last-writer-wins register by `rev`; the table is a
+state-based CRDT map whose merge is "keep the higher `rev`", so every replica that has seen the same rows holds the same
+state whatever order, path or number of times they arrived. `mesh_ui_set` in one transaction: (1) an `op_id` already in
+`mesh_ui_state` or `mesh_ui_ops_seen` returns its revision (idempotent retry); (2) takes the next `rev`; (3) mode `lww`,
+the default for live edits, writes unconditionally, "later" meaning later in the database's serial order; mode
+`if-unchanged`, for replayed offline edits, writes only if the row's current `rev <= @base_rev` and otherwise returns
+`conflict` with the current row; (4) records the op in `mesh_ui_ops_seen`. Edits to different keys never conflict; list
+order is a fractional index string per item, ties broken by key. This table never protects work: anything that must
+happen at most once stays in `mesh_claims` with fencing. A login lock here is a policy setting, and LWW is right for it.
+
+**4. Catch-up on reconnect.** Each dashboard and daemon keeps a replica (rows, `epoch`, `watermark`, and the outbox of
+unacknowledged ops) in memory and in the local `orchestrator.db` `state` row `mesh-ui`, so a restart starts from the
+last known state. A row on the wire is `{scope, k, v, deleted, rev, by, byUser, at, op}`; a batch is
+`{epoch, from, to, rows}`, a snapshot the same with `from = 0`. Apply rule: an `epoch` other than the replica's (the
+restore epoch in `mesh_meta`, bumped by a restore or `mesh-move`) discards the replica and takes a snapshot; otherwise
+each row is kept only if its `rev` is higher than the replica's for that key, then the watermark moves to `to`. Delta and
+snapshot are one query with different watermarks, because the table is a compacted log. A local edit applies to the
+replica and the UI at once, marked pending with its `op_id`, goes out through the outbox with jittered backoff, and while
+pending hides incoming rows for that key below its eventual ack, so the value doesn't flicker back. After an outage or a
+restore the outbox replays `if-unchanged`; a field another node changed meanwhile keeps the newer online value, and the
+user is told ("not applied: changed on laptop at 21:14"). Tombstones are pruned after 30 days unless a replica's
+watermark is older; a replica older than the prune horizon takes a snapshot.
+
+**5. Shared and machine-local keys.** Keys are paths, one field per row:
+
+| Key | Value |
+|---|---|
+| `sidebar/expand/{machine}\|{login}`, `sidebar/expand-node/{machine}` | `true`/`false` |
+| `sidebar/panel/{panel}/collapsed`, `sidebar/panel/{panel}/order` | bool; fractional index |
+| `login/{email}/lock` | `LoginLock` JSON |
+| `tab/{sessionId}/name`, `/color`, `/tabcolor`, `/alias`, `/order` | string; order a fractional index |
+| `group/{groupId}/name`, `/color`, `/order`, `/collapsed`, `/members/{x}` | per field |
+| `setting/{Name}` | the setting's JSON, for every setting not marked `[MachineLocal]` |
+| `banner/{id}`, `badge/{target}/{kind}` | JSON |
+
+Local to each machine, never in the table: **which CLI is selected or open** (open tabs in this window, the active
+one, "open here"); ephemeral view state (scroll, hover, focus, half-typed text, a drag in progress, window size,
+position, monitor and DPI, the phone layout over RDP); machine facts and secrets (paths, ports, keys, the SQL login,
+resource thresholds: settings marked `[MachineLocal]`). Presence ("open on rig") is shared but not state: published with
+a 60 s expiry or over the stream, never stored as anyone's selection. The registry of key families and the
+`[MachineLocal]` list is M.ORCH-T2930's work (M.ORCH-T3027); a key outside the registry is refused.
+
+**Tab name and colour through the host (M.ORCH-T2794, M.ORCH-T2796).** Today the host's `terms\<id>.pane` file is the
+authority and `PUT /sessions/{id}/tab` (M.ORCH-T2795) writes it; mirrors pick it up from `GET /sessions` (`tabName`,
+`tabColor`) on each read or poke. Under this design the shared keys become the authority and the `.pane` file a cache:
+- `TabRequest.Name` maps to `tab/{sessionId}/name` (the pane's `CustomName`) and `TabRequest.Color` to
+  `tab/{sessionId}/color` (`CustomColor`, `#RRGGBB`); the pane's `TabColor`, `Alias` and `Order` map to `/tabcolor`,
+  `/alias` and `/order`. An empty string, which clears the field today, writes a tombstone. `{sessionId}` is the hosted
+  session's id as the host's gateway lists it, the same on every node, so a mirror and its host share one key.
+- Any node renames or recolours by writing the key through its replica (optimistic, LWW); it does not need the host.
+  The host's daemon applies the key's value to its `.pane` file whenever its replica changes, so a CLI running without
+  the mesh, and the TermHost's own title, keep the name.
+- `PUT /sessions/{id}/tab` stays, with its access check (interact, else 403/404). On a host at schema 10 it writes the
+  keys as well as the pane, so an old peer's write-through still reaches everyone. A peer that can't reach the store
+  falls back to it: the host is then the writer.
+- A mirror shows the key's value when the key exists and the listed `tabName`/`tabColor` otherwise, so M.ORCH-T2796's
+  write-through is the correct path until step 8 below lands and remains the fallback after it.
+- The first run seeds the keys from each host's `.pane` values with `if-unchanged` at `base_rev = 0`, so an existing
+  shared value is never overwritten.
+- Which mirrored tabs are open and which one is focused stay local, as the owner's rule says.
+
+**6. Latency budget.** A local edit shows within 100 ms (optimistic apply, no network on the path). Every other
+dashboard applies it within about one second: p50 under 250 ms and p95 under 500 ms on a direct tailnet path, under 1 s
+when DERP-relayed, never worse than the 30 s poll. Each applied row logs `now - set_at` (corrected by `MeshClock`'s
+offset) and the path it came by (push, hint, poll); `mesh doctor` reports p50/p95 per peer (M.ORCH-T3022). Acceptance:
+set a key on node A, assert it on node B's replica within 1 s, and `orchestrator mesh compare` reads identical sidebars.
+
+**Failure rules.** A node that can't reach the store keeps working on its replica and queues edits, with a "shared UI
+offline" badge. A peer gateway that is down misses pushes and catches up from the store on wake. A node on a build
+without schema 10 or protocol 2 ignores `mesh-ui` and keeps its UI state local; `mesh handshake` reports it. No HLC:
+add one beside `rev` only if a second writable store ever exists.
+
+**Rejected:** a CRDT library (no maintained .NET implementation; the state is not text; the store is almost always
+there), one dashboard as authoritative host (needs leader election between peers), an append-only event log (per-key LWW
+is its compacted form), SignalR or gRPC (new dependencies; the store already replays), and SQL Server change
+notification (ties the design to server features and still needs a channel to every dashboard).
+
+**Tasks**, in build order (features under M.ORCH-T2923): M.ORCH-T2926 one replicated store (M.ORCH-T3018 schema v10,
+M.ORCH-T3019 `MeshUiState` core store, M.ORCH-T3020 local replica); M.ORCH-T2927 pushed within a second (M.ORCH-T3021
+hint push, M.ORCH-T3022 latency metric); M.ORCH-T2928 a returning node catches up (M.ORCH-T3023 outbox and optimistic
+apply, M.ORCH-T3024 offline replay and notices); M.ORCH-T2929 concurrent edits settle the same (M.ORCH-T3025
+fractional order index, M.ORCH-T3026 lost-edit notice); M.ORCH-T2930 machine-local state is declared (M.ORCH-T3027 UI key
+registry). The fields then move over one family per task, in the research note's section 9 order: sidebar expansion,
+sidebar panels, login locks, tabs, groups, banners and badges, settings, then the row stream, presence and acceptance.
 
 ## Build plan
 
