@@ -74,7 +74,7 @@ public sealed class RenderRestartTests
             Assert.That(Guard().Next(s, T0.AddMinutes(1), 50).Restart, Is.True);
             Assert.That(Guard().Next(s, T0.AddMinutes(2), 50).Restart, Is.False, "the third inside the hour");
             Assert.That(Guard().Load(), Has.Count.EqualTo(2), "a refused restart isn't recorded");
-            Assert.That(Guard().Next(s, T0.AddMinutes(61), 50).Restart, Is.True, "the first has left the window");
+            Assert.That(Guard().Next(s, T0.AddSeconds(3630), 50).Restart, Is.True, "the first has left the window (the second, exactly an hour old at 61 min, would be out too)");
             Assert.That(Guard().Load(), Has.Count.EqualTo(2), "times outside the window are dropped");
         });
     }
