@@ -411,6 +411,9 @@ public sealed record OrchestratorSettings
     /// <summary>Days of pulled shared database backups <c>tools\mesh-backup-pull.ps1</c> keeps (M.ORCH-T2594).</summary>
     public int MeshBackupKeepDays { get; init; } = 14;
 
+    /// <summary>Seconds each ssh call of <c>tools\mesh-backup-pull.ps1</c> may take before it is killed and the run fails (M.ORCH-T2882).</summary>
+    public int MeshBackupSshTimeoutSeconds { get; init; } = 1800;
+
     /// <summary>Where <c>tools\mesh-backup-log.ps1</c> writes the shared databases' backups when they live on this Windows node
     /// (M.ORCH-T2720); best on another physical disk than the data files. Empty: Backup\MindAttic\mesh-host under the Temp folder.</summary>
     public string MeshHostBackupFolder { get; init; } = "";

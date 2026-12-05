@@ -418,6 +418,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 365)]
     public int MeshBackupKeepDays { get; set; } = 14;
 
+    /// <summary>Seconds each ssh call of <c>tools\mesh-backup-pull.ps1</c> may take before it is killed and the run fails (M.ORCH-T2882).</summary>
+    [Setting("Mesh backup ssh timeout (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds each ssh call of the mesh backup pull (tools\\mesh-backup-pull.ps1) may take; a call still running after this is killed and the pull fails instead of hanging.")]
+    [SettingRange(30, 86400)]
+    public int MeshBackupSshTimeoutSeconds { get; set; } = 1800;
+
     /// <summary>Where <c>tools\mesh-backup-log.ps1</c> writes the shared databases' backups on a Windows host (M.ORCH-T2720).</summary>
     [Setting("Mesh host backup folder", Group = "Scheduler", Order = 11,
         Help = "When the shared Tickets and Mesh databases live on this Windows machine, the folder tools\\mesh-backup-log.ps1 writes their log backups and nightly full backups to. Put it on another physical disk than SQL Server's data files. Empty uses Backup\\MindAttic\\mesh-host under the Temp folder.")]
@@ -1728,6 +1734,7 @@ public sealed class OrchestratorVaultSettings
         MeshOfflinePaceMarginPercent = s.MeshOfflinePaceMarginPercent,
         MeshOfflinePaceMarginMaxPercent = s.MeshOfflinePaceMarginMaxPercent,
         MeshBackupKeepDays = s.MeshBackupKeepDays,
+        MeshBackupSshTimeoutSeconds = s.MeshBackupSshTimeoutSeconds,
         MeshHostBackupFolder = s.MeshHostBackupFolder,
         MeshDashboardReadSeconds = s.MeshDashboardReadSeconds,
         MeshAgentPublishSeconds = s.MeshAgentPublishSeconds,
@@ -2027,6 +2034,7 @@ public sealed class OrchestratorVaultSettings
         MeshOfflinePaceMarginPercent = MeshOfflinePaceMarginPercent,
         MeshOfflinePaceMarginMaxPercent = MeshOfflinePaceMarginMaxPercent,
         MeshBackupKeepDays = MeshBackupKeepDays,
+        MeshBackupSshTimeoutSeconds = MeshBackupSshTimeoutSeconds,
         MeshHostBackupFolder = MeshHostBackupFolder ?? "",
         MeshDashboardReadSeconds = MeshDashboardReadSeconds,
         MeshAgentPublishSeconds = MeshAgentPublishSeconds,

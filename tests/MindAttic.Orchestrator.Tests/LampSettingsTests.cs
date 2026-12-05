@@ -339,6 +339,7 @@ public sealed class LampSettingsTests
         Case("meshOfflinePaceMarginMaxPercent", s => s with { MeshOfflinePaceMarginMaxPercent = 20 }, 20, v => v.MeshOfflinePaceMarginMaxPercent = 10, 10, s => s.MeshOfflinePaceMarginMaxPercent),
         Case("meshHostBackupFolder", s => s with { MeshHostBackupFolder = @"E:\Backup" }, @"E:\Backup", v => v.MeshHostBackupFolder = @"F:\Backup", @"F:\Backup", s => s.MeshHostBackupFolder),
         Case("meshBackupKeepDays", s => s with { MeshBackupKeepDays = 30 }, 30, v => v.MeshBackupKeepDays = 7, 7, s => s.MeshBackupKeepDays),
+        Case("meshBackupSshTimeoutSeconds", s => s with { MeshBackupSshTimeoutSeconds = 600 }, 600, v => v.MeshBackupSshTimeoutSeconds = 90, 90, s => s.MeshBackupSshTimeoutSeconds),
         Case("meshDashboardReadSeconds", s => s with { MeshDashboardReadSeconds = 45 }, 45, v => v.MeshDashboardReadSeconds = 10, 10, s => s.MeshDashboardReadSeconds),
         Case("meshAgentPublishSeconds", s => s with { MeshAgentPublishSeconds = 60 }, 60, v => v.MeshAgentPublishSeconds = 15, 15, s => s.MeshAgentPublishSeconds),
         Case("meshBuildReportSeconds", s => s with { MeshBuildReportSeconds = 120 }, 120, v => v.MeshBuildReportSeconds = 30, 30, s => s.MeshBuildReportSeconds),
