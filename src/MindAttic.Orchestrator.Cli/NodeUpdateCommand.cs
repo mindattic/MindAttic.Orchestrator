@@ -105,6 +105,7 @@ internal static class NodeUpdate
         7 => "not a fast-forward",
         8 => "no run.ps1",
         9 => "run.ps1 -Redeploy failed",
+        10 => "no MindAttic.Orchestrator vN desktop shortcut after the redeploy",
         255 => "ssh couldn't get in",
         _ => "unexpected",
     };
