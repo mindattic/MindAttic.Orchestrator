@@ -503,5 +503,18 @@ public sealed class RelayTerminal : UserControl, IDisposable
         try { if (loaded && boundRenderer is { } bound) bound.Connection = null!; }
         catch (Exception ex) { OrchestratorLog.For("Terminals").Error(ex, "Detaching a relay terminal failed; contained"); }
         TerminalWindows.DisposeAll(this);
+        // M.ORCH-T3193: a closed tab lets go of what would keep it (and its buffers) reachable: the stopped timer, the renderer in
+        // its grid, the taps the host handed in, and the connection's own taps, which point back at this control.
+        releaseTimer = null;
+        boundRenderer = null;
+        OutputTap = null;
+        InputTap = null;
+        if (Connection is { } closed) { closed.OutputTap = null; closed.InputTap = null; }
+        try
+        {
+            grid.Children.Clear();
+            Content = null;
+        }
+        catch (Exception ex) { OrchestratorLog.For("Terminals").Error(ex, "Emptying a disposed relay terminal failed; contained"); }
     }
 }

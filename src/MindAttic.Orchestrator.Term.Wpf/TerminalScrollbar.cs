@@ -16,11 +16,10 @@ public static class TerminalScrollbar
     /// <summary>Collapses <paramref name="terminal"/>'s own scroll bar once it's built, and again if its template is rebuilt.</summary>
     public static void Hide(FrameworkElement terminal)
     {
-        if (!Collapse(terminal)) terminal.Loaded += (_, _) => Collapse(terminal);
-        // LayoutUpdated fires for every layout pass of the whole window, for every pane (M.ORCH-T1735): the bars found are kept,
-        // so a pass only looks at them, and the tree is walked again only once one has left it (a rebuilt template).
+        // M.ORCH-T3193: the layout handler is on the dispatcher's own list while subscribed, which would keep a closed tab's
+        // terminal alive; it is subscribed only while the terminal is in a window and dropped when it leaves one.
         List<ScrollBar>? bars = null;
-        terminal.LayoutUpdated += (_, _) =>
+        EventHandler layout = (_, _) =>
         {
             if (bars is { Count: > 0 } && bars.TrueForAll(b => VisualTreeHelper.GetParent(b) is not null))
             {
@@ -30,6 +29,21 @@ public static class TerminalScrollbar
             }
             bars = [.. Descendants(terminal).OfType<ScrollBar>().Where(Ours)];
             foreach (var bar in bars) bar.Visibility = Visibility.Collapsed;
+        };
+        Collapse(terminal);
+        // LayoutUpdated fires for every layout pass of the whole window, for every pane (M.ORCH-T1735): the bars found are kept,
+        // so a pass only looks at them, and the tree is walked again only once one has left it (a rebuilt template).
+        terminal.LayoutUpdated += layout;
+        terminal.Loaded += (_, _) =>
+        {
+            Collapse(terminal);
+            terminal.LayoutUpdated -= layout;
+            terminal.LayoutUpdated += layout;
+        };
+        terminal.Unloaded += (_, _) =>
+        {
+            terminal.LayoutUpdated -= layout;
+            bars = null;
         };
     }
 
