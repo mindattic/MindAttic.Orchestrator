@@ -14,7 +14,7 @@ internal sealed class ViewerLink : IDisposable
 
     private readonly Stream pipe;
     private readonly HostLog log;
-    private readonly Channel<byte[]> queue = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
+    private readonly Channel<byte[]> queue = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = false });
     private long backlog;
     private int closed;
 
@@ -48,6 +48,9 @@ internal sealed class ViewerLink : IDisposable
 
     public bool IsClosed => Volatile.Read(ref closed) != 0;
 
+    /// <summary>Bytes of frames queued and not yet written; zero once the viewer is closed (its queue is emptied then).</summary>
+    internal long Backlog => Volatile.Read(ref backlog);
+
     /// <summary>Queues a frame; false when the viewer is gone or too far behind (it is closed then).</summary>
     public bool Post(TermFrameKind kind, ReadOnlySpan<byte> payload)
     {
@@ -67,13 +70,16 @@ internal sealed class ViewerLink : IDisposable
 
     private async Task WriteLoopAsync()
     {
+        var inFlight = 0;
         try
         {
             await foreach (var frame in queue.Reader.ReadAllAsync().ConfigureAwait(false))
             {
+                inFlight = frame.Length;
                 await pipe.WriteAsync(frame).ConfigureAwait(false);
                 await pipe.FlushAsync().ConfigureAwait(false);
                 Interlocked.Add(ref backlog, -frame.Length);
+                inFlight = 0;
                 if (frame[0] == (byte)TermFrameKind.Exit)
                 {
                     Volatile.Write(ref exitWritten, true);
@@ -83,13 +89,20 @@ internal sealed class ViewerLink : IDisposable
         }
         catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException or OperationCanceledException) { }
         catch (Exception ex) { log.Error(ex, "viewer writer failed; contained"); }
-        finally { Dispose(); }
+        finally
+        {
+            // The frame whose write failed is never sent either.
+            if (inFlight != 0) Interlocked.Add(ref backlog, -inFlight);
+            Dispose();
+        }
     }
 
     public void Dispose()
     {
         if (Interlocked.Exchange(ref closed, 1) != 0) return;
         queue.Writer.TryComplete();
+        // A viewer that is gone holds none of the output it never read (the writer may be reading too, hence a shared reader).
+        while (queue.Reader.TryRead(out var unsent)) Interlocked.Add(ref backlog, -unsent.Length);
         try { pipe.Dispose(); } catch (Exception ex) when (ex is IOException or ObjectDisposedException) { }
     }
 }
