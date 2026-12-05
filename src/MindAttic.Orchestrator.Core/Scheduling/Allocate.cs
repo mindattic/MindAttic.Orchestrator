@@ -866,12 +866,16 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
         // With no CLI resolved the fair-share block below is skipped, so unstarted claims count here too (M.ORCH-T732): else
         // each next --claim handed out the full allowance again.
         // Short of RAM nothing new is handed out, counted or unthrottled (M.ORCH-T1494): the daemon's judgment (it steps down only
-        // once clear of the line) or this process's own live reading, whichever is worse.
-        var memory = new[] { plan.Pace?.Memory, Activity.MemoryGuard.Shared.Observe(settings, nowUtc) }
+        // once clear of the line) or this process's own verdict, whichever is worse. The verdict is NodeAdmission's, the one every
+        // start asks (M.ORCH-T3156), and no more are handed out than it says fit, so next --claim and CLI starts never disagree.
+        var node = Activity.NodeAdmission.Admit(settings, nowUtc);
+        var memory = new[] { plan.Pace?.Memory, node is null ? null : new Activity.MemoryState(node.Level, node.Reading, node.Why) }
             .Where(m => m is not null).MaxBy(m => m!.Level);
         if (memory is { Level: > Activity.MemoryLevel.Ok } low)
             return ([], $"RAM is low ({low.Reading.Describe()}): nothing new starts until it recovers, so the machine doesn't page " +
                 "itself to a full disk. Finish what's running and run it again in a few minutes");
+        if (node is { Fits: <= 0 })
+            return ([], $"this machine has room for no more subagents ({node.Why}): nothing new starts until some finish. Run it again in a few minutes");
         // Under the disk floor even after a self-cleanup nothing new is handed out either (M.ORCH-T1679): this process's own
         // reading, with the resume margin when the daemon's pace already holds, so a stale pace can't hold a drive that has room.
         if (Activity.DiskGuard.Shared.Observe(settings, nowUtc, heldElsewhere: plan.Pace?.Disk is not null) is { } full)
@@ -881,6 +885,7 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
         var unstarted = cli is null && !unthrottled && sub?.SubagentAllowance is not null ? UnstartedClaims(plan, cliRunning, login) : 0;
         var more = count ?? (!unthrottled && sub?.SubagentAllowance is { } allowed ? allowed - sub.Subagents - unstarted
             : settings.MaxConcurrentSessions - plan.Queue.Count(Busy));
+        if (node is not null) more = Math.Min(more, node.Fits);
         if (more <= 0) return ([], NoRoom(sub, unstarted, settings.MaxConcurrentSessions, plan.Queue.Count(Busy), pilots));
         // Its fair share, not every free place (M.ORCH-T495): another /allocate CLI with workable tickets of its own keeps its share.
         if (count is null && !unthrottled && cli is { } me && sub?.SubagentAllowance is { } cap)

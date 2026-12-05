@@ -143,7 +143,7 @@ internal sealed class BranchesTestCommand : AsyncCommand<BranchesTestCommand.Set
         var said = false;
         while (true)
         {
-            var held = MindAttic.Orchestrator.Activity.MemoryGuard.StartHeld(settings());
+            var held = MindAttic.Orchestrator.Activity.NodeAdmission.StartHeld(settings());
             if (held is null) return null;
             if (DateTime.UtcNow >= until) return held;
             if (!said && !quiet) AnsiConsole.MarkupLine($"[grey]Waiting for RAM before the next run: {Markup.Escape(held)}[/]");

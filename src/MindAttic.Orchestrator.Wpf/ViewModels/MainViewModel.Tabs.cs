@@ -652,7 +652,7 @@ public sealed partial class MainViewModel
         try
         {
             var settings = store.LoadSettings();
-            var held = await Task.Run(() => MindAttic.Orchestrator.Activity.MemoryGuard.StartHeld(settings) ?? MindAttic.Orchestrator.Activity.DiskGuard.StartHeld(settings));
+            var held = await Task.Run(() => MindAttic.Orchestrator.Activity.NodeAdmission.StartHeld(settings) ?? MindAttic.Orchestrator.Activity.DiskGuard.StartHeld(settings));
             if (held is not null) { log.Information("{Login:l}'s General Prompt waits: {Why:l}", title, held); return; }
             var dir = accountDirs.For(email);
             var ready = await Task.Run(() =>

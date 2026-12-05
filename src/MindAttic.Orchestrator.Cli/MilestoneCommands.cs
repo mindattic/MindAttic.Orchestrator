@@ -47,7 +47,7 @@ internal static class MilestoneCli
             WorktreeRoot = s.WorktreeRoot,
             Timeout = MilestoneAcceptance.TimeoutOf(s),
             Fetch = true,
-            Held = () => (MemoryGuard.Shared.Observe(s, DateTime.UtcNow) is { Level: > MemoryLevel.Ok } m ? $"RAM is low ({m.Reading.Describe()})" : null)
+            Held = () => NodeAdmission.StartHeld(s)
                 ?? DiskGuard.StartHeld(s)
                 ?? MilestoneAcceptance.HeavyHeld(store.Db, s.HeavyProcessLimit, s.HeavyProcessGraceSeconds, DateTime.UtcNow),
         };

@@ -844,7 +844,7 @@ public sealed partial class MainViewModel : ObservableObject, IExpandableNode
             on = email ?? GlobalLogin;
         }
         // Short of RAM (M.ORCH-T1496) a CLI you start yourself asks first; automated starts are simply held.
-        if (MindAttic.Orchestrator.Activity.MemoryGuard.StartHeld(store.LoadSettings()) is { } low
+        if (MindAttic.Orchestrator.Activity.NodeAdmission.StartHeld(store.LoadSettings()) is { } low
             && MindAttic.Components.Wpf.Controls.MaMessageBox.Show(System.Windows.Application.Current?.MainWindow,
                 low + " Another CLI can push it into paging, which grows the pagefile until the disk is full.",
                 "Start a CLI anyway?", System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Warning,

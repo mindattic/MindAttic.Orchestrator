@@ -131,4 +131,28 @@ public static class NodeAdmission
     /// <summary>This node's verdict now, judged raw (no hysteresis); null when the machine can't be read. The daemon's
     /// <see cref="MemoryGuard.Admit"/> carries the hysteresis.</summary>
     public static NodeVerdict? Now(OrchestratorSettings s) => ReadMachine() is { } r ? Judge(r, s) : null;
+
+    /// <summary>The verdict every start asks (M.ORCH-T3156): next --claim, /allocate, the dashboard, CLI starts, branch builds and
+    /// milestones all judge by this one, so none of them disagree. It is this process's <see cref="MemoryGuard.Shared"/> verdict,
+    /// with its hysteresis; null while the guard is off or the machine can't be read.</summary>
+    public static NodeVerdict? Admit(OrchestratorSettings s, DateTime nowUtc) => MemoryGuard.Shared.Admit(s, nowUtc);
+
+    /// <summary>The same level as <see cref="Admit"/>, as the pace carries it (<see cref="MemoryState"/>); null while the guard is
+    /// off or the machine can't be read.</summary>
+    public static MemoryState? Observe(OrchestratorSettings s, DateTime nowUtc) => MemoryGuard.Shared.Observe(s, nowUtc);
+
+    /// <summary>The last level judged, without reading again; null before the first.</summary>
+    public static MemoryState? Last => MemoryGuard.Shared.Last;
+
+    /// <summary>Why a new CLI or heavy job mayn't start on this node now, or null when <see cref="Admit"/> admits it: past
+    /// <see cref="MemoryLevel.Ok"/>, or at ok with room for none more.</summary>
+    public static string? StartHeld(OrchestratorSettings s) => Held(Admit(s, DateTime.UtcNow));
+
+    /// <summary>Why <paramref name="v"/> holds a new start, or null when it admits one (or there's no verdict).</summary>
+    public static string? Held(NodeVerdict? v) => v switch
+    {
+        null or { Admits: true } => null,
+        { Level: > MemoryLevel.Ok } => $"RAM is low ({v.Reading.Describe()}): no new CLI starts until it recovers, so the machine doesn't page itself to a full disk.",
+        _ => $"the node has room for no more ({v.Why}): no new CLI starts until some finish.",
+    };
 }

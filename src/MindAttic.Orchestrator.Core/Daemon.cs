@@ -412,7 +412,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                                 $"{a.TargetPercent:0}% pace line even with new subagents slowed. It stops at its next tool call, its work kept as it is; " +
                                 $"{a.TicketId}'s claim is released and it's first in the queue for the next round.");
                         // The memory guard's last resort (M.ORCH-T1497): RAM critical, the newest ticket subagent is shed each minute.
-                        if (aborter.ShedForMemory(snapshot, s, Activity.MemoryGuard.Shared.Last, DateTime.UtcNow) is { } shed)
+                        if (aborter.ShedForMemory(snapshot, s, Activity.NodeAdmission.Last, DateTime.UtcNow) is { } shed)
                             Say(LogEventLevel.Error, $"memory guard [{shed.Login ?? "global login"}]: RAM is critical, so the newest subagent {shed.AgentId} " +
                                 $"on {shed.TicketId} was stopped to free memory. It stops at its next tool call, its work kept as it is; " +
                                 $"{shed.TicketId}'s claim is released and it's first in the queue once memory recovers.");
@@ -1390,7 +1390,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
     /// gates' live check, allocate, new CLIs, main-line tests).</summary>
     private void WatchMemory(OrchestratorSettings s)
     {
-        var observed = Activity.MemoryGuard.Shared.Observe(s, DateTime.UtcNow);
+        var observed = Activity.NodeAdmission.Observe(s, DateTime.UtcNow);
         if (Activity.MemoryGuard.Shared.LastReclaim is { Note: { } note } r && r.StartedUtc != reclaimLogged)
         {
             reclaimLogged = r.StartedUtc;

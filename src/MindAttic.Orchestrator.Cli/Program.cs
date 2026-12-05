@@ -534,7 +534,7 @@ internal sealed class StartCommand : Command<StartCommand.Settings>
             AnsiConsole.MarkupLine(atLimit.Sent ? Markup.Escape(atLimit.Line) : $"[red]{Markup.Escape(atLimit.Line)}[/]");
             return atLimit.Sent ? 0 : 1;
         }
-        if (!settings.IgnoreMemory && MindAttic.Orchestrator.Activity.MemoryGuard.StartHeld(Ctx.Settings) is { } low)
+        if (!settings.IgnoreMemory && MindAttic.Orchestrator.Activity.NodeAdmission.StartHeld(Ctx.Settings) is { } low)
         {
             AnsiConsole.MarkupLine($"[red]{Markup.Escape(low)} Not started (--ignore-memory starts it anyway).[/]");
             return 1;

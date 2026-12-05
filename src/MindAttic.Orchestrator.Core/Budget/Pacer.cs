@@ -467,7 +467,7 @@ public static class Pacer
         // Below the guard's start line (M.ORCH-T1591) free RAM caps nothing: full speed until near the edge.
         if (memory.Level == Activity.MemoryLevel.Ok && memory.Reading.Dormant(s)) return pace;
         var cap = memory.Level > Activity.MemoryLevel.Ok ? pace.Subagents
-            : pace.Subagents + Activity.MemoryGuard.Fits(memory.Reading, s);
+            : pace.Subagents + Activity.NodeAdmission.Fits(memory.Reading, s);
         if (pace.SubagentAllowance is { } allowed && allowed <= cap) return pace;
         if (pace.SubagentAllowance is null && memory.Level == Activity.MemoryLevel.Ok && cap >= s.MaxSubagents) return pace;
         var note = memory.Level > Activity.MemoryLevel.Ok
