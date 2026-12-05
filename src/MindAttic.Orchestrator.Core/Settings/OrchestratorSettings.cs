@@ -788,6 +788,21 @@ public sealed record OrchestratorSettings
     /// <summary>Seconds a fallback viewer must run before a crash starts its count over (M.ORCH-T2896).</summary>
     public int FallbackViewerStableRunSeconds { get; init; } = 120;
 
+    /// <summary>Seconds each step of sending keys to a hosted CLI (connect, attach, final writes) may take (M.ORCH-T2897).</summary>
+    public int TermSendKeysTimeoutSeconds { get; init; } = 5;
+
+    /// <summary>Milliseconds sending keys waits once attached for a frame the host already had queued (M.ORCH-T2897).</summary>
+    public int TermSendKeysTrailingFrameMs { get; init; } = 300;
+
+    /// <summary>Seconds a session found running must stay running before it is trusted as up (M.ORCH-T2897).</summary>
+    public int TermSessionStillUpSeconds { get; init; } = 5;
+
+    /// <summary>How often, in seconds, the registry is polled while waiting for a session to first show as running (M.ORCH-T2897).</summary>
+    public int TermSessionPollSeconds { get; init; } = 1;
+
+    /// <summary>Seconds starting a hosted CLI waits, by default, for its host to register (M.ORCH-T2897).</summary>
+    public int TermLauncherRegisterWaitSeconds { get; init; } = 5;
+
     /// <summary>Where alerts go off the desktop: a URL that takes a plain-text POST, like an ntfy.sh topic
     /// (https://ntfy.sh/your-topic) for phone pushes. Null sends nothing.</summary>
     public string? NotifyUrl { get; init; }

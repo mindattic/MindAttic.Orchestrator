@@ -1326,6 +1326,36 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(10, 86400)]
     public int FallbackViewerStableRunSeconds { get; set; } = 120;
 
+    /// <summary>Seconds each step of sending keys to a hosted CLI (connect, attach, final writes) may take (M.ORCH-T2897).</summary>
+    [Setting("Send keys timeout (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How long sending keys to a hosted CLI may take for each step: connecting to its pipe, attaching, and the final writes.")]
+    [SettingRange(1, 120)]
+    public int TermSendKeysTimeoutSeconds { get; set; } = 5;
+
+    /// <summary>Milliseconds sending keys waits once attached for a frame the host already had queued (M.ORCH-T2897).</summary>
+    [Setting("Send keys trailing frame wait (ms)", Group = "Scheduler", Order = 12,
+        Help = "Milliseconds sending keys waits, once attached, for a title or exit frame the host already had queued, so an already-exited CLI is caught without waiting on live output.")]
+    [SettingRange(50, 10000)]
+    public int TermSendKeysTrailingFrameMs { get; set; } = 300;
+
+    /// <summary>Seconds a session found running must stay running before it is trusted as up (M.ORCH-T2897).</summary>
+    [Setting("Session still up after (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How long a hosted session found running must stay running before it is trusted as up: a CLI whose agent fails to start can register and exit again within a second or two.")]
+    [SettingRange(1, 120)]
+    public int TermSessionStillUpSeconds { get; set; } = 5;
+
+    /// <summary>How often, in seconds, the registry is polled while waiting for a session to first show as running (M.ORCH-T2897).</summary>
+    [Setting("Session up poll (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How often the registry is polled while waiting for a hosted session to first show as running.")]
+    [SettingRange(1, 60)]
+    public int TermSessionPollSeconds { get; set; } = 1;
+
+    /// <summary>Seconds starting a hosted CLI waits, by default, for its host to register (M.ORCH-T2897).</summary>
+    [Setting("Host register wait (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How long starting a hosted CLI waits, by default, for its host to register.")]
+    [SettingRange(1, 300)]
+    public int TermLauncherRegisterWaitSeconds { get; set; } = 5;
+
     /// <summary>Hourly, file GitHub issues labelled "orchestrator" and CI runs that failed on main as tickets.</summary>
     [Setting("GitHub intake", Group = "Alerts", Order = 7,
         Help = "Hourly, file GitHub issues labelled \"orchestrator\" and CI runs that failed on main as tickets.")]
@@ -1986,6 +2016,11 @@ public sealed class OrchestratorVaultSettings
         FallbackViewerMaxCrashes = s.FallbackViewerMaxCrashes,
         FallbackViewerMaxCrashDelaySeconds = s.FallbackViewerMaxCrashDelaySeconds,
         FallbackViewerStableRunSeconds = s.FallbackViewerStableRunSeconds,
+        TermSendKeysTimeoutSeconds = s.TermSendKeysTimeoutSeconds,
+        TermSendKeysTrailingFrameMs = s.TermSendKeysTrailingFrameMs,
+        TermSessionStillUpSeconds = s.TermSessionStillUpSeconds,
+        TermSessionPollSeconds = s.TermSessionPollSeconds,
+        TermLauncherRegisterWaitSeconds = s.TermLauncherRegisterWaitSeconds,
         GitHubIntake = s.GitHubIntake,
         SqlFreshnessCheck = s.SqlFreshnessCheck,
         SqlFreshnessCheckAt = s.SqlFreshnessCheckAt,
@@ -2296,6 +2331,11 @@ public sealed class OrchestratorVaultSettings
         FallbackViewerMaxCrashes = FallbackViewerMaxCrashes,
         FallbackViewerMaxCrashDelaySeconds = FallbackViewerMaxCrashDelaySeconds,
         FallbackViewerStableRunSeconds = FallbackViewerStableRunSeconds,
+        TermSendKeysTimeoutSeconds = TermSendKeysTimeoutSeconds,
+        TermSendKeysTrailingFrameMs = TermSendKeysTrailingFrameMs,
+        TermSessionStillUpSeconds = TermSessionStillUpSeconds,
+        TermSessionPollSeconds = TermSessionPollSeconds,
+        TermLauncherRegisterWaitSeconds = TermLauncherRegisterWaitSeconds,
         GitHubIntake = GitHubIntake,
         SqlFreshnessCheck = SqlFreshnessCheck,
         SqlFreshnessCheckAt = string.IsNullOrWhiteSpace(SqlFreshnessCheckAt) ? OrchestratorSettings.DefaultSqlFreshnessCheckAt : SqlFreshnessCheckAt.Trim(),

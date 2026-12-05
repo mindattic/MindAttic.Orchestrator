@@ -30,4 +30,19 @@ public static class SessionTimings
 
     /// <summary><see cref="OrchestratorSettings.FallbackViewerStableRunSeconds"/>.</summary>
     public static TimeSpan FallbackViewersStableRun => TimeSpan.FromSeconds(settings.FallbackViewerStableRunSeconds);
+
+    /// <summary><see cref="OrchestratorSettings.TermSendKeysTimeoutSeconds"/>.</summary>
+    public static TimeSpan TermSendKeysTimeout => TimeSpan.FromSeconds(settings.TermSendKeysTimeoutSeconds);
+
+    /// <summary><see cref="OrchestratorSettings.TermSendKeysTrailingFrameMs"/>.</summary>
+    public static TimeSpan TermSendKeysTrailingFrameWindow => TimeSpan.FromMilliseconds(settings.TermSendKeysTrailingFrameMs);
+
+    /// <summary><see cref="OrchestratorSettings.TermSessionStillUpSeconds"/>.</summary>
+    public static TimeSpan TermSessionStillUpAfter => TimeSpan.FromSeconds(settings.TermSessionStillUpSeconds);
+
+    /// <summary><see cref="OrchestratorSettings.TermSessionPollSeconds"/>.</summary>
+    public static TimeSpan TermSessionPollInterval => TimeSpan.FromSeconds(settings.TermSessionPollSeconds);
+
+    /// <summary><see cref="OrchestratorSettings.TermLauncherRegisterWaitSeconds"/>.</summary>
+    public static TimeSpan TermLauncherRegisterWait => TimeSpan.FromSeconds(settings.TermLauncherRegisterWaitSeconds);
 }
