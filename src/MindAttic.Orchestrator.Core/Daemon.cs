@@ -60,6 +60,12 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         // Each hosted CLI's queued prompts typed once it has settled idle (M.ORCH-T3136); one daemon delivers them.
         using var promptLease = new DispatchLease(store.Directory, Mesh.PromptQueuePump.LeaseName, store.Db);
         var prompts = PromptDelivery(promptLease);
+        // A prompt queued (or changed) anywhere in the mesh gets a delivery pass at once, not only on the next badge change or
+        // tick (M.ORCH-T3334): any queue/ row this replica applies pokes the pump (image rows, queueimg/, don't).
+        MeshUi.Replica.Changed += (_, change) =>
+        {
+            if (change.Key.StartsWith(Mesh.MeshUiKeys.Queue, StringComparison.Ordinal)) prompts.Poke();
+        };
         using var status = ServeStatus ? new Status.StatusStreamServer { Files = WatchedUsage, ReadingsChanged = waiter.Poke } : null;
         status?.Start();
         // Its inbox (M.ORCH-T872): a hook that ended a turn, or a writer of a usage file, says so the moment it does, rather than

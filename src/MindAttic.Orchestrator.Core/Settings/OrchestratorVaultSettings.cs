@@ -565,6 +565,23 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 51200)]
     public int PromptImageMaxKB { get; set; } = 5120;
 
+    /// <summary>How long delivery waits for a pasted image's chip (M.ORCH-T3334).</summary>
+    [Setting("Queued image chip wait (ms)", Group = "Scheduler", Order = 11,
+        Help = "How long, in milliseconds, delivering a queued prompt waits after pasting an image's path for the CLI to show its [Image #N] chip before trying the next way.")]
+    [SettingRange(250, 30000)]
+    public int PromptImageChipTimeoutMs { get; set; } = 3000;
+
+    /// <summary>Whether an image the path paste didn't attach goes through the clipboard and Alt+V (M.ORCH-T3334).</summary>
+    [Setting("Queued image clipboard fallback", Group = "Scheduler", Order = 11,
+        Help = "When a queued image's pasted path gets no [Image #N] chip, put the image on the clipboard and press Alt+V in the CLI. Off leaves the path in the prompt as text.")]
+    public bool PromptImageReplay { get; set; } = true;
+
+    /// <summary>Seconds a repo's first clone may take (M.ORCH-T3345).</summary>
+    [Setting("Clone timeout (s)", Group = "Scheduler", Order = 12,
+        Help = "Seconds opening a repo that isn't on this machine yet may spend cloning it before the clone is stopped and reported failed.")]
+    [SettingRange(30, 7200)]
+    public int CloneTimeoutSeconds { get; set; } = 600;
+
     /// <summary>Whether each hosted CLI opens in its own window on this machine (M.ORCH-T3331).</summary>
     [Setting("CLIs in their own windows", Group = "Dashboard", Order = 100,
         Help = "Each CLI this machine hosts shows in its own window, and clicking it in the dashboard brings that window up; off keeps every CLI as a tab inside the dashboard. The phone layout always uses tabs.")]
@@ -2265,6 +2282,9 @@ public sealed class OrchestratorVaultSettings
         MeshUiOutboxBackoffMaxMs = s.MeshUiOutboxBackoffMaxMs,
         PromptQueueSettleSeconds = s.PromptQueueSettleSeconds,
         PromptImageMaxKB = s.PromptImageMaxKB,
+        PromptImageChipTimeoutMs = s.PromptImageChipTimeoutMs,
+        PromptImageReplay = s.PromptImageReplay,
+        CloneTimeoutSeconds = s.CloneTimeoutSeconds,
         CliWindows = s.CliWindows,
         MeshMirrorPeerTabs = s.MeshMirrorPeerTabs,
         MeshMirrorRetrySeconds = s.MeshMirrorRetrySeconds,
@@ -2651,6 +2671,9 @@ public sealed class OrchestratorVaultSettings
         MeshUiOutboxBackoffMaxMs = MeshUiOutboxBackoffMaxMs,
         PromptQueueSettleSeconds = Math.Clamp(PromptQueueSettleSeconds, 1, 120),
         PromptImageMaxKB = Math.Clamp(PromptImageMaxKB, 1, 51200),
+        PromptImageChipTimeoutMs = Math.Clamp(PromptImageChipTimeoutMs, 250, 30000),
+        PromptImageReplay = PromptImageReplay,
+        CloneTimeoutSeconds = Math.Clamp(CloneTimeoutSeconds, 30, 7200),
         CliWindows = CliWindows,
         MeshMirrorPeerTabs = MeshMirrorPeerTabs,
         MeshMirrorRetrySeconds = MeshMirrorRetrySeconds,

@@ -605,6 +605,20 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public int PromptImageMaxKB { get; init; } = 5120;
 
+    /// <summary>How long, in milliseconds, delivering a queued prompt waits after pasting an image's path for the CLI's new
+    /// <c>[Image #N]</c> chip before counting that image as not taken (M.ORCH-T3334, <see cref="Sessions.TermSendKeys"/>).</summary>
+    [MeshShared]
+    public int PromptImageChipTimeoutMs { get; init; } = 3000;
+
+    /// <summary>Whether an image whose pasted path got no chip is tried again through the clipboard and Alt+V (M.ORCH-T3334);
+    /// off leaves the path typed in the prompt as text.</summary>
+    [MeshShared]
+    public bool PromptImageReplay { get; init; } = true;
+
+    /// <summary>Seconds a repo's first clone may take when opening it clones it (M.ORCH-T3345, <c>Sessions.RepoCheckout</c>).</summary>
+    [MeshShared]
+    public int CloneTimeoutSeconds { get; init; } = 600;
+
     /// <summary>Whether this machine shows each hosted CLI in its own top-level window, the dashboard only navigating to it,
     /// instead of as a tab inside the dashboard (M.ORCH-T3331); the phone layout and old hosts keep tabs.</summary>
     [MachineLocal]

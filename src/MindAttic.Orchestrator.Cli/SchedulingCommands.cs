@@ -581,6 +581,18 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         [Description("The largest image, in KB, a queued prompt may carry (default 5120, 1..51200). Shared across the mesh.")]
         public int? PromptImageMaxKB { get; init; }
 
+        [CommandOption("--prompt-image-chip-timeout-ms <MS>")]
+        [Description("How long, in ms, delivering a queued prompt waits for an image's [Image #N] chip after pasting its path (default 3000, 250..30000). Shared across the mesh.")]
+        public int? PromptImageChipTimeoutMs { get; init; }
+
+        [CommandOption("--prompt-image-replay <ON>")]
+        [Description("true (the default): a queued image whose pasted path got no chip goes through the clipboard and Alt+V; false leaves the path in the prompt as text. Shared across the mesh.")]
+        public bool? PromptImageReplay { get; init; }
+
+        [CommandOption("--clone-timeout-seconds <SECONDS>")]
+        [Description("Seconds opening a repo not on this machine yet may spend cloning it (default 600, 30..7200). Shared across the mesh.")]
+        public int? CloneTimeoutSeconds { get; init; }
+
         [CommandOption("--memory-guard <ON>")]
         [Description("true (the default): when RAM runs low, hold new subagents, CLIs and test runs and let running work finish; lower still, shed the newest subagent, then refuse tool calls. false turns it off.")]
         public bool? MemoryGuard { get; init; }
@@ -1000,12 +1012,24 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
             || settings.DiskWarnGb is not null || settings.DiskCriticalGb is not null || settings.DiskCleanupGb is not null
             || settings.DiskHoldGb is not null || settings.DiskHoldResumeMarginGb is not null
             || settings.TempRetentionHours is not null || settings.TempRoot is not null || memoryChanged || admissionChanged || healthChanged || settings.HeavyProcesses is not null
-            || settings.CliWindows is not null || settings.ClaudeExe is not null || settings.PromptImageMaxKB is not null;
+            || settings.CliWindows is not null || settings.ClaudeExe is not null || settings.PromptImageMaxKB is not null || settings.CloneTimeoutSeconds is not null
+            || settings.PromptImageChipTimeoutMs is not null || settings.PromptImageReplay is not null;
         if (settings.GitHubIntake is { } intake) s = s with { GitHubIntake = intake };
         if (settings.PromptImageMaxKB is { } imageKb)
         {
             if (imageKb is < 1 or > 51200) { AnsiConsole.MarkupLine("[red]--prompt-image-max-kb is 1..51200.[/]"); return 1; }
             s = s with { PromptImageMaxKB = imageKb };
+        }
+        if (settings.PromptImageChipTimeoutMs is { } chipMs)
+        {
+            if (chipMs is < 250 or > 30000) { AnsiConsole.MarkupLine("[red]--prompt-image-chip-timeout-ms is 250..30000.[/]"); return 1; }
+            s = s with { PromptImageChipTimeoutMs = chipMs };
+        }
+        if (settings.PromptImageReplay is { } imageReplay) s = s with { PromptImageReplay = imageReplay };
+        if (settings.CloneTimeoutSeconds is { } cloneSeconds)
+        {
+            if (cloneSeconds is < 30 or > 7200) { AnsiConsole.MarkupLine("[red]--clone-timeout-seconds is 30..7200.[/]"); return 1; }
+            s = s with { CloneTimeoutSeconds = cloneSeconds };
         }
         if (settings.CliWindows is { } cliWindows) s = s with { CliWindows = cliWindows };
         // The ledger sweep's settings (M.ORCH-T1677) and the lease it reads.

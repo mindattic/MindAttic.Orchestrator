@@ -13,7 +13,7 @@ namespace MindAttic.Orchestrator.Sessions;
 /// <see cref="TermSessionReadiness"/>'s own bare-Enter submit, once a dispatched CLI comes up under TermHost (M.ORCH-T2406),
 /// reuses the same attach dance rather than a second copy of it.
 /// </summary>
-public static class TermSendKeys
+public static partial class TermSendKeys
 {
     /// <summary>How long connecting to the pipe (with its Hello), the attach that follows, and the final writes may each take.</summary>
     public static TimeSpan Timeout => SessionTimings.TermSendKeysTimeout;
@@ -42,7 +42,11 @@ public static class TermSendKeys
 
     /// <summary>Types <paramref name="text"/> then Enter over any frame stream <paramref name="connect"/> opens: a host's pipe, or
     /// another mesh node's gateway stream (<c>GatewayClient.ConnectAsync</c>, M.ORCH-T2809), which carries the same frames.</summary>
-    public static async Task SendAsync(Func<CancellationToken, Task<Stream>> connect, string text)
+    public static Task SendAsync(Func<CancellationToken, Task<Stream>> connect, string text) => SendAsync(connect, text, null);
+
+    /// <summary>Types <paramref name="text"/> with <paramref name="images"/> (none when null) then Enter over any frame stream
+    /// <paramref name="connect"/> opens.</summary>
+    public static async Task SendAsync(Func<CancellationToken, Task<Stream>> connect, string text, ImageSend? images)
     {
         using var connecting = new CancellationTokenSource(Timeout);
         await using var stream = await connect(connecting.Token).ConfigureAwait(false);
@@ -87,11 +91,227 @@ public static class TermSendKeys
             catch (OperationCanceledException) { }
         }
 
+        if (images is { Paths.Count: > 0 } && Steps(text, images.Paths) is var steps && steps.Any(s => s.ImagePath is not null))
+        {
+            await PasteWithImagesAsync(stream, steps, bracketed, images).ConfigureAwait(false);
+            return;
+        }
+
         using var writing = new CancellationTokenSource(Timeout);
         var pasted = TermProtocol.PastePayload(text, bracketed);
         if (pasted.Length > 0)
             await stream.WriteAsync(TermProtocol.Frame(TermFrameKind.Input, Encoding.UTF8.GetBytes(pasted)), writing.Token).ConfigureAwait(false);
         await stream.WriteAsync(TermProtocol.Frame(TermFrameKind.Input, "\r"u8), writing.Token).ConfigureAwait(false);
+    }
+
+    /// <summary>Types <paramref name="text"/> with its images into session <paramref name="sessionId"/>'s CLI, then presses Enter
+    /// (M.ORCH-T3334): each <c>[Image #k]</c> in the text (k counting <paramref name="imagePaths"/> from 1) is where the k-th image
+    /// goes, and an image the text never names follows it. A null path (an image this node couldn't materialize) is left out.
+    /// <paramref name="chipTimeout"/> is how long each image's pasted path may take to turn into the CLI's chip;
+    /// <paramref name="replay"/> tries one that didn't through the clipboard and Alt+V.</summary>
+    public static Task SendAsync(string sessionId, string text, IReadOnlyList<string?> imagePaths, TimeSpan chipTimeout, bool replay) =>
+        SendAsync(ct => ConnectPipeAsync(TermProtocol.PipeName(sessionId), ct), text,
+            new ImageSend(imagePaths, chipTimeout, replay ? SetClipboardImageAsync : null));
+
+    /// <summary>The images of one send: their cache files in order (null for one that's missing), how long each chip may take, and
+    /// what puts an image file on the clipboard (null: no Alt+V fallback).</summary>
+    public sealed record ImageSend(IReadOnlyList<string?> Paths, TimeSpan ChipTimeout, Func<string, Task<bool>>? SetClipboard);
+
+    /// <summary>One thing pasted: a run of text, or an image's path.</summary>
+    public sealed record PasteStep(string? Text, string? ImagePath);
+
+    /// <summary>What a send of <paramref name="text"/> with <paramref name="imagePaths"/> pastes, in order: the text split at each
+    /// <c>[Image #k]</c> naming an image (first mention only; a later one, or a k past the images, stays as text), each named image
+    /// in its place, then any image the text never names. Empty text runs and missing images are left out.</summary>
+    public static IReadOnlyList<PasteStep> Steps(string text, IReadOnlyList<string?> imagePaths)
+    {
+        var steps = new List<PasteStep>();
+        var placed = new bool[imagePaths.Count];
+        var at = 0;
+        foreach (System.Text.RegularExpressions.Match m in ImageToken().Matches(text))
+        {
+            if (!int.TryParse(m.Groups[1].Value, out var k) || k < 1 || k > imagePaths.Count || placed[k - 1]) continue;
+            placed[k - 1] = true;
+            if (m.Index > at) steps.Add(new(text[at..m.Index], null));
+            if (imagePaths[k - 1] is { Length: > 0 } path) steps.Add(new(null, path));
+            at = m.Index + m.Length;
+        }
+        if (at < text.Length) steps.Add(new(text[at..], null));
+        for (var i = 0; i < imagePaths.Count; i++)
+            if (!placed[i] && imagePaths[i] is { Length: > 0 } path)
+            {
+                if (steps.Count > 0 && steps[^1].Text is { } last && !char.IsWhiteSpace(last[^1])) steps.Add(new(" ", null));
+                steps.Add(new(null, path));
+            }
+        return steps;
+    }
+
+    /// <summary>Alt+V as the win32-input-mode key records a terminal sends (down then up, LEFT_ALT_PRESSED 2), the chord Claude Code
+    /// pastes the clipboard's image on.</summary>
+    public const string AltV = "\u001b[86;47;118;1;2;1_\u001b[86;47;118;0;2;1_";
+
+    private static readonly Serilog.ILogger log = OrchestratorLog.For("TermSendKeys");
+
+    /// <summary>Pastes <paramref name="steps"/>, waiting after each image path for a chip numbered as none seen before; one that
+    /// doesn't come is erased and pasted through the clipboard and Alt+V when the send has a clipboard, else left as text. Then Enter.</summary>
+    private static async Task PasteWithImagesAsync(Stream stream, IReadOnlyList<PasteStep> steps, bool bracketed, ImageSend images)
+    {
+        var chips = new ChipWatch();
+        using var reading = new CancellationTokenSource();
+        var reader = Task.Run(async () =>
+        {
+            try
+            {
+                while (!reading.IsCancellationRequested)
+                {
+                    var (kind, payload) = await TermProtocol.ReadFrameAsync(stream, reading.Token).ConfigureAwait(false);
+                    if (kind == TermFrameKind.Output) chips.Feed(payload);
+                    else if (kind == TermFrameKind.Modes) bracketed = (TermProtocol.ReadModes(payload) & TermModes.BracketedPaste) != 0;
+                    else if (kind == TermFrameKind.Exit) { chips.End(); return; }
+                }
+            }
+            catch (Exception ex) when (ex is OperationCanceledException or IOException or EndOfStreamException or ObjectDisposedException) { chips.End(); }
+        });
+
+        async Task WriteAsync(string data)
+        {
+            using var writing = new CancellationTokenSource(Timeout);
+            await stream.WriteAsync(TermProtocol.Frame(TermFrameKind.Input, Encoding.UTF8.GetBytes(data)), writing.Token).ConfigureAwait(false);
+        }
+
+        try
+        {
+            foreach (var step in steps)
+            {
+                if (step.Text is { Length: > 0 } run)
+                {
+                    await WriteAsync(TermProtocol.PastePayload(run, bracketed)).ConfigureAwait(false);
+                    continue;
+                }
+                if (step.ImagePath is not { } path) continue;
+                var before = chips.Seen();
+                await WriteAsync(TermProtocol.PastePayload(path, bracketed)).ConfigureAwait(false);
+                if (await chips.WaitNewAsync(before, images.ChipTimeout).ConfigureAwait(false)) continue;
+                if (chips.Ended) throw new IOException("That CLI exited while its queued prompt was being typed.");
+                if (images.SetClipboard is null)
+                {
+                    log.Warning("No [Image #] chip for {Path} within {Timeout}; its path stays in the prompt as text", path, images.ChipTimeout);
+                    continue;
+                }
+                // The path didn't attach: take it back out, then paste the image itself from the clipboard.
+                await WriteAsync(new string('\u007f', path.Length)).ConfigureAwait(false);
+                before = chips.Seen();
+                var onClipboard = false;
+                try { onClipboard = await images.SetClipboard(path).ConfigureAwait(false); }
+                catch (Exception ex) when (ex is not OutOfMemoryException) { log.Warning(ex, "Couldn't put {Path} on the clipboard", path); }
+                if (onClipboard)
+                {
+                    await WriteAsync(AltV).ConfigureAwait(false);
+                    if (await chips.WaitNewAsync(before, images.ChipTimeout).ConfigureAwait(false)) continue;
+                    if (chips.Ended) throw new IOException("That CLI exited while its queued prompt was being typed.");
+                }
+                log.Warning("No [Image #] chip for {Path} from its path or Alt+V; its path goes in the prompt as text", path);
+                await WriteAsync(TermProtocol.PastePayload(path, bracketed)).ConfigureAwait(false);
+            }
+            await WriteAsync("\r").ConfigureAwait(false);
+        }
+        finally
+        {
+            await reading.CancelAsync().ConfigureAwait(false);
+            try { await reader.ConfigureAwait(false); }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { }
+        }
+    }
+
+    /// <summary>Puts the image file <paramref name="path"/> on the clipboard as an image, through an STA Windows PowerShell
+    /// (<c>Clipboard.SetImage</c>), the path handed over in an environment variable; true when it did.</summary>
+    private static async Task<bool> SetClipboardImageAsync(string path)
+    {
+        const string script = "Add-Type -AssemblyName System.Windows.Forms,System.Drawing; "
+            + "$i = [System.Drawing.Image]::FromFile($env:MINDATTIC_PROMPT_IMAGE); "
+            + "try { [System.Windows.Forms.Clipboard]::SetImage($i) } finally { $i.Dispose() }";
+        var psi = new System.Diagnostics.ProcessStartInfo("powershell.exe")
+        {
+            UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
+        };
+        foreach (var a in (string[])["-NoLogo", "-NoProfile", "-NonInteractive", "-STA", "-ExecutionPolicy", "Bypass",
+            "-EncodedCommand", Convert.ToBase64String(Encoding.Unicode.GetBytes(script))]) psi.ArgumentList.Add(a);
+        psi.Environment["MINDATTIC_PROMPT_IMAGE"] = path;
+        using var process = System.Diagnostics.Process.Start(psi);
+        if (process is null) return false;
+        using var waiting = new CancellationTokenSource(Timeout);
+        var stdout = process.StandardOutput.ReadToEndAsync(waiting.Token);
+        var stderr = process.StandardError.ReadToEndAsync(waiting.Token);
+        try { await process.WaitForExitAsync(waiting.Token).ConfigureAwait(false); }
+        catch (OperationCanceledException)
+        {
+            try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+            return false;
+        }
+        if (process.ExitCode != 0) log.Warning("Setting the clipboard image failed ({Code}): {Error}", process.ExitCode, (await stderr.ConfigureAwait(false)).Trim());
+        _ = await stdout.ConfigureAwait(false);
+        return process.ExitCode == 0;
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\[Image #(\d+)\]")]
+    private static partial System.Text.RegularExpressions.Regex ImageToken();
+
+    /// <summary>The <c>[Image #N]</c> chip numbers a CLI's output has shown since attach, fed frame by frame (a token split across
+    /// two frames still counts), and a wait for one not seen before.</summary>
+    internal sealed class ChipWatch
+    {
+        private readonly object gate = new();
+        private readonly HashSet<int> seen = [];
+        private readonly Decoder decoder = Encoding.UTF8.GetDecoder();
+        private string tail = "";
+        private TaskCompletionSource changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public bool Ended { get; private set; }
+
+        public void Feed(byte[] data)
+        {
+            TaskCompletionSource old;
+            lock (gate)
+            {
+                var chars = new char[decoder.GetCharCount(data, flush: false)];
+                decoder.GetChars(data, chars, flush: false);
+                var s = tail + new string(chars);
+                foreach (System.Text.RegularExpressions.Match m in ImageToken().Matches(s))
+                    if (int.TryParse(m.Groups[1].Value, out var n)) seen.Add(n);
+                tail = s.Length > 24 ? s[^24..] : s;
+                old = changed;
+                changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            }
+            old.TrySetResult();
+        }
+
+        public void End()
+        {
+            TaskCompletionSource old;
+            lock (gate) { Ended = true; old = changed; }
+            old.TrySetResult();
+        }
+
+        public HashSet<int> Seen() { lock (gate) return [.. seen]; }
+
+        /// <summary>True once a chip not in <paramref name="before"/> has shown; false after <paramref name="timeout"/> or the end.</summary>
+        public async Task<bool> WaitNewAsync(HashSet<int> before, TimeSpan timeout)
+        {
+            var deadline = DateTime.UtcNow + timeout;
+            while (true)
+            {
+                Task next;
+                lock (gate)
+                {
+                    if (seen.Any(n => !before.Contains(n))) return true;
+                    if (Ended) return false;
+                    next = changed.Task;
+                }
+                var left = deadline - DateTime.UtcNow;
+                if (left <= TimeSpan.Zero) return false;
+                await Task.WhenAny(next, Task.Delay(left)).ConfigureAwait(false);
+            }
+        }
     }
 
     /// <summary>Connects to a TermHost pipe (current user only), giving up after <paramref name="ct"/> cancels (mirrors

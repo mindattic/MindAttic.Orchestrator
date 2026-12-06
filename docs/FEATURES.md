@@ -277,6 +277,11 @@ orchestrator quickload-all [--wait <seconds>]
   is still delivered to an idle CLI, and mesh peers still see its state.
 - A queued prompt can carry images (M.ORCH-T3333): each image (at most `PromptImageMaxKB`, 5120 KB by default) syncs
   to every mesh machine with the queue and is written to `%LOCALAPPDATA%\MindAttic\MindAttic.Orchestrator\prompt-images` on the machine that delivers it. Cancelling or delivering the prompt drops the images no other queued prompt uses.
+- Delivery types a queued prompt's images as `[Image #N]` chips (M.ORCH-T3334): the text is pasted up to each `[Image #k]`
+  it names, then that image's file path is pasted and delivery waits up to `PromptImageChipTimeoutMs` (3000 ms) for the CLI's
+  new chip; an image the text never names follows it. A path that gets no chip is taken back out and the image goes through
+  the clipboard and Alt+V instead (`PromptImageReplay`, on by default; off leaves the path in the prompt as text). A prompt
+  queued anywhere in the mesh starts a delivery pass on the hosting machine at once.
 
 ## pace-watch
 
