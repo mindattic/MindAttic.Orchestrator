@@ -582,7 +582,7 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         public int? PromptImageMaxKB { get; init; }
 
         [CommandOption("--prompt-image-chip-timeout-ms <MS>")]
-        [Description("How long, in ms, delivering a queued prompt waits for an image's [Image #N] chip after pasting its path (default 3000, 250..30000). Shared across the mesh.")]
+        [Description("How long, in ms, delivering a queued prompt waits for an image's [[Image #N]] chip after pasting its path (default 3000, 250..30000). Shared across the mesh.")]
         public int? PromptImageChipTimeoutMs { get; init; }
 
         [CommandOption("--prompt-image-replay <ON>")]
