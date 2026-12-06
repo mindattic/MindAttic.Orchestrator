@@ -462,7 +462,7 @@ public sealed class OrchestratorVaultSettings
     [Setting("Orchestrator SQL connect timeout (seconds)", Group = "Scheduler", Order = 11,
         Help = "Seconds each attempt to reach this machine's orchestrator store on SQL Server (mindattic-01 over the WAN) waits before it fails. With the retries below, an unreachable server fails within this times one plus the retries, logged once per outage.")]
     [SettingRange(1, 300)]
-    public int OrchestratorSqlConnectTimeoutSeconds { get; set; } = 5;
+    public int OrchestratorSqlConnectTimeoutSeconds { get; set; } = OrchestratorSettings.DefaultOrchestratorSqlConnectTimeoutSeconds;
 
     /// <summary>Times opening this node's SQL Server store is tried again after a transient error (M.ORCH-T3222).</summary>
     [Setting("Orchestrator SQL retries", Group = "Scheduler", Order = 11,

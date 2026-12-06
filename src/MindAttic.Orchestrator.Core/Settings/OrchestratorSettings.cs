@@ -524,7 +524,11 @@ public sealed record OrchestratorSettings
     /// <summary>Seconds each attempt to reach this node's SQL Server store waits before it fails (M.ORCH-T3222): the configured
     /// connection's <c>Connect Timeout</c>, so an unreachable mindattic-01 fails within this x (1 + <see cref="OrchestratorSqlRetries"/>).</summary>
     [MachineLocal]
-    public int OrchestratorSqlConnectTimeoutSeconds { get; init; } = 5;
+    public int OrchestratorSqlConnectTimeoutSeconds { get; init; } = DefaultOrchestratorSqlConnectTimeoutSeconds;
+
+    /// <summary>30, not 5 (M.ORCH-T3301): a cold TLS connect to mindattic-01 over the tailnet takes 3-6 s, so 5 failed every fresh
+    /// process's first settings read and it ran on defaults. Also the bound a process opens with before its settings are read.</summary>
+    public const int DefaultOrchestratorSqlConnectTimeoutSeconds = 30;
 
     /// <summary>Times opening this node's SQL Server store is tried again after a transient error (M.ORCH-T3222); 0 tries once.</summary>
     [MachineLocal]

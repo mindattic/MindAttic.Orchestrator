@@ -184,7 +184,7 @@ public sealed class OrchestratorServer(string connectionString)
         Reload();
     }
 
-    private static (int ConnectTimeoutSeconds, int Retries) bounds = (5, 2);
+    private static (int ConnectTimeoutSeconds, int Retries) bounds = (OrchestratorSettings.DefaultOrchestratorSqlConnectTimeoutSeconds, 2);
 
     /// <summary>Takes <see cref="OrchestratorSettings.OrchestratorSqlConnectTimeoutSeconds"/> and
     /// <see cref="OrchestratorSettings.OrchestratorSqlRetries"/> from <paramref name="s"/> for every later <see cref="Open"/>

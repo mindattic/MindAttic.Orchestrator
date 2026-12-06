@@ -409,7 +409,7 @@ public sealed class LampSettingsTests
         Case("meshNodeColours", s => s with { MeshNodeColours = "omni=#FFB74D" }, "omni=#FFB74D", v => v.MeshNodeColours = "omni=#4FC3F7", "omni=#4FC3F7", s => s.MeshNodeColours),
         Case("meshHostBackupFolder", s => s with { MeshHostBackupFolder = @"E:\Backup" }, @"E:\Backup", v => v.MeshHostBackupFolder = @"F:\Backup", @"F:\Backup", s => s.MeshHostBackupFolder),
         Case("orchestratorRemoteDataPath", s => s with { OrchestratorRemoteDataPath = "/mnt/a" }, "/mnt/a", v => v.OrchestratorRemoteDataPath = "/mnt/b", "/mnt/b", s => s.OrchestratorRemoteDataPath),
-        Case("orchestratorSqlConnectTimeoutSeconds", s => s with { OrchestratorSqlConnectTimeoutSeconds = 15 }, 15, v => v.OrchestratorSqlConnectTimeoutSeconds = 30, 30, s => s.OrchestratorSqlConnectTimeoutSeconds),
+        Case("orchestratorSqlConnectTimeoutSeconds", s => s with { OrchestratorSqlConnectTimeoutSeconds = 15 }, 15, v => v.OrchestratorSqlConnectTimeoutSeconds = 45, 45, s => s.OrchestratorSqlConnectTimeoutSeconds),
         Case("orchestratorSqlRetries", s => s with { OrchestratorSqlRetries = 4 }, 4, v => v.OrchestratorSqlRetries = 1, 1, s => s.OrchestratorSqlRetries),
         Case("meshBackupKeepDays", s => s with { MeshBackupKeepDays = 30 }, 30, v => v.MeshBackupKeepDays = 7, 7, s => s.MeshBackupKeepDays),
         Case("meshBackupSshTimeoutSeconds", s => s with { MeshBackupSshTimeoutSeconds = 600 }, 600, v => v.MeshBackupSshTimeoutSeconds = 90, 90, s => s.MeshBackupSshTimeoutSeconds),
