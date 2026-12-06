@@ -33,6 +33,17 @@ public static partial class RelayInput
         return Win32Key(vk, MapVirtualKey((uint)vk, 0), shift);
     }
 
+    /// <summary><paramref name="key"/> as the win32-input-mode events the renderer produces for a typed key, down then up, carrying
+    /// <paramref name="unicode"/> (0 for none), with SHIFT_PRESSED (16) and LEFT_CTRL_PRESSED (8) when held: Enter, Esc, Tab,
+    /// Ctrl+C or a character (M.ORCH-T3463).</summary>
+    public static string TypedKey(Key key, char unicode, ModifierKeys modifiers)
+    {
+        var vk = KeyInterop.VirtualKeyFromKey(key);
+        var scanCode = MapVirtualKey((uint)vk, 0);
+        var state = ((modifiers & ModifierKeys.Shift) != 0 ? 16 : 0) | ((modifiers & ModifierKeys.Control) != 0 ? 8 : 0);
+        return $"\u001b[{vk};{scanCode};{(int)unicode};1;{state};1_\u001b[{vk};{scanCode};{(int)unicode};0;{state};1_";
+    }
+
     /// <summary>Whether <paramref name="key"/> with <paramref name="modifiers"/> is a paste: Ctrl+V or Shift+Insert.</summary>
     public static bool IsPasteChord(Key key, ModifierKeys modifiers) =>
         (key == Key.V && modifiers == ModifierKeys.Control) || (key == Key.Insert && modifiers == ModifierKeys.Shift);

@@ -1413,7 +1413,8 @@
                     <!-- The compose box for the selected CLI (M.ORCH-T3335, PromptComposeBox, MainWindow.PromptCompose.cs): Enter queues the
                          draft at the end of the queue above, Shift+Enter is a newline, Alt+V (or Ctrl+V with an image and no text on the
                          clipboard) attaches the clipboard's images as [Image #k] with a thumbnail each; one over PromptImageMaxKB is refused,
-                         said under the box. Shown while the selected CLI has a queue at all, empty or not. -->
+                         said under the box. With an empty draft Enter, Esc, the arrows, Tab, Shift+Tab, Ctrl+C, digits and y/n go straight
+                         into the CLI to answer its prompts (M.ORCH-T3463, ComposeKeys). Shown while the selected CLI has a queue at all, empty or not. -->
                     <DockPanel x:Name="PromptCompose" Grid.Row="2" Margin="{StaticResource SpaceTS}" DataContext="{Binding Terminals.SelectedPane.Queue.Compose}"
                                Visibility="{Binding IsShown, Converter={StaticResource Visible}, FallbackValue=Collapsed}">
                         <TextBlock x:Name="PromptComposeMessage" DockPanel.Dock="Bottom" Text="{Binding Message}" Foreground="{DynamicResource MaWarn}" FontSize="11"
@@ -1433,7 +1434,7 @@
                         </ItemsControl>
                         <TextBox x:Name="PromptComposeText" Style="{StaticResource MaTextArea}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}"
                                  MaxHeight="120" VerticalContentAlignment="Top"
-                                 mc:MaTextBox.Placeholder="Queue a prompt: Enter queues, Shift+Enter is a new line, Alt+V attaches the clipboard's image"
+                                 mc:MaTextBox.Placeholder="Queue a prompt: Enter queues, Shift+Enter is a new line, Alt+V attaches the clipboard's image. Empty, Enter, Esc, arrows, Tab, Ctrl+C, digits and y/n answer the CLI"
                                  AutomationProperties.Name="Compose a prompt for this CLI" PreviewKeyDown="PromptComposeText_PreviewKeyDown" />
                     </DockPanel>
                     <Grid x:Name="TerminalUsageChart" Grid.Row="3" Margin="{StaticResource SpaceTS}"
