@@ -652,6 +652,11 @@ public sealed record OrchestratorSettings
     [MachineLocal]
     public string LauncherExe { get; init; } = DefaultLauncherExe;
 
+    /// <summary>The claude.exe this machine runs (M.ORCH-T3320): a file, or a folder holding it; empty finds it on PATH,
+    /// %USERPROFILE%\.local\bin or %APPDATA%\npm (<see cref="Sessions.ClaudeExe"/>).</summary>
+    [MachineLocal]
+    public string ClaudeExe { get; init; } = "";
+
     /// <summary>Per-member "until" dates (M.ORCH-T1401): <c>email=date</c> entries joined by ";" (a date is yyyy-MM-dd, that day's end,
     /// or yyyy-MM-ddTHH:mm, local). Once a member's date has passed the dashboard drops that member's tab from the roster, so none of
     /// its CLI tabs are auto-started or respawned; the member, login folder, credentials and data stay, and clearing the entry brings

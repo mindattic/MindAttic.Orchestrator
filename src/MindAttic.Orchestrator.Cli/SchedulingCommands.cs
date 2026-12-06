@@ -573,6 +573,10 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         [Description("true (the default): each CLI this machine hosts shows in its own window and the dashboard brings it up; false keeps every CLI as a tab inside the dashboard. This machine only.")]
         public bool? CliWindows { get; init; }
 
+        [CommandOption("--claude-exe <PATH>")]
+        [Description("The claude.exe this machine runs: the file, or the folder holding it. \"\" (the default) finds it on PATH, then %USERPROFILE%\\.local\\bin, then %APPDATA%\\npm. This machine only.")]
+        public string? ClaudeExe { get; init; }
+
         [CommandOption("--memory-guard <ON>")]
         [Description("true (the default): when RAM runs low, hold new subagents, CLIs and test runs and let running work finish; lower still, shed the newest subagent, then refuse tool calls. false turns it off.")]
         public bool? MemoryGuard { get; init; }
@@ -885,6 +889,13 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
             if (!Path.IsPathFullyQualified(tr.Trim())) { AnsiConsole.MarkupLine("[red]--temp-root is a full path, like C:\\MindAttic\\Temp.[/]"); return 1; }
             s = s with { TempRoot = tr.Trim() };
         }
+        if (settings.ClaudeExe is { } ce)
+        {
+            var exe = ce.Trim().Trim('"');
+            if (exe.Length > 0 && !Path.IsPathFullyQualified(Environment.ExpandEnvironmentVariables(exe)))
+            { AnsiConsole.MarkupLine("[red]--claude-exe is a full path, like %USERPROFILE%\\.local\\bin\\claude.exe, or \"\" to search.[/]"); return 1; }
+            s = s with { ClaudeExe = exe };
+        }
         var memoryChanged = settings.MemoryGuard is not null || settings.MemoryTightGb is not null || settings.MemoryCriticalGb is not null
             || settings.MemoryEmergencyGb is not null || settings.MemoryPerSubagentGb is not null
             || settings.MemoryTightCommitPercent is not null || settings.MemoryCriticalCommitPercent is not null || settings.MemoryEmergencyCommitPercent is not null
@@ -985,7 +996,7 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
             || settings.DiskWarnGb is not null || settings.DiskCriticalGb is not null || settings.DiskCleanupGb is not null
             || settings.DiskHoldGb is not null || settings.DiskHoldResumeMarginGb is not null
             || settings.TempRetentionHours is not null || settings.TempRoot is not null || memoryChanged || admissionChanged || healthChanged || settings.HeavyProcesses is not null
-            || settings.CliWindows is not null;
+            || settings.CliWindows is not null || settings.ClaudeExe is not null;
         if (settings.GitHubIntake is { } intake) s = s with { GitHubIntake = intake };
         if (settings.CliWindows is { } cliWindows) s = s with { CliWindows = cliWindows };
         // The ledger sweep's settings (M.ORCH-T1677) and the lease it reads.
@@ -1281,6 +1292,9 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
             (s.DiskHoldGb > 0 ? $"new work held under {s.DiskHoldGb:0.#} GB free disk (resumes at {s.DiskHoldGb + s.DiskHoldResumeMarginGb:0.#} GB)" : "no disk floor") + " · " +
             (s.TempRetentionHours > 0 ? $"session temp kept {s.TempRetentionHours:0.#}h" : "session temp kept until its session ends") + " · " +
             $"temp under {Markup.Escape(s.TempRoot)}");
+        var claude = MindAttic.Orchestrator.Sessions.ClaudeExe.Resolve(s.ClaudeExe);
+        AnsiConsole.MarkupLine($"  claude.exe {(!string.IsNullOrEmpty(s.ClaudeExe) ? $"set to {Markup.Escape(s.ClaudeExe)}" : "searched for")}: " +
+            (claude.Found ? Markup.Escape(claude.Message) : $"[yellow]{Markup.Escape(claude.Message)}[/]"));
         AnsiConsole.MarkupLine($"  ledger sweep {(s.LedgerSweepDryRun ? "dry run (deletes nothing; --ledger-sweep-dry-run false)" : "on")}: " +
             $"ticket scratch leased {(s.ScratchLeaseHours > 0 ? $"{s.ScratchLeaseHours:0.#}h" : "until released")}, deleted once quiet {s.LedgerSweepQuietMinutes:0.#} min · " +
             (s.LedgerSweepLeftoverHours > 0 ? $"crash leftovers after {s.LedgerSweepLeftoverHours:0.#}h" : "crash leftovers kept") + " · " +

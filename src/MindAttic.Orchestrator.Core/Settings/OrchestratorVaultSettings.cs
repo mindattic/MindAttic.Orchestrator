@@ -2144,6 +2144,12 @@ public sealed class OrchestratorVaultSettings
     [PathPicker(PathKind.File)]
     public string LauncherExe { get; set; } = OrchestratorSettings.DefaultLauncherExe;
 
+    /// <summary>The claude.exe this machine runs (M.ORCH-T3320); empty searches for it.</summary>
+    [Setting("Claude exe", Group = "Folders", Order = 5,
+        Help = "The claude.exe this machine runs: the file, or the folder holding it. Empty finds it on PATH, then %USERPROFILE%\\.local\\bin (the native installer), then %APPDATA%\\npm; when none has it, the error names every path tried.")]
+    [PathPicker(PathKind.File)]
+    public string ClaudeExe { get; set; } = "";
+
     /// <summary>Entries email=date joined by ; (a date is yyyy-MM-dd, that day's end, or yyyy-MM-ddTHH:mm, local).</summary>
     [Setting("Member until dates", Group = "Dashboard", Order = 23,
         Help = "Entries email=date joined by ; (a date is yyyy-MM-dd, that day's end, or yyyy-MM-ddTHH:mm, local). After its date the dashboard drops that member's tab and stops auto-starting or respawning its CLI tabs; nothing of the member (login, credentials, data) is deleted. Clear the entry to bring the tab back.")]
@@ -2532,6 +2538,7 @@ public sealed class OrchestratorVaultSettings
         WorktreeRoot = s.WorktreeRoot,
         TempRoot = s.TempRoot,
         LauncherExe = s.LauncherExe,
+        ClaudeExe = s.ClaudeExe,
         MemberUntil = s.MemberUntil,
         Gateway = OrchestratorGatewayVaultSettings.From(s.Gateway ?? new GatewaySettings()),
     };
@@ -2913,6 +2920,7 @@ public sealed class OrchestratorVaultSettings
         WorktreeRoot = string.IsNullOrWhiteSpace(WorktreeRoot) ? s.WorktreeRoot : WorktreeRoot,
         TempRoot = string.IsNullOrWhiteSpace(TempRoot) ? s.TempRoot : TempRoot,
         LauncherExe = string.IsNullOrWhiteSpace(LauncherExe) ? OrchestratorSettings.DefaultLauncherExe : LauncherExe.Trim(),
+        ClaudeExe = (ClaudeExe ?? "").Trim(),
         MemberUntil = MemberUntil ?? "",
         Gateway = (Gateway ?? new()).ApplyTo(s.Gateway ?? new GatewaySettings()),
     };
