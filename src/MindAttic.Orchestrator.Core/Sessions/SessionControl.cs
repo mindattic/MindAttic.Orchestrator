@@ -5,25 +5,17 @@ using System.Text;
 namespace MindAttic.Orchestrator.Sessions;
 
 /// <summary>
-/// Starts and talks to agent sessions through the Launcher, the same way its own menus do: a new
-/// Windows Terminal tab running <c>MindAttic.Launcher.exe host --path …</c>, and text written to a
-/// host's input pipe (a trailing newline submits it).
+/// Starts agent sessions as dashboard panes that run each CLI's own exe directly (no Launcher), and talks to them:
+/// text written to a host's input pipe (a trailing newline submits it).
 /// </summary>
 public sealed class SessionControl(OrchestratorOptions options)
 {
-    /// <summary>The Launcher exe to start (M.ORCH-T2285): a snapshot of <see cref="OrchestratorOptions.LauncherExe"/>'s folder
-    /// (<see cref="LauncherRunCopy"/>) when <see cref="OrchestratorOptions.LauncherRunCopies"/> is on, so the Launcher's redeploy
-    /// can't stop the tabs it started; the exe itself otherwise.</summary>
-    private string LauncherPath() => options.LauncherRunCopies ? LauncherRunCopy.Resolve(options.LauncherExe) : options.LauncherExe;
-
     /// <summary>The agent providers a new tab can run.</summary>
     public static readonly IReadOnlyList<string> Providers = ["Claude", "Codex", "Gemini", "Kimi"];
 
     /// <summary>A repo (or the workspace root, for "General Prompt") CLI as a <see cref="PaneRequest"/> (M.ORCH-T1730), to open
-    /// embedded as a Terminals panel tab for <paramref name="email"/>'s login: a <c>MindAttic.Launcher.exe host …</c> command, with
-    /// <paramref name="configDir"/> passed as <c>--config-dir</c> (MindAttic.Launcher's <c>host --config-dir</c>, its own
-    /// escape hatch for a tab whose process doesn't inherit a Windows Terminal tab's environment setup) rather than set as an
-    /// environment variable.
+    /// embedded as a Terminals panel tab for <paramref name="email"/>'s login: the CLI's own exe (claude.exe, or the provider's), with
+    /// <paramref name="configDir"/> set as <c>CLAUDE_CONFIG_DIR</c> by the pane.
     /// Every CLI the login-tab's right-click menu opens (Open Project, General Prompt), the tile grid's Start and a dispatched
     /// ticket's claim (<see cref="TicketLaunch"/>) use this, so every one of them docks under its login in the dashboard
     /// (M.ORCH-T2410/M.ORCH-T2414) rather than opening outside it the way a wt.exe tab once did.</summary>
@@ -43,14 +35,15 @@ public sealed class SessionControl(OrchestratorOptions options)
         var tabTitle = TabTitle(title, provider, look, RepoNames);
         // Every repo CLI opened here is an agent with a stable id (M.ORCH-T1743), carried on the pane and its TermHost.
         var agent = Term.AgentIds.Normalize(agentId) ?? Term.AgentIds.New();
-        // A Claude pane starts claude.exe itself (M.ORCH-T3321), so a node with no Launcher (Omni) opens CLIs too; every
-        // provider not in ProviderCommands, and the API key's person (whose key the Launcher reads from the Vault at launch), still go through it.
-        var direct = provider == "Claude" && !Billing.ApiKeyPerson.Is(PaneLogin(configDir) ?? AccountDirs.Normalize(email));
+        // A Claude pane starts claude.exe itself (M.ORCH-T3321), so a node with no Launcher (Omni) opens CLIs too. The API key's
+        // person is no exception (M.ORCH-T3431): the pane bills the Vault key, put on its TermHost's environment as it launches
+        // (PaneRequest.UsesApiKey, TermLaunchSpec.From), never on the command line.
+        var direct = provider == "Claude";
         // Codex, Gemini and Kimi start their own exe too (M.ORCH-T3322, ProviderCommands): no config folder or resume, their key
         // on the environment (TermLaunchSpec.From) or in Kimi's config.toml (PrepareProvider above), never on the command line.
         // A repo not on this machine yet is cloned by its pane before the CLI starts (M.ORCH-T3346, RepoCheckout), so these
-        // start directly whether or not the folder exists yet.
-        var other = direct ? null : ProviderCommands.For(provider);
+        // start directly whether or not the folder exists yet. Any other provider starts its own configured run command (OtherProvider).
+        var other = direct ? null : ProviderCommands.For(provider) ?? OtherProvider(provider);
         List<string> command;
         if (direct)
         {
@@ -61,21 +54,14 @@ public sealed class SessionControl(OrchestratorOptions options)
             };
             command = [spec.ExePath, .. spec.CliArguments()];
         }
-        else if (other is not null)
+        else
         {
             var spec = new CliLaunchSpec
             {
-                Provider = other.Provider, ExePath = other.Exe, ProviderArguments = other.Arguments, WorkingDirectory = directory,
+                Provider = other!.Provider, ExePath = other.Exe, ProviderArguments = other.Arguments, WorkingDirectory = directory,
                 RepoFullName = title, SeedPrompt = prompt, Model = model ?? ProviderModel(other.Provider),
             };
             command = [spec.ExePath, .. spec.CliArguments()];
-        }
-        else
-        {
-            command = [LauncherPath(), "host", "--path", directory, "--title", tabTitle, "--provider", provider];
-            if (configDir is not null) command.AddRange(["--config-dir", configDir]);
-            if (resumeSession is { Length: > 0 } session) command.AddRange(["--resume", session]);
-            else if (!string.IsNullOrWhiteSpace(prompt)) command.AddRange(["--prompt", SafePrompt(prompt)]);
         }
         return new PaneRequest(tabTitle, directory)
         {
@@ -91,6 +77,19 @@ public sealed class SessionControl(OrchestratorOptions options)
             DirectClaude = direct,
             DirectProvider = other is not null,
         };
+    }
+
+    /// <summary>A provider not in <see cref="ProviderCommands"/> (M.ORCH-T3431): its run command from the configured providers
+    /// (<see cref="LauncherProviders.All"/>, without its <c>--model</c>, which <see cref="ProviderModel"/> adds back), else the
+    /// provider's own name as the exe, so it starts directly like the rest.</summary>
+    internal ProviderCommands.Command OtherProvider(string provider)
+    {
+        var run = LauncherProviders.All().FirstOrDefault(p => p.Key.Equals(provider, StringComparison.OrdinalIgnoreCase))?.RunCommand;
+        var words = (run ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
+        if (words.Count == 0) return new ProviderCommands.Command(provider, provider.ToLowerInvariant(), []);
+        var at = words.FindIndex(w => w.Equals("--model", StringComparison.OrdinalIgnoreCase));
+        if (at >= 0) words.RemoveRange(at, Math.Min(2, words.Count - at));
+        return new ProviderCommands.Command(provider, words[0], words.Skip(1).ToList());
     }
 
     /// <summary>The model a directly started provider runs when the caller names none (M.ORCH-T3322): the one the Settings menu's

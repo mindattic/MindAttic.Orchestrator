@@ -101,6 +101,11 @@ public sealed record PaneRequest(string Title, string Directory)
     [JsonIgnore]
     public bool BillsApiKey { get; init; }
 
+    /// <summary>This direct claude.exe pane bills the Vault key (M.ORCH-T3431): restarted onto it (<see cref="BillsApiKey"/>), or
+    /// opened on the API key's person, whose every CLI does, a reopened one included.</summary>
+    [JsonIgnore]
+    public bool UsesApiKey => DirectClaude && (BillsApiKey || Billing.ApiKeyPerson.Is(Login));
+
     /// <summary><see cref="Command"/> is a non-Claude provider's own exe (Codex, Gemini or Kimi, M.ORCH-T3322,
     /// <see cref="ProviderCommands"/>), not a Launcher <c>host</c> command: its key reaches it on the TermHost's environment
     /// (<see cref="TermLaunchSpec.From"/>) or in Kimi's config.toml, and a reopen drops its seed prompt.</summary>
@@ -211,7 +216,7 @@ public sealed record PaneRequest(string Title, string Directory)
     /// <c>CLAUDE_CONFIG_DIR</c>, and the long-lived token (<see cref="LoginTokens.TabEnv"/>) a Launcher tab would have set. Empty otherwise.</summary>
     internal string DirectClaudeSetup() => !DirectClaude ? "" :
         (ConfigDir is { Length: > 0 } dir ? $"$env:{AccountDirs.EnvVar} = {AccountDirs.Ps(dir)}; " : "") +
-        (BillsApiKey
+        (UsesApiKey
             ? $"Remove-Item Env:{LoginTokens.EnvVar},Env:ANTHROPIC_AUTH_TOKEN -ErrorAction SilentlyContinue; "
             : LoginTokens.Default.TabEnv(ConfigDir, DateTime.UtcNow));
 

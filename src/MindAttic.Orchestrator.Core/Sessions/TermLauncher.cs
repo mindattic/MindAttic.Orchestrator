@@ -69,8 +69,16 @@ public sealed record TermLaunchSpec
         IsMenu = request.IsMenu,
         Unlisted = request.Unlisted,
         Elevated = request.Elevated,
-        Environment = request.Elevated ? new Dictionary<string, string?>() : WithAgent(ProviderCredentials.EnvironmentFor(request.Provider), request.AgentId),
+        Environment = request.Elevated ? new Dictionary<string, string?>() : WithAgent(WithApiKey(ProviderCredentials.EnvironmentFor(request.Provider), request), request.AgentId),
     };
+
+    /// <summary>A pane billing the API key (<see cref="PaneRequest.UsesApiKey"/>, M.ORCH-T3431) gets the Vault's Claude key as
+    /// <c>ANTHROPIC_API_KEY</c> on its environment, never on a command line; no key in the Vault leaves it unset.</summary>
+    private static IReadOnlyDictionary<string, string?> WithApiKey(IReadOnlyDictionary<string, string?> environment, PaneRequest request)
+    {
+        if (!request.UsesApiKey || Billing.OrchestratorKeys.ForCurrentUser().ClaudeKey()?.Trim() is not { Length: > 0 } key) return environment;
+        return new Dictionary<string, string?>(environment) { ["ANTHROPIC_API_KEY"] = key };
+    }
 
     /// <summary><paramref name="environment"/> with the agent id (M.ORCH-T1743) set, so the TermHost stamps it on its record
     /// (<see cref="TermSessionRecord.AgentId"/>); as it is when there's none.</summary>
