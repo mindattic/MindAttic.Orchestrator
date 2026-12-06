@@ -41,8 +41,37 @@ public static class ProjectRoster
     /// <summary>The Orchestrator's own agent-settings file (M.ORCH-T3432; no longer the Launcher's settings.json):
     /// <c>%LOCALAPPDATA%\MindAttic\MindAttic.Orchestrator\agent-settings.json</c>, whose <c>projects</c> the roster is read from and
     /// whose <c>agentProviders</c> <see cref="LauncherProviders"/> and <see cref="BackgroundAgent"/> read.</summary>
-    public static string SettingsPath => Path.Combine(
+    public static string SettingsPath { get { EnsureSeeded(); return NewSettingsPath; } }
+
+    private static string NewSettingsPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MindAttic", "MindAttic.Orchestrator", "agent-settings.json");
+
+    /// <summary>The Launcher's old settings.json (<c>%APPDATA%\MindAttic\MindAttic.Launcher\settings.json</c>), the seed source (M.ORCH-T3441).</summary>
+    internal static string LauncherSettingsPath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MindAttic", "MindAttic.Launcher", "settings.json");
+
+    private static readonly object SeedLock = new();
+
+    /// <summary>Copies the Launcher's settings.json to <see cref="SettingsPath"/> once, when the latter is missing and the former
+    /// exists (M.ORCH-T3441, after T3432 moved the readers); the old file is never changed or deleted. Called by every
+    /// <see cref="SettingsPath"/> read. Returns true when it copied.</summary>
+    public static bool EnsureSeeded() => EnsureSeeded(LauncherSettingsPath, NewSettingsPath);
+
+    internal static bool EnsureSeeded(string oldPath, string newPath)
+    {
+        lock (SeedLock)
+        {
+            try
+            {
+                if (File.Exists(newPath) || !File.Exists(oldPath)) return false;
+                Directory.CreateDirectory(Path.GetDirectoryName(newPath)!);
+                File.Copy(oldPath, newPath, overwrite: false);
+                Console.Error.WriteLine($"ProjectRoster: seeded {newPath} from {oldPath} (M.ORCH-T3441)");
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+        }
+    }
 
     /// <summary>The registered projects, deduplicated and sorted by name; empty when its settings can't be read.</summary>
     public static IReadOnlyList<RosterProject> Load(string? settingsPath = null)
