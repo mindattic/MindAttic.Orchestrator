@@ -123,7 +123,9 @@ public static class ReleaseSmoke
         public async Task<(bool Ok, string Detail)> RunAsync(TimeSpan timeout, CancellationToken ct)
         {
             if (TermGateway.Running() is not { } running) return (false, "not running");
-            var host = running.Bind is "" or "0.0.0.0" or "*" or "localhost" ? "127.0.0.1" : running.Bind is "::" ? "[::1]" : running.Bind;
+            // One address per overlay, comma-separated (M.ORCH-T3388): the first is enough to check.
+            var bind = Settings.GatewaySettings.BindList(running.Bind) is [var first, ..] ? first : "";
+            var host = bind is "" or "0.0.0.0" or "*" or "localhost" ? "127.0.0.1" : bind is "::" ? "[::1]" : bind;
             using var handler = new SocketsHttpHandler
             {
                 ConnectTimeout = timeout,

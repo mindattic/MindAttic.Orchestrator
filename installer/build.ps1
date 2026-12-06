@@ -32,10 +32,18 @@ $iscc = 'Inno Setup 7', 'Inno Setup 6' |
     Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $iscc) { throw 'Inno Setup 7 or 6 (ISCC.exe) is not installed: winget install JRSoftware.InnoSetup' }
 
+# Each mesh overlay's published range (M.ORCH-T3388, MeshOverlayChoice.Range): its network address is the same on every node, so a
+# script may name it; a node's own overlay address may not. MindAttic.Mesh's range is added here once M.ORCH-T3364 picks it.
+$overlayRanges = [ordered]@{
+    'tailscale'      = '100.64.0.0/10' # CGNAT space, the same on every tailnet
+    'mindattic-mesh' = $null
+}
+$overlayNetworks = @($overlayRanges.Values | Where-Object { $_ } | ForEach-Object { ($_ -split '/')[0] })
+
 foreach ($file in $payload) {
     if (-not (Test-Path $file)) { throw "$file is missing." }
     $ips = Select-String -Path $file -Pattern '\b(?:\d{1,3}\.){3}\d{1,3}\b' -AllMatches |
-        ForEach-Object { $_.Matches.Value } | Where-Object { $_ -notin '127.0.0.1', '0.0.0.0', '100.64.0.0' } # 100.64.0.0/10: Tailscale's published CGNAT range, the same on every tailnet
+        ForEach-Object { $_.Matches.Value } | Where-Object { $_ -notin (@('127.0.0.1', '0.0.0.0') + $overlayNetworks) }
     if ($ips) { throw "$file holds an IP address ($(@($ips)[0])); the installer is public, so it can't ship one." }
 }
 

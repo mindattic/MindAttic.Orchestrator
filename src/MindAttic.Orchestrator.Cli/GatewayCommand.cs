@@ -17,8 +17,12 @@ internal sealed class GatewayCommand : Command<GatewayCommand.Settings>
         public string? Switch { get; init; }
 
         [CommandOption("--bind <ADDRESS>")]
-        [Description("Listen address: 127.0.0.1 (default), a Tailscale/VPN address, or 0.0.0.0.")]
+        [Description("Listen address: 127.0.0.1 (default), a Tailscale/VPN address, or 0.0.0.0; several comma-separated, one per mesh overlay.")]
         public string? Bind { get; init; }
+
+        [CommandOption("--overlay <OVERLAY>")]
+        [Description("Which mesh overlay this machine runs on: tailscale (default), mindattic-mesh, or both; orchestrator mesh serve binds on each one's address.")]
+        public string? Overlay { get; init; }
 
         [CommandOption("--port <PORT>")]
         public int? Port { get; init; }
@@ -58,8 +62,16 @@ internal sealed class GatewayCommand : Command<GatewayCommand.Settings>
         }
         if (settings.Bind is { } bind)
         {
-            if (!(bind is "*" or "0.0.0.0" or "::" or "localhost" || System.Net.IPAddress.TryParse(bind, out _))) { AnsiConsole.MarkupLine("[red]--bind takes an IP address.[/]"); return 1; }
-            g = g with { Bind = bind };
+            var binds = GatewaySettings.BindList(bind);
+            if (binds.Count == 0 || !binds.All(b => b is "*" or "0.0.0.0" or "::" or "localhost" || System.Net.IPAddress.TryParse(b, out _)))
+            { AnsiConsole.MarkupLine("[red]--bind takes an IP address, or several comma-separated.[/]"); return 1; }
+            g = g with { Bind = string.Join(',', binds) };
+        }
+        if (settings.Overlay is { } overlay)
+        {
+            if (MeshOverlayChoice.Normalize(overlay) is not { } chosen || overlay.Trim().Length == 0)
+            { AnsiConsole.MarkupLine($"[red]--overlay is one of {string.Join(", ", MeshOverlayChoice.Names)}.[/]"); return 1; }
+            g = g with { MeshOverlay = chosen };
         }
         if (settings.Port is { } port)
         {
@@ -85,7 +97,9 @@ internal sealed class GatewayCommand : Command<GatewayCommand.Settings>
             if (g.Enabled) GatewayAcl.Publish();
         }
 
-        AnsiConsole.MarkupLine($"Team gateway: {(g.Enabled ? "[green]on[/]" : "[grey]off[/]")} · https://{Markup.Escape(g.Bind)}:{g.Port} · owner {Markup.Escape(g.Owner ?? Environment.UserName)} · tokens {g.TokenMinutes} min");
+        AnsiConsole.MarkupLine($"Team gateway: {(g.Enabled ? "[green]on[/]" : "[grey]off[/]")} · {Markup.Escape(string.Join(", ", GatewaySettings.BindList(g.Bind).Select(b => $"https://{b}:{g.Port}")))} · owner {Markup.Escape(g.Owner ?? Environment.UserName)} · tokens {g.TokenMinutes} min");
+        AnsiConsole.MarkupLine($"Mesh overlay: {Markup.Escape(MeshOverlayChoice.Normalize(g.MeshOverlay) ?? g.MeshOverlay)}" +
+                               (settings.Overlay is not null && g.Enabled ? " [grey](orchestrator mesh serve rebinds the gateway on its addresses)[/]" : ""));
         AnsiConsole.MarkupLine("Certificate: " + Markup.Escape(
             !string.IsNullOrWhiteSpace(g.CertThumbprint) ? $"thumbprint {g.CertThumbprint}"
             : !string.IsNullOrWhiteSpace(g.CertPath) ? g.CertPath

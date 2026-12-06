@@ -1,0 +1,87 @@
+using System.Net;
+using System.Net.Sockets;
+
+namespace MindAttic.Orchestrator.Term;
+
+/// <summary>
+/// Which overlays this node runs on (M.ORCH-T3388): the per-node <c>MeshOverlay</c> setting, <see cref="Tailscale"/> (the default),
+/// <see cref="MindAtticMesh"/> or <see cref="Both"/> while the two run side by side during the cut-over (docs/contracts/OVERLAY.md).
+/// It also holds each overlay's address range, so a range check (the gateway's, the installer's no-IP check) asks per overlay
+/// instead of hard-coding Tailscale's CGNAT block.
+/// </summary>
+public static class MeshOverlayChoice
+{
+    /// <summary>The setting's values, as stored and as the CLI and the Settings modal take them.</summary>
+    public const string Tailscale = "tailscale", MindAtticMesh = "mindattic-mesh", Both = "both";
+
+    /// <summary>Tailscale stays the default and stays in service.</summary>
+    public const string Default = Tailscale;
+
+    /// <summary>Every value, in the order the Settings modal lists them.</summary>
+    public static IReadOnlyList<string> Names { get; } = [Tailscale, MindAtticMesh, Both];
+
+    /// <summary>The value <paramref name="value"/> names (blank is <see cref="Default"/>); null when it names none.</summary>
+    public static string? Normalize(string? value) => value?.Trim().ToLowerInvariant() switch
+    {
+        null or "" => Default,
+        "tailscale" or "ts" => Tailscale,
+        "mindattic-mesh" or "mindatticmesh" or "mindattic.mesh" or "mesh" => MindAtticMesh,
+        "both" => Both,
+        _ => null,
+    };
+
+    /// <summary>The overlays <paramref name="choice"/> selects, Tailscale first; an unknown value is the default.</summary>
+    public static IReadOnlyList<MeshOverlayKind> Kinds(string? choice) => (Normalize(choice) ?? Default) switch
+    {
+        MindAtticMesh => [MeshOverlayKind.MindAtticMesh],
+        Both => [MeshOverlayKind.Tailscale, MeshOverlayKind.MindAtticMesh],
+        _ => [MeshOverlayKind.Tailscale],
+    };
+
+    /// <summary><paramref name="kind"/>'s IPv4 range as a network and prefix length; null while it has none. Tailscale's is
+    /// 100.64.0.0/10 (CGNAT space); MindAttic.Mesh's is chosen by the build-vs-adopt decision (M.ORCH-T3364), so it has none yet.</summary>
+    public static (IPAddress Network, int PrefixLength)? Range(MeshOverlayKind kind) => kind switch
+    {
+        MeshOverlayKind.Tailscale => (new IPAddress([100, 64, 0, 0]), 10),
+        _ => null,
+    };
+
+    /// <summary>Whether <paramref name="ip"/> lies in <paramref name="kind"/>'s range; pure, no I/O.</summary>
+    public static bool InRange(MeshOverlayKind kind, IPAddress ip)
+    {
+        if (Range(kind) is not { } range) return false;
+        if (ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
+        if (ip.AddressFamily != AddressFamily.InterNetwork) return false;
+        var a = ip.GetAddressBytes();
+        var n = range.Network.GetAddressBytes();
+        var bits = range.PrefixLength;
+        for (var i = 0; i < 4 && bits > 0; i++, bits -= 8)
+        {
+            var mask = bits >= 8 ? 0xFF : (byte)(0xFF << (8 - bits));
+            if ((a[i] & mask) != (n[i] & mask)) return false;
+        }
+        return true;
+    }
+
+    /// <summary>Whether <paramref name="ip"/> lies in the range of any overlay <paramref name="choice"/> selects.</summary>
+    public static bool IsOverlayAddress(string? choice, IPAddress ip) => Kinds(choice).Any(k => InRange(k, ip));
+
+    private static IMeshOverlay? mindAtticMesh;
+
+    /// <summary>Registers the MindAttic.Mesh implementation (M.ORCH-T3390); until then that overlay has none here.</summary>
+    public static void Register(IMeshOverlay overlay)
+    {
+        if (overlay.Kind == MeshOverlayKind.MindAtticMesh) mindAtticMesh = overlay;
+    }
+
+    /// <summary>The implementation of <paramref name="kind"/>; null when this build has none for it.</summary>
+    public static IMeshOverlay? Of(MeshOverlayKind kind) => kind == MeshOverlayKind.Tailscale ? TermTailscale.Overlay : mindAtticMesh;
+
+    /// <summary>The overlays <paramref name="choice"/> selects that this build has an implementation of, Tailscale first.</summary>
+    public static IReadOnlyList<IMeshOverlay> Selected(string? choice) => [.. Kinds(choice).Select(Of).OfType<IMeshOverlay>()];
+
+    /// <summary>This machine's IPv4 address on each selected overlay that is up, Tailscale first, without repeats: where the gateway
+    /// binds.</summary>
+    public static IReadOnlyList<string> SelfAddresses(string? choice) =>
+        [.. Selected(choice).Select(o => o.SelfIpv4()).OfType<string>().Distinct(StringComparer.Ordinal)];
+}

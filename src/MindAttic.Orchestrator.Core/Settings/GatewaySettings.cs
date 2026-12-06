@@ -10,8 +10,17 @@ public sealed record GatewaySettings
     public bool Enabled { get; init; }
 
     /// <summary>The address it listens on: 127.0.0.1 by default, so turning it on exposes nothing until this is a Tailscale or VPN
-    /// address (or 0.0.0.0).</summary>
+    /// address (or 0.0.0.0). Several, comma-separated, when the node runs on more than one overlay (M.ORCH-T3388): one per
+    /// overlay <see cref="MeshOverlay"/> selects.</summary>
     public string Bind { get; init; } = "127.0.0.1";
+
+    /// <summary>Which overlays this node runs on (M.ORCH-T3388): <c>tailscale</c> (the default), <c>mindattic-mesh</c> or
+    /// <c>both</c> (<see cref="Term.MeshOverlayChoice"/>). <c>orchestrator mesh serve</c> binds the gateway on each one's address.</summary>
+    public string MeshOverlay { get; init; } = Term.MeshOverlayChoice.Default;
+
+    /// <summary>The addresses in <see cref="Bind"/>, trimmed, without blanks.</summary>
+    public static IReadOnlyList<string> BindList(string? bind) =>
+        (bind ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
 
     /// <summary>The TCP port the gateway listens on.</summary>
     public int Port { get; init; } = Term.TermGateway.DefaultPort;

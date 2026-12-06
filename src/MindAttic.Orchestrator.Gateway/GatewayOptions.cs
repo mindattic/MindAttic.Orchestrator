@@ -17,7 +17,7 @@ internal sealed record GatewayOptions
         MindAttic.Orchestrator.Gateway fingerprint         print the SHA-256 pin of the certificate it serves
 
         Options:
-          --bind <address>            listen address (default 127.0.0.1; 0.0.0.0 or a Tailscale/VPN address for a team)
+          --bind <address>[,<address>] listen address(es) (default 127.0.0.1; 0.0.0.0, or each mesh overlay's address for a team)
           --port <n>                  HTTPS port (default 7443)
           --cert-path <file.pfx>      a PFX certificate (its password, if any, from MINDATTIC_GATEWAY_CERT_PASSWORD)
           --cert-thumbprint <hex>     a certificate in CurrentUser\My or LocalMachine\My
@@ -76,14 +76,42 @@ internal sealed record GatewayOptions
 
     public bool UsesDevCert => string.IsNullOrWhiteSpace(CertPath) && string.IsNullOrWhiteSpace(CertThumbprint);
 
-    /// <summary>The listen address; null when <see cref="Bind"/> isn't one.</summary>
-    public IPAddress? BindAddress => Bind.Trim().ToLowerInvariant() switch
+    /// <summary>The (first) listen address; null when <see cref="Bind"/> isn't one.</summary>
+    public IPAddress? BindAddress => BindAddresses is [var first, ..] ? first : null;
+
+    /// <summary>Every listen address in <see cref="Bind"/> (comma-separated: one per overlay the node runs on, M.ORCH-T3388);
+    /// empty when any of them isn't an address.</summary>
+    public IReadOnlyList<IPAddress> BindAddresses
+    {
+        get
+        {
+            var list = new List<IPAddress>();
+            foreach (var part in Bind.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (ParseAddress(part) is not { } ip) return [];
+                if (!list.Contains(ip)) list.Add(ip);
+            }
+            return list;
+        }
+    }
+
+    private static IPAddress? ParseAddress(string text) => text.Trim().ToLowerInvariant() switch
     {
         "*" or "0.0.0.0" or "any" => IPAddress.Any,
         "::" => IPAddress.IPv6Any,
         "localhost" or "loopback" => IPAddress.Loopback,
-        var text => IPAddress.TryParse(text, out var ip) ? ip : null,
+        var t => IPAddress.TryParse(t, out var ip) ? ip : null,
     };
+
+    /// <summary>The addresses Kestrel listens on: <see cref="BindAddresses"/>, plus loopback when none of them already covers it,
+    /// so the local dashboard and CLIs still reach a gateway bound to overlay addresses (M.ORCH-T2559).</summary>
+    public IReadOnlyList<IPAddress> ListenAddresses()
+    {
+        var list = BindAddresses.ToList();
+        if (list.Count > 0 && !list.Any(a => IPAddress.IsLoopback(a) || a.Equals(IPAddress.Any) || a.Equals(IPAddress.IPv6Any)))
+            list.Add(IPAddress.Loopback);
+        return list;
+    }
 
     public static GatewayOptions? Parse(IReadOnlyList<string> args, out string error)
     {

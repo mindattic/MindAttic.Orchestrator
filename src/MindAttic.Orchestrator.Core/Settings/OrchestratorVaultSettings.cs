@@ -3271,6 +3271,12 @@ public sealed class OrchestratorGatewayVaultSettings
         Help = "127.0.0.1 exposes nothing; a Tailscale or VPN address (or 0.0.0.0) lets teammates in.")]
     public string Bind { get; set; } = "127.0.0.1";
 
+    /// <summary>Which overlays this node runs on (M.ORCH-T3388); per node, like the rest of these.</summary>
+    [Setting("Mesh overlay", Group = "Gateway", Order = 2,
+        Help = "Which private network this machine meets the mesh on: tailscale (the default), mindattic-mesh, or both while the two run side by side. orchestrator mesh serve binds the gateway on each one's address.")]
+    [SettingChoices(Term.MeshOverlayChoice.Tailscale, Term.MeshOverlayChoice.MindAtticMesh, Term.MeshOverlayChoice.Both)]
+    public string MeshOverlay { get; set; } = Term.MeshOverlayChoice.Default;
+
     /// <summary>The TCP port the gateway listens on.</summary>
     [Setting("Port", Group = "Gateway", Order = 3)]
     [SettingRange(1, 65535)]
@@ -3335,6 +3341,7 @@ public sealed class OrchestratorGatewayVaultSettings
     {
         Enabled = g.Enabled,
         Bind = g.Bind,
+        MeshOverlay = Term.MeshOverlayChoice.Normalize(g.MeshOverlay) ?? Term.MeshOverlayChoice.Default,
         Port = g.Port,
         CertPath = g.CertPath,
         CertThumbprint = g.CertThumbprint,
@@ -3353,6 +3360,7 @@ public sealed class OrchestratorGatewayVaultSettings
     {
         Enabled = Enabled,
         Bind = string.IsNullOrWhiteSpace(Bind) ? g.Bind : Bind,
+        MeshOverlay = Term.MeshOverlayChoice.Normalize(MeshOverlay) ?? g.MeshOverlay,
         Port = Port,
         CertPath = string.IsNullOrWhiteSpace(CertPath) ? null : CertPath,
         CertThumbprint = string.IsNullOrWhiteSpace(CertThumbprint) ? null : CertThumbprint,

@@ -17,27 +17,42 @@ internal sealed class MeshServeCommand : Command
     public override int Execute(CommandContext context)
     {
         if (MeshConfig.Load() is not { } config) { AnsiConsole.MarkupLine($"[red]This machine isn't in a mesh: no {Markup.Escape(MeshConfig.FilePath)} (setup-node.ps1 makes it).[/]"); return 1; }
-        if (MeshOverlays.Current.SelfIpv4() is not { } ip) { AnsiConsole.MarkupLine($"[red]The mesh overlay ({MeshOverlays.Current.Kind}) isn't up here: it has no address for this machine.[/]"); return 1; }
-
         var store = Ctx.Store();
         var s = store.LoadSettingsToChange();
+        // M.ORCH-T3388: the gateway binds on the address of each overlay this node's MeshOverlay setting selects; the URL peers
+        // read is the first (Tailscale's while it is selected).
+        var choice = s.Gateway.MeshOverlay;
+        var overlays = MeshOverlayChoice.Selected(choice);
+        foreach (var kind in MeshOverlayChoice.Kinds(choice).Where(k => MeshOverlayChoice.Of(k) is null))
+            AnsiConsole.MarkupLine($"[yellow]The {kind} overlay has no implementation in this build yet; the gateway doesn't bind on it.[/]");
+        var addresses = MeshOverlayChoice.SelfAddresses(choice);
+        if (addresses.Count == 0)
+        {
+            AnsiConsole.MarkupLine($"[red]No mesh overlay this machine runs on ({Markup.Escape(MeshOverlayChoice.Normalize(choice) ?? choice)}) is up here: it has no address for this machine.[/]");
+            return 1;
+        }
+        foreach (var o in overlays.Where(o => o.SelfIpv4() is null))
+            AnsiConsole.MarkupLine($"[yellow]The {o.Kind} overlay isn't up here; the gateway binds on the others only.[/]");
+        var ip = addresses[0];
+        var bind = string.Join(',', addresses);
+
         var names = s.Gateway.DevCertNames.ToList();
-        foreach (var name in new[] { MeshOverlays.Current.SelfDnsName, ip })
+        foreach (var name in overlays.Select(o => o.SelfDnsName).Concat(addresses))
             if (name is { Length: > 0 } && !names.Contains(name, StringComparer.OrdinalIgnoreCase)) names.Add(name);
-        var g = s.Gateway with { Enabled = true, Bind = ip, DevCertNames = names };
+        var g = s.Gateway with { Enabled = true, Bind = bind, DevCertNames = names };
         var changedUtc = DateTime.UtcNow;
-        var changed = NeedsChange(s.Gateway, g, TermGateway.Running(), ip);
+        var changed = NeedsChange(s.Gateway, g, TermGateway.Running(), addresses);
         if (changed)
         {
-            store.UpdateSettings(cur => cur with { Gateway = cur.Gateway with { Enabled = true, Bind = ip, DevCertNames = names } });
+            store.UpdateSettings(cur => cur with { Gateway = cur.Gateway with { Enabled = true, Bind = bind, DevCertNames = names } });
             GatewayAcl.Publish();
-            AnsiConsole.MarkupLine($"[green]Gateway on[/] at {Markup.Escape(ip)}:{g.Port}; waiting for the daemon to start it.");
+            AnsiConsole.MarkupLine($"[green]Gateway on[/] at {Markup.Escape(bind)} port {g.Port}; waiting for the daemon to start it.");
         }
 
-        var running = WaitForGateway(ip, changed ? changedUtc : null, TimeSpan.FromSeconds(s.MeshServeWaitSeconds));
+        var running = WaitForGateway(addresses, changed ? changedUtc : null, TimeSpan.FromSeconds(s.MeshServeWaitSeconds));
         if (running is null)
         {
-            AnsiConsole.MarkupLine($"[yellow]The gateway isn't serving on {Markup.Escape(ip)} after {s.MeshServeWaitSeconds}s; is the dashboard (or orchestrator daemon) running? Run this again once it is.[/]");
+            AnsiConsole.MarkupLine($"[yellow]The gateway isn't serving on {Markup.Escape(bind)} after {s.MeshServeWaitSeconds}s; is the dashboard (or orchestrator daemon) running? Run this again once it is.[/]");
             return 2;
         }
         var url = $"https://{ip}:{running.Port}";
@@ -55,21 +70,36 @@ internal sealed class MeshServeCommand : Command
     /// <summary>Whether <c>mesh serve</c> has to save <paramref name="wanted"/> (and so restart the gateway): never while a gateway
     /// already serves <paramref name="ip"/> with a certificate (bound to it or to every address), which peers pin by its fingerprint;
     /// otherwise only when the settings differ by content (a record compares its lists by reference).</summary>
-    internal static bool NeedsChange(GatewaySettings current, GatewaySettings wanted, TermGatewayStatus? running, string ip)
+    internal static bool NeedsChange(GatewaySettings current, GatewaySettings wanted, TermGatewayStatus? running, string ip) =>
+        NeedsChange(current, wanted, running, [ip]);
+
+    /// <summary>As above, for a gateway that has to serve every one of <paramref name="addresses"/> (one per overlay, M.ORCH-T3388).</summary>
+    internal static bool NeedsChange(GatewaySettings current, GatewaySettings wanted, TermGatewayStatus? running, IReadOnlyList<string> addresses)
     {
-        if (running is { } r && !string.IsNullOrEmpty(r.CertSha256) && (r.Bind == ip || r.Bind is "0.0.0.0" or "*" or "::")) return false;
+        if (running is { } r && !string.IsNullOrEmpty(r.CertSha256) && ServesAll(r.Bind, addresses)) return false;
         return current with { DevCertNames = wanted.DevCertNames } != wanted
             || !current.DevCertNames.SequenceEqual(wanted.DevCertNames, StringComparer.OrdinalIgnoreCase);
     }
 
+    /// <summary>Whether a gateway bound to <paramref name="bind"/> (one address or several, comma-separated) answers on
+    /// <paramref name="ip"/>: bound to it, or to every address.</summary>
+    internal static bool Serves(string? bind, string ip) =>
+        GatewaySettings.BindList(bind).Any(b => b == ip || b is "0.0.0.0" or "*" or "::");
+
+    /// <summary>Whether a gateway bound to <paramref name="bind"/> answers on every one of <paramref name="addresses"/>.</summary>
+    internal static bool ServesAll(string? bind, IReadOnlyList<string> addresses) => addresses.All(a => Serves(bind, a));
+
     /// <summary>The gateway once it serves on <paramref name="ip"/> (started after <paramref name="sinceUtc"/> when its settings just
     /// changed, so the restarted one with the new certificate), or null after <paramref name="wait"/>.</summary>
-    internal static TermGatewayStatus? WaitForGateway(string ip, DateTime? sinceUtc, TimeSpan wait)
+    internal static TermGatewayStatus? WaitForGateway(string ip, DateTime? sinceUtc, TimeSpan wait) => WaitForGateway([ip], sinceUtc, wait);
+
+    /// <summary>As above, once it serves on every one of <paramref name="addresses"/>.</summary>
+    internal static TermGatewayStatus? WaitForGateway(IReadOnlyList<string> addresses, DateTime? sinceUtc, TimeSpan wait)
     {
         var until = DateTime.UtcNow + wait;
         while (true)
         {
-            if (TermGateway.Running() is { } r && (r.Bind == ip || r.Bind is "0.0.0.0" or "*" or "::") && !string.IsNullOrEmpty(r.CertSha256)
+            if (TermGateway.Running() is { } r && ServesAll(r.Bind, addresses) && !string.IsNullOrEmpty(r.CertSha256)
                 && (sinceUtc is null || r.ProcessStartUtc >= sinceUtc.Value.AddSeconds(-2))) return r;
             if (DateTime.UtcNow >= until) return null;
             Thread.Sleep(1000);
@@ -255,7 +285,7 @@ internal sealed class MeshJoinCommand : Command<MeshJoinCommand.Settings>
     {
         if (MeshConfig.Load() is not { } config) { AnsiConsole.MarkupLine($"[red]This machine isn't in a mesh: no {Markup.Escape(MeshConfig.FilePath)} (setup-node.ps1 makes it).[/]"); return 1; }
         var ip = MeshOverlays.Current.SelfIpv4();
-        if (ip is null || TermGateway.Running() is not { } running || !(running.Bind == ip || running.Bind is "0.0.0.0" or "*" or "::"))
+        if (ip is null || TermGateway.Running() is not { } running || !MeshServeCommand.Serves(running.Bind, ip))
         {
             AnsiConsole.MarkupLine("[red]The gateway isn't serving on this machine's overlay address: run orchestrator mesh serve first.[/]");
             return 1;
