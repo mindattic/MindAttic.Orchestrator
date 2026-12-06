@@ -106,8 +106,8 @@ public sealed class HostSessionScannerTests
     [Test]
     public void A_termhost_claude_pane_is_a_host_session_on_its_termhost_pipe()
     {
-        var claude = new Term.TermSessionRecord { Id = "abc", HostPid = 42, Pipe = "mindattic-term-u-abc", Cwd = @"D:", CommandLine = "\"C:\bin\claude.exe\" --model x" };
-        var launcher = new Term.TermSessionRecord { Id = "def", HostPid = 43, CommandLine = "MindAttic.Launcher.exe host --path D:\r" };
+        var claude = new Term.TermSessionRecord { Id = "abc", HostPid = 42, Pipe = "mindattic-term-u-abc", Cwd = @"D:\r", CommandLine = @"""C:\bin\claude.exe"" --model x" };
+        var launcher = new Term.TermSessionRecord { Id = "def", HostPid = 43, CommandLine = @"MindAttic.Launcher.exe host --path D:\r" };
         var menu = new Term.TermSessionRecord { Id = "ghi", HostPid = 44, IsMenu = true, CommandLine = "claude.exe" };
 
         var found = HostSessionScanner.DirectClaudeSessions([claude, launcher, menu]).ToList();
