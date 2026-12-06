@@ -387,8 +387,7 @@ loser picks the next. (A pair is chosen from the shared `mesh_burn` and `mesh_me
 machines.) Candidate pairs are the logins signed in on that machine. A pair is eligible only when:
 
 - the login's cluster pace (d) allows new work,
-- the machine's free RAM, after the MemoryGuard's own floor (src/MindAttic.Orchestrator.Core/Activity/MemoryGuard.cs:69),
-  covers one more CLI tree at `CliFootprintGb` (a Vault setting, default 1.3; measured at about 1.24 GB on 2026-11-17),
+- the machine's admission check admits one more (see "Node admission" below),
 - the machine is on the current protocol version, and
 - the machine has the repo's checkout, or can clone it.
 
@@ -403,6 +402,13 @@ The placing peer then tells the chosen machine, through that machine's gateway, 
 claim the ticket (M.ORCH-T2573 to M.ORCH-T2575). Placement keeps going until every login sits at its cutoffs or no machine has room
 (M.ORCH-T2576). Logins and limits disappear from the owner's view. He approves tickets and the cluster spends what it
 has, never more.
+
+**Node admission (M.ORCH-T3155, T3156, T3159).** Whether a machine takes one more CLI or subagent is decided by one
+check, `NodeAdmission`, that every start asks. It reads free RAM, commit charge and kernel handles together, judges each
+against tight, critical and emergency lines, and admits only at Ok with at least one more fitting. How many fit is the
+least of the RAM, commit and handle room at a per-subagent cost learned on that machine. Every line is a hard cutoff near
+exhaustion, not a throttle, and every line and cost is a Vault setting. [SOAK.md](SOAK.md) lists every setting with its
+default and explains how to prove a node holds with `orchestrator soak` and `health --week`.
 
 **Milestone 1 builds none of the scorer.** Each machine runs /allocate as today. Every claim is an atomic update in the
 shared database, so it is exactly-once, and cluster pacing caps every login. That already makes the rig and the laptop "code tickets
