@@ -604,7 +604,7 @@ public sealed class LampSettingsTests
         Assert.That(NotSecretsDespiteTheirNames.Select(ManifestName), Is.SubsetOf(manifest.AllFields().Select(f => f.Name)), "every exemption is still a field");
         Assert.That(manifest.Credentials.Select(c => c.ProviderId), Is.EqualTo(new[] { "claude" }), "Claude's key, from the shared named keys");
         Assert.That(manifest.AllFields().Select(f => f.Group).Distinct(),
-            Is.EquivalentTo(new[] { "Budget", "Pacing", "Scheduler", "Logins", "Reviews", "Alerts", "Memory", "Health", "Dashboard", "Folders", "Gateway" }));
+            Is.EquivalentTo(new[] { "Budget", "Pacing", "Scheduler", "Logins", "Reviews", "Alerts", "Memory", "Health", "Dashboard", "Folders", "Gateway", "Tickets" }));
     }
 
     [Test]
