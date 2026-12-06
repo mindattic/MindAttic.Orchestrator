@@ -59,7 +59,7 @@ internal sealed class MeshDbHostCommand : Command<MeshDbHostCommand.Settings>
     {
         if (string.IsNullOrWhiteSpace(settings.Name) || string.IsNullOrWhiteSpace(settings.Database)) { AnsiConsole.MarkupLine("[red]host <name> --database <db>[/]"); return 2; }
         if (MeshDb.Config() is not { } config) return 1;
-        if (TermTailscale.Ipv4() is not { } ip) { AnsiConsole.MarkupLine("[red]Tailscale isn't up here (tailscale ip -4 found nothing): peers reach a hosted database at this machine's tailnet address.[/]"); return 1; }
+        if (MeshOverlays.Current.SelfIpv4() is not { } ip) { AnsiConsole.MarkupLine("[red]The mesh overlay isn't up here (it has no address for this machine): peers reach a hosted database at this machine's overlay address.[/]"); return 1; }
         try
         {
             if (!MeshDbShare.DatabaseExists(MeshDb.Local(settings.Instance), settings.Database.Trim()))
@@ -102,7 +102,7 @@ internal sealed class MeshDbGrantCommand : Command<MeshDbGrantCommand.Settings>
         if (MeshDb.Config() is not { } config) return 1;
         var (row, exit) = MeshDb.Row(new MeshDatabases(config, Ctx.Settings.MeshConnectTimeoutSeconds), settings.Name, config.ConnectionString);
         if (row is null) return exit;
-        if (TermTailscale.Ipv4() is not { } ip) { AnsiConsole.MarkupLine("[red]Tailscale isn't up here (tailscale ip -4 found nothing).[/]"); return 1; }
+        if (MeshOverlays.Current.SelfIpv4() is not { } ip) { AnsiConsole.MarkupLine("[red]The mesh overlay isn't up here (it has no address for this machine).[/]"); return 1; }
 
         var store = Ctx.Store();
         GatewayClient? client = null;

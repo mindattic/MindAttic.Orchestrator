@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Net;
+using System.Net.Sockets;
 
 namespace MindAttic.Orchestrator.Term;
 
@@ -27,6 +29,32 @@ public interface IMeshOverlay
 
     /// <summary>How the overlay is doing on this machine right now.</summary>
     MeshOverlayHealth Health { get; }
+
+    /// <summary>This machine's full name under the overlay's DNS suffix, without the trailing dot; null while the overlay isn't up.</summary>
+    string? SelfDnsName { get; }
+
+    /// <summary>The shell command that prints a Linux node's own overlay IPv4 address as the first line of its output
+    /// (run on a remote server through <see cref="SshStart"/>).</summary>
+    string RemoteSelfAddressCommand { get; }
+
+    /// <summary>The process that runs <paramref name="remoteCommand"/> as <paramref name="user"/> on <paramref name="host"/> over the
+    /// overlay's own ssh (no key file; the overlay authenticates), not yet started; null when the overlay isn't installed here.</summary>
+    ProcessStartInfo? SshStart(string user, string host, string remoteCommand);
+
+    /// <summary>The process that sends <paramref name="files"/> to the node <paramref name="peer"/> through the overlay, not yet
+    /// started; null when the overlay isn't installed here.</summary>
+    ProcessStartInfo? SendFilesStart(string peer, IReadOnlyList<string> files);
+}
+
+/// <summary>Which overlay this machine's code talks to: the one place the cut-over from Tailscale to MindAttic.Mesh flips.</summary>
+public static class MeshOverlays
+{
+    /// <summary>The overlay in use (Tailscale until the owner cuts over).</summary>
+    public static IMeshOverlay Current { get; set; } = TermTailscale.Overlay;
+
+    /// <summary>This machine's first IPv4 overlay address as text; null while the overlay isn't up.</summary>
+    public static string? SelfIpv4(this IMeshOverlay overlay) =>
+        overlay.SelfAddresses.FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork)?.ToString();
 }
 
 /// <summary>An overlay behind <see cref="IMeshOverlay"/>.</summary>
@@ -45,7 +73,8 @@ public enum MeshOverlayKind
 /// <param name="Addresses">Its overlay addresses.</param>
 /// <param name="Online">Whether the overlay currently sees it connected.</param>
 /// <param name="UserId">The overlay user it belongs to, as text; null when the overlay doesn't say.</param>
-public sealed record MeshOverlayPeer(string Name, string DnsName, IReadOnlyList<IPAddress> Addresses, bool Online, string? UserId);
+/// <param name="Os">Its operating system as the overlay reports it (<c>windows</c>, <c>linux</c>...); null when it doesn't say.</param>
+public sealed record MeshOverlayPeer(string Name, string DnsName, IReadOnlyList<IPAddress> Addresses, bool Online, string? UserId, string? Os = null);
 
 /// <summary>How the overlay is doing on this machine.</summary>
 public enum MeshOverlayHealth

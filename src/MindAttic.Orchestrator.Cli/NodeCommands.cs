@@ -41,12 +41,13 @@ internal sealed class NodeInviteCommand : Command<NodeInviteCommand.Settings>
 
     public override int Execute(CommandContext context, Settings settings)
     {
-        if (MindAttic.Orchestrator.Term.TermTailscale.Exe() is not { } tailscale) { AnsiConsole.MarkupLine("[red]Tailscale isn't installed here.[/]"); return 1; }
+        var overlay = MindAttic.Orchestrator.Term.MeshOverlays.Current;
+        if (overlay.Health == MindAttic.Orchestrator.Term.MeshOverlayHealth.Missing) { AnsiConsole.MarkupLine($"[red]The mesh overlay ({overlay.Kind}) isn't installed here.[/]"); return 1; }
         var name = settings.Name;
         if (name.Length == 0)
         {
             if (NodePick.NewPeers() is not { } peers) return 1;
-            if (NodePick.Choose(peers, "invite", "No Windows PC on the tailnet is outside mesh_members; sign the new PC in to Tailscale first.") is not { } chosen) return 1;
+            if (NodePick.Choose(peers, "invite", "No Windows PC on the mesh overlay is outside mesh_members; sign the new PC in to the overlay first.") is not { } chosen) return 1;
             name = chosen;
         }
         string key;
@@ -69,9 +70,9 @@ internal sealed class NodeInviteCommand : Command<NodeInviteCommand.Settings>
             var ps1 = Path.Combine(folder, NodeInstall.InviteFile + ".ps1");
             File.WriteAllText(cmd, NodeInstall.InviteCmd, Encoding.ASCII);
             File.WriteAllText(ps1, script, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
-            AnsiConsole.MarkupLine($"Sending {NodeInstall.InviteFile}.cmd and .ps1 to {Markup.Escape(name)} (tailscale file cp).");
-            if (NodeInstall.Run(tailscale, ["file", "cp", cmd, ps1, name + ":"]) != 0)
-            { AnsiConsole.MarkupLine($"[red]tailscale file cp failed: is {Markup.Escape(name)} on the tailnet, online, and signed in as the same Tailscale user?[/]"); return 2; }
+            AnsiConsole.MarkupLine($"Sending {NodeInstall.InviteFile}.cmd and .ps1 to {Markup.Escape(name)} (through the overlay).");
+            if (NodeInstall.RunStart(overlay.SendFilesStart(name, [cmd, ps1])) != 0)
+            { AnsiConsole.MarkupLine($"[red]Sending the files failed: is {Markup.Escape(name)} on the mesh overlay, online, and signed in as the same overlay user?[/]"); return 2; }
         }
         finally { try { Directory.Delete(folder, recursive: true); } catch (IOException) { } }
 
@@ -204,15 +205,15 @@ internal static class NodePick
     /// <summary>The tailnet's Windows peers not yet in mesh_members, or null (said why) when tailscale status can't be read.</summary>
     internal static IReadOnlyList<NodeInstall.TailnetPeer>? NewPeers()
     {
-        if (MindAttic.Orchestrator.Term.TermTailscale.Run("status", "--json") is not { } json) { AnsiConsole.MarkupLine("[red]Couldn't read tailscale status: is Tailscale running and signed in here?[/]"); return null; }
+        var overlay = MindAttic.Orchestrator.Term.MeshOverlays.Current;
+        if (overlay.Health is MindAttic.Orchestrator.Term.MeshOverlayHealth.Missing or MindAttic.Orchestrator.Term.MeshOverlayHealth.Down) { AnsiConsole.MarkupLine($"[red]Couldn't read the mesh overlay's peers: is {overlay.Kind} running and signed in here?[/]"); return null; }
         IReadOnlyList<string> members = [];
         if (MeshConfig.Load() is { } config)
         {
             try { members = new MeshMembers(config, Ctx.Settings.MeshConnectTimeoutSeconds).List().Select(m => m.Machine).ToList(); }
             catch (Exception ex) when (ex is Microsoft.Data.SqlClient.SqlException or InvalidOperationException) { AnsiConsole.MarkupLine($"[yellow]Couldn't read mesh_members ({Markup.Escape(ex.Message)}); listing every Windows peer.[/]"); }
         }
-        try { return NodeInstall.NewPeers(json, members); }
-        catch (System.Text.Json.JsonException ex) { AnsiConsole.MarkupLine($"[red]tailscale status --json didn't parse: {Markup.Escape(ex.Message)}[/]"); return null; }
+        return NodeInstall.NewPeers(overlay.Peers(), members);
     }
 
     /// <summary>Lists <paramref name="peers"/> numbered and reads the owner's pick; with input redirected it prints the command to run
@@ -336,6 +337,17 @@ internal static class NodeInstall
     /// <summary>The Windows peers in <c>tailscale status --json</c> (<paramref name="statusJson"/>) that aren't in
     /// <paramref name="members"/> (mesh_members' machine names, matched to HostName or the MagicDNS name, any case), online first
     /// (M.ORCH-T2734).</summary>
+    /// <summary>The overlay's Windows peers not in <paramref name="members"/>, online first (the same pick as the status-JSON
+    /// overload, through <see cref="MindAttic.Orchestrator.Term.IMeshOverlay.Peers"/>).</summary>
+    internal static IReadOnlyList<TailnetPeer> NewPeers(IEnumerable<MindAttic.Orchestrator.Term.MeshOverlayPeer> overlayPeers, IEnumerable<string> members)
+    {
+        var known = new HashSet<string>(members, StringComparer.OrdinalIgnoreCase);
+        return overlayPeers
+            .Where(p => string.Equals(p.Os, "windows", StringComparison.OrdinalIgnoreCase) && ValidateName(p.Name) is null && !known.Contains(p.Name))
+            .Select(p => new TailnetPeer(p.Name, p.Name, p.DnsName.Length > 0 ? p.DnsName : null, p.Online))
+            .OrderByDescending(p => p.Online).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
     internal static IReadOnlyList<TailnetPeer> NewPeers(string statusJson, IEnumerable<string> members)
     {
         var known = new HashSet<string>(members, StringComparer.OrdinalIgnoreCase);
@@ -421,6 +433,16 @@ internal static class NodeInstall
     }
 
     /// <summary>Runs a native tool with its output going straight to this console (so the log streams live); returns its exit code.</summary>
+    /// <summary>Runs an overlay-built process (<see cref="MindAttic.Orchestrator.Term.IMeshOverlay.SendFilesStart"/>) to its end:
+    /// its exit code, or 1 when <paramref name="psi"/> is null (the overlay isn't installed).</summary>
+    internal static int RunStart(ProcessStartInfo? psi)
+    {
+        if (psi is null) return 1;
+        using var p = Process.Start(psi) ?? throw new InvalidOperationException("The overlay's tool didn't start.");
+        p.WaitForExit();
+        return p.ExitCode;
+    }
+
     internal static int Run(string tool, IReadOnlyList<string> args)
     {
         var psi = new ProcessStartInfo(Tool(tool)) { UseShellExecute = false };

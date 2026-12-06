@@ -1,5 +1,6 @@
 using Microsoft.Data.SqlClient;
 using MindAttic.Orchestrator.Mesh;
+using MindAttic.Orchestrator.Term;
 
 namespace MindAttic.Orchestrator.Settings;
 
@@ -39,7 +40,7 @@ public static class RemoteSqlAdmin
         "USR=$(printf '%s' \"$CS\" | sed -E 's/.*(User ID|UID)=([^;]*).*/\\2/I')",
         "export SQLCMDPASSWORD=$(printf '%s' \"$CS\" | sed -E 's/.*Password=([^;]*).*/\\1/I')",
         "SQLCMD=$(command -v sqlcmd || ls /opt/mssql-tools18/bin/sqlcmd /opt/mssql-tools/bin/sqlcmd 2>/dev/null | head -1)",
-        "printf '%s\\n' \"" + BootstrapSql("$NEWPW") + "\" 'GO' | \"$SQLCMD\" -S \"$(tailscale ip -4 | head -1),1433\" -U \"$USR\" -C -b",
+        "printf '%s\\n' \"" + BootstrapSql("$NEWPW") + "\" 'GO' | \"$SQLCMD\" -S \"$(" + MeshOverlays.Current.RemoteSelfAddressCommand + "),1433\" -U \"$USR\" -C -b",
         "echo ok");
 
     /// <summary>The T-SQL that makes or resets <see cref="Login"/> with <paramref name="password"/> (in the script, the shell

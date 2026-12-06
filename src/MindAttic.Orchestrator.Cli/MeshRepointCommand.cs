@@ -17,11 +17,11 @@ internal sealed class MeshRepointCommand : Command<MeshRepointCommand.Settings>
     public sealed class Settings : CommandSettings
     {
         [CommandArgument(0, "<SERVER>")]
-        [Description("The new server's Tailscale machine name.")]
+        [Description("The new server's overlay machine name.")]
         public string Server { get; init; } = "";
 
         [CommandOption("--address <IP>")]
-        [Description("Its tailnet IPv4 address (default: tailscale ip -4 <server>).")]
+        [Description("Its overlay IPv4 address (default: what the overlay resolves <server> to).")]
         public string? Address { get; init; }
 
         [CommandOption("--cert <FILE>")]
@@ -38,10 +38,10 @@ internal sealed class MeshRepointCommand : Command<MeshRepointCommand.Settings>
             return 1;
         }
         var address = settings.Address is { Length: > 0 } a ? a.Trim()
-            : TermTailscale.Overlay.ResolveAsync(settings.Server).GetAwaiter().GetResult()?.ToString();
+            : MeshOverlays.Current.ResolveAsync(settings.Server).GetAwaiter().GetResult()?.ToString();
         if (address is null || !IPAddress.TryParse(address, out _))
         {
-            AnsiConsole.MarkupLine($"[red]{Markup.Escape(settings.Server)} has no tailnet address here (tailscale ip -4 found nothing); pass --address.[/]");
+            AnsiConsole.MarkupLine($"[red]{Markup.Escape(settings.Server)} has no overlay address here (the overlay found nothing); pass --address.[/]");
             return 1;
         }
         string? cert = null;

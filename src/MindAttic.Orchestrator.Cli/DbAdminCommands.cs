@@ -15,7 +15,7 @@ internal sealed class DbAdminBootstrapCommand : Command<DbAdminBootstrapCommand.
     public sealed class Settings : CommandSettings
     {
         [CommandOption("--server <NAME>")]
-        [Description("The server's tailnet name, reached with tailscale ssh as root.")]
+        [Description("The server's overlay machine name, reached with the overlay's ssh as root.")]
         [DefaultValue(RemoteSqlAdmin.DefaultServer)]
         public string Server { get; init; } = RemoteSqlAdmin.DefaultServer;
 
@@ -32,30 +32,29 @@ internal sealed class DbAdminBootstrapCommand : Command<DbAdminBootstrapCommand.
 
     public override int Execute(CommandContext context, Settings settings)
     {
-        if (!GatewayRemotes.IsValidName(settings.Server)) { AnsiConsole.MarkupLine("[red]--server isn't a tailnet machine name.[/]"); return 2; }
-        if (TermTailscale.Exe() is not { } tailscale) { AnsiConsole.MarkupLine("[red]Tailscale isn't installed here.[/]"); return 1; }
-        AnsiConsole.MarkupLine("Approve the Tailscale SSH browser check if one opens.");
+        if (!GatewayRemotes.IsValidName(settings.Server)) { AnsiConsole.MarkupLine("[red]--server isn't an overlay machine name.[/]"); return 2; }
+        var overlay = MeshOverlays.Current;
+        if (overlay.SshStart("root", settings.Server.Trim(), "true") is null) { AnsiConsole.MarkupLine($"[red]The mesh overlay ({overlay.Kind}) isn't installed here.[/]"); return 1; }
+        AnsiConsole.MarkupLine("Approve the overlay's SSH browser check if one opens.");
         var (ok, message) = RemoteSqlAdmin.Bootstrap(settings.Server.Trim(), settings.Host, settings.Port, Ctx.Settings.MeshDbCredentialChars,
-            (server, script, stdin) => TailscaleSsh(tailscale, server, script, stdin), VaultDatabasesFile.Default, RemoteSqlAdmin.SealedFile,
+            (server, script, stdin) => OverlaySsh(overlay, server, script, stdin), VaultDatabasesFile.Default, RemoteSqlAdmin.SealedFile,
             log: line => AnsiConsole.MarkupLine(Markup.Escape(line)));
         AnsiConsole.MarkupLine(ok ? $"[green]{Markup.Escape(message)}[/]" : $"[red]{Markup.Escape(message)}[/]");
         return ok ? 0 : 1;
     }
 
-    /// <summary>Runs <paramref name="script"/> as root on <paramref name="server"/> through <c>tailscale ssh</c>, the script on the
+    /// <summary>Runs <paramref name="script"/> as root on <paramref name="server"/> through the overlay's ssh, the script on the
     /// command line (base64, no secret in it) and <paramref name="stdin"/> written to its standard input only.</summary>
-    private static (int ExitCode, string Output) TailscaleSsh(string tailscale, string server, string script, string stdin)
+    private static (int ExitCode, string Output) OverlaySsh(IMeshOverlay overlay, string server, string script, string stdin)
     {
         var b64 = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(script));
-        var psi = new ProcessStartInfo(tailscale)
-        {
-            UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
-        };
-        foreach (var a in new[] { "ssh", "root@" + server, $"bash -c \"$(echo {b64} | base64 -d)\"" }) psi.ArgumentList.Add(a);
+        var psi = overlay.SshStart("root", server, $"bash -c \"$(echo {b64} | base64 -d)\"");
+        if (psi is null) return (1, "the mesh overlay isn't installed here");
+        psi.RedirectStandardInput = psi.RedirectStandardOutput = psi.RedirectStandardError = true;
         try
         {
             using var p = Process.Start(psi);
-            if (p is null) return (1, "tailscale didn't start");
+            if (p is null) return (1, "the overlay's ssh didn't start");
             var output = new System.Text.StringBuilder();
             p.OutputDataReceived += (_, e) => { if (e.Data is { } d) lock (output) output.AppendLine(d); };
             p.ErrorDataReceived += (_, e) =>

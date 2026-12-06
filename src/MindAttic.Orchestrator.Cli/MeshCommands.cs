@@ -17,12 +17,12 @@ internal sealed class MeshServeCommand : Command
     public override int Execute(CommandContext context)
     {
         if (MeshConfig.Load() is not { } config) { AnsiConsole.MarkupLine($"[red]This machine isn't in a mesh: no {Markup.Escape(MeshConfig.FilePath)} (setup-node.ps1 makes it).[/]"); return 1; }
-        if (TermTailscale.Ipv4() is not { } ip) { AnsiConsole.MarkupLine("[red]Tailscale isn't up here (tailscale ip -4 found nothing).[/]"); return 1; }
+        if (MeshOverlays.Current.SelfIpv4() is not { } ip) { AnsiConsole.MarkupLine($"[red]The mesh overlay ({MeshOverlays.Current.Kind}) isn't up here: it has no address for this machine.[/]"); return 1; }
 
         var store = Ctx.Store();
         var s = store.LoadSettingsToChange();
         var names = s.Gateway.DevCertNames.ToList();
-        foreach (var name in new[] { TermTailscale.DnsName(), ip })
+        foreach (var name in new[] { MeshOverlays.Current.SelfDnsName, ip })
             if (name is { Length: > 0 } && !names.Contains(name, StringComparer.OrdinalIgnoreCase)) names.Add(name);
         var g = s.Gateway with { Enabled = true, Bind = ip, DevCertNames = names };
         var changedUtc = DateTime.UtcNow;
@@ -254,10 +254,10 @@ internal sealed class MeshJoinCommand : Command<MeshJoinCommand.Settings>
     public override int Execute(CommandContext context, Settings settings)
     {
         if (MeshConfig.Load() is not { } config) { AnsiConsole.MarkupLine($"[red]This machine isn't in a mesh: no {Markup.Escape(MeshConfig.FilePath)} (setup-node.ps1 makes it).[/]"); return 1; }
-        var ip = TermTailscale.Ipv4();
+        var ip = MeshOverlays.Current.SelfIpv4();
         if (ip is null || TermGateway.Running() is not { } running || !(running.Bind == ip || running.Bind is "0.0.0.0" or "*" or "::"))
         {
-            AnsiConsole.MarkupLine("[red]The gateway isn't serving on this machine's Tailscale address: run orchestrator mesh serve first.[/]");
+            AnsiConsole.MarkupLine("[red]The gateway isn't serving on this machine's overlay address: run orchestrator mesh serve first.[/]");
             return 1;
         }
         ShareWithMesh();
@@ -499,20 +499,21 @@ internal sealed class MeshRemoveCommand : Command<MeshRemoveCommand.Settings>
             if (doc.RootElement.TryGetProperty("Server", out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String) server = v.GetString();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { }
-        if (string.IsNullOrWhiteSpace(server) || !GatewayRemotes.IsValidName(server) || TermTailscale.Exe() is not { } tailscale) return false;
+        if (string.IsNullOrWhiteSpace(server) || !GatewayRemotes.IsValidName(server) ) return false;
+        var overlay = MeshOverlays.Current;
         var bash = string.Join('\n',
             "set -e",
             "CS=$(grep -m1 '^ConnectionStrings__Gadfly=' /etc/gadfly/env)",
             "USR=$(printf '%s' \"$CS\" | sed -E 's/.*(User ID|UID)=([^;]*).*/\\2/I')",
             "export SQLCMDPASSWORD=$(printf '%s' \"$CS\" | sed -E 's/.*Password=([^;]*).*/\\1/I')",
             "SQLCMD=$(command -v sqlcmd || ls /opt/mssql-tools18/bin/sqlcmd /opt/mssql-tools/bin/sqlcmd 2>/dev/null | head -1)",
-            $"\"$SQLCMD\" -S \"$(tailscale ip -4 | head -1),1433\" -U \"$USR\" -C -b -Q \"{sql}\"");
+            $"\"$SQLCMD\" -S \"$({overlay.RemoteSelfAddressCommand}),1433\" -U \"$USR\" -C -b -Q \"{sql}\"");
         var b64 = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(bash));
-        AnsiConsole.MarkupLine($"Dropping its SQL login on {Markup.Escape(server)} through Tailscale SSH (approve the browser check if one opens).");
+        AnsiConsole.MarkupLine($"Dropping its SQL login on {Markup.Escape(server)} through the overlay's SSH (approve the browser check if one opens).");
         try
         {
-            var psi = new System.Diagnostics.ProcessStartInfo(tailscale) { UseShellExecute = false };
-            foreach (var a in new[] { "ssh", "root@" + server, $"echo {b64} | base64 -d | bash" }) psi.ArgumentList.Add(a);
+            var psi = overlay.SshStart("root", server, $"echo {b64} | base64 -d | bash");
+            if (psi is null) return false;
             using var p = System.Diagnostics.Process.Start(psi);
             if (p is null) return false;
             p.WaitForExit();

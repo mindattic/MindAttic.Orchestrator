@@ -47,7 +47,8 @@ public sealed class TermTailscale : IMeshOverlay
                     ? ips.EnumerateArray().Select(i => i.ValueKind == JsonValueKind.String && IPAddress.TryParse(i.GetString(), out var a) ? a : null).OfType<IPAddress>().ToList()
                     : [];
                 var online = n.TryGetProperty("Online", out var o) && o.ValueKind == JsonValueKind.True;
-                list.Add(new MeshOverlayPeer(name, dns, addresses, online, n.TryGetProperty("UserID", out var id) ? Id(id) : null));
+                list.Add(new MeshOverlayPeer(name, dns, addresses, online, n.TryGetProperty("UserID", out var id) ? Id(id) : null,
+                    n.TryGetProperty("OS", out var os) && os.ValueKind == JsonValueKind.String ? os.GetString() : null));
             }
             return list;
         }
@@ -89,6 +90,28 @@ public sealed class TermTailscale : IMeshOverlay
             }
             catch (JsonException) { return MeshOverlayHealth.Down; }
         }
+    }
+
+    /// <inheritdoc />
+    public string? SelfDnsName => DnsName();
+
+    /// <inheritdoc />
+    public string RemoteSelfAddressCommand => "tailscale ip -4 | head -1";
+
+    /// <inheritdoc />
+    public ProcessStartInfo? SshStart(string user, string host, string remoteCommand) =>
+        Start(["ssh", user + "@" + host, remoteCommand]);
+
+    /// <inheritdoc />
+    public ProcessStartInfo? SendFilesStart(string peer, IReadOnlyList<string> files) =>
+        Start([.. new[] { "file", "cp" }, .. files, peer + ":"]);
+
+    private static ProcessStartInfo? Start(IEnumerable<string> args)
+    {
+        if (Exe() is not { } exe) return null;
+        var psi = new ProcessStartInfo(exe) { UseShellExecute = false };
+        foreach (var a in args) psi.ArgumentList.Add(a);
+        return psi;
     }
 
     /// <summary>How long one tailscale command may take.</summary>
