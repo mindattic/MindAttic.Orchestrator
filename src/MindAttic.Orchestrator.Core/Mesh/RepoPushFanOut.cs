@@ -89,6 +89,22 @@ public sealed class RepoPushFanOut
     public Task? Detected(RepoPushedEvent e, Func<OrchestratorSettings> settings) =>
         Remember(e) ? MeshPoker.PokeRepoPushed(e, settings) : null;
 
+    /// <summary>A push GitHub's webhook reported (M.ORCH-T3360, source <c>github-webhook</c>): raised here as <see cref="Received"/>
+    /// unless its id (GitHub's delivery id) was seen already, then sent to every paired peer, which takes it as from any peer and
+    /// doesn't send it on. The send, null when it was seen already.</summary>
+    public Task? Announce(RepoPushedEvent e, Func<OrchestratorSettings> settings) =>
+        Accept(e, "GitHub", "reported by") ? MeshPoker.PokeRepoPushed(e, settings) : null;
+
+    /// <summary>The repo-pushed event for a push GitHub's webhook reported: its id the delivery's GUID, source <c>github-webhook</c>,
+    /// seen at <paramref name="nowUtc"/>; null when it breaks the contract (a bad repo name, branch or sha).</summary>
+    public static RepoPushedEvent? FromGitHub(Term.GitHubPushMessage push, DateTime nowUtc)
+    {
+        if (!Guid.TryParseExact(push.Delivery, "D", out var id)) return null;
+        var e = new RepoPushedEvent(id, push.Repo, push.Branch, push.Before, push.After, RepoPushSource.FromGitHubWebhook(),
+            DateTime.SpecifyKind(nowUtc, DateTimeKind.Utc));
+        return e.IsValid ? e : null;
+    }
+
     /// <summary>An event a peer sent (<paramref name="json"/>, the contract's object, from peer <paramref name="from"/>): raised as
     /// <see cref="Received"/> unless it is malformed, another version or seen already. Whether it was raised.</summary>
     public bool Take(string? json, string? from)

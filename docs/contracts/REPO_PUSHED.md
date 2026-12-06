@@ -83,5 +83,10 @@ marker means "nothing known", not "stale". The hook never writes the marker.
   (`MeshLeases.SyncCheckout`, fast-forward only; another branch is not pulled). A checkout it can't bring up (dirty or
   diverged) is left as it is and kept in the gateway folder's `repo-stale.json`, which the dashboard shows as a notice until
   the checkout holds the sha (rechecked each minute on the mesh heartbeat).
-- GitHub webhook receiver (M.ORCH-T3360) - produces `source.kind = github-webhook`.
+- GitHub webhook receiver (M.ORCH-T3360) - produces `source.kind = github-webhook`. GitHub posts each push to a node's gateway at
+  `POST /github/push` (no bearer token); the gateway answers 404 until the webhook's secret is in the Vault (token bucket `GitHub`,
+  entry `webhook-secret`), refuses with 401 a delivery whose `X-Hub-Signature-256` isn't the body's HMAC-SHA256 under it, drops a
+  ping, tag push or branch deletion (200), and puts a branch push on its daemon's inbox (202). The daemon makes it an event whose
+  `eventId` is GitHub's `X-GitHub-Delivery` GUID (so GitHub's redelivery dedupes), takes it itself and sends it to every paired
+  peer as above.
 - MindAttic.Agency pre-turn pull hook (MAT-T572) - reads the marker.

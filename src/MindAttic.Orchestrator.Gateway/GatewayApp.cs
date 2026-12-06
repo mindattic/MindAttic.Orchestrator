@@ -71,6 +71,14 @@ internal sealed class GatewayServices
     /// <c>[]</c> by default.</summary>
     public Func<string> RepoHeads { get; init; } = () => "[]";
 
+    /// <summary>The GitHub push webhook's secret (M.ORCH-T3360), read from the Vault; null or empty while the owner hasn't stored it,
+    /// and then <c>POST /github/push</c> answers 404. None by default.</summary>
+    public Func<byte[]?> GitHubWebhookSecret { get; init; } = () => null;
+
+    /// <summary>Hands a signed GitHub branch push to this machine's daemon (M.ORCH-T3360): true when it got there or will be retried;
+    /// none by default.</summary>
+    public Func<GitHubPushMessage, bool> GitHubPushed { get; init; } = _ => false;
+
     /// <summary>The shared UI state <c>GET /mesh/ui/stream</c> serves (M.ORCH-T3030), fed by <see cref="MeshUiFeed"/> (M.ORCH-T3044); none
     /// by default, and then, or until its first snapshot, the endpoint answers 503.</summary>
     public MeshUiMirror? MeshUi { get; init; }
@@ -446,6 +454,8 @@ internal static class GatewayApp
                 return Results.StatusCode(StatusCodes.Status500InternalServerError);
             }
         });
+
+        app.MapPost(GitHubPushWebhook.Route, (HttpContext http, CancellationToken _) => GitHubPushAsync(g, http));
 
         app.MapGet(MeshRepoPushWire.HeadsRoute, (HttpContext http) =>
         {
@@ -1328,6 +1338,57 @@ internal static class GatewayApp
         text is null || !broadcast.IsMasked(s.Id) ? text : g.Secrets.MaskText(text);
 
     private static string TitleKey(string id) => id.Trim().ToLowerInvariant();
+
+    /// <summary>
+    /// <c>POST /github/push</c> (M.ORCH-T3360): one GitHub webhook delivery. No bearer token: the body's HMAC-SHA256 under the
+    /// Vault-held secret must match <c>X-Hub-Signature-256</c>, or it is 401 and audited as a refusal. 404 while no secret is stored
+    /// (the receiver is off), 413 past <see cref="GitHubPushWebhook.MaxBodyBytes"/>. A signed branch push goes on the daemon's inbox
+    /// (202); a ping, a tag push, a deletion or another event is answered 200 and dropped; a signed push missing a field is 400.
+    /// Neither the secret nor the signature is ever logged.
+    /// </summary>
+    private static async Task<IResult> GitHubPushAsync(GatewayServices g, HttpContext http)
+    {
+        try
+        {
+            if (g.GitHubWebhookSecret() is not { Length: > 0 } secret) return Results.NotFound();
+            if (http.Request.ContentLength > GitHubPushWebhook.MaxBodyBytes) return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
+            using var buffer = new MemoryStream();
+            var chunk = new byte[16 * 1024];
+            int read;
+            while ((read = await http.Request.Body.ReadAsync(chunk, http.RequestAborted).ConfigureAwait(false)) > 0)
+            {
+                if (buffer.Length + read > GitHubPushWebhook.MaxBodyBytes) return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
+                buffer.Write(chunk, 0, read);
+            }
+            var body = buffer.GetBuffer().AsSpan(0, (int)buffer.Length).ToArray();
+            if (!GitHubPushWebhook.SignatureMatches(secret, body, http.Request.Headers[GitHubPushWebhook.SignatureHeader].ToString()))
+            {
+                AuditRefusal(g, "", RemoteOf(http), "github push: missing or wrong signature");
+                return Results.Unauthorized();
+            }
+            var delivery = http.Request.Headers[GitHubPushWebhook.DeliveryHeader].ToString();
+            var (push, outcome) = GitHubPushWebhook.Read(http.Request.Headers[GitHubPushWebhook.EventHeader].ToString(), delivery, body);
+            switch (outcome)
+            {
+                case GitHubPushWebhook.Outcome.Push:
+                    if (!g.GitHubPushed(push!))
+                        g.Log.Write($"github push {push!.Repo} {push.Branch} ({push.Delivery}): the daemon's inbox didn't take it at once; retrying");
+                    else g.Log.Write($"github push {push!.Repo} {push.Branch} ({push.Delivery}) handed to the daemon");
+                    return Results.Json(new { ok = true, outcome = "push" }, statusCode: StatusCodes.Status202Accepted);
+                case GitHubPushWebhook.Outcome.Malformed:
+                    g.Log.Write($"github delivery {TermProtocol.Sanitize(delivery)}: a signed push missing a field; dropped");
+                    return Results.BadRequest();
+                default:
+                    return Results.Json(new { ok = true, outcome = outcome.ToString().ToLowerInvariant() });
+            }
+        }
+        catch (OperationCanceledException) when (http.RequestAborted.IsCancellationRequested) { return Results.StatusCode(StatusCodes.Status400BadRequest); }
+        catch (Exception ex)
+        {
+            g.Log.Error(ex, "a github push failed; contained");
+            return Results.StatusCode(StatusCodes.Status500InternalServerError);
+        }
+    }
 
     /// <summary>A refusal of an unauthenticated request in the audit (M.ORCH-T988), within <see cref="GatewayServices.Refusals"/>:
     /// who it was can't be known, so the viewer is "?"; never the token, the key or a header.</summary>

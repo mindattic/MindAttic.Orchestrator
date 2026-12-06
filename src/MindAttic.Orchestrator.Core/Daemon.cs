@@ -95,7 +95,9 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
             .On(Status.StatusInbox.Poke, _ => waiter.Poke())
             .On(Status.StatusInbox.UsageWritten, _ => status.UsageWritten())
             // A peer's repo push (M.ORCH-T3355), deduped by event id; this node's own pushes go to every peer.
-            .On(Term.MeshRepoPushWire.Kind, TakePeerRepoPush);
+            .On(Term.MeshRepoPushWire.Kind, TakePeerRepoPush)
+            // A push GitHub's webhook reported through this machine's gateway (M.ORCH-T3360): taken here and sent to every peer.
+            .On(Term.GitHubPushWebhook.Kind, TakeGitHubPush);
         using var repoPushHook = HookRepoPushes();
         inbox?.Start();
         if (hub is not null)

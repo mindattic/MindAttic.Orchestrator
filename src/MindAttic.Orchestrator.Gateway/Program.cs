@@ -101,6 +101,10 @@ try
         // from its heads file in this folder, for a peer back from offline.
         RepoPushed = (message, eventId) => MeshRepoPushWire.TrySend(message, eventId),
         RepoHeads = () => MeshRepoPushWire.ReadHeads(options.DataDir),
+        // M.ORCH-T3360: a signed GitHub push goes on the daemon's inbox, which makes it a github-webhook repo-pushed event and sends it
+        // to every peer; the webhook's secret is the Vault's, read again at most once a minute so storing it needs no restart.
+        GitHubWebhookSecret = GitHubWebhookSecretReader.Cached(),
+        GitHubPushed = message => GitHubPushWebhook.TrySend(message),
         // Hub phase 2 (M.ORCH-T1641): members start and stop their own CLIs (orchestrator start as the host's user, or, phase 2b,
         // a TermHost under the member's own Windows account). Only reachable while the ACL snapshot carries the hub policy.
         Launcher = new OrchestratorLauncher(members),
