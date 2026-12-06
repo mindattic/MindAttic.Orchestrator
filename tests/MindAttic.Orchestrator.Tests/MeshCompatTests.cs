@@ -62,23 +62,13 @@ public sealed class MeshCompatDbTests
     [OneTimeSetUp]
     public void OneTimeSetUp()
     {
-        var c = MeshConfig.Load();
-        if (c is null) Assert.Ignore("No mesh config on this machine (" + MeshConfig.FilePath + ").");
-        var name = "MindAttic.Mesh.Test." + Guid.NewGuid().ToString("N")[..8];
-        try { Exec(new SqlConnectionStringBuilder(c!.ConnectionString) { InitialCatalog = "master" }.ConnectionString, $"CREATE DATABASE [{name}];"); }
-        catch (SqlException ex) { Assert.Ignore("Can't create a throwaway mesh test database: " + ex.Message); }
-        throwaway = name;
-        config = c! with { ConnectionString = new SqlConnectionStringBuilder(c!.ConnectionString) { InitialCatalog = name }.ConnectionString };
+        var c = MeshTestDb.TryCreate(out throwaway, out var why);
+        if (c is null) Assert.Ignore(why);
+        config = c!;
     }
 
     [OneTimeTearDown]
-    public void OneTimeTearDown()
-    {
-        if (throwaway is null) return;
-        SqlConnection.ClearAllPools();
-        Exec(new SqlConnectionStringBuilder(config.ConnectionString) { InitialCatalog = "master" }.ConnectionString,
-            $"ALTER DATABASE [{throwaway}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{throwaway}];");
-    }
+    public void OneTimeTearDown() => MeshTestDb.Drop(config, throwaway);
 
     private static void Exec(string connectionString, string sql)
     {

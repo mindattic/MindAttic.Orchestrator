@@ -15,7 +15,7 @@ public sealed class FakeClock(DateTime startUtc)
 /// <summary>
 /// The mesh emulator (M.ORCH-T2583): N simulated machines in one process, each with its own name, <see cref="MeshConfig"/>, fake
 /// clock, settings and gateway folder, all sharing one throwaway database on the server this machine's mesh config names
-/// (<c>MindAttic.Mesh.Test.&lt;guid&gt;</c>, made with this machine's mesh login and dropped after; never the live MindAttic.Mesh).
+/// (<c>MindAttic.Mesh.Test.&lt;guid&gt;</c>, made by <see cref="MeshTestDb"/> and dropped after; never the live MindAttic.Mesh).
 /// The database's own clock drives claims, so <see cref="Advance"/> moves it by shifting every stored time back. Faults: a machine
 /// cut off (<see cref="SimMachine.Partitioned"/>), the database unreachable for everyone, protocol skew, a crash mid-claim (a
 /// holder that never renews), a stale generation.
@@ -41,20 +41,8 @@ public sealed class MeshLab : IDisposable
     /// <summary>A lab on a fresh throwaway database, or null with why (no mesh config here, or the login can't create one).</summary>
     public static MeshLab? Create(out string? why)
     {
-        why = null;
-        var c = MeshConfig.Load();
-        if (c is null) { why = "No mesh config on this machine (" + MeshConfig.FilePath + ")."; return null; }
-        var name = "MindAttic.Mesh.Test." + Guid.NewGuid().ToString("N")[..8];
-        try
-        {
-            using var master = new SqlConnection(new SqlConnectionStringBuilder(c.ConnectionString) { InitialCatalog = "master" }.ConnectionString);
-            master.Open();
-            using var command = master.CreateCommand();
-            command.CommandText = $"CREATE DATABASE [{name}];";
-            command.ExecuteNonQuery();
-        }
-        catch (SqlException ex) { why = "Can't create a throwaway mesh test database: " + ex.Message; return null; }
-        return new MeshLab(c with { ConnectionString = new SqlConnectionStringBuilder(c.ConnectionString) { InitialCatalog = name }.ConnectionString }, name);
+        var c = MeshTestDb.TryCreate(out var name, out why);
+        return c is null ? null : new MeshLab(c, name!);
     }
 
     /// <summary>A simulated machine on this lab's database.</summary>
@@ -128,12 +116,7 @@ public sealed class MeshLab : IDisposable
         lock (dirs)
             foreach (var d in dirs)
                 try { Directory.Delete(d, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-        SqlConnection.ClearAllPools();
-        using var master = new SqlConnection(new SqlConnectionStringBuilder(Config.ConnectionString) { InitialCatalog = "master" }.ConnectionString);
-        master.Open();
-        using var command = master.CreateCommand();
-        command.CommandText = $"ALTER DATABASE [{Database}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{Database}];";
-        command.ExecuteNonQuery();
+        MeshTestDb.Drop(Config, Database);
     }
 
     private sealed class Undo(Action undo) : IDisposable

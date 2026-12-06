@@ -1,4 +1,3 @@
-using Microsoft.Data.SqlClient;
 using MindAttic.Orchestrator.Mesh;
 using MindAttic.Orchestrator.Settings;
 using NUnit.Framework;
@@ -16,33 +15,13 @@ public sealed class MeshBurnTests
     [OneTimeSetUp]
     public void OneTimeSetUp()
     {
-        var c = MeshConfig.Load();
-        if (c is null) Assert.Ignore("No mesh config on this machine (" + MeshConfig.FilePath + ").");
-        var name = "MindAttic.Mesh.Test." + Guid.NewGuid().ToString("N")[..8];
-        try
-        {
-            using var master = new SqlConnection(new SqlConnectionStringBuilder(c!.ConnectionString) { InitialCatalog = "master" }.ConnectionString);
-            master.Open();
-            using var command = master.CreateCommand();
-            command.CommandText = $"CREATE DATABASE [{name}];";
-            command.ExecuteNonQuery();
-        }
-        catch (SqlException ex) { Assert.Ignore("Can't create a throwaway mesh test database: " + ex.Message); }
-        throwaway = name;
-        config = c! with { ConnectionString = new SqlConnectionStringBuilder(c!.ConnectionString) { InitialCatalog = name }.ConnectionString };
+        var c = MeshTestDb.TryCreate(out throwaway, out var why);
+        if (c is null) Assert.Ignore(why);
+        config = c!;
     }
 
     [OneTimeTearDown]
-    public void OneTimeTearDown()
-    {
-        if (throwaway is null) return;
-        SqlConnection.ClearAllPools();
-        using var master = new SqlConnection(new SqlConnectionStringBuilder(config.ConnectionString) { InitialCatalog = "master" }.ConnectionString);
-        master.Open();
-        using var command = master.CreateCommand();
-        command.CommandText = $"ALTER DATABASE [{throwaway}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{throwaway}];";
-        command.ExecuteNonQuery();
-    }
+    public void OneTimeTearDown() => MeshTestDb.Drop(config, throwaway);
 
     private MeshBurn On(string machine) => new(config with { Machine = machine });
 

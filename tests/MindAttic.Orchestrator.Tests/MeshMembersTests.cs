@@ -1,39 +1,86 @@
 using Microsoft.Data.SqlClient;
 using MindAttic.Orchestrator.Mesh;
+using MindAttic.Orchestrator.Settings;
 using NUnit.Framework;
 
 namespace MindAttic.Orchestrator.Tests;
 
 /// <summary>A throwaway MindAttic.Mesh.Test.&lt;guid&gt; database on the SQL Server this machine's mesh config names, made for one
-/// fixture and dropped after it; never the live MindAttic.Mesh. Ignores the fixture when there is no mesh config or no server.</summary>
+/// fixture and dropped after it; never the live MindAttic.Mesh. Made and dropped by <see cref="RemoteSqlAdmin.Login"/> (Vault entry
+/// <see cref="RemoteSqlAdmin.EntryName"/>), which then makes the mesh login's user there in db_owner, so the mesh login needs no
+/// dbcreator (M.ORCH-T3254). Leftovers older than a day are dropped first. Ignores the fixture when there is no mesh config, no
+/// admin entry, or no server.</summary>
 internal static class MeshTestDb
 {
-    public static MeshConfig Create(string machine, out string name)
+    private const string Prefix = "MindAttic.Mesh.Test.";
+
+    private const string CreateSql = """
+        DECLARE @s NVARCHAR(MAX) = N'CREATE DATABASE ' + QUOTENAME(@db) + N';';
+        EXEC (@s);
+        SET @s = N'USE ' + QUOTENAME(@db) + N'; CREATE USER ' + QUOTENAME(@login) + N' FOR LOGIN ' + QUOTENAME(@login)
+            + N'; ALTER ROLE [db_owner] ADD MEMBER ' + QUOTENAME(@login) + N';';
+        EXEC (@s);
+        """;
+
+    private const string DropSql = """
+        DECLARE @s NVARCHAR(MAX) = N'ALTER DATABASE ' + QUOTENAME(@db) + N' SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE ' + QUOTENAME(@db) + N';';
+        EXEC (@s);
+        """;
+
+    private const string LeftoversSql =
+        "SELECT name FROM sys.databases WHERE name LIKE N'MindAttic.Mesh.Test.%' AND create_date < DATEADD(DAY, -1, GETDATE());";
+
+    /// <summary>A throwaway database's config (this machine's mesh config pointed at it), or null with why (empty when made).</summary>
+    public static MeshConfig? TryCreate(out string? name, out string why)
     {
+        name = null;
         var c = MeshConfig.Load();
-        if (c is null) Assert.Ignore("No mesh config on this machine (" + MeshConfig.FilePath + ").");
-        name = "MindAttic.Mesh.Test." + Guid.NewGuid().ToString("N")[..8];
+        if (c is null) { why = "No mesh config on this machine (" + MeshConfig.FilePath + ")."; return null; }
+        var (admin, problem) = RemoteSqlAdmin.Sql();
+        if (admin is null) { why = "Can't create a throwaway mesh test database as " + RemoteSqlAdmin.Login + ": " + problem + "."; return null; }
         try
         {
-            using var master = new SqlConnection(new SqlConnectionStringBuilder(c!.ConnectionString) { InitialCatalog = "master" }.ConnectionString);
-            master.Open();
-            using var command = master.CreateCommand();
-            command.CommandText = $"CREATE DATABASE [{name}];";
-            command.ExecuteNonQuery();
+            var none = new Dictionary<string, object>();
+            var mesh = MeshDbShare.Sql(new SqlConnectionStringBuilder(c.ConnectionString) { InitialCatalog = "master" }.ConnectionString);
+            var meshServer = mesh.Query("SELECT @@SERVERNAME;", none).FirstOrDefault();
+            if (!string.Equals(meshServer, admin.Query("SELECT @@SERVERNAME;", none).FirstOrDefault(), StringComparison.OrdinalIgnoreCase))
+            {
+                why = $"The {RemoteSqlAdmin.EntryName} entry names another server than the mesh config ({meshServer}).";
+                return null;
+            }
+            var login = mesh.Query("SELECT SUSER_SNAME();", none).FirstOrDefault() ?? "";
+            foreach (var old in admin.Query(LeftoversSql, none))
+                try { admin.Execute(DropSql, new Dictionary<string, object> { ["@db"] = old }); } catch (SqlException) { }
+            name = Prefix + Guid.NewGuid().ToString("N")[..8];
+            admin.Execute(CreateSql, new Dictionary<string, object> { ["@db"] = name, ["@login"] = login });
         }
-        catch (SqlException ex) { Assert.Ignore("Can't create a throwaway mesh test database: " + ex.Message); }
-        return new MeshConfig(new SqlConnectionStringBuilder(c!.ConnectionString) { InitialCatalog = name }.ConnectionString, machine);
+        catch (SqlException ex)
+        {
+            if (name is not null)
+                try { admin.Execute(DropSql, new Dictionary<string, object> { ["@db"] = name }); } catch (SqlException) { }
+            name = null;
+            why = "Can't create a throwaway mesh test database: " + ex.Message;
+            return null;
+        }
+        why = "";
+        return c with { ConnectionString = new SqlConnectionStringBuilder(c.ConnectionString) { InitialCatalog = name }.ConnectionString };
+    }
+
+    public static MeshConfig Create(string machine, out string name)
+    {
+        var made = TryCreate(out var n, out var why);
+        if (made is null) Assert.Ignore(why);
+        name = n!;
+        return new MeshConfig(made!.ConnectionString, machine);
     }
 
     public static void Drop(MeshConfig? config, string? name)
     {
         if (config is null || name is null) return;
         SqlConnection.ClearAllPools();
-        using var master = new SqlConnection(new SqlConnectionStringBuilder(config.ConnectionString) { InitialCatalog = "master" }.ConnectionString);
-        master.Open();
-        using var command = master.CreateCommand();
-        command.CommandText = $"ALTER DATABASE [{name}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{name}];";
-        command.ExecuteNonQuery();
+        var (admin, problem) = RemoteSqlAdmin.Sql();
+        if (admin is null) throw new InvalidOperationException($"Can't drop {name} as {RemoteSqlAdmin.Login}: {problem}.");
+        admin.Execute(DropSql, new Dictionary<string, object> { ["@db"] = name });
     }
 
     public static void Exec(MeshConfig config, string sql)
