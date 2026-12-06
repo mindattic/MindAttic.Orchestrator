@@ -166,14 +166,22 @@ public sealed class TerminalPaneViewModel : ObservableObject
     /// <see cref="Local"/>.</summary>
     public FrameworkElement Control { get; }
 
-    /// <summary>The terminal attached to the CLI's TermHost; null for an in-process tab.</summary>
+    /// <summary>The terminal attached to the CLI's TermHost; null for an in-process tab, and for one tapped (<see cref="Tap"/>).</summary>
     internal RelayTerminal? Relay { get; private set; }
+
+    /// <summary>The headless tap on the CLI's TermHost (M.ORCH-T3330) of a tab whose CLI shows in its own window: no renderer, only
+    /// its exit, reconnects and output for the usage scanner; null otherwise.</summary>
+    internal RelayTap? Tap { get; private set; }
+
+    /// <summary>Whether this machine's hosted CLIs show in their own TermViewer windows, their panes keeping only a
+    /// <see cref="Tap"/> (M.ORCH-T3330): fed by the CliWindows setting; off until it is.</summary>
+    internal static bool CliWindows { get; set; }
 
     /// <summary>The in-process fallback terminal; null for a hosted tab.</summary>
     internal EasyTerminalControl? Local { get; private set; }
 
     /// <summary>Whether its CLI runs in a TermHost (it outlives the dashboard).</summary>
-    public bool IsHosted => Relay is not null;
+    public bool IsHosted => Relay is not null || Tap is not null;
 
     /// <summary>The hosted session's id, set before its host starts; null for an in-process tab.</summary>
     public string? TermId { get; internal set; }
@@ -824,13 +832,13 @@ public sealed class TerminalPaneViewModel : ObservableObject
 
     /// <summary>The process its CLI runs under: the TermHost for a hosted tab (the Launcher host and the CLI are its
     /// descendants), else the process ConPTY started (the PowerShell that runs the command); null before it starts.</summary>
-    internal int? RootPid => Relay is not null ? Session?.HostPid : (Local?.ConPTYTerm?.Process as ProcessFactory.WrappedProcess)?.Pid;
+    internal int? RootPid => IsHosted ? Session?.HostPid : (Local?.ConPTYTerm?.Process as ProcessFactory.WrappedProcess)?.Pid;
 
     internal bool HasExited
     {
         get
         {
-            if (Relay is not null) return hostEnded;
+            if (IsHosted) return hostEnded;
             try { return Local?.ConPTYTerm?.Process is { } p && p.HasExited; }
             catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { return true; }
         }
@@ -838,7 +846,7 @@ public sealed class TerminalPaneViewModel : ObservableObject
 
     /// <summary>Whether its CLI asked for bracketed paste (T868): from the host's Modes frames when hosted, so a reattached tab
     /// knows at once; from the output when in-process.</summary>
-    internal bool Bracketed => ((Relay?.Modes ?? localModes) & TermModes.BracketedPaste) != 0;
+    internal bool Bracketed => ((Relay?.Modes ?? Tap?.Modes ?? localModes) & TermModes.BracketedPaste) != 0;
 
     /// <summary>The in-process tab's bracketed-paste state, as <see cref="TerminalPaste"/> reads it from the output.</summary>
     internal void SetLocalBracketed(bool on) => localModes = on ? localModes | TermModes.BracketedPaste : localModes & ~TermModes.BracketedPaste;
@@ -871,29 +879,11 @@ public sealed class TerminalPaneViewModel : ObservableObject
     {
         var relay = new RelayTerminal(Campbell);
         // A relay replaced since (a revive, or a parked tab resumed, M.ORCH-T2073) never ends the tab it no longer draws.
-        relay.Exited += code =>
-        {
-            if (!ReferenceEquals(Relay, relay)) return;
-            if (code == SessionControl.CloneFailedExitCode)
-                OrchestratorLog.For("Terminals").Warning("{Title:l}: the Launcher couldn't clone {Repo:l} (exit {Code})", Title, Request.Repo ?? "", code);
-            ExitCode = code;
-            hostEnded = true;
-            Ended = true;
-        };
-        relay.ReconnectingChanged += on =>
-        {
-            if (on && !Reconnecting && !killRequested) OrchestratorLog.For("Terminals").Information("{Title:l}: lost its TermHost's pipe; reconnecting", Title);
-            Reconnecting = on && !killRequested;
-        };
+        relay.Exited += code => { if (ReferenceEquals(Relay, relay)) OnHostExited(code); };
+        relay.ReconnectingChanged += OnReconnecting;
         relay.OtherTyping += ShowOtherTyping;
         relay.InputDropped += () => { if (!killRequested && !Ended) ShowInputNotSent(); };
-        relay.Detached += why =>
-        {
-            if (killRequested || !ReferenceEquals(Relay, relay)) return;
-            OrchestratorLog.For("Terminals").Information("{Title:l}: detached from its TermHost ({Why:l})", Title, why);
-            hostEnded = true;
-            Ended = true;
-        };
+        relay.Detached += why => { if (ReferenceEquals(Relay, relay)) OnDetached(why); };
         // Claude's usage figures read off its screen (M.ORCH-T1118): fed on the relay's reader thread, parsed on the pool.
         if (Request.Provider == "Claude") relay.OutputTap = (screen ??= new Budget.ScreenUsageScanner(OnScreenUsage)).Feed;
         relay.InputTap = OnInputSent;
@@ -901,6 +891,60 @@ public sealed class TerminalPaneViewModel : ObservableObject
         relay.Paused = !isSelected;
         Relay = relay;
         ((TerminalView)Control).Child = relay;
+    }
+
+    /// <summary>Whether a hosted tab attaching to a host speaking <paramref name="protocol"/> keeps only a <see cref="Tap"/>
+    /// (M.ORCH-T3330): with <see cref="CliWindows"/> on, for this machine's own CLIs on a host serving several viewers.</summary>
+    internal bool TapsFor(int protocol) => CliWindows && !IsRemote && RelayTap.Supports(protocol);
+
+    /// <summary>The tab's relay, not attached yet, is swapped for a headless tap (M.ORCH-T3330): the CLI shows in its own window,
+    /// so this pane holds no renderer and no native window, and still learns of its exit and reads its usage.</summary>
+    private void UseTap()
+    {
+        if (Relay is { } relay)
+        {
+            // Out of the window first: its native window is released only once it's no longer shown.
+            ((TerminalView)Control).Child = null;
+            relay.Dispose();
+            Relay = null;
+        }
+        var tap = new RelayTap();
+        tap.Exited += code => { if (ReferenceEquals(Tap, tap)) OnHostExited(code); };
+        tap.ReconnectingChanged += OnReconnecting;
+        tap.Detached += why => { if (ReferenceEquals(Tap, tap)) OnDetached(why); };
+        if (Request.Provider == "Claude") tap.OutputTap = (screen ??= new Budget.ScreenUsageScanner(OnScreenUsage)).Feed;
+        Tap = tap;
+    }
+
+    private void OnHostExited(int code)
+    {
+        if (code == SessionControl.CloneFailedExitCode)
+            OrchestratorLog.For("Terminals").Warning("{Title:l}: the Launcher couldn't clone {Repo:l} (exit {Code})", Title, Request.Repo ?? "", code);
+        ExitCode = code;
+        hostEnded = true;
+        Ended = true;
+    }
+
+    private void OnReconnecting(bool on)
+    {
+        if (on && !Reconnecting && !killRequested) OrchestratorLog.For("Terminals").Information("{Title:l}: lost its TermHost's pipe; reconnecting", Title);
+        Reconnecting = on && !killRequested;
+    }
+
+    private void OnDetached(string why)
+    {
+        if (killRequested) return;
+        OrchestratorLog.For("Terminals").Information("{Title:l}: detached from its TermHost ({Why:l})", Title, why);
+        hostEnded = true;
+        Ended = true;
+    }
+
+    /// <summary>Drops the tab's tap, if it has one; the host keeps running.</summary>
+    private void DropTap()
+    {
+        if (Tap is not { } tap) return;
+        Tap = null;
+        tap.Dispose();
     }
 
     private Budget.ScreenUsageScanner? screen;
@@ -931,7 +975,10 @@ public sealed class TerminalPaneViewModel : ObservableObject
         Session = session;
         TermId = session.Id;
         var attachedUtc = DateTime.UtcNow;
-        Relay?.Attach(session.Pipe, session.Protocol, () => !killRequested && HostAlive(session, attachedUtc, DateTime.UtcNow));
+        if (Relay is { Connection: null } && TapsFor(session.Protocol)) UseTap();
+        Func<bool> alive = () => !killRequested && HostAlive(session, attachedUtc, DateTime.UtcNow);
+        Tap?.Attach(session.Pipe, session.Protocol, alive);
+        Relay?.Attach(session.Pipe, session.Protocol, alive);
     }
 
     /// <summary>How long a host that hasn't registered yet (TermLauncher gave up waiting after 5 s and returned its launch's
@@ -957,11 +1004,13 @@ public sealed class TerminalPaneViewModel : ObservableObject
     {
         try
         {
-            if (killRequested || Relay is not { } old || session.Exited) return;
+            if (killRequested || !IsHosted || session.Exited) return;
             OrchestratorLog.For("Terminals").Information("{Title:l}: its TermHost {Id:l} (pid {Pid}) registered; reattaching the ended tab", Title, session.Id, session.HostPid);
             // Out of the window first: its native window is released only once it's no longer shown.
             ((TerminalView)Control).Child = null;
-            old.Dispose();
+            Relay?.Dispose();
+            Relay = null;
+            DropTap();
             hostEnded = false;
             Reconnecting = false;
             Ended = false;
@@ -1007,6 +1056,7 @@ public sealed class TerminalPaneViewModel : ObservableObject
         ((TerminalView)Control).Child = null;
         Relay?.Dispose();
         Relay = null;
+        DropTap();
         Request = request;
         System.Windows.Automation.AutomationProperties.SetName(Control, Title);
         Raise(nameof(Request)); Raise(nameof(Name)); Raise(nameof(Title)); Raise(nameof(Tooltip)); Raise(nameof(TabHoverTip));
@@ -1034,6 +1084,7 @@ public sealed class TerminalPaneViewModel : ObservableObject
         if (Local is not null) return;
         var old = Relay;
         Relay = null;
+        DropTap();
         TermId = null;
         Session = null;
         // Out of the window first: its native window is released only once it's no longer shown.
@@ -1061,6 +1112,11 @@ public sealed class TerminalPaneViewModel : ObservableObject
                 relay.InputTap = null;
                 relay.Dispose();
             }
+            else if (Tap is { } tap)
+            {
+                tap.OutputTap = null;
+                tap.Dispose();
+            }
             else if (Local is { } local)
             {
                 local.DisconnectConPTYTerm();
@@ -1078,7 +1134,7 @@ public sealed class TerminalPaneViewModel : ObservableObject
     /// couldn't be killed (M.ORCH-T1034): the tab should stay.</summary>
     internal bool Kill()
     {
-        if (Relay is not null || TermId is not null)
+        if (IsHosted || TermId is not null)
         {
             killRequested = true;
             if (Session is { } session && !KillHost(session))

@@ -265,6 +265,9 @@ orchestrator quickload-all [--wait <seconds>]
   save state restored, closed tabs reopened, and every CLI resumed on its repo's latest quicksave. It waits for the
   dashboard's report (`--wait`, 600 seconds by default) and prints how many CLIs resumed. Exit 1 when no dashboard runs, and
   2 when the report did not arrive in time (the dashboard keeps going).
+- With CLI windows on (M.ORCH-T3330), a pane for a CLI on this machine whose TermHost serves several viewers keeps only a
+  headless, watch-only tap on the host instead of a terminal: it draws nothing and holds no native window, and still ends
+  when the CLI exits and reads Claude's usage figures off its output. Other machines' CLIs and older hosts keep their tabs.
 
 ## pace-watch
 
