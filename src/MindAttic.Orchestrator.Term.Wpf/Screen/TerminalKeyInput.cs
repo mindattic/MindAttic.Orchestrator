@@ -97,6 +97,8 @@ public sealed class TerminalKeyInput : IDisposable
         }
         // The window's kept chords (M.ORCH-T846) stay unhandled so its KeyBindings fire (M.ORCH-T3474).
         if (RelayInput.IsKeptChord(key, modifiers)) return;
+        // Alt+F4 closes the dashboard and Alt+Space opens its system menu, as in any window (M.ORCH-T3475).
+        if (modifiers == ModifierKeys.Alt && key is Key.F4 or Key.Space) return;
         if (Encode(key, modifiers) is not { } data) return;
         send(data);
         e.Handled = true;
