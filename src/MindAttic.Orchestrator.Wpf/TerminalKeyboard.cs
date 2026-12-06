@@ -48,12 +48,7 @@ internal static partial class TerminalKeyboard
     /// (login tabs), Ctrl+Left/Right (CLI tabs), Ctrl+V and Shift+Insert (paste) and F5 (refresh). Every other key, Ctrl+C and
     /// Ctrl+X among them, belongs to the CLI (Ctrl+C is its interrupt; with a selection, <see cref="TerminalCopy"/> copies
     /// or cuts it instead).</summary>
-    internal static bool IsKeptChord(Key key, ModifierKeys modifiers) =>
-        (key == Key.F5 && modifiers == ModifierKeys.None)
-        || (key == Key.Tab && modifiers is ModifierKeys.Control or (ModifierKeys.Control | ModifierKeys.Shift))
-        || (key is Key.Left or Key.Right && modifiers == ModifierKeys.Control)
-        || (key == Key.V && modifiers == ModifierKeys.Control)
-        || (key == Key.Insert && modifiers == ModifierKeys.Shift);
+    internal static bool IsKeptChord(Key key, ModifierKeys modifiers) => RelayInput.IsKeptChord(key, modifiers);
 
     /// <summary>Gates every KeyBinding on <paramref name="window"/> that isn't a kept chord (M.ORCH-T846): its gesture doesn't
     /// match while a terminal holds focus, so WPF leaves the key unhandled and it goes on to the CLI. Call once the window's

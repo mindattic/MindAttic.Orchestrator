@@ -55,6 +55,15 @@ public static partial class RelayInput
     public static bool IsPasteChord(Key key, ModifierKeys modifiers) =>
         (key == Key.V && modifiers == ModifierKeys.Control) || (key == Key.Insert && modifiers == ModifierKeys.Shift);
 
+    /// <summary>The chords the dashboard keeps even while a terminal holds focus (M.ORCH-T846): Ctrl+Tab and Ctrl+Shift+Tab
+    /// (login tabs), Ctrl+Left/Right (CLI tabs), Ctrl+V and Shift+Insert (paste) and F5 (refresh). Shared by the window's
+    /// binding gate and the headless view's key input (M.ORCH-T3474).</summary>
+    public static bool IsKeptChord(Key key, ModifierKeys modifiers) =>
+        (key == Key.F5 && modifiers == ModifierKeys.None)
+        || (key == Key.Tab && modifiers is ModifierKeys.Control or (ModifierKeys.Control | ModifierKeys.Shift))
+        || (key is Key.Left or Key.Right && modifiers == ModifierKeys.Control)
+        || IsPasteChord(key, modifiers);
+
     /// <summary>What to send the CLI for pasted <paramref name="text"/>: CRLF and LF as CR, bracketed when asked. The logic
     /// itself now lives in the dependency-free <see cref="TermProtocol.PastePayload"/> (M.ORCH-T2262), so a non-WPF viewer can
     /// share it too; kept here under its old name for <c>TerminalPaste.Payload</c> and <c>RemoteViewerWindow.Paste</c>, which

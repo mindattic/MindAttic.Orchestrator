@@ -95,6 +95,8 @@ public sealed class TerminalKeyInput : IDisposable
             e.Handled = true;
             return;
         }
+        // The window's kept chords (M.ORCH-T846) stay unhandled so its KeyBindings fire (M.ORCH-T3474).
+        if (RelayInput.IsKeptChord(key, modifiers)) return;
         if (Encode(key, modifiers) is not { } data) return;
         send(data);
         e.Handled = true;
