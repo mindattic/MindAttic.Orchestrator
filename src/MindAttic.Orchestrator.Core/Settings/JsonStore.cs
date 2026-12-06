@@ -253,10 +253,12 @@ public sealed class JsonStore
         return true;
     }
 
-    /// <summary>Hands loaded settings to the timings read from them everywhere (<see cref="Sessions.SessionTimings"/>, M.ORCH-T2896).</summary>
+    /// <summary>Hands loaded settings to the timings read from them everywhere (<see cref="Sessions.SessionTimings"/>, M.ORCH-T2896)
+    /// and to the SQL Server store's connect bounds (<see cref="OrchestratorServer.Apply"/>, M.ORCH-T3222).</summary>
     private static OrchestratorSettings Applied(OrchestratorSettings s)
     {
         Sessions.SessionTimings.Apply(s);
+        OrchestratorServer.Apply(s);
         return s;
     }
 

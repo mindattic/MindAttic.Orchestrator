@@ -446,6 +446,18 @@ public sealed class OrchestratorVaultSettings
         Help = "The folder on mindattic-01 where orchestrator db host-store puts a node's MindAttic.Orchestrator.<machine> data and log files. An absolute Linux path of letters, digits, / . _ and -.")]
     public string OrchestratorRemoteDataPath { get; set; } = OrchestratorSettings.DefaultOrchestratorRemoteDataPath;
 
+    /// <summary>Seconds each attempt to reach this node's SQL Server store waits (M.ORCH-T3222).</summary>
+    [Setting("Orchestrator SQL connect timeout (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds each attempt to reach this machine's orchestrator store on SQL Server (mindattic-01 over the WAN) waits before it fails. With the retries below, an unreachable server fails within this times one plus the retries, logged once per outage.")]
+    [SettingRange(1, 300)]
+    public int OrchestratorSqlConnectTimeoutSeconds { get; set; } = 5;
+
+    /// <summary>Times opening this node's SQL Server store is tried again after a transient error (M.ORCH-T3222).</summary>
+    [Setting("Orchestrator SQL retries", Group = "Scheduler", Order = 11,
+        Help = "Times opening this machine's orchestrator store on SQL Server is tried again after a transient error (a dropped or timed-out connection), a second apart. 0 tries once.")]
+    [SettingRange(0, 10)]
+    public int OrchestratorSqlRetries { get; set; } = 2;
+
     /// <summary>Mesh nodes' presence colours the owner pinned (M.ORCH-T2957).</summary>
     [Setting("Mesh node colours", Group = "Scheduler", Order = 11,
         Help = "Each mesh node's colour on every dashboard (its sidebar swatch, and where it is looking), as machine=#RRGGBB entries split by semicolons, e.g. SnowCrash=#4FC3F7; Omni=#FFB74D. A node not named takes a default worked out from its name, distinct from the other nodes'.")]
@@ -2204,6 +2216,8 @@ public sealed class OrchestratorVaultSettings
         MeshBackupSshTimeoutSeconds = s.MeshBackupSshTimeoutSeconds,
         MeshHostBackupFolder = s.MeshHostBackupFolder,
         OrchestratorRemoteDataPath = s.OrchestratorRemoteDataPath,
+        OrchestratorSqlConnectTimeoutSeconds = s.OrchestratorSqlConnectTimeoutSeconds,
+        OrchestratorSqlRetries = s.OrchestratorSqlRetries,
         MeshNodeColours = s.MeshNodeColours,
         MeshDashboardReadSeconds = s.MeshDashboardReadSeconds,
         MeshAgentPublishSeconds = s.MeshAgentPublishSeconds,
@@ -2583,6 +2597,8 @@ public sealed class OrchestratorVaultSettings
         MeshBackupSshTimeoutSeconds = MeshBackupSshTimeoutSeconds,
         MeshHostBackupFolder = MeshHostBackupFolder ?? "",
         OrchestratorRemoteDataPath = string.IsNullOrWhiteSpace(OrchestratorRemoteDataPath) ? OrchestratorSettings.DefaultOrchestratorRemoteDataPath : OrchestratorRemoteDataPath,
+        OrchestratorSqlConnectTimeoutSeconds = OrchestratorSqlConnectTimeoutSeconds,
+        OrchestratorSqlRetries = OrchestratorSqlRetries,
         MeshNodeColours = MeshNodeColours ?? "",
         MeshDashboardReadSeconds = MeshDashboardReadSeconds,
         MeshAgentPublishSeconds = MeshAgentPublishSeconds,

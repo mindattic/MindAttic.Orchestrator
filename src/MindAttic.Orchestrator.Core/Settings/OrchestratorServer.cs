@@ -184,13 +184,63 @@ public sealed class OrchestratorServer(string connectionString)
         Reload();
     }
 
-    /// <summary>An open connection (pooled), the schema brought up to date the first time in each process.</summary>
+    private static (int ConnectTimeoutSeconds, int Retries) bounds = (5, 2);
+
+    /// <summary>Takes <see cref="OrchestratorSettings.OrchestratorSqlConnectTimeoutSeconds"/> and
+    /// <see cref="OrchestratorSettings.OrchestratorSqlRetries"/> from <paramref name="s"/> for every later <see cref="Open"/>
+    /// (M.ORCH-T3222).</summary>
+    public static void Apply(OrchestratorSettings s) => bounds = (Math.Max(1, s.OrchestratorSqlConnectTimeoutSeconds), Math.Max(0, s.OrchestratorSqlRetries));
+
+    /// <summary>The SqlClient errors <see cref="Open"/> tries again after: a connection that timed out, was refused, dropped or
+    /// couldn't resolve its host (the WAN to mindattic-01 blinking), and Azure's own transient ones.</summary>
+    private static readonly int[] TransientErrors = [-2, 2, 20, 53, 64, 233, 4060, 10053, 10054, 10060, 10061, 11001, 40197, 40501, 40613, 49918, 49919, 49920];
+
+    /// <summary><see cref="ConnectionString"/> with the configured connect timeout (M.ORCH-T3222).</summary>
+    internal string BoundedConnectionString => new SqlConnectionStringBuilder(ConnectionString) { ConnectTimeout = bounds.ConnectTimeoutSeconds }.ConnectionString;
+
+    /// <summary>Where the once-per-outage lines go; a test listens here.</summary>
+    internal static Action<string> Report = line => OrchestratorLog.For("OrchestratorServer").Warning("{Line}", line);
+
+    private static readonly HashSet<string> Down = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>An open connection (pooled), the schema brought up to date the first time in each process. Each attempt waits
+    /// <see cref="OrchestratorSettings.OrchestratorSqlConnectTimeoutSeconds"/>, and a transient error is tried again
+    /// <see cref="OrchestratorSettings.OrchestratorSqlRetries"/> times (M.ORCH-T3222); an unreachable server is logged once when it
+    /// goes down and once when it is back, by server and database alone.</summary>
     public SqlConnection Open()
     {
-        var connection = new SqlConnection(ConnectionString);
+        var (_, retries) = bounds;
+        var connection = new SqlConnection(BoundedConnectionString);
+        if (retries > 0)
+            connection.RetryLogicProvider = SqlConfigurableRetryFactory.CreateFixedRetryProvider(new SqlRetryLogicOption
+            {
+                NumberOfTries = retries + 1,
+                DeltaTime = TimeSpan.FromSeconds(1),
+                MaxTimeInterval = TimeSpan.FromSeconds(1),
+                TransientErrors = TransientErrors,
+            });
         try
         {
             connection.Open();
+        }
+        catch (Exception ex) when (ex is SqlException or AggregateException)
+        {
+            connection.Dispose();
+            bool first;
+            lock (Down) first = Down.Add(Describe());
+            if (first) Report($"The orchestrator's SQL Server store {Describe()} is unreachable ({Reason(ex)}); its next calls fail until it is back.");
+            throw;
+        }
+        catch
+        {
+            connection.Dispose();
+            throw;
+        }
+        bool back;
+        lock (Down) back = Down.Remove(Describe());
+        if (back) Report($"The orchestrator's SQL Server store {Describe()} is reachable again.");
+        try
+        {
             EnsureSchema(connection);
             return connection;
         }
@@ -200,6 +250,11 @@ public sealed class OrchestratorServer(string connectionString)
             throw;
         }
     }
+
+    /// <summary>The error's number, never its text, which may quote the server's own words.</summary>
+    private static string Reason(Exception ex) => (ex as SqlException ?? ex.InnerException as SqlException ?? (ex as AggregateException)?.InnerExceptions.OfType<SqlException>().LastOrDefault()) is { } sql
+        ? $"SqlClient error {sql.Number}"
+        : ex.GetType().Name;
 
     /// <summary>Takes the database's one write lock for <paramref name="tx"/>, as SQLite's BEGIN IMMEDIATE did: the daemon, a
     /// dashboard and a CLI changing the same thing at once queue here, and none saves over what another added.</summary>

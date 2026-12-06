@@ -510,6 +510,15 @@ public sealed record OrchestratorSettings
 
     public const string DefaultOrchestratorRemoteDataPath = "/mnt/orchestrator";
 
+    /// <summary>Seconds each attempt to reach this node's SQL Server store waits before it fails (M.ORCH-T3222): the configured
+    /// connection's <c>Connect Timeout</c>, so an unreachable mindattic-01 fails within this x (1 + <see cref="OrchestratorSqlRetries"/>).</summary>
+    [MachineLocal]
+    public int OrchestratorSqlConnectTimeoutSeconds { get; init; } = 5;
+
+    /// <summary>Times opening this node's SQL Server store is tried again after a transient error (M.ORCH-T3222); 0 tries once.</summary>
+    [MachineLocal]
+    public int OrchestratorSqlRetries { get; init; } = 2;
+
     /// <summary>Mesh nodes' presence colours the owner pinned, <c>machine=#RRGGBB</c> entries split by <c>;</c> (M.ORCH-T2957); a node
     /// not named takes its default from its name (<see cref="Mesh.MeshNodeColours"/>).</summary>
     [MeshShared]
