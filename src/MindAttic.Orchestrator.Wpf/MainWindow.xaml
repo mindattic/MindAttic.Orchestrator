@@ -1431,8 +1431,8 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <TextBox x:Name="PromptComposeText" Style="{StaticResource MaTextBox}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}"
-                                 AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="120" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"
+                        <TextBox x:Name="PromptComposeText" Style="{StaticResource MaTextArea}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}"
+                                 MaxHeight="120" VerticalContentAlignment="Top"
                                  mc:MaTextBox.Placeholder="Queue a prompt: Enter queues, Shift+Enter is a new line, Alt+V attaches the clipboard's image"
                                  AutomationProperties.Name="Compose a prompt for this CLI" PreviewKeyDown="PromptComposeText_PreviewKeyDown" />
                     </DockPanel>
