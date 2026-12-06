@@ -53,6 +53,15 @@ public sealed partial class MeshResources(MeshConfig config, int connectTimeoutS
     public static MeshResources? For(OrchestratorSettings settings, MeshConfig? config = null) =>
         (config ?? MeshConfig.Load()) is { } c ? new MeshResources(c, settings.MeshConnectTimeoutSeconds) : null;
 
+    /// <summary>A read of every other machine's row (M.ORCH-T3142), for a held node's <c>next</c> to name a peer with room; null when
+    /// this machine isn't in a mesh. The read returns nothing when the shared database can't be reached.</summary>
+    public static Func<IReadOnlyList<Row>>? PeersFor(OrchestratorSettings settings, MeshConfig? config = null) =>
+        For(settings, config) is { } mesh ? () =>
+        {
+            try { return [.. mesh.Read().Where(r => !string.Equals(r.Machine, mesh.Machine, StringComparison.OrdinalIgnoreCase))]; }
+            catch (Exception ex) when (ex is SqlException or InvalidOperationException) { return []; }
+        } : null;
+
     internal const string Schema = """
         IF OBJECT_ID(N'dbo.mesh_resources') IS NULL
             CREATE TABLE dbo.mesh_resources (

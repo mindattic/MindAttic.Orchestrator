@@ -134,7 +134,9 @@ internal sealed class NextCommand : Command<NextCommand.Settings>
                 // M.ORCH-T2565: in a mesh, each claim is also granted in the shared database, so no other machine's CLI takes it.
                 meshClaim: settings.Claim ? MindAttic.Orchestrator.Mesh.MeshLeases.ClaimFor(orchestratorSettings, cli, self, login) : null,
                 // M.ORCH-T2624: what's pinned to another machine or login isn't offered here.
-                meshPinnedElsewhere: MindAttic.Orchestrator.Mesh.MeshPins.ElsewhereFor(orchestratorSettings, login));
+                meshPinnedElsewhere: MindAttic.Orchestrator.Mesh.MeshPins.ElsewhereFor(orchestratorSettings, login),
+                // M.ORCH-T3142: held here, the answer names the peers with room.
+                meshPeers: MindAttic.Orchestrator.Mesh.MeshResources.PeersFor(orchestratorSettings));
         }
         catch (IOException ex) when (ex.Message.Contains("stayed busy", StringComparison.Ordinal))
         {

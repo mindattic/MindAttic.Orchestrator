@@ -662,14 +662,14 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
         IReadOnlyList<LoginRoom>? logins = null, Func<QueueItem, LoginRoom, string?>? redelegate = null, string? login = null,
         bool canFallBack = false, OrgRouting? orgs = null, MachineTopology? topology = null, Func<QueueItem, string?>? scratchFor = null,
         Func<string, string, IReadOnlyList<string>>? openPrerequisites = null, Func<QueueItem, string?>? meshClaim = null,
-        Func<QueueItem, bool>? meshPinnedElsewhere = null)
+        Func<QueueItem, bool>? meshPinnedElsewhere = null, Func<IReadOnlyList<Mesh.MeshResources.Row>>? meshPeers = null)
     {
         // Org dispatch (M.ORCH-T753): an org's tickets go only to its own members' logins; with one org, nothing changes.
         orgs ??= OrgRouting.Load(store, settings);
         openPrerequisites ??= OpenPrerequisites;
         var (handed, why) = NextHere(plan, settings, store, repos, count, claim, nowUtc, mainlineOf, unthrottled, self,
             pilotRunning, stillOpen, cli, pilots, cliRunning, onSince, loginOf, login, orgs, topology ?? MachineTopology.Current, scratchFor,
-            openPrerequisites, meshClaim, meshPinnedElsewhere);
+            openPrerequisites, meshClaim, meshPinnedElsewhere, meshPeers);
         // Weekly-aware pacing (M.ORCH-T666): what this CLI's login can't fit goes to a login that can, else the fallback login, so
         // no ticket waits on a full account. Only for a claim (a dry run hands nothing out), and never for a /pacing off CLI,
         // whose own room isn't held to.
@@ -728,6 +728,17 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
         return delegated;
     }
 
+    /// <summary>The mesh peers with room for more subagents, roomiest first (M.ORCH-T3142): "Omni fits 6, Kepler fits 2". Only a
+    /// row measured within <paramref name="freshSeconds"/> whose admission admits counts; null when none does.</summary>
+    internal static string? PeersWithRoom(IReadOnlyList<Mesh.MeshResources.Row>? peers, int freshSeconds)
+    {
+        var room = (peers ?? []).Where(r => r.AgeSeconds <= freshSeconds && r.AdmissionLevel == Activity.MemoryLevel.Ok && r.AdmissionFits > 0)
+            .OrderByDescending(r => r.AdmissionFits).ThenBy(r => r.Machine, StringComparer.OrdinalIgnoreCase)
+            .Select(r => r.AdmissionFits >= Activity.NodeAdmission.Unbounded ? $"{r.Machine} has room" : $"{r.Machine} fits {r.AdmissionFits}")
+            .ToList();
+        return room.Count > 0 ? string.Join(", ", room) : null;
+    }
+
     /// <summary>
     /// Why `next` has no room for another subagent (M.ORCH-T2246), in place of a bare "the pace has no room": the allowance, what
     /// fills it (the subagents running by the CLI running each, with its /allocate repos when known, and claims with no subagent
@@ -781,7 +792,7 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
         int? cli, IReadOnlyDictionary<int, IReadOnlyList<string>>? pilots, Func<int, bool>? cliRunning,
         IReadOnlyDictionary<int, DateTime>? onSince, Func<int, string?>? loginOf, string? login, OrgRouting orgs, MachineTopology topology,
         Func<QueueItem, string?>? scratchFor, Func<string, string, IReadOnlyList<string>> openPrerequisites, Func<QueueItem, string?>? meshClaim,
-        Func<QueueItem, bool>? meshPinnedElsewhere = null)
+        Func<QueueItem, bool>? meshPinnedElsewhere = null, Func<IReadOnlyList<Mesh.MeshResources.Row>>? meshPeers = null)
     {
         cliRunning ??= ContextCycler.IsClaude;
         stillOpen ??= StillOpen;
@@ -871,6 +882,11 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
         var node = Activity.NodeAdmission.Admit(settings, nowUtc);
         var memory = new[] { plan.Pace?.Memory, node is null ? null : new Activity.MemoryState(node.Level, node.Reading, node.Why) }
             .Where(m => m is not null).MaxBy(m => m!.Level);
+        // Held here in a mesh (M.ORCH-T3142): the answer names the peers whose fresh mesh_resources row says they have room.
+        if ((memory is { Level: > Activity.MemoryLevel.Ok } || node is { Fits: <= 0 })
+            && PeersWithRoom(meshPeers?.Invoke(), settings.MeshPaceStaleSeconds) is { } peers)
+            return ([], $"held here ({node?.Why ?? memory!.Reading.Describe()}): {peers}. Nothing is claimed on this machine; " +
+                "a CLI on one of those takes the work");
         if (memory is { Level: > Activity.MemoryLevel.Ok } low)
             return ([], $"RAM is low ({low.Reading.Describe()}): nothing new starts until it recovers, so the machine doesn't page " +
                 "itself to a full disk. Finish what's running and run it again in a few minutes");

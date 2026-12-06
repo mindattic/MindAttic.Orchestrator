@@ -73,4 +73,29 @@ public sealed class AdmissionClaimTests
         Assert.That(why, Does.StartWith("RAM is low"));
         Assert.That(store.LoadAssignments(), Is.Empty);
     }
+
+    /// <summary>M.ORCH-T3142: held here, the answer names the peer whose fresh row says it has room, and how many it fits; a stale
+    /// row and a held peer are left out.</summary>
+    [Test]
+    public void Next_claim_held_here_names_a_peer_with_room()
+    {
+        MemoryGuard.Shared = new MemoryGuard { Read = () => new MemoryReading(3, 50, CommitCounted: false) };
+        static Mesh.MeshResources.Row Peer(string machine, int age, MemoryLevel level, int fits) =>
+            new(machine, Now.AddSeconds(-age), age, 64L << 30, 32L << 30, 10, [], AdmissionLevel: level, AdmissionFits: fits);
+        IReadOnlyList<Mesh.MeshResources.Row> peers =
+        [
+            Peer("Omni", 20, MemoryLevel.Ok, 6),
+            Peer("Kepler", Settings.MeshPaceStaleSeconds + 60, MemoryLevel.Ok, 9),
+            Peer("Vega", 20, MemoryLevel.Tight, 0),
+        ];
+
+        var (handed, why) = Allocate.Next(Planned(), Settings, store, ["A"], 6, claim: true, Now, _ => "main", meshPeers: () => peers);
+
+        Assert.That(handed, Is.Empty);
+        Assert.That(why, Does.StartWith("held here (").And.Contains("): Omni fits 6."));
+        Assert.That(why, Does.Not.Contain("Kepler").And.Not.Contain("Vega"));
+        Assert.That(store.LoadAssignments(), Is.Empty);
+        Assert.That(Allocate.Next(Planned(), Settings, store, ["A"], 6, claim: true, Now, _ => "main", meshPeers: () => [peers[1], peers[2]]).Why,
+            Does.StartWith("RAM is low"), "with no fresh peer with room it says what it always did");
+    }
 }
