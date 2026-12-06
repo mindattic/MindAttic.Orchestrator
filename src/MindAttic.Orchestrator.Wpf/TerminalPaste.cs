@@ -28,13 +28,18 @@ internal static class TerminalPaste
     {
         var timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(250) };
         var deadline = DateTime.UtcNow + TrackTimeout;
+        // Weak: a running DispatcherTimer is held by its dispatcher, so a strong Tick closure kept a closed tab's pane (and, through
+        // the pane's control, the pane again) alive until the next 250 ms tick; the tab is gone when either is collected (M.ORCH-T3420).
+        var paneRef = new WeakReference<TerminalPaneViewModel>(pane);
+        var controlRef = new WeakReference<EasyTerminalControl>(control);
         timer.Tick += (_, _) =>
         {
-            if (control.ConPTYTerm is not { } term)
+            if (!paneRef.TryGetTarget(out var tab) || !controlRef.TryGetTarget(out var terminal)) { timer.Stop(); return; }
+            if (terminal.ConPTYTerm is not { } term)
             {
                 // The ConPTY never started (the process failed to launch) or the tab closed before it did: stop polling
                 // rather than leak the timer (and its reference to control/pane) forever (M.ORCH-T1281).
-                if (pane.Ended || DateTime.UtcNow >= deadline) timer.Stop();
+                if (tab.Ended || DateTime.UtcNow >= deadline) timer.Stop();
                 return;
             }
             timer.Stop();
@@ -42,7 +47,7 @@ internal static class TerminalPaste
             term.InterceptOutputToUITerminal = (ref Span<char> text) =>
             {
                 previous?.Invoke(ref text);
-                if (Scan(text) is { } on) pane.SetLocalBracketed(on);
+                if (Scan(text) is { } on) tab.SetLocalBracketed(on);
             };
         };
         timer.Start();
