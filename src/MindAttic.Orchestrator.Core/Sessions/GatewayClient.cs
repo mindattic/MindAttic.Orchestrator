@@ -473,6 +473,45 @@ public sealed class GatewayClient : IDisposable
         };
     }
 
+    /// <summary>Hands this mesh peer a repo-pushed event (M.ORCH-T3355, docs/contracts/REPO_PUSHED.md): <paramref name="eventJson"/>,
+    /// the contract's JSON object, posted as it is to <c>POST /mesh/repo-pushed</c>. Whether it took it, and why not. Never throws
+    /// but on cancellation.</summary>
+    public async Task<(bool Ok, string Why)> SendRepoPushedAsync(string eventJson, CancellationToken ct)
+    {
+        JsonElement body;
+        try { using var doc = JsonDocument.Parse(eventJson); body = doc.RootElement.Clone(); }
+        catch (JsonException ex) { return (false, "the event isn't JSON: " + ex.Message); }
+        var (code, text) = await SendRawAsync(HttpMethod.Post, Term.MeshRepoPushWire.Route, body, ct).ConfigureAwait(false);
+        return code switch
+        {
+            200 => (true, ""),
+            404 => (false, "its Orchestrator is older than this one (no " + Term.MeshRepoPushWire.Route + ")"),
+            < 0 => (false, text),
+            _ => (false, $"it answered {code}"),
+        };
+    }
+
+    /// <summary>The last repo-pushed event per repo and branch this mesh peer knows of (M.ORCH-T3355), each the contract's JSON
+    /// object as text, from <c>GET /mesh/repo-heads</c>; null and why when it couldn't be read. Never throws but on cancellation.</summary>
+    public async Task<(IReadOnlyList<string>? Events, string Why)> RepoHeadsAsync(CancellationToken ct)
+    {
+        var (code, text) = await SendRawAsync(HttpMethod.Get, Term.MeshRepoPushWire.HeadsRoute, null, ct).ConfigureAwait(false);
+        if (code != 200)
+            return (null, code switch
+            {
+                404 => "its Orchestrator is older than this one (no " + Term.MeshRepoPushWire.HeadsRoute + ")",
+                < 0 => text,
+                _ => $"it answered {code}",
+            });
+        try
+        {
+            using var doc = JsonDocument.Parse(text);
+            if (doc.RootElement.ValueKind != JsonValueKind.Array) return (null, "its answer isn't a JSON array");
+            return ([.. doc.RootElement.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.Object).Select(e => e.GetRawText())], "");
+        }
+        catch (JsonException ex) { return (null, "its answer isn't JSON: " + ex.Message); }
+    }
+
     /// <summary>Starts a CLI on this mesh peer (M.ORCH-T2616) in <paramref name="repo"/> on <paramref name="login"/>, through its peer
     /// key: the peer runs its own <c>orchestrator start --peer</c>, with its own checks. Exit 0 and its output when it started; 1 and why
     /// (its refusal, or "update that machine" for a peer from before remote starts). Never throws but on cancellation.</summary>

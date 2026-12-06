@@ -159,7 +159,7 @@ public static class RepoPushDetector
         catch (Exception ex) when (ex is not OutOfMemoryException) { log.Warning(ex, "A push-detected handler failed"); }
     }
 
-    private static (string Folder, string Remote)? Locate(IReadOnlyList<string> folders, string repo, IProcessRunner runner)
+    internal static (string Folder, string Remote)? Locate(IReadOnlyList<string> folders, string repo, IProcessRunner runner)
     {
         foreach (var folder in folders)
         {

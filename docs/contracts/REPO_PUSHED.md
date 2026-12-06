@@ -74,6 +74,11 @@ marker means "nothing known", not "stale". The hook never writes the marker.
 ## Consumers
 
 - Push detection on a node (M.ORCH-T3354) - produces `source.kind = mesh`.
-- Fan-out to peers and peer pull (M.ORCH-T3356) - carries and applies it, writes the marker.
+- Fan-out to peers (M.ORCH-T3355) - carries it: the detecting daemon posts each event to every paired peer's gateway at
+  `POST /mesh/repo-pushed` with its peer token (one retry for a miss); the gateway puts it on its daemon's inbox, which dedupes
+  by `eventId` and never sends it on. Each daemon keeps its last event per repo and branch in the gateway folder's
+  `repo-heads.json`, served at `GET /mesh/repo-heads`; on the mesh heartbeat (start, the mesh back after an outage, every 15
+  minutes) a node reads its peers' and treats any unseen event its checkout is behind on as received.
+- Peer pull (M.ORCH-T3356) - applies it, writes the marker.
 - GitHub webhook receiver (M.ORCH-T3360) - produces `source.kind = github-webhook`.
 - MindAttic.Agency pre-turn pull hook (MAT-T572) - reads the marker.

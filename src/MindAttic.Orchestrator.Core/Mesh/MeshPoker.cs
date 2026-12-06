@@ -73,6 +73,55 @@ public static class MeshPoker
         catch (Exception ex) when (ex is not OutOfMemoryException) { log.Information("Couldn't poke {Peer:l} (ui): {Message:l}", peer.Name, ex.Message); }
     }
 
+    /// <summary>How long a peer that missed a repo-pushed event waits before it is sent again, once (M.ORCH-T3355).</summary>
+    internal static readonly TimeSpan RepoPushedRetry = TimeSpan.FromSeconds(3);
+
+    /// <summary>Sends repo-pushed event <paramref name="e"/> to every paired peer at once (M.ORCH-T3355, docs/contracts/REPO_PUSHED.md):
+    /// <c>POST /mesh/repo-pushed</c> with this machine's peer key, not gathered behind <c>MeshPokeDebounceMs</c>, each peer allowed
+    /// <c>MeshPokeTimeoutSeconds</c> and a miss tried once more after <see cref="RepoPushedRetry"/>. The receivers dedupe by event id,
+    /// so the retry is harmless; a peer still unreachable catches up from the others' last events once it is back. Never blocks its
+    /// caller and never throws. The send, for a caller that wants to wait.</summary>
+    public static Task PokeRepoPushed(RepoPushedEvent e, Func<OrchestratorSettings> settings) => Task.Run(async () =>
+    {
+        try
+        {
+            var s = settings();
+            var peers = s.Gateway.Remotes.Where(r => r.SealedPeerKey is not null && GatewayRemotes.IsValidName(r.Name)).ToList();
+            if (peers.Count == 0) return;
+            var json = e.ToJson();
+            var timeout = TimeSpan.FromSeconds(Math.Max(1, s.MeshPokeTimeoutSeconds));
+            var missed = (await Task.WhenAll(peers.Select(p => SendRepoPushedAsync(p, json, e, timeout, retrying: false))).ConfigureAwait(false))
+                .Zip(peers).Where(x => !x.First).Select(x => x.Second).ToList();
+            if (missed.Count > 0)
+            {
+                await Task.Delay(RepoPushedRetry).ConfigureAwait(false);
+                await Task.WhenAll(missed.Select(p => SendRepoPushedAsync(p, json, e, timeout, retrying: true))).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { log.Warning(ex, "Sending push {EventId} to the mesh peers failed; contained", e.EventId); }
+    });
+
+    private static async Task<bool> SendRepoPushedAsync(GatewayRemote peer, string json, RepoPushedEvent e, TimeSpan timeout, bool retrying)
+    {
+        string why;
+        using var cts = new CancellationTokenSource(timeout);
+        try
+        {
+            using var client = new GatewayClient(peer);
+            (var ok, why) = await client.SendRepoPushedAsync(json, cts.Token).ConfigureAwait(false);
+            if (ok)
+            {
+                log.Information("Sent push {Repo:l} {Branch:l} ({EventId}) to {Peer:l}", e.Repo, e.Branch, e.EventId, peer.Name);
+                return true;
+            }
+        }
+        catch (OperationCanceledException) { why = $"it didn't answer in {timeout.TotalSeconds}s"; }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { why = ex.Message; }
+        log.Information("Couldn't send push {Repo:l} {Branch:l} ({EventId}) to {Peer:l}{Again:l}: {Why:l}",
+            e.Repo, e.Branch, e.EventId, peer.Name, retrying ? " again" : "", why);
+        return false;
+    }
+
     /// <summary>Waits for the pokes queued so far to go, at most the gather and one peer's timeout: a command that exits straight after.</summary>
     public static void Flush(OrchestratorSettings settings)
     {

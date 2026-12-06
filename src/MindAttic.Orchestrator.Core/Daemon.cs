@@ -93,7 +93,10 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         };
         using var inbox = status is null ? null : new Status.StatusInbox { Relay = e => hub!.Take(e) }
             .On(Status.StatusInbox.Poke, _ => waiter.Poke())
-            .On(Status.StatusInbox.UsageWritten, _ => status.UsageWritten());
+            .On(Status.StatusInbox.UsageWritten, _ => status.UsageWritten())
+            // A peer's repo push (M.ORCH-T3355), deduped by event id; this node's own pushes go to every peer.
+            .On(Term.MeshRepoPushWire.Kind, TakePeerRepoPush);
+        using var repoPushHook = HookRepoPushes();
         inbox?.Start();
         if (hub is not null)
         {
@@ -855,6 +858,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
             Say(warn ? LogEventLevel.Warning : LogEventLevel.Information, line);
         ReportMeshStalls(meshLeases.Stalled);
         ReportMeshDown(settings, meshLeases.DownSinceUtc, DateTime.UtcNow);
+        KeepRepoPushes(settings, meshLeases.DownSinceUtc);
         meshLogins.Tick(settings, DateTime.UtcNow);
         foreach (var (warn, line) in meshStats.Tick(settings, DateTime.UtcNow))
             Say(warn ? LogEventLevel.Warning : LogEventLevel.Information, line);

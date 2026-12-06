@@ -97,6 +97,10 @@ try
             MeshPokeBus.TrySend(poke);
         },
         MeshUi = meshUi,
+        // M.ORCH-T3355: a peer's repo-pushed event goes on the daemon's inbox, which dedupes it; the daemon's last events are served
+        // from its heads file in this folder, for a peer back from offline.
+        RepoPushed = (message, eventId) => MeshRepoPushWire.TrySend(message, eventId),
+        RepoHeads = () => MeshRepoPushWire.ReadHeads(options.DataDir),
         // Hub phase 2 (M.ORCH-T1641): members start and stop their own CLIs (orchestrator start as the host's user, or, phase 2b,
         // a TermHost under the member's own Windows account). Only reachable while the ACL snapshot carries the hub policy.
         Launcher = new OrchestratorLauncher(members),

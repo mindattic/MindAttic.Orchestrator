@@ -63,6 +63,14 @@ internal sealed class GatewayServices
     /// <summary>Hands a mesh peer's poke at <c>POST /mesh/poke</c> to this machine's dashboards (M.ORCH-T2693); none by default.</summary>
     public Action<MeshPokeEvent> MeshPoked { get; init; } = _ => { };
 
+    /// <summary>Hands a repo-pushed event a mesh peer posted at <c>POST /mesh/repo-pushed</c> to this machine's daemon (M.ORCH-T3355):
+    /// true when it got there or will be retried; none by default.</summary>
+    public Func<MeshRepoPushedMessage, string, bool> RepoPushed { get; init; } = (_, _) => false;
+
+    /// <summary>The daemon's last repo-pushed event per repo and branch, a JSON array, for <c>GET /mesh/repo-heads</c> (M.ORCH-T3355);
+    /// <c>[]</c> by default.</summary>
+    public Func<string> RepoHeads { get; init; } = () => "[]";
+
     /// <summary>The shared UI state <c>GET /mesh/ui/stream</c> serves (M.ORCH-T3030), fed by <see cref="MeshUiFeed"/> (M.ORCH-T3044); none
     /// by default, and then, or until its first snapshot, the endpoint answers 503.</summary>
     public MeshUiMirror? MeshUi { get; init; }
@@ -176,6 +184,9 @@ internal sealed record TokenResponse(
 /// <item><c>POST /mesh/poke</c>: <c>{ what }</c> (members, sessions or stats) with a peer's token (M.ORCH-T2693): something changed on
 /// that machine, so this machine's dashboards read the mesh at once (<see cref="MeshPokeBus"/>); <c>{ what: "ui", rev, epoch }</c>
 /// (M.ORCH-T3021): it wrote the shared UI state, raised here as <c>mesh-ui</c> so the daemon and dashboards catch up.</item>
+/// <item><c>POST /mesh/repo-pushed</c>: one repo-pushed event (docs/contracts/REPO_PUSHED.md) with a peer's token (M.ORCH-T3355):
+/// a branch moved on that machine's push, so it goes on the daemon's inbox, which dedupes it by event id. <c>GET /mesh/repo-heads</c>
+/// with a peer's token: the daemon's last event per repo and branch, for a peer back from offline to compare its checkouts with.</item>
 /// <item><c>GET /mesh/ui/stream</c>, a WebSocket, with a peer's token (M.ORCH-T3030): the shared UI state's rows, a catch-up from
 /// the client's epoch and watermark and then each row as it commits (<see cref="GatewayUiStream"/>, <see cref="MeshUiStreamWire"/>).</item>
 /// <item><c>GET /mesh/capture</c> with a peer's token (M.ORCH-T2792): a PNG of this machine's dashboard, which renders itself
@@ -412,6 +423,41 @@ internal static class GatewayApp
             catch (Exception ex)
             {
                 g.Log.Error(ex, "a mesh poke failed; contained");
+                return Results.StatusCode(StatusCodes.Status500InternalServerError);
+            }
+        });
+
+        app.MapPost(MeshRepoPushWire.Route, (System.Text.Json.JsonElement? body, HttpContext http) =>
+        {
+            try
+            {
+                if (Authenticate(http, g) is not { } who) { AuditRefusal(g, "", RemoteOf(http), TokenRefusal(http)); return Results.Unauthorized(); }
+                // Another of the owner's mesh machines pushed a branch (M.ORCH-T3355): only a peer's token; the daemon validates it.
+                if (PeerOf(who) is not { } peer) return Results.StatusCode(StatusCodes.Status403Forbidden);
+                if (body is not { } e || !MeshRepoPushWire.LooksLikeEvent(e)) return Results.BadRequest();
+                var id = e.GetProperty("eventId").GetString()!;
+                if (!g.RepoPushed(new MeshRepoPushedMessage { Event = e.GetRawText(), From = peer }, id))
+                    g.Log.Write($"repo push {id} from {peer}: the daemon's inbox didn't take it at once; retrying");
+                return Results.Json(new { ok = true });
+            }
+            catch (Exception ex)
+            {
+                g.Log.Error(ex, "a repo push from a peer failed; contained");
+                return Results.StatusCode(StatusCodes.Status500InternalServerError);
+            }
+        });
+
+        app.MapGet(MeshRepoPushWire.HeadsRoute, (HttpContext http) =>
+        {
+            try
+            {
+                if (Authenticate(http, g) is not { } who) { AuditRefusal(g, "", RemoteOf(http), TokenRefusal(http)); return Results.Unauthorized(); }
+                if (PeerOf(who) is null) return Results.StatusCode(StatusCodes.Status403Forbidden);
+                return Results.Text(g.RepoHeads(), "application/json");
+            }
+            catch (Exception ex)
+            {
+                g.Log.Error(ex, "reading the last repo pushes failed; contained");
                 return Results.StatusCode(StatusCodes.Status500InternalServerError);
             }
         });
