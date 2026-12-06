@@ -6,9 +6,12 @@ using Spectre.Console.Cli;
 
 /// <summary><c>orchestrator db logins</c> (M.ORCH-T3227): audits the app_* and mesh_* logins on mindattic-01 as the provisioner,
 /// then opens each Vault Databases entry on this node. Exit 1 when a login is flagged or an entry fails to open.</summary>
-internal sealed class DbLoginsCommand : Command<CommandSettings>
+internal sealed class DbLoginsCommand : Command<DbLoginsCommand.Settings>
 {
-    public override int Execute(CommandContext context, CommandSettings settings)
+    /// <summary>No options; a concrete type because Spectre can't build the abstract <see cref="CommandSettings"/> (M.ORCH-T3249).</summary>
+    public sealed class Settings : CommandSettings;
+
+    public override int Execute(CommandContext context, Settings settings)
     {
         var (sql, problem) = RemoteSqlAdmin.Sql(connectTimeoutSeconds: Ctx.Settings.MeshConnectTimeoutSeconds);
         if (sql is null) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(problem ?? "")}[/]"); return 1; }
