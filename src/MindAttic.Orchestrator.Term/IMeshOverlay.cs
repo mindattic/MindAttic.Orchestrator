@@ -1,0 +1,64 @@
+using System.Net;
+
+namespace MindAttic.Orchestrator.Term;
+
+/// <summary>
+/// The private network mesh nodes reach each other over (docs/contracts/OVERLAY.md, M.ORCH-T3317): Tailscale now, MindAttic.Mesh
+/// next. Core and the gateway see only this seam, so the owner can cut over from one overlay to the other without either noticing.
+/// </summary>
+public interface IMeshOverlay
+{
+    /// <summary>Which overlay this is.</summary>
+    MeshOverlayKind Kind { get; }
+
+    /// <summary>This machine's own addresses on the overlay; empty while it isn't up.</summary>
+    IReadOnlyList<IPAddress> SelfAddresses { get; }
+
+    /// <summary>Every other node the overlay knows of, online or not; empty while the overlay isn't up.</summary>
+    IReadOnlyList<MeshOverlayPeer> Peers();
+
+    /// <summary>The overlay address of the node named <paramref name="name"/> (its short name or its full name under the overlay's
+    /// DNS suffix); null when no node has that name or the overlay doesn't answer in time.</summary>
+    Task<IPAddress?> ResolveAsync(string name, CancellationToken ct = default);
+
+    /// <summary>Whether <paramref name="ip"/> lies in this overlay's own address range, so a connection from it came over the
+    /// overlay.</summary>
+    bool IsOverlayAddress(IPAddress ip);
+
+    /// <summary>How the overlay is doing on this machine right now.</summary>
+    MeshOverlayHealth Health { get; }
+}
+
+/// <summary>An overlay behind <see cref="IMeshOverlay"/>.</summary>
+public enum MeshOverlayKind
+{
+    /// <summary>Tailscale: 100.64.0.0/10, MagicDNS (<c>*.ts.net</c>).</summary>
+    Tailscale,
+
+    /// <summary>MindAttic.Mesh, the self-hosted overlay that replaces Tailscale (M.ORCH-T3363).</summary>
+    MindAtticMesh,
+}
+
+/// <summary>Another node on the overlay.</summary>
+/// <param name="Name">Its short name (the first label of <paramref name="DnsName"/>).</param>
+/// <param name="DnsName">Its full name under the overlay's DNS suffix, without the trailing dot.</param>
+/// <param name="Addresses">Its overlay addresses.</param>
+/// <param name="Online">Whether the overlay currently sees it connected.</param>
+/// <param name="UserId">The overlay user it belongs to, as text; null when the overlay doesn't say.</param>
+public sealed record MeshOverlayPeer(string Name, string DnsName, IReadOnlyList<IPAddress> Addresses, bool Online, string? UserId);
+
+/// <summary>How the overlay is doing on this machine.</summary>
+public enum MeshOverlayHealth
+{
+    /// <summary>The overlay isn't installed here.</summary>
+    Missing,
+
+    /// <summary>Installed but not connected (stopped, signed out, or not answering in time).</summary>
+    Down,
+
+    /// <summary>Connected, but with a problem it reports (an expiring key, relay-only paths, a coordination server it can't reach).</summary>
+    Degraded,
+
+    /// <summary>Connected and well.</summary>
+    Up,
+}
