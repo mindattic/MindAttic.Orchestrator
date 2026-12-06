@@ -118,6 +118,8 @@ public sealed class LampSettingsTests
         Case("rebalanceLogins", s => s with { RebalanceLogins = false }, false, v => v.RebalanceLogins = true, true, s => s.RebalanceLogins),
         // Reviews
         Case("reviewDiffLines", s => s with { ReviewDiffLines = -1 }, -1, v => v.ReviewDiffLines = 50, 50, s => s.ReviewDiffLines),
+        Case("reviewDiffMaxChars", s => s with { ReviewDiffMaxChars = 200_000 }, 200_000, v => v.ReviewDiffMaxChars = 50_000, 50_000, s => s.ReviewDiffMaxChars),
+        Case("reviewTimeoutMinutes", s => s with { ReviewTimeoutMinutes = 30 }, 30, v => v.ReviewTimeoutMinutes = 5, 5, s => s.ReviewTimeoutMinutes),
         Case("riskyFiles", s => s with { RiskyFiles = ["*run.ps1"] }, new[] { "*run.ps1" }, v => v.RiskyFiles = ["*/hooks/*", "*Pacer.cs"],
             new[] { "*/hooks/*", "*Pacer.cs" }, s => s.RiskyFiles),
         // Alerts
@@ -458,7 +460,8 @@ public sealed class LampSettingsTests
         Case("mirrorEchoMaxMs", s => s with { MirrorEchoMaxMs = 2001 }, 2001, v => v.MirrorEchoMaxMs = 3, 3, s => s.MirrorEchoMaxMs),
         Case("mirrorPendingInputMaxBytes", s => s with { MirrorPendingInputMaxBytes = 4097 }, 4097, v => v.MirrorPendingInputMaxBytes = 3, 3, s => s.MirrorPendingInputMaxBytes),
         Case("allocateSettleMinutes", s => s with { AllocateSettleMinutes = 13 }, 13, v => v.AllocateSettleMinutes = 3, 3, s => s.AllocateSettleMinutes),
-        Case("allocateCooldownMinutes", s => s with { AllocateCooldownMinutes = 14 }, 14, v => v.AllocateCooldownMinutes = 3, 3, s => s.AllocateCooldownMinutes),
+        Case("coolOffMinClis", s => s with { CoolOffMinClis = 3 }, 3, v => v.CoolOffMinClis = 5, 5, s => s.CoolOffMinClis),
+        Case("allocateCooldownMinutes",s => s with { AllocateCooldownMinutes = 14 }, 14, v => v.AllocateCooldownMinutes = 3, 3, s => s.AllocateCooldownMinutes),
         Case("allocateClaimIdleMinutes", s => s with { AllocateClaimIdleMinutes = 15 }, 15, v => v.AllocateClaimIdleMinutes = 3, 3, s => s.AllocateClaimIdleMinutes),
         Case("rebalanceCoolDownMinutes", s => s with { RebalanceCoolDownMinutes = 17 }, 17, v => v.RebalanceCoolDownMinutes = 3, 3, s => s.RebalanceCoolDownMinutes),
         Case("failoverConfirmMinutes", s => s with { FailoverConfirmMinutes = 18 }, 18, v => v.FailoverConfirmMinutes = 3, 3, s => s.FailoverConfirmMinutes),
