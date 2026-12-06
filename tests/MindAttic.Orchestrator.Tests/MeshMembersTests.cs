@@ -18,7 +18,7 @@ internal static class MeshTestDb
     private const string Prefix = "MindAttic.Mesh.Test.";
 
     private const string CreateSql = """
-        DECLARE @s NVARCHAR(MAX) = N'CREATE DATABASE ' + QUOTENAME(@db) + N';';
+        DECLARE @s NVARCHAR(MAX) = N'CREATE DATABASE ' + QUOTENAME(@db) + CASE WHEN @collation = N'' THEN N'' ELSE N' COLLATE ' + @collation END + N';';
         EXEC (@s);
         SET @s = N'USE ' + QUOTENAME(@db) + N'; CREATE USER ' + QUOTENAME(@login) + N' FOR LOGIN ' + QUOTENAME(@login)
             + N'; ALTER ROLE [db_owner] ADD MEMBER ' + QUOTENAME(@login) + N';';
@@ -37,10 +37,14 @@ internal static class MeshTestDb
     private const string LeftoversSql =
         "SELECT name FROM sys.databases WHERE name LIKE N'MindAttic.Mesh.Test.%' AND create_date < DATEADD(DAY, -1, GETDATE());";
 
-    /// <summary>A throwaway database's config (this machine's mesh config pointed at it), or null with why (empty when made).</summary>
-    public static MeshConfig? TryCreate(out string? name, out string why)
+    /// <summary>A throwaway database's config (this machine's mesh config pointed at it), or null with why (empty when made).
+    /// <paramref name="collation"/> (a plain collation name, e.g. Latin1_General_100_BIN2) makes it with that collation instead of
+    /// the server's default, as an orchestrator store is (M.ORCH-T3306).</summary>
+    public static MeshConfig? TryCreate(out string? name, out string why, string? collation = null)
     {
         name = null;
+        if (collation is not null && !System.Text.RegularExpressions.Regex.IsMatch(collation, "^[A-Za-z0-9_]+$"))
+            throw new ArgumentException("Not a plain collation name: " + collation, nameof(collation));
         var c = MeshConfig.Load();
         if (c is null) { why = "No mesh config on this machine (" + MeshConfig.FilePath + ")."; return null; }
         var (admin, problem) = RemoteSqlAdmin.Sql();
@@ -59,7 +63,7 @@ internal static class MeshTestDb
             foreach (var old in admin.Query(LeftoversSql, none))
                 try { admin.Execute(DropSql, new Dictionary<string, object> { ["@db"] = old }); } catch (SqlException) { }
             name = Prefix + Guid.NewGuid().ToString("N")[..8];
-            admin.Execute(CreateSql, new Dictionary<string, object> { ["@db"] = name, ["@login"] = login });
+            admin.Execute(CreateSql, new Dictionary<string, object> { ["@db"] = name, ["@login"] = login, ["@collation"] = collation ?? "" });
         }
         catch (SqlException ex)
         {

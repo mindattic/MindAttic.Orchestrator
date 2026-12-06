@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 using MindAttic.Orchestrator.Budget;
+using MindAttic.Orchestrator.Mesh;
 using MindAttic.Orchestrator.Sessions;
 using MindAttic.Orchestrator.Settings;
 using NUnit.Framework;
@@ -8,24 +9,23 @@ using NUnit.Framework;
 namespace MindAttic.Orchestrator.Tests;
 
 /// <summary>The orchestrator's data on SQL Server (M.ORCH-T658): the same tables as SQLite's, a round trip through every store,
-/// the hooks' copy kept in the file, and the move both ways with nothing lost. The round trips run against a scratch database
-/// on this machine's SQL Server (localhost), dropped afterwards; with no server reachable they're skipped.</summary>
+/// the hooks' copy kept in the file, and the move both ways with nothing lost. The round trips run against a throwaway database
+/// on mindattic-01 made and dropped through <see cref="MeshTestDb"/> (M.ORCH-T3306: no longer this machine's localhost, which is
+/// being retired, M.ORCH-T3203); without a mesh config, the admin entry or the server they're skipped.</summary>
 [NonParallelizable]
 public sealed class OrchestratorServerTests
 {
     private readonly TempDirs temps = new();
+    private MeshConfig? config;
     private string? database;
 
     [TearDown]
     public void TearDown()
     {
         temps.DeleteAll();
-        if (database is null) return;
-        SqlConnection.ClearAllPools();
-        using var master = new SqlConnection(OrchestratorServer.DefaultConnection(database: "master"));
-        master.Open();
-        Sql.Run(master, null, $"IF DB_ID(N'{database}') IS NOT NULL BEGIN ALTER DATABASE [{database}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{database}]; END");
-        database = null;
+        var (made, name) = (config, database);
+        (config, database) = (null, null);
+        MeshTestDb.Drop(made, name);
     }
 
     [Test]
@@ -327,17 +327,13 @@ public sealed class OrchestratorServerTests
         return (db, new JsonStore(Path.Combine(dir, "store"), db));
     }
 
+    /// <summary>A throwaway store database with the binary collation <see cref="OrchestratorServer.CreateDatabase"/> gives a real one.</summary>
     private string Connection()
     {
-        database = "MindAttic.Orchestrator.Test-" + Guid.NewGuid().ToString("N")[..12];
-        var connection = OrchestratorServer.DefaultConnection(database: database);
-        try { OrchestratorServer.CreateDatabase(connection); }
-        catch (SqlException ex)
-        {
-            database = null;
-            Assert.Ignore($"No SQL Server reachable on localhost: {ex.Message}");
-        }
-        return connection;
+        var made = MeshTestDb.TryCreate(out var name, out var why, "Latin1_General_100_BIN2");
+        if (made is null) Assert.Ignore(why);
+        (config, database) = (made, name);
+        return made!.ConnectionString;
     }
 
     private static DateTime T(int hours) => new DateTime(2026, 10, 22, 0, 0, 0, DateTimeKind.Utc).AddHours(hours);
