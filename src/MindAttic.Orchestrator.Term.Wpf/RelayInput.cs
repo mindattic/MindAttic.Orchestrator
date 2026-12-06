@@ -34,15 +34,22 @@ public static partial class RelayInput
     }
 
     /// <summary><paramref name="key"/> as the win32-input-mode events the renderer produces for a typed key, down then up, carrying
-    /// <paramref name="unicode"/> (0 for none), with SHIFT_PRESSED (16) and LEFT_CTRL_PRESSED (8) when held: Enter, Esc, Tab,
-    /// Ctrl+C or a character (M.ORCH-T3463).</summary>
+    /// <paramref name="unicode"/> (0 for none), with SHIFT_PRESSED (16), LEFT_CTRL_PRESSED (8) and LEFT_ALT_PRESSED (2) when
+    /// held and ENHANCED_KEY (256) for the grey keys: Enter, Esc, Tab, Ctrl+C or a character (M.ORCH-T3463), and any key or
+    /// chord the headless text view takes (M.ORCH-T3460).</summary>
     public static string TypedKey(Key key, char unicode, ModifierKeys modifiers)
     {
         var vk = KeyInterop.VirtualKeyFromKey(key);
         var scanCode = MapVirtualKey((uint)vk, 0);
-        var state = ((modifiers & ModifierKeys.Shift) != 0 ? 16 : 0) | ((modifiers & ModifierKeys.Control) != 0 ? 8 : 0);
+        var state = ((modifiers & ModifierKeys.Shift) != 0 ? 16 : 0) | ((modifiers & ModifierKeys.Control) != 0 ? 8 : 0)
+            | ((modifiers & ModifierKeys.Alt) != 0 ? 2 : 0) | (IsEnhanced(key) ? 256 : 0);
         return $"\u001b[{vk};{scanCode};{(int)unicode};1;{state};1_\u001b[{vk};{scanCode};{(int)unicode};0;{state};1_";
     }
+
+    /// <summary>Whether <paramref name="key"/> is one of the grey keys win32-input-mode marks ENHANCED_KEY.</summary>
+    private static bool IsEnhanced(Key key) =>
+        key is Key.Left or Key.Right or Key.Up or Key.Down or Key.Home or Key.End or Key.PageUp or Key.PageDown
+            or Key.Insert or Key.Delete or Key.Divide;
 
     /// <summary>Whether <paramref name="key"/> with <paramref name="modifiers"/> is a paste: Ctrl+V or Shift+Insert.</summary>
     public static bool IsPasteChord(Key key, ModifierKeys modifiers) =>
