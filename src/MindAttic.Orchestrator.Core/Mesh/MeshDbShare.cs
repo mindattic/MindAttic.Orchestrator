@@ -243,6 +243,11 @@ public sealed class VaultDatabasesFile(string directory)
             ? new Entry(h, d, S("user"), S("passwordFile"), o["trustServerCertificate"] is JsonValue t && t.TryGetValue<bool>(out var b) && b) : null;
     }
 
+    /// <summary>Every entry's name and host, for a check of what still points at this machine; nothing else is read out.</summary>
+    public IReadOnlyList<(string Name, string Host)> Hosts() =>
+        [.. Load().Where(p => p.Value is JsonObject o && o["host"] is JsonValue v && v.TryGetValue<string>(out _))
+            .Select(p => (p.Key, (string)p.Value!["host"]!))];
+
     /// <summary>Adds or replaces <paramref name="name"/>, every other entry kept. Trusts the offered certificate until the host's is
     /// pinned (docs/MESH_ARCHITECTURE.md "A node's own databases").</summary>
     public void Set(string name, string host, string database, string user, string passwordFile)

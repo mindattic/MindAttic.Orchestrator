@@ -118,3 +118,26 @@ internal sealed class DbBackCommand : Command<DbBackCommand.Settings>
         }
     }
 }
+
+/// <summary><c>orchestrator db local-check</c> (M.ORCH-T3230): what on this machine still opens a local database (sessions on
+/// MSSQLSERVER and running LocalDB instances, ConnectionStrings__* variables, Vault Databases entries and database.json naming
+/// one); names only. Exit 0 only when nothing is found, 1 otherwise.</summary>
+internal sealed class DbLocalCheckCommand : Command<DbLocalCheckCommand.Settings>
+{
+    public sealed class Settings : CommandSettings { }
+
+    public override int Execute(CommandContext context, Settings settings)
+    {
+        var found = MindAttic.Orchestrator.Setup.LocalSqlCheck.ForThisMachine().Run();
+        if (found.Count == 0)
+        {
+            AnsiConsole.MarkupLine("[green]Nothing on this machine opens a local database.[/]");
+            return 0;
+        }
+        var table = new Table().Border(TableBorder.Rounded).AddColumn("Where").AddColumn("What");
+        foreach (var f in found) table.AddRow(Markup.Escape(f.Source), Markup.Escape(f.Detail));
+        AnsiConsole.Write(table);
+        AnsiConsole.MarkupLine($"[red]{found.Count} still open a local database.[/]");
+        return 1;
+    }
+}

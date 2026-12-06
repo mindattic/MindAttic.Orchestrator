@@ -288,6 +288,7 @@ internal static class CliApp
                 d.SetDefaultCommand<DbStatusCommand>();
                 d.AddCommand<DbMigrateCommand>("migrate").WithDescription("Copy the orchestrator's data from data/orchestrator.db into SQL Server (--server, --database or --connection; the database is created), check every table's row count, then use it on this machine; --replace copies over a database that already holds data.");
                 d.AddCommand<DbBackCommand>("back").WithDescription("Copy the data back from SQL Server into data/orchestrator.db and stop using SQL Server on this machine.");
+                d.AddCommand<DbLocalCheckCommand>("local-check").WithDescription("List everything still opening a local database on this machine (M.ORCH-T3230): user sessions on MSSQLSERVER and running LocalDB instances, ConnectionStrings__* variables, Vault Databases entries and database.json naming localdb, ., localhost or 127.0.0.1; names only. Exit 0 only when nothing is found.");
             });
             // Organizations above people (M.ORCH-T655); org (above) stays about the members of the current one.
             config.AddBranch("orgs", o =>
