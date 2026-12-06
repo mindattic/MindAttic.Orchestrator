@@ -233,11 +233,13 @@ public sealed partial class MainViewModel
     private ICommand? selectTreeChildCommand;
 
     /// <summary>A tree child row's click (M.ORCH-T1759): selects this login, then shows the clicked pane, exactly as
-    /// choosing it from the flat CLI tab bar would.</summary>
+    /// choosing it from the flat CLI tab bar would. In window mode the CLI's own window comes up, or opens (M.ORCH-T3332).</summary>
     public ICommand SelectTreeChildCommand => selectTreeChildCommand ??= new RelayCommand(p =>
     {
         StripSelection = this;
-        if (p is TerminalPaneViewModel pane) Terminals.SelectedPane = pane;
+        if (p is not TerminalPaneViewModel pane) return;
+        Terminals.SelectedPane = pane;
+        CliWindows.Show(pane);
     });
 
     /// <summary>The tab on screen, which the shared queue's rows act through (M.ORCH-T654).</summary>

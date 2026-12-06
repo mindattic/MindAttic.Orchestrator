@@ -174,7 +174,8 @@ public sealed class TerminalPaneViewModel : ObservableObject
     internal RelayTap? Tap { get; private set; }
 
     /// <summary>Whether this machine's hosted CLIs show in their own TermViewer windows, their panes keeping only a
-    /// <see cref="Tap"/> (M.ORCH-T3330): fed by the CliWindows setting; off until it is.</summary>
+    /// <see cref="Tap"/> (M.ORCH-T3330): the CliWindows setting outside the phone layout, set by
+    /// <see cref="TerminalsViewModel.CliWindowsSetting"/> and <see cref="TerminalsViewModel.PhoneLayout"/> (M.ORCH-T3332).</summary>
     internal static bool CliWindows { get; set; }
 
     /// <summary>The in-process fallback terminal; null for a hosted tab.</summary>
@@ -936,6 +937,26 @@ public sealed class TerminalPaneViewModel : ObservableObject
         Ended = true;
     }
 
+    /// <summary>Window mode turned on or off (the CliWindows setting, or the phone layout forcing tabs, M.ORCH-T3332): a live
+    /// hosted tab of this machine's swaps its relay for a tap, or its tap for a relay, and attaches afresh; the host keeps
+    /// running. Nothing for a remote, in-process, ended or unattached tab, or one already as wanted. On the UI thread; never throws.</summary>
+    internal void FollowHostMode()
+    {
+        try
+        {
+            if (killRequested || Ended || IsRemote || Local is not null || Session is not { } session) return;
+            if (TapsFor(session.Protocol) == (Tap is not null)) return;
+            // Out of the window first: its native window is released only once it's no longer shown.
+            ((TerminalView)Control).Child = null;
+            Relay?.Dispose();
+            Relay = null;
+            DropTap();
+            UseRelay();
+            Attach(session);
+        }
+        catch (Exception ex) { OrchestratorLog.For("Terminals").Error(ex, "Switching {Title:l} between its window and its tab failed; contained", Title); }
+    }
+
     /// <summary>Drops the tab's tap, if it has one; the host keeps running.</summary>
     private void DropTap()
     {
@@ -1230,6 +1251,39 @@ public sealed class TerminalsViewModel : ObservableObject
     /// <summary>The ConfirmCliClose setting (M.ORCH-T1442, on by default), as of the last refresh: off, a running CLI's tab
     /// closes unasked too.</summary>
     internal bool ConfirmCloseEnabled { get; set; } = true;
+
+    private bool cliWindowsSetting, phoneLayout;
+
+    /// <summary>The machine's CliWindows setting (M.ORCH-T3331), as of the last refresh: on, each hosted CLI shows in its own
+    /// window and its tab keeps only a tap (M.ORCH-T3332), unless <see cref="PhoneLayout"/>. On the UI thread.</summary>
+    internal bool CliWindowsSetting
+    {
+        get => cliWindowsSetting;
+        set { cliWindowsSetting = value; ApplyHostMode(); }
+    }
+
+    /// <summary>Whether the window is in the phone layout (M.ORCH-T1543), which forces tabs: a phone over Remote Desktop sees
+    /// one window, so the CLIs stay in it (M.ORCH-T3332). On the UI thread.</summary>
+    internal bool PhoneLayout
+    {
+        get => phoneLayout;
+        set { phoneLayout = value; ApplyHostMode(); }
+    }
+
+    /// <summary>Raised on the UI thread when window mode turned on or off (<see cref="TerminalPaneViewModel.CliWindows"/>).</summary>
+    internal event EventHandler? HostModeChanged;
+
+    /// <summary>Window mode is <see cref="CliWindowsSetting"/> outside <see cref="PhoneLayout"/> (M.ORCH-T3332): when it changes,
+    /// every live hosted tab of this machine's swaps between its relay and its tap.</summary>
+    private void ApplyHostMode()
+    {
+        var on = cliWindowsSetting && !phoneLayout;
+        if (TerminalPaneViewModel.CliWindows == on) return;
+        TerminalPaneViewModel.CliWindows = on;
+        OrchestratorLog.For("Terminals").Information("CLI windows {State:l}", on ? "on: each CLI shows in its own window" : "off: CLIs show as tabs");
+        foreach (var pane in Panes.ToList()) pane.FollowHostMode();
+        HostModeChanged?.Invoke(this, EventArgs.Empty);
+    }
 
     /// <summary>A person's close (the tab's X, <see cref="CloseCommand"/>): asks first, unless its CLI has already ended or the
     /// ConfirmCliClose setting is off, and closes only on yes. Pruning and replacing ended tabs call <see cref="Close"/> unasked.

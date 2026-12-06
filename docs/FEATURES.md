@@ -268,6 +268,10 @@ orchestrator quickload-all [--wait <seconds>]
 - With CLI windows on (M.ORCH-T3330), a pane for a CLI on this machine whose TermHost serves several viewers keeps only a
   headless, watch-only tap on the host instead of a terminal: it draws nothing and holds no native window, and still ends
   when the CLI exits and reads Claude's usage figures off its output. Other machines' CLIs and older hosts keep their tabs.
+- With CLI windows on (M.ORCH-T3332), choosing a CLI in the tree brings up its own window: focused when one is already
+  open, else opened (TermViewer `--own`). A CLI on another mesh machine opens in the remote viewer through its gateway.
+  The dashboard keeps that CLI's prompt queue and usage chart where its terminal was. Activating a CLI's window selects
+  it in the dashboard. The phone layout turns CLI windows off while it lasts, so every CLI shows as a tab again.
 - With the dashboard closed, the daemon publishes each hosted CLI's busy, idle or asking badge itself (M.ORCH-T3336) once
   the dashboard's copy is more than 90 seconds old, and keeps it fresh until a dashboard writes it again. A queued prompt
   is still delivered to an idle CLI, and mesh peers still see its state.

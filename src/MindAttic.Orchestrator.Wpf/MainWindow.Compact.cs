@@ -83,6 +83,8 @@ public partial class MainWindow
         var want = WantsCompact(ActualWidth, ActualHeight, compact);
         if (want == compact) return;
         compact = want;
+        // A phone over Remote Desktop sees one window: the CLIs come back as tabs while it's in this layout (M.ORCH-T3332).
+        model.AllTerminals.PhoneLayout = compact;
         Hold(Sidebar, VisibilityProperty, Visibility.Collapsed);
         Hold(StatusBar, VisibilityProperty, Visibility.Collapsed);
         Hold(TouchBar, VisibilityProperty, Visibility.Visible);

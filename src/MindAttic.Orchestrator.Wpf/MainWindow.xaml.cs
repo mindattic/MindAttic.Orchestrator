@@ -218,6 +218,9 @@ public partial class MainWindow : Window
         PreviewMouseUp += (_, _) => PinTerminalFocus();
         model.PropertyChanged += (_, _) => UpdateTerminalsCover();
         DataContextChanged += (_, _) => UpdateTerminalsCover();
+        // Window mode (M.ORCH-T3332): the terminal area follows the chosen CLI and the mode itself.
+        model.AllTerminals.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ViewModels.TerminalsViewModel.SelectedPane)) UpdateTerminalsCover(); };
+        model.AllTerminals.HostModeChanged += (_, _) => UpdateTerminalsCover();
 
         // A toast on any login's tab flashes the window.
         model.ToastRaised += (_, _) =>
@@ -464,6 +467,8 @@ public partial class MainWindow : Window
         bus.On<Term.TermSessionEvent>(Term.TermBus.Kind, (_, session) =>
         {
             if (session.Event == Term.TermSessionEvents.Launcher) model.CycleLauncher(session.Login);
+            // A CLI's own window activated (M.ORCH-T3332): its pane is selected here, never asking the window up again.
+            else if (session.Event == Term.TermSessionEvents.Activated) model.FollowWindow(session.Id);
             else model.AllTerminals.OnTermSession(session);
         }, Term.TermBus.Version);
         // Remote viewers attaching and detaching through the team gateway (M.ORCH-T935): the "being watched" banner.
@@ -667,10 +672,12 @@ public partial class MainWindow : Window
 
     /// <summary>The terminals are native windows WPF can't draw over: hidden (never collapsed, so each keeps its size) while
     /// Logins, User Settings, the Inbox (M.ORCH-T1689) or Plans (M.ORCH-T1826) is open, the loader covers the window or an org with no
-    /// login covers the page.</summary>
+    /// login covers the page. In window mode a chosen CLI that shows in its own window leaves the terminal area collapsed, so
+    /// only its prompt queue and usage chart stay (M.ORCH-T3332).</summary>
     private void UpdateTerminalsCover()
     {
         var shown = Shown;
+        if (CliWindows.ShowsOwnWindow(model.AllTerminals.SelectedPane)) { TerminalPanesHost.Visibility = Visibility.Collapsed; return; }
         var covered = shown.IsLoginsOpen || shown.IsUserSettingsOpen || shown.IsInboxOpen || shown.IsPlansOpen || RenameTabModal.IsOpen || CloseCliModal.IsOpen || model.IsLoading || model.IsOrgEmpty;
         TerminalPanesHost.Visibility = covered ? Visibility.Hidden : Visibility.Visible;
     }

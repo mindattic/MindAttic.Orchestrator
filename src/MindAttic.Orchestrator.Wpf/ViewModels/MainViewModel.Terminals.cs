@@ -25,7 +25,7 @@ public sealed partial class MainViewModel
         if (root is null)
         {
             AllTerminals = new TerminalsViewModel { GlobalLogin = () => workspace?.GlobalEmail };
-            AllTerminals.Opened += ShowPane;
+            AllTerminals.Opened += pane => ShowPane(pane);
             AllTerminals.LoginsChanged += SyncTerminals;
             AllTerminals.Dragged += ShareTabOrder;
             AllTerminals.CloseFailed += (_, why) => Toasts.Insert(0, new ToastViewModel("CLI not ended", why, Palette.Over, null));
@@ -149,15 +149,29 @@ public sealed partial class MainViewModel
         AllTerminals.SelectedPane = SelectedTab.Terminals.SelectedPane;
     }
 
-    /// <summary>Brings <paramref name="pane"/> up (just opened, or Go to tab on its CLI): its person's page, and it chosen there.</summary>
-    internal void ShowPane(TerminalPaneViewModel pane)
+    /// <summary>Brings <paramref name="pane"/> up (just opened, or Go to tab on its CLI): its person's page, and it chosen there.
+    /// In window mode its own window comes up too, or opens (M.ORCH-T3332), unless <paramref name="window"/> is false: the
+    /// window itself was just activated (<see cref="FollowWindow"/>), so asking it up again would loop.</summary>
+    internal void ShowPane(TerminalPaneViewModel pane, bool window = true)
     {
-        if (!IsGlobalTab) { Root.ShowPane(pane); return; }
+        if (!IsGlobalTab) { Root.ShowPane(pane, window); return; }
         SyncTerminals();
         var owner = OwnerOf(pane);
         if (owner.OrgId != selectedOrgId) SelectOrg(owner.OrgId);
         Select(owner);
         owner.Terminals.SelectedPane = pane;
         ShowChosenPane();
+        if (window) CliWindows.Show(pane);
+    }
+
+    /// <summary>A CLI's own window was activated by the person (<see cref="Term.TermSessionEvents.Activated"/>, M.ORCH-T3332):
+    /// the dashboard selects that CLI, without asking its window up again (the loop guard). Nothing for a session with no tab
+    /// here, or the one already chosen.</summary>
+    internal void FollowWindow(string sessionId)
+    {
+        if (!IsGlobalTab) { Root.FollowWindow(sessionId); return; }
+        if (AllTerminals.Panes.FirstOrDefault(p => string.Equals(p.TermId, sessionId, StringComparison.OrdinalIgnoreCase)) is not { } pane) return;
+        if (ReferenceEquals(AllTerminals.SelectedPane, pane)) return;
+        ShowPane(pane, window: false);
     }
 }

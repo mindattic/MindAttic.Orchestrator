@@ -107,6 +107,8 @@ public sealed partial class MainViewModel
                 autoOpenLaunchers = settings.AutoOpenLaunchers;
                 autoOpenGeneralPrompts = settings.AutoOpenGeneralPrompts;
                 AllTerminals.ConfirmCloseEnabled = settings.ConfirmCliClose;
+                // Each CLI in its own window (M.ORCH-T3332): this machine's own setting, the phone layout forcing tabs.
+                AllTerminals.CliWindowsSetting = settings.CliWindows;
                 AllTerminals.EndedLifetime = TimeSpan.FromMinutes(Math.Max(0, settings.EndedTabMinutes));
                 AllTerminals.EndedMenuLifetime = TimeSpan.FromMinutes(Math.Max(0, settings.EndedLauncherTabMinutes));
                 // Workspace CLI tabs named for their work (M.ORCH-T1817): the interval and the name's length, live from the Vault.
