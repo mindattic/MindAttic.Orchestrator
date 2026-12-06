@@ -664,9 +664,8 @@ public sealed record OrchestratorSettings
     /// rig, MAT-T550).</summary>
     public static string DefaultLauncherExe => Term.SetupConfig.Current.ReleaseExe("MindAttic.Launcher", "MindAttic.Launcher.exe");
 
-    /// <summary>The Launcher exe every dashboard tab, Launcher menu and hidden commit runs (M.ORCH-T2285,
-    /// <see cref="OrchestratorOptions.LauncherExe"/>); each is started from a snapshot of its folder
-    /// (<see cref="Sessions.LauncherRunCopy"/>), so a Launcher redeploy leaves open tabs running.</summary>
+    /// <summary>Retired (M.ORCH-T3326, M.ORCH-T3433): nothing starts the Launcher now. Still read and written so an older
+    /// settings file keeps its value, but ignored.</summary>
     [MachineLocal]
     public string LauncherExe { get; init; } = DefaultLauncherExe;
 
@@ -1802,12 +1801,6 @@ public sealed record OrchestratorSettings
     /// <summary>A setting's minutes as a <see cref="TimeSpan"/>; <paramref name="fallback"/> when it isn't a positive finite number.</summary>
     public static TimeSpan MinutesSpan(double minutes, TimeSpan fallback) =>
         double.IsFinite(minutes) && minutes > 0 ? TimeSpan.FromMinutes(Math.Min(minutes, 1e6)) : fallback;
-
-    /// <summary>Off by default (M.ORCH-T1585): open a MindAttic.Launcher (a process of its own, ~80 MB) for every signed-in login,
-    /// and again when its last tab closes. The tab right-click's Open Project lists the same projects in-app; Run Launcher still
-    /// opens one by hand.</summary>
-    [MeshShared]
-    public bool AutoOpenLaunchers { get; init; }
 
     /// <summary>Off by default (M.ORCH-T2103, was on since M.ORCH-T1951): on, every login signed in as itself keeps exactly one
     /// General Prompt CLI (a Claude CLI at the workspace root) open on it, reopened when it closes or exits. Off: none is opened

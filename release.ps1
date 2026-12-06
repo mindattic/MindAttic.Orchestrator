@@ -11,8 +11,6 @@
       MindAttic.Orchestrator\   the dashboard (self-contained Desktop exe) with the headless
                                 MindAttic.Orchestrator.Daemon.exe beside it, Cli\, and TermHost\, Gateway\, TermViewer\ each in
                                 its <version>-<yyyyMMddHHmmss>\ folder, published from this checkout as run.ps1 publishes them
-      MindAttic.Launcher\       the deployed Launcher (<Release folder>\MindAttic.Launcher, R:\Apps on the rig,
-                                MAT-T550; OrchestratorOptions.LauncherExe), which starts every CLI
       Tickets\                  the installed tickets tool (dotnet tool store), run through a tickets.cmd shim
       install.ps1, Install.cmd  put each where the apps look for it and open the dashboard, whose Welcome window does the rest
 
@@ -82,13 +80,6 @@ foreach ($part in 'TermHost', 'Gateway', 'TermViewer') {
     Invoke-Publish $project (Join-Path $app "$part\$version-$stamp") @('/p:DebugType=None')
 }
 
-. (Join-Path $workspace 'mindattic-agent-standard\shared\paths.ps1')
-$launcher = Join-Path (Get-MindAtticRelease) 'MindAttic.Launcher'
-if (-not (Test-Path (Join-Path $launcher 'MindAttic.Launcher.exe'))) { throw "No deployed Launcher at $launcher (run MindAttic.Launcher\run.ps1 -Redeploy)." }
-Write-Host "Copying the Launcher from $launcher" -ForegroundColor Cyan
-robocopy $launcher (Join-Path $stage 'MindAttic.Launcher') /E /NFL /NDL /NJH /NJS /NP /XF run.bat repo.path *.pdb *.stale-* | Out-Null
-if ($LASTEXITCODE -ge 8) { throw 'Copying the Launcher failed.' }
-
 $toolStore = Join-Path $env:USERPROFILE '.dotnet\tools\.store\mindattic.tickets.cli'
 $tickets = Get-ChildItem $toolStore -Recurse -Filter 'tickets.dll' -ErrorAction SilentlyContinue | Sort-Object FullName | Select-Object -Last 1
 if (-not $tickets) { throw "No installed tickets tool under $toolStore." }
@@ -104,10 +95,9 @@ robocopy $vault (Join-Path $stage 'Vault.Desktop') /E /NFL /NDL /NJH /NJS /NP /X
 if ($LASTEXITCODE -ge 8) { throw 'Copying Vault.Desktop failed.' }
 
 # The installer a new user runs. Every app has one deployed copy in the Release folder (MAT-T550): the Orchestrator in
-# <Release folder>\MindAttic.Orchestrator (where its Desktop exe installs itself, Core's Installer) and the Launcher in
-# <Release folder>\MindAttic.Launcher (OrchestratorOptions.LauncherExe). The Release folder is MINDATTIC_RELEASE, else
-# setup.json's ReleaseFolder, else R:\Apps on a PC with an R: drive, else C:\Apps, else per-user Programs; it is kept in
-# MINDATTIC_RELEASE so the Orchestrator finds both. The tickets tool goes beside the Orchestrator with a shim on the user's
+# <Release folder>\MindAttic.Orchestrator (where its Desktop exe installs itself, Core's Installer). The Release folder is
+# MINDATTIC_RELEASE, else setup.json's ReleaseFolder, else R:\Apps on a PC with an R: drive, else C:\Apps, else per-user
+# Programs; it is kept in MINDATTIC_RELEASE so the Orchestrator finds it. The tickets tool goes beside the Orchestrator with a shim on the user's
 # PATH. Then the dashboard opens on its Welcome window.
 @'
 param([string]$Release, [switch]$DryRun) # -DryRun: copy only; no PATH or variable change, no dashboard
@@ -124,14 +114,11 @@ try { New-Item -ItemType Directory -Force $Release | Out-Null; $probe = Join-Pat
 catch { $Release = Join-Path $env:LOCALAPPDATA 'Programs'; Write-Host "The Release folder isn't writable: installing under $Release." -ForegroundColor Yellow }
 $Release = $Release.TrimEnd('\')
 $orchestrator = Join-Path $Release 'MindAttic.Orchestrator'
-$launcherDir = Join-Path $Release 'MindAttic.Launcher'
-Get-Process 'MindAttic.Orchestrator.Desktop', 'MindAttic.Orchestrator', 'MindAttic.Orchestrator.Daemon', 'MindAttic.Launcher' -ErrorAction SilentlyContinue |
-    Where-Object { $_.Path -like "$orchestrator\*" -or $_.Path -like "$launcherDir\*" } | Stop-Process -Force
-foreach ($pair in @(@('MindAttic.Orchestrator', $orchestrator), @('MindAttic.Launcher', $launcherDir))) {
-    Write-Host "Installing $($pair[0]) into $($pair[1])" -ForegroundColor Cyan
-    robocopy (Join-Path $here $pair[0]) $pair[1] /E /R:2 /W:2 /NFL /NDL /NJH /NJS /NP | Out-Null
-    if ($LASTEXITCODE -ge 8) { throw "Copying $($pair[0]) failed." }
-}
+Get-Process 'MindAttic.Orchestrator.Desktop', 'MindAttic.Orchestrator', 'MindAttic.Orchestrator.Daemon' -ErrorAction SilentlyContinue |
+    Where-Object { $_.Path -like "$orchestrator\*" } | Stop-Process -Force
+Write-Host "Installing MindAttic.Orchestrator into $orchestrator" -ForegroundColor Cyan
+robocopy (Join-Path $here 'MindAttic.Orchestrator') $orchestrator /E /R:2 /W:2 /NFL /NDL /NJH /NJS /NP | Out-Null
+if ($LASTEXITCODE -ge 8) { throw 'Copying MindAttic.Orchestrator failed.' }
 $vaultDir = if ($DryRun) { Join-Path $Release 'Vault.Desktop' } else { Join-Path $env:LOCALAPPDATA 'MindAttic\Vault.Desktop' }
 Get-Process 'MindAttic.Vault.Desktop.Wpf' -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$vaultDir\*" } | Stop-Process -Force
 Write-Host "Installing Vault.Desktop (settings) into $vaultDir" -ForegroundColor Cyan
@@ -165,7 +152,7 @@ Write-Host ("Built {0} ({1:N0} MB)" -f $zip, ((Get-Item $zip).Length / 1MB)) -Fo
 if (-not $Publish) { Write-Host "Not published. To publish: .\release.ps1 -Publish -Tag $Tag"; return }
 
 $notes = @"
-Unzip anywhere and double-click **Install.cmd**. It installs the Orchestrator and the Launcher into the Release folder (R:\Apps, or C:\Apps when there's no R: drive), puts ``tickets``
+Unzip anywhere and double-click **Install.cmd**. It installs the Orchestrator into the Release folder (R:\Apps, or C:\Apps when there's no R: drive), puts ``tickets``
 on your PATH, and opens the dashboard. Its Welcome window installs the tools (git, the GitHub CLI, Claude Code, Python, the .NET 10
 runtimes), signs you in to GitHub and Claude, and sets up a workspace: an empty one for your own repos, or MindAttic's.
 

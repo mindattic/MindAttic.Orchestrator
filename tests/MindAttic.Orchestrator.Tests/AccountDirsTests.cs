@@ -232,7 +232,7 @@ public sealed class AccountDirsTests
         // since every tab was one). Generalized: no fixed "GTFO."/"MindAttic."/"Unity." list any more — a prefix drops once
         // RepoNames says two or more repos share it, and REA. stays below on purpose to prove a prefix unique to one repo
         // doesn't.
-        var control = new SessionControl(new OrchestratorOptions { LauncherExe = "L.exe" })
+        var control = new SessionControl(new OrchestratorOptions())
         {
             Look = _ => LoginLook.For(Path.Combine(dir, "global"), "jordan@example.com"),
             RepoNames = () => ["GTFO.EZ", "GTFO.Dust", "MindAttic.Tickets", "MindAttic.Launcher", "Unity.Eve", "Unity.Other", "REA.Bloodlines"],

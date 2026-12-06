@@ -5,7 +5,7 @@ namespace MindAttic.Orchestrator.Sessions;
 /// <summary>
 /// Redeploys MindAttic.Launcher (M.ORCH-T1511): runs its own <c>run.ps1 -Redeploy</c> (M.ORCH-T2285; its old <c>-Force</c> is a
 /// no-op since the deploy-lib move, M.LNCH-T145), the same rebuild its in-app Redeploy uses, so the next Launcher tab the
-/// dashboard opens runs the newest build at <see cref="MindAttic.Orchestrator.OrchestratorOptions.LauncherExe"/>.
+/// dashboard opens runs the newest build at the Launcher exe.
 /// <para>The redeploy stops whatever runs from the Debug and Release folders it replaces. The dashboard's own tabs don't: they
 /// run from snapshots of that folder (<see cref="LauncherRunCopy"/>), so they keep running through it.</para>
 /// </summary>

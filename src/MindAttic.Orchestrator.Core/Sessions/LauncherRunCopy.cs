@@ -8,7 +8,7 @@ namespace MindAttic.Orchestrator.Sessions;
 /// live agent tab.
 /// <para>MindAttic.Launcher's run.ps1 -Redeploy (deploy-lib's Publish-AppConfig) stops every process running from the folder it
 /// replaces, <c>R:\MindAttic\Apps\MindAttic.Launcher\Release</c>. Every hosted agent tab is a <c>MindAttic.Launcher host ...</c>
-/// process, so tabs started straight from <see cref="OrchestratorOptions.LauncherExe"/> would all die on each redeploy. Instead,
+/// process, so tabs started straight from the Launcher exe would all die on each redeploy. Instead,
 /// every Launcher the dashboard starts (menus, host tabs, the hidden commit) runs from a snapshot of that folder under
 /// <c>&lt;Launcher&gt;\Run\&lt;build&gt;</c>, one per build: a redeploy replaces Release only, the tabs already open keep running
 /// from their snapshot, and tabs started after it pick up the new build in a fresh snapshot. A Launcher menu passes its own exe

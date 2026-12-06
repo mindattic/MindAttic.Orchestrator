@@ -362,7 +362,6 @@ public sealed class LampSettingsTests
         Case("activityRescanSeconds", s => s with { ActivityRescanSeconds = 60 }, 60d, v => v.ActivityRescanSeconds = 15, 15d, s => s.ActivityRescanSeconds),
         Case("activityEndedMinutes", s => s with { ActivityEndedMinutes = 20 }, 20d, v => v.ActivityEndedMinutes = 5, 5d, s => s.ActivityEndedMinutes),
         Case("endedLauncherTabMinutes", s => s with { EndedLauncherTabMinutes = 0 }, 0d, v => v.EndedLauncherTabMinutes = 5, 5d, s => s.EndedLauncherTabMinutes),
-        Case("autoOpenLaunchers", s => s with { AutoOpenLaunchers = true }, true, v => v.AutoOpenLaunchers = false, false, s => s.AutoOpenLaunchers),
         Case("autoOpenGeneralPrompts", s => s with { AutoOpenGeneralPrompts = true }, true, v => v.AutoOpenGeneralPrompts = false, false, s => s.AutoOpenGeneralPrompts),
         Case("confirmCliClose", s => s with { ConfirmCliClose = false }, false, v => v.ConfirmCliClose = true, true, s => s.ConfirmCliClose),
         Case("uiAutomation", s => s with { UiAutomation = false }, false, v => v.UiAutomation = true, true, s => s.UiAutomation),

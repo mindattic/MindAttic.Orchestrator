@@ -44,7 +44,7 @@ public sealed class SessionControlTests
         Assert.That(await SessionControl.SubmitAsync("orch-nobody-" + Guid.NewGuid().ToString("N"), "x"), Is.False);
     }
 
-    private static SessionControl Control() => new(new OrchestratorOptions { LauncherExe = @"C:\L\MindAttic.Launcher.exe" })
+    private static SessionControl Control() => new(new OrchestratorOptions())
     {
         ProviderModel = _ => null,
         PrepareProvider = _ => { },
@@ -82,7 +82,7 @@ public sealed class SessionControlTests
         try
         {
             var missing = Path.Combine(workspace, "NotHereYet");
-            var control = new SessionControl(new OrchestratorOptions { LauncherExe = @"C:\L\MindAttic.Launcher.exe", WorkspaceRoot = workspace })
+            var control = new SessionControl(new OrchestratorOptions { WorkspaceRoot = workspace })
             {
                 Look = _ => new LoginLook("w", "RD", "#112233"),
                 RepoNames = () => [],

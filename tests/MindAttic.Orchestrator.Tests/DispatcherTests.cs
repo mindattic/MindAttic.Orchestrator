@@ -253,7 +253,7 @@ public sealed class DispatcherTests
         var empty = new AccountDirs(Path.Combine(dir, "accounts"), Path.Combine(dir, ".claude"), Path.Combine(dir, ".claude.json"));
         var apiKeyLoginCalls = 0;
         Dispatcher Real(bool billing) =>
-            new(new SessionControl(new OrchestratorOptions { LauncherExe = Path.Combine(dir, "no-launcher.exe") }), store)
+            new(new SessionControl(new OrchestratorOptions()), store)
             {
                 ApiBilling = () => billing,
                 // Faked (never the real Vault/account folders, M.ORCH-T1422): counts whether Open's picker reached for it.
@@ -287,7 +287,7 @@ public sealed class DispatcherTests
         var orgs = new OrgRouting(new OrgDirectory([new Organization("sales", "Sales", 1)], [new OrgMember("sales", "Jordan", "jordan@example.com")]),
             new Dictionary<string, string> { ["A"] = "sales" });
         var opened = 0;
-        Dispatcher Org(OrgRouting routing) => new(new SessionControl(new OrchestratorOptions { LauncherExe = Path.Combine(dir, "no-launcher.exe") }), store)
+        Dispatcher Org(OrgRouting routing) => new(new SessionControl(new OrchestratorOptions()), store)
         {
             OpenTab = (_, _, _, _, _) => { opened++; return (null, Task.FromResult(true)); },
             Orgs = () => routing,
@@ -312,7 +312,7 @@ public sealed class DispatcherTests
         const string email = "ryan@example.com";
         LoginLocks.Lock(store, email, "Ryan", LoginLocks.ReasonManual, "you", null, Now);
         var opened = 0;
-        var dispatcher = new Dispatcher(new SessionControl(new OrchestratorOptions { LauncherExe = Path.Combine(dir, "no-launcher.exe") }), store)
+        var dispatcher = new Dispatcher(new SessionControl(new OrchestratorOptions()), store)
         {
             OpenTab = (_, _, _, _, _) => { opened++; return (null, Task.FromResult(true)); },
             PinnedLogin = _ => new Dispatcher.TabLogin(@"D:\acc\ryan", email),
@@ -334,7 +334,7 @@ public sealed class DispatcherTests
         const string email = "ryan@example.com";
         LoginLocks.Lock(store, email, "Ryan", LoginLocks.ReasonManual, "you", null, Now);
         var opened = 0;
-        var dispatcher = new Dispatcher(new SessionControl(new OrchestratorOptions { LauncherExe = Path.Combine(dir, "no-launcher.exe") }), store)
+        var dispatcher = new Dispatcher(new SessionControl(new OrchestratorOptions()), store)
         {
             OpenTab = (_, _, _, _, _) => { opened++; return (null, Task.FromResult(true)); },
         };
@@ -349,7 +349,7 @@ public sealed class DispatcherTests
     }
 
     private Dispatcher Make(Func<string, string, string, string, bool, (string?, Task<bool>?)>? open = null) =>
-        new(new SessionControl(new OrchestratorOptions { LauncherExe = Path.Combine(dir, "no-launcher.exe") }), store)
+        new(new SessionControl(new OrchestratorOptions()), store)
         {
             OpenTab = open ?? ((_, _, _, _, _) => throw new AssertionException("no tab should open")),
         };

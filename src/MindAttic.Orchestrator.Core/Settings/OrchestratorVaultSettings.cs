@@ -2057,11 +2057,6 @@ public sealed class OrchestratorVaultSettings
         Help = "Off (the default): the Launcher's own menu tab shows as a tile on the Team Wall like any other CLI.")]
     public bool ExcludeLauncherFromTeamWall { get; set; }
 
-    /// <summary>Off (the default, M.ORCH-T2103): no Launcher is opened for a login on its own; its '+ Add' node opens one. On: every signed-in login gets one, and a new one when its last tab closes.</summary>
-    [Setting("Open a Launcher for every login", Group = "Dashboard", Order = 5,
-        Help = "Off (the default): no Launcher is opened for a login on its own; the login's '+ Add' node opens one. On: every signed-in login gets its own Launcher, and a new one when its last tab closes.")]
-    public bool AutoOpenLaunchers { get; set; }
-
     /// <summary>Off (the default, M.ORCH-T2103): no General Prompt CLI is opened for a login on its own. On: every login signed in as itself keeps one open, reopened when it closes.</summary>
     [Setting("Keep a General Prompt open on every login", Group = "Dashboard", Order = 5,
         Help = "Off (the default): no General Prompt is opened automatically; the login's '+ Add' node opens one. On: every login signed in as itself keeps exactly one General Prompt CLI (a Claude CLI at the workspace root, ~1 GB RAM each) open on it, reopened when it closes or exits.")]
@@ -2413,9 +2408,9 @@ public sealed class OrchestratorVaultSettings
     [PathPicker(PathKind.Folder)]
     public string TempRoot { get; set; } = Term.TempRoot.Default;
 
-    /// <summary>The Launcher exe the dashboard's tabs, Launcher menus and hidden commit run (M.ORCH-T2285).</summary>
-    [Setting("Launcher exe", Group = "Folders", Order = 4,
-        Help = "The deployed MindAttic.Launcher the dashboard's tabs, Launcher menus and Commit all run. Each starts from a snapshot of its folder (a Run folder beside it), so the Launcher's own redeploy, which stops whatever runs from its deploy folder, leaves open tabs running. Empty uses the Release build under the Temp folder's MindAttic\\Apps (R:\\MindAttic\\Apps on the rig).")]
+    /// <summary>Retired (M.ORCH-T3433): nothing starts the Launcher now; the value is kept and ignored.</summary>
+    [Setting("Launcher exe (retired)", Group = "Folders", Order = 4,
+        Help = "Retired: the dashboard starts every CLI directly now and no longer uses the Launcher. The value is kept and ignored.")]
     [PathPicker(PathKind.File)]
     public string LauncherExe { get; set; } = OrchestratorSettings.DefaultLauncherExe;
 
@@ -2817,7 +2812,6 @@ public sealed class OrchestratorVaultSettings
         UnitTokenBudget = s.UnitTokenBudget,
         FirstLoadWaitSeconds = s.FirstLoadWaitSeconds,
         ExcludeLauncherFromTeamWall = s.ExcludeLauncherFromTeamWall,
-        AutoOpenLaunchers = s.AutoOpenLaunchers,
         AutoOpenGeneralPrompts = s.AutoOpenGeneralPrompts,
         ConfirmCliClose = s.ConfirmCliClose,
         UiAutomation = s.UiAutomation,
@@ -3246,7 +3240,6 @@ public sealed class OrchestratorVaultSettings
         UnitTokenBudget = UnitTokenBudget,
         FirstLoadWaitSeconds = FirstLoadWaitSeconds,
         ExcludeLauncherFromTeamWall = ExcludeLauncherFromTeamWall,
-        AutoOpenLaunchers = AutoOpenLaunchers,
         AutoOpenGeneralPrompts = AutoOpenGeneralPrompts,
         ConfirmCliClose = ConfirmCliClose,
         UiAutomation = UiAutomation,

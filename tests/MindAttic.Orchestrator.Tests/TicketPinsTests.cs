@@ -187,7 +187,7 @@ public sealed class TicketPinsTests
     private static (bool, string, string) Make(string repo, string path, string branch) => (true, path, "");
 
     private Dispatcher Dispatcher(Action opened, Func<string, Dispatcher.TabLogin?> pinned) =>
-        new(new SessionControl(new OrchestratorOptions { LauncherExe = Path.Combine(dir, "no-launcher.exe") }), store)
+        new(new SessionControl(new OrchestratorOptions()), store)
         {
             OpenTab = (_, _, _, _, _) => { opened(); return (null, Task.FromResult(true)); },
             PinnedLogin = pinned,
