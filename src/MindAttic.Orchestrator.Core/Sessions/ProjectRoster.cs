@@ -7,10 +7,6 @@ namespace MindAttic.Orchestrator.Sessions;
 /// <summary>A project on the Launcher's roster: its name, folder and GitHub remote.</summary>
 public sealed record RosterProject(string Name, string Path, string? RepoUrl)
 {
-    /// <summary>The project's SQLite database files from the Launcher's settings (its <c>sqliteDatabases</c>), absolute or relative
-    /// to <see cref="Path"/>: where a backup's SQLite dumps go back to (M.ORCH-T2052). Empty when none are listed.</summary>
-    public IReadOnlyList<string> SqliteDatabases { get; init; } = [];
-
     /// <summary>A roster repo tagged on GitHub with no folder on this machine yet (M.ORCH-T2617): opening it starts its CLI
     /// through the Launcher's <c>host --path</c>, which clones it there first (M.LNCH-T235).</summary>
     public bool NotCloned { get; init; }
@@ -55,12 +51,7 @@ public static class ProjectRoster
             if (Property(doc.RootElement, "projects") is { ValueKind: JsonValueKind.Array } list)
                 foreach (var p in list.EnumerateArray())
                     if (Property(p, "name")?.GetString() is { Length: > 0 } name && Property(p, "path")?.GetString() is { Length: > 0 } path)
-                        projects.Add(new RosterProject(name, path, Property(p, "repoUrl")?.GetString())
-                        {
-                            SqliteDatabases = Property(p, "sqliteDatabases") is { ValueKind: JsonValueKind.Array } dbs
-                                ? [.. dbs.EnumerateArray().Where(d => d.ValueKind == JsonValueKind.String).Select(d => d.GetString()!).Where(d => !string.IsNullOrWhiteSpace(d))]
-                                : [],
-                        });
+                        projects.Add(new RosterProject(name, path, Property(p, "repoUrl")?.GetString()));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException) { }
         return Sorted(projects);
