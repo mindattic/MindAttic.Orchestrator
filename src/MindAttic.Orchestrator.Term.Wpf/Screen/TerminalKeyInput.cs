@@ -20,13 +20,16 @@ public sealed class TerminalKeyInput : IDisposable
     private readonly UIElement view;
     private readonly TermScreen? screen;
     private readonly Action<string> send;
+    private readonly Action<string> reply;
     private readonly Func<TermModes> modes;
 
-    public TerminalKeyInput(UIElement view, TermScreen? screen, Action<string> send, Func<TermModes> modes)
+    /// <param name="reply">Where the screen's query replies go (M.ORCH-T3476); <paramref name="send"/> when null.</param>
+    public TerminalKeyInput(UIElement view, TermScreen? screen, Action<string> send, Func<TermModes> modes, Action<string>? reply = null)
     {
         this.view = view;
         this.screen = screen;
         this.send = send;
+        this.reply = reply ?? send;
         this.modes = modes;
         view.Focusable = true;
         KeyboardNavigation.SetTabNavigation(view, KeyboardNavigationMode.None);
@@ -144,5 +147,5 @@ public sealed class TerminalKeyInput : IDisposable
     }
 
     // Raised on the feeding (reader) thread; the send is thread-safe.
-    private void OnReply(byte[] reply) => send(Encoding.UTF8.GetString(reply));
+    private void OnReply(byte[] data) => reply(Encoding.UTF8.GetString(data));
 }

@@ -849,6 +849,25 @@ public sealed class RelayConnection(string name, Func<CancellationToken, Task<St
         }
     }
 
+    /// <summary>Sends the screen's answer to a CLI query (cursor position, device attributes) as raw input (M.ORCH-T3476): only
+    /// from the viewer that owns the size, so a session watched from several places answers once, and never through
+    /// <see cref="TakeSize"/> or <see cref="InputTap"/>, since a hidden viewer's reply isn't anyone typing. With no link it is
+    /// dropped: a late answer to a query is no answer.</summary>
+    public void WriteReply(string data)
+    {
+        if (string.IsNullOrEmpty(data) || !interactive || !OwnsSize) return;
+        lock (inputGate)
+        {
+            for (var at = 0; at < data.Length;)
+            {
+                var length = Math.Min(InputChunkChars, data.Length - at);
+                if (at + length < data.Length && char.IsHighSurrogate(data[at + length - 1])) length--;
+                if (!Send(TermFrameKind.Input, Encoding.UTF8.GetBytes(data, at, length))) return;
+                at += length;
+            }
+        }
+    }
+
     /// <summary>Under <see cref="inputGate"/>: holds keys for the next attach; past the bound says so once, in the pane too.</summary>
     private void HoldInput(string data)
     {

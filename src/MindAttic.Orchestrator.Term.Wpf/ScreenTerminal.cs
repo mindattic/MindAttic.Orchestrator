@@ -187,7 +187,7 @@ public sealed class ScreenTerminal : UserControl, IDisposable, IPaneTerminal
             connection.Paused = paused;
             Connection = connection;
             // Attached to the view, not the host, so the selection's copy-before-^C handler on the view runs first.
-            keys = new TerminalKeyInput(host.View, screen, connection.WriteInput, () => connection.Modes);
+            keys = new TerminalKeyInput(host.View, screen, connection.WriteInput, () => connection.Modes, connection.WriteReply);
             host.Selection.SendMouse = connection.WriteInput;
             connection.Start();
             host.Screen = screen;
