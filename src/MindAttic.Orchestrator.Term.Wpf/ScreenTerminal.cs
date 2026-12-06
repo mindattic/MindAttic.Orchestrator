@@ -51,11 +51,17 @@ public sealed class ScreenTerminal : UserControl, IDisposable, IPaneTerminal
         host.ResizeRequested += (cols, rows) => Connection?.Resize((uint)rows, (uint)cols);
         // A viewer that lost the size and nobody clicks into reclaims it once its own row grows past what it was at the loss
         // (M.ORCH-T1266, M.ORCH-T1604), as the native renderer did; a pane that only shrank or stayed put keeps fitting the
-        // other viewer's grid. Every pane in the overlay is laid out, so only the shown one counts.
+        // other viewer's grid. Every pane in the overlay is laid out, so only the shown one counts. A loss that came before
+        // the first layout recorded no size: the first real one after it is the baseline, not growth.
         host.SizeChanged += (_, e) =>
         {
-            if (!IsVisible || Connection is not { OwnsSize: false } connection) return;
-            if (letterboxedAt is not { } at || (e.NewSize.Width <= at.Width && e.NewSize.Height <= at.Height)) return;
+            if (Connection is not { OwnsSize: false } connection || letterboxedAt is not { } at) return;
+            if (at.Width <= 0 || at.Height <= 0)
+            {
+                if (e.NewSize.Width > 0 && e.NewSize.Height > 0) letterboxedAt = e.NewSize;
+                return;
+            }
+            if (!IsVisible || (e.NewSize.Width <= at.Width && e.NewSize.Height <= at.Height)) return;
             try { connection.TakeSize(); }
             catch (Exception ex) { OrchestratorLog.For("Terminals").Error(ex, "Taking the size on resize failed; contained"); }
         };
