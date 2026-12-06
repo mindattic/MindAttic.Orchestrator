@@ -72,7 +72,7 @@ public static class WeeklyAllowances
     public const string ByYou = "you";
 
     /// <summary>How many log lines are kept.</summary>
-    public const int KeepLog = 200;
+    public const int KeepLog = OrchestratorSettings.DefaultWeeklyAllowanceKeepLog;
 
     /// <summary>A local time as the report says it: "Tue 5:00 PM".</summary>
     public static string When(DateTime utc) => utc.ToLocalTime().ToString("ddd h:mm tt", CultureInfo.InvariantCulture);
@@ -172,7 +172,7 @@ public static class WeeklyAllowances
     private static void Say(WeeklyAllowanceBook book, DateTime nowUtc, string line)
     {
         book.Log.Add(new WeeklyAllowanceEvent { AtUtc = nowUtc, Text = line });
-        if (book.Log.Count > KeepLog) book.Log.RemoveRange(0, book.Log.Count - KeepLog);
+        if (book.Log.Count > BudgetTunables.WeeklyAllowanceKeepLog) book.Log.RemoveRange(0, book.Log.Count - BudgetTunables.WeeklyAllowanceKeepLog);
         try { OrchestratorLog.For("Org").Information("{Allowance:l}", line); }
         catch (Exception ex) when (ex is IOException or InvalidOperationException) { }
     }

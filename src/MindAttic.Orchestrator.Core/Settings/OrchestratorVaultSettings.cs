@@ -743,6 +743,54 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 1000)]
     public int CoolOffMinClis { get; set; } = OrchestratorSettings.DefaultCoolOffMinClis;
 
+    /// <summary>How much of the end of a CLI's screen is read for its usage meter.</summary>
+    [Setting("Usage screen tail kept (characters)", Group = "Pacing", Order = 20,
+        Help = "How many characters of the end of a CLI's screen are kept and searched for its usage meter.")]
+    [SettingRange(1024, 10000000)]
+    public int ScreenUsageTailChars { get; set; } = OrchestratorSettings.DefaultScreenUsageTailChars;
+
+    /// <summary>The most one turn is assumed to cost when the stop lead is sized.</summary>
+    [Setting("Most one turn is assumed to cost (tokens)", Group = "Pacing", Order = 20,
+        Help = "The most fresh tokens one turn is assumed to cost when the pace's lead before the stop is sized: resumed turns have rewritten 180-410k of context each.")]
+    [SettingRange(1000, 100000000)]
+    public long BudgetTurnCap { get; set; } = OrchestratorSettings.DefaultBudgetTurnCap;
+
+    /// <summary>How long a session's ticket cost is kept after its last use.</summary>
+    [Setting("Ticket costs kept (days)", Group = "Tickets", Order = 20,
+        Help = "How long a session's recorded ticket cost is kept after its last use; the ticket cost estimates are made from what is kept.")]
+    [SettingRange(1, 3650)]
+    public int TicketCostsKeepDays { get; set; } = OrchestratorSettings.DefaultTicketCostsKeepDays;
+
+    /// <summary>The weekly allowance log entries kept.</summary>
+    [Setting("Weekly allowance log entries kept", Group = "Logins", Order = 20,
+        Help = "How many entries of the weekly allowance's own log are kept, oldest dropped first.")]
+    [SettingRange(1, 1000000)]
+    public int WeeklyAllowanceKeepLog { get; set; } = OrchestratorSettings.DefaultWeeklyAllowanceKeepLog;
+
+    /// <summary>The login lock log entries kept.</summary>
+    [Setting("Login lock log entries kept", Group = "Logins", Order = 20,
+        Help = "How many entries of the login lock's own log are kept, oldest dropped first.")]
+    [SettingRange(1, 1000000)]
+    public int LoginLockKeepLog { get; set; } = OrchestratorSettings.DefaultLoginLockKeepLog;
+
+    /// <summary>A reading this many points under the plan counts as reaching it (Claude reports whole percents).</summary>
+    [Setting("Pace plan reached within (points)", Group = "Pacing", Order = 20,
+        Help = "A meter reading this many points under the plan still counts as reaching it, because Claude reports whole percents.")]
+    [SettingRange(0, 100)]
+    public double PacePlanReach { get; set; } = OrchestratorSettings.DefaultPacePlanReach;
+
+    /// <summary>The planned-window rows the pace plan keeps: a few weeks of every login's windows.</summary>
+    [Setting("Pace plan rows kept", Group = "Pacing", Order = 20,
+        Help = "The planned 5-hour and weekly windows the pace plan keeps, oldest dropped first: a few weeks of every login's windows.")]
+    [SettingRange(1, 1000000)]
+    public int PacePlanKeep { get; set; } = OrchestratorSettings.DefaultPacePlanKeep;
+
+    /// <summary>How many of the most recent complete limit hits of each kind the learned limit is the median of.</summary>
+    [Setting("Learned limit: recent hits used", Group = "Pacing", Order = 20,
+        Help = "The learned 5-hour and weekly limits are the median of this many of the most recent complete limit hits of each kind.")]
+    [SettingRange(1, 1000)]
+    public int LimitCalibrationRecentHits { get; set; } = OrchestratorSettings.DefaultLimitCalibrationRecentHits;
+
     /// <summary>The most ticket events one look at the activity feed reads; a burst past it is read on the next look.</summary>
     [Setting("Ticket feed events per look", Group = "Tickets", Order = 20,
         Help = "The most ticket events one look at the ticket activity feed reads; a burst past it is read on the next look.")]
@@ -2415,6 +2463,14 @@ public sealed class OrchestratorVaultSettings
         ReviewDiffMaxChars = s.ReviewDiffMaxChars,
         ReviewTimeoutMinutes = s.ReviewTimeoutMinutes,
         CoolOffMinClis = s.CoolOffMinClis,
+        ScreenUsageTailChars = s.ScreenUsageTailChars,
+        BudgetTurnCap = s.BudgetTurnCap,
+        TicketCostsKeepDays = s.TicketCostsKeepDays,
+        WeeklyAllowanceKeepLog = s.WeeklyAllowanceKeepLog,
+        LoginLockKeepLog = s.LoginLockKeepLog,
+        PacePlanReach = s.PacePlanReach,
+        PacePlanKeep = s.PacePlanKeep,
+        LimitCalibrationRecentHits = s.LimitCalibrationRecentHits,
         TicketActivityFeedBatch = s.TicketActivityFeedBatch,
         ClosedTicketMaxHistoryReads = s.ClosedTicketMaxHistoryReads,
         OrphanWatchMaxPaths = s.OrphanWatchMaxPaths,
@@ -2821,6 +2877,14 @@ public sealed class OrchestratorVaultSettings
         ReviewDiffMaxChars = ReviewDiffMaxChars,
         ReviewTimeoutMinutes = ReviewTimeoutMinutes,
         CoolOffMinClis = CoolOffMinClis,
+        ScreenUsageTailChars = ScreenUsageTailChars,
+        BudgetTurnCap = BudgetTurnCap,
+        TicketCostsKeepDays = TicketCostsKeepDays,
+        WeeklyAllowanceKeepLog = WeeklyAllowanceKeepLog,
+        LoginLockKeepLog = LoginLockKeepLog,
+        PacePlanReach = PacePlanReach,
+        PacePlanKeep = PacePlanKeep,
+        LimitCalibrationRecentHits = LimitCalibrationRecentHits,
         TicketActivityFeedBatch = TicketActivityFeedBatch,
         ClosedTicketMaxHistoryReads = ClosedTicketMaxHistoryReads,
         OrphanWatchMaxPaths = OrphanWatchMaxPaths,

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using MindAttic.Orchestrator.Settings;
 
 namespace MindAttic.Orchestrator.Budget;
 
@@ -19,7 +20,7 @@ public sealed record LimitObservation(LimitKind Kind, DateTime HitUtc, DateTime 
 public sealed record LimitCalibration(IReadOnlyList<LimitObservation> Observations)
 {
     /// <summary>How many of the most recent hits the learned limits are the median of.</summary>
-    public const int RecentHits = 5;
+    public const int RecentHits = Settings.OrchestratorSettings.DefaultLimitCalibrationRecentHits;
     /// <summary>How long a hit is kept; older ones are dropped.</summary>
     public static readonly TimeSpan Keep = TimeSpan.FromDays(60);
 
@@ -74,7 +75,7 @@ public sealed record LimitCalibration(IReadOnlyList<LimitObservation> Observatio
     private IEnumerable<LimitObservation> Usable(LimitKind kind) => Observations
         .Where(o => o.Kind == kind && o.Covered && o.FreshUsed > 0 && Own(o))
         .OrderByDescending(o => o.HitUtc)
-        .Take(RecentHits);
+        .Take(BudgetTunables.RecentHits);
 
     // With an even count, the lower middle: when hits disagree, pace to the tighter one.
     private long? Median(LimitKind kind)

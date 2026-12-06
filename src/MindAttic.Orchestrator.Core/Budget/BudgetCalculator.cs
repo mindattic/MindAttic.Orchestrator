@@ -409,7 +409,7 @@ public static class BudgetCalculator
     }
 
     /// <summary>The most one turn is assumed to cost (M.ORCH-T2002): the Nov 22 resumed turns rewrote 180-410k of context each.</summary>
-    public const long TurnCap = 400_000;
+    public const long TurnCap = OrchestratorSettings.DefaultBudgetTurnCap;
 
     /// <summary>The median fresh cost of the turns in the last <see cref="RecentWindow"/>, capped at <see cref="TurnCap"/>; 0 with none.</summary>
     internal static long TurnTokens(IEnumerable<UsageEvent> events, DateTime nowUtc)
@@ -419,7 +419,7 @@ public static class BudgetCalculator
         // While every call is held nothing lands in the last half hour: fall back to the whole window's turns, so the lead holds.
         var turns = Turns(RecentWindow);
         if (turns.Count == 0) turns = Turns(BlockLength);
-        return turns.Count == 0 ? 0 : Math.Min(TurnCap, turns[turns.Count / 2]);
+        return turns.Count == 0 ? 0 : Math.Min(BudgetTunables.TurnCap, turns[turns.Count / 2]);
     }
 
     /// <summary>The points the stop adds for <paramref name="subagents"/> running now (M.ORCH-T2002): each is assumed to finish one more

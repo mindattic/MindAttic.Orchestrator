@@ -2255,6 +2255,62 @@ public sealed record OrchestratorSettings
     /// <summary>The default <see cref="CoolOffMinClis"/>.</summary>
     public const int DefaultCoolOffMinClis = 2;
 
+    /// <summary>How much of the end of a CLI's screen is read for its usage meter. (M.ORCH-T3235 made it a setting).</summary>
+    [MeshShared]
+    public int ScreenUsageTailChars { get; init; } = DefaultScreenUsageTailChars;
+
+    /// <summary>The default <see cref="ScreenUsageTailChars"/>.</summary>
+    public const int DefaultScreenUsageTailChars = 24 * 1024;
+
+    /// <summary>The most one turn is assumed to cost when the stop lead is sized. (M.ORCH-T3235 made it a setting).</summary>
+    [MeshShared]
+    public long BudgetTurnCap { get; init; } = DefaultBudgetTurnCap;
+
+    /// <summary>The default <see cref="BudgetTurnCap"/>.</summary>
+    public const long DefaultBudgetTurnCap = 400_000;
+
+    /// <summary>How long a session's ticket cost is kept after its last use. (M.ORCH-T3235 made it a setting).</summary>
+    [MeshShared]
+    public int TicketCostsKeepDays { get; init; } = DefaultTicketCostsKeepDays;
+
+    /// <summary>The default <see cref="TicketCostsKeepDays"/>.</summary>
+    public const int DefaultTicketCostsKeepDays = 180;
+
+    /// <summary>The weekly allowance log entries kept. (M.ORCH-T3235 made it a setting).</summary>
+    [MeshShared]
+    public int WeeklyAllowanceKeepLog { get; init; } = DefaultWeeklyAllowanceKeepLog;
+
+    /// <summary>The default <see cref="WeeklyAllowanceKeepLog"/>.</summary>
+    public const int DefaultWeeklyAllowanceKeepLog = 200;
+
+    /// <summary>The login lock log entries kept. (M.ORCH-T3235 made it a setting).</summary>
+    [MeshShared]
+    public int LoginLockKeepLog { get; init; } = DefaultLoginLockKeepLog;
+
+    /// <summary>The default <see cref="LoginLockKeepLog"/>.</summary>
+    public const int DefaultLoginLockKeepLog = 200;
+
+    /// <summary>A reading this many points under the plan counts as reaching it (Claude reports whole percents). (M.ORCH-T3235 made it a setting).</summary>
+    [MeshShared]
+    public double PacePlanReach { get; init; } = DefaultPacePlanReach;
+
+    /// <summary>The default <see cref="PacePlanReach"/>.</summary>
+    public const double DefaultPacePlanReach = 0.5;
+
+    /// <summary>The planned-window rows the pace plan keeps: a few weeks of every login's windows. (M.ORCH-T3235 made it a setting).</summary>
+    [MeshShared]
+    public int PacePlanKeep { get; init; } = DefaultPacePlanKeep;
+
+    /// <summary>The default <see cref="PacePlanKeep"/>.</summary>
+    public const int DefaultPacePlanKeep = 400;
+
+    /// <summary>How many of the most recent complete limit hits of each kind the learned limit is the median of. (M.ORCH-T3235 made it a setting).</summary>
+    [MeshShared]
+    public int LimitCalibrationRecentHits { get; init; } = DefaultLimitCalibrationRecentHits;
+
+    /// <summary>The default <see cref="LimitCalibrationRecentHits"/>.</summary>
+    public const int DefaultLimitCalibrationRecentHits = 5;
+
     /// <summary>The most ticket events one look at the activity feed reads; a burst past it is read on the next look. (M.ORCH-T3234 made it a setting).</summary>
     [MeshShared]
     public int TicketActivityFeedBatch { get; init; } = DefaultTicketActivityFeedBatch;

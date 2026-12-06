@@ -259,6 +259,7 @@ public sealed class JsonStore
     {
         Sessions.SessionTimings.Apply(s);
         SchedulingTunables.Apply(s);
+        BudgetTunables.Apply(s);
         OrchestratorServer.Apply(s);
         return s;
     }

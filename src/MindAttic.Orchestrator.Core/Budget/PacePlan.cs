@@ -39,10 +39,10 @@ public static class PacePlan
     public const string StateName = "pace-plan";
 
     /// <summary>The rows kept: a few weeks of every login's windows.</summary>
-    public const int Keep = 400;
+    public const int Keep = OrchestratorSettings.DefaultPacePlanKeep;
 
     /// <summary>A reading this close under the plan counts as reaching it (Claude reports whole percents).</summary>
-    public const double Reach = 0.5;
+    public const double Reach = OrchestratorSettings.DefaultPacePlanReach;
 
     /// <summary>
     /// Records what <paramref name="week"/> plans for <paramref name="login"/>'s current 5-hour window and week, and where they stand
@@ -64,10 +64,10 @@ public static class PacePlan
             closed.Add($"pace plan [{rows[i].Login}]: the {rows[i].Kind} window to {rows[i].EndUtc.ToLocalTime():MMM d HH:mm} {rows[i].Text(nowUtc)}");
             changed = true;
         }
-        if (rows.Count > Keep)
+        if (rows.Count > BudgetTunables.PacePlanKeep)
         {
             rows.Sort((x, y) => x.EndUtc.CompareTo(y.EndUtc));
-            rows.RemoveRange(0, rows.Count - Keep);
+            rows.RemoveRange(0, rows.Count - BudgetTunables.PacePlanKeep);
             changed = true;
         }
         return changed;
@@ -87,7 +87,7 @@ public static class PacePlan
         // (PlannedWindow.Text) -- rounding happens there, not here.
         var plan = planned ?? was!.PlannedPercent;
         var at = Math.Max(actual, was?.ActualPercent ?? 0);
-        var reached = was?.ReachedUtc ?? (at >= plan - Reach ? nowUtc : null);
+        var reached = was?.ReachedUtc ?? (at >= plan - BudgetTunables.PacePlanReach ? nowUtc : null);
         var row = new PlannedWindow(login, kind, was?.EndUtc ?? end, plan, at, reached);
         // Nothing worth recording changed when the row would still print the same thing: compared at the tenth it's
         // shown at, not at full precision, so a reading's last digits wobbling tick to tick isn't "changed" every time.

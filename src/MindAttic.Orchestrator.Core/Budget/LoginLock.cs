@@ -84,7 +84,7 @@ public static class LoginLocks
     public const string ReasonWeeklyCutoff = "weekly-cutoff";
 
     /// <summary>How many log lines are kept.</summary>
-    public const int KeepLog = 200;
+    public const int KeepLog = OrchestratorSettings.DefaultLoginLockKeepLog;
 
     /// <summary>What <paramref name="store"/> keeps; empty when nothing is, or it can't be read now.</summary>
     public static LoginLockBook LoadBook(JsonStore? store)
@@ -402,7 +402,7 @@ public static class LoginLocks
     private static void Say(LoginLockBook book, DateTime nowUtc, string line)
     {
         book.Log.Add(new LoginLockEvent { AtUtc = nowUtc, Text = line });
-        if (book.Log.Count > KeepLog) book.Log.RemoveRange(0, book.Log.Count - KeepLog);
+        if (book.Log.Count > BudgetTunables.LoginLockKeepLog) book.Log.RemoveRange(0, book.Log.Count - BudgetTunables.LoginLockKeepLog);
         try { OrchestratorLog.For("Org").Information("{Lock:l}", line); }
         catch (Exception ex) when (ex is IOException or InvalidOperationException) { }
     }

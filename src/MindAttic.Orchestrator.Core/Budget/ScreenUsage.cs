@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using MindAttic.Orchestrator.Sessions;
+using MindAttic.Orchestrator.Settings;
 
 namespace MindAttic.Orchestrator.Budget;
 
@@ -238,7 +239,7 @@ public static class ScreenUsage
 public sealed class ScreenUsageScanner(Action<ReportedUsage> found, Func<DateTime>? clock = null) : IDisposable
 {
     /// <summary>The most text kept: a whole /usage screen, its escapes included, with room to spare.</summary>
-    public const int TailChars = 24 * 1024;
+    public const int TailChars = Settings.OrchestratorSettings.DefaultScreenUsageTailChars;
 
     /// <summary>How often, at most, the tail is parsed while output arrives.</summary>
     public static readonly TimeSpan Every = TimeSpan.FromMilliseconds(400);
@@ -259,7 +260,7 @@ public sealed class ScreenUsageScanner(Action<ReportedUsage> found, Func<DateTim
         {
             if (disposed) return;
             tail.Append(chunk);
-            if (tail.Length > TailChars) tail.Remove(0, tail.Length - TailChars);
+            if (tail.Length > BudgetTunables.ScreenUsageTailChars) tail.Remove(0, tail.Length - BudgetTunables.ScreenUsageTailChars);
             if (armed) return;
             armed = true;
             timer ??= new Timer(_ => Tick(), null, Timeout.Infinite, Timeout.Infinite);

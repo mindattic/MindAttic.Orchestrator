@@ -37,7 +37,7 @@ public sealed record TicketCosts(IReadOnlyList<SessionCost> Sessions)
     /// <summary>The fewest tickets a same-repo-and-type or same-type pool needs before an estimate uses it.</summary>
     public const int MinBasis = OrchestratorSettings.DefaultTicketCostsMinBasis;
     /// <summary>How long a session's cost is kept after its last use.</summary>
-    public static readonly TimeSpan Keep = TimeSpan.FromDays(180);
+    public static readonly TimeSpan Keep = TimeSpan.FromDays(OrchestratorSettings.DefaultTicketCostsKeepDays);
 
     /// <summary>Each ticket's cost: its sessions added up.</summary>
     public IReadOnlyList<TicketCost> Tickets { get; } = [.. Sessions
@@ -74,7 +74,7 @@ public sealed record TicketCosts(IReadOnlyList<SessionCost> Sessions)
             // One stored before costs kept their model (M.ORCH-T563) learns it from its transcript while that's still read.
             else if (had.Model is null && s.Model is not null)
                 byId[s.SessionId] = had with { Model = s.Model };
-        return [.. byId.Values.Where(s => s.LastUtc >= nowUtc - Keep).OrderBy(s => s.LastUtc).ThenBy(s => s.SessionId, StringComparer.Ordinal)];
+        return [.. byId.Values.Where(s => s.LastUtc >= nowUtc - BudgetTunables.TicketCostsKeep).OrderBy(s => s.LastUtc).ThenBy(s => s.SessionId, StringComparer.Ordinal)];
     }
 
     /// <summary>The sessions that were dispatched on a ticket, with what they've spent so far. A subagent handed its own
