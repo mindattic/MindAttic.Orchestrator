@@ -18,7 +18,7 @@ namespace MindAttic.Orchestrator.Mesh;
 public static class MeshSchema
 {
     /// <summary>The schema this build needs; one more with every change to <see cref="Script"/>.</summary>
-    public const int Version = 13;
+    public const int Version = 14;
 
     /// <summary>The oldest schema this build still runs on: version 2 (M.ORCH-T2615) only adds <c>mesh_members.display_name</c>
     /// and <c>mesh_machine_stats</c>, version 3 (M.ORCH-T2624) <c>mesh_pins</c>, which a node on an older database goes
@@ -36,7 +36,9 @@ public static class MeshSchema
     /// (<see cref="MeshResources.AdmissionSchemaVersion"/>, M.ORCH-T3138) nullable commit, handle and admission columns on
     /// <c>mesh_resources</c>, which an older build neither writes nor reads and this build on an older database goes without, and
     /// version 13 (M.ORCH-T3236) the <c>mesh_databases</c> owner trigger made again to let a paired machine write a <c>remote</c>
-    /// row no mesh machine hosts, which only widens what a node may write.</summary>
+    /// row no mesh machine hosts, which only widens what a node may write, and version 14
+    /// (<see cref="MeshRepoPushes.SchemaVersion"/>, M.ORCH-T3436) the new table <c>mesh_repo_pushes</c> with its owner trigger, which
+    /// an older build never touches and this build on an older database goes without (its catch-up reads only the peers).</summary>
     public const int Required = 1;
 
     /// <summary>The one line a node whose shared database is behind this build shows and logs.</summary>
@@ -71,6 +73,7 @@ public static class MeshSchema
         yield return Exec(MeshResources.Schema);
         yield return Exec(MeshResources.AdmissionSchema);
         yield return Exec(MeshAccounts.Schema);
+        yield return Exec(MeshRepoPushes.Schema);
         foreach (var t in OrchestratorServer.Tables.Where(t => MeshOrgTables.Tables.Contains(t.Table) && t.Table != Sessions.AgentBook.Table))
             yield return OrgTable(t);
         yield return Exec(MeshOwners.Schema);

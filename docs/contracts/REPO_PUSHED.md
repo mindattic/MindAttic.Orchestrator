@@ -88,5 +88,7 @@ marker means "nothing known", not "stale". The hook never writes the marker.
   entry `webhook-secret`), refuses with 401 a delivery whose `X-Hub-Signature-256` isn't the body's HMAC-SHA256 under it, drops a
   ping, tag push or branch deletion (200), and puts a branch push on its daemon's inbox (202). The daemon makes it an event whose
   `eventId` is GitHub's `X-GitHub-Delivery` GUID (so GitHub's redelivery dedupes), takes it itself and sends it to every paired
-  peer as above.
+  peer as above, and writes it as its own row of the shared mesh database's `mesh_repo_pushes` (M.ORCH-T3436, schema version 14,
+  applied by the owner through setup-node). Every node's catch-up reads each repo and branch's newest row there (last 30 days)
+  besides its peers' repo-heads, so a node offline during the poke catches up even when its peers are offline too.
 - MindAttic.Agency pre-turn pull hook (MAT-T572) - reads the marker.

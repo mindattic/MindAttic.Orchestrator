@@ -11,8 +11,10 @@ public sealed partial class Daemon
     private string? repoPushRoot;
     private Mesh.RepoPushPull? repoPull;
 
-    /// <summary>This daemon's fan-out: its checkouts are under the workspace root, read once when a catch-up first asks.</summary>
-    internal Mesh.RepoPushFanOut RepoPushes => repoPushes ??= new(workspaceRoot: RepoPushRoot);
+    /// <summary>This daemon's fan-out: its checkouts are under the workspace root, read once when a catch-up first asks, and its
+    /// catch-up also reads the pushes recorded in the shared mesh database (M.ORCH-T3436).</summary>
+    internal Mesh.RepoPushFanOut RepoPushes => repoPushes ??= new(workspaceRoot: RepoPushRoot,
+        recorded: s => Mesh.MeshRepoPushes.For(s)?.Latest() ?? []);
 
     /// <summary>This daemon's peer pull: fast-forwards its checkout to each push a peer sent, or marks it stale.</summary>
     internal Mesh.RepoPushPull RepoPull => repoPull ??= new(RepoPushRoot);

@@ -16,9 +16,10 @@ namespace MindAttic.Orchestrator.Mesh;
 /// <item>The last event per repo and branch this node knows of, its own or a peer's, is kept in the gateway's
 /// <see cref="MeshRepoPushWire.HeadsFileName"/>, which the gateway serves at <c>GET /mesh/repo-heads</c>.</item>
 /// <item>On the mesh heartbeat (<see cref="Tick"/>), when the daemon starts, when the shared mesh database answers again after an
-/// outage, and every <see cref="CatchUpEvery"/> besides, it reads every peer's last events and compares this node's checkouts with
-/// them: an event whose sha a checkout here doesn't hold on that branch is raised as <see cref="Received"/>, so a node back from
-/// offline catches up on what it missed.</item>
+/// outage, and every <see cref="CatchUpEvery"/> besides, it reads every peer's last events, and each repo and branch's newest push
+/// recorded in the shared mesh database (<see cref="MeshRepoPushes"/>, M.ORCH-T3436, the webhook's pushes), and compares this node's
+/// checkouts with them: an event whose sha a checkout here doesn't hold on that branch is raised as <see cref="Received"/>, so a node
+/// back from offline catches up on what it missed even when its peers are offline too.</item>
 /// </list>
 /// Never throws into its caller.
 /// </summary>
@@ -40,6 +41,7 @@ public sealed class RepoPushFanOut
     private readonly string headsPath;
     private readonly Func<string?> workspaceRoot;
     private readonly IProcessRunner runner;
+    private readonly Func<OrchestratorSettings, IReadOnlyList<RepoPushedEvent>>? recorded;
     private Task? catchUp;
     private DateTime lastCatchUpUtc = DateTime.MinValue;
     private bool meshWasDown;
@@ -51,11 +53,15 @@ public sealed class RepoPushFanOut
     /// <param name="headsPath">The heads file; null is <see cref="MeshRepoPushWire.HeadsPath"/> in the gateway's default folder.</param>
     /// <param name="workspaceRoot">The folder the checkouts are in, <c>&lt;root&gt;\&lt;repo name&gt;</c>; read only for a catch-up.</param>
     /// <param name="runner">Runs git; null is the real one.</param>
-    public RepoPushFanOut(string? headsPath = null, Func<string?>? workspaceRoot = null, IProcessRunner? runner = null)
+    /// <param name="recorded">Each repo and branch's newest push in the shared mesh database (<see cref="MeshRepoPushes.Latest"/>),
+    /// read for a catch-up; null reads none. It may throw: the catch-up goes on with the peers' answers.</param>
+    public RepoPushFanOut(string? headsPath = null, Func<string?>? workspaceRoot = null, IProcessRunner? runner = null,
+        Func<OrchestratorSettings, IReadOnlyList<RepoPushedEvent>>? recorded = null)
     {
         this.headsPath = headsPath ?? MeshRepoPushWire.HeadsPath();
         this.workspaceRoot = workspaceRoot ?? (() => null);
         this.runner = runner ?? ProcessRunner.Default;
+        this.recorded = recorded;
         foreach (var e in ParseAll(ReadHeadsFile(this.headsPath)))
         {
             heads[HeadKey(e)] = e;
@@ -156,18 +162,27 @@ public sealed class RepoPushFanOut
         }
     }
 
-    /// <summary>Reads every paired peer's last events and raises <see cref="Received"/> for each one, unseen here, that a checkout
-    /// here is behind on. How many it raised.</summary>
+    /// <summary>The name a catch-up gives the shared mesh database as an event's sender.</summary>
+    internal const string MeshDatabase = "the mesh database";
+
+    /// <summary>Reads every paired peer's last events, and the shared mesh database's recorded pushes, and raises
+    /// <see cref="Received"/> for each one, unseen here, that a checkout here is behind on. How many it raised.</summary>
     internal async Task<int> CatchUpAsync(OrchestratorSettings settings)
     {
         var peers = settings.Gateway.Remotes.Where(r => r.SealedPeerKey is not null && GatewayRemotes.IsValidName(r.Name)).ToList();
-        if (peers.Count == 0) return 0;
+        if (peers.Count == 0 && recorded is null) return 0;
         var timeout = TimeSpan.FromSeconds(Math.Max(5, settings.MeshPokeTimeoutSeconds));
+        var fromDatabase = RecordedAsync(settings);
         var answers = await Task.WhenAll(peers.Select(p => HeadsOfAsync(p, timeout))).ConfigureAwait(false);
+        var stored = await fromDatabase.ConfigureAwait(false);
         var newest = new Dictionary<string, (RepoPushedEvent Event, string Peer)>(StringComparer.OrdinalIgnoreCase);
+        void Consider(RepoPushedEvent e, string from)
+        {
+            if (!newest.TryGetValue(HeadKey(e), out var had) || e.PushedUtc > had.Event.PushedUtc) newest[HeadKey(e)] = (e, from);
+        }
         foreach (var (peer, events) in answers)
-            foreach (var e in ParseAll(events))
-                if (!newest.TryGetValue(HeadKey(e), out var had) || e.PushedUtc > had.Event.PushedUtc) newest[HeadKey(e)] = (e, peer);
+            foreach (var e in ParseAll(events)) Consider(e, peer);
+        foreach (var e in stored ?? []) if (e.IsValid) Consider(e, MeshDatabase);
         var raised = 0;
         foreach (var (e, peer) in newest.Values)
         {
@@ -177,9 +192,24 @@ public sealed class RepoPushFanOut
             if (Behind(e)) { if (Accept(e, peer, "missed, caught up from")) raised++; }
             else Remember(e);
         }
-        log.Information("Caught up on the pushes of {Peers} peer(s) ({Read} answered): {Raised} checkout(s) here were behind",
-            peers.Count, answers.Count(a => a.Events is not null), raised);
+        log.Information("Caught up on the pushes of {Peers} peer(s) ({Read} answered) and {Stored} recorded in the mesh database: {Raised} checkout(s) here were behind",
+            peers.Count, answers.Count(a => a.Events is not null), stored?.Count ?? 0, raised);
         return raised;
+    }
+
+    /// <summary>The shared mesh database's recorded pushes, read off this thread; null when there is no reader or it failed.</summary>
+    private Task<IReadOnlyList<RepoPushedEvent>?> RecordedAsync(OrchestratorSettings settings)
+    {
+        if (recorded is null) return Task.FromResult<IReadOnlyList<RepoPushedEvent>?>(null);
+        return Task.Run<IReadOnlyList<RepoPushedEvent>?>(() =>
+        {
+            try { return recorded(settings); }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                log.Information("Couldn't read the pushes recorded in the mesh database: {Message:l}", ex.Message);
+                return null;
+            }
+        });
     }
 
     private static async Task<(string Peer, IReadOnlyList<string>? Events)> HeadsOfAsync(GatewayRemote peer, TimeSpan timeout)
