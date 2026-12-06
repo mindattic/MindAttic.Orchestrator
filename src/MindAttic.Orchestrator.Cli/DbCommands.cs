@@ -54,11 +54,43 @@ internal sealed class DbMigrateCommand : Command<DbMigrateCommand.Settings>
         [CommandOption("--replace")]
         [Description("Copy over a SQL Server database that already holds data.")]
         public bool Replace { get; init; }
+
+        [CommandOption("--mesh")]
+        [Description("The mesh's server, in this node's own database (MindAttic.Orchestrator.<machine>), with its mesh login; database.json keeps the string without the password.")]
+        public bool Mesh { get; init; }
     }
 
     public override int Execute(CommandContext context, Settings settings)
     {
-        var connection = settings.Connection ?? OrchestratorServer.DefaultConnection(settings.Server, settings.Database);
+        string connection, saved;
+        if (settings.Mesh)
+        {
+            if (settings.Connection is not null)
+            {
+                AnsiConsole.MarkupLine("[red]--mesh and --connection name different targets; give one.[/]");
+                return 2;
+            }
+            if (MindAttic.Orchestrator.Mesh.MeshConfig.Load() is not { } mesh)
+            {
+                AnsiConsole.MarkupLine($"[red]This machine isn't in a mesh: no {Markup.Escape(MindAttic.Orchestrator.Mesh.MeshConfig.FilePath)}.[/]");
+                return 2;
+            }
+            try
+            {
+                if (OrchestratorServer.ForMesh(mesh) is not { } target)
+                {
+                    AnsiConsole.MarkupLine($"[red]The mesh login's password isn't sealed in {Markup.Escape(MindAttic.Orchestrator.Mesh.MeshSqlLogin.FilePath)} for this user; run [blue]orchestrator mesh seal-password[/] first.[/]");
+                    return 2;
+                }
+                (connection, saved) = target;
+            }
+            catch (ArgumentException ex)
+            {
+                AnsiConsole.MarkupLine($"[red]The mesh's connection string can't be read: {Markup.Escape(ex.Message)}[/]");
+                return 2;
+            }
+        }
+        else saved = connection = settings.Connection ?? OrchestratorServer.DefaultConnection(settings.Server, settings.Database);
         try { _ = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(connection); }
         catch (ArgumentException ex)
         {
@@ -74,7 +106,7 @@ internal sealed class DbMigrateCommand : Command<DbMigrateCommand.Settings>
             var copied = db.HoldingWrites(() =>
             {
                 var tables = OrchestratorMigration.ToServer(db, connection, settings.Replace, configure: false);
-                OrchestratorServer.Configure(connection);
+                OrchestratorServer.Configure(saved);
                 return tables;
             });
             // Cleared once the hold is let go: its own write lock would otherwise wait on the hold's (M.ORCH-T2301).

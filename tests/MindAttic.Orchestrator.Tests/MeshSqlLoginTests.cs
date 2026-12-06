@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using MindAttic.Orchestrator.Mesh;
+using MindAttic.Orchestrator.Settings;
 using NUnit.Framework;
 
 namespace MindAttic.Orchestrator.Tests;
@@ -126,5 +127,34 @@ public sealed class MeshSqlLoginTests
         MeshSqlLogin.Write("mesh_test", "s3cret", LoginFile);
         Assert.That(File.ReadAllText(LoginFile), Does.Contain("01000000d08c9ddf"));
         Assert.That(MeshSqlLogin.Read(LoginFile), Is.EqualTo(("mesh_test", "s3cret")));
+    }
+
+    [Test]
+    public void MigrateMesh_SavesNoPassword_AndConfiguredReadsItBackFilled()
+    {
+        MeshSqlLogin.Write("mesh_test", "s3cret", LoginFile, Fake);
+        var mesh = new MeshConfig(MeshSqlLogin.Fill(Bare, LoginFile, Fake)!, "box1");
+
+        var target = OrchestratorServer.ForMesh(mesh, LoginFile, Fake);
+        Assert.That(target, Is.Not.Null);
+        var (connection, saved) = target!.Value;
+        Assert.That(new SqlConnectionStringBuilder(connection).InitialCatalog, Is.EqualTo("MindAttic.Orchestrator.box1"));
+        Assert.That(new SqlConnectionStringBuilder(connection).Password, Is.EqualTo("s3cret"));
+
+        var file = Path.Combine(dir, "orchestrator-database.json");
+        OrchestratorServer.Configure(saved, file);
+        Assert.That(File.ReadAllText(file), Does.Not.Contain("s3cret").And.Not.Contain("Password"));
+        var read = new SqlConnectionStringBuilder(OrchestratorServer.ReadConfig(file, LoginFile, Fake));
+        Assert.That(read.Password, Is.EqualTo("s3cret"));
+        Assert.That(read.InitialCatalog, Is.EqualTo("MindAttic.Orchestrator.box1"));
+        Assert.That(read.UserID, Is.EqualTo("mesh_test"));
+    }
+
+    [Test]
+    public void MigrateMesh_RefusesWhenTheSealedLoginWouldntFillItBack()
+    {
+        MeshSqlLogin.Write("mesh_other", "s3cret", LoginFile, Fake);
+        var mesh = new MeshConfig(new SqlConnectionStringBuilder(Bare) { Password = "s3cret" }.ConnectionString, "box1");
+        Assert.That(OrchestratorServer.ForMesh(mesh, LoginFile, Fake), Is.Null);
     }
 }

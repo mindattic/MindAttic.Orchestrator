@@ -41,6 +41,29 @@ public sealed class OrchestratorServer(string connectionString)
         ApplicationName = "MindAttic.Orchestrator",
     }.ConnectionString;
 
+    /// <summary><c>orchestrator db migrate --mesh</c>'s target (M.ORCH-T3221): the mesh's server and this node's mesh login
+    /// (<see cref="Mesh.MeshConfig"/>), in a database of the node's own, <c>MindAttic.Orchestrator.&lt;machine&gt;</c>.
+    /// <c>Connection</c> holds the password, for the copy; <c>Saved</c> is the same string without it, for database.json,
+    /// which <see cref="Configured"/> fills from the sealed login. Null when the sealed login wouldn't put the same password
+    /// back (none sealed, another login, or the mesh string holding a password of its own).</summary>
+    public static (string Connection, string Saved)? ForMesh(Mesh.MeshConfig mesh, string? loginFile = null, Mesh.MeshSqlLogin.Protector? protector = null)
+    {
+        var b = new SqlConnectionStringBuilder(mesh.ConnectionString) { InitialCatalog = DefaultDatabase + "." + mesh.Machine };
+        if (b.UserID.Length == 0 || b.Password.Length == 0) return null;
+        var connection = b.ConnectionString;
+        var saved = WithoutPassword(connection);
+        var filled = Mesh.MeshSqlLogin.Fill(saved, loginFile, protector);
+        return filled is not null && new SqlConnectionStringBuilder(filled).Password == b.Password ? (connection, saved) : null;
+    }
+
+    /// <summary><paramref name="connection"/> with no Password keyword, every other property kept.</summary>
+    public static string WithoutPassword(string connection)
+    {
+        var b = new SqlConnectionStringBuilder(connection);
+        b.Remove("Password");
+        return b.ConnectionString;
+    }
+
     /// <summary>The SQL Server connection string this store connects with.</summary>
     public string ConnectionString { get; } = connectionString;
 
@@ -119,10 +142,7 @@ public sealed class OrchestratorServer(string connectionString)
             string? connection = null;
             try
             {
-                if (File.Exists(ConfigFile))
-                    using (var doc = JsonDocument.Parse(File.ReadAllText(ConfigFile)))
-                        if (doc.RootElement.TryGetProperty("SqlServer", out var s) && s.ValueKind == JsonValueKind.String && s.GetString() is { Length: > 0 } c)
-                            connection = Mesh.MeshSqlLogin.Fill(c);
+                connection = ReadConfig(ConfigFile);
             }
             // Mid-write: the setting it had stands, and the next call reads it again.
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return cached.Connection; }
@@ -131,22 +151,35 @@ public sealed class OrchestratorServer(string connectionString)
         }
     }
 
+    /// <summary>The <c>SqlServer</c> connection in <paramref name="file"/> (a database.json), its password filled from the sealed
+    /// mesh login when it names that login and holds none (<see cref="Mesh.MeshSqlLogin.Fill"/>); null when there is none.</summary>
+    public static string? ReadConfig(string file, string? loginFile = null, Mesh.MeshSqlLogin.Protector? protector = null)
+    {
+        if (!File.Exists(file)) return null;
+        using var doc = JsonDocument.Parse(File.ReadAllText(file));
+        return doc.RootElement.TryGetProperty("SqlServer", out var s) && s.ValueKind == JsonValueKind.String && s.GetString() is { Length: > 0 } c
+            ? Mesh.MeshSqlLogin.Fill(c, loginFile, protector)
+            : null;
+    }
+
     /// <summary>Forgets the cached setting, after <c>orchestrator db migrate</c> writes it.</summary>
     public static void Reload()
     {
         lock (CacheLock) cached = (DateTime.MinValue, null);
     }
 
-    /// <summary>Saves <paramref name="connection"/> as this machine's setting (null removes it: SQLite alone).</summary>
-    public static void Configure(string? connection)
+    /// <summary>Saves <paramref name="connection"/> as this machine's setting (null removes it: SQLite alone); a test passes
+    /// its own <paramref name="file"/>.</summary>
+    public static void Configure(string? connection, string? file = null)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(ConfigFile)!);
-        if (connection is null) File.Delete(ConfigFile);
+        file ??= ConfigFile;
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        if (connection is null) File.Delete(file);
         else
         {
-            var temp = ConfigFile + ".tmp";
+            var temp = file + ".tmp";
             File.WriteAllText(temp, JsonSerializer.Serialize(new Dictionary<string, string> { ["SqlServer"] = connection }, new JsonSerializerOptions { WriteIndented = true }));
-            File.Move(temp, ConfigFile, overwrite: true);
+            File.Move(temp, file, overwrite: true);
         }
         Reload();
     }
@@ -342,15 +375,25 @@ public sealed class OrchestratorServer(string connectionString)
     /// <summary>Creates the database on <paramref name="connection"/>'s server when it isn't there, with a binary collation so
     /// keys compare and sort as SQLite's do. Not on Azure SQL Database (M.ORCH-T1748): there it is provisioned ahead (with the
     /// same collation), and a login that is only a user of that database can't open <c>master</c> at all; a server found to be
-    /// Azure's only once connected (engine edition 5, behind a name of its own) is left alone the same way.</summary>
+    /// Azure's only once connected (engine edition 5, behind a name of its own) is left alone the same way. Nor when the database
+    /// already opens, or <c>master</c> can't be opened (a mesh node's login, M.ORCH-T3221): the copy's own connection then says
+    /// what is wrong.</summary>
     public static void CreateDatabase(string connection)
     {
         if (IsAzure(connection)) return;
+        try
+        {
+            using var own = new SqlConnection(connection);
+            own.Open();
+            return;
+        }
+        catch (SqlException) { }
         var b = new SqlConnectionStringBuilder(connection);
         var name = b.InitialCatalog;
         b.InitialCatalog = "master";
         using var master = new SqlConnection(b.ConnectionString);
-        master.Open();
+        try { master.Open(); }
+        catch (SqlException) { return; }
         Sql.Run(master, null, "IF CONVERT(int, SERVERPROPERTY('EngineEdition')) <> 5 AND DB_ID(@name) IS NULL EXEC (N'CREATE DATABASE ' + @quoted + N' COLLATE Latin1_General_100_BIN2');",
             ("@name", name), ("@quoted", "[" + name.Replace("]", "]]", StringComparison.Ordinal) + "]"));
     }
