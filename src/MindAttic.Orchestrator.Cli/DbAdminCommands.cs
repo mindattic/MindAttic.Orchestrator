@@ -76,7 +76,7 @@ internal sealed class DbAdminBootstrapCommand : Command<DbAdminBootstrapCommand.
 }
 
 /// <summary><c>orchestrator db admin check</c> (M.ORCH-T3219): connects as the provisioner and prints the server's version and the
-/// login's server roles.</summary>
+/// login's server roles, and the user databases it can't enter (M.ORCH-T3238).</summary>
 internal sealed class DbAdminCheckCommand : Command<DbAdminCheckCommand.Settings>
 {
     public sealed class Settings : CommandSettings { }

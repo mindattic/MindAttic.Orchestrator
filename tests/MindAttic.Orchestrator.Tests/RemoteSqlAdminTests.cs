@@ -136,7 +136,7 @@ public sealed class RemoteSqlAdminTests
     public void Check_prints_version_and_roles_and_fails_a_sysadmin()
     {
         MeshDbShare.LocalSql Sql(params string[] roles) => new((_, _) => { },
-            (q, _) => q == RemoteSqlAdmin.VersionSql ? ["Microsoft SQL Server 2022 (RTM)\n\tLinux"] : roles);
+            (q, _) => q == RemoteSqlAdmin.VersionSql ? ["Microsoft SQL Server 2022 (RTM)\n\tLinux"] : q == RemoteSqlAdmin.NoAccessSql ? [] : roles);
 
         var (ok, lines) = RemoteSqlAdmin.Check(Sql("dbcreator", "securityadmin"));
         Assert.That(ok, Is.True);
@@ -145,6 +145,37 @@ public sealed class RemoteSqlAdminTests
 
         Assert.That(RemoteSqlAdmin.Check(Sql("dbcreator", "securityadmin", "sysadmin")).Ok, Is.False);
         Assert.That(RemoteSqlAdmin.Check(Sql("dbcreator")).Ok, Is.False);
+    }
+
+    [Test]
+    public void Check_lists_databases_the_login_cant_enter()
+    {
+        var sql = new MeshDbShare.LocalSql((_, _) => { }, (q, _) =>
+            q == RemoteSqlAdmin.VersionSql ? ["Microsoft SQL Server 2022 (RTM)"]
+            : q == RemoteSqlAdmin.NoAccessSql ? ["Gadfly", "ThinkTank"]
+            : ["dbcreator", "securityadmin"]);
+
+        var (ok, lines) = RemoteSqlAdmin.Check(sql);
+        Assert.That(ok, Is.False);
+        Assert.That(lines.Last(), Does.Contain("can't enter: Gadfly, ThinkTank"));
+        Assert.That(RemoteSqlAdmin.NoAccessSql, Does.Contain("HAS_DBACCESS(name) = 0"));
+    }
+
+    [Test]
+    public void Bootstrap_makes_the_provisioner_db_owner_of_every_user_database()
+    {
+        var ssh = new FakeSsh();
+        var (ok, _) = RemoteSqlAdmin.Bootstrap("mindattic-01", "100.78.183.37", 1433, 40, ssh.Run, registry, sealedFile, Fake);
+        Assert.That(ok, Is.True);
+
+        var script = ssh.Calls.Single().Script;
+        Assert.That(script, Does.Contain(RemoteSqlAdmin.DbOwnerEverywhereSql));
+        Assert.That(script, Does.Contain("FROM sys.databases WHERE database_id > 4"));
+        Assert.That(script, Does.Contain("NOT LIKE N'model[_]%'"));
+        Assert.That(script, Does.Contain("ALTER ROLE [db_owner] ADD MEMBER ' + QUOTENAME(@l)"));
+        Assert.That(script, Does.Contain("IF USER_ID(' + QUOTENAME(@l, '''') + N') IS NULL CREATE USER"));
+        foreach (var c in new[] { '$', '`', '"', '\\', '\n' })
+            Assert.That(RemoteSqlAdmin.DbOwnerEverywhereSql, Does.Not.Contain(c.ToString()));
     }
 
     private sealed class FakeStoreSql(bool loginExists = true, string collation = RemoteSqlAdmin.HostStoreCollation)

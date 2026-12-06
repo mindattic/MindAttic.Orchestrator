@@ -43,13 +43,33 @@ public static class RemoteSqlAdmin
         "echo ok");
 
     /// <summary>The T-SQL that makes or resets <see cref="Login"/> with <paramref name="password"/> (in the script, the shell
-    /// variable holding it): dbcreator and securityadmin, and out of sysadmin if it was ever put there.</summary>
+    /// variable holding it): dbcreator and securityadmin, out of sysadmin if it was ever put there, and a db_owner user in every
+    /// user database (<see cref="UserDatabasesSql"/>) it doesn't already own (M.ORCH-T3238).</summary>
     public static string BootstrapSql(string password) =>
         $"IF SUSER_ID(N'{Login}') IS NULL CREATE LOGIN [{Login}] WITH PASSWORD = N'{password}', CHECK_POLICY = ON, CHECK_EXPIRATION = OFF, DEFAULT_DATABASE = [master]; " +
         $"ELSE BEGIN ALTER LOGIN [{Login}] WITH PASSWORD = N'{password}'; ALTER LOGIN [{Login}] ENABLE; END; " +
         $"ALTER SERVER ROLE [dbcreator] ADD MEMBER [{Login}]; " +
         $"ALTER SERVER ROLE [securityadmin] ADD MEMBER [{Login}]; " +
-        $"IF IS_SRVROLEMEMBER(N'sysadmin', N'{Login}') = 1 ALTER SERVER ROLE [sysadmin] DROP MEMBER [{Login}];";
+        $"IF IS_SRVROLEMEMBER(N'sysadmin', N'{Login}') = 1 ALTER SERVER ROLE [sysadmin] DROP MEMBER [{Login}]; " +
+        DbOwnerEverywhereSql;
+
+    /// <summary>The user databases on the server: past master, tempdb, model and msdb, online, writable, and not a
+    /// <c>model_*</c> template.</summary>
+    public const string UserDatabasesSql =
+        "SELECT name FROM sys.databases WHERE database_id > 4 AND state_desc = N'ONLINE' AND is_read_only = 0 AND name NOT LIKE N'model[_]%'";
+
+    /// <summary>In each of <see cref="UserDatabasesSql"/> not owned by <see cref="Login"/>, makes its user (or re-maps it) and puts it
+    /// in db_owner; every name through QUOTENAME, safe to run again. One line with no <c>$</c>, backquote, double quote or backslash,
+    /// so it sits inside the bootstrap script's double-quoted printf as is.</summary>
+    public static string DbOwnerEverywhereSql =>
+        $"DECLARE @l SYSNAME = N'{Login}', @d SYSNAME, @s NVARCHAR(MAX); " +
+        $"DECLARE dbs CURSOR LOCAL FAST_FORWARD FOR {UserDatabasesSql} AND owner_sid <> SUSER_SID(@l) ORDER BY name; " +
+        "OPEN dbs; FETCH NEXT FROM dbs INTO @d; " +
+        "WHILE @@FETCH_STATUS = 0 BEGIN " +
+        "SET @s = N'USE ' + QUOTENAME(@d) + N'; IF USER_ID(' + QUOTENAME(@l, '''') + N') IS NULL CREATE USER ' + QUOTENAME(@l) + N' FOR LOGIN ' + QUOTENAME(@l) + " +
+        "N'; ELSE ALTER USER ' + QUOTENAME(@l) + N' WITH LOGIN = ' + QUOTENAME(@l) + N'; ALTER ROLE [db_owner] ADD MEMBER ' + QUOTENAME(@l) + N';'; " +
+        "EXEC (@s); FETCH NEXT FROM dbs INTO @d; END; " +
+        "CLOSE dbs; DEALLOCATE dbs;";
 
     /// <summary>Where the provisioner's password is sealed: <c>%APPDATA%\MindAttic\Mesh\db-mindattic-01-admin.json</c>.</summary>
     public static string SealedFile => MeshDbShare.SealedFile(EntryName);
@@ -116,13 +136,17 @@ public static class RemoteSqlAdmin
         WHERE p.name = SUSER_SNAME() ORDER BY r.name;
         """;
 
-    /// <summary><c>db admin check</c>'s work: the server's version (first line) and the login's server roles; not ok when it is
-    /// sysadmin or lacks dbcreator or securityadmin.</summary>
+    /// <summary>The user databases the login can't enter.</summary>
+    public static string NoAccessSql => UserDatabasesSql + " AND HAS_DBACCESS(name) = 0 ORDER BY name;";
+
+    /// <summary><c>db admin check</c>'s work: the server's version (first line), the login's server roles and the user databases
+    /// it can't enter; not ok when it is sysadmin, lacks dbcreator or securityadmin, or can't enter one.</summary>
     public static (bool Ok, List<string> Lines) Check(MeshDbShare.LocalSql sql)
     {
         var none = new Dictionary<string, object>();
         var version = sql.Query(VersionSql, none).FirstOrDefault() ?? "";
         var roles = sql.Query(RolesSql, none);
+        var noAccess = sql.Query(NoAccessSql, none);
         var lines = new List<string>
         {
             "Server: " + version.Split('\n')[0].Trim(),
@@ -132,6 +156,11 @@ public static class RemoteSqlAdmin
         var ok = has("dbcreator") && has("securityadmin") && !has("sysadmin");
         if (has("sysadmin")) lines.Add($"{Login} is sysadmin; run orchestrator db admin bootstrap again to take it out.");
         else if (!ok) lines.Add($"{Login} lacks dbcreator or securityadmin; run orchestrator db admin bootstrap again.");
+        if (noAccess.Count > 0)
+        {
+            ok = false;
+            lines.Add($"{Login} can't enter: {string.Join(", ", noAccess)}; run orchestrator db admin bootstrap again.");
+        }
         return (ok, lines);
     }
 
