@@ -50,6 +50,18 @@ never run it: several steps need a person at each machine.
    server. Then check last night's restore test: `<Temp folder>\Backup\MindAttic\mesh\mesh-backup.log` (on the rig `R:\Backup\...`) has a `RESTORE OK` line for
    both databases (the Scheduler job `Orchestrator.Mesh.RestoreTest`, 04:00), or run `tools\mesh-restore-test.ps1` now.
    *Pass:* both databases restore and their row counts match the live server.
+10. **Open a missing repo on the other machine.** On the laptop (say Omni), pick a wip repo whose folder is not in its
+    workspace (`orchestrator`'s Open Project shows it as "<repo> (not on this machine yet)"), and one whose checkout is
+    behind origin (push a commit to it from the rig first). No CLI of yours should be running in either repo.
+   - Dashboard > Open Project: *Pass:* it lists every GitHub repo tagged `wip` (the same list as
+     `gh repo list <owner> --topic wip --no-archived`), the missing one marked "not on this machine yet".
+   - Open the missing repo: *Pass:* the pane's state line shows "cloning ... into <Workspace>\<repo>", then the repo's CLI
+     starts in that new folder beside the others (a failed clone ends the pane with "couldn't clone <repo>: <reason>"
+     and starts no CLI).
+   - Open the behind repo: *Pass:* the state line shows "fetching origin...", then "pulled the latest" before its CLI
+     starts; a dirty or diverged checkout says "left alone (<reason>)" and is not touched.
+   - From the rig: `orchestrator mesh start <Laptop> <missing repo>` *Pass:* the same clone happens on the laptop.
+   Stop the CLIs you started.
 
 ## Results
 
@@ -64,5 +76,6 @@ never run it: several steps need a person at each machine.
 | | | 7 | | |
 | | | 8 | | |
 | | | 9 | | |
+| | | 10 | | |
 
 A failure becomes a `--type fix` ticket in MindAttic.Orchestrator naming the step.
