@@ -18,11 +18,11 @@ using MindAttic.Orchestrator.Term;
 namespace MindAttic.Orchestrator.Wpf.ViewModels;
 
 /// <summary>
-/// One CLI in a person's Terminals panel (M.ORCH-T810): a true terminal, the Windows Terminal renderer (Microsoft.Terminal.Wpf,
-/// GPU drawn, full ANSI and 24-bit color), so an interactive CLI like Claude Code renders as it does in Windows Terminal.
-/// <para>The CLI lives in its own TermHost process (M.ORCH-T926): the tab is a <see cref="RelayTerminal"/> attached to the host's
-/// pipe, so a dashboard crash, restart or redeploy never kills it, and the next dashboard reattaches the tab. When no host is
-/// installed or one fails to start, the tab falls back to an in-process EasyTerminalControl over ConPTY, as before T926.</para>
+/// One CLI in a person's Terminals panel (M.ORCH-T810).
+/// <para>The CLI lives in its own TermHost process (M.ORCH-T926): the tab is a <see cref="ScreenTerminal"/> attached to the host's
+/// pipe (M.ORCH-T3466), a headless screen drawn by a pure-WPF text view, so no tab hosts a native terminal window, and a
+/// dashboard crash, restart or redeploy never kills the CLI: the next dashboard reattaches the tab. When no host is installed
+/// or one fails to start, the tab falls back to an in-process EasyTerminalControl over ConPTY, as before T926.</para>
 /// Its tab carries the login's initials badge and color, as its Windows Terminal tab would (M.ORCH-T616).
 /// </summary>
 public sealed class TerminalPaneViewModel : ObservableObject
@@ -166,8 +166,9 @@ public sealed class TerminalPaneViewModel : ObservableObject
     /// <see cref="Local"/>.</summary>
     public FrameworkElement Control { get; }
 
-    /// <summary>The terminal attached to the CLI's TermHost; null for an in-process tab, and for one tapped (<see cref="Tap"/>).</summary>
-    internal RelayTerminal? Relay { get; private set; }
+    /// <summary>The headless terminal attached to the CLI's TermHost (M.ORCH-T3466); null for an in-process tab, and for one
+    /// tapped (<see cref="Tap"/>).</summary>
+    internal ScreenTerminal? Relay { get; private set; }
 
     /// <summary>The tab's terminal as the keyboard, copy, paste and compose paths use it (M.ORCH-T3462); null for an in-process
     /// tab and a tapped one.</summary>
@@ -407,8 +408,8 @@ public sealed class TerminalPaneViewModel : ObservableObject
             // Out of sight, it draws nothing (M.ORCH-T1734): every hidden tab's output on the UI thread is what typing waited behind.
             if (Relay is { } relay)
             {
-                // Hidden long enough, its renderer (~50 MB) is released and made again on show (M.ORCH-T1737): the
-                // HiddenRendererMinutes Vault setting, as of the last refresh.
+                // The HiddenRendererMinutes Vault setting (M.ORCH-T1737), kept for the terminal's surface: a headless view
+                // has no renderer to release.
                 relay.ReleaseHiddenAfter = DashboardTimings.HiddenRenderer;
                 relay.Paused = !value;
             }
@@ -898,7 +899,7 @@ public sealed class TerminalPaneViewModel : ObservableObject
 
     private void UseRelay()
     {
-        var relay = new RelayTerminal(Campbell);
+        var relay = new ScreenTerminal();
         // A relay replaced since (a revive, or a parked tab resumed, M.ORCH-T2073) never ends the tab it no longer draws.
         relay.Exited += code => { if (ReferenceEquals(Relay, relay)) OnHostExited(code); };
         relay.ReconnectingChanged += OnReconnecting;
@@ -919,12 +920,11 @@ public sealed class TerminalPaneViewModel : ObservableObject
     internal bool TapsFor(int protocol) => CliWindows && !IsRemote && RelayTap.Supports(protocol);
 
     /// <summary>The tab's relay, not attached yet, is swapped for a headless tap (M.ORCH-T3330): the CLI shows in its own window,
-    /// so this pane holds no renderer and no native window, and still learns of its exit and reads its usage.</summary>
+    /// so this pane holds no view, and still learns of its exit and reads its usage.</summary>
     private void UseTap()
     {
         if (Relay is { } relay)
         {
-            // Out of the window first: its native window is released only once it's no longer shown.
             ((TerminalView)Control).Child = null;
             relay.Dispose();
             Relay = null;

@@ -101,6 +101,8 @@ internal static partial class TerminalKeyboard
     private static void OnPreviewKeyDown(FrameworkElement terminals, KeyEventArgs e)
     {
         if (e.Handled || !IsForwarded(e.Key, Keyboard.Modifiers) || !HoldsFocus(terminals, e)) return;
+        // A headless tab's own text view encodes every key itself, modifiers included (M.ORCH-T3460, M.ORCH-T3466).
+        if ((TerminalPaste.Focused(e) ?? TerminalPaste.Focused(terminals)) is { Terminal: ScreenTerminal }) return;
         // A hosted tab (M.ORCH-T926, Phase 0 lesson 3): the key goes straight to the CLI through its relay connection, encoded
         // as the renderer encodes every other key. Posting WM_KEYDOWN to the renderer lost keys and reordered them against
         // typed text.

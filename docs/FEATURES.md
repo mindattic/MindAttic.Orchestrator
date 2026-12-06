@@ -265,6 +265,13 @@ orchestrator quickload-all [--wait <seconds>]
   save state restored, closed tabs reopened, and every CLI resumed on its repo's latest quicksave. It waits for the
   dashboard's report (`--wait`, 600 seconds by default) and prints how many CLIs resumed. Exit 1 when no dashboard runs, and
   2 when the report did not arrive in time (the dashboard keeps going).
+- Every hosted CLI's tab, this machine's and other mesh machines' alike, is headless (M.ORCH-T3454, M.ORCH-T3466): no
+  native terminal window. A `ScreenTerminal` reads the host's frames into a `TermScreen` (ghostty's VT parser), and a
+  pure-WPF text view draws its grid about 60 times a second, only while the tab is shown and the screen changed. The view
+  takes the keyboard itself (typed text, and Enter, Esc, arrows, Shift+Tab, Ctrl+C and the other keys as win32-input-mode),
+  selects and copies across scrollback, pastes bracketed when the CLI asks, sends mouse reports only when the CLI turned a
+  mouse mode on, and follows or takes the session's size as the native renderer did. The compose box sits under it. The
+  in-process fallback (no TermHost) still uses the native renderer, as do TermViewer windows and the Team wall's tiles.
 - With CLI windows on (M.ORCH-T3330), a pane for a CLI on this machine whose TermHost serves several viewers keeps only a
   headless, watch-only tap on the host instead of a terminal: it draws nothing and holds no native window, and still ends
   when the CLI exits and reads Claude's usage figures off its output. Other machines' CLIs and older hosts keep their tabs.

@@ -548,13 +548,13 @@ public sealed class TerminalPanesTests
                 paneA.Relay!.Connection!.SizeChanged += (_, _, owned) => { if (!owned) lostSize = true; };
                 paneB!.Relay!.Connection!.TakeSize();
                 Assert.That(Pump(() => lostSize || paneA.Relay!.Connection!.OwnsSize == false, TimeSpan.FromSeconds(30)), Is.True, "A letterboxes once B takes the size");
-                Assert.That(Pump(() => paneA.Relay!.Terminal.AutoResize == false, TimeSpan.FromSeconds(30)), Is.True, "AutoResize off while letterboxed");
+                Assert.That(Pump(() => !((MindAttic.Orchestrator.Term.Wpf.Screen.TerminalScreenHost)paneA.Relay!.Content).OwnsSize, TimeSpan.FromSeconds(30)), Is.True, "the view letterboxes");
 
                 // The hosting row growing, never a click into the pane: no focus call anywhere in this test.
                 windowA.Width = 1400;
                 windowA.Height = 1000;
                 Assert.That(Pump(() => paneA.Relay!.Connection!.OwnsSize, TimeSpan.FromSeconds(30)), Is.True, "growing its row reclaims the size on its own");
-                Assert.That(Pump(() => paneA.Relay!.Terminal.AutoResize, TimeSpan.FromSeconds(30)), Is.True, "autosizing resumes, closing the gap");
+                Assert.That(Pump(() => ((MindAttic.Orchestrator.Term.Wpf.Screen.TerminalScreenHost)paneA.Relay!.Content).OwnsSize, TimeSpan.FromSeconds(30)), Is.True, "the view sizes the session again, closing the gap");
             }
             finally { windowB.Close(); }
 
@@ -880,7 +880,7 @@ public sealed class TerminalPanesTests
         var pane = new TerminalPaneViewModel(new PaneRequest("RD: Repo [Claude]", temp.New()) { Repo = "Repo", CommandLine = "cmd.exe" }, hosted: true);
         // KeyEventArgs needs a real PresentationSource: a hidden message-only HwndSource is enough.
         using var source = new System.Windows.Interop.HwndSource(new System.Windows.Interop.HwndSourceParameters("keys") { ParentWindow = new IntPtr(-3) });
-        var e = new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.V) { RoutedEvent = Keyboard.KeyDownEvent, Source = pane.Relay!.Terminal };
+        var e = new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.V) { RoutedEvent = Keyboard.KeyDownEvent, Source = ((MindAttic.Orchestrator.Term.Wpf.Screen.TerminalScreenHost)pane.Relay!.Content).View };
         Assert.That(TerminalPaste.Focused(e), Is.SameAs(pane));
         var elsewhere = new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.V) { RoutedEvent = Keyboard.KeyDownEvent, Source = new System.Windows.Controls.TextBox() };
         Assert.That(TerminalPaste.Focused(elsewhere), Is.Null, "a key aimed anywhere else is no terminal's");
