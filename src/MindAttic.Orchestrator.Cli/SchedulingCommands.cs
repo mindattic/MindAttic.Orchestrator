@@ -569,6 +569,10 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         [Description("Days a released resource-ledger row whose folder is gone is kept as history before the sweep drops it (default 30; 0 keeps them).")]
         public double? LedgerSweepHistoryDays { get; init; }
 
+        [CommandOption("--cli-windows <ON>")]
+        [Description("true (the default): each CLI this machine hosts shows in its own window and the dashboard brings it up; false keeps every CLI as a tab inside the dashboard. This machine only.")]
+        public bool? CliWindows { get; init; }
+
         [CommandOption("--memory-guard <ON>")]
         [Description("true (the default): when RAM runs low, hold new subagents, CLIs and test runs and let running work finish; lower still, shed the newest subagent, then refuse tool calls. false turns it off.")]
         public bool? MemoryGuard { get; init; }
@@ -980,8 +984,10 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         var changed = settings.GroomDays is not null || settings.GitHubIntake is not null || settings.ThrottleAgents is not null || settings.MaxDelay is not null || settings.MaxSubagents is not null
             || settings.DiskWarnGb is not null || settings.DiskCriticalGb is not null || settings.DiskCleanupGb is not null
             || settings.DiskHoldGb is not null || settings.DiskHoldResumeMarginGb is not null
-            || settings.TempRetentionHours is not null || settings.TempRoot is not null || memoryChanged || admissionChanged || healthChanged || settings.HeavyProcesses is not null;
+            || settings.TempRetentionHours is not null || settings.TempRoot is not null || memoryChanged || admissionChanged || healthChanged || settings.HeavyProcesses is not null
+            || settings.CliWindows is not null;
         if (settings.GitHubIntake is { } intake) s = s with { GitHubIntake = intake };
+        if (settings.CliWindows is { } cliWindows) s = s with { CliWindows = cliWindows };
         // The ledger sweep's settings (M.ORCH-T1677) and the lease it reads.
         if (settings.ScratchLeaseHours is not null || settings.LedgerSweepDryRun is not null || settings.LedgerSweepQuietMinutes is not null
             || settings.LedgerSweepLeftoverHours is not null || settings.LedgerSweepBuildOutputHours is not null || settings.LedgerSweepHistoryDays is not null)

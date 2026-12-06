@@ -559,6 +559,11 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 120)]
     public int PromptQueueSettleSeconds { get; set; } = 3;
 
+    /// <summary>Whether each hosted CLI opens in its own window on this machine (M.ORCH-T3331).</summary>
+    [Setting("CLIs in their own windows", Group = "Dashboard", Order = 100,
+        Help = "Each CLI this machine hosts shows in its own window, and clicking it in the dashboard brings that window up; off keeps every CLI as a tab inside the dashboard. The phone layout always uses tabs.")]
+    public bool CliWindows { get; set; } = true;
+
     /// <summary>Whether every shared CLI on another mesh machine opens as a tab here on its own (M.ORCH-T2694).</summary>
     [Setting("Mirror peers' CLIs as tabs", Group = "Scheduler", Order = 11,
         Help = "Every CLI another of your mesh machines shares opens as a tab of this dashboard on its own, live and typeable as \"Open as a tab here\" opens it, and closes when it ends there or that machine goes stale. A mirrored tab you close stays closed until that CLI restarts.")]
@@ -2247,6 +2252,7 @@ public sealed class OrchestratorVaultSettings
         MeshUiOutboxBackoffMs = s.MeshUiOutboxBackoffMs,
         MeshUiOutboxBackoffMaxMs = s.MeshUiOutboxBackoffMaxMs,
         PromptQueueSettleSeconds = s.PromptQueueSettleSeconds,
+        CliWindows = s.CliWindows,
         MeshMirrorPeerTabs = s.MeshMirrorPeerTabs,
         MeshMirrorRetrySeconds = s.MeshMirrorRetrySeconds,
         PresenceIdleMinutes = s.PresenceIdleMinutes,
@@ -2630,6 +2636,7 @@ public sealed class OrchestratorVaultSettings
         MeshUiOutboxBackoffMs = MeshUiOutboxBackoffMs,
         MeshUiOutboxBackoffMaxMs = MeshUiOutboxBackoffMaxMs,
         PromptQueueSettleSeconds = Math.Clamp(PromptQueueSettleSeconds, 1, 120),
+        CliWindows = CliWindows,
         MeshMirrorPeerTabs = MeshMirrorPeerTabs,
         MeshMirrorRetrySeconds = MeshMirrorRetrySeconds,
         PresenceIdleMinutes = PresenceIdleMinutes,
