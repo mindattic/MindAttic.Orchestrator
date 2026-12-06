@@ -14,6 +14,7 @@ namespace MindAttic.Orchestrator.Mesh;
 /// <item><c>banner/{id}</c>, <c>badge/{target}/{kind}</c></item>
 /// <item><c>presence/{machine}</c>: which CLI that machine's dashboard shows (<see cref="MeshPresence"/>), written only by that machine</item>
 /// <item><c>queue/{sessionId}/{itemId}</c>: one prompt waiting in a CLI's queue (<see cref="PromptQueue"/>, M.ORCH-T3132)</item>
+/// <item><c>queueimg/{sessionId}/{sha256}</c>: one image a queued prompt of that CLI carries, base64 (<see cref="PromptImages"/>, M.ORCH-T3333)</item>
 /// </list>
 /// The one UI state local to a machine, which CLI is selected or open, is never a key, and neither is ephemeral view state
 /// (<see cref="Local"/>): no family has a field for it, so a key naming it is refused like any unknown key. Another machine's
@@ -33,9 +34,10 @@ public static class MeshUiKeys
     public const string Badge = "badge/";
     public const string Presence = "presence/";
     public const string Queue = "queue/";
+    public const string QueueImage = "queueimg/";
 
     /// <summary>Every shared key family, by its prefix.</summary>
-    public static readonly IReadOnlyList<string> Families = [Sidebar, Login, Tab, Group, Setting, Banner, Badge, Presence, Queue];
+    public static readonly IReadOnlyList<string> Families = [Sidebar, Login, Tab, Group, Setting, Banner, Badge, Presence, Queue, QueueImage];
 
     /// <summary>The fields a <c>login/{email}/</c> key may name: its lock, the weekly reset it was last unlocked in (M.ORCH-T2940) and its tab colour (M.ORCH-T2945).</summary>
     public static readonly IReadOnlyList<string> LoginFields = ["lock", "unlocked-week", "color"];
@@ -75,6 +77,10 @@ public static class MeshUiKeys
     public static string QueueItem(string sessionId, string itemId) => $"{Queue}{sessionId}/{itemId}";
     /// <summary>The prefix every item of <paramref name="sessionId"/>'s queue starts with.</summary>
     public static string QueuePrefix(string sessionId) => $"{Queue}{sessionId}/";
+    /// <summary>The image <paramref name="sha256"/> a queued prompt of the CLI <paramref name="sessionId"/> carries (<see cref="PromptImages"/>, M.ORCH-T3333).</summary>
+    public static string QueueImageKey(string sessionId, string sha256) => $"{QueueImage}{sessionId}/{sha256}";
+    /// <summary>The prefix every image row of <paramref name="sessionId"/>'s queue starts with.</summary>
+    public static string QueueImagePrefix(string sessionId) => $"{QueueImage}{sessionId}/";
 
     /// <summary>Whether <paramref name="key"/> is one of the registered shapes, each variable part non-empty and free of
     /// <c>/</c>, control characters and surrounding blanks.</summary>
@@ -102,6 +108,7 @@ public static class MeshUiKeys
             "badge" => p.Length == 3,
             "presence" => p.Length == 2,
             "queue" => p.Length == 3,
+            "queueimg" => p.Length == 3,
             _ => false,
         };
     }

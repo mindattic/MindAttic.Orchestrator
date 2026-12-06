@@ -271,6 +271,8 @@ orchestrator quickload-all [--wait <seconds>]
 - With the dashboard closed, the daemon publishes each hosted CLI's busy, idle or asking badge itself (M.ORCH-T3336) once
   the dashboard's copy is more than 90 seconds old, and keeps it fresh until a dashboard writes it again. A queued prompt
   is still delivered to an idle CLI, and mesh peers still see its state.
+- A queued prompt can carry images (M.ORCH-T3333): each image (at most `PromptImageMaxKB`, 5120 KB by default) syncs
+  to every mesh machine with the queue and is written to `%LOCALAPPDATA%\MindAttic\MindAttic.Orchestrator\prompt-images` on the machine that delivers it. Cancelling or delivering the prompt drops the images no other queued prompt uses.
 
 ## pace-watch
 

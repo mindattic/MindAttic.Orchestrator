@@ -4,8 +4,8 @@ namespace MindAttic.Orchestrator.Mesh;
 
 /// <summary>
 /// One prompt waiting in a CLI's queue (M.ORCH-T3132): its item id, the text to deliver, its fractional order key
-/// (<see cref="FractionalIndex"/>), who queued it, when, and its state (<see cref="PromptQueue.Queued"/> or
-/// <see cref="PromptQueue.Sending"/>). It is the JSON value of the shared row <c>queue/{sessionId}/{id}</c>.
+/// (<see cref="FractionalIndex"/>), who queued it, when, its state (<see cref="PromptQueue.Queued"/> or
+/// <see cref="PromptQueue.Sending"/>) and the images it carries. It is the JSON value of the shared row <c>queue/{sessionId}/{id}</c>.
 /// </summary>
 public sealed record QueuedPrompt(string Id, string Text, string Order, string By, DateTime At, string State)
 {
@@ -15,7 +15,21 @@ public sealed record QueuedPrompt(string Id, string Text, string Order, string B
     /// <summary>The mesh machine that took it for sending (M.ORCH-T3134), so one that crashed mid-send knows its own leftover on
     /// restart; null while queued.</summary>
     public string? Node { get; init; }
+
+    /// <summary>The images it carries (M.ORCH-T3333), in the order its text names them; each one's bytes are the row
+    /// <c>queueimg/{sessionId}/{sha256}</c> (<see cref="PromptImages"/>). Empty for a prompt queued before images.</summary>
+    public IReadOnlyList<QueuedImage> Images { get; init; } = [];
+
+    public bool Equals(QueuedPrompt? other) =>
+        other is not null && Id == other.Id && Text == other.Text && Order == other.Order && By == other.By && At == other.At
+        && State == other.State && Node == other.Node && Images.SequenceEqual(other.Images);
+
+    public override int GetHashCode() => HashCode.Combine(Id, Text, Order, By, At, State, Node, Images.Count);
 }
+
+/// <summary>One image a <see cref="QueuedPrompt"/> carries (M.ORCH-T3333): the SHA-256 of its bytes (lower-case hex), its file
+/// extension and its size in bytes. The bytes themselves are the shared row <c>queueimg/{sessionId}/{Sha256}</c>.</summary>
+public sealed record QueuedImage(string Sha256, string Ext, long Bytes);
 
 /// <summary>
 /// The per-CLI prompt queue kept in the shared UI state (docs/MESH_ARCHITECTURE.md j.5, M.ORCH-T3120/M.ORCH-T3132): each item is
@@ -46,7 +60,7 @@ public static class PromptQueue
             return JsonSerializer.Deserialize<QueuedPrompt>(value, json) is { } p
                 && !string.IsNullOrEmpty(p.Id) && p.Text is not null && FractionalIndex.IsValid(p.Order)
                 && p.State is Queued or Sending
-                ? p with { By = p.By ?? "" }
+                ? p with { By = p.By ?? "", Images = [.. (p.Images ?? []).Where(i => i is { Sha256.Length: > 0 })] }
                 : null;
         }
         catch (JsonException) { return null; }
@@ -73,13 +87,17 @@ public static class PromptQueue
     public static QueuedPrompt? Get(MeshUiReplica replica, string sessionId, string itemId) =>
         Parse(replica.Value(MeshUiKeys.QueueItem(sessionId, itemId))) is { } p && p.Id == itemId ? p : null;
 
-    /// <summary>Queues <paramref name="text"/> at the end of <paramref name="sessionId"/>'s queue, as <paramref name="by"/>, and answers the item.</summary>
-    public static QueuedPrompt Add(MeshUiReplica replica, string sessionId, string text, string by, DateTime? at = null)
+    /// <summary>Queues <paramref name="text"/> at the end of <paramref name="sessionId"/>'s queue, as <paramref name="by"/>, with
+    /// <paramref name="images"/> (each already stored by <see cref="PromptImages.Put"/>), and answers the item.</summary>
+    public static QueuedPrompt Add(MeshUiReplica replica, string sessionId, string text, string by, DateTime? at = null, IReadOnlyList<QueuedImage>? images = null)
     {
         ArgumentNullException.ThrowIfNull(text);
         var items = Items(replica, sessionId);
         var order = FractionalIndex.After(items.Count > 0 ? items[^1].Order : null);
-        var prompt = new QueuedPrompt(Guid.NewGuid().ToString("N"), text, order, by ?? "", (at ?? DateTime.UtcNow).ToUniversalTime(), Queued);
+        var prompt = new QueuedPrompt(Guid.NewGuid().ToString("N"), text, order, by ?? "", (at ?? DateTime.UtcNow).ToUniversalTime(), Queued)
+        {
+            Images = [.. images ?? []],
+        };
         Write(replica, sessionId, prompt);
         return prompt;
     }
@@ -113,11 +131,13 @@ public static class PromptQueue
         return edited;
     }
 
-    /// <summary>Cancels item <paramref name="itemId"/> before it is sent, leaving a tombstone. Answers whether it was queued.</summary>
+    /// <summary>Cancels item <paramref name="itemId"/> before it is sent, leaving a tombstone, and drops the image rows no other
+    /// item names. Answers whether it was queued.</summary>
     public static bool Cancel(MeshUiReplica replica, string sessionId, string itemId)
     {
-        if (Get(replica, sessionId, itemId) is not { IsSending: false }) return false;
+        if (Get(replica, sessionId, itemId) is not { IsSending: false } item) return false;
         replica.Edit(MeshUiKeys.QueueItem(sessionId, itemId), null);
+        if (item.Images.Count > 0) PromptImages.DropUnreferenced(replica, sessionId);
         return true;
     }
 
@@ -132,12 +152,13 @@ public static class PromptQueue
         return sending;
     }
 
-    /// <summary>Removes item <paramref name="itemId"/> once delivered (or given up), whatever its state, leaving a tombstone.
-    /// Answers whether it was there.</summary>
+    /// <summary>Removes item <paramref name="itemId"/> once delivered (or given up), whatever its state, leaving a tombstone, and
+    /// drops the image rows no other item names. Answers whether it was there.</summary>
     public static bool Remove(MeshUiReplica replica, string sessionId, string itemId)
     {
-        if (Get(replica, sessionId, itemId) is null) return false;
+        if (Get(replica, sessionId, itemId) is not { } item) return false;
         replica.Edit(MeshUiKeys.QueueItem(sessionId, itemId), null);
+        if (item.Images.Count > 0) PromptImages.DropUnreferenced(replica, sessionId);
         return true;
     }
 

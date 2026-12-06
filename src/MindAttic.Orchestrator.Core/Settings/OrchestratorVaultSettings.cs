@@ -559,6 +559,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 120)]
     public int PromptQueueSettleSeconds { get; set; } = 3;
 
+    /// <summary>The largest image, in KB, a queued prompt may carry (M.ORCH-T3333).</summary>
+    [Setting("Queued image max (KB)", Group = "Scheduler", Order = 11,
+        Help = "The largest image, in KB, a queued prompt may carry. Each image syncs to every mesh machine with the queue, so a bigger one costs every node.")]
+    [SettingRange(1, 51200)]
+    public int PromptImageMaxKB { get; set; } = 5120;
+
     /// <summary>Whether each hosted CLI opens in its own window on this machine (M.ORCH-T3331).</summary>
     [Setting("CLIs in their own windows", Group = "Dashboard", Order = 100,
         Help = "Each CLI this machine hosts shows in its own window, and clicking it in the dashboard brings that window up; off keeps every CLI as a tab inside the dashboard. The phone layout always uses tabs.")]
@@ -2258,6 +2264,7 @@ public sealed class OrchestratorVaultSettings
         MeshUiOutboxBackoffMs = s.MeshUiOutboxBackoffMs,
         MeshUiOutboxBackoffMaxMs = s.MeshUiOutboxBackoffMaxMs,
         PromptQueueSettleSeconds = s.PromptQueueSettleSeconds,
+        PromptImageMaxKB = s.PromptImageMaxKB,
         CliWindows = s.CliWindows,
         MeshMirrorPeerTabs = s.MeshMirrorPeerTabs,
         MeshMirrorRetrySeconds = s.MeshMirrorRetrySeconds,
@@ -2643,6 +2650,7 @@ public sealed class OrchestratorVaultSettings
         MeshUiOutboxBackoffMs = MeshUiOutboxBackoffMs,
         MeshUiOutboxBackoffMaxMs = MeshUiOutboxBackoffMaxMs,
         PromptQueueSettleSeconds = Math.Clamp(PromptQueueSettleSeconds, 1, 120),
+        PromptImageMaxKB = Math.Clamp(PromptImageMaxKB, 1, 51200),
         CliWindows = CliWindows,
         MeshMirrorPeerTabs = MeshMirrorPeerTabs,
         MeshMirrorRetrySeconds = MeshMirrorRetrySeconds,

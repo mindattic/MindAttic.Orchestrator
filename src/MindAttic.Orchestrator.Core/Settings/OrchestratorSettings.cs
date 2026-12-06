@@ -601,6 +601,10 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public int PromptQueueSettleSeconds { get; init; } = 3;
 
+    /// <summary>The largest image, in KB, a queued prompt may carry (M.ORCH-T3333, <see cref="Mesh.PromptImages"/>).</summary>
+    [MeshShared]
+    public int PromptImageMaxKB { get; init; } = 5120;
+
     /// <summary>Whether this machine shows each hosted CLI in its own top-level window, the dashboard only navigating to it,
     /// instead of as a tab inside the dashboard (M.ORCH-T3331); the phone layout and old hosts keep tabs.</summary>
     [MachineLocal]

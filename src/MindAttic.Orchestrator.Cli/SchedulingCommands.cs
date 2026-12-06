@@ -577,6 +577,10 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         [Description("The claude.exe this machine runs: the file, or the folder holding it. \"\" (the default) finds it on PATH, then %USERPROFILE%\\.local\\bin, then %APPDATA%\\npm. This machine only.")]
         public string? ClaudeExe { get; init; }
 
+        [CommandOption("--prompt-image-max-kb <KB>")]
+        [Description("The largest image, in KB, a queued prompt may carry (default 5120, 1..51200). Shared across the mesh.")]
+        public int? PromptImageMaxKB { get; init; }
+
         [CommandOption("--memory-guard <ON>")]
         [Description("true (the default): when RAM runs low, hold new subagents, CLIs and test runs and let running work finish; lower still, shed the newest subagent, then refuse tool calls. false turns it off.")]
         public bool? MemoryGuard { get; init; }
@@ -996,8 +1000,13 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
             || settings.DiskWarnGb is not null || settings.DiskCriticalGb is not null || settings.DiskCleanupGb is not null
             || settings.DiskHoldGb is not null || settings.DiskHoldResumeMarginGb is not null
             || settings.TempRetentionHours is not null || settings.TempRoot is not null || memoryChanged || admissionChanged || healthChanged || settings.HeavyProcesses is not null
-            || settings.CliWindows is not null || settings.ClaudeExe is not null;
+            || settings.CliWindows is not null || settings.ClaudeExe is not null || settings.PromptImageMaxKB is not null;
         if (settings.GitHubIntake is { } intake) s = s with { GitHubIntake = intake };
+        if (settings.PromptImageMaxKB is { } imageKb)
+        {
+            if (imageKb is < 1 or > 51200) { AnsiConsole.MarkupLine("[red]--prompt-image-max-kb is 1..51200.[/]"); return 1; }
+            s = s with { PromptImageMaxKB = imageKb };
+        }
         if (settings.CliWindows is { } cliWindows) s = s with { CliWindows = cliWindows };
         // The ledger sweep's settings (M.ORCH-T1677) and the lease it reads.
         if (settings.ScratchLeaseHours is not null || settings.LedgerSweepDryRun is not null || settings.LedgerSweepQuietMinutes is not null

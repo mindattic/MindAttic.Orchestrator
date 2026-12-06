@@ -124,4 +124,47 @@ public sealed class PromptQueueTests
         Assert.That(Texts(restarted), Is.EqualTo(new[] { "c", "b" }));
         Assert.That(restarted.Outbox.Select(o => o.Key), Is.All.StartsWith("queue/s1/"), "the edits still wait for the store");
     }
+
+    [Test]
+    public void A_queued_prompt_with_images_syncs_to_a_second_replica()
+    {
+        var first = new MeshUiReplica(null);
+        var png = new byte[] { 0x89, 0x50, 0x4E, 0x47, 1, 2, 3 };
+        var image = PromptImages.Put(first, "s1", png, ".PNG", 1024, temps.New());
+        var a = PromptQueue.Add(first, "s1", "look at [Image #1]", "rig", images: [image]);
+        Assert.That(image, Is.EqualTo(new QueuedImage(PromptImages.Sha256(png), "png", png.Length)));
+        Assert.That(() => PromptImages.Put(first, "s1", new byte[2048], "png", 1024), Throws.ArgumentException, "over the size cap");
+
+        var second = new MeshUiReplica(null);
+        foreach (var row in first.Rows.Values) second.Apply(row with { Rev = 1 });
+        var synced = PromptQueue.Get(second, "s1", a.Id)!;
+        Assert.That(synced, Is.EqualTo(a));
+        var path = PromptImages.Materialize(second, "s1", synced.Images[0], temps.New());
+        Assert.That(File.ReadAllBytes(path!), Is.EqualTo(png), "the second node writes the image from its row");
+    }
+
+    [Test]
+    public void Old_queue_json_still_parses_without_images()
+    {
+        var old = PromptQueue.Parse("""{"id":"a","text":"hi","order":"V","by":"rig","at":"2026-12-05T10:00:00Z","state":"queued"}""");
+        Assert.That(old!.Images, Is.Empty);
+    }
+
+    [Test]
+    public void Cancelling_drops_image_rows_no_other_item_names()
+    {
+        var replica = new MeshUiReplica(null);
+        var dir = temps.New();
+        var shared = PromptImages.Put(replica, "s1", [1, 2, 3], "png", 1024, dir);
+        var own = PromptImages.Put(replica, "s1", [4, 5, 6], "jpg", 1024, dir);
+        var a = PromptQueue.Add(replica, "s1", "a", "rig", images: [shared, own]);
+        var b = PromptQueue.Add(replica, "s1", "b", "rig", images: [shared]);
+
+        Assert.That(PromptQueue.Cancel(replica, "s1", a.Id), Is.True);
+        Assert.That(replica.Value(MeshUiKeys.QueueImageKey("s1", own.Sha256)), Is.Null, "a's own image is dropped");
+        Assert.That(replica.Value(MeshUiKeys.QueueImageKey("s1", shared.Sha256)), Is.Not.Null, "b still names the shared one");
+
+        Assert.That(PromptQueue.Remove(replica, "s1", b.Id), Is.True);
+        Assert.That(replica.Get(MeshUiKeys.QueueImageKey("s1", shared.Sha256))!.Deleted, Is.True);
+    }
 }
