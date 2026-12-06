@@ -343,8 +343,9 @@ internal static class NodeInstall
     {
         var known = new HashSet<string>(members, StringComparer.OrdinalIgnoreCase);
         return overlayPeers
-            .Where(p => string.Equals(p.Os, "windows", StringComparison.OrdinalIgnoreCase) && ValidateName(p.Name) is null && !known.Contains(p.Name))
-            .Select(p => new TailnetPeer(p.Name, p.Name, p.DnsName.Length > 0 ? p.DnsName : null, p.Online))
+            .Where(p => string.Equals(p.Os, "windows", StringComparison.OrdinalIgnoreCase) && ValidateName(p.Name) is null && !known.Contains(p.Name)
+                        && !(p.HostName is { Length: > 0 } && known.Contains(p.HostName)))
+            .Select(p => new TailnetPeer(p.Name, p.HostName is { Length: > 0 } ? p.HostName : p.Name,p.DnsName.Length > 0 ? p.DnsName : null, p.Online))
             .OrderByDescending(p => p.Online).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
     }
 

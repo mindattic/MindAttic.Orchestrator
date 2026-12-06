@@ -18,8 +18,10 @@ by hand without anything above the seam changing. Both overlays can run on a nod
 | `IsOverlayAddress(ip)` | true when `ip` is in this overlay's range | Pure: decided by the range below, no I/O. It is how the gateway knows a connection came over the overlay. |
 | `Health` | `Missing`, `Down`, `Degraded` or `Up` | `Missing`: not installed. `Down`: installed, not connected. `Degraded`: connected but reporting a problem. `Up`: connected and well. |
 
-A `MeshOverlayPeer` carries `Name` (short), `DnsName` (full, no trailing dot), `Addresses`, `Online` and `UserId` (the
-overlay's user the node belongs to, as text; null when the overlay doesn't say).
+A `MeshOverlayPeer` carries `Name` (short), `DnsName` (full, no trailing dot), `Addresses`, `Online`, `UserId` (the
+overlay's user the node belongs to, as text; null when the overlay doesn't say), `Os` (null when unknown) and `HostName` (the
+node's own machine name, which can differ from `Name` for a renamed device; null when the overlay doesn't say). A caller matching a
+peer to a known machine matches `Name` or `HostName`.
 
 No member throws for an overlay that is missing, down or slow: it answers empty, null or the matching `Health`. Calls that
 reach the overlay's daemon are bounded by a timeout (Tailscale's is `TermTailscale.Timeout`).

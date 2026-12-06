@@ -48,7 +48,7 @@ public sealed class TermTailscale : IMeshOverlay
                     : [];
                 var online = n.TryGetProperty("Online", out var o) && o.ValueKind == JsonValueKind.True;
                 list.Add(new MeshOverlayPeer(name, dns, addresses, online, n.TryGetProperty("UserID", out var id) ? Id(id) : null,
-                    n.TryGetProperty("OS", out var os) && os.ValueKind == JsonValueKind.String ? os.GetString() : null));
+                    n.TryGetProperty("OS", out var os) && os.ValueKind == JsonValueKind.String ? os.GetString() : null, host.Length > 0 ? host : null));
             }
             return list;
         }

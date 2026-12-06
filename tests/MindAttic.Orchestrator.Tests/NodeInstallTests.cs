@@ -156,5 +156,13 @@ public sealed class NodeInstallTests
         Assert.That(NodeInstall.NewPeers(Status, ["Ryans-Laptop", "omni", "desk"]), Is.Empty);
 
     [Test]
+    public void OverlayPeerMatchesAMemberByHostNameWhenItsOverlayNameDiffers()
+    {
+        var peer = new MindAttic.Orchestrator.Term.MeshOverlayPeer("desk-1", "desk-1.tail1234.ts.net", [], true, null, "windows", "DESK");
+        Assert.That(NodeInstall.NewPeers([peer], ["desk"]), Is.Empty);
+        Assert.That(NodeInstall.NewPeers([peer], ["other"]).Select(p => p.Name), Is.EqualTo(new[] { "desk-1" }));
+    }
+
+    [Test]
     public void NoPeersIsAnEmptyList() => Assert.That(NodeInstall.NewPeers("""{ "Self": {} }""", []), Is.Empty);
 }

@@ -74,7 +74,7 @@ public enum MeshOverlayKind
 /// <param name="Online">Whether the overlay currently sees it connected.</param>
 /// <param name="UserId">The overlay user it belongs to, as text; null when the overlay doesn't say.</param>
 /// <param name="Os">Its operating system as the overlay reports it (<c>windows</c>, <c>linux</c>...); null when it doesn't say.</param>
-public sealed record MeshOverlayPeer(string Name, string DnsName, IReadOnlyList<IPAddress> Addresses, bool Online, string? UserId, string? Os = null);
+public sealed record MeshOverlayPeer(string Name, string DnsName, IReadOnlyList<IPAddress> Addresses, bool Online, string? UserId, string? Os = null, string? HostName = null);
 
 /// <summary>How the overlay is doing on this machine.</summary>
 public enum MeshOverlayHealth
