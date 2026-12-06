@@ -30,6 +30,9 @@ public sealed class TerminalCloseReleaseTests
     {
         var terminals = new TerminalsViewModel();
         var weak = OpenAndClose(terminals);
+        // Selecting a tab queues its focus and slow-show work on this thread's dispatcher, closures that hold the pane until they
+        // run. The dashboard's dispatcher runs them; this test thread has no message loop, so drain them here.
+        System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         for (var i = 0; i < 5 && weak.IsAlive; i++)
         {
             GC.Collect();
