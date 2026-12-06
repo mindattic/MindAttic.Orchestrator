@@ -4371,6 +4371,28 @@ public static class AgentGate
                         mark.unlink()
             except Exception:
                 pass
+        # A push (M.ORCH-T3354): a shell call that ran git push and moved a branch (git's own "To <url>" line and a ref line for a
+        # fast-forward, forced update or new branch; rejected and up-to-date refs move nothing) is said on the daemon's inbox with
+        # the folder, the login and the command, and the daemon makes each branch it moved a RepoPushedEvent from this node, its
+        # after sha read from the remote-tracking ref. A push run in the background has no output yet, so it isn't seen here. Never
+        # fails the hook.
+        if event == "PostToolUse":
+            try:
+                tool = str(data.get("tool_name") or "")
+                tool_input = data.get("tool_input") if isinstance(data.get("tool_input"), dict) else {}
+                command = str(tool_input.get("command") or "")
+                if (tool in ("Bash", "PowerShell") and "push" in command and tool_input.get("run_in_background") not in (True, "true")
+                        and re.search(r"\bgit(?:\.exe)?\b(?:\s+-C\s+(?:\"[^\"]*\"|'[^']*'|\S+)|\s+-c\s+\S+|\s+--?[\w-]+(?:=\S+)?)*\s+push\b", command)):
+                    pushed = [l.rstrip() for l in tool_response_text(data.get("tool_response")).splitlines()
+                              if re.match(r"^To\s+\S+\s*$", l) or re.match(r"^\s?[ +*]\s+(?:[0-9a-f]{4,64}\.{2,3}[0-9a-f]{4,64}|\[new branch\])\s+\S+\s+->\s+\S+", l)]
+                    if any(not l.startswith("To") for l in pushed):
+                        config = claude_config() or {}
+                        oauth = config.get("oauthAccount") if isinstance(config.get("oauthAccount"), dict) else {}
+                        login = str(oauth.get("emailAddress") or "") or (PROFILE_DIR.name if PROFILE_DIR else "")
+                        publish_status("{{{Mesh.RepoPushDetector.Kind}}}", {"cwd": str(data.get("cwd") or ""), "login": login,
+                                                                         "command": command[:4000], "lines": pushed[:200]})
+            except Exception:
+                pass
         # Advisory edit claims (M.ORCH-T1193): an edit claims its file, a commit releases the committer's claims, and an edit of a
         # file another live agent holds is told so (said with this tool call's other context, a subagent's included).
         claim_note = edit_claims_after_tool(data) if event == "PostToolUse" else None

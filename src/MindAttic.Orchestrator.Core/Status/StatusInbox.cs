@@ -36,6 +36,11 @@ public sealed class StatusInbox : IDisposable
     /// <summary>Where a kind with no handler goes; null drops it.</summary>
     public Action<StatusEnvelope>? Relay { get; init; }
 
+    /// <summary>The daemon's inbox, which also acts on <see cref="Mesh.RepoPushDetector.Kind"/> (M.ORCH-T3354): a CLI on this node
+    /// pushed, so each branch it moved becomes a <see cref="Mesh.RepoPushedEvent"/> from this node, recorded.</summary>
+    public StatusInbox() =>
+        On(Mesh.RepoPushDetector.Kind, e => { if (e.PayloadAs<Mesh.RepoPushSeen>() is { } seen) Mesh.RepoPushDetector.Take(seen); });
+
     /// <summary>Acts on <paramref name="kind"/> with <paramref name="handler"/>, on the inbox's thread.</summary>
     public StatusInbox On(string kind, Action<StatusEnvelope> handler)
     {
