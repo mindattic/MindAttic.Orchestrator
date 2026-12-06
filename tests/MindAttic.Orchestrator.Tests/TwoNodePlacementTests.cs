@@ -56,7 +56,10 @@ public sealed class TwoNodePlacementTests
             Name = name;
             BaseCommitGb = baseCommitGb;
             settings = s;
-            Store = new JsonStore(Path.Combine(dir, name));
+            // Its own database: the per-test scratch one (MINDATTIC_ORCHESTRATOR_DB) would be shared by both nodes.
+            var own = Path.Combine(dir, name);
+            Directory.CreateDirectory(own);
+            Store = new JsonStore(own, new OrchestratorDb(Path.Combine(own, "orchestrator.db")));
             Guard = new MemoryGuard { Read = () => Reading };
         }
 
