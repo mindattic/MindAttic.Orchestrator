@@ -461,7 +461,7 @@ public sealed class LampSettingsTests
         Case("mirrorPendingInputMaxBytes", s => s with { MirrorPendingInputMaxBytes = 4097 }, 4097, v => v.MirrorPendingInputMaxBytes = 3, 3, s => s.MirrorPendingInputMaxBytes),
         Case("allocateSettleMinutes", s => s with { AllocateSettleMinutes = 13 }, 13, v => v.AllocateSettleMinutes = 3, 3, s => s.AllocateSettleMinutes),
         Case("coolOffMinClis", s => s with { CoolOffMinClis = 3 }, 3, v => v.CoolOffMinClis = 5, 5, s => s.CoolOffMinClis),
-        Case("allocateCooldownMinutes",s => s with { AllocateCooldownMinutes = 14 }, 14, v => v.AllocateCooldownMinutes = 3, 3, s => s.AllocateCooldownMinutes),
+        Case("allocateCooldownMinutes", s => s with { AllocateCooldownMinutes = 14 }, 14, v => v.AllocateCooldownMinutes = 3, 3, s => s.AllocateCooldownMinutes),
         Case("allocateClaimIdleMinutes", s => s with { AllocateClaimIdleMinutes = 15 }, 15, v => v.AllocateClaimIdleMinutes = 3, 3, s => s.AllocateClaimIdleMinutes),
         Case("rebalanceCoolDownMinutes", s => s with { RebalanceCoolDownMinutes = 17 }, 17, v => v.RebalanceCoolDownMinutes = 3, 3, s => s.RebalanceCoolDownMinutes),
         Case("failoverConfirmMinutes", s => s with { FailoverConfirmMinutes = 18 }, 18, v => v.FailoverConfirmMinutes = 3, 3, s => s.FailoverConfirmMinutes),
