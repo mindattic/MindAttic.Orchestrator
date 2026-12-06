@@ -509,6 +509,8 @@ public sealed class LampSettingsTests
         Case("paceLedgerMinGapPercent", s => s with { PaceLedgerMinGapPercent = 3d }, 3d, v => v.PaceLedgerMinGapPercent = 4d, 4d, s => s.PaceLedgerMinGapPercent),
         Case("paceLedgerTargetPercent", s => s with { PaceLedgerTargetPercent = 97d }, 97d, v => v.PaceLedgerTargetPercent = 98d, 98d, s => s.PaceLedgerTargetPercent),
         Case("paceLedgerOkPercent", s => s with { PaceLedgerOkPercent = 96d }, 96d, v => v.PaceLedgerOkPercent = 94d, 94d, s => s.PaceLedgerOkPercent),
+        Case("roadmapClosedEpicDays", s => s with { RoadmapClosedEpicDays = 30 }, 30, v => v.RoadmapClosedEpicDays = 7, 7, s => s.RoadmapClosedEpicDays),
+        Case("roadmapWorkingCredit", s => s with { RoadmapWorkingCredit = 0.25d }, 0.25d, v => v.RoadmapWorkingCredit = 0.75d, 0.75d, s => s.RoadmapWorkingCredit),
         Case("allocateCooldownMinutes", s => s with { AllocateCooldownMinutes = 14 }, 14, v => v.AllocateCooldownMinutes = 3, 3, s => s.AllocateCooldownMinutes),
         Case("allocateClaimIdleMinutes", s => s with { AllocateClaimIdleMinutes = 15 }, 15, v => v.AllocateClaimIdleMinutes = 3, 3, s => s.AllocateClaimIdleMinutes),
         Case("rebalanceCoolDownMinutes", s => s with { RebalanceCoolDownMinutes = 17 }, 17, v => v.RebalanceCoolDownMinutes = 3, 3, s => s.RebalanceCoolDownMinutes),

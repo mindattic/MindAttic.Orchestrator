@@ -2542,6 +2542,21 @@ public sealed record OrchestratorSettings
     /// <summary>The default <see cref="PaceLedgerOkPercent"/>.</summary>
     public const double DefaultPaceLedgerOkPercent = 95;
 
+    /// <summary>How many days a closed epic still counts toward the Roadmap percent beside the Dashboard menu's Roadmap item
+    /// (M.ORCH-T3455), as Tickets Desktop's Roadmap reads it.</summary>
+    [MeshShared]
+    public int RoadmapClosedEpicDays { get; init; } = DefaultRoadmapClosedEpicDays;
+
+    /// <summary>The default <see cref="RoadmapClosedEpicDays"/>.</summary>
+    public const int DefaultRoadmapClosedEpicDays = 14;
+
+    /// <summary>The share of a leaf being worked that counts as done in the Roadmap percent (M.ORCH-T3455).</summary>
+    [MeshShared]
+    public double RoadmapWorkingCredit { get; init; } = DefaultRoadmapWorkingCredit;
+
+    /// <summary>The default <see cref="RoadmapWorkingCredit"/>.</summary>
+    public const double DefaultRoadmapWorkingCredit = 0.5;
+
     /// <summary>Files whose change by a Sonnet ticket always gets one Opus review before it lands: the gates, pacing and git
     /// landing. Wildcards (<c>*</c>, <c>?</c>) match against the path as git prints it, folders included.</summary>
     [MeshShared]

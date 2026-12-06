@@ -995,6 +995,18 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 100)]
     public double PaceLedgerOkPercent { get; set; } = OrchestratorSettings.DefaultPaceLedgerOkPercent;
 
+    /// <summary>How many days a closed epic still counts toward the Roadmap percent.</summary>
+    [Setting("Roadmap: closed epics kept (days)", Group = "Dashboard", Order = 101,
+        Help = "A closed epic still counts toward the Roadmap percent beside the Dashboard menu's Roadmap item for this many days.")]
+    [SettingRange(0, 365)]
+    public int RoadmapClosedEpicDays { get; set; } = OrchestratorSettings.DefaultRoadmapClosedEpicDays;
+
+    /// <summary>The share of a leaf being worked that counts as done in the Roadmap percent.</summary>
+    [Setting("Roadmap: credit for work in progress", Group = "Dashboard", Order = 102,
+        Help = "The share of a ticket being worked that counts as done in the Roadmap percent (0 counts none of it, 1 all of it).")]
+    [SettingRange(0, 1)]
+    public double RoadmapWorkingCredit { get; set; } = OrchestratorSettings.DefaultRoadmapWorkingCredit;
+
     /// <summary>Wildcards (* and ?) for files whose change by a Sonnet ticket always gets that review: the gates, pacing and git landing.</summary>
     [Setting("Risky files", Group = "Reviews", Order = 2,
         Help = "Wildcards (* and ?) for files whose change by a Sonnet ticket always gets that review: the gates, pacing and git landing.")]
@@ -2602,6 +2614,8 @@ public sealed class OrchestratorVaultSettings
         PaceLedgerMinGapPercent = s.PaceLedgerMinGapPercent,
         PaceLedgerTargetPercent = s.PaceLedgerTargetPercent,
         PaceLedgerOkPercent = s.PaceLedgerOkPercent,
+        RoadmapClosedEpicDays = s.RoadmapClosedEpicDays,
+        RoadmapWorkingCredit = s.RoadmapWorkingCredit,
         RiskyFiles = [.. s.RiskyFiles ?? []],
         // The orchestrator's own overrides of Vault Global's values (M.ORCH-T1328), never the resolved ones.
         PsstAlertTo = AlertOverrideOf(s),
@@ -3032,6 +3046,8 @@ public sealed class OrchestratorVaultSettings
         PaceLedgerMinGapPercent = PaceLedgerMinGapPercent,
         PaceLedgerTargetPercent = PaceLedgerTargetPercent,
         PaceLedgerOkPercent = PaceLedgerOkPercent,
+        RoadmapClosedEpicDays = RoadmapClosedEpicDays,
+        RoadmapWorkingCredit = RoadmapWorkingCredit,
         RiskyFiles = [.. RiskyFiles ?? []],
         NotifyUrl = string.IsNullOrWhiteSpace(NotifyUrl) ? null : NotifyUrl,
         DiskWarnGb = DiskWarnGb,
