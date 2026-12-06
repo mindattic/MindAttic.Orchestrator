@@ -204,7 +204,7 @@ public static class LoginLocks
         var seeds = Seeds(LoadBook(store), replica.Rows);
         if (seeds.Count == 0 && replica.Watermark <= 0) return 0;
         var written = 0;
-        if (seeds.Count > 0 && (state ??= MeshUiState.For(settings)) is { } shared)
+        if (seeds.Count > 0 && (state ??= store.Db.MeshShare is { } mesh ? MeshUiState.For(settings, mesh) : null) is { } shared)
         {
             if (replica.Watermark <= 0)
             {
@@ -242,7 +242,7 @@ public static class LoginLocks
     /// the replica's outbox.</summary>
     private static void Publish(JsonStore store, MeshUiReplica replica, IReadOnlyList<SharedWrite> writes, Func<string, string?, MeshUiState.Result>? share)
     {
-        share ??= MeshUiState.For(store.LoadSettings()) is { } state
+        share ??= store.Db.MeshShare is { } mesh && MeshUiState.For(store.LoadSettings(), mesh) is { } state
             ? (key, value) =>
             {
                 var result = value is null ? state.Delete(key, Guid.NewGuid()) : state.Set(key, value, Guid.NewGuid());

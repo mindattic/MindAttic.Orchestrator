@@ -99,7 +99,7 @@ public sealed partial class MainViewModel
         try
         {
             if (!publisher.Clear()) return;
-            if (vm.Store.TryLoadSettings(out var settings) && MeshUiState.For(settings) is { } state)
+            if (vm.Store.TryLoadSettings(out var settings) && vm.Store.Db.MeshShare is { } mesh && MeshUiState.For(settings, mesh) is { } state)
                 state.Delete(publisher.Key, vm.MeshUi.Replica.Pending(publisher.Key)?.OpId ?? Guid.NewGuid());
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)

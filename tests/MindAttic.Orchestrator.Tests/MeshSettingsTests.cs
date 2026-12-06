@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using MindAttic.Orchestrator.Budget;
 using MindAttic.Orchestrator.Mesh;
 using MindAttic.Orchestrator.Settings;
 
@@ -79,6 +80,28 @@ public class MeshSettingsTests
         finally
         {
             Environment.SetEnvironmentVariable(MeshConfig.EnvVar, previous);
+            if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Test]
+    public void A_scratch_store_does_not_lock_or_share_a_login_into_the_machines_mesh()
+    {
+        // M.ORCH-T3211: LoginLocks fell back to MeshConfig.Load() for a scratch store, as MeshSettings.Share did.
+        var dir = Path.Combine(Path.GetTempPath(), "orch-meshlock-" + Guid.NewGuid().ToString("N"));
+        var previous = Environment.GetEnvironmentVariable(MeshConfig.EnvVar);
+        Environment.SetEnvironmentVariable(MeshConfig.EnvVar, "Server=127.0.0.1,1;Database=scratch;Integrated Security=true;Connect Timeout=1");
+        try
+        {
+            var store = new JsonStore(dir);
+            var now = new DateTime(2026, 12, 4, 12, 0, 0, DateTimeKind.Utc);
+            Assert.That(LoginLocks.Lock(store, "scratch@example.com", "Scratch", LoginLocks.ReasonManual, "you", null, now), Is.Not.Null);
+            Assert.That(LoginLocks.Share(store, new MeshUiReplica(store), store.LoadSettings()), Is.Zero, "nothing is sent to a mesh a scratch store isn't in");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(MeshConfig.EnvVar, previous);
+            LoginLocks.InvalidateLiveCache();
             if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
         }
     }
