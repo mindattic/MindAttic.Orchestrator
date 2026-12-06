@@ -46,10 +46,32 @@ public sealed class SessionControlTests
 
     private static SessionControl Control() => new(new OrchestratorOptions { LauncherExe = @"C:\L\MindAttic.Launcher.exe" })
     {
+        ProviderModel = _ => null,
+        PrepareProvider = _ => { },
         Look = _ => new LoginLook("w", "RD", "#112233"),
         RepoNames = () => [],
         ClaudeExePath = () => @"C:in\claude.exe",
     };
+
+    [TestCase("Codex", "codex", "--dangerously-bypass-approvals-and-sandbox")]
+    [TestCase("Gemini", "agy", "--dangerously-skip-permissions")]
+    [TestCase("Kimi", "kimi", "--yolo")]
+    public void Other_providers_start_their_own_exe_with_no_launcher_and_no_key_on_the_command_line(string provider, string exe, string flag)
+    {
+        // M.ORCH-T3322: the checkout exists, so the provider's own CLI starts directly.
+        var dir = Path.Combine(Path.GetTempPath(), $"repo-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var request = Control().RepoPaneRequest("Repo T1", dir, provider, "do the thing", null, "who@example.com", model: "m-1");
+            Assert.That(request.Command, Is.EqualTo(new[] { exe, flag, "--model", "m-1", "do the thing" }));
+            Assert.That(request.DirectProvider && !request.DirectClaude);
+
+            var reopened = SessionRestoreStore.ReopenRequest(new RestoreTab { Request = request });
+            Assert.That(reopened.Command, Is.EqualTo(new[] { exe, flag, "--model", "m-1" }), "a reopen never sends the seed prompt again");
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
 
     [Test]
     public void A_repo_not_on_this_machine_starts_its_pane_in_the_workspace_and_still_passes_its_folder_to_host_path()

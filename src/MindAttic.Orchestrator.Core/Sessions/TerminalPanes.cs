@@ -95,6 +95,11 @@ public sealed record PaneRequest(string Title, string Directory)
     /// <c>CLAUDE_CONFIG_DIR</c> and that token on the CLI's own environment first.</summary>
     public bool DirectClaude { get; init; }
 
+    /// <summary><see cref="Command"/> is a non-Claude provider's own exe (Codex, Gemini or Kimi, M.ORCH-T3322,
+    /// <see cref="ProviderCommands"/>), not a Launcher <c>host</c> command: its key reaches it on the TermHost's environment
+    /// (<see cref="TermLaunchSpec.From"/>) or in Kimi's config.toml, and a reopen drops its seed prompt.</summary>
+    public bool DirectProvider { get; init; }
+
     /// <summary>The colour the person chose for this one tab with Change Color (M.ORCH-T1594), "#RRGGBB"; null follows its
     /// login's <see cref="TabColor"/>. Rides in the request like <see cref="CustomName"/>, so it's kept across reattach, a
     /// pop-out window and a dashboard restart.</summary>

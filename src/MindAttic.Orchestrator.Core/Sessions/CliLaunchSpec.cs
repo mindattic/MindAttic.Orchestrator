@@ -55,6 +55,10 @@ public sealed record CliLaunchSpec
     /// <summary>The first prompt, as the CLI's last argument; null starts it idle.</summary>
     public string? SeedPrompt { get; init; }
 
+    /// <summary>The flags the provider's CLI always runs with, first after <see cref="ExePath"/> (M.ORCH-T3322,
+    /// <see cref="ProviderCommands"/>: Codex's <c>--dangerously-bypass-approvals-and-sandbox</c>, Kimi's <c>--yolo</c>); empty for none.</summary>
+    public IReadOnlyList<string> ProviderArguments { get; init; } = [];
+
     /// <summary>The model: <c>--model &lt;id&gt;</c>; null for the CLI's own default.</summary>
     public string? Model { get; init; }
 
@@ -69,14 +73,14 @@ public sealed record CliLaunchSpec
 
     private bool IsClaude => string.Equals(Provider, Providers.Claude, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>The CLI's own arguments after <see cref="ExePath"/>: <c>--resume &lt;id&gt;</c>, <c>--model &lt;id&gt;</c>, then the
-    /// seed prompt. Throws <see cref="InvalidOperationException"/> for a <see cref="ConfigDir"/> or <see cref="ResumeSession"/>
+    /// <summary>The CLI's own arguments after <see cref="ExePath"/>: <see cref="ProviderArguments"/>, <c>--resume &lt;id&gt;</c>,
+    /// <c>--model &lt;id&gt;</c>, then the seed prompt. Throws <see cref="InvalidOperationException"/> for a <see cref="ConfigDir"/> or <see cref="ResumeSession"/>
     /// on a provider other than Claude, which has neither.</summary>
     public IReadOnlyList<string> CliArguments()
     {
         if (!IsClaude && (ConfigDir is { Length: > 0 } || ResumeSession is { Length: > 0 }))
             throw new InvalidOperationException($"{Provider} takes no config dir or resume session; only Claude does.");
-        var args = new List<string>();
+        var args = new List<string>(ProviderArguments);
         if (ResumeSession is { Length: > 0 } session) args.AddRange(["--resume", session]);
         if (Model is { Length: > 0 } model) args.AddRange(["--model", model]);
         if (ResumeSession is not { Length: > 0 } && !string.IsNullOrWhiteSpace(SeedPrompt)) args.Add(SessionControl.SafePrompt(SeedPrompt));

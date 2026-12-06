@@ -20,7 +20,7 @@ hosted pane does today:
 
 ```
 MindAttic.Orchestrator.TermHost --launch --id <id> --cwd <WorkingDirectory> --title <Title> --login <LoginEmail>
-    --repo <RepoFullName> [--input-handoff <s>] -- "<ExePath> [--resume <id>] [--model <id>] [<SeedPrompt>]"
+    --repo <RepoFullName> [--input-handoff <s>] -- "<ExePath> [<ProviderArguments>] [--resume <id>] [--model <id>] [<SeedPrompt>]"
 ```
 
 The CLI's variables (`CLAUDE_CONFIG_DIR`, the agent id, a provider's Vault key) are set on the launching process's
@@ -34,6 +34,7 @@ A host the gateway starts under a member's own Windows account takes the same va
 | --- | --- | --- |
 | `Provider` | which CLI and which variables | `Claude` (default), `Codex`, `Gemini` or `Kimi`. Codex and Gemini get their Vault key's variable (`ProviderCredentials.EnvironmentFor`). |
 | `ExePath` | the command after `--` | A full path, or a name on PATH (`claude`, `codex`, `agy`, `kimi`). |
+| `ProviderArguments` | the CLI's first arguments | The flags the provider always runs with, from `ProviderCommands` (M.ORCH-T3322): Codex `--dangerously-bypass-approvals-and-sandbox`, Gemini (`agy`) `--dangerously-skip-permissions`, Kimi `--yolo`; empty for Claude. Held by the Orchestrator, not read from the Launcher's `AgentProviderRegistry`. |
 | `WorkingDirectory` | host `--cwd` | The CLI's current directory: the repo's checkout. |
 | `RepoFullName` | host `--repo` | The registry record's repo ("MindAttic.Orchestrator"); also the title when `Title` is null. |
 | `LoginEmail` | host `--login` | The registry record's login; null for the global login. |

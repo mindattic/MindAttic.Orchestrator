@@ -246,6 +246,7 @@ public sealed class SessionRestoreStore(string? directory = null)
         if (request.Command is not { Count: > 0 } command) return tab.Request;
         var args = command.ToList();
         if (request.DirectClaude) return ReopenDirect(tab, request, args, configDirOf, lookOf);
+        if (request.DirectProvider) return request with { Command = ReopenProvider(args) };
         var isHost = args.Count > 1 && args.Skip(1).Any(a => a.Equals("host", StringComparison.OrdinalIgnoreCase));
         if (!isHost) return tab.Request;
         RemoveOption(args, "--prompt");
@@ -304,6 +305,20 @@ public sealed class SessionRestoreStore(string? directory = null)
             };
         }
         return request with { Command = kept };
+    }
+
+    /// <summary>A Codex, Gemini or Kimi pane's command to reopen with (M.ORCH-T3322, <see cref="PaneRequest.DirectProvider"/>): its
+    /// exe, its provider flags (every argument starting with <c>-</c>) and <c>--model</c> kept, the seed prompt (the one positional
+    /// argument) dropped, so a reopened CLI never sends it again. None of them resumes a session.</summary>
+    private static List<string> ReopenProvider(List<string> args)
+    {
+        var kept = new List<string> { args[0] };
+        for (var i = 1; i < args.Count; i++)
+        {
+            if (args[i].Equals("--model", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Count) { kept.Add(args[i]); kept.Add(args[++i]); }
+            else if (args[i].StartsWith('-')) kept.Add(args[i]);
+        }
+        return kept;
     }
 
     /// <summary>A Windows command line's arguments; empty when it can't be split. Never throws.</summary>
