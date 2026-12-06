@@ -813,6 +813,7 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
             return ([], $"cooling off: this login is on course for {hot:0}% of the 5-hour window, past its pace line, so a new subagent would be aborted; run it again in a few minutes");
         if (!settings.Allocate) return ([], "allocate is paused (orchestrator settings --allocate true, or the dashboard's Settings, resumes it)");
         if (QuietHours.Active(settings.QuietHours, nowUtc.ToLocalTime()) is { } quiet) return ([], $"quiet hours ({quiet}): nothing starts until they end");
+        plan = DropClosedClaims(plan, store, stillOpen);
         bool Named(string repo) => Allocate.Named(repos, repo);
         // Weekly-aware (M.ORCH-T666): a ticket must fit the week's room as well as the 5-hour window's; off, there's none.
         var weekRoom = unthrottled || !settings.WeeklyAwarePacing ? null : plan.Pace?.WeeklyRoomTokens;
@@ -1032,6 +1033,18 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
             : closedSince > 0 ? "they were closed since the queue was read; nothing else is ready"
             : blockedSince > 0 ? "they now require other open tickets (linked since the queue was read); nothing else is ready"
             : "nothing else fits what's left before the reset (see orchestrator queue)");
+    }
+
+    /// <summary>The plan without the claimed tickets no subagent is on that closed since it was read, and their claims dropped
+    /// from the store (M.ORCH-T3338: 15 claims on a batch one agent closed counted as unstarted, filling the CLI's share).</summary>
+    internal static SchedulePlan DropClosedClaims(SchedulePlan plan, JsonStore store, Func<string, string, bool> stillOpen)
+    {
+        var worked = plan.Worked.Select(w => w.TicketId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var closed = plan.Queue.Where(q => q.IsAssigned && q.Assignment is { IsClaim: true } && !worked.Contains(q.Id) && !stillOpen(q.RepoPath, q.Id))
+            .Select(q => q.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (closed.Count == 0) return plan;
+        store.UpdateAssignments(all => all.RemoveAll(a => a.IsClaim && closed.Contains(a.TicketId)));
+        return plan with { Queue = [.. plan.Queue.Where(q => !closed.Contains(q.Id))] };
     }
 
     /// <summary>Every claim no subagent has shown up on yet, whether or not its CLI is known (a claim made where the CLI

@@ -143,6 +143,28 @@ public sealed class ClaimOwnerTests
     }
 
     [Test]
+    public void Claims_on_tickets_closed_since_the_plan_was_read_hold_no_place_are_dropped_and_arent_nagged()
+    {
+        // M.ORCH-T3338: claims on a batch another agent closed counted as unstarted, filling the CLI's share.
+        var snap = Snap([.. Enumerable.Range(1, 10).Select(i => T($"A-T{i}"))]);
+        var claims = new[] { Claim("A-T1", Second, TimeSpan.FromMinutes(10)), Claim("A-T2", Second, TimeSpan.FromMinutes(10)),
+            Claim("A-T3", Second, TimeSpan.FromMinutes(10)) };
+        store.UpdateAssignments(all => all.AddRange(claims));
+        var plan = Plan(snap, claims);
+        var pilots = new Dictionary<int, IReadOnlyList<string>> { [First] = ["A"], [Second] = ["A"] };
+        bool StillOpen(string _, string id) => id is not ("A-T1" or "A-T2");
+
+        var handed = Allocate.Next(plan, Settings, store, ["A"], null, claim: false, Now, stillOpen: StillOpen,
+            cli: Second, pilots: pilots, cliRunning: _ => true).Handed;
+
+        Assert.That(handed, Has.Count.EqualTo(3), "its share of 4 holds only the one claim still open");
+        Assert.That(handed.Select(h => h.Item.Id), Has.No.Member("A-T1").And.No.Member("A-T2"));
+        Assert.That(store.LoadAssignments().Select(a => a.TicketId), Is.EqualTo(new[] { "A-T3" }), "the closed tickets' claims are dropped");
+        Assert.That(AllocateWaker.IdleClaims(snap, plan, pilots, Now, new OrchestratorSettings(), stillOpen: StillOpen).Select(i => i.Item.Id),
+            Is.EqualTo(new[] { "A-T3" }), "the stall nag names only the open one");
+    }
+
+    [Test]
     public void The_agent_board_lists_each_cli_only_its_own_claims()
     {
         TranscriptSession Session(string id) => new(id, @"D:\W\A", Now.AddMinutes(-1), default, "claude-sonnet-5");

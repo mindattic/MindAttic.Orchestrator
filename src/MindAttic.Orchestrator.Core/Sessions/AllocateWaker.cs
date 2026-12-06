@@ -42,6 +42,9 @@ public sealed class AllocateWaker(ContextCycler cycler, JsonStore store)
     /// <summary>The orgs and the repos' orgs (seam; <see cref="OrgRouting.Load"/>).</summary>
     internal Func<OrgRouting>? Orgs { get; init; }
 
+    /// <summary>Whether a ticket is still open right now (seam; <see cref="Allocate.StillOpen"/>).</summary>
+    internal Func<string, string, bool> StillOpen { get; init; } = Allocate.StillOpen;
+
     /// <summary>One CLI nudged: <paramref name="Line"/> is what's said to you (log and dashboard alert); the nudge itself is left for
     /// its hook, never typed.</summary>
     public sealed record Wake(int Pid, string Where, IReadOnlyList<string> Tickets, string Line);
@@ -157,7 +160,7 @@ public sealed class AllocateWaker(ContextCycler cycler, JsonStore store)
         var pilots = Pilots?.Invoke() ?? cycler.AllocateClis();
         if (pilots.Count == 0) { CliNudges.Retain(cycler.Directory, "claims", []); return []; }
         var cliLogins = orgs.Active ? LoginsOf(pilots.Keys, snapshot.GlobalEmail) : null;
-        var idle = IdleClaims(snapshot, plan, pilots, nowUtc, settings, orgs.Active ? orgs : null, cliLogins);
+        var idle = IdleClaims(snapshot, plan, pilots, nowUtc, settings, orgs.Active ? orgs : null, cliLogins, StillOpen);
         if (idle.Count == 0) { CliNudges.Retain(cycler.Directory, "claims", CoolingDown(settings, nowUtc)); return []; }
         var newest = Newest();
         // No more tickets put to the CLIs than the allowance has room for: the global login's, or each org's logins' own.
@@ -235,7 +238,7 @@ public sealed class AllocateWaker(ContextCycler cycler, JsonStore store)
     /// </summary>
     internal static IReadOnlyList<(int Cli, QueueItem Item)> IdleClaims(Snapshot snapshot, SchedulePlan plan,
         IReadOnlyDictionary<int, IReadOnlyList<string>> pilots, DateTime nowUtc, OrchestratorSettings settings, OrgRouting? orgs = null,
-        IReadOnlyDictionary<int, string?>? cliLogins = null)
+        IReadOnlyDictionary<int, string?>? cliLogins = null, Func<string, string, bool>? stillOpen = null)
     {
         var claimIdle = ClaimIdle(settings);
         var worked = plan.Worked.Select(w => w.TicketId).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -248,6 +251,8 @@ public sealed class AllocateWaker(ContextCycler cycler, JsonStore store)
             if (nowUtc - a.StartedUtc < claimIdle) continue;
             // By repo and ticket in the shared checkout (M.ORCH-T1122), where the /allocate CLI's own session works too.
             if (Scheduling.TicketActivity.Active(a, snapshot, at => nowUtc - at < claimIdle)) continue;
+            // Closed since the plan was read (M.ORCH-T3338): nothing left to start.
+            if (stillOpen?.Invoke(q.RepoPath, q.Id) == false) continue;
             var claimer = a.Cli is { } made && pilots.ContainsKey(made) ? made
                 : OwnerOf(q.Repo, orgs is { Active: true } ? OfOrg(pilots, orgs, cliLogins, q) : pilots);
             if (claimer is { } cli) idle.Add((cli, q));
