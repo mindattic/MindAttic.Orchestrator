@@ -1404,31 +1404,24 @@
                          cancels (MainWindow.PromptQueue.cs); an item being sent is read-only, shown muted. -->
                     <DockPanel x:Name="PromptQueuePanel" Grid.Row="1" Margin="{StaticResource SpaceTS}" DataContext="{Binding Terminals.SelectedPane.Queue}"
                                Visibility="{Binding HasItems, Converter={StaticResource Visible}, FallbackValue=Collapsed}">
-                        <ToggleButton x:Name="PromptQueueHeader" DockPanel.Dock="Top" IsChecked="{Binding IsExpanded}" HorizontalAlignment="Left"
-                                      Background="Transparent" BorderThickness="0" Padding="0" Cursor="Hand"
-                                      AutomationProperties.Name="{Binding CountText, StringFormat='Prompt queue: {0}'}">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock x:Name="PromptQueueChevron" FontFamily="Segoe MDL2 Assets" FontSize="10" VerticalAlignment="Center" Margin="{StaticResource SpaceRS}">
-                                    <TextBlock.Style>
-                                        <Style TargetType="TextBlock" BasedOn="{StaticResource MaMutedText}">
-                                            <Setter Property="Text" Value="&#xE70D;" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsExpanded}" Value="False">
-                                                    <Setter Property="Text" Value="&#xE76C;" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </TextBlock.Style>
-                                </TextBlock>
-                                <TextBlock Text="{Binding CountText}" Style="{StaticResource MaMutedText}" FontSize="11" VerticalAlignment="Center" />
-                            </StackPanel>
-                        </ToggleButton>
-                        <ListBox x:Name="PromptQueueList" ItemsSource="{Binding Items}" MaxHeight="140" Background="Transparent" BorderThickness="0"
+                        <!-- The header is the library's MaToggleIcon (chevron down open, right closed) beside the count, and the list
+                             the library's MaPillChoice stacked one per row, so nothing here is hand-styled (M.ORCH-T3244). -->
+                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal">
+                            <mc:MaToggleIcon x:Name="PromptQueueHeader" IsChecked="{Binding IsExpanded}" OnGlyph="&#xE70D;" OffGlyph="&#xE76C;"
+                                             OnText="Hide the prompt queue" OffText="Show the prompt queue" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding CountText}" Style="{StaticResource MaMutedText}" FontSize="11" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <ListBox x:Name="PromptQueueList" Style="{StaticResource MaPillChoice}" ItemsSource="{Binding Items}" MaxHeight="140"
                                  Visibility="{Binding IsExpanded, Converter={StaticResource Visible}}" AllowDrop="True"
-                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Prompt queue"
+                                 AutomationProperties.Name="Prompt queue"
                                  PreviewKeyDown="PromptQueueList_PreviewKeyDown"
                                  PreviewMouseLeftButtonDown="PromptQueueList_PreviewMouseLeftButtonDown" PreviewMouseMove="PromptQueueList_PreviewMouseMove"
                                  DragOver="PromptQueueList_DragOver" Drop="PromptQueueList_Drop" ContextMenuOpening="PromptQueueList_ContextMenuOpening">
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel />
+                                </ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <DockPanel x:Name="PromptQueueItem" ToolTip="{Binding Text}">
