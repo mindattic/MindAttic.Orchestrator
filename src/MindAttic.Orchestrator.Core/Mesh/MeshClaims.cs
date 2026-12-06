@@ -25,6 +25,18 @@ public sealed class MeshClaims(MeshConfig config, int leaseMinutes, int graceMin
     /// (M.ORCH-T2904). Tests swap it.</summary>
     internal Func<int, bool> IsCliAlive { get; init; } = Sessions.ContextCycler.IsClaude;
 
+    /// <summary>Whether the process now running as <c>pid</c> started after the claim was granted (UTC), so it's another Claude that
+    /// reused a dead CLI's pid and the claim's CLI is gone (M.ORCH-T3162). A process whose start can't be read isn't judged reused.</summary>
+    internal Func<int, DateTime, bool> PidReusedSince { get; init; } = (pid, grantedUtc) =>
+    {
+        try
+        {
+            using var p = System.Diagnostics.Process.GetProcessById(pid);
+            return p.StartTime.ToUniversalTime() > grantedUtc + TimeSpan.FromMinutes(1);
+        }
+        catch (Exception) { return false; }
+    };
+
     /// <summary>The mesh protocol this build speaks, recorded on <c>mesh_members</c> (M.ORCH-T2568 refuses claims across a skew).</summary>
     public const int Protocol = Term.TermGateway.MeshProtocol;
 
@@ -265,13 +277,14 @@ public sealed class MeshClaims(MeshConfig config, int leaseMinutes, int graceMin
     {
         using var connection = Open();
         using var command = connection.CreateCommand();
-        command.CommandText = FloorSql + "\nSELECT holder, cli, session, CASE WHEN generation < @floor THEN 1 ELSE 0 END FROM dbo.mesh_claims WHERE ticket = @t;";
+        command.CommandText = FloorSql + "\nSELECT holder, cli, session, CASE WHEN generation < @floor THEN 1 ELSE 0 END, granted FROM dbo.mesh_claims WHERE ticket = @t;";
         command.Parameters.AddWithValue("@t", ticket.ToUpperInvariant());
         using var reader = command.ExecuteReader();
         if (!reader.Read() || reader.IsDBNull(0)) return null;
         var holder = reader.GetString(0);
         var cli = reader.IsDBNull(1) ? (int?)null : reader.GetInt32(1);
         var held = reader.IsDBNull(2) ? null : reader.GetString(2);
+        var grantedAt = reader.IsDBNull(4) ? (DateTime?)null : DateTime.SpecifyKind(reader.GetDateTime(4), DateTimeKind.Utc);
         var who = cli is { } c ? $" (CLI {c})" : "";
         if (!string.Equals(holder, config.Machine, StringComparison.OrdinalIgnoreCase))
             return $"{ticket.ToUpperInvariant()} is claimed on {holder}{who}; only the machine holding the claim closes it";
@@ -281,7 +294,7 @@ public sealed class MeshClaims(MeshConfig config, int leaseMinutes, int graceMin
         // A claim here whose CLI is gone (a crash, a kill) is orphaned: the CLI resumed after it gets a new session id, so refusing
         // on the session alone would leave its landed tickets unclosable (M.ORCH-T2904).
         if (session is { Length: > 0 } && held is { Length: > 0 } && !string.Equals(session, held, StringComparison.OrdinalIgnoreCase)
-            && (cli is not { } holderPid || IsCliAlive(holderPid)))
+            && (cli is not { } holderPid || (IsCliAlive(holderPid) && !(grantedAt is { } at && PidReusedSince(holderPid, at)))))
             return $"{ticket.ToUpperInvariant()} is claimed by another CLI on this machine{who}, session {held}; only that CLI closes it";
         return null;
     }
