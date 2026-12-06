@@ -381,6 +381,13 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                     {
                         Say(LogEventLevel.Warning, $"orphaned: {ex.Message}");
                     }
+                    // A held node leaves work to its peers (M.ORCH-T3140): a claim whose subagent hasn't started within the grace
+                    // while admission holds is released here and in the mesh, so a machine with room claims it.
+                    try { ReleaseHeldClaims(plan, snapshot, s); }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+                    {
+                        Say(LogEventLevel.Warning, $"held claim: {ex.Message}");
+                    }
                     // The billing switch (M.ORCH-T436): a /login to another claude.ai account is noted, not switched back (M.ORCH-T676), and each
                     // open CLI billing the other mode is asked to restart (one daemon asks, as one wakes); one only you can
                     // restart is said to you.
@@ -782,6 +789,27 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
             if (failure is not null && failure != lastShareLocksFailure) Say(LogEventLevel.Warning, $"sharing the login locks: {failure}");
             lastShareLocksFailure = failure;
         }, TaskScheduler.Default);
+    }
+
+    /// <summary>Releases the claims <see cref="HeldClaimRelease"/> finds unstarted past the grace while admission holds (M.ORCH-T3140),
+    /// and their mesh leases on a background task, so an unreachable shared database never stalls the tick (the lease lapses then).</summary>
+    private void ReleaseHeldClaims(SchedulePlan plan, Snapshot snapshot, OrchestratorSettings s)
+    {
+        var verdict = Activity.NodeAdmission.Admit(s, DateTime.UtcNow);
+        var released = HeldClaimRelease.Release(store, plan, verdict, s, DateTime.UtcNow,
+            repo => snapshot.Repos.FirstOrDefault(r => r.Path.Length > 0 && r.Name.Equals(repo, StringComparison.OrdinalIgnoreCase))?.Path is { } path
+                ? Path.GetDirectoryName(path) : null);
+        foreach (var a in released) Say(LogEventLevel.Warning, HeldClaimRelease.Describe(a, verdict, s.ClaimStartGraceSeconds));
+        if (released.Count == 0 || Mesh.MeshClaims.For(s) is not { } mesh) return;
+        _ = Task.Run(() =>
+        {
+            foreach (var a in released)
+                try { HeldClaimRelease.ReleaseLease(mesh, a); }
+                catch (Exception ex) when (ex is Microsoft.Data.SqlClient.SqlException or InvalidOperationException)
+                {
+                    log.Write(LogEventLevel.Warning, "{Line:l}", $"held claim: couldn't release {a.TicketId}'s mesh lease, so it lapses: {ex.Message.Split('\n')[0].Trim()}");
+                }
+        });
     }
 
     /// <summary>Renews, releases and fills in this machine's claims in the shared mesh database (M.ORCH-T2565); nothing without

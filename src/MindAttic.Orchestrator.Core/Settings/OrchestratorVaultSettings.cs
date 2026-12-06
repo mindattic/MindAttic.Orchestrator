@@ -254,6 +254,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(0, 10080)]
     public int ClaimOrphanGraceMinutes { get; set; } = 30;
 
+    /// <summary>Seconds a claim waits for its subagent while admission holds before it's released to a peer (M.ORCH-T3140).</summary>
+    [Setting("Held claim start grace (seconds)", Group = "Scheduler", Order = 11,
+        Help = "While this machine's memory admission holds, a ticket it claimed whose subagent hasn't started within this many seconds is released (its local claim and its mesh lease) so a machine with headroom takes it. A claim whose subagent started is never released this way. 0 never releases.")]
+    [SettingRange(0, 86400)]
+    public int ClaimStartGraceSeconds { get; set; } = 300;
+
     /// <summary>Seconds the daemon's background mesh pass waits to reach the shared database (M.ORCH-T2581).</summary>
     [Setting("Mesh connect timeout (seconds)", Group = "Scheduler", Order = 11,
         Help = "Seconds the daemon's background lease pass waits to reach the shared mesh database before calling it unreachable. The pass runs off the daemon's tick, so an unreachable database never stalls the tick.")]
@@ -2183,6 +2189,7 @@ public sealed class OrchestratorVaultSettings
         ClaimLeaseMinutes = s.ClaimLeaseMinutes,
         InputHandoffSeconds = s.InputHandoffSeconds,
         ClaimOrphanGraceMinutes = s.ClaimOrphanGraceMinutes,
+        ClaimStartGraceSeconds = s.ClaimStartGraceSeconds,
         MeshConnectTimeoutSeconds = s.MeshConnectTimeoutSeconds,
         MeshServerDownAlertMinutes = s.MeshServerDownAlertMinutes,
         MeshLeaseProgressMinutes = s.MeshLeaseProgressMinutes,
@@ -2564,6 +2571,7 @@ public sealed class OrchestratorVaultSettings
         ClaimLeaseMinutes = ClaimLeaseMinutes,
         InputHandoffSeconds = InputHandoffSeconds,
         ClaimOrphanGraceMinutes = ClaimOrphanGraceMinutes,
+        ClaimStartGraceSeconds = ClaimStartGraceSeconds,
         MeshConnectTimeoutSeconds = MeshConnectTimeoutSeconds,
         MeshServerDownAlertMinutes = MeshServerDownAlertMinutes,
         MeshLeaseProgressMinutes = MeshLeaseProgressMinutes,

@@ -369,6 +369,12 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public int ClaimOrphanGraceMinutes { get; init; } = 30;
 
+    /// <summary>Seconds a ticket this machine claimed may wait for its subagent to start while <see cref="Activity.NodeAdmission"/>
+    /// holds before the daemon releases it, its local assignment and its mesh lease, so a peer with headroom claims it
+    /// (M.ORCH-T3140); 0 never releases. A claim whose subagent started is never released this way.</summary>
+    [MeshShared]
+    public int ClaimStartGraceSeconds { get; init; } = 300;
+
     /// <summary>Seconds the daemon's background mesh pass waits to reach the shared database (M.ORCH-T2581).</summary>
     [MeshShared]
     public int MeshConnectTimeoutSeconds { get; init; } = 5;

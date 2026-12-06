@@ -378,6 +378,7 @@ public sealed class LampSettingsTests
         Case("inputHandoffSeconds", s => s with { InputHandoffSeconds = 12 }, 12, v => v.InputHandoffSeconds = 3, 3, s => s.InputHandoffSeconds),
         Case("claimLeaseMinutes", s => s with { ClaimLeaseMinutes = 20 }, 20, v => v.ClaimLeaseMinutes = 15, 15, s => s.ClaimLeaseMinutes),
         Case("claimOrphanGraceMinutes", s => s with { ClaimOrphanGraceMinutes = 45 }, 45, v => v.ClaimOrphanGraceMinutes = 60, 60, s => s.ClaimOrphanGraceMinutes),
+        Case("claimStartGraceSeconds", s => s with { ClaimStartGraceSeconds = 120 }, 120, v => v.ClaimStartGraceSeconds = 600, 600, s => s.ClaimStartGraceSeconds),
         Case("meshConnectTimeoutSeconds", s => s with { MeshConnectTimeoutSeconds = 8 }, 8, v => v.MeshConnectTimeoutSeconds = 12, 12, s => s.MeshConnectTimeoutSeconds),
         Case("meshServerDownAlertMinutes", s => s with { MeshServerDownAlertMinutes = 20 }, 20, v => v.MeshServerDownAlertMinutes = 5, 5, s => s.MeshServerDownAlertMinutes),
         Case("meshLeaseProgressMinutes", s => s with { MeshLeaseProgressMinutes = 60 }, 60, v => v.MeshLeaseProgressMinutes = 30, 30, s => s.MeshLeaseProgressMinutes),
