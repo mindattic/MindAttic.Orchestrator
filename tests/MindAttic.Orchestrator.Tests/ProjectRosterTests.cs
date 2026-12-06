@@ -31,25 +31,37 @@ public sealed class ProjectRosterTests
     }
 
     [Test]
-    public void Tagged_repos_not_on_this_machine_join_the_roster_marked_so()
+    public void Tagged_repos_of_the_owner_become_the_roster_not_cloned_when_their_folder_is_absent()
     {
-        // M.ORCH-T2617: the same placeholders the Launcher's MissingRepoClone makes, at {workspace}\{name}.
-        var registered = new[] { P("A", "https://github.com/mindattic/A.git"), P("Old", "https://github.com/mindattic/Old") };
-        var roster = ProjectRoster.Filter(registered, new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "mindattic/A" });
-        var tagged = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            { "mindattic/A", "mindattic/Old", "mindattic/MindAttic.New", "mindattic/OnDisk", "someone-else/Theirs" };
+        // M.ORCH-T3341: from GitHub's list, at {workspace}\{name}.
+        var tagged = new[] { "mindattic/A", "mindattic/MindAttic.New", "mindattic/OnDisk", "someone-else/Theirs" };
 
-        var all = ProjectRoster.WithNotCloned(roster, registered, tagged, "MindAttic", @"D:\W", path => path == @"D:\W\OnDisk");
+        var all = ProjectRoster.FromTagged(tagged, "MindAttic", @"D:\W", path => path == @"D:\W\OnDisk" || path == @"D:\W\A");
 
-        Assert.That(all.Select(p => p.Name), Is.EqualTo(new[] { "A", "MindAttic.New" }),
-            "registered repos aren't repeated, another owner's aren't offered, and a folder already there isn't 'not on this machine'");
+        Assert.That(all.Select(p => p.Name), Is.EqualTo(new[] { "A", "MindAttic.New", "OnDisk" }), "another owner's repo isn't offered");
+        Assert.That(all.Select(p => p.NotCloned), Is.EqualTo(new[] { false, true, false }));
         var added = all[1];
-        Assert.That((added.Path, added.RepoUrl, added.NotCloned), Is.EqualTo((@"D:\W\MindAttic.New", "https://github.com/mindattic/MindAttic.New", true)));
+        Assert.That((added.Path, added.RepoUrl), Is.EqualTo((@"D:\W\MindAttic.New", "https://github.com/mindattic/MindAttic.New")));
         Assert.That(added.Label, Is.EqualTo($"MindAttic.New ({ProjectRoster.NotClonedNote})"));
         Assert.That(all[0].Label, Is.EqualTo("A"));
 
         var onDisk = ProjectRoster.OnThisMachine(ProjectRoster.Tree(all));
-        Assert.That(onDisk.Select(n => n.Label), Is.EqualTo(new[] { "A" }), "nothing to commit or read in a repo that isn't here");
+        Assert.That(onDisk.Select(n => n.Label), Is.EqualTo(new[] { "A", "OnDisk" }), "nothing to commit or read in a repo that isn't here");
+    }
+
+    [Test]
+    public void The_roster_cache_round_trips_and_a_missing_or_bad_one_is_empty()
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"roster-cache-{Guid.NewGuid():N}", "c.json");
+        try
+        {
+            Assert.That(ProjectRoster.ReadCache(file), Is.Empty);
+            ProjectRoster.WriteCache(file, ["mindattic/B", "mindattic/A"]);
+            Assert.That(ProjectRoster.ReadCache(file), Is.EqualTo(new[] { "mindattic/A", "mindattic/B" }));
+            File.WriteAllText(file, "not json");
+            Assert.That(ProjectRoster.ReadCache(file), Is.Empty);
+        }
+        finally { try { Directory.Delete(Path.GetDirectoryName(file)!, true); } catch (IOException) { } }
     }
 
     [Test]
@@ -65,22 +77,6 @@ public sealed class ProjectRosterTests
             Assert.That(ProjectRoster.ReadSetup(file + ".missing").Workspace, Is.EqualTo(MindAttic.Tickets.Workspace.DefaultRoot.TrimEnd('\\', '/')));
         }
         finally { File.Delete(file); }
-    }
-
-    [Test]
-    public void The_wip_filter_keeps_tagged_remotes_and_no_filter_keeps_everything()
-    {
-        var projects = new[]
-        {
-            P("A", "https://github.com/mindattic/A.git"),
-            P("B", "git@github.com:mindattic/B.git"),
-            P("C", "https://github.com/mindattic/C"),
-            P("D"),
-        };
-        var tagged = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "mindattic/a", "mindattic/b" };
-
-        Assert.That(ProjectRoster.Filter(projects, tagged).Select(p => p.Name), Is.EqualTo(new[] { "A", "B" }));
-        Assert.That(ProjectRoster.Filter(projects, null), Has.Count.EqualTo(4), "no token or GitHub down: unfiltered, never emptied");
     }
 
     [Test]

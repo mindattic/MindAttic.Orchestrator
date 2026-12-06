@@ -30,9 +30,9 @@ public sealed record ProjectBranch(string Label, IReadOnlyList<ProjectNode> Chil
 
 /// <summary>
 /// The Launcher's "Open Project Tab" roster, read in-process (M.ORCH-T1585) so the dashboard can list it without a
-/// MindAttic.Launcher.exe per login: the projects in the Launcher's settings.json, kept to the repos tagged
-/// <see cref="Topic"/> on GitHub the way the Launcher's own ProjectRoster/TopicRepoSync do, grouped on '.' the way its
-/// ProjectTree does. With no GitHub token, or GitHub unreachable, the roster is shown unfiltered rather than emptied.
+/// MindAttic.Launcher.exe per login: the setup owner's repos tagged <see cref="Topic"/> on GitHub
+/// (<see cref="LoadTaggedAsync"/>), grouped on '.' the way the Launcher's ProjectTree does. <see cref="Load"/> still reads the
+/// Launcher's settings.json, for project discovery only.
 /// </summary>
 public static class ProjectRoster
 {
@@ -66,25 +66,67 @@ public static class ProjectRoster
         return Sorted(projects);
     }
 
-    /// <summary><paramref name="projects"/> kept to those whose GitHub remote is in <paramref name="tagged"/>; all of them when it's null.</summary>
-    public static IReadOnlyList<RosterProject> Filter(IReadOnlyList<RosterProject> projects, IReadOnlySet<string>? tagged) =>
-        tagged is null ? projects : projects.Where(p => GitHubFullName(p.RepoUrl) is { } full && tagged.Contains(full)).ToList();
-
-    /// <summary>The roster as the Launcher shows it: <see cref="Load"/> filtered by the repos tagged <see cref="Topic"/>, then
-    /// the setup owner's tagged repos not on this machine yet (<see cref="WithNotCloned"/>), the way its Open Project offers them.</summary>
+    /// <summary>
+    /// The roster (M.ORCH-T3341), read from GitHub and never from the Launcher's settings.json: the setup owner's unarchived repos
+    /// carrying <see cref="Topic"/>, listed with the token in Vault's GitHub bucket and cached on this machine for offline use
+    /// (<see cref="CachePath"/>). With no token, or GitHub unreachable, the last cached list is used; none cached is empty.
+    /// Each repo is at <c>{workspace}\{name}</c>, <see cref="RosterProject.NotCloned"/> when that folder is absent.
+    /// </summary>
     public static async Task<IReadOnlyList<RosterProject>> LoadTaggedAsync(CancellationToken ct = default)
     {
-        var projects = Load();
+        var (owner, workspace) = ReadSetup();
+        IReadOnlyCollection<string>? tagged = null;
         var token = TokenStore.ForBucket("GitHub").Get("github");
-        if (string.IsNullOrWhiteSpace(token)) return projects;
+        if (!string.IsNullOrWhiteSpace(token))
+        {
+            try
+            {
+                tagged = await FetchTaggedAsync(token, Http.Value, ct).ConfigureAwait(false);
+                WriteCache(CachePath, tagged);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or TaskCanceledException or JsonException) { }
+        }
+        tagged ??= ReadCache(CachePath);
+        return FromTagged(tagged, owner, workspace, Directory.Exists);
+    }
+
+    /// <summary>Where the last fetched roster is kept for offline use: <c>%LOCALAPPDATA%\MindAttic\MindAttic.Orchestrator\roster-cache.json</c>.</summary>
+    public static string CachePath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MindAttic", "MindAttic.Orchestrator", "roster-cache.json");
+
+    internal static void WriteCache(string path, IEnumerable<string> tagged)
+    {
         try
         {
-            var tagged = await FetchTaggedAsync(token, Http.Value, ct).ConfigureAwait(false);
-            var (owner, workspace) = ReadSetup();
-            return WithNotCloned(Filter(projects, tagged), projects, tagged, owner, workspace, Directory.Exists);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, JsonSerializer.Serialize(tagged.Order(StringComparer.OrdinalIgnoreCase)));
         }
-        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or TaskCanceledException or JsonException) { return projects; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
+
+    /// <summary>The cached owner/repo names; empty when there is no readable cache.</summary>
+    internal static IReadOnlyCollection<string> ReadCache(string path)
+    {
+        try
+        {
+            return File.Exists(path) ? JsonSerializer.Deserialize<List<string>>(File.ReadAllText(path)) ?? [] : [];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return []; }
+    }
+
+    /// <summary>
+    /// <paramref name="owner"/>'s repos in <paramref name="tagged"/> (owner/repo names) as roster projects at
+    /// <c>{workspace}\{name}</c>, each <see cref="RosterProject.NotCloned"/> when <paramref name="folderExists"/> says its folder is absent.
+    /// </summary>
+    internal static IReadOnlyList<RosterProject> FromTagged(IEnumerable<string> tagged, string owner, string workspace, Func<string, bool> folderExists) =>
+        Sorted(tagged
+            .Where(full => full.Split('/') is [var o, { Length: > 0 }] && o.Equals(owner, StringComparison.OrdinalIgnoreCase))
+            .Select(full => (Full: full, Name: full[(full.IndexOf('/') + 1)..]))
+            .Select(r =>
+            {
+                var path = Path.Combine(workspace, r.Name);
+                return new RosterProject(r.Name, path, $"https://github.com/{r.Full}") { NotCloned = !folderExists(path) };
+            }));
 
     /// <summary>How the picker marks a repo not on this machine yet; the Launcher's own words (MissingRepoClone.NotClonedNote).</summary>
     public const string NotClonedNote = "not on this machine yet";
@@ -98,25 +140,6 @@ public static class ProjectRoster
     {
         var setup = Term.SetupConfig.Load(path, environment);
         return (setup.GitHubOwner, setup.Workspace);
-    }
-
-    /// <summary>
-    /// <paramref name="roster"/> plus <paramref name="owner"/>'s repos in <paramref name="tagged"/> that <paramref name="registered"/>
-    /// (the Launcher's settings, unfiltered) doesn't hold and that have no folder at <c>{workspace}\{name}</c>, each marked
-    /// <see cref="RosterProject.NotCloned"/> (M.ORCH-T2617): the same placeholders the Launcher's MissingRepoClone.NotCloned
-    /// makes, so the path the Orchestrator passes to <c>host --path</c> is the one the Launcher clones into.
-    /// </summary>
-    internal static IReadOnlyList<RosterProject> WithNotCloned(IReadOnlyList<RosterProject> roster, IReadOnlyList<RosterProject> registered,
-        IReadOnlySet<string> tagged, string owner, string workspace, Func<string, bool> folderExists)
-    {
-        var known = registered.Select(p => GitHubFullName(p.RepoUrl)).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var missing = tagged
-            .Where(full => full.Split('/') is [var o, { Length: > 0 }] && o.Equals(owner, StringComparison.OrdinalIgnoreCase))
-            .Where(full => !known.Contains(full))
-            .Select(full => (Full: full, Name: full[(full.IndexOf('/') + 1)..]))
-            .Select(r => new RosterProject(r.Name, Path.Combine(workspace, r.Name), $"https://github.com/{r.Full}") { NotCloned = true })
-            .Where(p => !folderExists(p.Path));
-        return Sorted(roster.Concat(missing));
     }
 
     private static readonly Lazy<HttpClient> Http = new(() =>
