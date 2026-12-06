@@ -522,11 +522,56 @@
                                 </DockPanel>
                             </Grid>
                         </Grid>
-                        <!-- The login's panes, flat (M.ORCH-T3350): no repo-family group headers; TabOrder still keeps a family's tabs
-                             together. Terminals.Panes is bound directly, so a pane row's ItemsControl climbs reach the login at the nearest ItemsControl. -->
-                        <ItemsControl x:Name="LoginTreeChildren" Style="{StaticResource MaList}" ItemsSource="{Binding Terminals.Panes}"
+                        <!-- The login's panes in repo-family groups (M.ORCH-T3169), PaneFamilies: each family a collapsible header
+                             whose expanded state is shared by every mesh node (sidebar/family/{machine}|{login}|{family}), the
+                             panes below it bound as before, so a pane row's ItemsControl climbs now reach the login at AncestorLevel 2. -->
+                        <ItemsControl x:Name="LoginTreeChildren" Style="{StaticResource MaList}" ItemsSource="{Binding PaneFamilies}"
                                       Margin="0,2,0,2" Visibility="{Binding IsExpanded, Converter={StaticResource Visible}}">
                             <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:SidebarPaneFamily}">
+                                    <StackPanel>
+                                        <!-- A repo family header (M.ORCH-T3169): chevron and name toggle the group, as a login header toggles its node. -->
+                                        <Grid x:Name="LoginTreeFamilyRow" Cursor="Hand" Background="Transparent" Visibility="{Binding HasHeader, Converter={StaticResource Visible}}"
+                                              MouseLeftButtonDown="LoginTreeHeader_MouseLeftButtonDown" MouseLeftButtonUp="LoginTreeHeader_MouseLeftButtonUp"
+                                              AutomationProperties.Name="{Binding Name}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="14" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <mc:MaShapeBorder Grid.ColumnSpan="2" Fill="{DynamicResource MaHover}" Margin="0" SnapsToDevicePixels="False"
+                                                    Visibility="{Binding IsMouseOver, ElementName=LoginTreeFamilyRow, Converter={StaticResource Visible}}" />
+                                            <Grid Grid.Column="0" IsHitTestVisible="False" Margin="0,0,-6,0">
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="*" />
+                                                    <RowDefinition Height="*" />
+                                                </Grid.RowDefinitions>
+                                                <Path Grid.Row="0" Data="M0,0 L1,0 L1,1 L0,1 Z" Stretch="Fill" Width="1" HorizontalAlignment="Left" Margin="4,0,0,0" VerticalAlignment="Stretch"
+                                                      Fill="{DynamicResource MaMuted}" />
+                                                <Path Grid.Row="1" Data="M0,0 L1,0 L1,1 L0,1 Z" Stretch="Fill" Width="1" HorizontalAlignment="Left" Margin="4,0,0,0" VerticalAlignment="Stretch"
+                                                      Fill="{DynamicResource MaMuted}" />
+                                                <Path Grid.RowSpan="2" Data="M0,0 L1,0 L1,1 L0,1 Z" Stretch="Fill" Height="1" HorizontalAlignment="Stretch" VerticalAlignment="Center" Margin="4,0,0,0"
+                                                      Fill="{DynamicResource MaMuted}" />
+                                            </Grid>
+                                            <DockPanel Grid.Column="1" Margin="0,2,0,2">
+                                                <TextBlock DockPanel.Dock="Left" Text="{Binding IsExpanded, Converter={x:Static vm:Converters.Chevron}}" Width="14" Margin="6,0,0,0"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center" Cursor="Hand"
+                                                           MouseLeftButtonDown="LoginTreeChevron_MouseLeftButtonDown" />
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,-1,0,0" />
+                                            </DockPanel>
+                                        </Grid>
+                                        <!-- Its CLIs, under the header's chevron: the login's own spine runs on down the left column past them to the next group and the
+                                             "+ Add" leaf (the node's last leaf, its "L" elbow kept); a group with no header puts them straight under the login. -->
+                                        <Grid Visibility="{Binding IsExpanded, Converter={StaticResource Visible}}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Grid Grid.Column="0" Width="20" IsHitTestVisible="False" Visibility="{Binding HasHeader, Converter={StaticResource Visible}}">
+                                                <Path Data="M0,0 L1,0 L1,1 L0,1 Z" Stretch="Fill" Width="1" HorizontalAlignment="Left" Margin="4,0,0,0" VerticalAlignment="Stretch"
+                                                      Fill="{DynamicResource MaMuted}" />
+                                            </Grid>
+                                            <ItemsControl Grid.Column="1" Style="{StaticResource MaList}" ItemsSource="{Binding Panes}">
+                                                <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <!-- Plain (no Ctrl) drag reorders this pane among its login's own CLI tabs (M.ORCH-T1768 note 6:
                                          the flat CLI tab strip's own AllowReorder/Reordered had no counterpart here at all); Ctrl held
@@ -568,7 +613,7 @@
                                                         <MultiDataTrigger>
                                                             <MultiDataTrigger.Conditions>
                                                                 <Condition Binding="{Binding IsSelected}" Value="True" />
-                                                                <Condition Binding="{Binding DataContext.IsTabSelected, RelativeSource={RelativeSource AncestorType=ItemsControl}}" Value="True" />
+                                                                <Condition Binding="{Binding DataContext.IsTabSelected, RelativeSource={RelativeSource AncestorType=ItemsControl, AncestorLevel=2}}" Value="True" />
                                                             </MultiDataTrigger.Conditions>
                                                             <Setter Property="Visibility" Value="Visible" />
                                                         </MultiDataTrigger>
@@ -656,7 +701,7 @@
                                         <DockPanel x:Name="TreePaneRow" Grid.Column="1" Margin="0,2,0,2" mc:MaCallout.ToolTip="{Binding TabHoverTip}" AutomationProperties.Name="{Binding Title}">
                                             <Button DockPanel.Dock="Right" Style="{StaticResource MaToolButton}" Content="&#xE711;" Margin="8,-2,0,-2"
                                                     Width="22" Height="18" FontSize="10" VerticalAlignment="Center"
-                                                    Command="{Binding DataContext.Terminals.CloseCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                    Command="{Binding DataContext.Terminals.CloseCommand, RelativeSource={RelativeSource AncestorType=ItemsControl, AncestorLevel=2}}"
                                                     CommandParameter="{Binding}"
                                                     AutomationProperties.Name="{Binding Title, StringFormat='Close {0}'}"
                                                     mc:MaCallout.ToolTip="Close this terminal, ending its CLI"
@@ -742,6 +787,11 @@
                                             <TextBlock Text="{Binding Name}" VerticalAlignment="Center" Margin="0,-1,0,0" />
                                         </DockPanel>
                                     </Grid>
+                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        </Grid>
+                                    </StackPanel>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
