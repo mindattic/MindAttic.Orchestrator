@@ -41,7 +41,7 @@ internal static class LoginClis
             return new(false, $"{runs}, and none of them is in {repo} or at the workspace root to take the prompt: not started. --new opens one anyway.");
         var name = target.Repo ?? target.Title ?? target.Id;
         var parents = ProcessTree.ParentMap();
-        var host = new HostSessionScanner(options).Scan().FirstOrDefault(h => ProcessTree.IsAncestor(target.HostPid, h.ProcessId, parents));
+        var host = new HostSessionScanner(options).Scan().FirstOrDefault(h => ProcessTree.IsSelfOrAncestor(target.HostPid, h.ProcessId, parents));
         if (host is null)
             return new(false, $"{runs}, and its CLI in {name} has no input pipe to take the prompt: not started. --new opens one anyway.");
         var text = InRepo(target, repo, repoPath) ? prompt : $"For the repo {repo} ({repoPath}): {prompt}";

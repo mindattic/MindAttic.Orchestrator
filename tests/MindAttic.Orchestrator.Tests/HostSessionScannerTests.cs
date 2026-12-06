@@ -101,4 +101,24 @@ public sealed class HostSessionScannerTests
         HostSessionScanner.ResolveCommandLines(new Dictionary<int, DateTime> { [2] = t0.AddMinutes(1) }, cache, Query);
         Assert.That(cache.Keys, Is.EqualTo(new[] { 2 }), "a pid no longer running leaves the cache");
     }
+
+    // M.ORCH-T3324: a claude.exe pane TermHost starts itself is found by its registry record and its TermHost pipe.
+    [Test]
+    public void A_termhost_claude_pane_is_a_host_session_on_its_termhost_pipe()
+    {
+        var claude = new Term.TermSessionRecord { Id = "abc", HostPid = 42, Pipe = "mindattic-term-u-abc", Cwd = @"D:", CommandLine = "\"C:\bin\claude.exe\" --model x" };
+        var launcher = new Term.TermSessionRecord { Id = "def", HostPid = 43, CommandLine = "MindAttic.Launcher.exe host --path D:\r" };
+        var menu = new Term.TermSessionRecord { Id = "ghi", HostPid = 44, IsMenu = true, CommandLine = "claude.exe" };
+
+        var found = HostSessionScanner.DirectClaudeSessions([claude, launcher, menu]).ToList();
+
+        Assert.That(found, Has.Count.EqualTo(1));
+        Assert.That((found[0].Provider, found[0].ProcessId, found[0].PipeName), Is.EqualTo(("Claude", 42, "mindattic-term-u-abc")));
+        Assert.That(SessionControl.IsTermPipe(found[0].PipeName), Is.True);
+        Assert.That(SessionControl.IsTermPipe("mindattic-host-claude-1"), Is.False);
+    }
+
+    [Test]
+    public void A_host_is_its_own_process_for_ancestry() =>
+        Assert.That(ProcessTree.IsSelfOrAncestor(5, 5, new Dictionary<int, int>()), Is.True);
 }

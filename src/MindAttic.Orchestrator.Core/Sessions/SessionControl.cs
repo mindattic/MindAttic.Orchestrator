@@ -134,8 +134,13 @@ public sealed class SessionControl(OrchestratorOptions options)
         // Every repo CLI opened here is an agent with a stable id (M.ORCH-T1743), carried on the pane and its TermHost.
         var agent = Term.AgentIds.Normalize(agentId) ?? Term.AgentIds.New();
         // A Claude pane starts claude.exe itself (M.ORCH-T3321), so a node with no Launcher (Omni) opens CLIs too; every
-        // other provider, and the API key's person (whose key the Launcher reads from the Vault at launch), still go through it.
+        // provider not in ProviderCommands, and the API key's person (whose key the Launcher reads from the Vault at launch), still go through it.
         var direct = provider == "Claude" && !Billing.ApiKeyPerson.Is(PaneLogin(configDir) ?? AccountDirs.Normalize(email));
+        // Codex, Gemini and Kimi start their own exe too (M.ORCH-T3322, ProviderCommands): no config folder or resume, their key
+        // on the environment (TermLaunchSpec.From) or in Kimi's config.toml (PrepareProvider above), never on the command line.
+        // A repo not on this machine yet still goes through the Launcher's host, whose clone-on-open fetches it (M.ORCH-T2617)
+        // until the Orchestrator ensures the checkout itself (M.ORCH-T3345).
+        var other = direct || !Directory.Exists(directory) ? null : ProviderCommands.For(provider);
         List<string> command;
         if (direct)
         {
@@ -143,6 +148,15 @@ public sealed class SessionControl(OrchestratorOptions options)
             {
                 ExePath = ClaudeExePath(), WorkingDirectory = directory, RepoFullName = title, ConfigDir = configDir,
                 ResumeSession = resumeSession, SeedPrompt = prompt, Model = model,
+            };
+            command = [spec.ExePath, .. spec.CliArguments()];
+        }
+        else if (other is not null)
+        {
+            var spec = new CliLaunchSpec
+            {
+                Provider = other.Provider, ExePath = other.Exe, ProviderArguments = other.Arguments, WorkingDirectory = directory,
+                RepoFullName = title, SeedPrompt = prompt, Model = model ?? ProviderModel(other.Provider),
             };
             command = [spec.ExePath, .. spec.CliArguments()];
         }
@@ -165,8 +179,14 @@ public sealed class SessionControl(OrchestratorOptions options)
             TabColor = look?.TabColor,
             AgentId = agent,
             DirectClaude = direct,
+            DirectProvider = other is not null,
         };
     }
+
+    /// <summary>The model a directly started provider runs when the caller names none (M.ORCH-T3322): the one the Settings menu's
+    /// Model picker set for it (<see cref="LauncherProviders.SetModel"/>), else null for the CLI's own default. Tests set their own.</summary>
+    internal Func<string, string?> ProviderModel { get; init; } = provider =>
+        LauncherProviders.All().FirstOrDefault(p => p.Key.Equals(provider, StringComparison.OrdinalIgnoreCase))?.Model;
 
     /// <summary>claude.exe's path (M.ORCH-T3320's lookup); the bare name when it isn't found, so the pane itself says it can't be
     /// started. Tests set their own.</summary>
@@ -311,6 +331,7 @@ public sealed class SessionControl(OrchestratorOptions options)
     /// <summary>Types <paramref name="text"/> into a hosted session; <paramref name="submit"/> presses Enter after it.</summary>
     public static async Task<bool> SendAsync(string pipeName, string text, bool submit, CancellationToken ct = default)
     {
+        if (IsTermPipe(pipeName)) return await TermHostInput.SendAsync(pipeName, text, submit, ct).ConfigureAwait(false);
         var payload = submit ? text.TrimEnd('\r', '\n') + "\n" : text;
         try
         {
@@ -325,6 +346,10 @@ public sealed class SessionControl(OrchestratorOptions options)
             return false;
         }
     }
+
+    /// <summary>Whether <paramref name="pipeName"/> is a TermHost session's pipe (<see cref="Term.TermProtocol.PipePrefix"/>), not a
+    /// Launcher host's raw input pipe.</summary>
+    internal static bool IsTermPipe(string pipeName) => pipeName.StartsWith(Term.TermProtocol.PipePrefix, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>A Launcher tab's control pipe (M.LNCH-T38): requests to the host itself, never typed into the CLI. Apart from
     /// the input pipe, so a Launcher without one (from before it) is simply not there, rather than typing a request into the
@@ -344,6 +369,8 @@ public sealed class SessionControl(OrchestratorOptions options)
     /// </summary>
     public static async Task<bool> SubmitAsync(string pipeName, string text, CancellationToken ct = default)
     {
+        // A TermHost pane (M.ORCH-T3324) speaks the framed protocol: its send pastes the text and presses Enter on its own.
+        if (IsTermPipe(pipeName)) return await TermHostInput.SendAsync(pipeName, text.TrimEnd('\r', '\n'), submit: true, ct).ConfigureAwait(false);
         if (!await SendAsync(pipeName, text.TrimEnd('\r', '\n'), submit: false, ct).ConfigureAwait(false)) return false;
         await Task.Delay(EnterAfter, ct).ConfigureAwait(false);
         return await SendAsync(pipeName, "", submit: true, ct).ConfigureAwait(false);

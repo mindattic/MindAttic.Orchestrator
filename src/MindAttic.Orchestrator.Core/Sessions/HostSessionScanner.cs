@@ -18,6 +18,38 @@ public sealed partial class HostSessionScanner(OrchestratorOptions options)
     /// line can be read.</summary>
     public IReadOnlyList<HostSession> Scan()
     {
+        var launcher = ScanLauncher();
+        // A claude.exe pane started by TermHost itself (M.ORCH-T3321) has no Launcher host and no mindattic-host pipe; its
+        // registry record (TermHost's Registration) stands in, with the TermHost pipe, which SessionControl types into.
+        var seen = launcher.Select(h => h.PipeName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return [.. launcher, .. DirectClaudeSessions(TermRecords()).Where(h => !seen.Contains(h.PipeName))];
+    }
+
+    /// <summary>The live TermHost registry (tests set their own).</summary>
+    internal Func<IReadOnlyList<Term.TermSessionRecord>> TermRecords { get; init; } = () => Term.TermSessions.Enumerate();
+
+    /// <summary>The registry records that run claude.exe directly (command line's program is claude.exe), as host sessions:
+    /// provider Claude, <see cref="HostSession.ProcessId"/> the TermHost's pid, <see cref="HostSession.PipeName"/> the TermHost
+    /// pipe. A menu, an exited CLI, and a Launcher-hosted one (its own pipe lists it) are left out.</summary>
+    internal static IEnumerable<HostSession> DirectClaudeSessions(IEnumerable<Term.TermSessionRecord> records) =>
+        records.Where(r => !r.IsMenu && !r.Exited && IsClaudeExe(r.CommandLine))
+            .Select(r => new HostSession("Claude", r.HostPid,
+                string.IsNullOrWhiteSpace(r.Pipe) ? Term.TermProtocol.PipeName(r.Id) : r.Pipe, r.Cwd)
+            {
+                Title = r.Title,
+            });
+
+    /// <summary>Whether <paramref name="commandLine"/> starts claude.exe (or its renamed <c>claude.exe.old.N</c>), by program name only.</summary>
+    internal static bool IsClaudeExe(string commandLine)
+    {
+        if (string.IsNullOrWhiteSpace(commandLine)) return false;
+        var args = SplitCommandLine(commandLine);
+        if (args.Count == 0) return false;
+        return Path.GetFileName(args[0]).StartsWith("claude.exe", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private IReadOnlyList<HostSession> ScanLauncher()
+    {
         var pipes = EnumeratePipes()
             .Select(ParsePipeName)
             .OfType<(string Provider, int Pid, string Name)>()

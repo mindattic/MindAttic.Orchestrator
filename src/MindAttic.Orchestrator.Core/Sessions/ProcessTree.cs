@@ -23,6 +23,10 @@ public static partial class ProcessTree
         return null;
     }
 
+    /// <summary>Whether <paramref name="host"/> is <paramref name="pid"/> itself or started it (M.ORCH-T3324): a TermHost-hosted
+    /// claude.exe is found by the TermHost's own pid (<see cref="HostSessionScanner"/>), which is no ancestor of itself.</summary>
+    public static bool IsSelfOrAncestor(int host, int pid, IReadOnlyDictionary<int, int> parents) => host == pid || IsAncestor(host, pid, parents);
+
     /// <summary>The processes above <paramref name="pid"/>, nearest first (its parent, then that one's), up to 16.</summary>
     public static IReadOnlyList<(int Pid, string Exe)> Ancestors(int pid) => Ancestors(pid, Processes());
 
