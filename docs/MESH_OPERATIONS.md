@@ -745,6 +745,62 @@ credential, so provision hands it to all of them (M.ORCH-T3226):
 
 Neither the password nor a connection string with it is printed, logged or put on a command line at any step.
 
+## A node's store on mindattic-01
+
+Each mesh node's own Orchestrator store (claims, pacing, settings, assignments) can live on mindattic-01 as its own
+database `MindAttic.Orchestrator.<machine>`, opened with the node's existing sealed mesh login, instead of a local SQL
+Server (M.ORCH-T3215, M.ORCH-T3223). Run every step below on the node itself.
+
+**Prerequisites.** `orchestrator mesh seal-password` has sealed this node's mesh login (`sql-login.json`), and
+`mindattic_provisioner` is bootstrapped on mindattic-01 (`orchestrator db admin bootstrap`, once per mesh). `database.json`
+keeps the connection string for `MindAttic.Orchestrator.<machine>` without a password; `OrchestratorCosts.ServerConnection`
+in MindAttic.Tickets fills it back in from the same sealed login (`MeshSqlLogin.Fill`, M.TIX-T816), so
+`EstimateSeed` can still open it read-only.
+
+**1. Make the node's database.** `orchestrator db host-store [--machine <name>]` makes `MindAttic.Orchestrator.<machine>`
+on mindattic-01 as `mindattic_provisioner` (collation `Latin1_General_100_BIN2`, files under `OrchestratorRemoteDataPath`)
+and makes the node's `mesh_<machine>` login `db_owner` of it, only. Idempotent: safe to run again.
+
+**2. Back up the node's current store.** If this node currently keeps its data in a local SQL Server database
+(`orchestrator db` prints `SQL Server: ... localhost/MindAttic.Orchestrator`), take a `COPY_ONLY` backup of it first, so
+nothing is lost if a later step goes wrong:
+
+    BACKUP DATABASE [MindAttic.Orchestrator] TO DISK = N'R:\Backups\Databases\MindAttic.Orchestrator_Local_<date>.bak'
+        WITH COPY_ONLY, CHECKSUM, INIT;
+
+(the convention other local-only databases use when they move off a machine, e.g. `<db>_Local_<date>.bak`). The local
+database itself is left exactly as it was; this is a safety net, not the move.
+
+**3. Stop what writes to it.** Stop the daemon (`Stop-Process -Name MindAttic.Orchestrator.Daemon`) and, if one is
+running, the dashboard (`MindAttic.Orchestrator.Desktop`), so nothing writes to the node's store while it moves. A hosted
+CLI's TermHost is unaffected and keeps running.
+
+**4. Bring the data back into the file, if it isn't there.** `orchestrator db migrate --mesh` always reads from
+`data/orchestrator.db` (`OrchestratorDb.LivePath`), never from whatever this node currently has configured. A node already
+on a local SQL Server keeps that file cleared of everything but its mirrored tables (`settings`, `assignments`, `state`),
+so migrating straight from there would push a near-empty file over mindattic-01 and, with `--replace`, lose the node's
+real history. Run `orchestrator db back` first: it copies the local SQL Server's data into `data/orchestrator.db` and
+turns off local SQL Server use for this machine. A node starting from SQLite alone already has its data in the file, so
+this step is a no-op (`db back` says so and does nothing).
+
+**5. Move it to mindattic-01.** `orchestrator db migrate --mesh --replace` targets `MindAttic.Orchestrator.<machine>`
+with the node's mesh login, checks every table's row count copied matches what was read, then switches this machine to
+it; `database.json` keeps the connection string without the password. `--replace` is needed because `host-store` already
+made the database (step 1), even though it holds no data yet.
+
+**6. Check it.** `orchestrator db` (no arguments) prints where the data is and a row count per table; compare it against
+what `db back` printed in step 4 (or the backup's row counts) to confirm nothing was lost in the move.
+
+**7. Restart what was stopped**, then do one of each to check the node actually works against mindattic-01: `orchestrator
+status` (reads assignments and live sessions), `orchestrator settings --max-delay <n>` (a round-trip write), and
+`orchestrator budget` (the pace gate's own read). The first query against the new connection is slower than usual (a cold
+TLS handshake over the tailnet); that alone isn't a problem.
+
+**Rollback.** The local SQL Server database from step 2 is untouched (step 4 only stops this machine pointing at it, it
+never drops it): `orchestrator db migrate --server localhost --database MindAttic.Orchestrator --replace` pushes the
+current file back onto it and repoints this machine there, or restore the `.bak` from step 2 if the local database itself
+was altered since.
+
 ## Moving the shared databases
 
 `MindAttic.Tickets` and `MindAttic.Mesh` can live on the Linux server box or in the default SQL Server instance of a
