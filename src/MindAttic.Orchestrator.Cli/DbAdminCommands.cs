@@ -1,0 +1,95 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using Microsoft.Data.SqlClient;
+using MindAttic.Orchestrator.Mesh;
+using MindAttic.Orchestrator.Settings;
+using MindAttic.Orchestrator.Term;
+using Spectre.Console;
+using Spectre.Console.Cli;
+
+/// <summary><c>orchestrator db admin bootstrap</c> (M.ORCH-T3219): makes or resets mindattic-01's provisioning login and keeps
+/// it sealed here as Vault Databases entry <see cref="RemoteSqlAdmin.EntryName"/>; the password is never shown.</summary>
+internal sealed class DbAdminBootstrapCommand : Command<DbAdminBootstrapCommand.Settings>
+{
+    public sealed class Settings : CommandSettings
+    {
+        [CommandOption("--server <NAME>")]
+        [Description("The server's tailnet name, reached with tailscale ssh as root.")]
+        [DefaultValue(RemoteSqlAdmin.DefaultServer)]
+        public string Server { get; init; } = RemoteSqlAdmin.DefaultServer;
+
+        [CommandOption("--host <ADDRESS>")]
+        [Description("The address the entry connects to.")]
+        [DefaultValue(RemoteSqlAdmin.DefaultHost)]
+        public string Host { get; init; } = RemoteSqlAdmin.DefaultHost;
+
+        [CommandOption("--port <PORT>")]
+        [Description("SQL Server's port there.")]
+        [DefaultValue(RemoteSqlAdmin.DefaultPort)]
+        public int Port { get; init; } = RemoteSqlAdmin.DefaultPort;
+    }
+
+    public override int Execute(CommandContext context, Settings settings)
+    {
+        if (!GatewayRemotes.IsValidName(settings.Server)) { AnsiConsole.MarkupLine("[red]--server isn't a tailnet machine name.[/]"); return 2; }
+        if (TermTailscale.Exe() is not { } tailscale) { AnsiConsole.MarkupLine("[red]Tailscale isn't installed here.[/]"); return 1; }
+        AnsiConsole.MarkupLine("Approve the Tailscale SSH browser check if one opens.");
+        var (ok, message) = RemoteSqlAdmin.Bootstrap(settings.Server.Trim(), settings.Host, settings.Port, Ctx.Settings.MeshDbCredentialChars,
+            (server, script, stdin) => TailscaleSsh(tailscale, server, script, stdin), VaultDatabasesFile.Default, RemoteSqlAdmin.SealedFile,
+            log: line => AnsiConsole.MarkupLine(Markup.Escape(line)));
+        AnsiConsole.MarkupLine(ok ? $"[green]{Markup.Escape(message)}[/]" : $"[red]{Markup.Escape(message)}[/]");
+        return ok ? 0 : 1;
+    }
+
+    /// <summary>Runs <paramref name="script"/> as root on <paramref name="server"/> through <c>tailscale ssh</c>, the script on the
+    /// command line (base64, no secret in it) and <paramref name="stdin"/> written to its standard input only.</summary>
+    private static (int ExitCode, string Output) TailscaleSsh(string tailscale, string server, string script, string stdin)
+    {
+        var b64 = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(script));
+        var psi = new ProcessStartInfo(tailscale)
+        {
+            UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
+        };
+        foreach (var a in new[] { "ssh", "root@" + server, $"bash -c \"$(echo {b64} | base64 -d)\"" }) psi.ArgumentList.Add(a);
+        try
+        {
+            using var p = Process.Start(psi);
+            if (p is null) return (1, "tailscale didn't start");
+            var output = new System.Text.StringBuilder();
+            p.OutputDataReceived += (_, e) => { if (e.Data is { } d) lock (output) output.AppendLine(d); };
+            p.ErrorDataReceived += (_, e) =>
+            {
+                if (e.Data is not { } d) return;
+                lock (output) output.AppendLine(d);
+                if (d.Contains("https://", StringComparison.Ordinal)) Console.Error.WriteLine(d);
+            };
+            p.BeginOutputReadLine();
+            p.BeginErrorReadLine();
+            p.StandardInput.Write(stdin);
+            p.StandardInput.Close();
+            p.WaitForExit();
+            lock (output) return (p.ExitCode, output.ToString());
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException) { return (1, ex.Message); }
+    }
+}
+
+/// <summary><c>orchestrator db admin check</c> (M.ORCH-T3219): connects as the provisioner and prints the server's version and the
+/// login's server roles.</summary>
+internal sealed class DbAdminCheckCommand : Command<DbAdminCheckCommand.Settings>
+{
+    public sealed class Settings : CommandSettings { }
+
+    public override int Execute(CommandContext context, Settings settings)
+    {
+        var (sql, problem) = RemoteSqlAdmin.Sql(connectTimeoutSeconds: Ctx.Settings.MeshConnectTimeoutSeconds);
+        if (sql is null) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(problem ?? "")}[/]"); return 1; }
+        try
+        {
+            var (ok, lines) = RemoteSqlAdmin.Check(sql);
+            foreach (var line in lines) AnsiConsole.MarkupLine(Markup.Escape(line));
+            return ok ? 0 : 1;
+        }
+        catch (SqlException ex) { AnsiConsole.MarkupLine($"[red]The server refused {RemoteSqlAdmin.Login}: {Markup.Escape(ex.Message)}[/]"); return 3; }
+    }
+}
