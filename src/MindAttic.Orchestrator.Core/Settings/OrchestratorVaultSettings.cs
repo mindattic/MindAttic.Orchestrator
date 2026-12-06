@@ -668,6 +668,24 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(-1, 1000000)]
     public int ReviewDiffLines { get; set; } = 300;
 
+    /// <summary>The most diff text the reviewer is sent; past it the rest is cut, and it's told so.</summary>
+    [Setting("Review diff size cap (characters)", Group = "Reviews", Order = 1,
+        Help = "The most diff text the Opus reviewer is sent; past it the rest is cut, and the reviewer is told so.")]
+    [SettingRange(1000, 100000000)]
+    public int ReviewDiffMaxChars { get; set; } = OrchestratorSettings.DefaultReviewDiffMaxChars;
+
+    /// <summary>How long the Opus reviewer process may run before it's stopped.</summary>
+    [Setting("Review time limit (minutes)", Group = "Reviews", Order = 1,
+        Help = "How long the Opus reviewer process may run before it's stopped.")]
+    [SettingRange(1, 1440)]
+    public int ReviewTimeoutMinutes { get; set; } = OrchestratorSettings.DefaultReviewTimeoutMinutes;
+
+    /// <summary>The fewest independent streams on one login for the pace cool-off to apply.</summary>
+    [Setting("Cool-off needs at least (streams)", Group = "Pacing", Order = 10,
+        Help = "The fewest independent streams on one login (CLIs spending at once, or one CLI's running subagents) for the pace cool-off to slow new subagent starts (M.ORCH-T785/M.ORCH-T1767).")]
+    [SettingRange(1, 1000)]
+    public int CoolOffMinClis { get; set; } = OrchestratorSettings.DefaultCoolOffMinClis;
+
     /// <summary>Wildcards (* and ?) for files whose change by a Sonnet ticket always gets that review: the gates, pacing and git landing.</summary>
     [Setting("Risky files", Group = "Reviews", Order = 2,
         Help = "Wildcards (* and ?) for files whose change by a Sonnet ticket always gets that review: the gates, pacing and git landing.")]
@@ -2219,6 +2237,9 @@ public sealed class OrchestratorVaultSettings
         FailoverGoneMinutes = s.FailoverGoneMinutes,
         FailoverBackRetryMinutes = s.FailoverBackRetryMinutes,
         ReviewDiffLines = s.ReviewDiffLines,
+        ReviewDiffMaxChars = s.ReviewDiffMaxChars,
+        ReviewTimeoutMinutes = s.ReviewTimeoutMinutes,
+        CoolOffMinClis = s.CoolOffMinClis,
         RiskyFiles = [.. s.RiskyFiles ?? []],
         // The orchestrator's own overrides of Vault Global's values (M.ORCH-T1328), never the resolved ones.
         PsstAlertTo = AlertOverrideOf(s),
@@ -2594,6 +2615,9 @@ public sealed class OrchestratorVaultSettings
         FailoverGoneMinutes = FailoverGoneMinutes,
         FailoverBackRetryMinutes = FailoverBackRetryMinutes,
         ReviewDiffLines = ReviewDiffLines,
+        ReviewDiffMaxChars = ReviewDiffMaxChars,
+        ReviewTimeoutMinutes = ReviewTimeoutMinutes,
+        CoolOffMinClis = CoolOffMinClis,
         RiskyFiles = [.. RiskyFiles ?? []],
         NotifyUrl = string.IsNullOrWhiteSpace(NotifyUrl) ? null : NotifyUrl,
         DiskWarnGb = DiskWarnGb,

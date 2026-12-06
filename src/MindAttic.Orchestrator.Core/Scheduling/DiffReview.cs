@@ -20,12 +20,6 @@ public static class DiffReview
     /// <summary>Whether the diff gets its review, the lines it changes, the risky files it touches, and why, in a few words.</summary>
     public sealed record Verdict(bool Review, int Lines, IReadOnlyList<string> Risky, string Why);
 
-    /// <summary>The most diff text the reviewer is sent; past it the rest is cut, and it's told so.</summary>
-    public const int MaxDiffChars = 400_000;
-
-    /// <summary>How long the reviewer process may run before it's stopped (15 minutes).</summary>
-    public static readonly TimeSpan Timeout = TimeSpan.FromMinutes(15);
-
     /// <summary><c>git diff --numstat</c>'s lines as file changes.</summary>
     public static IReadOnlyList<FileChange> ParseNumstat(string text) =>
         [.. text.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
@@ -78,23 +72,25 @@ public static class DiffReview
 
     /// <summary>What the reviewer is told: the ticket, and the diff alone. It opens as every dispatch does, so the session is the
     /// ticket's (<see cref="Activity.TicketAttribution"/>) and its cost is charged to it.</summary>
-    public static string Prompt(string ticketId, string type, string summary, string diff)
+    public static string Prompt(string ticketId, string type, string summary, string diff, OrchestratorSettings? settings = null)
     {
-        var cut = diff.Length > MaxDiffChars;
+        var maxChars = (settings ?? new OrchestratorSettings()).ReviewDiffMaxChars;
+        var cut = diff.Length > maxChars;
         return $"Work on ticket {ticketId} ({type}): review, once, the diff a Sonnet subagent made for it, before it lands. " +
             $"The ticket: {summary}\n\n" +
             "You have only this diff and no tools: don't ask for files or try to read the repo; judge what's here. Report only what must " +
             "change before it lands: bugs, wrong or missing behaviour the ticket asks for, broken edge cases, and anything risky in the " +
             "gates, pacing or git landing. For each, give the file, the line or hunk, what's wrong and the fix, most important first. " +
             "Skip style and taste. If nothing must change, answer with the single word LGTM." +
-            (cut ? $"\n\nThe diff is long; only its first {MaxDiffChars:N0} characters are below, so say what you couldn't see." : "") +
-            "\n\n```diff\n" + (cut ? diff[..MaxDiffChars] : diff) + "\n```\n";
+            (cut ? $"\n\nThe diff is long; only its first {maxChars:N0} characters are below, so say what you couldn't see." : "") +
+            "\n\n```diff\n" + (cut ? diff[..maxChars] : diff) + "\n```\n";
     }
 
     /// <summary>The headless Opus run: <paramref name="prompt"/> on stdin, no tools, no MCP servers, from
     /// <paramref name="directory"/>. Returns whether it ran, and its answer (or why it couldn't).</summary>
-    public static (bool Ok, string Output) RunClaude(string prompt, string directory)
+    public static (bool Ok, string Output) RunClaude(string prompt, string directory, OrchestratorSettings? settings = null)
     {
+        var timeout = TimeSpan.FromMinutes((settings ?? new OrchestratorSettings()).ReviewTimeoutMinutes);
         var promptPath = Path.Combine(Path.GetTempPath(), $"orchestrator-review-{Environment.ProcessId}-{Guid.NewGuid():N}.txt");
         // In the resource ledger while it exists (M.ORCH-T1677): a crash before the finally leaves a row the sweeper reclaims.
         using var tracked = Activity.LedgerTemp.Track(promptPath);
@@ -116,10 +112,10 @@ public static class DiffReview
             if (p is null) return (false, "couldn't start claude");
             var output = p.StandardOutput.ReadToEndAsync();
             var error = p.StandardError.ReadToEndAsync();
-            if (!p.WaitForExit(Timeout))
+            if (!p.WaitForExit(timeout))
             {
                 try { p.Kill(entireProcessTree: true); } catch (Exception ex) when (ex is InvalidOperationException or AggregateException) { }
-                return (false, $"the review ran past {Timeout.TotalMinutes:0} minutes and was stopped");
+                return (false, $"the review ran past {timeout.TotalMinutes:0} minutes and was stopped");
             }
             // Bughunt, M.ORCH-T1538: this used to ignore WaitAll's own return value, so a pipe read still incomplete after
             // 10s (a lingering grandchild keeping stdout/stderr open, the same race Dispatcher.Git's own elapsed-time math
@@ -164,7 +160,7 @@ public static class DiffReview
         var (topCode, topText) = git(directory, ["rev-parse", "--show-toplevel"]);
         if (topCode != 0) return new($"{directory} isn't in a git checkout: run it from {ticketId}'s repo checkout.", false);
         var top = Path.GetFullPath(topText.Trim());
-        claude ??= prompt => RunClaude(prompt, top);
+        claude ??= prompt => RunClaude(prompt, top, settings);
 
         var claimed = store.LoadAssignments().FirstOrDefault(a => a.TicketId.Equals(ticketId, StringComparison.OrdinalIgnoreCase));
         if (claimed?.ReviewedUtc is { } at && !force)
@@ -189,7 +185,7 @@ public static class DiffReview
 
         var (diffCode, diff) = git(top, Diff("diff"));
         if (diffCode != 0) return new($"Couldn't diff {ticketId}'s commits against {against}: {diff.Trim()}", false, verdict);
-        var (ok, said) = claude(Prompt(ticketId, ticket?.Type ?? "fix", ticket?.Summary ?? "(its summary isn't known here)", diff));
+        var (ok, said) = claude(Prompt(ticketId, ticket?.Type ?? "fix", ticket?.Summary ?? "(its summary isn't known here)", diff, settings));
         if (!ok) return new($"{ticketId}'s Opus review couldn't run ({said}). Land it without one, and say so when you report.", false, verdict);
         store.UpdateAssignments(all =>
         {

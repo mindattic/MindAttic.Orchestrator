@@ -497,7 +497,7 @@ public sealed class StatusAggregator(OrchestratorOptions options, JsonStore? sto
         // On course to end under its target: the allowance shown to the CLIs (and held to by the pace gate) says to start more (M.ORCH-T529).
         pace = Pacer.UnderTarget(pace, utilization, settings.MaxSubagents);
         // Split across many CLIs whose live trend together crossed the pace line: new subagents start slower until it bends back (M.ORCH-T785).
-        pace = Pacer.CoolOff(pace, utilization, Math.Max(active, pace.SubagentsByCli.Count));
+        pace = Pacer.CoolOff(pace, utilization, Math.Max(active, pace.SubagentsByCli.Count), settings);
         // Under the pace guards' start line on both windows, none of the above holds anything: full speed (M.ORCH-T1592).
         pace = Pacer.Dormant(pace, budget, paceSettings, active);
         if (pace.GuardsDormant && allowedWhy is not null) pace = pace with { Note = $"{pace.Note} {allowedWhy}" };

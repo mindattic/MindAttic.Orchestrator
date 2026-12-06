@@ -2174,6 +2174,28 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public int ReviewDiffLines { get; init; } = 300;
 
+    /// <summary>The most diff text the reviewer is sent; past it the rest is cut, and it's told so (M.ORCH-T2365 made it a setting).</summary>
+    [MeshShared]
+    public int ReviewDiffMaxChars { get; init; } = DefaultReviewDiffMaxChars;
+
+    /// <summary>The default <see cref="ReviewDiffMaxChars"/>.</summary>
+    public const int DefaultReviewDiffMaxChars = 400_000;
+
+    /// <summary>How long the Opus reviewer process may run before it's stopped (M.ORCH-T2365 made it a setting).</summary>
+    [MeshShared]
+    public int ReviewTimeoutMinutes { get; init; } = DefaultReviewTimeoutMinutes;
+
+    /// <summary>The default <see cref="ReviewTimeoutMinutes"/>.</summary>
+    public const int DefaultReviewTimeoutMinutes = 15;
+
+    /// <summary>The fewest independent streams on one login (CLIs, or one CLI's running subagents) for the pace cool-off to apply
+    /// (M.ORCH-T785/T1767; M.ORCH-T2365 made it a setting).</summary>
+    [MeshShared]
+    public int CoolOffMinClis { get; init; } = DefaultCoolOffMinClis;
+
+    /// <summary>The default <see cref="CoolOffMinClis"/>.</summary>
+    public const int DefaultCoolOffMinClis = 2;
+
     /// <summary>Files whose change by a Sonnet ticket always gets one Opus review before it lands: the gates, pacing and git
     /// landing. Wildcards (<c>*</c>, <c>?</c>) match against the path as git prints it, folders included.</summary>
     [MeshShared]

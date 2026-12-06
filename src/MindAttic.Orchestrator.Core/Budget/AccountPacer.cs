@@ -288,7 +288,7 @@ public sealed class AccountPacer
             now, settings.PaceExponent, settings.UtilizationMinSpacingSeconds);
         pace = Pacer.UnderTarget(pace, utilization, settings.MaxSubagents);
         // Split across many CLIs whose live trend together crossed the pace line: new subagents start slower until it bends back (M.ORCH-T785).
-        pace = Pacer.CoolOff(pace, utilization, Math.Max(active, pace.SubagentsByCli.Count));
+        pace = Pacer.CoolOff(pace, utilization, Math.Max(active, pace.SubagentsByCli.Count), settings);
         // Under the pace guards' start line on both windows, none of the above holds anything: full speed (M.ORCH-T1592).
         pace = Pacer.Dormant(pace, budget, settings, active);
         // No 5-hour window to spread its spend (a solo Ultra account, M.ORCH-T1885): its week is paced along a straight line to
