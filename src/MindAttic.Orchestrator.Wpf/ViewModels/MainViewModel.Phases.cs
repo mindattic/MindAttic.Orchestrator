@@ -42,6 +42,38 @@ public sealed partial class MainViewModel
     /// <summary>When the nags were last read: once a minute, the daemon delivering them no more often.</summary>
     private DateTime nagsReadUtc;
     private bool isLoginsOpen;
+
+    // Store reads ApplyPhases used to make on the UI thread every refresh (M.ORCH-T3443): the busiest tab's apply waited on
+    // them, a database round trip each. The refresh's own off-UI read (ReadAccounts) leaves them here for the apply to take.
+    private volatile IReadOnlyList<RebalanceMove>? rebalanceMovesRead;
+    private volatile IReadOnlyList<MindAttic.Orchestrator.Reminders.Nag>? nagsRead;
+
+    /// <summary>Reads what <see cref="ApplyPhases"/> will want from the store; safe off the UI thread. A failed read leaves
+    /// nothing, and the apply reads for itself.</summary>
+    private void ReadPhaseStores(DateTime nowUtc)
+    {
+        try { rebalanceMovesRead = Sessions.AccountRebalancer.Since(store, rebalanceSeenUtc); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { rebalanceMovesRead = null; }
+        if (nowUtc - nagsReadUtc < TimeSpan.FromMinutes(1)) return;
+        try { nagsRead = new MindAttic.Orchestrator.Reminders.NagBook(store.Db).NaggedSince(nagSeenUtc); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { nagsRead = null; }
+    }
+
+    private IReadOnlyList<RebalanceMove> TakeRebalanceMoves()
+    {
+        var read = rebalanceMovesRead;
+        rebalanceMovesRead = null;
+        // Filtered again: a move toasted since the read was made isn't toasted twice.
+        return read is null ? Sessions.AccountRebalancer.Since(store, rebalanceSeenUtc) : [.. read.Where(m => m.AtUtc > rebalanceSeenUtc)];
+    }
+
+    private IReadOnlyList<MindAttic.Orchestrator.Reminders.Nag> TakeNags()
+    {
+        var read = nagsRead;
+        nagsRead = null;
+        return read is null ? new MindAttic.Orchestrator.Reminders.NagBook(store.Db).NaggedSince(nagSeenUtc) : read;
+    }
+
     private string queueMessage = "";
 
     private void InitPhases()
@@ -677,7 +709,8 @@ public sealed partial class MainViewModel
         // The daemon moved a CLI off a login that ran low (M.ORCH-T608): each move since the last one shown, from the window's
         // open; said once, on the global login's tab, as moves go between logins.
         if (IsGlobalTab)
-            foreach (var move in Sessions.AccountRebalancer.Since(store, rebalanceSeenUtc))
+            // The moves file is read with the refresh, off the UI thread (M.ORCH-T3443); read here only when no read ran first.
+            foreach (var move in TakeRebalanceMoves())
             {
                 Toasts.Insert(0, new ToastViewModel("Moved a CLI", move.Text, Palette.Working, null));
                 rebalanceSeenUtc = move.AtUtc;
@@ -690,7 +723,7 @@ public sealed partial class MainViewModel
             nagsReadUtc = DateTime.UtcNow;
             try
             {
-                foreach (var nag in new MindAttic.Orchestrator.Reminders.NagBook(store.Db).NaggedSince(nagSeenUtc))
+                foreach (var nag in TakeNags())
                 {
                     Toasts.Insert(0, new ToastViewModel("Reminder", MindAttic.Orchestrator.Reminders.NagSchedule.Text(nag), Palette.Waiting, null) { Lifetime = TimeSpan.FromMinutes(15) });
                     if (nag.LastNagUtc is { } at && at > nagSeenUtc) nagSeenUtc = at;

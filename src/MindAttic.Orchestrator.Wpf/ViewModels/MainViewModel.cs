@@ -693,22 +693,22 @@ public sealed partial class MainViewModel : ObservableObject, IExpandableNode
             }
         }
         snapshot = next;
-        SyncLiveActivity(next);
+        using (Probe("SyncLiveActivity")) SyncLiveActivity(next);
         await slices.Check();
         if (!reposSame) Regroup();
         await slices.Check();
-        ApplyPhases(next);
+        using (Probe("ApplyPhases")) ApplyPhases(next);
         await slices.Check();
-        ApplyBilling(next);
-        ApplyAccounts(all, DateTime.UtcNow);
+        using (Probe("ApplyBilling")) ApplyBilling(next);
+        using (Probe("ApplyAccounts")) ApplyAccounts(all, DateTime.UtcNow);
         await slices.Check();
         // Who's out of room is read with the roster, just above (M.ORCH-T668).
         if (IsGlobalTab)
         {
-            ApplyUserTickets();
+            using (Probe("ApplyUserTickets")) ApplyUserTickets();
             await slices.Check();
             // Each terminal learns its CLI and follows it to the login it runs on (M.ORCH-T810).
-            AllTerminals.Update(all);
+            using (Probe("AllTerminals.Update")) AllTerminals.Update(all);
             await slices.Check();
             // Shared toasts (M.ORCH-T3118) expire here too, with none of their rows changing.
             QueueSharedToasts();
@@ -722,6 +722,10 @@ public sealed partial class MainViewModel : ObservableObject, IExpandableNode
         Raise(nameof(TabTrailing)); Raise(nameof(TabTip)); Raise(nameof(TabHoverTip)); Raise(nameof(CliTooltipDelayMs));
         Raise(nameof(LoginTreeGutter));
     }
+
+    /// <summary>Names a step of this tab's apply for the stall probe (M.ORCH-T3443), so a stall in it says which step, not only which tab.</summary>
+    private static MindAttic.Orchestrator.Term.Wpf.UiStallProbe.Scope Probe(string step) =>
+        MindAttic.Orchestrator.Term.Wpf.UiStallProbe.Doing($"applying a refresh to the tabs: {step}");
 
     /// <summary>The most toasts shown at once; the oldest (last) go first (<see cref="DashboardTimings.MaxToasts"/>, a setting: M.ORCH-T3194).</summary>
     internal static int MaxToasts => DashboardTimings.MaxToasts;

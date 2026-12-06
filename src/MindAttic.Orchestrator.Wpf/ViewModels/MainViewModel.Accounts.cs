@@ -60,6 +60,7 @@ public sealed partial class MainViewModel
         try { limits = (UsageCutoffs.Load(store), WeeklyAllowances.Active(store, nowUtc)); }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or System.Data.Common.DbException) { }
         LoadMeterStates(nowUtc);
+        if (root is null) ReadPhaseStores(nowUtc);
         return new(account, rows, settings, limits);
     }
 
