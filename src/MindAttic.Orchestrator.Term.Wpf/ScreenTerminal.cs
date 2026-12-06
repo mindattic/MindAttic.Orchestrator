@@ -17,6 +17,9 @@ namespace MindAttic.Orchestrator.Term.Wpf;
 /// </summary>
 public sealed class ScreenTerminal : UserControl, IDisposable, IPaneTerminal
 {
+    /// <summary>The grid a <see cref="RelayConnection"/> claims in its Hello before any size is asked for.</summary>
+    private const int HelloCols = 120, HelloRows = 30;
+
     private readonly TerminalScreenHost host = new();
     private string? pipeName;
     private ushort protocol = TermProtocol.Version;
@@ -160,8 +163,9 @@ public sealed class ScreenTerminal : UserControl, IDisposable, IPaneTerminal
         if (disposed || pipeName is null || Connection is not null) return;
         try
         {
+            // A pane not yet laid out (a background tab) parses at the size its Hello claims until the host says otherwise.
             var (cols, rows) = host.RequestedSize;
-            screen = new TermScreen(cols > 0 ? cols : 80, rows > 0 ? rows : 24);
+            screen = new TermScreen(cols > 0 ? cols : HelloCols, rows > 0 ? rows : HelloRows);
             var connection = link is { } open
                 ? new RelayConnection(pipeName, open, protocol, hostAlive, interactive, viewerId, pendingInputMaxBytes, node, screen)
                 : new RelayConnection(pipeName, protocol, hostAlive, interactive, screen);

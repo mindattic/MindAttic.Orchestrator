@@ -142,7 +142,8 @@ public sealed class TerminalScreenHost : FrameworkElement
             View.FontPoints = fontPoints;
             RequestedSize = default;
         }
-        else screen?.Resize(cols, rows);
+        // The screen parses at the session's grid even while hidden; a drawn, owning view then sizes it to the pane below.
+        screen?.Resize(cols, rows);
         UpdateGrid();
     }
 
