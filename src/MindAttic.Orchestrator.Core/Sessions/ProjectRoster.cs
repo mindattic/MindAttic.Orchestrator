@@ -4,6 +4,9 @@ using MindAttic.Vault.Credentials;
 
 namespace MindAttic.Orchestrator.Sessions;
 
+/// <summary>Where a roster read got its list (M.ORCH-T3342): GitHub itself, or the cache because of no token or no connection.</summary>
+public enum RosterSource { GitHub, NoToken, Unreachable }
+
 /// <summary>A project on the Launcher's roster: its name, folder and GitHub remote.</summary>
 public sealed record RosterProject(string Name, string Path, string? RepoUrl)
 {
@@ -68,18 +71,34 @@ public static class ProjectRoster
         var (owner, workspace) = ReadSetup();
         IReadOnlyCollection<string>? tagged = null;
         var token = TokenStore.ForBucket("GitHub").Get("github");
+        var source = RosterSource.NoToken;
         if (!string.IsNullOrWhiteSpace(token))
         {
+            source = RosterSource.Unreachable;
             try
             {
                 tagged = await FetchTaggedAsync(token, Http.Value, ct).ConfigureAwait(false);
                 WriteCache(CachePath, tagged);
+                source = RosterSource.GitHub;
             }
             catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or TaskCanceledException or JsonException) { }
         }
         tagged ??= ReadCache(CachePath);
+        LastSource = source;
         return FromTagged(tagged, owner, workspace, Directory.Exists);
     }
+
+    /// <summary>Where the last <see cref="LoadTaggedAsync"/> got its list (M.ORCH-T3342), for the empty state's reason.</summary>
+    public static RosterSource LastSource { get; private set; } = RosterSource.GitHub;
+
+    /// <summary>Why the roster is empty, in the picker's words: no GitHub token in Vault, or GitHub unreachable with no cache;
+    /// otherwise (the list is simply empty) that no repo carries the topic.</summary>
+    public static string EmptyReason() => LastSource switch
+    {
+        RosterSource.NoToken => "No GitHub token in Vault (GitHub bucket, key \"github\") and nothing cached, so the roster is empty.",
+        RosterSource.Unreachable => "GitHub could not be reached and no roster is cached, so the roster is empty. Refresh to retry.",
+        _ => $"No repo on GitHub carries the \"{Topic}\" topic.",
+    };
 
     /// <summary>Where the last fetched roster is kept for offline use: <c>%LOCALAPPDATA%\MindAttic\MindAttic.Orchestrator\roster-cache.json</c>.</summary>
     public static string CachePath => Path.Combine(

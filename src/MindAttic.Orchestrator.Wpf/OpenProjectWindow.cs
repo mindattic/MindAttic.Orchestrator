@@ -81,7 +81,7 @@ internal sealed class OpenProjectWindow : Window
         {
             // Opened before the roster's first read finished (M.ORCH-T2105): every repo still belongs here, so wait for it.
             FillProjects();
-            noProjects.Text = "Reading the Launcher's roster…";
+            noProjects.Text = "Reading the roster from GitHub…";
             Loaded += async (_, _) =>
             {
                 try { await MainViewModel.RefreshProjectsAsync(); }
@@ -118,7 +118,7 @@ internal sealed class OpenProjectWindow : Window
         // (or since the dashboard's own last background read) shows up without closing and reopening it.
         refresh.SetResourceReference(StyleProperty, "MaToolButton");
         refresh.SetResourceReference(MarginProperty, "SpaceRS");
-        refresh.ToolTip = "Reread the Launcher's project folders from disk";
+        refresh.ToolTip = "Reread the roster from GitHub (falls back to the cached list offline)";
         refresh.Click += async (_, _) =>
         {
             refresh.IsEnabled = false;
@@ -171,7 +171,8 @@ internal sealed class OpenProjectWindow : Window
         var filtered = filter.Length >= 3
             ? allProjects.Where(p => p.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)).ToList()
             : allProjects;
-        noProjects.Text = allProjects.Count == 0 ? "No projects on the Launcher's roster" : "No repo matches that filter";
+        noProjects.Text = allProjects.Count == 0 ? ProjectRoster.EmptyReason() : "No repo matches that filter";
+        noProjects.TextWrapping = TextWrapping.Wrap;
         noProjects.Visibility = filtered.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         var projectRoots = MaTreeNode.GroupByDelimiter(filtered, p => projectsOnly ? p.Name : p.Label);
         Prepare(projectRoots);
