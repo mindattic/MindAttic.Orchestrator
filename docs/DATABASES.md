@@ -50,6 +50,31 @@ Also read by name but not a database on this server: `ConnectionStrings__Fronten
 Server database is opt-in and does not exist here), and `MindAttic.Agency`'s prompt log, which still writes to
 `(localdb)` (MAT-T570).
 
+## App logins (M.ORCH-T3228)
+
+Made 2026-12-06 with `orchestrator db provision` (M.ORCH-T3225/T3226) as `mindattic_provisioner`, on SnowCrash with
+Omni online: each login is `db_owner` in only its own databases, its password was made in memory, sealed on SnowCrash
+in `%APPDATA%\MindAttic\Mesh\db-app-<app>.json` and handed to Omni over the gateway; each entry is a Vault `Databases`
+entry (host 100.78.183.37, port 1433) recorded in `mesh_databases` as kind `remote`. `orchestrator db logins` audits
+them and opens every entry; all 24 opened from SnowCrash.
+
+| App | Login | Databases (db_owner) | Vault Databases entries (ConnectionStrings name -> database) |
+|---|---|---|---|
+| IdiotProof | `app_idiotproof` (CREATE ANY DATABASE for `IdiotProof_Research_*`) | IdiotProof, IdiotProof_History, IdiotProof_Research_GAP, _GAP_A2, _T375, _T405, _T407 | IdiotProof -> IdiotProof; IdiotProofHistory -> IdiotProof_History; IdiotProofResearch -> IdiotProof_Research_GAP |
+| Prose | `app_prose` | Prose | Prose -> Prose |
+| MindAttic.Scheduler | `app_scheduler` | MindAttic.Scheduler | MindAttic.Scheduler -> MindAttic.Scheduler |
+| ClaudeActivity (Scheduler export) | `app_claudeactivity` | ClaudeActivity | ClaudeActivity -> ClaudeActivity |
+| IdeaCms | `app_ideacms` | IdeaCms, IdeaCmsDev, MindAtticIdeas, MindAtticIdeasDemo, MindAtticIdeasDemoTemplate | one entry per database, named after it |
+| ThinkTank | `app_thinktank` | ThinkTank | ThinkTank -> ThinkTank |
+| Tutor | `app_tutor` | TutorAuth | TutorAuth -> TutorAuth |
+| TaxRateCollector | `app_taxratecollector` | TaxRateCollector | TaxRateCollector -> TaxRateCollector (the app reads `DefaultConnection`; TRC-T218 maps it) |
+| Formicarium | `app_formicarium` | Formicarium | Formicarium -> Formicarium |
+| OpenCredentials | `app_opencredentials` | OpenCredentials | OpenCredentials -> OpenCredentials |
+| Gadfly (dev and tour) | `app_gadfly` | Gadfly, GadflyTour, GadflyTourGrade, GadflyTourGradeB | one entry per database, named after it |
+
+The Gadfly server on mindattic-01 still connects as before (`/etc/gadfly/env`). MindAttic.Orchestrator, MindAttic.Mesh
+and MindAttic.Tickets keep each node's own `mesh_<machine>` login.
+
 ## Unreferenced: delete candidates, owner to approve
 
 No code, JSON, script or Python file under `D:\Projects\MindAttic` (bin, obj and node_modules excluded) names
