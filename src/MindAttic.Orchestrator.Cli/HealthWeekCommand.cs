@@ -3,6 +3,8 @@ using System.Globalization;
 using Microsoft.Data.Sqlite;
 using MindAttic.Orchestrator;
 using MindAttic.Orchestrator.Activity;
+using MindAttic.Orchestrator.Health;
+using MindAttic.Orchestrator.Settings;
 using Spectre.Console;
 using Spectre.Console.Cli;
 
@@ -36,7 +38,8 @@ internal sealed class HealthWeekCommand : Command<HealthWeekCommand.Settings>
     {
         var days = Math.Clamp(settings.Days ?? 7, 1, 365);
         var since = DateTime.UtcNow.AddDays(-days);
-        var figures = Read(OrchestratorLog.DbPath, since);
+        var limits = new JsonStore().TryLoadSettings(out var loaded) ? loaded : new OrchestratorSettings();
+        var figures = Read(OrchestratorLog.DbPath, since, limits.LeakGrowthMbPerDay, limits.LeakGrowthHandlesPerDay);
         var table = new Table().AddColumn("Last " + days + " days").AddColumn("Value").AddColumn("Source");
         foreach (var f in figures)
             table.AddRow(Markup.Escape(f.Name), f.Value is null ? "[grey]no source[/]" : Markup.Escape(f.Value), Markup.Escape(f.Source));
@@ -54,7 +57,9 @@ internal sealed class HealthWeekCommand : Command<HealthWeekCommand.Settings>
         ("CLI command crashes", "orchestrator {Command:l} crashed"),
     ];
 
-    internal static IReadOnlyList<Figure> Read(string dbPath, DateTime sinceUtc)
+    internal static IReadOnlyList<Figure> Read(string dbPath, DateTime sinceUtc) => Read(dbPath, sinceUtc, 200, 5000);
+
+    internal static IReadOnlyList<Figure> Read(string dbPath, DateTime sinceUtc, double leakMbPerDay, double leakHandlesPerDay)
     {
         var figures = new List<Figure>();
         var cut = sinceUtc.ToString("o", CultureInfo.InvariantCulture);
@@ -75,7 +80,7 @@ internal sealed class HealthWeekCommand : Command<HealthWeekCommand.Settings>
                 cmd.Parameters.AddWithValue("$t", template);
                 figures.Add(new Figure(name, Convert.ToInt64(cmd.ExecuteScalar(), CultureInfo.InvariantCulture), "MindAttic.Log"));
             }
-            if (connection is not null) figures.AddRange(Kept(connection, cut));
+            if (connection is not null) figures.AddRange(Kept(connection, cut, leakMbPerDay, leakHandlesPerDay));
         }
         catch (SqliteException ex)
         {
@@ -88,7 +93,7 @@ internal sealed class HealthWeekCommand : Command<HealthWeekCommand.Settings>
 
     /// <summary>This machine's figures from the daemon's kept rows (M.ORCH-T2826): unexpected daemon exits and the health rows' peaks
     /// and lows since <paramref name="cut"/>.</summary>
-    private static IEnumerable<Figure> Kept(SqliteConnection connection, string cut)
+    private static IEnumerable<Figure> Kept(SqliteConnection connection, string cut, double leakMbPerDay, double leakHandlesPerDay)
     {
         const string source = "MindAttic.Log, this machine";
         // A start whose previous start had no clean stop after it. Only starts after the first clean stop on record count, so the
@@ -135,5 +140,56 @@ internal sealed class HealthWeekCommand : Command<HealthWeekCommand.Settings>
         yield return new Figure("Peak working set, daemon / dashboard", daemon is null ? null : $"{daemon} / {dashboard ?? "-"}", from);
         yield return new Figure("Peak commit charge", At(3, v => $"{v}%"), from);
         yield return new Figure("Lowest free RAM", At(4, v => $"{v / 1024.0:0.0} GB"), from);
+        p.Close();
+
+        foreach (var f in Growth(connection, cut, leakMbPerDay, leakHandlesPerDay)) yield return f;
+    }
+
+    /// <summary>The process groups whose sample properties carry per-process figures (M.ORCH-T3187), as HealthRecord names them.</summary>
+    private static readonly string[] Groups = ["Daemon", "Dashboard", "Gateway", "TermHost"];
+
+    /// <summary>Per process group, the growth per day (<see cref="LeakTrend.SlopePerDay"/>) of its largest process's private MB and
+    /// handles over the health rows since <paramref name="cut"/> (M.ORCH-T3189), flagged when it reaches the settings' leak thresholds.
+    /// A row without the group's properties (an old row) is skipped; a group with no slope (under a day of rows) shows "-".</summary>
+    internal static IEnumerable<Figure> Growth(SqliteConnection connection, string cut, double leakMbPerDay, double leakHandlesPerDay)
+    {
+        const string source = "MindAttic.Log, this machine, health samples";
+        var rows = new List<(DateTime Time, string Json)>();
+        using (var cmd = connection.CreateCommand())
+        {
+            cmd.CommandText = "SELECT TimestampUtc, PropertiesJson FROM MindAttic_Log WHERE TimestampUtc >= $cut AND MachineName = $m AND MessageTemplate = $t ORDER BY TimestampUtc;";
+            cmd.Parameters.AddWithValue("$cut", cut);
+            cmd.Parameters.AddWithValue("$m", Environment.MachineName);
+            cmd.Parameters.AddWithValue("$t", HealthRecord.SampleTemplate);
+            using var r = cmd.ExecuteReader();
+            while (r.Read())
+                if (!r.IsDBNull(1) && DateTime.TryParse(r.GetString(0), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var at))
+                    rows.Add((at.ToUniversalTime(), r.GetString(1)));
+        }
+
+        foreach (var group in Groups)
+            foreach (var (suffix, unit, label, threshold) in new[] { ("PrivateMbMax", "MB/day", "private MB", leakMbPerDay), ("HandlesMax", "handles/day", "handles", leakHandlesPerDay) })
+            {
+                var points = new List<(DateTime Time, double Value)>();
+                foreach (var (at, json) in rows)
+                    if (Number(json, group + suffix) is { } v) points.Add((at, v));
+                var name = $"Growth per day, {group} {label} (largest process)";
+                if (points.Count == 0) { yield return new Figure(name, (string?)null, "no samples with the per-process figures yet"); continue; }
+                var slope = LeakTrend.SlopePerDay(points);
+                if (slope is null) { yield return new Figure(name, "-", $"{source}, {points.Count:N0} rows, under a day of them"); continue; }
+                var flag = LeakTrend.IsLeaking(points, threshold) ? $" LEAK (past {threshold:N0} {unit})" : "";
+                yield return new Figure(name, $"{slope.Value:+0.#;-0.#;0} {unit}{flag}", $"{source}, {points.Count:N0} rows");
+            }
+    }
+
+    private static double? Number(string json, string key)
+    {
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(json);
+            return doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object
+                && doc.RootElement.TryGetProperty(key, out var e) && e.ValueKind == System.Text.Json.JsonValueKind.Number && e.TryGetDouble(out var d) ? d : null;
+        }
+        catch (System.Text.Json.JsonException) { return null; }
     }
 }
