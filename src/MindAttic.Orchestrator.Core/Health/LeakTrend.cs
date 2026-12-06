@@ -31,12 +31,12 @@ public static class LeakTrend
         return sxx <= 0 ? null : sxy / sxx;
     }
 
-    /// <summary>True when the slope reaches <paramref name="thresholdPerDay"/>; false when it doesn't or the points give no slope
+    /// <summary>True when the slope reaches <paramref name="thresholdPerDay"/> (to a part in a billion, so a line sitting exactly on it is not lost to rounding); false when it doesn't or the points give no slope
     /// (see <see cref="SlopePerDay"/>), and always false for a threshold of 0 or less (the test is off).</summary>
     public static bool IsLeaking(IReadOnlyList<(DateTime Time, double Value)> points, double thresholdPerDay)
     {
         if (!(thresholdPerDay > 0)) return false;
         var slope = SlopePerDay(points);
-        return slope is not null && slope.Value >= thresholdPerDay;
+        return slope is not null && slope.Value >= thresholdPerDay * (1 - 1e-9);
     }
 }
