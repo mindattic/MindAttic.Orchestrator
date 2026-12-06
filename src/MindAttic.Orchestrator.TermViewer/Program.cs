@@ -30,8 +30,11 @@ internal static class Program
             // --stay (for trying it out beside a running dashboard): shown even then, and never folds back.
             // --watch: a read-only Hello (M.ORCH-T931); it only ever shows the session. The dashboard's "Pop out" menu starts it
             // with --stay (and --watch for watch only), beside the tab, on a protocol 2 host.
-            var stay = args.Contains("--stay", StringComparer.OrdinalIgnoreCase);
-            var watchOnly = args.Contains("--watch", StringComparer.OrdinalIgnoreCase);
+            // --own (M.ORCH-T3329): the CLI's own window in window mode (the CliWindows setting). Shown beside a running dashboard
+            // and never folds back, as --stay, but it holds the session's slot as a fallback window does, so a second one exits.
+            var own = args.Contains("--own", StringComparer.OrdinalIgnoreCase);
+            var stay = own || args.Contains("--stay", StringComparer.OrdinalIgnoreCase);
+            var watchOnly = !own && args.Contains("--watch", StringComparer.OrdinalIgnoreCase);
             if (!stay && DashboardPresence.IsUp())
             {
                 log.Information("The dashboard is up; it shows {Id:l}, so this viewer exits", id);
@@ -41,7 +44,7 @@ internal static class Program
             // stop the daemon opening the interactive fallback window when the dashboard goes down.
             var first = true;
             using var slot = watchOnly ? null : new Mutex(initiallyOwned: true, TermViewerSlot.MutexName(id), out first);
-            if (!first && !stay)
+            if (!first && (!stay || own))
             {
                 log.Information("Another viewer already shows {Id:l}; this one exits", id);
                 return 0;
@@ -64,7 +67,7 @@ internal static class Program
                 };
                 AppDomain.CurrentDomain.UnhandledException += (_, e) => log.Fatal(e.ExceptionObject as Exception, "TermViewer crashed");
                 TaskScheduler.UnobservedTaskException += (_, e) => { log.Error(e.Exception, "Unobserved task exception"); e.SetObserved(); };
-                var window = new ViewerWindow(session, pane, stay, watchOnly);
+                var window = new ViewerWindow(session, pane, stay, watchOnly, own);
                 log.Information("Showing {Id:l} ({Title:l}) while the dashboard is down", id, session.Title ?? "");
                 return app.Run(window);
             }

@@ -109,6 +109,14 @@ public static class TermSessionEvents
     /// <summary>Bring up the next of <see cref="TermSessionRecord.Login"/>'s Launcher tabs, or open one when it has none
     /// (M.ORCH-T1487, <c>orchestrator launcher</c>, the <c>/launcher</c> skill); its tab is untouched.</summary>
     public const string Launcher = "launcher";
+
+    /// <summary>Bring the session's own window (TermViewer <c>--own</c>, M.ORCH-T3329) up: restored if minimized, and activated.
+    /// Only a viewer of the session acts on it; nothing else changes.</summary>
+    public const string Focus = "focus";
+
+    /// <summary>The session's own window (TermViewer <c>--own</c>, M.ORCH-T3329) was activated by the person: said so the
+    /// dashboard can select the CLI. Nothing else changes.</summary>
+    public const string Activated = "activated";
 }
 
 /// <summary>The <c>term-session</c> bus payload (<see cref="TermBus.Kind"/>, v1): the session's record as it stands, plus
@@ -122,7 +130,8 @@ public sealed record TermSessionEvent : TermSessionRecord
     public TermSessionEvent(TermSessionRecord session, string sessionEvent) : base(session) => Event = sessionEvent;
 
     /// <summary><see cref="TermSessionEvents.Started"/>, <see cref="TermSessionEvents.Changed"/>, <see cref="TermSessionEvents.Ended"/>,
-    /// <see cref="TermSessionEvents.Undock"/> or <see cref="TermSessionEvents.Launcher"/>.</summary>
+    /// <see cref="TermSessionEvents.Undock"/>, <see cref="TermSessionEvents.Launcher"/>, <see cref="TermSessionEvents.Focus"/> or
+    /// <see cref="TermSessionEvents.Activated"/>.</summary>
     [JsonPropertyName("event")] public string Event { get; init; } = "";
 
     /// <summary>The record alone, without the event.</summary>

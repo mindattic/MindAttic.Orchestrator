@@ -638,7 +638,16 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                         catch (AbandonedMutexException) { owned = true; } // the daemon that had it died: ours now
                     }
                     if (!owned) return;
-                    try { new FallbackViewers { Say = (level, line) => Say(level, line) }.Run(cancel); }
+                    // CliWindows read by name: the setting lands with its own ticket (M.ORCH-T3331); until then it reads as off.
+                    var cliWindows = typeof(OrchestratorSettings).GetProperty("CliWindows");
+                    try
+                    {
+                        new FallbackViewers
+                        {
+                            Say = (level, line) => Say(level, line),
+                            OwnWindows = () => cliWindows is not null && store.TryLoadSettings(out var s) && cliWindows.GetValue(s) is true,
+                        }.Run(cancel);
+                    }
                     finally { try { role.ReleaseMutex(); } catch (ApplicationException) { } }
                 }
                 catch (Exception ex) { log.Error(ex, "The fallback viewers stopped; contained, the daemon carries on"); }

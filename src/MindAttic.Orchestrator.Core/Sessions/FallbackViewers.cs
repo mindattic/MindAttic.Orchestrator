@@ -175,7 +175,11 @@ public sealed class FallbackViewers
 
     /// <summary>Creates the fallback viewers, counting the dashboard down after <paramref name="threshold"/>
     /// (default <see cref="DashboardDownWatch.DefaultThreshold"/>).</summary>
-    public FallbackViewers(TimeSpan? threshold = null) => watch = new DashboardDownWatch(threshold);
+    public FallbackViewers(TimeSpan? threshold = null)
+    {
+        watch = new DashboardDownWatch(threshold);
+        Launch = (exe, session) => StartViewer(exe, session, OwnWindows());
+    }
 
     /// <summary>One started viewer: when, and its process (null when the launcher gave none).</summary>
     private sealed record Launched(DateTime AtUtc, Process? Process);
@@ -206,8 +210,12 @@ public sealed class FallbackViewers
     public Func<string, bool> HasViewer { get; init; } = TermViewerSlot.IsHeld;
     /// <summary>The TermViewer exe to start, or null when none is installed (seam).</summary>
     public Func<string?> ResolveExe { get; init; } = DefaultExe;
-    /// <summary>Starts a viewer from the exe for a session; its process, or null (seam).</summary>
-    public Func<string, TermSessionRecord, Process?> Launch { get; init; } = StartViewer;
+    /// <summary>Starts a viewer from the exe for a session; its process, or null (seam). By default
+    /// <see cref="StartViewer(string, TermSessionRecord, bool)"/>, in own mode while <see cref="OwnWindows"/> says so.</summary>
+    public Func<string, TermSessionRecord, Process?> Launch { get; init; }
+    /// <summary>Whether each CLI shows in its own window (the CliWindows setting, M.ORCH-T3329): the viewers it starts are then
+    /// TermViewer <c>--own</c> windows, which stay when the dashboard comes back. Asked at each launch; false by default.</summary>
+    public Func<bool> OwnWindows { get; init; } = () => false;
     /// <summary>Where what it does and what fails is logged; null logs nothing.</summary>
     public Action<LogEventLevel, string>? Say { get; init; }
     /// <summary>The memory level now (M.ORCH-T1496); tests stand in their own, since the shared guard is process-wide.</summary>
@@ -452,12 +460,30 @@ public sealed class FallbackViewers
     }
 
     /// <summary>Starts a viewer of <paramref name="session"/>: <c>TermViewer --session &lt;id&gt;</c>.</summary>
-    public static Process? StartViewer(string exe, TermSessionRecord session)
+    public static Process? StartViewer(string exe, TermSessionRecord session) => StartViewer(exe, session, own: false);
+
+    /// <summary>Starts a viewer of <paramref name="session"/>: <c>TermViewer --session &lt;id&gt;</c>, with <c>--own</c> when
+    /// <paramref name="own"/> (M.ORCH-T3329).</summary>
+    public static Process? StartViewer(string exe, TermSessionRecord session, bool own)
     {
         var psi = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) ?? "" };
         psi.ArgumentList.Add("--session");
         psi.ArgumentList.Add(session.Id);
+        if (own) psi.ArgumentList.Add("--own");
         return StartOutliving(psi);
+    }
+
+    /// <summary>The CLI's own window on <paramref name="session"/> (M.ORCH-T3329): <c>TermViewer --session &lt;id&gt; --own</c>,
+    /// shown beside the dashboard and holding the session's slot, so a second one exits at once. Never throws; returns null
+    /// (and says why) when no TermViewer is installed or it couldn't start.</summary>
+    public static Process? OpenOwn(TermSessionRecord session)
+    {
+        try { return DefaultExe() is { } exe ? StartViewer(exe, session, own: true) : null; }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException or InvalidOperationException or UnauthorizedAccessException)
+        {
+            OrchestratorLog.For("FallbackViewers").Error(ex, "Opening {Id:l}'s own window failed; contained", session.Id);
+            return null;
+        }
     }
 
     /// <summary>A viewer window is the person's, not its starter's: it starts outside the caller's job (M.ORCH-T1691), so one

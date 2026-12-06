@@ -5,6 +5,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using MindAttic.Orchestrator.Sessions;
+using MindAttic.Orchestrator.Settings;
 using MindAttic.Orchestrator.Status;
 using MindAttic.Orchestrator.Term;
 using MindAttic.Orchestrator.Term.Wpf;
@@ -24,6 +25,9 @@ namespace MindAttic.Orchestrator.TermViewer;
 /// and the thirty-second check, never on being replaced. This window reconnects a dropped link only while the dashboard is absent
 /// (M.ORCH-T1040; a --stay pop-out whenever its host lives, M.ORCH-T976), so it can't take a protocol 1 session back from the
 /// dashboard, yet a passing pipe drop while the dashboard is down doesn't leave it detached.</para>
+/// <para>Own mode (<c>--own</c>, M.ORCH-T3329): the CLI's own window when the CliWindows setting is on. It stays beside the
+/// dashboard as a pop-out does, comes up on the bus's <c>focus</c> for its session and says <c>activated</c> when the person
+/// activates it. Any viewer draws nothing while minimized, and releases its renderer if it stays minimized (as a hidden tab).</para>
 /// </summary>
 internal sealed class ViewerWindow : Window
 {
@@ -37,6 +41,9 @@ internal sealed class ViewerWindow : Window
     private TextBlock? badgeText;
     private readonly bool stay;
     private readonly bool watchOnly;
+    private readonly bool own;
+    // Names whatever keeps typing waiting on this window's thread (M.ORCH-T1733), as the dashboard's does.
+    private readonly UiStallProbe stalls;
     private readonly TextBlock status = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 10, 0), Foreground = Brushes.Gainsboro };
     private readonly Border host = new() { Background = Brushes.Black };
     // Only a backstop (M.ORCH-T2208): presence and the CLI's title come on the bus, the login's look from a watch on its file.
@@ -51,12 +58,15 @@ internal sealed class ViewerWindow : Window
     private int upLooks;
     private bool closing;
 
-    public ViewerWindow(TermSessionRecord session, PaneRequest pane, bool stay = false, bool watchOnly = false)
+    public ViewerWindow(TermSessionRecord session, PaneRequest pane, bool stay = false, bool watchOnly = false, bool own = false)
     {
         this.session = session;
         this.pane = pane;
         this.stay = stay;
         this.watchOnly = watchOnly;
+        this.own = own;
+        var stallLog = TimeSpan.FromMilliseconds(Math.Max(0, new OrchestratorSettings().UiStallLogMs));
+        stalls = new UiStallProbe(Dispatcher, () => stallLog);
         // A tab renamed in the dashboard keeps its name in its pop-out window too (M.ORCH-T1432), over the CLI's own title.
         liveTitle = pane.CustomName is { Length: > 0 } custom ? custom : session.Title is { Length: > 0 } t ? t : pane.Title;
         foreach (var title in new[] { session.Title, pane.Title })
@@ -108,16 +118,27 @@ internal sealed class ViewerWindow : Window
         Content = root;
 
         UpdateTitle();
-        SetStatus(stay
+        SetStatus(own
+            ? "This CLI's own window: closing it closes only the window, and the CLI keeps running"
+            : stay
             ? (watchOnly ? "Watching only: this window shows the CLI beside its tab and never types into it" : "Popped out: this window and the CLI's tab both show it; Session > Take size makes this window's size the CLI's")
             : "Dashboard down: this CLI runs in its own window, and goes back to its tab when the dashboard returns");
         PreviewKeyDown += OnPreviewKeyDown;
         Loaded += (_, _) => Attach();
-        Activated += (_, _) => relay?.Terminal.Focus();
+        Activated += (_, _) =>
+        {
+            relay?.Terminal.Focus();
+            if (own) SayActivated();
+        };
+        StateChanged += (_, _) => FollowMinimized();
+        // Armed by real input only (M.ORCH-T2206), handled or not.
+        AddHandler(PreviewKeyDownEvent, new KeyEventHandler((_, _) => stalls.Arm()), handledEventsToo: true);
+        AddHandler(PreviewMouseDownEvent, new MouseButtonEventHandler((_, _) => stalls.Arm()), handledEventsToo: true);
+        AddHandler(PreviewTextInputEvent, new TextCompositionEventHandler((_, _) => stalls.Arm()), handledEventsToo: true);
         Closing += (_, _) => Detach();
         // Cancel() runs every registration tied to the token synchronously before it returns, so disposing right after is safe
         // even though ListenForDashboard's background task is still holding the token (bughunt 2026-10-28: never disposed before).
-        Closed += (_, _) => { stop.Cancel(); stop.Dispose(); watch.Stop(); lookChanged.Stop(); lookFile?.Dispose(); };
+        Closed += (_, _) => { stop.Cancel(); stop.Dispose(); stalls.Dispose(); watch.Stop(); lookChanged.Stop(); lookFile?.Dispose(); };
         watch.Tick += (_, _) => Look();
         watch.Start();
         lookChanged.Tick += (_, _) => { lookChanged.Stop(); RefreshLook(); };
@@ -225,6 +246,37 @@ internal sealed class ViewerWindow : Window
         }, token);
     }
 
+    /// <summary>Minimized, the terminal draws nothing (<see cref="RelayTerminal.Paused"/>) and, minimized past
+    /// <see cref="RelayTerminal.ReleaseHiddenAfter"/>, gives its renderer up; restored, it redraws from the host's screen.</summary>
+    private void FollowMinimized()
+    {
+        var minimized = WindowState == WindowState.Minimized;
+        if (minimized) stalls.Disarm();
+        if (relay is { } r) r.Paused = minimized;
+    }
+
+    /// <summary>The bus asked for this session's window (<see cref="TermSessionEvents.Focus"/>): restored if minimized, then
+    /// activated.</summary>
+    private void BringUp()
+    {
+        if (closing) return;
+        if (WindowState == WindowState.Minimized) SystemCommands.RestoreWindow(this);
+        Show();
+        Activate();
+        relay?.Terminal.Focus();
+    }
+
+    /// <summary>Tells the bus the person activated this window (<see cref="TermSessionEvents.Activated"/>), off the UI thread.</summary>
+    private void SayActivated()
+    {
+        var record = session;
+        _ = Task.Run(() =>
+        {
+            try { TermBus.TrySend(new TermSessionEvent(record, TermSessionEvents.Activated)); }
+            catch (Exception ex) { log.Warning(ex, "Saying {Id:l}'s window was activated failed", record.Id); }
+        });
+    }
+
     private void SetStatus(string text)
     {
         notSent?.Stop();
@@ -270,6 +322,8 @@ internal sealed class ViewerWindow : Window
         // The renderer's own 10px scroll bar column never does anything here either (M.ORCH-T1792, as the dashboard's tabs,
         // M.ORCH-T1325): the wheel over the CLI scrolls its scrollback directly, never through that bar.
         TerminalScrollbar.Hide(r);
+        r.ReleaseHiddenAfter = TimeSpan.FromMinutes(OrchestratorSettings.DefaultHiddenRendererMinutes);
+        r.Paused = WindowState == WindowState.Minimized;
         host.Child = r;
         relay = r;
         // A --stay pop-out reconnects a dropped link while its host lives (M.ORCH-T976). A fallback window does too, but only
@@ -386,6 +440,9 @@ internal sealed class ViewerWindow : Window
                 if (envelope.V <= TermBus.Version && envelope.PayloadAs<TermSessionEvent>() is { Event: TermSessionEvents.Changed or TermSessionEvents.Started } changed
                     && string.Equals(changed.Id, session.Id, StringComparison.OrdinalIgnoreCase) && changed.HostPid == session.HostPid)
                     Dispatcher.InvokeAsync(() => { if (!closing) FollowTitle(changed.Title); });
+                else if (envelope.V <= TermBus.Version && envelope.PayloadAs<TermSessionEvent>() is { Event: TermSessionEvents.Focus } focus
+                    && string.Equals(focus.Id, session.Id, StringComparison.OrdinalIgnoreCase) && (focus.HostPid == 0 || focus.HostPid == session.HostPid))
+                    Dispatcher.InvokeAsync(BringUp);
                 return;
             }
             if (envelope.Kind != AppBus.Presence || envelope.V > AppBus.Version) return;
