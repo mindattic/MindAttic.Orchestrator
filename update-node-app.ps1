@@ -83,15 +83,34 @@ $head = Get-Git @('rev-parse', 'HEAD')
 if ((Invoke-Git @('merge-base', '--is-ancestor', $sha, 'HEAD')) -eq 0) { Say "  main is at $($head.Substring(0, 8)), already at or past $Commit." }
 else {
     if ((Invoke-Git @('merge-base', '--is-ancestor', 'HEAD', $sha)) -ne 0) { Stop-Update 7 "main ($($head.Substring(0, 8))) isn't behind $Commit (local commits?); a fast-forward can't reach it, nothing was touched." }
+    # The live database is this machine's own data. Upstream shouldn't change it (M.ORCH-T2586), but when a commit does
+    # (e91fa926), it's kept through the fast-forward instead of stopping the update (M.ORCH-T3300): copied aside, reset to HEAD
+    # so the merge can run, then put back byte for byte, whatever the merge did.
+    $keptLive = $null
     foreach ($path in $machineDirty) {
         $changed = Get-Git @('diff', '--name-only', 'HEAD', $sha, '--', $path)
         if (-not $changed) { continue }
-        if ($path -eq $LiveDatabase) { Stop-Update 3 "$Commit changes $path, this machine's own live database, which has its own changes here; it is never overwritten, nothing was touched." }
-        Say "  $path changes upstream and is regenerated here: reset to HEAD before the fast-forward"
-        if ((Invoke-Git @('checkout', '--', $path)) -ne 0) { Stop-Update 3 "Couldn't reset $path in $checkout (see $Log); nothing else was touched." }
+        if ($path -eq $LiveDatabase) {
+            $live = Join-Path $checkout $path
+            $keptLive = Join-Path ([IO.Path]::GetTempPath()) ("orchestrator-live-" + [Guid]::NewGuid().ToString('N') + '.db')
+            try { Copy-Item -LiteralPath $live -Destination $keptLive -ErrorAction Stop }
+            catch { Stop-Update 3 "Couldn't copy $path aside in $checkout ($($_.Exception.Message)); nothing was touched." }
+            Say "  $path changes upstream; this machine's own copy is kept aside ($keptLive) and put back after the fast-forward"
+        }
+        else { Say "  $path changes upstream and is regenerated here: reset to HEAD before the fast-forward" }
+        if ((Invoke-Git @('checkout', '--', $path)) -ne 0) {
+            if ($keptLive) { Copy-Item -LiteralPath $keptLive -Destination (Join-Path $checkout $LiveDatabase) -Force }
+            Stop-Update 3 "Couldn't reset $path in $checkout (see $Log); the live database is as it was."
+        }
     }
     Say "  git merge --ff-only $Commit"
-    if ((Invoke-Git @('merge', '--ff-only', '-q', $sha)) -ne 0) { Stop-Update 7 "git merge --ff-only $Commit failed in $checkout (see $Log)." }
+    $merged = Invoke-Git @('merge', '--ff-only', '-q', $sha)
+    if ($keptLive) {
+        try { Copy-Item -LiteralPath $keptLive -Destination (Join-Path $checkout $LiveDatabase) -Force -ErrorAction Stop; Remove-Item -LiteralPath $keptLive -Force }
+        catch { Stop-Update 3 "Couldn't put this machine's $LiveDatabase back from $keptLive ($($_.Exception.Message)); copy it back by hand before starting the app." }
+        Say "  $LiveDatabase put back: this machine's own copy, unchanged"
+    }
+    if ($merged -ne 0) { Stop-Update 7 "git merge --ff-only $Commit failed in $checkout (see $Log)." }
 }
 
 $run = Join-Path $checkout 'run.ps1'
