@@ -10,7 +10,7 @@ public sealed class MeshUiKeysTests
 {
     [Test]
     public void The_registry_lists_exactly_the_shared_families() =>
-        Assert.That(MeshUiKeys.Families, Is.EqualTo(new[] { "sidebar/", "login/", "tab/", "group/", "setting/", "banner/", "badge/", "presence/", "queue/" }));
+        Assert.That(MeshUiKeys.Families, Is.EqualTo(new[] { "sidebar/", "login/", "tab/", "group/", "setting/", "banner/", "badge/", "presence/", "queue/", "queueimg/" }));
 
     private static readonly string[] SharedKeys =
     [
@@ -34,6 +34,8 @@ public sealed class MeshUiKeysTests
         MeshUiKeys.BadgeKey("ryan@example.com", "limit"),
         MeshUiKeys.PresenceKey("rig"),
         MeshUiKeys.QueueItem("4f2a", "9c1e"),
+        MeshUiKeys.QueueImageKey("4f2a", "ab12cd"),
+        MeshUiKeys.SidebarLoginOrder("rig", "ryan@example.com"),
     ];
 
     [Test]
@@ -73,6 +75,10 @@ public sealed class MeshUiKeysTests
     [TestCase("queue//9c1e")]
     [TestCase("queue/4f2a/9c1e/text")]
     [TestCase("queue/4f2a/ 9c1e")]
+    [TestCase("queueimg/")]
+    [TestCase("queueimg/4f2a")]
+    [TestCase("queueimg/4f2a/ab12/extra")]
+    [TestCase("sidebar/family/rig")]
     public void Any_other_key_is_refused(string key) => Assert.That(MeshUiKeys.IsShared(key), Is.False);
 
     [Test]
