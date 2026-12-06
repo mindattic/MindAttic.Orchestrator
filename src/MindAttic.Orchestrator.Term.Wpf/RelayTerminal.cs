@@ -16,7 +16,7 @@ namespace MindAttic.Orchestrator.Term.Wpf;
 /// keyboard navigation contained (Tab and the arrows are the CLI's), and focus handed on to the renderer. Closing or disposing
 /// it only drops the pipe: the CLI keeps running in its host, and a new RelayTerminal reattaches to it.
 /// </summary>
-public sealed class RelayTerminal : UserControl, IDisposable
+public sealed class RelayTerminal : UserControl, IDisposable, IPaneTerminal
 {
     /// <summary>The font EasyTerminalControl set with its theme.</summary>
     public const string FontFamilyName = "Cascadia Code";
@@ -203,6 +203,9 @@ public sealed class RelayTerminal : UserControl, IDisposable
     /// <summary>The renderer's selected text, or null while it has no live window (released, or not yet made): reading a
     /// renderer whose window is gone is a native access violation (M.ORCH-T1613).</summary>
     public string? ReadSelection() => TerminalWindows.AreLive(Terminal) ? Terminal.GetSelectedText() : null;
+
+    /// <summary>Keys reach the CLI through the renderer's native window, so focus on its <see cref="HwndHost"/> is focus on this terminal.</summary>
+    public bool IsInputSurface(DependencyObject element) => element is HwndHost;
 
     /// <summary>The colour scheme every renderer this terminal makes is drawn in.</summary>
     public TerminalTheme Theme { get; }

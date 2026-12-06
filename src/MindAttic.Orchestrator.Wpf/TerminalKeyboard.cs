@@ -81,14 +81,16 @@ internal static partial class TerminalKeyboard
     }
 
     /// <summary>True while a terminal has the keyboard: the window's own key bindings (Esc) should stand aside. The focused
-    /// element is the renderer's HwndHost, inside a tab's RelayTerminal (M.ORCH-T926) or its in-process fallback. With a key,
+    /// element is the renderer's HwndHost, inside a tab's RelayTerminal (M.ORCH-T926) or its in-process fallback, or whatever
+    /// else the tab's terminal names its input surface (<see cref="Term.Wpf.IPaneTerminal.IsInputSurface"/>). With a key,
     /// its target decides too (M.ORCH-T1109): once Win32 focus is in the renderer's own window WPF deactivates its keyboard,
     /// so <see cref="Keyboard.FocusedElement"/> is null while the key is still routed to the renderer's HwndHost.</summary>
     public static bool HoldsFocus(FrameworkElement terminals, KeyEventArgs? key = null) =>
         terminals.IsVisible
         && ((key is not null && TerminalPaste.Focused(key) is not null)
-            || (terminals.IsKeyboardFocusWithin && Keyboard.FocusedElement is HwndHost host
-                && ViewModels.TerminalPaneViewModel.Of(host) is not null));
+            || (terminals.IsKeyboardFocusWithin && Keyboard.FocusedElement is DependencyObject focused
+                && ViewModels.TerminalPaneViewModel.Of(focused) is { } pane
+                && (focused is HwndHost || pane.Terminal?.IsInputSurface(focused) == true)));
 
     /// <summary>Keys WPF would otherwise act on (scroll, move focus) before the CLI sees them.</summary>
     internal static bool IsForwarded(Key key, ModifierKeys modifiers) => RelayInput.IsForwarded(key, modifiers);
@@ -102,7 +104,7 @@ internal static partial class TerminalKeyboard
         // A hosted tab (M.ORCH-T926, Phase 0 lesson 3): the key goes straight to the CLI through its relay connection, encoded
         // as the renderer encodes every other key. Posting WM_KEYDOWN to the renderer lost keys and reordered them against
         // typed text.
-        if ((TerminalPaste.Focused(e) ?? TerminalPaste.Focused(terminals)) is { Relay.Connection: { } connection })
+        if ((TerminalPaste.Focused(e) ?? TerminalPaste.Focused(terminals)) is { Terminal.Connection: { } connection })
         {
             var key = KeyInterop.VirtualKeyFromKey(e.Key);
             connection.WriteInput(Win32Key(key, MapVirtualKey((uint)key, 0), (Keyboard.Modifiers & ModifierKeys.Shift) != 0));

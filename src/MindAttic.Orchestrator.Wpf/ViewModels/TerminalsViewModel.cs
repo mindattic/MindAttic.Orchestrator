@@ -169,6 +169,10 @@ public sealed class TerminalPaneViewModel : ObservableObject
     /// <summary>The terminal attached to the CLI's TermHost; null for an in-process tab, and for one tapped (<see cref="Tap"/>).</summary>
     internal RelayTerminal? Relay { get; private set; }
 
+    /// <summary>The tab's terminal as the keyboard, copy, paste and compose paths use it (M.ORCH-T3462); null for an in-process
+    /// tab and a tapped one.</summary>
+    internal Term.Wpf.IPaneTerminal? Terminal => Relay;
+
     /// <summary>The headless tap on the CLI's TermHost (M.ORCH-T3330) of a tab whose CLI shows in its own window: no renderer, only
     /// its exit, reconnects and output for the usage scanner; null otherwise.</summary>
     internal RelayTap? Tap { get; private set; }
@@ -863,7 +867,7 @@ public sealed class TerminalPaneViewModel : ObservableObject
 
     /// <summary>Whether its CLI asked for bracketed paste (T868): from the host's Modes frames when hosted, so a reattached tab
     /// knows at once; from the output when in-process.</summary>
-    internal bool Bracketed => ((Relay?.Modes ?? Tap?.Modes ?? localModes) & TermModes.BracketedPaste) != 0;
+    internal bool Bracketed => ((Terminal?.Modes ?? Tap?.Modes ?? localModes) & TermModes.BracketedPaste) != 0;
 
     /// <summary>The in-process tab's bracketed-paste state, as <see cref="TerminalPaste"/> reads it from the output.</summary>
     internal void SetLocalBracketed(bool on) => localModes = on ? localModes | TermModes.BracketedPaste : localModes & ~TermModes.BracketedPaste;
@@ -871,7 +875,7 @@ public sealed class TerminalPaneViewModel : ObservableObject
     /// <summary>Writes <paramref name="data"/> to the CLI as typed input; false when there's nowhere to write it yet.</summary>
     internal bool WriteInput(string data)
     {
-        if (Relay is { Connection: { } connection })
+        if (Terminal is { Connection: { } connection })
         {
             connection.WriteInput(data);
             return true;
@@ -885,7 +889,7 @@ public sealed class TerminalPaneViewModel : ObservableObject
     }
 
     /// <summary>The renderer's selected text, clearing it (copy and cut, T866/T867).</summary>
-    internal string? ReadSelection() => Relay is { } relay ? relay.ReadSelection() : Local?.Terminal?.GetSelectedText();
+    internal string? ReadSelection() => Terminal is { } terminal ? terminal.ReadSelection() : Local?.Terminal?.GetSelectedText();
 
     /// <summary>Set by <see cref="TerminalCopy"/> after a copy or cut on this pane, so the auto-repeats of the held chord don't
     /// go on to interrupt its CLI; per pane, so holding the chord here and shifting focus to another pane mid-repeat can't
