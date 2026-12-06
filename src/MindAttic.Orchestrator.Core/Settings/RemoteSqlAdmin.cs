@@ -134,4 +134,77 @@ public static class RemoteSqlAdmin
         else if (!ok) lines.Add($"{Login} lacks dbcreator or securityadmin; run orchestrator db admin bootstrap again.");
         return (ok, lines);
     }
+
+    /// <summary>The collation every node store on mindattic-01 is made with (M.ORCH-T3220).</summary>
+    public const string HostStoreCollation = "Latin1_General_100_BIN2";
+
+    /// <summary>A node's store on mindattic-01: <c>MindAttic.Orchestrator.&lt;machine&gt;</c>.</summary>
+    public static string HostStoreDatabase(string machine) => "MindAttic.Orchestrator." + machine.Trim();
+
+    /// <summary>A node's own mesh login, <c>mesh_&lt;machine&gt;</c>.</summary>
+    public static string MeshLogin(string machine) => "mesh_" + machine.Trim();
+
+    /// <summary>Data and log file paths for <paramref name="database"/> under <paramref name="folder"/> on the Linux server.</summary>
+    public static (string Data, string Log) HostStoreFiles(string folder, string database)
+    {
+        var f = folder.Trim().TrimEnd('/');
+        return ($"{f}/{database}.mdf", $"{f}/{database}_log.ldf");
+    }
+
+    /// <summary>Creates the database (when missing) with its data and log files at @data and @log and collation
+    /// <see cref="HostStoreCollation"/>, then makes @login's user in it (or re-maps it) and puts it in db_owner. Every name goes
+    /// through QUOTENAME and arrives as a parameter; no other database is named.</summary>
+    public const string HostStoreSql = """
+        DECLARE @sql NVARCHAR(MAX);
+        IF DB_ID(@db) IS NULL
+        BEGIN
+            SET @sql = N'CREATE DATABASE ' + QUOTENAME(@db)
+                + N' ON PRIMARY (NAME = ' + QUOTENAME(@db + N'_data') + N', FILENAME = ' + QUOTENAME(@data, '''') + N')'
+                + N' LOG ON (NAME = ' + QUOTENAME(@db + N'_log') + N', FILENAME = ' + QUOTENAME(@log, '''') + N')'
+                + N' COLLATE Latin1_General_100_BIN2;';
+            EXEC (@sql);
+        END;
+        SET @sql = N'USE ' + QUOTENAME(@db) + N';
+            IF USER_ID(' + QUOTENAME(@login, '''') + N') IS NULL CREATE USER ' + QUOTENAME(@login) + N' FOR LOGIN ' + QUOTENAME(@login) + N';
+            ELSE ALTER USER ' + QUOTENAME(@login) + N' WITH LOGIN = ' + QUOTENAME(@login) + N';
+            ALTER ROLE [db_owner] ADD MEMBER ' + QUOTENAME(@login) + N';';
+        EXEC (@sql);
+        """;
+
+    public const string LoginExistsSql = "SELECT CASE WHEN SUSER_ID(@login) IS NULL THEN 0 ELSE 1 END;";
+
+    public const string CollationSql = "SELECT CONVERT(NVARCHAR(128), DATABASEPROPERTYEX(@db, 'Collation'));";
+
+    /// <summary>Why <paramref name="folder"/> can't hold a node store's files, or null: an absolute Linux path of letters, digits,
+    /// <c>/ . _ -</c>, whose file paths fit QUOTENAME's 128 characters.</summary>
+    public static string? HostStoreFolderProblem(string folder, string database)
+    {
+        var f = folder.Trim();
+        if (!f.StartsWith('/') || f.Contains("..", StringComparison.Ordinal)
+            || !f.All(c => char.IsAsciiLetterOrDigit(c) || c is '/' or '.' or '_' or '-'))
+            return $"OrchestratorRemoteDataPath ({f}) isn't an absolute Linux folder of letters, digits, / . _ and -";
+        var (data, log) = HostStoreFiles(f, database);
+        return Math.Max(data.Length, log.Length) > 128 ? $"the file paths under {f} are longer than 128 characters" : null;
+    }
+
+    /// <summary>
+    /// <c>db host-store</c>'s work (M.ORCH-T3220): <c>MindAttic.Orchestrator.&lt;machine&gt;</c> made on the server when missing,
+    /// with its files under <paramref name="folder"/> and collation <see cref="HostStoreCollation"/>, and <c>mesh_&lt;machine&gt;</c>
+    /// db_owner of that database only. Safe to run again. Returns whether it worked and what to print.
+    /// </summary>
+    public static (bool Ok, string Message) HostStore(MeshDbShare.LocalSql sql, string machine, string folder)
+    {
+        if (!GatewayRemotes.IsValidName(machine)) return (false, $"{machine} isn't a machine name.");
+        var db = HostStoreDatabase(machine);
+        var login = MeshLogin(machine);
+        if (HostStoreFolderProblem(folder, db) is { } problem) return (false, problem + ".");
+        if (sql.Query(LoginExistsSql, new Dictionary<string, object> { ["@login"] = login }) is not ["1"])
+            return (false, $"the server has no login {login}; {machine} must join the mesh first. Nothing was made.");
+        var (data, log) = HostStoreFiles(folder, db);
+        sql.Execute(HostStoreSql, new Dictionary<string, object> { ["@db"] = db, ["@data"] = data, ["@log"] = log, ["@login"] = login });
+        var collation = sql.Query(CollationSql, new Dictionary<string, object> { ["@db"] = db }).FirstOrDefault() ?? "";
+        if (!string.Equals(collation, HostStoreCollation, StringComparison.OrdinalIgnoreCase))
+            return (false, $"{db} is ready but its collation is {(collation.Length == 0 ? "unknown" : collation)}, not {HostStoreCollation}; {login} is db_owner of it.");
+        return (true, $"{db} is ready ({HostStoreCollation}, files under {folder.Trim().TrimEnd('/')}); {login} is db_owner of it.");
+    }
 }

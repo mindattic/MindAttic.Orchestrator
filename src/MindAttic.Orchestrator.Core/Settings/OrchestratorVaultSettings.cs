@@ -441,6 +441,11 @@ public sealed class OrchestratorVaultSettings
         Help = "When the shared Tickets and Mesh databases live on this Windows machine, the folder tools\\mesh-backup-log.ps1 writes their log backups and nightly full backups to. Put it on another physical disk than SQL Server's data files. Empty uses Backup\\MindAttic\\mesh-host under the Temp folder.")]
     public string MeshHostBackupFolder { get; set; } = "";
 
+    /// <summary>The folder on mindattic-01 that <c>orchestrator db host-store</c> puts a node store's files in (M.ORCH-T3220).</summary>
+    [Setting("Orchestrator remote data path", Group = "Scheduler", Order = 11,
+        Help = "The folder on mindattic-01 where orchestrator db host-store puts a node's MindAttic.Orchestrator.<machine> data and log files. An absolute Linux path of letters, digits, / . _ and -.")]
+    public string OrchestratorRemoteDataPath { get; set; } = OrchestratorSettings.DefaultOrchestratorRemoteDataPath;
+
     /// <summary>Mesh nodes' presence colours the owner pinned (M.ORCH-T2957).</summary>
     [Setting("Mesh node colours", Group = "Scheduler", Order = 11,
         Help = "Each mesh node's colour on every dashboard (its sidebar swatch, and where it is looking), as machine=#RRGGBB entries split by semicolons, e.g. SnowCrash=#4FC3F7; Omni=#FFB74D. A node not named takes a default worked out from its name, distinct from the other nodes'.")]
@@ -2198,6 +2203,7 @@ public sealed class OrchestratorVaultSettings
         MeshBackupKeepDays = s.MeshBackupKeepDays,
         MeshBackupSshTimeoutSeconds = s.MeshBackupSshTimeoutSeconds,
         MeshHostBackupFolder = s.MeshHostBackupFolder,
+        OrchestratorRemoteDataPath = s.OrchestratorRemoteDataPath,
         MeshNodeColours = s.MeshNodeColours,
         MeshDashboardReadSeconds = s.MeshDashboardReadSeconds,
         MeshAgentPublishSeconds = s.MeshAgentPublishSeconds,
@@ -2576,6 +2582,7 @@ public sealed class OrchestratorVaultSettings
         MeshBackupKeepDays = MeshBackupKeepDays,
         MeshBackupSshTimeoutSeconds = MeshBackupSshTimeoutSeconds,
         MeshHostBackupFolder = MeshHostBackupFolder ?? "",
+        OrchestratorRemoteDataPath = string.IsNullOrWhiteSpace(OrchestratorRemoteDataPath) ? OrchestratorSettings.DefaultOrchestratorRemoteDataPath : OrchestratorRemoteDataPath,
         MeshNodeColours = MeshNodeColours ?? "",
         MeshDashboardReadSeconds = MeshDashboardReadSeconds,
         MeshAgentPublishSeconds = MeshAgentPublishSeconds,

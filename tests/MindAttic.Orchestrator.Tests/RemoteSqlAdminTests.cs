@@ -146,4 +146,80 @@ public sealed class RemoteSqlAdminTests
         Assert.That(RemoteSqlAdmin.Check(Sql("dbcreator", "securityadmin", "sysadmin")).Ok, Is.False);
         Assert.That(RemoteSqlAdmin.Check(Sql("dbcreator")).Ok, Is.False);
     }
+
+    private sealed class FakeStoreSql(bool loginExists = true, string collation = RemoteSqlAdmin.HostStoreCollation)
+    {
+        public List<(string Sql, IReadOnlyDictionary<string, object> P)> Executed { get; } = [];
+        public List<(string Sql, IReadOnlyDictionary<string, object> P)> Queried { get; } = [];
+
+        public MeshDbShare.LocalSql Sql => new((q, p) => Executed.Add((q, p)), (q, p) =>
+        {
+            Queried.Add((q, p));
+            return q == RemoteSqlAdmin.LoginExistsSql ? [loginExists ? "1" : "0"] : q == RemoteSqlAdmin.CollationSql ? [collation] : [];
+        });
+    }
+
+    // M.ORCH-T3220: the node store made through QUOTENAME with every name a parameter, and no other database touched.
+    [Test]
+    public void HostStore_makes_the_nodes_database_and_its_mesh_login_db_owner_of_it_only()
+    {
+        var fake = new FakeStoreSql();
+        var (ok, message) = RemoteSqlAdmin.HostStore(fake.Sql, "SnowCrash", "/mnt/orchestrator/");
+
+        Assert.That(ok, Is.True, message);
+        var (sql, p) = fake.Executed.Single();
+        Assert.That(sql, Is.EqualTo(RemoteSqlAdmin.HostStoreSql));
+        Assert.That(p["@db"], Is.EqualTo("MindAttic.Orchestrator.SnowCrash"));
+        Assert.That(p["@data"], Is.EqualTo("/mnt/orchestrator/MindAttic.Orchestrator.SnowCrash.mdf"));
+        Assert.That(p["@log"], Is.EqualTo("/mnt/orchestrator/MindAttic.Orchestrator.SnowCrash_log.ldf"));
+        Assert.That(p["@login"], Is.EqualTo("mesh_SnowCrash"));
+        Assert.That(sql, Does.Contain("IF DB_ID(@db) IS NULL"));
+        Assert.That(sql, Does.Contain("COLLATE Latin1_General_100_BIN2"));
+        Assert.That(sql, Does.Contain("CREATE DATABASE ' + QUOTENAME(@db)"));
+        Assert.That(sql, Does.Contain("USE ' + QUOTENAME(@db)"));
+        Assert.That(sql, Does.Contain("ALTER ROLE [db_owner] ADD MEMBER ' + QUOTENAME(@login)"));
+        Assert.That(sql, Does.Not.Contain("SnowCrash").And.Not.Contain("master").And.Not.Contain("MindAttic."));
+        Assert.That(System.Text.RegularExpressions.Regex.Matches(sql, @"USE\s").Count, Is.EqualTo(1), "only the node's database is used");
+        Assert.That(fake.Queried.SelectMany(q => q.P.Values), Is.All.EqualTo("mesh_SnowCrash").Or.EqualTo("MindAttic.Orchestrator.SnowCrash"));
+        Assert.That(message, Does.Contain("mesh_SnowCrash is db_owner"));
+    }
+
+    [Test]
+    public void HostStore_is_safe_to_run_again()
+    {
+        var fake = new FakeStoreSql();
+        RemoteSqlAdmin.HostStore(fake.Sql, "Omni", "/mnt/orchestrator");
+        RemoteSqlAdmin.HostStore(fake.Sql, "Omni", "/mnt/orchestrator");
+        Assert.That(fake.Executed, Has.Count.EqualTo(2));
+        Assert.That(fake.Executed[0].P, Is.EquivalentTo(fake.Executed[1].P));
+        Assert.That(fake.Executed[0].Sql, Does.Contain("IF USER_ID(").And.Contain("ELSE ALTER USER"));
+    }
+
+    [Test]
+    public void HostStore_makes_nothing_without_the_login_a_bad_folder_or_a_bad_machine()
+    {
+        var noLogin = new FakeStoreSql(loginExists: false);
+        Assert.That(RemoteSqlAdmin.HostStore(noLogin.Sql, "Omni", "/mnt/orchestrator").Ok, Is.False);
+        Assert.That(noLogin.Executed, Is.Empty);
+
+        foreach (var folder in new[] { "mnt/orchestrator", "/mnt/a'b", "/mnt/../etc", "/mnt/a b", "/" + new string('a', 120) })
+        {
+            var fake = new FakeStoreSql();
+            Assert.That(RemoteSqlAdmin.HostStore(fake.Sql, "Omni", folder).Ok, Is.False, folder);
+            Assert.That(fake.Executed, Is.Empty, folder);
+        }
+
+        var badMachine = new FakeStoreSql();
+        Assert.That(RemoteSqlAdmin.HostStore(badMachine.Sql, "Omni]; DROP DATABASE x;--", "/mnt/orchestrator").Ok, Is.False);
+        Assert.That(badMachine.Executed.Concat(badMachine.Queried), Is.Empty);
+    }
+
+    [Test]
+    public void HostStore_reports_a_database_with_another_collation()
+    {
+        var fake = new FakeStoreSql(collation: "SQL_Latin1_General_CP1_CI_AS");
+        var (ok, message) = RemoteSqlAdmin.HostStore(fake.Sql, "Omni", "/mnt/orchestrator");
+        Assert.That(ok, Is.False);
+        Assert.That(message, Does.Contain("SQL_Latin1_General_CP1_CI_AS"));
+    }
 }

@@ -503,6 +503,13 @@ public sealed record OrchestratorSettings
     [MachineLocal]
     public string MeshHostBackupFolder { get; init; } = "";
 
+    /// <summary>The folder on mindattic-01 that <c>orchestrator db host-store</c> puts a node store's data and log files in
+    /// (M.ORCH-T3220).</summary>
+    [MeshShared]
+    public string OrchestratorRemoteDataPath { get; init; } = DefaultOrchestratorRemoteDataPath;
+
+    public const string DefaultOrchestratorRemoteDataPath = "/mnt/orchestrator";
+
     /// <summary>Mesh nodes' presence colours the owner pinned, <c>machine=#RRGGBB</c> entries split by <c>;</c> (M.ORCH-T2957); a node
     /// not named takes its default from its name (<see cref="Mesh.MeshNodeColours"/>).</summary>
     [MeshShared]
