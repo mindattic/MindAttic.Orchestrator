@@ -1365,10 +1365,10 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <!-- The CLI's prompt queue (M.ORCH-T3167), collapsible, while anything waits: each item's text and who queued it.
-                         Drag or Alt+Up/Alt+Down reorders, double-click or F2 edits in place, Delete or the item's right-click menu
-                         cancels (MainWindow.PromptQueue.cs); an item being sent is read-only, shown muted. -->
-                    <DockPanel x:Name="PromptQueuePanel" Grid.Row="1" Margin="{StaticResource SpaceTS}" DataContext="{Binding Terminals.SelectedPane.Queue}"
+                    <!-- The CLI's prompt queue (M.ORCH-T3167), under the compose box (M.ORCH-T3465), collapsible, while anything waits:
+                         each item's text and who queued it. Drag or Alt+Up/Alt+Down reorders, double-click or F2 edits in place, Delete
+                         or the item's right-click menu cancels (MainWindow.PromptQueue.cs); an item being sent is read-only, shown muted. -->
+                    <DockPanel x:Name="PromptQueuePanel" Grid.Row="2" Margin="{StaticResource SpaceTS}" DataContext="{Binding Terminals.SelectedPane.Queue}"
                                Visibility="{Binding HasItems, Converter={StaticResource Visible}, FallbackValue=Collapsed}">
                         <!-- The header is the library's MaToggleIcon (chevron down open, right closed) beside the count, and the list
                              the library's MaPillChoice stacked one per row, so nothing here is hand-styled (M.ORCH-T3244). -->
@@ -1410,12 +1410,13 @@
                             </ListBox.ItemTemplate>
                         </ListBox>
                     </DockPanel>
-                    <!-- The compose box for the selected CLI (M.ORCH-T3335, PromptComposeBox, MainWindow.PromptCompose.cs): Enter queues the
-                         draft at the end of the queue above, Shift+Enter is a newline, Alt+V (or Ctrl+V with an image and no text on the
+                    <!-- The compose box for the selected CLI (M.ORCH-T3335, PromptComposeBox, MainWindow.PromptCompose.cs), docked right
+                         under its terminal like Claude Code's own app (M.ORCH-T3465): Enter queues the draft at the end of the queue
+                         below, Shift+Enter is a newline, Alt+V (or Ctrl+V with an image and no text on the
                          clipboard) attaches the clipboard's images as [Image #k] with a thumbnail each; one over PromptImageMaxKB is refused,
-                         said under the box. With an empty draft Enter, Esc, the arrows, Tab, Shift+Tab, Ctrl+C, digits and y/n go straight
+                         said under the box. With an empty draft Enter, Esc, the arrows, Tab, Shift+Tab and Ctrl+C go straight
                          into the CLI to answer its prompts (M.ORCH-T3463, ComposeKeys). Shown while the selected CLI has a queue at all, empty or not. -->
-                    <DockPanel x:Name="PromptCompose" Grid.Row="2" Margin="{StaticResource SpaceTS}" DataContext="{Binding Terminals.SelectedPane.Queue.Compose}"
+                    <DockPanel x:Name="PromptCompose" Grid.Row="1" Margin="{StaticResource SpaceTS}" DataContext="{Binding Terminals.SelectedPane.Queue.Compose}"
                                Visibility="{Binding IsShown, Converter={StaticResource Visible}, FallbackValue=Collapsed}">
                         <TextBlock x:Name="PromptComposeMessage" DockPanel.Dock="Bottom" Text="{Binding Message}" Foreground="{DynamicResource MaWarn}" FontSize="11"
                                    TextWrapping="Wrap" Margin="{StaticResource SpaceTS}" AutomationProperties.LiveSetting="Polite"
@@ -1434,7 +1435,7 @@
                         </ItemsControl>
                         <TextBox x:Name="PromptComposeText" Style="{StaticResource MaTextArea}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}"
                                  MaxHeight="120" VerticalContentAlignment="Top"
-                                 mc:MaTextBox.Placeholder="Queue a prompt: Enter queues, Shift+Enter is a new line, Alt+V attaches the clipboard's image. Empty, Enter, Esc, arrows, Tab, Ctrl+C, digits and y/n answer the CLI"
+                                 mc:MaTextBox.Placeholder="Queue a prompt: Enter queues, Shift+Enter is a new line, Alt+V attaches the clipboard's image. Empty, Enter, Esc, arrows, Tab and Ctrl+C answer the CLI"
                                  AutomationProperties.Name="Compose a prompt for this CLI" PreviewKeyDown="PromptComposeText_PreviewKeyDown" />
                     </DockPanel>
                     <Grid x:Name="TerminalUsageChart" Grid.Row="3" Margin="{StaticResource SpaceTS}"
