@@ -1230,9 +1230,10 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         catch (Exception ex) when (ex is not OutOfMemoryException) { log.Debug(ex, "Couldn't keep the tick's timing for the links probe"); }
     }
 
-    /// <summary>Installs the agent hooks; the default writes Claude's and the other providers'. A test's stands in for it.</summary>
+    /// <summary>Installs the agent hooks; the default writes Claude's and the other providers', then every login folder's
+    /// settings.json from Claude's (M.ORCH-T3358). A test's stands in for it.</summary>
     internal Func<int, bool, int, IEnumerable<string?>> InstallHooks { get; init; } = (percent, keepGoing, transcriptKeepDays) =>
-        [Setup.AgentGate.Ensure(contextPercent: percent, keepGoing: keepGoing, transcriptKeepDays: transcriptKeepDays), Setup.AgentGate.EnsureOtherProviders()];
+        [Setup.AgentGate.Ensure(contextPercent: percent, keepGoing: keepGoing, transcriptKeepDays: transcriptKeepDays), Setup.AgentGate.EnsureOtherProviders(), new Sessions.AccountDirs().RefreshSettings()];
 
     /// <summary>Runs <c>tickets db sync</c> and <c>gh</c>; a test's stands in for the real one.</summary>
     internal IProcessRunner Runner { get; init; } = ProcessRunner.Default;

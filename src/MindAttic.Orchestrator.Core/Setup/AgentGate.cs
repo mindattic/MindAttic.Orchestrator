@@ -4934,6 +4934,29 @@ public static class AgentGate
         return result;
     }
 
+    /// <summary>The shared pre-turn pull hook's file name (MindAttic.Agency's <c>shared/hooks</c>, MAT-T572).</summary>
+    public const string PreTurnPullName = "pre-turn-pull.py";
+
+    /// <summary>Its hook timeout: the script bounds each of its two git network steps (fetch, then merge) to 20 seconds by
+    /// default and always exits 0, so this only stops a hung interpreter.</summary>
+    public const int PreTurnPullTimeoutSeconds = 60;
+
+    /// <summary>Where the pre-turn pull hook is run from, in order: the mindattic-agent-standard mirror every login is wired to,
+    /// then MindAttic.Agency's own copy (M.ORCH-T3358).</summary>
+    private static readonly string[] PreTurnPullDirs = [@"mindattic-agent-standard\shared\hooks", @"MindAttic.Agency\shared\hooks"];
+
+    /// <summary>The workspace's <see cref="PreTurnPullName"/>, or null when neither copy is there (it isn't registered then).</summary>
+    public static string? PreTurnPullScript(string? workspaceRoot)
+    {
+        if (string.IsNullOrWhiteSpace(workspaceRoot)) return null;
+        foreach (var rel in PreTurnPullDirs)
+        {
+            var path = Path.Combine(workspaceRoot, rel, PreTurnPullName);
+            if (File.Exists(path)) return path;
+        }
+        return null;
+    }
+
     /// <summary>The context percent <see cref="Ensure"/> and the shared export use when none is given.</summary>
     public const int DefaultContextPercent = 80;
 
@@ -4941,8 +4964,10 @@ public static class AgentGate
     /// Returns what it did, or null when everything was already in place. Throws <see cref="IOException"/> when
     /// <c>settings.json</c> can't be read (it's left alone), so a caller tries again rather than taking the hooks as in place.
     /// <paramref name="transcriptKeepDays"/> above 0 is written as the login's exact <c>cleanupPeriodDays</c>; 0 leaves the
-    /// login's own value alone (M.ORCH-T1681).</summary>
-    public static string? Ensure(string? claudeDir = null, int contextPercent = DefaultContextPercent, bool keepGoing = true, int transcriptKeepDays = TranscriptKeepDays)
+    /// login's own value alone (M.ORCH-T1681). The workspace's shared pre-turn pull hook is registered on UserPromptSubmit too
+    /// when <paramref name="workspaceRoot"/> (by default this machine's, for the real <c>~/.claude</c> only) holds it
+    /// (M.ORCH-T3358); every per-CLI login's settings.json is derived from this one (<see cref="Sessions.AccountDirs.RefreshSettings"/>).</summary>
+    public static string? Ensure(string? claudeDir = null, int contextPercent = DefaultContextPercent, bool keepGoing = true, int transcriptKeepDays = TranscriptKeepDays, string? workspaceRoot = null)
     {
         var dir = claudeDir ?? ClaudeDir;
         Directory.CreateDirectory(dir);
@@ -4988,6 +5013,11 @@ public static class AgentGate
             // A CLI blocked on you (M.ORCH-T790): its permission prompts (Notification, above) and its AskUserQuestion, matched to
             // that one tool so no other tool call starts a second hook process.
             changed |= AddHook(root, "PreToolUse", ContextScriptName, Command(contextScript), ContextHookTimeoutSeconds, AskUserQuestionTool);
+            // The shared pre-turn pull (MAT-T572): a stale checkout fast-forwards before the turn starts, so a vanilla claude.exe
+            // works on the latest code too. Run from the workspace's own copy, never copied here (M.ORCH-T3358). Only the real
+            // ~/.claude defaults to this machine's workspace; a folder given (a test's) gets it only with a workspace given too.
+            if (PreTurnPullScript(workspaceRoot ?? (claudeDir is null ? Term.SetupConfig.Current.Workspace : null)) is { } pull)
+                changed |= AddHook(root, "UserPromptSubmit", PreTurnPullName, Command(pull), PreTurnPullTimeoutSeconds);
         }
         catch (InvalidDataException e) { throw new IOException($"{settingsPath}: {e.Message}", e); }
         // Claude's own usage reaches the orchestrator only through a statusline redraw; an idle tab redraws on this

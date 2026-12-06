@@ -257,6 +257,33 @@ public sealed class AccountDirs(string? root = null, string? claudeDir = null, s
         return lines;
     }
 
+    /// <summary>
+    /// Brings every existing login folder's settings.json (and the statusline that hands on to <c>~/.claude</c>'s) up to date
+    /// with <c>~/.claude</c>'s now, not only when a CLI next starts on it (M.ORCH-T3358): a hook registered globally, such as the
+    /// shared pre-turn pull, reaches each login at once. Writes only what changed, so running it again does nothing. Returns
+    /// what it did, or null; a folder it can't write is said and the rest still done.
+    /// </summary>
+    public string? RefreshSettings()
+    {
+        var updated = new List<string>();
+        var failed = new List<string>();
+        foreach (var account in All())
+        {
+            try
+            {
+                var before = File.Exists(account.SettingsPath) ? File.ReadAllText(account.SettingsPath) : null;
+                var shared = WriteSettings(account);
+                WriteIfChanged(account.StatuslinePath, StatuslineScript(account, shared));
+                if (File.ReadAllText(account.SettingsPath) != before) updated.Add(account.Email);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { failed.Add($"{account.Email} ({ex.Message})"); }
+        }
+        var said = new List<string>();
+        if (updated.Count > 0) said.Add($"brought {string.Join(", ", updated)}'s settings.json up to date with ~/.claude's hooks");
+        if (failed.Count > 0) said.Add($"couldn't update the settings.json of {string.Join(", ", failed)}");
+        return said.Count > 0 ? string.Join("; ", said) : null;
+    }
+
     /// <summary>Writes the account's settings.json: <c>~/.claude</c>'s (its hooks, permissions, plugins), with the statusline
     /// that records this account's meter in its own folder and without hooks that read only the global login's pace. Returns
     /// the shared statusline's command, for the account's to hand on to.</summary>
