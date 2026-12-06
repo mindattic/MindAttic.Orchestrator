@@ -1,0 +1,79 @@
+# Contract: repo pushed (version 1)
+
+M.ORCH-T3315, part of M.ORCH-T3312 (epic M.ORCH-T3308).
+
+"A branch of a repo moved on its origin." Every mesh node that holds a checkout of the repo hears it and
+fast-forwards, so no CLI starts a turn on a stale tree.
+
+- Record: `MindAttic.Orchestrator.Mesh.RepoPushedEvent` (with `RepoPushSource` and `RepoStaleMarker`),
+  `src/MindAttic.Orchestrator.Core/Mesh/RepoPushedEvent.cs`.
+- Schema: [`repo-pushed.schema.json`](repo-pushed.schema.json) (JSON Schema 2020-12).
+
+## The event
+
+| Field      | Type          | Meaning                                                                    |
+|------------|---------------|----------------------------------------------------------------------------|
+| `version`  | `1`           | The contract version. A receiver drops a version it doesn't know.          |
+| `eventId`  | GUID string   | Unique per push. The dedupe key.                                           |
+| `repo`     | string        | The repo's full name, `owner/name`.                                        |
+| `branch`   | string        | The branch that moved, without `refs/heads/`.                              |
+| `before`   | sha (40/64)   | The branch's sha before the push; all zeros when the push created it.      |
+| `after`    | sha (40/64)   | The branch's sha after the push.                                           |
+| `source`   | object        | Who saw the push (below).                                                  |
+| `pushedAt` | ISO-8601 UTC  | When the push was seen.                                                    |
+
+`source` is one of:
+
+- `{ "kind": "mesh", "node": "<mesh node>", "login": "<login that pushed>" }` - push detection on a node.
+- `{ "kind": "github-webhook" }` - the GitHub webhook receiver; no node or login.
+
+Example:
+
+```json
+{
+  "version": 1,
+  "eventId": "3f2c1a9e-6d0b-4c8e-9a51-2b7d4e6f8a10",
+  "repo": "mindattic/MindAttic.Orchestrator",
+  "branch": "main",
+  "before": "e5da9d92c0ffee00000000000000000000000000",
+  "after": "0dc21d45c0ffee00000000000000000000000000",
+  "source": { "kind": "mesh", "node": "DESKTOP-A", "login": "someone@example.com" },
+  "pushedAt": "2026-12-06T14:00:00.000Z"
+}
+```
+
+Unknown properties are ignored, so an addition that doesn't change meaning stays version 1; anything that
+does bumps `version`.
+
+## Semantics
+
+- **At least once.** A sender may repeat an event (retries, several transports, the webhook and a node both
+  seeing the same push). Receivers dedupe by `eventId`; the same push seen by two sources may carry two ids,
+  which is harmless because of the next rule.
+- **Idempotent, fast-forward only.** A receiver acts only when its checkout doesn't already contain `after`,
+  and then only by fast-forwarding (`git merge --ff-only` / `git pull --ff-only`). It never resets, rebases,
+  stashes or discards local work; a checkout that can't fast-forward (diverged, dirty in the way) is left as
+  it is and logged. So a late, repeated or out-of-order event can't move a branch backwards.
+- **Transport-agnostic.** The event is the JSON object above, whatever carries it: today a gateway peer poke
+  between mesh nodes; later MindAttic.Relay or NATS. A transport adds no fields to the event itself.
+
+## Stale marker
+
+The receiving daemon records each event it accepts for a checkout in that checkout's git dir:
+
+- Path: `.git/mindattic/origin-head` (inside the folder a `.git` file's `gitdir:` names, when `.git` is a file).
+- Format: one line, `<branch> <sha> <eventId>`, space-separated, then a newline. `<sha>` is the event's
+  `after`. Example: `main 0dc21d45c0ffee00000000000000000000000000 3f2c1a9e-6d0b-4c8e-9a51-2b7d4e6f8a10`.
+- Written whole through a temp file and a rename, so a reader sees the old line or the new one, never half.
+  The last accepted event wins.
+
+The MindAttic.Agency pre-turn pull hook reads it before a turn: when the checkout is on `<branch>` and doesn't
+contain `<sha>`, it fast-forwards (same rule as above); otherwise it does nothing. A missing or malformed
+marker means "nothing known", not "stale". The hook never writes the marker.
+
+## Consumers
+
+- Push detection on a node (M.ORCH-T3354) - produces `source.kind = mesh`.
+- Fan-out to peers and peer pull (M.ORCH-T3356) - carries and applies it, writes the marker.
+- GitHub webhook receiver (M.ORCH-T3360) - produces `source.kind = github-webhook`.
+- MindAttic.Agency pre-turn pull hook (MAT-T572) - reads the marker.

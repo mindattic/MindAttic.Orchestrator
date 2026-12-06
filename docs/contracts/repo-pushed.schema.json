@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mindattic.com/contracts/repo-pushed.schema.json",
+  "title": "RepoPushedEvent",
+  "description": "A branch of a repo moved on its origin (M.ORCH-T3315, docs/contracts/REPO_PUSHED.md). At-least-once delivery, idempotent by eventId; receivers only fast-forward.",
+  "type": "object",
+  "required": ["version", "eventId", "repo", "branch", "before", "after", "source", "pushedAt"],
+  "properties": {
+    "version": { "const": 1 },
+    "eventId": {
+      "description": "Unique per push; the dedupe key.",
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "repo": {
+      "description": "The repo's full name, owner/name.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+    },
+    "branch": {
+      "description": "The branch that moved, without refs/heads/.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!refs/)\S+$"
+    },
+    "before": { "$ref": "#/$defs/sha", "description": "The sha before the push; all zeros when the push created the branch." },
+    "after": { "$ref": "#/$defs/sha", "description": "The sha after the push." },
+    "source": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["kind", "node", "login"],
+          "properties": {
+            "kind": { "const": "mesh" },
+            "node": { "type": "string", "minLength": 1, "description": "The mesh node the push was made on." },
+            "login": { "type": "string", "minLength": 1, "description": "The login that pushed." }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["kind"],
+          "properties": { "kind": { "const": "github-webhook" } },
+          "not": { "anyOf": [ { "required": ["node"] }, { "required": ["login"] } ] }
+        }
+      ]
+    },
+    "pushedAt": { "description": "When the push was seen, UTC.", "type": "string", "format": "date-time" }
+  },
+  "$defs": {
+    "sha": { "type": "string", "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$" }
+  }
+}
