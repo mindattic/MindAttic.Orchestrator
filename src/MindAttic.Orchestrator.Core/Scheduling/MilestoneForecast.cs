@@ -1,4 +1,5 @@
 using System.Globalization;
+using MindAttic.Orchestrator.Settings;
 
 namespace MindAttic.Orchestrator.Scheduling;
 
@@ -18,11 +19,11 @@ namespace MindAttic.Orchestrator.Scheduling;
 public static class MilestoneForecast
 {
     /// <summary>The days of closings throughput is measured over, today included.</summary>
-    public const int WindowDays = 14;
+    public const int WindowDays = OrchestratorSettings.DefaultMilestoneForecastWindowDays;
 
     /// <summary>How much later than the first forecast a projection may be, as a share of the original span, before the
     /// milestone is at risk.</summary>
-    public const double SlipMargin = 0.2;
+    public const double SlipMargin = OrchestratorSettings.DefaultMilestoneForecastSlipMargin;
 
     /// <summary>The least slip that counts, so a short span doesn't flag a milestone over a few hours.</summary>
     public static readonly TimeSpan MinSlip = TimeSpan.FromDays(1);
@@ -73,7 +74,7 @@ public static class MilestoneForecast
         if (projected is { } latest && baseline is not null)
         {
             var span = baseline.FirstProjectedUtc - (activatedUtc ?? baseline.FirstAtUtc);
-            var allowed = TimeSpan.FromTicks(Math.Max(MinSlip.Ticks, (long)(span.Ticks * SlipMargin)));
+            var allowed = TimeSpan.FromTicks(Math.Max(MinSlip.Ticks, (long)(span.Ticks * SchedulingTunables.MilestoneSlipMargin)));
             var slip = latest - baseline.FirstProjectedUtc;
             if (slip > allowed)
                 reasons.Add($"The projected date is {Days(slip)} later than its first forecast, past the {Days(allowed)} allowed.");

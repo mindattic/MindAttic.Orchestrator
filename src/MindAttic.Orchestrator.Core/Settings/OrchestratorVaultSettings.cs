@@ -743,6 +743,66 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 1000)]
     public int CoolOffMinClis { get; set; } = OrchestratorSettings.DefaultCoolOffMinClis;
 
+    /// <summary>The most ticket events one look at the activity feed reads; a burst past it is read on the next look.</summary>
+    [Setting("Ticket feed events per look", Group = "Tickets", Order = 20,
+        Help = "The most ticket events one look at the ticket activity feed reads; a burst past it is read on the next look.")]
+    [SettingRange(1, 1000000)]
+    public int TicketActivityFeedBatch { get; set; } = OrchestratorSettings.DefaultTicketActivityFeedBatch;
+
+    /// <summary>The most ticket histories one closed-ticket read opens, newest first.</summary>
+    [Setting("Closed-ticket history reads per call", Group = "Tickets", Order = 20,
+        Help = "The most ticket histories one closed-ticket read opens, newest tickets first, so a big repo doesn't make one call read thousands.")]
+    [SettingRange(1, 1000000)]
+    public int ClosedTicketMaxHistoryReads { get; set; } = OrchestratorSettings.DefaultClosedTicketMaxHistoryReads;
+
+    /// <summary>The most uncommitted paths an orphaned-ticket record keeps and a prompt names.</summary>
+    [Setting("Orphaned ticket paths named", Group = "Tickets", Order = 20,
+        Help = "The most uncommitted paths an orphaned-ticket record keeps and its prompt names.")]
+    [SettingRange(1, 10000)]
+    public int OrphanWatchMaxPaths { get; set; } = OrchestratorSettings.DefaultOrphanWatchMaxPaths;
+
+    /// <summary>Runs in a row at one head that didn't complete before the main-line suite gives up on that commit.</summary>
+    [Setting("Main tests: incomplete runs before giving up", Group = "Tickets", Order = 20,
+        Help = "After this many main-line suite runs in a row at one head that didn't complete (timeout, file lock, tool missing), that commit is given up on and said once.")]
+    [SettingRange(1, 1000)]
+    public int MainTestsMaxIncomplete { get; set; } = OrchestratorSettings.DefaultMainTestsMaxIncomplete;
+
+    /// <summary>How many failing tests a branch test report names; the rest are counted.</summary>
+    [Setting("Branch test failures named", Group = "Tickets", Order = 20,
+        Help = "How many failing tests a branch's local test report names; the rest are only counted.")]
+    [SettingRange(1, 10000)]
+    public int BranchTestMaxNamedFailures { get; set; } = OrchestratorSettings.DefaultBranchTestMaxNamedFailures;
+
+    /// <summary>The fewest past tickets a same-repo-and-type or same-type pool needs before a cost estimate uses it.</summary>
+    [Setting("Cost estimate pool needs (tickets)", Group = "Tickets", Order = 20,
+        Help = "The fewest past tickets a same-repo-and-type or same-type pool needs before a new ticket's cost estimate uses it; otherwise the next wider pool is used.")]
+    [SettingRange(1, 100000)]
+    public int TicketCostsMinBasis { get; set; } = OrchestratorSettings.DefaultTicketCostsMinBasis;
+
+    /// <summary>Task costs needed before a work-unit budget is suggested.</summary>
+    [Setting("Work-unit suggestion needs (task costs)", Group = "Tickets", Order = 20,
+        Help = "The fewest known task costs the work-unit report needs before it suggests a budget.")]
+    [SettingRange(1, 100000)]
+    public int WorkUnitsMinSuggestBasis { get; set; } = OrchestratorSettings.DefaultWorkUnitsMinSuggestBasis;
+
+    /// <summary>How much later than its first forecast a milestone may project, as a share of the original span, before it is at risk.</summary>
+    [Setting("Milestone slip margin (share of span)", Group = "Tickets", Order = 20,
+        Help = "How much later than the milestone's own first forecast its projection may be, as a share of the original span, before it is flagged at risk.")]
+    [SettingRange(0, 10)]
+    public double MilestoneForecastSlipMargin { get; set; } = OrchestratorSettings.DefaultMilestoneForecastSlipMargin;
+
+    /// <summary>The days of closings a milestone forecast measures throughput over.</summary>
+    [Setting("Milestone forecast window (days)", Group = "Tickets", Order = 20,
+        Help = "The days of closed tickets, today included, that a milestone's forecast measures its throughput over.")]
+    [SettingRange(1, 365)]
+    public int MilestoneForecastWindowDays { get; set; } = OrchestratorSettings.DefaultMilestoneForecastWindowDays;
+
+    /// <summary>Where a window should end; one on course to end below it gets the under-target warning before the reset.</summary>
+    [Setting("Under-target warning below (%)", Group = "Pacing", Order = 20,
+        Help = "A 5-hour window on course to end below this percent, with no CLI holding a ticket it would work, gets the Needs-you under-target warning an hour and 30 minutes before its reset.")]
+    [SettingRange(1, 100)]
+    public double UnderTargetPercent { get; set; } = OrchestratorSettings.DefaultUnderTargetPercent;
+
     /// <summary>The working time between an agent's tool calls the pace delay is added to.</summary>
     [Setting("Pacer: seconds between tool calls", Group = "Pacing", Order = 20,
         Help = "The working time between an agent's tool calls that the per-call hold is added to when the pacer estimates what a held draw would burn unheld.")]
@@ -2355,6 +2415,16 @@ public sealed class OrchestratorVaultSettings
         ReviewDiffMaxChars = s.ReviewDiffMaxChars,
         ReviewTimeoutMinutes = s.ReviewTimeoutMinutes,
         CoolOffMinClis = s.CoolOffMinClis,
+        TicketActivityFeedBatch = s.TicketActivityFeedBatch,
+        ClosedTicketMaxHistoryReads = s.ClosedTicketMaxHistoryReads,
+        OrphanWatchMaxPaths = s.OrphanWatchMaxPaths,
+        MainTestsMaxIncomplete = s.MainTestsMaxIncomplete,
+        BranchTestMaxNamedFailures = s.BranchTestMaxNamedFailures,
+        TicketCostsMinBasis = s.TicketCostsMinBasis,
+        WorkUnitsMinSuggestBasis = s.WorkUnitsMinSuggestBasis,
+        MilestoneForecastSlipMargin = s.MilestoneForecastSlipMargin,
+        MilestoneForecastWindowDays = s.MilestoneForecastWindowDays,
+        UnderTargetPercent = s.UnderTargetPercent,
         PacerStepSeconds = s.PacerStepSeconds,
         WeeklyMinWeekRise = s.WeeklyMinWeekRise,
         ReportedMinPercent = s.ReportedMinPercent,
@@ -2751,6 +2821,16 @@ public sealed class OrchestratorVaultSettings
         ReviewDiffMaxChars = ReviewDiffMaxChars,
         ReviewTimeoutMinutes = ReviewTimeoutMinutes,
         CoolOffMinClis = CoolOffMinClis,
+        TicketActivityFeedBatch = TicketActivityFeedBatch,
+        ClosedTicketMaxHistoryReads = ClosedTicketMaxHistoryReads,
+        OrphanWatchMaxPaths = OrphanWatchMaxPaths,
+        MainTestsMaxIncomplete = MainTestsMaxIncomplete,
+        BranchTestMaxNamedFailures = BranchTestMaxNamedFailures,
+        TicketCostsMinBasis = TicketCostsMinBasis,
+        WorkUnitsMinSuggestBasis = WorkUnitsMinSuggestBasis,
+        MilestoneForecastSlipMargin = MilestoneForecastSlipMargin,
+        MilestoneForecastWindowDays = MilestoneForecastWindowDays,
+        UnderTargetPercent = UnderTargetPercent,
         PacerStepSeconds = PacerStepSeconds,
         WeeklyMinWeekRise = WeeklyMinWeekRise,
         ReportedMinPercent = ReportedMinPercent,

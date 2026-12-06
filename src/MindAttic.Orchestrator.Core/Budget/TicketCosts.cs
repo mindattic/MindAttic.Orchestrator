@@ -1,3 +1,5 @@
+using MindAttic.Orchestrator.Settings;
+
 namespace MindAttic.Orchestrator.Budget;
 
 /// <summary>What one session spent on one ticket (uncached tokens), as far as its transcript showed. <paramref name="OwnShare"/>:
@@ -33,7 +35,7 @@ public sealed record CostEstimate(long Fresh, int Basis, string Of)
 public sealed record TicketCosts(IReadOnlyList<SessionCost> Sessions)
 {
     /// <summary>The fewest tickets a same-repo-and-type or same-type pool needs before an estimate uses it.</summary>
-    public const int MinBasis = 3;
+    public const int MinBasis = OrchestratorSettings.DefaultTicketCostsMinBasis;
     /// <summary>How long a session's cost is kept after its last use.</summary>
     public static readonly TimeSpan Keep = TimeSpan.FromDays(180);
 
@@ -116,7 +118,7 @@ public sealed record TicketCosts(IReadOnlyList<SessionCost> Sessions)
             (done, "tickets"),
         })
         {
-            if (pool.Count < MinBasis && of != "tickets") continue;
+            if (pool.Count < SchedulingTunables.TicketCostsMinBasis && of != "tickets") continue;
             if (pool.Count == 0) return null;
             var sorted = pool.Select(t => t.Fresh).Order().ToList();
             return new CostEstimate(sorted[sorted.Count / 2], sorted.Count, of);

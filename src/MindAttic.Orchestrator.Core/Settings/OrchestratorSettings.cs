@@ -2255,6 +2255,76 @@ public sealed record OrchestratorSettings
     /// <summary>The default <see cref="CoolOffMinClis"/>.</summary>
     public const int DefaultCoolOffMinClis = 2;
 
+    /// <summary>The most ticket events one look at the activity feed reads; a burst past it is read on the next look. (M.ORCH-T3234 made it a setting).</summary>
+    [MeshShared]
+    public int TicketActivityFeedBatch { get; init; } = DefaultTicketActivityFeedBatch;
+
+    /// <summary>The default <see cref="TicketActivityFeedBatch"/>.</summary>
+    public const int DefaultTicketActivityFeedBatch = 500;
+
+    /// <summary>The most ticket histories one closed-ticket read opens, newest first. (M.ORCH-T3234 made it a setting).</summary>
+    [MeshShared]
+    public int ClosedTicketMaxHistoryReads { get; init; } = DefaultClosedTicketMaxHistoryReads;
+
+    /// <summary>The default <see cref="ClosedTicketMaxHistoryReads"/>.</summary>
+    public const int DefaultClosedTicketMaxHistoryReads = 100;
+
+    /// <summary>The most uncommitted paths an orphaned-ticket record keeps and a prompt names. (M.ORCH-T3234 made it a setting).</summary>
+    [MeshShared]
+    public int OrphanWatchMaxPaths { get; init; } = DefaultOrphanWatchMaxPaths;
+
+    /// <summary>The default <see cref="OrphanWatchMaxPaths"/>.</summary>
+    public const int DefaultOrphanWatchMaxPaths = 12;
+
+    /// <summary>Runs in a row at one head that didn't complete before the main-line suite gives up on that commit. (M.ORCH-T3234 made it a setting).</summary>
+    [MeshShared]
+    public int MainTestsMaxIncomplete { get; init; } = DefaultMainTestsMaxIncomplete;
+
+    /// <summary>The default <see cref="MainTestsMaxIncomplete"/>.</summary>
+    public const int DefaultMainTestsMaxIncomplete = 3;
+
+    /// <summary>How many failing tests a branch test report names; the rest are counted. (M.ORCH-T3234 made it a setting).</summary>
+    [MeshShared]
+    public int BranchTestMaxNamedFailures { get; init; } = DefaultBranchTestMaxNamedFailures;
+
+    /// <summary>The default <see cref="BranchTestMaxNamedFailures"/>.</summary>
+    public const int DefaultBranchTestMaxNamedFailures = 10;
+
+    /// <summary>The fewest past tickets a same-repo-and-type or same-type pool needs before a cost estimate uses it. (M.ORCH-T3234 made it a setting).</summary>
+    [MeshShared]
+    public int TicketCostsMinBasis { get; init; } = DefaultTicketCostsMinBasis;
+
+    /// <summary>The default <see cref="TicketCostsMinBasis"/>.</summary>
+    public const int DefaultTicketCostsMinBasis = 3;
+
+    /// <summary>Task costs needed before a work-unit budget is suggested. (M.ORCH-T3234 made it a setting).</summary>
+    [MeshShared]
+    public int WorkUnitsMinSuggestBasis { get; init; } = DefaultWorkUnitsMinSuggestBasis;
+
+    /// <summary>The default <see cref="WorkUnitsMinSuggestBasis"/>.</summary>
+    public const int DefaultWorkUnitsMinSuggestBasis = 10;
+
+    /// <summary>How much later than its first forecast a milestone may project, as a share of the original span, before it is at risk. (M.ORCH-T3234 made it a setting).</summary>
+    [MeshShared]
+    public double MilestoneForecastSlipMargin { get; init; } = DefaultMilestoneForecastSlipMargin;
+
+    /// <summary>The default <see cref="MilestoneForecastSlipMargin"/>.</summary>
+    public const double DefaultMilestoneForecastSlipMargin = 0.2;
+
+    /// <summary>The days of closings a milestone forecast measures throughput over. (M.ORCH-T3234 made it a setting).</summary>
+    [MeshShared]
+    public int MilestoneForecastWindowDays { get; init; } = DefaultMilestoneForecastWindowDays;
+
+    /// <summary>The default <see cref="MilestoneForecastWindowDays"/>.</summary>
+    public const int DefaultMilestoneForecastWindowDays = 14;
+
+    /// <summary>Where a window should end; one on course to end below it gets the under-target warning before the reset. (M.ORCH-T3234 made it a setting).</summary>
+    [MeshShared]
+    public double UnderTargetPercent { get; init; } = DefaultUnderTargetPercent;
+
+    /// <summary>The default <see cref="UnderTargetPercent"/>.</summary>
+    public const double DefaultUnderTargetPercent = 90;
+
     /// <summary>The working time between an agent's tool calls the pace delay is added to. (M.ORCH-T3233 made it a setting).</summary>
     [MeshShared]
     public double PacerStepSeconds { get; init; } = DefaultPacerStepSeconds;

@@ -40,7 +40,7 @@ public sealed partial class MainlineTests(JsonStore store)
     /// <summary>How long a repo waits before a run that didn't complete is tried again (M.ORCH-T731).</summary>
     internal static readonly TimeSpan RetryIncompleteAfter = TimeSpan.FromMinutes(10);
     /// <summary>After this many runs in a row at one head that didn't complete, the head is given up on (recorded tested, said once).</summary>
-    internal const int MaxIncomplete = 3;
+    internal const int MaxIncomplete = OrchestratorSettings.DefaultMainTestsMaxIncomplete;
     internal static readonly TimeSpan SuiteTimeout = TimeSpan.FromMinutes(90);
 
     /// <summary>Each repo's head already found to add only data, docs or markdown past its Tested, so it isn't diffed every check.</summary>
@@ -169,7 +169,7 @@ public sealed partial class MainlineTests(JsonStore store)
         {
             // A run that didn't complete (timeout, file lock, dotnet missing, Prepare error) tested nothing: the head stays
             // untested so it's tried again after a pause, not skipped for good (M.ORCH-T731).
-            if (!result.Completed && Attempt(done) < MaxIncomplete) continue;
+            if (!result.Completed && Attempt(done) < SchedulingTunables.MainTestsMaxIncomplete) continue;
             var st = state.TryGetValue(done.Repo, out var s) ? s : state[done.Repo] = new RepoState();
             st.Tested = done.Head;
             st.GaveUp = !result.Completed;
@@ -196,7 +196,7 @@ public sealed partial class MainlineTests(JsonStore store)
             if (!result.Completed)
             {
                 var count = Attempt(done);
-                if (count < MaxIncomplete)
+                if (count < SchedulingTunables.MainTestsMaxIncomplete)
                 {
                     incomplete[done.Repo] = (done.Head, count);
                     retryAfter[done.Repo] = nowUtc + RetryIncompleteAfter;

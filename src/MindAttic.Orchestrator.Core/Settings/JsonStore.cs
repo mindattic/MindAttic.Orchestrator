@@ -258,6 +258,7 @@ public sealed class JsonStore
     private static OrchestratorSettings Applied(OrchestratorSettings s)
     {
         Sessions.SessionTimings.Apply(s);
+        SchedulingTunables.Apply(s);
         OrchestratorServer.Apply(s);
         return s;
     }

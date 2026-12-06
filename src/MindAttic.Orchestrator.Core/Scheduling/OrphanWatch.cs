@@ -74,7 +74,7 @@ public sealed class OrphanWatch(JsonStore store)
     public const string StoreName = "orphaned-tickets";
 
     /// <summary>The most uncommitted paths a record keeps and a prompt names.</summary>
-    internal const int MaxPaths = 12;
+    internal const int MaxPaths = OrchestratorSettings.DefaultOrphanWatchMaxPaths;
 
     /// <summary>Whether a CLI process still runs (seam).</summary>
     internal Func<int, bool> CliRunning { get; init; } = ContextCycler.IsClaude;
@@ -182,7 +182,7 @@ public sealed class OrphanWatch(JsonStore store)
                 {
                     Directory = a.Directory, Deaths = rec.Deaths + 1, DeadStartedUtc = a.StartedUtc, Cli = a.Cli,
                     State = rec.State == OrphanRecord.NeedsYou ? OrphanRecord.NeedsYou : OrphanRecord.Orphaned, Why = null,
-                    Ahead = state?.Ahead ?? 0, Uncommitted = [.. (state?.Dirty ?? []).Take(MaxPaths)],
+                    Ahead = state?.Ahead ?? 0, Uncommitted = [.. (state?.Dirty ?? []).Take(SchedulingTunables.OrphanWatchMaxPaths)],
                 };
                 var owner = a.Cli is { } c ? $"the CLI that claimed it (pid {c}) is gone" : "the tab it was started in is gone";
                 var text = $"{q.Id} in {q.Repo}: {owner} and nothing has worked it ({a.Directory}) for {quiet.TotalMinutes:0}+ min; the ticket is still open" +

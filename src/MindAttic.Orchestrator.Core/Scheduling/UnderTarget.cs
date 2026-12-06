@@ -1,4 +1,5 @@
 using MindAttic.Orchestrator.Budget;
+using MindAttic.Orchestrator.Settings;
 
 namespace MindAttic.Orchestrator.Scheduling;
 
@@ -11,8 +12,9 @@ namespace MindAttic.Orchestrator.Scheduling;
 /// </summary>
 public sealed class UnderTarget
 {
-    /// <summary>Where a window should end; one on course to end below it is worth a word before the reset.</summary>
-    public const double Percent = 90;
+    /// <summary>Where a window should end; one on course to end below it is worth a word before the reset. The default of the
+    /// <see cref="OrchestratorSettings.UnderTargetPercent"/> setting (M.ORCH-T3234), which is what the check reads.</summary>
+    public const double Percent = OrchestratorSettings.DefaultUnderTargetPercent;
 
     /// <summary>How long before the reset each warning is due: the first an hour out, the second at 30 minutes.</summary>
     public static readonly TimeSpan[] Marks = [TimeSpan.FromHours(1), TimeSpan.FromMinutes(30)];
@@ -29,7 +31,7 @@ public sealed class UnderTarget
         // The tightest mark it's inside: 45 minutes out is the hour's mark, 20 minutes out the half hour's.
         var due = Marks.Where(m => left <= m).OrderBy(m => m).FirstOrDefault();
         if (due == default || said.Contains((u.EndUtc, due))) return null;
-        if (plan.Stopped || u.ProjectedEndPercent >= Percent) return null;
+        if (plan.Stopped || u.ProjectedEndPercent >= SchedulingTunables.UnderTargetPercent) return null;
         if (Workable(snapshot, plan, allocateClis).Count > 0) return null;
 
         said.Add((u.EndUtc, due));
@@ -63,7 +65,7 @@ public sealed class UnderTarget
     private static string Message(Snapshot snapshot, SchedulePlan plan, IReadOnlyDictionary<int, IReadOnlyList<string>> allocateClis,
         Utilization u, TimeSpan left)
     {
-        var shortBy = Percent - Math.Max(0, u.ProjectedEndPercent);
+        var shortBy = SchedulingTunables.UnderTargetPercent - Math.Max(0, u.ProjectedEndPercent);
         var tokens = snapshot.Budget is { BlockLimitIsPeak: false, BlockLimit: > 0 } b ? (long)(b.BlockLimit * shortBy / 100) : 0;
         var unused = $"{shortBy:0}% of the window" + (tokens > 0 ? $" (about {Formatting.Tokens(tokens)} tokens)" : "");
         var waiting = plan.AwaitingApproval.Count;
@@ -82,7 +84,7 @@ public sealed class UnderTarget
                 $"CLI {c.Key} for {string.Join(", ", c.Value.Select(r => r == Allocate.AllRepos ? "every repo" : r))}"));
         // The clock as every other note writes it, on any Windows language (M.ORCH-T405).
         return $"The 5-hour window resets at {Formatting.ResetTime(u.EndUtc, u.EndUtc - left)} (in {Math.Ceiling(left.TotalMinutes):0} min) and is on course to end at " +
-               $"{u.ProjectedEndPercent:0}%, below {Percent:0}%: {unused} would go unused. {approval}. {allocate}. Nothing is started or approved for you.";
+               $"{u.ProjectedEndPercent:0}%, below {SchedulingTunables.UnderTargetPercent:0}%: {unused} would go unused. {approval}. {allocate}. Nothing is started or approved for you.";
     }
 
     private static string Ids(IReadOnlyList<QueueItem> items) =>

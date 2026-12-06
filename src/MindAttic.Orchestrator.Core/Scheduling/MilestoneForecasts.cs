@@ -97,10 +97,10 @@ public sealed class MilestoneForecasts(JsonStore store)
         foreach (var m in milestones)
         {
             var repos = m.Repos.ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var metrics = TicketStats.Compute(tickets.Where(t => repos.Contains(t.Repo)), history, StatsPeriod.Day, MilestoneForecast.WindowDays, nowUtc);
+            var metrics = TicketStats.Compute(tickets.Where(t => repos.Contains(t.Repo)), history, StatsPeriod.Day, SchedulingTunables.MilestoneWindowDays, nowUtc);
             var closed = Math.Max(0, metrics.Periods.Sum(p => p.Closed) - metrics.FiledClosed);
             var theirs = costed.Where(c => repos.Contains(c.Repo)).ToList();
-            var pool = theirs.Count >= TicketCosts.MinBasis ? theirs : costed;
+            var pool = theirs.Count >= SchedulingTunables.TicketCostsMinBasis ? theirs : costed;
             var measured = new MilestoneForecast.Throughput(closed, Math.Max(1, (nowUtc - metrics.Periods[0].Start).TotalDays),
                 pool.Count == 0 ? null : (long)pool.Average(c => (double)c.Fresh));
 

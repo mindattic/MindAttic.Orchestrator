@@ -2,6 +2,7 @@ using System.Globalization;
 using MindAttic.Orchestrator.Scheduling;
 using MindAttic.Tickets.Data;
 using MindAttic.Tickets.Log;
+using MindAttic.Orchestrator.Settings;
 
 namespace MindAttic.Orchestrator.Tickets;
 
@@ -28,7 +29,7 @@ public sealed class ClosedTicketSource
     public static readonly TimeSpan Window = TimeSpan.FromDays(7);
 
     /// <summary>The most ticket histories one read looks up; the rest wait for the next read.</summary>
-    public const int MaxHistoryReads = 100;
+    public const int MaxHistoryReads = OrchestratorSettings.DefaultClosedTicketMaxHistoryReads;
 
     private readonly Dictionary<string, (string Status, DateTime? At)> closedAt = new(StringComparer.OrdinalIgnoreCase);
 
@@ -101,7 +102,7 @@ public sealed class ClosedTicketSource
             var opened = OpenedUtc(ticket);
             if (!closedAt.TryGetValue(ticket.Id, out var known) || known.Status != ticket.Status)
             {
-                if (reads >= MaxHistoryReads)
+                if (reads >= SchedulingTunables.ClosedTicketMaxHistoryReads)
                 {
                     if (opened >= cutoff) list.Add(new(repo, ticket, assignees[ticket.Id], null));
                     continue;

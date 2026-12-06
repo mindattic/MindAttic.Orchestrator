@@ -2,6 +2,7 @@ using System.Globalization;
 using MindAttic.Orchestrator.Status;
 using MindAttic.Tickets.Data;
 using MindAttic.Tickets.Log;
+using MindAttic.Orchestrator.Settings;
 
 namespace MindAttic.Orchestrator.Tickets;
 
@@ -18,7 +19,7 @@ public sealed class TicketActivityFeed
     private static readonly Serilog.ILogger log = OrchestratorLog.For("TicketBus");
 
     /// <summary>The most events one look reads; a burst past it is read on the next look.</summary>
-    public const int Batch = 500;
+    public const int Batch = OrchestratorSettings.DefaultTicketActivityFeedBatch;
 
     /// <summary>How often the feed is read with no change version to go by (the server couldn't be asked) and no file moved.</summary>
     public static readonly TimeSpan ForceEvery = TimeSpan.FromSeconds(30);
@@ -62,7 +63,7 @@ public sealed class TicketActivityFeed
             if (after is not null && (current is not null ? current == version : now == stamp && nowUtc - readUtc < ForceEvery)) return 0;
             using var db = TicketsDb.OpenIfMigrated(workspaceRoot);
             if (db is null) return 0;
-            var events = db.Activity(after ?? 0, after is null ? 1 : Batch);
+            var events = db.Activity(after ?? 0, after is null ? 1 : SchedulingTunables.TicketActivityFeedBatch);
             stamp = now;
             version = current;
             readUtc = nowUtc;

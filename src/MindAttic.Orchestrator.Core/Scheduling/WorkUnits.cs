@@ -18,7 +18,7 @@ public static class WorkUnits
     public static string Size(long tokens) => Formatting.Tokens(tokens);
 
     /// <summary>Task costs needed before <see cref="UnitReport.Suggested"/> is given (M.ORCH-T1908).</summary>
-    public const int MinSuggestBasis = 10;
+    public const int MinSuggestBasis = OrchestratorSettings.DefaultWorkUnitsMinSuggestBasis;
 
     /// <summary>
     /// What work units actually cost against <paramref name="budget"/> (M.ORCH-T1908): tickets with a known cost, split into
@@ -34,7 +34,7 @@ public static class WorkUnits
         var known = tickets.Where(t => t.Fresh > 0).ToList();
         var tasks = CostStats.Of([.. known.Where(t => isTask(t.TicketId)).Select(t => t.Fresh)], budget);
         var whole = CostStats.Of([.. known.Where(t => !isTask(t.TicketId)).Select(t => t.Fresh)], budget);
-        long? suggested = tasks.Count >= MinSuggestBasis
+        long? suggested = tasks.Count >= SchedulingTunables.WorkUnitsMinSuggestBasis
             ? Math.Clamp(tasks.P75, OrchestratorSettings.MinUnitTokenBudget, OrchestratorSettings.MaxUnitTokenBudget)
             : null;
         return new UnitReport(tasks, whole, budget, suggested);
@@ -64,7 +64,7 @@ public sealed record UnitReport(CostStats Tasks, CostStats Whole, long Budget, l
     /// <summary>One line: "tasks: N, median 52k, p75 71k, over budget 3 (2x: 0); whole tickets: ...; budget 80k, suggested 75k".</summary>
     public override string ToString() =>
         $"tasks: {Part(Tasks)}; whole tickets: {Part(Whole)}; budget {WorkUnits.Size(Budget)}, suggested " +
-        (Suggested is { } s ? WorkUnits.Size(s) : $"none (needs {WorkUnits.MinSuggestBasis} task costs)");
+        (Suggested is { } s ? WorkUnits.Size(s) : $"none (needs {SchedulingTunables.WorkUnitsMinSuggestBasis} task costs)");
 
     private static string Part(CostStats s) => s.Count == 0 ? "0"
         : $"{s.Count}, median {WorkUnits.Size(s.Median)}, p75 {WorkUnits.Size(s.P75)}, over budget {s.Over} (2x: {s.Over2x})";

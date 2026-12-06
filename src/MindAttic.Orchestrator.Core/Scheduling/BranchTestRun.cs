@@ -1,3 +1,5 @@
+using MindAttic.Orchestrator.Settings;
+
 namespace MindAttic.Orchestrator.Scheduling;
 
 /// <summary>
@@ -16,7 +18,7 @@ public sealed class BranchTestRun
     public const string WorktreeName = "local-tests";
 
     /// <summary>How many failing tests a report names; the rest are counted.</summary>
-    public const int MaxNamedFailures = 10;
+    public const int MaxNamedFailures = Settings.OrchestratorSettings.DefaultBranchTestMaxNamedFailures;
 
     /// <summary>A run's outcome at <see cref="Head"/>. <see cref="Completed"/> false: nothing was tested (<see cref="Note"/> says
     /// why) and nothing is reported. Otherwise <see cref="Ok"/> whether the whole suite passed, and <see cref="Note"/> what failed.</summary>
@@ -74,8 +76,8 @@ public sealed class BranchTestRun
     /// <summary>The failures, one per line ("Test: first message line"), at most <see cref="MaxNamedFailures"/>, then how many more.</summary>
     internal static string Describe(IReadOnlyList<MainlineTests.Failure> failed)
     {
-        var lines = failed.Take(MaxNamedFailures).Select(f => string.IsNullOrWhiteSpace(f.Message) ? f.Test : $"{f.Test}: {f.Message.Trim()}").ToList();
-        if (failed.Count > MaxNamedFailures) lines.Add($"and {failed.Count - MaxNamedFailures} more failing");
+        var lines = failed.Take(SchedulingTunables.BranchTestMaxNamedFailures).Select(f => string.IsNullOrWhiteSpace(f.Message) ? f.Test : $"{f.Test}: {f.Message.Trim()}").ToList();
+        if (failed.Count > SchedulingTunables.BranchTestMaxNamedFailures) lines.Add($"and {failed.Count - SchedulingTunables.BranchTestMaxNamedFailures} more failing");
         return string.Join("\n", lines);
     }
 
