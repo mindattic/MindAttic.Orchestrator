@@ -1398,6 +1398,7 @@
                         <RowDefinition Height="*" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <!-- The CLI's prompt queue (M.ORCH-T3167), collapsible, while anything waits: each item's text and who queued it.
                          Drag or Alt+Up/Alt+Down reorders, double-click or F2 edits in place, Delete or the item's right-click menu
@@ -1444,7 +1445,33 @@
                             </ListBox.ItemTemplate>
                         </ListBox>
                     </DockPanel>
-                    <Grid x:Name="TerminalUsageChart" Grid.Row="2" Margin="{StaticResource SpaceTS}"
+                    <!-- The compose box for the selected CLI (M.ORCH-T3335, PromptComposeBox, MainWindow.PromptCompose.cs): Enter queues the
+                         draft at the end of the queue above, Shift+Enter is a newline, Alt+V (or Ctrl+V with an image and no text on the
+                         clipboard) attaches the clipboard's images as [Image #k] with a thumbnail each; one over PromptImageMaxKB is refused,
+                         said under the box. Shown while the selected CLI has a queue at all, empty or not. -->
+                    <DockPanel x:Name="PromptCompose" Grid.Row="2" Margin="{StaticResource SpaceTS}" DataContext="{Binding Terminals.SelectedPane.Queue.Compose}"
+                               Visibility="{Binding IsShown, Converter={StaticResource Visible}, FallbackValue=Collapsed}">
+                        <TextBlock x:Name="PromptComposeMessage" DockPanel.Dock="Bottom" Text="{Binding Message}" Foreground="{DynamicResource MaWarn}" FontSize="11"
+                                   TextWrapping="Wrap" Margin="{StaticResource SpaceTS}" AutomationProperties.LiveSetting="Polite"
+                                   Visibility="{Binding Message, Converter={x:Static vm:Converters.EmptyToCollapsed}}" />
+                        <ItemsControl x:Name="PromptComposeImages" DockPanel.Dock="Top" Style="{StaticResource MaTileList}" ItemsSource="{Binding Images}"
+                                      Margin="{StaticResource SpaceBS}" AutomationProperties.Name="Attached images"
+                                      Visibility="{Binding HasImages, Converter={StaticResource Visible}}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" ToolTip="{Binding ToolTip}" AutomationProperties.Name="{Binding ToolTip}">
+                                        <mc:MaShapeBorder Shape="Rounded" Width="64" Height="40" Fill="{Binding Thumbnail}" Stroke="{DynamicResource MaFieldBorder}" />
+                                        <TextBlock Text="{Binding Label}" Style="{StaticResource MaMutedText}" FontSize="11" VerticalAlignment="Center" Margin="{StaticResource SpaceLS}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBox x:Name="PromptComposeText" Style="{StaticResource MaTextBox}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}"
+                                 AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="120" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"
+                                 mc:MaTextBox.Placeholder="Queue a prompt: Enter queues, Shift+Enter is a new line, Alt+V attaches the clipboard's image"
+                                 AutomationProperties.Name="Compose a prompt for this CLI" PreviewKeyDown="PromptComposeText_PreviewKeyDown" />
+                    </DockPanel>
+                    <Grid x:Name="TerminalUsageChart" Grid.Row="3" Margin="{StaticResource SpaceTS}"
                           Height="{Binding ActualHeight, ElementName=TerminalFrame, Converter={x:Static local:TerminalChartHeight.Converter}}"
                           Visibility="{Binding ShowsClaudeMeters, Converter={StaticResource Visible}}">
                         <mc:MaLineChart Compact="True" HorizontalAlignment="Stretch"

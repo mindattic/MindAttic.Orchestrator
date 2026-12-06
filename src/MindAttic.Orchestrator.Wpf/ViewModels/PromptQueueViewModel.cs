@@ -99,6 +99,19 @@ public sealed class PromptQueueViewModel : ObservableObject, IDisposable
     /// <summary>Cancels <paramref name="item"/>; false when it is sending or gone.</summary>
     public bool Cancel(QueuedPrompt item) => CanChange(item) && PromptQueue.Cancel(replica, SessionId, item.Id);
 
+    private PromptComposeBox? compose;
+
+    /// <summary>The compose box's draft for this CLI (M.ORCH-T3335), kept while its pane is shown.</summary>
+    public PromptComposeBox Compose => compose ??= new PromptComposeBox(this);
+
+    /// <summary>Stores <paramref name="bytes"/> as an image of this CLI's queue (<see cref="PromptImages.Put"/>).</summary>
+    internal QueuedImage PutImage(byte[] bytes, string? ext, int maxBytes, string? cacheDir = null) =>
+        PromptImages.Put(replica, SessionId, bytes, ext, maxBytes, cacheDir);
+
+    /// <summary>Queues <paramref name="text"/> with <paramref name="images"/> at the end of this CLI's queue, as <paramref name="by"/>.</summary>
+    internal QueuedPrompt Add(string text, string by, IReadOnlyList<QueuedImage> images) =>
+        PromptQueue.Add(replica, SessionId, text, by, images: images);
+
     private void OnChanged(object? sender, MeshUiReplica.Change change)
     {
         if (!disposed && change.Key.StartsWith(prefix, StringComparison.Ordinal)) dispatch(Refresh);
