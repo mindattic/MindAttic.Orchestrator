@@ -447,6 +447,8 @@ public sealed class LampSettingsTests
         // Gateway
         Case("gateway:enabled", s => s with { Gateway = s.Gateway with { Enabled = true } }, true, v => v.Gateway.Enabled = false, false, s => s.Gateway.Enabled),
         Case("gateway:bind", s => s with { Gateway = s.Gateway with { Bind = "100.64.0.1" } }, "100.64.0.1", v => v.Gateway.Bind = "0.0.0.0", "0.0.0.0", s => s.Gateway.Bind),
+        Case("gateway:meshOverlay", s => s with { Gateway = s.Gateway with { MeshOverlay = "both" } }, "both", v => v.Gateway.MeshOverlay = "mindattic-mesh",
+            "mindattic-mesh", s => s.Gateway.MeshOverlay),
         Case("gateway:port", s => s with { Gateway = s.Gateway with { Port = 8443 } }, 8443, v => v.Gateway.Port = 9443, 9443, s => s.Gateway.Port),
         Case("gateway:maxStartPromptChars", s => s with { Gateway = s.Gateway with { MaxStartPromptChars = 12000 } }, 12000, v => v.Gateway.MaxStartPromptChars = 4000, 4000, s => s.Gateway.MaxStartPromptChars),
         Case("gateway:certPath", s => s with { Gateway = s.Gateway with { CertPath = @"C:\certs\old.pfx" } }, @"C:\certs\old.pfx",
