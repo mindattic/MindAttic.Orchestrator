@@ -44,9 +44,11 @@ public sealed class DbLoginsAuditTests
     {
         var sql = Server(
             ("app_gadfly", "", "0", [("Gadfly", "db_owner"), ("GadflyLogs", "db_owner")]),
-            ("mesh_box", "", "0", [("MindAttic.Orchestrator.box", "db_owner")]));
+            ("mesh_box", "", "0", [("MindAttic.Orchestrator.box", "db_owner"),
+                ("MindAttic.Mesh", "db_datareader,db_datawriter"), ("MindAttic.Tickets", "db_datareader,db_datawriter")]));
         var (ok, lines) = DbLoginsAudit.Audit(sql, "box", registry);
 
+        // M.ORCH-T3250: every mesh login is a user in the shared Mesh and Tickets databases by design.
         Assert.That(ok, Is.True, string.Join("\n", lines));
         Assert.That(lines, Has.None.Contain("FLAG"));
         Assert.That(string.Join("\n", lines), Does.Contain("app_gadfly: ok").And.Contain("Gadfly [db_owner]; GadflyLogs [db_owner]").And.Contain("mesh_box: ok"));

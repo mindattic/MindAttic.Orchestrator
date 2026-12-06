@@ -56,12 +56,16 @@ public static class DbLoginsAudit
         return logins;
     }
 
+    /// <summary>The shared mesh databases every node's mesh login reads and writes (MeshJoin grants it a user in each).</summary>
+    public static readonly string[] SharedMeshDatabases = ["MindAttic.Mesh", "MindAttic.Tickets"];
+
     /// <summary>The databases a login is provisioned in, or null when that isn't known on this node: a node's own
-    /// <c>mesh_&lt;machine&gt;</c> gets its store alone, any other login the databases of the entries that name it.</summary>
+    /// <c>mesh_&lt;machine&gt;</c> gets its store plus the shared databases every mesh login is a user in by design
+    /// (<see cref="SharedMeshDatabases"/>, M.ORCH-T3250), any other login the databases of the entries that name it.</summary>
     public static IReadOnlyList<string>? Expected(string login, string? machine, IReadOnlyList<(string Name, VaultDatabasesFile.Entry Entry)> entries)
     {
         if (machine is not null && string.Equals(login, RemoteSqlAdmin.MeshLogin(machine), StringComparison.OrdinalIgnoreCase))
-            return [RemoteSqlAdmin.HostStoreDatabase(machine)];
+            return [RemoteSqlAdmin.HostStoreDatabase(machine), .. SharedMeshDatabases];
         var mine = entries.Where(e => string.Equals(e.Entry.User, login, StringComparison.OrdinalIgnoreCase))
             .Select(e => e.Entry.Database).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         return mine.Count > 0 ? mine : null;
