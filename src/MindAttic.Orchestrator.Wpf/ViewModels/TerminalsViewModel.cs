@@ -1529,8 +1529,9 @@ public sealed class TerminalsViewModel : ObservableObject
 
     /// <summary>Opens <paramref name="request"/> as a new terminal tab and brings it up; returns an error, or null. Its CLI
     /// starts in a TermHost off the UI thread and the tab attaches once it registers; without a host, or when it fails, the
-    /// tab runs the CLI in this process instead (logged).</summary>
-    public string? Open(PaneRequest request)
+    /// tab runs the CLI in this process instead (logged). In window mode its own window opens once the tab attaches, unless
+    /// <paramref name="showWindow"/> is false (a restore reopening it, M.ORCH-T3421).</summary>
+    public string? Open(PaneRequest request, bool showWindow = true)
     {
         if (request.Problem() is { } problem) return problem;
         // Locked (M.ORCH-T2125, catch-all): a locked login can't open a new CLI, Launcher menu included -- only reattach to
@@ -1560,7 +1561,7 @@ public sealed class TerminalsViewModel : ObservableObject
         }
         Panes.Add(pane);
         Opened?.Invoke(pane);
-        if (hosted) _ = StartHostedAsync(pane);
+        if (hosted) _ = StartHostedAsync(pane, showWindow);
         return null;
     }
 
@@ -1589,7 +1590,7 @@ public sealed class TerminalsViewModel : ObservableObject
 
     /// <summary>Starts <paramref name="pane"/>'s CLI under a TermHost off the UI thread, then attaches the tab, or falls back to
     /// an in-process terminal when the host can't start. Never throws.</summary>
-    private async Task StartHostedAsync(TerminalPaneViewModel pane)
+    private async Task StartHostedAsync(TerminalPaneViewModel pane, bool showWindow = true)
     {
         var dispatcher = pane.Control.Dispatcher;
         var id = TermProtocol.NewSessionId();
@@ -1636,6 +1637,9 @@ public sealed class TerminalsViewModel : ObservableObject
                     return;
                 }
                 pane.Attach(record);
+                // In window mode the tap exists only now, so the ShowPane at Opened found nothing to show (M.ORCH-T3421): the
+                // CLI started from this dashboard gets its own window as it attaches.
+                if (showWindow) CliWindows.Show(pane);
                 Changed?.Invoke();
             }
             catch (Exception ex) { OrchestratorLog.For("Terminals").Error(ex, "Attaching {Repo:l} to its TermHost failed; contained", pane.Request.Name); }

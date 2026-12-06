@@ -102,7 +102,7 @@ public sealed partial class MainViewModel
                     string.Equals(p.Login, request.Login, StringComparison.OrdinalIgnoreCase)))
                 return (null, $"{request.Title}: its Launcher menu was already open");
             var before = AllTerminals.Panes.Count;
-            if (AllTerminals.Open(request) is { } error) return (null, $"{request.Title} in {request.Directory}: not reopened ({error})");
+            if (AllTerminals.Open(request, showWindow: false) is { } error) return (null, $"{request.Title} in {request.Directory}: not reopened ({error})");
             if (AllTerminals.Panes.Count <= before) return (null, $"{request.Title}: not reopened (no tab came up)");
             var pane = AllTerminals.Panes[^1];
             if (!request.IsMenu && tab.SessionId is { Length: > 0 } session && string.Equals(request.Provider, "Claude", StringComparison.OrdinalIgnoreCase))
