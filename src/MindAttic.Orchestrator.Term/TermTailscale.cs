@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 
@@ -7,10 +9,88 @@ namespace MindAttic.Orchestrator.Term;
 /// <summary>
 /// This machine's Tailscale, through its own CLI talking to the local tailscaled (docs/MESH_ARCHITECTURE.md b, M.ORCH-T2588): the
 /// 100.x address and MagicDNS name a mesh node serves its gateway on. Null whenever Tailscale isn't installed, isn't up, or doesn't
-/// answer in time.
+/// answer in time. It is also the Tailscale <see cref="IMeshOverlay"/> (docs/contracts/OVERLAY.md, M.ORCH-T3386): callers that only need
+/// the overlay's addresses, peers or name resolution take <see cref="Overlay"/>; the static helpers stay for what is Tailscale's alone
+/// (whois, ping, the CLI path, raw status).
 /// </summary>
-public static class TermTailscale
+public sealed class TermTailscale : IMeshOverlay
 {
+    /// <summary>The Tailscale overlay on this machine.</summary>
+    public static IMeshOverlay Overlay { get; } = new TermTailscale();
+
+    /// <inheritdoc />
+    public MeshOverlayKind Kind => MeshOverlayKind.Tailscale;
+
+    /// <inheritdoc />
+    public IReadOnlyList<IPAddress> SelfAddresses =>
+        Run("ip")?.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Select(l => IPAddress.TryParse(l, out var a) ? a : null).OfType<IPAddress>().ToList() ?? [];
+
+    /// <inheritdoc />
+    public IReadOnlyList<MeshOverlayPeer> Peers()
+    {
+        if (Run("status", "--json") is not { } json) return [];
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty("Peer", out var peers)
+                || peers.ValueKind != JsonValueKind.Object) return [];
+            var list = new List<MeshOverlayPeer>();
+            foreach (var p in peers.EnumerateObject())
+            {
+                var n = p.Value;
+                if (n.ValueKind != JsonValueKind.Object) continue;
+                var dns = n.TryGetProperty("DNSName", out var d) && d.ValueKind == JsonValueKind.String ? d.GetString()?.TrimEnd('.') ?? "" : "";
+                var host = n.TryGetProperty("HostName", out var h) && h.ValueKind == JsonValueKind.String ? h.GetString() ?? "" : "";
+                var name = dns.Length > 0 ? dns.Split('.')[0] : host;
+                var addresses = n.TryGetProperty("TailscaleIPs", out var ips) && ips.ValueKind == JsonValueKind.Array
+                    ? ips.EnumerateArray().Select(i => i.ValueKind == JsonValueKind.String && IPAddress.TryParse(i.GetString(), out var a) ? a : null).OfType<IPAddress>().ToList()
+                    : [];
+                var online = n.TryGetProperty("Online", out var o) && o.ValueKind == JsonValueKind.True;
+                list.Add(new MeshOverlayPeer(name, dns, addresses, online, n.TryGetProperty("UserID", out var id) ? Id(id) : null));
+            }
+            return list;
+        }
+        catch (JsonException) { return []; }
+    }
+
+    /// <inheritdoc />
+    public Task<IPAddress?> ResolveAsync(string name, CancellationToken ct = default) => Task.Run(() =>
+    {
+        ct.ThrowIfCancellationRequested();
+        return Run("ip", "-4", name)?.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() is { } ip
+               && IPAddress.TryParse(ip, out var a) ? a : null;
+    }, ct);
+
+    /// <inheritdoc />
+    public bool IsOverlayAddress(IPAddress ip)
+    {
+        if (ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
+        if (ip.AddressFamily != AddressFamily.InterNetwork) return false;
+        var a = ip.GetAddressBytes();
+        return a[0] == 100 && (a[1] & 0xC0) == 0x40;
+    }
+
+    /// <inheritdoc />
+    public MeshOverlayHealth Health
+    {
+        get
+        {
+            if (Exe() is null) return MeshOverlayHealth.Missing;
+            if (Run("status", "--json") is not { } json) return MeshOverlayHealth.Down;
+            try
+            {
+                using var doc = JsonDocument.Parse(json);
+                var root = doc.RootElement;
+                if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("BackendState", out var s) || s.GetString() != "Running")
+                    return MeshOverlayHealth.Down;
+                return root.TryGetProperty("Health", out var h) && h.ValueKind == JsonValueKind.Array && h.GetArrayLength() > 0
+                    ? MeshOverlayHealth.Degraded : MeshOverlayHealth.Up;
+            }
+            catch (JsonException) { return MeshOverlayHealth.Down; }
+        }
+    }
+
     /// <summary>How long one tailscale command may take.</summary>
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
 

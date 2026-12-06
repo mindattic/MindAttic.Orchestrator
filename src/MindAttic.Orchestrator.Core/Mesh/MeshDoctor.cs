@@ -57,7 +57,8 @@ public static partial class MeshDoctor
         public Func<string?> TicketsConnection { get; init; } = ReadTicketsConnection;
         /// <summary><c>tailscale status</c>'s BackendState ("Running"), null when the CLI or tailscaled doesn't answer.</summary>
         public Func<string?> TailscaleState { get; init; } = BackendState;
-        public Func<string?> SelfIpv4 { get; init; } = TermTailscale.Ipv4;
+        public Func<string?> SelfIpv4 { get; init; } = () => TermTailscale.Overlay.SelfAddresses
+            .FirstOrDefault(a => a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)?.ToString();
         public Func<MeshConfig, IReadOnlyList<MeshMembers.Member>> Members { get; init; } = c => new MeshMembers(c, MeshOrgTables.ConnectTimeoutSeconds).List();
         /// <summary><c>tailscale ping -c 1</c>'s output for a target.</summary>
         public Func<string, string?> Ping { get; init; } = TermTailscale.Ping;
@@ -65,8 +66,7 @@ public static partial class MeshDoctor
         /// <summary>Opens a connection and returns how long that took; throws when it can't.</summary>
         public Func<string, TimeSpan> Open { get; init; } = OpenTimed;
         /// <summary><c>tailscale ip -4 &lt;name&gt;</c>.</summary>
-        public Func<string, string?> TailscaleIp { get; init; } = name => TermTailscale.Run("ip", "-4", name)?
-            .Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+        public Func<string, string?> TailscaleIp { get; init; } = name => TermTailscale.Overlay.ResolveAsync(name).GetAwaiter().GetResult()?.ToString();
         /// <summary>The OS resolver's IPv4 addresses for a name (none when it can't resolve it).</summary>
         public Func<string, IReadOnlyList<string>> Resolve { get; init; } = ResolveIpv4;
         public bool IsWindows { get; init; } = OperatingSystem.IsWindows();

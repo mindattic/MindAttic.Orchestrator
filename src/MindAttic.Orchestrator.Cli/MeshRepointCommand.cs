@@ -38,7 +38,7 @@ internal sealed class MeshRepointCommand : Command<MeshRepointCommand.Settings>
             return 1;
         }
         var address = settings.Address is { Length: > 0 } a ? a.Trim()
-            : TermTailscale.Run("ip", "-4", settings.Server)?.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+            : TermTailscale.Overlay.ResolveAsync(settings.Server).GetAwaiter().GetResult()?.ToString();
         if (address is null || !IPAddress.TryParse(address, out _))
         {
             AnsiConsole.MarkupLine($"[red]{Markup.Escape(settings.Server)} has no tailnet address here (tailscale ip -4 found nothing); pass --address.[/]");
