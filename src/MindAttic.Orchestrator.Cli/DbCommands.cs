@@ -102,16 +102,7 @@ internal sealed class DbMigrateCommand : Command<DbMigrateCommand.Settings>
         var db = new OrchestratorDb(OrchestratorDb.LivePath);
         try
         {
-            // Held for the copy: no daemon, dashboard or CLI writes the file between its rows being read and SQL Server taking over.
-            var copied = db.HoldingWrites(() =>
-            {
-                var tables = OrchestratorMigration.ToServer(db, connection, settings.Replace, configure: false);
-                OrchestratorServer.Configure(saved);
-                return tables;
-            });
-            // Cleared once the hold is let go: its own write lock would otherwise wait on the hold's (M.ORCH-T2301).
-            OrchestratorMigration.ClearServerOwned(db);
-            db.SyncMirror();
+            var copied = Move(db, connection, saved, settings.Replace);
             foreach (var c in copied) AnsiConsole.MarkupLine($"  {c.Table,-14} {c.Rows,7} rows");
             AnsiConsole.MarkupLine($"[green]The orchestrator's data is in {Markup.Escape(new OrchestratorServer(connection).Describe())} now[/]; every process uses it within seconds. " +
                 $"{Markup.Escape(db.Path)} keeps this machine's state and the hooks' copy. [blue]orchestrator db back[/] returns it all to SQLite.");
@@ -122,6 +113,23 @@ internal sealed class DbMigrateCommand : Command<DbMigrateCommand.Settings>
             AnsiConsole.MarkupLine($"[red]Not moved: {Markup.Escape(ex.Message)}[/]");
             return 2;
         }
+    }
+
+    /// <summary>Copies <paramref name="db"/> into the SQL Server database <paramref name="connection"/> names and switches this machine
+    /// to it, database.json keeping <paramref name="saved"/>; also what <c>orchestrator db cutover</c> runs (M.ORCH-T3299).</summary>
+    internal static IReadOnlyList<OrchestratorMigration.Copied> Move(OrchestratorDb db, string connection, string saved, bool replace)
+    {
+        // Held for the copy: no daemon, dashboard or CLI writes the file between its rows being read and SQL Server taking over.
+        var copied = db.HoldingWrites(() =>
+        {
+            var tables = OrchestratorMigration.ToServer(db, connection, replace, configure: false);
+            OrchestratorServer.Configure(saved);
+            return tables;
+        });
+        // Cleared once the hold is let go: its own write lock would otherwise wait on the hold's (M.ORCH-T2301).
+        OrchestratorMigration.ClearServerOwned(db);
+        db.SyncMirror();
+        return copied;
     }
 }
 

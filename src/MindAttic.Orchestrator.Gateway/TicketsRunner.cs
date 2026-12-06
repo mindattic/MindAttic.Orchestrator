@@ -181,6 +181,27 @@ internal static class TicketsRunner
         return await RunExeAsync(exe, "orchestrator", ["mesh", "mirror-check", peer, "--json"], null, ct).ConfigureAwait(false);
     }
 
+    /// <summary>The only arguments <c>POST /mesh/store-cutover</c> runs (M.ORCH-T3299): this node's store moves to mindattic-01.</summary>
+    internal static IReadOnlyList<string> StoreCutoverArguments => ["db", "cutover", "--yes"];
+
+    /// <summary>The only arguments <c>GET /mesh/store-status</c> runs (M.ORCH-T3299): bare <c>orchestrator db</c>, read-only.</summary>
+    internal static IReadOnlyList<string> StoreStatusArguments => ["db"];
+
+    /// <summary>Runs <c>orchestrator db cutover --yes</c> here for a mesh peer (M.ORCH-T3299), allowed <paramref name="timeout"/>
+    /// (the caller's <c>MeshStoreCutoverTimeoutSeconds</c>) rather than <see cref="Timeout"/>: the migrate can take minutes.</summary>
+    public static async Task<(int ExitCode, string Output)> RunStoreCutoverAsync(TimeSpan timeout, CancellationToken ct)
+    {
+        if (OrchestratorExe() is not { } exe) return (127, "The orchestrator CLI isn't installed here (MindAttic.Orchestrator's run.ps1 installs it).");
+        return await RunExeAsync(exe, "orchestrator", StoreCutoverArguments, null, ct, timeout: timeout).ConfigureAwait(false);
+    }
+
+    /// <summary>Runs bare <c>orchestrator db</c> here for a mesh peer (M.ORCH-T3299): where this node's data is, each table's rows.</summary>
+    public static async Task<(int ExitCode, string Output)> RunStoreStatusAsync(CancellationToken ct)
+    {
+        if (OrchestratorExe() is not { } exe) return (127, "The orchestrator CLI isn't installed here (MindAttic.Orchestrator's run.ps1 installs it).");
+        return await RunExeAsync(exe, "orchestrator", StoreStatusArguments, null, ct).ConfigureAwait(false);
+    }
+
     /// <summary>Runs <c>orchestrator gateway remote remove &lt;machine&gt;</c> here (M.ORCH-T2591): a removed mesh peer's remote goes.</summary>
     public static async Task<(int ExitCode, string Output)> RunRemoteRemoveAsync(string machine, CancellationToken ct)
     {
@@ -189,7 +210,7 @@ internal static class TicketsRunner
     }
 
     private static async Task<(int ExitCode, string Output)> RunExeAsync(string exe, string name, IReadOnlyList<string> args, string? relativeDirectory, CancellationToken ct,
-        string? input = null)
+        string? input = null, TimeSpan? timeout = null)
     {
         var psi = new ProcessStartInfo(exe)
         {
@@ -205,7 +226,8 @@ internal static class TicketsRunner
         // The limit covers reading the output too: a child of tickets still holding its stdout kept the reads (and the
         // request) waiting past it.
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        limit.CancelAfter(Timeout);
+        var allowed = timeout ?? Timeout;
+        limit.CancelAfter(allowed);
         // Read into buffers rather than ReadToEndAsync so what was read survives giving up on the reads (M.ORCH-T1966).
         using var reads = CancellationTokenSource.CreateLinkedTokenSource(limit.Token);
         var outText = new StringBuilder();
@@ -225,7 +247,7 @@ internal static class TicketsRunner
         {
             try { p.Kill(entireProcessTree: true); } catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
             if (ct.IsCancellationRequested) return (130, $"The request was cancelled before {name} finished."); // the client went away: not a timeout
-            return (124, $"{name} timed out on the host after {Timeout.TotalMinutes:0} minutes.");
+            return (124, $"{name} timed out on the host after {allowed.TotalMinutes:0} minutes.");
         }
     }
 

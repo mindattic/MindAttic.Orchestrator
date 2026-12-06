@@ -85,6 +85,12 @@ internal sealed class GatewayServices
     /// code and output.</summary>
     public Func<string, CancellationToken, Task<(int ExitCode, string Output)>> MirrorCheck { get; init; } = TicketsRunner.RunMirrorCheckAsync;
 
+    /// <summary>Runs <c>orchestrator db cutover --yes</c> here for <c>POST /mesh/store-cutover</c> (M.ORCH-T3299), allowed the time given: its exit code and report.</summary>
+    public Func<TimeSpan, CancellationToken, Task<(int ExitCode, string Output)>> StoreCutover { get; init; } = TicketsRunner.RunStoreCutoverAsync;
+
+    /// <summary>Runs bare <c>orchestrator db</c> here for <c>GET /mesh/store-status</c> (M.ORCH-T3299): its exit code and output.</summary>
+    public Func<CancellationToken, Task<(int ExitCode, string Output)>> StoreStatus { get; init; } = TicketsRunner.RunStoreStatusAsync;
+
     /// <summary>Where the hosted sessions' tab files are (M.ORCH-T2795, <see cref="TermTab"/>): the sessions folder when null.</summary>
     public string? TabDirectory { get; init; }
 }
@@ -182,6 +188,8 @@ internal sealed record TokenResponse(
 /// <item><c>POST /mesh/mirror-probe</c> and <c>DELETE /mesh/mirror-probe/{id}</c> with the owner's or a peer's interact token
 /// (M.ORCH-T2832): start an unlisted echo-shell probe (<c>{ session }</c> back) or end one. A probe is never in <c>GET /sessions</c>;
 /// its stream is reached by id with such a token alone, past the broadcast and grants.</item>
+/// <item><c>POST /mesh/store-cutover</c> and <c>GET /mesh/store-status</c> with a peer's or the owner's interact token (M.ORCH-T3299):
+/// runs <c>orchestrator db cutover --yes</c> or bare <c>orchestrator db</c> here, answering its exit code and output.</item>
 /// <item><c>POST /mesh/mirror-check</c> with a peer's token (M.ORCH-T3106): runs <c>orchestrator mesh mirror-check &lt;that peer&gt; --json</c>
 /// here, back against the calling peer's gateway, and answers its result as JSON (a failed check too); 503 and why when it couldn't run.</item>
 /// <item><c>POST /tickets</c>: <c>{ args, directory? }</c> runs the tickets CLI here for the owner's own client (M.ORCH-T1479):
@@ -529,6 +537,9 @@ internal static class GatewayApp
                 return Results.StatusCode(StatusCodes.Status500InternalServerError);
             }
         });
+
+        app.MapPost("/mesh/store-cutover", (HttpContext http, int? timeout) => StoreAsync(g, http, timeout ?? 900));
+        app.MapGet("/mesh/store-status", (HttpContext http, CancellationToken _) => StoreAsync(g, http, null));
 
         app.MapPost("/mesh/db-credential",async (MeshDbCredentialRequest? request, HttpContext http) =>
         {
@@ -946,6 +957,39 @@ internal static class GatewayApp
 
     /// <summary>Whether <paramref name="who"/> may start, end or attach to a mirror probe (M.ORCH-T2832): the owner's own interact
     /// token or a peer's; never a member's.</summary>
+    /// <summary>The fewest and most seconds a peer's store cutover may be allowed here (M.ORCH-T3299).</summary>
+    internal const int StoreCutoverLeast = 60, StoreCutoverMost = 7200;
+
+    /// <summary><c>POST /mesh/store-cutover</c> and <c>GET /mesh/store-status</c> (M.ORCH-T3299): a mesh peer's token, or the owner's
+    /// own interact token, runs <c>orchestrator db cutover --yes</c> or bare <c>orchestrator db</c> here, nothing else; the answer is
+    /// its exit code and output. A cutover runs for the caller's <c>?timeout=</c> seconds (its MeshStoreCutoverTimeoutSeconds), held to
+    /// <see cref="StoreCutoverLeast"/>..<see cref="StoreCutoverMost"/>, and isn't cut short by the caller going away: stopping a migrate
+    /// halfway is worse.</summary>
+    private static async Task<IResult> StoreAsync(GatewayServices g, HttpContext http, int? timeoutSeconds)
+    {
+        var cutover = timeoutSeconds is not null;
+        var what = cutover ? "store cutover" : "store status";
+        try
+        {
+            var from = RemoteOf(http);
+            if (Authenticate(http, g) is not { } who) { AuditRefusal(g, "", from, TokenRefusal(http)); return Results.Unauthorized(); }
+            if (!CanProbe(g, who))
+            {
+                AuditRefusal(g, who.Subject, from, what + ": not a mesh peer's or the owner's interact token");
+                return Results.StatusCode(StatusCodes.Status403Forbidden);
+            }
+            if (cutover) g.Log.Write($"store cutover for {who.Peer ?? who.Subject} from {from}: starting");
+            var (code, output) = cutover ? await g.StoreCutover(TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds!.Value, StoreCutoverLeast, StoreCutoverMost)), CancellationToken.None).ConfigureAwait(false) : await g.StoreStatus(http.RequestAborted).ConfigureAwait(false);
+            if (cutover) g.Log.Write($"store cutover for {who.Peer ?? who.Subject} from {from}: exit {code}");
+            return Results.Json(new TicketsResponse(code, output));
+        }
+        catch (Exception ex)
+        {
+            g.Log.Error(ex, $"a {what} failed; contained");
+            return Results.StatusCode(StatusCodes.Status500InternalServerError);
+        }
+    }
+
     private static bool CanProbe(GatewayServices g, GatewayPrincipal who) => IsOwner(g, who.Subject) && GatewayScopes.CanInteract(who.Scope);
 
     /// <summary>

@@ -463,6 +463,11 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public int MeshCaptureTimeoutSeconds { get; init; } = 30;
 
+    /// <summary>Seconds <c>orchestrator mesh store-cutover</c> waits for the peer's <c>db cutover</c>, and that peer's gateway lets it run
+    /// (M.ORCH-T3299): the migrate can take minutes.</summary>
+    [MeshShared]
+    public int MeshStoreCutoverTimeoutSeconds { get; init; } = 900;
+
     /// <summary>Times a mesh claim whose answer was lost is sent again under its request ID (M.ORCH-T2637).</summary>
     [MeshShared]
     public int MeshClaimRetries { get; init; } = 2;

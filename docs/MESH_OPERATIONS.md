@@ -801,6 +801,25 @@ never drops it): `orchestrator db migrate --server localhost --database MindAtti
 current file back onto it and repoints this machine there, or restore the `.bak` from step 2 if the local database itself
 was altered since.
 
+**On the node in one command.** `orchestrator db cutover --yes` (M.ORCH-T3299) does steps 2-7 for this machine in order and
+stops at the first failure: it checks `MindAttic.Orchestrator.<machine>` opens with the sealed mesh login (refusing, and
+naming `db host-store --machine <name>`, when step 1 hasn't been done), records every table's row count, backs up the local
+SQL Server store (`COPY_ONLY` to `R:\Backups\Databases\MindAttic.Orchestrator_Local_<machine>_<yyyyMMdd>.bak`) or copies
+`data/orchestrator.db` there, stops the daemon and the dashboard (never a TermHost, TermViewer or the gateway), runs `db back`
+then `db migrate --mesh --replace`, compares every table's count with the recorded one and rolls back as above on any
+difference (naming the tables), starts the daemon again (and the dashboard, when it was running and there is a desktop to
+start it on), then reads back `status`, `budget` and `database.json` (the mesh server, `MindAttic.Orchestrator.<machine>`,
+no password). It prints a report of each step, the counts before and after and the backup's path, never a password. Without
+`--yes` it refuses. Exit 0 done, 1 failed or rolled back.
+
+**From another node: `orchestrator mesh store-cutover <machine>`.** Nobody has to be at the node, and no Claude login is
+needed there: this asks that peer's gateway (`POST /mesh/store-cutover`, on this machine's mesh peer key, or the owner's
+interact token) to run `orchestrator db cutover --yes` there, and prints the report it sends back; its exit code is the
+peer's (2 when the peer couldn't be asked). It waits `MeshStoreCutoverTimeoutSeconds` (900 by default; the Settings modal or
+`orchestrator settings`), which the peer's gateway also allows the cutover, and the cutover runs to the end even if the
+caller goes away. Any other token is refused and audited. `orchestrator mesh store-status <machine>` runs bare
+`orchestrator db` there (`GET /mesh/store-status`, read-only), to see where its data is before and after.
+
 ## Moving the shared databases
 
 `MindAttic.Tickets` and `MindAttic.Mesh` can live on the Linux server box or in the default SQL Server instance of a

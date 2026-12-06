@@ -386,6 +386,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 600)]
     public int MeshCaptureTimeoutSeconds { get; set; } = 30;
 
+    /// <summary>Seconds a mesh store cutover may take (M.ORCH-T3299).</summary>
+    [Setting("Mesh store cutover timeout (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds orchestrator mesh store-cutover waits for the peer to move its store to mindattic-01 (db cutover there), which is also how long the peer's gateway lets the cutover run there; the migrate can take minutes.")]
+    [SettingRange(60, 7200)]
+    public int MeshStoreCutoverTimeoutSeconds { get; set; } = 900;
+
     /// <summary>Times a mesh claim whose answer was lost is sent again under its request ID (M.ORCH-T2637).</summary>
     [Setting("Mesh claim retries", Group = "Scheduler", Order = 11,
         Help = "Times a ticket claim is sent again when the shared database's answer was lost after the request went out (a timeout). The retry carries the same request ID, so a claim that did land keeps its generation.")]
@@ -2208,6 +2214,7 @@ public sealed class OrchestratorVaultSettings
         MirrorCheckTimeoutSeconds = s.MirrorCheckTimeoutSeconds,
         MirrorEchoMaxMs = s.MirrorEchoMaxMs,
         MeshCaptureTimeoutSeconds = s.MeshCaptureTimeoutSeconds,
+        MeshStoreCutoverTimeoutSeconds = s.MeshStoreCutoverTimeoutSeconds,
         MeshDeployParallel = s.MeshDeployParallel,
         MeshDeployTimeoutMinutes = s.MeshDeployTimeoutMinutes,
         KeepPreviousBuilds = s.KeepPreviousBuilds,
@@ -2590,6 +2597,7 @@ public sealed class OrchestratorVaultSettings
         MirrorCheckTimeoutSeconds = MirrorCheckTimeoutSeconds,
         MirrorEchoMaxMs = MirrorEchoMaxMs,
         MeshCaptureTimeoutSeconds = MeshCaptureTimeoutSeconds,
+        MeshStoreCutoverTimeoutSeconds = MeshStoreCutoverTimeoutSeconds,
         MeshClaimRetries = MeshClaimRetries,
         MeshDeployParallel = MeshDeployParallel,
         MeshDeployTimeoutMinutes = MeshDeployTimeoutMinutes,

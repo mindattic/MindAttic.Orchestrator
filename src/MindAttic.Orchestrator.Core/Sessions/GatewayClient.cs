@@ -698,6 +698,47 @@ public sealed class GatewayClient : IDisposable
         catch (HttpRequestException ex) { return (null, "it can't be reached: " + Describe(ex)); }
     }
 
+    /// <summary>Has this mesh peer run <c>orchestrator db cutover --yes</c> there, allowed <paramref name="cutoverSeconds"/>, or with
+    /// none, bare <c>orchestrator db</c> (M.ORCH-T3299): <c>POST /mesh/store-cutover</c> or <c>GET /mesh/store-status</c> through its
+    /// peer key, its exit code and output, or null and why not. Never throws but on cancellation.</summary>
+    public async Task<(int? ExitCode, string Output, string? Error)> StoreAsync(int? cutoverSeconds, TimeSpan timeout, CancellationToken ct)
+    {
+        var cutover = cutoverSeconds is not null;
+        var route = cutover ? "/mesh/store-cutover" : "/mesh/store-status";
+        if (BaseUrl is null) return (null, "", $"its gateway URL ({Remote.Url}) isn't an https address");
+        await MintIfDueAsync(ct).ConfigureAwait(false);
+        if (token is null) return (null, "", "couldn't get a token from it: " + (mintProblem ?? "no peer key here (orchestrator mesh join)"));
+        try
+        {
+            using var request = new HttpRequestMessage(cutover ? HttpMethod.Post : HttpMethod.Get, BaseUrl + route + (cutover ? $"?timeout={cutoverSeconds}" : ""));
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using var bounded = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            bounded.CancelAfter(timeout);
+            using var response = await http.SendAsync(request, bounded.Token).ConfigureAwait(false);
+            var text = (await response.Content.ReadAsStringAsync(bounded.Token).ConfigureAwait(false)).Trim();
+            if (response.StatusCode == HttpStatusCode.OK)
+            {
+                try
+                {
+                    using var doc = JsonDocument.Parse(text);
+                    if (doc.RootElement.TryGetProperty("exitCode", out var code) && code.TryGetInt32(out var exit))
+                        return (exit, doc.RootElement.TryGetProperty("output", out var output) ? output.GetString() ?? "" : "", null);
+                }
+                catch (JsonException) { }
+                return (null, "", "it answered without an exit code");
+            }
+            return (null, "", (int)response.StatusCode switch
+            {
+                404 => $"its Orchestrator is older than this one (no {route}): update that machine",
+                401 => "it didn't accept this machine's peer key (not paired with it, or its key was revoked): pair again with orchestrator mesh join --again",
+                403 => "it only runs its store commands for its mesh peers' keys and the owner's",
+                _ => text.Length > 0 ? text : $"it answered {(int)response.StatusCode}",
+            });
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return (null, "", $"it didn't answer within {timeout.TotalSeconds:0}s"); }
+        catch (HttpRequestException ex) { return (null, "", "it can't be reached: " + Describe(ex)); }
+    }
+
     internal static string MirrorProbeProblem(int code, string body) => code switch
     {
         < 0 => body,
