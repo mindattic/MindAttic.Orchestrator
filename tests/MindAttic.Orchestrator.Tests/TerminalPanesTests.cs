@@ -508,7 +508,12 @@ public sealed class TerminalPanesTests
         // (M.ORCH-T1444) precisely so a live Orchestrator on this machine can no longer see its registry entry and race it as
         // a third viewer (M.ORCH-T971).
         if (TermLauncher.FindHost() is null) Assert.Ignore("No TermHost built or installed here.");
-        var terminalsA = new TerminalsViewModel();
+        // A repo pane readies its checkout before its CLI starts (M.ORCH-T3346): the real seam would try to clone "Repo" into
+        // the empty temp folder and end the pane, so this test says the checkout is already up to date (M.ORCH-T3437).
+        var terminalsA = new TerminalsViewModel
+        {
+            EnsureCheckout = (request, _) => Task.FromResult(new RepoCheckoutResult(request.Repo!, request.Directory, RepoCheckoutOutcome.UpToDate, null, [])),
+        };
         var hostA = new System.Windows.Controls.Grid();
         terminalsA.Panes.CollectionChanged += (_, e) => { foreach (var p in e.NewItems?.OfType<TerminalPaneViewModel>() ?? []) hostA.Children.Add(p.Control); };
         var windowA = OffScreenWindow.Show(600, 300, hostA);
