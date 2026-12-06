@@ -655,11 +655,8 @@ public sealed class TerminalPaneViewModel : ObservableObject
         : ShowsPaneIdleBadge ? WithAgentState(new(Term.TermActivity.Idle, paneSubagents))
         : null;
 
-    private Term.TermActivityEntry WithAgentState(Term.TermActivityEntry entry) => statusRow is not { } row ? entry : entry with
-    {
-        Agent = row.Agent, CliPid = row.CliPid, Model = row.Model, Ticket = row.TicketId,
-        ContextPercent = row.ContextPercent is { } p ? Math.Round(p, 1) : null,
-    };
+    private Term.TermActivityEntry WithAgentState(Term.TermActivityEntry entry) =>
+        Mesh.TermActivityPublisher.Entry(entry.Activity, entry.Subagents, statusRow);
 
     /// <summary>Sets a mirrored peer CLI's badges from its machine's latest listing (M.ORCH-T2816): busy, idle or asking with its
     /// subagents as that machine's dashboard shows them; no badge at all while the listing doesn't say (an older gateway, no

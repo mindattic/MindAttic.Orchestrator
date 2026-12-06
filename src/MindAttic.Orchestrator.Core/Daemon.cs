@@ -329,6 +329,10 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                     Say(LogEventLevel.Information, line);
                     if (line.StartsWith("keep-going: let the ", StringComparison.Ordinal)) Alert("Needs you", line["keep-going: ".Length..]);
                 }
+                // With the dashboard closed its badges go stale, so the daemon publishes them from the agent board (M.ORCH-T3336): the
+                // prompt queue still sees an idle CLI and delivers to it.
+                try { termActivity.Publish(snapshot.Agents, DateTime.UtcNow); }
+                catch (Exception ex) { Say(LogEventLevel.Warning, $"CLI badges: couldn't publish them (retrying next tick): {ex.Message}"); }
                 // A CLI that stopped for a window is told to carry on (or you're told it's waiting) once that window resets (M.ORCH-T256).
                 if (wakeLease.TryAcquire())
                 {
@@ -925,6 +929,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
 
     // M.ORCH-T2716: this machine's live CLIs in the shared agent directory, for addressing them from other machines.
     private readonly Mesh.MeshAgents.Keeper meshAgents = new();
+    private readonly Mesh.TermActivityPublisher termActivity = new();
 
     // M.ORCH-T2737: each core app's deployed commit (its .publish.json) in mesh_builds, so every node sees who is behind.
     private readonly Mesh.MeshBuildReport.Keeper meshBuilds = new();
