@@ -87,23 +87,55 @@ public static class MeshLeases
     /// commits of its own and nothing uncommitted, a merge (aborted on conflict, which a clean tree undoes exactly). Local work
     /// is never discarded: changes in the way leave the checkout as it was, said in the returned line.
     /// </summary>
-    public static string SyncCheckout(string repoPath)
+    public static string SyncCheckout(string repoPath) => SyncCheckout(repoPath, fastForwardOnly: false, out _);
+
+    /// <summary>How <see cref="SyncCheckout(string, bool, out CheckoutSync)"/> left a checkout.</summary>
+    public enum CheckoutSync { UpToDate, FastForwarded, Merged, LeftAlone, FetchFailed }
+
+    /// <summary>
+    /// <see cref="SyncCheckout(string)"/> with its outcome. With <paramref name="fastForwardOnly"/> (opening a repo, M.ORCH-T3345)
+    /// it never merges: a checkout behind origin with uncommitted changes, or with commits of its own (diverged), is left alone.
+    /// </summary>
+    public static string SyncCheckout(string repoPath, bool fastForwardOnly, out CheckoutSync outcome)
     {
-        if (Dispatcher.Git(repoPath, "fetch", "-q", "origin").Code != 0) return $"{repoPath}: couldn't fetch origin; working from what's here";
+        var fetch = Dispatcher.Git(repoPath, "fetch", "-q", "origin");
+        if (fetch.Code != 0)
+        {
+            outcome = CheckoutSync.FetchFailed;
+            return $"{repoPath}: couldn't fetch origin ({FirstLine(fetch.Output)}); working from what's here";
+        }
         var mainline = Dispatcher.Mainline(repoPath);
+        outcome = CheckoutSync.LeftAlone;
         if (Dispatcher.Git(repoPath, "rev-parse", "--abbrev-ref", "HEAD").Output.Trim() != mainline)
             return $"{repoPath}: not on {mainline}; left as it is";
         if (Dispatcher.Git(repoPath, "merge-base", "--is-ancestor", $"origin/{mainline}", "HEAD").Code == 0)
+        {
+            outcome = CheckoutSync.UpToDate;
             return $"{repoPath}: up to date with origin/{mainline}";
+        }
+        var dirty = Dispatcher.Git(repoPath, "status", "--porcelain", "--untracked-files=no").Output.Trim().Length > 0;
+        if (fastForwardOnly && dirty)
+            return $"{repoPath}: behind origin/{mainline} with uncommitted changes; left as it is";
         if (Dispatcher.Git(repoPath, "merge", "--ff-only", "-q", $"origin/{mainline}").Code == 0)
+        {
+            outcome = CheckoutSync.FastForwarded;
             return $"{repoPath}: fast-forwarded to origin/{mainline}";
-        if (Dispatcher.Git(repoPath, "status", "--porcelain", "--untracked-files=no").Output.Trim().Length > 0)
+        }
+        if (fastForwardOnly)
+            return $"{repoPath}: has commits of its own that origin/{mainline} doesn't (diverged); left as it is, fast-forward only";
+        if (dirty)
             return $"{repoPath}: behind origin/{mainline} with uncommitted changes in the way; left as it is (the landing merge brings it up)";
         if (Dispatcher.Git(repoPath, "merge", "--no-edit", "-q", $"origin/{mainline}").Code == 0)
+        {
+            outcome = CheckoutSync.Merged;
             return $"{repoPath}: merged origin/{mainline}";
+        }
         Dispatcher.Git(repoPath, "merge", "--abort");
         return $"{repoPath}: merging origin/{mainline} conflicts with local commits; left as it was";
     }
+
+    private static string FirstLine(string text) =>
+        text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault() ?? "no output";
 
     /// <summary>The nudge kind a CLI is told its ticket moved to another machine under.</summary>
     public const string MovedKind = "mesh-moved";
