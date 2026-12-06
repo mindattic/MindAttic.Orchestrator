@@ -57,6 +57,9 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         // Every meter ask and what came of it is on the record (M.ORCH-T659), to trace a window that went unseen.
         ClaudeMeterProbe.Say = (level, line) => Say(level, line);
         // The status stream (M.ORCH-T854): every reading and snapshot pushed to the open dashboards the moment it lands.
+        // Each hosted CLI's queued prompts typed once it has settled idle (M.ORCH-T3136); one daemon delivers them.
+        using var promptLease = new DispatchLease(store.Directory, Mesh.PromptQueuePump.LeaseName, store.Db);
+        var prompts = PromptDelivery(promptLease);
         using var status = ServeStatus ? new Status.StatusStreamServer { Files = WatchedUsage, ReadingsChanged = waiter.Poke } : null;
         status?.Start();
         // Its inbox (M.ORCH-T872): a hook that ended a turn, or a writer of a usage file, says so the moment it does, rather than
@@ -99,7 +102,12 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
             var activityFeed = new Status.ActivityFeedPublisher(hub, Status.ActivityFeedPublisher.DefaultFolder) { Settings = store.LoadSettings };
             _ = Task.Run(() => activityFeed.RunAsync(cancel));
             // A hosted CLI's busy state, model or ticket changed (M.ORCH-T2790): every paired mesh peer's mirrored tab reads it now.
-            var badges = new Mesh.TermActivityWatch(() => Mesh.MeshPoker.Poke(Term.MeshPokeBus.Sessions, store.LoadSettings));
+            // A badge that changed may be a CLI turned idle, so its queued prompts get a delivery pass too (M.ORCH-T3136).
+            var badges = new Mesh.TermActivityWatch(() =>
+            {
+                prompts.Poke();
+                Mesh.MeshPoker.Poke(Term.MeshPokeBus.Sessions, store.LoadSettings);
+            });
             _ = Task.Run(() => badges.RunAsync(cancel));
         }
         // LAMP (M.ORCH-T1308): the app-level settings live in MindAttic Vault. A Save in Vault.Desktop is copied into the settings
@@ -533,6 +541,8 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                 tick.Lap("mesh leases");
                 // M.ORCH-T3021: the shared UI state read above the replica's watermark, off this thread, so a lost poke costs one tick.
                 MeshUi.Tick();
+                // M.ORCH-T3136: a delivery pass each tick too, so a lost badge change costs one tick.
+                prompts.Poke();
                 // M.ORCH-T2940: the local login locks imported into the shared book once it's caught up, and mirrored back from it.
                 if (wakeLease.TryAcquire()) ShareLoginLocks(s);
                 RunMainlineTests(mainTests, testsLease, snapshot, s, options.WorkspaceRoot);
@@ -735,6 +745,25 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         MeshSettings.Follow(replica, store);
         return new(replica, store.LoadSettings, new Mesh.MeshUiLatency(store));
     });
+
+    /// <summary>Delivery of the queued prompts of the CLIs this machine hosts against the shared UI replica (M.ORCH-T3136), while
+    /// <paramref name="lease"/> is held: the sending mark flushed through the follower before the typing, the removal after it.</summary>
+    private Mesh.PromptQueuePump PromptDelivery(DispatchLease lease)
+    {
+        Mesh.PromptQueueDelivery? delivery = null;
+        void Flush()
+        {
+            var follower = MeshUi;
+            follower.Tick();
+            follower.Pending.Wait(TimeSpan.FromSeconds(10));
+        }
+        return new(lease.TryAcquire,
+            () => delivery ??= Mesh.PromptQueueDelivery.ForThisMachine(MeshUi.Replica,
+                Mesh.MeshConfig.Load()?.Machine ?? Environment.MachineName.ToLowerInvariant(), Flush, store.LoadSettings),
+            () => Mesh.PromptQueueDelivery.Settle(store.LoadSettings()) + TimeSpan.FromMilliseconds(500),
+            failed: failure => Say(LogEventLevel.Warning, $"queued prompts: couldn't deliver them (retrying on the next badge change or tick): {failure}"),
+            delivered: () => MeshUi.Tick());
+    }
 
     private Task shareLocks = Task.CompletedTask;
     private string? lastShareLocksFailure;
