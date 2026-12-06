@@ -108,7 +108,7 @@ public sealed class BillingSwitch
 
     /// <summary>Sends a restart-resume request to a Launcher tab (seam): true when its control pipe took it.</summary>
     internal Func<HostSession, string, Task<bool>> Send { get; init; } =
-        (host, message) => SessionControl.SendAsync(SessionControl.ControlPipeName(host), message, submit: true);
+        SessionControl.SendRestartAsync;
 
     /// <summary>The CLIs moved onto the API key on their own (M.ORCH-T664's emergency failover): each bills the key while the
     /// mode stays as it is, so it's never asked to restart onto the mode, and while one runs on the global login the key's choice

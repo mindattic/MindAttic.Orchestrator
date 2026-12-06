@@ -438,5 +438,9 @@ The request goes to the host, never into the CLI, on a pipe of its own beside th
      uses it because the switch approved it).
   5. A request for a session already restarting, or already restarted for the same mode, is a no-op: the orchestrator may
      send one again after a daemon restart.
+- **A claude.exe pane TermHost hosts itself (M.ORCH-T3325)** has no Launcher and no control pipe: the same message is kept as
+  `terms\<id>.relaunch` and the daemon (`TermRelaunch.Tick`) does the steps above itself: it waits for the pane's idle badge
+  with no subagent, ends that claude.exe and starts `claude.exe --resume <session>` under a new TermHost (same agent, tab look and
+  folder, the request's login, `ANTHROPIC_API_KEY` removed for `team` or set from the Vault on the host's environment for `api`).
 - **Launching new CLIs:** every CLI the Launcher starts reads `billing.json` the same way (no file: keep today's rule, no
   key while a claude.ai login is signed in).

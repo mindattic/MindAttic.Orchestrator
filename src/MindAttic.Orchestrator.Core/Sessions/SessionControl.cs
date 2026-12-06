@@ -356,6 +356,12 @@ public sealed class SessionControl(OrchestratorOptions options)
     /// prompt box; and named outside <see cref="HostSessionScanner.PipeNamePrefix"/>, so it's never taken for a tab of its own.</summary>
     public const string ControlPipePrefix = "mindattic-control-";
 
+    /// <summary>Sends a restart-resume request (docs/ORCHESTRATION.md's control pipe message) for the CLI <paramref name="host"/> hosts: a
+    /// claude.exe pane TermHost hosts itself keeps it for <see cref="TermRelaunch.Tick"/> to carry out at the CLI's idle point
+    /// (M.ORCH-T3325); a Launcher tab gets it on its control pipe. True when it took it.</summary>
+    public static Task<bool> SendRestartAsync(HostSession host, string message) =>
+        TermRelaunch.Hosts(host) ? TermRelaunch.Default.RequestAsync(host, message) : SendAsync(ControlPipeName(host), message, submit: true);
+
     /// <summary>The control pipe of <paramref name="host"/>: <c>mindattic-control-{provider}-{host pid}</c>.</summary>
     public static string ControlPipeName(HostSession host) => $"{ControlPipePrefix}{host.Provider.ToLowerInvariant()}-{host.ProcessId}";
 

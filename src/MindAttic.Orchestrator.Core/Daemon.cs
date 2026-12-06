@@ -414,6 +414,21 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                     {
                         Say(LogEventLevel.Warning, $"billing: {ex.Message}");
                     }
+                    // The restarts it asked of TermHost's own claude.exe panes (M.ORCH-T3325): each waits for its CLI's idle point, then is
+                    // ended and resumed under a new TermHost on the login and billing the request names.
+                    try
+                    {
+                        foreach (var line in Sessions.TermRelaunch.Default.Tick(DateTime.UtcNow))
+                        {
+                            var yours = Billing.BillingSwitch.NeedsYou(line);
+                            Say(yours ? LogEventLevel.Warning : LogEventLevel.Information, $"restart: {line}");
+                            if (yours) Alert("Needs you", line);
+                        }
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+                    {
+                        Say(LogEventLevel.Warning, $"restart: {ex.Message}");
+                    }
                     // Rebalance when an account runs low (M.ORCH-T608): a CLI on a login past its 5-hour pace target or weekly stop
                     // line moves to a free login with more headroom at its next idle point.
                     try

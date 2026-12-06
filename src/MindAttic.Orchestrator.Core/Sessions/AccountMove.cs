@@ -39,7 +39,7 @@ public sealed class AccountMove(AccountDirs? dirs = null, BillingSwitch? billing
 
     /// <summary>Sends the request to a Launcher tab's control pipe (seam): true when it took it.</summary>
     internal Func<HostSession, string, Task<bool>> Send { get; init; } =
-        (host, message) => SessionControl.SendAsync(SessionControl.ControlPipeName(host), message, submit: true);
+        SessionControl.SendRestartAsync;
 
     /// <summary>Whether the global login (<c>~/.claude.json</c>) has a Claude login signed in (seam).</summary>
     internal Func<bool> GlobalSignedIn { get; init; } = () => false;
