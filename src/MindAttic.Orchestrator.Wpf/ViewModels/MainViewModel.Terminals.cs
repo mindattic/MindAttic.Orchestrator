@@ -36,7 +36,6 @@ public sealed partial class MainViewModel
             TerminalPaneViewModel.PresumptionChanged += () => { foreach (var t in loginTabs) t.RaiseTabStatus(); };
             AllTerminals.ActivityPath = Term.TermActivity.DefaultPath;
             TerminalPaneViewModel.BadgesChanged += AllTerminals.SchedulePublishActivity;
-            WatchForLastTab();
             // Idle CLIs parked past ParkIdleCliMinutes (M.ORCH-T2074): off until the first refresh applies the setting.
             idleParker = new IdleParker(AllTerminals);
         }
@@ -95,7 +94,6 @@ public sealed partial class MainViewModel
         {
             t.Terminals.RefreshLast(); // a pane moved between logins (M.ORCH-T1955)
             t.RaiseBusyCounts();
-            t.Raise(nameof(ShowsLauncherPlaceholder));
             t.Raise(nameof(ShowsGeneralPromptPlaceholder));
         }
         ShowChosenPane();
@@ -126,12 +124,6 @@ public sealed partial class MainViewModel
             replica.Edit(TabOrder.SharedKey(k), TabOrder.ValueOf(order));
         MeshUi.Tick();
     }
-
-    /// <summary>Whether this login's tree node shows the disabled "Launcher (signed out)" row (M.ORCH-T1950): every org
-    /// member's node stays for good and always has a Launcher child (M.ORCH-T1886), but <see cref="OpenLaunchers"/> only runs
-    /// one on a signed-in login, so a signed-out one with no Launcher pane gets this stand-in instead of becoming a leaf.
-    /// The API key keeps its own behaviour (no stand-in).</summary>
-    public bool ShowsLauncherPlaceholder => IsPersonTab && !tab.IsApiKey && !tab.SignedIn && !Terminals.Panes.Any(p => p.Request.IsMenu && !p.Ended);
 
     /// <summary>Whether this login's node shows the disabled "General Prompt (unavailable)" row (M.ORCH-T1957/M.ORCH-T1959): a
     /// member login (not the API key, not the global one) that isn't <see cref="EligibleForGeneralPrompt"/> -- its folder

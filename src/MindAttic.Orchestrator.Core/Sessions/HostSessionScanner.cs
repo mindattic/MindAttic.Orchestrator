@@ -124,8 +124,8 @@ public sealed partial class HostSessionScanner(OrchestratorOptions options)
     private static readonly Dictionary<int, (DateTime Started, string CommandLine)> CommandLineCache = [];
     private static readonly Lock CommandLineCacheLock = new();
 
-    /// <summary>Every MindAttic.Launcher.exe running now, its command line by pid: its host tabs and its menus alike.</summary>
-    public static IReadOnlyDictionary<int, string> LauncherCommandLines()
+    /// <summary>Every MindAttic.Launcher.exe running now, its command line by pid (its host tabs').</summary>
+    private static IReadOnlyDictionary<int, string> LauncherCommandLines()
     {
         var running = new Dictionary<int, DateTime>();
         foreach (var p in Process.GetProcessesByName(LauncherProcessName))

@@ -218,8 +218,7 @@ public sealed partial class MainViewModel
     /// <summary>The open pane that is <paramref name="tab"/>: the same TermHost session, else the same Claude session.</summary>
     private TerminalPaneViewModel? OpenPaneOf(RestoreTab tab) => AllTerminals.Panes.FirstOrDefault(p => !p.Ended &&
         (tab.HostId is { Length: > 0 } host && string.Equals(p.TermId, host, StringComparison.OrdinalIgnoreCase)
-         || tab.SessionId is { Length: > 0 } session && string.Equals(p.SessionId, session, StringComparison.OrdinalIgnoreCase)
-         || tab.Request.IsMenu && p.Request.IsMenu && string.Equals(p.Login, tab.Login, StringComparison.OrdinalIgnoreCase)));
+         || tab.SessionId is { Length: > 0 } session && string.Equals(p.SessionId, session, StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>The parked tab (M.ORCH-T2073) that is <paramref name="tab"/>: parked on the same Claude session.</summary>
     private TerminalPaneViewModel? ParkedPaneOf(RestoreTab tab) => tab.SessionId is { Length: > 0 } session

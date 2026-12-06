@@ -33,7 +33,6 @@ internal sealed class OpenProjectWindow : Window
     private readonly TextBox projectFilter = new() { MinWidth = 140 };
     private readonly TextBlock noProjects = new() { IsEnabled = false };
     private readonly MaTreeNode generalPromptNode = new("General Prompt", "General Prompt", isLeaf: true);
-    private readonly MaTreeNode launcherNode = new("Launcher", "Launcher", isLeaf: true);
     private readonly MaTreeNode divider = MaTreeNode.Divider();
     private readonly HashSet<RosterProject> checkedProjects = [];
     private IReadOnlyList<RosterProject> allProjects = [];
@@ -45,7 +44,7 @@ internal sealed class OpenProjectWindow : Window
     /// <summary>With no <paramref name="generalPrompt"/> (M.ORCH-T2627: another mesh machine's "+ Add") it lists only the projects, by
     /// name (whether one is cloned is that machine's business, which clones it on open), under <paramref name="title"/> and
     /// <paramref name="hintText"/>.</summary>
-    internal OpenProjectWindow(IReadOnlyList<ProjectNode> tree, Action<string>? generalPrompt, Action? runLauncher, Action<RosterProject, string> openProject,
+    internal OpenProjectWindow(IReadOnlyList<ProjectNode> tree, Action<string>? generalPrompt, Action<RosterProject, string> openProject,
         string? title = null, string? hintText = null)
     {
         projectsOnly = generalPrompt is null;
@@ -61,7 +60,6 @@ internal sealed class OpenProjectWindow : Window
         SetResourceReference(ForegroundProperty, "MaText");
 
         generalPromptNode.PropertyChanged += OnNodeChanged;
-        launcherNode.PropertyChanged += OnNodeChanged;
 
         var list = new StackPanel();
         projectFilter.SetResourceReference(StyleProperty, "MaTextBox");
@@ -101,11 +99,9 @@ internal sealed class OpenProjectWindow : Window
         {
             var projects = allProjects.Where(checkedProjects.Contains).ToList();
             var prompt = generalPromptNode.IsChecked;
-            var launcher = launcherNode.IsChecked;
-            if (!prompt && !launcher && projects.Count == 0) return;
+            if (!prompt && projects.Count == 0) return;
             Close();
             if (prompt) generalPrompt?.Invoke(ProviderKey);
-            if (launcher) runLauncher?.Invoke();
             foreach (var project in projects) openProject(project, ProviderKey);
         };
         var cancel = new Button { Content = "_Cancel", IsCancel = true };
@@ -176,7 +172,7 @@ internal sealed class OpenProjectWindow : Window
         noProjects.Visibility = filtered.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         var projectRoots = MaTreeNode.GroupByDelimiter(filtered, p => projectsOnly ? p.Name : p.Label);
         Prepare(projectRoots);
-        ObservableCollection<MaTreeNode> roots = projectsOnly ? [.. projectRoots] : [generalPromptNode, launcherNode, divider, .. projectRoots];
+        ObservableCollection<MaTreeNode> roots = projectsOnly ? [.. projectRoots] : [generalPromptNode, divider, .. projectRoots];
         projectTree.ItemsSource = roots;
     }
 
@@ -203,7 +199,7 @@ internal sealed class OpenProjectWindow : Window
             if (node.IsChecked) checkedProjects.Add(project);
             else checkedProjects.Remove(project);
         }
-        add.IsEnabled = generalPromptNode.IsChecked || launcherNode.IsChecked || checkedProjects.Count > 0;
+        add.IsEnabled = generalPromptNode.IsChecked || checkedProjects.Count > 0;
     }
 
     /// <summary>Flattens a project tree back down to its leaves, dropping the branch labels (mirrors

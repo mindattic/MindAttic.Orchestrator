@@ -90,7 +90,7 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>Reopens one saved tab (<see cref="SessionRestoreStore.ReopenRequest"/>, global login's tab): its new pane (null
-    /// when none was opened: a Launcher menu already open, or it failed) and a line for the log. Never throws.</summary>
+    /// when none was opened: a saved Launcher menu, which is retired, or it failed) and a line for the log. Never throws.</summary>
     internal (TerminalPaneViewModel? Pane, string Line) ReopenTab(RestoreTab tab)
     {
         try
@@ -98,18 +98,16 @@ public sealed partial class MainViewModel
             var dirs = new AccountDirs();
             string ConfigDirOf(string? login) => login is null ? Setup.AgentGate.ClaudeDir : dirs.For(login).Directory;
             var request = SessionRestoreStore.ReopenRequest(tab, ConfigDirOf, LoginLook.ForConfigDir);
-            if (request.IsMenu && AllTerminals.Panes.Any(p => p.Request.IsMenu && !p.Ended &&
-                    string.Equals(p.Login, request.Login, StringComparison.OrdinalIgnoreCase)))
-                return (null, $"{request.Title}: its Launcher menu was already open");
+            // The login Launcher menu is retired (M.ORCH-T3326): a state saved before that still lists one, which isn't reopened.
+            if (request.IsMenu) return (null, $"{request.Title}: the Launcher menu is retired, not reopened");
             var before = AllTerminals.Panes.Count;
             if (AllTerminals.Open(request, showWindow: false) is { } error) return (null, $"{request.Title} in {request.Directory}: not reopened ({error})");
             if (AllTerminals.Panes.Count <= before) return (null, $"{request.Title}: not reopened (no tab came up)");
             var pane = AllTerminals.Panes[^1];
-            if (!request.IsMenu && tab.SessionId is { Length: > 0 } session && string.Equals(request.Provider, "Claude", StringComparison.OrdinalIgnoreCase))
+            if (tab.SessionId is { Length: > 0 } session && string.Equals(request.Provider, "Claude", StringComparison.OrdinalIgnoreCase))
                 pane.SessionId = session;
             pane.HandoffCode = tab.HandoffCode;
-            return (pane, request.IsMenu ? $"{request.Title}: reopened the Launcher menu"
-                : pane.SessionId is { } s ? $"{request.Title} in {request.Directory}: reopened, resuming session {s}"
+            return (pane, pane.SessionId is { } s ? $"{request.Title} in {request.Directory}: reopened, resuming session {s}"
                 : $"{request.Title} in {request.Directory}: reopened fresh (no session known)");
         }
         catch (Exception ex)

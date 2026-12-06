@@ -466,9 +466,10 @@ public partial class MainWindow : Window
         // /launcher (M.ORCH-T1487) rides the same message: cycle that login's Launcher tabs, or open one.
         bus.On<Term.TermSessionEvent>(Term.TermBus.Kind, (_, session) =>
         {
-            if (session.Event == Term.TermSessionEvents.Launcher) model.CycleLauncher(session.Login);
+            // The login Launcher menu is retired (M.ORCH-T3326): /launcher has nothing to open.
+            if (session.Event == Term.TermSessionEvents.Launcher) return;
             // A CLI's own window activated (M.ORCH-T3332): its pane is selected here, never asking the window up again.
-            else if (session.Event == Term.TermSessionEvents.Activated) model.FollowWindow(session.Id);
+            if (session.Event == Term.TermSessionEvents.Activated) model.FollowWindow(session.Id);
             else model.AllTerminals.OnTermSession(session);
         }, Term.TermBus.Version);
         // Remote viewers attaching and detaching through the team gateway (M.ORCH-T935): the "being watched" banner.
@@ -1574,11 +1575,6 @@ public partial class MainWindow : Window
         {
             new OpenProjectWindow(MainViewModel.ProjectTree ?? [],
                 generalPrompt: kind => Open(() => tab.OpenGeneralPromptAsync(kind)),
-                runLauncher: () => Open(() =>
-                {
-                    if (tab.RunLauncherCommand.CanExecute(null)) tab.RunLauncherCommand.Execute(null);
-                    return Task.CompletedTask;
-                }),
                 openProject: (project, kind) => Open(() => tab.OpenProjectAsync(project, kind)))
             { Owner = this }.Show();
         }
@@ -1592,7 +1588,7 @@ public partial class MainWindow : Window
         _ = MainViewModel.RefreshProjectsAsync(DashboardTimings.ProjectsRefresh);
         try
         {
-            new OpenProjectWindow(MainViewModel.ProjectTree ?? [], generalPrompt: null, runLauncher: null,
+            new OpenProjectWindow(MainViewModel.ProjectTree ?? [], generalPrompt: null,
                 openProject: (project, provider) => _ = model.StartOnPeerAsync(machine, login, project.Name),
                 title: $"Start on {name}", hintText: $"Tick the repos to start a CLI in on {login} on {name}, then Add. {name} clones any it doesn't have.")
             { Owner = this }.Show();
@@ -1878,9 +1874,6 @@ public partial class MainWindow : Window
         commitAll.Click += (_, e) => { e.Handled = true; CommitAllProjects(commitAll, tab); };
         menu.Items.Add(commitAll);
         menu.Items.Add(DropdownSeparator());
-        Add("", "Run Launcher",
-            tab.IsLoginLocked ? "Locked: it can't open a CLI until it's unlocked again" : "Opens this login's standalone Launcher (its own process): Open Project above does the same in-app",
-            tab.RunLauncherCommand);
         Add("", "User Settings…", "This login's name, terminal-title prefix and own 5-hour and weekly cutoffs (orchestrator accounts alias, orchestrator org limit)",
             tab.UserSettingsCommand);
         menu.Items.Add(LoginColorMenu(tab)); // Change Color (M.ORCH-T1594)

@@ -156,18 +156,12 @@ public sealed class ViewModelTests
             var store = new JsonStore(temps.New());
             bool EligibleForGeneralPrompt(bool signedInAsItself, bool signedIn, bool disabled) =>
                 !disabled && !MainViewModel.IsLocked(store, erin, isApiKeyTab: false) && (signedInAsItself || !signedIn);
-            bool WantsLauncher(bool tabSignedIn) => tabSignedIn && !MainViewModel.IsLocked(store, erin, isApiKeyTab: false);
-            bool CanRunLauncher(bool tabSignedIn) => tabSignedIn && !MainViewModel.IsLocked(store, erin, isApiKeyTab: false);
 
             Assert.That(EligibleForGeneralPrompt(signedInAsItself: true, signedIn: true, disabled: false), Is.True);
-            Assert.That(WantsLauncher(tabSignedIn: true), Is.True);
-            Assert.That(CanRunLauncher(tabSignedIn: true), Is.True);
 
             LoginLocks.Lock(store, erin, "Erin", LoginLocks.ReasonManual, "you", null, DateTime.UtcNow);
 
             Assert.That(EligibleForGeneralPrompt(signedInAsItself: true, signedIn: true, disabled: false), Is.False, "locked: no new General Prompt opens");
-            Assert.That(WantsLauncher(tabSignedIn: true), Is.False, "locked: no new Launcher respawns");
-            Assert.That(CanRunLauncher(tabSignedIn: true), Is.False, "locked: Run Launcher is disabled");
 
             LoginLocks.Unlock(store, erin, "Erin", "you", DateTime.UtcNow);
             Assert.That(EligibleForGeneralPrompt(signedInAsItself: true, signedIn: true, disabled: false), Is.True, "unlocked again: eligible once more");

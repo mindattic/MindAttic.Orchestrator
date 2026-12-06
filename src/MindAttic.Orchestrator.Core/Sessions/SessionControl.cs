@@ -19,96 +19,6 @@ public sealed class SessionControl(OrchestratorOptions options)
     /// <summary>The agent providers a new tab can run.</summary>
     public static readonly IReadOnlyList<string> Providers = ["Claude", "Codex", "Gemini", "Kimi"];
 
-    /// <summary>
-    /// Opens the Launcher's menu as one person (M.ORCH-T615): <c>MindAttic.Launcher --account &lt;email&gt;</c> (M.LNCH-T54), so
-    /// every repo CLI started from it runs on that per-CLI login and shows in its dashboard tab; <paramref name="email"/> null
-    /// opens it unscoped, on the global login. It goes in that login's own Windows Terminal window, colored as it (M.ORCH-T616).
-    /// One per login (M.ORCH-T699): a login whose Launcher menu is already running keeps it rather than getting a second, and
-    /// <paramref name="running"/> is that menu's process (null when a new tab was opened). Returns an error, or null on success.
-    /// </summary>
-    public string? OpenLauncher(string? email, out int? running)
-    {
-        running = null;
-        if (email is not null && AccountDirs.Normalize(email) is null)
-            return $"\"{email}\" isn't an email address: the Launcher's --account takes the account's whole email.";
-        var launcher = LauncherPath();
-        if (!File.Exists(launcher))
-            return $"Launcher not found at {options.LauncherExe} (run MindAttic.Launcher/run.ps1 -Redeploy).";
-        if ((running = LauncherMenuOf(LauncherMenus(), email)) is not null) return null;
-        var psi = new ProcessStartInfo("wt.exe") { UseShellExecute = false };
-        foreach (var a in LauncherArguments(email, launcher)) psi.ArgumentList.Add(a);
-        try
-        {
-            // Outside the caller's job (M.ORCH-T1691): a terminal opened by a command run in a hosted CLI outlives that CLI.
-            Term.Breakaway.Start(psi);
-            return null;
-        }
-        catch (System.ComponentModel.Win32Exception ex)
-        {
-            return $"Couldn't start Windows Terminal: {ex.Message}";
-        }
-    }
-
-    /// <summary>Where the per-CLI logins live, to name <see cref="OpenLauncher"/>'s login folder for its look; tests set their own.</summary>
-    internal AccountDirs Dirs { get; init; } = new();
-
-    /// <summary><c>wt</c>'s arguments for <see cref="OpenLauncher"/>: a tab in the login's window, titled and colored as it, at the
-    /// workspace root, running the Launcher (with <c>--account</c> for a per-CLI login). A per-CLI login's Launcher is started by
-    /// a PowerShell that sets its <c>CLAUDE_CONFIG_DIR</c> and long-lived token first (M.ORCH-T696), as a repo tab on it is, so
-    /// every CLI started from its menu inherits both.</summary>
-    internal IEnumerable<string> LauncherArguments(string? email, string? launcher = null)
-    {
-        var normalized = AccountDirs.Normalize(email);
-        var configDir = normalized is null ? null : Dirs.For(normalized).Directory;
-        var look = Look(configDir);
-        var title = LauncherTitle(look);
-        launcher ??= LauncherPath();
-        var root = Directory.Exists(options.WorkspaceRoot) ? options.WorkspaceRoot : Path.GetDirectoryName(launcher) ?? ".";
-        string[] tab = ["-w", look.Window, "new-tab", "--title", title, "--tabColor", look.TabColor, "-d", root, "--"];
-        string[] all = configDir is null
-            ? [.. tab, launcher]
-            : [.. tab, "powershell.exe", "-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-EncodedCommand", Convert.ToBase64String(Encoding.Unicode.GetBytes(
-                $"$env:{AccountDirs.EnvVar} = {AccountDirs.Ps(configDir)}; {TokenEnv(configDir)}& {AccountDirs.Ps(launcher)} '--account' {AccountDirs.Ps(normalized!)}; exit $LASTEXITCODE"))];
-        // wt splits its whole command line into subcommands on ';' unless it's escaped.
-        return all.Select(a => a.Replace(";", @"\;"));
-    }
-
-    /// <summary>The title of a login's Launcher tab: "RD: Launcher" (M.LNCH-T77's title fix: no un-stripped "MindAttic." and
-    /// no trailing name suffix, the same format as every other CLI's tab).</summary>
-    internal static string LauncherTitle(LoginLook look) => $"{look.Initials}: Launcher";
-
-    /// <summary>The title <see cref="OpenLauncher"/> gives <paramref name="email"/>'s Launcher tab (null: the global login's), to find it again.</summary>
-    public string LauncherTitleOf(string? email) =>
-        LauncherTitle(Look(AccountDirs.Normalize(email) is { } normalized ? Dirs.For(normalized).Directory : null));
-
-    /// <summary>The Launcher's own menu as a <see cref="PaneRequest"/>, to open embedded as a Terminals panel tab (M.LNCH-T77)
-    /// instead of its own Windows Terminal window: <see cref="PaneRequest.ProcessCommandLine"/> sets
-    /// <see cref="PaneBroker.InsideVariable"/> for it automatically, so every CLI it opens, seeing itself hosted, routes back
-    /// here too rather than opening a standalone window of its own. Unlike <see cref="LauncherArguments"/>'s Windows Terminal
-    /// tab, nothing here needs to set <c>CLAUDE_CONFIG_DIR</c>/the long-lived token up front: a scoped Launcher resolves its
-    /// own login from <c>--account</c>, and a CLI it opens from here arrives as a pane of its own, not a child process that
-    /// would inherit this one's environment.</summary>
-    public PaneRequest LauncherPaneRequest(string? email)
-    {
-        var normalized = AccountDirs.Normalize(email);
-        var configDir = normalized is null ? null : Dirs.For(normalized).Directory;
-        var look = Look(configDir);
-        var launcher = LauncherPath();
-        var root = Directory.Exists(options.WorkspaceRoot) ? options.WorkspaceRoot : Path.GetDirectoryName(launcher) ?? ".";
-        return new PaneRequest(LauncherTitle(look), root)
-        {
-            Command = normalized is null ? [launcher] : [launcher, "--account", normalized],
-            Repo = "Launcher",
-            Provider = "Launcher",
-            ConfigDir = configDir,
-            Email = normalized,
-            Initials = look.Initials,
-            Alias = look.Alias,
-            TabColor = look.TabColor,
-            IsMenu = true,
-        };
-    }
-
     /// <summary>A repo (or the workspace root, for "General Prompt") CLI as a <see cref="PaneRequest"/> (M.ORCH-T1730), to open
     /// embedded as a Terminals panel tab for <paramref name="email"/>'s login: a <c>MindAttic.Launcher.exe host …</c> command, with
     /// <paramref name="configDir"/> passed as <c>--config-dir</c> (MindAttic.Launcher's <c>host --config-dir</c>, its own
@@ -220,30 +130,6 @@ public sealed class SessionControl(OrchestratorOptions options)
     /// <summary>Readies a provider's credentials on disk before its CLI starts (M.ORCH-T2042, <see cref="ProviderCredentials.Prepare"/>);
     /// tests set their own, so a run never touches the real Vault or Kimi config.</summary>
     internal Action<string> PrepareProvider { get; init; } = provider => ProviderCredentials.Prepare(provider);
-
-    /// <summary>The command lines of the Launcher processes running now, by pid; tests set their own.</summary>
-    internal Func<IReadOnlyDictionary<int, string>> LauncherMenus { get; init; } = HostSessionScanner.LauncherCommandLines;
-
-    /// <summary>The pid of a standalone Launcher menu already running for <paramref name="email"/>'s login outside the
-    /// dashboard (M.ORCH-T699), so opening it embedded (M.LNCH-T77) doesn't also open a second, standalone one; null when
-    /// none is. Asks WMI: off the UI thread.</summary>
-    public int? RunningLauncherOf(string? email) => LauncherMenuOf(LauncherMenus(), email);
-
-    /// <summary>The Launcher menu (not a <c>host</c> tab) already running for <paramref name="email"/>'s login among
-    /// <paramref name="launchers"/>: its <c>--account</c> is that email, or it has none for the global login. Null when none is.</summary>
-    internal static int? LauncherMenuOf(IReadOnlyDictionary<int, string> launchers, string? email)
-    {
-        var wanted = AccountDirs.Normalize(email);
-        foreach (var (pid, commandLine) in launchers.OrderBy(l => l.Key))
-        {
-            var args = HostSessionScanner.SplitCommandLine(commandLine).Skip(1).ToList();
-            if (args.Any(a => a.Equals("host", StringComparison.OrdinalIgnoreCase))) continue;
-            var at = args.FindIndex(a => a.Equals("--account", StringComparison.OrdinalIgnoreCase));
-            var account = at >= 0 && at + 1 < args.Count ? AccountDirs.Normalize(args[at + 1]) : null;
-            if (string.Equals(account, wanted, StringComparison.Ordinal)) return pid;
-        }
-        return null;
-    }
 
     /// <summary>The look of a login's tabs (M.ORCH-T616); tests set their own rather than read the real ~/.claude.</summary>
     internal Func<string?, LoginLook> Look { get; init; } = LoginLook.ForConfigDir;

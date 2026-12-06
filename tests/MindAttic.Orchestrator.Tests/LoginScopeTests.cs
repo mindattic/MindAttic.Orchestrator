@@ -237,68 +237,6 @@ public sealed class LoginScopeTests
     }
 
     [Test]
-    public void Open_launcher_starts_the_launcher_scoped_to_the_tabs_login_in_its_own_window()
-    {
-        var dirs = new AccountDirs(@"C:\accounts", @"C:\claude", @"C:\claude.json");
-        string? lookedUp = "unset";
-        var control = new SessionControl(new OrchestratorOptions { LauncherExe = @"C:\L\MindAttic.Launcher.exe", WorkspaceRoot = @"C:\no-such-root" })
-        {
-            Dirs = dirs,
-            Look = d => { lookedUp = d; return d is null ? new LoginLook("ryan", "RD", "#654321") : new LoginLook("Amy", "AR", "#123456"); },
-            TokenEnv = d => d is null ? "CLEAR; " : "SET; ",
-        };
-
-        var amy = control.LauncherArguments("Amy@Example.com").ToList();
-        var amyDir = dirs.For("amy@example.com").Directory;
-        Assert.That(lookedUp, Is.EqualTo(amyDir), "colored as Amy's own login");
-        Assert.That(amy.Take(7), Is.EqualTo(new[] { "-w", "Amy", "new-tab", "--title", "AR: Launcher", "--tabColor", "#123456" }));
-        // M.ORCH-T751: in Windows Terminal, its login's folder and long-lived token are set before the Launcher starts (M.ORCH-T696).
-        Assert.That(amy.SkipWhile(a => a != "--").Skip(1).Take(6), Is.EqualTo(new[] { "powershell.exe", "-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-EncodedCommand" }));
-        var script = System.Text.Encoding.Unicode.GetString(Convert.FromBase64String(amy[^1]));
-        Assert.That(script, Is.EqualTo($@"$env:CLAUDE_CONFIG_DIR = '{amyDir}'; SET; & 'C:\L\MindAttic.Launcher.exe' '--account' 'amy@example.com'; exit $LASTEXITCODE"));
-
-        var global = control.LauncherArguments(null).ToList();
-        Assert.That(lookedUp, Is.Null);
-        Assert.That(global.SkipWhile(a => a != "--").Skip(1), Is.EqualTo(new[] { @"C:\L\MindAttic.Launcher.exe" }), "the global login's tab: unscoped");
-        Assert.That(control.LauncherTitleOf("Amy@Example.com"), Is.EqualTo("AR: Launcher"));
-
-        Assert.That(control.OpenLauncher("not an email", out _), Does.Contain("isn't an email address"));
-        Assert.That(control.OpenLauncher("amy@example.com", out _), Does.StartWith("Launcher not found"));
-
-        // M.LNCH-T77: the Launcher's own menu, embedded in the Terminals panel first (its IsMenu), instead of a Windows
-        // Terminal tab of its own; no CLAUDE_CONFIG_DIR/token setup, unlike LauncherArguments' wt tab (see its own doc comment).
-        var amyPane = control.LauncherPaneRequest("Amy@Example.com");
-        Assert.That((amyPane.Title, amyPane.Directory, amyPane.Command, amyPane.Repo, amyPane.Provider, amyPane.IsMenu),
-            Is.EqualTo(("AR: Launcher", @"C:\L", new[] { @"C:\L\MindAttic.Launcher.exe", "--account", "amy@example.com" }, "Launcher", "Launcher", true)), "no workspace root: falls back to the exe's own folder, as LauncherArguments does");
-        Assert.That((amyPane.ConfigDir, amyPane.Email, amyPane.Initials, amyPane.TabColor), Is.EqualTo((amyDir, "amy@example.com", "AR", "#123456")));
-
-        var globalPane = control.LauncherPaneRequest(null);
-        Assert.That((globalPane.Title, globalPane.Command, globalPane.ConfigDir, globalPane.Email),
-            Is.EqualTo(("RD: Launcher", new[] { @"C:\L\MindAttic.Launcher.exe" }, (string?)null, (string?)null)));
-    }
-
-    [Test]
-    public void A_login_whose_Launcher_menu_is_running_is_reused_not_opened_twice()
-    {
-        // M.ORCH-T699 / M.ORCH-T751: one Launcher tab per login, found by its running menu's --account.
-        var launchers = new Dictionary<int, string>
-        {
-            [10] = @"""C:\L\MindAttic.Launcher.exe"" host --path D:\W\Repo --title ""AR: Repo [Claude]"" --provider Claude",
-            [20] = @"""C:\L\MindAttic.Launcher.exe"" --account Amy@Example.com",
-            [30] = @"C:\L\MindAttic.Launcher.exe",
-        };
-        Assert.That(SessionControl.LauncherMenuOf(launchers, "amy@example.com"), Is.EqualTo(20));
-        Assert.That(SessionControl.LauncherMenuOf(launchers, null), Is.EqualTo(30), "the global login's: no --account");
-        Assert.That(SessionControl.LauncherMenuOf(launchers, "lee@example.com"), Is.Null);
-        Assert.That(SessionControl.LauncherMenuOf(new Dictionary<int, string> { [10] = launchers[10] }, null), Is.Null, "a host tab is never a menu");
-
-        var launcher = typeof(LoginScopeTests).Assembly.Location; // any file that exists stands in for the Launcher
-        var control = new SessionControl(new OrchestratorOptions { LauncherExe = launcher }) { LauncherMenus = () => launchers };
-        Assert.That(control.OpenLauncher("AMY@example.com", out var running), Is.Null);
-        Assert.That(running, Is.EqualTo(20), "brought up, never a second tab");
-    }
-
-    [Test]
     public void A_tab_started_on_a_login_opens_there_and_auto_picks_only_when_none_was_chosen()
     {
         Assert.That(Dispatcher.ConfigDirFor("Claude", new Dispatcher.TabLogin(@"C:\a\j@x.com"), () => "picked"), Is.EqualTo(@"C:\a\j@x.com"));

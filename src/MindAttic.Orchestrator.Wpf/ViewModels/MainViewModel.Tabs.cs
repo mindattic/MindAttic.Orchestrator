@@ -398,8 +398,6 @@ public sealed partial class MainViewModel
         // (said on the bus as a roster change, M.ORCH-T1438) retitles their tabs at this pass, no reopen.
         using (Doing("RefreshLooksAsync")) _ = AllTerminals.RefreshLooksAsync();
         Took("RefreshLooksAsync");
-        using (Doing("OpenLaunchers")) OpenLaunchers();
-        Took("OpenLaunchers");
         using (Doing("EnsureGeneralPrompts")) EnsureGeneralPrompts();
         Took("EnsureGeneralPrompts");
         if (NewlyDisconnected(wasSignedIn, loginTabs.Select(t => t.tab)) is { Count: > 0 } disconnected)
@@ -495,76 +493,6 @@ public sealed partial class MainViewModel
     {
         foreach (var t in Root.loginTabs) t.Raise(name);
         if (!Root.loginTabs.Contains(Root)) Root.Raise(name);
-    }
-
-    /// <summary>The logins whose Launcher tab this dashboard has opened (or tried to): each once while it stays open: one you
-    /// close or exit is reopened by the next refresh (M.ORCH-T855: the Launcher tab is always open). A fallback open in its own
-    /// window, never embedded, is held, so a failing embed doesn't spawn a window every tick.</summary>
-    private readonly HashSet<string> launchersOpened = new(StringComparer.OrdinalIgnoreCase);
-    private readonly HashSet<string> launchersEmbedded = new(StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>
-    /// At most one Launcher tab per account (M.ORCH-T699), embedded first in its Terminals panel (M.LNCH-T77): extras and ended
-    /// ones are closed; a new one is opened for every signed-in login only with <c>AutoOpenLaunchers</c> on (M.ORCH-T2103).
-    /// A login whose Launcher tab is already open (embedded, or a standalone one running outside the dashboard) keeps it.
-    /// </summary>
-    private void OpenLaunchers()
-    {
-        if (!IsGlobalTab) return;
-        foreach (var t in loginTabs)
-        {
-            var key = t.tab.Key;
-            var normalized = AccountDirs.Normalize(t.ScopeEmail);
-            var liveLaunchers = AllTerminals.Panes.Where(p => p.Request.IsMenu && !p.Ended &&
-                string.Equals(p.Login, normalized, StringComparison.OrdinalIgnoreCase)).ToList();
-            // M.ORCH-T1890 (the owner's request): only ever one Launcher tab per login, so any extra left over (e.g. from
-            // before this, or a race between two opens) is closed, keeping whichever is shown or else the first.
-            if (liveLaunchers.Count > 1)
-            {
-                var keep = liveLaunchers.FirstOrDefault(p => p.IsSelected) ?? liveLaunchers[0];
-                foreach (var extra in liveLaunchers.Where(p => p != keep))
-                {
-                    if (!tabsGone.TryGetValue(extra, out _)) tabsGone.Add(extra, null);
-                    AllTerminals.Close(extra);
-                }
-            }
-            if (liveLaunchers.Count > 0) launchersEmbedded.Add(key);
-            else if (launchersEmbedded.Remove(key)) launchersOpened.Remove(key);
-            // An ended Launcher otherwise waits for CloseEndedLaunchers to run alongside a respawn -- which a login
-            // that isn't signed in here, or that keeps losing the 30s respawn race, may not do again for a long time,
-            // leaving stale "Launcher" rows piled up under its tree node. This pass closes them unconditionally, so
-            // none outlives the refresh that saw it end, whether or not a respawn follows.
-            var endedLaunchers = AllTerminals.Panes.Where(p => p.Request.IsMenu && p.Ended &&
-                string.Equals(p.Login, normalized, StringComparison.OrdinalIgnoreCase)).ToList();
-            foreach (var ended in endedLaunchers)
-            {
-                if (!tabsGone.TryGetValue(ended, out _)) tabsGone.Add(ended, null);
-                AllTerminals.Close(ended);
-            }
-        }
-        // No Launcher is opened for a login on its own any more (M.ORCH-T2103, reversing M.ORCH-T1886): every login's tree node
-        // always has its '+ Add' child to open one (or any repo) by hand. AutoOpenLaunchers (off by default) still opts back in.
-        if (ShuttingDown || !autoOpenLaunchers) return;
-        // Through the same cap as a last tab's respawn (M.ORCH-T1150): a Launcher that exits at once is reopened at most every 30s.
-        var now = DateTime.UtcNow;
-        // Locked (M.ORCH-T2125): a locked login never gets a new Launcher opened here either.
-        var wanted = loginTabs.Where(t => t.IsTabSignedIn && !IsBeingDeleted(t.ScopeEmail) && !t.IsLoginLocked && !launchersOpened.Contains(t.tab.Key) && launcherRespawn.TryTake(t.tab.Key, now))
-            .Select(t => { launchersOpened.Add(t.tab.Key); CloseEndedLaunchers(t); return (t.tab.Key, t.ScopeEmail, t.TabTitle); }).ToList();
-        foreach (var (key, email, title) in wanted) _ = OpenLauncherQuietlyAsync(key, email, title);
-    }
-
-    /// <summary>Opens <paramref name="key"/>'s Launcher and logs why, quietly, on a failure — which also undoes the optimistic
-    /// <see cref="launchersOpened"/> mark from whichever caller is about to fire-and-forget this (M.ORCH-T1192): left marked
-    /// after a failed open, a login's last tab closing could never spawn another Launcher for it again, since every later
-    /// refresh's own retry (<see cref="OpenLaunchers"/>) skips a key already in <see cref="launchersOpened"/>.</summary>
-    private async Task OpenLauncherQuietlyAsync(string key, string? email, string title, bool embedOnly = false)
-    {
-        var (error, _) = await OpenLauncherPaneAsync(email, title, embedOnly);
-        if (error is { } e)
-        {
-            OrchestratorLog.For("Launcher").Warning("Couldn't open {Login:l}'s Launcher tab: {Error:l}", title, e);
-            launchersOpened.Remove(key);
-        }
     }
 
     // ── General Prompt, auto-kept per login (M.ORCH-T1951/M.ORCH-T1957, the owner's request) ─────────────
@@ -675,19 +603,6 @@ public sealed partial class MainViewModel
         finally { generalPromptsPending.Remove(key); }
     }
 
-    /// <summary>M.ORCH-T1153: a new Launcher for <paramref name="person"/> replaces their ended Launcher tabs rather than piling up
-    /// beside them. Closing one already ended is no tab gone (<see cref="OnTabGone"/> counted it when it ended).</summary>
-    private void CloseEndedLaunchers(MainViewModel person)
-    {
-        foreach (var pane in LauncherRespawn.Replaced(AllTerminals.Panes, p => p.Request.IsMenu, p => p.Ended, p => ReferenceEquals(OwnerOf(p), person)))
-        {
-            // Counted as gone already, so closing it can't run the last-tab check again for the Launcher replacing it.
-            if (!tabsGone.TryGetValue(pane, out _)) tabsGone.Add(pane, null);
-            AllTerminals.Close(pane);
-        }
-    }
-
-    private readonly LauncherRespawn launcherRespawn = new();
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<TerminalPaneViewModel, object?> tabsGone = new();
 
     /// <summary>The dashboard is closing (its window's Closing): no Launcher is opened, by a refresh or a last tab's close.</summary>
@@ -697,158 +612,6 @@ public sealed partial class MainViewModel
     /// <summary>The dashboard is reattaching and restoring its tabs at start: a tab ended or closed meanwhile spawns no Launcher.</summary>
     public bool RestoringTerminals { get => Root.restoringTerminals; set => Root.restoringTerminals = value; }
     private bool restoringTerminals;
-
-    /// <summary>M.ORCH-T1150: every pane's close, and its CLI's exit, is checked for leaving its person with no live tab.</summary>
-    private void WatchForLastTab()
-    {
-        AllTerminals.Panes.CollectionChanged += (_, e) =>
-        {
-            foreach (var added in e.NewItems?.OfType<TerminalPaneViewModel>() ?? [])
-                added.PropertyChanged += (s, p) =>
-                {
-                    if (p.PropertyName != nameof(TerminalPaneViewModel.Ended) || s is not TerminalPaneViewModel pane) return;
-                    if (pane.Ended) AfterChange.Post(() => OnTabGone(pane));
-                    // A revived pane (Ended back to false) is live again: its next end counts as a tab gone anew (M.ORCH-T1970).
-                    // Posted too, so it runs after an end posted just before it.
-                    else AfterChange.Post(() => Root.tabsGone.Remove(pane));
-                };
-            // Not inside the change: the replacement Launcher closes and adds panes, which an ObservableCollection refuses during
-            // its own CollectionChanged ("Cannot change ObservableCollection during a CollectionChanged event"), so closing a
-            // person's last tab never opened their new Launcher (M.ORCH-T1317).
-            foreach (var gone in e.OldItems?.OfType<TerminalPaneViewModel>() ?? []) AfterChange.Post(() => OnTabGone(gone));
-        };
-    }
-
-    /// <summary>
-    /// <paramref name="pane"/> was closed or its CLI exited (M.ORCH-T1150): when that leaves its person, signed in, with no live
-    /// tab, a new Launcher signed in as them opens embedded on their page (at most once per 30s each, logged), never during
-    /// shutdown or the start's restore. A Launcher held as open elsewhere (a standalone window, a fallback) is let go of, since
-    /// their page would otherwise stay empty.
-    /// </summary>
-    private void OnTabGone(TerminalPaneViewModel pane)
-    {
-        if (!IsGlobalTab) { Root.OnTabGone(pane); return; }
-        // Its CLI's exit and then its close are one tab gone, counted once.
-        if (tabsGone.TryGetValue(pane, out _)) return;
-        tabsGone.Add(pane, null);
-        try
-        {
-            var owner = OwnerOf(pane);
-            // The Launcher's own tab is just another tab now (M.ORCH-T1902 dropped the old always-redeploy special case: the
-            // Launcher's own in-app Redeploy menu item already handles redeploying and relaunching itself, so the dashboard
-            // doesn't need to): it falls through to the same last-tab-gone decision as everything else below.
-            // With automatic Launchers off (M.ORCH-T1585), any other tab gone opens nothing: Open Project on the tab's right-click does.
-            // Locked (M.ORCH-T2125): a locked login's last tab closing never respawns it a new Launcher either.
-            if (!autoOpenLaunchers || IsBeingDeleted(owner.ScopeEmail) || owner.IsLoginLocked) return;
-            var key = owner.tab.Key;
-            // A parked tab (M.ORCH-T2073) is still theirs: it resumes when shown, so it leaves no person without a tab.
-            var hasLive = AllTerminals.Panes.Any(p => (!p.Ended || p.Parked) && ReferenceEquals(OwnerOf(p), owner));
-            var outcome = launcherRespawn.Decide(key, owner.IsTabSignedIn, hasLive, ShuttingDown, RestoringTerminals, DateTime.UtcNow);
-            var log = OrchestratorLog.For("Launcher");
-            switch (outcome)
-            {
-                case LauncherRespawnOutcome.Spawn:
-                    log.Information("{Login:l}'s last tab ({Title:l}) is gone: opening a new Launcher as them", owner.TabTitle, pane.Title);
-                    launchersEmbedded.Remove(key);
-                    launchersOpened.Add(key);
-                    CloseEndedLaunchers(owner);
-                    _ = OpenLauncherQuietlyAsync(key, owner.ScopeEmail, owner.TabTitle, embedOnly: true);
-                    break;
-                case LauncherRespawnOutcome.Capped:
-                    // Let the refresh reopen it once the cap is up.
-                    launchersEmbedded.Remove(key);
-                    launchersOpened.Remove(key);
-                    log.Warning("{Login:l}'s last tab ({Title:l}) is gone, but a Launcher opened for them under 30s ago: the next one waits", owner.TabTitle, pane.Title);
-                    break;
-            }
-        }
-        catch (Exception ex) { OrchestratorLog.For("Launcher").Error(ex, "Respawning a Launcher after a last tab closed failed; contained"); }
-    }
-
-    /// <summary>Opens <paramref name="email"/>'s Launcher menu (M.LNCH-T77): embedded as a Terminals panel tab, first among
-    /// that login's (so every CLI it opens, seeing itself hosted, routes back into the panel too); one already open there is
-    /// brought up rather than getting a second (M.ORCH-T1890: only ever one Launcher per login), and so is a standalone one
-    /// already running outside the dashboard (from before this, or started by hand) -- off the UI thread, since finding it
-    /// asks WMI. Embedding failing (rare) falls back to the login's own Windows Terminal window, as every Launcher tab
-    /// opened before M.LNCH-T77. Returns an error for a toast (null on success, embedded or not) and a status line either
-    /// way.</summary>
-    private async Task<(string? Error, string Status)> OpenLauncherPaneAsync(string? email, string tabTitle, bool embedOnly = false)
-    {
-        var normalized = AccountDirs.Normalize(email);
-        if (Root.AllTerminals.Panes.FirstOrDefault(p => p.Request.IsMenu && !p.Ended &&
-                string.Equals(p.Login, normalized, StringComparison.OrdinalIgnoreCase)) is { } open)
-        {
-            Root.ShowPane(open);
-            return (null, $"The Launcher as {tabTitle} was already open.");
-        }
-        // The API key's person (M.ORCH-T906): its login folder is made ready first (the Vault key approved there, its look
-        // marked "billing": "api"), so its Launcher runs as the key and every CLI it starts bills API credits. The key itself is
-        // read from the Vault by the Launcher at each CLI's launch; it's never in this pane's command line or environment.
-        if (ApiKeyPerson.Is(email) && await Task.Run(() => ApiKeyPerson.Prepare(new AccountDirs(), aggregator.BillingSwitch)) is { } notReady)
-            return (notReady, notReady);
-        // A last tab's respawn (M.ORCH-T1150) wants a tab on the person's page, not a standalone Launcher brought up.
-        var running = embedOnly ? null : await Task.Run(() => control.RunningLauncherOf(email));
-        if (running is { } pid)
-        {
-            var title = control.LauncherTitleOf(email);
-            var result = await Task.Run(() => TerminalFocus.GoTo(new HostSession("Claude", pid, "", null) { Title = title }, []));
-            return (null, result.Outcome == GoToOutcome.NotFound
-                ? $"The Launcher as {tabTitle} is already open (\"{title}\"): {result.Note}"
-                : $"The Launcher as {tabTitle} was already open: {result.Note}");
-        }
-        if (Root.OpenTerminal(control.LauncherPaneRequest(email)) is not { } embedError)
-            return (null, email is null
-                ? "Opened the Launcher on the global login."
-                : $"Opened the Launcher as {tabTitle}: every repo CLI started from it runs on {email} and shows in this tab.");
-        var fallback = await Task.Run(() => control.OpenLauncher(email, out _));
-        return fallback is not null ? (fallback, fallback) : (null, $"Opened the Launcher as {tabTitle} in its own window.");
-    }
-
-    private ICommand? runLauncherCommand;
-
-    /// <summary>Run Launcher (M.ORCH-T1525), from this tab's right-click menu: opens this login's Launcher by hand, the same
-    /// path the automatic opens use (<see cref="OpenLauncherPaneAsync"/>) -- an escape hatch for when a login is left with no
-    /// tabs and the automatic one (<see cref="OpenLaunchers"/>, the last-tab respawn) didn't fire or failed quietly.</summary>
-    public ICommand RunLauncherCommand => runLauncherCommand ??= new RelayCommand(async () =>
-    {
-        // An async void handler: anything thrown here (WMI, wt.exe, the pane host) would reach the dispatcher and crash the
-        // dashboard, so it's caught and shown as the toast instead (M.ORCH-T1392).
-        string? error, status;
-        try { (error, status) = await OpenLauncherPaneAsync(ScopeEmail, TabTitle); }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            OrchestratorLog.For("Launcher").Error(ex, "Run Launcher for {Login:l} failed", TabTitle);
-            (error, status) = (ex.Message, $"Couldn't run {TabTitle}'s Launcher: {ex.Message}");
-        }
-        if (error is { } e) Toasts.Insert(0, new ToastViewModel($"Couldn't run {TabTitle}'s Launcher", e, Palette.Over, null));
-        AccountsMessage = status;
-    }, () => IsTabSignedIn && !IsLoginLocked);
-
-    /// <summary>
-    /// /launcher (M.ORCH-T1487, <c>orchestrator launcher</c> over the bus; UI thread): brings up <paramref name="login"/>'s
-    /// one live Launcher tab, or opens it (as <see cref="RunLauncherCommand"/> does) when they have none. Only ever one
-    /// Launcher per login (M.ORCH-T1890), so there's nothing left to cycle through. Null is the global login. Never throws.
-    /// </summary>
-    public void CycleLauncher(string? login)
-    {
-        if (!IsGlobalTab) { Root.CycleLauncher(login); return; }
-        try
-        {
-            var global = workspace?.GlobalEmail;
-            var wanted = AccountDirs.Normalize(login ?? global);
-            var person = loginTabs.FirstOrDefault(t => t.IsPersonTab &&
-                string.Equals(AccountDirs.Normalize(t.ScopeEmail ?? global), wanted, StringComparison.OrdinalIgnoreCase));
-            if (person is null)
-            {
-                OrchestratorLog.For("Launcher").Warning("/launcher for {Login:l}: no tab for that login here", login ?? "the global login");
-                return;
-            }
-            SyncTerminals();
-            if (person.Terminals.Panes.FirstOrDefault(p => p.Request.IsMenu && !p.Ended) is { } launcher) ShowPane(launcher);
-            else if (person.RunLauncherCommand.CanExecute(null)) person.RunLauncherCommand.Execute(null);
-        }
-        catch (Exception ex) { OrchestratorLog.For("Launcher").Error(ex, "/launcher for {Login:l} failed; contained", login ?? "the global login"); }
-    }
 
     /// <summary>The Launcher's project tree (M.ORCH-T1585), shared by every tab's right-click menu: null until the first read.</summary>
     internal static IReadOnlyList<ProjectNode>? ProjectTree { get; private set; }

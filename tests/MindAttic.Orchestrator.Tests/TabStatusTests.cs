@@ -524,7 +524,7 @@ public sealed class TabStatusTests
             .And.Contain("Content=\"&#x1F512;\"").And.Contain("Background=\"{DynamicResource MaBad}\"").And.Contain("{Binding ShowsLockedBadge,"),
             "the same boxed MaTag pattern as TabIdleBadge, its own glyph, never reusing TabDisabledGlyph's binding");
 
-        var tree = xaml[xaml.IndexOf("x:Name=\"LoginTree\"", StringComparison.Ordinal)..xaml.IndexOf("x:Name=\"LoginTreeLauncherPlaceholder\"", StringComparison.Ordinal)];
+        var tree = xaml[xaml.IndexOf("x:Name=\"LoginTree\"", StringComparison.Ordinal)..xaml.IndexOf("x:Name=\"LoginTreeGeneralPromptPlaceholder\"", StringComparison.Ordinal)];
         Assert.That(tree, Does.Contain("x:Name=\"TreeTabLockedBadge\"").And.Contain("Content=\"&#x1F512;\"").And.Contain("{Binding ShowsLockedBadge,"));
     }
 }
