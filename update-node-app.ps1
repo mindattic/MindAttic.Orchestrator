@@ -86,20 +86,28 @@ else {
     # The live database is this machine's own data. Upstream shouldn't change it (M.ORCH-T2586), but when a commit does
     # (e91fa926), it's kept through the fast-forward instead of stopping the update (M.ORCH-T3300): copied aside, reset to HEAD
     # so the merge can run, then put back byte for byte, whatever the merge did.
+    # The running daemon and dashboard hold it open, so they stop first (run.ps1 -Redeploy stops and restarts them anyway); if the
+    # update stops before run.ps1, the daemon's logon task brings it back.
     $keptLive = $null
+    $stoppedForLive = $false
+    function Resume-Daemon { if ($stoppedForLive) { try { Start-ScheduledTask -TaskName 'Orchestrator.Daemon' -ErrorAction Stop; Say "  daemon restarted (Orchestrator.Daemon task)" } catch { Say "  couldn't restart the daemon: $($_.Exception.Message)" 'Yellow' } } }
     foreach ($path in $machineDirty) {
         $changed = Get-Git @('diff', '--name-only', 'HEAD', $sha, '--', $path)
         if (-not $changed) { continue }
         if ($path -eq $LiveDatabase) {
+            $holders = @(Get-Process -Name 'MindAttic.Orchestrator.Daemon', 'MindAttic.Orchestrator.Desktop' -ErrorAction SilentlyContinue)
+            foreach ($p in $holders) { try { Stop-Process -Id $p.Id -Force -ErrorAction Stop; [void]$p.WaitForExit(5000) } catch { } }
+            if ($holders.Count -gt 0) { $stoppedForLive = $true; Say "  stopped the daemon and dashboard ($($holders.Count)), which hold $path open" }
             $live = Join-Path $checkout $path
             $keptLive = Join-Path ([IO.Path]::GetTempPath()) ("orchestrator-live-" + [Guid]::NewGuid().ToString('N') + '.db')
             try { Copy-Item -LiteralPath $live -Destination $keptLive -ErrorAction Stop }
-            catch { Stop-Update 3 "Couldn't copy $path aside in $checkout ($($_.Exception.Message)); nothing was touched." }
+            catch { Resume-Daemon; Stop-Update 3 "Couldn't copy $path aside in $checkout ($($_.Exception.Message)); nothing was touched." }
             Say "  $path changes upstream; this machine's own copy is kept aside ($keptLive) and put back after the fast-forward"
         }
         else { Say "  $path changes upstream and is regenerated here: reset to HEAD before the fast-forward" }
         if ((Invoke-Git @('checkout', '--', $path)) -ne 0) {
             if ($keptLive) { Copy-Item -LiteralPath $keptLive -Destination (Join-Path $checkout $LiveDatabase) -Force }
+            Resume-Daemon
             Stop-Update 3 "Couldn't reset $path in $checkout (see $Log); the live database is as it was."
         }
     }
@@ -107,10 +115,10 @@ else {
     $merged = Invoke-Git @('merge', '--ff-only', '-q', $sha)
     if ($keptLive) {
         try { Copy-Item -LiteralPath $keptLive -Destination (Join-Path $checkout $LiveDatabase) -Force -ErrorAction Stop; Remove-Item -LiteralPath $keptLive -Force }
-        catch { Stop-Update 3 "Couldn't put this machine's $LiveDatabase back from $keptLive ($($_.Exception.Message)); copy it back by hand before starting the app." }
+        catch { Resume-Daemon; Stop-Update 3 "Couldn't put this machine's $LiveDatabase back from $keptLive ($($_.Exception.Message)); copy it back by hand before starting the app." }
         Say "  $LiveDatabase put back: this machine's own copy, unchanged"
     }
-    if ($merged -ne 0) { Stop-Update 7 "git merge --ff-only $Commit failed in $checkout (see $Log)." }
+    if ($merged -ne 0) { Resume-Daemon; Stop-Update 7 "git merge --ff-only $Commit failed in $checkout (see $Log)." }
 }
 
 $run = Join-Path $checkout 'run.ps1'
