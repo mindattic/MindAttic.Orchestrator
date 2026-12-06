@@ -29,6 +29,7 @@ public sealed class ScreenTerminal : UserControl, IDisposable, IPaneTerminal
     private string? node;
     private TermScreen? screen;
     private TerminalKeyInput? keys;
+    private Size? letterboxedAt;
 
     public ScreenTerminal()
     {
@@ -45,6 +46,16 @@ public sealed class ScreenTerminal : UserControl, IDisposable, IPaneTerminal
             catch (Exception ex) { OrchestratorLog.For("Terminals").Error(ex, "Taking the size failed; contained"); }
         };
         host.ResizeRequested += (cols, rows) => Connection?.Resize((uint)rows, (uint)cols);
+        // A viewer that lost the size and nobody clicks into reclaims it once its own row grows past what it was at the loss
+        // (M.ORCH-T1266, M.ORCH-T1604), as the native renderer did; a pane that only shrank or stayed put keeps fitting the
+        // other viewer's grid. Every pane in the overlay is laid out, so only the shown one counts.
+        host.SizeChanged += (_, e) =>
+        {
+            if (!IsVisible || Connection is not { OwnsSize: false } connection) return;
+            if (letterboxedAt is not { } at || (e.NewSize.Width <= at.Width && e.NewSize.Height <= at.Height)) return;
+            try { connection.TakeSize(); }
+            catch (Exception ex) { OrchestratorLog.For("Terminals").Error(ex, "Taking the size on resize failed; contained"); }
+        };
     }
 
     /// <summary>Kept so a pane can set it on either terminal; there is no renderer to release, and the screen's frame is small.</summary>
@@ -183,6 +194,7 @@ public sealed class ScreenTerminal : UserControl, IDisposable, IPaneTerminal
         {
             if (disposed || !ReferenceEquals(connection, Connection) || cols == 0 || rows == 0) return;
             SessionSizeChanged?.Invoke(cols, rows);
+            letterboxedAt = owned ? null : new Size(host.ActualWidth, host.ActualHeight);
             host.FollowSession(cols, rows, owned);
         }
         catch (Exception ex) { OrchestratorLog.For("Terminals").Error(ex, "Following the session's size failed; contained"); }
