@@ -102,7 +102,7 @@ claims after the 300-second grace so the other node takes them. These run in the
 
 | Date | Node | Run | Result |
 |---|---|---|---|
-| 2026-12-06 | SnowCrash | 15-minute smoke soak | **Not run yet.** The node was at a memory emergency (about 5 GB free of 31.8) while this was written, so starting stubs that hold RAM would have tripped the line the soak measures. Tracked as its own task under M.ORCH-T3161. |
+| 2026-12-06 | SnowCrash | 15-minute smoke soak: `--agents 4 --hours 0.25 --mb-per-agent 200 --sample-seconds 30 --long-running-minutes 10` (M.ORCH-T3448) | **Mechanics pass, verdict exit 2.** 21 stub starts, none held by admission, none failed; the node stayed at level Ok (4.6-4.9 GB free at the end) and no sample reached the emergency line. The two leak flags are slope noise from judging over 10 minutes: the Daemon's private MB wandered 366-443 with no trend (read as +2,012 MB/day), and the soak process itself went 30 to 36 MB while warming up (+676 MB/day). Leak verdicts need the default `--long-running-minutes 60` and a run of hours. |
 
 The multi-day runs on SnowCrash and Omni are the owner's: start them with the command above on each node, then record
 the verdict line and the `health --week` table here.
