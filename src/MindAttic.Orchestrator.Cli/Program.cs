@@ -276,6 +276,8 @@ internal static class CliApp
                 });
             });
             config.AddCommand<HealthWeekCommand>("health").WithDescription("--week: daemon starts, daemon loop deaths, dashboard crashes and CLI crashes over the last 7 days, from the MindAttic.Log database (M.ORCH-T2367).");
+            config.AddCommand<SoakCommand>("soak").WithDescription("soak --agents N --hours H [[--mb-per-agent M]]: keeps N cheap fake agents (stubs under unlisted TermHosts, started through NodeAdmission, each holding M MB and restarting every few minutes) running for H hours, samples the node's health every minute to a CSV, and exits 2 if the node crossed its emergency line or a long-running process grew past LeakGrowthMbPerDay / LeakGrowthHandlesPerDay; --verdict <CSV> only judges an earlier run. Spends no LLM usage (M.ORCH-T3152).");
+            config.AddCommand<SoakStubCommand>("soak-stub").IsHidden().WithDescription("The soak's fake agent: --mb M --minutes MIN (M.ORCH-T3152).");
             config.AddCommand<MemoryCommand>("memory").WithDescription("What each hosted CLI's whole process tree holds (private and working-set MB, by exe), beside the dashboard, the daemon, the hubs and the other MindAttic processes; --json for scripts (M.ORCH-T1733).");
             config.AddBranch("probe", p =>
             {

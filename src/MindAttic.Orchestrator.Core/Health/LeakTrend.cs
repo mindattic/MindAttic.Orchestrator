@@ -9,12 +9,16 @@ public static class LeakTrend
 
     /// <summary>The least-squares slope of <paramref name="points"/> in value units per day, or null with fewer than two points or
     /// points spanning under a day (or any non-finite value).</summary>
-    public static double? SlopePerDay(IReadOnlyList<(DateTime Time, double Value)> points)
+    public static double? SlopePerDay(IReadOnlyList<(DateTime Time, double Value)> points) => SlopePerDay(points, MinimumSpan);
+
+    /// <summary>The same slope, read over points spanning at least <paramref name="minimumSpan"/> instead of a day: a soak of a few
+    /// hours (M.ORCH-T3152) judges its long-running processes over a shorter window.</summary>
+    public static double? SlopePerDay(IReadOnlyList<(DateTime Time, double Value)> points, TimeSpan minimumSpan)
     {
         if (points is null || points.Count < 2) return null;
         var min = points.Min(p => p.Time);
         var max = points.Max(p => p.Time);
-        if (max - min < MinimumSpan) return null;
+        if (max - min < minimumSpan || max == min) return null;
         if (points.Any(p => double.IsNaN(p.Value) || double.IsInfinity(p.Value))) return null;
 
         var n = points.Count;
