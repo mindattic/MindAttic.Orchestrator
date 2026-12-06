@@ -53,6 +53,32 @@ public static class MeshOwners
         END
         """;
 
+    /// <summary><c>mesh_databases</c> (M.ORCH-T3236): a machine writes the rows it hosts, and any paired machine (one with a
+    /// <c>mesh_members</c> row) also writes a <c>remote</c> row whose host is no mesh machine, such as an app's database on
+    /// mindattic-01 (<see cref="AppLogins"/>); a row hosted by another machine stays that machine's own.</summary>
+    private const string DatabasesGuard = """
+        CREATE TRIGGER dbo.mesh_databases_owner ON dbo.mesh_databases AFTER INSERT, UPDATE, DELETE AS
+        BEGIN
+            SET NOCOUNT ON;
+            IF dbo.mesh_caller_is_admin() = 1 RETURN;
+            DECLARE @me NVARCHAR(128) = UPPER(ISNULL(dbo.mesh_caller(), N''));
+            DECLARE @paired BIT = CASE WHEN EXISTS (SELECT 1 FROM dbo.mesh_members WHERE UPPER(N'mesh_' + machine) = @me) THEN 1 ELSE 0 END;
+            IF EXISTS (SELECT 1 FROM inserted r WHERE UPPER(N'mesh_' + host_machine) <> @me AND NOT (@paired = 1 AND r.kind = N'remote'
+                    AND NOT EXISTS (SELECT 1 FROM dbo.mesh_members m WHERE UPPER(m.machine) = UPPER(r.host_machine))))
+                OR EXISTS (SELECT 1 FROM deleted r WHERE UPPER(N'mesh_' + host_machine) <> @me AND NOT (@paired = 1 AND r.kind = N'remote'
+                    AND NOT EXISTS (SELECT 1 FROM dbo.mesh_members m WHERE UPPER(m.machine) = UPPER(r.host_machine))))
+                THROW 51000, N'a mesh machine writes only the databases it hosts, or as a paired machine a remote one no mesh machine hosts', 1;
+        END
+        """;
+
+    /// <summary>A <c>mesh_databases</c> trigger made before remote rows (M.ORCH-T3236) is dropped to be made again with them.</summary>
+    private const string RenewDatabasesGuard = """
+        IF OBJECT_ID(N'dbo.mesh_databases_owner') IS NOT NULL
+                AND OBJECT_DEFINITION(OBJECT_ID(N'dbo.mesh_databases_owner')) NOT LIKE N'%remote%'
+        BEGIN TRY DROP TRIGGER dbo.mesh_databases_owner; END TRY
+        BEGIN CATCH IF ERROR_NUMBER() <> 3701 THROW; END CATCH;
+        """;
+
     private const string NonceSpend = """
         IF EXISTS (SELECT 1 FROM deleted) AND NOT EXISTS (SELECT 1 FROM inserted WHERE join_nonce IS NOT NULL)
                 AND NOT (UPDATE(machine) OR UPDATE(protocol) OR UPDATE(version) OR UPDATE(key_fingerprint) OR UPDATE(joined) OR UPDATE(last_seen)
@@ -78,6 +104,7 @@ public static class MeshOwners
     /// idempotent and safe to run from every machine at once.</summary>
     public static readonly string Schema = string.Join("\n",
         RenewMembersGuard,
+        RenewDatabasesGuard,
         Create("mesh_caller", "CREATE FUNCTION dbo.mesh_caller() RETURNS NVARCHAR(128) AS BEGIN RETURN ORIGINAL_LOGIN(); END"),
         Create("mesh_caller_is_admin", """
             CREATE FUNCTION dbo.mesh_caller_is_admin() RETURNS BIT AS BEGIN
@@ -92,7 +119,7 @@ public static class MeshOwners
         Create("mesh_machine_stats_owner", Guard("mesh_machine_stats"), "OBJECT_ID(N'dbo.mesh_machine_stats') IS NOT NULL"),
         Create("mesh_agents_owner", Guard("mesh_agents", events: "INSERT, UPDATE, DELETE"), "OBJECT_ID(N'dbo.mesh_agents') IS NOT NULL"),
         Create("mesh_mail_owner", MailGuard, "OBJECT_ID(N'dbo.mesh_mail') IS NOT NULL"),
-        Create("mesh_databases_owner", Guard("mesh_databases", "host_machine", "INSERT, UPDATE, DELETE"), "OBJECT_ID(N'dbo.mesh_databases') IS NOT NULL"),
+        Create("mesh_databases_owner", DatabasesGuard, "OBJECT_ID(N'dbo.mesh_databases') IS NOT NULL"),
         Create("mesh_builds_owner", Guard("mesh_builds", events: "INSERT, UPDATE, DELETE"), "OBJECT_ID(N'dbo.mesh_builds') IS NOT NULL"),
         Create("mesh_resources_owner", Guard("mesh_resources", events: "INSERT, UPDATE, DELETE"), "OBJECT_ID(N'dbo.mesh_resources') IS NOT NULL"),
         Create("mesh_accounts_owner", Guard("mesh_accounts", events: "INSERT, UPDATE, DELETE"), "OBJECT_ID(N'dbo.mesh_accounts') IS NOT NULL"));

@@ -18,7 +18,7 @@ namespace MindAttic.Orchestrator.Mesh;
 public static class MeshSchema
 {
     /// <summary>The schema this build needs; one more with every change to <see cref="Script"/>.</summary>
-    public const int Version = 12;
+    public const int Version = 13;
 
     /// <summary>The oldest schema this build still runs on: version 2 (M.ORCH-T2615) only adds <c>mesh_members.display_name</c>
     /// and <c>mesh_machine_stats</c>, version 3 (M.ORCH-T2624) <c>mesh_pins</c>, which a node on an older database goes
@@ -34,7 +34,9 @@ public static class MeshSchema
     /// (<see cref="MeshOrgTables.AgentsVersion"/>, M.ORCH-T3046) the new shared table <c>agents</c>, which an older build never
     /// reads there and this build on an older database keeps in each machine's own store, and version 12
     /// (<see cref="MeshResources.AdmissionSchemaVersion"/>, M.ORCH-T3138) nullable commit, handle and admission columns on
-    /// <c>mesh_resources</c>, which an older build neither writes nor reads and this build on an older database goes without.</summary>
+    /// <c>mesh_resources</c>, which an older build neither writes nor reads and this build on an older database goes without, and
+    /// version 13 (M.ORCH-T3236) the <c>mesh_databases</c> owner trigger made again to let a paired machine write a <c>remote</c>
+    /// row no mesh machine hosts, which only widens what a node may write.</summary>
     public const int Required = 1;
 
     /// <summary>The one line a node whose shared database is behind this build shows and logs.</summary>

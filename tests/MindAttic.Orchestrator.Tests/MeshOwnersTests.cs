@@ -66,6 +66,21 @@ public sealed class MeshOwnersTests
         Assert.Throws<SqlException>(() => As("mesh_beta", "UPDATE dbo.mesh_logins SET signed_in = 0 WHERE machine = N'alpha';"));
     }
 
+    [Test]
+    public void A_paired_machine_records_a_remote_database_no_machine_hosts()
+    {
+        const string insert = "INSERT dbo.mesh_databases (name, host_machine, database_name, kind, updated_by, updated_at) VALUES ";
+        Assert.That(As("mesh_beta", insert + "(N'App', N'mindattic-01', N'App.Db', N'remote', N'beta', SYSUTCDATETIME());"), Is.EqualTo(1));
+        Assert.That(As("mesh_alpha", "UPDATE dbo.mesh_databases SET updated_by = N'alpha' WHERE name = N'App';"), Is.EqualTo(1), "any paired machine");
+        Assert.Throws<SqlException>(() => As("mesh_gamma", "UPDATE dbo.mesh_databases SET updated_by = N'gamma' WHERE name = N'App';"), "not a paired machine");
+        Assert.Throws<SqlException>(() => As("mesh_beta", insert + "(N'Local', N'mindattic-01', N'Local.Db', N'local', N'beta', SYSUTCDATETIME());"), "only remote rows");
+        Assert.Throws<SqlException>(() => As("mesh_beta", insert + "(N'Node', N'alpha', N'Node.Db', N'remote', N'beta', SYSUTCDATETIME());"), "a node's row stays its own");
+        Assert.That(As("mesh_alpha", insert + "(N'Node', N'alpha', N'Node.Db', N'local', N'alpha', SYSUTCDATETIME());"), Is.EqualTo(1));
+        Assert.Throws<SqlException>(() => As("mesh_beta", "UPDATE dbo.mesh_databases SET host_machine = N'mindattic-01', kind = N'remote' WHERE name = N'Node';"), "nor taken from it");
+        Assert.That(As("mesh_beta", "DELETE dbo.mesh_databases WHERE name = N'App';"), Is.EqualTo(1));
+        Assert.That(As("mesh_alpha", "DELETE dbo.mesh_databases WHERE name = N'Node';"), Is.EqualTo(1));
+    }
+
     private int As(string? login, string sql)
     {
         using var connection = new SqlConnection(config!.ConnectionString);

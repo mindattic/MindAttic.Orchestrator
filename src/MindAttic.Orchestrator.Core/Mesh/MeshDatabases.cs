@@ -51,7 +51,7 @@ public sealed class MeshDatabases(MeshConfig config, int connectTimeoutSeconds =
 
     /// <summary>Records that this machine hosts <paramref name="name"/> as <paramref name="databaseName"/> of
     /// <paramref name="kind"/>, or that <paramref name="hostMachine"/> does (an app's database on mindattic-01, M.ORCH-T3226; the
-    /// owner trigger lets only the database's admin write another machine's row). Throws <see cref="MeshSchemaException"/> on an
+    /// owner trigger lets any paired machine write a remote row no mesh machine hosts, M.ORCH-T3236). Throws <see cref="MeshSchemaException"/> on an
     /// older schema, <see cref="SqlException"/> when the database can't be reached or the name is hosted by another machine.</summary>
     public void Upsert(string name, string databaseName, string kind, string? hostMachine = null)
     {
