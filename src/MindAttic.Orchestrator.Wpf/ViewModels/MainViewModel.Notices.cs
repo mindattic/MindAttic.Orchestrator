@@ -33,6 +33,7 @@ public sealed partial class MainViewModel
             if (TicketsLoadingText.Length > 0) notices.Add(new(false, TicketsLoadingText, "The ticket database is slow to answer; the dashboard fills in once it does", "tickets-loading"));
             var warned = Warnings.Where(w => MeshDoctor.VerdictOf(w) == MeshDoctor.Verdict.Warn).ToList();
             if (warned.Count > 0) notices.Add(new(false, MeshLine(warned.Count, "warning", "warnings"), string.Join(Environment.NewLine, warned), "mesh-warn"));
+            if (Root.staleCheckouts is { Count: > 0 } stale) notices.Add(new(false, StaleCheckoutsLine(stale.Count), StaleCheckoutsDetail(stale), "repo-stale"));
             return CapNotices(Undismissed(notices, id => MeshUi.Replica.Value(NoticeKey(id))), DashboardTimings.MaxNotices);
         }
     }
@@ -44,6 +45,34 @@ public sealed partial class MainViewModel
     /// <summary>The mesh doctor's heading in the notifications window, e.g. "Mesh: 1 warning" (M.ORCH-T2731).</summary>
     internal static string MeshLine(int count, string one, string many) =>
         $"Mesh: {count.ToString(System.Globalization.CultureInfo.InvariantCulture)} {(count == 1 ? one : many)}";
+
+    // M.ORCH-T3356: the checkouts here a peer's push couldn't fast-forward (dirty or diverged), as the daemon's peer pull keeps them
+    // in the gateway folder's repo-stale.json; read with each refresh, off the UI thread, and gone once the checkout holds the sha.
+    private volatile IReadOnlyList<RepoPushPull.StaleCheckout> staleCheckoutsRead = [];
+    private IReadOnlyList<RepoPushPull.StaleCheckout> staleCheckouts = [];
+
+    /// <summary>Reads the stale checkouts, off the UI thread.</summary>
+    private void ReadStaleCheckouts() => Root.staleCheckoutsRead = RepoPushPull.ReadStale();
+
+    /// <summary>Shows what <see cref="ReadStaleCheckouts"/> read, on every tab's icon when it changed.</summary>
+    private void ApplyStaleCheckouts()
+    {
+        var read = Root.staleCheckoutsRead;
+        if (read.SequenceEqual(Root.staleCheckouts)) return;
+        Root.staleCheckouts = read;
+        RaiseNoticesOnEveryTab();
+    }
+
+    /// <summary>The notice's heading, e.g. "2 checkouts behind a push, left as they are".</summary>
+    internal static string StaleCheckoutsLine(int count) => count == 1
+        ? "1 checkout is behind a push from the mesh and was left as it is"
+        : $"{count.ToString(System.Globalization.CultureInfo.InvariantCulture)} checkouts are behind a push from the mesh and were left as they are";
+
+    /// <summary>One line per stale checkout: which, the sha it's behind on, and why it couldn't fast-forward.</summary>
+    internal static string StaleCheckoutsDetail(IEnumerable<RepoPushPull.StaleCheckout> stale) =>
+        string.Join(Environment.NewLine, stale.Select(s =>
+            $"{s.Repo} {s.Branch} -> {s.Sha[..Math.Min(12, s.Sha.Length)]} (since {s.SinceUtc.ToLocalTime():MMM d HH:mm}): {s.Why}")) +
+        Environment.NewLine + "Nothing was stashed, reset or merged. Commit or drop the local work, then pull; the next turn's pre-turn pull fast-forwards it once it can.";
 
     /// <summary>How many messages the icon counts, or empty when none.</summary>
     public string NoticeCountText => StatusNotices.Count is var n and > 0 ? n.ToString(System.Globalization.CultureInfo.InvariantCulture) : "";

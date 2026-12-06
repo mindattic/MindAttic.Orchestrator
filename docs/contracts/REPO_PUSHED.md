@@ -79,6 +79,9 @@ marker means "nothing known", not "stale". The hook never writes the marker.
   by `eventId` and never sends it on. Each daemon keeps its last event per repo and branch in the gateway folder's
   `repo-heads.json`, served at `GET /mesh/repo-heads`; on the mesh heartbeat (start, the mesh back after an outage, every 15
   minutes) a node reads its peers' and treats any unseen event its checkout is behind on as received.
-- Peer pull (M.ORCH-T3356) - applies it, writes the marker.
+- Peer pull (M.ORCH-T3356) - applies it, writes the marker: `RepoPushPull` fast-forwards the checkout's main line
+  (`MeshLeases.SyncCheckout`, fast-forward only; another branch is not pulled). A checkout it can't bring up (dirty or
+  diverged) is left as it is and kept in the gateway folder's `repo-stale.json`, which the dashboard shows as a notice until
+  the checkout holds the sha (rechecked each minute on the mesh heartbeat).
 - GitHub webhook receiver (M.ORCH-T3360) - produces `source.kind = github-webhook`.
 - MindAttic.Agency pre-turn pull hook (MAT-T572) - reads the marker.
