@@ -52,7 +52,7 @@ public partial class MainWindow
 }
 
 /// <summary>The keys the compose box hands straight to its CLI while the draft is empty (M.ORCH-T3463): Enter, Esc, the arrows,
-/// Tab, Shift+Tab, Ctrl+C, the digits and y/n, as the win32-input-mode events the renderer itself produces
+/// Tab, Shift+Tab and Ctrl+C (never letters or digits, so a prompt can start with "yes" or "3"), as the win32-input-mode events the renderer itself produces
 /// (<see cref="RelayInput"/>), so a TUI's permission prompt or question takes them as if typed in the terminal.</summary>
 internal static class ComposeKeys
 {
@@ -64,10 +64,6 @@ internal static class ComposeKeys
         (Key.Up or Key.Down or Key.Left or Key.Right, ModifierKeys.None) => RelayInput.NavigationKey(key, false),
         (Key.Tab, ModifierKeys.None or ModifierKeys.Shift) => RelayInput.TypedKey(key, '\t', modifiers),
         (Key.C, ModifierKeys.Control) => RelayInput.TypedKey(key, '\u0003', modifiers),
-        (>= Key.D0 and <= Key.D9, ModifierKeys.None) => RelayInput.TypedKey(key, (char)('0' + (key - Key.D0)), modifiers),
-        (>= Key.NumPad0 and <= Key.NumPad9, ModifierKeys.None) => RelayInput.TypedKey(key, (char)('0' + (key - Key.NumPad0)), modifiers),
-        (Key.Y, ModifierKeys.None) => RelayInput.TypedKey(key, 'y', modifiers),
-        (Key.N, ModifierKeys.None) => RelayInput.TypedKey(key, 'n', modifiers),
         _ => null,
     };
 }
