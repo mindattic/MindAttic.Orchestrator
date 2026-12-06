@@ -154,6 +154,15 @@ public static partial class MachineHealth
         return (avail * page / Gb, used, info.CommitTotal * page / Gb, info.CommitLimit * page / Gb, info.HandleCount);
     }
 
+    /// <summary>The system's paged pool in MB (the kernel's pageable allocations), from one GetPerformanceInfo call. Null when
+    /// Windows can't say.</summary>
+    public static long? PagedPoolMb()
+    {
+        var info = new PERFORMANCE_INFORMATION { cb = (uint)Marshal.SizeOf<PERFORMANCE_INFORMATION>() };
+        if (!GetPerformanceInfo(ref info, info.cb)) return null;
+        return (long)Math.Round((double)info.KernelPaged * info.PageSize / (1024.0 * 1024));
+    }
+
     /// <summary>Physical RAM in use, as Windows itself reports it (dwMemoryLoad): the percent of total physical memory
     /// that's not free, for the dashboard's menu bar (M.ORCH-T1499). Null when Windows can't say.</summary>
     public static double? RamUtilizationPercent()
