@@ -359,6 +359,53 @@ selection changes on one, then it appears on the other within a second and mesh 
 - **S22.9 Synchronized UI works as one** — M.ORCH-T3017 — planned, worked last. Given every feature above is closed,
   when two dashboards run side by side, then the epic's acceptance holds end to end.
 
+### E23. Standardized Orchestrator mesh — M.ORCH-T3308 — planned (1800)
+Owner request 2026-12-06: the Orchestrator fixed, standardized and free of third-party dependencies, running
+concurrently on 1..N mesh machines with 1..M Claude CLIs under 1..M Team and Max/Ultra logins. Tailscale stays in
+service until MindAttic.Mesh is ready; the owner cuts over by hand, so the epic ends at ready for cut-over plus a
+runbook, never an automated switch. Acceptance for the epic: on SnowCrash and Omni (and mindattic-01) the run recorded
+in `docs/MESH_ACCEPTANCE.md` (M.ORCH-T3399) shows every feature below working as one, with Tailscale up throughout.
+
+- **F23.1 CLI hosting at scale** — M.ORCH-T3309 (1890) — planned: decision M.ORCH-T3310, TermViewer `--own`
+  M.ORCH-T3329, RelayTap M.ORCH-T3330 and the CliWindows setting M.ORCH-T3331 built; open: T3328, T3332, T3333, T3334,
+  T3335, T3336, T3410. Given many hosted CLIs, when the dashboard runs, then its single UI thread is not the
+  bottleneck: each CLI is its own window the tree focuses on click, with a compose box that queues messages (images
+  from Alt+V included) and sends the next when the CLI is idle.
+- **F23.2 Contracts between the parts** — M.ORCH-T3311 (1885) — planned: story M.ORCH-T3312, tasks T3313 (this
+  section), T3314, T3315, T3316, T3317. Given the four joints, when `docs/contracts/` is read, then NODE_IDENTITY,
+  REPO_PUSHED, CLI_LAUNCH and OVERLAY each hold a versioned record or interface in source and a JSON schema where it
+  crosses a process, and section 6 lists them. Both sides of every joint require its contract.
+- **F23.3 CLIs start from claude.exe** — M.ORCH-T3318 (1880) — planned. Given a login and a repo, when a CLI is
+  opened, then claude.exe (or the provider's own CLI) starts directly from a `CliLaunchSpec`, with no
+  MindAttic.Launcher installed (fixes Omni v669, where `MindAttic.Launcher.exe` was not found).
+- **F23.4 Open Project from GitHub wip repos** — M.ORCH-T3339 (1870) — planned. Given the setup's GitHub owner and
+  topic (`wip`), when Open Project opens, then it lists every tagged repo read from GitHub on that node; opening one
+  missing from the node clones it beside the workspace's repos, and opening any repo pulls latest first.
+- **F23.5 Users tree: a user and its CLIs** — M.ORCH-T3348 (1860) — planned. Given the sidebar, when it renders,
+  then every login is a root whose only children are its CLIs, one level, in this node's section and every remote
+  node's, with no repo-family groups (reverses M.ORCH-T2963, T2947, T3169) and every login's last child an "L".
+- **F23.6 Pushed repos pull everywhere first** — M.ORCH-T3353 (1850) — planned: reuses M.ORCH-T3210 as its first
+  story. Given a push to a repo, when it lands, then every mesh node's checkout pulls on the push notification (not
+  polling) and every CLI in that folder pulls latest before its next turn, a MindAttic.Agency pre-turn hook being the
+  guarantee. The event is the REPO_PUSHED contract.
+- **F23.7 MindAttic.Mesh: self-hosted overlay** — M.ORCH-T3363 (1840) — planned. Given the new repo MindAttic.Mesh,
+  when it runs, then nodes reach each other over a standards-based encrypted overlay (WireGuard or equally vetted
+  crypto, nothing home-made) with private IPs and names per node, a self-hosted coordination server on mindattic-01,
+  NAT traversal with a self-hosted relay fallback, ACLs by user, group and device tag, non-expiring node keys with
+  rotation, a Windows service per node and observability. Nothing here turns Tailscale off.
+- **F23.8 Orchestrator runs over either overlay** — M.ORCH-T3384 (1830) — planned. Given the overlay seam, when a node
+  is set to tailscale, mindattic-mesh or both, then the Orchestrator reaches its peers through it and the two run side
+  by side; Tailscale stays the default.
+- **F23.9 Ready for cut-over** — M.ORCH-T3394 (1820) — planned. Given the runbook, when the owner follows it, then
+  moving the mesh from Tailscale to MindAttic.Mesh is by hand with a one-step rollback per node; no ticket performs
+  the cut-over.
+- **F23.10 Epic membrane: the standardized mesh works as one** — M.ORCH-T3399 (1815) — planned, worked last. Requires
+  every feature above (the dissertation feature is its polish, not a part). Given the run on both nodes, when it is
+  recorded in `docs/MESH_ACCEPTANCE.md`, then failures become fix tickets under the feature they belong to.
+- **F23.11 Polish and release: dissertations** — M.ORCH-T3400 (1810) — planned. Given the epic as built, when the
+  dissertations are read, then Dissertation.LeaseFencedAgentMesh describes each feature and
+  Dissertation.NestedHierarchyAbstraction the contracts, the concerns that moved and the epic's tree.
+
 ### Added by MAT-T477 (owner stories and cross-repo links)
 - **F M.ORCH-T2522 Job and ticket events travel over Relay** (epic M.ORCH-T2475, MS-109)
   - S M.ORCH-T2523 Events reach every app over Relay: requires Relay's client library (M.RLY-T87); related M.RLY-T88. Given Relay is running, when a ticket closes or a job changes state, then the event appears on the Relay bus and Tickets Desktop shows it without the named pipe.
@@ -397,6 +444,19 @@ Open tickets filed after the last spec pass, listed under their parent until the
   (settings and keys), MindAttic.Scheduler (`Orchestrator.Daemon` job), MindAttic.Psst (alerts), MindAttic.Log,
   MindAttic.Components (WPF controls), MindAttic.Media.Viewer and Capture (previews, timelapse), MindAttic.Agency
   (`deploy-lib.ps1`, the standard and its hooks), Claude Code's own files (`claude-usage.json`, transcripts).
+- **Contracts of the standardized mesh (E23, M.ORCH-T3308; `docs/contracts/`, versioned, additive changes only):**
+  - **Node identity** (`NODE_IDENTITY.md`, `node-identity.schema.json`, `MeshNodeIdentity` in Core/Mesh, M.ORCH-T3314):
+    one record per mesh node, owned by the Orchestrator and shared with MindAttic.Mesh; consumed by the MindAttic.Mesh
+    coordinator registry, the mesh agent local API and the Orchestrator membership. Never a private key.
+  - **Repo pushed** (`REPO_PUSHED.md`, `repo-pushed.schema.json`, `RepoPushedEvent` in Core/Mesh, M.ORCH-T3315): the
+    at-least-once, idempotent-by-event-id push event and the per-checkout stale marker; produced by push detection and
+    the GitHub webhook receiver, consumed by fan-out, peer pull and the MindAttic.Agency pre-turn-pull hook.
+  - **CLI launch** (`CLI_LAUNCH.md`, `CliLaunchSpec` in Core/Sessions, M.ORCH-T3316): everything needed to start a
+    vanilla CLI for a login in a repo; consumed by claude.exe launch, other providers, clone-on-open and
+    start-on-a-peer (`POST /sessions`, M.ORCH-T2868).
+  - **Overlay seam** (`OVERLAY.md`, `IMeshOverlay` in the Term project, M.ORCH-T3317): Kind, SelfAddresses, Peers,
+    ResolveAsync, IsOverlayAddress, Health; implemented by Tailscale now and MindAttic.Mesh next, whose address range
+    and DNS suffix never overlap Tailscale's (100.64.0.0/10, MagicDNS).
 - **Used by:** every CLI through the pace and context hooks and `orchestrator next --claim`; Tickets Desktop through
   the app bus (`docs/app-bus.md`).
 
@@ -405,6 +465,9 @@ Open tickets filed after the last spec pass, listed under their parent until the
 2. **MS-109 — MindAttic.Orchestrator 2.0: jobs that finish themselves** (planned): E17-E19.
 3. **MS-110 — MindAttic.Orchestrator 3.0: the right agent on the right model, across repos** (planned): E20-E21.
    The finished product.
+
+Also outside it: **E23, the standardized Orchestrator mesh** (M.ORCH-T3308, priority 1800, planned): ends at ready for
+cut-over and a runbook; the owner switches the mesh from Tailscale by hand.
 
 Outside that sequence and ahead of it in the queue: **E22, the mesh as one synchronized app** (M.ORCH-T2912, priority
 1100, planned), the owner's top priority since 2026-12-04.
@@ -419,3 +482,4 @@ Outside that sequence and ahead of it in the queue: **E22, the mesh as one synch
 | 2026-11-30 | MAT-T478 spec drift repaired: 12 open tickets filed after the spec listed in section 4 | MAT-T478 |
 | 2026-11-30 | The Roadmap belongs to Tickets (the plan's owner): RoadmapPage, RoadmapViewModel, RoadmapTree, RoadmapSource and the six Roadmap settings removed; the Roadmap entry opens Tickets Desktop's roadmap | M.ORCH-T2525 |
 | 2026-12-04 | The product's core named: a team's CLIs on N PCs as one synchronized app (only the CLI selection per machine, presence, every deploy on every node); epic E22 M.ORCH-T2912 added with its eight features and acceptance | M.ORCH-T3003 |
+| 2026-12-06 | Standardized mesh epic E23 (M.ORCH-T3308) added with its eleven features and acceptance; section 6 lists the four contracts (node identity, repo pushed, CLI launch, overlay seam) | M.ORCH-T3313 |
