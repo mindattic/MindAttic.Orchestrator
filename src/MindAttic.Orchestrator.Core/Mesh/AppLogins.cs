@@ -24,6 +24,26 @@ public static class AppLogins
     /// <summary>Where the app's password is sealed: <c>%APPDATA%\MindAttic\Mesh\db-app-&lt;app&gt;.json</c>.</summary>
     public static string SealedFile(string app) => MeshDbShare.SealedFile("app-" + app);
 
+    /// <summary>Where the <c>--create-databases</c> prefix is recorded: the sealed file's name plus <c>.prefix</c> (not a secret).</summary>
+    public static string PrefixFile(string sealedFile) => sealedFile + ".prefix";
+
+    /// <summary>Records <paramref name="prefix"/> beside <paramref name="sealedFile"/>, or removes the record when there is none
+    /// (M.ORCH-T3251), so <c>db logins</c> knows the databases the login made itself are provisioned.</summary>
+    public static void WritePrefix(string sealedFile, string? prefix)
+    {
+        var path = PrefixFile(sealedFile);
+        if (prefix is null) { if (File.Exists(path)) File.Delete(path); }
+        else File.WriteAllText(path, prefix);
+    }
+
+    /// <summary>The prefix recorded beside <paramref name="sealedFile"/>, or null.</summary>
+    public static string? ReadPrefix(string? sealedFile)
+    {
+        try { return sealedFile is not null && File.Exists(PrefixFile(sealedFile)) && File.ReadAllText(PrefixFile(sealedFile)).Trim() is { Length: > 0 } p ? p : null; }
+        catch (IOException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
+    }
+
     /// <summary>An <c>--entry</c> value, <c>&lt;ConnectionStringsName&gt;=&lt;database&gt;</c>, or null when it isn't one.</summary>
     public static (string Name, string Database)? ParseEntry(string? value)
     {
@@ -122,6 +142,7 @@ public static class AppLogins
                 if (sql.Query(DropUserSql, new Dictionary<string, object> { ["@login"] = login, ["@db"] = db }) is ["1"]) removed.Add(db);
             }
             MeshSqlLogin.Write(login, password, sealedFile, protector);
+            WritePrefix(sealedFile, prefix);
             foreach (var (name, db) in named) registry.Set(name, RemoteSqlAdmin.DataSource(host, port), db, login, sealedFile);
 
             lines.Add($"Login: {login} (password reset and sealed in {sealedFile})");
@@ -193,6 +214,7 @@ public static class AppLogins
         {
             foreach (var (name, _) in named) registry.Remove(name);
             if (File.Exists(sealedFile)) File.Delete(sealedFile);
+            if (File.Exists(PrefixFile(sealedFile))) File.Delete(PrefixFile(sealedFile));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
         {

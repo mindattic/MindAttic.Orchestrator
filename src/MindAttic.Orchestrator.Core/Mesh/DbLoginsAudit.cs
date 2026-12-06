@@ -71,14 +71,21 @@ public static class DbLoginsAudit
         return mine.Count > 0 ? mine : null;
     }
 
+    /// <summary>The <c>--create-databases</c> prefixes recorded for <paramref name="login"/> (beside the sealed file of each
+    /// entry that names it, M.ORCH-T3251): databases starting with one are ones the login made itself.</summary>
+    public static IReadOnlyList<string> Prefixes(string login, IReadOnlyList<(string Name, VaultDatabasesFile.Entry Entry)> entries) =>
+        [.. entries.Where(e => string.Equals(e.Entry.User, login, StringComparison.OrdinalIgnoreCase))
+            .Select(e => AppLogins.ReadPrefix(e.Entry.PasswordFile)).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase)];
+
     /// <summary>What is wrong with <paramref name="login"/>: any server role, CREATE ANY DATABASE on a mesh login, and a user in a
     /// database outside <paramref name="expected"/> (when known).</summary>
-    public static List<string> Flags(Login login, IReadOnlyList<string>? expected)
+    public static List<string> Flags(Login login, IReadOnlyList<string>? expected, IReadOnlyList<string>? prefixes = null)
     {
         var flags = new List<string>();
         if (login.ServerRoles.Count > 0) flags.Add("server roles beyond its grant: " + string.Join(", ", login.ServerRoles));
         if (login.CreateAnyDatabase && login.Name.StartsWith("mesh_", StringComparison.OrdinalIgnoreCase)) flags.Add("CREATE ANY DATABASE");
-        if (expected is not null && login.Databases.Where(d => !expected.Contains(d.Database, StringComparer.OrdinalIgnoreCase)).Select(d => d.Database).ToList() is { Count: > 0 } extra)
+        if (expected is not null && login.Databases.Where(d => !expected.Contains(d.Database, StringComparer.OrdinalIgnoreCase)
+            && !(prefixes ?? []).Any(p => d.Database.StartsWith(p, StringComparison.OrdinalIgnoreCase))).Select(d => d.Database).ToList() is { Count: > 0 } extra)
             flags.Add("a user in databases it wasn't provisioned for: " + string.Join(", ", extra));
         return flags;
     }
@@ -93,7 +100,7 @@ public static class DbLoginsAudit
         foreach (var l in logins)
         {
             var expected = Expected(l.Name, machine, entries);
-            var flags = Flags(l, expected);
+            var flags = Flags(l, expected, Prefixes(l.Name, entries));
             ok &= flags.Count == 0;
             lines.Add($"{l.Name}{(l.Disabled ? " (disabled)" : "")}: " + (flags.Count == 0 ? "ok" : "FLAGGED"));
             lines.Add("  server roles: " + (l.ServerRoles.Count == 0 ? "(none)" : string.Join(", ", l.ServerRoles)) + (l.CreateAnyDatabase ? "; CREATE ANY DATABASE" : ""));
