@@ -28,14 +28,41 @@ namespace MindAttic.Orchestrator.Term.Wpf;
 /// TermHost tab's, drops them as before.</para>
 /// <para>With <c>node</c> set (another machine's CLI, M.ORCH-T2873), each outage writes one "Reconnecting to <c>node</c>" line into
 /// the pane; the next attach's replay starts with a full reset (ESC c), which clears it.</para>
+/// <para>With a <c>sink</c> (M.ORCH-T3457, the headless tab view) the replay and the live output go to it, in order, on the reader
+/// thread, never to the UI thread or <see cref="TerminalOutput"/>: nothing is batched, held or paced, so a hidden tab keeps
+/// parsing (<see cref="Paused"/> only holds its resizes), and the win32-input-mode re-assert, a renderer's concern, is not fed.
+/// The other events are posted to the UI thread as ever.</para>
 public sealed class RelayConnection(string name, Func<CancellationToken, Task<Stream>> connect, ushort protocol = TermProtocol.Version,
-    Func<bool>? hostAlive = null, bool interactive = true, string? viewerId = null, int pendingInputMaxBytes = 0, string? node = null)
+    Func<bool>? hostAlive = null, bool interactive = true, string? viewerId = null, int pendingInputMaxBytes = 0, string? node = null,
+    IScreenSink? sink = null)
     : ITerminalConnection
 {
     /// <summary>A viewer of the TermHost serving <paramref name="pipeName"/> on this machine.</summary>
-    public RelayConnection(string pipeName, ushort protocol = TermProtocol.Version, Func<bool>? hostAlive = null, bool interactive = true)
-        : this(pipeName, ct => ConnectPipeAsync(pipeName, ct), protocol, hostAlive, interactive)
+    public RelayConnection(string pipeName, ushort protocol = TermProtocol.Version, Func<bool>? hostAlive = null, bool interactive = true,
+        IScreenSink? sink = null)
+        : this(pipeName, ct => ConnectPipeAsync(pipeName, ct), protocol, hostAlive, interactive, sink: sink)
     {
+    }
+
+    /// <summary>The screen model fed in place of the renderer, or null for a renderer's connection.</summary>
+    public IScreenSink? Sink => sink;
+
+    // Serializes feeding the sink: the reader feeds it, and a held-keys notice can come from the typing thread.
+    private readonly object sinkGate = new();
+
+    /// <summary>Feeds the sink, in order with everything fed before it; nothing once closed. What it throws is contained.</summary>
+    private void Feed(IScreenSink screen, ReadOnlySpan<byte> bytes, bool reset = false)
+    {
+        if (closed) return;
+        try
+        {
+            lock (sinkGate)
+            {
+                if (reset) screen.Reset();
+                if (bytes.Length > 0) screen.Feed(bytes);
+            }
+        }
+        catch (Exception ex) { OrchestratorLog.For("Terminals").Error(ex, "Feeding the screen of {Pipe:l} failed; contained", name); }
     }
 
     /// <summary>Connects to a TermHost's pipe (current user only), giving up after five seconds.</summary>
@@ -125,7 +152,7 @@ public sealed class RelayConnection(string name, Func<CancellationToken, Task<St
         ui = SynchronizationContext.Current;
         dispatcher = System.Windows.Threading.Dispatcher.FromThread(Thread.CurrentThread);
         // Phase 0 lesson 4: win32-input-mode on the renderer, as EasyTerminalControl does, since the setter's reset cleared it.
-        Raise(Win32InputMode);
+        if (sink is null) Raise(Win32InputMode);
         // Set on a renderer made again for a released tab (M.ORCH-T1737): the loops run already, and the link stays.
         if (Interlocked.Exchange(ref started, 1) != 0) return;
         _ = Task.Run(WriteLoopAsync);
@@ -297,6 +324,11 @@ public sealed class RelayConnection(string name, Func<CancellationToken, Task<St
     private void Raise(string text)
     {
         if (text.Length == 0) return;
+        if (sink is { } screen)
+        {
+            Feed(screen, Encoding.UTF8.GetBytes(text));
+            return;
+        }
         StringBuilder? opened;
         lock (pendingGate)
         {
@@ -399,7 +431,8 @@ public sealed class RelayConnection(string name, Func<CancellationToken, Task<St
     {
         lock (pendingGate)
         {
-            if (!paused || !muted || ended || exited || closed) return false;
+            // A sink's screen goes on parsing while paused: there is nothing to forget or catch up on.
+            if (sink is not null || !paused || !muted || ended || exited || closed) return false;
             held.Clear();
             heldOverflowed = true;
             return true;
@@ -590,7 +623,8 @@ public sealed class RelayConnection(string name, Func<CancellationToken, Task<St
                             var message = bad.Message;
                             OrchestratorLog.For("Terminals").Warning("The host of {Pipe:l} speaks another protocol: {Message:l}", name, message);
                             var text = $"\r\n\u001b[33m{message}\u001b[0m\r\n";
-                            Post(() => TerminalOutput?.Invoke(this, new TerminalOutputEventArgs(text)));
+                            if (sink is { } screen) Feed(screen, Encoding.UTF8.GetBytes(text));
+                            else Post(() => TerminalOutput?.Invoke(this, new TerminalOutputEventArgs(text)));
                             Post(() => Detached?.Invoke(message));
                             Close();
                             return new(message, true, false);
@@ -612,8 +646,12 @@ public sealed class RelayConnection(string name, Func<CancellationToken, Task<St
                                 }
                             }
                             // A reattach: the renderer still shows the old screen, so it is cleared before the replay redraws it.
-                            if (previousAttaches > 0) Raise("\u001bc");
-                            OnReplay(replay);
+                            if (sink is { } screen) OnReplay(screen, replay, previousAttaches > 0);
+                            else
+                            {
+                                if (previousAttaches > 0) Raise("\u001bc");
+                                OnReplay(replay);
+                            }
                         }
                         break;
                     case TermFrameKind.Live:
@@ -693,6 +731,17 @@ public sealed class RelayConnection(string name, Func<CancellationToken, Task<St
         Raise(Win32InputMode);
     }
 
+    /// <summary>A replay for the sink (M.ORCH-T3457): a reattach's, or one that starts at a full reset (ESC c), resets the screen
+    /// first (the reset itself is then not fed again); the modes' re-assert follows, and no win32-input-mode.</summary>
+    private void OnReplay(IScreenSink screen, TermReplay replay, bool reattach)
+    {
+        SetModes(replay.Modes);
+        ReadOnlySpan<byte> data = replay.Data;
+        var startsReset = data.Length >= 2 && data[0] == 0x1b && data[1] == (byte)'c';
+        Feed(screen, startsReset ? data[2..] : data, reset: reattach || startsReset);
+        if (replay.Reassert.Length > 0) Feed(screen, replay.Reassert);
+    }
+
     /// <summary>Handed each chunk of live output as it is decoded, on the reader's thread (M.ORCH-T1118: the dashboard reads
     /// Claude's usage figures off it). Never the replay, which redraws what the screen showed before. It must be cheap; what it
     /// throws is contained.</summary>
@@ -700,6 +749,13 @@ public sealed class RelayConnection(string name, Func<CancellationToken, Task<St
 
     private void Emit(ReadOnlySpan<byte> bytes, bool live = false)
     {
+        if (sink is { } screen)
+        {
+            // The screen parses the bytes itself; text is decoded only for a tap.
+            Feed(screen, bytes);
+            if (live && OutputTap is { } sinkTap) Tap(sinkTap, bytes);
+            return;
+        }
         var chars = new char[Encoding.UTF8.GetMaxCharCount(bytes.Length)];
         var n = utf8.GetChars(bytes, chars, false);
         if (n == 0) return;
@@ -715,6 +771,16 @@ public sealed class RelayConnection(string name, Func<CancellationToken, Task<St
         var reset = text.Contains("\u001bc", StringComparison.Ordinal) || (escEnded && text[0] == 'c');
         escEnded = text[^1] == '\u001b';
         if (reset) Raise(Win32InputMode);
+    }
+
+    /// <summary>A sink's live output for <see cref="OutputTap"/>: decoded here, since the screen takes the bytes as they are.</summary>
+    private void Tap(Action<string> tap, ReadOnlySpan<byte> bytes)
+    {
+        var chars = new char[Encoding.UTF8.GetMaxCharCount(bytes.Length)];
+        var n = utf8.GetChars(bytes, chars, false);
+        if (n == 0) return;
+        try { tap(new string(chars, 0, n)); }
+        catch (Exception ex) { OrchestratorLog.For("Terminals").Debug("An output tap on {Pipe:l} failed: {Message:l}", name, ex.Message); }
     }
 
     /// <summary>Whether the last chunk <see cref="Emit"/> decoded ended with ESC (reader thread only).</summary>
