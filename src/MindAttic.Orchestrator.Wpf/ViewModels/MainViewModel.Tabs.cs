@@ -677,9 +677,26 @@ public sealed partial class MainViewModel
     /// <summary>Opens a <paramref name="kind"/> CLI at the workspace root (the Launcher's "General Prompt"), on this tab's login.</summary>
     internal Task OpenGeneralPromptAsync(string kind) => StartSessionAsync("General", WorkspaceRoot, kind, AutoLogin, null);
 
-    /// <summary>Commit + push every dirty project under one message (M.ORCH-T1590), the project tree root's right-click:
-    /// the Launcher's own <c>commit</c>, its lines to <paramref name="line"/>; its exit code (0: all fine).</summary>
-    internal Task<int> CommitAllProjectsAsync(string? message, Action<string> line) => control.CommitAllAsync(message, line);
+    /// <summary>The message a blank "Commit + push all" uses for every project.</summary>
+    internal const string DefaultCommitAllMessage = "Commit working changes";
+
+    /// <summary>Commit + push every cloned project on the roster under one message (M.ORCH-T1590, M.ORCH-T3430), the project tree
+    /// root's right-click: the Orchestrator's own <see cref="ProjectCommit"/> per project (clean ones report nothing to do), each
+    /// result's line to <paramref name="line"/>; 0 when none failed, else 1.</summary>
+    internal async Task<int> CommitAllProjectsAsync(string? message, Action<string> line)
+    {
+        if (ProjectTree is not { } tree) { line("The project list isn't loaded yet."); return -1; }
+        var projects = Leaves(tree).Where(p => !p.NotCloned).DistinctBy(p => p.Path, StringComparer.OrdinalIgnoreCase).ToList();
+        var failed = 0;
+        void Heard(ProjectCommitResult r)
+        {
+            if (r.Outcome == ProjectCommitOutcome.Failed) failed++;
+            line($"{r.Project.Name}: {r.DetailWithTicket}");
+        }
+        var text = string.IsNullOrWhiteSpace(message) ? DefaultCommitAllMessage : message.Trim();
+        await Task.Run(() => ProjectCommit.CommitAndPushAll(projects, text, Heard, null, WorkspaceRoot)).ConfigureAwait(false);
+        return failed == 0 ? 0 : 1;
+    }
 
     private void Retitle(LoginTab next)
     {

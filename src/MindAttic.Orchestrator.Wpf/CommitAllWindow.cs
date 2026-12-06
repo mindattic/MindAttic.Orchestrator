@@ -8,8 +8,8 @@ namespace MindAttic.Orchestrator.Wpf;
 
 /// <summary>
 /// "Commit + push all" (M.ORCH-T1590), from a right-click on the project tree's root (Open Project): one commit message for
-/// every dirty project on the Launcher's roster, then each project's result as the Launcher's own <c>commit</c> prints it.
-/// A blank message lets the Launcher write one per project from its status. Built from MindAttic.Components.Wpf, like
+/// every dirty project on the roster, then each project's result from <see cref="ProjectCommit"/>.
+/// A blank message commits under a default one. Built from MindAttic.Components.Wpf, like
 /// <see cref="BuildWorkspaceWindow"/>.
 /// </summary>
 public sealed partial class CommitAllWindow : Window
@@ -45,7 +45,7 @@ public sealed partial class CommitAllWindow : Window
 
         var prompt = new TextBlock
         {
-            Text = "One commit message for every project with changes (blank: one written per project from its status). Clean projects are skipped.",
+            Text = "One commit message for every project with changes (blank: a default one). Clean projects are skipped.",
             TextWrapping = TextWrapping.Wrap,
         };
         prompt.SetResourceReference(StyleProperty, "MaMutedText");
@@ -99,7 +99,7 @@ public sealed partial class CommitAllWindow : Window
         cancel.IsEnabled = false;
         bar.IsIndeterminate = true;
         var text = string.IsNullOrWhiteSpace(message.Text) ? null : message.Text.Trim();
-        Say(text is null ? "Committing every dirty project (messages written per project)…" : $"Committing every dirty project as \"{text}\"…");
+        Say(text is null ? "Committing every dirty project under the default message…" : $"Committing every dirty project as \"{text}\"…");
         int exit;
         var created = new List<string>();
         try
@@ -133,7 +133,7 @@ public sealed partial class CommitAllWindow : Window
     [GeneratedRegex(@"\bnew ticket ((?:[A-Z]\.)?[A-Z][A-Z0-9]*-T\d+)\b")]
     private static partial Regex NewTicketPattern();
 
-    /// <summary>The tickets a line of the Launcher's <c>commit</c> output says its commit created ("new ticket ID", M.ORCH-T2045),
+    /// <summary>The tickets a line of a result line says its commit created ("new ticket ID", M.ORCH-T2045),
     /// gathered so the run's end names every one.</summary>
     internal static IEnumerable<string> CreatedTickets(string line) =>
         NewTicketPattern().Matches(line).Select(m => m.Groups[1].Value);
