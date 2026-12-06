@@ -21,7 +21,10 @@ public sealed record MeshSidebarCli(WallSession Session, ICommand? Open, IComman
     public bool CanOpenHere => OpenHere is not null;
     public string OpenHereToolTip => $"Open {Title} as a tab here" + (Session.CanInteract ? "" : " (watch only)");
     /// <summary>Its title without the CLI's status glyph or login-initials prefix (M.ORCH-T2847), else its repo, else its id.</summary>
-    public string Title => Session.Name ?? (!string.IsNullOrWhiteSpace(Session.Repo) ? Session.Repo! : Session.Id);
+    public string Title => MeshSidebar.DropMachinePrefix(Session.Name, MachineName) ?? (!string.IsNullOrWhiteSpace(Session.Repo) ? Session.Repo! : Session.Id);
+
+    /// <summary>The name of the machine whose section lists it (M.ORCH-T3351): a "SnowCrash: General" title shows as "General" there.</summary>
+    public string MachineName { get; init; } = "";
     public string ToolTip => (Session.CanInteract ? "Open and type into " : "Watch ") + $"{Title} ({Session.State})"
         + (ActivityWord.Length > 0 ? $". {ActivityWord}" : "");
 
@@ -470,6 +473,16 @@ public static class MeshSidebar
         return (B(r + m), B(g + m), B(b + m));
     }
 
+    /// <summary><paramref name="title"/> without a leading "<paramref name="machineName"/>: " (M.ORCH-T3351), case-insensitive, since the
+    /// machine's own section already names the node; unchanged when it has no such prefix or nothing would be left.</summary>
+    public static string? DropMachinePrefix(string? title, string machineName)
+    {
+        if (title is null || machineName.Length == 0) return title;
+        var prefix = machineName + ": ";
+        return title.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && title.Length > prefix.Length
+            ? title[prefix.Length..].TrimStart() : title;
+    }
+
     /// <summary>The key a login's last remote start or stop answer is kept under: its machine and login.</summary>
     public static string SaidKey(string machine, string login) => machine.ToLowerInvariant() + "|" + login.ToLowerInvariant();
 
@@ -565,7 +578,7 @@ public static class MeshSidebar
                     .Where(s => (s.Login ?? "").Equals(login, StringComparison.OrdinalIgnoreCase))
                     .Order(CliOrder)
                     .Select(s => new MeshSidebarCli(s, open(s), online ? stop?.Invoke(s) : null, online && s.Streamable ? openHere?.Invoke(s) : null)
-                        { Viewers = viewers?.Invoke(s.Key) ?? [] })],
+                        { Viewers = viewers?.Invoke(s.Key) ?? [], MachineName = name })],
                     online && login.Length > 0 && signedIn.Contains(login, StringComparer.OrdinalIgnoreCase) ? add?.Invoke(machine, login) : null,
                     said is not null && said.TryGetValue(SaidKey(machine, login), out var line) ? line : null)))
                 .Select(p => p.Item2 with { Published = p.Item1, UsageStale = p.Item1 is { } u ? UsageStale(u, staleSeconds) : null, Symbols = symbols,
