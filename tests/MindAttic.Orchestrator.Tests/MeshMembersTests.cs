@@ -8,7 +8,10 @@ namespace MindAttic.Orchestrator.Tests;
 /// <summary>A throwaway MindAttic.Mesh.Test.&lt;guid&gt; database on the SQL Server this machine's mesh config names, made for one
 /// fixture and dropped after it; never the live MindAttic.Mesh. Made and dropped by <see cref="RemoteSqlAdmin.Login"/> (Vault entry
 /// <see cref="RemoteSqlAdmin.EntryName"/>), which then makes the mesh login's user there in db_owner, so the mesh login needs no
-/// dbcreator (M.ORCH-T3254). Leftovers older than a day are dropped first. Ignores the fixture when there is no mesh config, no
+/// dbcreator (M.ORCH-T3254). The database's owner is then the admin login, not the mesh login, so the database is made with its
+/// own <c>dbo.mesh_caller_is_admin()</c> that also counts the mesh login as the administrator, as it was when it owned the database:
+/// a fixture writes other machines' rows (MeshJoin's beta) past the owner triggers, and <see cref="MeshOwners"/> makes that function
+/// only when missing (M.ORCH-T3257). Leftovers older than a day are dropped first. Ignores the fixture when there is no mesh config, no
 /// admin entry, or no server.</summary>
 internal static class MeshTestDb
 {
@@ -20,6 +23,10 @@ internal static class MeshTestDb
         SET @s = N'USE ' + QUOTENAME(@db) + N'; CREATE USER ' + QUOTENAME(@login) + N' FOR LOGIN ' + QUOTENAME(@login)
             + N'; ALTER ROLE [db_owner] ADD MEMBER ' + QUOTENAME(@login) + N';';
         EXEC (@s);
+        SET @s = N'CREATE FUNCTION dbo.mesh_caller_is_admin() RETURNS BIT AS BEGIN RETURN CASE WHEN IS_SRVROLEMEMBER(N''sysadmin'') = 1 OR ORIGINAL_LOGIN() IN (N'
+            + QUOTENAME(@login, '''') + N', (SELECT SUSER_SNAME(owner_sid) FROM sys.databases WHERE database_id = DB_ID())) THEN 1 ELSE 0 END; END';
+        DECLARE @exec NVARCHAR(400) = QUOTENAME(@db) + N'.sys.sp_executesql';
+        EXEC @exec @s;
         """;
 
     private const string DropSql = """
