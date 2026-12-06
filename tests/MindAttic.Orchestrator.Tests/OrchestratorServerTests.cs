@@ -310,7 +310,9 @@ public sealed class OrchestratorServerTests
             Is.EqualTo(Rows(c, "SELECT at, account, \"percent\", reset, window_fresh FROM usage_samples_rows" + order)));
         Assert.That(Rows(c, "SELECT session_id, ticket_id, type, repo, fresh, last_utc, own_share, model FROM ticket_costs" + order),
             Is.EqualTo(Rows(c, "SELECT session_id, ticket_id, type, repo, fresh, last_utc, own_share, model FROM ticket_costs_rows" + order)));
-        Assert.That(Sql.Scalar(c, null, "SELECT COUNT(*) FROM usage_samples;"), Is.GreaterThan(2400));
+        // 2,501 candidate rows over 2,400 distinct (at, account) keys (each at gets one account: 2,400 % 3 == 0), and the three
+        // seeded rows collide with t0/t1/t2 since NULL matches '': exactly 2,400 stored, across more than one staged chunk.
+        Assert.That(Sql.Scalar(c, null, "SELECT COUNT(*) FROM usage_samples;"), Is.EqualTo(2400));
 
         static (string, object?)[] Sample(string at, double percent, string? account) =>
             [("at", at), ("account", account), ("percent", percent), ("reset", "r"), ("window_fresh", (long)percent)];
