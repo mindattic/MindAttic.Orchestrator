@@ -93,3 +93,56 @@ internal sealed class DbAdminCheckCommand : Command<DbAdminCheckCommand.Settings
         catch (SqlException ex) { AnsiConsole.MarkupLine($"[red]The server refused {RemoteSqlAdmin.Login}: {Markup.Escape(ex.Message)}[/]"); return 3; }
     }
 }
+
+/// <summary><c>orchestrator db provision &lt;app&gt;</c> (M.ORCH-T3225): makes or resets the app's login on mindattic-01 as the
+/// provisioner, db_owner in only the named databases, and keeps its password sealed here behind one Vault Databases entry per
+/// ConnectionStrings name; the password is never shown.</summary>
+internal sealed class DbProvisionCommand : Command<DbProvisionCommand.Settings>
+{
+    public sealed class Settings : CommandSettings
+    {
+        [CommandArgument(0, "<APP>")]
+        [Description("The app; its login is app_<app>.")]
+        public string App { get; init; } = "";
+
+        [CommandOption("--database <NAME>")]
+        [Description("A database the login is db_owner in; repeat for more. It is taken out of every other database.")]
+        public string[] Databases { get; init; } = [];
+
+        [CommandOption("--entry <NAME=DATABASE>")]
+        [Description("A Vault Databases entry (the app's ConnectionStrings name) and the database it opens; repeat for more. Default: one entry per database, named after it.")]
+        public string[] Entries { get; init; } = [];
+
+        [CommandOption("--create-databases <PREFIX>")]
+        [Description("Grant CREATE ANY DATABASE, for an app that makes its own databases named <PREFIX>...; without it the grant is revoked.")]
+        public string? CreateDatabases { get; init; }
+
+        [CommandOption("--host <ADDRESS>")]
+        [Description("The address the entries connect to.")]
+        [DefaultValue(RemoteSqlAdmin.DefaultHost)]
+        public string Host { get; init; } = RemoteSqlAdmin.DefaultHost;
+
+        [CommandOption("--port <PORT>")]
+        [Description("SQL Server's port there.")]
+        [DefaultValue(RemoteSqlAdmin.DefaultPort)]
+        public int Port { get; init; } = RemoteSqlAdmin.DefaultPort;
+    }
+
+    public override int Execute(CommandContext context, Settings settings)
+    {
+        if (!AppLogins.IsValidApp(settings.App)) { AnsiConsole.MarkupLine("[red]The app name must be 1 to 60 letters, digits, - or _.[/]"); return 2; }
+        var entries = new List<(string Name, string Database)>();
+        foreach (var value in settings.Entries)
+        {
+            if (AppLogins.ParseEntry(value) is not { } e) { AnsiConsole.MarkupLine($"[red]--entry {Markup.Escape(value)} isn't NAME=DATABASE.[/]"); return 2; }
+            entries.Add(e);
+        }
+        var (sql, problem) = RemoteSqlAdmin.Sql(connectTimeoutSeconds: Ctx.Settings.MeshConnectTimeoutSeconds);
+        if (sql is null) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(problem ?? "")}[/]"); return 1; }
+        var app = settings.App.Trim();
+        var (ok, lines) = AppLogins.Provision(app, settings.Databases, entries, settings.CreateDatabases, settings.Host, settings.Port,
+            Ctx.Settings.MeshDbCredentialChars, sql, VaultDatabasesFile.Default, AppLogins.SealedFile(app));
+        foreach (var line in lines) AnsiConsole.MarkupLine(ok ? Markup.Escape(line) : $"[red]{Markup.Escape(line)}[/]");
+        return ok ? 0 : 1;
+    }
+}
