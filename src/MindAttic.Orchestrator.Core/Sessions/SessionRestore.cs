@@ -245,6 +245,7 @@ public sealed class SessionRestoreStore(string? directory = null)
             request = request with { Command = split, CommandLine = null };
         if (request.Command is not { Count: > 0 } command) return tab.Request;
         var args = command.ToList();
+        if (request.DirectClaude) return ReopenDirect(tab, request, args, configDirOf, lookOf);
         var isHost = args.Count > 1 && args.Skip(1).Any(a => a.Equals("host", StringComparison.OrdinalIgnoreCase));
         if (!isHost) return tab.Request;
         RemoveOption(args, "--prompt");
@@ -277,6 +278,32 @@ public sealed class SessionRestoreStore(string? directory = null)
 
         if (claude && tab.SessionId is { Length: > 0 } session) args.AddRange(["--resume", session]);
         return request with { Command = args };
+    }
+
+    /// <summary>Reopens a vanilla claude.exe pane (M.ORCH-T3321, <see cref="PaneRequest.DirectClaude"/>): its exe and <c>--model</c>
+    /// kept, the seed prompt dropped (it is the one positional argument), <c>--resume &lt;session&gt;</c> added when the session is
+    /// known. A pane moved to another login takes that login's folder, which <see cref="PaneRequest.ProcessCommandLine"/> sets.</summary>
+    private static PaneRequest ReopenDirect(RestoreTab tab, PaneRequest request, List<string> args, Func<string?, string>? configDirOf, Func<string?, LoginLook?>? lookOf)
+    {
+        var kept = new List<string> { args[0] };
+        for (var i = 1; i + 1 < args.Count; i++)
+            if (args[i].Equals("--model", StringComparison.OrdinalIgnoreCase)) { kept.Add(args[i]); kept.Add(args[i + 1]); i++; }
+        if (tab.SessionId is { Length: > 0 } session) kept.AddRange(["--resume", session]);
+        if (configDirOf is not null && !string.Equals(AccountDirs.Normalize(tab.Login), request.Login, StringComparison.OrdinalIgnoreCase))
+        {
+            var login = AccountDirs.Normalize(tab.Login);
+            var dir = configDirOf(login);
+            var look = lookOf?.Invoke(login is null ? null : dir);
+            var title = request.Title;
+            if (look is not null && request.Initials is { Length: > 0 } old && title.StartsWith(old + ":", StringComparison.Ordinal))
+                title = look.Initials + title[old.Length..];
+            request = request with
+            {
+                Title = title, Email = login, ConfigDir = login is null ? null : dir,
+                Initials = look?.Initials ?? request.Initials, TabColor = look?.TabColor ?? request.TabColor,
+            };
+        }
+        return request with { Command = kept };
     }
 
     /// <summary>A Windows command line's arguments; empty when it can't be split. Never throws.</summary>

@@ -122,20 +122,37 @@ public sealed class SessionControl(OrchestratorOptions options)
     /// <param name="resumeSession">orchestrator start's own <c>--resume</c> (M.ORCH-T2413): <c>host --resume &lt;session&gt;</c>
     /// instead of a fresh start, so a Claude conversation carries over; ignored alongside <paramref name="prompt"/>,
     /// which a resume never sets anyway.</param>
+    /// <param name="model">Claude's <c>--model</c> (M.ORCH-T3321); null keeps its own default.</param>
     public PaneRequest RepoPaneRequest(string title, string directory, string provider, string? prompt, string? configDir, string? email, string? agentId = null,
-        string? resumeSession = null)
+        string? resumeSession = null, string? model = null)
     {
         // A non-Claude CLI starts authenticated (M.ORCH-T2042): Kimi's Vault key is synced into its config.toml now; Codex's and
         // Gemini's go on the hosted CLI's environment as it's launched (TermLaunchSpec.From, ProviderCredentials.EnvironmentFor).
         PrepareProvider(provider);
         var look = provider == "Claude" ? Look(configDir) : null;
         var tabTitle = TabTitle(title, provider, look, RepoNames);
-        List<string> command = [LauncherPath(), "host", "--path", directory, "--title", tabTitle, "--provider", provider];
         // Every repo CLI opened here is an agent with a stable id (M.ORCH-T1743), carried on the pane and its TermHost.
         var agent = Term.AgentIds.Normalize(agentId) ?? Term.AgentIds.New();
-        if (configDir is not null) command.AddRange(["--config-dir", configDir]);
-        if (resumeSession is { Length: > 0 } session) command.AddRange(["--resume", session]);
-        else if (!string.IsNullOrWhiteSpace(prompt)) command.AddRange(["--prompt", SafePrompt(prompt)]);
+        // A Claude pane starts claude.exe itself (M.ORCH-T3321), so a node with no Launcher (Omni) opens CLIs too; every
+        // other provider, and the API key's person (whose key the Launcher reads from the Vault at launch), still go through it.
+        var direct = provider == "Claude" && !Billing.ApiKeyPerson.Is(PaneLogin(configDir) ?? AccountDirs.Normalize(email));
+        List<string> command;
+        if (direct)
+        {
+            var spec = new CliLaunchSpec
+            {
+                ExePath = ClaudeExePath(), WorkingDirectory = directory, RepoFullName = title, ConfigDir = configDir,
+                ResumeSession = resumeSession, SeedPrompt = prompt, Model = model,
+            };
+            command = [spec.ExePath, .. spec.CliArguments()];
+        }
+        else
+        {
+            command = [LauncherPath(), "host", "--path", directory, "--title", tabTitle, "--provider", provider];
+            if (configDir is not null) command.AddRange(["--config-dir", configDir]);
+            if (resumeSession is { Length: > 0 } session) command.AddRange(["--resume", session]);
+            else if (!string.IsNullOrWhiteSpace(prompt)) command.AddRange(["--prompt", SafePrompt(prompt)]);
+        }
         return new PaneRequest(tabTitle, PaneDirectory(directory, options.WorkspaceRoot))
         {
             Command = command,
@@ -147,8 +164,17 @@ public sealed class SessionControl(OrchestratorOptions options)
             Alias = look?.Alias,
             TabColor = look?.TabColor,
             AgentId = agent,
+            DirectClaude = direct,
         };
     }
+
+    /// <summary>claude.exe's path (M.ORCH-T3320's lookup); the bare name when it isn't found, so the pane itself says it can't be
+    /// started. Tests set their own.</summary>
+    internal Func<string> ClaudeExePath { get; init; } = () => ClaudeExe.Resolve().Path ?? ClaudeExe.FileName;
+
+    /// <summary>The login a config folder is for (its folder name), or null.</summary>
+    private static string? PaneLogin(string? configDir) =>
+        configDir is null ? null : AccountDirs.Normalize(Path.GetFileName(Path.TrimEndingDirectorySeparator(configDir)));
 
     /// <summary>The Launcher's <c>host</c> exit code when a roster repo not on this machine yet couldn't be cloned (M.LNCH-T235).</summary>
     public const int CloneFailedExitCode = 6;

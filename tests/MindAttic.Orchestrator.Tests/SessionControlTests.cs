@@ -48,6 +48,7 @@ public sealed class SessionControlTests
     {
         Look = _ => new LoginLook("w", "RD", "#112233"),
         RepoNames = () => [],
+        ClaudeExePath = () => @"C:in\claude.exe",
     };
 
     [Test]
@@ -66,8 +67,8 @@ public sealed class SessionControlTests
             };
             var request = control.RepoPaneRequest("NotHereYet", missing, "Claude", null, null, "who@example.com");
             Assert.That(request.Directory, Is.EqualTo(workspace));
-            var command = request.Command!.ToList();
-            Assert.That(command[command.IndexOf("--path") + 1], Is.EqualTo(missing), "the Launcher clones it into the repo's own folder");
+            var codex = control.RepoPaneRequest("NotHereYet", missing, "Codex", null, null, "who@example.com").Command!.ToList();
+            Assert.That(codex[codex.IndexOf("--path") + 1], Is.EqualTo(missing), "the Launcher clones it into the repo's own folder");
 
             Directory.CreateDirectory(missing);
             Assert.That(control.RepoPaneRequest("NotHereYet", missing, "Claude", null, null, null).Directory, Is.EqualTo(missing), "once cloned it starts there");
@@ -116,16 +117,15 @@ public sealed class SessionControlTests
     {
         var request = Control().RepoPaneRequest("Repo T1", @"D:\Repo", "Claude", "a prompt a resume never sends", null, "who@example.com",
             resumeSession: "sess-123");
-        Assert.That(request.Command, Does.Contain("--resume").And.Contain("sess-123"));
-        Assert.That(request.Command, Does.Not.Contain("--prompt"));
+        Assert.That(request.Command, Is.EqualTo(new[] { @"C:in\claude.exe", "--resume", "sess-123" }));
+        Assert.That(request.DirectClaude);
     }
 
     [Test]
     public void RepoPaneRequest_with_no_resume_session_keeps_the_prompt()
     {
         var request = Control().RepoPaneRequest("Repo T1", @"D:\Repo", "Claude", "do the thing", null, "who@example.com");
-        Assert.That(request.Command, Does.Contain("--prompt"));
-        Assert.That(request.Command, Does.Not.Contain("--resume"));
+        Assert.That(request.Command, Is.EqualTo(new[] { @"C:in\claude.exe", "do the thing" }));
     }
 
     [Test]
@@ -148,7 +148,9 @@ public sealed class SessionControlTests
         Assert.That(id, Is.Not.Null.And.Not.Empty);
         Assert.That(request.AgentId, Is.EqualTo("agt-claim"));
         Assert.That(request.Repo, Is.EqualTo("Repo M.ORCH-T2410"));
-        Assert.That(request.Command, Does.Contain("--prompt").And.Contain("--config-dir").And.Contain(@"C:\logins\who@example.com"));
+        Assert.That(request.Command, Is.EqualTo(new[] { @"C:in\claude.exe", "do the thing" }), "claude.exe itself: no Launcher host");
+        Assert.That(request.ConfigDir, Is.EqualTo(@"C:\logins\who@example.com"));
+        Assert.That(request.DirectClaudeSetup(), Does.Contain("CLAUDE_CONFIG_DIR").And.Contain(@"C:\logins\who@example.com"));
 
         Assert.That(spec.Id, Is.EqualTo(id));
         Assert.That(spec.Login, Is.EqualTo("who@example.com"));

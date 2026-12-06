@@ -90,6 +90,11 @@ public sealed record PaneRequest(string Title, string Directory)
     /// clears this for good. Rides in the request with the name, so the difference survives a reattach and a restart.</summary>
     public bool AutoNamed { get; init; }
 
+    /// <summary><see cref="Command"/> is vanilla claude.exe itself, not a Launcher <c>host</c> command (M.ORCH-T3321): there is no
+    /// host to take <c>--config-dir</c> or the login's long-lived token, so <see cref="ProcessCommandLine"/> sets
+    /// <c>CLAUDE_CONFIG_DIR</c> and that token on the CLI's own environment first.</summary>
+    public bool DirectClaude { get; init; }
+
     /// <summary>The colour the person chose for this one tab with Change Color (M.ORCH-T1594), "#RRGGBB"; null follows its
     /// login's <see cref="TabColor"/>. Rides in the request like <see cref="CustomName"/>, so it's kept across reattach, a
     /// pop-out window and a dashboard restart.</summary>
@@ -177,7 +182,7 @@ public sealed record PaneRequest(string Title, string Directory)
     public string ProcessCommandLine(string? pipeName = null)
     {
         var setup = $"Remove-Item Env:NO_COLOR -ErrorAction SilentlyContinue; $env:COLORTERM = 'truecolor'; " +
-                    $"$env:{PaneBroker.InsideVariable} = {AccountDirs.Ps(pipeName ?? PaneBroker.PipeName)}; " + ApiKeySetup() +
+                    $"$env:{PaneBroker.InsideVariable} = {AccountDirs.Ps(pipeName ?? PaneBroker.PipeName)}; " + ApiKeySetup() + DirectClaudeSetup() +
                     (Term.AgentIds.Normalize(AgentId) is { } agent ? $"$env:{Term.AgentIds.EnvVar} = {AccountDirs.Ps(agent)}; " : "");
         var run = Command is { Count: > 0 } command
             ? "& " + string.Join(' ', command.Select(AccountDirs.Ps))
@@ -185,6 +190,12 @@ public sealed record PaneRequest(string Title, string Directory)
         return JoinCommandLine(["powershell.exe", "-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-EncodedCommand",
             Convert.ToBase64String(Encoding.Unicode.GetBytes(setup + run + "; exit $LASTEXITCODE"))]);
     }
+
+    /// <summary>What a <see cref="DirectClaude"/> pane sets before claude.exe starts (M.ORCH-T3321): its login's folder as
+    /// <c>CLAUDE_CONFIG_DIR</c>, and the long-lived token (<see cref="LoginTokens.TabEnv"/>) a Launcher tab would have set. Empty otherwise.</summary>
+    internal string DirectClaudeSetup() => !DirectClaude ? "" :
+        (ConfigDir is { Length: > 0 } dir ? $"$env:{AccountDirs.EnvVar} = {AccountDirs.Ps(dir)}; " : "") +
+        LoginTokens.Default.TabEnv(ConfigDir, DateTime.UtcNow);
 
     /// <summary>The variable a pane on the API key's person carries (M.ORCH-T906): <c>api</c>, so a process in it can tell it bills
     /// API credits. The key itself is never set here: MindAttic.Launcher reads it from the Vault at each CLI's launch.</summary>
