@@ -22,7 +22,13 @@ internal sealed class DbCutoverCommand : Command<DbCutoverCommand.Settings>
     }
 
     /// <summary>Where the local backup goes: the convention other local databases use when they move off a machine.</summary>
-    internal const string BackupFolder = @"R:\Backups\Databases";
+    internal const string PreferredBackupFolder = @"R:\Backups\Databases";
+
+    /// <summary><see cref="PreferredBackupFolder"/> where this machine has an R: drive, else <c>%LOCALAPPDATA%\MindAttic\Backups\Databases</c>
+    /// (M.ORCH-T3305: Omni has no R:, and the backup step failed there).</summary>
+    internal static string BackupFolder => Directory.Exists(Path.GetPathRoot(PreferredBackupFolder))
+        ? PreferredBackupFolder
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MindAttic", "Backups", "Databases");
 
     public override int Execute(CommandContext context, Settings settings)
     {
