@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
+using MindAttic.Orchestrator.Budget;
+using MindAttic.Orchestrator.Sessions;
 using MindAttic.Orchestrator.Settings;
 
 namespace MindAttic.Orchestrator.Scheduling;
@@ -86,7 +88,46 @@ public static class DiffReview
             "\n\n```diff\n" + (cut ? diff[..maxChars] : diff) + "\n```\n";
     }
 
-    /// <summary>The headless Opus run: <paramref name="prompt"/> on stdin, no tools, no MCP servers, from
+    /// <summary>The signed-in login with the most room for the review (busy or not: a review is one short call), or null when none
+    /// has room or none is signed in. <c>Spent</c> names each login without room and when it frees.</summary>
+    internal static (AccountDir? Account, string Spent) PickLogin(DateTime nowUtc, OrchestratorSettings? settings, AccountDirs? dirs = null)
+    {
+        try
+        {
+            dirs ??= new AccountDirs();
+            var stop = (settings ?? new OrchestratorSettings()).WeeklyStopPercent;
+            var signedIn = dirs.SignedIn();
+            var chosen = LoginPicker.Choose(signedIn, new HashSet<string>(), a => ReportedUsage.Load(nowUtc, a.UsagePath), nowUtc, stop);
+            var spent = new List<string>();
+            foreach (var a in signedIn)
+            {
+                var u = ReportedUsage.Load(nowUtc, a.UsagePath);
+                if (LoginPicker.Headroom(u, nowUtc, stop) > 0) continue;
+                var week = ReportedUsage.Usable(u?.Week, nowUtc);
+                var five = ReportedUsage.Usable(u?.FiveHour, nowUtc);
+                var frees = week is not null && week.Percent >= stop ? week.ResetUtc : five?.ResetUtc;
+                spent.Add($"{a.Email} is spent" + (frees is { } at ? $" until {at.ToLocalTime():MMM d HH:mm}" : ""));
+            }
+            return (chosen, string.Join("; ", spent));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { return (null, ""); }
+    }
+
+    /// <summary>Runs <paramref name="psi"/> on <paramref name="account"/>: its folder, and its kept token when it has a valid one.</summary>
+    private static void UseLogin(ProcessStartInfo psi, AccountDir account, DateTime nowUtc)
+    {
+        psi.Environment[AccountDirs.EnvVar] = account.Directory;
+        foreach (var v in LoginTokens.Outranking) psi.Environment.Remove(v);
+        psi.Environment.Remove(LoginTokens.EnvVar);
+        try
+        {
+            if (LoginTokens.Default.For(account.Email) is { } t && t.Valid(nowUtc) && LoginTokens.Reveal(t) is { Length: > 0 } token)
+                psi.Environment[LoginTokens.EnvVar] = token;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { }
+    }
+
+    /// <summary>The headless Opus run:<paramref name="prompt"/> on stdin, no tools, no MCP servers, from
     /// <paramref name="directory"/>. Returns whether it ran, and its answer (or why it couldn't).</summary>
     public static (bool Ok, string Output) RunClaude(string prompt, string directory, OrchestratorSettings? settings = null)
     {
@@ -108,6 +149,9 @@ public static class DiffReview
             };
             // Not the /allocate CLI's process: its hooks resolve the review's own claude.exe, so a gate never takes it for that CLI.
             psi.Environment.Remove("MINDATTIC_CLI_PID");
+            // The CLI's own login may be the one at its limit (M.ORCH-T3426): run on a login with room, as dispatch picks one.
+            var (account, spent) = PickLogin(DateTime.UtcNow, settings);
+            if (account is not null) UseLogin(psi, account, DateTime.UtcNow);
             using var p = Process.Start(psi);
             if (p is null) return (false, "couldn't start claude");
             var output = p.StandardOutput.ReadToEndAsync();
@@ -124,8 +168,12 @@ public static class DiffReview
             if (!Task.WaitAll([output, error], TimeSpan.FromSeconds(10)))
                 return (false, $"claude exited {p.ExitCode}, but its output hadn't finished arriving 10s later");
             var said = output.IsCompletedSuccessfully ? output.Result.Trim() : "";
-            return p.ExitCode == 0 && said.Length > 0 ? (true, said)
-                : (false, $"claude exited {p.ExitCode}: {(said.Length > 0 ? said : error.IsCompletedSuccessfully ? error.Result.Trim() : "")}");
+            if (p.ExitCode == 0 && said.Length > 0) return (true, said);
+            var why = said.Length > 0 ? said : error.IsCompletedSuccessfully ? error.Result.Trim() : "";
+            var ranOn = account is null ? "this CLI's own login" : account.Email;
+            if (why.Contains("limit", StringComparison.OrdinalIgnoreCase))
+                why += $" (it ran on {ranOn}; {(spent.Length > 0 ? spent : "no other login with room was found")})";
+            return (false, $"claude exited {p.ExitCode}: {why}");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)
         {
