@@ -6,7 +6,7 @@ namespace MindAttic.Orchestrator.Sessions;
 
 /// <summary>
 /// The Launcher's agent providers as the Settings menu's Provider and Model pickers offer them (M.ORCH-T2041, M.ORCH-T2106):
-/// read straight from MindAttic.Launcher's own settings.json (<c>agentProviders</c>), the way
+/// read from the Orchestrator's own agent-settings file (<c>agentProviders</c>, M.ORCH-T3432), the way
 /// <see cref="BackgroundAgent.ClaudeCommand"/> already reads its Claude command, rather than a project reference to the
 /// Launcher's exe. Mirrors the Launcher's <c>AgentProviderRegistry</c> (its <c>Defaults</c> when nothing's configured, its
 /// <c>KnownModels</c>) and <c>ProviderModel</c> (the <c>--model</c>/<c>-m</c> token in a provider's RunCommand). The
@@ -42,9 +42,8 @@ public static partial class LauncherProviders
             ],
         };
 
-    /// <summary>The Launcher's settings.json.</summary>
-    public static string SettingsPath { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MindAttic", "MindAttic.Launcher", "settings.json");
+    /// <summary>The Orchestrator's own agent-settings file (M.ORCH-T3432), not the Launcher's settings.json.</summary>
+    public static string SettingsPath => ProjectRoster.SettingsPath;
 
     /// <summary>The configured providers (a complete entry each), else <see cref="Defaults"/>.</summary>
     public static IReadOnlyList<Provider> All(string? settingsPath = null)

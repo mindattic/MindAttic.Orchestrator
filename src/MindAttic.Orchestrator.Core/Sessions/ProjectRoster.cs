@@ -31,18 +31,20 @@ public sealed record ProjectBranch(string Label, IReadOnlyList<ProjectNode> Chil
 /// The Launcher's "Open Project Tab" roster, read in-process (M.ORCH-T1585) so the dashboard can list it without a
 /// MindAttic.Launcher.exe per login: the setup owner's repos tagged <see cref="Topic"/> on GitHub
 /// (<see cref="LoadTaggedAsync"/>), grouped on '.' the way the Launcher's ProjectTree does. <see cref="Load"/> still reads the
-/// Launcher's settings.json, for project discovery only.
+/// Orchestrator's own agent-settings file, for project discovery only.
 /// </summary>
 public static class ProjectRoster
 {
     /// <summary>The GitHub topic a repo carries to be on the roster: the setup's <c>Topic</c> (<see cref="Term.SetupConfig"/>).</summary>
     public static string Topic => Term.SetupConfig.Current.Topic;
 
-    /// <summary>The Launcher's settings.json, whose <c>projects</c> the roster is read from.</summary>
+    /// <summary>The Orchestrator's own agent-settings file (M.ORCH-T3432; no longer the Launcher's settings.json):
+    /// <c>%LOCALAPPDATA%\MindAttic\MindAttic.Orchestrator\agent-settings.json</c>, whose <c>projects</c> the roster is read from and
+    /// whose <c>agentProviders</c> <see cref="LauncherProviders"/> and <see cref="BackgroundAgent"/> read.</summary>
     public static string SettingsPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MindAttic", "MindAttic.Launcher", "settings.json");
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MindAttic", "MindAttic.Orchestrator", "agent-settings.json");
 
-    /// <summary>The Launcher's projects, deduplicated and sorted by name; empty when its settings can't be read.</summary>
+    /// <summary>The registered projects, deduplicated and sorted by name; empty when its settings can't be read.</summary>
     public static IReadOnlyList<RosterProject> Load(string? settingsPath = null)
     {
         var file = settingsPath ?? SettingsPath;
@@ -61,7 +63,7 @@ public static class ProjectRoster
     }
 
     /// <summary>
-    /// The roster (M.ORCH-T3341), read from GitHub and never from the Launcher's settings.json: the setup owner's unarchived repos
+    /// The roster (M.ORCH-T3341), read from GitHub and never from a settings file: the setup owner's unarchived repos
     /// carrying <see cref="Topic"/>, listed with the token in Vault's GitHub bucket and cached on this machine for offline use
     /// (<see cref="CachePath"/>). With no token, or GitHub unreachable, the last cached list is used; none cached is empty.
     /// Each repo is at <c>{workspace}\{name}</c>, <see cref="RosterProject.NotCloned"/> when that folder is absent.

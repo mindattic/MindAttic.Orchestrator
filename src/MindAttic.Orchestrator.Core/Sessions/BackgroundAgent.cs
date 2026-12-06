@@ -70,11 +70,10 @@ public static class BackgroundAgent
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { return null; }
     }
 
-    /// <summary>The Launcher's Claude command (its model included), so agents match the tabs you open yourself.</summary>
+    /// <summary>The Claude command from the Orchestrator's agent-settings file (its model included), so agents match the tabs you open yourself.</summary>
     internal static string ClaudeCommand(string? launcherSettings = null)
     {
-        var path = launcherSettings ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MindAttic", "MindAttic.Launcher", "settings.json");
+        var path = launcherSettings ?? ProjectRoster.SettingsPath;
         try
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(path));

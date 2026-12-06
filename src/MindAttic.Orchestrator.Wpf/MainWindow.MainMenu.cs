@@ -48,7 +48,6 @@ public partial class MainWindow
             case "Settings":
                 menu.Items.Add(MenuCommand("", "Vault", shown.OpenSettingsCommand));
                 menu.Items.Add(MenuAction("", "Users…", OpenUsers));
-                menu.Items.Add(MenuCommand("", "Launcher settings", shown.OpenLauncherSettingsCommand));
                 var project = MenuCommand("", "Project settings", shown.OpenProjectSettingsCommand);
                 project.IsEnabled = shown.Terminals.SelectedPane is not null;
                 menu.Items.Add(project);

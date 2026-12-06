@@ -173,35 +173,12 @@ public sealed partial class HostSessionScanner(OrchestratorOptions options)
         return null;
     }
 
-    /// <summary>The Launcher's project roster (name → path), when its settings file can be read.</summary>
+    /// <summary>The registered project roster (name to path) from the Orchestrator's agent-settings file (M.ORCH-T3432).</summary>
     private static Dictionary<string, string> LoadRoster()
     {
         var roster = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        var file = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MindAttic", "MindAttic.Launcher", "settings.json");
-        if (!File.Exists(file)) return roster;
-        try
-        {
-            using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(file));
-            if (Property(doc.RootElement, "projects") is { ValueKind: System.Text.Json.JsonValueKind.Array } projects)
-            {
-                foreach (var p in projects.EnumerateArray())
-                {
-                    if (Property(p, "name")?.GetString() is { } name && Property(p, "path")?.GetString() is { } path)
-                        roster[name] = path;
-                }
-            }
-        }
-        catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or InvalidOperationException) { }
+        foreach (var p in ProjectRoster.Load()) roster[p.Name] = p.Path;
         return roster;
-    }
-
-    private static System.Text.Json.JsonElement? Property(System.Text.Json.JsonElement element, string name)
-    {
-        if (element.ValueKind != System.Text.Json.JsonValueKind.Object) return null;
-        foreach (var p in element.EnumerateObject())
-            if (p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) return p.Value;
-        return null;
     }
 
     internal static IReadOnlyList<string> SplitCommandLine(string commandLine)
