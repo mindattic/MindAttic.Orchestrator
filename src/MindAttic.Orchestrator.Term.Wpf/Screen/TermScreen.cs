@@ -191,6 +191,7 @@ public sealed partial class TermScreen : IScreenSink, IDisposable
             if (disposed) return;
             disposed = true;
             frame = null;
+            FreePins();
             render.Dispose();
             terminal.Dispose();
         }

@@ -60,6 +60,7 @@ public sealed class TerminalSelection
     /// <summary>The selected text, clearing the selection (copy and cut); null when there is none or it can't be read.</summary>
     public string? ReadSelection()
     {
+        Follow();
         if (Range is not { } range) return null;
         var text = host.Screen?.ReadText(range.Start, range.End) ?? VisibleText(range.Start, range.End);
         Clear();
@@ -70,13 +71,41 @@ public sealed class TerminalSelection
     {
         if (Range is null) return;
         Range = null;
+        Unpin();
         layer.InvalidateVisual();
     }
 
-    /// <summary>The host drew a new frame: the highlight follows the viewport.</summary>
+    /// <summary>The host drew a new frame: the highlight follows the viewport, and the text it was made on.</summary>
     internal void OnFrame()
     {
-        if (Range is not null) layer.InvalidateVisual();
+        if (Range is null) return;
+        Follow();
+        layer.InvalidateVisual();
+    }
+
+    /// <summary>Moves the selection (and a drag's anchor) to where its pinned text is now (M.ORCH-T3477): rows dropped off the
+    /// top of a full scrollback shift every whole-buffer row up, so the stored rows alone would slide onto other text. A
+    /// selection whose start fell off is cleared.</summary>
+    private void Follow()
+    {
+        if (Range is not { } range || host.Screen is not { } screen) return;
+        var (start, end) = range;
+        try
+        {
+            if (!screen.FollowPins(ref start, ref end)) { Clear(); return; }
+        }
+        catch (Exception) { return; }
+        if ((start, end) == range) return;
+        var shift = start.Row - range.Start.Row;
+        anchorStart = anchorStart with { Row = anchorStart.Row + shift };
+        anchorEnd = anchorEnd with { Row = anchorEnd.Row + shift };
+        Range = (start, end);
+    }
+
+    private void Unpin()
+    {
+        try { host.Screen?.UnpinSelection(); }
+        catch (Exception) { }
     }
 
     private bool Reporting(MouseEventArgs e) =>
@@ -205,6 +234,8 @@ public sealed class TerminalSelection
     {
         if (Range == (start, end)) return;
         Range = (start, end);
+        try { host.Screen?.PinSelection(start, end); }
+        catch (Exception) { }
         layer.InvalidateVisual();
     }
 

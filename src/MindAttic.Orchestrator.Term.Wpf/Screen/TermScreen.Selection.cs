@@ -21,6 +21,7 @@ public sealed partial class TermScreen
 {
     private MouseEncoder? mouseEncoder;
     private IntPtr terminalHandle;
+    private IntPtr pinStart, pinEnd;
 
     /// <summary>Whether the CLI turned a mouse mode on, so clicks, drags and the wheel are its, not the view's selection.</summary>
     public bool MouseTracking
@@ -82,7 +83,69 @@ public sealed partial class TermScreen
         }
     }
 
-    private unsafe bool GridRef(ScreenCell cell, GhosttyGridRef* gridRef)
+    /// <summary>Pins the selection's ends to their cells with ghostty's tracked grid refs (M.ORCH-T3477), so they follow the
+    /// text as the scrollback cap drops its oldest rows or a resize reflows it; <see cref="PinnedSelection"/> reads where they
+    /// are now.</summary>
+    public unsafe void PinSelection(ScreenCell start, ScreenCell end)
+    {
+        if (end < start) (start, end) = (end, start);
+        lock (gate)
+        {
+            if (disposed) return;
+            if (terminalHandle == IntPtr.Zero) terminalHandle = GhosttyScrollback.NativeHandle(terminal);
+            if (terminalHandle == IntPtr.Zero || !Track(ref pinStart, start) || !Track(ref pinEnd, end)) FreePins();
+        }
+    }
+
+    public void UnpinSelection()
+    {
+        lock (gate) FreePins();
+    }
+
+    /// <summary>Moves <paramref name="start"/> and <paramref name="end"/> to where the pinned selection's cells are now (left as
+    /// they are when nothing is pinned); false when its text fell off the top of the scrollback.</summary>
+    public bool FollowPins(ref ScreenCell start, ref ScreenCell end)
+    {
+        lock (gate)
+        {
+            if (disposed || pinStart == IntPtr.Zero || pinEnd == IntPtr.Zero) return true;
+            if (!Pinned(pinStart, out var first) || !Pinned(pinEnd, out var last)) return false;
+            (start, end) = (first, last);
+            return true;
+        }
+    }
+
+    private unsafe bool Track(ref IntPtr pin, ScreenCell cell)
+    {
+        var point = ScreenPoint(cell);
+        if (pin != IntPtr.Zero)
+            return GhosttyVtNative.ghostty_tracked_grid_ref_set((GhosttyTrackedGridRefImpl*)pin, terminalHandle, point) == GhosttyResult.GHOSTTY_SUCCESS;
+        GhosttyTrackedGridRefImpl* tracked = null;
+        if (GhosttyVtNative.ghostty_terminal_grid_ref_track(terminalHandle, point, &tracked) != GhosttyResult.GHOSTTY_SUCCESS) return false;
+        pin = (IntPtr)tracked;
+        return true;
+    }
+
+    private static unsafe bool Pinned(IntPtr pin, out ScreenCell cell)
+    {
+        cell = default;
+        var tracked = (GhosttyTrackedGridRefImpl*)pin;
+        if (tracked == null || GhosttyVtNative.ghostty_tracked_grid_ref_has_value(tracked) == 0) return false;
+        GhosttyPointCoordinate point;
+        if (GhosttyVtNative.ghostty_tracked_grid_ref_point(tracked, GhosttyPointTag.GHOSTTY_POINT_TAG_SCREEN, &point) != GhosttyResult.GHOSTTY_SUCCESS)
+            return false;
+        cell = new ScreenCell((int)point.y, point.x);
+        return true;
+    }
+
+    private unsafe void FreePins()
+    {
+        if (pinStart != IntPtr.Zero) GhosttyVtNative.ghostty_tracked_grid_ref_free((GhosttyTrackedGridRefImpl*)pinStart);
+        if (pinEnd != IntPtr.Zero) GhosttyVtNative.ghostty_tracked_grid_ref_free((GhosttyTrackedGridRefImpl*)pinEnd);
+        pinStart = pinEnd = IntPtr.Zero;
+    }
+
+    private GhosttyPoint ScreenPoint(ScreenCell cell)
     {
         var point = new GhosttyPoint { tag = GhosttyPointTag.GHOSTTY_POINT_TAG_SCREEN };
         point.value.coordinate = new GhosttyPointCoordinate
@@ -90,8 +153,13 @@ public sealed partial class TermScreen
             x = (ushort)Math.Clamp(cell.Col, 0, Math.Max(0, terminal.Cols - 1)),
             y = (uint)Math.Max(0, cell.Row),
         };
+        return point;
+    }
+
+    private unsafe bool GridRef(ScreenCell cell, GhosttyGridRef* gridRef)
+    {
         gridRef->size = (nuint)sizeof(GhosttyGridRef);
-        return GhosttyVtNative.ghostty_terminal_grid_ref(terminalHandle, point, gridRef) == GhosttyResult.GHOSTTY_SUCCESS;
+        return GhosttyVtNative.ghostty_terminal_grid_ref(terminalHandle, ScreenPoint(cell), gridRef) == GhosttyResult.GHOSTTY_SUCCESS;
     }
 
     private static int Px(double value) => (int)Math.Round(Math.Max(0, value));
