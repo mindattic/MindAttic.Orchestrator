@@ -2311,6 +2311,125 @@ public sealed record OrchestratorSettings
     /// <summary>The default <see cref="LimitCalibrationRecentHits"/>.</summary>
     public const int DefaultLimitCalibrationRecentHits = 5;
 
+    /// <summary>How recently a looping session must have written to be reported. (M.ORCH-T2366 made it a setting).</summary>
+    [MeshShared]
+    public int WatchdogRecentMinutes { get; init; } = DefaultWatchdogRecentMinutes;
+
+    /// <summary>The default <see cref="WatchdogRecentMinutes"/>.</summary>
+    public const int DefaultWatchdogRecentMinutes = 10;
+
+    /// <summary>How recently a transcript was written for it to be read on every poll. (M.ORCH-T2366 made it a setting).</summary>
+    [MeshShared]
+    public int TranscriptHotMinutes { get; init; } = DefaultTranscriptHotMinutes;
+
+    /// <summary>The default <see cref="TranscriptHotMinutes"/>.</summary>
+    public const int DefaultTranscriptHotMinutes = 10;
+
+    /// <summary>How often every transcript is opened regardless of its age. (M.ORCH-T2366 made it a setting).</summary>
+    [MeshShared]
+    public int TranscriptFullCheckMinutes { get; init; } = DefaultTranscriptFullCheckMinutes;
+
+    /// <summary>The default <see cref="TranscriptFullCheckMinutes"/>.</summary>
+    public const int DefaultTranscriptFullCheckMinutes = 5;
+
+    /// <summary>The last tool calls looked at for a loop. (M.ORCH-T2366 made it a setting).</summary>
+    [MeshShared]
+    public int LoopDetectorWindow { get; init; } = DefaultLoopDetectorWindow;
+
+    /// <summary>The default <see cref="LoopDetectorWindow"/>.</summary>
+    public const int DefaultLoopDetectorWindow = 12;
+
+    /// <summary>Identical calls among the window that make a loop. (M.ORCH-T2366 made it a setting).</summary>
+    [MeshShared]
+    public int LoopDetectorThreshold { get; init; } = DefaultLoopDetectorThreshold;
+
+    /// <summary>The default <see cref="LoopDetectorThreshold"/>.</summary>
+    public const int DefaultLoopDetectorThreshold = 5;
+
+    /// <summary>How long past due a reminder is sent before it is called late. (M.ORCH-T2366 made it a setting).</summary>
+    [MeshShared]
+    public int ReminderLateMinutes { get; init; } = DefaultReminderLateMinutes;
+
+    /// <summary>The default <see cref="ReminderLateMinutes"/>.</summary>
+    public const int DefaultReminderLateMinutes = 5;
+
+    /// <summary>How long the sender holds after a Psst timeout. (M.ORCH-T2366 made it a setting).</summary>
+    [MeshShared]
+    public int ReminderAfterTimeoutMinutes { get; init; } = DefaultReminderAfterTimeoutMinutes;
+
+    /// <summary>The default <see cref="ReminderAfterTimeoutMinutes"/>.</summary>
+    public const int DefaultReminderAfterTimeoutMinutes = 10;
+
+    /// <summary>How long sent reminders are kept. (M.ORCH-T2366 made it a setting).</summary>
+    [MeshShared]
+    public int ReminderKeepSentDays { get; init; } = DefaultReminderKeepSentDays;
+
+    /// <summary>The default <see cref="ReminderKeepSentDays"/>.</summary>
+    public const int DefaultReminderKeepSentDays = 30;
+
+    /// <summary>The window the API spend rate is measured over. (M.ORCH-T2366 made it a setting).</summary>
+    [MeshShared]
+    public int ApiSpendRateWindowHours { get; init; } = DefaultApiSpendRateWindowHours;
+
+    /// <summary>The default <see cref="ApiSpendRateWindowHours"/>.</summary>
+    public const int DefaultApiSpendRateWindowHours = 24;
+
+    /// <summary>How long hourly API spend is kept. (M.ORCH-T2366 made it a setting).</summary>
+    [MeshShared]
+    public int ApiSpendKeepDays { get; init; } = DefaultApiSpendKeepDays;
+
+    /// <summary>The default <see cref="ApiSpendKeepDays"/>.</summary>
+    public const int DefaultApiSpendKeepDays = 120;
+
+    /// <summary>How long before a billing switch asks again. (M.ORCH-T2366 made it a setting).</summary>
+    [MeshShared]
+    public int BillingSwitchRetryMinutes { get; init; } = DefaultBillingSwitchRetryMinutes;
+
+    /// <summary>The default <see cref="BillingSwitchRetryMinutes"/>.</summary>
+    public const int DefaultBillingSwitchRetryMinutes = 5;
+
+    /// <summary>How often the status stream sends a heartbeat. (M.ORCH-T2366 made it a setting).</summary>
+    [MeshShared]
+    public int StatusHeartbeatSeconds { get; init; } = DefaultStatusHeartbeatSeconds;
+
+    /// <summary>The default <see cref="StatusHeartbeatSeconds"/>.</summary>
+    public const int DefaultStatusHeartbeatSeconds = 20;
+
+    /// <summary>How long a silent status stream is waited on. (M.ORCH-T2366 made it a setting).</summary>
+    [MeshShared]
+    public int StatusSilentSeconds { get; init; } = DefaultStatusSilentSeconds;
+
+    /// <summary>The default <see cref="StatusSilentSeconds"/>.</summary>
+    public const int DefaultStatusSilentSeconds = 65;
+
+    /// <summary>How old a hook's taken mail is before it is stale. (M.ORCH-T2366 made it a setting).</summary>
+    [MeshShared]
+    public int MailStaleMinutes { get; init; } = DefaultMailStaleMinutes;
+
+    /// <summary>The default <see cref="MailStaleMinutes"/>.</summary>
+    public const int DefaultMailStaleMinutes = 20;
+
+    /// <summary>How often the daemon looks at the mailbox. (M.ORCH-T2366 made it a setting).</summary>
+    [MeshShared]
+    public int MailEverySeconds { get; init; } = DefaultMailEverySeconds;
+
+    /// <summary>The default <see cref="MailEverySeconds"/>.</summary>
+    public const int DefaultMailEverySeconds = 15;
+
+    /// <summary>The fewest repos holding a file for it to count as a convention. (M.ORCH-T2366 made it a setting).</summary>
+    [MeshShared]
+    public int ConventionAuditMinRepos { get; init; } = DefaultConventionAuditMinRepos;
+
+    /// <summary>The default <see cref="ConventionAuditMinRepos"/>.</summary>
+    public const int DefaultConventionAuditMinRepos = 3;
+
+    /// <summary>The share of eligible repos that must have a file for it to be a convention. (M.ORCH-T2366 made it a setting).</summary>
+    [MeshShared]
+    public double ConventionAuditMissingThreshold { get; init; } = DefaultConventionAuditMissingThreshold;
+
+    /// <summary>The default <see cref="ConventionAuditMissingThreshold"/>.</summary>
+    public const double DefaultConventionAuditMissingThreshold = 0.6;
+
     /// <summary>The most ticket events one look at the activity feed reads; a burst past it is read on the next look. (M.ORCH-T3234 made it a setting).</summary>
     [MeshShared]
     public int TicketActivityFeedBatch { get; init; } = DefaultTicketActivityFeedBatch;

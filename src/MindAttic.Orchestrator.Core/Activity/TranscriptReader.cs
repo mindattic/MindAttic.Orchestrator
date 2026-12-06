@@ -21,10 +21,10 @@ public sealed partial class TranscriptReader(string projectsDir, string? cachePa
 
     /// <summary>A file written this recently is opened every poll whatever its directory entry says (a file held open can
     /// show a stale length and timestamp there); one quiet longer is skipped while its entry is unchanged.</summary>
-    internal static readonly TimeSpan HotFor = TimeSpan.FromMinutes(10);
+    internal static TimeSpan HotFor => Settings.ActivityTunables.TranscriptHot;
 
     /// <summary>How often every file in the window is opened anyway, so growth a stale directory entry hid is still found.</summary>
-    internal static readonly TimeSpan FullCheckEvery = TimeSpan.FromMinutes(5);
+    internal static TimeSpan FullCheckEvery => Settings.ActivityTunables.TranscriptFullCheck;
     private static readonly byte[] UsageMarker = Encoding.UTF8.GetBytes("\"usage\"");
     private static readonly byte[] TicketMarker = Encoding.UTF8.GetBytes(TicketAttribution.PromptMarker);
     private static readonly byte[] ToolResultMarker = Encoding.UTF8.GetBytes("\"tool_result\"");

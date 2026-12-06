@@ -15,7 +15,7 @@ public sealed class ReminderSender(JsonStore store, PsstClient psst, Action<LogE
     public const string LeaseName = "reminders.lock";
 
     /// <summary>A reminder sent this long after its time is said to be late (the machine was asleep, the daemon off).</summary>
-    internal static readonly TimeSpan Late = TimeSpan.FromMinutes(5);
+    internal static TimeSpan Late => Settings.ActivityTunables.ReminderLate;
 
     private string? problem;          // what's keeping due reminders from being sent, as last said
     private bool unreadable;
@@ -25,7 +25,7 @@ public sealed class ReminderSender(JsonStore store, PsstClient psst, Action<LogE
 
     /// <summary>After <c>psst</c> times out (an SMTP or network stall), how long before it's run again: each try holds the
     /// daemon's tick for up to <see cref="PsstClient.SendTimeout"/>, and the gates go stale past a few minutes of it.</summary>
-    internal static readonly TimeSpan AfterTimeout = TimeSpan.FromMinutes(10);
+    internal static TimeSpan AfterTimeout => Settings.ActivityTunables.ReminderAfterTimeout;
 
     /// <summary>Texts every reminder due by <paramref name="nowUtc"/> through Psst, marks the sent ones, counts and alerts on
     /// failures, and drops sent ones past <see cref="ReminderBook.KeepSent"/>; one daemon tick's worth.</summary>

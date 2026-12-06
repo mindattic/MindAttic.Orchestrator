@@ -162,10 +162,10 @@ public static class StatusStream
     internal static string InboxPipeNameFor(string userName) => "mindattic-orchestrator-status-in-" + UserPart(userName);
 
     /// <summary>How often the server says it's alive while nothing else is sent.</summary>
-    public static readonly TimeSpan HeartbeatEvery = TimeSpan.FromSeconds(20);
+    public static TimeSpan HeartbeatEvery => Settings.ActivityTunables.StatusHeartbeat;
 
     /// <summary>A stream silent this long is taken as dead (its writer hung) and dropped for a new connection.</summary>
-    public static readonly TimeSpan SilentFor = TimeSpan.FromSeconds(65);
+    public static TimeSpan SilentFor => Settings.ActivityTunables.StatusSilent;
 
     /// <summary>The daemon's inbox (M.ORCH-T872): writers (the hooks, the statusline) connect, write a line or two, and go.</summary>
     public static string InboxPipeName { get; } = InboxPipeNameFor(Environment.UserName);

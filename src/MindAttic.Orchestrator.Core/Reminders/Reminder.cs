@@ -48,7 +48,7 @@ public static class ReminderBook
     public const string Name = "reminders";
 
     /// <summary>How long a sent reminder stays in the file before the daemon drops it.</summary>
-    public static readonly TimeSpan KeepSent = TimeSpan.FromDays(30);
+    public static TimeSpan KeepSent => Settings.ActivityTunables.ReminderKeepSent;
 
     /// <summary>Where <paramref name="store"/> keeps the reminders, for messages.</summary>
     public static string PathOf(JsonStore store) => store.Describe(Name);

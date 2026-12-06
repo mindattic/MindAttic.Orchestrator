@@ -19,9 +19,9 @@ public sealed record Loop(string Tool, string Input, int Repeats, DateTime Since
 public static class LoopDetector
 {
     /// <summary>How many of the latest calls are looked at.</summary>
-    public const int Window = 12;
+    public static int Window => Settings.ActivityTunables.LoopDetectorWindow;
     /// <summary>How many identical calls within the window count as a loop.</summary>
-    public const int Threshold = 5;
+    public static int Threshold => Settings.ActivityTunables.LoopDetectorThreshold;
 
     /// <summary>The most repeated identical call among the last <see cref="Window"/> of <paramref name="calls"/>, if made at least
     /// <see cref="Threshold"/> times; null otherwise.</summary>

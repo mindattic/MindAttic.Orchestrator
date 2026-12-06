@@ -791,6 +791,108 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 1000)]
     public int LimitCalibrationRecentHits { get; set; } = OrchestratorSettings.DefaultLimitCalibrationRecentHits;
 
+    /// <summary>How recently a looping session must have written to be reported.</summary>
+    [Setting("Loop watchdog: recent write window (minutes)", Group = "Health", Order = 20,
+        Help = "A session whose loop was found counts only if its transcript was written within this many minutes.")]
+    [SettingRange(1, 100000)]
+    public int WatchdogRecentMinutes { get; set; } = OrchestratorSettings.DefaultWatchdogRecentMinutes;
+
+    /// <summary>How recently a transcript was written for it to be read on every poll.</summary>
+    [Setting("Transcript reader: hot window (minutes)", Group = "Health", Order = 20,
+        Help = "A transcript written this recently is read every poll instead of waiting for the next full check.")]
+    [SettingRange(1, 100000)]
+    public int TranscriptHotMinutes { get; set; } = OrchestratorSettings.DefaultTranscriptHotMinutes;
+
+    /// <summary>How often every transcript is opened regardless of its age.</summary>
+    [Setting("Transcript reader: full check every (minutes)", Group = "Health", Order = 20,
+        Help = "How often every transcript is opened again, however quiet.")]
+    [SettingRange(1, 100000)]
+    public int TranscriptFullCheckMinutes { get; set; } = OrchestratorSettings.DefaultTranscriptFullCheckMinutes;
+
+    /// <summary>The last tool calls looked at for a loop.</summary>
+    [Setting("Loop detector: calls looked at", Group = "Health", Order = 20,
+        Help = "How many of a session's most recent tool calls are looked at for a repeated identical call.")]
+    [SettingRange(2, 10000)]
+    public int LoopDetectorWindow { get; set; } = OrchestratorSettings.DefaultLoopDetectorWindow;
+
+    /// <summary>Identical calls among the window that make a loop.</summary>
+    [Setting("Loop detector: repeats that make a loop", Group = "Health", Order = 20,
+        Help = "The same tool with the same input this many times among the calls looked at is a loop.")]
+    [SettingRange(2, 10000)]
+    public int LoopDetectorThreshold { get; set; } = OrchestratorSettings.DefaultLoopDetectorThreshold;
+
+    /// <summary>How long past due a reminder is sent before it is called late.</summary>
+    [Setting("Reminder counted late after (minutes)", Group = "Alerts", Order = 20,
+        Help = "A reminder sent this long after it was due is announced as sent late.")]
+    [SettingRange(1, 100000)]
+    public int ReminderLateMinutes { get; set; } = OrchestratorSettings.DefaultReminderLateMinutes;
+
+    /// <summary>How long the sender holds after a Psst timeout.</summary>
+    [Setting("Reminder retry after a timeout (minutes)", Group = "Alerts", Order = 20,
+        Help = "How long the reminder sender waits after Psst times out before it tries again.")]
+    [SettingRange(1, 100000)]
+    public int ReminderAfterTimeoutMinutes { get; set; } = OrchestratorSettings.DefaultReminderAfterTimeoutMinutes;
+
+    /// <summary>How long sent reminders are kept.</summary>
+    [Setting("Sent reminders kept (days)", Group = "Alerts", Order = 20,
+        Help = "Reminders already sent are dropped from the book after this many days.")]
+    [SettingRange(1, 3650)]
+    public int ReminderKeepSentDays { get; set; } = OrchestratorSettings.DefaultReminderKeepSentDays;
+
+    /// <summary>The window the API spend rate is measured over.</summary>
+    [Setting("API spend rate window (hours)", Group = "Budget", Order = 20,
+        Help = "The recent spend per hour is measured over this many hours.")]
+    [SettingRange(1, 8760)]
+    public int ApiSpendRateWindowHours { get; set; } = OrchestratorSettings.DefaultApiSpendRateWindowHours;
+
+    /// <summary>How long hourly API spend is kept.</summary>
+    [Setting("API spend history kept (days)", Group = "Budget", Order = 20,
+        Help = "Hourly API spend rows older than this many days are dropped.")]
+    [SettingRange(1, 3650)]
+    public int ApiSpendKeepDays { get; set; } = OrchestratorSettings.DefaultApiSpendKeepDays;
+
+    /// <summary>How long before a billing switch asks again.</summary>
+    [Setting("Billing switch retry after (minutes)", Group = "Budget", Order = 20,
+        Help = "How long before a billing switch asks a CLI again, or enforces again when its tab couldn't be asked.")]
+    [SettingRange(1, 100000)]
+    public int BillingSwitchRetryMinutes { get; set; } = OrchestratorSettings.DefaultBillingSwitchRetryMinutes;
+
+    /// <summary>How often the status stream sends a heartbeat.</summary>
+    [Setting("Status stream heartbeat every (seconds)", Group = "Dashboard", Order = 20,
+        Help = "How often the status stream sends a heartbeat line.")]
+    [SettingRange(1, 3600)]
+    public int StatusHeartbeatSeconds { get; set; } = OrchestratorSettings.DefaultStatusHeartbeatSeconds;
+
+    /// <summary>How long a silent status stream is waited on.</summary>
+    [Setting("Status stream silent for (seconds)", Group = "Dashboard", Order = 20,
+        Help = "A status stream that sends nothing for this long is dropped and connected again.")]
+    [SettingRange(5, 3600)]
+    public int StatusSilentSeconds { get; set; } = OrchestratorSettings.DefaultStatusSilentSeconds;
+
+    /// <summary>How old a hook's taken mail is before it is stale.</summary>
+    [Setting("Hook mail taken stale after (minutes)", Group = "Scheduler", Order = 20,
+        Help = "Mail a hook took this long ago is not marked read, it is offered again.")]
+    [SettingRange(1, 100000)]
+    public int MailStaleMinutes { get; set; } = OrchestratorSettings.DefaultMailStaleMinutes;
+
+    /// <summary>How often the daemon looks at the mailbox.</summary>
+    [Setting("Mail look every (seconds)", Group = "Scheduler", Order = 20,
+        Help = "How often the daemon looks for mail to hand a CLI.")]
+    [SettingRange(1, 3600)]
+    public int MailEverySeconds { get; set; } = OrchestratorSettings.DefaultMailEverySeconds;
+
+    /// <summary>The fewest repos holding a file for it to count as a convention.</summary>
+    [Setting("Convention audit: fewest repos with a file", Group = "Health", Order = 20,
+        Help = "A file name must be in at least this many repos before the audit calls it a convention.")]
+    [SettingRange(2, 10000)]
+    public int ConventionAuditMinRepos { get; set; } = OrchestratorSettings.DefaultConventionAuditMinRepos;
+
+    /// <summary>The share of eligible repos that must have a file for it to be a convention.</summary>
+    [Setting("Convention audit: share that must have it", Group = "Health", Order = 20,
+        Help = "A repo is flagged as missing a convention when at least this share of eligible repos have it.")]
+    [SettingRange(0.01, 1)]
+    public double ConventionAuditMissingThreshold { get; set; } = OrchestratorSettings.DefaultConventionAuditMissingThreshold;
+
     /// <summary>The most ticket events one look at the activity feed reads; a burst past it is read on the next look.</summary>
     [Setting("Ticket feed events per look", Group = "Tickets", Order = 20,
         Help = "The most ticket events one look at the ticket activity feed reads; a burst past it is read on the next look.")]
@@ -2471,6 +2573,23 @@ public sealed class OrchestratorVaultSettings
         PacePlanReach = s.PacePlanReach,
         PacePlanKeep = s.PacePlanKeep,
         LimitCalibrationRecentHits = s.LimitCalibrationRecentHits,
+        WatchdogRecentMinutes = s.WatchdogRecentMinutes,
+        TranscriptHotMinutes = s.TranscriptHotMinutes,
+        TranscriptFullCheckMinutes = s.TranscriptFullCheckMinutes,
+        LoopDetectorWindow = s.LoopDetectorWindow,
+        LoopDetectorThreshold = s.LoopDetectorThreshold,
+        ReminderLateMinutes = s.ReminderLateMinutes,
+        ReminderAfterTimeoutMinutes = s.ReminderAfterTimeoutMinutes,
+        ReminderKeepSentDays = s.ReminderKeepSentDays,
+        ApiSpendRateWindowHours = s.ApiSpendRateWindowHours,
+        ApiSpendKeepDays = s.ApiSpendKeepDays,
+        BillingSwitchRetryMinutes = s.BillingSwitchRetryMinutes,
+        StatusHeartbeatSeconds = s.StatusHeartbeatSeconds,
+        StatusSilentSeconds = s.StatusSilentSeconds,
+        MailStaleMinutes = s.MailStaleMinutes,
+        MailEverySeconds = s.MailEverySeconds,
+        ConventionAuditMinRepos = s.ConventionAuditMinRepos,
+        ConventionAuditMissingThreshold = s.ConventionAuditMissingThreshold,
         TicketActivityFeedBatch = s.TicketActivityFeedBatch,
         ClosedTicketMaxHistoryReads = s.ClosedTicketMaxHistoryReads,
         OrphanWatchMaxPaths = s.OrphanWatchMaxPaths,
@@ -2885,6 +3004,23 @@ public sealed class OrchestratorVaultSettings
         PacePlanReach = PacePlanReach,
         PacePlanKeep = PacePlanKeep,
         LimitCalibrationRecentHits = LimitCalibrationRecentHits,
+        WatchdogRecentMinutes = WatchdogRecentMinutes,
+        TranscriptHotMinutes = TranscriptHotMinutes,
+        TranscriptFullCheckMinutes = TranscriptFullCheckMinutes,
+        LoopDetectorWindow = LoopDetectorWindow,
+        LoopDetectorThreshold = LoopDetectorThreshold,
+        ReminderLateMinutes = ReminderLateMinutes,
+        ReminderAfterTimeoutMinutes = ReminderAfterTimeoutMinutes,
+        ReminderKeepSentDays = ReminderKeepSentDays,
+        ApiSpendRateWindowHours = ApiSpendRateWindowHours,
+        ApiSpendKeepDays = ApiSpendKeepDays,
+        BillingSwitchRetryMinutes = BillingSwitchRetryMinutes,
+        StatusHeartbeatSeconds = StatusHeartbeatSeconds,
+        StatusSilentSeconds = StatusSilentSeconds,
+        MailStaleMinutes = MailStaleMinutes,
+        MailEverySeconds = MailEverySeconds,
+        ConventionAuditMinRepos = ConventionAuditMinRepos,
+        ConventionAuditMissingThreshold = ConventionAuditMissingThreshold,
         TicketActivityFeedBatch = TicketActivityFeedBatch,
         ClosedTicketMaxHistoryReads = ClosedTicketMaxHistoryReads,
         OrphanWatchMaxPaths = OrphanWatchMaxPaths,

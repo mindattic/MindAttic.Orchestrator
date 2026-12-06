@@ -14,10 +14,10 @@ namespace MindAttic.Orchestrator.Audit;
 public static partial class ConventionAudit
 {
     /// <summary>A file must appear in at least this many repos to have a convention at all.</summary>
-    public const int MinRepos = 3;
+    public static int MinRepos => Settings.ActivityTunables.ConventionAuditMinRepos;
 
     /// <summary>Repos lacking a file count as "missing" when this share of agent-enabled repos have it.</summary>
-    public const double MissingThreshold = 0.6;
+    public static double MissingThreshold => Settings.ActivityTunables.ConventionAuditMissingThreshold;
 
     /// <summary>Compares the shared agent files across <paramref name="repos"/>: copies that differ from the majority version are drift, and agent repos lacking a file most of them have are missing it.</summary>
     public static (IReadOnlyList<DriftFinding> Drift, IReadOnlyList<MissingFinding> Missing) Run(IReadOnlyList<(string Name, string Path)> repos)

@@ -14,10 +14,10 @@ public sealed partial class Daemon
     internal const string MailKind = "mail";
 
     /// <summary>How old a nudge file the hook drops unread (its <c>take_nudges</c>: 20 minutes); one taken younger was read.</summary>
-    internal static readonly TimeSpan MailStale = TimeSpan.FromMinutes(20);
+    internal static TimeSpan MailStale => Settings.ActivityTunables.MailStale;
 
     /// <summary>How often the tick looks for mail.</summary>
-    internal static readonly TimeSpan MailEvery = TimeSpan.FromSeconds(15);
+    internal static TimeSpan MailEvery => Settings.ActivityTunables.MailEvery;
 
     private Mailbox? mailbox;
     private DateTime mailLookedUtc;

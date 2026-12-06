@@ -82,7 +82,7 @@ public sealed record ApiSpend(double? CreditUsd, DateTime? SinceUtc, double Spen
         (BilledAtUtc is { } billed ? $" · Anthropic's own figures to {billed.ToLocalTime():h:mm tt}" : "");
 
     /// <summary>The window the recent rate is read over.</summary>
-    public static readonly TimeSpan RateWindow = TimeSpan.FromHours(24);
+    public static TimeSpan RateWindow => Settings.ActivityTunables.ApiSpendRateWindow;
 }
 
 /// <summary>
@@ -101,7 +101,7 @@ public sealed class ApiSpendLedger(string path)
     public const string FileName = "api-spend.json";
 
     /// <summary>How long an hour's spend is kept with no credit date to bound it.</summary>
-    public static readonly TimeSpan Keep = TimeSpan.FromDays(120);
+    public static TimeSpan Keep => Settings.ActivityTunables.ApiSpendKeep;
 
     /// <summary>The ledger file this reads and writes.</summary>
     public string Path { get; } = path;

@@ -74,7 +74,7 @@ public sealed class BillingSwitch
     public const string VaultProvider = "Claude";
 
     /// <summary>How long before a tab that couldn't be asked is asked again (it may have been updated or reopened since).</summary>
-    public static readonly TimeSpan RetryAfter = TimeSpan.FromMinutes(5);
+    public static TimeSpan RetryAfter => Settings.ActivityTunables.BillingSwitchRetry;
 
     /// <summary>A switch over <paramref name="sessionContextDir"/> (<c>~/.claude/session-context</c> by default), with its mode file there.</summary>
     public BillingSwitch(string? sessionContextDir = null)
