@@ -74,7 +74,7 @@ public sealed class SettingsModalTests
 
         var menu = File.ReadAllText(Path.Combine(RepoRoot(), "src", "MindAttic.Orchestrator.Wpf", "MainWindow.MainMenu.cs"));
         var dashboard = menu[menu.IndexOf("case \"Dashboard\":", StringComparison.Ordinal)..menu.IndexOf("case \"Projects\":", StringComparison.Ordinal)];
-        var items = Regex.Matches(dashboard, "Menu(?:Command|Action)\\(\".\", (?:model\\.HasInbox \\? [^:]+: )?\"([^\"]+)\"")
+        var items = Regex.Matches(dashboard, "Menu(?:Command|Action)\\(\".\", (?:(?:model\\.HasInbox|roadmapFraction is \\{ \\} done) \\? [^\\n]+? : )?\"([^\"]+)\"")
             .Select(m => m.Groups[1].Value).ToList();
         Assert.That(items, Is.EqualTo(new[] { "Team Wall", "Inbox", "Plans", "Roadmap", "Open Tickets", "User Management", "Settings", "Quick Save All", "Quicksave shown CLI", "Quick Load All" }));
         Assert.That(dashboard, Does.Contain("\"Open Tickets\", model.OpenTicketsAppCommand").And.Contain("\"User Management\", model.ToggleLoginsCommand"));
