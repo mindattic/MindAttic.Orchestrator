@@ -295,7 +295,7 @@ public static class Pacer
         // post-batch lull as near-zero cost and started 24 sessions in one tick, well past the 5-hour
         // target before its reset, M.ORCH-T111).
         double? perSession = activeSessions > 0 && recent > 0
-            ? Math.Max(Unheld(recent, recentDelaySeconds) / activeSessions, typicalPerSession ?? 0)
+            ? Math.Max(Unheld(recent, recentDelaySeconds, s) / activeSessions, typicalPerSession ?? 0)
             : typicalPerSession;
         // At the stop nothing new starts, though the tokens counted (Claude's floored percent) leave the target a fraction of room.
         var cap = atTarget || sustainable <= 0 ? 0
@@ -330,7 +330,7 @@ public static class Pacer
         if (week is { Plan.Length: > 0 }) note += " (" + char.ToUpperInvariant(week.Plan[0]) + week.Plan[1..] + ".)";
         var room = windows.Min(w => Math.Max(0, w.Limit * target - w.Used));
         double? weekRoom = week?.WeekRoom5HourPoints is { } points && b.BlockLimit > 0 ? points / 100 * b.BlockLimit : null;
-        var demand = Unheld(b.ControlFreshPerHour, recentDelaySeconds);
+        var demand = Unheld(b.ControlFreshPerHour, recentDelaySeconds, s);
         var allowance = atTarget ? 0 : SubagentAllowance(sustainable, demand, perSession, subagents, s.MaxSubagents);
         return new Pace(mode, cap, sustainable, recent, perSession, gov.Name, gov.ResetUtc, note, agentNote)
         {
@@ -407,7 +407,7 @@ public static class Pacer
     /// </summary>
     public static double StopPercent(OrchestratorSettings s, WeeklyCap? week = null)
     {
-        var stop = Math.Min(PaceLedger.TargetPercent, Math.Clamp(s.PaceTargetPercent, 1, 100));
+        var stop = Math.Min(s.PaceLedgerTargetPercent, Math.Clamp(s.PaceTargetPercent, 1, 100));
         if (week is { Capped: true, CeilingPercent: { } ceiling }) stop = Math.Min(stop, Math.Max(0, ceiling));
         return stop;
     }
@@ -432,7 +432,7 @@ public static class Pacer
         // margin now just extends the room to the hooks' 99% line for anyone at or above the old 96% default.
         // Only a stop at the default or above has that margin: a lower, member-set cutoff (org limit --5h) keeps its own room unchanged.
         var room = stopPercent >= s.BurstMarginFromPercent
-            ? Math.Min(stopPercent + burstMargin, Math.Max(stopPercent, PaceLedger.TargetPercent))
+            ? Math.Min(stopPercent + burstMargin, Math.Max(stopPercent, s.PaceLedgerTargetPercent))
             : stopPercent;
         if (percent is { } near && pace is { Stop: false, WindDown: false } && room - near < headroom)
             pace = pace with
@@ -607,11 +607,18 @@ public static class Pacer
 
     /// <summary>What a draw measured under a hold of <paramref name="heldSeconds"/> per tool call would be
     /// unheld: a <see cref="StepSeconds"/> step plus the wait burns what the step alone would.</summary>
-    internal static double Unheld(double measured, double heldSeconds) =>
-        measured * (StepSeconds + Math.Max(0, heldSeconds)) / StepSeconds;
+    internal static double Unheld(double measured, double heldSeconds, OrchestratorSettings? s = null)
+    {
+        var step = StepOf(s);
+        return measured * (step + Math.Max(0, heldSeconds)) / step;
+    }
 
-    /// <summary>The working time between an agent's tool calls the delay is added to.</summary>
-    internal const double StepSeconds = 20;
+    /// <summary>The working time between an agent's tool calls the delay is added to: the <see cref="OrchestratorSettings.PacerStepSeconds"/>
+    /// setting (M.ORCH-T3233), the default when it isn't positive.</summary>
+    internal static double StepOf(OrchestratorSettings? s) => s is { PacerStepSeconds: > 0 } ? s.PacerStepSeconds : StepSeconds;
+
+    /// <summary>The default working time between an agent's tool calls (<see cref="OrchestratorSettings.DefaultPacerStepSeconds"/>).</summary>
+    internal const double StepSeconds = OrchestratorSettings.DefaultPacerStepSeconds;
 
     /// <summary>
     /// How long each tool call waits so the burn fits <paramref name="sustainable"/>. The measured rate
@@ -629,9 +636,9 @@ public static class Pacer
         var ramp = usedPercent is { } used ? HoldRamp(used, s) : 1;
         if (ramp <= 0) return 0;
         if (sustainable <= 0) return recent > 0 ? max * ramp : 0;
-        var demand = Unheld(recent, recentDelaySeconds);
+        var demand = Unheld(recent, recentDelaySeconds, s);
         if (demand <= sustainable) return 0;
-        return Math.Round(Math.Min(max, StepSeconds * (demand / sustainable - 1))) * ramp;
+        return Math.Round(Math.Min(max, StepOf(s) * (demand / sustainable - 1))) * ramp;
     }
 
     /// <summary>The share of the per-call hold that applies at <paramref name="usedPercent"/> of the 5-hour window (M.ORCH-T2943): 0

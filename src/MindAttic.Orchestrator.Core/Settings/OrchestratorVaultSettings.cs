@@ -743,6 +743,48 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 1000)]
     public int CoolOffMinClis { get; set; } = OrchestratorSettings.DefaultCoolOffMinClis;
 
+    /// <summary>The working time between an agent's tool calls the pace delay is added to.</summary>
+    [Setting("Pacer: seconds between tool calls", Group = "Pacing", Order = 20,
+        Help = "The working time between an agent's tool calls that the per-call hold is added to when the pacer estimates what a held draw would burn unheld.")]
+    [SettingRange(1, 3600)]
+    public double PacerStepSeconds { get; set; } = OrchestratorSettings.DefaultPacerStepSeconds;
+
+    /// <summary>The week's points the readings must have risen by before the week-per-5-hour ratio is trusted.</summary>
+    [Setting("Weekly ratio: smallest week rise (points)", Group = "Pacing", Order = 20,
+        Help = "The week's points the readings must have risen by, with the 5-hour rise, before the week-per-5-hour-point ratio is trusted.")]
+    [SettingRange(0.1, 100)]
+    public double WeeklyMinWeekRise { get; set; } = OrchestratorSettings.DefaultWeeklyMinWeekRise;
+
+    /// <summary>Below this reported percent the report is too coarse to size a limit by.</summary>
+    [Setting("Limit sizing: smallest percent", Group = "Pacing", Order = 20,
+        Help = "Below this reported whole percent the report is too coarse to size a token limit by (at 2%, half a point is 25%).")]
+    [SettingRange(1, 100)]
+    public double ReportedMinPercent { get; set; } = OrchestratorSettings.DefaultReportedMinPercent;
+
+    /// <summary>The smallest percent change in Claude's reports to size a token limit by.</summary>
+    [Setting("Limit sizing: smallest rise (points)", Group = "Pacing", Order = 20,
+        Help = "The smallest rise in Claude's reported percent to size a 5-hour token limit by: whole-percent reports are off by one at each end, so smaller rises are too coarse.")]
+    [SettingRange(1, 100)]
+    public double ReportedMinDeltaPercent { get; set; } = OrchestratorSettings.DefaultReportedMinDeltaPercent;
+
+    /// <summary>The percent of the window a gap in Claude's reports must have spent to make it blind.</summary>
+    [Setting("Ledger: blind gap spent (%)", Group = "Pacing", Order = 20,
+        Help = "The percent of the 5-hour window a gap in Claude's meter reports must have spent (with the 15-minute minimum gap) for the ledger to grade it Blind.")]
+    [SettingRange(0, 100)]
+    public double PaceLedgerMinGapPercent { get; set; } = OrchestratorSettings.DefaultPaceLedgerMinGapPercent;
+
+    /// <summary>The pacing target the pace ledger and the stop hold every call from.</summary>
+    [Setting("Ledger: stop target (%)", Group = "Pacing", Order = 20,
+        Help = "The percent of the 5-hour window the hooks' stop holds every call from; the pace ledger counts minutes at or above it and grades overshoot past it.")]
+    [SettingRange(1, 100)]
+    public double PaceLedgerTargetPercent { get; set; } = OrchestratorSettings.DefaultPaceLedgerTargetPercent;
+
+    /// <summary>A 5-hour window ending at or above this percent with no limit hit meets the goal in the pace ledger.</summary>
+    [Setting("Ledger: window met goal from (%)", Group = "Pacing", Order = 20,
+        Help = "A 5-hour window ending at or above this percent with no limit hit is graded Ok in the pace ledger; below it, Under.")]
+    [SettingRange(1, 100)]
+    public double PaceLedgerOkPercent { get; set; } = OrchestratorSettings.DefaultPaceLedgerOkPercent;
+
     /// <summary>Wildcards (* and ?) for files whose change by a Sonnet ticket always gets that review: the gates, pacing and git landing.</summary>
     [Setting("Risky files", Group = "Reviews", Order = 2,
         Help = "Wildcards (* and ?) for files whose change by a Sonnet ticket always gets that review: the gates, pacing and git landing.")]
@@ -2313,6 +2355,13 @@ public sealed class OrchestratorVaultSettings
         ReviewDiffMaxChars = s.ReviewDiffMaxChars,
         ReviewTimeoutMinutes = s.ReviewTimeoutMinutes,
         CoolOffMinClis = s.CoolOffMinClis,
+        PacerStepSeconds = s.PacerStepSeconds,
+        WeeklyMinWeekRise = s.WeeklyMinWeekRise,
+        ReportedMinPercent = s.ReportedMinPercent,
+        ReportedMinDeltaPercent = s.ReportedMinDeltaPercent,
+        PaceLedgerMinGapPercent = s.PaceLedgerMinGapPercent,
+        PaceLedgerTargetPercent = s.PaceLedgerTargetPercent,
+        PaceLedgerOkPercent = s.PaceLedgerOkPercent,
         RiskyFiles = [.. s.RiskyFiles ?? []],
         // The orchestrator's own overrides of Vault Global's values (M.ORCH-T1328), never the resolved ones.
         PsstAlertTo = AlertOverrideOf(s),
@@ -2702,6 +2751,13 @@ public sealed class OrchestratorVaultSettings
         ReviewDiffMaxChars = ReviewDiffMaxChars,
         ReviewTimeoutMinutes = ReviewTimeoutMinutes,
         CoolOffMinClis = CoolOffMinClis,
+        PacerStepSeconds = PacerStepSeconds,
+        WeeklyMinWeekRise = WeeklyMinWeekRise,
+        ReportedMinPercent = ReportedMinPercent,
+        ReportedMinDeltaPercent = ReportedMinDeltaPercent,
+        PaceLedgerMinGapPercent = PaceLedgerMinGapPercent,
+        PaceLedgerTargetPercent = PaceLedgerTargetPercent,
+        PaceLedgerOkPercent = PaceLedgerOkPercent,
         RiskyFiles = [.. RiskyFiles ?? []],
         NotifyUrl = string.IsNullOrWhiteSpace(NotifyUrl) ? null : NotifyUrl,
         DiskWarnGb = DiskWarnGb,

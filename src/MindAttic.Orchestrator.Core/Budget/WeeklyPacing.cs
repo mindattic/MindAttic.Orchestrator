@@ -14,12 +14,16 @@ public static class WeeklyRatio
     /// <summary>The 5-hour points the readings must have risen by, all windows together, before a ratio is trusted.</summary>
     public const double Min5HourRise = ReportedLimit.MinDelta;
 
-    /// <summary>The week's points they must have risen by.</summary>
-    public const double MinWeekRise = 1;
+    // The next constant's default; the live figure is OrchestratorSettings.WeeklyMinWeekRise (M.ORCH-T3233).
 
-    /// <summary>Week points per 5-hour point; null until enough readings rose together.</summary>
-    public static double? Learn(IEnumerable<UsageSample> samples)
+    /// <summary>The week's points they must have risen by.</summary>
+    public const double MinWeekRise = OrchestratorSettings.DefaultWeeklyMinWeekRise;
+
+    /// <summary>Week points per 5-hour point; null until enough readings rose together (the week must have risen by
+    /// <paramref name="settings"/>'s <see cref="OrchestratorSettings.WeeklyMinWeekRise"/>, M.ORCH-T3233; null takes <see cref="MinWeekRise"/>).</summary>
+    public static double? Learn(IEnumerable<UsageSample> samples, OrchestratorSettings? settings = null)
     {
+        var minWeekRise = settings?.WeeklyMinWeekRise ?? MinWeekRise;
         double five = 0, week = 0;
         foreach (var window in samples.Where(s => s.WeekPercent is not null && s.WeekResetUtc is not null)
                      .GroupBy(s => (s.ResetUtc, s.WeekResetUtc)))
@@ -34,7 +38,7 @@ public static class WeeklyRatio
             five += d5;
             week += dw;
         }
-        return five >= Min5HourRise && week >= MinWeekRise ? week / five : null;
+        return five >= Min5HourRise && week >= minWeekRise ? week / five : null;
     }
 }
 

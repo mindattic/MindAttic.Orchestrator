@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using MindAttic.Orchestrator.Settings;
 
 namespace MindAttic.Orchestrator.Budget;
 
@@ -95,9 +96,13 @@ public static class PaceLedger
     /// <param name="accountAt">Which Claude account was signed in at a time (null: unknown). Samples carry no account, and after
     /// a /login the new account's window can reset within minutes of the old one's: the window is graded from the samples
     /// of the account its last one was taken under, not both mixed (M.ORCH-T343).</param>
+    /// <param name="settings">Where the ok, target and blind-gap percents and the smallest report to size a gap by come from
+    /// (<see cref="OrchestratorSettings.PaceLedgerOkPercent"/> and the rest, M.ORCH-T3233); null takes their defaults.</param>
     public static LedgerWindow Build(DateTime endUtc, IEnumerable<UsageSample> samples, IEnumerable<LimitObservation> hits, IEnumerable<GateEvent> events,
-        DateTime? nowUtc = null, Func<DateTime, string?>? accountAt = null)
+        DateTime? nowUtc = null, Func<DateTime, string?>? accountAt = null, OrchestratorSettings? settings = null)
     {
+        settings ??= new OrchestratorSettings();
+        var (okPercent, targetPercent, minGapPercent) = (settings.PaceLedgerOkPercent, settings.PaceLedgerTargetPercent, settings.PaceLedgerMinGapPercent);
         var start = endUtc - BudgetCalculator.BlockLength;
         var mine = samples.Where(s => Near(s.ResetUtc, endUtc)).OrderBy(s => s.AtUtc).ToList();
         var owner = accountAt is not null && mine.Count > 0 ? accountAt(mine[^1].AtUtc) : null;
@@ -119,7 +124,7 @@ public static class PaceLedger
         var fresh = mine.Count == 0 ? hit?.FreshUsed ?? 0 : mine.Max(s => s.WindowFresh);
 
         // Tokens per percent from this window's own reports, to say how much of it a gap spent.
-        var perPercent = mine.LastOrDefault(s => s.Percent >= ReportedUsage.MinPercent) is { } sized ? sized.WindowFresh / sized.Percent : (double?)null;
+        var perPercent = mine.LastOrDefault(s => s.Percent >= settings.ReportedMinPercent) is { } sized ? sized.WindowFresh / sized.Percent : (double?)null;
         // Every reading of this account's meter taken while this window ran, whichever reset it reported (M.ORCH-T2006): a
         // window is bucketed by its samples' own reset, so readings Claude tagged with a neighbouring window's reset (a drifted
         // or stale resets_at, or the prior window's tail) land in that window, not this one. They still prove the meter was
@@ -131,7 +136,7 @@ public static class PaceLedger
         foreach (var s in mine)
         {
             var spent = s.WindowFresh - prevFresh;
-            if (s.AtUtc - prevAt >= MinGap && spent > 0 && (perPercent is not { } pp || spent / pp >= MinGapPercent)
+            if (s.AtUtc - prevAt >= MinGap && spent > 0 && (perPercent is not { } pp || spent / pp >= minGapPercent)
                 && LongestUnseen(seen, prevAt, s.AtUtc) is { } unseen && unseen.To - unseen.From >= MinGap)
                 gaps.Add(new MeterGap(unseen.From, unseen.To, spent));
             (prevAt, prevFresh) = (s.AtUtc, s.WindowFresh);
@@ -139,7 +144,7 @@ public static class PaceLedger
 
         var atTarget = 0.0;
         for (var i = 0; i < mine.Count; i++)
-            if (mine[i].Percent >= TargetPercent)
+            if (mine[i].Percent >= targetPercent)
                 atTarget += ((i + 1 < mine.Count ? mine[i + 1].AtUtc : nowUtc is { } n && n < endUtc ? n : endUtc) - mine[i].AtUtc).TotalMinutes;
 
         var held = gate.Where(e => e.Decision == GateEvent.Held).ToList();
@@ -147,14 +152,14 @@ public static class PaceLedger
         // meter crossed can end it at 100. Peaking at exactly 100 for less than MinGap with no exempt call logged at or above
         // the stop is that in-flight overshoot, tolerated by design (M.ORCH-T959, T2002, T2884), not a draw past the stop.
         var blip = peak is 100 && atTarget < MinGap.TotalMinutes
-            && mine.FirstOrDefault(s => s.Percent >= TargetPercent) is { } crossed
+            && mine.FirstOrDefault(s => s.Percent >= targetPercent) is { } crossed
             && !gate.Any(e => e.Decision == GateEvent.Exempt && e.AtUtc >= crossed.AtUtc);
         var (grade, why) =
             hit is not null ? (WindowGrade.Over, $"hit the 5-hour limit at {Formatting.ResetTime(hit.HitUtc, hit.HitUtc)}") :
             peak >= 100 && !blip ? (WindowGrade.Over, "Claude reported 100%") :
             gaps.Count > 0 ? (WindowGrade.Blind, $"Claude's meter unseen for {Formatting.Span(gaps.Aggregate(TimeSpan.Zero, (t, g) => t + g.Length))} while {Formatting.Tokens(gaps.Sum(g => g.Fresh))} were spent") :
             final is null ? (WindowGrade.Under, "no reports from Claude's meter") :
-            final < OkPercent ? (WindowGrade.Under, $"ended at {final:0}%") :
+            final < okPercent ? (WindowGrade.Under, $"ended at {final:0}%") :
             blip ? (WindowGrade.Ok, $"ended at {final:0}% (peaked at 100% for {atTarget:0.#} min, a turn already running at the stop)") :
             (WindowGrade.Ok, $"ended at {final:0}%");
         // A silent gate (M.ORCH-T3117): the window reached the stop (graded Over, or minutes at the target) yet the owner's gate
@@ -166,8 +171,8 @@ public static class PaceLedger
             gate.Count(e => e.Decision == GateEvent.Exempt), owner,
             // What got past the stop (M.ORCH-T2003): how far the peak ran over it, the exempt calls logged at or above it, and
             // how long passed between the first refusal and Claude's first 100% report.
-            peak is { } pk ? Math.Round(Math.Max(0, pk - TargetPercent), 1) : 0,
-            mine.FirstOrDefault(s => s.Percent >= TargetPercent) is { } atStop ? gate.Count(e => e.Decision == GateEvent.Exempt && e.AtUtc >= atStop.AtUtc) : 0,
+            peak is { } pk ? Math.Round(Math.Max(0, pk - targetPercent), 1) : 0,
+            mine.FirstOrDefault(s => s.Percent >= targetPercent) is { } atStop ? gate.Count(e => e.Decision == GateEvent.Exempt && e.AtUtc >= atStop.AtUtc) : 0,
             gate.Where(e => e.Decision == GateEvent.Refused).Select(e => (DateTime?)e.AtUtc).Min() is { } refusedAt
                 && mine.FirstOrDefault(s => s.Percent >= 100) is { } full && full.AtUtc >= refusedAt
                 ? Math.Round((full.AtUtc - refusedAt).TotalMinutes, 1) : null);
@@ -178,7 +183,7 @@ public static class PaceLedger
     /// oldest first: every window the samples saw, plus any limit hit's window from before the samples began.
     /// </summary>
     public static IReadOnlyList<LedgerWindow> Due(IReadOnlyList<LedgerWindow> recorded, IReadOnlyList<UsageSample> samples,
-        IReadOnlyList<LimitObservation> hits, IReadOnlyList<GateEvent> events, DateTime nowUtc, Func<DateTime, string?>? accountAt = null)
+        IReadOnlyList<LimitObservation> hits, IReadOnlyList<GateEvent> events, DateTime nowUtc, Func<DateTime, string?>? accountAt = null, OrchestratorSettings? settings = null)
     {
         var ends = samples.Select(s => s.ResetUtc)
             .Concat(hits.Where(h => h.Kind == LimitKind.Session).Select(h => h.ResetUtc))
@@ -197,7 +202,7 @@ public static class PaceLedger
             due.Add(end);
             taken.Add((end, account));
         }
-        return [.. due.Select(d => Build(d, samples, hits, events, accountAt: accountAt))];
+        return [.. due.Select(d => Build(d, samples, hits, events, accountAt: accountAt, settings: settings))];
     }
 
     // The longest stretch between from and to with no meter reading at all (any reset) inside it.
@@ -221,8 +226,8 @@ public static class PaceLedger
 
     /// <summary>The window still running, graded as it stands; null when Claude hasn't reported it.</summary>
     public static LedgerWindow? Current(IReadOnlyList<UsageSample> samples, IReadOnlyList<LimitObservation> hits, IReadOnlyList<GateEvent> events, DateTime nowUtc,
-        Func<DateTime, string?>? accountAt = null) =>
-        samples.Where(s => s.ResetUtc > nowUtc).MaxBy(s => s.ResetUtc) is { } latest ? Build(latest.ResetUtc, samples, hits, events, nowUtc, accountAt) : null;
+        Func<DateTime, string?>? accountAt = null, OrchestratorSettings? settings = null) =>
+        samples.Where(s => s.ResetUtc > nowUtc).MaxBy(s => s.ResetUtc) is { } latest ? Build(latest.ResetUtc, samples, hits, events, nowUtc, accountAt, settings) : null;
 
     /// <summary>Which account the sign-in record says was signed in at a time; null before the first one seen or with no record.</summary>
     public static Func<DateTime, string?> AccountAt(ClaudeAccount account, DateTime nowUtc)

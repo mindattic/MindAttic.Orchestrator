@@ -240,7 +240,7 @@ public sealed class AccountPacer
         var recorded = ReportedLimit.Record(samples, reported, events, now, withWeek: true);
         if (recorded && write) SaveSamples(dir, state.Account, samples);
         if (write) KeepInDb(dir.Email, state, samples, recorded ? reported : null, now);
-        var limit = ReportedLimit.Estimate(samples);
+        var limit = ReportedLimit.Estimate(samples, settings);
         reported = ReportedLimit.Highest(samples, reported, now);
         // This account's own limit hits (M.ORCH-T774), read from its own sessions' transcripts: before this, a wall Claude
         // actually reported to one of this account's CLIs never reached BudgetCalculator (no LimitCalibration was ever
@@ -270,7 +270,7 @@ public sealed class AccountPacer
         var subagents = state.Marks.Subagents(out var seenThrough);
         // Weekly-aware pacing (M.ORCH-T666): from its line the week caps this login's window; off, the cap is null and nothing changes.
         // Held only as far as the week, spent as it's being spent, needs (M.ORCH-T669), against this login's own weekly reset.
-        var week = WeeklyPacing.Cap(budget, WeeklyRatio.Learn(samples), settings, now, WeeklyBurn.PerHour(samples, budget.WeekResetUtc, now));
+        var week = WeeklyPacing.Cap(budget, WeeklyRatio.Learn(samples, settings), settings, now, WeeklyBurn.PerHour(samples, budget.WeekResetUtc, now));
         // This login's own typical burn, from its own sessions alone (M.ORCH-T1469): never the global login's (or the one it
         // moved from), which could read a much heavier rate onto a fresh or lightly-spent login and make it look like not
         // even one more session fits when the window is barely touched.

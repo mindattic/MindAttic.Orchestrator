@@ -245,7 +245,7 @@ public static class BudgetCalculator
         // (reportedLimit), else the learned one (unless this window disproved it), else (5%+) this window's tokens over its percent.
         // Just past the reset the size learned from the last window's reports still holds: the limit didn't change with it.
         var reportedLimit5h = reported5h is null ? lapsed5h is null ? null : reportedLimit
-            : reportedLimit ?? learned5h ?? (reported5h.Percent >= ReportedUsage.MinPercent ? ImpliedLimit(events, reported5h, BlockLength, reported?.AtUtc, ledgerFromUtc) : null);
+            : reportedLimit ?? learned5h ?? (reported5h.Percent >= settings.ReportedMinPercent ? ImpliedLimit(events, reported5h, BlockLength, reported?.AtUtc, ledgerFromUtc) : null);
 
         // Without a budget, compare against the heaviest earlier block: "how hard am I going vs usual".
         // It can pass 100%, and it isn't a limit, so it never warns or projects.
@@ -329,7 +329,7 @@ public static class BudgetCalculator
         // 43.5k against 77% sized the week at 11.5k, under the 5-hour limit. The percent then stands alone (M.ORCH-T485).
         var weeklyLedgerPartial = reportedWeek is not null && !Covers(ledgerFromUtc, reportedWeek.ResetUtc - TimeSpan.FromDays(7));
         var (weeklySource, weeklyLimit) = settings.WeeklyBudget is > 0 ? (LimitSource.Manual, settings.WeeklyBudget)
-            : reportedWeek is { Percent: >= ReportedUsage.MinPercent } && ImpliedLimit(events, reportedWeek, TimeSpan.FromDays(7), reported?.WeekAt, ledgerFromUtc) is { } repW ? (LimitSource.Reported, repW)
+            : reportedWeek is { } rw && rw.Percent >= settings.ReportedMinPercent && ImpliedLimit(events, reportedWeek, TimeSpan.FromDays(7), reported?.WeekAt, ledgerFromUtc) is { } repW ? (LimitSource.Reported, repW)
             : learnedWeekly is { } limW ? (LimitSource.Learned, limW)
             : ((LimitSource?)null, (long?)null);
         double? weeklyPercent = reportedWeek is not null && settings.WeeklyBudget is not > 0 ? reportedWeek.Percent

@@ -63,6 +63,9 @@ public sealed class PaceLedgerWatch(JsonStore store, string workspaceRoot, Actio
     internal const string AlarmsName = "pace-alarm-walls";
 
     /// <summary>At most once a minute: imports the gate's events, closes every ended 5-hour window into the ledger and raises each new hit or over or blind window.</summary>
+    // The settings the pass in progress grades by (M.ORCH-T3233), read once per tick.
+    private OrchestratorSettings? tuning;
+
     public void Tick(DateTime nowUtc)
     {
         if (nowUtc - checkedUtc < TimeSpan.FromMinutes(1)) return;
@@ -74,6 +77,7 @@ public sealed class PaceLedgerWatch(JsonStore store, string workspaceRoot, Actio
         var first = checkedUtc == default;
         checkedUtc = nowUtc;
         FileTicket ??= File;
+        tuning = store.LoadSettings();
 
         if (first && samples.Count > 0)
         {
@@ -96,7 +100,7 @@ public sealed class PaceLedgerWatch(JsonStore store, string workspaceRoot, Actio
         var own = AccountDirs?.All().Select(d => d.Account).OfType<string>().ToHashSet(StringComparer.Ordinal) ?? [];
         var accountAt = Account is null ? null : PaceLedger.AccountAt(Account, nowUtc);
         var due = PaceLedger.Due([.. recorded.Where(r => r.Account is null || !own.Contains(r.Account) || (accountAt?.Invoke(r.EndUtc.AddMinutes(-1)) is not { } signed || signed == r.Account))],
-            samples, hits, events, nowUtc, accountAt);
+            samples, hits, events, nowUtc, accountAt, tuning);
         // The per-CLI pass sees this pass's own rows too: it graded the same stretch from its own samples and mustn't add a second
         // window a couple of hours off the one just taken (M.ORCH-T2008). An unknown global account can't prove a row is another's.
         TickAccounts([.. recorded, .. due], events, nowUtc, accountAt);
@@ -135,7 +139,7 @@ public sealed class PaceLedgerWatch(JsonStore store, string workspaceRoot, Actio
             // An account-less row nobody can name is this login's stretch only when it read the same peak as this login's own
             // window over it (M.ORCH-T2008); another account's window ending minutes away reads its own (M.ORCH-T559).
             var unnamed = recorded.Where(r => r.Account is null && accountAt?.Invoke(r.EndUtc.AddMinutes(-1)) is null).ToList();
-            var due = PaceLedger.Due([.. recorded.Where(r => r.Account == account)], samples, hits, mine, nowUtc, _ => account)
+            var due = PaceLedger.Due([.. recorded.Where(r => r.Account == account)], samples, hits, mine, nowUtc, _ => account, tuning)
                 .Where(w => !unnamed.Any(r => r.PeakPercent == w.PeakPercent && r.StartUtc < w.EndUtc && w.StartUtc < r.EndUtc)).ToList();
             if (due.Count == 0) continue;
             try { Db.AppendLedger(due); }
@@ -210,7 +214,7 @@ public sealed class PaceLedgerWatch(JsonStore store, string workspaceRoot, Actio
         {
             // With no limit hit, say what got past the stop (M.ORCH-T2003).
             if (w.LimitHitUtc is null)
-                line += FormattableString.Invariant($"; ran {w.OvershootPercent:0.#} points past the {PaceLedger.TargetPercent:0}% stop, {w.ExemptAtStop} exempt calls logged at or above it") +
+                line += FormattableString.Invariant($"; ran {w.OvershootPercent:0.#} points past the {(tuning ?? new OrchestratorSettings()).PaceLedgerTargetPercent:0}% stop, {w.ExemptAtStop} exempt calls logged at or above it") +
                         (w.MinutesRefusalToFull is { } m ? FormattableString.Invariant($", {m:0.#} min from the first refusal to the first 100% report") : w.Refused == 0 ? ", no refusal logged" : ", the first refusal came after the first 100% report");
             alert("Window went over", line, true);
             var summary = w.LimitHitUtc is not null

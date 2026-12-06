@@ -2255,6 +2255,55 @@ public sealed record OrchestratorSettings
     /// <summary>The default <see cref="CoolOffMinClis"/>.</summary>
     public const int DefaultCoolOffMinClis = 2;
 
+    /// <summary>The working time between an agent's tool calls the pace delay is added to. (M.ORCH-T3233 made it a setting).</summary>
+    [MeshShared]
+    public double PacerStepSeconds { get; init; } = DefaultPacerStepSeconds;
+
+    /// <summary>The default <see cref="PacerStepSeconds"/>.</summary>
+    public const double DefaultPacerStepSeconds = 20;
+
+    /// <summary>The week's points the readings must have risen by before the week-per-5-hour ratio is trusted. (M.ORCH-T3233 made it a setting).</summary>
+    [MeshShared]
+    public double WeeklyMinWeekRise { get; init; } = DefaultWeeklyMinWeekRise;
+
+    /// <summary>The default <see cref="WeeklyMinWeekRise"/>.</summary>
+    public const double DefaultWeeklyMinWeekRise = 1;
+
+    /// <summary>Below this reported percent the report is too coarse to size a limit by. (M.ORCH-T3233 made it a setting).</summary>
+    [MeshShared]
+    public double ReportedMinPercent { get; init; } = DefaultReportedMinPercent;
+
+    /// <summary>The default <see cref="ReportedMinPercent"/>.</summary>
+    public const double DefaultReportedMinPercent = 5;
+
+    /// <summary>The smallest percent change in Claude's reports to size a token limit by. (M.ORCH-T3233 made it a setting).</summary>
+    [MeshShared]
+    public double ReportedMinDeltaPercent { get; init; } = DefaultReportedMinDeltaPercent;
+
+    /// <summary>The default <see cref="ReportedMinDeltaPercent"/>.</summary>
+    public const double DefaultReportedMinDeltaPercent = 4;
+
+    /// <summary>The percent of the window a gap in Claude's reports must have spent to make it blind. (M.ORCH-T3233 made it a setting).</summary>
+    [MeshShared]
+    public double PaceLedgerMinGapPercent { get; init; } = DefaultPaceLedgerMinGapPercent;
+
+    /// <summary>The default <see cref="PaceLedgerMinGapPercent"/>.</summary>
+    public const double DefaultPaceLedgerMinGapPercent = 2;
+
+    /// <summary>The pacing target the pace ledger and the stop hold every call from. (M.ORCH-T3233 made it a setting).</summary>
+    [MeshShared]
+    public double PaceLedgerTargetPercent { get; init; } = DefaultPaceLedgerTargetPercent;
+
+    /// <summary>The default <see cref="PaceLedgerTargetPercent"/>.</summary>
+    public const double DefaultPaceLedgerTargetPercent = 99;
+
+    /// <summary>A 5-hour window ending at or above this percent with no limit hit meets the goal in the pace ledger. (M.ORCH-T3233 made it a setting).</summary>
+    [MeshShared]
+    public double PaceLedgerOkPercent { get; init; } = DefaultPaceLedgerOkPercent;
+
+    /// <summary>The default <see cref="PaceLedgerOkPercent"/>.</summary>
+    public const double DefaultPaceLedgerOkPercent = 95;
+
     /// <summary>Files whose change by a Sonnet ticket always gets one Opus review before it lands: the gates, pacing and git
     /// landing. Wildcards (<c>*</c>, <c>?</c>) match against the path as git prints it, folders included.</summary>
     [MeshShared]

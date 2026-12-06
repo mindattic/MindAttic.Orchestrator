@@ -62,7 +62,7 @@ internal sealed class LedgerCommand : Command<LedgerCommand.Settings>
         var recorded = db.LoadLedger();
         var accountAt = PaceLedger.AccountAt(new ClaudeAccount(), now);
         // Windows the daemon hasn't closed yet (it closes them a minute after their reset) are shown as they'll be recorded.
-        List<LedgerWindow> rows = [.. recorded.Concat(PaceLedger.Due(recorded, samples, hits, events, now, accountAt)).OrderBy(r => r.EndUtc)];
+        List<LedgerWindow> rows = [.. recorded.Concat(PaceLedger.Due(recorded, samples, hits, events, now, accountAt, store.LoadSettings())).OrderBy(r => r.EndUtc)];
 
         AnsiConsole.MarkupLine($"[bold]Pace ledger[/]: {Markup.Escape(PaceLedger.Summary(rows, now))}");
         var table = new Table().Border(TableBorder.Rounded)
@@ -71,7 +71,7 @@ internal sealed class LedgerCommand : Command<LedgerCommand.Settings>
             .AddColumn("Refused", c => c.RightAligned()).AddColumn("Why");
         var from = now.AddDays(-Math.Clamp(settings.Days, 1, 36500));
         foreach (var w in rows.Where(r => r.EndUtc >= from)) table.AddRow(Row(w, null));
-        if (PaceLedger.Current(samples, hits, events, now, accountAt) is { } current) table.AddRow(Row(current, "running"));
+        if (PaceLedger.Current(samples, hits, events, now, accountAt, store.LoadSettings()) is { } current) table.AddRow(Row(current, "running"));
         AnsiConsole.Write(table);
 
         // Weekly-aware pacing's plan for each login's windows against how they ended (M.ORCH-T669), to dial the curve in.

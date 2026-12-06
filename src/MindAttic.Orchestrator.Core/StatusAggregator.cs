@@ -459,7 +459,7 @@ public sealed class StatusAggregator(OrchestratorOptions options, JsonStore? sto
             if (ReferenceEquals(probe, defaultProbe) && SignIn?.Profile?.Email is { Length: > 0 } globalEmail)
                 Accounts.ObserveGlobal(globalEmail, probe, subscriptionSessions.Count, events, now);
         }
-        var reportedLimit = ReportedLimitFrom(reported, events, now, signIn);
+        var reportedLimit = ReportedLimitFrom(reported, events, now, signIn, settings);
         List<UsageSample> mine = signIn is null ? samples ?? [] : [.. (samples ?? []).Where(s => signIn.Contains(s.AtUtc))];
         reported = ReportedLimit.Highest(mine, reported, now);
         reported = KeepWindow(reported, now);
@@ -690,7 +690,7 @@ public sealed class StatusAggregator(OrchestratorOptions options, JsonStore? sto
     /// <summary>Keeps a week of Claude's 5-hour reports (with the local tokens behind each) in
     /// orchestrator.db's <c>usage_samples</c> and sizes the limit from how they moved; null until one window has moved enough.</summary>
     /// <remarks>Every account's samples are kept; only <paramref name="signIn"/>'s size its limit.</remarks>
-    private long? ReportedLimitFrom(ReportedUsage? reported, IReadOnlyList<UsageEvent> events, DateTime now, SignInState? signIn)
+    private long? ReportedLimitFrom(ReportedUsage? reported, IReadOnlyList<UsageEvent> events, DateTime now, SignInState? signIn, OrchestratorSettings settings)
     {
         var stamped = Db.TryUsageSamplesStamp(out var stamp);
         if (samples is null || stamped && stamp != samplesStamp)
@@ -703,7 +703,7 @@ public sealed class StatusAggregator(OrchestratorOptions options, JsonStore? sto
             samplesStamp = stamp;
         }
         var recorded = ReportedLimit.Record(samples, reported, events, now, signIn is null ? null : signIn.Contains);
-        samplesEstimate = ReportedLimit.Estimate(signIn is null ? samples : [.. samples.Where(s => signIn.Contains(s.AtUtc))]);
+        samplesEstimate = ReportedLimit.Estimate(signIn is null ? samples : [.. samples.Where(s => signIn.Contains(s.AtUtc))], settings);
         if (recorded)
         {
             unsavedSamples.Add(samples.Last(s => s.AtUtc == reported!.AtUtc));

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using MindAttic.Orchestrator.Settings;
 
 namespace MindAttic.Orchestrator.Budget;
 
@@ -25,7 +26,7 @@ public sealed record UsageSample(DateTime AtUtc, double Percent, DateTime ResetU
 public static class ReportedLimit
 {
     /// <summary>The smallest percent change to size a limit by: whole-percent reports are ±1 at each end.</summary>
-    public const double MinDelta = 4;
+    public const double MinDelta = OrchestratorSettings.DefaultReportedMinDeltaPercent;
 
     /// <summary>Records <paramref name="reported"/> once (keyed by its time) and trims to a week. A report below one
     /// already recorded for its window is stale (see <see cref="Highest"/>) and isn't recorded; only samples <paramref name="mine"/>
@@ -49,9 +50,11 @@ public static class ReportedLimit
     }
 
     /// <summary>Tokens per 100% from the most recent window whose reports moved at least <see cref="MinDelta"/>;
-    /// the change is taken a point wider than reported, so the limit errs small. Null until one has.</summary>
-    public static long? Estimate(IReadOnlyList<UsageSample> samples)
+    /// the change is taken a point wider than reported, so the limit errs small. Null until one has. The smallest change is
+    /// <paramref name="settings"/>'s <see cref="OrchestratorSettings.ReportedMinDeltaPercent"/> (M.ORCH-T3233); null takes <see cref="MinDelta"/>.</summary>
+    public static long? Estimate(IReadOnlyList<UsageSample> samples, OrchestratorSettings? settings = null)
     {
+        var minDelta = settings?.ReportedMinDeltaPercent ?? MinDelta;
         foreach (var window in samples.GroupBy(s => s.ResetUtc).OrderByDescending(g => g.Key))
         {
             // Stale reports recorded before Record skipped them would end the window low; only rises count.
@@ -61,7 +64,7 @@ public static class ReportedLimit
             var (first, last) = (ordered[0], ordered[^1]);
             var delta = last.Percent - first.Percent;
             var spent = last.WindowFresh - first.WindowFresh;
-            if (delta >= MinDelta && spent > 0) return (long)(spent / ((delta + 1) / 100));
+            if (delta >= minDelta && spent > 0) return (long)(spent / ((delta + 1) / 100));
         }
         return null;
     }
@@ -138,7 +141,7 @@ public sealed record ReportedUsage(ReportedWindow? FiveHour, ReportedWindow? Wee
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude", "claude-usage.json");
 
     /// <summary>Below this the reported whole percent is too coarse to size a limit by (at 2%, ±0.5 is ±25%).</summary>
-    public const double MinPercent = 5;
+    public const double MinPercent = OrchestratorSettings.DefaultReportedMinPercent;
 
     /// <summary>How long a report stays usable without a Claude session redrawing its statusline: its whole 5-hour
     /// window. With no tab open (only background agents, which draw no statusline) the budget carries on from Claude's
