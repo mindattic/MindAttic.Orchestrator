@@ -46,7 +46,8 @@ public sealed class TerminalScreenHost : FrameworkElement
             Opacity = 0.6,
         };
         scrollBar.Scroll += OnScrollBarScroll;
-        foreach (var child in new FrameworkElement[] { View, scrollBar })
+        Selection = new TerminalSelection(this);
+        foreach (var child in new FrameworkElement[] { View, Selection.Layer, scrollBar })
         {
             AddVisualChild(child);
             AddLogicalChild(child);
@@ -66,6 +67,9 @@ public sealed class TerminalScreenHost : FrameworkElement
 
     /// <summary>The element that draws the frames.</summary>
     public TerminalTextView View { get; }
+
+    /// <summary>The mouse selection over the view and the CLI's mouse reports (M.ORCH-T3461).</summary>
+    public TerminalSelection Selection { get; }
 
     /// <summary>The screen shown; setting it draws it from scratch at the next tick and sizes it to the pane. UI thread.</summary>
     public TermScreen? Screen
@@ -174,6 +178,7 @@ public sealed class TerminalScreenHost : FrameworkElement
         shownVersion = frame.Version;
         var background = frame.Background;
         View.Show(frame);
+        Selection.OnFrame();
         ShowScroll(frame.Scroll);
         if (lastBackground != background)
         {
@@ -194,7 +199,7 @@ public sealed class TerminalScreenHost : FrameworkElement
     }
 
     /// <summary>Moves the viewport <paramref name="delta"/> rows (negative is up) and draws it at once.</summary>
-    private void ScrollBy(int delta)
+    internal void ScrollBy(int delta)
     {
         var s = screen;
         if (s is null || delta == 0) return;
@@ -276,16 +281,17 @@ public sealed class TerminalScreenHost : FrameworkElement
         }
     }
 
-    protected override int VisualChildrenCount => 2;
+    protected override int VisualChildrenCount => 3;
 
     protected override Visual GetVisualChild(int index) => index switch
     {
         0 => View,
-        1 => scrollBar,
+        1 => Selection.Layer,
+        2 => scrollBar,
         _ => throw new ArgumentOutOfRangeException(nameof(index)),
     };
 
-    protected override IEnumerator LogicalChildren => new FrameworkElement[] { View, scrollBar }.GetEnumerator();
+    protected override IEnumerator LogicalChildren => new FrameworkElement[] { View, Selection.Layer, scrollBar }.GetEnumerator();
 
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -300,6 +306,7 @@ public sealed class TerminalScreenHost : FrameworkElement
     {
         // The grid sits top-left; what the pane has past it (a letterboxed mirror) is the screen's background.
         View.Arrange(new Rect(new Point(0, 0), View.DesiredSize));
+        Selection.Layer.Arrange(new Rect(new Point(0, 0), View.DesiredSize));
         scrollBar.Arrange(new Rect(Math.Max(0, finalSize.Width - ScrollBarWidth), 0, ScrollBarWidth, finalSize.Height));
         return finalSize;
     }
