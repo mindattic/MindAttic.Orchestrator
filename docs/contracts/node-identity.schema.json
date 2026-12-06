@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mindattic.com/contracts/node-identity.schema.json",
+  "title": "MeshNodeIdentity",
+  "description": "The one record of a mesh node shared by the Orchestrator and MindAttic.Mesh (docs/contracts/NODE_IDENTITY.md, M.ORCH-T3314). Public material only: never a private key.",
+  "type": "object",
+  "required": ["contractVersion", "nodeId", "machineName", "displayName", "ownerUser", "deviceTags", "overlays", "protocolVersion"],
+  "properties": {
+    "contractVersion": { "type": "integer", "minimum": 1, "description": "The contract version the record was written to; 1 today." },
+    "nodeId": { "type": "string", "format": "uuid", "description": "Stable node id, minted once at first enrollment." },
+    "machineName": { "type": "string", "minLength": 1, "description": "The Windows machine name, as mesh_members.machine holds it." },
+    "displayName": { "type": "string", "minLength": 1 },
+    "ownerUser": { "type": "string", "minLength": 1, "description": "The owning login (an email)." },
+    "deviceTags": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" }, "uniqueItems": true },
+    "overlays": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["kind", "address"],
+        "properties": {
+          "kind": { "enum": ["tailscale", "mindattic-mesh"] },
+          "address": { "type": "string", "minLength": 1, "description": "The node's IP address on that overlay." },
+          "dnsName": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "wireGuardPublicKey": { "type": ["string", "null"], "pattern": "^[A-Za-z0-9+/]{43}=$", "description": "WireGuard public key (base64); set only with a mindattic-mesh overlay." },
+    "peerKeyFingerprint": { "type": ["string", "null"], "description": "Fingerprint of the Orchestrator peer key the node signs with." },
+    "gatewayUrl": { "type": ["string", "null"], "format": "uri" },
+    "protocolVersion": { "type": "integer", "minimum": 1, "description": "The Orchestrator mesh protocol the node speaks." }
+  }
+}
