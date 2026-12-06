@@ -1,9 +1,9 @@
-using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
 using Ghostty.Vt;
 using Ghostty.Vt.Enums;
 using Ghostty.Vt.Raw;
+using MindAttic.Orchestrator.Term.Vt;
 
 namespace MindAttic.Orchestrator.TermHost.Replay;
 
@@ -19,14 +19,7 @@ namespace MindAttic.Orchestrator.TermHost.Replay;
 internal sealed partial class HeadlessScreen : IDisposable
 {
     /// <summary>The scrollback kept by default, in lines.</summary>
-    public const int DefaultScrollbackLines = 10_000;
-
-    /// <summary>
-    /// libghostty-vt caps scrollback in bytes as well as lines, and its byte default (a couple of pages, a few hundred
-    /// lines at 120 columns) is far under the line cap; the bindings' <c>TerminalOptions.MaxScrollbackLines</c> doesn't
-    /// lift it either. So both are set through the raw ABI: this ceiling in bytes, then the line cap, which is what binds.
-    /// </summary>
-    private const ulong ScrollbackByteCeiling = 64UL << 20;
+    public const int DefaultScrollbackLines = GhosttyScrollback.DefaultLines;
 
     private readonly Terminal terminal;
     private readonly IntPtr handle;
@@ -36,8 +29,8 @@ internal sealed partial class HeadlessScreen : IDisposable
         terminal = new Terminal(cols, rows, null);
         try
         {
-            handle = NativeHandle(terminal);
-            ScrollbackLines = SetScrollbackCaps(scrollbackLines);
+            handle = GhosttyScrollback.NativeHandle(terminal);
+            ScrollbackLines = GhosttyScrollback.SetCaps(terminal, handle, scrollbackLines);
         }
         catch
         {
@@ -165,22 +158,4 @@ internal sealed partial class HeadlessScreen : IDisposable
         return GhosttyVtNative.ghostty_terminal_get(handle, GhosttyTerminalData.GHOSTTY_TERMINAL_DATA_VT_GROUND, &ground)
                == GhosttyResult.GHOSTTY_SUCCESS && ground != 0;
     }
-
-    private unsafe int SetScrollbackCaps(int lines)
-    {
-        if (handle != IntPtr.Zero && lines > 0)
-        {
-            var bytes = (nuint)ScrollbackByteCeiling;
-            GhosttyVtNative.ghostty_terminal_set(handle, GhosttyTerminalOption.GHOSTTY_TERMINAL_OPT_SCROLLBACK_MAX_BYTES, &bytes);
-            var value = (nuint)lines;
-            GhosttyVtNative.ghostty_terminal_set(handle, GhosttyTerminalOption.GHOSTTY_TERMINAL_OPT_SCROLLBACK_MAX_LINES, &value);
-        }
-        return (int)(terminal.MaxScrollbackLines ?? 0);
-    }
-
-    /// <summary>The bindings keep the native terminal pointer internal (1.4.1); the raw ABI needs it for the line cap and the
-    /// parser state. Zero when a later version hides it.</summary>
-    private static IntPtr NativeHandle(Terminal terminal) =>
-        typeof(Terminal).GetProperty("NativeHandle", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(terminal)
-            is IntPtr pointer ? pointer : IntPtr.Zero;
 }
