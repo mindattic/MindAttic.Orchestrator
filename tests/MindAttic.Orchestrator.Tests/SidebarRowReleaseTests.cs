@@ -22,14 +22,12 @@ public sealed class SidebarRowReleaseTests
     {
         var cli = new MeshSidebarCli(new WallSession { Key = "k", Gateway = "g", Person = "p", Id = "i", Title = "t", Login = "amy@x.com" }, null);
         var login = new MeshSidebarLogin("amy@x.com", null, [cli], Machine: "snowcrash", Expansion: expansion);
-        var family = login.Families;
         var machine = new MeshSidebarMachine("snowcrash", "SnowCrash", null, null, [login], Expansion: expansion);
         _ = login.IsExpanded;
         login.IsExpanded = false;
         machine.IsExpanded = false;
-        foreach (var f in family) _ = f.IsExpanded;
         login.RefreshExpanded();
-        return [new WeakReference(machine), new WeakReference(login), new WeakReference(family[0]), new WeakReference(cli)];
+        return [new WeakReference(machine), new WeakReference(login), new WeakReference(cli)];
     }
 
     [Test, Apartment(ApartmentState.STA)]
@@ -54,7 +52,6 @@ public sealed class SidebarRowReleaseTests
         Assert.Multiple(() =>
         {
             Assert.That(Handlers<object>(expansion, nameof(MeshNodeExpansion.Changed)), Is.Zero);
-            Assert.That(Handlers<object>(expansion, nameof(MeshNodeExpansion.FamilyChanged)), Is.Zero);
             Assert.That(Handlers<object>(expansion, nameof(MeshNodeExpansion.LoginOrderChanged)), Is.Zero);
         });
     }

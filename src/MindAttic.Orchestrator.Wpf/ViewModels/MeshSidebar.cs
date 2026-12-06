@@ -58,9 +58,8 @@ public interface IExpandableNode
 /// and <c>sidebar/expand-node/{machine}</c>, lower-cased, <c>true</c>/<c>false</c>, so a toggle on one node shows on every node, and
 /// <see cref="Changed"/> names the node whose row changed (on the thread that applied it) so the tree re-reads it without a rebuild.
 /// Without one, or for a name no key can hold, it is kept here. A node no one has toggled is expanded.
-/// <para>It also holds the two other shared shapes of a machine's group (M.ORCH-T2947): each repo-family group's expanded state
-/// (<c>sidebar/family/{machine}|{login}|{family}</c>, <see cref="FamilyChanged"/>) and where each login sits among its machine's
-/// logins (<c>sidebar/login-order/{machine}|{login}</c>, a fractional order key as a JSON string, <see cref="LoginOrderChanged"/>).</para></summary>
+/// <para>It also holds where each login sits among its machine's logins (M.ORCH-T2947): <c>sidebar/login-order/{machine}|{login}</c>,
+/// a fractional order key as a JSON string, <see cref="LoginOrderChanged"/>.</para></summary>
 public sealed class MeshNodeExpansion
 {
     private readonly Dictionary<string, string> local = new(StringComparer.Ordinal);
@@ -73,16 +72,12 @@ public sealed class MeshNodeExpansion
             replica.Changed += (_, change) =>
             {
                 if (Node(change.Key) is { } node) Changed?.Invoke(this, node);
-                else if (FamilyNode(change.Key) is { } family) FamilyChanged?.Invoke(this, family);
                 else if (OrderNode(change.Key) is { } machine) LoginOrderChanged?.Invoke(this, machine);
             };
     }
 
     /// <summary>A node's shared row changed: its machine, and its login (null for the machine's pane).</summary>
     public event EventHandler<(string Machine, string? Login)>? Changed;
-
-    /// <summary>A repo-family group's shared row changed: its machine, login and family (M.ORCH-T2947).</summary>
-    public event EventHandler<(string Machine, string Login, string Family)>? FamilyChanged;
 
     /// <summary>Where a login sits in a machine's group changed: that machine (M.ORCH-T2947).</summary>
     public event EventHandler<string>? LoginOrderChanged;
@@ -97,14 +92,6 @@ public sealed class MeshNodeExpansion
     public bool IsNodeExpanded(string machine) => Read(MeshUiKeys.SidebarExpandNode(Key(machine))) ?? true;
 
     public void SetNode(string machine, bool open) => Write(MeshUiKeys.SidebarExpandNode(Key(machine)), open);
-
-    /// <summary>Whether the repo family <paramref name="family"/> under <paramref name="machine"/>'s <paramref name="login"/> is
-    /// expanded (M.ORCH-T2947); one no one has toggled is.</summary>
-    public bool IsFamilyExpanded(string machine, string login, string family) =>
-        Read(MeshUiKeys.SidebarFamily(Key(machine), Key(login), Key(family))) ?? true;
-
-    public void SetFamily(string machine, string login, string family, bool open) =>
-        Write(MeshUiKeys.SidebarFamily(Key(machine), Key(login), Key(family)), open);
 
     /// <summary>The order key <paramref name="login"/> sits at among <paramref name="machine"/>'s logins (M.ORCH-T2947); null when
     /// no one has moved it.</summary>
@@ -135,14 +122,6 @@ public sealed class MeshNodeExpansion
             if (replica.Value(key) != value) replica.Edit(key, value);
         }
         else local[key] = value;
-    }
-
-    /// <summary>The family group a <c>sidebar/family</c> key names; null for any other key.</summary>
-    internal static (string Machine, string Login, string Family)? FamilyNode(string key)
-    {
-        var prefix = MeshUiKeys.Sidebar + "family/";
-        return key.StartsWith(prefix, StringComparison.Ordinal) && key[prefix.Length..].Split('|') is [var machine, var login, var family]
-            ? (machine, login, family) : null;
     }
 
     /// <summary>The machine a <c>sidebar/login-order</c> key's login sits under; null for any other key.</summary>
@@ -194,18 +173,6 @@ public sealed record MeshSidebarLogin(string Login, MainViewModel? Tab, IReadOnl
     /// <summary>Re-reads <see cref="IsExpanded"/> after its shared row changed on another node.</summary>
     internal void RefreshExpanded() => PropertyChanged?.Invoke(this, new(nameof(IsExpanded)));
 
-    private IReadOnlyList<MeshSidebarFamily>? families;
-
-    /// <summary>Its CLIs in their repo-family groups (M.ORCH-T2913, M.ORCH-T2947), in <see cref="Clis"/>' order (the tab rule keeps a
-    /// family together), each group's expanded state shared through <see cref="Expansion"/>.</summary>
-    public IReadOnlyList<MeshSidebarFamily> Families => families ??= MeshSidebar.Families(Machine, Login, Clis, Expansion);
-
-    /// <summary>Re-reads the expanded state of its family group <paramref name="family"/> after its shared row changed on another node.</summary>
-    internal void RefreshFamily(string family)
-    {
-        foreach (var group in Families.Where(f => f.Family.Equals(family, StringComparison.OrdinalIgnoreCase))) group.RefreshExpanded();
-    }
-
     /// <summary>Every other mesh node that has one of its CLIs on screen (M.ORCH-T2962), one mark per node.</summary>
     public IReadOnlyList<PresenceMark> Viewers => [.. Clis.SelectMany(c => c.Viewers).DistinctBy(v => v.Machine).OrderBy(v => v.Machine, StringComparer.OrdinalIgnoreCase)];
     public bool HasViewers => Clis.Any(c => c.HasViewers);
@@ -240,105 +207,6 @@ public sealed record MeshSidebarLogin(string Login, MainViewModel? Tab, IReadOnl
     public bool CanAdd => Add is not null;
     public string AddToolTip => $"Start a CLI on {Login} on that machine";
     public string SaidText => Said ?? "";
-}
-
-/// <summary>One repo family's CLIs under a login (M.ORCH-T2947): <see cref="Family"/> is <see cref="TabOrder.Family"/> (empty for CLIs in
-/// no repo), <see cref="Name"/> its prefix as the first CLI's repo spells it. Whether it is expanded is shared by every mesh node through
-/// <see cref="Expansion"/> (<c>sidebar/family/{machine}|{login}|{family}</c>); one no one has toggled is expanded.</summary>
-public sealed record MeshSidebarFamily(string Machine, string Login, string Family, string Name, IReadOnlyList<MeshSidebarCli> Clis,
-    MeshNodeExpansion? Expansion = null) : IExpandableNode, System.ComponentModel.INotifyPropertyChanged
-{
-    private bool expanded = true;
-
-    public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
-
-    /// <summary>Whether its CLIs show; a group with no family (or a login or machine no key can hold) is kept only here.</summary>
-    public bool IsExpanded
-    {
-        get => Family.Length > 0 && Login.Length > 0 && Expansion is { } e ? e.IsFamilyExpanded(Machine, Login, Family) : expanded;
-        set
-        {
-            if (IsExpanded == value) return;
-            expanded = value;
-            if (Family.Length > 0 && Login.Length > 0) Expansion?.SetFamily(Machine, Login, Family, value);
-            PropertyChanged?.Invoke(this, new(nameof(IsExpanded)));
-        }
-    }
-
-    /// <summary>Whether the sidebar draws its collapsible header row (M.ORCH-T3169): a group of CLIs in no repo has none, its
-    /// CLIs sitting straight under the login.</summary>
-    public bool HasHeader => Family.Length > 0;
-
-    /// <summary>Re-reads <see cref="IsExpanded"/> after its shared row changed on another node.</summary>
-    internal void RefreshExpanded() => PropertyChanged?.Invoke(this, new(nameof(IsExpanded)));
-}
-
-/// <summary>One repo family's panes under one of this machine's own login nodes (M.ORCH-T3169), the local twin of
-/// <see cref="MeshSidebarFamily"/>: its expanded state is the same shared key (<c>sidebar/family/{machine}|{login}|{family}</c>)
-/// through <see cref="MainViewModel.MeshExpansion"/>, so collapsing it here collapses it on every node's copy of this machine's
-/// tree. A group with no family (the Launcher, a CLI in no repo) has no header and always shows.</summary>
-public sealed class SidebarPaneFamily : IExpandableNode, System.ComponentModel.INotifyPropertyChanged
-{
-    private readonly MainViewModel owner;
-    private bool expanded = true;
-
-    public SidebarPaneFamily(MainViewModel owner, string family, string name, IReadOnlyList<TerminalPaneViewModel> panes)
-    {
-        this.owner = owner;
-        Family = family;
-        Name = name;
-        Panes = panes;
-    }
-
-    public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
-
-    /// <summary><see cref="TabOrder.Family"/> of its panes' repo; empty for none.</summary>
-    public string Family { get; }
-    /// <summary>Its prefix as its first pane's repo spells it.</summary>
-    public string Name { get; }
-    public IReadOnlyList<TerminalPaneViewModel> Panes { get; }
-    public bool HasHeader => Family.Length > 0;
-
-    public bool IsExpanded
-    {
-        get => !HasHeader || (owner.FamilyScope is { } s ? owner.MeshExpansion.IsFamilyExpanded(s.Machine, s.Login, Family) : expanded);
-        set
-        {
-            if (!HasHeader || IsExpanded == value) return;
-            expanded = value;
-            if (owner.FamilyScope is { } s) owner.MeshExpansion.SetFamily(s.Machine, s.Login, Family, value);
-            PropertyChanged?.Invoke(this, new(nameof(IsExpanded)));
-        }
-    }
-
-    /// <summary>Re-reads <see cref="IsExpanded"/> after its shared row changed on another node.</summary>
-    internal void RefreshExpanded() => PropertyChanged?.Invoke(this, new(nameof(IsExpanded)));
-
-    /// <summary><paramref name="panes"/> (in their own order) cut into runs of one repo family each, as
-    /// <see cref="MeshSidebar.Families"/> cuts another machine's CLIs.</summary>
-    public static IReadOnlyList<SidebarPaneFamily> Cut(MainViewModel owner, IEnumerable<TerminalPaneViewModel> panes)
-    {
-        var list = new List<SidebarPaneFamily>();
-        var run = new List<TerminalPaneViewModel>();
-        string? family = null;
-        void Close()
-        {
-            if (run.Count == 0) return;
-            var repo = (run[0].Request.IsMenu ? "" : run[0].Request.Repo ?? "").Trim();
-            var dot = repo.IndexOf('.');
-            list.Add(new(owner, family!, dot > 0 ? repo[..dot] : repo, [.. run]));
-            run.Clear();
-        }
-        foreach (var pane in panes)
-        {
-            var f = pane.Request.IsMenu ? "" : TabOrder.Family(pane.Request.Repo);
-            if (family is not null && f != family) Close();
-            family = f;
-            run.Add(pane);
-        }
-        Close();
-        return list;
-    }
 }
 
 /// <summary>Another mesh machine's Resources section: its volumes, RAM and CPU as that machine measured and published them to
@@ -606,31 +474,6 @@ public static class MeshSidebar
         var keys = logins.Select(l => l.Length > 0 ? l.ToLowerInvariant() : null).ToList();
         foreach (var (login, order) in TabOrder.Moved(keys, moved.ToLowerInvariant(), l => expansion.LoginOrder(machine, l)))
             expansion.SetLoginOrder(machine, login, order);
-    }
-
-    /// <summary>A login's CLIs (in the tab rule's order) cut into runs of one repo family each (M.ORCH-T2947).</summary>
-    public static IReadOnlyList<MeshSidebarFamily> Families(string machine, string login, IReadOnlyList<MeshSidebarCli> clis, MeshNodeExpansion? expansion)
-    {
-        var list = new List<MeshSidebarFamily>();
-        var run = new List<MeshSidebarCli>();
-        string? family = null;
-        void Close()
-        {
-            if (run.Count == 0) return;
-            var repo = (run[0].Session.Repo ?? "").Trim();
-            var dot = repo.IndexOf('.');
-            list.Add(new(machine, login, family!, dot > 0 ? repo[..dot] : repo, [.. run], expansion));
-            run.Clear();
-        }
-        foreach (var cli in clis)
-        {
-            var f = TabOrder.Family(cli.Session.Repo);
-            if (family is not null && f != family) Close();
-            family = f;
-            run.Add(cli);
-        }
-        Close();
-        return list;
     }
 
     /// <summary>How a login's CLIs are listed under it (M.ORCH-T2913): the mesh-wide tab rule (<see cref="TabOrder"/>), so every

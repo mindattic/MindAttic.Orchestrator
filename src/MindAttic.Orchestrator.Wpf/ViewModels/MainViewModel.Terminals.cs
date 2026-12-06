@@ -43,8 +43,6 @@ public sealed partial class MainViewModel
         else AllTerminals = root.AllTerminals;
         Terminals = new PersonTerminalsViewModel(AllTerminals);
         Terminals.SelectionChanged += () => Root.ShowChosenPane();
-        Terminals.Panes.CollectionChanged += (_, _) => RebuildPaneFamilies();
-        RebuildPaneFamilies();
     }
 
     /// <summary>Opens <paramref name="request"/> as a terminal tab on its person's page and brings it up (the pipe's requests

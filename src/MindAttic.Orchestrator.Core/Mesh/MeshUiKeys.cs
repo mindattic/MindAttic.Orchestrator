@@ -5,8 +5,8 @@ namespace MindAttic.Orchestrator.Mesh;
 /// <see cref="MeshUiReplica"/> holds is a path in one of these families, one field per row; any other key is refused.
 /// <list type="bullet">
 /// <item><c>sidebar/expand/{machine}|{login}</c>, <c>sidebar/expand-node/{machine}</c>, <c>sidebar/panel/{panel}/collapsed|order</c>,
-/// <c>sidebar/family/{machine}|{login}|{family}</c> (a repo-family group's expanded state) and <c>sidebar/login-order/{machine}|{login}</c>
-/// (where a login sits in its machine's group, M.ORCH-T2947)</item>
+/// <c>sidebar/login-order/{machine}|{login}</c>
+/// (where a login sits in its machine's group, M.ORCH-T2947); the retired <c>sidebar/family/</c> keys (M.ORCH-T3352) are refused like any unknown key</item>
 /// <item><c>login/{email}/lock|unlocked-week|color</c></item>
 /// <item><c>tab/{sessionId}/name|color|tabcolor|alias|order</c></item>
 /// <item><c>group/{groupId}/name|color|order|collapsed</c>, <c>group/{groupId}/members/{x}</c></item>
@@ -59,8 +59,6 @@ public static class MeshUiKeys
     public static string SidebarExpand(string machine, string login) => $"{Sidebar}expand/{machine}|{login}";
     public static string SidebarExpandNode(string machine) => $"{Sidebar}expand-node/{machine}";
     public static string SidebarPanel(string panel, string field) => $"{Sidebar}panel/{panel}/{field}";
-    /// <summary>Whether the repo family <paramref name="family"/> (<see cref="Sessions.TabOrder.Family"/>) under a machine's login is expanded (M.ORCH-T2947).</summary>
-    public static string SidebarFamily(string machine, string login, string family) => $"{Sidebar}family/{machine}|{login}|{family}";
     /// <summary>Where a login sits among its machine's logins in the sidebar (M.ORCH-T2947): a fractional order key.</summary>
     public static string SidebarLoginOrder(string machine, string login) => $"{Sidebar}login-order/{machine}|{login}";
     public static string LoginLock(string email) => $"{Login}{email}/lock";
@@ -96,7 +94,6 @@ public static class MeshUiKeys
                 [_, "expand", var pair] => pair.Split('|') is [var machine, var login] && Part(machine) && Part(login),
                 [_, "expand-node", var machine] => !machine.Contains('|'),
                 [_, "panel", _, var field] => PanelFields.Contains(field),
-                [_, "family", var triple] => triple.Split('|') is [var machine, var login, var family] && Part(machine) && Part(login) && Part(family),
                 [_, "login-order", var pair] => pair.Split('|') is [var machine, var login] && Part(machine) && Part(login),
                 _ => false,
             },
