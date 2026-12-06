@@ -584,8 +584,8 @@ public sealed class OrchestratorVaultSettings
 
     /// <summary>Whether each hosted CLI opens in its own window on this machine (M.ORCH-T3331).</summary>
     [Setting("CLIs in their own windows", Group = "Dashboard", Order = 100,
-        Help = "Each CLI this machine hosts shows in its own window, and clicking it in the dashboard brings that window up; off keeps every CLI as a tab inside the dashboard. The phone layout always uses tabs.")]
-    public bool CliWindows { get; set; } = true;
+        Help = "Each CLI this machine hosts shows in its own window, and clicking it in the dashboard brings that window up; off (the default) keeps every CLI as a tab inside the dashboard. The phone layout always uses tabs.")]
+    public bool CliWindows { get; set; }
 
     /// <summary>Whether every shared CLI on another mesh machine opens as a tab here on its own (M.ORCH-T2694).</summary>
     [Setting("Mirror peers' CLIs as tabs", Group = "Scheduler", Order = 11,

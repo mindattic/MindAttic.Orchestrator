@@ -432,7 +432,7 @@ public sealed class LampSettingsTests
         Case("cloneTimeoutSeconds", s => s with { CloneTimeoutSeconds = 900 }, 900, v => v.CloneTimeoutSeconds = 1200, 1200, s => s.CloneTimeoutSeconds),
         Case("promptImageChipTimeoutMs", s => s with { PromptImageChipTimeoutMs = 1500 }, 1500, v => v.PromptImageChipTimeoutMs = 5000, 5000, s => s.PromptImageChipTimeoutMs),
         Case("promptImageReplay", s => s with { PromptImageReplay = false }, false, v => v.PromptImageReplay = true, true, s => s.PromptImageReplay),
-        Case("cliWindows", s => s with { CliWindows = false }, false, v => v.CliWindows = true, true, s => s.CliWindows),
+        Case("cliWindows", s => s with { CliWindows = true }, true, v => v.CliWindows = false, false, s => s.CliWindows),
         Case("meshMirrorPeerTabs", s => s with { MeshMirrorPeerTabs = false }, false, v => v.MeshMirrorPeerTabs = true, true, s => s.MeshMirrorPeerTabs),
         Case("meshMirrorRetrySeconds", s => s with { MeshMirrorRetrySeconds = 60 }, 60, v => v.MeshMirrorRetrySeconds = 10, 10, s => s.MeshMirrorRetrySeconds),
         Case("presenceIdleMinutes", s => s with { PresenceIdleMinutes = 11 }, 11, v => v.PresenceIdleMinutes = 20, 20, s => s.PresenceIdleMinutes),

@@ -620,9 +620,9 @@ public sealed record OrchestratorSettings
     public int CloneTimeoutSeconds { get; init; } = 600;
 
     /// <summary>Whether this machine shows each hosted CLI in its own top-level window, the dashboard only navigating to it,
-    /// instead of as a tab inside the dashboard (M.ORCH-T3331); the phone layout and old hosts keep tabs.</summary>
+    /// instead of as a tab inside the dashboard (M.ORCH-T3331); off by default, every CLI headless in its tab (M.ORCH-T3454, T3469); the phone layout and old hosts keep tabs.</summary>
     [MachineLocal]
-    public bool CliWindows { get; init; } = true;
+    public bool CliWindows { get; init; }
 
     /// <summary>Whether every shared CLI on another mesh machine opens as a tab of the dashboard on its own (M.ORCH-T2694).</summary>
     [MeshShared]

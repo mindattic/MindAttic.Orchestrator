@@ -570,7 +570,7 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         public double? LedgerSweepHistoryDays { get; init; }
 
         [CommandOption("--cli-windows <ON>")]
-        [Description("true (the default): each CLI this machine hosts shows in its own window and the dashboard brings it up; false keeps every CLI as a tab inside the dashboard. This machine only.")]
+        [Description("true: each CLI this machine hosts shows in its own window and the dashboard brings it up; false (the default) keeps every CLI as a tab inside the dashboard. This machine only.")]
         public bool? CliWindows { get; init; }
 
         [CommandOption("--claude-exe <PATH>")]
