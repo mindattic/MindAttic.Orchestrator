@@ -77,6 +77,105 @@ public static class Sql
         Run(connection, tx, sql, Parameters(columns));
     }
 
+    // ---- many rows at once (M.ORCH-T3304) ----
+
+    /// <summary>How many parameters one batched statement sends: SQL Server takes at most 2,100.</summary>
+    internal const int MaxBatchParameters = 2000;
+
+    /// <summary><see cref="InsertIfMissing"/> for each of <paramref name="rows"/> in order (every row naming the same columns in the
+    /// same order), the same rows kept: on SQL Server a few set-based statements rather than a round trip per row, the keys already
+    /// stored read once and left out first. SQLite keeps its row-by-row path, which costs no round trip.</summary>
+    public static void InsertIfMissingMany(DbConnection connection, DbTransaction tx, string table, string[] keys, IReadOnlyList<(string Column, object? Value)[]> rows)
+    {
+        if (!IsServer(connection))
+        {
+            foreach (var row in rows) InsertIfMissing(connection, tx, table, keys, row);
+            return;
+        }
+        var stored = StoredKeys(connection, tx, table, keys, rows);
+        IReadOnlyList<(string Column, object? Value)[]> missing = stored is null ? rows : [.. rows.Where(row => !stored.Contains(KeyOf(row, keys)))];
+        if (missing.Count == 0) return;
+        var columns = missing[0].Select(c => c.Column).ToArray();
+        var insert = $"INSERT INTO {table} ({string.Join(", ", columns.Select(Quote))}) SELECT {string.Join(", ", columns.Select(c => "s." + Quote(c)))} FROM {Staged} AS s " +
+            $"WHERE s.batch_rank = 1 AND NOT EXISTS (SELECT 1 FROM {table} AS cur WHERE {MatchStaged(keys)});";
+        foreach (var chunk in Chunks(missing, columns.Length))
+            Run(connection, tx, Stage(keys, columns, chunk, last: false) + insert + $" DROP TABLE {Staged};", BatchParameters(chunk));
+    }
+
+    /// <summary><see cref="Upsert"/> for each of <paramref name="rows"/> in order (every row naming the same columns in the same order,
+    /// the last of two under one key standing), the same rows kept: on SQL Server a few set-based statements rather than a round
+    /// trip per row. SQLite keeps its row-by-row path.</summary>
+    public static void UpsertMany(DbConnection connection, DbTransaction tx, string table, string[] keys, IReadOnlyList<(string Column, object? Value)[]> rows)
+    {
+        if (!IsServer(connection))
+        {
+            foreach (var row in rows) Upsert(connection, tx, table, keys, row);
+            return;
+        }
+        if (rows.Count == 0) return;
+        var columns = rows[0].Select(c => c.Column).ToArray();
+        var update = $"UPDATE cur SET {string.Join(", ", columns.Where(c => !keys.Contains(c)).Select(c => $"{Quote(c)} = s.{Quote(c)}"))} " +
+            $"FROM {table} AS cur JOIN {Staged} AS s ON s.batch_rank = 1 AND {MatchStaged(keys)}; ";
+        var insert = $"INSERT INTO {table} ({string.Join(", ", columns.Select(Quote))}) SELECT {string.Join(", ", columns.Select(c => "s." + Quote(c)))} FROM {Staged} AS s " +
+            $"WHERE s.batch_rank = 1 AND NOT EXISTS (SELECT 1 FROM {table} AS cur WHERE {MatchStaged(keys)});";
+        foreach (var chunk in Chunks(rows, columns.Length))
+            Run(connection, tx, Stage(keys, columns, chunk, last: true) + update + insert + $" DROP TABLE {Staged};", BatchParameters(chunk));
+    }
+
+    /// <summary>Deletes the rows whose <paramref name="column"/> is one of <paramref name="values"/>: on SQL Server a statement per
+    /// <see cref="MaxBatchParameters"/> values, on SQLite one per value.</summary>
+    public static void DeleteMany(DbConnection connection, DbTransaction tx, string table, string column, IReadOnlyList<object> values)
+    {
+        if (!IsServer(connection))
+        {
+            foreach (var value in values) Run(connection, tx, $"DELETE FROM {table} WHERE {Quote(column)} = @value;", ("@value", value));
+            return;
+        }
+        for (var at = 0; at < values.Count; at += MaxBatchParameters)
+        {
+            var chunk = values.Skip(at).Take(MaxBatchParameters).ToList();
+            Run(connection, tx, $"DELETE FROM {table} WHERE {Quote(column)} IN ({string.Join(", ", chunk.Select((_, i) => "@d" + i))});",
+                [.. chunk.Select((v, i) => ("@d" + i, (object?)v))]);
+        }
+    }
+
+    private const string Staged = "#batch";
+
+    /// <summary>The statement putting <paramref name="chunk"/> into <see cref="Staged"/>, each row ranked within its key (NULL
+    /// matching '', as <see cref="Match"/> does): rank 1 is the first of a key's rows, or with <paramref name="last"/> its last.</summary>
+    private static string Stage(string[] keys, string[] columns, IReadOnlyList<(string Column, object? Value)[]> chunk, bool last) =>
+        $"SELECT v.*, ROW_NUMBER() OVER (PARTITION BY {string.Join(", ", keys.Select(k => $"ISNULL(v.{Quote(k)}, N'')"))} ORDER BY v.batch_order {(last ? "DESC" : "ASC")}) AS batch_rank " +
+        $"INTO {Staged} FROM (VALUES {string.Join(", ", chunk.Select((row, r) => $"({string.Join(", ", row.Select((_, c) => BatchName(r, c)))}, {r})"))}) " +
+        $"AS v ({string.Join(", ", columns.Select(Quote))}, batch_order); ";
+
+    private static string MatchStaged(string[] keys) => string.Join(" AND ", keys.Select(k => $"ISNULL(cur.{Quote(k)}, N'') = ISNULL(s.{Quote(k)}, N'')"));
+
+    private static string BatchName(int row, int column) => $"@b{row}_{column}";
+
+    private static (string Name, object? Value)[] BatchParameters(IReadOnlyList<(string Column, object? Value)[]> chunk) =>
+        [.. chunk.SelectMany((row, r) => row.Select((c, i) => (BatchName(r, i), c.Value)))];
+
+    private static IEnumerable<List<(string Column, object? Value)[]>> Chunks(IReadOnlyList<(string Column, object? Value)[]> rows, int width)
+    {
+        var size = Math.Max(1, MaxBatchParameters / Math.Max(1, width));
+        for (var at = 0; at < rows.Count; at += size) yield return rows.Skip(at).Take(size).ToList();
+    }
+
+    /// <summary>The keys <paramref name="table"/> holds, NULL read as '', when every key of <paramref name="rows"/> is text (or
+    /// none): a key found here is stored, as ordinal equality implies the binary collation's. Null (nothing left out) otherwise.</summary>
+    private static HashSet<string>? StoredKeys(DbConnection connection, DbTransaction tx, string table, string[] keys, IReadOnlyList<(string Column, object? Value)[]> rows)
+    {
+        if (rows.Count == 0 || !rows.All(row => row.Where(c => keys.Contains(c.Column)).All(c => c.Value is null or string))) return null;
+        var stored = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var key in Read(connection, tx, $"SELECT {string.Join(", ", keys.Select(Quote))} FROM {table};",
+                r => keys.Select((_, i) => r.IsDBNull(i) ? "" : r.GetValue(i) as string).ToArray()))
+            if (key.All(k => k is not null)) stored.Add(string.Join('\0', key));
+        return stored;
+    }
+
+    private static string KeyOf((string Column, object? Value)[] row, string[] keys) =>
+        string.Join('\0', keys.Select(k => row.First(c => c.Column == k).Value as string ?? ""));
+
     private static string Insert(string table, (string Column, object? Value)[] columns) =>
         $"INSERT INTO {table} ({string.Join(", ", columns.Select(c => Quote(c.Column)))}) VALUES ({string.Join(", ", columns.Select(c => Name(c.Column)))});";
 

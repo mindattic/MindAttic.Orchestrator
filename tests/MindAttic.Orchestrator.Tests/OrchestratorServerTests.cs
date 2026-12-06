@@ -257,6 +257,67 @@ public sealed class OrchestratorServerTests
         }
     }
 
+    [Test]
+    public void A_read_from_a_fresh_process_never_waits_on_the_write_lock()
+    {
+        // M.ORCH-T3304: a writer (the daemon) holding the write lock left every fresh CLI's settings read busy, then defaults.
+        var connection = Connection();
+        new OrchestratorServer(connection).Open().Dispose();
+        using var writer = new SqlConnection(connection);
+        writer.Open();
+        using var held = writer.BeginTransaction();
+        OrchestratorServer.Lock(writer, held);
+
+        // Another connection string to the same database: a process that hasn't checked its schema yet.
+        var fresh = new SqlConnectionStringBuilder(connection) { ApplicationName = "MindAttic.Orchestrator.Test" }.ConnectionString;
+        var (_, store) = Scratch(fresh);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        Assert.That(store.TryLoad<OrchestratorSettings>(JsonStore.SettingsName, out _), Is.True);
+        Assert.That(watch.Elapsed, Is.LessThan(TimeSpan.FromMilliseconds(OrchestratorDb.BusyTimeoutMs)), "read without queueing behind the lock");
+    }
+
+    [Test]
+    public void Batched_saves_keep_the_same_rows_as_one_statement_a_row()
+    {
+        // M.ORCH-T3304: more rows than one statement's 2,100 parameters, a key twice in the batch, NULL matching ''.
+        var connection = Connection();
+        using var c = new OrchestratorServer(connection).Open();
+        Sql.Run(c, null, "SELECT * INTO usage_samples_rows FROM usage_samples WHERE 1 = 0; SELECT * INTO ticket_costs_rows FROM ticket_costs WHERE 1 = 0;");
+        foreach (var table in new[] { "usage_samples", "usage_samples_rows" })
+            Sql.Run(c, null, $"INSERT INTO {table} (at, \"percent\", reset, window_fresh, account) VALUES ('t0', 1, 'r', 1, NULL), ('t1', 2, 'r', 2, ''), ('t2', 3, 'r', 3, 'a');");
+        foreach (var table in new[] { "ticket_costs", "ticket_costs_rows" })
+            Sql.Run(c, null, $"INSERT INTO {table} (session_id, ticket_id, type, repo, fresh, last_utc, own_share, model) VALUES ('s0', 'old', NULL, 'R', 1, 'x', 0, NULL);");
+
+        List<(string, object?)[]> samples = [.. Enumerable.Range(0, 2500).Select(i => Sample("t" + (i % 2400), 10 + i, i % 3 == 0 ? null : i % 3 == 1 ? "" : "a"))];
+        samples.Add(Sample("t0", 99, ""));
+        List<(string, object?)[]> costs = [.. Enumerable.Range(0, 300).Select(i => Cost("s" + (i % 280), "T" + i, i % 2 == 0 ? null : "feat"))];
+
+        using (var tx = c.BeginTransaction())
+        {
+            Sql.InsertIfMissingMany(c, tx, "usage_samples", ["at", "account"], samples);
+            foreach (var row in samples) Sql.InsertIfMissing(c, tx, "usage_samples_rows", ["at", "account"], row);
+            Sql.UpsertMany(c, tx, "ticket_costs", ["session_id"], costs);
+            foreach (var row in costs) Sql.Upsert(c, tx, "ticket_costs_rows", ["session_id"], row);
+            Sql.DeleteMany(c, tx, "ticket_costs", "session_id", ["s1", "s2"]);
+            Sql.Run(c, tx, "DELETE FROM ticket_costs_rows WHERE session_id IN ('s1', 's2');");
+            tx.Commit();
+        }
+
+        static List<string> Rows(SqlConnection c, string sql) =>
+            Sql.Read(c, null, sql, r => string.Join("|", Enumerable.Range(0, r.FieldCount).Select(i => r.IsDBNull(i) ? "NULL" : Convert.ToString(r.GetValue(i), System.Globalization.CultureInfo.InvariantCulture))));
+        const string order = " ORDER BY 1, 2, 3, 4, 5;";
+        Assert.That(Rows(c, "SELECT at, account, \"percent\", reset, window_fresh FROM usage_samples" + order),
+            Is.EqualTo(Rows(c, "SELECT at, account, \"percent\", reset, window_fresh FROM usage_samples_rows" + order)));
+        Assert.That(Rows(c, "SELECT session_id, ticket_id, type, repo, fresh, last_utc, own_share, model FROM ticket_costs" + order),
+            Is.EqualTo(Rows(c, "SELECT session_id, ticket_id, type, repo, fresh, last_utc, own_share, model FROM ticket_costs_rows" + order)));
+        Assert.That(Sql.Scalar(c, null, "SELECT COUNT(*) FROM usage_samples;"), Is.GreaterThan(2400));
+
+        static (string, object?)[] Sample(string at, double percent, string? account) =>
+            [("at", at), ("account", account), ("percent", percent), ("reset", "r"), ("window_fresh", (long)percent)];
+        static (string, object?)[] Cost(string session, string ticket, string? type) =>
+            [("session_id", session), ("ticket_id", ticket), ("type", type), ("repo", "R"), ("fresh", 5L), ("last_utc", "y"), ("own_share", 1L), ("model", null)];
+    }
+
     private (OrchestratorDb Db, JsonStore Store) Scratch() => Scratch(Connection());
 
     private (OrchestratorDb Db, JsonStore Store) Scratch(string connection)

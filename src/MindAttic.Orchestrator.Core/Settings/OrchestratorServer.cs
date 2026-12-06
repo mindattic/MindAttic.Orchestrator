@@ -400,31 +400,43 @@ public sealed class OrchestratorServer(string connectionString)
     private void EnsureSchema(SqlConnection connection)
     {
         lock (Ready) if (Ready.Contains(ConnectionString)) return;
-        using (var tx = connection.BeginTransaction())
-        {
-            Lock(connection, tx);
-            Sql.Run(connection, tx, "IF OBJECT_ID(N'schema_version') IS NULL CREATE TABLE schema_version (version int NOT NULL);");
-            var version = Sql.Scalar(connection, tx, "SELECT MAX(version) FROM schema_version;") is { } v ? Convert.ToInt32(v, System.Globalization.CultureInfo.InvariantCulture) : 0;
-            if (version < SchemaVersion)
+        // A schema already current is seen without the write lock (M.ORCH-T3304): a process whose first call is a read (the
+        // settings) never queues behind a writer holding it; only bringing the schema up to date takes it.
+        if (InstalledVersion(connection, null) < SchemaVersion)
+            using (var tx = connection.BeginTransaction())
             {
-                // A database already at 1 or later has its tables' older columns: only the steps past its version alter them.
-                // Created now, a table has every column its row lists, so no step runs on it.
-                var created = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                foreach (var (table, columns, index) in Tables)
-                {
-                    if (Sql.Scalar(connection, tx, $"SELECT OBJECT_ID(N'{table}');") is not (null or DBNull)) continue;
-                    Sql.Run(connection, tx, $"CREATE TABLE {table} ({columns});");
-                    if (index is not null) Sql.Run(connection, tx, index);
-                    created.Add(table);
-                }
-                if (version >= 1)
-                    for (var step = Math.Max(version, 1); step < SchemaVersion; step++)
-                        if (Steps[step - 1] is { Sql.Length: > 0 } change && !created.Contains(change.Table)) Sql.Run(connection, tx, change.Sql);
-                Sql.Run(connection, tx, $"INSERT INTO schema_version (version) VALUES ({SchemaVersion});");
+                Lock(connection, tx);
+                Upgrade(connection, tx);
+                tx.Commit();
             }
-            tx.Commit();
-        }
         lock (Ready) { Ready.Add(ConnectionString); CacheBound.Trim(Ready, ConnectionString); }
+    }
+
+    /// <summary>The schema version the database holds; 0 when it has none yet.</summary>
+    private static int InstalledVersion(SqlConnection connection, DbTransaction? tx) =>
+        Sql.Scalar(connection, tx, "IF OBJECT_ID(N'schema_version') IS NOT NULL SELECT MAX(version) FROM schema_version;") is { } v
+            ? Convert.ToInt32(v, System.Globalization.CultureInfo.InvariantCulture) : 0;
+
+    private static void Upgrade(SqlConnection connection, DbTransaction tx)
+    {
+        Sql.Run(connection, tx, "IF OBJECT_ID(N'schema_version') IS NULL CREATE TABLE schema_version (version int NOT NULL);");
+        // Read again under the lock: another process may have brought it up to date meanwhile.
+        var version = InstalledVersion(connection, tx);
+        if (version >= SchemaVersion) return;
+        // A database already at 1 or later has its tables' older columns: only the steps past its version alter them.
+        // Created now, a table has every column its row lists, so no step runs on it.
+        var created = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (table, columns, index) in Tables)
+        {
+            if (Sql.Scalar(connection, tx, $"SELECT OBJECT_ID(N'{table}');") is not (null or DBNull)) continue;
+            Sql.Run(connection, tx, $"CREATE TABLE {table} ({columns});");
+            if (index is not null) Sql.Run(connection, tx, index);
+            created.Add(table);
+        }
+        if (version >= 1)
+            for (var step = Math.Max(version, 1); step < SchemaVersion; step++)
+                if (Steps[step - 1] is { Sql.Length: > 0 } change && !created.Contains(change.Table)) Sql.Run(connection, tx, change.Sql);
+        Sql.Run(connection, tx, $"INSERT INTO schema_version (version) VALUES ({SchemaVersion});");
     }
 
     /// <summary>Creates the database on <paramref name="connection"/>'s server when it isn't there, with a binary collation so

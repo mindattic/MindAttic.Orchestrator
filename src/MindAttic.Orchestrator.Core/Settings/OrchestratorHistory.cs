@@ -72,13 +72,12 @@ public static class OrchestratorHistory
     public static void AddUsageSamples(this OrchestratorDb db, IEnumerable<UsageSample> samples, DateTime keepFromUtc, string? account = null) =>
         db.WriteData((connection, tx) =>
         {
-            foreach (var s in samples) InsertSample(connection, tx, s, account);
+            Sql.InsertIfMissingMany(connection, tx, "usage_samples", ["at", "account"], [.. samples.Select(s => SampleRow(s, account))]);
             Sql.Run(connection, tx, $"DELETE FROM usage_samples WHERE at < @from AND {ForAccount};", ("@from", Text(keepFromUtc)), ("@account", account));
         });
 
-    private static void InsertSample(DbConnection connection, DbTransaction tx, UsageSample s, string? account = null) =>
-        Sql.InsertIfMissing(connection, tx, "usage_samples", ["at", "account"],
-            ("at", Text(s.AtUtc)), ("account", account), ("percent", s.Percent), ("reset", Text(s.ResetUtc)), ("window_fresh", s.WindowFresh));
+    private static (string Column, object? Value)[] SampleRow(UsageSample s, string? account) =>
+        [("at", Text(s.AtUtc)), ("account", account), ("percent", s.Percent), ("reset", Text(s.ResetUtc)), ("window_fresh", s.WindowFresh)];
 
     // ---- pace_ledger ----
 
@@ -98,15 +97,14 @@ public static class OrchestratorHistory
 
     /// <summary>Records <paramref name="windows"/> for good; a window already recorded (same end, same account) is left as it was.</summary>
     public static void AppendLedger(this OrchestratorDb db, IEnumerable<LedgerWindow> windows) =>
-        db.WriteData((connection, tx) => { foreach (var w in windows) InsertWindow(connection, tx, w); });
+        db.WriteData((connection, tx) => Sql.InsertIfMissingMany(connection, tx, "pace_ledger", ["end_utc", "account"], [.. windows.Select(WindowRow)]));
 
-    private static void InsertWindow(DbConnection connection, DbTransaction tx, LedgerWindow w) =>
-        Sql.InsertIfMissing(connection, tx, "pace_ledger", ["end_utc", "account"],
-            ("end_utc", Text(w.EndUtc)), ("account", w.Account), ("start_utc", Text(w.StartUtc)), ("grade", w.Grade.ToString()), ("why", w.Why),
+    private static (string Column, object? Value)[] WindowRow(LedgerWindow w) =>
+        [("end_utc", Text(w.EndUtc)), ("account", w.Account), ("start_utc", Text(w.StartUtc)), ("grade", w.Grade.ToString()), ("why", w.Why),
             ("peak_percent", w.PeakPercent), ("final_percent", w.FinalPercent), ("fresh", w.Fresh), ("samples", w.Samples), ("minutes_at_target", w.MinutesAtTarget),
             ("limit_hit_utc", w.LimitHitUtc is { } l ? Text(l) : null), ("weekly_hit_utc", w.WeeklyHitUtc is { } h ? Text(h) : null), ("held", w.Held),
             ("held_minutes", w.HeldMinutes), ("refused", w.Refused), ("prompts_answered", w.PromptsAnswered), ("exempt", w.Exempt),
-            ("gaps", JsonSerializer.Serialize(w.Gaps, Json)));
+            ("gaps", JsonSerializer.Serialize(w.Gaps, Json))];
 
     // ---- usage_history ----
 
@@ -142,25 +140,20 @@ public static class OrchestratorHistory
             if (whole || keys.Count != wanted.Count || kept.Keys.Any(k => !keys.Contains(k)))
             {
                 Sql.Run(connection, tx, "DELETE FROM usage_history;");
-                foreach (var d in wanted) InsertDay(connection, tx, d, replace: true);
+                Sql.UpsertMany(connection, tx, "usage_history", DayKeys, [.. wanted.Select(DayRow)]);
                 return;
             }
-            foreach (var d in wanted)
-                if (!kept.TryGetValue(Key(d), out var had) || had.Fresh != d.Fresh) InsertDay(connection, tx, d, replace: true);
+            Sql.UpsertMany(connection, tx, "usage_history", DayKeys,
+                [.. wanted.Where(d => !kept.TryGetValue(Key(d), out var had) || had.Fresh != d.Fresh).Select(DayRow)]);
         });
 
     private static readonly string[] DayKeys = ["day", "repo", "provider", "account", "before_utc"];
 
-    private static void InsertDay(DbConnection connection, DbTransaction tx, DayUsage d, bool replace)
-    {
-        (string, object?)[] row =
-        [
-            ("day", d.Day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)), ("repo", d.Repo), ("provider", d.Provider), ("account", d.Account),
-            ("before_utc", d.BeforeUtc is { } b ? Text(b) : null), ("fresh", d.Fresh),
-        ];
-        if (replace) Sql.Upsert(connection, tx, "usage_history", DayKeys, row);
-        else Sql.InsertIfMissing(connection, tx, "usage_history", DayKeys, row);
-    }
+    private static (string Column, object? Value)[] DayRow(DayUsage d) =>
+    [
+        ("day", d.Day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)), ("repo", d.Repo), ("provider", d.Provider), ("account", d.Account),
+        ("before_utc", d.BeforeUtc is { } b ? Text(b) : null), ("fresh", d.Fresh),
+    ];
 
     // ---- ticket_costs ----
 
@@ -190,22 +183,16 @@ public static class OrchestratorHistory
                     r => new SessionCost(r.GetString(0), r.GetString(1), Sql.OptionalText(r, 2), r.GetString(3), Sql.Long(r, 4),
                         Time(r.GetString(5)), Sql.Long(r, 6) != 0, Sql.OptionalText(r, 7)))
                 .ToDictionary(c => c.SessionId, StringComparer.Ordinal);
-            foreach (var gone in kept.Keys.Where(id => !wanted.ContainsKey(id)))
-                Sql.Run(connection, tx, "DELETE FROM ticket_costs WHERE session_id = @id;", ("@id", gone));
-            foreach (var c in wanted.Values)
-                if (!kept.TryGetValue(c.SessionId, out var had) || !had.Equals(c)) InsertCost(connection, tx, c, replace: true);
+            Sql.DeleteMany(connection, tx, "ticket_costs", "session_id", [.. kept.Keys.Where(id => !wanted.ContainsKey(id))]);
+            Sql.UpsertMany(connection, tx, "ticket_costs", ["session_id"],
+                [.. wanted.Values.Where(c => !kept.TryGetValue(c.SessionId, out var had) || !had.Equals(c)).Select(CostRow)]);
         });
 
-    private static void InsertCost(DbConnection connection, DbTransaction tx, SessionCost c, bool replace)
-    {
-        (string, object?)[] row =
-        [
-            ("session_id", c.SessionId), ("ticket_id", c.TicketId), ("type", c.Type), ("repo", c.Repo), ("fresh", c.Fresh), ("last_utc", Text(c.LastUtc)),
-            ("own_share", c.OwnShare ? 1L : 0L), ("model", c.Model),
-        ];
-        if (replace) Sql.Upsert(connection, tx, "ticket_costs", ["session_id"], row);
-        else Sql.InsertIfMissing(connection, tx, "ticket_costs", ["session_id"], row);
-    }
+    private static (string Column, object? Value)[] CostRow(SessionCost c) =>
+    [
+        ("session_id", c.SessionId), ("ticket_id", c.TicketId), ("type", c.Type), ("repo", c.Repo), ("fresh", c.Fresh), ("last_utc", Text(c.LastUtc)),
+        ("own_share", c.OwnShare ? 1L : 0L), ("model", c.Model),
+    ];
 
     // ---- gate_events (M.ORCH-T526) ----
 
