@@ -32,18 +32,15 @@
         3. C:\LocalNuGet filled from the kit; long paths on.
         4. Never sleep or hibernate; Remote Desktop on; the gateway's port open in the firewall.
         5. Automatic sign-in at boot (Sysinternals Autologon keeps the password as an LSA secret, never in plain text).
-        6. SQL Server 2022 Developer (the localhost instance, you and Administrators as sysadmin), SQL Server LocalDB and
-           SQL Server Management Studio, each only if missing (M.ORCH-T1486).
+        6. SQL Server Management Studio, only if missing (SQL Server itself lives on mindattic-01, so setup installs no
+           SQL Server or LocalDB; M.ORCH-T3203).
         6a. The dev environment: every package in dev-environment.json (Visual Studio with its workloads, Unity Hub and the
            editor, Notepad++, ArtCraft, the SDKs, runtimes, DirectX and redistributables; M.ORCH-T1489), each only if missing.
-      Restarts: when Windows or SQL Server setup needs a restart, setup restarts the machine itself and carries on after
+      Restarts: when Windows or an installer needs a restart, setup restarts the machine itself and carries on after
       the automatic sign-in (a RunOnce entry starts it again; the administrator part re-runs through an elevated
       scheduled task, \MindAttic\Setup\Admin, so no second UAC prompt). At most 3 restarts; all of it is removed when done.
       Your part (as you):
-        6b. The database backups (-Databases, else the kit folder's sibling "databases") restored onto the instance each
-           came from: databases\localhost\*.bak onto SQL Server, databases\localdb\*.bak onto LocalDB. A database that's
-           already there is left alone.
-        6c. git identity from the kit, GitHub sign-in, Claude Code.
+        6b. git identity from the kit, GitHub sign-in, Claude Code.
         7. The workspace: the root repo and the core apps' repos cloned (or pulled), your settings restored.
         8. MindAttic.Vault, Tickets, Launcher, Orchestrator and Scheduler built and installed, the agent standard's global
            commands and commit hooks installed, and a desktop icon, "Rebuild MindAttic dev environment", that runs this
@@ -76,10 +73,8 @@
     Don't run the Claude sign-ins (do them later: claude auth login, orchestrator login --all).
 .PARAMETER CoreOnly
     Clone only the root and the core apps' repos, not every repo in the workspace.
-.PARAMETER Databases
-    The folder of database backups to restore (localhost\*.bak, localdb\*.bak). Default: "databases" beside the kit folder.
 .PARAMETER SkipSql
-    Don't install SQL Server, LocalDB or SSMS, and don't restore backups.
+    Don't install SQL Server Management Studio.
 .PARAMETER DevEnvironment
     The dev-environment manifest to install. Default: the dev-environment.json beside this script (the workspace's newest
     when run from the desktop icon), else the kit's.
@@ -107,7 +102,6 @@ param(
     [switch]$SkipAutoLogon,
     [switch]$SkipLogins,
     [switch]$CoreOnly,
-    [string]$Databases,
     [switch]$SkipSql,
     [string]$DevEnvironment,
     [switch]$SkipDevEnvironment,
@@ -133,7 +127,6 @@ $RFolder = 'C:\MindAttic-R'
 $Apps = if ($ReleaseFolder) { $ReleaseFolder.TrimEnd('\') } else { 'C:\MindAttic\Apps' }
 $Feed = 'C:\LocalNuGet'
 $CoreRepos = @('MindAttic.Vault', 'MindAttic.Tickets', 'MindAttic.Launcher', 'MindAttic.Scheduler', 'MindAttic.Orchestrator')
-$SqlDir = Join-Path $LogDir 'sql'
 $StateFile = Join-Path $LogDir 'state.json'
 $ResumeFile = Join-Path $LogDir 'resume.cmd'
 $SetupTaskPath = '\MindAttic\Setup\'
@@ -142,18 +135,6 @@ $RunOnceKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce'
 $RunOnceName = 'MindAtticHostSetup'
 $MaxRestarts = 3
 $RestartExitCode = 3010
-# Microsoft's own SQL Server 2025 bootstrappers: the InstallerUrls of winget's Microsoft.SQLServer.2025.Developer (Standard
-# Developer) and .Express packages, 17.0.1000.7 (M.ORCH-T1576). These were the 2022 ones, whose Developer bootstrapper no longer
-# starts, and whose LocalDB (16.x) Ensure-LocalDb never takes as installed (it wants 17+), so every run tried it again.
-# The Orchestrator daemon's daily SQL Server check (M.ORCH-T1488) keeps the six lines below fresh from winget: a newer version or
-# bootstrapper URL of the same package is written here, committed and pushed, and the admin is texted. A newer major (another
-# year's package) is only told, never written: the rest of this script's SQL Server steps name 2025 and its 170 folder.
-$SseiDevPackage = 'Microsoft.SQLServer.2025.Developer'
-$SseiDevVersion = '17.0.1000.7'
-$SseiDevUrl = 'https://download.microsoft.com/download/77dc60d3-0139-4dad-83c8-bb52ab22db01/SQL2025-SSEI-StdDev.exe'
-$SseiExprPackage = 'Microsoft.SQLServer.2025.Express'
-$SseiExprVersion = '17.0.1000.7'
-$SseiExprUrl = 'https://download.microsoft.com/download/7ab8f535-7eb8-4b16-82eb-eca0fa2d38f3/SQL2025-SSEI-Expr.exe'
 
 . (Join-Path $PSScriptRoot 'setup-common.ps1')
 # Checked here, not with [ValidatePattern] on the parameters: that attribute stays on the variable, and setup clears it
@@ -185,7 +166,6 @@ function Test-RestartPending {
 function Get-ScriptArgs {
     $a = @()
     if ($Kit) { $a += "-Kit `"$Kit`"" }
-    if ($Databases) { $a += "-Databases `"$Databases`"" }
     if ($Workspace) { $a += "-Workspace `"$($Workspace.TrimEnd('\'))`"" }
     if ($TempFolder) { $a += "-TempFolder `"$($TempFolder.TrimEnd('\'))`"" }
     if ($ReleaseFolder) { $a += "-ReleaseFolder `"$($ReleaseFolder.TrimEnd('\'))`"" }
@@ -287,89 +267,12 @@ function Grant-UserModify([string]$path) {
     if ($ForUser) { Invoke-Logged { icacls $path /grant "${ForUser}:(OI)(CI)M" /T /C /Q } }
 }
 
-function Get-Download([string]$url, [string]$name) {
-    $null = New-Item -ItemType Directory -Force -Path $SqlDir
-    $file = Join-Path $SqlDir $name
-    if (-not (Test-Path $file)) { Say "  downloading $name"; Invoke-WebRequest $url -OutFile $file -UseBasicParsing }
-    return $file
-}
-
-# Microsoft's bootstrapper fetching install media into $SqlDir\<folder> (one at a time: two at once save nothing).
-function Get-SqlMedia([string]$bootstrapper, [string]$mediaType, [string]$folder, [string]$filter) {
-    $target = Join-Path $SqlDir $folder
-    $found = Get-ChildItem $target -Recurse -Filter $filter -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($found) { return $found.FullName }
-    Say "  downloading the $mediaType media (this can take a while)"
-    $p = Start-Process $bootstrapper -ArgumentList "/ACTION=Download /MEDIAPATH=`"$target`" /MEDIATYPE=$mediaType /QUIET" -Wait -PassThru
-    $found = Get-ChildItem $target -Recurse -Filter $filter -ErrorAction SilentlyContinue | Select-Object -First 1
-    if (-not $found) { Fail "The SQL Server bootstrapper didn't download the $mediaType media (exit $($p.ExitCode))." }
-    return $found.FullName
-}
-
-# SQL Server 2025 Developer as the default instance (localhost), Windows sign-in, you and Administrators sysadmin, started
-# at boot. 2025 because Microsoft's SQL Server 2022 Developer bootstrapper no longer starts (it crashes fetching its manifest),
-# and a 2022 server or LocalDB restores onto 2025 (never the other way).
-function Ensure-SqlServer {
-    if (Get-Service 'MSSQLSERVER' -ErrorAction SilentlyContinue) {
-        Say 'SQL Server (localhost) is installed.'
-        Set-Service 'MSSQLSERVER' -StartupType Automatic
-        if ((Get-Service 'MSSQLSERVER').Status -ne 'Running') { Start-Service 'MSSQLSERVER' }
-        return
-    }
-    if ((Test-RestartPending) -and (Request-Restart 'Windows has a restart pending, and SQL Server setup won''t run until it happens.')) { return }
-    Say 'Installing SQL Server 2025 Developer (localhost)...'
-    $ssei = Get-Download $SseiDevUrl 'SQL2025-SSEI-StdDev.exe'
-    $iso = Get-SqlMedia $ssei 'ISO' 'developer' '*.iso'
-    $mounted = Mount-DiskImage -ImagePath $iso -PassThru
-    try {
-        $drive = ($mounted | Get-Volume).DriveLetter
-        $sysadmins = "`"$ForUser`" `"BUILTIN\Administrators`""
-        $setupArgs = "/Q /ACTION=Install /FEATURES=SQLENGINE /INSTANCENAME=MSSQLSERVER /SQLSVCACCOUNT=`"NT Service\MSSQLSERVER`" " +
-            "/SQLSYSADMINACCOUNTS=$sysadmins /SQLSVCSTARTUPTYPE=Automatic /TCPENABLED=1 /UPDATEENABLED=False /IACCEPTSQLSERVERLICENSETERMS"
-        $p = Start-Process "${drive}:\setup.exe" -ArgumentList $setupArgs -Wait -PassThru
-    }
-    finally { Dismount-DiskImage -ImagePath $iso | Out-Null }
-    $summary = 'C:\Program Files\Microsoft SQL Server\170\Setup Bootstrap\Log\Summary.txt'
-    switch ($p.ExitCode) {
-        0 { Say 'SQL Server installed.' 'Green'; Remove-Item (Split-Path $iso -Parent) -Recurse -Force -ErrorAction SilentlyContinue }
-        3010 { Say 'SQL Server installed.' 'Green'; Remove-Item (Split-Path $iso -Parent) -Recurse -Force -ErrorAction SilentlyContinue; $null = Request-Restart 'SQL Server setup asks for a restart.' }
-        default {
-            if ((Test-RestartPending) -and (Request-Restart "SQL Server setup stopped (exit $($p.ExitCode)), and Windows has a restart pending.")) { return }
-            Say "SQL Server setup failed (exit $($p.ExitCode)); see $summary. Run this script again to retry." 'Yellow'
-        }
-    }
-}
-
-function Find-SqlLocalDb {
-    Get-ChildItem 'C:\Program Files\Microsoft SQL Server\*\Tools\Binn\SqlLocalDB.exe' -ErrorAction SilentlyContinue |
-        Sort-Object { [int]($_.FullName -replace '^.*Microsoft SQL Server\\(\d+)\\.*$', '$1') } -Descending | Select-Object -First 1
-}
-
-# SQL Server 2025 LocalDB ((localdb)\MSSQLLocalDB, where Prose, IdiotProof and the other apps keep their databases).
-function Ensure-LocalDb {
-    $exe = Find-SqlLocalDb
-    if ($exe -and $exe.FullName -match '\\(1[7-9]|[2-9]\d)\d\\') { Say "SQL Server LocalDB is installed ($($exe.FullName))."; return }
-    Say 'Installing SQL Server 2025 LocalDB...'
-    $ssei = Get-Download $SseiExprUrl 'SQL2025-SSEI-Expr.exe'
-    $msi = Get-SqlMedia $ssei 'LocalDB' 'localdb' 'SqlLocalDB.msi'
-    $p = Start-Process 'msiexec.exe' -ArgumentList "/i `"$msi`" /qn /norestart IACCEPTSQLLOCALDBLICENSETERMS=YES /l*v `"$SqlDir\localdb-install.log`"" -Wait -PassThru
-    switch ($p.ExitCode) {
-        0 { Say 'LocalDB installed.' 'Green' }
-        3010 { Say 'LocalDB installed.' 'Green'; $null = Request-Restart 'LocalDB setup asks for a restart.' }
-        default { Say "LocalDB setup failed (exit $($p.ExitCode)); see $SqlDir\localdb-install.log." 'Yellow' }
-    }
-}
-
+# SQL Server lives on mindattic-01 (M.ORCH-T3203): setup installs no SQL Server or LocalDB and restores no databases here, only
+# the Management Studio client.
 function Ensure-Sql {
     if ($SkipSql) { return }
-    Step 'SQL Server, LocalDB and Management Studio'
-    Ensure-SqlServer
-    if ($script:RestartNeeded) { return }
-    Ensure-LocalDb
-    if ($script:RestartNeeded) { return }
+    Step 'SQL Server Management Studio'
     Install-Package 'Microsoft.SQLServerManagementStudio.22' 'SQL Server Management Studio 22'
-    # The full instance reads the backups as its service account.
-    if ($Databases -and (Test-Path $Databases)) { Invoke-Logged { icacls $Databases /grant 'NT SERVICE\MSSQLSERVER:(OI)(CI)RX' /T /C /Q } }
 }
 
 # The dev environment (M.ORCH-T1489): every package in the manifest, each only if missing. Visual Studio's workloads go in
@@ -477,62 +380,6 @@ function Invoke-AdminPhase {
 # User part
 # ---------------------------------------------------------------------------------------------------------------------
 
-
-function Invoke-Sql([string]$server, [string]$sql) {
-    $c = New-Object System.Data.SqlClient.SqlConnection "Server=$server;Integrated Security=true;TrustServerCertificate=true;Connect Timeout=60"
-    $c.Open()
-    try {
-        $cmd = $c.CreateCommand(); $cmd.CommandTimeout = 0; $cmd.CommandText = $sql
-        $t = New-Object System.Data.DataTable; $t.Load($cmd.ExecuteReader()); return ,$t
-    }
-    finally { $c.Close() }
-}
-
-# Restores each backup onto $server, its files in $dataDir, unless a database of that name is already there.
-function Restore-Backups([string]$server, [object[]]$files, [string]$dataDir) {
-    foreach ($bak in $files) {
-        $db = $bak.BaseName
-        # Quoted for T-SQL: a path or name with ' (C:\Users\O'Brien) or ] broke the statement.
-        $bakPath = $bak.FullName -replace "'", "''"
-        $dbName = $db -replace '\]', ']]'
-        try {
-            if ((Invoke-Sql $server "SELECT COUNT(*) AS n FROM sys.databases WHERE name = N'$($db -replace "'", "''")'").Rows[0].n -gt 0) { Say "  $db is already on $server."; continue }
-            $moves = foreach ($f in (Invoke-Sql $server "RESTORE FILELISTONLY FROM DISK = N'$bakPath'").Rows) {
-                $suffix = if ($f.Type -eq 'L') { '_log.ldf' } elseif ([int]$f.FileId -gt 2) { "_$($f.FileId).ndf" } else { '.mdf' }
-                "MOVE N'$($f.LogicalName -replace "'", "''")' TO N'$(("$dataDir\$db$suffix") -replace "'", "''")'"
-            }
-            Say "  restoring $db onto $server..."
-            $null = Invoke-Sql $server "RESTORE DATABASE [$dbName] FROM DISK = N'$bakPath' WITH $($moves -join ', '), RECOVERY" # checksums in the backup are verified anyway
-        }
-        catch { Say "  $db couldn't be restored onto ${server}: $($_.Exception.Message)" 'Yellow' }
-    }
-}
-
-# The backups from your PC (databases\localhost\*.bak, databases\localdb\*.bak; a flat folder: Orchestrator and Tickets to
-# localhost, the rest to LocalDB), each onto the instance it came from.
-function Restore-Databases {
-    if ($SkipSql -or -not $Databases) { return }
-    Step "Databases from $Databases"
-    $all = @(Get-ChildItem $Databases -Recurse -Filter *.bak -ErrorAction SilentlyContinue)
-    if (-not $all) { Say 'No .bak files there.'; return }
-    $full = @($all | Where-Object { $_.Directory.Name -eq 'localhost' -or ($_.DirectoryName -eq $Databases -and $_.BaseName -in 'MindAttic.Orchestrator', 'MindAttic.Tickets') })
-    $local = @($all | Where-Object { $full -notcontains $_ })
-    if ($full) {
-        try {
-            $dataDir = (Invoke-Sql 'localhost' "SELECT CAST(SERVERPROPERTY('InstanceDefaultDataPath') AS nvarchar(260)) AS p").Rows[0].p.TrimEnd('\')
-            Restore-Backups 'localhost' $full $dataDir
-        }
-        catch { Say "SQL Server (localhost) isn't reachable, so its backups wait: $($_.Exception.Message)" 'Yellow' }
-    }
-    if ($local) {
-        $exe = Find-SqlLocalDb
-        if (-not $exe) { Say 'LocalDB isn''t installed, so its backups wait.' 'Yellow' }
-        else {
-            Invoke-Logged { & $exe.FullName create MSSQLLocalDB -s } # makes the default instance if it isn't there yet, and starts it
-            Restore-Backups '(localdb)\MSSQLLocalDB' $local $env:USERPROFILE
-        }
-    }
-}
 
 function Ensure-Identity($manifest) {
     Step 'git and GitHub'
@@ -677,11 +524,6 @@ function Ensure-Logins {
 $script:SelfPath = $MyInvocation.MyCommand.Path
 $script:RestartNeeded = $false
 if ($Kit) { $Kit = (Resolve-Path $Kit).Path }
-if (-not $Databases -and $Kit) {
-    $beside = Join-Path (Split-Path $Kit -Parent) 'databases'
-    if (Test-Path $beside) { $Databases = $beside }
-}
-if ($Databases) { $Databases = (Resolve-Path $Databases).Path }
 if ($DevEnvironment -and (Test-Path $DevEnvironment)) { $DevEnvironment = (Resolve-Path $DevEnvironment).Path }
 $script:DevEnvironmentArg = $DevEnvironment
 if (-not $DevEnvironment) {
@@ -726,7 +568,6 @@ if ($adminExit -eq $RestartExitCode) {
 if ($adminExit -ne 0) { Fail "The administrator part failed (exit $adminExit); see $Log. Run this again to retry." }
 Update-PathFromRegistry
 
-Restore-Databases
 Ensure-Identity $manifest
 Ensure-Claude
 Ensure-Workspace $manifest

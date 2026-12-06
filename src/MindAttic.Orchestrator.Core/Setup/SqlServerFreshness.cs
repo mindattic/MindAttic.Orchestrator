@@ -11,6 +11,7 @@ namespace MindAttic.Orchestrator.Setup;
 /// whose bootstrapper fetches LocalDB) as fresh as winget's. A newer version, or a new bootstrapper URL at the same version, of the
 /// same package is written into the script, committed (that one path only) and pushed, and the admin is told. A newer major (another
 /// year's package) is only told, once: the script's other SQL Server steps name 2025 and its 170 folder, so a port is a person's job.
+/// A script with no pins (setup no longer installs a local SQL Server, M.ORCH-T3203) is left alone and not reported.
 /// Off unless <see cref="OrchestratorSettings.SqlFreshnessCheck"/>; runs once a day at <see cref="OrchestratorSettings.SqlFreshnessCheckAt"/>.
 /// </summary>
 public sealed partial class SqlServerFreshness(IProcessRunner runner, JsonStore store)
@@ -89,6 +90,8 @@ public sealed partial class SqlServerFreshness(IProcessRunner runner, JsonStore 
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return [(true, $"sql check: couldn't read {path}: {ex.Message}")]; }
         var bom = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF;
         var script = new UTF8Encoding(false).GetString(bytes, bom ? 3 : 0, bytes.Length - (bom ? 3 : 0));
+
+        if (ReadPins(script) is null) return [];
 
         var outcome = Check(script);
         if (outcome.Problem is { } problem) return [(true, $"sql check: {problem}")];

@@ -82,12 +82,8 @@ as an LSA secret by Sysinternals Autologon), and the Claude sign-ins. Then it:
   the Temp and Cache folder (or a second blank disk with `-FormatBlankDisk`), since `deploy-lib.ps1`'s
   `R:\MindAttic\Apps` and `TempRoot`'s `R:\Temp` are still built into the deploy and member-temp tooling (M.ORCH-T2537);
 - installs git, the GitHub CLI, the .NET 10 SDK, Node.js, Python 3, PowerShell 7, Windows Terminal and Claude Code;
-- installs SQL Server 2025 Developer as `localhost` (unless a SQL Server is already there; you and Administrators are
-  sysadmin), SQL Server 2025 LocalDB and SQL Server Management Studio 22 (M.ORCH-T1486; `-SkipSql` skips them), then
-  restores the backups in `-Databases` (default: the `databases` folder beside the kit; `localhost\*.bak` onto SQL Server,
-  `localdb\*.bak` onto LocalDB, any database already there left alone). 2025, because your PC's LocalDB is already 2025 and
-  a backup only restores onto the same version or newer;
-- restarts Windows by itself when SQL Server setup needs it (at most 3 times) and carries on after the automatic sign-in,
+- installs SQL Server Management Studio 22 (`-SkipSql` skips it); no SQL Server or LocalDB and no database restore, since the databases live on mindattic-01 (M.ORCH-T3203);
+- restarts Windows by itself when an installer needs it (at most 3 times) and carries on after the automatic sign-in,
   with no second UAC prompt;
 - installs the dev environment in `dev-environment.json` (M.ORCH-T1489): Visual Studio 2026 and 2022 with their workloads,
   Unity Hub and the Unity 6 editor, the Epic launcher, Notepad++, VS Code, ArtCraft, the .NET/Node/Python/Rust/Java SDKs,
