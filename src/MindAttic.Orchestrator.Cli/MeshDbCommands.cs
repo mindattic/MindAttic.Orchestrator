@@ -246,7 +246,7 @@ internal sealed class MeshDbReceiveCommand : Command<MeshDbReceiveCommand.Settin
         catch (SqlException ex) { Console.Error.WriteLine(MeshTls.Explain(ex, config.ConnectionString)); return 3; }
         catch (MeshSchemaException ex) { Console.Error.WriteLine(ex.Message); return 3; }
         string? refusal;
-        try { refusal = MeshDbShare.Accept(credential, settings.From.Trim(), config.Machine, rows, VaultDatabasesFile.Default, MeshDbShare.SealedFile(credential.Name)); }
+        try { refusal = MeshDbShare.Accept(credential, settings.From.Trim(), config.Machine, rows, VaultDatabasesFile.Default, MeshDbShare.SealedFileFor(credential)); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidDataException or LoginTokens.CryptographicFailure)
         {
             Console.Error.WriteLine($"Couldn't keep it here: {ex.GetType().Name}.");

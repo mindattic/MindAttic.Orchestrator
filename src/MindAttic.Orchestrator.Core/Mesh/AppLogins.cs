@@ -79,21 +79,35 @@ public static class AppLogins
         IReadOnlyList<(string Name, string Database)> entries, string? createPrefix, string host, int port, int passwordChars,
         MeshDbShare.LocalSql sql, VaultDatabasesFile registry, string sealedFile, MeshSqlLogin.Protector? protector = null)
     {
-        var lines = new List<string>();
-        if (!IsValidApp(app)) return (false, ["The app name must be 1 to 60 letters, digits, - or _."]);
+        var (ok, lines, _) = Make(app, databases, entries, createPrefix, host, port, passwordChars, sql, registry, sealedFile, protector);
+        return (ok, lines);
+    }
+
+    private static (List<string> Databases, List<(string Name, string Database)> Named) Plan(IReadOnlyList<string> databases,
+        IReadOnlyList<(string Name, string Database)> entries)
+    {
         var dbs = databases.Select(d => d.Trim()).Where(d => d.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        if (dbs.Count == 0) return (false, ["Name at least one --database."]);
-        if (dbs.FirstOrDefault(d => d.Length > 128) is { } longName) return (false, [$"{longName} is longer than 128 characters."]);
-        var named = entries.Count > 0 ? entries.ToList() : [.. dbs.Select(d => (Name: d, Database: d))];
+        return (dbs, entries.Count > 0 ? entries.ToList() : [.. dbs.Select(d => (Name: d, Database: d))]);
+    }
+
+    private static (bool Ok, List<string> Lines, string? Password) Make(string app, IReadOnlyList<string> databases,
+        IReadOnlyList<(string Name, string Database)> entries, string? createPrefix, string host, int port, int passwordChars,
+        MeshDbShare.LocalSql sql, VaultDatabasesFile registry, string sealedFile, MeshSqlLogin.Protector? protector)
+    {
+        var lines = new List<string>();
+        if (!IsValidApp(app)) return (false, ["The app name must be 1 to 60 letters, digits, - or _."], null);
+        var (dbs, named) = Plan(databases, entries);
+        if (dbs.Count == 0) return (false, ["Name at least one --database."], null);
+        if (dbs.FirstOrDefault(d => d.Length > 128) is { } longName) return (false, [$"{longName} is longer than 128 characters."], null);
         if (named.FirstOrDefault(e => !dbs.Contains(e.Database, StringComparer.OrdinalIgnoreCase)) is { Name: not null } stray)
-            return (false, [$"The entry {stray.Name} names {stray.Database}, which isn't one of the --database values; nothing was changed."]);
+            return (false, [$"The entry {stray.Name} names {stray.Database}, which isn't one of the --database values; nothing was changed."], null);
         var prefix = string.IsNullOrWhiteSpace(createPrefix) ? null : createPrefix.Trim();
         var login = LoginName(app);
         string? password = null;
         try
         {
             if (dbs.Where(d => !MeshDbShare.DatabaseExists(sql, d)).ToList() is { Count: > 0 } missing)
-                return (false, [$"No database named {string.Join(", ", missing)} on the server; nothing was changed."]);
+                return (false, [$"No database named {string.Join(", ", missing)} on the server; nothing was changed."], null);
             password = MeshDbShare.NewPassword(passwordChars);
             sql.Execute(LoginSql, new Dictionary<string, object>
             {
@@ -115,7 +129,7 @@ public static class AppLogins
             lines.Add(prefix is null ? "CREATE ANY DATABASE: no" : $"CREATE ANY DATABASE: yes (its databases start with {prefix})");
             if (removed.Count > 0) lines.Add("Its user was dropped from: " + string.Join(", ", removed));
             lines.Add("Vault Databases entries: " + string.Join(", ", named.Select(e => $"{e.Name} -> {e.Database}")) + $" ({RemoteSqlAdmin.DataSource(host, port)})");
-            return (true, lines);
+            return (true, lines, password);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -123,7 +137,75 @@ public static class AppLogins
             lines.Add(password is null
                 ? $"The server refused it ({why}); nothing was changed."
                 : $"Provisioning {login} stopped ({why}); its password may have been reset without being kept here, so run this again.");
-            return (false, lines);
+            return (false, lines, null);
         }
     }
+
+    /// <summary>
+    /// <c>db provision</c> on a mesh node (M.ORCH-T3226): refuses, making nothing, when any of <paramref name="peers"/> doesn't
+    /// answer (<paramref name="reachable"/>; no secret is ever queued), then provisions as <see cref="Provision"/> does, records each
+    /// entry in <c>mesh_databases</c> (<paramref name="record"/>: name, database) and hands the credential to every peer. When the
+    /// record or any peer fails, the login is dropped and this machine's entries and sealed file removed. Never shows the password.
+    /// </summary>
+    public static (bool Ok, List<string> Lines) ProvisionEverywhere(string app, IReadOnlyList<string> databases,
+        IReadOnlyList<(string Name, string Database)> entries, string? createPrefix, string host, int port, int passwordChars,
+        IReadOnlyList<string> peers, Func<string, string?> reachable, Action<string, string> record, MeshDbShare.Deliver deliver,
+        MeshDbShare.LocalSql sql, VaultDatabasesFile registry, string sealedFile, MeshSqlLogin.Protector? protector = null)
+    {
+        var down = peers.Select(p => (Peer: p, Why: reachable(p))).Where(d => d.Why is not null).ToList();
+        if (down.Count > 0)
+            return (false, [.. down.Select(d => $"{d.Peer} isn't reachable ({d.Why})."),
+                "Nothing was made. Secrets are never queued: provision again once every paired peer is online."]);
+        var (ok, lines, password) = Make(app, databases, entries, createPrefix, host, port, passwordChars, sql, registry, sealedFile, protector);
+        if (!ok || password is null) return (false, lines);
+
+        var (dbs, named) = Plan(databases, entries);
+        var login = LoginName(app);
+        var source = RemoteSqlAdmin.DataSource(host, port);
+        string? failure = null;
+        try { foreach (var (name, db) in named) record(name, db); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { failure = $"mesh_databases refused the entries ({MeshDbShare.Redact(ex.Message, password)})"; }
+        foreach (var peer in failure is null ? peers : Array.Empty<string>())
+        {
+            foreach (var (name, db) in named)
+            {
+                int code;
+                string output;
+                try { (code, output) = deliver(peer, new MeshDbShare.Credential(name, source, db, login, password)); }
+                catch (Exception ex) when (ex is not OutOfMemoryException) { (code, output) = (1, ex.Message); }
+                if (code == 0) continue;
+                failure = $"{peer} didn't keep {name} ({MeshDbShare.Redact(output, password).Trim()})";
+                break;
+            }
+            if (failure is not null) break;
+        }
+        if (failure is null)
+        {
+            lines.Add("Recorded in mesh_databases (remote): " + string.Join(", ", named.Select(e => e.Name)));
+            lines.Add(peers.Count == 0 ? "Handed to: no paired mesh peers." : "Handed to: " + string.Join(", ", peers));
+            return (true, lines);
+        }
+
+        var undone = new List<string>();
+        try { foreach (var db in dbs) sql.Execute(MeshDbShare.RevokeSql, new Dictionary<string, object> { ["@login"] = login, ["@db"] = db }); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { undone.Add($"dropping {login} failed ({MeshDbShare.Redact(ex.Message, password)}), so drop it by hand"); }
+        try
+        {
+            foreach (var (name, _) in named) registry.Remove(name);
+            if (File.Exists(sealedFile)) File.Delete(sealedFile);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
+        {
+            undone.Add($"removing this machine's entries failed ({ex.Message})");
+        }
+        return (false, [$"{failure}; {login} was dropped and this machine's entries and sealed password removed."
+            + (undone.Count > 0 ? " But " + string.Join("; ", undone) + "." : "")]);
+    }
+
+    /// <summary>The <c>mesh_databases</c> kind of an app's database on mindattic-01, whose credential any paired node may hand over.</summary>
+    public const string RemoteKind = "remote";
+
+    /// <summary>Whether <paramref name="login"/> has <see cref="LoginName"/>'s form.</summary>
+    public static bool IsLogin(string? login) =>
+        login is { Length: > 4 } l && l.StartsWith(LoginPrefix, StringComparison.OrdinalIgnoreCase) && IsValidApp(l[LoginPrefix.Length..]);
 }

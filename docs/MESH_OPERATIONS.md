@@ -721,6 +721,30 @@ granted (its `meshdb_<peer>_<name>` logins). `orchestrator mesh db revoke Prose 
 login; omni's sealed password then opens nothing. Grant again to reset a password. While the shared database's schema is
 older than version 5, `host`, `grant`, `revoke`, `list` and the receiving side stop and say so.
 
+## App logins on mindattic-01
+
+Each app gets one SQL login on mindattic-01, `app_<app>`, made with `orchestrator db provision <app> --database <db>...
+[--entry <Name>=<db>...] [--create-databases <prefix>]` (M.ORCH-T3225). On a mesh node every other node needs the same
+credential, so provision hands it to all of them (M.ORCH-T3226):
+
+1. **Every paired peer must answer first.** Provision asks each paired mesh peer's gateway for a listing; when any one
+   doesn't answer, nothing is made and nothing is queued, and it names the peers that didn't. Provision again once every
+   peer is online.
+2. **The login is made here** as before: a new password made on this machine and sent to the server only as a parameter,
+   sealed in `%APPDATA%\MindAttic\Mesh\db-app-<app>.json`, one Vault Databases entry per ConnectionStrings name.
+3. **Each entry is recorded in `mesh_databases`** with host `mindattic-01` and kind `remote`. The owner trigger lets only
+   a machine write its own rows, so this row has to be written by the shared database's admin (its owner or a
+   sysadmin); for any other login the record is refused and the provision undone.
+4. **Each peer is handed every entry** over its gateway, on this machine's peer key and pinned TLS. A peer's
+   `orchestrator mesh db receive` keeps a credential for a `remote` row from any paired node, but only when the login is an
+   app's `app_<app>` and the database is the row's; it seals the password in the same `db-app-<app>.json` file and writes
+   the entry with no password, as for a shared node database.
+5. **If any peer doesn't keep it**, or the record is refused, the login is dropped on mindattic-01 and this machine's
+   entries and sealed file are removed. Peers that already kept it hold a password that opens nothing; provision again to
+   reset it everywhere.
+
+Neither the password nor a connection string with it is printed, logged or put on a command line at any step.
+
 ## Moving the shared databases
 
 `MindAttic.Tickets` and `MindAttic.Mesh` can live on the Linux server box or in the default SQL Server instance of a

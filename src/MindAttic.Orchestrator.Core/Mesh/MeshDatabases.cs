@@ -50,9 +50,10 @@ public sealed class MeshDatabases(MeshConfig config, int connectTimeoutSeconds =
     }
 
     /// <summary>Records that this machine hosts <paramref name="name"/> as <paramref name="databaseName"/> of
-    /// <paramref name="kind"/>. Throws <see cref="MeshSchemaException"/> on an older schema, <see cref="SqlException"/> when the
-    /// database can't be reached or the name is hosted by another machine.</summary>
-    public void Upsert(string name, string databaseName, string kind)
+    /// <paramref name="kind"/>, or that <paramref name="hostMachine"/> does (an app's database on mindattic-01, M.ORCH-T3226; the
+    /// owner trigger lets only the database's admin write another machine's row). Throws <see cref="MeshSchemaException"/> on an
+    /// older schema, <see cref="SqlException"/> when the database can't be reached or the name is hosted by another machine.</summary>
+    public void Upsert(string name, string databaseName, string kind, string? hostMachine = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentException.ThrowIfNullOrWhiteSpace(databaseName);
@@ -62,17 +63,18 @@ public sealed class MeshDatabases(MeshConfig config, int connectTimeoutSeconds =
             throw new MeshSchemaException(MeshSchema.Behind(config.ConnectionString) + "; the database registry needs schema version " + MeshAgents.SchemaVersion);
         using var command = connection.CreateCommand();
         command.CommandText = """
-            UPDATE dbo.mesh_databases SET host_machine = @h, database_name = @d, kind = @k, updated_by = @h, updated_at = SYSUTCDATETIME() WHERE name = @n;
+            UPDATE dbo.mesh_databases SET host_machine = @h, database_name = @d, kind = @k, updated_by = @by, updated_at = SYSUTCDATETIME() WHERE name = @n;
             IF @@ROWCOUNT = 0
             BEGIN TRY
-                INSERT dbo.mesh_databases (name, host_machine, database_name, kind, updated_by, updated_at) VALUES (@n, @h, @d, @k, @h, SYSUTCDATETIME());
+                INSERT dbo.mesh_databases (name, host_machine, database_name, kind, updated_by, updated_at) VALUES (@n, @h, @d, @k, @by, SYSUTCDATETIME());
             END TRY
             BEGIN CATCH
                 IF ERROR_NUMBER() NOT IN (2601, 2627) THROW;
             END CATCH;
             """;
         command.Parameters.AddWithValue("@n", name.Trim());
-        command.Parameters.AddWithValue("@h", config.Machine);
+        command.Parameters.AddWithValue("@h", string.IsNullOrWhiteSpace(hostMachine) ? config.Machine : hostMachine.Trim());
+        command.Parameters.AddWithValue("@by", config.Machine);
         command.Parameters.AddWithValue("@d", databaseName.Trim());
         command.Parameters.AddWithValue("@k", kind.Trim().ToLowerInvariant());
         command.ExecuteNonQuery();

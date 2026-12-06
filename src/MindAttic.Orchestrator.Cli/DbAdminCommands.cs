@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using Microsoft.Data.SqlClient;
 using MindAttic.Orchestrator.Mesh;
+using MindAttic.Orchestrator.Sessions;
 using MindAttic.Orchestrator.Settings;
 using MindAttic.Orchestrator.Term;
 using Spectre.Console;
@@ -96,7 +97,8 @@ internal sealed class DbAdminCheckCommand : Command<DbAdminCheckCommand.Settings
 
 /// <summary><c>orchestrator db provision &lt;app&gt;</c> (M.ORCH-T3225): makes or resets the app's login on mindattic-01 as the
 /// provisioner, db_owner in only the named databases, and keeps its password sealed here behind one Vault Databases entry per
-/// ConnectionStrings name; the password is never shown.</summary>
+/// ConnectionStrings name; the password is never shown. On a mesh node (M.ORCH-T3226) every paired peer must answer first, the
+/// entries are recorded in mesh_databases as kind remote on mindattic-01 and each peer is handed the credential, or it is all undone.</summary>
 internal sealed class DbProvisionCommand : Command<DbProvisionCommand.Settings>
 {
     public sealed class Settings : CommandSettings
@@ -140,9 +142,41 @@ internal sealed class DbProvisionCommand : Command<DbProvisionCommand.Settings>
         var (sql, problem) = RemoteSqlAdmin.Sql(connectTimeoutSeconds: Ctx.Settings.MeshConnectTimeoutSeconds);
         if (sql is null) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(problem ?? "")}[/]"); return 1; }
         var app = settings.App.Trim();
-        var (ok, lines) = AppLogins.Provision(app, settings.Databases, entries, settings.CreateDatabases, settings.Host, settings.Port,
-            Ctx.Settings.MeshDbCredentialChars, sql, VaultDatabasesFile.Default, AppLogins.SealedFile(app));
-        foreach (var line in lines) AnsiConsole.MarkupLine(ok ? Markup.Escape(line) : $"[red]{Markup.Escape(line)}[/]");
-        return ok ? 0 : 1;
+        if (MeshConfig.Load() is not { } config)
+        {
+            var (made, said) = AppLogins.Provision(app, settings.Databases, entries, settings.CreateDatabases, settings.Host, settings.Port,
+                Ctx.Settings.MeshDbCredentialChars, sql, VaultDatabasesFile.Default, AppLogins.SealedFile(app));
+            foreach (var line in said) AnsiConsole.MarkupLine(made ? Markup.Escape(line) : $"[red]{Markup.Escape(line)}[/]");
+            if (made) AnsiConsole.MarkupLine("[yellow]This machine isn't in a mesh: nothing was recorded in mesh_databases or handed to other nodes.[/]");
+            return made ? 0 : 1;
+        }
+
+        var store = Ctx.Store();
+        var peers = store.LoadSettings().Gateway.Remotes
+            .Where(r => r.SealedPeerKey is not null && !string.Equals(r.Name, config.Machine, StringComparison.OrdinalIgnoreCase))
+            .Select(r => r.Name).ToList();
+        var clients = new Dictionary<string, GatewayClient>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            var (ok, lines) = AppLogins.ProvisionEverywhere(app, settings.Databases, entries, settings.CreateDatabases, settings.Host, settings.Port,
+                Ctx.Settings.MeshDbCredentialChars, peers,
+                peer =>
+                {
+                    if (GatewayRemotes.Find(store.LoadSettings().Gateway, peer) is not { SealedPeerKey: not null } remote) return "it's no longer a paired mesh peer here";
+                    var client = clients[peer] = new GatewayClient(remote, () => GatewayRemotes.Find(store.LoadSettings().Gateway, remote.Name),
+                        () => MeshJoin.NoteRefused(store, remote.Name));
+                    var listing = client.ListAsync(CancellationToken.None).GetAwaiter().GetResult();
+                    return listing.Online ? null : listing.Problem ?? "offline";
+                },
+                (name, db) => new MeshDatabases(config, Ctx.Settings.MeshConnectTimeoutSeconds).Upsert(name, db, AppLogins.RemoteKind, RemoteSqlAdmin.DefaultServer),
+                (peer, credential) => clients[peer].DeliverDbCredentialAsync(credential, CancellationToken.None).GetAwaiter().GetResult(),
+                sql, VaultDatabasesFile.Default, AppLogins.SealedFile(app));
+            foreach (var line in lines) AnsiConsole.MarkupLine(ok ? Markup.Escape(line) : $"[red]{Markup.Escape(line)}[/]");
+            return ok ? 0 : 1;
+        }
+        finally
+        {
+            foreach (var client in clients.Values) client.Dispose();
+        }
     }
 }

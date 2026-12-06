@@ -181,20 +181,26 @@ public static class MeshDbShare
     /// <summary>
     /// <c>mesh db receive</c>'s work on the peer: keeps <paramref name="credential"/> from <paramref name="sender"/> only when
     /// <paramref name="rows"/> name <paramref name="sender"/> as its host and the login is the one that host makes for this
-    /// machine. The registry entry holds no password; it names the sealed file beside it. Returns the refusal, or null when kept.
+    /// machine, or, for a <see cref="AppLogins.RemoteKind"/> row (an app's database on mindattic-01, M.ORCH-T3226), from any
+    /// paired node when the login is an app's <c>app_&lt;app&gt;</c>. The registry entry holds no password; it names the sealed
+    /// file beside it. Returns the refusal, or null when kept.
     /// </summary>
     public static string? Accept(Credential credential, string sender, string machine, IReadOnlyList<MeshDatabases.Row> rows,
         VaultDatabasesFile registry, string sealedFile, MeshSqlLogin.Protector? protector = null)
     {
         var row = rows.FirstOrDefault(r => string.Equals(r.Name, credential.Name, StringComparison.OrdinalIgnoreCase));
         if (row is null) return $"no database named {credential.Name} is in mesh_databases";
-        if (!string.Equals(row.HostMachine, sender, StringComparison.OrdinalIgnoreCase))
+        var remote = string.Equals(row.Kind, AppLogins.RemoteKind, StringComparison.OrdinalIgnoreCase);
+        if (!remote && !string.Equals(row.HostMachine, sender, StringComparison.OrdinalIgnoreCase))
             return $"{credential.Name} is hosted by {row.HostMachine}, not {sender}";
         if (!string.Equals(row.DatabaseName, credential.Database, StringComparison.OrdinalIgnoreCase))
             return $"{credential.Name} is {row.DatabaseName} on its host, not {credential.Database}";
-        if (!string.Equals(credential.Login, LoginName(machine, row.Name), StringComparison.OrdinalIgnoreCase))
+        if (remote && !AppLogins.IsLogin(credential.Login)) return $"{credential.Name} is opened only by an app's app_ login";
+        if (!remote && !string.Equals(credential.Login, LoginName(machine, row.Name), StringComparison.OrdinalIgnoreCase))
             return $"the login isn't the one {sender} makes for {machine}";
-        if (!System.Net.IPAddress.TryParse(credential.Host, out _)) return "the host address isn't an IP address";
+        var parts = credential.Host.Split(',');
+        var address = parts.Length == 1 || (remote && parts.Length == 2 && ushort.TryParse(parts[1], out _)) ? parts[0] : null;
+        if (address is null || !System.Net.IPAddress.TryParse(address, out _)) return "the host address isn't an IP address";
         MeshSqlLogin.Write(credential.Login, credential.Password, sealedFile, protector);
         registry.Set(row.Name, credential.Host, credential.Database, credential.Login, sealedFile);
         return null;
@@ -202,6 +208,11 @@ public static class MeshDbShare
 
     /// <summary>Where a received database's password is sealed: <c>%APPDATA%\MindAttic\Mesh\db-&lt;name&gt;.json</c>.</summary>
     public static string SealedFile(string name) => Path.Combine(Path.GetDirectoryName(MeshConfig.FilePath)!, $"db-{Part(name)}.json");
+
+    /// <summary>Where a received credential is sealed: an app login's in the app's file (<see cref="AppLogins.SealedFile"/>, the one
+    /// its provisioning node uses), any other under its database name.</summary>
+    public static string SealedFileFor(Credential credential) => AppLogins.IsLogin(credential.Login)
+        ? AppLogins.SealedFile(credential.Login[AppLogins.LoginPrefix.Length..]) : SealedFile(credential.Name);
 
     /// <summary>The connection string for <paramref name="name"/> as its entry and sealed file give it, the password shown as
     /// <c>***</c> (or <c>(missing)</c> when the sealed file doesn't unseal here); null when there's no entry.</summary>
@@ -260,6 +271,23 @@ public sealed class VaultDatabasesFile(string directory)
         {
             ["host"] = host, ["database"] = database, ["user"] = user, ["passwordFile"] = passwordFile, ["trustServerCertificate"] = true,
         };
+        Save(root);
+    }
+
+    /// <summary>Takes <paramref name="name"/> out, every other entry kept; nothing changes when there's no such entry.</summary>
+    public void Remove(string name)
+    {
+        if (!File.Exists(FilePath)) return;
+        using var _ = Lock();
+        var root = Load();
+        var keys = root.Select(p => p.Key).Where(k => string.Equals(k, name.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+        if (keys.Count == 0) return;
+        foreach (var key in keys) root.Remove(key);
+        Save(root);
+    }
+
+    private void Save(JsonObject root)
+    {
         var temp = FilePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
         File.WriteAllText(temp, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
         File.Move(temp, FilePath, overwrite: true);
