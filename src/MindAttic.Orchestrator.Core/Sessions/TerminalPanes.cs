@@ -95,6 +95,12 @@ public sealed record PaneRequest(string Title, string Directory)
     /// <c>CLAUDE_CONFIG_DIR</c> and that token on the CLI's own environment first.</summary>
     public bool DirectClaude { get; init; }
 
+    /// <summary>A <see cref="DirectClaude"/> pane restarted onto the API key (M.ORCH-T3428, <see cref="TermRelaunch"/>): the key is on the
+    /// TermHost's environment, so <see cref="DirectClaudeSetup"/> sets no login token (which would remove the key and bill the login)
+    /// and only clears one it would inherit. Never saved: a reopened pane has no key on its environment, so it takes its login's token.</summary>
+    [JsonIgnore]
+    public bool BillsApiKey { get; init; }
+
     /// <summary><see cref="Command"/> is a non-Claude provider's own exe (Codex, Gemini or Kimi, M.ORCH-T3322,
     /// <see cref="ProviderCommands"/>), not a Launcher <c>host</c> command: its key reaches it on the TermHost's environment
     /// (<see cref="TermLaunchSpec.From"/>) or in Kimi's config.toml, and a reopen drops its seed prompt.</summary>
@@ -205,7 +211,9 @@ public sealed record PaneRequest(string Title, string Directory)
     /// <c>CLAUDE_CONFIG_DIR</c>, and the long-lived token (<see cref="LoginTokens.TabEnv"/>) a Launcher tab would have set. Empty otherwise.</summary>
     internal string DirectClaudeSetup() => !DirectClaude ? "" :
         (ConfigDir is { Length: > 0 } dir ? $"$env:{AccountDirs.EnvVar} = {AccountDirs.Ps(dir)}; " : "") +
-        LoginTokens.Default.TabEnv(ConfigDir, DateTime.UtcNow);
+        (BillsApiKey
+            ? $"Remove-Item Env:{LoginTokens.EnvVar},Env:ANTHROPIC_AUTH_TOKEN -ErrorAction SilentlyContinue; "
+            : LoginTokens.Default.TabEnv(ConfigDir, DateTime.UtcNow));
 
     /// <summary>The variable a pane on the API key's person carries (M.ORCH-T906): <c>api</c>, so a process in it can tell it bills
     /// API credits. The key itself is never set here: MindAttic.Launcher reads it from the Vault at each CLI's launch.</summary>

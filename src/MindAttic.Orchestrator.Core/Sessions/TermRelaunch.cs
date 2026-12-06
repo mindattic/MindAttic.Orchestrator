@@ -28,10 +28,14 @@ public sealed record RelaunchRequest(string TermId, string Session, int CliPid, 
     /// <summary>Restart at once, not at the next idle point (a failover whose turn already ended at a limit error).</summary>
     public bool Now { get; init; }
 
+    /// <summary><see cref="Billing"/> came from a billing-mode switch (a <c>billing</c> request), not a failover (M.ORCH-T3428): kept
+    /// with it when a later request of another reason merges in, so a switch back still drops the billing part.</summary>
+    public bool BillingSwitch { get; init; }
+
     /// <summary>The request in the control pipe's JSON, one line.</summary>
     public string ToJson() => JsonSerializer.Serialize(new JsonObject
     {
-        ["type"] = "restart-resume", ["reason"] = Reason, ["billing"] = Billing, ["configDir"] = ConfigDir, ["now"] = Now,
+        ["type"] = "restart-resume", ["reason"] = Reason, ["billing"] = Billing, ["configDir"] = ConfigDir, ["now"] = Now, ["billingSwitch"] = BillingSwitch,
         ["session"] = Session, ["cliPid"] = CliPid, ["cwd"] = Cwd, ["termId"] = TermId,
         ["requestedAt"] = RequestedUtc.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture),
     });
@@ -46,14 +50,17 @@ public sealed record RelaunchRequest(string TermId, string Session, int CliPid, 
             var session = Text(o, "session");
             if (string.IsNullOrWhiteSpace(session) || o["cliPid"] is not JsonValue p || !p.TryGetValue<int>(out var pid)) return null;
             var at = DateTime.TryParse(Text(o, "requestedAt"), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var t) ? t : fallbackUtc;
-            return new RelaunchRequest(termId, session, pid, Text(o, "reason") ?? "restart", at)
+            var reason = Text(o, "reason") ?? "restart";
+            return new RelaunchRequest(termId, session, pid, reason, at)
             {
                 Cwd = Text(o, "cwd"), Billing = BillingModes.Parse(Text(o, "billing")), ConfigDir = Text(o, "configDir"),
-                Now = o["now"] is JsonValue n && n.TryGetValue<bool>(out var now) && now,
+                Now = Flag(o, "now"), BillingSwitch = reason == "billing" || Flag(o, "billingSwitch"),
             };
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException) { return null; }
     }
+
+    private static bool Flag(JsonObject o, string name) => o[name] is JsonValue v && v.TryGetValue<bool>(out var b) && b;
 
     private static string? Text(JsonObject o, string name) => o[name] is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
 }
@@ -100,8 +107,17 @@ public sealed class TermRelaunch
     /// <summary>claude.exe's path (seam).</summary>
     internal Func<string> ClaudeExePath { get; init; } = () => ClaudeExe.Resolve().Path ?? ClaudeExe.FileName;
 
-    /// <summary>Ends claude.exe <paramref name="pid"/> and its tree, waiting up to <see cref="EndWait"/> (seam): true when it's gone.</summary>
-    internal Func<int, bool> EndCli { get; init; } = EndProcess;
+    /// <summary>When process <paramref name="pid"/> started (UTC), null when it isn't running (seam): a pid whose start time changed
+    /// is a reused one, never killed (M.ORCH-T3428).</summary>
+    internal Func<int, DateTime?> StartOf { get; init; } = StartTimeOf;
+
+    /// <summary>Ends claude.exe <paramref name="pid"/> and its tree, waiting up to <see cref="EndWait"/> (seam): true when it's gone.
+    /// The second argument is the start time it was seen with: a process with that pid started at another time is left alone.</summary>
+    internal Func<int, DateTime?, bool> EndCli { get; init; } = EndProcess;
+
+    /// <summary>The session claude.exe <paramref name="pid"/> is in now (the context gate's newest for it), null when unknown (seam):
+    /// after a <c>/clear</c> it is no longer the request's (M.ORCH-T3428).</summary>
+    internal Func<int, string?> SessionOf { get; init; } = CurrentSessionOf;
 
     /// <summary>Starts a host (seam): the real one is <see cref="TermLauncher.Start(TermLaunchSpec, TimeSpan?)"/>.</summary>
     internal Func<TermLaunchSpec, TermSessionRecord> StartHost { get; init; } = spec => TermLauncher.Start(spec);
@@ -133,11 +149,15 @@ public sealed class TermRelaunch
         {
             lock (gate)
             {
-                // A second request for the same CLI adds to the first (a move after a billing switch keeps both), the newer one winning.
+                // Under the gate, so a request never lands for a CLI Tick is ending (it holds the gate from its last check to the kill).
+                if (!CliOf(request.CliPid, record.HostPid)) return Task.FromResult(false);
+                // A second request for the same CLI adds to the first (a move after a billing switch keeps both), the newer one winning;
+                // an inherited billing keeps whether it was a switch (M.ORCH-T3428).
                 if (ReadFile(PathOf(record.Id)) is { } earlier && earlier.CliPid == request.CliPid)
                     request = request with
                     {
-                        Billing = request.Billing ?? earlier.Billing, ConfigDir = request.ConfigDir ?? earlier.ConfigDir, Now = request.Now || earlier.Now,
+                        Billing = request.Billing ?? earlier.Billing, BillingSwitch = request.Billing is not null ? request.BillingSwitch : earlier.BillingSwitch,
+                        ConfigDir = request.ConfigDir ?? earlier.ConfigDir, Now = request.Now || earlier.Now,
                     };
                 System.IO.Directory.CreateDirectory(Directory);
                 var path = PathOf(record.Id);
@@ -152,13 +172,19 @@ public sealed class TermRelaunch
 
     private static string PipeOf(TermSessionRecord r) => string.IsNullOrWhiteSpace(r.Pipe) ? TermProtocol.PipeName(r.Id) : r.Pipe;
 
-    private static RelaunchRequest? ReadFile(string path)
+    private static RelaunchRequest? ReadFile(string path) => ReadText(path) is { } text ? ParseFile(path, text) : null;
+
+    private static string? ReadText(string path)
+    {
+        try { return File.Exists(path) ? File.ReadAllText(path) : null; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    private static RelaunchRequest? ParseFile(string path, string text)
     {
         try
         {
-            if (!File.Exists(path)) return null;
             var id = Path.GetFileNameWithoutExtension(path);
-            var text = File.ReadAllText(path);
             return RelaunchRequest.Parse(JsonNode.Parse(text) is JsonObject o && o["termId"] is JsonValue t && t.TryGetValue<string>(out var s) ? s : id, text, File.GetLastWriteTimeUtc(path));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return null; }
@@ -180,52 +206,77 @@ public sealed class TermRelaunch
     public IReadOnlyList<string> Tick(DateTime nowUtc)
     {
         var lines = new List<string>();
-        var pending = Pending();
-        if (pending.Count == 0) return lines;
+        IReadOnlyList<string> files;
+        try { files = System.IO.Directory.Exists(Directory) ? [.. System.IO.Directory.EnumerateFiles(Directory, "*" + Extension)] : []; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return lines; }
+        if (files.Count == 0) return lines;
         var records = Records();
         IReadOnlyDictionary<string, TermActivityEntry>? activity = null;
-        foreach (var id in pending)
+        foreach (var path in files)
         {
+            // The file's text as read now: every drop deletes it only while it still is this (M.ORCH-T3428), so a request RequestAsync
+            // merged in meanwhile is kept for the next tick, never lost.
+            string? text = null;
             try
             {
-                if (ReadFile(PathOf(id)) is not { } request) { Drop(id); continue; }
-                lines.AddRange(Handle(request, records, ref activity, nowUtc));
+                lock (gate) text = ReadText(path);
+                if (text is null) continue;
+                // A file that doesn't parse is dropped, not skipped forever.
+                if (ParseFile(path, text) is not { } request) { Drop(path, text); continue; }
+                lines.AddRange(Handle(path, text, request, records, ref activity, nowUtc));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException or JsonException or System.ComponentModel.Win32Exception)
             {
-                Drop(id);
-                lines.Add($"couldn't restart the CLI in pane {id}: {ex.Message}");
+                if (text is not null) Drop(path, text);
+                lines.Add($"couldn't restart the CLI in pane {Path.GetFileNameWithoutExtension(path)}: {ex.Message}");
             }
         }
         return lines;
     }
 
-    private void Drop(string termId)
+    /// <summary>Deletes the request at <paramref name="path"/> while it is still <paramref name="text"/>; true when it was (or is gone).</summary>
+    private bool Drop(string path, string text)
     {
-        try { File.Delete(PathOf(termId)); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        lock (gate)
+        {
+            try
+            {
+                if (!File.Exists(path)) return true;
+                if (File.ReadAllText(path) != text) return false;
+                File.Delete(path);
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+        }
     }
 
-    private IEnumerable<string> Handle(RelaunchRequest request, IReadOnlyList<TermSessionRecord> records,
+    private IEnumerable<string> Handle(string path, string text, RelaunchRequest request, IReadOnlyList<TermSessionRecord> records,
         ref IReadOnlyDictionary<string, TermActivityEntry>? activity, DateTime nowUtc)
     {
         var record = records.FirstOrDefault(r => r.Id.Equals(request.TermId, StringComparison.OrdinalIgnoreCase));
-        // 1. Only if cliPid is still the CLI this pane runs.
-        if (record is null || record.Exited || !CliOf(request.CliPid, record.HostPid))
+        // 1. Only if cliPid is still the CLI this pane runs; its start time is kept, so a reused pid is never taken for it.
+        var started = record is null || record.Exited ? null : StartOf(request.CliPid);
+        if (record is null || record.Exited || started is null || !CliOf(request.CliPid, record.HostPid))
         {
-            Drop(request.TermId);
+            Drop(path, text);
             return [];
         }
         if (nowUtc - request.RequestedUtc > GiveUpAfter)
         {
-            Drop(request.TermId);
+            Drop(path, text);
             return [$"gave up restarting the CLI in {Where(record)} (pid {request.CliPid}): it never reached an idle point in {GiveUpAfter.TotalHours:0} hours"];
         }
-        // 3. A billing request is dropped once the mode was switched back; a failover's billing is the CLI's own.
+        // 3. A billing switch is dropped once the mode was switched back, even when a request of another reason merged in after it
+        // (M.ORCH-T3428): then only its billing part goes, and the rest is carried out in the mode in force. A failover's billing is the CLI's own.
         var mode = Mode();
-        if (request.Reason == "billing" && request.Billing is { } wanted && mode is not null && mode != wanted)
+        if (request.BillingSwitch && request.Billing is { } wanted && mode is not null && mode != wanted)
         {
-            Drop(request.TermId);
-            return [];
+            if (request.Reason == "billing")
+            {
+                Drop(path, text);
+                return [];
+            }
+            request = request with { Billing = null, BillingSwitch = false };
         }
         // 2. Never mid-turn, never while a subagent runs.
         if (!request.Now)
@@ -235,11 +286,13 @@ public sealed class TermRelaunch
                 (badge.CliPid is { } cli && cli != request.CliPid))
                 return [];
         }
+        // 5. The session the CLI is in now: a /clear since the request started a new one, which is the one to resume.
+        var session = SessionOf(request.CliPid) is { Length: > 0 } current ? current : request.Session;
         var billing = request.Billing ?? mode;
         string? key = null;
         if (billing == BillingModes.Api && (key = VaultKey()?.Trim()) is not { Length: > 0 })
         {
-            Drop(request.TermId);
+            Drop(path, text);
             return [$"couldn't restart the CLI in {Where(record)} (pid {request.CliPid}) onto the API key: there's no Claude key in the MindAttic Vault"];
         }
         var oldPane = TermPaneFile.Read(record.Id, Directory) ?? TermPaneFile.FromRecord(record);
@@ -248,9 +301,14 @@ public sealed class TermRelaunch
         var cwd = oldPane.Directory is { Length: > 0 } d && System.IO.Directory.Exists(d) ? d : request.Cwd ?? record.Cwd ?? "";
         var repo = oldPane.Repo ?? record.Repo ?? Path.GetFileName(cwd.TrimEnd('\\', '/'));
         var exe = ClaudeExePath();
-        var launch = new CliLaunchSpec { ExePath = exe, WorkingDirectory = cwd, RepoFullName = repo, ConfigDir = configDir, ResumeSession = request.Session };
+        // 4. The pane's --model is kept.
+        var launch = new CliLaunchSpec
+        {
+            ExePath = exe, WorkingDirectory = cwd, RepoFullName = repo, ConfigDir = configDir, ResumeSession = session, Model = ModelOf(oldPane),
+        };
+        // 1. On the API key the pane sets no login token, which would outrank the key (M.ORCH-T3428, PaneRequest.BillsApiKey).
         var pane = oldPane with { Command = [exe, .. launch.CliArguments()], CommandLine = null, ConfigDir = configDir, Email = AccountDirs.Normalize(login),
-            DirectClaude = true, Provider = "Claude", Undocked = oldPane.Undocked, AgentId = oldPane.AgentId ?? record.AgentId };
+            DirectClaude = true, BillsApiKey = billing == BillingModes.Api, Provider = "Claude", Undocked = oldPane.Undocked, AgentId = oldPane.AgentId ?? record.AgentId };
         if (request.ConfigDir is not null)
         {
             var look = Look(configDir);
@@ -262,23 +320,34 @@ public sealed class TermRelaunch
         }
 
         // End the old claude.exe, then start the new: two on one session would fight over its transcript.
-        if (!EndCli(request.CliPid))
+        // The gate is held from the last check to the kill (M.ORCH-T3428): a request merged in since is carried out next tick instead,
+        // none lands for a CLI being ended, and the pid is checked again (still the pane's CLI, same start time) right before the kill.
+        lock (gate)
         {
-            Drop(request.TermId);
-            return [$"couldn't end the CLI in {Where(record)} (pid {request.CliPid}) to restart it; close it and reopen it (claude --resume {request.Session})"];
+            if (ReadText(path) != text) return [];
+            if (!CliOf(request.CliPid, record.HostPid) || StartOf(request.CliPid) != started)
+            {
+                Drop(path, text);
+                return [];
+            }
+            if (!EndCli(request.CliPid, started))
+            {
+                Drop(path, text);
+                return [$"couldn't end the CLI in {Where(record)} (pid {request.CliPid}) to restart it; close it and reopen it (claude --resume {session})"];
+            }
+            Drop(path, text);
         }
         var newId = TermProtocol.NewSessionId();
         var spec = TermLaunchSpec.From(pane) with { Id = newId };
         // The mode's environment: set on the host's process, never a command line. team: no key at all.
         var environment = new Dictionary<string, string?>(spec.Environment) { ["ANTHROPIC_API_KEY"] = billing == BillingModes.Api ? key : null };
         spec = spec with { Environment = environment };
-        Drop(request.TermId);
         TermPaneFile.Write(newId, pane, Directory);
         try { StartHost(spec); }
         catch (InvalidOperationException ex)
         {
             TermPaneFile.Delete(newId, Directory);
-            return [$"ended the CLI in {Where(record)} (pid {request.CliPid}) but couldn't start it again: {ex.Message}; reopen it with claude --resume {request.Session}"];
+            return [$"ended the CLI in {Where(record)} (pid {request.CliPid}) but couldn't start it again: {ex.Message}; reopen it with claude --resume {session}"];
         }
         return [$"restarted the CLI in {Where(record)} (pid {request.CliPid}) with claude --resume at its idle point" +
                 (billing is null ? "" : $", billing {BillingModes.Name(billing)}") + (request.ConfigDir is null ? "" : $", on {(login ?? AccountMove.GlobalLabel.ToLowerInvariant())}")];
@@ -286,11 +355,45 @@ public sealed class TermRelaunch
 
     private static string Where(TermSessionRecord record) => LimitWaker.Where(record.Cwd);
 
-    private static bool EndProcess(int pid)
+    /// <summary>The <c>--model</c> the pane's CLI was started with (its <see cref="PaneRequest.Command"/>, else its command line), null for none.</summary>
+    internal static string? ModelOf(PaneRequest pane)
+    {
+        var args = pane.Command is { Count: > 0 } command ? command
+            : pane.CommandLine is { Length: > 0 } line ? Split(line) : [];
+        for (var i = 1; i + 1 < args.Count; i++)
+            if (args[i].Equals("--model", StringComparison.OrdinalIgnoreCase) && args[i + 1] is { Length: > 0 } model && !model.StartsWith('-')) return model;
+        return null;
+
+        static IReadOnlyList<string> Split(string line)
+        {
+            try { return HostSessionScanner.SplitCommandLine(line); }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { return []; }
+        }
+    }
+
+    private static string? CurrentSessionOf(int pid)
+    {
+        try { return new ContextCycler().LatestSessionOf(pid); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return null; }
+    }
+
+    private static DateTime? StartTimeOf(int pid)
     {
         try
         {
             using var process = Process.GetProcessById(pid);
+            return process.StartTime.ToUniversalTime();
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { return null; }
+    }
+
+    private static bool EndProcess(int pid, DateTime? started)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(pid);
+            // Killed through the handle whose start time was checked: a pid reused since is another process, and ours is gone.
+            if (started is { } at && process.StartTime.ToUniversalTime() != at) return true;
             process.Kill(entireProcessTree: true);
             return process.WaitForExit(EndWait);
         }
