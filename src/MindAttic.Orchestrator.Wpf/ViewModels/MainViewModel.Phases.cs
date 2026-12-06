@@ -89,27 +89,27 @@ public sealed partial class MainViewModel
             Palette.Over, null);
     }
 
-    /// <summary>The toolbar's Project settings button (M.ORCH-T2026): MindAttic.Vault.Desktop at the Launcher's bucket, scrolled to
-    /// the selected CLI's project's roster entry (alias, description, color, scheme), as the Launcher's ProjectSetupMenu opens it.
-    /// The button is disabled while no CLI is selected.</summary>
+    /// <summary>The toolbar's Project settings button (M.ORCH-T2026): agent-settings.json (ProjectRoster.SettingsPath, the file the
+    /// roster, provider and model readers use since M.ORCH-T3432; M.ORCH-T3444) opened in the machine's JSON editor, for the selected
+    /// CLI's project's roster entry (alias, description, color, scheme). The button is disabled while no CLI is selected.</summary>
     public ICommand OpenProjectSettingsCommand { get; private set; } = null!;
 
-    /// <summary>What opens the Vault at one Launcher setting (a seam for tests): true when Vault.Desktop took the request.</summary>
-    internal Func<string, bool> OpenLauncherVaultAt { get; set; } =
-        setting => MindAttic.Vault.Launch.VaultSettings.Open(ProviderCredentials.LauncherAppId, setting);
+    /// <summary>What opens agent-settings.json (a seam for tests): true when the shell took the request.</summary>
+    internal Func<string, bool> OpenLauncherVaultAt { get; set; } = file =>
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file) { UseShellExecute = true }) is not null;
 
     private void OpenProjectSettings()
     {
         var pane = Terminals?.SelectedPane;
         var directory = pane?.Request.Directory;
         var name = pane?.Request.Repo ?? (string.IsNullOrWhiteSpace(directory) ? null : Path.GetFileName(Path.TrimEndingDirectorySeparator(directory)));
-        if (OpenProjectSettingsWith(name, LauncherProjectSettings.SettingFor(name, directory), OpenLauncherVaultAt) is { } toast) Toasts.Insert(0, toast);
+        if (OpenProjectSettingsWith(name, LauncherProjectSettings.SettingFor(name, directory), OpenLauncherVaultAt, ProjectRoster.SettingsPath) is { } toast) Toasts.Insert(0, toast);
     }
 
     /// <summary>What the Project settings button does: <paramref name="openVault"/> at <paramref name="setting"/> (the project's
     /// roster entry, <see cref="LauncherProjectSettings.SettingFor"/>), and the toast to show when there's no such entry or the
     /// Vault didn't open, else null.</summary>
-    internal static ToastViewModel? OpenProjectSettingsWith(string? projectName, string? setting, Func<string, bool> openVault)
+    internal static ToastViewModel? OpenProjectSettingsWith(string? projectName, string? setting, Func<string, bool> openVault, string settingsFile)
     {
         if (setting is null)
             return new ToastViewModel("Not a Launcher project",
@@ -118,14 +118,14 @@ public sealed partial class MainViewModel
                     : "Select a project's CLI tab first: its alias, description, color and scheme are on the Launcher's project roster.",
                 Palette.Over, null);
         bool opened;
-        try { opened = openVault(setting); }
+        try { opened = openVault(settingsFile); }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            OrchestratorLog.For("Dashboard").Warning(ex, "Opening MindAttic Vault at {Project}'s settings failed", projectName);
+            OrchestratorLog.For("Dashboard").Warning(ex, "Opening agent-settings.json for {Project} failed", projectName);
             opened = false;
         }
-        return opened ? null : new ToastViewModel("Project settings live in MindAttic Vault",
-            "MindAttic.Vault.Desktop isn't installed or didn't start. Install it (MindAttic.Vault's run.ps1) to change a project's alias, description, color and scheme.",
+        return opened ? null : new ToastViewModel("Couldn't open agent-settings.json",
+            $"No editor took {settingsFile}. Open it by hand to change a project's alias, description, color and scheme.",
             Palette.Over, null);
     }
 
