@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Windows.Input;
 using MindAttic.Components.Wpf.Mvvm;
 using MindAttic.Orchestrator.Mesh;
 
@@ -8,7 +9,9 @@ namespace MindAttic.Orchestrator.Wpf.ViewModels;
 /// One CLI pane's prompt queue as the dashboard shows it (M.ORCH-T3166): <see cref="Items"/> is <see cref="PromptQueue.Items(MeshUiReplica, string)"/>
 /// for <see cref="SessionId"/>, kept current from <see cref="MeshUiReplica.Changed"/> on that CLI's <c>queue/{sessionId}/</c> rows,
 /// re-read on the UI thread (the replica raises on whichever thread applied the change), so an item queued, moved, edited, cancelled
-/// or delivered on any mesh node shows here too. <see cref="CountText"/> is what the CLI tab shows beside its badge.
+/// or delivered on any mesh node shows here too. <see cref="CountText"/> is what the CLI tab shows beside its badge. The list under
+/// the terminal (M.ORCH-T3167) reorders, edits and cancels through <see cref="Move"/>, <see cref="Edit"/> and <see cref="Cancel"/>
+/// (and their commands), each one <see cref="PromptQueue"/> write; an item already <see cref="PromptQueue.Sending"/> is read-only.
 /// </summary>
 public sealed class PromptQueueViewModel : ObservableObject, IDisposable
 {
@@ -45,6 +48,56 @@ public sealed class PromptQueueViewModel : ObservableObject, IDisposable
     public string CountText => CountTextOf(Items.Count);
 
     internal static string CountTextOf(int count) => count > 0 ? $"{count} queued" : "";
+
+    private bool isExpanded = true;
+
+    /// <summary>Whether the list under the terminal is open (its header alone shows when collapsed).</summary>
+    public bool IsExpanded
+    {
+        get => isExpanded;
+        set { if (isExpanded == value) return; isExpanded = value; Raise(); }
+    }
+
+    private ICommand? moveUpCommand, moveDownCommand, cancelCommand;
+
+    /// <summary>Moves the <see cref="QueuedPrompt"/> parameter one place earlier (Alt+Up).</summary>
+    public ICommand MoveUpCommand => moveUpCommand ??= new RelayCommand(p => { if (p is QueuedPrompt item) MoveBy(item, -1); });
+
+    /// <summary>Moves the <see cref="QueuedPrompt"/> parameter one place later (Alt+Down).</summary>
+    public ICommand MoveDownCommand => moveDownCommand ??= new RelayCommand(p => { if (p is QueuedPrompt item) MoveBy(item, 1); });
+
+    /// <summary>Cancels the <see cref="QueuedPrompt"/> parameter (Delete, or its context menu).</summary>
+    public ICommand CancelCommand => cancelCommand ??= new RelayCommand(p => { if (p is QueuedPrompt item) Cancel(item); });
+
+    /// <summary>Whether <paramref name="item"/> may still be moved, edited or cancelled: it is in this queue and not yet sending.</summary>
+    public bool CanChange(QueuedPrompt? item) =>
+        item is not null && PromptQueue.Get(replica, SessionId, item.Id) is { IsSending: false };
+
+    /// <summary>Moves <paramref name="item"/> to <paramref name="index"/> among the others (0 is first). False when it is sending or gone.</summary>
+    public bool Move(QueuedPrompt item, int index) =>
+        CanChange(item) && PromptQueue.Move(replica, SessionId, item.Id, index) is not null;
+
+    /// <summary>Moves <paramref name="item"/> <paramref name="by"/> places (negative is earlier); false at either end, or when it can't change.</summary>
+    public bool MoveBy(QueuedPrompt item, int by)
+    {
+        var items = PromptQueue.Items(replica, SessionId);
+        var at = -1;
+        for (var i = 0; i < items.Count; i++)
+            if (items[i].Id == item.Id) { at = i; break; }
+        var to = at + by;
+        return at >= 0 && to >= 0 && to < items.Count && Move(item, to);
+    }
+
+    /// <summary>Replaces <paramref name="item"/>'s text with <paramref name="text"/>; false when it is sending or gone, or the text is
+    /// blank or unchanged.</summary>
+    public bool Edit(QueuedPrompt item, string text)
+    {
+        if (string.IsNullOrWhiteSpace(text) || PromptQueue.Get(replica, SessionId, item.Id) is not { IsSending: false } now || now.Text == text) return false;
+        return PromptQueue.Edit(replica, SessionId, item.Id, text) is not null;
+    }
+
+    /// <summary>Cancels <paramref name="item"/>; false when it is sending or gone.</summary>
+    public bool Cancel(QueuedPrompt item) => CanChange(item) && PromptQueue.Cancel(replica, SessionId, item.Id);
 
     private void OnChanged(object? sender, MeshUiReplica.Change change)
     {

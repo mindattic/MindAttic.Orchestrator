@@ -1496,8 +1496,61 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <Grid x:Name="TerminalUsageChart" Grid.Row="1" Margin="{StaticResource SpaceTS}"
+                    <!-- The CLI's prompt queue (M.ORCH-T3167), collapsible, while anything waits: each item's text and who queued it.
+                         Drag or Alt+Up/Alt+Down reorders, double-click or F2 edits in place, Delete or the item's right-click menu
+                         cancels (MainWindow.PromptQueue.cs); an item being sent is read-only, shown muted. -->
+                    <DockPanel x:Name="PromptQueuePanel" Grid.Row="1" Margin="{StaticResource SpaceTS}" DataContext="{Binding Terminals.SelectedPane.Queue}"
+                               Visibility="{Binding HasItems, Converter={StaticResource Visible}, FallbackValue=Collapsed}">
+                        <ToggleButton x:Name="PromptQueueHeader" DockPanel.Dock="Top" IsChecked="{Binding IsExpanded}" HorizontalAlignment="Left"
+                                      Background="Transparent" BorderThickness="0" Padding="0" Cursor="Hand"
+                                      AutomationProperties.Name="{Binding CountText, StringFormat='Prompt queue: {0}'}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock x:Name="PromptQueueChevron" FontFamily="Segoe MDL2 Assets" FontSize="10" VerticalAlignment="Center" Margin="{StaticResource SpaceRS}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource MaMutedText}">
+                                            <Setter Property="Text" Value="&#xE70D;" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsExpanded}" Value="False">
+                                                    <Setter Property="Text" Value="&#xE76C;" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock Text="{Binding CountText}" Style="{StaticResource MaMutedText}" FontSize="11" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </ToggleButton>
+                        <ListBox x:Name="PromptQueueList" ItemsSource="{Binding Items}" MaxHeight="140" Background="Transparent" BorderThickness="0"
+                                 Visibility="{Binding IsExpanded, Converter={StaticResource Visible}}" AllowDrop="True"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Prompt queue"
+                                 PreviewKeyDown="PromptQueueList_PreviewKeyDown"
+                                 PreviewMouseLeftButtonDown="PromptQueueList_PreviewMouseLeftButtonDown" PreviewMouseMove="PromptQueueList_PreviewMouseMove"
+                                 DragOver="PromptQueueList_DragOver" Drop="PromptQueueList_Drop" ContextMenuOpening="PromptQueueList_ContextMenuOpening">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel x:Name="PromptQueueItem" ToolTip="{Binding Text}">
+                                        <TextBlock x:Name="PromptQueueItemBy" DockPanel.Dock="Right" Text="{Binding By}" Style="{StaticResource MaMutedText}" FontSize="11"
+                                                   VerticalAlignment="Center" Margin="8,0,0,0" />
+                                        <Grid>
+                                            <TextBlock x:Name="PromptQueueItemText" Text="{Binding Text}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                            <TextBox x:Name="PromptQueueItemEdit" Style="{StaticResource MaTextBox}" Visibility="Collapsed" Padding="0" Margin="-2"
+                                                     KeyDown="PromptQueueItemEdit_KeyDown" LostKeyboardFocus="PromptQueueItemEdit_LostKeyboardFocus" />
+                                        </Grid>
+                                    </DockPanel>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsSending}" Value="True">
+                                            <Setter TargetName="PromptQueueItemText" Property="Foreground" Value="{DynamicResource MaMuted}" />
+                                            <Setter TargetName="PromptQueueItemText" Property="FontStyle" Value="Italic" />
+                                            <Setter TargetName="PromptQueueItem" Property="ToolTip" Value="Being sent now; it can no longer be changed" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                    <Grid x:Name="TerminalUsageChart" Grid.Row="2" Margin="{StaticResource SpaceTS}"
                           Height="{Binding ActualHeight, ElementName=TerminalFrame, Converter={x:Static local:TerminalChartHeight.Converter}}"
                           Visibility="{Binding ShowsClaudeMeters, Converter={StaticResource Visible}}">
                         <mc:MaLineChart Compact="True" HorizontalAlignment="Stretch"

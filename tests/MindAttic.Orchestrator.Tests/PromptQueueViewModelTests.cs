@@ -7,7 +7,8 @@ namespace MindAttic.Orchestrator.Tests;
 
 /// <summary>M.ORCH-T3166: a pane's <see cref="PromptQueueViewModel"/> follows its CLI's <c>queue/{sessionId}/</c> rows in the shared UI
 /// replica (local edits and rows another node pushed alike), adding, reordering and removing items, and its "N queued" count text
-/// follows; <see cref="TerminalsViewModel"/> gives each pane the one queue of its session id (a mirrored pane's remote one).</summary>
+/// follows; <see cref="TerminalsViewModel"/> gives each pane the one queue of its session id (a mirrored pane's remote one). Its move,
+/// edit and cancel commands (M.ORCH-T3167) each write one replica edit and refuse an item already being sent.</summary>
 public sealed class PromptQueueViewModelTests
 {
     private readonly TempDirs temp = new();
@@ -90,6 +91,64 @@ public sealed class PromptQueueViewModelTests
         vm.Dispose();
         PromptQueue.Add(replica, "s1", "b", "rig");
         Assert.That(posted, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public void Move_edit_and_cancel_commands_write_one_replica_edit_each()
+    {
+        var replica = new MeshUiReplica(null);
+        using var vm = new PromptQueueViewModel(replica, "s1", run => run());
+        var a = PromptQueue.Add(replica, "s1", "a", "rig");
+        var b = PromptQueue.Add(replica, "s1", "b", "rig");
+        var c = PromptQueue.Add(replica, "s1", "c", "omni");
+
+        vm.MoveUpCommand.Execute(vm.Items[2]);
+        Assert.That(Texts(vm), Is.EqualTo(new[] { "a", "c", "b" }));
+        Assert.That(PromptQueue.Parse(replica.Pending(MeshUiKeys.QueueItem("s1", c.Id))!.Value)!.Order, Is.EqualTo(vm.Items[1].Order),
+            "the move is one write of the moved item's row");
+        vm.MoveDownCommand.Execute(vm.Items[0]);
+        Assert.That(Texts(vm), Is.EqualTo(new[] { "c", "a", "b" }));
+        Assert.That(vm.MoveUpCommand.CanExecute(vm.Items[0]), Is.True);
+        vm.MoveUpCommand.Execute(vm.Items[0]);
+        Assert.That(Texts(vm), Is.EqualTo(new[] { "c", "a", "b" }), "the first can't go earlier");
+        Assert.That(vm.Move(vm.Items[0], 5), Is.True);
+        Assert.That(Texts(vm), Is.EqualTo(new[] { "a", "b", "c" }), "past the end is last");
+
+        Assert.That(vm.Edit(vm.Items[1], "b2"), Is.True);
+        Assert.That(PromptQueue.Get(replica, "s1", b.Id)!.Text, Is.EqualTo("b2"));
+        Assert.That(vm.Edit(vm.Items[1], "b2"), Is.False, "unchanged text writes nothing");
+        Assert.That(vm.Edit(vm.Items[1], "  "), Is.False, "blank text writes nothing");
+        Assert.That(PromptQueue.Get(replica, "s1", b.Id)!.Text, Is.EqualTo("b2"));
+
+        vm.CancelCommand.Execute(vm.Items[0]);
+        Assert.That(Texts(vm), Is.EqualTo(new[] { "b2", "c" }));
+        Assert.That(replica.Pending(MeshUiKeys.QueueItem("s1", a.Id))!.Deleted, Is.True, "cancelling writes a tombstone");
+    }
+
+    [Test]
+    public void An_item_being_sent_refuses_move_edit_and_cancel()
+    {
+        var replica = new MeshUiReplica(null);
+        using var vm = new PromptQueueViewModel(replica, "s1", run => run());
+        var a = PromptQueue.Add(replica, "s1", "a", "rig");
+        PromptQueue.Add(replica, "s1", "b", "rig");
+        PromptQueue.MarkSending(replica, "s1", a.Id, "rig");
+        var key = MeshUiKeys.QueueItem("s1", a.Id);
+        var before = replica.Pending(key)!;
+        var sending = vm.Items[0];
+        Assert.That(sending.IsSending, Is.True);
+
+        Assert.That(vm.CanChange(sending), Is.False);
+        Assert.That(vm.Move(sending, 1), Is.False);
+        Assert.That(vm.MoveBy(sending, 1), Is.False);
+        vm.MoveDownCommand.Execute(sending);
+        Assert.That(vm.Edit(sending, "changed"), Is.False);
+        Assert.That(vm.Cancel(sending), Is.False);
+        vm.CancelCommand.Execute(sending);
+
+        Assert.That(replica.Pending(key), Is.EqualTo(before), "nothing was written over the sending item");
+        Assert.That(Texts(vm), Is.EqualTo(new[] { "a", "b" }));
+        Assert.That(vm.CanChange(vm.Items[1]), Is.True, "the queued one behind it still can");
     }
 
     [Test, Apartment(ApartmentState.STA)]
