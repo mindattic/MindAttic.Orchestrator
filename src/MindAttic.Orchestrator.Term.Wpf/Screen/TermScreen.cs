@@ -17,7 +17,7 @@ namespace MindAttic.Orchestrator.Term.Wpf.Screen;
 /// <see cref="TerminalThemes.Campbell"/>, so it looks like the native renderer did. Any call may throw (a missing native library
 /// above all); the owner contains it.
 /// </summary>
-public sealed partial class TermScreen : IDisposable
+public sealed partial class TermScreen : IScreenSink, IDisposable
 {
     private readonly object gate = new();
     private readonly Terminal terminal;
