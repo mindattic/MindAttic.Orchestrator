@@ -168,11 +168,16 @@ public sealed record PaneRequest(string Title, string Directory)
     public static string? LoginOf(string? configDir) =>
         string.IsNullOrWhiteSpace(configDir) ? null : AccountDirs.Normalize(Path.GetFileName(Path.TrimEndingDirectorySeparator(configDir.Trim())));
 
+    /// <summary>A repo's CLI (not a menu or a plain command): the pane ensures its checkout first (M.ORCH-T3346).</summary>
+    public bool IsRepoPane => !IsMenu && !string.IsNullOrWhiteSpace(Repo);
+
     /// <summary>Why it can't be opened, or null when it can.</summary>
     public string? Problem()
     {
         if (string.IsNullOrWhiteSpace(Title)) return "No title.";
-        if (string.IsNullOrWhiteSpace(Directory) || !System.IO.Directory.Exists(Directory)) return $"Folder not found: {Directory}";
+        // A repo pane's folder may not be cloned yet: the pane clones it before its CLI starts (M.ORCH-T3346, RepoCheckout), and ends
+        // with a plain message when it can't.
+        if (string.IsNullOrWhiteSpace(Directory) || (!System.IO.Directory.Exists(Directory) && !IsRepoPane)) return $"Folder not found: {Directory}";
         if (Command is { Count: > 0 } command) return string.IsNullOrWhiteSpace(command[0]) ? "No program to run." : null;
         return string.IsNullOrWhiteSpace(CommandLine) ? "No command to run." : null;
     }

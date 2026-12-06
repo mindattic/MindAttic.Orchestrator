@@ -74,9 +74,9 @@ public sealed class SessionControlTests
     }
 
     [Test]
-    public void A_repo_not_on_this_machine_starts_its_pane_in_the_workspace_and_still_passes_its_folder_to_host_path()
+    public void A_repo_not_on_this_machine_yet_gets_a_repo_pane_that_starts_in_its_own_folder()
     {
-        // M.ORCH-T2617: CreateProcess refuses a missing working directory, so the Launcher's clone-on-open never ran.
+        // M.ORCH-T3346: the pane clones the folder before its CLI starts, so the request names the repo's own folder, not the workspace.
         var workspace = Path.Combine(Path.GetTempPath(), $"ws-{Guid.NewGuid():N}");
         Directory.CreateDirectory(workspace);
         try
@@ -88,36 +88,12 @@ public sealed class SessionControlTests
                 RepoNames = () => [],
             };
             var request = control.RepoPaneRequest("NotHereYet", missing, "Claude", null, null, "who@example.com");
-            Assert.That(request.Directory, Is.EqualTo(workspace));
-            var codex = control.RepoPaneRequest("NotHereYet", missing, "Codex", null, null, "who@example.com").Command!.ToList();
-            Assert.That(codex[codex.IndexOf("--path") + 1], Is.EqualTo(missing), "the Launcher clones it into the repo's own folder");
-
-            Directory.CreateDirectory(missing);
-            Assert.That(control.RepoPaneRequest("NotHereYet", missing, "Claude", null, null, null).Directory, Is.EqualTo(missing), "once cloned it starts there");
+            Assert.That(request.Directory, Is.EqualTo(missing));
+            Assert.That(request.IsRepoPane);
+            Assert.That(request.Problem(), Is.Null, "a repo pane's missing folder is cloned by the pane, not refused");
+            Assert.That(new PaneRequest("T", missing) { Command = ["x.exe"] }.Problem(), Does.StartWith("Folder not found"));
         }
         finally { Directory.Delete(workspace, recursive: true); }
-    }
-
-    [Test]
-    public void With_no_workspace_a_missing_repo_folder_falls_back_to_its_nearest_existing_parent()
-    {
-        var parent = Path.Combine(Path.GetTempPath(), $"p-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(parent);
-        try
-        {
-            var missing = Path.Combine(parent, "a", "b");
-            Assert.That(SessionControl.PaneDirectory(missing, Path.Combine(parent, "no-workspace")), Is.EqualTo(parent));
-            Assert.That(SessionControl.PaneDirectory(parent, null), Is.EqualTo(parent));
-        }
-        finally { Directory.Delete(parent, recursive: true); }
-    }
-
-    [Test]
-    public void The_launchers_clone_failure_reads_as_that_on_an_ended_pane()
-    {
-        Assert.That(SessionControl.EndedText(SessionControl.CloneFailedExitCode), Does.Contain("couldn't clone"));
-        Assert.That(SessionControl.EndedText(0), Is.EqualTo("ended"));
-        Assert.That(SessionControl.EndedText(null), Is.EqualTo("ended"));
     }
 
     [Test]

@@ -505,7 +505,7 @@ internal sealed class StartCommand : Command<StartCommand.Settings>
         var options = OrchestratorOptions.Load();
         var found = new MindAttic.Tickets.Workspace(options.WorkspaceRoot).Find(settings.Repo);
         var repo = found is null ? null : new { found.Name, found.Path };
-        // Another mesh machine's start (M.ORCH-T2616) may name a roster repo not cloned here: the Launcher's host --path clones it.
+        // Another mesh machine's start (M.ORCH-T2616) may name a roster repo not cloned here: it is cloned below, before the CLI starts.
         if (repo is null && settings.Peer is not null
             && ProjectRoster.LoadTaggedAsync().GetAwaiter().GetResult().FirstOrDefault(p => p.NotCloned && p.Name.Equals(settings.Repo, StringComparison.OrdinalIgnoreCase)) is { } roster)
             repo = new { roster.Name, roster.Path };
@@ -557,6 +557,16 @@ internal sealed class StartCommand : Command<StartCommand.Settings>
         {
             AnsiConsole.MarkupLine($"[red]{Markup.Escape(full)}. Not started.[/]");
             return 1;
+        }
+        if (!Directory.Exists(repo.Path))
+        {
+            var cloned = RepoCheckout.EnsureLatestAsync(repo.Name, repo.Path, RepoCheckout.RemoteFor(repo.Name),
+                new Progress<string>(line => AnsiConsole.MarkupLine($"[grey]{Markup.Escape(line)}[/]"))).GetAwaiter().GetResult();
+            if (!cloned.Usable || !Directory.Exists(repo.Path))
+            {
+                AnsiConsole.MarkupLine($"[red]Couldn't clone {Markup.Escape(repo.Name)}: {Markup.Escape(cloned.Reason ?? "unknown reason")}. Not started.[/]");
+                return 1;
+            }
         }
         var request = new SessionControl(options).RepoPaneRequest(repo.Name, repo.Path, provider, settings.Resume is null ? settings.Prompt : null, configDir, email,
             resumeSession: settings.Resume);

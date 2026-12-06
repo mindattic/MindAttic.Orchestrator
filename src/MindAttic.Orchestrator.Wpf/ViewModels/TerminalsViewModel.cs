@@ -434,7 +434,7 @@ public sealed class TerminalPaneViewModel : ObservableObject
             if (!Set(ref ended, value)) return;
             EndedAtUtc = value ? DateTime.UtcNow : null;
             if (value) SetPresumed(null);
-            else exitCode = null;
+            else { exitCode = null; EndedMessage = null; }
             Raise(nameof(StateText));
             RaiseBadges();
         }
@@ -459,9 +459,28 @@ public sealed class TerminalPaneViewModel : ObservableObject
     /// <summary>Keys or a paste were just dropped because the relay is reconnecting (M.ORCH-T979); clears after a few seconds.</summary>
     public bool InputNotSent { get => inputNotSent; private set { if (Set(ref inputNotSent, value)) Raise(nameof(StateText)); } }
 
+    /// <summary>The checkout step's latest progress line while the pane readies its repo before its CLI starts (M.ORCH-T3346);
+    /// empty otherwise. Shown on the state line.</summary>
+    public string StartupText { get => startupText; internal set { if (Set(ref startupText, value)) Raise(nameof(StateText)); } }
+    private string startupText = "";
+
+    /// <summary>Why the pane ended without its CLI ever starting (a clone that failed, M.ORCH-T3346); the state line says it in
+    /// place of "ended". Null for an ordinary end.</summary>
+    public string? EndedMessage { get; private set; }
+
+    /// <summary>Ends the pane before its CLI started, for <paramref name="message"/> (shown on the state line). On the UI thread.</summary>
+    internal void EndWithMessage(string message)
+    {
+        EndedMessage = message;
+        StartupText = "";
+        hostEnded = true;
+        Reconnecting = false;
+        Ended = true;
+    }
+
     /// <summary>What the pane's state line says: parked, ended, input not sent, reconnecting or another viewer typing; empty
     /// when none applies.</summary>
-    public string StateText => Parked ? "parked: show it to resume" : Ended ? SessionControl.EndedText(ExitCode) : InputNotSent ? "not sent, reconnecting" : Reconnecting ? ReconnectingText(RemoteNode) : TypingText;
+    public string StateText => Parked ? "parked: show it to resume" : Ended ? (EndedMessage is { Length: > 0 } why ? why : "ended") : StartupText is { Length: > 0 } ? StartupText : InputNotSent ? "not sent, reconnecting" : Reconnecting ? ReconnectingText(RemoteNode) : TypingText;
 
     /// <summary>The state line while reconnecting (M.ORCH-T2873): "Reconnecting to RIG" for another machine's CLI, else "reconnecting".</summary>
     internal static string ReconnectingText(string? node) => string.IsNullOrWhiteSpace(node) ? "reconnecting" : $"Reconnecting to {node}";
@@ -916,8 +935,6 @@ public sealed class TerminalPaneViewModel : ObservableObject
 
     private void OnHostExited(int code)
     {
-        if (code == SessionControl.CloneFailedExitCode)
-            OrchestratorLog.For("Terminals").Warning("{Title:l}: the Launcher couldn't clone {Repo:l} (exit {Code})", Title, Request.Repo ?? "", code);
         ExitCode = code;
         hostEnded = true;
         Ended = true;
@@ -1552,6 +1569,8 @@ public sealed class TerminalsViewModel : ObservableObject
         // is never elevated, so running it in-process (the !hosted fallback below) would silently run it unelevated instead.
         if (request.Elevated && !hosted)
             return "An elevated tab needs TermHost installed (UseTermHost is off, or no TermHost build was found).";
+        // A repo not cloned yet is cloned by its hosted pane (EnsureCheckoutAsync); an in-process pane has nothing to clone it.
+        if (!hosted && !System.IO.Directory.Exists(request.Directory)) return $"Folder not found: {request.Directory}";
         TerminalPaneViewModel pane;
         try { pane = new TerminalPaneViewModel(request, pipeName, hosted); }
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or InvalidOperationException or System.ComponentModel.Win32Exception)
@@ -1598,6 +1617,18 @@ public sealed class TerminalsViewModel : ObservableObject
         lock (launching) launching.Add(id);
         TermSessionRecord? record = null;
         Exception? failure = null;
+        // A repo pane readies its checkout first (M.ORCH-T3346): cloned when missing, fast-forwarded when clean, progress on
+        // its state line. A clone that failed ends the pane with a plain message; the CLI never starts.
+        if (pane.Request.IsRepoPane && await EnsureCheckoutAsync(pane, dispatcher).ConfigureAwait(false) is { } refused)
+        {
+            await dispatcher.InvokeAsync(() =>
+            {
+                try { if (Panes.Contains(pane) && !pane.KillRequested) pane.EndWithMessage(refused); }
+                finally { lock (launching) launching.Remove(id); }
+            });
+            pane.TermId = null;
+            return;
+        }
         try
         {
             // The tab's look goes beside the host's record, so a restarted dashboard reattaches it as it was.
@@ -1645,6 +1676,35 @@ public sealed class TerminalsViewModel : ObservableObject
             catch (Exception ex) { OrchestratorLog.For("Terminals").Error(ex, "Attaching {Repo:l} to its TermHost failed; contained", pane.Request.Name); }
             finally { lock (launching) launching.Remove(id); }
         });
+    }
+
+    /// <summary>Seam: clones or fast-forwards a repo pane's checkout (M.ORCH-T3346); tests set their own.</summary>
+    internal Func<PaneRequest, IProgress<string>, Task<RepoCheckoutResult>> EnsureCheckout { get; init; } = (request, progress) =>
+        RepoCheckout.EnsureLatestAsync(request.Repo!, request.Directory, RepoCheckout.RemoteFor(request.Repo!), progress);
+
+    /// <summary>Readies <paramref name="pane"/>'s repo before its CLI starts, each progress line on its state line. Returns why the
+    /// pane can't start (a failed clone: no folder to run in), else null; a pull that failed or left a dirty checkout alone is no
+    /// reason not to start. Never throws.</summary>
+    private async Task<string?> EnsureCheckoutAsync(TerminalPaneViewModel pane, System.Windows.Threading.Dispatcher dispatcher)
+    {
+        var request = pane.Request;
+        try
+        {
+            var progress = new Progress<string>(line => dispatcher.BeginInvoke(() => { if (!pane.Ended) pane.StartupText = line; }));
+            var result = await EnsureCheckout(request, progress).ConfigureAwait(false);
+            await dispatcher.InvokeAsync(() => pane.StartupText = "");
+            if (result.Outcome != RepoCheckoutOutcome.Failed && result.Outcome != RepoCheckoutOutcome.LeftAlone)
+                return System.IO.Directory.Exists(request.Directory) ? null : $"{request.Repo} has no folder at {request.Directory}";
+            OrchestratorLog.For("Terminals").Warning("{Title:l}: {Summary:l}", pane.Title, result.Summary);
+            if (System.IO.Directory.Exists(request.Directory) && result.Usable) return null;
+            return $"couldn't clone {request.Repo}: {result.Reason ?? "unknown reason"}";
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            OrchestratorLog.For("Terminals").Error(ex, "Readying {Repo:l}'s checkout failed; contained", request.Repo);
+            await dispatcher.InvokeAsync(() => pane.StartupText = "");
+            return System.IO.Directory.Exists(request.Directory) ? null : $"couldn't clone {request.Repo}: {ex.Message}";
+        }
     }
 
     /// <summary>The host of a failed launch <paramref name="id"/> when it registered anyway within <see cref="OrphanWait"/>; else

@@ -138,9 +138,9 @@ public sealed class SessionControl(OrchestratorOptions options)
         var direct = provider == "Claude" && !Billing.ApiKeyPerson.Is(PaneLogin(configDir) ?? AccountDirs.Normalize(email));
         // Codex, Gemini and Kimi start their own exe too (M.ORCH-T3322, ProviderCommands): no config folder or resume, their key
         // on the environment (TermLaunchSpec.From) or in Kimi's config.toml (PrepareProvider above), never on the command line.
-        // A repo not on this machine yet still goes through the Launcher's host, whose clone-on-open fetches it (M.ORCH-T2617)
-        // until the Orchestrator ensures the checkout itself (M.ORCH-T3345).
-        var other = direct || !Directory.Exists(directory) ? null : ProviderCommands.For(provider);
+        // A repo not on this machine yet is cloned by its pane before the CLI starts (M.ORCH-T3346, RepoCheckout), so these
+        // start directly whether or not the folder exists yet.
+        var other = direct ? null : ProviderCommands.For(provider);
         List<string> command;
         if (direct)
         {
@@ -167,7 +167,7 @@ public sealed class SessionControl(OrchestratorOptions options)
             if (resumeSession is { Length: > 0 } session) command.AddRange(["--resume", session]);
             else if (!string.IsNullOrWhiteSpace(prompt)) command.AddRange(["--prompt", SafePrompt(prompt)]);
         }
-        return new PaneRequest(tabTitle, PaneDirectory(directory, options.WorkspaceRoot))
+        return new PaneRequest(tabTitle, directory)
         {
             Command = command,
             Repo = title,
@@ -195,27 +195,6 @@ public sealed class SessionControl(OrchestratorOptions options)
     /// <summary>The login a config folder is for (its folder name), or null.</summary>
     private static string? PaneLogin(string? configDir) =>
         configDir is null ? null : AccountDirs.Normalize(Path.GetFileName(Path.TrimEndingDirectorySeparator(configDir)));
-
-    /// <summary>The Launcher's <c>host</c> exit code when a roster repo not on this machine yet couldn't be cloned (M.LNCH-T235).</summary>
-    public const int CloneFailedExitCode = 6;
-
-    /// <summary>Where a repo CLI's pane starts (M.ORCH-T2617): <paramref name="directory"/> when it exists, else
-    /// <paramref name="workspaceRoot"/>, else <paramref name="directory"/>'s nearest existing parent. A repo not on this
-    /// machine yet has no folder for CreateProcess to start in; its <c>host --path</c> still names the repo folder, so the
-    /// Launcher clones it there before the CLI starts.</summary>
-    internal static string PaneDirectory(string directory, string? workspaceRoot)
-    {
-        if (Directory.Exists(directory)) return directory;
-        if (!string.IsNullOrWhiteSpace(workspaceRoot) && Directory.Exists(workspaceRoot)) return workspaceRoot;
-        for (var parent = Path.GetDirectoryName(directory); !string.IsNullOrEmpty(parent); parent = Path.GetDirectoryName(parent))
-            if (Directory.Exists(parent)) return parent;
-        return directory;
-    }
-
-    /// <summary>What an ended pane's state line says (M.ORCH-T2617): the Launcher's clone failure named plainly, so a repo
-    /// that couldn't be fetched doesn't read as a CLI that merely ended; else "ended".</summary>
-    public static string EndedText(int? exitCode) =>
-        exitCode == CloneFailedExitCode ? "couldn't clone the repo: see the lines above" : "ended";
 
     /// <summary>
     /// A dispatched ticket's CLI (M.ORCH-T2410), built the way <see cref="RepoPaneRequest"/> builds a login tab's: a pure

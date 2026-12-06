@@ -57,9 +57,14 @@ public static class RepoCheckout
     public static Task<RepoCheckoutResult> EnsureLatestAsync(string repo, IProgress<string>? progress = null,
         OrchestratorSettings? settings = null, CancellationToken ct = default)
     {
+        return EnsureLatestAsync(repo, System.IO.Path.Combine(OrchestratorOptions.Load().WorkspaceRoot, repo), RemoteFor(repo), progress, settings, ct);
+    }
+
+    /// <summary>The GitHub remote of <paramref name="repo"/> under this machine's setup owner (M.ORCH-T3346); null when the setup names no owner.</summary>
+    public static string? RemoteFor(string repo)
+    {
         var (owner, _) = ProjectRoster.ReadSetup();
-        return EnsureLatestAsync(repo, System.IO.Path.Combine(OrchestratorOptions.Load().WorkspaceRoot, repo),
-            string.IsNullOrWhiteSpace(owner) ? null : $"https://github.com/{owner}/{repo}", progress, settings, ct);
+        return string.IsNullOrWhiteSpace(owner) ? null : $"https://github.com/{owner}/{repo}";
     }
 
     /// <summary>Clones <paramref name="remote"/> into <paramref name="path"/> when the folder is missing (or empty), else
