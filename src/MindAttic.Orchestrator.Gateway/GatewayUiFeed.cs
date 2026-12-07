@@ -82,11 +82,27 @@ internal sealed class MeshUiFeed(MeshUiMirror mirror, Func<MeshUiFeed, Cancellat
     /// <summary><c>orchestrator ui follow</c>'s arguments.</summary>
     internal static IReadOnlyList<string> FollowArguments(int pollMs) => ["ui", "follow", "--poll-ms", pollMs.ToString(CultureInfo.InvariantCulture)];
 
+    /// <summary>The installed CLI's build as its files show it: the write times of <paramref name="exe"/>, the .dll beside it and the
+    /// app's <c>.publish.json</c> above its folder, each of which a deploy that installs a new CLI rewrites.</summary>
+    internal static string BuildStamp(string exe)
+    {
+        try
+        {
+            var dir = Path.GetDirectoryName(exe) ?? "";
+            string[] files = [exe, Path.ChangeExtension(exe, ".dll"), Path.Combine(Path.GetDirectoryName(dir) ?? dir, ".publish.json")];
+            return string.Join('|', files.Select(f => File.GetLastWriteTimeUtc(f).Ticks));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return ""; }
+    }
+
     /// <summary>One run of <c>orchestrator ui follow</c> here: its output lines to the feed, its errors to <paramref name="log"/>, its
-    /// standard input attached for hints; killed when <paramref name="ct"/> fires. 127 when the orchestrator CLI isn't installed.</summary>
+    /// standard input attached for hints; killed when <paramref name="ct"/> fires, or when a deploy replaces the CLI (its
+    /// <see cref="BuildStamp"/> changes, checked every <paramref name="pollMs"/>), so the next run is the new build (M.ORCH-T3483).
+    /// 127 when the orchestrator CLI isn't installed.</summary>
     public static Func<MeshUiFeed, CancellationToken, Task<int>> Follow(int pollMs, Action<string> log) => async (feed, ct) =>
     {
         if (TicketsRunner.OrchestratorExe() is not { } exe) return 127;
+        var built = BuildStamp(exe);
         var psi = new ProcessStartInfo(exe)
         {
             RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true, UseShellExecute = false, CreateNoWindow = true,
@@ -106,6 +122,22 @@ internal sealed class MeshUiFeed(MeshUiMirror mirror, Func<MeshUiFeed, Cancellat
             }
             catch (Exception ex) when (ex is OperationCanceledException or IOException or ObjectDisposedException) { }
         }, CancellationToken.None);
+        using var watching = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var replaced = Task.Run(async () =>
+        {
+            try
+            {
+                while (!p.HasExited)
+                {
+                    await Task.Delay(pollMs, watching.Token).ConfigureAwait(false);
+                    if (BuildStamp(exe) == built) continue;
+                    log("the orchestrator CLI was redeployed; ending ui follow so it starts again on the new build");
+                    p.Kill(entireProcessTree: true);
+                    return;
+                }
+            }
+            catch (Exception ex) when (ex is OperationCanceledException or InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        }, CancellationToken.None);
         try
         {
             while (await p.StandardOutput.ReadLineAsync(ct).ConfigureAwait(false) is { } line)
@@ -116,6 +148,8 @@ internal sealed class MeshUiFeed(MeshUiMirror mirror, Func<MeshUiFeed, Cancellat
         }
         finally
         {
+            watching.Cancel();
+            await replaced.ConfigureAwait(false);
             feed.Attach(null);
             try { if (!p.HasExited) p.Kill(entireProcessTree: true); }
             catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
