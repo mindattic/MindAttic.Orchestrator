@@ -54,6 +54,7 @@ public sealed class NewCliViewModel : ObservableObject
             if (!Set(ref selectedMachine, value)) return;
             Raise(nameof(Logins));
             Raise(nameof(HasNoLogins));
+            Raise(nameof(IsPeer));
             SelectedLogin = Logins.FirstOrDefault(l => l.IsAvailable) ?? Logins.FirstOrDefault();
             Raise(nameof(Problem));
         }
@@ -73,12 +74,14 @@ public sealed class NewCliViewModel : ObservableObject
     public string? Problem =>
         selectedMachine is null ? "Pick a machine."
         : selectedMachine.Why is { } why ? $"{selectedMachine.Name} is unavailable: {why}"
-        : !selectedMachine.IsHere ? $"Starting a CLI on {selectedMachine.Name} from here isn't wired yet; use its own \"+ Add\" in the sidebar."
-        : selectedLogin is null ? (HasNoLogins ? "No login is signed in on this machine." : "Pick a login.")
+        : selectedLogin is null ? (HasNoLogins ? $"No login is signed in on {(selectedMachine.IsHere ? "this machine" : selectedMachine.Name)}." : "Pick a login.")
         : selectedLogin.Why is { } loginWhy ? loginWhy
         : null;
 
-    /// <summary>The picked login's tab when Start can run (this machine, a signed-in unlocked login), else null.</summary>
+    /// <summary>The picked machine is a mesh member (M.ORCH-T3490): Start goes through its gateway and may carry an opening prompt.</summary>
+    public bool IsPeer => selectedMachine is { IsHere: false };
+
+    /// <summary>The picked login's tab when Start can run here (this machine, a signed-in unlocked login), else null.</summary>
     public MainViewModel? StartTab => Problem is null ? selectedLogin?.Tab : null;
 
     /// <summary>This machine's pane and every mesh member's, as the sidebar lists them.</summary>

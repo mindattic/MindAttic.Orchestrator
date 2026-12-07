@@ -269,12 +269,13 @@ public sealed partial class MainViewModel
     /// <summary>Starts a CLI in <paramref name="repo"/> on <paramref name="login"/> on mesh machine <paramref name="machine"/>, with
     /// <paramref name="prompt"/> as its opening prompt when given. Once the machine names the session it started (M.ORCH-T3488), it
     /// opens here as a selected tab, from that answer until the next sidebar read lists it; a machine too old to name it leaves only
-    /// the line under the login. Which tabs are open stays this machine's own.</summary>
-    internal async Task StartOnPeerAsync(string machine, string login, string repo, string? prompt = null)
+    /// the line under the login. Which tabs are open stays this machine's own. Returns the machine's answer, so the New CLI dialog
+    /// can show its refusal (M.ORCH-T3490).</summary>
+    internal async Task<Sessions.PeerStart> StartOnPeerAsync(string machine, string login, string repo, string? prompt = null)
     {
         var started = await OnPeerAsync(machine, login, false, repo, (client, ct) => client.StartOnPeerAsync(repo, login, prompt, ct));
-        if (started.ExitCode != 0 || string.IsNullOrWhiteSpace(started.Session)) return;
-        if (GatewayRemotes.Find(Store.LoadSettings().Gateway, machine) is not { } remote) return;
+        if (started.ExitCode != 0 || string.IsNullOrWhiteSpace(started.Session)) return started;
+        if (GatewayRemotes.Find(Store.LoadSettings().Gateway, machine) is not { } remote) return started;
         var session = new Sessions.WallSession
         {
             Key = Sessions.TeamWall.KeyOf(remote.Name, started.Session!),
@@ -289,6 +290,7 @@ public sealed partial class MainViewModel
         };
         OpenPeerTab(session, MeshSidebar.Name(remote.Name, meshMachineRead, hereName.Value,
             meshSidebarRead?.DisplayNames.TryGetValue(remote.Name, out var display) == true ? display : null));
+        return started;
     }
 
     private async Task StopOnPeerAsync(string machine, Sessions.WallSession session)

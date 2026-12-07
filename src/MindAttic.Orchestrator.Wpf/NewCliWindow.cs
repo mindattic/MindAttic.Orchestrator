@@ -14,12 +14,29 @@ namespace MindAttic.Orchestrator.Wpf;
 /// New CLI (M.ORCH-T3489): pick the machine (this one, then every mesh member the sidebar lists, an offline one greyed with
 /// why), the login signed in there and a repo from the roster's tree (<see cref="MainViewModel.ProjectTree"/>), then Start.
 /// Styled like <see cref="OpenProjectWindow"/>. The picks live in <see cref="NewCliViewModel"/>; Start hands the chosen
-/// login's tab and repo to <c>start</c>, the path Open Project uses, and only this machine is wired so far.
+/// login's tab and repo to <c>start</c>, the path Open Project uses. On a mesh machine (M.ORCH-T3490) Start goes through
+/// <c>startOnPeer</c> (<see cref="MainViewModel.StartOnPeerAsync"/>) with an optional opening prompt of up to the Vault's
+/// Gateway.MaxStartPromptChars; the dialog says "Starting on &lt;machine&gt;..." while it answers, then closes once the CLI
+/// starts (its tab opens) or shows that machine's refusal.
 /// </summary>
 internal sealed class NewCliWindow : Window
 {
     private readonly NewCliViewModel model;
     private readonly Action<MainViewModel, RosterProject> start;
+    private readonly Func<string, string, string, string?, Task<PeerStart>> startOnPeer;
+    private readonly int maxPromptChars;
+    private readonly TextBox promptBox = new()
+    {
+        AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 48, MaxHeight = 120,
+        VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+    };
+    private readonly TextBlock promptCount = new() { HorizontalAlignment = HorizontalAlignment.Right };
+    private readonly TextBlock peerHint = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly StackPanel peerPanel = new();
+    private readonly List<UIElement> inputs = [];
+    private string? status;
+    private bool busy;
+    private bool closed;
     private readonly Button startButton = new() { Content = "_Start", IsDefault = true, IsEnabled = false };
     private readonly MaTree projectTree = new();
     private readonly TextBox projectFilter = new() { MinWidth = 140 };
@@ -27,10 +44,13 @@ internal sealed class NewCliWindow : Window
     private readonly TextBlock problem = new() { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     private IReadOnlyList<RosterProject> allProjects = [];
 
-    internal NewCliWindow(NewCliViewModel model, IReadOnlyList<ProjectNode> tree, Action<MainViewModel, RosterProject> start)
+    internal NewCliWindow(NewCliViewModel model, IReadOnlyList<ProjectNode> tree, Action<MainViewModel, RosterProject> start,
+        Func<string, string, string, string?, Task<PeerStart>> startOnPeer, int maxPromptChars)
     {
         this.model = model;
         this.start = start;
+        this.startOnPeer = startOnPeer;
+        this.maxPromptChars = Math.Max(1, maxPromptChars);
         DataContext = model;
         Title = "New CLI";
         Width = 480;
@@ -69,7 +89,7 @@ internal sealed class NewCliWindow : Window
         header.Children.Add(repoLabel);
 
         AutomationProperties.SetName(projectTree, "Repo");
-        projectTree.LeafSelected += (_, _) => UpdateStart();
+        projectTree.LeafSelected += (_, _) => { if (!busy) status = null; UpdateStart(); };
         projectTree.MouseDoubleClick += (_, e) => { if (startButton.IsEnabled) { e.Handled = true; Start(); } };
         noProjects.SetResourceReference(StyleProperty, "MaMutedText");
         var list = new StackPanel();
@@ -83,7 +103,30 @@ internal sealed class NewCliWindow : Window
 
         problem.SetResourceReference(StyleProperty, "MaMutedText");
         AutomationProperties.SetLiveSetting(problem, AutomationLiveSetting.Polite);
-        AutomationProperties.SetName(problem, "Why Start is unavailable");
+        AutomationProperties.SetName(problem, "Start status");
+
+        promptBox.SetResourceReference(StyleProperty, "MaTextBox");
+        promptBox.MaxLength = this.maxPromptChars;
+        MaTextBox.SetPlaceholder(promptBox, "Optional, for example /allocate");
+        promptBox.ToolTip = $"Sent to the new CLI as its first prompt, up to {this.maxPromptChars:N0} characters (the Vault's Gateway.MaxStartPromptChars)";
+        AutomationProperties.SetName(promptBox, "Opening prompt");
+        promptBox.TextChanged += (_, _) => CountPrompt();
+        var promptLabel = new Label { Content = "Opening _prompt", Target = promptBox, Padding = new Thickness(0), VerticalAlignment = VerticalAlignment.Bottom };
+        promptLabel.SetResourceReference(ForegroundProperty, "MaText");
+        promptCount.SetResourceReference(StyleProperty, "MaMutedText");
+        AutomationProperties.SetName(promptCount, "Opening prompt length");
+        var promptHeader = new DockPanel();
+        promptHeader.SetResourceReference(MarginProperty, "SpaceBXS");
+        DockPanel.SetDock(promptCount, Dock.Right);
+        promptHeader.Children.Add(promptCount);
+        promptHeader.Children.Add(promptLabel);
+        peerHint.SetResourceReference(StyleProperty, "MaMutedText");
+        peerHint.SetResourceReference(MarginProperty, "SpaceBXS");
+        peerPanel.SetResourceReference(MarginProperty, "SpaceTS");
+        peerPanel.Children.Add(peerHint);
+        peerPanel.Children.Add(promptHeader);
+        peerPanel.Children.Add(promptBox);
+        CountPrompt();
 
         startButton.SetResourceReference(StyleProperty, "MaPrimaryButton");
         startButton.ToolTip = "Starts a CLI in the picked repo on the picked login";
@@ -111,13 +154,16 @@ internal sealed class NewCliWindow : Window
         panel.SetResourceReference(MarginProperty, "SpaceL");
         DockPanel.SetDock(top, Dock.Top);
         DockPanel.SetDock(footer, Dock.Bottom);
+        DockPanel.SetDock(peerPanel, Dock.Bottom);
         panel.Children.Add(top);
         panel.Children.Add(footer);
+        panel.Children.Add(peerPanel);
         panel.Children.Add(scroll);
         Content = panel;
+        inputs.AddRange([top, scroll, peerPanel]);
 
         model.PropertyChanged += OnModelChanged;
-        Closed += (_, _) => model.PropertyChanged -= OnModelChanged;
+        Closed += (_, _) => { closed = true; model.PropertyChanged -= OnModelChanged; };
 
         allProjects = Leaves(tree).ToList();
         FillProjects();
@@ -138,8 +184,12 @@ internal sealed class NewCliWindow : Window
 
     private void OnModelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(NewCliViewModel.Problem)) UpdateStart();
+        if (e.PropertyName is not (nameof(NewCliViewModel.Problem) or nameof(NewCliViewModel.IsPeer))) return;
+        if (!busy) status = null;
+        UpdateStart();
     }
+
+    private void CountPrompt() => promptCount.Text = $"{promptBox.Text.Length:N0} / {maxPromptChars:N0}";
 
     private static MaPicker Picker(string items, string selected, string name, string placeholder)
     {
@@ -200,19 +250,50 @@ internal sealed class NewCliWindow : Window
 
     private RosterProject? Repo => projectTree.SelectedLeaf?.Tag as RosterProject;
 
+    /// <summary>Start's state and the line beside it: a running or refused peer start's <see cref="status"/> first, else why
+    /// Start can't run yet. A peer pick shows the opening prompt and that a repo it lacks is cloned there.</summary>
     private void UpdateStart()
     {
         var why = model.Problem ?? (Repo is null ? "Pick a repo." : null);
-        problem.Text = why ?? "";
-        startButton.IsEnabled = why is null;
+        problem.Text = status ?? why ?? "";
+        startButton.IsEnabled = !busy && why is null;
+        foreach (var input in inputs) input.IsEnabled = !busy;
+        peerPanel.Visibility = model.IsPeer ? Visibility.Visible : Visibility.Collapsed;
+        if (model.SelectedMachine is { IsHere: false } peer)
+            peerHint.Text = $"{peer.Name} clones the repo first if it doesn't have it.";
+        startButton.ToolTip = model.IsPeer && model.SelectedMachine is { } m
+            ? $"Starts a CLI in the picked repo on the picked login on {m.Name}; it opens here as a tab"
+            : "Starts a CLI in the picked repo on the picked login";
     }
 
-    private void Start()
+    private async void Start()
     {
-        if (model.StartTab is not { } tab || Repo is not { } repo) return;
-        new NewCliChoice(model.SelectedMachine?.Key, model.SelectedLogin?.Login).Save();
-        Close();
-        start(tab, repo);
+        if (busy || Repo is not { } repo) return;
+        if (!model.IsPeer)
+        {
+            if (model.StartTab is not { } tab) return;
+            new NewCliChoice(model.SelectedMachine?.Key, model.SelectedLogin?.Login).Save();
+            Close();
+            start(tab, repo);
+            return;
+        }
+        if (model.Problem is not null || model.SelectedMachine is not { } machine || model.SelectedLogin is not { } login) return;
+        new NewCliChoice(machine.Key, login.Login).Save();
+        var prompt = promptBox.Text.Trim();
+        busy = true;
+        status = $"Starting on {machine.Name}...";
+        UpdateStart();
+        PeerStart answer;
+        try { answer = await startOnPeer(machine.Key, login.Login, repo.Name, prompt.Length > 0 ? prompt : null); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { answer = new(1, ex.Message); }
+        busy = false;
+        if (closed) return;
+        if (answer.ExitCode == 0) { Close(); return; }
+        OrchestratorLog.For("Dashboard").Warning("New CLI: {Machine:l} refused {Repo:l} on {Login:l}: {Output:l}", machine.Name, repo.Name, login.Login, answer.Output);
+        var said = answer.Output.Trim();
+        status = $"{machine.Name} didn't start it: {(said.Length > 0 ? said : "it gave no reason.")}";
+        UpdateStart();
+        startButton.Focus();
     }
 
     private static IEnumerable<RosterProject> Leaves(IEnumerable<ProjectNode> nodes) =>

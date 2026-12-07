@@ -1584,7 +1584,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>New CLI (M.ORCH-T3489, also Dashboard &gt; New CLI… and Ctrl+Shift+N): machine, login and repo, then Start, which
-    /// selects that login's tab and opens the repo there as Open Project does. <paramref name="login"/> picks that login on this
+    /// selects that login's tab and opens the repo there as Open Project does, or starts it on a mesh machine (M.ORCH-T3490). <paramref name="login"/> picks that login on this
     /// machine; null restores the last machine and login picked here. One window at a time.</summary>
     private void ShowNewCliWindow(MainViewModel? login)
     {
@@ -1597,7 +1597,7 @@ public partial class MainWindow : Window
             {
                 model.SelectedTab = tab;
                 _ = tab.OpenProjectAsync(project, OpenProjectWindow.ProviderKey);
-            })
+            }, model.StartOnPeerAsync, model.Store.LoadSettings().Gateway.MaxStartPromptChars)
             { Owner = this }.Show();
         }
         catch (Exception ex) when (ex is not OutOfMemoryException) { OrchestratorLog.For("Dashboard").Error(ex, "Opening the New CLI window failed; contained"); }
