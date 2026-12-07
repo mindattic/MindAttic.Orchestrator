@@ -967,7 +967,7 @@ public sealed class TerminalPaneViewModel : ObservableObject
         {
             if (killRequested || Ended || IsRemote || Local is not null || Session is not { } session) return;
             if (TapsFor(session.Protocol) == (Tap is not null)) return;
-            // Out of the window first: its native window is released only once it's no longer shown.
+            // Take the ScreenTerminal out of the tab's view and dispose it, and drop any tap, before UseRelay seats a fresh one; on the CliWindows tap path Attach then swaps that one for a tap (UseTap) and the view stays empty.
             ((TerminalView)Control).Child = null;
             Relay?.Dispose();
             Relay = null;
@@ -1045,7 +1045,7 @@ public sealed class TerminalPaneViewModel : ObservableObject
         {
             if (killRequested || !IsHosted || session.Exited) return;
             OrchestratorLog.For("Terminals").Information("{Title:l}: its TermHost {Id:l} (pid {Pid}) registered; reattaching the ended tab", Title, session.Id, session.HostPid);
-            // Out of the window first: its native window is released only once it's no longer shown.
+            // Take the dead ScreenTerminal out of the tab's view and dispose it, and drop any tap, before UseRelay seats a fresh ScreenTerminal for the revived host.
             ((TerminalView)Control).Child = null;
             Relay?.Dispose();
             Relay = null;
@@ -1091,7 +1091,7 @@ public sealed class TerminalPaneViewModel : ObservableObject
     internal void Unpark(PaneRequest request)
     {
         var session = ParkedSession;
-        // Out of the window first: its native window is released only once it's no longer shown.
+        // Take the parked tab's old ScreenTerminal out of the view and dispose it, and drop any tap; the UseRelay below seats a fresh one.
         ((TerminalView)Control).Child = null;
         Relay?.Dispose();
         Relay = null;
