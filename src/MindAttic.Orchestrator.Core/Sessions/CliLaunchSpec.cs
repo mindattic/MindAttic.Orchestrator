@@ -90,7 +90,9 @@ public sealed record CliLaunchSpec
     /// <summary>This CLI as a <see cref="TermLaunchSpec"/> for <see cref="TermLauncher.Start(TermLaunchSpec, TimeSpan?)"/>.</summary>
     public TermLaunchSpec ToTermLaunchSpec()
     {
-        var environment = new Dictionary<string, string?>(ProviderCredentials.EnvironmentFor(Provider));
+        var environment = new Dictionary<string, string?>(IsClaude
+            ? TermLaunchSpec.WithoutApiKey(ProviderCredentials.EnvironmentFor(Provider))
+            : ProviderCredentials.EnvironmentFor(Provider));
         if (IsClaude && ConfigDir is { Length: > 0 } dir) environment["CLAUDE_CONFIG_DIR"] = dir;
         if (AgentIds.Normalize(AgentId) is { } agent) environment[AgentIds.EnvVar] = agent;
         return new TermLaunchSpec

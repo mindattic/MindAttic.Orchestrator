@@ -75,9 +75,10 @@ public static class ClaudeFolderTrust
 
     /// <summary>
     /// Marks <paramref name="folder"/> trusted in <paramref name="configPath"/> when it's inside <paramref name="workspaceRoot"/>;
-    /// true when the file changed. Every other key is kept; a missing file is made (when its folder exists) holding only the
-    /// trust. Written through a temp file moved over it, starting over when Claude Code writes it meanwhile. A file that isn't
-    /// a JSON object is left as it is and throws <see cref="InvalidDataException"/>.
+    /// true when the file changed. Every other key is kept. A missing or empty file is left as it is (M.ORCH-T3550): one made
+    /// here would hold no <c>oauthAccount</c> or <c>customApiKeyResponses</c>, so the CLI asks about its folder instead. Written
+    /// through a temp file moved over it, starting over when Claude Code writes it meanwhile. A file that isn't a JSON object is
+    /// left as it is and throws <see cref="InvalidDataException"/>.
     /// </summary>
     public static bool Record(string configPath, string folder, string workspaceRoot)
     {
@@ -85,19 +86,18 @@ public static class ClaudeFolderTrust
         var key = ProjectKey(folder);
         for (var attempt = 0; attempt < 5; attempt++)
         {
-            var existed = File.Exists(configPath);
-            if (!existed && !Directory.Exists(Path.GetDirectoryName(configPath))) return false;
-            var raw = existed ? ClaudeKeyChoice.ReadBytes(configPath) : [];
+            if (!File.Exists(configPath)) return false;
+            var raw = ClaudeKeyChoice.ReadBytes(configPath);
             var bom = raw.AsSpan().StartsWith(Utf8Bom);
             var text = Encoding.UTF8.GetString(raw, bom ? 3 : 0, raw.Length - (bom ? 3 : 0));
-            if (Trusted(text, key) is not { } next) return false;
+            if (string.IsNullOrWhiteSpace(text) || Trusted(text, key) is not { } next) return false;
             var tmp = $"{configPath}.{Environment.ProcessId}.trust.tmp";
             try
             {
                 var body = Encoding.UTF8.GetBytes(next);
                 File.WriteAllBytes(tmp, bom ? [.. Utf8Bom, .. body] : body);
-                if (existed ? !File.Exists(configPath) || !ClaudeKeyChoice.ReadBytes(configPath).AsSpan().SequenceEqual(raw) : File.Exists(configPath)) continue;
-                try { File.Move(tmp, configPath, overwrite: existed); return true; }
+                if (!File.Exists(configPath) || !ClaudeKeyChoice.ReadBytes(configPath).AsSpan().SequenceEqual(raw)) continue;
+                try { File.Move(tmp, configPath, overwrite: true); return true; }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Thread.Sleep(50); }
             }
             finally
@@ -118,10 +118,8 @@ public static class ClaudeFolderTrust
         JsonObject root;
         try
         {
-            root = string.IsNullOrWhiteSpace(text)
-                ? []
-                : JsonNode.Parse(text, documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip }) as JsonObject
-                  ?? throw new InvalidDataException(".claude.json isn't a JSON object.");
+            root = JsonNode.Parse(text, documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip }) as JsonObject
+                   ?? throw new InvalidDataException(".claude.json isn't a JSON object.");
         }
         catch (JsonException ex)
         {

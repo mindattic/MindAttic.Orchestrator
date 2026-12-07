@@ -79,11 +79,22 @@ public sealed record TermLaunchSpec
     };
 
     /// <summary>A pane billing the API key (<see cref="PaneRequest.UsesApiKey"/>, M.ORCH-T3431) gets the Vault's Claude key as
-    /// <c>ANTHROPIC_API_KEY</c> on its environment, never on a command line; no key in the Vault leaves it unset.</summary>
+    /// <c>ANTHROPIC_API_KEY</c> on its environment, never on a command line; no key in the Vault leaves it unset. Any other
+    /// claude.exe pane bills its login: the variables that outrank it (<see cref="LoginTokens.Outranking"/>) are removed, so one
+    /// the starting process carries (a gateway's, a dashboard's) never bills the API instead (M.ORCH-T3550).</summary>
     private static IReadOnlyDictionary<string, string?> WithApiKey(IReadOnlyDictionary<string, string?> environment, PaneRequest request)
     {
+        if (request.DirectClaude && !request.UsesApiKey) return WithoutApiKey(environment);
         if (!request.UsesApiKey || Billing.OrchestratorKeys.ForCurrentUser().ClaudeKey()?.Trim() is not { Length: > 0 } key) return environment;
         return new Dictionary<string, string?>(environment) { ["ANTHROPIC_API_KEY"] = key };
+    }
+
+    /// <summary><paramref name="environment"/> with every variable that outranks a Claude login removed (a null value).</summary>
+    internal static IReadOnlyDictionary<string, string?> WithoutApiKey(IReadOnlyDictionary<string, string?> environment)
+    {
+        var without = new Dictionary<string, string?>(environment);
+        foreach (var variable in LoginTokens.Outranking) without[variable] = null;
+        return without;
     }
 
     /// <summary><paramref name="environment"/> with the agent id (M.ORCH-T1743) set, so the TermHost stamps it on its record

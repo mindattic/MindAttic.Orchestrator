@@ -99,11 +99,37 @@ public sealed class ClaudeFolderTrustTests
     }
 
     [Test]
-    public void A_missing_file_is_made_holding_the_trust()
+    public void A_missing_file_is_left_missing()
     {
+        Assert.That(ClaudeFolderTrust.Record(ConfigPath, Checkout, Workspace), Is.False);
+
+        Assert.That(File.Exists(ConfigPath), Is.False, "a file made here would hold no oauthAccount or customApiKeyResponses");
+    }
+
+    [Test]
+    public void An_empty_file_is_left_as_it_is()
+    {
+        File.WriteAllText(ConfigPath, "");
+
+        Assert.That(ClaudeFolderTrust.Record(ConfigPath, Checkout, Workspace), Is.False);
+
+        Assert.That(File.ReadAllText(ConfigPath), Is.Empty);
+    }
+
+    [Test]
+    public void A_login_and_its_key_choices_survive_the_trust_write()
+    {
+        File.WriteAllText(ConfigPath, """
+            {
+              "oauthAccount": { "accountUuid": "acc", "emailAddress": "someone@example.com", "organizationType": "claude_max" },
+              "customApiKeyResponses": { "approved": [], "rejected": ["abcdefghijklmnopqrst"] }
+            }
+            """);
+
         Assert.That(ClaudeFolderTrust.Record(ConfigPath, Checkout, Workspace), Is.True);
 
-        Assert.That(TrustOf(Config(), Checkout.Replace('\\', '/')), Is.True);
+        var (login, choice) = MindAttic.Orchestrator.Billing.ClaudeKeyChoice.Read(ConfigPath, "abcdefghijklmnopqrst");
+        Assert.That((login?.Email, login?.Plan, choice), Is.EqualTo(("someone@example.com", "Claude Max", MindAttic.Orchestrator.Billing.KeyChoice.Rejected)));
     }
 
     [Test]
@@ -142,5 +168,45 @@ public sealed class ClaudeFolderTrustTests
         var spec = new CliLaunchSpec { ExePath = "claude", WorkingDirectory = Checkout, RepoFullName = "MindAttic.Orchestrator", ConfigDir = dir };
 
         Assert.That(spec.ToTermLaunchSpec().ClaudeConfigPath, Is.EqualTo(ConfigPath));
+    }
+
+    [Test]
+    public void A_claude_launch_spec_removes_every_variable_that_outranks_its_login()
+    {
+        var spec = new CliLaunchSpec { ExePath = "claude", WorkingDirectory = Checkout, RepoFullName = "MindAttic.Orchestrator", ConfigDir = dir };
+
+        var environment = spec.ToTermLaunchSpec().Environment;
+
+        Assert.Multiple(() =>
+        {
+            foreach (var variable in LoginTokens.Outranking)
+                Assert.That(environment.TryGetValue(variable, out var value) && value is null, Is.True, variable + " is removed");
+        });
+    }
+
+    [Test]
+    public void A_subscription_claude_pane_starts_without_an_api_key()
+    {
+        var request = new PaneRequest("SE: Repo", Checkout)
+        {
+            Command = ["claude"], Repo = "Repo", DirectClaude = true, ConfigDir = Path.Combine(dir, ".claude-accounts", "someone@example.com"),
+        };
+
+        var environment = TermLaunchSpec.From(request).Environment;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(request.UsesApiKey, Is.False);
+            foreach (var variable in LoginTokens.Outranking)
+                Assert.That(environment.TryGetValue(variable, out var value) && value is null, Is.True, variable + " is removed");
+        });
+    }
+
+    [Test]
+    public void A_pane_that_is_not_claude_keeps_its_environment_as_it_was()
+    {
+        var request = new PaneRequest("Shell", Checkout) { Command = ["pwsh"] };
+
+        Assert.That(TermLaunchSpec.From(request).Environment, Is.Empty);
     }
 }
