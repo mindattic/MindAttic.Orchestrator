@@ -561,15 +561,14 @@ internal sealed class StartCommand : Command<StartCommand.Settings>
             AnsiConsole.MarkupLine($"[red]{Markup.Escape(full)}. Not started.[/]");
             return 1;
         }
-        if (!Directory.Exists(repo.Path))
+        // A missing checkout is cloned and a clean one fast-forwarded, as the dashboard's pane does (M.ORCH-T3524); a dirty or
+        // diverged one is left as it is and the CLI starts in it all the same.
+        var cloned = RepoCheckout.EnsureLatestAsync(repo.Name, repo.Path, RepoCheckout.RemoteFor(repo.Name),
+            new Progress<string>(line => AnsiConsole.MarkupLine($"[grey]{Markup.Escape(line)}[/]"))).GetAwaiter().GetResult();
+        if (!cloned.Usable || !Directory.Exists(repo.Path))
         {
-            var cloned = RepoCheckout.EnsureLatestAsync(repo.Name, repo.Path, RepoCheckout.RemoteFor(repo.Name),
-                new Progress<string>(line => AnsiConsole.MarkupLine($"[grey]{Markup.Escape(line)}[/]"))).GetAwaiter().GetResult();
-            if (!cloned.Usable || !Directory.Exists(repo.Path))
-            {
-                AnsiConsole.MarkupLine($"[red]Couldn't clone {Markup.Escape(repo.Name)}: {Markup.Escape(cloned.Reason ?? "unknown reason")}. Not started.[/]");
-                return 1;
-            }
+            AnsiConsole.MarkupLine($"[red]Couldn't clone {Markup.Escape(repo.Name)}: {Markup.Escape(cloned.Reason ?? "unknown reason")}. Not started.[/]");
+            return 1;
         }
         var request = new SessionControl(options).RepoPaneRequest(repo.Name, repo.Path, provider, settings.Resume is null ? settings.Prompt : null, configDir, email,
             resumeSession: settings.Resume);
