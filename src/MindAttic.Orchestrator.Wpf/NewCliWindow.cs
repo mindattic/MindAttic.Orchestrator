@@ -37,6 +37,7 @@ internal sealed class NewCliWindow : Window
     private string? status;
     private bool busy;
     private bool closed;
+    private readonly Button cancel = new() { Content = "_Cancel", IsCancel = true };
     private readonly Button startButton = new() { Content = "_Start", IsDefault = true, IsEnabled = false };
     private readonly MaTree projectTree = new();
     private readonly TextBox projectFilter = new() { MinWidth = 140 };
@@ -132,7 +133,6 @@ internal sealed class NewCliWindow : Window
         startButton.ToolTip = "Starts a CLI in the picked repo on the picked login";
         AutomationProperties.SetName(startButton, "Start the CLI");
         startButton.Click += (_, _) => Start();
-        var cancel = new Button { Content = "_Cancel", IsCancel = true };
         cancel.SetResourceReference(StyleProperty, "MaButton");
         cancel.SetResourceReference(MarginProperty, "SpaceRS");
         AutomationProperties.SetName(cancel, "Cancel");
@@ -257,6 +257,11 @@ internal sealed class NewCliWindow : Window
         var why = model.Problem ?? (Repo is null ? "Pick a repo." : null);
         problem.Text = status ?? why ?? "";
         startButton.IsEnabled = !busy && why is null;
+        cancel.Content = busy ? "_Close" : "_Cancel";
+        AutomationProperties.SetName(cancel, busy ? "Close" : "Cancel");
+        cancel.ToolTip = busy && model.SelectedMachine is { } on
+            ? $"The start keeps going on {on.Name}; its tab opens here and the sidebar line says how it went"
+            : null;
         foreach (var input in inputs) input.IsEnabled = !busy;
         peerPanel.Visibility = model.IsPeer ? Visibility.Visible : Visibility.Collapsed;
         if (model.SelectedMachine is { IsHere: false } peer)
@@ -281,7 +286,7 @@ internal sealed class NewCliWindow : Window
         new NewCliChoice(machine.Key, login.Login).Save();
         var prompt = promptBox.Text.Trim();
         busy = true;
-        status = $"Starting on {machine.Name}...";
+        status = $"Starting on {machine.Name}... Close leaves it running; its tab opens here and the sidebar line says how it went.";
         UpdateStart();
         PeerStart answer;
         try { answer = await startOnPeer(machine.Key, login.Login, repo.Name, prompt.Length > 0 ? prompt : null); }
