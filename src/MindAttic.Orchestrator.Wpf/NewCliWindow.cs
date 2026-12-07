@@ -292,13 +292,15 @@ internal sealed class NewCliWindow : Window
         if (!model.IsPeer)
         {
             if (model.StartTab is not { } tab) return;
-            new NewCliChoice(model.SelectedMachine?.Key, model.SelectedLogin?.Login).Save();
+            var here = new NewCliChoice(model.SelectedMachine?.Key, model.SelectedLogin?.Login);
+            _ = Task.Run(here.Save);
             Close();
             start(tab, repo);
             return;
         }
         if (model.Problem is not null || model.SelectedMachine is not { } machine || model.SelectedLogin is not { } login) return;
-        new NewCliChoice(machine.Key, login.Login).Save();
+        var choice = new NewCliChoice(machine.Key, login.Login);
+        _ = Task.Run(choice.Save);
         var prompt = promptBox.Text.Trim();
         busy = true;
         status = $"Starting on {machine.Name}... Close leaves it running; its tab opens here and the sidebar line says how it went.";

@@ -1583,24 +1583,30 @@ public partial class MainWindow : Window
         ShowNewCliWindow(tab);
     }
 
+    private bool newCliOpening;
+
     /// <summary>New CLI (M.ORCH-T3489, also Dashboard &gt; New CLI… and Ctrl+Shift+N): machine, login and repo, then Start, which
     /// selects that login's tab and opens the repo there as Open Project does, or starts it on a mesh machine (M.ORCH-T3490). <paramref name="login"/> picks that login on this
     /// machine; null restores the last machine and login picked here. One window at a time.</summary>
-    private void ShowNewCliWindow(MainViewModel? login)
+    private async void ShowNewCliWindow(MainViewModel? login)
     {
         if (OwnedWindows.OfType<NewCliWindow>().FirstOrDefault() is { } open) { open.Activate(); return; }
+        if (newCliOpening) return;
+        newCliOpening = true;
         _ = MainViewModel.RefreshProjectsAsync(DashboardTimings.ProjectsRefresh);
         try
         {
-            var choices = new NewCliViewModel(NewCliViewModel.From(model), NewCliChoice.Load(), login?.ScopeEmail);
+            var (saved, maxPromptChars) = await Task.Run(() => (NewCliChoice.Load(), model.Store.LoadSettings().Gateway.MaxStartPromptChars));
+            var choices = new NewCliViewModel(NewCliViewModel.From(model), saved, login?.ScopeEmail);
             new NewCliWindow(choices, MainViewModel.ProjectTree ?? [], (tab, project) =>
             {
                 model.SelectedTab = tab;
                 _ = tab.OpenProjectAsync(project, OpenProjectWindow.ProviderKey);
-            }, model.StartOnPeerAsync, model.Store.LoadSettings().Gateway.MaxStartPromptChars)
+            }, model.StartOnPeerAsync, maxPromptChars)
             { Owner = this }.Show();
         }
         catch (Exception ex) when (ex is not OutOfMemoryException) { OrchestratorLog.For("Dashboard").Error(ex, "Opening the New CLI window failed; contained"); }
+        finally { newCliOpening = false; }
     }
 
     /// <summary>Ctrl+Shift+N (M.ORCH-T3489): opens <see cref="NewCliWindow"/>, wherever focus is.</summary>

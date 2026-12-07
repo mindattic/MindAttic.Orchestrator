@@ -273,9 +273,9 @@ public sealed partial class MainViewModel
     /// can show its refusal (M.ORCH-T3490).</summary>
     internal async Task<Sessions.PeerStart> StartOnPeerAsync(string machine, string login, string repo, string? prompt = null)
     {
-        var started = await OnPeerAsync(machine, login, false, repo, (client, ct) => client.StartOnPeerAsync(repo, login, prompt, ct));
+        var (started, found) = await OnPeerAsync(machine, login, false, repo, (client, ct) => client.StartOnPeerAsync(repo, login, prompt, ct));
         if (started.ExitCode != 0 || string.IsNullOrWhiteSpace(started.Session)) return started;
-        if (GatewayRemotes.Find(Store.LoadSettings().Gateway, machine) is not { } remote) return started;
+        if (found is not { } remote) return started;
         var session = new Sessions.WallSession
         {
             Key = Sessions.TeamWall.KeyOf(remote.Name, started.Session!),
@@ -306,16 +306,17 @@ public sealed partial class MainViewModel
         });
     }
 
-    private async Task<Sessions.PeerStart> OnPeerAsync(string machine, string login, bool stop, string what,
+    private async Task<(Sessions.PeerStart Answer, GatewayRemote? Remote)> OnPeerAsync(string machine, string login, bool stop, string what,
         Func<Sessions.GatewayClient, CancellationToken, Task<Sessions.PeerStart>> call)
     {
         var key = MeshSidebar.SaidKey(machine, login);
         meshSaid[key] = (stop ? "Stopping " : "Starting ") + what + "...";
         ApplyMeshSidebar();
         Sessions.PeerStart answer;
+        GatewayRemote? remote = null;
         try
         {
-            var remote = GatewayRemotes.Find(Store.LoadSettings().Gateway, machine);
+            remote = GatewayRemotes.Find((await Task.Run(Store.LoadSettings)).Gateway, machine);
             if (remote is null) answer = new(1, $"no gateway to {machine} is paired here");
             else
             {
@@ -328,7 +329,7 @@ public sealed partial class MainViewModel
         meshSaid[key] = MeshSidebar.SaidLine(stop, what, answer.ExitCode, answer.Output);
         meshReadUtc = DateTime.MinValue;
         ApplyMeshSidebar();
-        return answer;
+        return (answer, remote);
     }
 
     /// <summary>Opens another mesh machine's CLI as a tab of this dashboard (M.ORCH-T2656), streamed through that machine's gateway on
