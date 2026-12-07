@@ -6,7 +6,8 @@ namespace MindAttic.Orchestrator.Mesh;
 /// Keeps a <see cref="MeshUiReplica"/> caught up with the shared UI state (M.ORCH-T3021, docs/MESH_ARCHITECTURE.md "j. Shared UI
 /// state"): <see cref="Hinted"/> on a peer's <c>mesh-ui</c> poke, unless the replica already holds that revision, and
 /// <see cref="Tick"/> on every timed pass, which reads whatever is above the watermark, so a node converges even when every poke
-/// is lost. Each pass first sends the replica's due outbox edits (M.ORCH-T3023). One catch-up at a time, off the caller's thread;
+/// is lost. Each pass first sends the replica's due outbox edits (M.ORCH-T3023) and, when the store took any, pokes the peers with
+/// the highest revision written (M.ORCH-T3480), so they read it now rather than at their gateway's next UI stream poll. One catch-up at a time, off the caller's thread;
 /// a request during one runs one more straight after. Nothing without a mesh config; a failed read is logged once until one
 /// succeeds again. With a <see cref="MeshUiLatency"/> each row another machine wrote is logged with its latency and path: a
 /// catch-up a hint asked for is <c>hint</c>, any other <c>poll</c>, a row handed to <see cref="Pushed"/> <c>push</c>; a catch-up that
@@ -103,7 +104,10 @@ public sealed class MeshUiFollower
                 streams?.Sync(state is null ? [] : MeshUiStreamClient.Peers(current), settings);
                 if (state is not null)
                 {
-                    replica.Flush(state, current);
+                    var sent = replica.Outbox.Select(o => o.Key).ToList();
+                    if (sent.Count > 0 && replica.Flush(state, current) > 0
+                        && sent.Select(k => replica.Get(k)?.Rev ?? 0).Max() is var rev and >= 1)
+                        MeshPoker.PokeUi(rev, replica.Epoch, settings);
                     var (epoch, watermark) = (replica.Epoch, replica.Watermark);
                     var changes = replica.CatchUp(state);
                     self = config?.Machine ?? self;
