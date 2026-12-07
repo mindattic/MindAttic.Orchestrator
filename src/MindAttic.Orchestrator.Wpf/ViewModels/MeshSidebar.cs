@@ -302,6 +302,12 @@ public static class MeshSidebar
     /// backoff instead of ending it. Only a gateway that answers without the CLI, or a machine no longer read, ends it.</summary>
     public static bool KeepReattaching(bool sourceKnown, bool online, bool listed) => sourceKnown && (listed || !online);
 
+    /// <summary>Whether a tab opened from this machine's own peer start still waits for a sidebar read to list its CLI
+    /// (M.ORCH-T3529): the CLI started at <paramref name="startedUtc"/> (null for any other tab) and no read taken at or after that
+    /// moment (<paramref name="readUtc"/>, null before the first) has had the chance to list it. Until then the tab keeps
+    /// reattaching, as <see cref="KeepReattaching"/> would end it for a CLI the last read didn't list yet.</summary>
+    public static bool StartPending(DateTime? startedUtc, DateTime? readUtc) => startedUtc is { } started && (readUtc is not { } read || read < started);
+
     /// <summary>A machine's tint hue in degrees (M.ORCH-T2773): its place among every mesh machine's key in name order, spread by the
     /// golden angle, so any two machines differ by at least 137.5° mod 360 and each machine gets the same hue on every node
     /// (every node reads the same members). A machine missing from <paramref name="machines"/> takes the next place.</summary>

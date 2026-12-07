@@ -32,6 +32,22 @@ public sealed class PeerTabReattachTests
         Assert.That(MeshSidebar.KeepReattaching(sourceKnown: false, online, listed), Is.False);
 
     [Test]
+    public void StartedHere_NoReadYet_KeepsWaiting() =>
+        Assert.That(MeshSidebar.StartPending(new DateTime(2026, 1, 1, 0, 0, 5, DateTimeKind.Utc), null), Is.True);
+
+    [Test]
+    public void StartedHere_ReadBeforeTheStart_KeepsWaiting() =>
+        Assert.That(MeshSidebar.StartPending(new DateTime(2026, 1, 1, 0, 0, 5, DateTimeKind.Utc), new DateTime(2026, 1, 1, 0, 0, 4, DateTimeKind.Utc)), Is.True);
+
+    [Test]
+    public void StartedHere_ReadAfterTheStart_FallsBackToTheNormalRule() =>
+        Assert.That(MeshSidebar.StartPending(new DateTime(2026, 1, 1, 0, 0, 5, DateTimeKind.Utc), new DateTime(2026, 1, 1, 0, 0, 6, DateTimeKind.Utc)), Is.False);
+
+    [Test]
+    public void NotStartedHere_NeverWaits() =>
+        Assert.That(MeshSidebar.StartPending(null, null), Is.False);
+
+    [Test]
     public void StateText_NamesTheNode() =>
         Assert.That(TerminalPaneViewModel.ReconnectingText("RIG"), Is.EqualTo("Reconnecting to RIG"));
 

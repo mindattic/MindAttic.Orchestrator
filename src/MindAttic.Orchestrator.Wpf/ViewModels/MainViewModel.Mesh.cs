@@ -194,6 +194,7 @@ public sealed partial class MainViewModel
         IReadOnlyList<MeshResources.Row> Resources, string NodeColours);
 
     private volatile MeshSidebarRead? meshSidebarRead;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTime> startedHere = new();
     private IReadOnlyList<MeshSidebarMachine> meshSidebarMachines = [];
     private static readonly Lazy<string> hereName = new(MeshSidebar.HereName);
 
@@ -288,6 +289,7 @@ public sealed partial class MainViewModel
             CanInteract = true,
             Agent = started.Agent,
         };
+        startedHere[session.Key] = session.StartedUtc;
         OpenPeerTab(session, MeshSidebar.Name(remote.Name, meshMachineRead, hereName.Value,
             meshSidebarRead?.DisplayNames.TryGetValue(remote.Name, out var display) == true ? display : null));
         return started;
@@ -355,6 +357,11 @@ public sealed partial class MainViewModel
             // An unreachable gateway keeps the tab reattaching (M.ORCH-T2873); one that answers without the CLI ends it.
             bool Alive()
             {
+                if (startedHere.TryGetValue(key, out var startedUtc))
+                {
+                    if (MeshSidebar.StartPending(startedUtc, meshSidebarRead?.ReadUtc)) return true;
+                    startedHere.TryRemove(key, out _);
+                }
                 var source = meshSidebarRead?.Sources.FirstOrDefault(s => string.Equals(s.Gateway, gateway, StringComparison.OrdinalIgnoreCase));
                 return MeshSidebar.KeepReattaching(source is not null, source?.Online == true, source?.Sessions.Any(x => x.Key == key) == true);
             }
