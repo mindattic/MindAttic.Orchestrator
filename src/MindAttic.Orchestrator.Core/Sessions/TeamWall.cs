@@ -91,6 +91,19 @@ public sealed record WallSession
     /// (<see cref="TeamWall.ReadTitle"/>); null when it has none.</summary>
     public string? Name => TeamWall.ReadTitle(Title).Name;
 
+    /// <summary>The name its tab was given on its machine, as its gateway lists it (M.ORCH-T3551); null when it has none.</summary>
+    public string? TabName { get; init; }
+    /// <summary>The CLI provider its tab runs on its machine (M.ORCH-T3551); null when not known, which is Claude.</summary>
+    public string? Provider { get; init; }
+
+    /// <summary>Its label as its own machine's tab names it (M.ORCH-T3551, TerminalPaneViewModel.Name): the name it was given, else
+    /// its repo as a tab shows one (<see cref="SessionControl.ShortName(string)"/>) with its provider's tag, else its title
+    /// (<see cref="Name"/>), else its id.</summary>
+    public string TabLabel =>
+        TabName is { Length: > 0 } custom ? custom
+        : !string.IsNullOrWhiteSpace(Repo) ? SessionControl.ShortName(Repo!) + SessionControl.ProviderTag(string.IsNullOrWhiteSpace(Provider) ? "Claude" : Provider!)
+        : Name is { Length: > 0 } name ? name : Id;
+
     /// <summary>The badge to show: <see cref="Activity"/> when its gateway sent one, else what its title's status glyph says, else
     /// null (no badge).</summary>
     public string? ShownActivity => Activity ?? TeamWall.ReadTitle(Title).Activity;
@@ -219,6 +232,8 @@ public static class TeamWall
         Model = s.Model,
         Ticket = s.Ticket,
         ContextPercent = s.ContextPercent,
+        TabName = string.IsNullOrWhiteSpace(s.TabName) ? null : s.TabName,
+        Provider = string.IsNullOrWhiteSpace(s.Provider) ? null : s.Provider,
     };
 
     /// <summary>

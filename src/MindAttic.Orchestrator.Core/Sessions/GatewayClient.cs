@@ -76,6 +76,11 @@ public sealed record RemoteSessionInfo
     /// <summary>What it asks while <see cref="Activity"/> reads asking (M.ORCH-T3496), masked by its gateway; untrusted, plain text
     /// only; null otherwise or from an older gateway.</summary>
     [JsonPropertyName("askingText")] public string? AskingText { get; init; }
+
+    /// <summary>The name its tab was given on its machine (M.ORCH-T2795), masked as its title is; null when it has none.</summary>
+    [JsonPropertyName("tabName")] public string? TabName { get; init; }
+    /// <summary>The CLI provider its tab runs (M.ORCH-T3551); null when its tab names none, or from an older gateway (Claude).</summary>
+    [JsonPropertyName("provider")] public string? Provider { get; init; }
 }
 
 /// <summary>A consent request waiting on this member as a session owner (<c>GET /consents</c>, hub phase 2, M.ORCH-T1641).</summary>

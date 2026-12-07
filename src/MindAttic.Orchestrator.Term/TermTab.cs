@@ -40,6 +40,11 @@ public static partial class TermTab
         return node is null ? (null, null) : (Text(node, "CustomName"), Text(node, "CustomColor"));
     }
 
+    /// <summary>The CLI provider session <paramref name="id"/>'s tab runs (its file's <c>Provider</c>: Claude, Codex, Gemini or
+    /// Kimi, M.ORCH-T3551); null when it has no tab file or names none.</summary>
+    public static string? Provider(string id, string? directory = null) =>
+        Load(PathOf(id, directory)) is { } node ? Text(node, "Provider") : null;
+
     /// <summary>Whether <paramref name="name"/> is a name a tab takes: trimmed, 1 to <see cref="MaxName"/> characters, no control characters.</summary>
     public static bool IsName(string? name) =>
         name is { Length: > 0 and <= MaxName } && name == name.Trim() && !name.Any(char.IsControl);

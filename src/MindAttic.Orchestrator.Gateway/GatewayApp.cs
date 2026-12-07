@@ -150,7 +150,10 @@ internal sealed record GatewaySession(
     [property: JsonPropertyName("paced")] bool? Paced = null,
     [property: JsonPropertyName("pacedUntil")] DateTime? PacedUntilUtc = null,
     // M.ORCH-T3496: what it asks while its badge reads asking (TermActivityEntry.AskingText), masked as the title is; left out otherwise.
-    [property: JsonPropertyName("askingText")] string? AskingText = null);
+    [property: JsonPropertyName("askingText")] string? AskingText = null,
+    // M.ORCH-T3551: the CLI provider its tab runs (TermTab.Provider), so another node labels it as this one's tab does; left out when
+    // its tab file names none.
+    [property: JsonPropertyName("provider")] string? Provider = null);
 
 /// <summary><c>PUT /sessions/{id}/tab</c>'s body (M.ORCH-T2795): a name and a <c>#RRGGBB</c> colour, each left as it is when absent
 /// and cleared when "".</summary>
@@ -722,7 +725,8 @@ internal static class GatewayApp
                         badge?.Agent, badge?.CliPid, badge?.Model, ListedText(g, s, broadcast, badge?.Ticket), badge?.ContextPercent,
                         ListedText(g, s, broadcast, tab.Name), tab.Color,
                         badge?.Activity == TermActivity.Paced ? true : null, badge?.Activity == TermActivity.Paced ? badge.PacedUntilUtc : null,
-                        badge?.Activity == TermActivity.Asking ? ListedText(g, s, broadcast, badge.AskingText) : null));
+                        badge?.Activity == TermActivity.Asking ? ListedText(g, s, broadcast, badge.AskingText) : null,
+                        TermTab.Provider(s.Id, g.TabDirectory)));
                 }
                 // Titles kept for sessions that ended are let go.
                 if (g.ListedTitles.Count > sessions.Count)

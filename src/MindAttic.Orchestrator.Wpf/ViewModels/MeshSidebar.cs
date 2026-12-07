@@ -20,8 +20,9 @@ public sealed record MeshSidebarCli(WallSession Session, ICommand? Open, IComman
     public string StopToolTip => $"End {Title} on the machine it runs on";
     public bool CanOpenHere => OpenHere is not null;
     public string OpenHereToolTip => $"Open {Title} as a tab here" + (Session.CanInteract ? "" : " (watch only)");
-    /// <summary>Its title without the CLI's status glyph or login-initials prefix (M.ORCH-T2847), else its repo, else its id.</summary>
-    public string Title => MeshSidebar.DropMachinePrefix(Session.Name, MachineName) ?? (!string.IsNullOrWhiteSpace(Session.Repo) ? Session.Repo! : Session.Id);
+    /// <summary>Its label as its own machine's tree names it (M.ORCH-T3551, <see cref="WallSession.TabLabel"/>): the name its tab was
+    /// given, else its repo's short name with its provider's tag, else its title, without a leading machine name (M.ORCH-T3351).</summary>
+    public string Title => MeshSidebar.DropMachinePrefix(Session.TabLabel, MachineName)!;
 
     /// <summary>The name of the machine whose section lists it (M.ORCH-T3351): a "SnowCrash: General" title shows as "General" there.</summary>
     public string MachineName { get; init; } = "";

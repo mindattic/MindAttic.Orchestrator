@@ -405,6 +405,38 @@ public sealed class MeshSidebarTests
     }
 
     [Test]
+    public void A_remote_cli_is_labelled_as_its_own_machines_tree_labels_it()
+    {
+        // M.ORCH-T3551: Omni's tree showed a peer-started CLI as "Orchestrator" while SnowCrash's section of Omni showed "Claude Code".
+        var saved = SessionControl.KnownRepoNames;
+        try
+        {
+            SessionControl.KnownRepoNames = ["MindAttic.Orchestrator", "MindAttic.Tickets"];
+            var cli = Cli("omni", "f406db7b83d6", "ryan@x.com") with { Title = "Claude Code", Repo = "MindAttic.Orchestrator" };
+            string Label(WallSession s) => new MeshSidebarCli(s, null) { MachineName = "Omni" }.Title;
+            Assert.That(Label(cli), Is.EqualTo("Orchestrator"), "its repo as a tab shows it, not the CLI's window title");
+            Assert.That(Label(cli with { Provider = "Codex" }), Is.EqualTo("Orchestrator [Codex]"), "with its provider's tag");
+            Assert.That(Label(cli with { Provider = "Claude" }), Is.EqualTo("Orchestrator"));
+            Assert.That(Label(cli with { TabName = "Hotfix" }), Is.EqualTo("Hotfix"), "the name its tab was given wins");
+            Assert.That(Label(cli with { TabName = "Omni: General" }), Is.EqualTo("General"), "without the machine the section names");
+            Assert.That(Label(cli with { Repo = null }), Is.EqualTo("Claude Code"), "no repo: its title");
+            Assert.That(Label(cli with { Repo = null, Title = null }), Is.EqualTo("f406db7b83d6"));
+        }
+        finally { SessionControl.KnownRepoNames = saved; }
+    }
+
+    [Test]
+    public void A_gateway_listing_carries_the_tab_name_and_provider_and_an_older_one_reads_as_claude()
+    {
+        var remote = new MindAttic.Orchestrator.Settings.GatewayRemote { Name = "omni", Url = "https://omni" };
+        var listed = System.Text.Json.JsonSerializer.Deserialize<RemoteSessionInfo>("""{"id":"a","repo":"R","tabName":"Hotfix","provider":"Codex"}""")!;
+        var session = TeamWall.FromRemote(remote, listed);
+        Assert.That((session.TabName, session.Provider), Is.EqualTo(("Hotfix", "Codex")));
+        var older = TeamWall.FromRemote(remote, System.Text.Json.JsonSerializer.Deserialize<RemoteSessionInfo>("""{"id":"a","repo":"R"}""")!);
+        Assert.That((older.TabName, older.Provider, older.TabLabel), Is.EqualTo(((string?)null, (string?)null, "R")));
+    }
+
+    [Test]
     public void Each_machine_gets_one_tint_hue_on_every_node_and_two_machines_differ()
     {
         // M.ORCH-T2773: a machine's pane is tinted the same on every node, whatever order a node reads the members in.
