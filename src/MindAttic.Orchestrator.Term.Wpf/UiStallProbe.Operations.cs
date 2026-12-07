@@ -15,15 +15,28 @@ public sealed partial class UiStallProbe
     private static readonly FieldInfo? MethodField = typeof(DispatcherOperation).GetField("_method", BindingFlags.Instance | BindingFlags.NonPublic);
     private static readonly FieldInfo? ArgsField = typeof(DispatcherOperation).GetField("_args", BindingFlags.Instance | BindingFlags.NonPublic);
 
-    private static string? OperationName(DispatcherOperation? operation)
+    internal static string? OperationName(DispatcherOperation? operation)
     {
         if (operation is null || MethodField?.GetValue(operation) is not Delegate method) return null;
         try
         {
-            // A posted callback whose state is itself a delegate (an await's continuation, a SendOrPostCallback) runs that one.
-            return ArgsField?.GetValue(operation) is Delegate inner ? Describe(inner) : Describe(method);
+            // A posted callback whose state is itself a delegate (an await's continuation, a SendOrPostCallback) runs that one;
+            // a timer's tick (WPF's Restart lambda, with the timer as its state) runs the timer's Tick handlers.
+            var args = ArgsField?.GetValue(operation);
+            if ((args ?? method.Target) is DispatcherTimer timer) return TimerName(timer);
+            return args is Delegate inner ? Describe(inner) : Describe(method);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException) { return null; }
+    }
+
+    private static readonly FieldInfo? TickField = typeof(DispatcherTimer).GetField(nameof(DispatcherTimer.Tick), BindingFlags.Instance | BindingFlags.NonPublic);
+
+    /// <summary>"DispatcherTimer tick: MainWindow..ctor lambda (Interval 00:00:05)", naming each of the timer's Tick handlers.</summary>
+    internal static string TimerName(DispatcherTimer timer)
+    {
+        var handlers = (TickField?.GetValue(timer) as Delegate)?.GetInvocationList().Select(Describe).ToArray() ?? [];
+        var names = handlers.Length == 0 ? "no handler" : string.Join(", ", handlers);
+        return $"DispatcherTimer tick: {names} (Interval {timer.Interval})";
     }
 
     private static string Describe(Delegate method)
