@@ -151,7 +151,7 @@ public static class ClaudeKeyChoice
 
     private static ReadOnlySpan<byte> Utf8Bom => [0xEF, 0xBB, 0xBF];
 
-    private static byte[] ReadBytes(string path)
+    internal static byte[] ReadBytes(string path)
     {
         for (var i = 0; ; i++)
         {

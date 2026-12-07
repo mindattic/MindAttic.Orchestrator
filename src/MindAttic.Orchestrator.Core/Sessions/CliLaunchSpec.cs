@@ -101,6 +101,7 @@ public sealed record CliLaunchSpec
             Login = AccountDirs.Normalize(LoginEmail),
             Repo = RepoFullName,
             Environment = environment,
+            ClaudeConfigPath = IsClaude ? ClaudeFolderTrust.ConfigPathFor(ConfigDir) : null,
         };
     }
 }

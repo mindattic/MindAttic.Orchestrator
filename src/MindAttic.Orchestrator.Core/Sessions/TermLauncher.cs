@@ -49,6 +49,11 @@ public sealed record TermLaunchSpec
     /// can't carry it (see <see cref="TermLauncher.StartElevated(TermLaunchSpec, TimeSpan?)"/>).</summary>
     public bool Elevated { get; init; }
 
+    /// <summary>The <c>.claude.json</c> the Claude CLI it starts reads, where its folder's trust is recorded before it starts
+    /// (<see cref="ClaudeFolderTrust"/>, M.ORCH-T3534); null when it isn't known to start Claude, or found from
+    /// <see cref="CommandLine"/> when that runs claude.exe itself.</summary>
+    public string? ClaudeConfigPath { get; init; }
+
     /// <summary>
     /// <paramref name="request"/> as a hosted CLI, built the way <c>TerminalPaneViewModel</c> builds its tab: the command line is
     /// <see cref="PaneRequest.ProcessCommandLine"/> (which clears <c>NO_COLOR</c>, sets <c>COLORTERM</c>, the pane pipe's
@@ -69,6 +74,7 @@ public sealed record TermLaunchSpec
         IsMenu = request.IsMenu,
         Unlisted = request.Unlisted,
         Elevated = request.Elevated,
+        ClaudeConfigPath = ClaudeFolderTrust.ConfigPathFor(request),
         Environment = request.Elevated ? new Dictionary<string, string?>() : WithAgent(WithApiKey(ProviderCredentials.EnvironmentFor(request.Provider), request), request.AgentId),
     };
 
@@ -151,6 +157,7 @@ public static class TermLauncher
     {
         var host = FindHost() ?? throw new InvalidOperationException(
             $"TermHost isn't installed: no {HostExeName} beside {AppContext.BaseDirectory}, and {HostPathVariable} isn't set.");
+        ClaudeFolderTrust.BeforeStart(spec);
         var id = spec.Id ?? TermProtocol.NewSessionId();
         var psi = new ProcessStartInfo(host)
         {
@@ -241,8 +248,11 @@ public static class TermLauncher
     /// Throws <see cref="InvalidOperationException"/> when the host can't be found, the user declines the UAC prompt (Win32
     /// error 1223), or no host registers within <paramref name="registerWait"/>.
     /// </summary>
-    public static TermSessionRecord StartElevated(TermLaunchSpec spec, TimeSpan? registerWait = null) =>
-        StartElevated(spec, registerWait, FindHost, ShellStart, id => TermSessions.Get(id), () => DateTime.UtcNow, Thread.Sleep);
+    public static TermSessionRecord StartElevated(TermLaunchSpec spec, TimeSpan? registerWait = null)
+    {
+        ClaudeFolderTrust.BeforeStart(spec);
+        return StartElevated(spec, registerWait, FindHost, ShellStart, id => TermSessions.Get(id), () => DateTime.UtcNow, Thread.Sleep);
+    }
 
     /// <summary>The real elevated start: <c>ShellExecuteEx</c> with <c>runas</c>, which shows the UAC prompt.</summary>
     private static void ShellStart(ProcessStartInfo psi)
