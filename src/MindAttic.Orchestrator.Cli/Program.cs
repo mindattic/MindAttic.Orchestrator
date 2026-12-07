@@ -597,7 +597,11 @@ internal sealed class StartCommand : Command<StartCommand.Settings>
     {
         if (AccountDirs.Normalize(account) is not { } email) return "a start from another mesh machine names its login (--account)";
         var dir = dirs.For(email);
-        if (!dir.SignedIn || (dir.SignedInEmail is { } other && !other.Equals(dir.Email, StringComparison.OrdinalIgnoreCase)))
+        if (MindAttic.Orchestrator.Billing.ApiKeyPerson.Is(email))
+        {
+            if (OwnLogins.SignIn(dirs, email, sso: false) is { Ok: false } notReady) return notReady.Message;
+        }
+        else if (!dir.SignedIn || (dir.SignedInEmail is { } other && !other.Equals(dir.Email, StringComparison.OrdinalIgnoreCase)))
             return $"{email} isn't signed in on this machine; sign it in here first (orchestrator login --account {email})";
         if (MindAttic.Orchestrator.Mesh.MeshPins.For(Ctx.Settings) is not { } mesh) return null;
         try { return MindAttic.Orchestrator.Mesh.MeshPins.StartRefusal(mesh.All(), repo, mesh.Machine, email); }
@@ -625,6 +629,16 @@ internal sealed class StartCommand : Command<StartCommand.Settings>
             return null;
         }
         var dir = dirs.For(email);
+        // The API key's folder has no claude.ai sign-in: it's made ready from the Vault's key, which its CLIs bill (M.ORCH-T3523).
+        if (MindAttic.Orchestrator.Billing.ApiKeyPerson.Is(normalized))
+        {
+            if (OwnLogins.SignIn(dirs, normalized, sso: false) is { Ok: false } notReady)
+            {
+                AnsiConsole.MarkupLine($"[red]No tab opened: {Markup.Escape(notReady.Message)}[/]");
+                return null;
+            }
+            return dir;
+        }
         // A folder signed in as another account (M.ORCH-T1881: a /login inside Amy's CLI landed Ryan's OAuth in her folder)
         // would bill that other seat: it's signed in again as itself first, as one with no login is.
         var asOther = dir.SignedIn && dir.SignedInEmail is { } other && !other.Equals(dir.Email, StringComparison.OrdinalIgnoreCase);

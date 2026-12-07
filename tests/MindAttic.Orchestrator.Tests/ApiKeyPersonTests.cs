@@ -59,6 +59,22 @@ public sealed class ApiKeyPersonTests
     }
 
     [Test]
+    public void A_mesh_peer_start_on_it_is_refused_only_while_the_vault_holds_no_key()
+    {
+        var was = OwnLogins.PrepareApiKey;
+        try
+        {
+            var dirs = new AccountDirs(dir);
+            OwnLogins.PrepareApiKey = _ => null;
+            Assert.That(StartCommand.PeerRefusal("Repo", ApiKeyPerson.Email, dirs), Is.Null);
+
+            OwnLogins.PrepareApiKey = _ => "There's no Claude key in the MindAttic Vault keyring.";
+            Assert.That(StartCommand.PeerRefusal("Repo", ApiKeyPerson.Email, dirs), Does.Contain("Vault").And.Not.Contain("sign it in"));
+        }
+        finally { OwnLogins.PrepareApiKey = was; }
+    }
+
+    [Test]
     public void Its_look_marks_the_folder_to_bill_the_key_and_keeps_a_name_given_since()
     {
         File.WriteAllText(Path.Combine(dir, LoginLook.FileName), """{"alias":"Credits","other":1}""");
