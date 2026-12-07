@@ -100,6 +100,13 @@ public sealed class MeshNodeExpansion
     /// no one has moved it.</summary>
     public string? LoginOrder(string machine, string login) => TabOrder.OrderFrom(Raw(MeshUiKeys.SidebarLoginOrder(Key(machine), Key(login))));
 
+    /// <summary><see cref="LoginOrder(string, string)"/>, and for <paramref name="globalEmail"/> (the global login of
+    /// <paramref name="machine"/>) the key with no login its own node once kept that tab's order under, while its email has none
+    /// (M.ORCH-T3552), so an order set before still holds.</summary>
+    public string? LoginOrder(string machine, string login, string? globalEmail) =>
+        LoginOrder(machine, login)
+        ?? (globalEmail is { Length: > 0 } global && login.Equals(global, StringComparison.OrdinalIgnoreCase) ? LoginOrder(machine, "") : null);
+
     public void SetLoginOrder(string machine, string login, string order) =>
         WriteRaw(MeshUiKeys.SidebarLoginOrder(Key(machine), Key(login)), TabOrder.ValueOf(order));
 
@@ -506,11 +513,12 @@ public static class MeshSidebar
 
     /// <summary>Shares a move of <paramref name="moved"/> among <paramref name="machine"/>'s logins, now listed as
     /// <paramref name="logins"/> (M.ORCH-T2947): writes the order keys <see cref="TabOrder.Moved"/> picks, one row when the move fits
-    /// between its neighbours' keys, so every node lists that machine's logins the same way.</summary>
-    public static void MoveLogin(string machine, IReadOnlyList<string> logins, string moved, MeshNodeExpansion expansion)
+    /// between its neighbours' keys, so every node lists that machine's logins the same way. <paramref name="globalEmail"/> is
+    /// <paramref name="machine"/>'s global login when this is that machine, listed by its email as every node lists it (M.ORCH-T3552).</summary>
+    public static void MoveLogin(string machine, IReadOnlyList<string> logins, string moved, MeshNodeExpansion expansion, string? globalEmail = null)
     {
         var keys = logins.Select(l => l.Length > 0 ? l.ToLowerInvariant() : null).ToList();
-        foreach (var (login, order) in TabOrder.Moved(keys, moved.ToLowerInvariant(), l => expansion.LoginOrder(machine, l)))
+        foreach (var (login, order) in TabOrder.Moved(keys, moved.ToLowerInvariant(), l => expansion.LoginOrder(machine, l, globalEmail)))
             expansion.SetLoginOrder(machine, login, order);
     }
 

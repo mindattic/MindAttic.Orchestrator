@@ -514,6 +514,24 @@ public sealed class MeshSidebarTests
         Assert.That(logins.Select(l => l.Name), Is.EqualTo(new[] { "Ultra", "Amy" }));
     }
 
+    [Test]
+    public void The_global_logins_tab_is_ordered_by_its_email_on_its_own_node_as_on_every_other()
+    {
+        // M.ORCH-T3552: its own node keyed it with no email while other nodes key it by its email.
+        var expansion = new MeshNodeExpansion();
+        var keys = FractionalIndex.Sequence(2);
+        expansion.SetLoginOrder("omni", "", keys[1]);
+        expansion.SetLoginOrder("omni", "amy@x.com", keys[0]);
+        Assert.That(expansion.LoginOrder("omni", "Ryan@x.com", "ryan@x.com"), Is.EqualTo(keys[1]), "the old key with no email still holds");
+        Assert.That(expansion.LoginOrder("omni", "ryan@x.com", null), Is.Null, "only for the global login");
+        Assert.That(expansion.LoginOrder("omni", "amy@x.com", "ryan@x.com"), Is.EqualTo(keys[0]));
+
+        MeshSidebar.MoveLogin("omni", ["ryan@x.com", "amy@x.com"], "ryan@x.com", expansion, "ryan@x.com");
+        Assert.That(expansion.LoginOrder("omni", "ryan@x.com"), Is.Not.Null, "written under its email");
+        Assert.That(MeshSidebar.ArrangeLogins("omni", ["amy@x.com", "ryan@x.com"], expansion), Is.EqualTo(new[] { "ryan@x.com", "amy@x.com" }),
+            "another node's section, which lists it by its email, puts it where its own node moved it");
+    }
+
     private static MeshLogins.Usage Stated(string name, string status) => new(name, null, null, null, null, 10, status);
 
     [Test]

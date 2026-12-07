@@ -104,14 +104,14 @@ internal static class LoginReorderDrag
     }
 
     /// <summary>The login a press on <paramref name="hit"/> would drag: one whose own row it is (the nearest data context is the login
-    /// itself, so a CLI row, a family group or a presence mark under it doesn't count) and not a button's press; never the global
-    /// login, which has no login to order by.</summary>
+    /// itself, so a CLI row, a family group or a presence mark under it doesn't count) and not a button's press. The global login's
+    /// tab is dragged as that login's email (<see cref="MainViewModel.MeshLogin"/>, M.ORCH-T3552), as every other node lists it.</summary>
     private static Dragged? SourceOf(ItemsControl list, DependencyObject hit, bool here)
     {
         if (ElementOf(hit) is not { } element || InsideButton(element, list)) return null;
         return element.DataContext switch
         {
-            MainViewModel { ScopeEmail: { Length: > 0 } email } tab when here
+            MainViewModel { MeshLogin: { Length: > 0 } email } tab when here
                 && ItemsControl.ContainerFromElement(list, element) is FrameworkElement { DataContext: var owner } && ReferenceEquals(owner, tab) => new(null, email),
             MeshSidebarLogin { Login.Length: > 0 } login when !here => new(login.Machine, login.Login),
             _ => null,
@@ -125,7 +125,7 @@ internal static class LoginReorderDrag
         if (here)
         {
             if (dragged.Machine is not null || ItemsControl.ContainerFromElement(list, hit) is not FrameworkElement { DataContext: MainViewModel tab } row) return null;
-            return (row, tab.ScopeEmail ?? "", [.. list.Items.OfType<MainViewModel>().Select(t => t.ScopeEmail ?? "")]);
+            return (row, tab.MeshLogin ?? "", [.. list.Items.OfType<MainViewModel>().Select(t => t.MeshLogin ?? "")]);
         }
         if (dragged.Machine is null) return null;
         for (var node = ElementOf(hit); node is not null; node = Parent(node) as FrameworkElement)

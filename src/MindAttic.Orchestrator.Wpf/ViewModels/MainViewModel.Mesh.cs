@@ -260,11 +260,15 @@ public sealed partial class MainViewModel
     /// signed-out one its title and status alone (M.ORCH-T3541), with the status its own row here shows. The global login's tab
     /// publishes as that login's email (M.ORCH-T3548), so other nodes name it as this one does.</summary>
     internal MeshLogins.LocalUsage? MeshUsage() =>
-        (ScopeEmail ?? (tab.IsGlobal ? Root.workspace?.GlobalEmail : null)) is { Length: > 0 } email
+        MeshLogin is { Length: > 0 } email
             ? IsTabSignedIn
                 ? new(email, TabFaceTitle, WeekUsed, FiveHourUsed, WeekReset, FiveHourResetUtc, MeshStatus)
                 : new(email, TabFaceTitle, null, null, null, null, MeshStatus)
             : null;
+
+    /// <summary>The login the mesh knows this tab by: its own email, else for the global login's tab that login's email
+    /// (M.ORCH-T3548), what it publishes as and what its shared sidebar order is kept under (M.ORCH-T3552); null with neither.</summary>
+    internal string? MeshLogin => ScopeEmail ?? (tab.IsGlobal ? Root.workspace?.GlobalEmail : null);
 
     private string MeshStatus => MeshLogins.StatusOf(IsTabLocked, IsTabDisabled, IsTabSignedIn);
 

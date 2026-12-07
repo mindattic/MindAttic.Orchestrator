@@ -156,10 +156,12 @@ public sealed partial class MainViewModel
 
     /// <summary><paramref name="tabs"/> (this machine's login tabs as listed by default) laid out by the shared login order, the same
     /// <see cref="TabOrder.Arrange"/> rule <see cref="MeshSidebar.ArrangeLogins"/> lays other machines' groups out by; unchanged
-    /// outside a mesh. The global login's tab, with no login, keeps its slot.</summary>
+    /// outside a mesh. The global login's tab goes by that login's email (<see cref="MeshLogin"/>, M.ORCH-T3552), as every other node
+    /// lists it.</summary>
     private List<MainViewModel> ArrangedHere(List<MainViewModel> tabs)
     {
         if (Root.meshMachineRead is not { } here) return tabs;
+        var global = Root.workspace?.GlobalEmail;
         var expansion = MeshExpansion;
         if (!Root.followsLoginOrder)
         {
@@ -167,7 +169,7 @@ public sealed partial class MainViewModel
             Root.followsLoginOrder = true;
             expansion.LoginOrderChanged += (_, machine) => OnUiThread(() => Root.FollowLoginOrder(machine));
         }
-        return [.. TabOrder.Arrange(tabs, t => t.ScopeEmail is { Length: > 0 } email ? email : null, login => expansion.LoginOrder(here, login))];
+        return [.. TabOrder.Arrange(tabs, t => t.MeshLogin is { Length: > 0 } email ? email : null, login => expansion.LoginOrder(here, login, global))];
     }
 
     private bool followsLoginOrder;
@@ -188,8 +190,9 @@ public sealed partial class MainViewModel
         var self = Root;
         if (self.meshMachineRead is not { } here || moved.Length == 0) return;
         var group = machine ?? here;
-        MeshSidebar.MoveLogin(group, logins, moved, MeshExpansion);
-        if (group.Equals(here, StringComparison.OrdinalIgnoreCase)) self.SyncOrgTabs();
+        var mine = group.Equals(here, StringComparison.OrdinalIgnoreCase);
+        MeshSidebar.MoveLogin(group, logins, moved, MeshExpansion, mine ? self.workspace?.GlobalEmail : null);
+        if (mine) self.SyncOrgTabs();
         else self.ApplyMeshSidebar();
     }
 }
