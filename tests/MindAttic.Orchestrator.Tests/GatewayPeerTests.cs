@@ -63,6 +63,34 @@ public sealed partial class GatewayTests
     }
 
     [Test]
+    public async Task A_peer_lists_every_session_with_share_all_off_but_one_unshared_by_itself()
+    {
+        await using var gateway = await StartPeerGatewayAsync();
+        gateway.Broadcast.Current = new TermBroadcastSettings();
+        using var peer = gateway.Server.CreateClient();
+        peer.DefaultRequestHeaders.Authorization = new("Bearer", gateway.Services.Tokens.Issue(Owner, GatewayScopes.Peer, TimeSpan.FromMinutes(5), "laptop").Token);
+        using var viewer = gateway.Server.CreateClient();
+        viewer.DefaultRequestHeaders.Authorization = new("Bearer", gateway.Token(GatewayScopes.Interact));
+
+        Assert.That(await peer.GetStringAsync("/sessions"), Does.Contain("\"s1\""), "a paired machine sees a session nobody shared or unshared");
+        Assert.That(await viewer.GetStringAsync("/sessions"), Is.EqualTo("[]"), "anyone else still sees only what's shared");
+
+        gateway.Broadcast.Current = new TermBroadcastSettings().Share("s1", false);
+        Assert.That(await peer.GetStringAsync("/sessions"), Is.EqualTo("[]"), "a session the owner unshared by itself stays hidden from peers too");
+    }
+
+    [Test]
+    public void A_mesh_peer_follows_a_sessions_own_choice_and_otherwise_sees_it()
+    {
+        var none = new TermBroadcastSettings();
+        Assert.That(none.IsSharedWith("a", meshPeer: true), Is.True);
+        Assert.That(none.IsSharedWith("a", meshPeer: false), Is.False);
+        Assert.That(none.Share("a", false).IsSharedWith("a", meshPeer: true), Is.False);
+        Assert.That(none.Share("a", true).IsSharedWith("a", meshPeer: false), Is.True);
+        Assert.That((none with { ShareAll = true }).IsSharedWith("a", meshPeer: false), Is.True);
+    }
+
+    [Test]
     public async Task A_peer_token_never_reaches_branches_or_tickets()
     {
         await using var gateway = await StartPeerGatewayAsync();

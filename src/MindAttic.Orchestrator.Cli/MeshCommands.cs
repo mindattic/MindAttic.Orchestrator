@@ -337,13 +337,13 @@ internal sealed class MeshJoinCommand : Command<MeshJoinCommand.Settings>
         var before = TermBroadcast.Read();
         if (before.MeshShareApplied)
         {
-            if (!before.ShareAll) AnsiConsole.MarkupLine("[grey]Sharing every session is off here (orchestrator broadcast share all turns it on); peers see only the sessions you share.[/]");
+            if (!before.ShareAll) AnsiConsole.MarkupLine("[grey]Sharing every session is off here (orchestrator broadcast share all turns it on); your paired machines still see every session you didn't unshare.[/]");
             return;
         }
         if (TermBroadcast.Update(b => b.ApplyMeshShare()) is null)
-            AnsiConsole.MarkupLine("[yellow]Couldn't turn on sharing every session (orchestrator broadcast share all); peers see only the sessions you share.[/]");
+            AnsiConsole.MarkupLine("[yellow]Couldn't turn on sharing every session (orchestrator broadcast share all); your paired machines still see every session you didn't unshare.[/]");
         else
-            AnsiConsole.MarkupLine("[green]Sharing every session[/] here with your paired machines (orchestrator broadcast unshare all turns it off).");
+            AnsiConsole.MarkupLine("[green]Sharing every session[/] here (orchestrator broadcast unshare all turns it off for all but your paired machines).");
     }
 }
 

@@ -26,7 +26,8 @@ public sealed record TermBroadcastSession
 /// folder. The dashboard and <c>orchestrator broadcast</c> write it; the running gateway rereads it within a fraction of a second,
 /// so sharing, masking and pausing change without restarting it (which would drop every viewer). Remote sharing is off by
 /// default: a session goes out only when the owner shares it, or shares every session with <see cref="ShareAll"/>, which
-/// <c>mesh join</c> turns on once (<see cref="ApplyMeshShare"/>).
+/// <c>mesh join</c> turns on once (<see cref="ApplyMeshShare"/>). A paired mesh peer sees every session either way, but one the
+/// owner unshared by itself (<see cref="IsSharedWith"/>).
 /// It never holds a secret. The local viewer is never affected by anything here.
 /// </summary>
 public sealed record TermBroadcastSettings
@@ -55,6 +56,11 @@ public sealed record TermBroadcastSettings
 
     /// <summary>Whether session <paramref name="id"/> goes out to remote viewers: its own choice, else <see cref="ShareAll"/>.</summary>
     public bool IsShared(string id) => Of(id)?.Shared ?? ShareAll;
+
+    /// <summary>Whether session <paramref name="id"/> goes out to this viewer: to a paired mesh peer (<paramref name="meshPeer"/>),
+    /// the owner's own machine in one app across the mesh (M.ORCH-T2912), every session but one the owner unshared by itself,
+    /// whatever <see cref="ShareAll"/> says (M.ORCH-T3547); to anyone else, <see cref="IsShared"/>.</summary>
+    public bool IsSharedWith(string id, bool meshPeer) => Of(id)?.Shared ?? (ShareAll || meshPeer);
 
     /// <summary>Whether session <paramref name="id"/>'s broadcast is paused, alone or by <see cref="PauseAll"/>.</summary>
     public bool IsPaused(string id) => PauseAll || Of(id)?.Paused == true;

@@ -259,5 +259,6 @@ internal sealed class WatcherBoard
     }
 }
 
-/// <summary>What a bridge needs to apply the owner's choices to one session's remote stream (M.ORCH-T935).</summary>
-internal sealed record BroadcastStream(string SessionId, DateTime StartedUtc, IBroadcastControl Control, SecretMasker Secrets);
+/// <summary>What a bridge needs to apply the owner's choices to one session's remote stream (M.ORCH-T935); <paramref name="MeshPeer"/>
+/// when its viewer is a paired mesh peer, which sees every session the owner didn't unshare by itself (M.ORCH-T3547).</summary>
+internal sealed record BroadcastStream(string SessionId, DateTime StartedUtc, IBroadcastControl Control, SecretMasker Secrets, bool MeshPeer = false);

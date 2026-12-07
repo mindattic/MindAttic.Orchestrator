@@ -275,7 +275,7 @@ internal static class TermBridge
 
             changed.Renew();
             var settings = b.Control.Current;
-            if (!settings.IsShared(id)) return "the owner stopped sharing this session";
+            if (!settings.IsSharedWith(id, b.MeshPeer)) return "the owner stopped sharing this session";
             if (helloSent && settings.IsPaused(id) != paused)
             {
                 paused = !paused;

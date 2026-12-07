@@ -705,10 +705,12 @@ internal static class GatewayApp
                 var broadcast = g.Broadcast.Current;
                 var sessions = g.Sessions.Enumerate();
                 var activity = g.ReadActivity();
+                var meshPeer = PeerOf(who) is not null;
                 foreach (var s in sessions)
                 {
-                    // Only what the owner shares (M.ORCH-T935): remote watching is opt-in, per session or for all of them.
-                    if (!broadcast.IsShared(s.Id)) continue;
+                    // Only what the owner shares (M.ORCH-T935): remote watching is opt-in, per session or for all of them; a paired
+                    // mesh peer sees every session the owner didn't unshare by itself (M.ORCH-T3547).
+                    if (!broadcast.IsSharedWith(s.Id, meshPeer)) continue;
                     var (access, decision, consent) = Access(g, who.Subject, who.Scope, s, null);
                     if (access == GatewayAccess.None) continue;
                     var paused = broadcast.IsPaused(s.Id);
@@ -750,7 +752,7 @@ internal static class GatewayApp
                 }
                 var from = RemoteOf(http);
                 var session = g.Sessions.Get(id);
-                var access = session is not null && g.Broadcast.Current.IsShared(session.Id) ? Access(g, who.Subject, who.Scope, session, null).Access : GatewayAccess.None;
+                var access = session is not null && g.Broadcast.Current.IsSharedWith(session.Id, PeerOf(who) is not null) ? Access(g, who.Subject, who.Scope, session, null).Access : GatewayAccess.None;
                 if (access != GatewayAccess.Interact)
                 {
                     g.Audit.Write(Record(g, TermGatewayAudit.Refused, who.Subject, TermProtocol.Sanitize(id), "none", from,
@@ -1130,7 +1132,8 @@ internal static class GatewayApp
         // broadcast and grants (which never list it), and a member's token finds nothing, as for any id it may not see.
         var probe = session is null && CanProbe(g, who) ? g.MirrorProbes.Get(id) : null;
         if (probe is not null) session = probe;
-        var shared = probe is not null || (session is not null && g.Broadcast.Current.IsShared(session.Id));
+        var meshPeer = PeerOf(who) is not null;
+        var shared = probe is not null || (session is not null && g.Broadcast.Current.IsSharedWith(session.Id, meshPeer));
         GatewayAccess ProbeAccess(string subject, string scope) =>
             IsOwner(g, subject) && GatewayScopes.CanInteract(scope) && g.MirrorProbes.Get(id) is not null
                 ? OwnerOnlyGrants.Effective(GatewayAccess.Interact, scope, requestedMode) : GatewayAccess.None;
@@ -1292,7 +1295,7 @@ internal static class GatewayApp
         {
             result = await TermBridge.RunAsync(socket, pipe, access, g.Log, http.RequestAborted, input, revoke.Token,
                 // A probe's echo shell holds no secrets and no broadcast setting: its frames pass as they are.
-                probe is not null ? null : new BroadcastStream(session.Id, session.StartedUtc, g.Broadcast, g.Secrets), Refresh, () => endedWhy,
+                probe is not null ? null : new BroadcastStream(session.Id, session.StartedUtc, g.Broadcast, g.Secrets, meshPeer), Refresh, () => endedWhy,
                 owner: IsOwner(g, who.Subject)).ConfigureAwait(false);
         }
         finally { g.Watchers.Detach(watcher); }
