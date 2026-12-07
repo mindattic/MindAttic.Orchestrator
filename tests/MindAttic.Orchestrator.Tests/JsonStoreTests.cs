@@ -11,7 +11,9 @@ namespace MindAttic.Orchestrator.Tests;
 /// <summary>The orchestrator's settings and state in data/orchestrator.db (M.ORCH-T524), where they were JSON files: writers
 /// at once never dropping each other's change, no .lock files, a hook reading the
 /// tables mid-write, and every process (a worktree's too) on the main checkout's database. Each test has its own scratch
-/// database (<see cref="OrchestratorDbPerTestAttribute"/>).</summary>
+/// database (<see cref="OrchestratorDbPerTestAttribute"/>). Run alone (M.ORCH-T3546): other fixtures lower the process-wide
+/// OrchestratorDb.BusyTimeoutMs to 100 ms while they run, which starved the many-writers test here.</summary>
+[NUnit.Framework.NonParallelizable]
 public sealed class JsonStoreTests
 {
     private string dir = "";
