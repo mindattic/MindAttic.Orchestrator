@@ -17,6 +17,11 @@ public sealed partial class MainViewModel
 
     private async Task OpenToastAsync(ToastViewModel t)
     {
+        if (t.PeerKey is { } peer)
+        {
+            Root.OpenAskingPeer(peer);
+            return;
+        }
         if (t.Target is null)
         {
             // An alert about one ticket opens it in Tickets Desktop, like every ticket id the dashboard shows (M.ORCH-T762).

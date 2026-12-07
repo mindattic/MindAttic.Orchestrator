@@ -88,6 +88,10 @@ public sealed class ToastViewModel(string title, string body, Brush accent, Repo
 
     private readonly string? ticketId = target is null ? MindAttic.Orchestrator.Tickets.TicketsDesktop.OnlyTicketIn(title + " " + body) : null;
 
+    /// <summary>The <see cref="MindAttic.Orchestrator.Sessions.WallSession.Key"/> of the mesh peer's CLI it is about (M.ORCH-T3499):
+    /// clicking it opens that CLI as a tab here. Null for any other toast.</summary>
+    public string? PeerKey { get; init; }
+
     /// <summary>The ticket its shared row named (M.ORCH-T3118), for a toast built from one.</summary>
     public string? SharedTicketId { get; init; }
 }

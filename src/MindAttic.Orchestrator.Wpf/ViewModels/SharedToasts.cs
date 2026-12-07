@@ -28,7 +28,8 @@ public static class SharedToasts
         [property: JsonPropertyName("lifetime")] double? LifetimeSeconds = null,
         [property: JsonPropertyName("repo")] string? Repo = null,
         [property: JsonPropertyName("ticket")] string? Ticket = null,
-        [property: JsonPropertyName("tab")] string? Tab = null);
+        [property: JsonPropertyName("tab")] string? Tab = null,
+        [property: JsonPropertyName("peer")] string? Peer = null);
 
     private static readonly JsonSerializerOptions Json = new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 
@@ -95,7 +96,7 @@ public static class SharedToasts
 
     /// <summary><paramref name="toast"/> as its shared row.</summary>
     public static Row RowOf(ToastViewModel toast) =>
-        new(toast.RawTitle, toast.Body, KindOf(toast.Accent), toast.CreatedUtc, toast.Lifetime?.TotalSeconds, toast.Target?.Name, toast.TicketId, toast.Tab);
+        new(toast.RawTitle, toast.Body, KindOf(toast.Accent), toast.CreatedUtc, toast.Lifetime?.TotalSeconds, toast.Target?.Name, toast.TicketId, toast.Tab, toast.PeerKey);
 
     /// <summary>A toast another node (or an earlier run) published: built from its <paramref name="row"/>, opening <paramref name="target"/>
     /// (the repo card of that name here, if any).</summary>
@@ -108,5 +109,6 @@ public static class SharedToasts
             Lifetime = row.LifetimeSeconds is { } s ? TimeSpan.FromSeconds(s) : null,
             Tab = row.Tab,
             SharedTicketId = row.Ticket,
+            PeerKey = row.Peer,
         };
 }

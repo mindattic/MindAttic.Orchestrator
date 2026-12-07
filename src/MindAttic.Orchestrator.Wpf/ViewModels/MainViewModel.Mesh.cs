@@ -444,6 +444,73 @@ public sealed partial class MainViewModel
         }
     }
 
+    // ── A peer's CLI waiting on you (M.ORCH-T3499) ───────────────────────────
+    // The waiting-on-you notice the daemon raises for this machine's own CLIs, for one another mesh machine's gateway lists: raised
+    // once as its badge turns Asking, naming machine, repo and what it asks (untrusted plain text, already masked by its gateway), and
+    // taken away everywhere once it stops asking. Its id comes from the CLI's key, so two dashboards watching the same CLI share one
+    // row (SharedToasts) instead of each adding its own. A machine that doesn't answer leaves its CLIs' notices as they are.
+
+    private HashSet<string>? peersAsking;
+
+    /// <summary>The shared toast id of the notice for peer CLI <paramref name="key"/>.</summary>
+    internal static string AskingToastId(string key) =>
+        "asking-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(key)))[..24].ToLowerInvariant();
+
+    private void AlertPeersAsking(MeshSidebarRead read)
+    {
+        try
+        {
+            var online = read.Sources.Where(s => s.Online && !string.Equals(s.Gateway, meshMachineRead, StringComparison.OrdinalIgnoreCase)).ToList();
+            var answered = online.Select(s => s.Gateway).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var asking = online.SelectMany(s => s.Sessions)
+                .Where(s => !s.IsMenu && s.Activity == Term.TermActivity.Asking && !string.Equals(s.Gateway, meshMachineRead, StringComparison.OrdinalIgnoreCase))
+                .GroupBy(s => s.Key, StringComparer.Ordinal).Select(g => g.First()).ToList();
+            var now = asking.Select(s => s.Key).ToHashSet(StringComparer.Ordinal);
+            var before = peersAsking;
+            // Keys of a machine that didn't answer this read keep their state until it does.
+            if (before is not null)
+                foreach (var key in before.Where(k => !now.Contains(k) && !answered.Contains(k[..Math.Max(0, k.IndexOf('/'))])))
+                    now.Add(key);
+            peersAsking = now;
+            // The first read only learns who is already asking: a notice is for a transition seen here.
+            if (before is null) return;
+            foreach (var key in before.Where(k => !now.Contains(k)))
+            {
+                var id = AskingToastId(key);
+                foreach (var toast in allToasts.Where(t => t.Id == id).ToList()) RemoveToast(toast);
+                UnpublishToasts([id]);
+            }
+            foreach (var session in asking.Where(s => !before.Contains(s.Key)))
+            {
+                var id = AskingToastId(session.Key);
+                if (allToasts.Any(t => t.Id == id)) continue;
+                var machine = MeshSidebar.Name(session.Gateway, meshMachineRead, hereName.Value,
+                    read.DisplayNames.TryGetValue(session.Gateway, out var display) ? display : null);
+                var repo = session.Repo ?? session.Title ?? session.Id;
+                var text = string.IsNullOrWhiteSpace(session.AskingText) ? "The agent finished its turn and is waiting." : session.AskingText!;
+                Toasts.Insert(0, new ToastViewModel($"{repo} on {machine} needs you", text, Palette.Waiting, null) { Id = id, PeerKey = session.Key });
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            OrchestratorLog.For("Dashboard").Error(ex, "Alerting the mesh peers' asking CLIs failed; contained");
+        }
+    }
+
+    /// <summary>A peer-asking notice's click: opens CLI <paramref name="key"/> as a tab here while its machine's gateway still lists it;
+    /// says so in the status line when it doesn't.</summary>
+    internal void OpenAskingPeer(string key)
+    {
+        var read = meshSidebarRead;
+        if (read?.Sources.Where(s => s.Online).SelectMany(s => s.Sessions).FirstOrDefault(s => s.Key == key) is not { } session)
+        {
+            StatusMessage = "That CLI is no longer listed by its machine.";
+            return;
+        }
+        OpenPeerTab(session, MeshSidebar.Name(session.Gateway, meshMachineRead, hereName.Value,
+            read.DisplayNames.TryGetValue(session.Gateway, out var display) ? display : null));
+    }
+
     /// <summary>A mirrored tab the person closed while its CLI still ran: not opened again until that CLI is gone.</summary>
     private void OnMirrorPanesChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
     {
@@ -557,7 +624,11 @@ public sealed partial class MainViewModel
             Raise(nameof(MeshSchemaText));
         }
         ApplyMeshSidebar();
-        if (root is null && meshSidebarRead is { } read) MirrorPeerTabs(read);
+        if (root is null && meshSidebarRead is { } read)
+        {
+            MirrorPeerTabs(read);
+            AlertPeersAsking(read);
+        }
         var grid = meshGridRead;
         var machines = grid?.Machines.Select(m => m.ToUpperInvariant()).ToList() ?? [];
         var rows = grid is null ? [] : MeshRows(grid, meshMachineRead, login => new RelayCommand(async () => await SignInOwnAsync(login)));
