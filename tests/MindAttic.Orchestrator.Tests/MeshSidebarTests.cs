@@ -614,6 +614,35 @@ public sealed class MeshSidebarTests
     }
 
     [Test]
+    public void A_remote_locked_or_signed_out_row_draws_no_bars_and_a_disabled_add_as_its_own_nodes_row_does()
+    {
+        // M.ORCH-T3556: SnowCrash published figures for amy, but on Omni she's locked with no login folder.
+        static MeshLogins.Usage Figures(string? status) => new("Amy", 40, 10, null, null, 10, status);
+        var roster = MeshLogins.RosterPublished;
+        var add = (string _, string _) => (System.Windows.Input.ICommand)new MindAttic.Components.Wpf.Mvvm.RelayCommand(() => { });
+        IReadOnlyList<MeshSidebarLogin> Omni(params MeshLogins.Row[] omni) => MeshSidebar.Remotes("snowcrash", "SnowCrash", ["omni"],
+            [.. omni, new("snowcrash", "amy@x.com", true, default, Figures(MeshLogins.StatusUsable))], [],
+            [new("omni", "Omni", true, null, [])], _ => null, _ => null, add: add).Single(m => m.Machine == "omni").Logins;
+
+        var locked = Omni(new MeshLogins.Row("omni", "amy@x.com", false, roster, Stated("Amy", MeshLogins.StatusLocked))).Single();
+        Assert.That(locked.HasPublished || locked.ShowsTabUsage, Is.False, "no bars, though another node published figures");
+        Assert.That(locked.CanAdd, Is.False);
+
+        var lockedSignedIn = Omni(new MeshLogins.Row("omni", "amy@x.com", true, default, Figures(MeshLogins.StatusLocked))).Single();
+        Assert.That(lockedSignedIn.HasPublished, Is.True, "signed in there: its own node draws its bars while locked");
+        Assert.That(lockedSignedIn.CanAdd, Is.False, "but its + Add is disabled");
+        Assert.That(lockedSignedIn.AddOpacity, Is.LessThan(1.0));
+
+        var pastCutoff = Omni(new MeshLogins.Row("omni", "amy@x.com", true, default, Figures(MeshLogins.StatusPastCutoff))).Single();
+        Assert.That(pastCutoff.HasPublished && pastCutoff.CanAdd, Is.True, "past a cutoff, as its own node's row");
+
+        var unknownRoster = Omni(new MeshLogins.Row("omni", "amy@x.com", false, roster, Stated("Amy", null!))).Single();
+        Assert.That(unknownRoster.Status, Is.Null);
+        Assert.That(unknownRoster.HasPublished || unknownRoster.ShowsTabUsage, Is.False, "a roster row with no status draws no bars");
+        Assert.That(unknownRoster.CanAdd, Is.False);
+    }
+
+    [Test]
     public void A_status_change_redraws()
     {
         IReadOnlyList<MeshSidebarMachine> Build(string status) => Group(["omni"], [new("omni", "amy@x.com", true, default, Stated("Amy", status))]);

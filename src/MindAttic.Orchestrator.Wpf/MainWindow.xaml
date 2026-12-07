@@ -1024,8 +1024,9 @@
                                                             </ItemsControl.ItemTemplate>
                                                         </ItemsControl>
                                             <!-- "+ Add" (M.ORCH-T2627), the node's last leaf as on this machine's own tree (an "L" elbow): starts a
-                                                 CLI on this login on that machine through its gateway's peer key. Disabled, not hidden, when it can't. -->
-                                            <Grid x:Name="MeshAddLeaf" Cursor="Hand" Background="Transparent" Margin="0,0,0,2" IsEnabled="{Binding CanAdd}"
+                                                 CLI on this login on that machine through its gateway's peer key. Disabled and dimmed, not hidden, when it
+                                                 can't, as this machine's own leaf is (LoginTreeAddLeaf, M.ORCH-T3556). -->
+                                            <Grid x:Name="MeshAddLeaf" Cursor="Hand" Background="Transparent" Margin="0,0,0,2" IsEnabled="{Binding CanAdd}" Opacity="{Binding AddOpacity}"
                                                   Visibility="{Binding IsExpanded, Converter={StaticResource Visible}}"
                                                   ToolTipService.ShowOnDisabled="True" mc:MaCallout.ToolTip="{Binding AddToolTip}" AutomationProperties.Name="{Binding AddToolTip}">
                                                 <Grid.InputBindings>

@@ -167,7 +167,7 @@ public sealed class MeshNodeExpansion
 /// under the login. <see cref="Symbols"/> picks the bars' labels ("Σ"/"λ", else "wk"/"5h") as the SymbolTabLabels setting does.</summary>
 public sealed record MeshSidebarLogin(string Login, MainViewModel? Tab, IReadOnlyList<MeshSidebarCli> Clis, ICommand? Add = null, string? Said = null,
     MeshLogins.Usage? Published = null, string? UsageStale = null, bool Symbols = true, string Machine = "", MeshNodeExpansion? Expansion = null,
-    string? Status = null)
+    string? Status = null, bool SignedInThere = true)
     : IExpandableNode, System.ComponentModel.INotifyPropertyChanged
 {
     private bool expanded = true;
@@ -218,11 +218,14 @@ public sealed record MeshSidebarLogin(string Login, MainViewModel? Tab, IReadOnl
         MeshLogins.StatusSignedOut => Billing.ApiKeyPerson.Is(Login) ? "Disabled: no key in the Vault" : "Disabled: signed out",
         _ => Name,
     };
-    public bool HasUsage => HasPublished || Tab is not null;
+    public bool HasUsage => HasPublished || ShowsTabUsage;
+    /// <summary>Whether it draws bars at all, by its own node's row's rule (ShowsTabUsageBars, M.ORCH-T3556): only while signed in
+    /// there (<see cref="SignedInThere"/>), and never for the API key, whose row shows money.</summary>
+    public bool ShowsUsage => SignedInThere && !Billing.ApiKeyPerson.Is(Login);
     /// <summary>Whether its node published figures for it; a name published before any usage is known (M.ORCH-T3540) draws no bars.</summary>
-    public bool HasPublished => Published is { WeeklyPercent: not null } or { FiveHourPercent: not null };
+    public bool HasPublished => ShowsUsage && Published is { WeeklyPercent: not null } or { FiveHourPercent: not null };
     /// <summary>Whether the bars bind to this dashboard's own tab: only when no figures were published.</summary>
-    public bool ShowsTabUsage => !HasPublished && Tab is not null;
+    public bool ShowsTabUsage => ShowsUsage && !HasPublished && Tab is not null;
     public double WeeklyPercent => Math.Max(0, Published?.WeeklyPercent ?? 0);
     public double FiveHourPercent => Math.Max(0, Published?.FiveHourPercent ?? 0);
     public System.Windows.Media.Brush WeeklyBrush => MainViewModel.BandBrush(Published?.WeeklyPercent);
@@ -241,7 +244,10 @@ public sealed record MeshSidebarLogin(string Login, MainViewModel? Tab, IReadOnl
     private static string Resets(DateTime? utc) => utc is { } r ? $", resets {r.ToLocalTime():ddd HH:mm}" : "";
     /// <summary>The login's stripe, the same colour as its own node in this machine's tree; muted when this machine has no tab for it.</summary>
     public System.Windows.Media.Brush? Stripe => Tab?.TabBrush ?? System.Windows.Application.Current?.TryFindResource("MaMuted") as System.Windows.Media.Brush;
-    public bool CanAdd => Add is not null;
+    /// <summary>Whether "+ Add" is enabled: offered there, and neither locked nor signed out (its own node's CanAddCli, M.ORCH-T3556).</summary>
+    public bool CanAdd => Add is not null && Status is not (MeshLogins.StatusLocked or MeshLogins.StatusSignedOut);
+    /// <summary>"+ Add" dims while disabled, as its own node's leaf does (AddCliOpacity).</summary>
+    public double AddOpacity => CanAdd ? 1.0 : 0.35;
     public string AddToolTip => $"Start a CLI on {Login} on that machine";
     public string SaidText => Said ?? "";
 }
@@ -491,7 +497,7 @@ public static class MeshSidebar
                     online && login.Length > 0 && signedIn.Contains(login, StringComparer.OrdinalIgnoreCase) ? add?.Invoke(machine, login) : null,
                     said is not null && said.TryGetValue(SaidKey(machine, login), out var line) ? line : null)))
                 .Select(p => p.Item2 with { Published = p.Item1, UsageStale = p.Item1 is { } u ? UsageStale(u, staleSeconds) : null, Symbols = symbols,
-                    Machine = machine, Expansion = expansion, Status = StatusOf(p.Item2.Login, roster) })
+                    Machine = machine, Expansion = expansion, Status = StatusOf(p.Item2.Login, roster), SignedInThere = SignedInThere(p.Item2.Login, roster) })
                 .ToList();
             var pc = Pc(machine, name, here, hereName, resources, stats, staleSeconds);
             list.Add(new(machine, name, problem, note, placed, pc, mirror, Tint(machine, here is null ? every : every.Append(here)),
@@ -556,6 +562,14 @@ public static class MeshSidebar
             : row.Usage?.Status is { Length: > 0 } status ? status
             : row.SignedIn || row.IsRoster ? null : MeshLogins.StatusSignedOut;
 
+    /// <summary>Whether a login is signed in on its machine, so its row there draws bars (M.ORCH-T3556): that machine's own row
+    /// published figures for it (a node publishes them only while signed in), else that row is signed in, not a roster row and not
+    /// published as signed out; a CLI's login with no row there is taken as signed in.</summary>
+    public static bool SignedInThere(string login, IReadOnlyList<MeshLogins.Row> roster) =>
+        roster.FirstOrDefault(r => r.Login.Equals(login, StringComparison.OrdinalIgnoreCase)) is not { } row
+        || row.Usage is { WeeklyPercent: not null } or { FiveHourPercent: not null }
+        || row.SignedIn && !row.IsRoster && row.Usage?.Status != MeshLogins.StatusSignedOut;
+
     /// <summary>Why a published usage reading is greyed ("Published 12 min ago"), or null while it's within
     /// <paramref name="staleSeconds"/> (0: never stale).</summary>
     public static string? UsageStale(MeshLogins.Usage usage, int staleSeconds) =>
@@ -599,7 +613,7 @@ public static class MeshSidebar
             && p.First.Pc?.Key == p.Second.Pc?.Key
             && p.First.Logins.Count == p.Second.Logins.Count && p.First.Logins.Zip(p.Second.Logins).All(l => l.First.Login == l.Second.Login
                 && ReferenceEquals(l.First.Tab, l.Second.Tab) && l.First.CanAdd == l.Second.CanAdd && l.First.Said == l.Second.Said
-                && l.First.UsageKey == l.Second.UsageKey && l.First.Status == l.Second.Status
+                && l.First.UsageKey == l.Second.UsageKey && l.First.Status == l.Second.Status && l.First.SignedInThere == l.Second.SignedInThere
                 && l.First.Clis.Select(c => (c.Session.Key, c.Title, c.Session.State, c.CanStop, c.CanOpenHere, c.Activity, c.Session.Subagents, ViewersKey(c)))
                     .SequenceEqual(l.Second.Clis.Select(c => (c.Session.Key, c.Title, c.Session.State, c.CanStop, c.CanOpenHere, c.Activity, c.Session.Subagents, ViewersKey(c))))));
 
