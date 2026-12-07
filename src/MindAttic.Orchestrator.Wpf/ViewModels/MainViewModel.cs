@@ -839,7 +839,16 @@ public sealed partial class MainViewModel : ObservableObject, IExpandableNode
         else if (kind == "Claude" && login == AutoLogin)
         {
             // Auto (M.ORCH-T605): a free per-CLI login (never the global one, a member's own seat); held for this tab so the next Start goes elsewhere.
-            var auto = new LoginPicker(accountDirs) { Settings = shownSettings, Allowances = () => WeeklyAllowances.Active(store, DateTime.UtcNow), Cutoffs = () => UsageCutoffs.Load(store) }.ForNewTab(kind, autoLogin: true, DateTime.UtcNow, out _, weeklyStopPercent);
+            var now = DateTime.UtcNow;
+            IReadOnlyList<WeeklyAllowance> allowances;
+            IReadOnlyList<UsageCutoff> cutoffs;
+            try { (allowances, cutoffs) = await Task.Run(() => (WeeklyAllowances.Active(store, now), UsageCutoffs.Load(store))); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Data.Common.DbException)
+            {
+                StatusMessage = $"Not started: couldn't read the usage cutoffs ({ex.Message}).";
+                return false;
+            }
+            var auto = new LoginPicker(accountDirs) { Settings = shownSettings, Allowances = () => allowances, Cutoffs = () => cutoffs }.ForNewTab(kind, autoLogin: true, now, out _, weeklyStopPercent);
             configDir = auto?.Directory;
             if (auto is null && full?.Billing?.Mode != MindAttic.Orchestrator.Billing.BillingModes.Api)
             {
