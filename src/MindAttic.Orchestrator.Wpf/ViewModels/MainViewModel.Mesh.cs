@@ -266,9 +266,30 @@ public sealed partial class MainViewModel
     /// <summary>Opens the repo picker for another machine's "+ Add" (machine, its name, login); set by the window.</summary>
     internal Action<string, string, string>? PickPeerRepo { get; set; }
 
-    /// <summary>Starts a CLI in <paramref name="repo"/> on <paramref name="login"/> on mesh machine <paramref name="machine"/>.</summary>
-    internal Task StartOnPeerAsync(string machine, string login, string repo) =>
-        OnPeerAsync(machine, login, false, repo, (client, ct) => client.StartOnPeerAsync(repo, login, ct));
+    /// <summary>Starts a CLI in <paramref name="repo"/> on <paramref name="login"/> on mesh machine <paramref name="machine"/>, with
+    /// <paramref name="prompt"/> as its opening prompt when given. Once the machine names the session it started (M.ORCH-T3488), it
+    /// opens here as a selected tab, from that answer until the next sidebar read lists it; a machine too old to name it leaves only
+    /// the line under the login. Which tabs are open stays this machine's own.</summary>
+    internal async Task StartOnPeerAsync(string machine, string login, string repo, string? prompt = null)
+    {
+        var started = await OnPeerAsync(machine, login, false, repo, (client, ct) => client.StartOnPeerAsync(repo, login, prompt, ct));
+        if (started.ExitCode != 0 || string.IsNullOrWhiteSpace(started.Session)) return;
+        if (GatewayRemotes.Find(Store.LoadSettings().Gateway, machine) is not { } remote) return;
+        var session = new Sessions.WallSession
+        {
+            Key = Sessions.TeamWall.KeyOf(remote.Name, started.Session!),
+            Gateway = remote.Name,
+            Person = remote.Who,
+            Id = started.Session!,
+            Login = login,
+            Repo = repo,
+            StartedUtc = DateTime.UtcNow,
+            CanInteract = true,
+            Agent = started.Agent,
+        };
+        OpenPeerTab(session, MeshSidebar.Name(remote.Name, meshMachineRead, hereName.Value,
+            meshSidebarRead?.DisplayNames.TryGetValue(remote.Name, out var display) == true ? display : null));
+    }
 
     private async Task StopOnPeerAsync(string machine, Sessions.WallSession session)
     {
@@ -276,20 +297,24 @@ public sealed partial class MainViewModel
         if (MindAttic.Components.Wpf.Controls.MaMessageBox.Show(System.Windows.Application.Current?.MainWindow,
                 $"End {title} on {MeshSidebar.Name(machine, meshMachineRead, hereName.Value)}? Its CLI closes there.", "Stop CLI?",
                 System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question) != System.Windows.MessageBoxResult.Yes) return;
-        await OnPeerAsync(machine, session.Login ?? "", true, title, (client, ct) => client.StopOnPeerAsync(session.Id, ct));
+        await OnPeerAsync(machine, session.Login ?? "", true, title, async (client, ct) =>
+        {
+            var (exit, output) = await client.StopOnPeerAsync(session.Id, ct);
+            return new Sessions.PeerStart(exit, output);
+        });
     }
 
-    private async Task OnPeerAsync(string machine, string login, bool stop, string what,
-        Func<Sessions.GatewayClient, CancellationToken, Task<(int ExitCode, string Output)>> call)
+    private async Task<Sessions.PeerStart> OnPeerAsync(string machine, string login, bool stop, string what,
+        Func<Sessions.GatewayClient, CancellationToken, Task<Sessions.PeerStart>> call)
     {
         var key = MeshSidebar.SaidKey(machine, login);
         meshSaid[key] = (stop ? "Stopping " : "Starting ") + what + "...";
         ApplyMeshSidebar();
-        (int ExitCode, string Output) answer;
+        Sessions.PeerStart answer;
         try
         {
             var remote = GatewayRemotes.Find(Store.LoadSettings().Gateway, machine);
-            if (remote is null) answer = (1, $"no gateway to {machine} is paired here");
+            if (remote is null) answer = new(1, $"no gateway to {machine} is paired here");
             else
             {
                 using var client = new Sessions.GatewayClient(remote, () => GatewayRemotes.Find(Store.LoadSettings().Gateway, remote.Name),
@@ -297,10 +322,11 @@ public sealed partial class MainViewModel
                 answer = await call(client, CancellationToken.None);
             }
         }
-        catch (Exception ex) when (ex is not OutOfMemoryException) { answer = (1, ex.Message); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { answer = new(1, ex.Message); }
         meshSaid[key] = MeshSidebar.SaidLine(stop, what, answer.ExitCode, answer.Output);
         meshReadUtc = DateTime.MinValue;
         ApplyMeshSidebar();
+        return answer;
     }
 
     /// <summary>Opens another mesh machine's CLI as a tab of this dashboard (M.ORCH-T2656), streamed through that machine's gateway on
