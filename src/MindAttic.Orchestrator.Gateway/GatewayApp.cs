@@ -1003,10 +1003,11 @@ internal static class GatewayApp
                 onto = $" to {login}";
             }
             var result = await run(session!, login, http.RequestAborted).ConfigureAwait(false);
-            g.Log.Write($"{what} {session!.Id}{onto} for {who.Subject} {by}from {from}: {(result.Ok ? "done" : result.Output)}");
+            var output = g.Secrets.MaskText(result.Output);
+            g.Log.Write($"{what} {session!.Id}{onto} for {who.Subject} {by}from {from}: {(result.Ok ? "done" : output)}");
             g.Audit.Write(Record(g, what, who.Subject, session.Id, GatewayScopes.Interact, from,
                 detail: by + what + onto + ": " + (result.Ok ? "done" : result.NotSupported ? "not supported" : "failed")));
-            return Results.Json(new TicketsResponse(result.Ok ? 0 : 1, result.Output),
+            return Results.Json(new TicketsResponse(result.Ok ? 0 : 1, output),
                 statusCode: result.Ok ? StatusCodes.Status200OK : result.NotSupported ? StatusCodes.Status501NotImplemented : StatusCodes.Status409Conflict);
         }
         catch (Exception ex)
