@@ -527,6 +527,27 @@ public sealed class MeshSidebarTests
     }
 
     [Test]
+    public void A_remote_section_lists_the_roster_rows_by_their_published_names_with_add_only_for_signed_in_logins()
+    {
+        static MeshLogins.Usage Named(string name) => new(name, null, null, null, null, 10);
+        var roster = MeshLogins.RosterPublished;
+        var logins = MeshSidebar.Remotes("snowcrash", "SnowCrash", ["omni"],
+        [
+            new("omni", "ryandebraal@x.com", true, default, Named("Ryan")),
+            new("omni", "ultra@x.com", true, default, Named("Ultra")),
+            new("omni", "shampoo1232@x.com", false, roster, Named("Amy")),
+            new("omni", "ohleo199@x.com", false, roster, Named("Erin")),
+            new("omni", "pdftransferjr@x.com", false, roster, Named("Jordan")),
+            new("omni", Billing.ApiKeyPerson.Email, false, roster, Named("API key (none)")),
+        ], [], [new("omni", "Omni", true, null, [])], _ => null, _ => null, add: (_, _) => new MindAttic.Components.Wpf.Mvvm.RelayCommand(() => { })).Single().Logins;
+
+        Assert.That(logins.Select(l => l.Name), Is.EqualTo(new[] { "Amy", "Erin", "Jordan", "Ryan", "Ultra", "API key (none)" }),
+            "the same users, names and order as Omni's own section (M.ORCH-T3548)");
+        Assert.That(logins.Select(l => l.CanAdd), Is.EqualTo(new[] { false, false, false, true, true, false }), "+ Add only for a signed-in login");
+        Assert.That(logins.Take(3).Select(l => l.Status), Is.All.Null, "a roster row with no status (schema before v15) is unknown, not signed out");
+    }
+
+    [Test]
     public void A_status_change_redraws()
     {
         IReadOnlyList<MeshSidebarMachine> Build(string status) => Group(["omni"], [new("omni", "amy@x.com", true, default, Stated("Amy", status))]);

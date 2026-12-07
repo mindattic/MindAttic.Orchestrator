@@ -535,11 +535,11 @@ public static class MeshSidebar
 
     /// <summary>A login's status on its machine (M.ORCH-T3541): what that machine published for it, else signed out when its row there
     /// says so, else null (unknown: a node or schema older than <see cref="MeshLogins.StatusSchemaVersion"/>, or a CLI's login with no
-    /// row there).</summary>
+    /// row there, or a roster row with no status, whose flag says nothing, M.ORCH-T3548).</summary>
     public static string? StatusOf(string login, IReadOnlyList<MeshLogins.Row> roster) =>
         roster.FirstOrDefault(r => r.Login.Equals(login, StringComparison.OrdinalIgnoreCase)) is not { } row ? null
             : row.Usage?.Status is { Length: > 0 } status ? status
-            : row.SignedIn ? null : MeshLogins.StatusSignedOut;
+            : row.SignedIn || row.IsRoster ? null : MeshLogins.StatusSignedOut;
 
     /// <summary>Why a published usage reading is greyed ("Published 12 min ago"), or null while it's within
     /// <paramref name="staleSeconds"/> (0: never stale).</summary>

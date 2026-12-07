@@ -27,9 +27,17 @@ public sealed class MeshLogins(MeshConfig config, int connectTimeoutSeconds = 0)
     public static string StatusOf(bool locked, bool disabled, bool signedIn) =>
         locked ? StatusLocked : !disabled ? StatusUsable : signedIn ? StatusPastCutoff : StatusSignedOut;
 
+    /// <summary>The <c>published</c> time of a row that is only on a machine's sidebar roster (M.ORCH-T3548): its dashboard lists the
+    /// login (a locked or off member with no login folder, the API key, the global login) but its daemon publishes no folder for it.</summary>
+    public static readonly DateTime RosterPublished = new(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
     /// <summary>One machine's word on one login. <see cref="PublishedUtc"/> is the database's clock; <see cref="Usage"/> is what that
     /// machine's dashboard last showed for it, when it published any (schema v8).</summary>
-    public sealed record Row(string Machine, string Login, bool SignedIn, DateTime PublishedUtc = default, Usage? Usage = null);
+    public sealed record Row(string Machine, string Login, bool SignedIn, DateTime PublishedUtc = default, Usage? Usage = null)
+    {
+        /// <summary>Whether the row is only on its machine's sidebar roster, with no login folder there (<see cref="RosterPublished"/>).</summary>
+        public bool IsRoster => PublishedUtc == RosterPublished;
+    }
 
     /// <summary>What a machine publishes for one login: its email and whether it's signed in there, and nothing more.</summary>
     public sealed record Local(string Login, bool SignedIn);
@@ -103,11 +111,13 @@ public sealed class MeshLogins(MeshConfig config, int connectTimeoutSeconds = 0)
     }
 
     /// <summary>Makes this machine's rows <paramref name="mine"/>, in one transaction: a login no longer listed is removed, one still
-    /// listed is updated in place, so the usage its dashboard published (<see cref="PublishUsage"/>) stays. Throws
-    /// <see cref="SqlException"/> when the shared database can't be reached.</summary>
-    public void Publish(IReadOnlyList<Local> mine)
+    /// listed is updated in place, so the usage its dashboard published (<see cref="PublishUsage"/>) stays. A login its dashboard still
+    /// lists (usage written within <paramref name="rosterSeconds"/>, from schema v8 on) stays as a roster row, signed out
+    /// (M.ORCH-T3548). Throws <see cref="SqlException"/> when the shared database can't be reached.</summary>
+    public void Publish(IReadOnlyList<Local> mine, int rosterSeconds = 0)
     {
         using var connection = Open();
+        var roster = rosterSeconds > 0 && MeshSchema.Has(config.ConnectionString, UsageSchemaVersion);
         using var tx = connection.BeginTransaction();
         DateTime start;
         using (var now = connection.CreateCommand())
@@ -121,7 +131,7 @@ public sealed class MeshLogins(MeshConfig config, int connectTimeoutSeconds = 0)
             using var command = connection.CreateCommand();
             command.Transaction = tx;
             command.CommandText = """
-                UPDATE dbo.mesh_logins SET signed_in = @s, published = SYSUTCDATETIME() WHERE machine = @m AND login = @l;
+                UPDATE dbo.mesh_logins WITH (UPDLOCK, HOLDLOCK) SET signed_in = @s, published = SYSUTCDATETIME() WHERE machine = @m AND login = @l;
                 IF @@ROWCOUNT = 0 INSERT dbo.mesh_logins (machine, login, signed_in, published) VALUES (@m, @l, @s, SYSUTCDATETIME());
                 """;
             command.Parameters.AddWithValue("@m", config.Machine);
@@ -132,9 +142,17 @@ public sealed class MeshLogins(MeshConfig config, int connectTimeoutSeconds = 0)
         using (var clear = connection.CreateCommand())
         {
             clear.Transaction = tx;
-            clear.CommandText = "DELETE dbo.mesh_logins WHERE machine = @m AND published < @t;";
+            clear.CommandText = roster
+                ? """
+                  DELETE dbo.mesh_logins WHERE machine = @m AND published < @t
+                      AND (usage_at IS NULL OR usage_at < DATEADD(SECOND, -@k, SYSUTCDATETIME()));
+                  UPDATE dbo.mesh_logins SET signed_in = 0, published = @r WHERE machine = @m AND published < @t;
+                  """
+                : "DELETE dbo.mesh_logins WHERE machine = @m AND published < @t;";
             clear.Parameters.AddWithValue("@m", config.Machine);
             clear.Parameters.Add("@t", System.Data.SqlDbType.DateTime2).Value = start;
+            clear.Parameters.AddWithValue("@k", rosterSeconds);
+            clear.Parameters.Add("@r", System.Data.SqlDbType.DateTime2).Value = RosterPublished;
             clear.ExecuteNonQuery();
         }
         tx.Commit();
@@ -142,9 +160,10 @@ public sealed class MeshLogins(MeshConfig config, int connectTimeoutSeconds = 0)
 
     /// <summary>Writes <paramref name="usage"/> onto this machine's rows for those logins (M.ORCH-T2814), every login on its roster
     /// signed in or not (M.ORCH-T3541: a signed-out one publishes its name and status, its caller leaving its figures null), and from
-    /// <see cref="StatusSchemaVersion"/> on each one's status; a login with no row here is skipped. False (nothing written) while the
-    /// shared schema is older than <see cref="UsageSchemaVersion"/>. Throws <see cref="SqlException"/> when the shared database can't
-    /// be reached.</summary>
+    /// <see cref="StatusSchemaVersion"/> on each one's status; a login with no row here gets a signed-out roster row
+    /// (<see cref="RosterPublished"/>, M.ORCH-T3548), so the other nodes list every user this machine's sidebar does. False (nothing
+    /// written) while the shared schema is older than <see cref="UsageSchemaVersion"/>. Throws <see cref="SqlException"/> when the
+    /// shared database can't be reached.</summary>
     public bool PublishUsage(IReadOnlyList<LocalUsage> usage)
     {
         using var connection = Open();
@@ -157,7 +176,13 @@ public sealed class MeshLogins(MeshConfig config, int connectTimeoutSeconds = 0)
                 UPDATE dbo.mesh_logins SET display_name = @n, weekly_pct = @w, five_hour_pct = @f, weekly_resets_at = @wr,
                     five_hour_resets_at = @fr, usage_at = SYSUTCDATETIME(){(status ? ", status = @st" : "")}
                 WHERE machine = @m AND login = @l;
+                IF @@ROWCOUNT = 0
+                    INSERT dbo.mesh_logins (machine, login, signed_in, published, display_name, weekly_pct, five_hour_pct, weekly_resets_at,
+                        five_hour_resets_at, usage_at{(status ? ", status" : "")})
+                    SELECT @m, @l, 0, @r, @n, @w, @f, @wr, @fr, SYSUTCDATETIME(){(status ? ", @st" : "")}
+                    WHERE NOT EXISTS (SELECT 1 FROM dbo.mesh_logins WITH (UPDLOCK, HOLDLOCK) WHERE machine = @m AND login = @l);
                 """;
+            command.Parameters.Add("@r", System.Data.SqlDbType.DateTime2).Value = RosterPublished;
             command.Parameters.AddWithValue("@m", config.Machine);
             command.Parameters.AddWithValue("@l", u.Login.ToLowerInvariant());
             var name = u.DisplayName?.Trim() ?? "";
@@ -215,18 +240,19 @@ public sealed class MeshLogins(MeshConfig config, int connectTimeoutSeconds = 0)
             if ((meshFor ?? (s => For(s)))(settings) is not { } mesh || (pass is not null && !pass.IsCompleted)
                 || nowUtc - last < TimeSpan.FromMinutes(Math.Max(1, settings.ClaimLeaseMinutes) / 3.0)) return;
             last = nowUtc;
-            pass = Task.Run(() => Pass(mesh));
+            var roster = settings.MeshPeerStaleSeconds;
+            pass = Task.Run(() => Pass(mesh, roster));
         }
 
         /// <summary>Waits for a running publish (tests and shutdown).</summary>
         public void Wait() => pass?.Wait();
 
-        /// <summary>One publish, run synchronously.</summary>
-        public void Pass(MeshLogins mesh)
+        /// <summary>One publish, run synchronously; a roster row its dashboard refreshed within <paramref name="rosterSeconds"/> stays.</summary>
+        public void Pass(MeshLogins mesh, int rosterSeconds = 0)
         {
             try
             {
-                mesh.Publish((here ?? (() => Here(new AccountDirs())))());
+                mesh.Publish((here ?? (() => Here(new AccountDirs())))(), rosterSeconds);
                 Down = null;
             }
             catch (Exception ex) when (ex is SqlException or InvalidOperationException or IOException or UnauthorizedAccessException)
@@ -237,7 +263,9 @@ public sealed class MeshLogins(MeshConfig config, int connectTimeoutSeconds = 0)
     }
 
     /// <summary>The machine x login grid: every machine (the members' and those with rows) and every login any machine has, both
-    /// sorted; a cell is true when that login is signed in on that machine, false when it isn't or the machine never said.</summary>
+    /// sorted; a cell is true when that login is signed in on that machine, false when it isn't or the machine never said. A login only
+    /// on sidebar rosters (<see cref="Row.IsRoster"/>) and the API key's person have no login to sign in to, so they get no row
+    /// (M.ORCH-T3548).</summary>
     public sealed record Grid(IReadOnlyList<string> Machines, IReadOnlyList<string> Logins, IReadOnlySet<string> SignedIn)
     {
         public bool IsSignedIn(string machine, string login) => SignedIn.Contains(Key(machine, login));
@@ -248,7 +276,7 @@ public sealed class MeshLogins(MeshConfig config, int connectTimeoutSeconds = 0)
         {
             var list = rows.ToList();
             var machines = members.Concat(list.Select(r => r.Machine)).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
-            var logins = list.Select(r => r.Login).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
+            var logins = list.Where(r => !r.IsRoster && !Billing.ApiKeyPerson.Is(r.Login)).Select(r => r.Login).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
             var signedIn = list.Where(r => r.SignedIn).Select(r => Key(r.Machine, r.Login)).ToHashSet(StringComparer.Ordinal);
             return new(machines, logins, signedIn);
         }

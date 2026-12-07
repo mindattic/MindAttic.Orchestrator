@@ -38,6 +38,22 @@ public sealed class MeshLoginsGridTests
     }
 
     [Test]
+    public void Roster_rows_and_the_api_key_get_no_grid_row_so_no_sign_in()
+    {
+        var grid = MeshLogins.Grid.From(
+        [
+            new("rig", "a@x.com", true),
+            new("laptop", "amy@x.com", false, MeshLogins.RosterPublished),
+            new("laptop", Billing.ApiKeyPerson.Email, false, MeshLogins.RosterPublished),
+            new("rig", Billing.ApiKeyPerson.Email, true),
+        ], ["rig", "laptop"]);
+
+        Assert.That(grid.Logins, Is.EqualTo(new[] { "a@x.com" }), "M.ORCH-T3548: only a login some machine has a folder for");
+        Assert.That(new MeshLogins.Row("laptop", "amy@x.com", false, MeshLogins.RosterPublished).IsRoster, Is.True);
+        Assert.That(new MeshLogins.Row("laptop", "amy@x.com", false, DateTime.UtcNow).IsRoster, Is.False);
+    }
+
+    [Test]
     public void The_unreachable_banner_names_since_when_and_clears_once_back()
     {
         Assert.That(MindAttic.Orchestrator.Wpf.ViewModels.MainViewModel.MeshDownLine(new DateTime(2026, 12, 2, 14, 2, 0)),
@@ -137,6 +153,34 @@ public sealed class MeshLoginsTests
 
         var rows = alpha.Read().OrderBy(r => r.Machine).ThenBy(r => r.Login).Select(r => (r.Machine, r.Login, r.SignedIn));
         Assert.That(rows, Is.EqualTo(new[] { ("alpha", "a@x.com", true), ("beta", "a@x.com", false) }));
+    }
+
+    [Test]
+    public void A_sidebar_login_with_no_folder_is_published_as_a_roster_row_and_kept_while_its_dashboard_lists_it()
+    {
+        var gamma = new MeshLogins(config! with { Machine = "gamma" });
+        gamma.Publish([new("ryan@x.com", true)]);
+        Assert.That(gamma.PublishUsage(
+        [
+            new("ryan@x.com", "Ryan", 10, 20, null, null),
+            new("Amy@x.com", "Amy", null, null, null, null, MeshLogins.StatusLocked),
+        ]), Is.True);
+
+        IReadOnlyList<MeshLogins.Row> Gamma() => [.. gamma.Read().Where(r => r.Machine == "gamma").OrderBy(r => r.Login)];
+        var rows = Gamma();
+        Assert.That(rows.Select(r => (r.Login, r.SignedIn, r.IsRoster, r.Usage?.DisplayName)),
+            Is.EqualTo(new[] { ("amy@x.com", false, true, (string?)"Amy"), ("ryan@x.com", true, false, (string?)"Ryan") }));
+
+        gamma.Publish([new("ryan@x.com", true)], rosterSeconds: 600);
+        Assert.That(Gamma().Select(r => (r.Login, r.IsRoster)), Is.EqualTo(new[] { ("amy@x.com", true), ("ryan@x.com", false) }),
+            "the daemon's pass keeps a roster row its dashboard refreshed");
+
+        gamma.Publish([], rosterSeconds: 600);
+        Assert.That(Gamma().Select(r => (r.Login, r.SignedIn, r.IsRoster)), Is.EqualTo(new[] { ("amy@x.com", false, true), ("ryan@x.com", false, true) }),
+            "a folder gone while its tab is still listed becomes a signed-out roster row");
+
+        gamma.Publish([]);
+        Assert.That(Gamma(), Is.Empty, "without the roster window, only what the daemon lists stays");
     }
 
     [Test]
