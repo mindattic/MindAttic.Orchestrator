@@ -68,8 +68,9 @@ public static class MeshInstallKey
         // ssh ignores a key any other account can read, and a mapped or shared temp folder (R:\Temp) grants Authenticated Users.
         var security = new System.Security.AccessControl.FileSecurity();
         security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+        using var me = System.Security.Principal.WindowsIdentity.GetCurrent();
         security.AddAccessRule(new System.Security.AccessControl.FileSystemAccessRule(
-            System.Security.Principal.WindowsIdentity.GetCurrent().User!,
+            me.User!,
             System.Security.AccessControl.FileSystemRights.FullControl, System.Security.AccessControl.AccessControlType.Allow));
         using (var stream = System.IO.FileSystemAclExtensions.Create(new FileInfo(path), FileMode.CreateNew,
             System.Security.AccessControl.FileSystemRights.FullControl, FileShare.None, 4096, FileOptions.None, security))
