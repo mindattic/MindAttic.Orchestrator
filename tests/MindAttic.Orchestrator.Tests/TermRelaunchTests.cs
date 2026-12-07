@@ -127,8 +127,19 @@ public sealed class TermRelaunchTests
         var setup = new PaneRequest("t", cwd) { DirectClaude = true, BillsApiKey = true, ConfigDir = Path.Combine(dir, "someone@example.com") }.DirectClaudeSetup();
 
         Assert.That(setup, Does.Contain("Remove-Item Env:" + LoginTokens.EnvVar));
-        Assert.That(setup, Does.Not.Contain("ANTHROPIC_API_KEY"));
+        Assert.That(setup, Does.Not.Match(@"Remove-Item[^;]*ANTHROPIC_API_KEY").And.Not.Contain("$env:ANTHROPIC_API_KEY ="));
         Assert.That(setup, Does.Not.Contain("$env:" + LoginTokens.EnvVar));
+        Assert.That(setup, Does.Contain($"$env:{PaneRequest.BillingVariable} = $(if ($env:ANTHROPIC_API_KEY) {{ 'api' }} else {{ 'login' }})"),
+            "says it bills the key when the key reached it (M.ORCH-T3553)");
+    }
+
+    [Test]
+    public void A_login_pane_records_whether_it_started_on_the_token_or_the_folder_sign_in()
+    {
+        var setup = new PaneRequest("t", cwd) { DirectClaude = true, ConfigDir = Path.Combine(dir, "someone@example.com") }.DirectClaudeSetup();
+
+        Assert.That(setup, Does.EndWith($"$env:{PaneRequest.BillingVariable} = $(if ($env:{LoginTokens.EnvVar}) {{ 'token' }} else {{ 'login' }}); "));
+        Assert.That(new PaneRequest("t", cwd) { Command = ["claude"] }.DirectClaudeSetup(), Is.Empty, "only a pane that starts claude.exe itself");
     }
 
     [Test]

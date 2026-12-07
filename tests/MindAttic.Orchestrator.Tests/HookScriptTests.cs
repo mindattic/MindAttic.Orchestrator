@@ -2361,6 +2361,52 @@ public sealed class HookScriptTests
             Is.EqualTo("[Billing] This CLI bills the LLM gateway at https://llm.example through ANTHROPIC_AUTH_TOKEN."));
     }
 
+    private static Dictionary<string, string> Started(string how) => new() { [MindAttic.Orchestrator.Sessions.PaneRequest.BillingVariable] = how };
+
+    [Test]
+    public void A_cli_the_orchestrator_started_on_the_login_token_is_named_as_the_token_though_the_hook_cannot_see_it()
+    {
+        // M.ORCH-T3553: Claude Code strips CLAUDE_CODE_OAUTH_TOKEN from hooks, so the line came from the folder's oauthAccount alone.
+        SignedIn("""{"oauthAccount":{"accountUuid":"acct-2","emailAddress":"ryan@mindattic.com","organizationType":"claude_max"}}""");
+        Assert.That(StartLine(Started("token")), Is.EqualTo("[Billing] This CLI bills Claude Max: ryan@mindattic.com (long-lived token)."));
+        Assert.That(File.ReadAllText(Path.Combine(Marks, "s1.state.json")), Does.Contain("\"auth\": \"subscription\""));
+    }
+
+    [Test]
+    public void A_cli_the_orchestrator_started_on_the_login_folder_is_named_as_its_sign_in()
+    {
+        SignedIn("{" + TeamLogin + "}");
+        Assert.That(StartLine(Started("login")),
+            Is.EqualTo("[Billing] This CLI bills Claude Team: pdftransferjr@mindattic.com (MindAttic) (its login folder's sign-in)."));
+        SignedIn("{}");
+        Assert.That(StartLine(Started("login")), Is.EqualTo("[Billing] This CLI isn't signed in to anything it can bill: run /login."));
+    }
+
+    [Test]
+    public void A_cli_the_orchestrator_started_on_the_vault_key_says_api_key_without_the_key()
+    {
+        // The key itself is hidden from the hook; a signed-in folder doesn't make the line name the subscription.
+        SignedIn("{" + TeamLogin + "," + KeyResponses([KeyTail], []) + "}");
+        var before = File.ReadAllText(ConfigPath);
+        BillingMode("api", "acct-1/org-1");
+        var line = StartLine(Started("api"));
+        Assert.That(line, Is.EqualTo("[Billing] This CLI bills the API key: MindAttic.Orchestrator started it with the Vault's Claude API key, not a Claude subscription."));
+        Assert.That(line, Does.Not.Contain(KeyTail).And.Not.Contain("WXYZ"));
+        Assert.That(File.ReadAllText(ConfigPath), Is.EqualTo(before), "nothing is set aside");
+        Assert.That(File.ReadAllText(Path.Combine(Marks, "s1.state.json")), Does.Contain("\"auth\": \"api-key\""));
+
+        BillingMode("team", "acct-1/org-1");
+        Assert.That(StartLine(Started("api")), Does.StartWith("[Billing] This CLI bills the API key").And.Contain("close and reopen this CLI so it bills its login"),
+            "on the key while billing is set to Claude Team: said, since the key is never automatic");
+    }
+
+    [Test]
+    public void With_no_launch_record_the_line_is_worked_out_from_the_hook_environment_as_before()
+    {
+        SignedIn("{" + TeamLogin + "}");
+        Assert.That(StartLine(Started("something-else")), Is.EqualTo("[Billing] This CLI bills Claude Team: pdftransferjr@mindattic.com (MindAttic)."));
+    }
+
     [Test]
     public void Setting_the_key_aside_changes_that_field_alone_and_keeps_the_rest_byte_for_byte()
     {

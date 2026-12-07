@@ -897,6 +897,13 @@ public static class AgentGate
                 return folder_email, actual_email
             except Exception:
                 return None
+        def launched_billing():
+            # How MindAttic.Orchestrator started this claude.exe (M.ORCH-T3553): "token", "login" or "api", as its pane recorded in
+            # MINDATTIC_CLAUDE_BILLING (PaneRequest.DirectClaudeSetup) beside the credential it set. Claude Code strips
+            # CLAUDE_CODE_OAUTH_TOKEN and ANTHROPIC_API_KEY from a hook's environment, so those can't be read here; None for a CLI
+            # it didn't start, whose line is worked out from what the hook can see.
+            started = (os.environ.get("MINDATTIC_CLAUDE_BILLING") or "").strip().lower()
+            return started if os.environ.get("CLAUDECODE") == "1" and started in ("token", "login", "api") else None
         def billing_check(cwd=None):
             # (auth, line, warn) for a CLI starting, with the folder-mismatch warning above layered over it. Only layered
             # when auth is "subscription": that's the one case _billing_check's line names the oauth seat (the claude.ai
@@ -927,6 +934,22 @@ public static class AgentGate
             who = (text(oauth, "emailAddress") or text(oauth, "accountUuid") or "") + (" (" + text(oauth, "organizationName") + ")" if text(oauth, "organizationName") else "")
             plan = plan_name(oauth) if claude_ai else None
             login = (plan or "the claude.ai login") + ": " + who
+            started = launched_billing()
+            if started == "api":
+                line = "[Billing] This CLI bills the API key: MindAttic.Orchestrator started it with the Vault's Claude API key, not a Claude subscription."
+                own = bool(PROFILE_DIR) and PROFILE_DIR.name.strip().lower() == API_KEY_PERSON
+                if not api_mode and not own:
+                    line += " Billing is set to Claude Team: close and reopen this CLI so it bills its login."
+                return "api-key", line, not api_mode and not own
+            if started in ("token", "login"):
+                how = " (long-lived token)" if started == "token" else " (its login folder's sign-in)"
+                if not claude_ai and started == "login":
+                    return "subscription", "[Billing] This CLI isn't signed in to anything it can bill: run /login.", False
+                billed = (login if claude_ai else "the Claude subscription") + how
+                if api_mode:
+                    return "subscription", ("[Billing] Warning: billing is set to the API key, but this CLI bills " + billed + ". A Launcher tab"
+                                            " restarts it at its next idle point; outside the Launcher, close it and reopen it with ANTHROPIC_API_KEY set to the Vault key."), True
+                return "subscription", "[Billing] This CLI bills " + billed + ".", False
             key = env.get("ANTHROPIC_API_KEY") or ""
             keyed = "the API key in ANTHROPIC_API_KEY (…" + key[-4:] + ")"
             if auth == "api-key" and source in ("env", "env-p", "env-set-aside") and claude_ai and not api_mode:
