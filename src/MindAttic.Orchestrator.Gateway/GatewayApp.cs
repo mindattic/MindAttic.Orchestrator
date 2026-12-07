@@ -848,7 +848,7 @@ internal static class GatewayApp
                 var result = await g.Launcher.StartAsync(repo!, login, plan, prompt, http.RequestAborted).ConfigureAwait(false);
                 g.Audit.Write(Record(g, TermGatewayAudit.Start, who.Subject, result.Session ?? "", GatewayScopes.Interact, from,
                     detail: $"{by}{repo} on {login}{said}: {(result.Ok ? "started" : result.NotSupported ? "not supported" : "failed")}"));
-                return Results.Json(new StartResponse(result.Ok ? 0 : 1, result.Output, result.Session, result.Agent, result.Pid, result.Ok && prompt is not null),
+                return Results.Json(new StartResponse(result.Ok ? 0 : 1, g.Secrets.MaskText(result.Output), result.Session, result.Agent, result.Pid, result.Ok && prompt is not null),
                     statusCode: result.Ok ? StatusCodes.Status200OK : result.NotSupported ? StatusCodes.Status501NotImplemented : StatusCodes.Status502BadGateway);
             }
             catch (Exception ex)
@@ -880,10 +880,11 @@ internal static class GatewayApp
                     return Results.NotFound();
                 }
                 var result = g.Launcher.Stop(session!);
-                g.Log.Write($"stop {session!.Id} for {who.Subject} {by}from {from}: {(result.Ok ? "stopped" : result.Output)}");
+                var output = g.Secrets.MaskText(result.Output);
+                g.Log.Write($"stop {session!.Id} for {who.Subject} {by}from {from}: {(result.Ok ? "stopped" : output)}");
                 g.Audit.Write(Record(g, TermGatewayAudit.Stop, who.Subject, session.Id, GatewayScopes.Interact, from,
                     detail: by + (result.Ok ? "stopped" : result.NotSupported ? "not supported" : "failed")));
-                return Results.Json(new TicketsResponse(result.Ok ? 0 : 1, result.Output),
+                return Results.Json(new TicketsResponse(result.Ok ? 0 : 1, output),
                     statusCode: result.Ok ? StatusCodes.Status200OK : result.NotSupported ? StatusCodes.Status501NotImplemented : StatusCodes.Status409Conflict);
             }
             catch (Exception ex)
