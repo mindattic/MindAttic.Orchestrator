@@ -839,7 +839,7 @@ public sealed partial class MainViewModel : ObservableObject, IExpandableNode
         else if (kind == "Claude" && login == AutoLogin)
         {
             // Auto (M.ORCH-T605): a free per-CLI login (never the global one, a member's own seat); held for this tab so the next Start goes elsewhere.
-            var auto = new LoginPicker(accountDirs) { Settings = shownSettings }.ForNewTab(kind, autoLogin: true, DateTime.UtcNow, out _, weeklyStopPercent);
+            var auto = new LoginPicker(accountDirs) { Settings = shownSettings, Allowances = () => WeeklyAllowances.Active(store, DateTime.UtcNow), Cutoffs = () => UsageCutoffs.Load(store) }.ForNewTab(kind, autoLogin: true, DateTime.UtcNow, out _, weeklyStopPercent);
             configDir = auto?.Directory;
             if (auto is null && full?.Billing?.Mode != MindAttic.Orchestrator.Billing.BillingModes.Api)
             {
