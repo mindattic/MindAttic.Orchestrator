@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using MindAttic.Orchestrator.Sessions;
 using MindAttic.Orchestrator.Settings;
 using MindAttic.Orchestrator.Term;
@@ -65,12 +66,32 @@ public static class MeshPoker
         using var cts = new CancellationTokenSource(timeout);
         try
         {
-            using var client = new GatewayClient(peer);
-            var (ok, why) = await client.PokeAsync(MeshPokeBus.Ui, cts.Token, rev, epoch).ConfigureAwait(false);
+            var (ok, why) = await UiClient(peer).PokeAsync(MeshPokeBus.Ui, cts.Token, rev, epoch).ConfigureAwait(false);
             if (!ok) log.Information("Couldn't poke {Peer:l} (ui rev {Rev}): {Why:l}", peer.Name, rev, why);
         }
         catch (OperationCanceledException) { log.Information("Couldn't poke {Peer:l} (ui): it didn't answer in {Seconds}s", peer.Name, timeout.TotalSeconds); }
         catch (Exception ex) when (ex is not OutOfMemoryException) { log.Information("Couldn't poke {Peer:l} (ui): {Message:l}", peer.Name, ex.Message); }
+    }
+
+    private static readonly ConcurrentDictionary<string, GatewayClient> uiClients = new(StringComparer.Ordinal);
+
+    /// <summary>The client <paramref name="peer"/>'s <c>ui</c> pokes go through, kept while the remote stays the same, so a poke rides
+    /// its open TLS connection and minted token instead of a handshake and a <c>/auth/token</c> round trip each time
+    /// (M.ORCH-T3481).</summary>
+    private static GatewayClient UiClient(GatewayRemote peer)
+    {
+        while (true)
+        {
+            if (uiClients.TryGetValue(peer.Name, out var held))
+            {
+                if (held.Remote == peer) return held;
+                if (!uiClients.TryRemove(new(peer.Name, held))) continue;
+                held.Dispose();
+            }
+            var client = new GatewayClient(peer);
+            if (uiClients.TryAdd(peer.Name, client)) return client;
+            client.Dispose();
+        }
     }
 
     /// <summary>How long a peer that missed a repo-pushed event waits before it is sent again, once (M.ORCH-T3355).</summary>
