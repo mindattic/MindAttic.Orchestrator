@@ -26,6 +26,7 @@ internal static partial class TerminalKeyboard
         window.PreviewKeyDown += (_, e) =>
         {
             OnTabSwitch(window, terminals, e);
+            OnJumpToWaiting(window, terminals, e);
             OnPreviewKeyDown(terminals, e);
         };
 
@@ -44,10 +45,20 @@ internal static partial class TerminalKeyboard
         e.Handled = true;
     }
 
+    /// <summary>Takes Ctrl+J from a focused terminal before its native window sees it (M.ORCH-T3500) and shows the next CLI
+    /// waiting on you. Elsewhere the window's own KeyBinding runs the same command.</summary>
+    private static void OnJumpToWaiting(Window window, FrameworkElement terminals, KeyEventArgs e)
+    {
+        if (e.Handled || !RelayInput.IsJumpChord(e.Key, Keyboard.Modifiers) || !HoldsFocus(terminals, e)) return;
+        if (window.DataContext is not ViewModels.MainViewModel { JumpToWaitingCommand: var command }) return;
+        if (command.CanExecute(null)) command.Execute(null);
+        e.Handled = true;
+    }
+
     /// <summary>The chords the dashboard keeps even while a terminal holds focus (M.ORCH-T846): Ctrl+Tab and Ctrl+Shift+Tab
-    /// (login tabs), Ctrl+Left/Right (CLI tabs), Ctrl+V and Shift+Insert (paste) and F5 (refresh). Every other key, Ctrl+C and
-    /// Ctrl+X among them, belongs to the CLI (Ctrl+C is its interrupt; with a selection, <see cref="TerminalCopy"/> copies
-    /// or cuts it instead).</summary>
+    /// (login tabs), Ctrl+Left/Right (CLI tabs), Ctrl+J (the next CLI waiting on you, M.ORCH-T3500), Ctrl+V and Shift+Insert
+    /// (paste) and F5 (refresh). Every other key, Ctrl+C and Ctrl+X among them, belongs to the CLI (Ctrl+C is its interrupt;
+    /// with a selection, <see cref="TerminalCopy"/> copies or cuts it instead).</summary>
     internal static bool IsKeptChord(Key key, ModifierKeys modifiers) => RelayInput.IsKeptChord(key, modifiers);
 
     /// <summary>Gates every KeyBinding on <paramref name="window"/> that isn't a kept chord (M.ORCH-T846): its gesture doesn't

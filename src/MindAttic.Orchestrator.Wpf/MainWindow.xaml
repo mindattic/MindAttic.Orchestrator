@@ -21,6 +21,8 @@
              holds keyboard focus, since plain Left/Right there move the CLI's own cursor instead of the tab strip's selection. -->
         <KeyBinding Key="Left" Modifiers="Control" Command="{Binding Terminals.PreviousCommand}" />
         <KeyBinding Key="Right" Modifiers="Control" Command="{Binding Terminals.NextCommand}" />
+        <!-- The next CLI waiting on you, here or on any mesh peer, longest wait first (M.ORCH-T3500); kept while a terminal holds focus. -->
+        <KeyBinding Key="J" Modifiers="Control" Command="{Binding JumpToWaitingCommand}" />
         <!-- Ctrl+Plus / Ctrl+Minus / Ctrl+0 (main row and number pad) are the library's ZoomLevel's, added in MainWindow.xaml.cs.
              While a terminal holds focus only F5, Ctrl+Tab, Ctrl+Shift+Tab, Ctrl+Left/Right (and the paste keys) act
              (M.ORCH-T846): every other binding here (Esc, the zoom keys) is gated so its key reaches the CLI. -->
@@ -1136,6 +1138,7 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <Button x:Name="TerminalTabScrollLeft" Grid.Column="0" Style="{StaticResource MaToolButton}" Content="&#xE76B;"
                         Click="TerminalTabScrollLeft_Click" Margin="{StaticResource SpaceRXS}" Visibility="Collapsed"
@@ -1306,6 +1309,12 @@
                 <Button x:Name="TerminalTabScrollRight" Grid.Column="2" Style="{StaticResource MaToolButton}" Content="&#xE76C;"
                         Click="TerminalTabScrollRight_Click" Margin="{StaticResource SpaceLXS}" Visibility="Collapsed"
                         mc:MaCallout.ToolTip="Scroll the CLI tabs right" AutomationProperties.Name="Scroll the CLI tabs right" />
+                <!-- "N waiting" (M.ORCH-T3500): CLIs blocked on you here and on every mesh peer; shows the next, as Ctrl+J does. -->
+                <Button x:Name="WaitingButton" Grid.Column="3" Style="{StaticResource MaToolButton}" Content="{Binding WaitingText}"
+                        Command="{Binding JumpToWaitingCommand}" Margin="{StaticResource SpaceLXS}"
+                        Visibility="{Binding ShowsWaiting, Converter={StaticResource Visible}}"
+                        mc:MaCallout.ToolTip="{Binding WaitingToolTip}" AutomationProperties.Name="{Binding WaitingToolTip}"
+                        AutomationProperties.AcceleratorKey="Ctrl+J" />
             </Grid>
             <!-- "Being watched" (M.ORCH-T935): while a remote viewer is attached to the shown CLI through the team gateway, or its
                  broadcast is paused, who is watching and how, with Pause broadcast (Ctrl+Shift+B, even while the terminal holds

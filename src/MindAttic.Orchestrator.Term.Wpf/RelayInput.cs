@@ -55,13 +55,18 @@ public static partial class RelayInput
     public static bool IsPasteChord(Key key, ModifierKeys modifiers) =>
         (key == Key.V && modifiers == ModifierKeys.Control) || (key == Key.Insert && modifiers == ModifierKeys.Shift);
 
+    /// <summary>Whether <paramref name="key"/> with <paramref name="modifiers"/> is Ctrl+J: show the next CLI waiting on you
+    /// (M.ORCH-T3500).</summary>
+    public static bool IsJumpChord(Key key, ModifierKeys modifiers) => key == Key.J && modifiers == ModifierKeys.Control;
+
     /// <summary>The chords the dashboard keeps even while a terminal holds focus (M.ORCH-T846): Ctrl+Tab and Ctrl+Shift+Tab
-    /// (login tabs), Ctrl+Left/Right (CLI tabs), Ctrl+V and Shift+Insert (paste) and F5 (refresh). Shared by the window's
-    /// binding gate and the headless view's key input (M.ORCH-T3474).</summary>
+    /// (login tabs), Ctrl+Left/Right (CLI tabs), Ctrl+J (the next CLI waiting on you, M.ORCH-T3500), Ctrl+V and Shift+Insert
+    /// (paste) and F5 (refresh). Shared by the window's binding gate and the headless view's key input (M.ORCH-T3474).</summary>
     public static bool IsKeptChord(Key key, ModifierKeys modifiers) =>
         (key == Key.F5 && modifiers == ModifierKeys.None)
         || (key == Key.Tab && modifiers is ModifierKeys.Control or (ModifierKeys.Control | ModifierKeys.Shift))
         || (key is Key.Left or Key.Right && modifiers == ModifierKeys.Control)
+        || IsJumpChord(key, modifiers)
         || IsPasteChord(key, modifiers);
 
     /// <summary>What to send the CLI for pasted <paramref name="text"/>: CRLF and LF as CR, bracketed when asked. The logic

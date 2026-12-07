@@ -36,6 +36,9 @@ public sealed partial class MainViewModel
             TerminalPaneViewModel.PresumptionChanged += () => { foreach (var t in loginTabs) t.RaiseTabStatus(); };
             AllTerminals.ActivityPath = Term.TermActivity.DefaultPath;
             TerminalPaneViewModel.BadgesChanged += AllTerminals.SchedulePublishActivity;
+            // The tab strip's "N waiting" and Ctrl+J (M.ORCH-T3500).
+            TerminalPaneViewModel.BadgesChanged += ScheduleWaiting;
+            AllTerminals.Panes.CollectionChanged += (_, _) => ScheduleWaiting();
             // Idle CLIs parked past ParkIdleCliMinutes (M.ORCH-T2074): off until the first refresh applies the setting.
             idleParker = new IdleParker(AllTerminals);
         }
