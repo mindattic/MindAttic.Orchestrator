@@ -554,10 +554,24 @@ public sealed class JsonStore
         row.PsstAlertTo == resolved.PsstAlertTo && row.PsstAlertToOverride == resolved.PsstAlertToOverride
         && row.WorkspaceRoot == resolved.WorkspaceRoot && row.WorkspaceRootOverride == resolved.WorkspaceRootOverride;
 
+    /// <summary>Runs one write, retrying it from the start (its transaction rolled back) while SQLite stays busy past its timeout,
+    /// as a SQL Server write retries its lock (<see cref="OrchestratorDb.BusyRetries"/>, longer each time): many writers at once is
+    /// the normal case (M.ORCH-T811, M.ORCH-T2982), not a reason to drop one's change.</summary>
     private static void Guard(Action write)
     {
-        try { write(); }
-        catch (DbException ex) { throw new IOException($"The orchestrator database couldn't be written: {ex.Message}", ex); }
+        for (var retry = 0; ; retry++)
+        {
+            try
+            {
+                write();
+                return;
+            }
+            catch (Microsoft.Data.Sqlite.SqliteException ex) when ((ex.SqliteErrorCode & 0xFF) is 5 or 6 && retry < OrchestratorDb.BusyRetries)
+            {
+                Thread.Sleep(OrchestratorDb.BusyRetryDelay * (retry + 1));
+            }
+            catch (DbException ex) { throw new IOException($"The orchestrator database couldn't be written: {ex.Message}", ex); }
+        }
     }
 
     // ---- the tables ----
