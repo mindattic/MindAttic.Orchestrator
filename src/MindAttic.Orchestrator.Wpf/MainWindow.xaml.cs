@@ -206,6 +206,8 @@ public partial class MainWindow : Window
         PreviewKeyDown += TerminalCopy.OnPreviewKeyDown;
         // Ctrl+Shift+B pauses or resumes the shown CLI's remote broadcast (M.ORCH-T935), even while its terminal holds focus.
         PreviewKeyDown += OnBroadcastKey;
+        // Ctrl+Shift+N opens New CLI (M.ORCH-T3489), even while a terminal holds focus.
+        PreviewKeyDown += OnNewCliKey;
         // F2 renames the selected CLI tab (M.ORCH-T2524), the Explorer convention, even while its terminal holds focus.
         PreviewKeyDown += OnRenameKey;
         // Only the kept chords act while a terminal holds focus (M.ORCH-T846): the zoom keys and Esc go to the CLI.
@@ -1571,14 +1573,42 @@ public partial class MainWindow : Window
         ShowLoginMenu(button, tab, PlacementMode.Bottom);
     }
 
-    /// <summary>"+ Add" (M.ORCH-T1964): the flat tab strip's own button and the tree sidebar header's own, at the end
-    /// of every login row. Opens <see cref="OpenProjectWindow"/> for that login - General Prompt, Run Launcher or a
-    /// project from the tree, one click away instead of behind the row's "⋯" menu.</summary>
+    /// <summary>"+ Add" (M.ORCH-T1964): the flat tab strip's own button at the end of every login row. Opens
+    /// <see cref="NewCliWindow"/> (M.ORCH-T3489) on this machine with that login picked; General Prompt and Run Launcher stay
+    /// in Open Project, under the row's "⋯" menu and the Projects menu.</summary>
     private void AddTabButton_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement { DataContext: MainViewModel tab } || !tab.IsPersonTab || !tab.CanAddCli) return;
         e.Handled = true;
-        ShowOpenProjectWindow(tab);
+        ShowNewCliWindow(tab);
+    }
+
+    /// <summary>New CLI (M.ORCH-T3489, also Dashboard &gt; New CLI… and Ctrl+Shift+N): machine, login and repo, then Start, which
+    /// selects that login's tab and opens the repo there as Open Project does. <paramref name="login"/> picks that login on this
+    /// machine; null restores the last machine and login picked here. One window at a time.</summary>
+    private void ShowNewCliWindow(MainViewModel? login)
+    {
+        if (OwnedWindows.OfType<NewCliWindow>().FirstOrDefault() is { } open) { open.Activate(); return; }
+        _ = MainViewModel.RefreshProjectsAsync(DashboardTimings.ProjectsRefresh);
+        try
+        {
+            var choices = new NewCliViewModel(NewCliViewModel.From(model), NewCliChoice.Load(), login?.ScopeEmail);
+            new NewCliWindow(choices, MainViewModel.ProjectTree ?? [], (tab, project) =>
+            {
+                model.SelectedTab = tab;
+                _ = tab.OpenProjectAsync(project, OpenProjectWindow.ProviderKey);
+            })
+            { Owner = this }.Show();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { OrchestratorLog.For("Dashboard").Error(ex, "Opening the New CLI window failed; contained"); }
+    }
+
+    /// <summary>Ctrl+Shift+N (M.ORCH-T3489): opens <see cref="NewCliWindow"/>, wherever focus is.</summary>
+    private void OnNewCliKey(object sender, KeyEventArgs e)
+    {
+        if (e.Handled || e.Key != Key.N || Keyboard.Modifiers != (ModifierKeys.Control | ModifierKeys.Shift)) return;
+        e.Handled = true;
+        ShowNewCliWindow(null);
     }
 
     /// <summary>The tree sidebar's own "+ Add" leaf (M.ORCH-T2104) click (M.ORCH-T2242): the same action as

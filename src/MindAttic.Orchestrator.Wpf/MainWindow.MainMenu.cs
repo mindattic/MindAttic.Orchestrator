@@ -22,6 +22,10 @@ public partial class MainWindow
         switch (name)
         {
             case "Dashboard":
+                var newCli = MenuAction("", "New CLI…", () => ShowNewCliWindow(null));
+                newCli.InputGestureText = "Ctrl+Shift+N";
+                newCli.ToolTip = "Start a CLI on any machine, login and repo";
+                menu.Items.Add(newCli);
                 menu.Items.Add(MenuAction("", "Team Wall", () => TeamWallButton_Click(button, e)));
                 menu.Items.Add(MenuCommand("", model.HasInbox ? $"Inbox ({model.InboxBadge})" : "Inbox", model.ToggleInboxCommand));
                 menu.Items.Add(MenuCommand("", model.HasNotifications ? $"Notifications ({model.NotificationsBadge})" : "Notifications", model.ToggleNotificationsCommand));
