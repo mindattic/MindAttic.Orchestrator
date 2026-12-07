@@ -338,7 +338,9 @@ public sealed partial class MainViewModel
     /// <summary>The disabled icon's glyph (M.ORCH-T1254): a small lock while the login is signed in but past its own cutoff --
     /// never removed from the strip, just held back from new work until it's lifted (<c>org allow</c>) or its window resets --
     /// the old "blocked" glyph only while it's actually unusable (signed out, or the API key with no credit or no key).</summary>
-    public string TabDisabledGlyph => tab.SignedIn ? "" : "";
+    public string TabDisabledGlyph => DisabledGlyphOf(tab.SignedIn);
+
+    internal static string DisabledGlyphOf(bool signedIn) => signedIn ? "\uE72E" : "\uE733";
 
     /// <summary>Every open CLI of this person has stopped (M.ORCH-T890): folded into the gray "zzz" idle badge (M.ORCH-T1173,
     /// <see cref="ShowsIdleBadge"/>), with <see cref="TabActivityWord"/> saying "Stopped" rather than "Idle" so it still shows at

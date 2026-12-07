@@ -42,7 +42,8 @@ public sealed class MeshSidebarTests
         Assert.That(groups.Select(g => g.Name), Is.EqualTo(new[] { "Attic", "Kiosk", "Omni" }), "this machine is the dashboard's own tree");
         var omni = groups.Single(g => g.Machine == "omni");
         Assert.That(omni.Name, Is.EqualTo("Omni"), "one pane per machine, titled with its name (M.ORCH-T2674)");
-        Assert.That(omni.Logins.Select(l => l.Login), Is.EqualTo(new[] { "ryan@x.com" }), "only the logins signed in there");
+        Assert.That(omni.Logins.Select(l => l.Login), Is.EqualTo(new[] { "amy@x.com", "ryan@x.com" }), "every login on its roster (M.ORCH-T3541)");
+        Assert.That(omni.Logins.Select(l => l.CanAdd), Is.EqualTo(new[] { false, false }), "no gateway is paired, so nothing to start on");
     }
 
     [Test]
@@ -479,5 +480,63 @@ public sealed class MeshSidebarTests
             [new("omni", "amy@x.com", true, default, Titled("Amy")), new("omni", "ultra@x.com", true, default, Titled("Ultra"))],
             [], [], _ => null, _ => null, expansion: expansion).Single().Logins;
         Assert.That(logins.Select(l => l.Name), Is.EqualTo(new[] { "Ultra", "Amy" }));
+    }
+
+    private static MeshLogins.Usage Stated(string name, string status) => new(name, null, null, null, null, 10, status);
+
+    [Test]
+    public void A_node_publishes_the_status_its_own_row_shows()
+    {
+        Assert.That(MeshLogins.StatusOf(locked: true, disabled: true, signedIn: true), Is.EqualTo(MeshLogins.StatusLocked), "the lock wins");
+        Assert.That(MeshLogins.StatusOf(locked: false, disabled: false, signedIn: true), Is.EqualTo(MeshLogins.StatusUsable));
+        Assert.That(MeshLogins.StatusOf(locked: false, disabled: true, signedIn: true), Is.EqualTo(MeshLogins.StatusPastCutoff));
+        Assert.That(MeshLogins.StatusOf(locked: false, disabled: true, signedIn: false), Is.EqualTo(MeshLogins.StatusSignedOut));
+    }
+
+    [Test]
+    public void A_remote_section_lists_the_whole_roster_with_each_logins_icon_and_the_api_key_last()
+    {
+        var logins = Group(["omni"],
+        [
+            new("omni", Billing.ApiKeyPerson.Email, false, default, Stated("API key", MeshLogins.StatusSignedOut)),
+            new("omni", "ultra@x.com", true, default, Stated("Ultra", MeshLogins.StatusUsable)),
+            new("omni", "ohleo199@x.com", false, default, Stated("Erin", MeshLogins.StatusSignedOut)),
+            new("omni", "shampoo1232@x.com", true, default, Stated("Amy", MeshLogins.StatusLocked)),
+            new("omni", "ryan@x.com", true, default, Stated("Ryan", MeshLogins.StatusPastCutoff)),
+        ]).Single().Logins;
+
+        Assert.That(logins.Select(l => l.Name), Is.EqualTo(new[] { "Amy", "Erin", "Ryan", "Ultra", "API key" }));
+        var amy = logins[0];
+        Assert.That((amy.ShowsLockedBadge, amy.ShowsDisabledIcon, amy.StatusWord), Is.EqualTo((true, false, "Locked")));
+        var erin = logins[1];
+        Assert.That((erin.ShowsLockedBadge, erin.ShowsDisabledIcon, erin.DisabledGlyph), Is.EqualTo((false, true, MainViewModel.DisabledGlyphOf(false))));
+        var ryan = logins[2];
+        Assert.That((ryan.ShowsDisabledIcon, ryan.DisabledGlyph), Is.EqualTo((true, MainViewModel.DisabledGlyphOf(true))));
+        var ultra = logins[3];
+        Assert.That((ultra.ShowsLockedBadge, ultra.ShowsDisabledIcon), Is.EqualTo((false, false)), "the plain person icon");
+        Assert.That(logins[4].StatusWord, Is.EqualTo("Disabled: no key in the Vault"));
+    }
+
+    [Test]
+    public void An_older_node_with_no_status_reads_as_unknown_or_signed_out_from_its_row()
+    {
+        var logins = Group(["omni"], [new("omni", "amy@x.com", true), new("omni", "erin@x.com", false)]).Single().Logins;
+        Assert.That(logins.Select(l => l.Status), Is.EqualTo(new[] { null, MeshLogins.StatusSignedOut }));
+        Assert.That(logins[0].ShowsDisabledIcon || logins[0].ShowsLockedBadge, Is.False, "unknown draws the person icon alone");
+        Assert.That(MeshSidebar.StatusOf("nobody@x.com", [new("omni", "amy@x.com", true)]), Is.Null, "a CLI's login with no row there");
+    }
+
+    [Test]
+    public void A_status_change_redraws()
+    {
+        IReadOnlyList<MeshSidebarMachine> Build(string status) => Group(["omni"], [new("omni", "amy@x.com", true, default, Stated("Amy", status))]);
+        Assert.That(MeshSidebar.Same(Build(MeshLogins.StatusUsable), Build(MeshLogins.StatusUsable)), Is.True);
+        Assert.That(MeshSidebar.Same(Build(MeshLogins.StatusUsable), Build(MeshLogins.StatusLocked)), Is.False);
+    }
+
+    [Test]
+    public void The_api_key_with_no_published_name_is_still_named_as_its_own_section_names_it()
+    {
+        Assert.That(new MeshSidebarLogin(Billing.ApiKeyPerson.Email, null, []).Name, Is.EqualTo(Billing.ApiKeyPerson.Name));
     }
 }

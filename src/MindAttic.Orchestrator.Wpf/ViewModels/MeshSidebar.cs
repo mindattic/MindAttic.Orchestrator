@@ -152,7 +152,8 @@ public sealed class MeshNodeExpansion
 /// machine's gateway answers; <see cref="Said"/> is the last start's or stop's answer from that machine (a refusal and why), shown
 /// under the login. <see cref="Symbols"/> picks the bars' labels ("Σ"/"λ", else "wk"/"5h") as the SymbolTabLabels setting does.</summary>
 public sealed record MeshSidebarLogin(string Login, MainViewModel? Tab, IReadOnlyList<MeshSidebarCli> Clis, ICommand? Add = null, string? Said = null,
-    MeshLogins.Usage? Published = null, string? UsageStale = null, bool Symbols = true, string Machine = "", MeshNodeExpansion? Expansion = null)
+    MeshLogins.Usage? Published = null, string? UsageStale = null, bool Symbols = true, string Machine = "", MeshNodeExpansion? Expansion = null,
+    string? Status = null)
     : IExpandableNode, System.ComponentModel.INotifyPropertyChanged
 {
     private bool expanded = true;
@@ -186,7 +187,23 @@ public sealed record MeshSidebarLogin(string Login, MainViewModel? Tab, IReadOnl
     internal static string NameOf(string login, MeshLogins.Usage? published, MainViewModel? tab) =>
         published?.DisplayName is { Length: > 0 } name ? name
         : tab?.TabFaceTitle is { Length: > 0 } title ? title
+        : Billing.ApiKeyPerson.Is(login) ? Billing.ApiKeyPerson.Name
         : LoginLook.DefaultAlias(login) is { Length: > 0 } alias ? alias : login.Length > 0 ? login : "Unknown login";
+
+    /// <summary>Its icon as its own node's section draws it (M.ORCH-T3541, from <see cref="Status"/>, the status its node published
+    /// for it there): the person icon, the red lock box over it while locked, or in its place the small lock (past a cutoff) or the
+    /// blocked icon (signed out). An unknown status (an older node) draws the person icon alone.</summary>
+    public bool ShowsLockedBadge => Status == MeshLogins.StatusLocked;
+    public bool ShowsDisabledIcon => Status is MeshLogins.StatusPastCutoff or MeshLogins.StatusSignedOut;
+    public string DisabledGlyph => MainViewModel.DisabledGlyphOf(Status != MeshLogins.StatusSignedOut);
+    /// <summary>The icon in words, so it's never only a picture.</summary>
+    public string StatusWord => Status switch
+    {
+        MeshLogins.StatusLocked => "Locked",
+        MeshLogins.StatusPastCutoff => Billing.ApiKeyPerson.Is(Login) ? "Disabled: its API credit is spent" : "Disabled: past its cutoff",
+        MeshLogins.StatusSignedOut => Billing.ApiKeyPerson.Is(Login) ? "Disabled: no key in the Vault" : "Disabled: signed out",
+        _ => Name,
+    };
     public bool HasUsage => HasPublished || Tab is not null;
     /// <summary>Whether its node published figures for it; a name published before any usage is known (M.ORCH-T3540) draws no bars.</summary>
     public bool HasPublished => Published is { WeeklyPercent: not null } or { FiveHourPercent: not null };
@@ -252,8 +269,8 @@ public sealed record MeshSidebarPc(IReadOnlyList<DiskVolumes.Volume> Volumes, lo
     internal string Key => $"{RamFree}|{RamTotal}|{CpuPercent:0}|{Why}|" + string.Join(",", Volumes.Select(v => $"{v.Letter}:{v.Free}/{v.Size}/{string.Join("+", v.Aliases)}"));
 }
 
-/// <summary>Another mesh machine's pane in the sidebar, titled <see cref="Name"/> ("Omni", M.ORCH-T2674): under a Users heading its
-/// signed-in logins and their CLIs, and under a Resources heading its drives and RAM when it publishes them (<see cref="Pc"/>).
+/// <summary>Another mesh machine's pane in the sidebar, titled <see cref="Name"/> ("Omni", M.ORCH-T2674): under a Users heading every
+/// login on its roster (M.ORCH-T3541) and their CLIs, and under a Resources heading its drives and RAM when it publishes them (<see cref="Pc"/>).
 /// <see cref="Problem"/> greys it (lost, on another protocol, or its gateway not answering) and says why; <see cref="Note"/> only
 /// explains. <see cref="Mirror"/> (M.ORCH-T2655) says the whole pane is a stale copy, and how old, once this dashboard hasn't read the
 /// mesh for a while.</summary>
@@ -403,7 +420,8 @@ public static class MeshSidebar
     }
 
     /// <summary>Every mesh machine but <paramref name="here"/>, by name: the members and any machine with <c>mesh_logins</c> rows. A
-    /// machine's logins are those signed in there and any its gateway lists a CLI for; a CLI with no login goes under "Unknown login".
+    /// machine's logins are every one on its roster (its <c>mesh_logins</c> rows, signed in or not, M.ORCH-T3541) and any its gateway
+    /// lists a CLI for, each with its status there (<see cref="StatusOf"/>); a CLI with no login goes under "Unknown login".
     /// The same login may be under several machines. Each machine's <paramref name="resources"/> row, else its <paramref name="stats"/> row,
     /// is its Resources section (<see cref="Pc"/>), stale once older than <paramref name="staleSeconds"/>; <paramref name="displayNames"/>
     /// are the members' own names.
@@ -446,8 +464,9 @@ public static class MeshSidebar
                 : source is null ? $"No gateway to {name} is paired here, so its CLIs can't be listed" : null;
             var online = source is { Online: true };
             var sessions = online ? source!.Sessions.Where(s => !s.IsMenu).ToList() : [];
-            var signedIn = rows.Where(r => r.SignedIn && r.Machine.Equals(machine, StringComparison.OrdinalIgnoreCase)).Select(r => r.Login).ToList();
-            var logins = LoginOrder(signedIn.Concat(sessions.Select(s => s.Login ?? "")).Distinct(StringComparer.OrdinalIgnoreCase),
+            var roster = rows.Where(r => r.Machine.Equals(machine, StringComparison.OrdinalIgnoreCase)).ToList();
+            var signedIn = roster.Where(r => r.SignedIn).Select(r => r.Login).ToList();
+            var logins = LoginOrder(roster.Select(r => r.Login).Concat(sessions.Select(s => s.Login ?? "")).Distinct(StringComparer.OrdinalIgnoreCase),
                 login => MeshSidebarLogin.NameOf(login, Published(login, machine, rows), login.Length == 0 ? null : tabOf(login)));
             var placed = ArrangeLogins(machine, logins, expansion)
                 .Select(login => (Published(login, machine, rows), new MeshSidebarLogin(login, login.Length == 0 ? null : tabOf(login), [.. sessions
@@ -458,7 +477,7 @@ public static class MeshSidebar
                     online && login.Length > 0 && signedIn.Contains(login, StringComparer.OrdinalIgnoreCase) ? add?.Invoke(machine, login) : null,
                     said is not null && said.TryGetValue(SaidKey(machine, login), out var line) ? line : null)))
                 .Select(p => p.Item2 with { Published = p.Item1, UsageStale = p.Item1 is { } u ? UsageStale(u, staleSeconds) : null, Symbols = symbols,
-                    Machine = machine, Expansion = expansion })
+                    Machine = machine, Expansion = expansion, Status = StatusOf(p.Item2.Login, roster) })
                 .ToList();
             var pc = Pc(machine, name, here, hereName, resources, stats, staleSeconds);
             list.Add(new(machine, name, problem, note, placed, pc, mirror, Tint(machine, here is null ? every : every.Append(here)),
@@ -514,6 +533,14 @@ public static class MeshSidebar
             ? chosen with { DisplayName = name } : chosen;
     }
 
+    /// <summary>A login's status on its machine (M.ORCH-T3541): what that machine published for it, else signed out when its row there
+    /// says so, else null (unknown: a node or schema older than <see cref="MeshLogins.StatusSchemaVersion"/>, or a CLI's login with no
+    /// row there).</summary>
+    public static string? StatusOf(string login, IReadOnlyList<MeshLogins.Row> roster) =>
+        roster.FirstOrDefault(r => r.Login.Equals(login, StringComparison.OrdinalIgnoreCase)) is not { } row ? null
+            : row.Usage?.Status is { Length: > 0 } status ? status
+            : row.SignedIn ? null : MeshLogins.StatusSignedOut;
+
     /// <summary>Why a published usage reading is greyed ("Published 12 min ago"), or null while it's within
     /// <paramref name="staleSeconds"/> (0: never stale).</summary>
     public static string? UsageStale(MeshLogins.Usage usage, int staleSeconds) =>
@@ -557,7 +584,7 @@ public static class MeshSidebar
             && p.First.Pc?.Key == p.Second.Pc?.Key
             && p.First.Logins.Count == p.Second.Logins.Count && p.First.Logins.Zip(p.Second.Logins).All(l => l.First.Login == l.Second.Login
                 && ReferenceEquals(l.First.Tab, l.Second.Tab) && l.First.CanAdd == l.Second.CanAdd && l.First.Said == l.Second.Said
-                && l.First.UsageKey == l.Second.UsageKey
+                && l.First.UsageKey == l.Second.UsageKey && l.First.Status == l.Second.Status
                 && l.First.Clis.Select(c => (c.Session.Key, c.Title, c.Session.State, c.CanStop, c.CanOpenHere, c.Activity, c.Session.Subagents, ViewersKey(c)))
                     .SequenceEqual(l.Second.Clis.Select(c => (c.Session.Key, c.Title, c.Session.State, c.CanStop, c.CanOpenHere, c.Activity, c.Session.Subagents, ViewersKey(c))))));
 

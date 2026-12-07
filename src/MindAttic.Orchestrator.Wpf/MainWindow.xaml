@@ -904,9 +904,20 @@
                                                 <TextBlock DockPanel.Dock="Left" Text="{Binding IsExpanded, Converter={x:Static vm:Converters.Chevron}}" Width="14"
                                                            HorizontalAlignment="Center" VerticalAlignment="Center" Cursor="Hand"
                                                            MouseLeftButtonDown="LoginTreeChevron_MouseLeftButtonDown" />
-                                                <Grid DockPanel.Dock="Left" Width="20" Height="20" VerticalAlignment="Center" Margin="{StaticResource SpaceLS}">
+                                                <!-- The icon its own node's section draws (M.ORCH-T3541, TreeTabStatusIcon): the person, the
+                                                     small lock or blocked glyph in its place, and the red lock box over it, from the
+                                                     status that node published. -->
+                                                <Grid DockPanel.Dock="Left" Width="20" Height="20" VerticalAlignment="Center" Margin="{StaticResource SpaceLS}"
+                                                      AutomationProperties.Name="{Binding StatusWord}">
                                                     <TextBlock Text="&#xE77B;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"
-                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                               Visibility="{Binding ShowsDisabledIcon, Converter={x:Static vm:Converters.FalseToVisible}}" />
+                                                    <TextBlock Text="{Binding DisabledGlyph}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"
+                                                               Foreground="{DynamicResource MaMuted}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                               Visibility="{Binding ShowsDisabledIcon, Converter={StaticResource Visible}}" />
+                                                    <mc:MaBadge Style="{StaticResource MaTag}" Width="18" Height="18" Padding="0" BorderThickness="0" Content="&#x1F512;" Background="{DynamicResource MaBad}"
+                                                                Foreground="{DynamicResource MaOnAccent}" FontSize="10" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                Visibility="{Binding ShowsLockedBadge, Converter={StaticResource Visible}}" />
                                                 </Grid>
                                                 <!-- The bars the login's own node published (M.ORCH-T2814), greyed once older than MeshPeerStaleSeconds. -->
                                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="{StaticResource SpaceLS}"
