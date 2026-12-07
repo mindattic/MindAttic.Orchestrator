@@ -19,7 +19,7 @@ public sealed class TermActivityPublisher(string? path = null)
     private DateTime? wroteUtc;
 
     /// <summary>The badge <paramref name="activity"/> with <paramref name="subagents"/> running and, from <paramref name="row"/> when
-    /// known, the agent state behind it (M.ORCH-T2831): agent, CLI pid, model, ticket, context fill.</summary>
+    /// known, the agent state behind it (M.ORCH-T2831): agent, CLI pid, model, ticket, context fill, and what it asks while asking.</summary>
     public static TermActivityEntry Entry(string activity, int subagents, AgentBoardRow? row)
     {
         var entry = new TermActivityEntry(activity, subagents);
@@ -28,6 +28,7 @@ public sealed class TermActivityPublisher(string? path = null)
             Agent = row.Agent, CliPid = row.CliPid, Model = row.Model, Ticket = row.TicketId,
             ContextPercent = row.ContextPercent is { } p ? Math.Round(p, 1) : null,
             PacedUntilUtc = activity == TermActivity.Paced ? row.PacedUntilUtc : null,
+            AskingText = activity == TermActivity.Asking ? row.AskingText : null,
         };
     }
 

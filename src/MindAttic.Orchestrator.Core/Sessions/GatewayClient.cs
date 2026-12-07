@@ -72,6 +72,10 @@ public sealed record RemoteSessionInfo
     [JsonPropertyName("paced")] public bool? Paced { get; init; }
     /// <summary>With <see cref="Paced"/>, when its login's paced window resets (UTC); null when not known.</summary>
     [JsonPropertyName("pacedUntil")] public DateTime? PacedUntilUtc { get; init; }
+
+    /// <summary>What it asks while <see cref="Activity"/> reads asking (M.ORCH-T3496), masked by its gateway; untrusted, plain text
+    /// only; null otherwise or from an older gateway.</summary>
+    [JsonPropertyName("askingText")] public string? AskingText { get; init; }
 }
 
 /// <summary>A consent request waiting on this member as a session owner (<c>GET /consents</c>, hub phase 2, M.ORCH-T1641).</summary>

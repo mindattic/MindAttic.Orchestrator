@@ -19,9 +19,12 @@ public sealed record TermActivityEntry(
     [JsonPropertyName("contextPercent"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public double? ContextPercent { get; init; }
     /// <summary>With <see cref="TermActivity.Paced"/>, when its login's paced window resets (UTC, M.ORCH-T3515); null when not known.</summary>
     [JsonPropertyName("pacedUntil"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public DateTime? PacedUntilUtc { get; init; }
+    /// <summary>With <see cref="TermActivity.Asking"/>, what it asks (M.ORCH-T3496, <c>AgentBoardRow.AskingText</c>): one line, already
+    /// masked of token shapes but untrusted; null when not known.</summary>
+    [JsonPropertyName("askingText"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? AskingText { get; init; }
 
     /// <summary>What a change to this badge is judged by: every field, so a new model or ticket is published too.</summary>
-    public string ChangeKey => $"{Activity}/{Subagents}/{Agent}/{CliPid}/{Model}/{Ticket}/{ContextPercent:0}/{PacedUntilUtc:O}";
+    public string ChangeKey => $"{Activity}/{Subagents}/{Agent}/{CliPid}/{Model}/{Ticket}/{ContextPercent:0}/{PacedUntilUtc:O}/{AskingText}";
 }
 
 /// <summary>

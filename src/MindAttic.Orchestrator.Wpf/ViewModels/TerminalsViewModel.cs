@@ -552,6 +552,11 @@ public sealed class TerminalPaneViewModel : ObservableObject
     private bool panePaced;
     private DateTime? panePacedUntilUtc;
     private int paneSubagents;
+    private string? paneAskingText;
+
+    /// <summary>What its CLI asks while blocked on the person (M.ORCH-T3496): its own agent row's <see cref="AgentBoardRow.AskingText"/>,
+    /// or for a mirrored peer CLI what that machine's gateway listed, masked there. Untrusted: plain text only. Null otherwise.</summary>
+    public string? PaneAskingText => paneAsking ? paneAskingText : null;
 
     /// <summary>The number inside this CLI's busy spinner (M.ORCH-T1859): the CLI itself plus its running subagents, e.g. a CLI
     /// with three background subagents reads 4, the share it adds to its login's own count.</summary>
@@ -664,7 +669,7 @@ public sealed class TerminalPaneViewModel : ObservableObject
     {
         Raise(nameof(ShowsPaneBusyBadge)); Raise(nameof(ShowsPaneGoalBadge)); Raise(nameof(PaneGoalTip));
         Raise(nameof(ShowsPaneAskingBadge)); Raise(nameof(ShowsPaneIdleBadge)); Raise(nameof(PaneActivityWord));
-        Raise(nameof(PaneWorkCountText)); Raise(nameof(PaneWorkWord));
+        Raise(nameof(PaneWorkCountText)); Raise(nameof(PaneWorkWord)); Raise(nameof(PaneAskingText));
         BadgesChanged?.Invoke();
     }
 
@@ -700,11 +705,12 @@ public sealed class TerminalPaneViewModel : ObservableObject
         var pacedUntil = paced ? listed.PacedUntilUtc : null;
         var busy = asking || paced || listed.Activity == Term.TermActivity.Busy;
         var subagents = known ? listed.Subagents : 0;
+        var askingText = asking ? listed.AskingText : null;
         if (presumedSinceUtc is { } since && known && EndsPresumption(since, busy, nowUtc)) SetPresumed(null);
         if (known == paneKnown && busy == paneBusy && asking == paneAsking && subagents == paneSubagents
-            && paced == panePaced && pacedUntil == panePacedUntilUtc) return;
+            && paced == panePaced && pacedUntil == panePacedUntilUtc && askingText == paneAskingText) return;
         paneKnown = known; paneBusy = busy; paneAsking = asking; paneSubagents = subagents;
-        panePaced = paced; panePacedUntilUtc = pacedUntil;
+        panePaced = paced; panePacedUntilUtc = pacedUntil; paneAskingText = askingText;
         RaiseBadges();
     }
 
@@ -730,16 +736,18 @@ public sealed class TerminalPaneViewModel : ObservableObject
         var subagents = row?.Subagents.Count ?? 0;
         var paced = row?.State == AgentState.HeldByPace;
         var pacedUntil = paced ? row!.PacedUntilUtc : null;
+        var askingText = asking ? row!.AskingText : null;
         if (known == paneKnown && busy == paneBusy && asking == paneAsking && goal == paneGoal && subagents == paneSubagents
-            && paced == panePaced && pacedUntil == panePacedUntilUtc) return;
+            && paced == panePaced && pacedUntil == panePacedUntilUtc && askingText == paneAskingText) return;
         paneKnown = known; paneBusy = busy; paneAsking = asking; paneGoal = goal; paneSubagents = subagents;
-        panePaced = paced; panePacedUntilUtc = pacedUntil;
+        panePaced = paced; panePacedUntilUtc = pacedUntil; paneAskingText = askingText;
         RaiseBadges();
     }
 
     /// <summary>A pushed status change (M.ORCH-T1997, <see cref="ApplyPushedState"/>): what its session's <c>.state.json</c> said
-    /// at <see cref="AtUtc"/>, and its running subagents when the notice counted them.</summary>
-    internal sealed record PushedState(string Session, DateTime AtUtc, bool Busy, bool Asking, int? Subagents, string? Agent);
+    /// at <see cref="AtUtc"/>, and its running subagents when the notice counted them; with what it asks when the file said
+    /// (M.ORCH-T3527).</summary>
+    internal sealed record PushedState(string Session, DateTime AtUtc, bool Busy, bool Asking, int? Subagents, string? Agent, string? AskingText = null);
 
     private PushedState? pushed;
 
@@ -771,9 +779,11 @@ public sealed class TerminalPaneViewModel : ObservableObject
                 : [.. subagents, .. Enumerable.Range(0, n - subagents.Count).Select(i => new SubagentActivity(
                     i == 0 && state.Agent is { Length: > 0 } agent && subagents.All(s => s.AgentId != agent) ? agent : "",
                     row.SessionId, "", state.AtUtc, state.AtUtc, default))];
-        if (turn == row.State && state.Asking == row.Asking && ReferenceEquals(subagents, row.Subagents)) return row;
+        // Asking keeps the question it was asking when the push read none; it ends with asking (M.ORCH-T3527).
+        var askingText = !state.Asking ? null : state.AskingText ?? (row.Asking ? row.AskingText : null);
+        if (turn == row.State && state.Asking == row.Asking && askingText == row.AskingText && ReferenceEquals(subagents, row.Subagents)) return row;
         var detail = turn == row.State ? row.StateDetail : turn == AgentState.Waiting ? "Waiting for you" : "Working";
-        return row with { State = turn, StateDetail = detail, Asking = state.Asking, Subagents = subagents };
+        return row with { State = turn, StateDetail = detail, Asking = state.Asking, AskingText = askingText, Subagents = subagents };
     }
 
     /// <summary>Shows "not sent, reconnecting" for a few seconds (M.ORCH-T979): the input is dropped, never replayed later.</summary>
@@ -2217,7 +2227,7 @@ public sealed class TerminalsViewModel : ObservableObject
     /// on it at once, so it doesn't wait for the next status read; the notice's own hint stands in when the file can't be read.
     /// The timed status read is left as the fallback for while the stream is down.
     /// </summary>
-    internal async Task ApplyAgentStateAsync(Status.AgentStateNotice notice, Func<string, DateTime, (bool Busy, bool Asking)?>? read = null)
+    internal async Task ApplyAgentStateAsync(Status.AgentStateNotice notice, Func<string, DateTime, (bool Busy, bool Asking, string? AskingText)?>? read = null)
     {
         if (notice.Session is not { Length: > 0 } session || !Panes.Any(p => !p.Ended && p.SessionId == session)) return;
         var at = DateTime.UtcNow;
@@ -2264,9 +2274,9 @@ public sealed class TerminalsViewModel : ObservableObject
 
     /// <summary>What a pushed notice says its session is now: the re-read <paramref name="turn"/>, or, when there was none, the
     /// notice's hint ("working", "idle", "asking"); null when neither says anything.</summary>
-    internal static TerminalPaneViewModel.PushedState? PushedStateOf(Status.AgentStateNotice notice, (bool Busy, bool Asking)? turn, DateTime atUtc)
+    internal static TerminalPaneViewModel.PushedState? PushedStateOf(Status.AgentStateNotice notice, (bool Busy, bool Asking, string? AskingText)? turn, DateTime atUtc)
     {
-        if (turn is { } t) return new(notice.Session, atUtc, t.Busy, t.Asking, notice.Subagents, notice.Agent);
+        if (turn is { } t) return new(notice.Session, atUtc, t.Busy, t.Asking, notice.Subagents, notice.Agent, t.Asking ? t.AskingText : null);
         return notice.State switch
         {
             "working" => new(notice.Session, atUtc, true, false, notice.Subagents, notice.Agent),

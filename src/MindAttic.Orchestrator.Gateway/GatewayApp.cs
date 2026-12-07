@@ -148,7 +148,9 @@ internal sealed record GatewaySession(
     // M.ORCH-T3515: held by the pace gate (TermActivity.Paced), sent as activity "busy" so an older peer reads it as busy, and when
     // its login's paced window resets (UTC); each left out otherwise.
     [property: JsonPropertyName("paced")] bool? Paced = null,
-    [property: JsonPropertyName("pacedUntil")] DateTime? PacedUntilUtc = null);
+    [property: JsonPropertyName("pacedUntil")] DateTime? PacedUntilUtc = null,
+    // M.ORCH-T3496: what it asks while its badge reads asking (TermActivityEntry.AskingText), masked as the title is; left out otherwise.
+    [property: JsonPropertyName("askingText")] string? AskingText = null);
 
 /// <summary><c>PUT /sessions/{id}/tab</c>'s body (M.ORCH-T2795): a name and a <c>#RRGGBB</c> colour, each left as it is when absent
 /// and cleared when "".</summary>
@@ -717,7 +719,8 @@ internal static class GatewayApp
                         decision.SessionOwner, ConsentText(decision, consent), TermActivity.OnWire(badge?.Activity), badge?.Subagents,
                         badge?.Agent, badge?.CliPid, badge?.Model, ListedText(g, s, broadcast, badge?.Ticket), badge?.ContextPercent,
                         ListedText(g, s, broadcast, tab.Name), tab.Color,
-                        badge?.Activity == TermActivity.Paced ? true : null, badge?.Activity == TermActivity.Paced ? badge.PacedUntilUtc : null));
+                        badge?.Activity == TermActivity.Paced ? true : null, badge?.Activity == TermActivity.Paced ? badge.PacedUntilUtc : null,
+                        badge?.Activity == TermActivity.Asking ? ListedText(g, s, broadcast, badge.AskingText) : null));
                 }
                 // Titles kept for sessions that ended are let go.
                 if (g.ListedTitles.Count > sessions.Count)

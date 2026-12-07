@@ -71,6 +71,10 @@ public sealed record WallSession
     /// <summary>"Held by pace until 3:40 PM" while <see cref="IsPaced"/>, its reset in this machine's local time; else null.</summary>
     public string? PacedWord => IsPaced ? TermActivity.HeldByPaceWord(PacedUntilUtc) : null;
 
+    /// <summary>With <see cref="TermActivity.Asking"/>, what it asks as its gateway lists it (M.ORCH-T3496): masked there, untrusted,
+    /// shown as plain text only; null otherwise or from an older gateway.</summary>
+    public string? AskingText { get; init; }
+
     /// <summary>A remote CLI's agent state as its gateway lists it (M.ORCH-T2833): the agent it runs as, its claude.exe pid, its
     /// model, the ticket it works and its context fill; each null while unknown, from an older gateway, or for this machine's own.</summary>
     public string? Agent { get; init; }
@@ -209,6 +213,7 @@ public static class TeamWall
             : s.Activity is TermActivity.Busy or TermActivity.Idle or TermActivity.Asking ? s.Activity : null,
         Subagents = Math.Max(0, s.Subagents ?? 0),
         PacedUntilUtc = s.Paced == true || s.Activity == TermActivity.Paced ? s.PacedUntilUtc : null,
+        AskingText = s.Activity == TermActivity.Asking && !string.IsNullOrWhiteSpace(s.AskingText) ? s.AskingText : null,
         Agent = s.Agent,
         CliPid = s.CliPid,
         Model = s.Model,
