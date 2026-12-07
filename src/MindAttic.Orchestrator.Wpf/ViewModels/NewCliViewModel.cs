@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.Json;
 using MindAttic.Components.Wpf.Mvvm;
+using MindAttic.Orchestrator.Billing;
 
 namespace MindAttic.Orchestrator.Wpf.ViewModels;
 
@@ -9,6 +10,7 @@ namespace MindAttic.Orchestrator.Wpf.ViewModels;
 public sealed record NewCliLogin(string Login, string Name, MainViewModel? Tab, string? Why)
 {
     public bool IsAvailable => Why is null;
+    public bool IsApiKey => Login.Equals(ApiKeyPerson.Email, StringComparison.OrdinalIgnoreCase);
     public double Opacity => IsAvailable ? 1.0 : 0.5;
     public string Text => Name.Equals(Login, StringComparison.OrdinalIgnoreCase) || Login.Length == 0 ? Name : $"{Name} ({Login})";
     public string ToolTip => Why ?? Text;
@@ -40,7 +42,8 @@ public sealed class NewCliViewModel : ObservableObject
             ?? machines.FirstOrDefault(m => m.IsHere) ?? machines.FirstOrDefault();
         SelectedMachine = machine;
         var login = preferLogin ?? last?.Login;
-        if (login is not null && machine?.Logins.FirstOrDefault(l => l.Login.Equals(login, StringComparison.OrdinalIgnoreCase)) is { } found)
+        if (login is not null && machine?.Logins.FirstOrDefault(l => l.Login.Equals(login, StringComparison.OrdinalIgnoreCase)) is { } found
+            && (preferLogin is not null || !found.IsApiKey))
             SelectedLogin = found;
     }
 
@@ -55,7 +58,7 @@ public sealed class NewCliViewModel : ObservableObject
             Raise(nameof(Logins));
             Raise(nameof(HasNoLogins));
             Raise(nameof(IsPeer));
-            SelectedLogin = Logins.FirstOrDefault(l => l.IsAvailable) ?? Logins.FirstOrDefault();
+            SelectedLogin = Logins.FirstOrDefault(l => l.IsAvailable && !l.IsApiKey);
             Raise(nameof(Problem));
         }
     }
@@ -91,7 +94,8 @@ public sealed class NewCliViewModel : ObservableObject
             [.. root.LoginTabs.Where(t => t.IsPersonTab && t.IsTabSignedIn && t.ScopeEmail is { Length: > 0 })
                 .Select(t => new NewCliLogin(t.ScopeEmail!, t.TabFaceTitle, t, t.CanAddCli ? null : t.AddCliLockedTip ?? "This login can't start a CLI right now."))]),
         .. root.MeshSidebarMachines.Select(m => new NewCliMachine(m.Machine, m.Name, false, m.Problem,
-            [.. m.Logins.Where(l => l.Login.Length > 0).Select(l => new NewCliLogin(l.Login, l.Name, null, null))])),
+            [.. m.Logins.Where(l => l.Login.Length > 0).Select(l => new NewCliLogin(l.Login, l.Name, null,
+                l.Add is null ? $"{l.Login} isn't signed in on {m.Name}." : null))])),
     ];
 }
 
