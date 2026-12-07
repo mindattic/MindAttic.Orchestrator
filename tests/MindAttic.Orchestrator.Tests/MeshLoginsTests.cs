@@ -83,6 +83,34 @@ public sealed class MeshLoginsGridTests
         }
         finally { Directory.Delete(root, true); }
     }
+
+    [Test]
+    public void The_global_login_is_published_signed_in_as_its_email_whatever_its_own_folder_says()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "mesh-logins-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(root, "ryan@x.com"));
+            Directory.CreateDirectory(Path.Combine(root, "amy@x.com"));
+            var home = Path.Combine(root, "home.json");
+            File.WriteAllText(home, JsonSerializer.Serialize(new { oauthAccount = new { accountUuid = "acct-ryan", emailAddress = "Ryan@x.com" } }));
+
+            var here = MeshLogins.Here(new AccountDirs(root, Path.Combine(root, "claude"), home));
+
+            Assert.That(here, Is.EqualTo(new[] { new MeshLogins.Local("amy@x.com", false), new MeshLogins.Local("ryan@x.com", true) }),
+                "the global login's folder is signed out, but its tab is signed in from ~/.claude");
+
+            Directory.Delete(Path.Combine(root, "ryan@x.com"));
+            Assert.That(MeshLogins.Here(new AccountDirs(root, Path.Combine(root, "claude"), home)),
+                Is.EqualTo(new[] { new MeshLogins.Local("amy@x.com", false), new MeshLogins.Local("ryan@x.com", true) }),
+                "a global login with no folder of its own is still published");
+
+            File.WriteAllText(home, "{}");
+            Assert.That(MeshLogins.Here(new AccountDirs(root, Path.Combine(root, "claude"), home)),
+                Is.EqualTo(new[] { new MeshLogins.Local("amy@x.com", false) }), "a signed-out global login adds nothing");
+        }
+        finally { Directory.Delete(root, true); }
+    }
 }
 
 /// <summary>M.ORCH-T2593: <c>mesh_logins</c> in a throwaway MindAttic.Mesh.Test.&lt;guid&gt; database.</summary>

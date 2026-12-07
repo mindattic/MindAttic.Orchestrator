@@ -55,9 +55,15 @@ public sealed class MeshLogins(MeshConfig config, int connectTimeoutSeconds = 0)
         """;
 
     /// <summary>This machine's logins: every per-CLI login folder's email and whether its own member is signed in there (one
-    /// signed in as another member counts as not). Reads only what <see cref="AccountDir.SignedIn"/> reads to decide that.</summary>
-    public static IReadOnlyList<Local> Here(AccountDirs dirs) =>
-        [.. dirs.All().Select(d => new Local(d.Email, d.SignedIn && d.BorrowedFrom is null))];
+    /// signed in as another member counts as not). Reads only what <see cref="AccountDir.SignedIn"/> reads to decide that. The global
+    /// login (<c>~/.claude</c>) counts as its email's, signed in while it is (M.ORCH-T3542): the dashboard shows that login's tab
+    /// from it, whatever its own folder says, so the other nodes list it as signed in too.</summary>
+    public static IReadOnlyList<Local> Here(AccountDirs dirs)
+    {
+        var global = dirs.GlobalSignedIn ? AccountDirs.Normalize(LoginLook.GlobalEmail(dirs)) : null;
+        var own = dirs.All().Select(d => new Local(d.Email, d.SignedIn && d.BorrowedFrom is null || d.Email == global)).ToList();
+        return global is null || own.Any(l => l.Login == global) ? own : [.. own, new Local(global, true)];
+    }
 
     private SqlConnection Open()
     {
