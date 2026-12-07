@@ -306,6 +306,18 @@ function Remove-AsideFiles([string]$dir) {
     }
 }
 
+# A process can start on the exe just copied in (the gateway restarts its 'ui follow' child on the new build) and hold it
+# while the timestamp is set; the touch is retried briefly, and a file still held only keeps its old time (MAT-T575).
+function Set-FileTouched([string]$path) {
+    for ($i = 1; $i -le 6; $i++) {
+        try { (Get-Item -LiteralPath $path).LastWriteTimeUtc = [DateTime]::UtcNow; return }
+        catch {
+            if ($i -eq 6) { Write-Host "Could not set the time of $path ($($_.Exception.Message)); it keeps its old time." -ForegroundColor Yellow; return }
+            Start-Sleep -Milliseconds (200 * $i)
+        }
+    }
+}
+
 function Copy-Published([string]$from, [string]$to) {
     Remove-AsideFiles $to
     New-Item -ItemType Directory -Force $to | Out-Null
@@ -467,7 +479,7 @@ function Publish-SideBySide([string]$Name, [string]$ProjectDir, [string]$ExeName
         if ($newest -and -not $Force) { $same = (Get-TreeHash (Split-Path $newest)) -eq (Get-TreeHash $stage) }
         if ($same) {
             # Touched, so the next deploy doesn't republish the same code just because the source files are newer.
-            (Get-Item $newest).LastWriteTimeUtc = [DateTime]::UtcNow
+            Set-FileTouched $newest
             Write-Host "$Name is unchanged; the newest installed version stays." -ForegroundColor DarkGray
         } else {
             $ver = [version](Get-Item $stageExe).VersionInfo.FileVersion
@@ -495,7 +507,7 @@ function Install-StagedCli {
     else {
         # The apphost keeps its old time when only Core's method bodies changed (the CLI isn't recompiled), so Core would
         # read newer than it on every later deploy, which would republish it and stop running CLIs each time.
-        (Get-Item $cliExe).LastWriteTimeUtc = [DateTime]::UtcNow
+        Set-FileTouched $cliExe
         Write-Host "Deployed $cliExe" -ForegroundColor Green
     }
 }
