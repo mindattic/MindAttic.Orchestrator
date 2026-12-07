@@ -148,12 +148,25 @@ public sealed class TimelapseCapture : IDisposable
         {
             var bounds = new Rect(0, 0, content.ActualWidth, content.ActualHeight);
             dc.DrawRectangle(window.Background ?? Brushes.Black, null, bounds);
-            dc.DrawRectangle(new VisualBrush(content), null, bounds);
+            dc.DrawRectangle(Snapshot(content, bounds), null, bounds);
         }
         bitmap.Render(visual);
         bitmap.Freeze();
         return bitmap;
     }
+
+    /// <summary>A brush drawing <paramref name="content"/> 1:1 over <paramref name="bounds"/>, clipped to it. A plain VisualBrush fits the
+    /// visual's whole descendant bounds into the rectangle, so anything drawn outside the window (a headless terminal's off-screen
+    /// scrollback rows, a transformed element) shrank the whole dashboard into a corner of the capture (M.ORCH-T3543).</summary>
+    internal static VisualBrush Snapshot(Visual content, Rect bounds) => new(content)
+    {
+        ViewboxUnits = BrushMappingMode.Absolute,
+        Viewbox = bounds,
+        ViewportUnits = BrushMappingMode.Absolute,
+        Viewport = bounds,
+        Stretch = Stretch.Fill,
+        TileMode = TileMode.None,
+    };
 
     internal static byte[] Encode(BitmapSource frame)
     {
