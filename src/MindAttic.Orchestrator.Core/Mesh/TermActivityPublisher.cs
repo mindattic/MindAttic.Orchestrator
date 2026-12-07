@@ -27,13 +27,15 @@ public sealed class TermActivityPublisher(string? path = null)
         {
             Agent = row.Agent, CliPid = row.CliPid, Model = row.Model, Ticket = row.TicketId,
             ContextPercent = row.ContextPercent is { } p ? Math.Round(p, 1) : null,
+            PacedUntilUtc = activity == TermActivity.Paced ? row.PacedUntilUtc : null,
         };
     }
 
-    /// <summary>What <paramref name="row"/>'s CLI's badge reads: asking when blocked on the person, busy as <c>orchestrator busy</c>
-    /// judges it (<see cref="AgentBoardRow.IsBusy"/>), else idle.</summary>
+    /// <summary>What <paramref name="row"/>'s CLI's badge reads: asking when blocked on the person, paced while the pace gate holds
+    /// its turn (M.ORCH-T3515), busy as <c>orchestrator busy</c> judges it (<see cref="AgentBoardRow.IsBusy"/>), else idle.</summary>
     public static TermActivityEntry Of(AgentBoardRow row) =>
-        Entry(row.Asking ? TermActivity.Asking : row.IsBusy ? TermActivity.Busy : TermActivity.Idle, row.Subagents.Count, row);
+        Entry(row.Asking ? TermActivity.Asking : row.State == AgentState.HeldByPace ? TermActivity.Paced
+            : row.IsBusy ? TermActivity.Busy : TermActivity.Idle, row.Subagents.Count, row);
 
     /// <summary>Each live hosted CLI's badge by its TermHost session id: the agent row whose claude.exe is the host's process or runs
     /// under it. A Launcher menu, an exited session and one no row matches yet are left out (unknown, never idle).</summary>

@@ -55,12 +55,21 @@ public sealed record WallSession
     public DateTime? LostSinceUtc { get; init; }
 
     /// <summary>A remote CLI's badge as its machine's dashboard shows it (M.ORCH-T2816): <see cref="TermActivity.Busy"/>,
-    /// <see cref="TermActivity.Idle"/> or <see cref="TermActivity.Asking"/>; null while unknown (an older gateway, no dashboard
-    /// there, this machine's own), which shows no badge rather than idle.</summary>
+    /// <see cref="TermActivity.Idle"/>, <see cref="TermActivity.Asking"/> or <see cref="TermActivity.Paced"/>; null while unknown (an
+    /// older gateway, no dashboard there, this machine's own), which shows no badge rather than idle.</summary>
     public string? Activity { get; init; }
 
     /// <summary>Its running subagents, with <see cref="Activity"/>.</summary>
     public int Subagents { get; init; }
+
+    /// <summary>With <see cref="TermActivity.Paced"/>, when its login's paced window resets (UTC, M.ORCH-T3515); null otherwise.</summary>
+    public DateTime? PacedUntilUtc { get; init; }
+
+    /// <summary>Whether the pace gate holds it (M.ORCH-T3515).</summary>
+    public bool IsPaced => Activity == TermActivity.Paced;
+
+    /// <summary>"Held by pace until 3:40 PM" while <see cref="IsPaced"/>, its reset in this machine's local time; else null.</summary>
+    public string? PacedWord => IsPaced ? TermActivity.HeldByPaceWord(PacedUntilUtc) : null;
 
     /// <summary>A remote CLI's agent state as its gateway lists it (M.ORCH-T2833): the agent it runs as, its claude.exe pid, its
     /// model, the ticket it works and its context fill; each null while unknown, from an older gateway, or for this machine's own.</summary>
@@ -195,8 +204,11 @@ public static class TeamWall
         StartedUtc = s.StartedUtc,
         CanInteract = string.Equals(s.Access, "interact", StringComparison.OrdinalIgnoreCase),
         IsMenu = s.IsMenu,
-        Activity = s.Activity is TermActivity.Busy or TermActivity.Idle or TermActivity.Asking ? s.Activity : null,
+        // Paced rides the wire as busy plus paced: true (M.ORCH-T3515), so an older peer reads it as busy.
+        Activity = (s.Paced == true && s.Activity == TermActivity.Busy) || s.Activity == TermActivity.Paced ? TermActivity.Paced
+            : s.Activity is TermActivity.Busy or TermActivity.Idle or TermActivity.Asking ? s.Activity : null,
         Subagents = Math.Max(0, s.Subagents ?? 0),
+        PacedUntilUtc = s.Paced == true || s.Activity == TermActivity.Paced ? s.PacedUntilUtc : null,
         Agent = s.Agent,
         CliPid = s.CliPid,
         Model = s.Model,

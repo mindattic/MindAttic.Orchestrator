@@ -242,6 +242,8 @@ internal sealed class TeamWallTile : Border, IDisposable
             brush = DownBrush;
         }
         else if (relay is null) { text = "paused"; brush = DownBrush; }
+        // Held by the pace gate on its machine (M.ORCH-T3515): working, but its tool calls wait until its login's reset.
+        else if (Session.PacedWord is { } paced && typing.Length == 0) { text = paced; brush = WaitBrush; }
         else if (link == "live") { text = typing.Length > 0 ? typing : "live"; brush = LiveBrush; }
         else if (link.StartsWith("ended", StringComparison.Ordinal)) { text = "ended"; brush = DownBrush; }
         else { text = link.Length > 0 ? link : "connecting"; brush = WaitBrush; }

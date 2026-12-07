@@ -548,6 +548,9 @@ public sealed class TerminalPaneViewModel : ObservableObject
 
     private bool paneKnown, paneBusy, paneAsking;
     private string? paneGoal;
+    /// <summary>Held by the pace gate (M.ORCH-T3515), and until when its login's paced window resets (UTC); a busy state.</summary>
+    private bool panePaced;
+    private DateTime? panePacedUntilUtc;
     private int paneSubagents;
 
     /// <summary>The number inside this CLI's busy spinner (M.ORCH-T1859): the CLI itself plus its running subagents, e.g. a CLI
@@ -589,7 +592,8 @@ public sealed class TerminalPaneViewModel : ObservableObject
     public bool ShowsPaneIdleBadge => !IsPresumedBusy && (paneKnown || PaneFresh) && !paneBusy && !paneAsking;
 
     /// <summary>The icon in words, so it's never only a picture.</summary>
-    public string PaneActivityWord => ShowsPaneGoalBadge ? "Busy on a goal" : IsPresumedBusy ? "Busy" : !paneKnown ? (PaneFresh ? "Idle" : "") : paneAsking ? "Blocked waiting on you" : paneBusy ? "Busy" : "Idle";
+    public string PaneActivityWord => ShowsPaneGoalBadge ? "Busy on a goal" : IsPresumedBusy ? "Busy" : !paneKnown ? (PaneFresh ? "Idle" : "") : paneAsking ? "Blocked waiting on you"
+        : panePaced ? Term.TermActivity.HeldByPaceWord(panePacedUntilUtc) : paneBusy ? "Busy" : "Idle";
 
     // ── Presumed busy (M.ORCH-T1413) ────────────────────────────────────────
     // A turn's start is pushed (M.ORCH-T1997) but the timed status read (~18 s) is all there is while the stream is down, so an Enter typed here lights the badges at once, presuming its CLI started work, until a
@@ -670,32 +674,37 @@ public sealed class TerminalPaneViewModel : ObservableObject
     /// <summary>Raised when any pane's badges change, so this machine's published badges (<see cref="Term.TermActivity"/>) follow.</summary>
     internal static event Action? BadgesChanged;
 
-    /// <summary>This CLI's badge as its machine's gateway lists it to the mesh (M.ORCH-T2816): asking, busy (a goal's included) or
-    /// idle, as the badges here read; null while none shows (not known yet, a Launcher menu, ended, another machine's CLI).
-    /// With it, the agent state behind it (M.ORCH-T2831) from its last status read: agent, CLI pid, model, ticket, context fill.</summary>
+    /// <summary>This CLI's badge as its machine's gateway lists it to the mesh (M.ORCH-T2816): asking, held by pace (M.ORCH-T3515),
+    /// busy (a goal's included) or idle, as the badges here read; null while none shows (not known yet, a Launcher menu, ended,
+    /// another machine's CLI). With it, the agent state behind it (M.ORCH-T2831) from its last status read: agent, CLI pid, model,
+    /// ticket, context fill.</summary>
     internal Term.TermActivityEntry? PublishedActivity =>
         IsRemote || Ended || Request.IsMenu ? null
         : ShowsPaneAskingBadge ? WithAgentState(new(Term.TermActivity.Asking, paneSubagents))
-        : PaneWorking ? WithAgentState(new(Term.TermActivity.Busy, paneSubagents))
+        : PaneWorking ? WithAgentState(new(panePaced && !IsPresumedBusy ? Term.TermActivity.Paced : Term.TermActivity.Busy, paneSubagents))
         : ShowsPaneIdleBadge ? WithAgentState(new(Term.TermActivity.Idle, paneSubagents))
         : null;
 
     private Term.TermActivityEntry WithAgentState(Term.TermActivityEntry entry) =>
         Mesh.TermActivityPublisher.Entry(entry.Activity, entry.Subagents, statusRow);
 
-    /// <summary>Sets a mirrored peer CLI's badges from its machine's latest listing (M.ORCH-T2816): busy, idle or asking with its
-    /// subagents as that machine's dashboard shows them; no badge at all while the listing doesn't say (an older gateway, no
-    /// dashboard there). A presumption from an Enter typed here ends as a local one does.</summary>
+    /// <summary>Sets a mirrored peer CLI's badges from its machine's latest listing (M.ORCH-T2816): busy, held by pace (M.ORCH-T3515),
+    /// idle or asking with its subagents as that machine's dashboard shows them; no badge at all while the listing doesn't say (an
+    /// older gateway, no dashboard there). A presumption from an Enter typed here ends as a local one does.</summary>
     internal void ApplyRemoteActivity(WallSession listed, DateTime nowUtc)
     {
         if (!IsRemote || Ended) return;
         var known = listed.Activity is not null;
         var asking = listed.Activity == Term.TermActivity.Asking;
-        var busy = asking || listed.Activity == Term.TermActivity.Busy;
+        var paced = listed.IsPaced;
+        var pacedUntil = paced ? listed.PacedUntilUtc : null;
+        var busy = asking || paced || listed.Activity == Term.TermActivity.Busy;
         var subagents = known ? listed.Subagents : 0;
         if (presumedSinceUtc is { } since && known && EndsPresumption(since, busy, nowUtc)) SetPresumed(null);
-        if (known == paneKnown && busy == paneBusy && asking == paneAsking && subagents == paneSubagents) return;
+        if (known == paneKnown && busy == paneBusy && asking == paneAsking && subagents == paneSubagents
+            && paced == panePaced && pacedUntil == panePacedUntilUtc) return;
         paneKnown = known; paneBusy = busy; paneAsking = asking; paneSubagents = subagents;
+        panePaced = paced; panePacedUntilUtc = pacedUntil;
         RaiseBadges();
     }
 
@@ -719,8 +728,12 @@ public sealed class TerminalPaneViewModel : ObservableObject
         UpdateHoverTip(row, takenUtc);
         if (goal != paneGoal) Raise(nameof(TabHoverTip));
         var subagents = row?.Subagents.Count ?? 0;
-        if (known == paneKnown && busy == paneBusy && asking == paneAsking && goal == paneGoal && subagents == paneSubagents) return;
+        var paced = row?.State == AgentState.HeldByPace;
+        var pacedUntil = paced ? row!.PacedUntilUtc : null;
+        if (known == paneKnown && busy == paneBusy && asking == paneAsking && goal == paneGoal && subagents == paneSubagents
+            && paced == panePaced && pacedUntil == panePacedUntilUtc) return;
         paneKnown = known; paneBusy = busy; paneAsking = asking; paneGoal = goal; paneSubagents = subagents;
+        panePaced = paced; panePacedUntilUtc = pacedUntil;
         RaiseBadges();
     }
 

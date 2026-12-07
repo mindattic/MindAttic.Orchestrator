@@ -31,13 +31,15 @@ public sealed record MeshSidebarCli(WallSession Session, ICommand? Open, IComman
     /// <summary>Its badge as a local CLI row draws it (M.ORCH-T2847), from <see cref="WallSession.ShownActivity"/>: none while
     /// unknown, never idle.</summary>
     public string? Activity => Session.ShownActivity;
-    public bool ShowsBusyBadge => Activity == Term.TermActivity.Busy;
+    /// <summary>Busy, or held by the pace gate (M.ORCH-T3515), which is still working.</summary>
+    public bool ShowsBusyBadge => Activity is Term.TermActivity.Busy or Term.TermActivity.Paced;
     public bool ShowsIdleBadge => Activity == Term.TermActivity.Idle;
     public bool ShowsAskingBadge => Activity == Term.TermActivity.Asking;
     /// <summary>Inside the busy ring, the CLI plus its running subagents, as a local row counts them.</summary>
     public string WorkCountText => MainViewModel.CountText(1 + Math.Max(0, Session.Subagents));
     public string WorkWord => MainViewModel.ThinkingWordOf(1, Math.Max(0, Session.Subagents));
-    public string ActivityWord => ShowsAskingBadge ? "Blocked waiting on you" : ShowsBusyBadge ? "Busy" : ShowsIdleBadge ? "Idle" : "";
+    public string ActivityWord => ShowsAskingBadge ? "Blocked waiting on you" : Session.PacedWord is { } paced ? paced
+        : ShowsBusyBadge ? "Busy" : ShowsIdleBadge ? "Idle" : "";
     public bool ShowsIcon => Activity is null;
 
     /// <summary>The other mesh nodes that have this CLI on screen (M.ORCH-T2962), one mark each in the node's colour.</summary>

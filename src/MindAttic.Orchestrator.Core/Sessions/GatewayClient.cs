@@ -66,6 +66,12 @@ public sealed record RemoteSessionInfo
     [JsonPropertyName("ticket")] public string? Ticket { get; init; }
     /// <summary>How full its context is, in percent; null as <see cref="Agent"/> is.</summary>
     [JsonPropertyName("contextPercent")] public double? ContextPercent { get; init; }
+
+    /// <summary>Held by the pace gate (M.ORCH-T3515): <see cref="Activity"/> then reads busy, for an older reader; null otherwise
+    /// or from an older gateway.</summary>
+    [JsonPropertyName("paced")] public bool? Paced { get; init; }
+    /// <summary>With <see cref="Paced"/>, when its login's paced window resets (UTC); null when not known.</summary>
+    [JsonPropertyName("pacedUntil")] public DateTime? PacedUntilUtc { get; init; }
 }
 
 /// <summary>A consent request waiting on this member as a session owner (<c>GET /consents</c>, hub phase 2, M.ORCH-T1641).</summary>

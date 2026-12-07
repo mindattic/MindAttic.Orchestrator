@@ -80,6 +80,10 @@ public sealed record AgentBoardRow(
     /// <summary>The agent its CLI runs as (<see cref="Sessions.SessionContext.Agent"/>, M.ORCH-T2831); null when started without one.</summary>
     public string? Agent { get; init; }
 
+    /// <summary>While <see cref="State"/> is <see cref="AgentState.HeldByPace"/>, when its login's paced window resets (UTC,
+    /// <see cref="Pace.ResetUtc"/>, M.ORCH-T3515); null otherwise or when not known.</summary>
+    public DateTime? PacedUntilUtc { get; init; }
+
     /// <summary>Whether its CLI is busy, as <c>orchestrator busy</c> judges one (M.ORCH-T873): its turn running (or held by the
     /// pace gate), a subagent or a background job running, or an /allocate claim open. What the CLI's pane badge and its person's
     /// tab spin green for.</summary>
@@ -156,7 +160,8 @@ public static class AgentBoard
                     assignment?.Pilot is not null, session.UsageToday,
                     [.. byParent[session.SessionId]]) { Doing = session.Doing, DoingAtUtc = session.DoingAtUtc, Claims = claims, CliPid = cli,
                       Asking = asking?.Contains(session.SessionId) == true, BackgroundJobs = jobs, Goal = session.Goal, Model = session.Model,
-                      ContextPercent = context is { Percent: > 0 } ? context.Percent : null, Agent = context?.Agent });
+                      ContextPercent = context is { Percent: > 0 } ? context.Percent : null, Agent = context?.Agent,
+                      PacedUntilUtc = state == AgentState.HeldByPace ? pace!.ResetUtc : null });
             }
         }
         return [.. rows.OrderByDescending(r => r.LastActivityUtc)];

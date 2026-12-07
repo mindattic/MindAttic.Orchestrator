@@ -144,7 +144,11 @@ internal sealed record GatewaySession(
     [property: JsonPropertyName("contextPercent")] double? ContextPercent = null,
     // M.ORCH-T2795: the tab name (masked as the title is) and #RRGGBB colour its host keeps with it (TermTab); left out when it has none.
     [property: JsonPropertyName("tabName")] string? TabName = null,
-    [property: JsonPropertyName("tabColor")] string? TabColor = null);
+    [property: JsonPropertyName("tabColor")] string? TabColor = null,
+    // M.ORCH-T3515: held by the pace gate (TermActivity.Paced), sent as activity "busy" so an older peer reads it as busy, and when
+    // its login's paced window resets (UTC); each left out otherwise.
+    [property: JsonPropertyName("paced")] bool? Paced = null,
+    [property: JsonPropertyName("pacedUntil")] DateTime? PacedUntilUtc = null);
 
 /// <summary><c>PUT /sessions/{id}/tab</c>'s body (M.ORCH-T2795): a name and a <c>#RRGGBB</c> colour, each left as it is when absent
 /// and cleared when "".</summary>
@@ -710,9 +714,10 @@ internal static class GatewayApp
                     var tab = TermTab.Read(s.Id, g.TabDirectory);
                     list.Add(new GatewaySession(s.Id, ListedTitle(g, s, broadcast), s.Login, s.Repo, s.Cols, s.Rows, s.State, s.ExitCode, s.StartedUtc, s.Protocol,
                         access == GatewayAccess.Interact ? GatewayScopes.Interact : GatewayScopes.Watch, paused, s.IsMenu,
-                        decision.SessionOwner, ConsentText(decision, consent), badge?.Activity, badge?.Subagents,
+                        decision.SessionOwner, ConsentText(decision, consent), TermActivity.OnWire(badge?.Activity), badge?.Subagents,
                         badge?.Agent, badge?.CliPid, badge?.Model, ListedText(g, s, broadcast, badge?.Ticket), badge?.ContextPercent,
-                        ListedText(g, s, broadcast, tab.Name), tab.Color));
+                        ListedText(g, s, broadcast, tab.Name), tab.Color,
+                        badge?.Activity == TermActivity.Paced ? true : null, badge?.Activity == TermActivity.Paced ? badge.PacedUntilUtc : null));
                 }
                 // Titles kept for sessions that ended are let go.
                 if (g.ListedTitles.Count > sessions.Count)
