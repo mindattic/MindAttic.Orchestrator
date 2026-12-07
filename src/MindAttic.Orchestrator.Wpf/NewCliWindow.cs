@@ -159,6 +159,11 @@ internal sealed class NewCliWindow : Window
         panel.Children.Add(footer);
         panel.Children.Add(peerPanel);
         panel.Children.Add(scroll);
+        KeyboardNavigation.SetTabNavigation(panel, KeyboardNavigationMode.Local);
+        KeyboardNavigation.SetTabIndex(top, 0);
+        KeyboardNavigation.SetTabIndex(scroll, 1);
+        KeyboardNavigation.SetTabIndex(peerPanel, 2);
+        KeyboardNavigation.SetTabIndex(footer, 3);
         Content = panel;
         inputs.AddRange([top, scroll, peerPanel]);
 
@@ -179,7 +184,11 @@ internal sealed class NewCliWindow : Window
             };
         }
         UpdateStart();
-        Loaded += (_, _) => machine.Focus();
+        Loaded += (_, _) =>
+        {
+            if (model.SelectedMachine is not null && model.SelectedLogin is not null && model.Problem is null) projectFilter.Focus();
+            else machine.Focus();
+        };
     }
 
     private void OnModelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
