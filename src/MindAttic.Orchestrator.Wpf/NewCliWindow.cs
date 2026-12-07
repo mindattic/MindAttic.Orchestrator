@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
@@ -104,7 +105,7 @@ internal sealed class NewCliWindow : Window
 
         problem.SetResourceReference(StyleProperty, "MaMutedText");
         AutomationProperties.SetLiveSetting(problem, AutomationLiveSetting.Polite);
-        AutomationProperties.SetName(problem, "Start status");
+        AutomationProperties.SetHelpText(problem, "Start status");
 
         promptBox.SetResourceReference(StyleProperty, "MaTextBox");
         promptBox.MaxLength = this.maxPromptChars;
@@ -115,7 +116,7 @@ internal sealed class NewCliWindow : Window
         var promptLabel = new Label { Content = "Opening _prompt", Target = promptBox, Padding = new Thickness(0), VerticalAlignment = VerticalAlignment.Bottom };
         promptLabel.SetResourceReference(ForegroundProperty, "MaText");
         promptCount.SetResourceReference(StyleProperty, "MaMutedText");
-        AutomationProperties.SetName(promptCount, "Opening prompt length");
+        AutomationProperties.SetHelpText(promptCount, "Opening prompt length");
         var promptHeader = new DockPanel();
         promptHeader.SetResourceReference(MarginProperty, "SpaceBXS");
         DockPanel.SetDock(promptCount, Dock.Right);
@@ -264,7 +265,12 @@ internal sealed class NewCliWindow : Window
     private void UpdateStart()
     {
         var why = model.Problem ?? (Repo is null ? "Pick a repo." : null);
-        problem.Text = status ?? why ?? "";
+        var said = status ?? why ?? "";
+        var changed = problem.Text != said;
+        problem.Text = said;
+        if (changed && said.Length > 0)
+            (UIElementAutomationPeer.FromElement(problem) ?? UIElementAutomationPeer.CreatePeerForElement(problem))
+                ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
         startButton.IsEnabled = !busy && why is null;
         cancel.Content = busy ? "_Close" : "_Cancel";
         AutomationProperties.SetName(cancel, busy ? "Close" : "Cancel");
