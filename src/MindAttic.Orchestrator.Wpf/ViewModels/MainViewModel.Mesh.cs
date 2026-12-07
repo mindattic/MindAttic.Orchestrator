@@ -110,10 +110,15 @@ public sealed partial class MainViewModel
             RaiseOnEveryTab(nameof(MeshUiOfflineText));
         });
         // Not for a shared toast's own row (M.ORCH-T3118): two nodes clearing the same toast isn't a fight worth a toast of its own.
-        replica.NotApplied += (_, refusal) => { if (!SharedToasts.IsKey(refusal.Op.Key)) OnUiThread(() => Toasts.Insert(0, NotAppliedToast(refusal))); };
-        replica.Overwritten += (_, loss) => { if (!SharedToasts.IsKey(loss.Key)) OnUiThread(() => Toasts.Insert(0, LostEditToast(loss))); };
+        replica.NotApplied += (_, refusal) => { if (ToastsOnFight(refusal.Op.Key)) OnUiThread(() => Toasts.Insert(0, NotAppliedToast(refusal))); };
+        replica.Overwritten += (_, loss) => { if (ToastsOnFight(loss.Key)) OnUiThread(() => Toasts.Insert(0, LostEditToast(loss))); };
         return new(replica, Store.LoadSettings, new MeshUiLatency(Store));
     }
+
+    /// <summary>Whether losing <paramref name="key"/> to another machine is worth a toast: only a field a person set. Not a shared
+    /// toast's own row (M.ORCH-T3118), and not banner/last-seen, which every dashboard on screen writes by itself about once a minute
+    /// with newest-wins, so two nodes open side by side "fought" over it and raised a lost-edit toast on every flip (M.ORCH-T3539).</summary>
+    internal static bool ToastsOnFight(string key) => !SharedToasts.IsKey(key) && !string.Equals(key, LastSeenKey, StringComparison.Ordinal);
 
     /// <summary>The toast a lost hot key fight raises (M.ORCH-T3026): which field this dashboard set moments before, and the machine and
     /// time whose later write now stands.</summary>
