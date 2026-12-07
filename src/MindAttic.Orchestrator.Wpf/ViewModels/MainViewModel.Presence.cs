@@ -23,31 +23,69 @@ public sealed partial class MainViewModel
     private DispatcherTimer? presenceTimer;
     private static MainViewModel? presenceRoot;
 
+    /// <summary>The mesh config and settings presence works from, read on the thread pool (M.ORCH-T3557) so the UI thread's
+    /// presence work touches only memory; null until the first read lands.</summary>
+    private sealed record PresenceRead(MeshConfig? Config, OrchestratorSettings Settings);
+
+    private static readonly OrchestratorSettings presenceDefaults = new();
+    private volatile PresenceRead? presenceRead;
+    private bool presenceReading;
+    private Task presenceWrite = Task.CompletedTask;
+
     /// <summary>Starts publishing this dashboard's presence (once, on the root's UI thread).</summary>
     internal void StartPresence()
     {
         if (root is not null) { root.StartPresence(); return; }
         if (presenceTimer is not null) return;
         presenceRoot = this;
+        var show = new CoalescedRun(OnUiThread, ShowPresence);
         AllTerminals.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(TerminalsViewModel.SelectedPane)) PublishPresence(); };
         AllTerminals.Panes.CollectionChanged += (_, _) => PublishPresence();
         MeshUi.Replica.Changed += (_, change) =>
         {
-            if (change.Key.StartsWith(MeshUiKeys.Presence, StringComparison.Ordinal)) OnUiThread(ShowPresence);
+            if (change.Key.StartsWith(MeshUiKeys.Presence, StringComparison.Ordinal)) show.Request();
         };
         presenceTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
-        presenceTimer.Tick += (_, _) => { PublishPresence(); ShowPresence(); };
+        presenceTimer.Tick += async (_, _) => { await ReadPresenceAsync(); PublishPresence(); ShowPresence(); };
         presenceTimer.Start();
+        _ = StartPresenceAsync();
+    }
+
+    private async Task StartPresenceAsync()
+    {
+        await ReadPresenceAsync();
         PublishPresence();
     }
 
+    /// <summary>Reads the mesh config and settings on the thread pool into <see cref="presenceRead"/>; one read at a time, the
+    /// last one kept when a read fails. Never throws.</summary>
+    private async Task ReadPresenceAsync()
+    {
+        if (presenceReading) return;
+        presenceReading = true;
+        try
+        {
+            var store = Store;
+            presenceRead = await Task.Run(() => new PresenceRead(MeshConfig.Load(), store.TryLoadSettings(out var s) ? s : new OrchestratorSettings()));
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            OrchestratorLog.For("Dashboard").Error(ex, "Reading the settings for this dashboard's presence failed; contained");
+        }
+        finally
+        {
+            presenceReading = false;
+        }
+    }
+
     /// <summary>The marks for each CLI, by session key: every other live node that has it on screen, in its colour and name,
-    /// from the replica's presence rows and the last mesh read's members, names and colours; empty outside a mesh.</summary>
+    /// from the replica's presence rows and the last mesh read's members, names and colours; empty outside a mesh. Reads only
+    /// memory, so it's safe on any thread.</summary>
     internal IReadOnlyDictionary<string, IReadOnlyList<PresenceMark>> PresenceMarks()
     {
         if (root is not null) return root.PresenceMarks();
         if (meshSidebarRead is not { } read || meshMachineRead is not { } self) return new Dictionary<string, IReadOnlyList<PresenceMark>>();
-        var settings = Store.TryLoadSettings(out var s) ? s : new OrchestratorSettings();
+        var settings = presenceRead?.Settings ?? presenceDefaults;
         var others = MeshPresence.Others(MeshUi.Replica.Rows, self, DateTime.UtcNow, settings.PresenceExpirySeconds, read.Members);
         var colours = MeshNodeColours.Assign(read.Members.Append(self).Concat(read.Rows.Select(r => r.Machine)), read.NodeColours);
         return MeshPresence.Viewers(others).ToDictionary(v => v.Key, v => (IReadOnlyList<PresenceMark>)[.. v.Value.Select(m =>
@@ -55,12 +93,12 @@ public sealed partial class MainViewModel
                 colours.GetValueOrDefault(m)))], StringComparer.Ordinal);
     }
 
-    /// <summary>Puts each tab's marks on it (M.ORCH-T2961). Never throws.</summary>
-    private void ShowPresence()
+    /// <summary>Puts each tab's marks on it (M.ORCH-T2961), worked out on the thread pool and put on here. Never throws.</summary>
+    private async void ShowPresence()
     {
         try
         {
-            var marks = PresenceMarks();
+            var marks = await Task.Run(PresenceMarks);
             foreach (var pane in AllTerminals.Panes)
                 pane.Viewers = AllTerminals.SessionKeyOf(pane) is { } key && marks.TryGetValue(key, out var m) ? m : [];
             ShowSidebarPresence();
@@ -71,18 +109,31 @@ public sealed partial class MainViewModel
         }
     }
 
-    /// <summary>Writes this dashboard's presence row when it changed or is due for renewal, or clears it; never throws.</summary>
+    /// <summary>Writes this dashboard's presence row when it changed or is due for renewal, or clears it, from the last
+    /// <see cref="presenceRead"/>; what's on screen is taken here and the write (the replica keeps it in the database) runs on the
+    /// thread pool, one after another in order. Never throws.</summary>
     private void PublishPresence()
     {
         try
         {
-            if (MeshConfig.Load() is not { } config) return;
-            var settings = Store.TryLoadSettings(out var s) ? s : new OrchestratorSettings();
-            presence ??= new(MeshUi.Replica, config.Machine);
+            if (presenceRead is not { Config: { } config, Settings: var settings }) return;
+            var publisher = presence ??= new(MeshUi.Replica, config.Machine);
+            var ui = MeshUi;
             var shown = AllTerminals.SelectedPane is { Ended: false } pane ? AllTerminals.SessionKeyOf(pane) : null;
-            var open = AllTerminals.Panes.Where(p => !p.Ended).Select(AllTerminals.SessionKeyOf).OfType<string>();
-            var idle = MeshPresence.Idle(LastInputUtc(), DateTime.UtcNow, settings.PresenceIdleMinutes);
-            if (presence.Publish(shown, open, idle, DateTime.UtcNow, settings.PresenceExpirySeconds)) MeshUi.Tick();
+            string[] open = [.. AllTerminals.Panes.Where(p => !p.Ended).Select(AllTerminals.SessionKeyOf).OfType<string>()];
+            var now = DateTime.UtcNow;
+            var idle = MeshPresence.Idle(LastInputUtc(), now, settings.PresenceIdleMinutes);
+            presenceWrite = presenceWrite.ContinueWith(_ =>
+            {
+                try
+                {
+                    if (publisher.Publish(shown, open, idle, now, settings.PresenceExpirySeconds)) ui.Tick();
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    OrchestratorLog.For("Dashboard").Error(ex, "Publishing this dashboard's presence failed; contained");
+                }
+            }, TaskScheduler.Default);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -98,6 +149,7 @@ public sealed partial class MainViewModel
         vm.StopTimers();
         try
         {
+            vm.presenceWrite.Wait(TimeSpan.FromSeconds(Math.Max(1, (vm.presenceRead?.Settings ?? presenceDefaults).MeshConnectTimeoutSeconds)));
             if (!publisher.Clear()) return;
             if (vm.Store.TryLoadSettings(out var settings) && vm.Store.Db.MeshShare is { } mesh && MeshUiState.For(settings, mesh) is { } state)
                 state.Delete(publisher.Key, vm.MeshUi.Replica.Pending(publisher.Key)?.OpId ?? Guid.NewGuid());
