@@ -574,8 +574,16 @@ internal sealed class StartCommand : Command<StartCommand.Settings>
             resumeSession: settings.Resume);
         if (request.Problem() is { } problem) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(problem)}[/]"); return 1; }
         TermSessionRecord started;
-        try { started = TermLauncher.Start(request); }
-        catch (InvalidOperationException ex) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(ex.Message)}[/]"); return 1; }
+        // The tab file goes beside the host's record before it starts (as the dashboard and dispatcher do), so the CLI parks, resumes and keeps its agent id.
+        var sessionId = MindAttic.Orchestrator.Term.TermProtocol.NewSessionId();
+        MindAttic.Orchestrator.Sessions.TermPaneFile.Write(sessionId, request);
+        try { started = TermLauncher.Start(TermLaunchSpec.From(request) with { Id = sessionId }); }
+        catch (InvalidOperationException ex)
+        {
+            MindAttic.Orchestrator.Sessions.TermPaneFile.Delete(sessionId);
+            AnsiConsole.MarkupLine($"[red]{Markup.Escape(ex.Message)}[/]");
+            return 1;
+        }
         AnsiConsole.MarkupLine($"{(settings.Resume is null ? "Started" : "Resumed")} [bold]{provider}[/] in {Markup.Escape(repo.Name)}" +
             (email is null ? "" : $" on {Markup.Escape(email)}'s own login") + $" as agent {Markup.Escape(started.AgentId ?? "?")}.");
         Console.Out.WriteLine(TermStartedLine.For(started));
