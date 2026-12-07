@@ -420,4 +420,64 @@ public sealed class MeshSidebarTests
     {
         var login = new MeshSidebarLogin("ryandebraal@mindattic.com", null, []);
         Assert.That(login.Name, Is.EqualTo("ryandebraal"));
-    }}
+    }
+
+    private static MeshLogins.Usage Titled(string name, double? weekly = null, int age = 10) => new(name, weekly, weekly, null, null, age);
+
+    [Test]
+    public void A_remote_machines_logins_are_listed_by_the_name_its_node_published_as_its_own_section_lists_them()
+    {
+        var groups = Group(["omni"],
+        [
+            new("omni", "ohleo199@x.com", true, default, Titled("Erin")),
+            new("omni", "pdftransferjr@x.com", true, default, Titled("Jordan")),
+            new("omni", "ultra@x.com", true, default, Titled("Ultra")),
+            new("omni", "ryandebraal@x.com", true, default, Titled("Ryan")),
+            new("omni", "shampoo1232@x.com", true, default, Titled("Amy")),
+        ]);
+
+        var omni = groups.Single();
+        Assert.That(omni.Logins.Select(l => l.Name), Is.EqualTo(new[] { "Amy", "Erin", "Jordan", "Ryan", "Ultra" }), "by name, not by email (M.ORCH-T3540)");
+    }
+
+    [Test]
+    public void The_api_key_sorts_after_every_login_and_a_cli_with_no_login_last()
+    {
+        var order = MeshSidebar.LoginOrder(["", Billing.ApiKeyPerson.Email, "zed@x.com", "amy@x.com"], l => l.Length == 0 ? "Unknown login" : l == "zed@x.com" ? "Aaron" : "Amy");
+        Assert.That(order, Is.EqualTo(new[] { "zed@x.com", "amy@x.com", Billing.ApiKeyPerson.Email, "" }));
+    }
+
+    [Test]
+    public void A_name_published_before_any_usage_names_the_login_and_draws_no_bars()
+    {
+        var login = Group(["omni"], [new("omni", "ryandebraal@x.com", true, default, Titled("Ryan"))]).Single().Logins.Single();
+        Assert.That(login.Name, Is.EqualTo("Ryan"));
+        Assert.That(login.HasPublished, Is.False, "no figures were published, so no empty bars");
+    }
+
+    [Test]
+    public void Published_figures_win_over_a_name_only_row_and_keep_its_name()
+    {
+        var rows = new List<MeshLogins.Row>
+        {
+            new("omni", "ryan@x.com", true, default, new MeshLogins.Usage(null, null, null, null, null, 5)),
+            new("attic", "ryan@x.com", true, default, Titled("Ryan", weekly: 40, age: 30)),
+        };
+        var usage = MeshSidebar.Published("ryan@x.com", "omni", rows);
+        Assert.That(usage?.WeeklyPercent, Is.EqualTo(40));
+        Assert.That(usage?.DisplayName, Is.EqualTo("Ryan"));
+        Assert.That(MeshSidebar.Published("ryan@x.com", "omni", [rows[0], new("omni", "ryan@x.com", true, default, Titled("Ryan"))])?.DisplayName,
+            Is.EqualTo("Ryan"), "a name from any row fills a row without one");
+    }
+
+    [Test]
+    public void The_shared_manual_order_still_wins_over_the_name_order()
+    {
+        var expansion = new MeshNodeExpansion();
+        MeshSidebar.MoveLogin("omni", ["ultra@x.com", "amy@x.com"], "ultra@x.com", expansion);
+        var logins = MeshSidebar.Remotes("snowcrash", "SnowCrash", ["omni"],
+            [new("omni", "amy@x.com", true, default, Titled("Amy")), new("omni", "ultra@x.com", true, default, Titled("Ultra"))],
+            [], [], _ => null, _ => null, expansion: expansion).Single().Logins;
+        Assert.That(logins.Select(l => l.Name), Is.EqualTo(new[] { "Ultra", "Amy" }));
+    }
+}

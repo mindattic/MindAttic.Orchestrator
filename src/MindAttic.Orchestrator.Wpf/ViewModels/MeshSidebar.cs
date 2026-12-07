@@ -181,13 +181,17 @@ public sealed record MeshSidebarLogin(string Login, MainViewModel? Tab, IReadOnl
 
     /// <summary>The name the login's own node published, else this dashboard's own name for it (its tab's), else the email's part
     /// before the @ (M.ORCH-T2773: never a raw email in the tree), else "Unknown login".</summary>
-    public string Name => Published?.DisplayName is { Length: > 0 } published ? published
-        : Tab?.TabFaceTitle is { Length: > 0 } name ? name
-        : LoginLook.DefaultAlias(Login) is { Length: > 0 } alias ? alias : Login.Length > 0 ? Login : "Unknown login";
+    public string Name => NameOf(Login, Published, Tab);
+
+    internal static string NameOf(string login, MeshLogins.Usage? published, MainViewModel? tab) =>
+        published?.DisplayName is { Length: > 0 } name ? name
+        : tab?.TabFaceTitle is { Length: > 0 } title ? title
+        : LoginLook.DefaultAlias(login) is { Length: > 0 } alias ? alias : login.Length > 0 ? login : "Unknown login";
     public bool HasUsage => HasPublished || Tab is not null;
-    public bool HasPublished => Published is not null;
-    /// <summary>Whether the bars bind to this dashboard's own tab: only when nothing was published.</summary>
-    public bool ShowsTabUsage => Published is null && Tab is not null;
+    /// <summary>Whether its node published figures for it; a name published before any usage is known (M.ORCH-T3540) draws no bars.</summary>
+    public bool HasPublished => Published is { WeeklyPercent: not null } or { FiveHourPercent: not null };
+    /// <summary>Whether the bars bind to this dashboard's own tab: only when no figures were published.</summary>
+    public bool ShowsTabUsage => !HasPublished && Tab is not null;
     public double WeeklyPercent => Math.Max(0, Published?.WeeklyPercent ?? 0);
     public double FiveHourPercent => Math.Max(0, Published?.FiveHourPercent ?? 0);
     public System.Windows.Media.Brush WeeklyBrush => MainViewModel.BandBrush(Published?.WeeklyPercent);
@@ -197,7 +201,7 @@ public sealed record MeshSidebarLogin(string Login, MainViewModel? Tab, IReadOnl
     public bool IsUsageStale => UsageStale is not null;
     public double UsageOpacity => IsUsageStale ? 0.5 : 1.0;
     /// <summary>The bars' figures and resets as published, or why they're greyed.</summary>
-    public string UsageToolTip => Published is not { } p ? Login
+    public string UsageToolTip => !HasPublished || Published is not { } p ? Login
         : $"Weekly {Percent(p.WeeklyPercent)}{Resets(p.WeeklyResetsUtc)}; 5-hour {Percent(p.FiveHourPercent)}{Resets(p.FiveHourResetsUtc)}"
           + (UsageStale is { } stale ? $". {stale}" : "");
     internal string UsageKey => $"{(Published is { } p ? p with { AgeSeconds = 0 } : null)}|{UsageStale}|{Symbols}";
@@ -443,12 +447,8 @@ public static class MeshSidebar
             var online = source is { Online: true };
             var sessions = online ? source!.Sessions.Where(s => !s.IsMenu).ToList() : [];
             var signedIn = rows.Where(r => r.SignedIn && r.Machine.Equals(machine, StringComparison.OrdinalIgnoreCase)).Select(r => r.Login).ToList();
-            var logins = signedIn
-                .Concat(sessions.Select(s => s.Login ?? ""))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .OrderBy(l => l.Length == 0)
-                .ThenBy(l => l, StringComparer.OrdinalIgnoreCase)
-                .ToList();
+            var logins = LoginOrder(signedIn.Concat(sessions.Select(s => s.Login ?? "")).Distinct(StringComparer.OrdinalIgnoreCase),
+                login => MeshSidebarLogin.NameOf(login, Published(login, machine, rows), login.Length == 0 ? null : tabOf(login)));
             var placed = ArrangeLogins(machine, logins, expansion)
                 .Select(login => (Published(login, machine, rows), new MeshSidebarLogin(login, login.Length == 0 ? null : tabOf(login), [.. sessions
                     .Where(s => (s.Login ?? "").Equals(login, StringComparison.OrdinalIgnoreCase))
@@ -466,6 +466,16 @@ public static class MeshSidebar
         }
         return list;
     }
+
+    /// <summary>How a machine's logins are listed by default (M.ORCH-T3540), as that machine's own section lists its tabs
+    /// (LoginScope.Tabs, M.ORCH-T752): by the name each shows, case-insensitive, ties by email; the API key's person after them
+    /// (M.ORCH-T906) and the CLIs with no login last. <see cref="ArrangeLogins"/> then applies the order people moved them into.</summary>
+    public static IReadOnlyList<string> LoginOrder(IEnumerable<string> logins, Func<string, string> nameOf) =>
+        [.. logins
+            .OrderBy(l => l.Length == 0)
+            .ThenBy(l => Billing.ApiKeyPerson.Is(l))
+            .ThenBy(nameOf, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(l => l, StringComparer.OrdinalIgnoreCase)];
 
     /// <summary><paramref name="logins"/> (as listed by default) laid out by the order the people of the mesh moved them into
     /// (M.ORCH-T2947): <see cref="TabOrder.Arrange"/> over each login's shared <c>sidebar/login-order/{machine}|{login}</c> key, so a
@@ -489,14 +499,19 @@ public static class MeshSidebar
     public static readonly IComparer<WallSession> CliOrder = Comparer<WallSession>.Create((a, b) =>
         TabOrder.Compare(new TabOrder.Place(a.Login, a.StartedUtc, a.Key, a.Repo), new TabOrder.Place(b.Login, b.StartedUtc, b.Key, b.Repo)));
 
-    /// <summary>A login's published name and usage (M.ORCH-T2814): <paramref name="machine"/>'s own row for it when that has some,
-    /// else the freshest any node published, so a login known on any node shows by its name everywhere; null when none did.</summary>
+    /// <summary>A login's published name and usage (M.ORCH-T2814): the figures from <paramref name="machine"/>'s own row for it when
+    /// that has some, else the freshest figures any node published; with no figures anywhere, the name alone (a node publishes its
+    /// name before its usage is known, M.ORCH-T3540). The name is that row's, else <paramref name="machine"/>'s, else the freshest
+    /// any node published, so a login known on any node shows by its name everywhere; null when none published anything.</summary>
     public static MeshLogins.Usage? Published(string login, string machine, IReadOnlyList<MeshLogins.Row> rows)
     {
         if (login.Length == 0) return null;
-        var mine = rows.Where(r => r.Usage is not null && r.Login.Equals(login, StringComparison.OrdinalIgnoreCase)).ToList();
-        return (mine.FirstOrDefault(r => r.Machine.Equals(machine, StringComparison.OrdinalIgnoreCase))
-            ?? mine.OrderBy(r => r.Usage!.AgeSeconds).FirstOrDefault())?.Usage;
+        var mine = rows.Where(r => r.Usage is not null && r.Login.Equals(login, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(r => !r.Machine.Equals(machine, StringComparison.OrdinalIgnoreCase)).ThenBy(r => r.Usage!.AgeSeconds)
+            .Select(r => r.Usage!).ToList();
+        var chosen = mine.FirstOrDefault(u => u.WeeklyPercent is not null || u.FiveHourPercent is not null) ?? mine.FirstOrDefault();
+        return chosen is { DisplayName: null or "" } && mine.Select(u => u.DisplayName).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n)) is { } name
+            ? chosen with { DisplayName = name } : chosen;
     }
 
     /// <summary>Why a published usage reading is greyed ("Published 12 min ago"), or null while it's within

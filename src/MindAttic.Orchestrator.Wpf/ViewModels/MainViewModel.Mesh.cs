@@ -255,10 +255,10 @@ public sealed partial class MainViewModel
 
     private volatile IReadOnlyList<MeshLogins.LocalUsage>? meshUsageOut;
 
-    /// <summary>What this tab shows for its login: its title, the weekly and 5-hour figures and their resets; null with no login or no figures.</summary>
+    /// <summary>What this tab shows for its login: its title, the weekly and 5-hour figures and their resets; null with no login. A
+    /// login whose figures aren't known yet still publishes its title (M.ORCH-T3540), so other nodes name it as this one does.</summary>
     internal MeshLogins.LocalUsage? MeshUsage() =>
-        ScopeEmail is { Length: > 0 } email && (WeekUsed is not null || FiveHourUsed is not null)
-            ? new(email, TabFaceTitle, WeekUsed, FiveHourUsed, WeekReset, FiveHourResetUtc) : null;
+        ScopeEmail is { Length: > 0 } email ? new(email, TabFaceTitle, WeekUsed, FiveHourUsed, WeekReset, FiveHourResetUtc) : null;
 
     private MainViewModel? OrgTabFor(string login) =>
         OrgTabs.FirstOrDefault(t => t.ScopeEmail is { } email && email.Equals(login, StringComparison.OrdinalIgnoreCase));
