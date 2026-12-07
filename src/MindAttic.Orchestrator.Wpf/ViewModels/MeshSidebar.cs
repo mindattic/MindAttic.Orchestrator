@@ -90,6 +90,12 @@ public sealed class MeshNodeExpansion
     /// <summary>What was last chosen for the login node, null when nothing was.</summary>
     public bool? Shared(string machine, string login) => Read(MeshUiKeys.SidebarExpand(Key(machine), Key(login)));
 
+    /// <summary><see cref="Shared(string, string)"/>, and for <paramref name="globalEmail"/> (the global login of
+    /// <paramref name="machine"/>) the key with no login while its email has none (M.ORCH-T3555), as <see cref="LoginOrder(string, string, string?)"/>.</summary>
+    public bool? Shared(string machine, string login, string? globalEmail) =>
+        Shared(machine, login)
+        ?? (globalEmail is { Length: > 0 } global && login.Equals(global, StringComparison.OrdinalIgnoreCase) ? Shared(machine, "") : null);
+
     public void Set(string machine, string login, bool open) => Write(MeshUiKeys.SidebarExpand(Key(machine), Key(login)), open);
 
     public bool IsNodeExpanded(string machine) => Read(MeshUiKeys.SidebarExpandNode(Key(machine))) ?? true;

@@ -31,19 +31,24 @@ public sealed partial class MainViewModel
             if (login is null) pane.RefreshExpanded();
             else foreach (var node in pane.Logins.Where(l => l.Login.Equals(login, StringComparison.OrdinalIgnoreCase))) node.RefreshExpanded();
         if (login is not null && MeshMachineHere is { } here && here.Equals(machine, StringComparison.OrdinalIgnoreCase))
-            foreach (var tab in self.OrgTabs.Where(t => t.ScopeEmail is { } email && email.Equals(login, StringComparison.OrdinalIgnoreCase)))
+            foreach (var tab in self.OrgTabs.Where(t => t.MeshLogin is { } email && (email.Equals(login, StringComparison.OrdinalIgnoreCase) || login.Length == 0 && t.tab.IsGlobal)))
                 tab.ShowSharedExpanded();
     }
 
-    /// <summary>Shows this login node's shared expanded state, when one was chosen on any node.</summary>
+    /// <summary>Shows this login node's shared expanded state, kept under the login the mesh knows it by (<see cref="MeshLogin"/>,
+    /// the global tab by its email, M.ORCH-T3555) as every other node's section of this machine reads it; with none chosen on any
+    /// node yet, this node's own state is written there, so the other sections draw it as this tree does.</summary>
     private void ShowSharedExpanded()
     {
-        if (ScopeEmail is { } email && MeshMachineHere is { } here && MeshExpansion.Shared(here, email) is { } open) ShowExpanded(open);
+        if (MeshLogin is not { Length: > 0 } email || MeshMachineHere is not { } here) return;
+        var open = MeshExpansion.Shared(here, email, Root.workspace?.GlobalEmail) ?? isExpanded;
+        ShowExpanded(open);
+        MeshExpansion.Set(here, email, open);
     }
 
     /// <summary>The person's own toggle of this login node: written to the shared UI state.</summary>
     private void ShareExpanded(bool open)
     {
-        if (ScopeEmail is { } email && MeshMachineHere is { } here) MeshExpansion.Set(here, email, open);
+        if (MeshLogin is { Length: > 0 } email && MeshMachineHere is { } here) MeshExpansion.Set(here, email, open);
     }
 }

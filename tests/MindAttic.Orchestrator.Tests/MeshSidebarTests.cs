@@ -532,6 +532,22 @@ public sealed class MeshSidebarTests
             "another node's section, which lists it by its email, puts it where its own node moved it");
     }
 
+    [Test]
+    public void A_logins_expanded_state_is_one_value_for_its_own_tree_and_every_other_nodes_section()
+    {
+        // M.ORCH-T3555: the global tab's old key had no email; its email's row is the one every section reads.
+        var expansion = new MeshNodeExpansion();
+        expansion.Set("omni", "", false);
+        Assert.That(expansion.Shared("omni", "Ryan@x.com", "ryan@x.com"), Is.False, "the old key with no email still holds");
+        Assert.That(expansion.Shared("omni", "ryan@x.com", null), Is.Null, "only for the global login");
+
+        expansion.Set("omni", "amy@x.com", false);
+        var row = new MeshSidebarLogin("amy@x.com", null, [], Machine: "Omni", Expansion: expansion);
+        Assert.That(row.IsExpanded, Is.False, "another node's section reads the row its own tree wrote");
+        row.IsExpanded = true;
+        Assert.That(expansion.Shared("omni", "amy@x.com"), Is.True, "and its own tree reads the row that section wrote");
+    }
+
     private static MeshLogins.Usage Stated(string name, string status) => new(name, null, null, null, null, 10, status);
 
     [Test]
