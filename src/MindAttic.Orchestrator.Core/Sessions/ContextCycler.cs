@@ -387,11 +387,22 @@ public sealed class ContextCycler(string? directory = null)
     /// a mark whose transcript has been written since (an Esc that fires no hook) is gone too, so the flag drops as soon as
     /// the CLI is running again. Only each live CLI process's newest session counts, as in <see cref="LiveSessions"/>.
     /// </summary>
-    public IReadOnlySet<string> AskingSessions(DateTime nowUtc, Func<int, bool>? alive = null)
+    public IReadOnlySet<string> AskingSessions(DateTime nowUtc, Func<int, bool>? alive = null) =>
+        AskingQuestions(nowUtc, alive).Keys.ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>The longest <see cref="AskingQuestions"/> keeps of what a session asks, whatever its state file holds.</summary>
+    public const int MaxAskingText = 200;
+
+    /// <summary>
+    /// <see cref="AskingSessions"/>, each with what it asks (M.ORCH-T3495): the context gate's <c>asking_text</c> beside its mark,
+    /// the permission notification's own message or the question it put, from the hook's data only (never screen text), already
+    /// masked of token shapes; one line of at most <see cref="MaxAskingText"/> characters, null when it kept none.
+    /// </summary>
+    public IReadOnlyDictionary<string, string?> AskingQuestions(DateTime nowUtc, Func<int, bool>? alive = null)
     {
-        var found = new HashSet<string>(StringComparer.Ordinal);
+        var found = new Dictionary<string, string?>(StringComparer.Ordinal);
         if (!System.IO.Directory.Exists(Directory)) return found;
-        var newest = new Dictionary<int, (string Session, DateTime At, bool Asking)>();
+        var newest = new Dictionary<int, (string Session, DateTime At, bool Asking, string? Text)>();
         foreach (var file in DirectoryFiles("*.state.json"))
         {
             try
@@ -402,14 +413,25 @@ public sealed class ContextCycler(string? directory = null)
                 var root = doc.RootElement;
                 if (!root.TryGetProperty("pid", out var p) || p.ValueKind != JsonValueKind.Number || !p.TryGetInt32(out var pid)) continue;
                 var session = Path.GetFileName(file)[..^".state.json".Length];
-                if (!newest.TryGetValue(pid, out var seen) || written > seen.At) newest[pid] = (session, written, IsAsking(root));
+                if (!newest.TryGetValue(pid, out var seen) || written > seen.At) newest[pid] = (session, written, IsAsking(root), AskingTextOf(root));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException) { }
         }
         alive ??= IsClaude;
-        foreach (var (pid, (session, _, asking)) in newest)
-            if (asking && alive(pid)) found.Add(session);
+        foreach (var (pid, (session, _, asking, text)) in newest)
+            if (asking && alive(pid)) found[session] = text;
         return found;
+    }
+
+    /// <summary>A state's <c>asking_text</c> as one line of printable characters, at most <see cref="MaxAskingText"/> long; null
+    /// when it has none.</summary>
+    internal static string? AskingTextOf(JsonElement state)
+    {
+        if (!state.TryGetProperty("asking_text", out var t) || t.ValueKind != JsonValueKind.String || t.GetString() is not { } raw) return null;
+        var line = string.Join(' ', raw.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        line = new string([.. line.Where(c => !char.IsControl(c))]);
+        if (line.Length > MaxAskingText) line = line[..(MaxAskingText - 1)] + "…";
+        return line.Length > 0 ? line : null;
     }
 
     /// <summary>Whether a session's state still says it's blocked on you: its <c>asking</c> mark, with no transcript line

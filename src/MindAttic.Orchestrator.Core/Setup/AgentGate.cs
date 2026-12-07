@@ -4409,6 +4409,20 @@ public static class AgentGate
                     state_file = DIR / (sid + ".state.json")
                     state = load(state_file)
                     state["asking"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                    # What it asks (M.ORCH-T3495), from the hook's own data only: the notification's message, or the question's
+                    # first text; one line, token shapes masked, at most 200 characters. The board shows it after "Waiting on you".
+                    state.pop("asking_text", None)
+                    try:
+                        if event == "Notification":
+                            asked = data.get("message")
+                        else:
+                            questions = (data.get("tool_input") or {}).get("questions") or []
+                            asked = questions[0].get("question") if questions and isinstance(questions[0], dict) else None
+                        asked = activity_short(asked, 200) if isinstance(asked, str) else ""
+                        if asked:
+                            state["asking_text"] = asked
+                    except Exception:
+                        pass
                     state.pop("deciding", None)  # the turn is going on, so no Stop hook is deciding it (M.ORCH-T1048)
                     if data.get("transcript_path") and not state.get("transcript") and not data.get("agent_id"):
                         state["transcript"] = data["transcript_path"]
@@ -4421,7 +4435,9 @@ public static class AgentGate
             try:
                 state_file = DIR / (sid + ".state.json")
                 state = load(state_file)
-                if state.pop("asking", None) is not None:
+                asked = state.pop("asking", None)
+                state.pop("asking_text", None)
+                if asked is not None:
                     save(state_file, state)
             except Exception:
                 pass
@@ -4617,6 +4633,7 @@ public static class AgentGate
             # A turn that ends isn't holding on a prompt any more; one that ends because a /crossrepo or /allocate it needed was
             # refused as the model's to start (the pace gate's needs_typed) is waiting on you to type it (M.ORCH-T790).
             state.pop("asking", None)
+            state.pop("asking_text", None)
             needs_typed = state.pop("needs_typed", None)
             # The orchestrator keeps development going without you: a turn that ends asking whether to go on, or that
             # closed a ticket and stopped, while its repo still has open tickets is told to carry on. One that stops
@@ -4714,7 +4731,7 @@ public static class AgentGate
         elif event == "UserPromptSubmit":
             # A new prompt (yours, or the daemon's resume after the reset) is the CLI going on: it's no longer waiting on a window.
             # And whatever it was holding on for you is answered (M.ORCH-T790).
-            for k in ("nudged", "worked", "closed", "limit_stop", "quicksave_told", "asking", "needs_typed", "deciding"):
+            for k in ("nudged", "worked", "closed", "limit_stop", "quicksave_told", "asking", "asking_text", "needs_typed", "deciding"):
                 state.pop(k, None)
             if state.get("goal") and goal_finished(state.get("transcript"), state["goal"]):
                 state.pop("goal", None)
@@ -4859,6 +4876,7 @@ public static class AgentGate
         elif event == "PostToolUse":
             # Its tool ran, so whatever it asked you was answered (M.ORCH-T790).
             touched = state.pop("asking", None) is not None
+            state.pop("asking_text", None)
             # A tool ran, so the turn went on: a deciding mark left by a Stop hook cut off at its timeout goes (M.ORCH-T1048).
             if state.pop("deciding", None) is not None:
                 touched = True

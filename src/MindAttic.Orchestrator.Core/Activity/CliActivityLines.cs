@@ -50,8 +50,12 @@ public static class CliActivityLines
         var age = seen is { } s && s <= nowUtc ? nowUtc - s : TimeSpan.Zero;
         var doing = row.Doing is { Length: > 0 } d ? Cut(d) : null;
 
+        // What it asks, from its hook's own data (M.ORCH-T3495), names the wait before its last tool does.
         if (row.Asking)
-            return new(doing is null ? "Waiting on you" : $"Waiting on you · {doing}", ActivityFreshness.Asking, Formatting.Span(age), seen);
+        {
+            var asked = row.AskingText is { Length: > 0 } q ? Cut(q) : doing;
+            return new(asked is null ? "Waiting on you" : $"Waiting on you · {asked}", ActivityFreshness.Asking, Formatting.Span(age), seen);
+        }
         if (row.IsBusy)
             return new(doing ?? Cut(row.StateDetail is { Length: > 0 } detail ? detail : "Working"), ActivityFreshness.Working, Formatting.Span(age), seen);
         var stale = staleAfter > TimeSpan.Zero && age >= staleAfter;

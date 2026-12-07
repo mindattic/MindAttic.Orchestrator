@@ -62,6 +62,11 @@ public sealed record AgentBoardRow(
     /// simply ended isn't this.</summary>
     public bool Asking { get; init; }
 
+    /// <summary>What it's asking while <see cref="Asking"/> (M.ORCH-T3495): the permission notification's message or the question it
+    /// put, as the context gate kept it from the hook's own data (<see cref="Sessions.ContextCycler.AskingQuestions"/>); untrusted
+    /// text, shown only as plain text. Null when not asking or nothing was kept.</summary>
+    public string? AskingText { get; init; }
+
     /// <summary>How many background shells (a Bash or PowerShell call run in the background) its CLI has running now (M.ORCH-T1528,
     /// <see cref="Sessions.BackgroundJobs"/>): its turn may have ended, but its work hasn't.</summary>
     public int BackgroundJobs { get; init; }
@@ -111,7 +116,8 @@ public static class AgentBoard
         IReadOnlyDictionary<string, int>? clis = null,
         IReadOnlySet<string>? asking = null,
         IReadOnlyDictionary<int, int>? background = null,
-        IReadOnlyDictionary<string, Sessions.SessionContext>? contexts = null)
+        IReadOnlyDictionary<string, Sessions.SessionContext>? contexts = null,
+        IReadOnlyDictionary<string, string?>? askingText = null)
     {
         var byParent = subagents.ToLookup(s => s.ParentSessionId, StringComparer.Ordinal);
         var byTicket = assignments.DistinctBy(a => a.TicketId, StringComparer.OrdinalIgnoreCase).ToDictionary(a => a.TicketId, StringComparer.OrdinalIgnoreCase);
@@ -159,7 +165,8 @@ public static class AgentBoard
                     started, session.LastWriteUtc, state, detail,
                     assignment?.Pilot is not null, session.UsageToday,
                     [.. byParent[session.SessionId]]) { Doing = session.Doing, DoingAtUtc = session.DoingAtUtc, Claims = claims, CliPid = cli,
-                      Asking = asking?.Contains(session.SessionId) == true, BackgroundJobs = jobs, Goal = session.Goal, Model = session.Model,
+                      Asking = asking?.Contains(session.SessionId) == true,
+                      AskingText = asking?.Contains(session.SessionId) == true ? askingText?.GetValueOrDefault(session.SessionId) : null, BackgroundJobs = jobs, Goal = session.Goal, Model = session.Model,
                       ContextPercent = context is { Percent: > 0 } ? context.Percent : null, Agent = context?.Agent,
                       PacedUntilUtc = state == AgentState.HeldByPace ? pace!.ResetUtc : null });
             }

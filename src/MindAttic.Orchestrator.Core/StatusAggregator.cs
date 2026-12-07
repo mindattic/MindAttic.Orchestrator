@@ -540,9 +540,10 @@ public sealed class StatusAggregator(OrchestratorOptions options, JsonStore? sto
 
         var runningSubagents = subagents.Poll(SubagentMarkCyclers(), now);
         var sessionContexts = contextCycler.Load().DistinctBy(c => c.SessionId, StringComparer.Ordinal).ToDictionary(c => c.SessionId, StringComparer.Ordinal);
+        var asking = contextCycler.AskingQuestions(now);
         var agentBoard = AgentBoard.Build(result, pace, Store.LoadAssignments(), runningSubagents, options.WorkingWindow, now, contextCycler.LiveSessions(now),
             sessionContexts.Values.Where(c => c.Pid is not null).ToDictionary(c => c.SessionId, c => c.Pid!.Value, StringComparer.Ordinal),
-            contextCycler.AskingSessions(now), Sessions.BackgroundJobs.RunningByCli(contextCycler.Directory, now), sessionContexts);
+            asking.Keys.ToHashSet(StringComparer.Ordinal), Sessions.BackgroundJobs.RunningByCli(contextCycler.Directory, now), sessionContexts, asking);
         // A repo whose CLI's own turn sits idle still counts as working while one of its subagents runs on (M.ORCH-T1824):
         // Classify (above, building result/Repo()) only read each session's own last write and open Launcher tabs, blind to
         // a subagent the context gate already knows is alive -- the same "busy" a CLI's own badge already means
