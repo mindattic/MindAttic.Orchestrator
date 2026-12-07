@@ -64,8 +64,8 @@ public sealed class NodeInstallTests
     {
         var line = NodeInstall.PowerShell("Write-Output 'a \"b\"'");
         var encoded = line[(line.LastIndexOf(' ') + 1)..];
-        Assert.That(line, Does.StartWith("powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand "));
-        Assert.That(Encoding.Unicode.GetString(Convert.FromBase64String(encoded)), Is.EqualTo("Write-Output 'a \"b\"'"));
+        Assert.That(line, Does.StartWith("powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -OutputFormat Text -EncodedCommand "));
+        Assert.That(Encoding.Unicode.GetString(Convert.FromBase64String(encoded)), Is.EqualTo("$ProgressPreference = 'SilentlyContinue'; Write-Output 'a \"b\"'"));
     }
 
     [Test]

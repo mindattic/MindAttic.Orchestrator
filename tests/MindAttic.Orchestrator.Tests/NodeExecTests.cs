@@ -55,9 +55,9 @@ public sealed class NodeExecTests
         var args = NodeExec.Args("k.key", "ryan@omni", "Get-Date");
         Assert.That(args.Take(2), Is.EqualTo(new[] { "-i", "k.key" }));
         Assert.That(args[^2], Is.EqualTo("ryan@omni"));
-        Assert.That(args[^1], Does.StartWith("powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand "));
+        Assert.That(args[^1], Does.StartWith("powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -OutputFormat Text -EncodedCommand "));
         var script = Encoding.Unicode.GetString(Convert.FromBase64String(args[^1].Split(' ')[^1]));
-        Assert.That(script, Is.EqualTo(NodeExec.Script("Get-Date")));
+        Assert.That(script, Is.EqualTo(NodeInstall.Quiet + NodeExec.Script("Get-Date")));
         Assert.That(script, Does.Contain("Get-Date").And.EndWith("exit $LASTEXITCODE"));
     }
 }

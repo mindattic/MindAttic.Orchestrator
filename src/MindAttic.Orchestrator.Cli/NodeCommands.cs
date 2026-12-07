@@ -400,9 +400,13 @@ internal static class NodeInstall
         return Scripts.Select(s => Path.Combine(home, s));
     }
 
-    /// <summary>A PowerShell script as one command line for the target's default shell (cmd): -EncodedCommand needs no quoting.</summary>
+    /// <summary>A PowerShell script as one command line for the target's default shell (cmd): -EncodedCommand needs no quoting.
+    /// -OutputFormat Text and no progress keep its stderr plain text rather than CLIXML (M.ORCH-T3549).</summary>
     internal static string PowerShell(string script) =>
-        "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
+        "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -OutputFormat Text -EncodedCommand "
+        + Convert.ToBase64String(Encoding.Unicode.GetBytes(Quiet + script));
+
+    internal const string Quiet = "$ProgressPreference = 'SilentlyContinue'; ";
 
     internal static string Quote(string value) => "'" + value.Replace("'", "''") + "'";
 

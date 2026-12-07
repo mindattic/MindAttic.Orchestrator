@@ -117,9 +117,15 @@ internal sealed class MeshDeployCommand : Command<MeshDeployCommand.Settings>
         foreach (var a in args) psi.ArgumentList.Add(a);
         psi.Environment["NO_COLOR"] = "1";
         using var p = new Process { StartInfo = psi };
-        DataReceivedEventHandler write = (_, e) => { if (e.Data is not null) lock (writer) writer.WriteLine(e.Data); };
-        p.OutputDataReceived += write;
-        p.ErrorDataReceived += write;
+        var stdout = new Clixml();
+        var stderr = new Clixml();
+        DataReceivedEventHandler Write(Clixml clixml) => (_, e) =>
+        {
+            lock (writer)
+                foreach (var line in e.Data is null ? clixml.Flush() : clixml.Line(e.Data)) writer.WriteLine(line);
+        };
+        p.OutputDataReceived += Write(stdout);
+        p.ErrorDataReceived += Write(stderr);
         p.Start();
         p.StandardInput.Close();
         p.BeginOutputReadLine();
