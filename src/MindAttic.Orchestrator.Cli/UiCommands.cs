@@ -329,7 +329,8 @@ internal sealed class UiFollowCursor
 /// <c>orchestrator ui follow [--poll-ms N]</c> (M.ORCH-T3044): the gateway runs it to feed <c>GET /mesh/ui/stream</c>, as it can't
 /// read the shared database itself. Prints one <see cref="MeshUiStreamBatch"/> JSON line on standard output (a snapshot first), then
 /// a line each time <see cref="MeshUiState.Since"/> from what it sent finds newer rows or another epoch, reading every
-/// <c>--poll-ms</c> and at once on each line of standard input (the gateway writes one on a peer's <c>mesh-ui</c> poke). A failed read
+/// <c>--poll-ms</c> and at once on each line of standard input (the gateway writes one on a peer's <c>mesh-ui</c> poke) or each set of
+/// <see cref="MeshPoker.UiWrittenEvent"/> (a row this machine wrote, M.ORCH-T3482). A failed read
 /// goes to standard error and is tried again; it ends when standard input or output closes. Exit 1: not in a mesh.
 /// </summary>
 internal sealed class UiFollowCommand : Command<UiFollowCommand.Settings>
@@ -359,6 +360,9 @@ internal sealed class UiFollowCommand : Command<UiFollowCommand.Settings>
             Volatile.Write(ref inputClosed, true);
             wake.Release();
         }) { IsBackground = true, Name = "ui follow hints" }.Start();
+        // M.ORCH-T3482: a row this machine wrote wakes it too, through MeshPoker.PokeUi.
+        using var written = OperatingSystem.IsWindows() ? new EventWaitHandle(false, EventResetMode.AutoReset, MeshPoker.UiWrittenEvent) : null;
+        if (written is not null) _ = ThreadPool.RegisterWaitForSingleObject(written, (_, _) => wake.Release(), null, Timeout.Infinite, executeOnlyOnce: false);
         var cursor = new UiFollowCursor();
         var failing = false;
         while (!Volatile.Read(ref inputClosed))

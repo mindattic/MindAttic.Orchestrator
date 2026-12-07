@@ -39,11 +39,29 @@ public static class MeshPoker
     /// <summary>Tells every peer that this machine wrote revision <paramref name="rev"/> of the shared UI state in restore epoch
     /// <paramref name="epoch"/> (M.ORCH-T3021): not behind <c>MeshPokeDebounceMs</c> but gathered for <c>MeshUiPokeCoalesceMs</c>
     /// into one <c>ui</c> poke naming the highest revision, sent to all peers at once. A lost one costs only the peers' next
-    /// timed catch-up.</summary>
+    /// timed catch-up. This machine's own gateway feed is woken at once through <see cref="UiWrittenEvent"/> (M.ORCH-T3482).</summary>
     public static void PokeUi(long rev, long epoch, Func<OrchestratorSettings> settings)
     {
+        HintLocalUi();
         lock (gate) uiSettingsFor = settings;
         uiPokes.Offer(rev, epoch);
+    }
+
+    /// <summary>The event <c>orchestrator ui follow</c> holds and reads at once when set (M.ORCH-T3482): the gateway's UI stream feed on
+    /// this machine, which no <c>ui</c> poke reaches since those go only to the peers. <c>Local\</c> is session 0's global namespace,
+    /// so a gateway there is reached through <c>Global\</c>.</summary>
+    public const string UiWrittenEvent = @"Local\MindAttic.Orchestrator.MeshUi.Written";
+
+    private static void HintLocalUi()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        foreach (var name in (string[])[UiWrittenEvent, @"Global\" + UiWrittenEvent[6..]])
+            try
+            {
+                if (!EventWaitHandle.TryOpenExisting(name, out var written)) continue;
+                using (written) written.Set();
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or WaitHandleCannotBeOpenedException) { }
     }
 
     private static Func<OrchestratorSettings>? uiSettingsFor;
