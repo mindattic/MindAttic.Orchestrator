@@ -489,7 +489,7 @@ internal sealed class StartCommand : Command<StartCommand.Settings>
         public bool New { get; init; }
 
         [CommandOption("--peer <MACHINE>")]
-        [Description("The mesh machine that asked for this start through the gateway (M.ORCH-T2616): never signs a login in here, refuses a repo pinned elsewhere, and clones a roster repo not on this machine yet.")]
+        [Description("The mesh machine that asked for this start through the gateway (M.ORCH-T2616): never signs a login in here, refuses a repo pinned elsewhere, clones a roster repo not on this machine yet, and opens its own CLI even at the CLIs-per-login limit.")]
         public string? Peer { get; init; }
     }
 
@@ -542,8 +542,9 @@ internal sealed class StartCommand : Command<StartCommand.Settings>
             AnsiConsole.MarkupLine($"[red]{Markup.Escape(why)} and API billing is off: not started on the global login (a member's own seat). Pass --account, or switch API billing on.[/]");
             return 1;
         }
-        // The CLIs-per-login limit (M.ORCH-T1736): a login's quota caps its throughput, not its CLI count.
-        if (!settings.New && settings.Resume is null && provider == "Claude" && email is not null && Ctx.Settings.MaxClisPerLogin is > 0 and var cap
+        // The CLIs-per-login limit (M.ORCH-T1736): a login's quota caps its throughput, not its CLI count. A mesh peer's start (M.ORCH-T3525)
+        // opens its CLI as the dashboard's own start does, which the limit never holds: the peer is never answered ok with no session.
+        if (!settings.New && settings.Peer is null && settings.Resume is null && provider == "Claude" && email is not null && Ctx.Settings.MaxClisPerLogin is > 0 and var cap
             && LoginClis.AtLimit(options, email, cap, repo.Name, repo.Path, settings.Prompt) is { } atLimit)
         {
             AnsiConsole.MarkupLine(atLimit.Sent ? Markup.Escape(atLimit.Line) : $"[red]{Markup.Escape(atLimit.Line)}[/]");
