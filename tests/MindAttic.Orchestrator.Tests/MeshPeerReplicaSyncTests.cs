@@ -17,7 +17,8 @@ namespace MindAttic.Orchestrator.Tests;
 /// above its base replaces it. M.ORCH-T3913: with peer the store's path (SqlReplicaSync) isn't there and a stamped edit leaves the
 /// outbox. M.ORCH-T3915: key-range digests split where hashes differ, so one differing key sends only its range's rows, and the
 /// two digest settings reach the Gateway. M.ORCH-T4008: a node linked to an older one, which sends only per-key digests and
-/// ignores ranges, still converges both ways, on connect and on CatchUp.</summary>
+/// ignores ranges, still converges both ways, on connect and on CatchUp. M.ORCH-T4018: a row another process kept, which a node's
+/// replica takes in when it next keeps its own copy, reaches the peer without CatchUp or a reconnect.</summary>
 public sealed class MeshPeerReplicaSyncTests
 {
     private readonly TempDirs temps = new();
@@ -331,6 +332,31 @@ public sealed class MeshPeerReplicaSyncTests
             one.Apply(Row(KeyA, "\"later\"", 41));
             await Task.Delay(500);
             Assert.That(two.Get(KeyA), Is.Null);
+        }
+        finally
+        {
+            s1.Dispose();
+            s2.Dispose();
+            foreach (var link in links) await link.DisposeAsync();
+        }
+    }
+
+    [Test]
+    public async Task KeptCopy_ARowAnotherProcessKeptReachesThePeer_WhenTheReplicaNextKeepsItsCopy()
+    {
+        var store = new JsonStore(temps.New());
+        var one = new MeshUiReplica(store);
+        one.Apply(new MeshUiState.Batch(6, 0, 0, []));
+        var two = Replica(6);
+        var (s1, s2, links) = await Connect(one, two);
+        try
+        {
+            await Task.Delay(200);
+            new MeshUiReplica(store).Apply(Row(KeyA, "\"kept\"", 9));
+            Assert.That(ValueOf(one, KeyA), Is.Null, "the node hasn't read the kept copy yet");
+            one.Edit(KeyB, "\"mine\"");
+            Assert.That(ValueOf(one, KeyA), Is.EqualTo("\"kept\""));
+            await Until(() => ValueOf(two, KeyA) == "\"kept\"");
         }
         finally
         {

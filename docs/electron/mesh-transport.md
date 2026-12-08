@@ -371,7 +371,8 @@ ends with the rows of one replica fed every store row through `Apply(Batch)` and
 HLC goes to the higher NodeId and an equal revision keeps the held row. Every row the store numbered that a replica takes in
 raises `MeshUiReplica.Took`, shown or not, and `PeerReplicaSync` sends it on to the other links from that rather than from
 `Changed`, so a row reaching a node under a peer edit it shows still reaches the next node at once, not at the next range
-compare (M.ORCH-T4007); the property test converges without `CatchUp`.
+compare (M.ORCH-T4007); the property test converges without `CatchUp`. That includes rows another process kept that a replica
+takes in while keeping its own copy after an edit or a pushed row, not only on its periodic `Sync` (M.ORCH-T4018).
 
 **Terminal and chat streams (M.ORCH-T3705).** `TermStreamChannel` and `ChatSessionChannel` (Core/Mesh/Transport/StreamChannels.cs)
 carry the session's or chat's id in the `channel.open` metadata (`session` and `mode` = `watch`; `chat`), and the handler answers

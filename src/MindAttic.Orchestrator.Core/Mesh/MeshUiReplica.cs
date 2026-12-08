@@ -550,10 +550,18 @@ public sealed class MeshUiReplica
         dropped.Add(opId);
     }
 
-    /// <summary>Saves the replica merged with what the row holds now, in one write transaction, and takes the merge in.</summary>
+    /// <summary>Saves the replica merged with what the row holds now, in one write transaction, and takes the merge in; the rows
+    /// another process kept that it takes in go to <see cref="Took"/> (M.ORCH-T4018).</summary>
     private void Keep()
     {
         if (store is null) return;
+        var held = new Dictionary<string, MeshUiState.Row>(rows, StringComparer.Ordinal);
+        Write(store);
+        took.AddRange(rows.Values.Where(row => !Equals(held.GetValueOrDefault(row.Key), row)));
+    }
+
+    private void Write(JsonStore store)
+    {
         try
         {
             store.Update<Saved>(StateName, saved =>
