@@ -11,7 +11,9 @@ export const panels = {
   assigned: "Assigned work",
   agents: "Agents",
   activity: "Live activity",
+  hostStats: "Host stats",
   users: "User Management",
+  people: "Users",
 } as const satisfies Readonly<Record<string, string>>;
 
 export type PanelName = keyof typeof panels;

@@ -2,9 +2,14 @@ import { EmptyState } from "@mindattic/electron-react";
 import type { PageProps } from "@mindattic/electron-shell";
 import type { ComponentType } from "react";
 import { panelTitle, type PanelName } from "../app/routes";
+import { HostStats } from "../live/HostStats";
+import { LiveActivity } from "../live/LiveActivity";
+import { UserManagementModal } from "../people/UserManagementModal";
+import { UsersWindow } from "../people/UsersWindow";
 import { PhasesView } from "../plans/PhasesView";
 import { PlansModal } from "../plans/PlansModal";
 import { PromptQueuePanel } from "../prompts/PromptQueuePanel";
+import "../live/live.css";
 import "../plans/plans.css";
 import "../prompts/prompts.css";
 
@@ -13,6 +18,10 @@ const panelComponents: Partial<Record<PanelName, ComponentType>> = {
   prompts: PromptQueuePanel,
   plans: PlansModal,
   phases: PhasesView,
+  activity: LiveActivity,
+  hostStats: HostStats,
+  users: UserManagementModal,
+  people: UsersWindow,
 };
 
 /** panel/{name}: one of the dashboard's panels. */
