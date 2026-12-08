@@ -19,10 +19,10 @@ public sealed class WssPeerLink : PeerLink
 {
     private readonly LinkMux mux;
 
-    private WssPeerLink(SslStream tls, bool tlsClient, string peerNodeId, string dialledBy, string path, TimeSpan handshake)
+    private WssPeerLink(SslStream tls, bool tlsClient, string peerNodeId, string dialledBy, string path, TimeSpan handshake, int window)
         : base(peerNodeId, dialledBy, "wss", path, handshake)
     {
-        mux = new LinkMux(tls, tlsClient, this, reason => _ = CloseAsync(reason));
+        mux = new LinkMux(tls, tlsClient, window, this, reason => _ = CloseAsync(reason));
         mux.Start();
     }
 
@@ -78,7 +78,7 @@ public sealed class WssPeerLink : PeerLink
             if (tlsClient) await tls.AuthenticateAsClientAsync(MeshTls.Client(self, peerNodeId!), timeout.Token);
             else await tls.AuthenticateAsServerAsync(MeshTls.Server(self), timeout.Token);
             var peer = MeshTls.PeerOf(tls.RemoteCertificate);
-            return new WssPeerLink(tls, tlsClient, peer, tlsClient ? self.NodeId : peer, path, Stopwatch.GetElapsedTime(started.Value));
+            return new WssPeerLink(tls, tlsClient, peer, tlsClient ? self.NodeId : peer, path, Stopwatch.GetElapsedTime(started.Value), options.ChannelWindow);
         }
         catch
         {
@@ -87,7 +87,7 @@ public sealed class WssPeerLink : PeerLink
         }
     }
 
-    public override async ValueTask<Stream> OpenStreamAsync(CancellationToken cancel = default) => await mux.OpenAsync(cancel);
+    public override ValueTask<Stream> OpenStreamAsync(CancellationToken cancel = default) => ValueTask.FromResult<Stream>(mux.OpenStream());
 
     public override ValueTask<Stream> AcceptStreamAsync(CancellationToken cancel = default) => mux.AcceptAsync(cancel);
 
@@ -100,67 +100,113 @@ public sealed class WssPeerLink : PeerLink
 }
 
 /// <summary>
-/// The WebSocket carrier's streams over one TLS stream. A frame is the stream id (4 bytes, big-endian; the TLS client's are odd,
-/// the server's even), its type (open, data, fin) and the payload's length (2 bytes), then the payload. Credit-based flow
-/// control and channel priorities are the channel layer's (M.ORCH-T3702).
+/// The WebSocket carrier's streams over one TLS stream (M.ORCH-T3700, M.ORCH-T3702). A frame is the stream id (4 bytes,
+/// big-endian; the TLS client's are odd, the server's even), its type, the payload's length (2 bytes) and the payload: open
+/// (the opener's credit window, 4 bytes), data (at most <see cref="MaxPayload"/>), fin (the sender is done with the stream) or
+/// credit (4 bytes more the receiver may be sent). Each side may send a stream no more than the credit its reader granted, which
+/// starts at the reader's window and grows as the reader consumes, so a slow reader only stops its own stream and the read loop
+/// never waits on one; a peer that sends past its credit is a protocol error that closes the link. One writer sends the queued
+/// frames: open and credit frames first, then data and fin frames by their stream's <see cref="ChannelPriority"/>, so rpc and
+/// ui-sync go before bulk.
 /// </summary>
 internal sealed class LinkMux : IAsyncDisposable
 {
-    public const int HeaderSize = 7, MaxPayload = 16 * 1024;
-    public const byte Open = 0, Data = 1, Fin = 2;
+    public const int HeaderSize = 7, MaxPayload = 16 * 1024, CreditSize = 4;
+    public const byte Open = 0, Data = 1, Fin = 2, Credit = 3;
+    private const int ControlQueue = 0;
 
     private readonly SslStream tls;
     private readonly PeerLink link;
     private readonly Action<string> closed;
-    private readonly SemaphoreSlim writing = new(1, 1);
+    private readonly ConcurrentQueue<Frame>[] queues;
+    private readonly SemaphoreSlim queued = new(0);
     private readonly ConcurrentDictionary<uint, MuxStream> streams = new();
     private readonly Channel<MuxStream> accepted = Channel.CreateUnbounded<MuxStream>(new UnboundedChannelOptions { SingleWriter = true });
     private readonly CancellationTokenSource stop = new();
     private uint nextId;
+    private int down;
 
-    public LinkMux(SslStream tls, bool tlsClient, PeerLink link, Action<string> closed)
+    private readonly record struct Frame(byte[] Bytes, int Length);
+
+    public LinkMux(SslStream tls, bool tlsClient, int window, PeerLink link, Action<string> closed)
     {
         this.tls = tls;
         this.link = link;
         this.closed = closed;
+        Window = window;
         nextId = tlsClient ? 1u : 2u;
+        queues = new ConcurrentQueue<Frame>[1 + Enum.GetValues<ChannelPriority>().Length];
+        for (var i = 0; i < queues.Length; i++) queues[i] = new ConcurrentQueue<Frame>();
     }
 
-    public void Start() => _ = ReadLoopAsync();
+    /// <summary>The credit this side grants each stream's sender before the reader consumes anything.</summary>
+    public int Window { get; }
 
-    public async ValueTask<MuxStream> OpenAsync(CancellationToken cancel)
+    public void Start()
     {
+        _ = ReadLoopAsync();
+        _ = WriteLoopAsync();
+    }
+
+    public MuxStream OpenStream()
+    {
+        if (Volatile.Read(ref down) != 0) throw new IOException("the link is closed");
         var id = Interlocked.Add(ref nextId, 2) - 2;
-        var stream = new MuxStream(this, id);
+        var stream = new MuxStream(this, id, sendCredit: 0);
         streams[id] = stream;
-        await SendAsync(id, Open, ReadOnlyMemory<byte>.Empty, cancel);
+        Span<byte> window = stackalloc byte[CreditSize];
+        BinaryPrimitives.WriteUInt32BigEndian(window, (uint)Window);
+        if (!Enqueue(id, Open, window, ControlQueue)) throw new IOException("the link is closed");
         return stream;
     }
 
     public async ValueTask<Stream> AcceptAsync(CancellationToken cancel) => await accepted.Reader.ReadAsync(cancel);
 
-    public async ValueTask SendAsync(uint id, byte type, ReadOnlyMemory<byte> payload, CancellationToken cancel)
+    /// <summary>Queues a frame for the writer at <paramref name="queue"/> (0 for open and credit, 1 + priority otherwise); false
+    /// once the link is down.</summary>
+    public bool Enqueue(uint id, byte type, ReadOnlySpan<byte> payload, int queue)
     {
-        var frame = ArrayPool<byte>.Shared.Rent(HeaderSize + payload.Length);
-        try
-        {
-            BinaryPrimitives.WriteUInt32BigEndian(frame, id);
-            frame[4] = type;
-            BinaryPrimitives.WriteUInt16BigEndian(frame.AsSpan(5), (ushort)payload.Length);
-            payload.Span.CopyTo(frame.AsSpan(HeaderSize));
-            await writing.WaitAsync(cancel);
-            try
-            {
-                await tls.WriteAsync(frame.AsMemory(0, HeaderSize + payload.Length), cancel);
-                await tls.FlushAsync(cancel);
-            }
-            finally { writing.Release(); }
-            link.CountSent(payload.Length);
-        }
-        finally { ArrayPool<byte>.Shared.Return(frame); }
+        if (Volatile.Read(ref down) != 0) return false;
+        var bytes = ArrayPool<byte>.Shared.Rent(HeaderSize + payload.Length);
+        BinaryPrimitives.WriteUInt32BigEndian(bytes, id);
+        bytes[4] = type;
+        BinaryPrimitives.WriteUInt16BigEndian(bytes.AsSpan(5), (ushort)payload.Length);
+        payload.CopyTo(bytes.AsSpan(HeaderSize));
+        queues[queue].Enqueue(new Frame(bytes, HeaderSize + payload.Length));
+        queued.Release();
+        return true;
+    }
+
+    public static int QueueOf(ChannelPriority priority) => 1 + (int)priority;
+
+    public void GrantCredit(uint id, int bytes)
+    {
+        Span<byte> credit = stackalloc byte[CreditSize];
+        BinaryPrimitives.WriteUInt32BigEndian(credit, (uint)bytes);
+        Enqueue(id, Credit, credit, ControlQueue);
     }
 
     public void Forget(uint id) => streams.TryRemove(id, out _);
+
+    private async Task WriteLoopAsync()
+    {
+        try
+        {
+            while (true)
+            {
+                await queued.WaitAsync(stop.Token);
+                Frame frame = default;
+                foreach (var queue in queues)
+                    if (queue.TryDequeue(out frame)) break;
+                try { await tls.WriteAsync(frame.Bytes.AsMemory(0, frame.Length), stop.Token); }
+                finally { ArrayPool<byte>.Shared.Return(frame.Bytes); }
+                link.CountSent(frame.Length - HeaderSize);
+                if (queued.CurrentCount == 0) await tls.FlushAsync(stop.Token);
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception e) { Shutdown(e is IOException or ObjectDisposedException ? "closed" : e.Message); }
+    }
 
     private async Task ReadLoopAsync()
     {
@@ -174,19 +220,26 @@ internal sealed class LinkMux : IAsyncDisposable
                 var id = BinaryPrimitives.ReadUInt32BigEndian(header);
                 var type = header[4];
                 var payload = new byte[BinaryPrimitives.ReadUInt16BigEndian(header.AsSpan(5))];
+                if (payload.Length > MaxPayload) throw new InvalidDataException($"a mux frame of {payload.Length} bytes is over the {MaxPayload}-byte limit");
                 if (payload.Length > 0 && !await ReadFullAsync(payload)) break;
                 link.CountReceived(payload.Length);
                 switch (type)
                 {
                     case Open:
-                        var stream = new MuxStream(this, id);
-                        if (streams.TryAdd(id, stream)) accepted.Writer.TryWrite(stream);
+                        var stream = new MuxStream(this, id, sendCredit: CreditOf(payload));
+                        if (!streams.TryAdd(id, stream)) throw new InvalidDataException($"the peer opened stream {id} twice");
+                        GrantCredit(id, Window);
+                        accepted.Writer.TryWrite(stream);
                         break;
                     case Data:
-                        if (streams.TryGetValue(id, out var target)) target.Deliver(payload);
+                        if (streams.TryGetValue(id, out var target) && !target.Deliver(payload))
+                            throw new InvalidDataException($"the peer sent stream {id} more than its credit");
                         break;
                     case Fin:
-                        if (streams.TryGetValue(id, out var ended)) ended.EndOfInput();
+                        if (streams.TryGetValue(id, out var ended)) ended.PeerFinished();
+                        break;
+                    case Credit:
+                        if (streams.TryGetValue(id, out var credited)) credited.AddCredit(CreditOf(payload));
                         break;
                     default:
                         throw new InvalidDataException($"unknown mux frame type {type}");
@@ -195,10 +248,11 @@ internal sealed class LinkMux : IAsyncDisposable
         }
         catch (OperationCanceledException) { reason = "closed"; }
         catch (Exception e) { reason = e is IOException or ObjectDisposedException ? "closed" : e.Message; }
-        accepted.Writer.TryComplete();
-        foreach (var stream in streams.Values) stream.EndOfInput();
-        closed(reason);
+        Shutdown(reason);
     }
+
+    private static uint CreditOf(byte[] payload) =>
+        payload.Length == CreditSize ? BinaryPrimitives.ReadUInt32BigEndian(payload) : throw new InvalidDataException("a credit of the wrong size");
 
     private async Task<bool> ReadFullAsync(byte[] buffer)
     {
@@ -206,21 +260,49 @@ internal sealed class LinkMux : IAsyncDisposable
         return read == buffer.Length;
     }
 
+    /// <summary>Stops both loops and ends every stream; with a reason, tells the link why.</summary>
+    private void Shutdown(string? reason)
+    {
+        if (Interlocked.Exchange(ref down, 1) != 0) return;
+        stop.Cancel();
+        accepted.Writer.TryComplete();
+        foreach (var stream in streams.Values) stream.LinkDown();
+        if (reason is not null) closed(reason);
+    }
+
     public async ValueTask DisposeAsync()
     {
-        stop.Cancel();
+        Shutdown(null);
         await tls.DisposeAsync();
     }
 }
 
-/// <summary>One stream of a <see cref="LinkMux"/>: reads what the peer sent on it until its fin, writes data frames of at most
-/// <see cref="LinkMux.MaxPayload"/>, sends a fin when disposed.</summary>
-internal sealed class MuxStream(LinkMux mux, uint id) : Stream
+/// <summary>One stream of a <see cref="LinkMux"/>: reads what the peer sent on it until its fin, granting the peer credit back as
+/// it reads; writes data frames of at most <see cref="LinkMux.MaxPayload"/>, each waiting for credit the peer granted; sends a
+/// fin when disposed. Its <see cref="Priority"/> places its frames among the other streams'.</summary>
+internal sealed class MuxStream : Stream, IPrioritizedStream
 {
+    private readonly LinkMux mux;
+    private readonly uint id;
     private readonly Channel<byte[]> incoming = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleWriter = true, SingleReader = true });
+    private readonly object gate = new();
     private byte[]? current;
     private int offset;
     private int finished;
+    private long sendCredit, received, granted;
+    private int consumed;
+    private TaskCompletionSource? creditArrived;
+    private string? ended;
+
+    internal MuxStream(LinkMux mux, uint id, long sendCredit)
+    {
+        this.mux = mux;
+        this.id = id;
+        this.sendCredit = sendCredit;
+        granted = mux.Window;
+    }
+
+    public ChannelPriority Priority { get; set; } = ChannelPriority.Normal;
 
     public override bool CanRead => true;
     public override bool CanWrite => true;
@@ -228,8 +310,46 @@ internal sealed class MuxStream(LinkMux mux, uint id) : Stream
     public override long Length => throw new NotSupportedException();
     public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
 
-    internal void Deliver(byte[] payload) => incoming.Writer.TryWrite(payload);
-    internal void EndOfInput() => incoming.Writer.TryComplete();
+    /// <summary>Buffers what the peer sent; false when it is past the credit this side granted.</summary>
+    internal bool Deliver(byte[] payload)
+    {
+        lock (gate)
+        {
+            received += payload.Length;
+            if (received > granted) return false;
+        }
+        incoming.Writer.TryWrite(payload);
+        return true;
+    }
+
+    internal void AddCredit(uint bytes)
+    {
+        TaskCompletionSource? waiter;
+        lock (gate)
+        {
+            sendCredit += bytes;
+            waiter = creditArrived;
+            creditArrived = null;
+        }
+        waiter?.TrySetResult();
+    }
+
+    internal void PeerFinished() => End("the peer closed the stream");
+
+    internal void LinkDown() => End("the link is closed");
+
+    private void End(string reason)
+    {
+        incoming.Writer.TryComplete();
+        TaskCompletionSource? waiter;
+        lock (gate)
+        {
+            ended ??= reason;
+            waiter = creditArrived;
+            creditArrived = null;
+        }
+        waiter?.TrySetResult();
+    }
 
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancel = default)
     {
@@ -241,14 +361,57 @@ internal sealed class MuxStream(LinkMux mux, uint id) : Stream
         var count = Math.Min(buffer.Length, current.Length - offset);
         current.AsMemory(offset, count).CopyTo(buffer);
         offset += count;
+        Consumed(count);
         return count;
+    }
+
+    /// <summary>Grants the peer back what was read once it adds up to half the window.</summary>
+    private void Consumed(int count)
+    {
+        var grant = 0;
+        lock (gate)
+        {
+            consumed += count;
+            if (ended is null && consumed >= mux.Window / 2)
+            {
+                grant = consumed;
+                granted += grant;
+                consumed = 0;
+            }
+        }
+        if (grant > 0) mux.GrantCredit(id, grant);
     }
 
     public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancel = default)
     {
         if (Volatile.Read(ref finished) != 0) throw new ObjectDisposedException(nameof(MuxStream));
-        for (var at = 0; at < buffer.Length; at += LinkMux.MaxPayload)
-            await mux.SendAsync(id, LinkMux.Data, buffer.Slice(at, Math.Min(LinkMux.MaxPayload, buffer.Length - at)), cancel);
+        for (var at = 0; at < buffer.Length;)
+        {
+            var take = await TakeCreditAsync(Math.Min(LinkMux.MaxPayload, buffer.Length - at), cancel);
+            if (!mux.Enqueue(id, LinkMux.Data, buffer.Span.Slice(at, take), LinkMux.QueueOf(Priority))) throw new IOException("the link is closed");
+            at += take;
+        }
+    }
+
+    private async ValueTask<int> TakeCreditAsync(int want, CancellationToken cancel)
+    {
+        while (true)
+        {
+            Task arrived;
+            lock (gate)
+            {
+                if (ended is not null) throw new IOException(ended);
+                if (sendCredit > 0)
+                {
+                    var take = (int)Math.Min(want, sendCredit);
+                    sendCredit -= take;
+                    return take;
+                }
+                creditArrived ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                arrived = creditArrived.Task;
+            }
+            await arrived.WaitAsync(cancel);
+        }
     }
 
     public override int Read(byte[] buffer, int offset, int count) => ReadAsync(buffer.AsMemory(offset, count)).AsTask().GetAwaiter().GetResult();
@@ -264,8 +427,8 @@ internal sealed class MuxStream(LinkMux mux, uint id) : Stream
     {
         if (Interlocked.Exchange(ref finished, 1) != 0) return;
         mux.Forget(id);
-        try { await mux.SendAsync(id, LinkMux.Fin, ReadOnlyMemory<byte>.Empty, CancellationToken.None); }
-        catch (Exception e) when (e is IOException or ObjectDisposedException or OperationCanceledException) { }
+        mux.Enqueue(id, LinkMux.Fin, ReadOnlySpan<byte>.Empty, LinkMux.QueueOf(Priority));
+        End("the stream is closed");
         await base.DisposeAsync();
     }
 

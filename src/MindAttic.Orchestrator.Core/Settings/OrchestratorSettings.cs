@@ -579,6 +579,22 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public int MeshLanAnnounceSeconds { get; init; } = 5;
 
+    /// <summary>KB of credit each stream of a mesh link's WebSocket carrier grants its sender before the reader catches up (M.ORCH-T3702).</summary>
+    [MeshShared]
+    public int MeshChannelWindowKb { get; init; } = 256;
+
+    /// <summary>Largest message, in KB, a mesh link channel carries (M.ORCH-T3702).</summary>
+    [MeshShared]
+    public int MeshChannelMessageKb { get; init; } = 2048;
+
+    /// <summary>Seconds a mesh link channel's open and its answer may take (M.ORCH-T3702).</summary>
+    [MeshShared]
+    public int MeshChannelOpenSeconds { get; init; } = 10;
+
+    /// <summary>Channels a mesh peer may hold open on one link at once (M.ORCH-T3702).</summary>
+    [MeshShared]
+    public int MeshChannelsPerLink { get; init; } = 256;
+
     /// <summary>UDP port of this node's QUIC peer links (M.ORCH-T3700).</summary>
     [MeshShared]
     public int MeshQuicPort { get; init; } = 7445;

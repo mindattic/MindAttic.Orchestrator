@@ -226,7 +226,7 @@ On a network that blocks multicast, the rendezvous's LAN candidates do the same 
   closed after the handshake.
 - **Links in code.** `IPeerLink` (open and accept streams, close, metrics: RTT, bytes, carrier, path) has two carriers:
   `QuicPeerLink` (with `QuicPeerListener`) and `WssPeerLink`, whose streams are multiplexed over the inner TLS stream by
-  frames of stream id, type (open, data, fin) and length; credit flow control is the channel layer's (M.ORCH-T3702).
+  frames of stream id, type (open, data, fin, credit) and length, with per-stream credit flow control (section 9).
   `PeerConnectionManager` adopts every link (a roster-refused peer is closed, the one-link-per-pair rule applies), keeps a
   peer's link up with a dial function the caller supplies, and answers the Gateway's `/mesh/link`. Every handshake goes
   through `PeerValidator` built with `RosterStore.Refuses`.
@@ -258,6 +258,17 @@ Every handler is the existing Gateway or Core logic with the authenticated NodeI
 in place of the peer token, so the ACL and sharing rules do not fork. Flow control is per stream (QUIC's own, or the mux's
 credit window of 256 KB), so a big file never stalls a keystroke. Non-idempotent rpc calls carry a request id that the
 receiver remembers for 10 minutes, so a retried call after a reconnect runs once.
+
+**Channels in code (M.ORCH-T3702).** `ChannelKinds` names each kind with its priority and whether a link carries one at a
+time (rpc, ui-sync). `ChannelRegistry` registers a handler per kind with who may open it, opens channels (`OpenAsync`:
+the stream, then `channel.open`, then the answer within `MeshChannelOpenSeconds` (10), or `ChannelRefusedException` with
+the reason) and serves a link (`ServeAsync`: refuses an unknown or unserved kind, a peer not allowed it, a second rpc or
+ui-sync, or more than `MeshChannelsPerLink` (256) open). `ChannelFraming` frames a channel's messages as a 4-byte length
+and the bytes, at most `MeshChannelMessageKb` (2048); a `PeerChannel` sends and receives them. On the WebSocket carrier,
+`LinkMux` gives each stream a credit window of `MeshChannelWindowKb` (256): the open frame carries the opener's window,
+the accepter grants its own, the reader grants back what it consumed once that reaches half a window, and a peer that sends
+past its credit closes the link; one writer sends open and credit frames first, then data by the stream's priority. On QUIC
+each channel is its own stream with QUIC's own flow control (System.Net.Quic exposes no stream priority).
 
 **UI state over peers (T3704).** Stage 1: rows keep their order from the shared database's `mesh_ui_rev`; ui-sync
 replaces the `/mesh/poke` hint and the `/mesh/ui/stream` WebSocket as the push path, and the 30 s read of the store stays

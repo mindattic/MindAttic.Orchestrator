@@ -60,13 +60,19 @@ public sealed record PeerLinkSecurity(string NodeId, SslStreamCertificateContext
 /// <summary>A link's numbers, each a bounded setting (docs/electron/mesh-transport.md section 13).</summary>
 public sealed record PeerLinkOptions(int QuicPort, TimeSpan IdleTimeout, TimeSpan KeepAlive, TimeSpan Handshake, TimeSpan RetryMin, TimeSpan RetryMax)
 {
+    /// <summary>The credit window, in bytes, each stream of the WebSocket carrier grants its sender (M.ORCH-T3702).</summary>
+    public int ChannelWindow { get; init; } = ChannelOptions.Default.Window;
+
     public static PeerLinkOptions From(OrchestratorSettings s) => new(
         s.MeshQuicPort,
         TimeSpan.FromSeconds(s.MeshLinkIdleSeconds),
         TimeSpan.FromSeconds(s.MeshLinkKeepAliveSeconds),
         TimeSpan.FromSeconds(s.MeshLinkHandshakeSeconds),
         TimeSpan.FromMilliseconds(s.MeshLinkRetryMinMs),
-        TimeSpan.FromSeconds(Math.Max(s.MeshLinkRetryMaxSeconds, s.MeshLinkRetryMinMs / 1000.0)));
+        TimeSpan.FromSeconds(Math.Max(s.MeshLinkRetryMaxSeconds, s.MeshLinkRetryMinMs / 1000.0)))
+    {
+        ChannelWindow = ChannelOptions.From(s).Window,
+    };
 
     public static PeerLinkOptions Default { get; } = From(new OrchestratorSettings());
 }

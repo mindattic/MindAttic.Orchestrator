@@ -534,6 +534,30 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 3600)]
     public int MeshLanAnnounceSeconds { get; set; } = 5;
 
+    /// <summary>KB of credit each stream of a mesh link's WebSocket carrier grants its sender (M.ORCH-T3702).</summary>
+    [Setting("Mesh channel window (KB)", Group = "Scheduler", Order = 11,
+        Help = "How much one channel on a link to another mesh machine may send before the other side has read it, in KB. Each channel waits on its own reader, so a slow one never holds up the others.")]
+    [SettingRange(16, 16384)]
+    public int MeshChannelWindowKb { get; set; } = 256;
+
+    /// <summary>Largest message, in KB, a mesh link channel carries (M.ORCH-T3702).</summary>
+    [Setting("Mesh channel largest message (KB)", Group = "Scheduler", Order = 11,
+        Help = "The largest single message a channel to another mesh machine carries, in KB; a bigger one closes the channel. File transfers send 1 MB chunks, so keep it above 1024.")]
+    [SettingRange(64, 65536)]
+    public int MeshChannelMessageKb { get; set; } = 2048;
+
+    /// <summary>Seconds a mesh link channel's open and its answer may take (M.ORCH-T3702).</summary>
+    [Setting("Mesh channel open (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds another mesh machine has to say what a new channel is for, and this machine to hear whether it was accepted, before the channel is dropped.")]
+    [SettingRange(1, 120)]
+    public int MeshChannelOpenSeconds { get; set; } = 10;
+
+    /// <summary>Channels a mesh peer may hold open on one link at once (M.ORCH-T3702).</summary>
+    [Setting("Mesh channels per link", Group = "Scheduler", Order = 11,
+        Help = "How many channels (terminals, chats, file transfers and the like) another mesh machine may have open on its link to this one at once; more are refused until one ends.")]
+    [SettingRange(4, 4096)]
+    public int MeshChannelsPerLink { get; set; } = 256;
+
     /// <summary>UDP port of this node's QUIC peer links (M.ORCH-T3700).</summary>
     [Setting("Mesh link QUIC port", Group = "Scheduler", Order = 11,
         Help = "The UDP port this machine's mesh links listen on and dial with QUIC. Where UDP is blocked the link goes through the Gateway's WebSocket instead.")]
@@ -2637,6 +2661,10 @@ public sealed class OrchestratorVaultSettings
         MeshResourcePublishSeconds = s.MeshResourcePublishSeconds,
         MeshLanDiscovery = s.MeshLanDiscovery,
         MeshLanAnnounceSeconds = s.MeshLanAnnounceSeconds,
+        MeshChannelWindowKb = s.MeshChannelWindowKb,
+        MeshChannelMessageKb = s.MeshChannelMessageKb,
+        MeshChannelOpenSeconds = s.MeshChannelOpenSeconds,
+        MeshChannelsPerLink = s.MeshChannelsPerLink,
         MeshQuicPort = s.MeshQuicPort,
         MeshLinkIdleSeconds = s.MeshLinkIdleSeconds,
         MeshLinkKeepAliveSeconds = s.MeshLinkKeepAliveSeconds,
@@ -3086,6 +3114,10 @@ public sealed class OrchestratorVaultSettings
         MeshResourcePublishSeconds = MeshResourcePublishSeconds,
         MeshLanDiscovery = MeshLanDiscovery,
         MeshLanAnnounceSeconds = MeshLanAnnounceSeconds,
+        MeshChannelWindowKb = MeshChannelWindowKb,
+        MeshChannelMessageKb = MeshChannelMessageKb,
+        MeshChannelOpenSeconds = MeshChannelOpenSeconds,
+        MeshChannelsPerLink = MeshChannelsPerLink,
         MeshQuicPort = MeshQuicPort,
         MeshLinkIdleSeconds = MeshLinkIdleSeconds,
         MeshLinkKeepAliveSeconds = MeshLinkKeepAliveSeconds,
