@@ -1,14 +1,22 @@
 using MindAttic.Orchestrator.Mesh;
 using MindAttic.Orchestrator.Mesh.Transport;
+using MindAttic.Orchestrator.Settings;
 using NUnit.Framework;
 
 namespace MindAttic.Orchestrator.Tests;
 
 /// <summary>M.ORCH-T3704: MeshUiReplica rows synced peer to peer on the ui-sync channel over an in-memory WSS link: both sides catch
 /// up from each other's digest on connect, a row taken in later reaches the peer, a row delivered by both the peer and the shared
-/// database's path is applied once, an equal revision leaves the held row (the replica's rule), and another epoch's rows are ignored.</summary>
+/// database's path is applied once, an equal revision leaves the held row (the replica's rule), and another epoch's rows are ignored.
+/// M.ORCH-T3802: hosted as the Gateway hosts it (attached to two link managers, each replica on its node's kept copy), a row one
+/// node's dashboard keeps reaches the other's kept copy after both move to a new epoch one after the other.</summary>
 public sealed class MeshPeerReplicaSyncTests
 {
+    private readonly TempDirs temps = new();
+
+    [TearDown]
+    public void TearDown() => temps.DeleteAll();
+
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(20);
     private const string KeyA = "banner/peer-sync", KeyB = "presence/peer-sync";
 
@@ -123,5 +131,36 @@ public sealed class MeshPeerReplicaSyncTests
             s2.Dispose();
             foreach (var link in links) await link.DisposeAsync();
         }
+    }
+
+    [Test]
+    public async Task Hosted_ARowOneNodeKeepsReachesTheOthersKeptCopy_AfterBothMoveToANewEpoch()
+    {
+        var root = MeshChannelTests.Root();
+        var (selfOne, selfTwo) = (MeshChannelTests.Node(root), MeshChannelTests.Node(root));
+        var (storeOne, storeTwo) = (new JsonStore(temps.New()), new JsonStore(temps.New()));
+        var options = new UiSyncOptions(500, TimeSpan.FromMilliseconds(100));
+        var (hostedOne, hostedTwo) = (new MeshUiReplica(storeOne), new MeshUiReplica(storeTwo));
+        await using var one = new PeerConnectionManager(selfOne, PeerLinkOptions.Default);
+        await using var two = new PeerConnectionManager(selfTwo, PeerLinkOptions.Default);
+        using var syncOne = new PeerReplicaSync(hostedOne, options);
+        using var syncTwo = new PeerReplicaSync(hostedTwo, options);
+        syncOne.Attach(one);
+        syncTwo.Attach(two);
+        Assert.That(one.Channels.Serves(ChannelKinds.UiSync) && two.Channels.Serves(ChannelKinds.UiSync), Is.True);
+
+        var (dialled, accepted) = await MeshChannelTests.WssPair(PeerLinkOptions.Default, selfOne, selfTwo);
+        one.Adopt(dialled);
+        two.Adopt(accepted);
+        await Task.Delay(300);
+
+        new MeshUiReplica(storeOne).Apply(new MeshUiState.Batch(5, 0, 12, [Row(KeyA, "\"hosted\"", 12)]));
+        await Until(() => hostedOne.Epoch == 5 && hostedOne.Value(KeyA) == "\"hosted\"");
+        await Task.Delay(300);
+        Assert.That(hostedTwo.Get(KeyA), Is.Null, "the other node is still on its old epoch");
+
+        new MeshUiReplica(storeTwo).Apply(new MeshUiState.Batch(5, 0, 0, []));
+        await Until(() => new MeshUiReplica(storeTwo).Value(KeyA) == "\"hosted\"");
+        Assert.That(hostedTwo.Epoch, Is.EqualTo(5));
     }
 }

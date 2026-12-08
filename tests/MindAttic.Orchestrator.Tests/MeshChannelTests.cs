@@ -57,8 +57,12 @@ public sealed class MeshChannelTests
     internal static async Task<(WssPeerLink Dialled, WssPeerLink Accepted)> WssPair(PeerLinkOptions options)
     {
         var root = Root();
-        var one = Node(root);
-        var two = Node(root);
+        return await WssPair(options, Node(root), Node(root));
+    }
+
+    /// <summary>The same, between <paramref name="one"/> (which dials) and <paramref name="two"/>, members of one mesh.</summary>
+    internal static async Task<(WssPeerLink Dialled, WssPeerLink Accepted)> WssPair(PeerLinkOptions options, PeerLinkSecurity one, PeerLinkSecurity two)
+    {
         var up = new Pipe();
         var down = new Pipe();
         var accepting = WssPeerLink.AcceptAsync(new Duplex(up.Reader.AsStream(), down.Writer.AsStream()), PeerPaths.Direct, two, options);
