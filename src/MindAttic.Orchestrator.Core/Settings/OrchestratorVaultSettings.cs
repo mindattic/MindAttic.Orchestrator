@@ -2432,6 +2432,18 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 1440)]
     public double MainTestsTimeoutMinutes { get; set; } = OrchestratorSettings.DefaultMainTestsTimeoutMinutes;
 
+    /// <summary>GB of private memory one daemon suite run's processes may hold together before the run is ended.</summary>
+    [Setting("Test suite memory ceiling (GB)", Group = "Dashboard", Order = 93,
+        Help = "GB of private memory the processes of one suite run the daemon starts (dotnet test, its build and its test hosts) may hold together. Past it the whole run is ended and counted as not completed, and the log says how much it held. Applies to the main-line suites, their bisect and the feature gate. 0 turns the ceiling off.")]
+    [SettingRange(0, 1024)]
+    public double MainTestsMemoryCeilingGb { get; set; } = OrchestratorSettings.DefaultMainTestsMemoryCeilingGb;
+
+    /// <summary>Seconds between two readings of a suite run's memory.</summary>
+    [Setting("Test suite memory check (seconds)", Group = "Dashboard", Order = 93,
+        Help = "Seconds between two readings of the memory a running suite's processes hold, for the test suite memory ceiling.")]
+    [SettingRange(1, 600)]
+    public double MainTestsMemorySampleSeconds { get; set; } = OrchestratorSettings.DefaultMainTestsMemorySampleSeconds;
+
     /// <summary>The most suite runs a red main line's bisect makes to find the commit that broke it.</summary>
     [Setting("Bisect red main: max steps", Group = "Dashboard", Order = 93,
         Help = "When a main-line suite goes red, the commits since the last green run are bisected (in their own worktree) to the one that broke it, and the fix ticket names it and its ticket. This is the most suite runs that bisect makes, after two that check the failure reproduces at the red head and not at the last green commit (one that doesn't reproduce, like a full disk, blames no one). 0 turns the bisect off.")]
@@ -3137,6 +3149,8 @@ public sealed class OrchestratorVaultSettings
         MainTestsLockRetries = s.MainTestsLockRetries,
         MainTestsLockRetrySeconds = s.MainTestsLockRetrySeconds,
         MainTestsTimeoutMinutes = s.MainTestsTimeoutMinutes,
+        MainTestsMemoryCeilingGb = s.MainTestsMemoryCeilingGb,
+        MainTestsMemorySampleSeconds = s.MainTestsMemorySampleSeconds,
         MainBisectMaxSteps = s.MainBisectMaxSteps,
         MainBisectTimeoutMinutes = s.MainBisectTimeoutMinutes,
         BranchTestsMemoryWaitMinutes = s.BranchTestsMemoryWaitMinutes,
@@ -3607,6 +3621,8 @@ public sealed class OrchestratorVaultSettings
         MainTestsLockRetries = MainTestsLockRetries,
         MainTestsLockRetrySeconds = MainTestsLockRetrySeconds,
         MainTestsTimeoutMinutes = MainTestsTimeoutMinutes,
+        MainTestsMemoryCeilingGb = MainTestsMemoryCeilingGb,
+        MainTestsMemorySampleSeconds = MainTestsMemorySampleSeconds,
         MainBisectMaxSteps = MainBisectMaxSteps,
         MainBisectTimeoutMinutes = MainBisectTimeoutMinutes,
         BranchTestsMemoryWaitMinutes = BranchTestsMemoryWaitMinutes,

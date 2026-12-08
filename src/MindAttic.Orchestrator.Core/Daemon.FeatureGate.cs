@@ -38,6 +38,7 @@ public sealed partial class Daemon
                 StartLock = suiteStartLock,
             };
             gate.Timeout = OrchestratorSettings.MinutesSpan(s.FeatureGateTimeoutMinutes, MainlineTests.SuiteTimeout);
+            gate.Runner = MainlineTests.RunnerOf(s);
             gate.CheckEvery = OrchestratorSettings.SecondsSpan(s.FeatureGateCheckSeconds, 5);
             gate.LockRetries = (int)Math.Clamp(s.MainTestsLockRetries, 0, 10);
             gate.LockRetryDelay = OrchestratorSettings.SecondsSpan(s.MainTestsLockRetrySeconds, 0);

@@ -258,7 +258,7 @@ public sealed partial class MainlineTests
         InitSubmodules(tree);
         var path = Path.Combine(tree, solution);
         return RunSuite is { } run ? run(path)
-            : Dotnet(ProcessRunner.Default, path, left < Timeout ? left : Timeout, LockRetryDelay, LockRetries, EndLeftoverProcesses);
+            : Dotnet(Runner, path, left < Timeout ? left : Timeout, LockRetryDelay, LockRetries, EndLeftoverProcesses);
     }
 
     /// <summary>What a step's run says: bad when any target fails; good when none does and the build held; skip when it couldn't

@@ -16,7 +16,8 @@ namespace MindAttic.Orchestrator.Activity;
 /// (hosted CLIs, their subagents, builds), so pages they aren't touching go back to Windows;</item>
 /// <item>if that alone wasn't enough, the same working-set trim on every other process on the machine, biggest first -
 /// still non-destructive, nothing closes;</item>
-/// <item>if even that wasn't enough, and only in the daemon (<see cref="MayClose"/>), one process is actually closed: first an idle, headless Orchestrator CLI of ours with
+/// <item>if even that wasn't enough, and only in the daemon (<see cref="MayClose"/>), one process is actually closed: first a suite run the daemon itself started
+/// (its <c>dotnet test</c> and its test hosts, M.ORCH-T4312), then an idle, headless Orchestrator CLI of ours with
 /// everything it started (its ticket, if any, simply stays open - nothing it held is lost; only from a fresh roster, and
 /// only if its pid is still that CLI), and only once none of those exist, one foreign desktop app from a small vetted
 /// list, least disruptive first.</item>
@@ -57,17 +58,29 @@ public static partial class MemoryReclaim
     /// <summary>The combined working-set of <paramref name="rootPid"/> and everything it started (M.ORCH-T1876): a CLI
     /// or Launcher tab's own RAM tooltip figure, the same process-tree walk <see cref="SelfTrim"/> already uses on this
     /// process's own tree. 0 once <paramref name="rootPid"/> itself has exited.</summary>
-    public static long TreeWorkingSetBytes(int rootPid)
+    public static long TreeWorkingSetBytes(int rootPid) => TreeBytes(rootPid, WorkingSetBytes);
+
+    /// <summary>The combined private bytes of <paramref name="rootPid"/> and everything it started (M.ORCH-T4312): what a suite
+    /// run's memory ceiling is read against, since private bytes are what count toward the machine's commit charge.</summary>
+    public static long TreePrivateBytes(int rootPid) => TreeBytes(rootPid, PrivateBytes);
+
+    private static long TreeBytes(int rootPid, Func<int, long> bytesOf)
     {
-        var total = WorkingSetBytes(rootPid);
+        var total = bytesOf(rootPid);
         try
         {
             var parents = ProcessTree.ParentMap();
             foreach (var pid in parents.Keys)
-                if (pid != rootPid && ProcessTree.IsAncestor(rootPid, pid, parents)) total += WorkingSetBytes(pid);
+                if (pid != rootPid && ProcessTree.IsAncestor(rootPid, pid, parents)) total += bytesOf(pid);
         }
         catch (Exception e) when (e is InvalidOperationException or ExternalException) { }
         return total;
+    }
+
+    private static long PrivateBytes(int pid)
+    {
+        try { using var p = Process.GetProcessById(pid); return p.PrivateMemorySize64; }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { return 0; }
     }
 
     /// <summary>Step 1 (unchanged, M.ORCH-T1655): a compacting GC of this process, then a working-set trim of it and every
@@ -110,10 +123,11 @@ public static partial class MemoryReclaim
         return $"trimmed {trimmed} other process{(trimmed == 1 ? "" : "es")}";
     }
 
-    /// <summary>Step 3, the only one that closes anything: an idle, headless CLI of ours first (<see cref="KillOwnIdleHeadless"/>),
-    /// since its ticket simply stays open with nothing lost; only once none of those exist, a foreign app from
-    /// <see cref="ForeignKillAllowList"/>.</summary>
-    private static string KillLeastImportant() => KillOwnIdleHeadless() ?? KillForeignAllowList();
+    /// <summary>Step 3, the only one that closes anything: first a suite run this process started
+    /// (<see cref="ProcessRunner.EndReclaimable"/>, M.ORCH-T4312: it is run again at a later check, and nothing of anyone's is
+    /// lost), then an idle, headless CLI of ours (<see cref="KillOwnIdleHeadless"/>), since its ticket simply stays open with
+    /// nothing lost; only once none of those exist, a foreign app from <see cref="ForeignKillAllowList"/>.</summary>
+    private static string KillLeastImportant() => ProcessRunner.EndReclaimable() ?? KillOwnIdleHeadless() ?? KillForeignAllowList();
 
     /// <summary>The longest-idle Orchestrator CLI with no Launcher tab (so no one's watching it) that this can close without
     /// losing anyone's conversation or any ticket progress, closed with everything it started (its subagents and node

@@ -93,8 +93,23 @@ public sealed partial class MainlineTests(JsonStore store)
     public static TimeSpan TimeoutOf(OrchestratorSettings s) =>
         OrchestratorSettings.MinutesSpan(s.MainTestsTimeoutMinutes, SuiteTimeout);
 
+    /// <summary>What runs a suite (M.ORCH-T4312; the daemon sets it from its settings before each tick): contained, ended past
+    /// its memory ceiling, and the first thing the memory guard ends when memory is short.</summary>
+    internal IProcessRunner Runner { get; set; } = RunnerOf(OrchestratorSettings.DefaultMainTestsMemoryCeilingGb, OrchestratorSettings.DefaultMainTestsMemorySampleSeconds);
+
+    /// <summary>The suite runner <paramref name="s"/> asks for: its MainTestsMemoryCeilingGb (0 is none) read every MainTestsMemorySampleSeconds.</summary>
+    public static IProcessRunner RunnerOf(OrchestratorSettings s) => RunnerOf(s.MainTestsMemoryCeilingGb, s.MainTestsMemorySampleSeconds);
+
+    private static ProcessRunner RunnerOf(double ceilingGb, double sampleSeconds) => new()
+    {
+        EndLeftovers = true,
+        Reclaimable = true,
+        MemoryCeilingBytes = double.IsFinite(ceilingGb) && ceilingGb > 0 ? (long)(Math.Min(ceilingGb, 1024 * 1024) * 1024 * 1024 * 1024) : 0,
+        MemorySampleEvery = OrchestratorSettings.SecondsSpan(sampleSeconds, 1),
+    };
+
     private SuiteResult DefaultRunSuite(string solution) =>
-        Dotnet(ProcessRunner.Contained, solution, Timeout, LockRetryDelay, LockRetries, EndLeftoverProcesses);
+        Dotnet(Runner, solution, Timeout, LockRetryDelay, LockRetries, EndLeftoverProcesses);
 
     /// <summary>Ends processes whose program file lives under <paramref name="tree"/> (a testhost or TermHost a previous run left, which
     /// holds the DLLs the build copies over); every other process, and this one, is left alone (M.ORCH-T1632).</summary>
@@ -566,6 +581,7 @@ public sealed partial class MainlineTests(JsonStore store)
         try { r = runner.Run("dotnet", ["test", solution, "--disable-build-servers", "--logger", "trx", "--results-directory", results], timeout); }
         catch (System.ComponentModel.Win32Exception ex) { return new SuiteResult(false, [], new HashSet<string>(), $"couldn't run dotnet: {ex.Message}"); }
         // One that exited with its pipes still held (a lingering testhost) finished: its TRX results stand (bughunt 2026-10-27).
+        if (r.StoppedFor is { } why) return new SuiteResult(false, [], new HashSet<string>(), $"it was stopped: {why}");
         if (r.TimedOut && !r.Exited) return new SuiteResult(false, [], new HashSet<string>(), $"it ran past {timeout.TotalMinutes:0} minutes and was stopped");
         var trx = Directory.Exists(results) ? Directory.GetFiles(results, "*.trx", SearchOption.AllDirectories) : [];
         if (trx.Length == 0)

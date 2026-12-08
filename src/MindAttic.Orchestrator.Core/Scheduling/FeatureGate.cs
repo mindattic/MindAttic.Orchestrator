@@ -63,6 +63,9 @@ public sealed class FeatureGate(JsonStore store)
     internal int LockRetries { get; set; } = (int)OrchestratorSettings.DefaultMainTestsLockRetries;
     internal TimeSpan LockRetryDelay { get; set; } = TimeSpan.FromSeconds(OrchestratorSettings.DefaultMainTestsLockRetrySeconds);
 
+    /// <summary>What runs the suite (<see cref="MainlineTests.Runner"/>; the daemon sets it before each tick).</summary>
+    internal IProcessRunner Runner { get; set; } = MainlineTests.RunnerOf(new OrchestratorSettings());
+
     private Run? running;
     private readonly Dictionary<string, DateTime> retryAfter = new(StringComparer.OrdinalIgnoreCase);
     private DateTime checkedUtc = DateTime.MinValue;
@@ -175,7 +178,7 @@ public sealed class FeatureGate(JsonStore store)
         if (listed != 0 || MainlineTests.SolutionIn(tracked.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) is not { } solution)
             return new(head, new MainlineTests.SuiteResult(true, [], new HashSet<string> { MainlineTests.BuildName }, "no solution at its root; nothing to test"));
         if (new MainlineTests(store) { Git = Git }.Prepare(path, tree, head) is { } error) return new(head, Incomplete(error));
-        var suite = (RunSuite ?? (s => MainlineTests.Dotnet(ProcessRunner.Contained, s, Timeout, LockRetryDelay, LockRetries, MainlineTests.EndLeftoverProcesses)))(
+        var suite = (RunSuite ?? (s => MainlineTests.Dotnet(Runner, s, Timeout, LockRetryDelay, LockRetries, MainlineTests.EndLeftoverProcesses)))(
             Path.Combine(tree, solution));
         return new(head, suite);
     }

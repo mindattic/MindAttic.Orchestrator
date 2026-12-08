@@ -2194,6 +2194,22 @@ public sealed record OrchestratorSettings
     /// <summary>The default <see cref="MainTestsTimeoutMinutes"/>.</summary>
     public const double DefaultMainTestsTimeoutMinutes = 90;
 
+    /// <summary>GB of private memory the processes of one daemon suite run (its <c>dotnet test</c> and everything that started)
+    /// may hold together before the run is ended and counted as not completed (M.ORCH-T4312: a test host that held 38 GB took the
+    /// machine's commit charge to 99%). 0 turns the ceiling off.</summary>
+    [MachineLocal]
+    public double MainTestsMemoryCeilingGb { get; init; } = DefaultMainTestsMemoryCeilingGb;
+
+    /// <summary>The default <see cref="MainTestsMemoryCeilingGb"/>.</summary>
+    public const double DefaultMainTestsMemoryCeilingGb = 16;
+
+    /// <summary>Seconds between two readings of that memory (M.ORCH-T4312).</summary>
+    [MeshShared]
+    public double MainTestsMemorySampleSeconds { get; init; } = DefaultMainTestsMemorySampleSeconds;
+
+    /// <summary>The default <see cref="MainTestsMemorySampleSeconds"/>.</summary>
+    public const double DefaultMainTestsMemorySampleSeconds = 5;
+
     /// <summary>The most suite runs a red main line's bisect makes to find the commit that broke it, after the two that check the
     /// failure reproduces at the red head and not at the last green commit (M.ORCH-T1687). 0 turns the bisect off.</summary>
     [MeshShared]
