@@ -625,18 +625,6 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 3600)]
     public int MeshLinkRetryMaxSeconds { get; set; } = 30;
 
-    /// <summary>Minutes the Electron dashboard's UiHost keeps running with no client connected before it exits (M.ORCH-T3643).</summary>
-    [Setting("UiHost idle exit (minutes)", Group = "Dashboard", Order = 92,
-        Help = "Minutes the Electron dashboard's UiHost keeps running with no window connected before it exits. The next window starts it again.")]
-    [SettingRange(1, 1440)]
-    public int UiHostIdleExitMinutes { get; set; } = 10;
-
-    /// <summary>Milliseconds UiHost gathers a burst of changes to one dashboard slice into one state patch (M.ORCH-T3646).</summary>
-    [Setting("UiHost slice coalesce (ms)", Group = "Dashboard", Order = 93,
-        Help = "Milliseconds UiHost waits after a dashboard slice changes before sending it, so a burst of changes goes to the window as one update. 0 sends each change at once.")]
-    [SettingRange(0, 1000)]
-    public int UiHostSliceCoalesceMs { get; set; } = 33;
-
     /// <summary>Seconds the direct and punched paths to a mesh peer get before the link falls back to the relay (M.ORCH-T3701).</summary>
     [Setting("Mesh hole-punch timeout (seconds)", Group = "Scheduler", Order = 11,
         Help = "Seconds a new link to another mesh machine tries its local, public and hole-punched addresses before it goes through the rendezvous's relay instead.")]
@@ -689,6 +677,18 @@ public sealed class OrchestratorVaultSettings
         Help = "CPU load above which a mesh machine is placed no new ticket by /allocate; the others with room take it.")]
     [SettingRange(10, 100)]
     public double MeshPlacementMaxCpuPercent { get; set; } = 90;
+
+    /// <summary>Minutes the Electron dashboard's UiHost keeps running with no client connected before it exits (M.ORCH-T3643).</summary>
+    [Setting("UiHost idle exit (minutes)", Group = "Dashboard", Order = 92,
+        Help = "Minutes the Electron dashboard's UiHost keeps running with no window connected before it exits. The next window starts it again.")]
+    [SettingRange(1, 1440)]
+    public int UiHostIdleExitMinutes { get; set; } = 10;
+
+    /// <summary>Milliseconds UiHost gathers a burst of changes to one dashboard slice into one state patch (M.ORCH-T3646).</summary>
+    [Setting("UiHost slice coalesce (ms)", Group = "Dashboard", Order = 93,
+        Help = "Milliseconds UiHost waits after a dashboard slice changes before sending it, so a burst of changes goes to the window as one update. 0 sends each change at once.")]
+    [SettingRange(0, 1000)]
+    public int UiHostSliceCoalesceMs { get; set; } = 33;
 
     /// <summary>Seconds between the daemon's cross-machine mail relay passes (M.ORCH-T2717).</summary>
     [Setting("Mesh mail relay (seconds)", Group = "Scheduler", Order = 11,
@@ -1779,6 +1779,18 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 86400)]
     public double HealthSampleSeconds { get; set; } = 30;
 
+    /// <summary>Milliseconds each Flow rate is taken over, and between the Flow sampler's samples (M.ORCH-T3907).</summary>
+    [Setting("Flow rate window (ms)", Group = "Dashboard", Order = 95,
+        Help = "Milliseconds each rate on the Flow tab (bytes and messages per second on every link) is taken over, and between its samples. Links count all the time; rates are worked out only while a Flow tab is open.")]
+    [SettingRange(100, 60000)]
+    public int FlowSampleMs { get; set; } = 1000;
+
+    /// <summary>Minutes of Flow rates each edge keeps in its history ring (M.ORCH-T3907).</summary>
+    [Setting("Flow history (minutes)", Group = "Dashboard", Order = 95,
+        Help = "Minutes of rates each link on the Flow tab keeps for its history, one per rate window; the oldest falls off as a new one comes in.")]
+    [SettingRange(1, 1440)]
+    public int FlowHistoryMinutes { get; set; } = 15;
+
     /// <summary>Growth per day (MB) in a health figure such as a working set that counts as a leak.</summary>
     [Setting("Flag a leak at (MB per day)", Group = "Alerts", Order = 63,
         Help = "Growth per day, in MB, of a machine-health figure such as the daemon's working set that is flagged as a leak (a least-squares slope over at least a day of samples). 0 turns the test off.")]
@@ -2772,8 +2784,6 @@ public sealed class OrchestratorVaultSettings
         MeshLinkHandshakeSeconds = s.MeshLinkHandshakeSeconds,
         MeshLinkRetryMinMs = s.MeshLinkRetryMinMs,
         MeshLinkRetryMaxSeconds = s.MeshLinkRetryMaxSeconds,
-        UiHostIdleExitMinutes = s.UiHostIdleExitMinutes,
-        UiHostSliceCoalesceMs = s.UiHostSliceCoalesceMs,
         MeshPunchTimeoutSeconds = s.MeshPunchTimeoutSeconds,
         MeshDirectRetrySeconds = s.MeshDirectRetrySeconds,
         MeshPunchPort = s.MeshPunchPort,
@@ -2783,6 +2793,8 @@ public sealed class OrchestratorVaultSettings
         MeshRendezvousRegisterSeconds = s.MeshRendezvousRegisterSeconds,
         MeshPlacementMinFreeRamGb = s.MeshPlacementMinFreeRamGb,
         MeshPlacementMaxCpuPercent = s.MeshPlacementMaxCpuPercent,
+        UiHostIdleExitMinutes = s.UiHostIdleExitMinutes,
+        UiHostSliceCoalesceMs = s.UiHostSliceCoalesceMs,
         MeshMailRelaySeconds = s.MeshMailRelaySeconds,
         MeshMailWaitPollSeconds = s.MeshMailWaitPollSeconds,
         MeshMirrorStaleSeconds = s.MeshMirrorStaleSeconds,
@@ -2917,6 +2929,8 @@ public sealed class OrchestratorVaultSettings
         MemorySampleSeconds = s.MemorySampleSeconds,
         MemorySettleSeconds = s.MemorySettleSeconds,
         HealthSampleSeconds = s.HealthSampleSeconds,
+        FlowSampleMs = s.FlowSampleMs,
+        FlowHistoryMinutes = s.FlowHistoryMinutes,
         LeakGrowthMbPerDay = s.LeakGrowthMbPerDay,
         LeakGrowthHandlesPerDay = s.LeakGrowthHandlesPerDay,
         PagefileCheckHours = s.PagefileCheckHours,
@@ -3241,8 +3255,6 @@ public sealed class OrchestratorVaultSettings
         MeshLinkHandshakeSeconds = MeshLinkHandshakeSeconds,
         MeshLinkRetryMinMs = MeshLinkRetryMinMs,
         MeshLinkRetryMaxSeconds = MeshLinkRetryMaxSeconds,
-        UiHostIdleExitMinutes = UiHostIdleExitMinutes,
-        UiHostSliceCoalesceMs = Math.Clamp(UiHostSliceCoalesceMs, 0, 1000),
         MeshPunchTimeoutSeconds = MeshPunchTimeoutSeconds,
         MeshDirectRetrySeconds = MeshDirectRetrySeconds,
         MeshPunchPort = MeshPunchPort,
@@ -3252,6 +3264,8 @@ public sealed class OrchestratorVaultSettings
         MeshRendezvousRegisterSeconds = MeshRendezvousRegisterSeconds,
         MeshPlacementMinFreeRamGb = Math.Clamp(MeshPlacementMinFreeRamGb, 0, 1024),
         MeshPlacementMaxCpuPercent = Math.Clamp(MeshPlacementMaxCpuPercent, 10, 100),
+        UiHostIdleExitMinutes = UiHostIdleExitMinutes,
+        UiHostSliceCoalesceMs = Math.Clamp(UiHostSliceCoalesceMs, 0, 1000),
         MeshMailRelaySeconds = MeshMailRelaySeconds,
         MeshMailWaitPollSeconds = MeshMailWaitPollSeconds,
         MeshMirrorStaleSeconds = MeshMirrorStaleSeconds,
@@ -3384,6 +3398,8 @@ public sealed class OrchestratorVaultSettings
         MemorySampleSeconds = MemorySampleSeconds,
         MemorySettleSeconds = MemorySettleSeconds,
         HealthSampleSeconds = HealthSampleSeconds,
+        FlowSampleMs = Math.Clamp(FlowSampleMs, 100, 60000),
+        FlowHistoryMinutes = Math.Clamp(FlowHistoryMinutes, 1, 1440),
         LeakGrowthMbPerDay = LeakGrowthMbPerDay,
         LeakGrowthHandlesPerDay = LeakGrowthHandlesPerDay,
         PagefileCheckHours = PagefileCheckHours,

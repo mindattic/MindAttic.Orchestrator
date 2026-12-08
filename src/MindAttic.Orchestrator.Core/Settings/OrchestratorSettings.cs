@@ -639,12 +639,6 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public int MeshLinkRetryMaxSeconds { get; init; } = 30;
 
-    /// <summary>Minutes the Electron dashboard's UiHost keeps running with no client connected before it exits (M.ORCH-T3643).</summary>
-    public int UiHostIdleExitMinutes { get; init; } = 10;
-
-    /// <summary>Milliseconds UiHost gathers a burst of changes to one dashboard slice into one state patch (M.ORCH-T3646).</summary>
-    public int UiHostSliceCoalesceMs { get; init; } = 33;
-
     /// <summary>Seconds the direct and punched paths to a mesh peer get before the link falls back to the relay (M.ORCH-T3701).</summary>
     [MeshShared]
     public int MeshPunchTimeoutSeconds { get; init; } = 8;
@@ -679,6 +673,12 @@ public sealed record OrchestratorSettings
 
     /// <summary>The CPU load above which a mesh node is placed no ready leaf (M.ORCH-T3775).</summary>
     public double MeshPlacementMaxCpuPercent { get; init; } = 90;
+
+    /// <summary>Minutes the Electron dashboard's UiHost keeps running with no client connected before it exits (M.ORCH-T3643).</summary>
+    public int UiHostIdleExitMinutes { get; init; } = 10;
+
+    /// <summary>Milliseconds UiHost gathers a burst of changes to one dashboard slice into one state patch (M.ORCH-T3646).</summary>
+    public int UiHostSliceCoalesceMs { get; init; } = 33;
 
     /// <summary>Seconds between the daemon's passes taking this machine's cross-machine mail (<c>mesh_mail</c>) into its local
     /// mailbox and sending read receipts back (M.ORCH-T2717).</summary>
@@ -1659,6 +1659,12 @@ public sealed record OrchestratorSettings
     /// <summary>Seconds between the daemon's machine-health samples (handles, commit charge, free RAM).</summary>
     [MeshShared]
     public double HealthSampleSeconds { get; init; } = 30;
+
+    /// <summary>Milliseconds each Flow rate is taken over, and between the Flow sampler's samples (M.ORCH-T3907).</summary>
+    public int FlowSampleMs { get; init; } = 1000;
+
+    /// <summary>Minutes of Flow rates each edge keeps in its history ring (M.ORCH-T3907).</summary>
+    public int FlowHistoryMinutes { get; init; } = 15;
 
     /// <summary>Growth per day (MB) in a machine-health figure such as the daemon's working set that <see cref="Health.LeakTrend"/> flags as a leak; 0 turns the test off.</summary>
     [MeshShared]
