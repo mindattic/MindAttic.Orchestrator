@@ -3,6 +3,7 @@ import { NewCliDialogHost } from "../dialogs/NewCliDialog";
 import { OpenProjectDialogHost } from "../dialogs/OpenProjectDialog";
 import { HostInfoStatus } from "../HostInfoStatus";
 import { MainMenuHost } from "./mainMenu";
+import { PreferencesSync } from "./PreferencesSync";
 import { NoticesStatus } from "../notices/NoticesPanel";
 import { NoticeBadgesStatus } from "../notices/NotificationsModal";
 import { NotificationsStatus } from "../notices/NotificationsStatus";
@@ -32,4 +33,6 @@ export const statusItems: readonly StatusItemContribution[] = [
   { id: "peer-add-dialog", order: 1005, component: PeerAddDialogHost },
   // The menu bar's Roadmap, Open Tickets and admin shells, and About's version (host.info); renders nothing.
   { id: "main-menu-host", order: 1007, component: MainMenuHost },
+  // Applies the dashboard font and sends a font or theme change to Core (cmd.settings.set); renders nothing.
+  { id: "preferences-sync", order: 1008, component: PreferencesSync },
 ];

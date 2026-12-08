@@ -114,7 +114,7 @@ export const menus: readonly MenuContribution[] = [
     pendingItem("orchestrator.commit.all", "Commit + push all dirty projects…", pendingReasons.commit),
   ]),
   menu("orchestrator.settings", "Settings", 40, [
-    { id: "shell.openSettings", label: "Vault" },
+    pendingItem("orchestrator.settings.vault", "Vault", pendingReasons.vault),
     panelItem("users", "Users…"),
     pendingItem("orchestrator.project.settings", "Project settings", pendingReasons.projectSettings),
     separator,

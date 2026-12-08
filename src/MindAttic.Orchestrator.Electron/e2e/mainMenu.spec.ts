@@ -27,7 +27,7 @@ const enabled = {
 
 const disabled = {
   Dashboard: ["Team Wall", "Quick Save All", "Quicksave shown CLI", "Quick Load All"],
-  Settings: ["Project settings", "Provider", "Model"],
+  Settings: ["Vault", "Project settings", "Provider", "Model"],
   Shells: ["Restart Daemon"],
 } as const;
 

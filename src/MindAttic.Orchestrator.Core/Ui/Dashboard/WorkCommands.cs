@@ -134,7 +134,8 @@ public static class SettingChange
         return problem is null ? [] : [problem];
     }
 
-    /// <summary>Saves <paramref name="change"/> into <paramref name="store"/>'s settings, keeping every other one as it reads now;
+    /// <summary>Saves <paramref name="change"/> into <paramref name="store"/>'s settings, keeping every other one as it reads now, and
+    /// shares it through the mesh when it is a mesh setting (<see cref="MeshSettings.Save"/>, as WPF's own switches save the theme);
     /// false when the check refuses it.</summary>
     public static bool Apply(JsonStore store, SetSettingCommand change)
     {
@@ -142,7 +143,7 @@ public static class SettingChange
         if (Find(change.Setting) is not { } property) return false;
         var value = Parse(property, change.Value, out var problem);
         if (problem is not null) return false;
-        store.UpdateSettings(s =>
+        MeshSettings.Save(store, s =>
         {
             var values = OrchestratorVaultSettings.From(s);
             property.SetValue(values, value);

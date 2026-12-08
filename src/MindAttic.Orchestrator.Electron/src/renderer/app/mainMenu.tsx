@@ -18,6 +18,8 @@ export const pendingReasons = {
   restartDaemon: "Restart Daemon still runs in WPF's tray only (M.ORCH-T4082).",
   projectSettings: "Project settings, Provider and Model need commands in Core (M.ORCH-T4083).",
   commit: "Commit and push needs the commit dialogs in Electron.",
+  vault:
+    "Opening MindAttic Vault needs a command in Core (M.ORCH-T4086); the dashboard's own preferences are under Settings.",
 } as const;
 
 /** Dashboard > About's version line, as WPF's AboutText: "v884 (Release)", or undefined before host.info arrives. */

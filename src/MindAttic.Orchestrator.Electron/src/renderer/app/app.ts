@@ -4,6 +4,7 @@ import { areaInfo } from "./areas";
 import { aboutInfo } from "./mainMenu";
 import { commands, menus } from "./menus";
 import { codePages, flowPages, ticketsPages } from "./pages";
+import { dashboardSettings } from "./preferences";
 import { statusItems } from "./statusItems";
 
 /** The Orchestrator frame: the kit shell with the Code, Tickets and Flow areas, the dashboard's menus and status items. */
@@ -17,5 +18,6 @@ export const app = defineApp({
   commands,
   menus,
   statusItems,
+  settings: [dashboardSettings],
   about: aboutInfo,
 });
