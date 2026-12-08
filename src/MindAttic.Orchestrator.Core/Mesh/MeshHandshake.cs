@@ -53,7 +53,7 @@ public static class MeshHandshake
         here ? [.. checks.Where(c => !PerMember.Any(p => c.Name.StartsWith(p, StringComparison.Ordinal)))]
         : [.. checks.Where(c => c.Name is "tailscale" or "mesh" or "members" or "db mesh" || c.Name.EndsWith(" " + machine, StringComparison.OrdinalIgnoreCase))];
 
-    private static readonly string[] PerMember = ["ping ", "health ", "dns "];
+    private static readonly string[] PerMember = ["ping ", "path ", "health ", "dns "];
 
     /// <summary>Observes and evaluates until every step passes, or until <paramref name="timeout"/> has gone by, when the last
     /// observation's steps say what still fails. A zero timeout observes once.</summary>

@@ -74,6 +74,10 @@ internal sealed class GatewayServices
     /// <c>PeerConnectionManager.AcceptWssAsync</c>). None by default, and then it answers 404.</summary>
     public MeshLinkEndpoint? MeshLink { get; init; }
 
+    /// <summary>This machine's mesh links with their path and round trip, at <c>GET /mesh/paths</c> on loopback (M.ORCH-T3707,
+    /// <see cref="MindAttic.Orchestrator.Mesh.MeshPaths.Of"/>). None by default, and then it answers 404.</summary>
+    public Func<IReadOnlyList<MindAttic.Orchestrator.Mesh.MeshPaths.Link>>? MeshPaths { get; init; }
+
     /// <summary>Hands a mesh peer's poke at <c>POST /mesh/poke</c> to this machine's dashboards (M.ORCH-T2693); none by default.</summary>
     public Action<MeshPokeEvent> MeshPoked { get; init; } = _ => { };
 
@@ -434,6 +438,11 @@ internal static class GatewayApp
         app.MapPost("/mesh/enrol/collect", (Delegate)((HttpContext http) => EnrolAsync(g, http, GatewayMesh.EnrolCollect)));
         app.MapPost("/mesh/rotate", (Delegate)((HttpContext http) => EnrolAsync(g, http, GatewayMesh.EnrolRotate)));
         app.MapGet("/mesh/link", (Delegate)((HttpContext http) => MeshLinkAsync(http, g)));
+        // orchestrator mesh doctor and its siblings on this machine read which path each peer's link took (M.ORCH-T3707).
+        app.MapGet(MindAttic.Orchestrator.Mesh.MeshPaths.Route, (HttpContext http) =>
+            http.Connection.RemoteIpAddress is not { } address || !IPAddress.IsLoopback(address) || g.MeshPaths is not { } paths
+                ? Results.NotFound()
+                : Results.Json(paths()));
 
         app.MapPost("/mesh/remove", async (MeshRemoveRequest? request, HttpContext http) =>
         {

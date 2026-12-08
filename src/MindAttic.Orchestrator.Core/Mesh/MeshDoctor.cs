@@ -86,12 +86,18 @@ public static partial class MeshDoctor
         /// <summary>The UI sync latency samples this machine kept (<see cref="MeshUiLatency.Load"/>); none by default, so the check
         /// only shows where a caller hands them over.</summary>
         public Func<IReadOnlyList<MeshUiLatency.Sample>> UiLatency { get; init; } = () => [];
+        /// <summary>This machine's MindAttic transport links, from its gateway (<see cref="MeshPaths.Fetch"/>); null when it doesn't
+        /// answer.</summary>
+        public Func<OrchestratorSettings, IReadOnlyList<MeshPaths.Link>?> Links { get; init; } = s => MeshPaths.Fetch(s.Gateway.Port, TimeSpan.FromSeconds(5));
     }
 
     /// <summary>Runs every check. A probe that throws is that check's failure; nothing stops the rest.</summary>
     public static IReadOnlyList<Check> Run(Probes p, OrchestratorSettings settings)
     {
-        var checks = new List<Check> { Guard("tailscale", () => Tailscale(p.TailscaleState(), p.SelfIpv4())) };
+        var transport = settings.Gateway.MeshTransport;
+        var tailnet = MeshPaths.UsesTailscale(transport);
+        var checks = new List<Check>();
+        if (tailnet) checks.Add(Guard("tailscale", () => Tailscale(p.TailscaleState(), p.SelfIpv4())));
         var config = p.Config();
         if (config is null)
         {
@@ -110,7 +116,20 @@ public static partial class MeshDoctor
             checks.Add(new("members", Verdict.Fail, "Couldn't read mesh_members: " + OneLine(ex), "See the db mesh check."));
         }
 
-        foreach (var m in others) checks.Add(Guard($"ping {m.Machine}", () => Ping(m.Machine, ParsePing(p.Ping(PingTarget(m))))));
+        var pongs = new Dictionary<string, Pong?>(StringComparer.OrdinalIgnoreCase);
+        Pong? PongOf(MeshMembers.Member m)
+        {
+            if (!pongs.TryGetValue(m.Machine, out var pong)) pongs[m.Machine] = pong = ParsePing(p.Ping(PingTarget(m)));
+            return pong;
+        }
+        if (tailnet) foreach (var m in others) checks.Add(Guard($"ping {m.Machine}", () => Ping(m.Machine, PongOf(m))));
+        IReadOnlyList<MeshPaths.Link>? links = null;
+        if (others.Count > 0 && MeshPaths.UsesTransport(transport))
+        {
+            try { links = p.Links(settings); }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { checks.Add(new("links", Verdict.Fail, "Couldn't read the gateway's links: " + OneLine(ex), "Check the gateway runs here (orchestrator gateway).")); }
+        }
+        foreach (var m in others) checks.Add(Guard($"path {m.Machine}", () => PathCheck(MeshPaths.For(transport, m.Machine, links, () => PongOf(m)), transport)));
         foreach (var m in others) checks.Add(Guard($"health {m.Machine}", () => GatewayHealth(m, m.GatewayUrl is { Length: > 0 } ? p.Health(m) : null)));
 
         var slow = settings.MeshDoctorSlowConnectMilliseconds;
@@ -121,9 +140,9 @@ public static partial class MeshDoctor
             : Database("db tickets", tickets, p.Open, slow));
         checks.Add(Guard("same instance", () => SameInstance(config.ConnectionString, tickets)));
 
-        foreach (var m in others) checks.Add(Guard($"dns {m.Machine}", () => Dns(m.Machine, p.TailscaleIp(m.Machine), p.Resolve(m.Machine))));
+        if (tailnet) foreach (var m in others) checks.Add(Guard($"dns {m.Machine}", () => Dns(m.Machine, p.TailscaleIp(m.Machine), p.Resolve(m.Machine))));
 
-        checks.Add(Guard("firewall", () => !p.IsWindows
+        if (tailnet) checks.Add(Guard("firewall", () => !p.IsWindows
             ? new("firewall", Verdict.Ok, "Not Windows; skipped.")
             : Firewall(p.SqlListens1433(), p.TailscaleAdapterExists(), p.FirewallRules())));
 
@@ -167,6 +186,20 @@ public static partial class MeshDoctor
         : pong.Relayed ? new($"ping {machine}", Verdict.Warn, $"Relayed through {pong.Via} in {pong.Ms:0} ms: works but slower.",
             "A firewall or VPN blocks the direct UDP path; allow Tailscale through it, or split-tunnel Tailscale in the VPN.")
         : new($"ping {machine}", Verdict.Ok, $"Direct via {pong.Via} in {pong.Ms:0} ms.");
+
+    /// <summary>The path a peer was reached over and its latency under <paramref name="transport"/> (M.ORCH-T3707): ok over a
+    /// lan, direct, punched or Tailscale path, warn over a relay, fail when no selected transport reaches it. The path and latency
+    /// ride along as figures.</summary>
+    public static Check PathCheck(MeshPaths.PeerPath path, string? transport)
+    {
+        var name = $"path {path.Machine}";
+        var figures = new { path = path.Path, latencyMs = path.LatencyMs, transport = Term.MeshTransportChoice.Normalize(transport) ?? Term.MeshTransportChoice.Default };
+        return path.Path is null
+            ? new(name, Verdict.Fail, $"No {figures.transport} path reaches it.", "Check its gateway runs and has a link here (orchestrator gateway), or that it's on Tailscale.", figures)
+            : path.Path is Transport.PeerPaths.Relay
+                ? new(name, Verdict.Warn, $"Over {path.Label}: works but slower.", "A firewall or NAT blocks a direct path; see the hole-punching notes in docs/electron/mesh-transport.md.", figures)
+                : new(name, Verdict.Ok, $"Over {path.Label}.", null, figures);
+    }
 
     public static Check GatewayHealth(MeshMembers.Member m, Health? health)
     {

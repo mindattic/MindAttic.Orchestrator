@@ -140,6 +140,8 @@ try
         Launcher = new OrchestratorLauncher(members),
         SessionAccounts = new MemberAwareAccounts(HostUserAccounts.Instance, memberHosts),
         MirrorProbes = mirrorProbes,
+        MeshPaths = meshLinks is null ? null : () => MindAttic.Orchestrator.Mesh.MeshPaths.Of(meshLinks.Manager.Links,
+            MindAttic.Orchestrator.Term.MeshOverlayChoice.Of(MindAttic.Orchestrator.Term.MeshOverlayKind.MindAtticTransport)?.Peers()),
         MeshLink = meshLinks is null ? null : new MeshLinkEndpoint(meshLinks.AcceptWssAsync, options.MeshLinks.KeepAlive, options.MeshLinks.IdleTimeout),
     };
     // M.ORCH-T3705: enrolled peers attach to this node's sessions over their links' term-stream channels, as the peer they proved.

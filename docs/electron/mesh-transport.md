@@ -406,6 +406,22 @@ NodeId on dial), replay, downgrade, join brute force, relay abuse, secrets in lo
 5. **Rollback, per node.** Set `mesh.transport` back to `tailscale`; nothing else changes, because Tailscale config,
    peer keys and `mesh_members` URLs stay in place until the owner removes them by hand.
 
+### 12.1 As built: each peer's path in the mesh commands (M.ORCH-T3707)
+
+The CLI owns no links: the gateway's link manager does. The gateway answers `GET /mesh/paths` on loopback only (404
+elsewhere, and on a node not enrolled) with one row per link: the peer's NodeId, its machine as the transport overlay
+names it (the NodeId when the roster doesn't), the path kind and round trip from the link's metrics, and whether it is
+up. A WebSocket relay reports `relay`, a link over the overlay's address `tailscale`. `MeshPaths.For` walks the kinds
+`mesh.transport` selects in order (`both`: the transport, then Tailscale) and takes the first that reaches the peer: an
+open link for the transport, a `tailscale ping` pong for Tailscale.
+
+`orchestrator mesh doctor` adds a `path <machine>` check per peer: ok over lan, direct, punched or tailscale, warn over
+a relay, fail when no selected transport reaches it, with `{ path, latencyMs, transport }` as its figures in `--json`.
+The Tailscale-only checks (tailscale, ping, dns, firewall) run only when the setting selects Tailscale, and the gateway
+is asked only when it selects the transport. `orchestrator mesh handshake` takes the path check through its doctor step.
+Still to do (M.ORCH-T3707's child task): the path in `compare`, `versions`, `join` and `deploy` (whose `--transport`
+is M.ORCH-T3798).
+
 ## 13. Settings
 
 Every number here is a Vault setting (ORCH-LAW-5); defaults in brackets: `MeshNodeCertDays` (90),
