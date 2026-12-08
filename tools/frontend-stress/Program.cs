@@ -1,4 +1,5 @@
 using MindAttic.Orchestrator.FrontendStress;
+using MindAttic.Orchestrator.FrontendStress.Load;
 using MindAttic.Orchestrator.FrontendStress.Verbs;
 
 // Each verb is its own file under Verbs/; a task that builds one fills that file and leaves this one alone (M.ORCH-T4180).
@@ -6,6 +7,7 @@ IVerb[] verbs =
 [
     new PlanVerb(), new LoadVerb(), new SampleVerb(), new MeasureVerb(),
     new RunVerb(), new SoakVerb(), new MeshLatencyVerb(), new ReportVerb(),
+    new FakeCli(),
 ];
 
 var output = Console.Out;

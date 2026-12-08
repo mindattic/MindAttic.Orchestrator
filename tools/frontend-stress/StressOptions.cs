@@ -59,6 +59,13 @@ public sealed class StressOptions
     public List<int> CliCounts { get; set; } = [4, 16, 32];
     public long BytesPerSecondPerCli { get; set; } = 16384;
 
+    /// <summary>A fake CLI writes this many times a second, in lines of this many bytes.</summary>
+    public double FakeCliWritesPerSecond { get; set; } = 20;
+    public int FakeCliLineBytes { get; set; } = 96;
+
+    /// <summary>The fake CLIs one load starts; null takes the largest of <see cref="CliCounts"/>.</summary>
+    public int? Clis { get; private set; }
+
     public List<ScenarioOptions> Scenarios { get; set; } =
     [
         new() { Name = "idle", CliCounts = [0], BytesPerSecondPerCli = 0 },
@@ -99,6 +106,9 @@ public sealed class StressOptions
         ("--<frontend>-exe <path>", "a frontend's exe, e.g. --electron-exe"),
         ("--cli-counts <n,n>", "CLIs streaming at once, one run per count"),
         ("--bytes-per-second <n>", "bytes a second each CLI writes"),
+        ("--clis <n>", "fake CLIs load starts (the largest CLI count)"),
+        ("--fake-cli-writes-per-second <n>", "times a second a fake CLI writes"),
+        ("--fake-cli-line-bytes <n>", "bytes in a fake CLI's line"),
         ("--settle-seconds <n>", "seconds under load before measuring"),
         ("--measure-seconds <n>", "seconds measured"),
         ("--sample-seconds <n>", "seconds between samples"),
@@ -183,6 +193,9 @@ public sealed class StressOptions
                         foreach (var s in Scenarios.Where(s => s.BytesPerSecondPerCli is > 0)) s.BytesPerSecondPerCli = null;
                     }
                     break;
+                case "--clis": ok = int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var clis); if (ok) Clis = clis; break;
+                case "--fake-cli-writes-per-second": ok = Number(value, out var writes); if (ok) FakeCliWritesPerSecond = writes; break;
+                case "--fake-cli-line-bytes": ok = int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var lineBytes); if (ok) FakeCliLineBytes = lineBytes; break;
                 case "--settle-seconds": ok = Number(value, out var settle); if (ok) SettleSeconds = settle; break;
                 case "--measure-seconds": ok = Number(value, out var measure); if (ok) MeasureSeconds = measure; break;
                 case "--sample-seconds": ok = Number(value, out var sample); if (ok) SampleSeconds = sample; break;
@@ -216,6 +229,8 @@ public sealed class StressOptions
         else if (Scenarios.Any(s => CountsOf(s).Count == 0)) error = "cliCounts is empty";
         else if (Scenarios.Any(s => CountsOf(s).Any(n => n < 0))) error = "a CLI count is below 0";
         else if (Scenarios.Any(s => BytesOf(s) < 0)) error = "bytesPerSecondPerCli is below 0";
+        else if (FakeCliWritesPerSecond <= 0) error = "fakeCliWritesPerSecond must be above 0";
+        else if (FakeCliLineBytes < 64) error = "fakeCliLineBytes must be at least 64, the room a line's sequence number and time take";
         else if (SettleSeconds < 0) error = "settleSeconds is below 0";
         else if (MeasureSeconds <= 0) error = "measureSeconds must be above 0";
         else if (SampleSeconds <= 0) error = "sampleSeconds must be above 0";

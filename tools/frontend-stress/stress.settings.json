@@ -22,6 +22,10 @@
   "cliCounts": [ 4, 16, 32 ],
   "bytesPerSecondPerCli": 16384,
 
+  // A fake CLI writes fakeCliWritesPerSecond times a second, in lines of fakeCliLineBytes.
+  "fakeCliWritesPerSecond": 20,
+  "fakeCliLineBytes": 96,
+
   // A scenario may name its own cliCounts and bytesPerSecondPerCli; one that doesn't takes the ones above.
   "scenarios": [
     { "name": "idle", "cliCounts": [ 0 ], "bytesPerSecondPerCli": 0 },
