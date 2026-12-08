@@ -219,6 +219,10 @@ public interface IOrchestratorMethods
     [HostMethod(OrchestratorMethodNames.CmdPresenceReport)]
     Task<bool> CmdPresenceReportAsync(CmdPresenceReportParams parameters, CancellationToken cancellationToken);
 
+    /// <summary>Keeps this window on Desktop 1 as WPF's DesktopPinWatcher does; true when it was moved.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdDesktopPin)]
+    Task<bool> CmdDesktopPinAsync(CmdDesktopPinParams parameters, CancellationToken cancellationToken);
+
     /// <summary>The CLI banner's Pause broadcast (Ctrl+Shift+B) and Pause all: what remote viewers see paused or resumed; resuming one while all are paused resumes all.</summary>
     [HostMethod(OrchestratorMethodNames.CmdBroadcastPause)]
     Task<bool> CmdBroadcastPauseAsync(CmdBroadcastPauseParams parameters, CancellationToken cancellationToken);

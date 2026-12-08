@@ -271,6 +271,17 @@ export default defineContract({
       done,
       "What this window shows, for the other nodes' presence marks: published, or cleared once it's idle past PresenceIdleMinutes.",
     ),
+    'cmd.desktop.pin': command(
+      t.object({
+        hwnd: t.string().describe("The window's native handle in decimal (Electron's getNativeWindowHandle())."),
+        mode: t
+          .enum(['setting', 'desktop1'])
+          .named('DesktopPinMode')
+          .describe('setting: to Desktop 1 only while Default to Desktop 1 is on; desktop1: to Desktop 1 regardless.'),
+      }),
+      done,
+      "Keeps this window on Desktop 1 as WPF's DesktopPinWatcher does; true when it was moved.",
+    ),
     'cmd.broadcast.pause': command(
       t.object({
         sessionId: t.optional(t.string().describe("The CLI's session id; omit with all.")),

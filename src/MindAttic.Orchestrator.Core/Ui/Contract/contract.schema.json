@@ -1474,6 +1474,34 @@
         "type": "boolean"
       }
     },
+    "cmd.desktop.pin": {
+      "description": "Keeps this window on Desktop 1 as WPF's DesktopPinWatcher does; true when it was moved.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "hwnd": {
+            "type": "string",
+            "description": "The window's native handle in decimal (Electron's getNativeWindowHandle())."
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "setting",
+              "desktop1"
+            ],
+            "description": "setting: to Desktop 1 only while Default to Desktop 1 is on; desktop1: to Desktop 1 regardless."
+          }
+        },
+        "required": [
+          "hwnd",
+          "mode"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
     "cmd.broadcast.pause": {
       "description": "The CLI banner's Pause broadcast (Ctrl+Shift+B) and Pause all: what remote viewers see paused or resumed; resuming one while all are paused resumes all.",
       "params": {

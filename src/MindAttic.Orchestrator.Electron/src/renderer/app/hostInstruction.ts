@@ -7,6 +7,8 @@ export type HostInstruction = ResultOf<typeof contract, "cmd.plans.open">;
 /** Main's side of a host instruction (the preload's window.orchestrator): resolves why it couldn't, or null. */
 export interface HostInstructionBridge {
   carryOut(instruction: HostInstruction): Promise<string | null>;
+  /** Main's window handle in decimal for cmd.desktop.pin, or null (M.ORCH-T4066). */
+  readonly windowHandle?: () => Promise<string | null>;
 }
 
 declare global {

@@ -5,6 +5,7 @@ import { ipcMain, shell } from "electron";
 import { DEFAULT_UI_ENV, isElectronDefaultUi } from "../shared/deeplink";
 import { carryOutInstruction, HOST_INSTRUCTION_CHANNEL, type HostActions } from "../shared/hostInstruction";
 import { TERM_PATH, TERM_STREAM, termFirstFrame } from "../shared/termWire";
+import { WINDOW_HANDLE_CHANNEL, windowHandleText } from "../shared/windowHandle";
 
 // M.ORCH-T3650: UiHost is reused from its discovery file when its hello answers, else started detached; it outlives
 // this app (UiHost exits itself after UiHostIdleExitMinutes with no client), and the kit restarts it with backoff.
@@ -47,5 +48,10 @@ void createApp({
     const error = await carryOutInstruction(raw, actions);
     if (error) app.logger.warn("hostInstruction", `A host instruction wasn't carried out: ${error}`);
     return error ?? null;
+  });
+  // M.ORCH-T4066: the renderer hands this to cmd.desktop.pin, so Core keeps the window on Desktop 1 as WPF's DesktopPinWatcher does.
+  ipcMain.handle(WINDOW_HANDLE_CHANNEL, (event) => {
+    if (!isTrustedSender(event, app.origin)) throw new Error("This IPC call is not allowed from this frame.");
+    return windowHandleText(app.mainWindow?.getNativeWindowHandle()) ?? null;
   });
 });

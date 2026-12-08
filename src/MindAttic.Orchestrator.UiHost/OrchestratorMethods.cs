@@ -116,6 +116,8 @@ internal sealed class OrchestratorMethods(DashboardModel model, IHostCallContext
 
     public Task<bool> CmdTabRestartAsync(CmdTabRestartParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdTabRestart, parameters, cancellationToken);
 
+    public Task<bool> CmdDesktopPinAsync(CmdDesktopPinParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdDesktopPin, parameters, cancellationToken);
+
     public Task<bool> CmdBroadcastPauseAsync(CmdBroadcastPauseParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdBroadcastPause, parameters, cancellationToken);
 
     public Task<bool> CmdPresenceReportAsync(CmdPresenceReportParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdPresenceReport, parameters, cancellationToken);
