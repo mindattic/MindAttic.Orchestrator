@@ -1,0 +1,19 @@
+[package]
+name = "mindattic-orchestrator-tauri"
+version = "1.0.0"
+description = "MindAttic Orchestrator desktop UI on Tauri 2"
+edition = "2021"
+publish = false
+
+[lib]
+name = "mindattic_orchestrator_tauri_lib"
+
+[[bin]]
+name = "mindattic-orchestrator-tauri"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "=2.8.0", features = [] }
+
+[dependencies]
+tauri = { version = "=2.13.0", features = [] }
