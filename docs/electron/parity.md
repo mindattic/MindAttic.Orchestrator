@@ -241,3 +241,61 @@ Most rules already live in Core's dashboard models (M.ORCH-T3679 to T3689, close
 ### Totals for the view models and services section
 
 76 rows. Rows with no Electron ticket yet: 10 (rows 28, 32, 51, 52, 61, 62, 66, 67, 68, 75); a ticket for each is for M.ORCH-T3832 to file.
+
+## Windows, terminal and viewer (M.ORCH-T3859)
+
+Source paths are under `src/MindAttic.Orchestrator.Wpf/` unless they start with `Term.Wpf/` or `TermViewer/`. The last two columns stay empty for M.ORCH-T3765. `none` means no ticket yet; M.ORCH-T3832 files it.
+
+| # | WPF item | Source | Electron ticket | Checked on SnowCrash | Checked on Omni |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Chart height: share of frame, floor, cap, phone-layout floor yields | `TerminalChartHeight.cs` | M.ORCH-T3730 | | |
+| 2 | Clip native terminal HWND to its scroll view | `TerminalClip.cs` | none (xterm is DOM, no HWND; note on M.ORCH-T3729) | | |
+| 3 | Ctrl+C copies selection else interrupts CLI; Ctrl+X cuts | `TerminalCopy.cs` | M.ORCH-T3729 | | |
+| 4 | Go to tab: raise a Launcher host's Windows Terminal window and its tab (UIA) | `TerminalFocus.cs` | none | | |
+| 5 | Ctrl+V and Shift+Insert paste, CR newlines, bracketed paste, mode tracked | `TerminalPaste.cs`, `Term.Wpf/RelayInput.cs` | M.ORCH-T3729 | | |
+| 6 | Multi-line paste confirm | `TerminalPaste.cs` | M.ORCH-T3729 | | |
+| 7 | Navigation keys (arrows, Home, End, Page) reach the CLI, not the page scroller | `TerminalKeyboard.cs` | M.ORCH-T3729 | | |
+| 8 | Esc and window key bindings stand aside while a terminal holds focus | `TerminalKeyboard.cs` (`GateBindings`, `HoldsFocus`) | M.ORCH-T3753 | | |
+| 9 | Ctrl+Left/Right switch CLI tabs, Ctrl+J next waiting CLI, kept chords (Ctrl+Tab, F5) | `TerminalKeyboard.cs` | M.ORCH-T3753 | | |
+| 10 | Win32 focus detection inside the renderer HWND | `TerminalKeyboard.cs` | none (DOM focus) | | |
+| 11 | Mouse wheel scrolls the terminal under the cursor, no click first | `TerminalMouse.cs` | M.ORCH-T3729 | | |
+| 12 | Terminal view swaps hosted relay for in-process fallback; disposes HWNDs | `TerminalView.cs`, `Term.Wpf/TerminalWindows.cs` | M.ORCH-T3731 | | |
+| 13 | Login drag onto another login (Ctrl+drag) switches to it | `LoginDragDrop.cs` | M.ORCH-T3726 | | |
+| 14 | Login reorder drag with drop line, shared order across mesh | `LoginReorderDrag.cs` | M.ORCH-T3726 | | |
+| 15 | Session restore: continuous state file, crash dump, offer reopen, `claude --resume` | `SessionRestore.cs` | M.ORCH-T3752 | | |
+| 16 | Ticket IDs in text link to Tickets Desktop | `TicketText.cs` | M.ORCH-T3750, M.ORCH-T3946 | | |
+| 17 | Tickets button opens or raises Tickets Desktop | `TicketsApp.cs` | M.ORCH-T3835 | | |
+| 18 | Opener: reveal in Explorer, open file, runnable files open in editor, diff in VS Code | `Opener.cs` | none | | |
+| 19 | Dashboard font Segoe UI or bundled Outfit, live swap | `FontChoice.cs` | M.ORCH-T3748 | | |
+| 20 | Light or dark theme, saved, live | `ThemeChoice.cs` | M.ORCH-T3748 | | |
+| 21 | Change Color on login and CLI tabs | `MainWindow.ChangeColor.cs` | M.ORCH-T3748 | | |
+| 22 | CLI windows: window mode opens a CLI in its own viewer window | `CliWindows.cs` | M.ORCH-T3730, M.ORCH-T3833 | | |
+| 23 | Dashboard window (repo tiles, queue, audit), single instance | `DashboardWindow.cs` | M.ORCH-T3749 | | |
+| 24 | Notices window: full status messages, Copy all, approve/refuse joining machines | `NoticesWindow.cs` | M.ORCH-T3732 | | |
+| 25 | Users window: lock/unlock, delete with confirm | `UsersWindow.cs` | M.ORCH-T3745 | | |
+| 26 | New CLI window: machine, login, repo, opening prompt, peer refusal | `NewCliWindow.cs` | M.ORCH-T3741 | | |
+| 27 | Open Project window: ticked tree, filter, provider and model | `OpenProjectWindow.cs` | M.ORCH-T3742 | | |
+| 28 | Discover Projects window | `DiscoverProjectsWindow.cs` | M.ORCH-T3742 | | |
+| 29 | Build Workspace window: clone with log and progress | `BuildWorkspaceWindow.cs` | M.ORCH-T3743 | | |
+| 30 | Welcome window: tools, GitHub, workspace, Claude sign-in steps | `WelcomeWindow.cs` | M.ORCH-T3743 | | |
+| 31 | Commit project window | `CommitProjectWindow.cs` | M.ORCH-T3744 | | |
+| 32 | Commit and push projects window, Pick changed | `CommitProjectsWindow.cs` | M.ORCH-T3744 | | |
+| 33 | Commit + push all window | `CommitAllWindow.cs` | M.ORCH-T3744 | | |
+| 34 | Team Wall window: paged grid of read-only terminals, offline gateways, pause when minimized | `TeamWallWindow.cs` | M.ORCH-T3738 | | |
+| 35 | Team Wall tile: font fit, click to type or open larger | `TeamWallTile.cs` | M.ORCH-T3738 | | |
+| 36 | Tray: hide on close, daemon state tooltip, Exit | `Tray.cs` | M.ORCH-T3751 | | |
+| 37 | Term.Wpf: headless screen model, text view, frame (libghostty) | `Term.Wpf/TermScreen.cs`, `ScreenFrame.cs`, `TerminalTextView.cs`, `ScreenTerminal.cs`, `IScreenSink.cs` | M.ORCH-T3729 | | |
+| 38 | Term.Wpf: selection (drag, word, line, scrollback), mouse reports with Shift | `Term.Wpf/TerminalSelection.cs` | M.ORCH-T3729 | | |
+| 39 | Term.Wpf: key input as win32-input-mode, focus reports, query replies | `Term.Wpf/TerminalKeyInput.cs` | M.ORCH-T3729 | | |
+| 40 | Term.Wpf: render pacing, scrollbar, grid sizing | `Term.Wpf/TerminalScreenHost.cs`, `TerminalScrollbar.cs` | M.ORCH-T3729 | | |
+| 41 | Term.Wpf: mirror font fit | `Term.Wpf/MirrorFontFit.cs` | M.ORCH-T3730 | | |
+| 42 | Term.Wpf: pending input held while stream is down | `Term.Wpf/PendingInput.cs` | none | | |
+| 43 | Term.Wpf: relay connection, reconnect, viewer roles, relay tap | `Term.Wpf/RelayConnection.cs`, `RelayTerminal.cs`, `RelayTap.cs` | M.ORCH-T3729, M.ORCH-T3731 | | |
+| 44 | Term.Wpf: UI stall probe | `Term.Wpf/UiStallProbe*.cs` | none | | |
+| 45 | TermViewer: fallback viewer exits when dashboard is up or session held | `TermViewer/Program.cs` | M.ORCH-T3833 | | |
+| 46 | TermViewer: viewer window, keys, paste, copy, End CLI, folds back when dashboard is up | `TermViewer/ViewerWindow.cs` | M.ORCH-T3833 | | |
+| 47 | TermViewer: remote pop-out through a teammate's gateway, watch-only unless interact | `TermViewer/RemoteViewer.cs` | M.ORCH-T3833 | | |
+
+### Totals for the windows, terminal and viewer section
+
+47 rows. Rows with no Electron ticket yet: 6.
