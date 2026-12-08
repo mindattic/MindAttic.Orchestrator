@@ -15,9 +15,12 @@ import {
   expandedKeysOf,
   expansionChanges,
   localExpandedKeys,
+  peerCliParams,
+  peerTabId,
   rowOfKey,
   sidebarKeys,
   sidebarNodes,
+  type SidebarCli,
   type SidebarLogin,
   type SidebarMachine,
   type SidebarRow,
@@ -84,13 +87,15 @@ function renderRow(node: TreeNode<SidebarRow>, _state: TreeRowState) {
 /**
  * The left tree: machines > logins > CLIs from the sidebar slice. Machine and login expansion is the mesh's (sent with
  * cmd.sidebar.setExpanded, drawn from the slice); the selection follows the routed CLI and is this machine's own. "+ Add"
- * opens Open Project for this machine's login, or the remote Add (cmd.mesh.startOnPeer) for another machine's. A CLI row drags
- * onto another login to move it, a login row within its machine to reorder, and a tab from the strip drops on a login row.
+ * opens Open Project for this machine's login, or the remote Add (cmd.mesh.startOnPeer) for another machine's. Another
+ * machine's CLI row opens that CLI as a tab here (cmd.mesh.openPeerTab) and routes to it. A CLI row drags onto another login
+ * to move it, a login row within its machine to reorder, and a tab from the strip drops on a login row.
  */
 export function SidebarTree() {
   const slice = host.useHostState("sidebar");
   const agents = host.useHostState("agents");
   const setExpanded = host.useHostCall("cmd.sidebar.setExpanded");
+  const openPeerTab = host.useHostCall("cmd.mesh.openPeerTab");
   const [localOpen, setLocalOpen] = useState<ReadonlySet<string>>(new Set());
   const route = useRoute();
   const runDrop = useRunDrop();
@@ -113,10 +118,17 @@ export function SidebarTree() {
     for (const change of expansionChanges(slice, keys)) void setExpanded.call(change);
   };
 
+  const openPeer = async (machine: SidebarMachine, cli: SidebarCli) => {
+    if (await openPeerTab.call(peerCliParams(machine, cli))) openRoute({ kind: "cli", tabId: peerTabId(machine, cli) });
+  };
+
   const onSelectionChange = (keys: ReadonlySet<string>) => {
     const [key] = keys;
     const row = key === undefined ? undefined : rowOfKey(nodes, key);
-    if (row?.kind === "cli" && row.machine.isThis) openRoute({ kind: "cli", tabId: row.cli.tabId });
+    if (row?.kind === "cli") {
+      if (row.machine.isThis) openRoute({ kind: "cli", tabId: row.cli.tabId });
+      else void openPeer(row.machine, row.cli);
+    }
     if (row?.kind === "add" && row.login.canAdd) {
       if (row.machine.isThis) openOpenProjectDialog(row.login.email);
       else openPeerAddDialog(row.machine, row.login);

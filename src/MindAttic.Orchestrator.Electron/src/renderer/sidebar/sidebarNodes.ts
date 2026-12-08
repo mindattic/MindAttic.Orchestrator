@@ -180,16 +180,19 @@ export function rowOfKey(nodes: readonly SidebarNode[], key: string): SidebarRow
   return undefined;
 }
 
-/** Why another machine's CLI doesn't open here yet: no contract command opens a peer's CLI as a tab (M.ORCH-T4077). */
-export const PEER_OPEN_TIP = "Opening another machine's CLI here waits on Core (M.ORCH-T4077)";
-
-/** cmd.mesh.stopOnPeer's params for another machine's CLI: its gateway is the machine's node id, its tab id "gateway/session". */
-export function stopOnPeerParams(machine: SidebarMachine, cli: SidebarCli): { gateway: string; sessionId: string } {
+/** cmd.mesh.stopOnPeer's and cmd.mesh.openPeerTab's params for another machine's CLI: its gateway is the machine's node id, its tab id "gateway/session". */
+export function peerCliParams(machine: SidebarMachine, cli: SidebarCli): { gateway: string; sessionId: string } {
   const prefix = `${machine.nodeId}/`;
   return {
     gateway: machine.nodeId,
     sessionId: cli.tabId.startsWith(prefix) ? cli.tabId.slice(prefix.length) : cli.tabId,
   };
+}
+
+/** The id of the tab another machine's CLI opens as here: "gateway/session". */
+export function peerTabId(machine: SidebarMachine, cli: SidebarCli): string {
+  const { gateway, sessionId } = peerCliParams(machine, cli);
+  return `${gateway}/${sessionId}`;
 }
 
 /** cmd.mesh.startOnPeer's params for another machine's "+ Add" of `repo` on `login`. */

@@ -24,7 +24,7 @@ in full. Electron ticket names are all `M.ORCH-T`; `none` means no ticket yet an
 | 9 | Tree child rows (CLI panes) with tooltips, `TreePaneRow`, `TreePaneMoreButton`, `LoginTreeAddLeaf`, `LoginTreeAgents` | xaml, cs `LoginTreeChild_*`, `TreePaneMoreButton_Click`, `LoginTreeAddLeaf_MouseLeftButtonDown` | M.ORCH-T3597 |
 | 10 | Tree drag and drop: reorder a CLI, drop onto another login to move it, drop line adorner, Ctrl+drag to switch login | cs `LoginTreeChildRow_*`, `LoginTree_Drop`, `TransferAsync`, `ReorderWithPlaceholder`, `DropLineAdorner`; `LoginDragDrop`, `LoginReorderDrag` | M.ORCH-T3597 |
 | 11 | `HostStatsBars` (disks, RAM calm/warn/bad text, `ResourceMessages`) | xaml `HostStatsBars`, `Ram*Text`, `ResourceMessages` | M.ORCH-T3607, M.ORCH-T3839 |
-| 12 | `MeshMachineGroups` other nodes' sections, `MeshCliRow` (click opens), `MeshAddLeaf` | xaml, cs `ShowPeerRepoWindow` | M.ORCH-T3597, M.ORCH-T3622 |
+| 12 | `MeshMachineGroups` other nodes' sections, `MeshCliRow` (click opens), `MeshAddLeaf` | xaml, cs `ShowPeerRepoWindow` | M.ORCH-T3597, M.ORCH-T3622, M.ORCH-T4129 |
 | 13 | `TerminalsPanel`, `TerminalsEmptyHint`, `OrgEmptyPanel` | xaml, cs `UpdateTerminalsCover` | M.ORCH-T3601 |
 | 14 | `TerminalTabStrip` (`TerminalTabs`, scroll left/right, bring selected into view, reorder, sizing) | xaml, cs `SizeTerminalTabs`, `TerminalTabScroll*_Click`, `TerminalTabs_Reordered` | M.ORCH-T3597 |
 | 15 | Terminal tab parts: status icon, idle/busy/goal/asking badges, launcher icon, queue count, name marquee, shared and watched glyphs, close and more buttons, moving spinner | xaml `TerminalTab*`, `TerminalCloseButton`, `TerminalMoreButton`, `TerminalMovingSpinner` | M.ORCH-T3597 |
@@ -193,7 +193,7 @@ Most rules already live in Core's dashboard models (M.ORCH-T3679 to T3689, close
 | 26 | Prompt queue: move up, move down, cancel; compose and add with images | command | `PromptQueueViewModel.cs` | M.ORCH-T3605 |
 | 27 | Send a prompt to a repo's CLI from its tile | command | `RepoTileViewModel.cs` (`SendCommand`) | M.ORCH-T3749 |
 | 28 | Per-pane share, mask, pause; Pause all, Share all | command | TVM (`ToggleShareCommand`, `ToggleMaskCommand`, `TogglePauseCommand`, `PauseAllCommand`, `ShareAllCommand`) | none |
-| 29 | Mesh sidebar actions: pop out, add on a peer, stop on a peer, open here, sign in on a peer | command | MVM.Mesh, `MeshSidebar.cs` | M.ORCH-T3722, M.ORCH-T3622 |
+| 29 | Mesh sidebar actions: pop out, add on a peer, stop on a peer, open here, sign in on a peer | command | MVM.Mesh, `MeshSidebar.cs` | M.ORCH-T3722, M.ORCH-T3622, M.ORCH-T4129 |
 
 ### Timers, refreshes and background services
 

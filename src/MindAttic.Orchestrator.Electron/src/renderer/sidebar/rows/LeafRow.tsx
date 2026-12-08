@@ -3,8 +3,7 @@ import type { MouseEvent, ReactNode } from "react";
 import { host } from "../../host";
 import { tabStatusKind, tabStatusOf } from "../../theme/variants";
 import {
-  PEER_OPEN_TIP,
-  stopOnPeerParams,
+  peerCliParams,
   type Elbow,
   type SidebarCli,
   type SidebarMachine,
@@ -53,7 +52,7 @@ function PeerStop({ machine, cli }: { readonly machine: SidebarMachine; readonly
       message: `Stop ${cli.title} on ${machine.name}?`,
       confirmLabel: "Stop",
     });
-    if (ok) await stop.call(stopOnPeerParams(machine, cli));
+    if (ok) await stop.call(peerCliParams(machine, cli));
   };
   return (
     <button
@@ -96,7 +95,7 @@ export function LeafRow({ row }: { readonly row: Exclude<SidebarRow, { kind: "ma
           elbow={row.elbow}
           icon={icon}
           label={row.cli.title}
-          title={row.machine.isThis ? undefined : PEER_OPEN_TIP}
+          title={row.machine.isThis ? undefined : `Open ${row.cli.title} on ${row.machine.name} here`}
           trailing={trailing}
         />
       );

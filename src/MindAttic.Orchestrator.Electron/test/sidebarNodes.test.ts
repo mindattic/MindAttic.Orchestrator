@@ -6,11 +6,12 @@ import {
   expandedKeysOf,
   expansionChanges,
   peerAddHint,
+  peerCliParams,
+  peerTabId,
   rowOfKey,
   sidebarKeys,
   sidebarNodes,
   startOnPeerParams,
-  stopOnPeerParams,
   tabIdOfKey,
   type SidebarLogin,
   type SidebarMachine,
@@ -232,11 +233,13 @@ void test("a key finds its row, and a peer CLI's key is not this machine's", () 
   assert.equal(rowOfKey(nodes, "c|nowhere|x"), undefined);
 });
 
-void test("a peer's Stop and + Add name its gateway, session, login and repo", () => {
+void test("a peer's Stop, open and + Add name its gateway, session, login and repo", () => {
   const peer = twoNodes.machines[1];
   assert.ok(peer);
-  assert.deepEqual(stopOnPeerParams(peer, cli("pc2/s1")), { gateway: "pc2", sessionId: "s1" });
-  assert.deepEqual(stopOnPeerParams(peer, cli("bare")), { gateway: "pc2", sessionId: "bare" });
+  assert.deepEqual(peerCliParams(peer, cli("pc2/s1")), { gateway: "pc2", sessionId: "s1" });
+  assert.deepEqual(peerCliParams(peer, cli("bare")), { gateway: "pc2", sessionId: "bare" });
+  assert.equal(peerTabId(peer, cli("pc2/s1")), "pc2/s1");
+  assert.equal(peerTabId(peer, cli("bare")), "pc2/bare");
   assert.deepEqual(startOnPeerParams(peer, login("a@example.com"), "MindAttic.Web"), {
     machine: "pc2",
     login: "a@example.com",
