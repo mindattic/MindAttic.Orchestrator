@@ -8,11 +8,11 @@ let lastInputMs = Date.now();
 
 interface Latest {
   readonly tabs: TabsSlice | undefined;
-  readonly report: { readonly call: (params: PresenceReport) => Promise<unknown> };
+  readonly call: (params: PresenceReport) => Promise<unknown>;
 }
 
-const send = ({ tabs, report }: Latest) => {
-  void report.call(presenceReport(window.location.hash, tabs, lastInputMs)).catch(() => undefined);
+const send = ({ tabs, call }: Latest) => {
+  void call(presenceReport(window.location.hash, tabs, lastInputMs)).catch(() => undefined);
 };
 
 /**
@@ -23,13 +23,14 @@ const send = ({ tabs, report }: Latest) => {
  */
 export function PresenceReporter() {
   const tabs = host.useHostState("tabs");
-  const report = host.useHostCall("cmd.presence.report");
-  const latest = useRef<Latest>({ tabs, report });
+  // The call alone: the hook's result is a new object at every reply, which would send the next report at once.
+  const { call } = host.useHostCall("cmd.presence.report");
+  const latest = useRef<Latest>({ tabs, call });
 
   useEffect(() => {
-    latest.current = { tabs, report };
+    latest.current = { tabs, call };
     send(latest.current);
-  }, [tabs, report]);
+  }, [tabs, call]);
 
   useEffect(() => {
     const onInput = () => { lastInputMs = Date.now(); };
