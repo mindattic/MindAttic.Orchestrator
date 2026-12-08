@@ -1,0 +1,45 @@
+/* The terminal page (M.ORCH-T3729): WPF's terminal look, Windows Terminal's Campbell scheme in Cascadia Code. */
+.orch-terminal-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.orch-terminal-page__status {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ma-space-2);
+  padding: var(--ma-space-1) var(--ma-space-3);
+  background: var(--ma-chrome);
+}
+
+.orch-terminal-page__screen {
+  flex: 1;
+  min-height: 0;
+}
+
+.orch-terminal {
+  --ma-font-mono: "Cascadia Code", "Cascadia Mono", Consolas, monospace;
+  --ma-term-background: #0c0c0c;
+  --ma-term-foreground: #cccccc;
+  --ma-term-cursor: #ffffff;
+  --ma-term-selection: rgba(255, 255, 255, 0.3);
+  --ma-term-black: #0c0c0c;
+  --ma-term-red: #c50f1f;
+  --ma-term-green: #13a10e;
+  --ma-term-yellow: #c19c00;
+  --ma-term-blue: #0037da;
+  --ma-term-magenta: #881798;
+  --ma-term-cyan: #3a96dd;
+  --ma-term-white: #cccccc;
+  --ma-term-bright-black: #767676;
+  --ma-term-bright-red: #e74856;
+  --ma-term-bright-green: #16c60c;
+  --ma-term-bright-yellow: #f9f1a5;
+  --ma-term-bright-blue: #3b78ff;
+  --ma-term-bright-magenta: #b4009e;
+  --ma-term-bright-cyan: #61d6d6;
+  --ma-term-bright-white: #f2f2f2;
+}

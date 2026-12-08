@@ -5,5 +5,5 @@
     "allowImportingTsExtensions": true,
     "types": ["node"]
   },
-  "include": ["test", "e2e", "src/renderer/theme", "src/shared"]
+  "include": ["test", "e2e", "src/renderer/theme", "src/renderer/terminal/termRules.ts", "src/shared"]
 }
