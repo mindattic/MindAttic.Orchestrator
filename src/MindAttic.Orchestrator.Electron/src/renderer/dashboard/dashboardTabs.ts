@@ -1,31 +1,35 @@
 import { routePath } from "../../shared/deeplink";
 import { openText, type AssignedSlice, type ReposSlice } from "../work/work";
+import { auditFindings, type AuditSlice } from "./audit";
 
 /** The panel route the Dashboard window shows (code/panel/dashboard); its window key, so a second open focuses it. */
 export const DASHBOARD_PANEL = "dashboard";
 export const dashboardRoute = (): string => routePath({ kind: "panel", name: DASHBOARD_PANEL });
 
-/** Why the Audit tab is off: no slice or command carries Core's audit yet (M.ORCH-T4078). */
-export const AUDIT_PENDING = "The audit isn't in the Electron backend yet (M.ORCH-T4078).";
-
-/** One tab of the window: its key, label (with a count when it has one) and, when off, why. */
+/** One tab of the window: its key and label (with a count when it has one). */
 export interface DashboardTab {
   readonly key: "repos" | "assigned" | "agents" | "audit";
   readonly label: string;
-  readonly disabled?: string;
 }
 
 const counted = (label: string, count: number | undefined): string =>
   count ? `${label} (${count.toLocaleString()})` : label;
 
-/** The window's tabs over the slices: Repos (tiles and queue, its queue length), Assigned work, Agents, and Audit (off). */
-export function dashboardTabs(repos: ReposSlice | undefined, assigned: AssignedSlice | undefined): DashboardTab[] {
+/**
+ * The window's tabs over the slices: Repos (tiles and queue, its queue length), Assigned work, Agents, and Audit (the
+ * last run's findings).
+ */
+export function dashboardTabs(
+  repos: ReposSlice | undefined,
+  assigned: AssignedSlice | undefined,
+  audit?: AuditSlice,
+): DashboardTab[] {
   const assignedCount = assigned?.logins.reduce((sum, login) => sum + login.assigned.length, 0);
   return [
     { key: "repos", label: counted("Repos", repos?.queue.length) },
     { key: "assigned", label: counted("Assigned work", assignedCount) },
     { key: "agents", label: "Agents" },
-    { key: "audit", label: "Audit", disabled: AUDIT_PENDING },
+    { key: "audit", label: counted("Audit", auditFindings(audit)) },
   ];
 }
 
