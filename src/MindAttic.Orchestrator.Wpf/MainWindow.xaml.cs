@@ -12,6 +12,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using MindAttic.Components.Wpf.Controls;
 using MindAttic.Orchestrator.Sessions;
+using MindAttic.Orchestrator.Ui.Dashboard;
 using MindAttic.Orchestrator.Term;
 using MindAttic.Orchestrator.Wpf.ViewModels;
 
@@ -85,6 +86,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         Title = VersionedTitle(typeof(MainWindow).Assembly.GetName().Version);
         DataContext = model;
+        model.WindowInstruction += CarryOut;
         // One dashboard tab per Claude login (M.ORCH-T613): the whole window shows the chosen login's tab, while the tab strip
         // keeps the global login's, which lists them all.
         LoginTabStrip.DataContext = model;
@@ -1177,7 +1179,7 @@ public partial class MainWindow : Window
         }
         if (MaMessageBox.Show(this, $"Move {pane.Title} to {to.TabTitle}? Its CLI moves at its next idle point, keeping its session.", "Move CLI?",
                 MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
-        await from.MoveToAccountAsync(agent.Repo, agent.SessionId, agent.CliPid, target);
+        model.RunCommand(MoveTabCommand.Name, new MoveTabCommand(MainViewModel.TabEntryOf(pane).Id, (target.IsGlobal ? model.CommandLogin : target.Email) ?? ""));
     }
 
     /// <summary>Applies a tree reorder drag dropped on <paramref name="sender"/>'s row (M.ORCH-T1768 note 6), the tree's own
@@ -1333,7 +1335,7 @@ public partial class MainWindow : Window
     {
         var pane = renamingTab;
         renamingTab = null;
-        try { if (pane is not null && name is not null && model.AllTerminals.Panes.Contains(pane)) model.AllTerminals.Rename(pane, name); }
+        try { if (pane is not null && !string.IsNullOrWhiteSpace(name) && model.AllTerminals.Panes.Contains(pane)) model.RunCommand(RenameTabCommand.Name, new RenameTabCommand(MainViewModel.TabEntryOf(pane).Id, name)); }
         catch (Exception ex) when (ex is not OutOfMemoryException) { OrchestratorLog.For("Dashboard").Error(ex, "Renaming a tab failed; contained"); }
         finally
         {
@@ -1593,11 +1595,8 @@ public partial class MainWindow : Window
         {
             var (saved, maxPromptChars) = await Task.Run(() => (NewCliChoice.Load(), model.Store.LoadSettings().Gateway.MaxStartPromptChars));
             var choices = new NewCliViewModel(NewCliViewModel.From(model), saved, login?.ScopeEmail);
-            new NewCliWindow(choices, MainViewModel.ProjectTree ?? [], (tab, project) =>
-            {
-                model.SelectedTab = tab;
-                _ = tab.OpenProjectAsync(project, OpenProjectWindow.ProviderKey);
-            }, model.StartOnPeerAsync, maxPromptChars)
+            new NewCliWindow(choices, MainViewModel.ProjectTree ?? [],
+                (tab, project) => model.RunCommand(NewCliCommand.Name, new NewCliCommand(tab.CommandLogin ?? "", project.Name)), model.StartOnPeerAsync, maxPromptChars)
             { Owner = this }.Show();
         }
         catch (Exception ex) when (ex is not OutOfMemoryException) { OrchestratorLog.For("Dashboard").Error(ex, "Opening the New CLI window failed; contained"); }
@@ -1629,12 +1628,12 @@ public partial class MainWindow : Window
     private void ShowOpenProjectWindow(MainViewModel tab)
     {
         _ = MainViewModel.RefreshProjectsAsync(DashboardTimings.ProjectsRefresh);
-        void Open(Func<Task> start) { model.SelectedTab = tab; _ = start(); }
+        void Open(string? repo, string kind) => model.RunCommand(OpenProjectCommand.Name, new OpenProjectCommand(tab.CommandLogin ?? "", repo, kind));
         try
         {
             new OpenProjectWindow(MainViewModel.ProjectTree ?? [],
-                generalPrompt: kind => Open(() => tab.OpenGeneralPromptAsync(kind)),
-                openProject: (project, kind) => Open(() => tab.OpenProjectAsync(project, kind)))
+                generalPrompt: kind => Open(null, kind),
+                openProject: (project, kind) => Open(project.Name, kind))
             { Owner = this }.Show();
         }
         catch (Exception ex) when (ex is not OutOfMemoryException) { OrchestratorLog.For("Dashboard").Error(ex, "Opening the Open Project window failed; contained"); }
@@ -1746,11 +1745,8 @@ public partial class MainWindow : Window
             {
                 var item = DropdownItem("", $"Move to {target.Label}");
                 item.ToolTip = target.IsGlobal ? "The global login (~/.claude)" : $"{target.Email}'s own login (~/.claude-accounts)";
-                item.Click += async (_, _) =>
-                {
-                    try { await tab.MoveToAccountAsync(agent.Repo, agent.SessionId, agent.CliPid, target); }
-                    catch (Exception ex) when (ex is not OutOfMemoryException) { OrchestratorLog.For("Dashboard").Error(ex, "Moving a CLI failed; contained"); }
-                };
+                item.Click += (_, _) => model.RunCommand(MoveTabCommand.Name,
+                    new MoveTabCommand(MainViewModel.TabEntryOf(pane).Id, (target.IsGlobal ? model.CommandLogin : target.Email) ?? ""));
                 menu.Items.Add(item);
             }
             menu.IsOpen = true;
@@ -1918,11 +1914,11 @@ public partial class MainWindow : Window
         var commitProjects = DropdownItem("", "Commit and push projects…");
         commitProjects.ToolTip = "Pick projects in the tree and commit and push each one under one message (M.ORCH-T1589)";
         commitProjects.IsEnabled = MainViewModel.ProjectTree is { Count: > 0 };
-        commitProjects.Click += (_, e) => { e.Handled = true; OpenCommitProjects(); };
+        commitProjects.Click += (_, e) => { e.Handled = true; model.RunCommand(StartCommitCommand.Name, new StartCommitCommand()); };
         menu.Items.Add(commitProjects);
         var refreshProjects = DropdownItem("", "Refresh projects");
         refreshProjects.ToolTip = "Read the Launcher's roster and GitHub's wip-tagged repos again";
-        refreshProjects.Click += (_, e) => { e.Handled = true; _ = tab.RefreshProjectListAsync(); };
+        refreshProjects.Click += (_, e) => { e.Handled = true; model.RunCommand(RefreshProjectsCommand.Name, new RefreshProjectsCommand { Login = tab.CommandLogin }); };
         menu.Items.Add(refreshProjects);
         var discoverProjects = DropdownItem("", "Discover projects…");
         discoverProjects.ToolTip = "Find git repos under the workspace root that aren't on the Launcher's roster yet, and add the ones you pick";
@@ -1986,9 +1982,21 @@ public partial class MainWindow : Window
         {
             for (DependencyObject? up = from; up is not null; up = LogicalTreeHelper.GetParent(up))
                 if (up is ContextMenu menu) { menu.IsOpen = false; break; }
-            CommitAllWindow.Show(this, tab.CommitAllProjectsAsync);
+            model.RunCommand(StartCommitCommand.Name, new StartCommitCommand { All = true, Login = tab.CommandLogin });
         }
         catch (Exception ex) when (ex is not OutOfMemoryException) { OrchestratorLog.For("Dashboard").Error(ex, "Opening Commit + push all failed; contained"); }
+    }
+
+    /// <summary>What a command hands the window to do (M.ORCH-T3783): the commit windows.</summary>
+    private void CarryOut(HostInstruction instruction)
+    {
+        try
+        {
+            if (instruction.Kind == HostInstruction.ShowCommitProjects) OpenCommitProjects();
+            else if (instruction.Kind == HostInstruction.ShowCommitAll)
+                CommitAllWindow.Show(this, ((instruction.Target.Length > 0 ? model.LoginTab(instruction.Target) : null) ?? Shown).CommitAllProjectsAsync);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { OrchestratorLog.For("Dashboard").Error(ex, "Opening a commit window failed; contained"); }
     }
 
     /// <summary>The picker tree (M.ORCH-T1589): a window of its own, since the terminals' native windows would draw over an
@@ -2059,7 +2067,7 @@ public partial class MainWindow : Window
     /// there's no menu to close first.</summary>
     private void ToolbarCommitAllButton_Click(object sender, RoutedEventArgs e)
     {
-        try { CommitAllWindow.Show(this, Shown.CommitAllProjectsAsync); }
+        try { model.RunCommand(StartCommitCommand.Name, new StartCommitCommand { All = true, Login = Shown.CommandLogin }); }
         catch (Exception ex) when (ex is not OutOfMemoryException) { OrchestratorLog.For("Dashboard").Error(ex, "Opening Commit + push all from the toolbar failed; contained"); }
     }
 

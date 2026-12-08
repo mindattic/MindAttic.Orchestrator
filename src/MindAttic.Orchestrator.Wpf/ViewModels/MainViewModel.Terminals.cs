@@ -25,6 +25,7 @@ public sealed partial class MainViewModel
         if (root is null)
         {
             AllTerminals = new TerminalsViewModel { GlobalLogin = () => workspace?.GlobalEmail };
+            AllTerminals.CloseRoute = pane => RunCommand(Ui.Dashboard.CloseTabCommand.Name, new Ui.Dashboard.CloseTabCommand(TabEntryOf(pane).Id));
             AllTerminals.Opened += pane => ShowPane(pane);
             AllTerminals.LoginsChanged += SyncTerminals;
             AllTerminals.Dragged += ShareTabOrder;

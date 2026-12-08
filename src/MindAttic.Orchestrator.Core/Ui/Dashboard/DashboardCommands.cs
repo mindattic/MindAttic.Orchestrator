@@ -29,6 +29,13 @@ public sealed record HostInstruction(string Kind, string Target)
 
     /// <summary>Open the Roadmap in Tickets Desktop where it was left.</summary>
     public const string OpenRoadmap = "openRoadmap";
+
+    /// <summary>Show the window that picks projects to commit and push.</summary>
+    public const string ShowCommitProjects = "showCommitProjects";
+
+    /// <summary>Show the window that commits and pushes every dirty project, from login <see cref="Target"/>'s tab (empty: the
+    /// one shown).</summary>
+    public const string ShowCommitAll = "showCommitAll";
 }
 
 /// <summary>Opens ticket <paramref name="Id"/> in Tickets Desktop (any ticket link in the window).</summary>
@@ -221,6 +228,27 @@ public sealed class DashboardCommands
         commands.Declare<SwitchOrgCommand, bool>(SwitchOrgCommand.Name, "the org switcher (MainViewModel.Orgs)", p => Blank(p.OrgId, "org"));
         commands.Declare<SetBillingCommand, bool>(SetBillingCommand.Name, "the billing switch (MainViewModel.Billing)",
             p => BillingModes.Parse(p.Mode) is null ? [$"Not a billing mode: \"{p.Mode}\" (team or api, chosen by a person)."] : []);
+
+        commands.Declare<NewCliCommand, bool>(NewCliCommand.Name, "Dashboard menu > New CLI…, Ctrl+Shift+N (NewCliWindow's Start)",
+            p => [.. Email(p.Login), .. Blank(p.Repo, "repo"), .. p.Machine is null ? [] : Blank(p.Machine, "machine")]);
+        commands.Declare<CloseTabCommand, bool>(CloseTabCommand.Name, "a CLI tab's close button (TerminalsViewModel.CloseCommand)", p => Blank(p.TabId, "tab"));
+        commands.Declare<RenameTabCommand, bool>(RenameTabCommand.Name, "a CLI tab's Rename… (the Rename tab modal)",
+            p => [.. Blank(p.TabId, "tab"), .. Blank(p.Title, "name")]);
+        commands.Declare<MoveTabCommand, bool>(MoveTabCommand.Name, "a CLI tab's Move to, dropping a tree CLI on a login (MoveToAccountAsync)", p => MoveTab(model, p));
+        commands.Declare<RestartDaemonCommand, bool>(RestartDaemonCommand.Name, "tray > Restart Daemon (Tray.RestartDaemon)");
+        commands.Declare<OpenProjectCommand, bool>(OpenProjectCommand.Name, "Projects menu > Open Project…, a login's + Add (OpenProjectWindow)",
+            p => [.. Email(p.Login), .. Blank(p.Kind, "provider"), .. p.Repo is null ? [] : Blank(p.Repo, "repo")]);
+        commands.Declare<RefreshProjectsCommand, bool>(RefreshProjectsCommand.Name, "Git menu and a login's menu > Refresh projects (RefreshProjectListAsync)",
+            p => p.Login is null ? [] : Email(p.Login));
+        commands.Declare<StartCommitCommand, HostInstruction>(StartCommitCommand.Name,
+            "Git menu and a login's menu > Commit and push projects…, Commit + push all dirty projects… (CommitProjectsWindow, CommitAllWindow)",
+            p => p.Login is null ? [] : Email(p.Login));
+        commands.Handle<StartCommitCommand, HostInstruction>(StartCommitCommand.Name, p =>
+            p.All ? new(HostInstruction.ShowCommitAll, p.Login ?? "") : new(HostInstruction.ShowCommitProjects, ""));
+        commands.Declare<SetLoginColourCommand, bool>(SetLoginColourCommand.Name, "a login's Change Color (LoginColorMenu)",
+            p => [.. Email(p.Login), .. p.Colour is null || MindAttic.Orchestrator.Sessions.LoginLook.CleanColor(p.Colour) is not null ? [] : new[] { $"Not a colour: \"{p.Colour}\" (#RRGGBB)." }]);
+        commands.Declare<SetSettingCommand, bool>(SetSettingCommand.Name, "the Orchestrator's settings (Vault; the dashboard's own switches)", SettingChange.Check);
+        commands.Handle<SetSettingCommand, bool>(SetSettingCommand.Name, p => SettingChange.Apply(model.Store, p));
         return commands;
     }
 
@@ -235,6 +263,15 @@ public sealed class DashboardCommands
             ? [] : [$"Not an email: \"{email}\"."];
 
     private static IEnumerable<string> QueueItem(string? session, string? item) => [.. Blank(session, "CLI session"), .. Blank(item, "queued prompt")];
+
+    /// <summary>A move names a tab and a login; when the model's tabs know the tab, it isn't on that login already.</summary>
+    private static IEnumerable<string> MoveTab(DashboardModel model, MoveTabCommand p)
+    {
+        foreach (var problem in Blank(p.TabId, "tab")) yield return problem;
+        foreach (var problem in Email(p.ToLogin)) yield return problem;
+        if (!string.IsNullOrWhiteSpace(p.TabId) && model.Tabs.LoginOf(p.TabId) is { } from && string.Equals(from, p.ToLogin, StringComparison.OrdinalIgnoreCase))
+            yield return $"That CLI is on {p.ToLogin} already.";
+    }
 
     private static IEnumerable<string> OrgLimit(SetOrgLimitCommand p)
     {

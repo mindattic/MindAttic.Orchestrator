@@ -4,6 +4,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using MindAttic.Components.Wpf.Controls;
 using MindAttic.Orchestrator.Sessions;
+using MindAttic.Orchestrator.Ui.Dashboard;
 
 namespace MindAttic.Orchestrator.Wpf;
 
@@ -45,8 +46,8 @@ public partial class MainWindow
                 menu.Items.Add(MenuAction("", "Open Project…", () => ShowOpenProjectWindow(shown), shown.IsTabSignedIn));
                 break;
             case "Git":
-                menu.Items.Add(MenuAction("", "Commit and push projects…", OpenCommitProjects));
-                menu.Items.Add(MenuAction("", "Refresh projects", () => _ = shown.RefreshProjectListAsync(), shown.IsTabSignedIn));
+                menu.Items.Add(MenuAction("", "Commit and push projects…", () => model.RunCommand(StartCommitCommand.Name, new StartCommitCommand())));
+                menu.Items.Add(MenuAction("", "Refresh projects", () => model.RunCommand(RefreshProjectsCommand.Name, new RefreshProjectsCommand { Login = shown.CommandLogin }), shown.IsTabSignedIn));
                 menu.Items.Add(MenuAction("", "Commit + push all dirty projects…", () => ToolbarCommitAllButton_Click(button, e), shown.IsTabSignedIn));
                 break;
             case "Settings":

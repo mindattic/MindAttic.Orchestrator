@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using MindAttic.Orchestrator.Sessions;
+using MindAttic.Orchestrator.Ui.Dashboard;
 using MindAttic.Orchestrator.Wpf.ViewModels;
 
 namespace MindAttic.Orchestrator.Wpf;
@@ -16,7 +17,7 @@ public partial class MainWindow
         var menu = ColorMenu(tab.TabColorHex, isDefault: false,
             "Their own colour",
             "Back to the colour picked for this login from its email",
-            color => _ = tab.ChangeTabColorAsync(color));
+            color => model.RunCommand(SetLoginColourCommand.Name, new SetLoginColourCommand(tab.CommandLogin ?? "", color)));
         menu.ToolTip = "This login's colour: its tab, the tabs of its CLIs (unless one has its own) and its Task List rows";
         menu.IsEnabled = tab.IsTabSignedIn;
         ToolTipService.SetShowOnDisabled(menu, true);

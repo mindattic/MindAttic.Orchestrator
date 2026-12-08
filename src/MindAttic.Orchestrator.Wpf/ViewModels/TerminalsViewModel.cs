@@ -1238,7 +1238,7 @@ public sealed class TerminalsViewModel : ObservableObject
     public TerminalsViewModel(string? pipeName = null)
     {
         this.pipeName = pipeName;
-        CloseCommand = new RelayCommand(p => { if (p is TerminalPaneViewModel pane) CloseAsked(pane); });
+        CloseCommand = new RelayCommand(p => { if (p is TerminalPaneViewModel pane) { if (CloseRoute is { } route) route(pane); else CloseAsked(pane); } });
     }
 
     private MeshUiReplica? queueReplica;
@@ -1445,6 +1445,9 @@ public sealed class TerminalsViewModel : ObservableObject
     /// <summary>Closes the pane passed, asking first unless the ConfirmCliClose setting is off (<see
     /// cref="CloseAsked"/>).</summary>
     public ICommand CloseCommand { get; }
+
+    /// <summary>Where <see cref="CloseCommand"/> sends a close instead of closing at once: the dashboard's cmd.tab.close.</summary>
+    internal Action<TerminalPaneViewModel>? CloseRoute { get; set; }
 
     // ── remote broadcast (M.ORCH-T935) ──────────────────────────────────────────
 

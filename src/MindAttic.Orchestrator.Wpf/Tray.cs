@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Threading;
 using MindAttic.Orchestrator.Setup;
+using MindAttic.Orchestrator.Ui.Dashboard;
 using Forms = System.Windows.Forms;
 using Drawing = System.Drawing;
 
@@ -19,6 +20,7 @@ public sealed class Tray : IDisposable
     private readonly Window window;
     private readonly Installer installer;
     private readonly string exe;
+    private readonly DashboardCommands? commands;
     private readonly Forms.NotifyIcon icon;
     private readonly DispatcherTimer timer;
     private static readonly Drawing.Icon HealthyIcon = Dot(Drawing.Color.FromArgb(0x2E, 0xA0, 0x43));
@@ -31,6 +33,12 @@ public sealed class Tray : IDisposable
         this.window = window;
         this.installer = installer;
         this.exe = exe;
+        commands = (window.DataContext as ViewModels.MainViewModel)?.Dashboard.Commands;
+        commands?.Handle<RestartDaemonCommand, bool>(RestartDaemonCommand.Name, _ =>
+        {
+            installer.EnsureDaemon(exe);
+            return true;
+        });
         icon = new Forms.NotifyIcon
         {
             Icon = HealthyIcon,
@@ -73,9 +81,14 @@ public sealed class Tray : IDisposable
         menu.Items.Add("Exit", null, (_, _) => Exit());
     }
 
-    private void RestartDaemon()
+    private async void RestartDaemon()
     {
-        try { installer.EnsureDaemon(exe); }
+        try
+        {
+            if (commands is null) installer.EnsureDaemon(exe);
+            else if (await commands.InvokeAsync(RestartDaemonCommand.Name) is { Ok: false } refused)
+                icon.ShowBalloonTip(4000, "Couldn't restart the daemon", string.Join(" ", refused.Problems), Forms.ToolTipIcon.Error);
+        }
         catch (InvalidOperationException ex) { icon.ShowBalloonTip(4000, "Couldn't restart the daemon", ex.Message, Forms.ToolTipIcon.Error); }
         Update();
     }
