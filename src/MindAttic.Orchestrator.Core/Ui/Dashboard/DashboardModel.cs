@@ -139,7 +139,7 @@ public sealed class DashboardModel : IUiSliceSource
 
     /// <summary>The sidebar's shared expansion while the mesh is read from this machine's config; none for a host handed a fixture
     /// read or outside a mesh, so it makes no shared UI replica.</summary>
-    public Mesh.MeshNodeExpansion? MeshExpansion => ReadMesh is null && MeshFeed.Last is not null ? Expansion.Nodes : null;
+    public Mesh.MeshNodeExpansion? MeshExpansion => (ReadMesh is null || SyncMeshUi is not null) && MeshFeed.Last is not null ? Expansion.Nodes : null;
 
     /// <summary>The ticket-less running sessions (M.ORCH-T3688) as WPF's global tab syncs them.</summary>
     public Live.LiveActivityModel LiveActivity { get; } = new();
@@ -206,6 +206,10 @@ public sealed class DashboardModel : IUiSliceSource
 
     /// <summary>Raised on the scheduler when another machine's later write overwrote an edit made here moments before (M.ORCH-T3026).</summary>
     public event EventHandler<MeshUiReplica.LostEdit>? MeshUiOverwritten;
+
+    /// <summary>What <see cref="MeshUi"/> sends its replica's edits and reads the other nodes' rows through (M.ORCH-T4092): the shared
+    /// store by default; a test hands in its fixture, and the sidebar then reads the shared expansion from a fixture mesh read too.</summary>
+    public Func<MeshUiReplica, Mesh.Transport.IReplicaSync?>? SyncMeshUi { get; init; }
 
     /// <summary>The shared UI state as this dashboard holds it, made on first use.</summary>
     public MeshUiFollower MeshUi => LazyInitializer.EnsureInitialized(ref meshUi, NewMeshUi);
@@ -312,6 +316,6 @@ public sealed class DashboardModel : IUiSliceSource
         });
         replica.NotApplied += (_, refusal) => Scheduler.Post(() => MeshUiNotApplied?.Invoke(this, refusal));
         replica.Overwritten += (_, loss) => Scheduler.Post(() => MeshUiOverwritten?.Invoke(this, loss));
-        return new(replica, Store.LoadSettings, new MeshUiLatency(Store));
+        return new(replica, Store.LoadSettings, new MeshUiLatency(Store), sync: SyncMeshUi);
     }
 }

@@ -26,17 +26,21 @@ public sealed class MeshUiFollower
     private readonly Func<OrchestratorSettings> settings;
     private readonly MeshUiLatency? latency;
     private readonly MeshUiStreamClient? streams;
+    private readonly Func<MeshUiReplica, IReplicaSync?>? sync;
     private readonly Lock gate = new();
     private bool running, again, failing, hinted;
     private string? self;
     private Task pending = Task.CompletedTask;
 
     /// <param name="stream">Whether to subscribe to the peers' UI streams (on for the daemon and the dashboard).</param>
-    public MeshUiFollower(MeshUiReplica replica, Func<OrchestratorSettings> settings, MeshUiLatency? latency = null, bool stream = true)
+    /// <param name="sync">What each pass sends and reads through in place of the shared store (M.ORCH-T4092); null for the store.</param>
+    public MeshUiFollower(MeshUiReplica replica, Func<OrchestratorSettings> settings, MeshUiLatency? latency = null, bool stream = true,
+        Func<MeshUiReplica, IReplicaSync?>? sync = null)
     {
         this.replica = replica;
         this.settings = settings;
         this.latency = latency;
+        this.sync = sync;
         streams = stream ? new MeshUiStreamClient(replica, Tick, Streamed) : null;
     }
 
@@ -103,9 +107,9 @@ public sealed class MeshUiFollower
             {
                 var current = settings();
                 var config = MeshConfig.Load();
-                var state = MeshUiState.For(current, config);
+                var state = sync is null ? MeshUiState.For(current, config) : null;
                 streams?.Sync(state is null ? [] : MeshUiStreamClient.Peers(current), settings);
-                if (SqlReplicaSync.For(replica, current, state) is { } store)
+                if ((sync is null ? SqlReplicaSync.For(replica, current, state) : sync(replica)) is { } store)
                 {
                     var sent = replica.Outbox.Select(o => o.Key).ToList();
                     if (sent.Count > 0 && store.Flush() > 0

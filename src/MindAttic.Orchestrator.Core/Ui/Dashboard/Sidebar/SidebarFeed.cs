@@ -22,7 +22,8 @@ public sealed class SidebarFeed(DashboardModel model) : IDisposable
     private int started;
     private int expansionFollowed;
 
-    /// <summary>Builds the sidebar now and again on every change to the login cards or the CLI tabs and every mesh read.</summary>
+    /// <summary>Builds the sidebar now and again on every change to the login cards or the CLI tabs, every mesh read and, in a mesh,
+    /// every change to a <c>sidebar/</c> row of the shared UI replica (M.ORCH-T4092).</summary>
     public void Start()
     {
         if (Interlocked.Exchange(ref started, 1) == 1) return;
@@ -36,7 +37,10 @@ public sealed class SidebarFeed(DashboardModel model) : IDisposable
 
     private void OnMeshRead(MeshDashboardRead read) => Build();
 
-    private void OnExpansionChanged(object? sender, (string Machine, string? Login) e) => Build();
+    private void OnRowChanged(object? sender, MeshUiReplica.Change change)
+    {
+        if (change.Key.StartsWith(MeshUiKeys.Sidebar, StringComparison.Ordinal)) model.Scheduler.Post(Build);
+    }
 
     /// <summary>Puts this machine's section into <see cref="DashboardModel.Sidebar"/> from the cards and tabs as they are now.</summary>
     public void Build()
@@ -54,7 +58,7 @@ public sealed class SidebarFeed(DashboardModel model) : IDisposable
             var mesh = model.MeshFeed.Last;
             if (mesh is not null) machine = mesh.Machine;
             var expansion = model.MeshExpansion;
-            if (expansion is not null && Interlocked.Exchange(ref expansionFollowed, 1) == 0) model.Expansion.Changed += OnExpansionChanged;
+            if (expansion is not null && Interlocked.Exchange(ref expansionFollowed, 1) == 0) model.MeshUi.Replica.Changed += OnRowChanged;
             string? TitleOf(string login) => model.Logins.Logins.FirstOrDefault(c => c.Email.Equals(login, StringComparison.OrdinalIgnoreCase))?.DisplayName;
             var colour = mesh is null ? null
                 : MeshNodeColours.Assign(mesh.Members.Append(machine).Concat(mesh.Rows.Select(r => r.Machine)), mesh.NodeColours).GetValueOrDefault(machine);
@@ -76,6 +80,6 @@ public sealed class SidebarFeed(DashboardModel model) : IDisposable
         model.Logins.Changed -= OnLoginsChanged;
         model.Tabs.Changed -= Build;
         model.MeshFeed.Passed -= OnMeshRead;
-        if (Volatile.Read(ref expansionFollowed) == 1) model.Expansion.Changed -= OnExpansionChanged;
+        if (Volatile.Read(ref expansionFollowed) == 1) model.MeshUi.Replica.Changed -= OnRowChanged;
     }
 }
