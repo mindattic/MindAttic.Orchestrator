@@ -67,6 +67,21 @@ public sealed class TabsFeed(DashboardModel model, Func<LoginCardsRead, DateTime
         if (Interlocked.Exchange(ref started, 1) == 1) return;
         model.LoginsFeed.Passed += Pass;
         model.MeshUi.Replica.Changed += OnRowChanged;
+        model.MeshFeed.Passed += MirrorPeers;
+    }
+
+    /// <summary>After each mesh read, every peer CLI it lists is opened as a tab here while the setting asks for it
+    /// (<see cref="PeerCommands.Mirror"/>, M.ORCH-T4181). Never throws.</summary>
+    private void MirrorPeers(Sidebar.MeshDashboardRead read)
+    {
+        try
+        {
+            lock (mirroring) PeerCommands.Mirror(model, read);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            OrchestratorLog.For("Dashboard").Warning(ex, "The mesh peers' CLIs couldn't be mirrored as tabs");
+        }
     }
 
     private void OnRowChanged(object? sender, MeshUiReplica.Change change)
@@ -160,6 +175,7 @@ public sealed class TabsFeed(DashboardModel model, Func<LoginCardsRead, DateTime
         if (Interlocked.Exchange(ref started, 2) != 1) return;
         model.LoginsFeed.Passed -= Pass;
         model.MeshUi.Replica.Changed -= OnRowChanged;
+        model.MeshFeed.Passed -= MirrorPeers;
     }
 
     /// <summary>This machine's hosted CLIs and their badges as of the pass.</summary>

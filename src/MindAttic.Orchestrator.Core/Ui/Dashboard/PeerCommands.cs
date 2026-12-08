@@ -81,12 +81,46 @@ public static class PeerCommands
             _ = Task.Run(model.MeshFeed.Tick);
             return false;
         }
+        Put(model, session, request);
+        return true;
+    }
+
+    private static void Put(DashboardModel model, WallSession session, PaneRequest request)
+    {
         var login = session.Login ?? "";
         var tab = new Tabs.TabEntry(session.Key, Tabs.TabKind.Terminal, request.CustomName ?? session.Key, Tabs.TabState.Idle, null, "",
             Node: session.Gateway, Repo: request.Repo);
         model.Tabs.Peers.Open(login, tab);
         model.Tabs.Put(login, tab);
-        return true;
+    }
+
+    /// <summary>Opens every running CLI the other mesh machines' gateways list in <paramref name="read"/> as a tab here, unasked
+    /// (M.ORCH-T4181), as WPF's MirrorPeerTabs does: while <see cref="MeshDashboardRead.MirrorTabs"/> is on, each one of a member
+    /// that answers and isn't lost gets the tab <see cref="Open"/> gives it, unless it has one or was closed here
+    /// (<see cref="Tabs.PeerTabSet.WasClosed"/>). One closed here opens again once the person opens it, or once its machine left
+    /// the mesh, is lost or answers without it. Returns how many it opened.</summary>
+    public static int Mirror(DashboardModel model, MeshDashboardRead read)
+    {
+        var members = read.Members.Where(m => !string.Equals(m, read.Machine, StringComparison.OrdinalIgnoreCase)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var online = read.Sources.Where(s => s.Online).Select(s => s.Gateway).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var paired = read.Sources.Select(s => s.Gateway).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var lost = read.Peers.Where(p => Mesh.MeshPeers.Judge(p, paired.Contains(p.Machine) ? online.Contains(p.Machine) : null, read.SelfLate) == Mesh.MeshPeers.Reach.Lost)
+            .Select(p => p.Machine).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var live = read.Sources.Where(s => s.Online && members.Contains(s.Gateway) && !lost.Contains(s.Gateway))
+            .SelectMany(s => s.Sessions).Where(s => !s.IsMenu && s.State == Term.TermSessionStates.Running).ToList();
+        var liveKeys = live.Select(s => s.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var peers = model.Tabs.Peers;
+        peers.Reopen((key, gateway) => !members.Contains(gateway) || lost.Contains(gateway) || (online.Contains(gateway) && !liveKeys.Contains(key)));
+        if (!read.MirrorTabs) return 0;
+        var opened = 0;
+        foreach (var session in live)
+        {
+            if (peers.WasClosed(session.Key) || model.Tabs.Get(session.Key) is not null) continue;
+            var machine = SidebarRules.Name(session.Gateway, read.Machine, "", read.DisplayNames.TryGetValue(session.Gateway, out var display) ? display : null);
+            Put(model, session, SidebarRules.TabRequest(session, machine));
+            opened++;
+        }
+        return opened;
     }
 
     /// <summary>Starts <paramref name="p"/>'s CLI on its machine; false when no gateway to it is paired here or the machine refused.
