@@ -127,6 +127,12 @@ try
         MirrorProbes = mirrorProbes,
         MeshLink = meshLinks is null ? null : new MeshLinkEndpoint(meshLinks.AcceptWssAsync, options.MeshLinks.KeepAlive, options.MeshLinks.IdleTimeout),
     };
+    // M.ORCH-T3705: enrolled peers attach to this node's sessions over their links' term-stream channels, as the peer they proved.
+    if (meshLinks is not null)
+    {
+        var roster = new MindAttic.Orchestrator.Mesh.Transport.RosterStore(MindAttic.Orchestrator.Mesh.Transport.RosterStore.DefaultFile);
+        GatewayTermChannel.Register(meshLinks.Manager.Channels, services, node => roster.Roster?.Member(node)?.Machine, roster.Refuses);
+    }
 
     var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = [], ContentRootPath = AppContext.BaseDirectory });
     builder.WebHost.ConfigureKestrel(k =>

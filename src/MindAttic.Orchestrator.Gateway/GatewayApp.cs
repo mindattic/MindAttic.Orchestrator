@@ -1175,8 +1175,35 @@ internal static class GatewayApp
             return;
         }
         if (!http.WebSockets.IsWebSocketRequest) { http.Response.StatusCode = StatusCodes.Status400BadRequest; return; }
+        await ServeStreamAsync(g, who, new StreamCredential(token!, who), null, id, http.Request.Query["mode"],
+            http.Connection.RemoteIpAddress?.ToString() ?? "?",
+            access => http.WebSockets.AcceptWebSocketAsync(new WebSocketAcceptContext
+            {
+                // permessage-deflate: VT compresses 5 to 10x (spike section 5). Offered; used when the viewer asks for it. Not on
+                // an interactive stream while hub member sessions are on (M.ORCH-T1641): typed input beside secrets on one
+                // compressed stream is the CRIME/BREACH shape (T934/T935).
+                DangerousEnableCompression = !(access == GatewayAccess.Interact && g.Grants.Hub is not null),
+                DisableServerContextTakeover = false,
+                ServerMaxWindowBits = 15,
+            }),
+            status =>
+            {
+                http.Response.StatusCode = status;
+                return Task.CompletedTask;
+            }, http.RequestAborted).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// A session's stream, after its viewer was authenticated (as <paramref name="who"/>): over <c>/sessions/{id}/stream</c> with a
+    /// token (<paramref name="credential"/>, checked again every interval and refreshable in band), or over a mesh link's term-stream
+    /// channel (M.ORCH-T3705) as the peer it authenticated, with <paramref name="nodeRefused"/> saying why it no longer may (the roster
+    /// refusing its node). The same ACL, sharing, consent, audit and bridge either way. <paramref name="accept"/> takes the WebSocket
+    /// for the access granted; <paramref name="refuse"/> answers with the HTTP status the route would.
+    /// </summary>
+    internal static async Task ServeStreamAsync(GatewayServices g, GatewayPrincipal who, StreamCredential? credential, Func<string?>? nodeRefused,
+        string id, string? requestedMode, string from, Func<GatewayAccess, Task<WebSocket>> accept, Func<int, Task> refuse, CancellationToken cancel)
+    {
         var session = g.Sessions.Get(id);
-        string? requestedMode = http.Request.Query["mode"];
         // A mirror probe (M.ORCH-T2832) is in no registry: only the owner's or a peer's interact token reaches it, by id, past the
         // broadcast and grants (which never list it), and a member's token finds nothing, as for any id it may not see.
         var probe = session is null && CanProbe(g, who) ? g.MirrorProbes.Get(id) : null;
@@ -1189,7 +1216,6 @@ internal static class GatewayApp
         var (access, decision, consent) = probe is not null ? (ProbeAccess(who.Subject, who.Scope), new GatewayDecision(GatewayAccess.Interact), ConsentState.None)
             : session is null || !shared ? (GatewayAccess.None, new GatewayDecision(GatewayAccess.None), ConsentState.None)
             : Access(g, who.Subject, who.Scope, session, requestedMode);
-        var from = http.Connection.RemoteIpAddress?.ToString() ?? "?";
         // Hub phase 2 (M.ORCH-T1641): another member's interact grant on a member's CLI, first used: its owner is asked, and the
         // viewer watches meanwhile; once they allow it, the viewer's next attach types.
         if (session is not null && access == GatewayAccess.Watch && decision is { ConsentKey: { } key, SessionOwner: { } sessionOwner }
@@ -1205,7 +1231,7 @@ internal static class GatewayApp
         {
             g.Audit.Write(Record(g, TermGatewayAudit.Refused, who.Subject, TermProtocol.Sanitize(id), "none", from,
                 detail: session is null ? "no such session" : !shared ? "not shared" : "no grant"));
-            http.Response.StatusCode = StatusCodes.Status404NotFound;
+            await refuse(StatusCodes.Status404NotFound).ConfigureAwait(false);
             return;
         }
         // A protocol 1 host serves one viewer at a time: attaching would take the session from its owner's own tab
@@ -1213,31 +1239,23 @@ internal static class GatewayApp
         if (session.Protocol < TermProtocol.MultiViewer && !string.Equals(who.Subject.Trim(), g.Options.Owner.Trim(), StringComparison.OrdinalIgnoreCase))
         {
             g.Audit.Write(Record(g, TermGatewayAudit.Refused, who.Subject, session.Id, "none", from, detail: "single-viewer host (protocol 1)"));
-            http.Response.StatusCode = StatusCodes.Status409Conflict;
+            await refuse(StatusCodes.Status409Conflict).ConfigureAwait(false);
             return;
         }
 
         Stream pipe;
-        try { pipe = await g.Pipes.ConnectAsync(session, http.RequestAborted).ConfigureAwait(false); }
+        try { pipe = await g.Pipes.ConnectAsync(session, cancel).ConfigureAwait(false); }
         catch (Exception ex)
         {
             g.Log.Error(ex, $"couldn't open session {session.Id}'s pipe");
-            http.Response.StatusCode = StatusCodes.Status502BadGateway;
+            await refuse(StatusCodes.Status502BadGateway).ConfigureAwait(false);
             return;
         }
 
         WebSocket accepted;
         try
         {
-            accepted = await http.WebSockets.AcceptWebSocketAsync(new WebSocketAcceptContext
-            {
-                // permessage-deflate: VT compresses 5 to 10x (spike section 5). Offered; used when the viewer asks for it. Not on
-                // an interactive stream while hub member sessions are on (M.ORCH-T1641): typed input beside secrets on one
-                // compressed stream is the CRIME/BREACH shape (T934/T935).
-                DangerousEnableCompression = !(access == GatewayAccess.Interact && g.Grants.Hub is not null),
-                DisableServerContextTakeover = false,
-                ServerMaxWindowBits = 15,
-            }).ConfigureAwait(false);
+            accepted = await accept(access).ConfigureAwait(false);
         }
         catch
         {
@@ -1261,7 +1279,6 @@ internal static class GatewayApp
         using var revoke = new CancellationTokenSource();
         using var stopWatch = new CancellationTokenSource();
         var revoked = false;
-        var credential = new StreamCredential(token!, who);
         var endedWhy = "access revoked";
         var refusedRefreshes = 0;
         void Refresh(string fresh)
@@ -1281,7 +1298,7 @@ internal static class GatewayApp
                 g.Audit.Write(Record(g, TermGatewayAudit.Refused, who.Subject, session.Id, mode, from, detail: "token refresh refused: " + refused));
                 return;
             }
-            if (credential.Extend(fresh.Trim(), p!))
+            if (credential?.Extend(fresh.Trim(), p!) == true)
                 g.Log.Write($"token for {session.Id} by {who.Subject} refreshed: good until {p!.ExpiresUtc:HH:mm:ss}Z");
         }
         // A check that throws is contained inside the loop, so the checks go on (M.ORCH-T984); one that fails
@@ -1300,12 +1317,18 @@ internal static class GatewayApp
                     // The token as well as the grant (M.ORCH-T983): the latest one the viewer sent expired, or signing.key was
                     // replaced, so it no longer validates, and the stream ends with it. Expiry is told apart from a replaced
                     // key (M.ORCH-T1041): the one is the viewer not refreshing in time, the other the owner revoking everyone.
-                    var (current, holder) = credential.Now;
-                    if (g.Tokens.Validate(current) is null)
+                    var (current, holder) = credential?.Now ?? ("", who);
+                    if (credential is not null && g.Tokens.Validate(current) is null)
                     {
                         var expired = g.Tokens.Expired(holder);
                         endedWhy = expired ? "token expired" : "access revoked";
                         why = expired ? "lapsed: its token expired and no fresh one came" : "revoked: the signing key changed";
+                    }
+                    else if (nodeRefused?.Invoke() is { } gone)
+                    {
+                        // A mesh link's channel (M.ORCH-T3705): the roster refuses its node now.
+                        endedWhy = "access revoked";
+                        why = "revoked: " + gone;
                     }
                     else if (IsRevokedMember(g, who.Subject))
                     {
@@ -1313,7 +1336,7 @@ internal static class GatewayApp
                         endedWhy = "access revoked";
                         why = "revoked: their member key was revoked";
                     }
-                    else if (IsRevokedPeer(g, holder))
+                    else if (credential is not null && IsRevokedPeer(g, holder))
                     {
                         endedWhy = "access revoked";
                         why = "revoked: its mesh peer key was revoked";
@@ -1342,9 +1365,9 @@ internal static class GatewayApp
         BridgeResult result;
         try
         {
-            result = await TermBridge.RunAsync(socket, pipe, access, g.Log, http.RequestAborted, input, revoke.Token,
+            result = await TermBridge.RunAsync(socket, pipe, access, g.Log, cancel, input, revoke.Token,
                 // A probe's echo shell holds no secrets and no broadcast setting: its frames pass as they are.
-                probe is not null ? null : new BroadcastStream(session.Id, session.StartedUtc, g.Broadcast, g.Secrets, meshPeer), Refresh, () => endedWhy,
+                probe is not null ? null : new BroadcastStream(session.Id, session.StartedUtc, g.Broadcast, g.Secrets, meshPeer), credential is null ? null : Refresh, () => endedWhy,
                 owner: IsOwner(g, who.Subject)).ConfigureAwait(false);
         }
         finally { g.Watchers.Detach(watcher); }
