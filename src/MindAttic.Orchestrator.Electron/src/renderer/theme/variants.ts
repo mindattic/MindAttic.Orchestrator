@@ -1,9 +1,9 @@
-import { createElement, type ReactNode } from "react";
-import { Spinner, type BadgeKind, type BadgeProps } from "@mindattic/electron-react";
+import { registerBadgeVariant, type BadgeVariantSpec } from "@mindattic/electron-react";
 
 /**
  * What only the Orchestrator draws: the colour of each repo and agent state (WPF's Palette.cs), the mesh node colours
- * (MeshNodeColours.Palette) and the tab-status badges (MainWindow.xaml's TabBusyBadge and its siblings). Everything
+ * (MeshNodeColours.Palette) and the tab-status badges (MainWindow.xaml's TabBusyBadge and its siblings), registered
+ * as kit Badge kinds. Everything
  * else is the kit's, on its --ma-* tokens. The CSS for each lives in orchestrator.css.
  */
 
@@ -46,40 +46,22 @@ export function nodeColour(slot: number): string {
   return `var(--orch-node-${String((((slot % count) + count) % count) + 1)})`;
 }
 
-export interface TabStatusBadgeSpec {
-  /** The kit kind it stands nearest to, for its dot and meaning. */
-  readonly kind: BadgeKind;
-  /** The class orchestrator.css fills the badge with. */
-  readonly className: string;
-  /** The accessible name. */
-  readonly label: string;
-  /** What the badge shows: a glyph, or a spinner while the CLI works. */
-  readonly content: () => ReactNode;
+/** WPF's tab statuses that draw a badge, in the order the variants page shows them. */
+export const tabStatusNames = ["busy", "goal", "asking", "idle", "locked"] as const;
+
+export type TabStatus = (typeof tabStatusNames)[number];
+
+/** The kit Badge kind (and TabStrip status) registered for tab status `status`: `<Badge kind={tabStatusKind("busy")} />`. */
+export function tabStatusKind(status: TabStatus): `tab-${TabStatus}` {
+  return `tab-${status}`;
 }
 
-const spinner = (label: string) => () => createElement(Spinner, { size: "xs", label, className: "orch-badge__spinner" });
+const tabStatusBadges: Readonly<Record<TabStatus, BadgeVariantSpec>> = {
+  busy: { className: "orch-badge orch-badge--busy", spinner: true, label: "Working" },
+  goal: { className: "orch-badge orch-badge--goal", spinner: true, label: "Working toward a goal" },
+  asking: { className: "orch-badge orch-badge--asking", icon: "?", label: "Waiting on you" },
+  idle: { className: "orch-badge orch-badge--idle", icon: "zzz", label: "Idle" },
+  locked: { className: "orch-badge orch-badge--locked", icon: "\u{1F512}", label: "Locked" },
+};
 
-const tabStatusBadges = new Map<string, TabStatusBadgeSpec>([
-  ["busy", { kind: "busy", className: "orch-badge orch-badge--busy", label: "Working", content: spinner("Working") }],
-  ["goal", { kind: "busy", className: "orch-badge orch-badge--goal", label: "Working toward a goal", content: spinner("Working toward a goal") }],
-  ["asking", { kind: "asking", className: "orch-badge orch-badge--asking", label: "Waiting on you", content: () => "?" }],
-  ["idle", { kind: "idle", className: "orch-badge orch-badge--idle", label: "Idle", content: () => "zzz" }],
-  ["locked", { kind: "bad", className: "orch-badge orch-badge--locked", label: "Locked", content: () => "\u{1F512}" }],
-]);
-
-/** Adds or replaces a tab-status badge; {@link tabStatusBadge} picks it up by name. */
-export function registerTabStatusBadge(name: string, spec: TabStatusBadgeSpec): void {
-  tabStatusBadges.set(name, spec);
-}
-
-/** Every registered tab-status badge name. */
-export function tabStatusBadgeNames(): string[] {
-  return [...tabStatusBadges.keys()];
-}
-
-/** The kit Badge's props for tab status `name`: `<Badge {...tabStatusBadge("busy")} />`. */
-export function tabStatusBadge(name: string): BadgeProps {
-  const spec = tabStatusBadges.get(name);
-  if (!spec) throw new RangeError(`No tab-status badge is registered as "${name}".`);
-  return { kind: spec.kind, dot: false, className: spec.className, title: spec.label, "aria-label": spec.label, children: spec.content() };
-}
+for (const status of tabStatusNames) registerBadgeVariant(tabStatusKind(status), tabStatusBadges[status]);

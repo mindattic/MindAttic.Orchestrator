@@ -54,11 +54,15 @@
   --ma-badge-tone: var(--orch-task-over);
 }
 
-.orch-badge .orch-badge__spinner {
+.orch-badge .ma-badge__spinner {
   color: var(--ma-on-accent);
 }
 
-.orch-badge--goal .orch-badge__spinner .ma-spinner__ring {
+.orch-badge .ma-badge__icon {
+  font-family: var(--ma-font-family);
+}
+
+.orch-badge--goal .ma-badge__spinner .ma-spinner__ring {
   border-right-color: currentColor;
   border-bottom-color: transparent;
   border-top-color: transparent;

@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { Badge } from "@mindattic/electron-react";
-import { nodeColour, nodeColours, tabStatusBadge, tabStatusBadgeNames, taskStates } from "../theme/variants";
+import { nodeColour, nodeColours, tabStatusKind, tabStatusNames, taskStates } from "../theme/variants";
 
 const swatch = (colour: string): CSSProperties => ({ ["--orch-swatch" as string]: colour });
 
@@ -10,9 +10,9 @@ export function VariantsPage() {
       <section className="orch-variants__section">
         <h2 className="orch-variants__title">Tab status</h2>
         <div className="orch-variants__row">
-          {tabStatusBadgeNames().map((name) => (
+          {tabStatusNames.map((name) => (
             <span key={name} className="orch-variants__item">
-              <Badge {...tabStatusBadge(name)} />
+              <Badge kind={tabStatusKind(name)} />
               {name}
             </span>
           ))}

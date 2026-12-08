@@ -17,6 +17,7 @@ const orchestrator = await createApp({
   name: "orchestrator",
   title: "MindAttic Orchestrator",
   protocol: "orchestrator",
+  bridgeRole: "electron",
   backend: {
     appName: "MindAttic.Orchestrator",
     ...(exe ? { exe } : { exeName: UIHOST_EXE_NAME }),

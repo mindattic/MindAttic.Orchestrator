@@ -1,31 +1,27 @@
-// Render tests for the Orchestrator's variant registries. Run only when the owner asks: npm test.
+// Render tests for the Orchestrator's variants. Run only when the owner asks: npm test.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { Badge } from "@mindattic/electron-react";
-import {
-  nodeColour,
-  nodeColours,
-  registerTabStatusBadge,
-  tabStatusBadge,
-  tabStatusBadgeNames,
-  taskStates,
-} from "../src/renderer/theme/variants.ts";
+import { Badge, badgeVariantNames } from "@mindattic/electron-react";
+import { nodeColour, nodeColours, tabStatusKind, tabStatusNames, taskStates, type TabStatus } from "../src/renderer/theme/variants.ts";
 
-const render = (name: string) => renderToStaticMarkup(createElement(Badge, tabStatusBadge(name)));
+const render = (status: TabStatus) => renderToStaticMarkup(createElement(Badge, { kind: tabStatusKind(status) }));
 
-void test("every WPF tab-status badge is registered", () => {
-  for (const name of ["busy", "asking", "idle", "goal", "locked"]) assert.ok(tabStatusBadgeNames().includes(name), name);
+void test("every WPF tab status is a registered kit Badge kind", () => {
+  for (const status of ["busy", "asking", "idle", "goal", "locked"] as const) {
+    assert.ok(tabStatusNames.includes(status), status);
+    assert.ok(badgeVariantNames().includes(tabStatusKind(status)), status);
+  }
 });
 
 void test("each tab-status badge renders as the kit Badge with its Orchestrator class and name", () => {
-  for (const name of tabStatusBadgeNames()) {
-    const html = render(name);
-    assert.match(html, /class="ma-badge /, name);
-    assert.ok(html.includes(`orch-badge--${name}`), name);
-    assert.match(html, /aria-label="[^"]+"/, name);
-    assert.ok(!html.includes("ma-badge__dot"), `${name} has no dot`);
+  for (const status of tabStatusNames) {
+    const html = render(status);
+    assert.match(html, /class="ma-badge /, status);
+    assert.ok(html.includes(`orch-badge--${status}`), status);
+    assert.match(html, /aria-label="[^"]+"/, status);
+    assert.ok(!html.includes("ma-badge__dot"), `${status} has no dot`);
   }
 });
 
@@ -37,10 +33,8 @@ void test("busy and goal show a spinner, the others their glyph", () => {
   assert.ok(render("locked").includes("\u{1F512}"));
 });
 
-void test("an unknown badge name throws, a registered one renders", () => {
-  assert.throws(() => tabStatusBadge("nope"), RangeError);
-  registerTabStatusBadge("test-only", { kind: "info", className: "orch-badge orch-badge--test-only", label: "Test", content: () => "T" });
-  assert.ok(render("test-only").includes("orch-badge--test-only"));
+void test("the kit's own busy, asking and idle kinds are left as they were", () => {
+  assert.ok(!renderToStaticMarkup(createElement(Badge, { kind: "busy" })).includes("orch-badge"));
 });
 
 void test("task states and node colours map to the theme layer's variables", () => {
