@@ -1,4 +1,4 @@
-import { Badge, Button, EmptyState, Toggle } from "@mindattic/electron-react";
+import { Badge, Button, EmptyState, Toggle, toast } from "@mindattic/electron-react";
 import type { SettingsContribution } from "@mindattic/electron-shell";
 import { useState } from "react";
 import { host } from "../host";
@@ -6,6 +6,7 @@ import { UserSettingsModal } from "../people/UserSettingsModal";
 import "../people/people.css";
 import {
   allocateText,
+  allowAction,
   allowanceText,
   lockAction,
   masterAction,
@@ -34,7 +35,10 @@ function CliRow({ cli }: { readonly cli: UnattendedCli }) {
 
 function LoginRow({ login, onCutoffs }: { readonly login: UnattendedLogin; readonly onCutoffs: () => void }) {
   const lock = host.useHostCall("cmd.users.lock");
+  const allow = host.useHostCall("cmd.orgs.allow");
+  const disallow = host.useHostCall("cmd.orgs.disallow");
   const action = lockAction(login);
+  const allowance = allowAction(login);
   return (
     <section className="orch-people__section" aria-label={login.name} data-testid="pacing-login">
       <div className="orch-people__row">
@@ -50,11 +54,22 @@ function LoginRow({ login, onCutoffs }: { readonly login: UnattendedLogin; reado
           Cutoffs…
         </Button>
         <Button
-          disabled
-          title={pacingReasons.allow}
-          aria-label={`${login.allowedPastWeek ? "Disallow" : "Allow"} ${login.email} past its weekly target`}
+          disabled={allow.loading || disallow.loading}
+          onClick={() => {
+            if (!allowance.allow) void disallow.call({ email: login.email });
+            else
+              void allow.call({ email: login.email }).then((allowed) => {
+                if (allowed === false)
+                  toast({
+                    kind: "warning",
+                    title: "Not allowed",
+                    message: `${login.name}'s weekly reset isn't known here, so there is no time to allow it until.`,
+                  });
+              });
+          }}
+          aria-label={`${allowance.allow ? "Allow" : "Disallow"} ${login.email} past its weekly target`}
         >
-          {login.allowedPastWeek ? "Disallow" : "Allow past target"}
+          {allowance.label}
         </Button>
         <Button
           disabled={lock.loading}
@@ -74,7 +89,7 @@ function LoginRow({ login, onCutoffs }: { readonly login: UnattendedLogin; reado
 /**
  * Pacing and allocation (M.ORCH-T3773), over Core's unattended slice: pacing on or off (one switch, cmd.settings.set Pacing), the
  * master /allocate switch (cmd.unattended.pauseAll and resumeAll), and per login its cutoffs (User Settings, cmd.orgs.limit),
- * lock (cmd.users.lock), its allowance past the weekly target and each CLI's /allocate. Nothing here changes on its own:
+ * lock (cmd.users.lock), its allowance past the weekly target (cmd.orgs.allow and disallow) and each CLI's /allocate. Nothing here changes on its own:
  * each control sends only what the person sets, and the API key is never listed or chosen.
  */
 export function PacingPanel() {

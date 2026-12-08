@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   allocateText,
+  allowAction,
   allowanceText,
   lockAction,
   masterAction,
@@ -19,6 +20,11 @@ void test("the lock button locks an unlocked login and unlocks a locked one", ()
   assert.deepEqual(lockAction({ state: "locked" }), { label: "Unlock", locked: false });
   assert.deepEqual(lockAction({ state: "working" }), { label: "Lock", locked: true });
   assert.deepEqual(lockAction({ state: "weeklyCutoff" }), { label: "Lock", locked: true });
+});
+
+void test("the allowance button allows a held login and takes an allowance back", () => {
+  assert.deepEqual(allowAction({ allowedPastWeek: false }), { label: "Allow past target", allow: true });
+  assert.deepEqual(allowAction({ allowedPastWeek: true }), { label: "Disallow", allow: false });
 });
 
 void test("the allowance and each CLI's /allocate read as the CLI says them", () => {

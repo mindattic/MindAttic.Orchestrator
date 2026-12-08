@@ -8,7 +8,6 @@ export type UnattendedCli = UnattendedLogin["clis"][number];
 
 /** Why a control is disabled: its command isn't in Core yet (M.ORCH-T4087). */
 export const pacingReasons = {
-  allow: "Allowing a login past its weekly target needs a command in Core (M.ORCH-T4087).",
   allocate: "Turning /allocate on or off for one CLI or for others needs a command in Core (M.ORCH-T4087).",
 } as const;
 
@@ -23,6 +22,14 @@ export function lockAction(login: Pick<UnattendedLogin, "state">): {
   readonly locked: boolean;
 } {
   return login.state === "locked" ? { label: "Unlock", locked: false } : { label: "Lock", locked: true };
+}
+
+/** What the allowance button does for a login: allow it past its weekly target unless it's allowed now. */
+export function allowAction(login: Pick<UnattendedLogin, "allowedPastWeek">): {
+  readonly label: string;
+  readonly allow: boolean;
+} {
+  return login.allowedPastWeek ? { label: "Disallow", allow: false } : { label: "Allow past target", allow: true };
 }
 
 /** The allowance line: past its weekly target until the reset, or held at its cutoff. */

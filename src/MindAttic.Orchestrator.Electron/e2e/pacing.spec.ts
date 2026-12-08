@@ -44,6 +44,7 @@ test.use({
     state: { unattended },
     methods: {
       "cmd.users.lock": () => true,
+      "cmd.orgs.allow": () => true,
       "cmd.unattended.pauseAll": () => true,
       "cmd.settings.set": () => true,
     },
@@ -54,12 +55,19 @@ test("a login's cutoffs, allowance and CLIs show; Lock sends cmd.users.lock", as
   await window.evaluate(() => (location.hash = "#/code/panel/pacing"));
   await expect(window.getByText("5-hour 40% of 98% · weekly 50% of 90%", { exact: false })).toBeVisible();
   await expect(window.getByText("/allocate on", { exact: false }).first()).toBeVisible();
-  await expect(window.getByRole("button", { name: `Allow ${email} past its weekly target` })).toBeDisabled();
   await expect(
     window.getByRole("button", { name: "Turn /allocate on or off for MindAttic.Orchestrator" }),
   ).toBeDisabled();
   await window.getByRole("button", { name: `Lock ${email}` }).click();
   expect((await fakeHost.calls.waitFor("cmd.users.lock")).params).toEqual({ email, locked: true });
+});
+
+test("Allow past target sends cmd.orgs.allow for that login only when pressed", async ({ window, fakeHost }) => {
+  await window.evaluate(() => (location.hash = "#/code/panel/pacing"));
+  await expect(window.getByText("Stops at its weekly cutoff", { exact: false })).toBeVisible();
+  expect(fakeHost.calls.count("cmd.orgs.allow")).toBe(0);
+  await window.getByRole("button", { name: `Allow ${email} past its weekly target` }).click();
+  expect((await fakeHost.calls.waitFor("cmd.orgs.allow")).params).toEqual({ email });
 });
 
 test("Pause all and the pacing switch send only what was pressed", async ({ window, fakeHost }) => {
