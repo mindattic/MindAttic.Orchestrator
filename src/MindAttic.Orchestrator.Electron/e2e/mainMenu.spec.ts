@@ -7,8 +7,42 @@ test.use({
   appName: "MindAttic.Orchestrator",
   fakeHostOptions: {
     state: { "host.info": { machine: "DESKTOP", nodeId: "", appVersion: "v884", build: "Release", uptimeSeconds: 5 } },
-    methods: { "cmd.settings.openVault": () => true },
+    methods: {
+      "cmd.settings.openVault": () => true,
+      "cmd.providers.list": () => ({
+        default: "Claude",
+        providers: [
+          { key: "Claude", name: "Claude", model: "claude-sonnet-5-5", models: ["claude-sonnet-5-5", "claude-opus-5-5"] },
+          { key: "Codex", name: "OpenAI Codex", models: ["gpt-5"] },
+        ],
+      }),
+      "cmd.providers.setDefault": () => true,
+      "cmd.providers.setModel": () => true,
+    },
   },
+});
+
+test("Settings > Provider checks the default and sends the one picked (M.ORCH-T4284)", async ({ window, fakeHost }) => {
+  await window
+    .getByRole("menubar", { name: "Application menu" })
+    .getByRole("menuitem", { name: "Settings", exact: true })
+    .click();
+  await window.getByRole("menuitem", { name: "Provider", exact: true }).click();
+  await expect(window.getByRole("menuitemcheckbox", { name: "Claude", exact: true })).toBeChecked();
+  await window.getByRole("menuitemcheckbox", { name: "Codex (OpenAI Codex)" }).click();
+  expect((await fakeHost.calls.waitFor("cmd.providers.setDefault")).params).toEqual({ provider: "Codex" });
+});
+
+test("Settings > Model sends a provider's model, and none for (CLI default)", async ({ window, fakeHost }) => {
+  await window
+    .getByRole("menubar", { name: "Application menu" })
+    .getByRole("menuitem", { name: "Settings", exact: true })
+    .click();
+  await window.getByRole("menuitem", { name: "Model", exact: true }).click();
+  await window.getByRole("menuitem", { name: "Claude", exact: true }).click();
+  await expect(window.getByRole("menuitemcheckbox", { name: "claude-sonnet-5-5" })).toBeChecked();
+  await window.getByRole("menuitemcheckbox", { name: "claude-opus-5-5" }).click();
+  expect((await fakeHost.calls.waitFor("cmd.providers.setModel")).params).toEqual({ provider: "Claude", model: "claude-opus-5-5" });
 });
 
 const enabled = {
@@ -23,13 +57,12 @@ const enabled = {
     "Settings",
     "About",
   ],
-  Settings: ["Vault"],
+  Settings: ["Vault", "Project settings", "Provider", "Model"],
   Shells: ["Command Prompt (Admin)", "PowerShell (Admin)"],
 } as const;
 
 const disabled = {
   Dashboard: ["Team Wall", "Quick Save All", "Quick Load All"],
-  Settings: ["Project settings", "Provider", "Model"],
   Shells: ["Restart Daemon"],
 } as const;
 

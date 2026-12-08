@@ -1,11 +1,13 @@
 import { toast } from "@mindattic/electron-react";
 import type { AboutInfo } from "@mindattic/electron-shell";
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 import { workspaceRootOf, type AdminShell } from "../../shared/adminShell";
 import { host } from "../host";
 import type { HostInfo } from "../hostInfo";
 import { orchestratorNative } from "../native";
 import { carryOut } from "./hostInstruction";
+import { shownTabId } from "./keymap";
+import { setProviderChoices, type ProviderPick } from "./providers";
 
 /**
  * Why each menu item WPF's MainMenu has is disabled here: its action needs a page or a host-run command that hasn't
@@ -14,7 +16,6 @@ import { carryOut } from "./hostInstruction";
 export const pendingReasons = {
   teamWall: "The team wall comes to Electron with M.ORCH-T3738.",
   quickLoadAll: "Quick Load All still runs in WPF's dashboard only (M.ORCH-T4082).",
-  projectSettings: "Project settings, Provider and Model need commands in Core (M.ORCH-T4083).",
 } as const;
 
 /** Dashboard > About's version line, as WPF's AboutText: "v884 (Release)", or undefined before host.info arrives. */
@@ -39,6 +40,9 @@ interface MenuCalls {
   readonly restartDaemon: () => Promise<boolean>;
   readonly quickSaveAll: () => Promise<boolean>;
   readonly vault: () => Promise<boolean>;
+  readonly pick: (pick: ProviderPick) => Promise<boolean>;
+  readonly loadProviders: () => Promise<void>;
+  readonly projectSettings: (tabId: string) => Promise<{ opened: boolean; reason?: string } | undefined>;
   readonly root: string | undefined;
 }
 
@@ -74,6 +78,39 @@ export async function openVault(): Promise<boolean> {
   return opened;
 }
 
+/**
+ * Settings > Provider or Model: cmd.providers.setDefault or setModel for the pick, then the providers read again so the
+ * menu's checks are the Launcher's. A model that couldn't be written says so; the provider already chosen changes nothing.
+ */
+export async function chooseProvider(pick: ProviderPick): Promise<boolean> {
+  if (!calls) return notConnected();
+  const { pick: send, loadProviders } = calls;
+  const done = await send(pick);
+  if (!done && pick.call === "setModel")
+    toast({
+      kind: "warning",
+      title: "Model not saved",
+      message: `${pick.provider}'s Launcher command wasn't changed; the log says why.`,
+    });
+  await loadProviders();
+  return done;
+}
+
+/** Settings > Project settings: cmd.project.settings for the shown CLI's tab; its reason when it didn't open. */
+export async function openProjectSettings(): Promise<boolean> {
+  if (!calls) return notConnected();
+  const tabId = shownTabId();
+  if (!tabId) return false;
+  const answer = await calls.projectSettings(tabId);
+  if (!answer?.opened)
+    toast({
+      kind: "warning",
+      title: "Project settings didn't open",
+      message: answer?.reason ?? "UiHost didn't answer.",
+    });
+  return answer?.opened === true;
+}
+
 /** Shells > Command Prompt or PowerShell (Admin): Main starts it elevated in the workspace root. */
 export async function openAdminShell(exe: AdminShell): Promise<boolean> {
   const root = calls?.root;
@@ -99,6 +136,22 @@ export function MainMenuHost() {
   const daemon = host.useHostCall("cmd.daemon.restart");
   const saveAll = host.useHostCall("cmd.sessions.quickSaveAll");
   const vault = host.useHostCall("cmd.settings.openVault");
+  const { call: listProviders } = host.useHostCall("cmd.providers.list");
+  const { call: setDefault } = host.useHostCall("cmd.providers.setDefault");
+  const { call: setModel } = host.useHostCall("cmd.providers.setModel");
+  const { call: projectSettings } = host.useHostCall("cmd.project.settings");
+  const loadProviders = useCallback(async () => {
+    const answer = await listProviders({});
+    if (answer) setProviderChoices(answer);
+  }, [listProviders]);
+  useEffect(() => {
+    const load = () => void loadProviders();
+    load();
+    window.addEventListener("focus", load);
+    return () => {
+      window.removeEventListener("focus", load);
+    };
+  }, [loadProviders]);
   const projects = host.useHostState("projects");
   const hostInfo = host.useHostState("host.info");
   useEffect(() => {
@@ -111,12 +164,19 @@ export function MainMenuHost() {
       restartDaemon: () => daemon.call({}).then((ok) => ok === true),
       quickSaveAll: () => saveAll.call({}).then((ok) => ok === true),
       vault: () => vault.call({}).then((ok) => ok === true),
+      pick: (pick) =>
+        (pick.call === "setDefault"
+          ? setDefault({ provider: pick.provider })
+          : setModel(pick.model === undefined ? { provider: pick.provider } : { provider: pick.provider, model: pick.model })
+        ).then((ok) => ok === true),
+      loadProviders,
+      projectSettings: (tabId) => projectSettings({ tabId }),
       root: workspaceRootOf(projects?.projects.filter((p) => !p.notCloned).map((p) => p.path) ?? []),
     };
     calls = own;
     return () => {
       if (calls === own) calls = undefined;
     };
-  }, [roadmap, ticketsApp, daemon, saveAll, vault, projects]);
+  }, [roadmap, ticketsApp, daemon, saveAll, vault, setDefault, setModel, loadProviders, projectSettings, projects]);
   return null;
 }

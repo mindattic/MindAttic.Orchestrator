@@ -2,6 +2,7 @@ import { Button, ContextMenu, Modal, Textbox, TreeView, toast, treeFromPaths } f
 import { useEffect, useState, useSyncExternalStore } from "react";
 import "./dialogs.css";
 import { parseRoute } from "../../shared/deeplink";
+import { providerChoices } from "../app/providers";
 import { host } from "../host";
 import { openCommitProjectDialog } from "./CommitProjectsDialog";
 import { DiscoverProjectsDialog } from "./DiscoverProjectsDialog";
@@ -109,7 +110,7 @@ function shownLogin(): string {
 /**
  * WPF's OpenProjectWindow on the kit: a filter (3+ characters narrows by name), then a check-box tree of General Prompt, a
  * divider and the roster (the projects slice) grouped by "."; Add opens General Prompt and every ticked repo on this login through
- * cmd.project.open (Claude), and Refresh reads the roster again through cmd.projects.refresh (M.ORCH-T4053). A right click on a
+ * cmd.project.open (on Settings > Provider's default), and Refresh reads the roster again through cmd.projects.refresh (M.ORCH-T4053). A right click on a
  * project cloned here offers Commit…, which shows Commit project for it without ticking it.
  */
 export function OpenProjectDialog({ email, onClose }: { readonly email: string; readonly onClose: () => void }) {
@@ -134,7 +135,7 @@ export function OpenProjectDialog({ email, onClose }: { readonly email: string; 
   const add = async () => {
     if (problem || !login || start.loading) return;
     onClose();
-    for (const params of openProjectCalls(login.email, picks, general)) {
+    for (const params of openProjectCalls(login.email, picks, general, providerChoices()?.default)) {
       const started = await start.call(params);
       if (started === false) toast({ kind: "warning", message: `${params.repo ?? "General Prompt"} didn't start; the log says why.` });
     }

@@ -77,9 +77,9 @@ in full. Electron ticket names are all `M.ORCH-T`; `none` means no ticket yet an
 | 52 | Git > Commit + push all dirty projects... | `MainWindow.MainMenu.cs`, cs `ToolbarCommitAllButton_Click`, `CommitAllProjects` | M.ORCH-T3744 |
 | 53 | Settings > Vault | `MainWindow.MainMenu.cs` | M.ORCH-T3748, M.ORCH-T4283 |
 | 54 | Settings > Users... (one UsersWindow at a time) | `MainWindow.MainMenu.cs` `OpenUsers` | M.ORCH-T3745 |
-| 55 | Settings > Project settings | `MainWindow.MainMenu.cs` | none |
-| 56 | Settings > Provider submenu (checked provider Add opens on) | `MainWindow.MainMenu.cs` `ProviderMenu` | none |
-| 57 | Settings > Model submenu per provider, written to the Launcher command | `MainWindow.MainMenu.cs` `ModelMenu`, `ModelItem` | none |
+| 55 | Settings > Project settings | `MainWindow.MainMenu.cs` | M.ORCH-T4284 |
+| 56 | Settings > Provider submenu (checked provider Add opens on) | `MainWindow.MainMenu.cs` `ProviderMenu` | M.ORCH-T4284 |
+| 57 | Settings > Model submenu per provider, written to the Launcher command | `MainWindow.MainMenu.cs` `ModelMenu`, `ModelItem` | M.ORCH-T4284 |
 | 58 | Shells > Command Prompt (Admin), PowerShell (Admin) | `MainWindow.MainMenu.cs`, cs `OpenAdminShell` | M.ORCH-T3612 |
 | 59 | CLI tab and tree-row menu: Rename..., Undock, Dock sessions, Move to login (and "no other signed-in login") | cs `ShowTerminalMenuAsync`, `AddDockItems`, `OnTerminalTabContextMenu` | M.ORCH-T3597 |
 | 60 | CLI menu: Copy PID, Copy host PID | cs `AddCopyPidItems`, `CopyPid` | none |

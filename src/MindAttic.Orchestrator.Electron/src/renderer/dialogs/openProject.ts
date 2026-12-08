@@ -9,7 +9,7 @@ export type ProjectEntry = StateOf<typeof contract, "projects">["projects"][numb
 /** cmd.project.open's params. */
 export type OpenProjectParams = ParamsOf<typeof contract, "cmd.project.open">;
 
-/** The provider Open Project starts, as the Open Project window's Add does (OpenProjectWindow.ProviderKey). */
+/** The provider Open Project starts until Settings > Provider's default is known (OpenProjectWindow.ProviderKey's own default). */
 export const OPEN_PROJECT_PROVIDER = "Claude";
 
 /** How the picker marks a roster repo with no folder here yet (ProjectRoster.NotClonedNote). */
@@ -71,10 +71,10 @@ export const pickedRepos = <T extends { readonly name: string }>(repos: readonly
 export const openProblem = (login: LoginCard | undefined): string | undefined =>
   login ? loginProblem(login) : "No login is signed in on this machine.";
 
-/** cmd.project.open's params for each pick on `login`, the General Prompt first when ticked: Claude, as the window's Add does. */
-export const openProjectCalls = (login: string, repos: readonly { readonly name: string }[], generalPrompt: boolean): OpenProjectParams[] => [
-  ...(generalPrompt ? [{ login, kind: OPEN_PROJECT_PROVIDER }] : []),
-  ...repos.map((r) => ({ login, repo: r.name, kind: OPEN_PROJECT_PROVIDER })),
+/** cmd.project.open's params for each pick on `login`, the General Prompt first when ticked, on provider `kind` (Settings > Provider's default). */
+export const openProjectCalls = (login: string, repos: readonly { readonly name: string }[], generalPrompt: boolean, kind: string = OPEN_PROJECT_PROVIDER): OpenProjectParams[] => [
+  ...(generalPrompt ? [{ login, kind }] : []),
+  ...repos.map((r) => ({ login, repo: r.name, kind })),
 ];
 
 /** A project's tip: its folder, and that it isn't cloned here yet. */

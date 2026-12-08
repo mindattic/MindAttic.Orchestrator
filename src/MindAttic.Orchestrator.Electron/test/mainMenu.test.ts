@@ -9,7 +9,7 @@ void test("every disabled item's reason names what it waits on", () => {
   assert.match(pendingReasons.quickLoadAll, /M\.ORCH-T4082/);
   assert.equal("quickSaveAll" in pendingReasons, false);
   assert.equal("vault" in pendingReasons, false);
-  assert.match(pendingReasons.projectSettings, /M\.ORCH-T4083/);
+  assert.equal("projectSettings" in pendingReasons, false);
 });
 
 void test("About shows the version and the build as WPF's AboutText", () => {

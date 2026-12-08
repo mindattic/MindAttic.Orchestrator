@@ -86,6 +86,7 @@ void test("the General Prompt and each project open on the login through cmd.pro
     { login: "ryan@example.com", kind: "Claude" },
     { login: "ryan@example.com", repo: "MindAttic.Orchestrator", kind: "Claude" },
   ]);
+  assert.deepEqual(openProjectCalls("ryan@example.com", [repo("A")], false, "Codex"), [{ login: "ryan@example.com", repo: "A", kind: "Codex" }]);
   assert.deepEqual(openProjectCalls("ryan@example.com", [], false), []);
 });
 

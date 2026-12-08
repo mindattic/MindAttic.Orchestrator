@@ -20,7 +20,17 @@ import {
   zoomAvailable,
   zoomBy,
 } from "./keymap";
-import { openAdminShell, openTicketsApp, openVault, pendingReasons, quickSaveAll, restartDaemon, showRoadmap } from "./mainMenu";
+import {
+  openAdminShell,
+  openProjectSettings,
+  openTicketsApp,
+  openVault,
+  pendingReasons,
+  quickSaveAll,
+  restartDaemon,
+  showRoadmap,
+} from "./mainMenu";
+import { MODEL_MENU_ID, PROVIDER_MENU_ID } from "./providers";
 import { openRoute, panels, type PanelName } from "./routes";
 
 /** The command that opens panel `name`. */
@@ -178,6 +188,13 @@ export const commands: readonly CommandContribution[] = [
   { id: "orchestrator.daemon.restart", title: "Restart Daemon", category: "Dashboard", run: () => void restartDaemon() },
   { id: "orchestrator.settings.vault", title: "Open MindAttic Vault", category: "Settings", run: () => void openVault() },
   {
+    id: "orchestrator.project.settings",
+    title: "Project settings",
+    category: "Settings",
+    enabled: cliShown,
+    run: () => void openProjectSettings(),
+  },
+  {
     id: "orchestrator.shell.cmd",
     title: "Command Prompt (Admin)",
     category: "Shells",
@@ -258,10 +275,14 @@ export const menus: readonly MenuContribution[] = [
     panelItem("users", "Users…"),
     panelItem("orgs", "Organizations and billing…"),
     panelItem("pacing", "Pacing and allocation…"),
-    pendingItem("orchestrator.project.settings", "Project settings", pendingReasons.projectSettings),
+    {
+      id: "orchestrator.project.settings",
+      label: "Project settings",
+      toolTip: "The Launcher's settings file for the shown CLI's project",
+    },
     separator,
-    pendingItem("orchestrator.provider", "Provider", pendingReasons.projectSettings),
-    pendingItem("orchestrator.model", "Model", pendingReasons.projectSettings),
+    { id: PROVIDER_MENU_ID, label: "Provider", toolTip: "Which agent CLI Add opens General Prompt and projects on" },
+    { id: MODEL_MENU_ID, label: "Model", toolTip: "The model each provider runs: saved to its Launcher command" },
   ]),
   menu("orchestrator.shells", "Shells", 50, [
     ...(adminShell()

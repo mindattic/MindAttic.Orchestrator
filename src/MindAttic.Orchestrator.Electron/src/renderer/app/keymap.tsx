@@ -40,7 +40,8 @@ export const jumpToWaiting = (): void => {
   open(nextWaitingRoute(state?.waiting ?? [], shownRoute()));
 };
 
-const shownTabId = (): string | undefined => {
+/** The tab of the CLI whose page is on screen, or undefined when none is. */
+export const shownTabId = (): string | undefined => {
   const route = shownRoute();
   return route?.kind === "cli" ? route.tabId : undefined;
 };
