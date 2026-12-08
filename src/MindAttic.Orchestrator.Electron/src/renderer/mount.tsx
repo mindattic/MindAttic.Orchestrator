@@ -1,0 +1,80 @@
+import { setPlatform, type Bridge, type ShellApi } from "@mindattic/electron-react";
+import {
+  mountApp,
+  type AppDefinition,
+  type AppFrameProps,
+  type MountedApp,
+  type Registry,
+} from "@mindattic/electron-shell";
+import contract from "@mindattic/orchestrator-contract";
+import { setOrchestratorNative, type OrchestratorNative } from "./native";
+
+/** What the shell hosting the renderer gives it (M.ORCH-T4158). */
+export interface OrchestratorMount {
+  /** The shell's ShellApi: the window, menus, dialogs and zoom the kit's controls ask for. */
+  readonly shell: ShellApi;
+  /** The shell's own native calls; left out, every native capability is off. */
+  readonly native?: OrchestratorNative;
+  /** The Bridge to UiHost over the shell's transport. Default: the kit makes one following `shell`. */
+  readonly bridge?: Bridge;
+  /** The hello role of the Bridge the kit makes. Ignored with `bridge`. */
+  readonly role?: string;
+  /** Where the app renders. Default "#root". */
+  readonly root?: Element | string;
+}
+
+/** The app's modules, loaded once the shell is in place: menus.ts and others read its capabilities as they load. */
+export interface OrchestratorParts {
+  readonly app: AppDefinition;
+  readonly frame: AppFrameProps;
+  /** Runs before the app renders. */
+  readonly begin: () => void;
+  readonly routeDeepLinks: (registry: Registry) => unknown;
+}
+
+async function loadOrchestrator(): Promise<OrchestratorParts> {
+  const [{ app }, { routeDeepLinks }, { BadgedMenu }, { beginSessionRestore, SessionRestore }, { PhonePickers }] =
+    await Promise.all([
+      import("./app/app"),
+      import("./app/deepLinks"),
+      import("./notices/BadgedMenu"),
+      import("./SessionRestore"),
+      import("./shell/PhoneLayout"),
+    ]);
+  return {
+    app,
+    frame: {
+      menu: <BadgedMenu />,
+      actions: (
+        <>
+          <PhonePickers />
+          <SessionRestore />
+        </>
+      ),
+    },
+    // M.ORCH-T3752: the page this machine last showed comes back first; a start link, routed after it, wins.
+    begin: beginSessionRestore,
+    routeDeepLinks,
+  };
+}
+
+/** Mounts the Orchestrator in whichever shell hosts it: Electron's entry and another shell's call this with their own. */
+export async function mountOrchestrator(
+  { shell, native, bridge, role, root = "#root" }: OrchestratorMount,
+  load: () => Promise<OrchestratorParts> = loadOrchestrator,
+  mount: typeof mountApp = mountApp,
+): Promise<MountedApp> {
+  setPlatform(shell);
+  setOrchestratorNative(native);
+  const { app, frame, begin, routeDeepLinks } = await load();
+  begin();
+  const mounted = mount(app, root, {
+    contract,
+    ...(bridge && { bridge }),
+    ...(role !== undefined && { role }),
+    deepLinks: false,
+    frame,
+  });
+  routeDeepLinks(app.registry);
+  return mounted;
+}

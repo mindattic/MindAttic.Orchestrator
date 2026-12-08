@@ -48,9 +48,10 @@ shell ([architecture.md](architecture.md) sections 2 to 5). What a page may read
 contract (`src/MindAttic.Orchestrator.Contract/src/contract.ts`, generated into `Core/Ui/Contract`); nothing else.
 
 **Renderer.** `src/MindAttic.Orchestrator.Electron/src/renderer`: a web bundle built by Vite. It reads state with the
-kit's host hooks typed by the contract (`host.ts`: `createHostHooks(contract)`), mounts the kit shell (`main.tsx`:
-`defineApp`, `mountApp`) and uses web APIs (`fetch`, `navigator.clipboard`, `localStorage`, DOM drag and drop). Every
-native need goes through `ShellApi` (section 2), every backend need through the Bridge client. It never imports
+kit's host hooks typed by the contract (`host.ts`: `createHostHooks(contract)`), mounts the kit shell (`mount.tsx`:
+`mountOrchestrator({ shell, native, bridge, role, root })` registers the shell's `ShellApi` and native calls, then loads
+the app and calls `mountApp`; `main.tsx` is Electron's entry and another shell's entry calls the same function) and uses
+web APIs (`fetch`, `navigator.clipboard`, `localStorage`, DOM drag and drop). Every native need goes through `ShellApi` (section 2), every backend need through the Bridge client. It never imports
 `electron`, a Node module, or `window.mindattic` directly, and never builds a file path or a socket URL itself.
 
 **Shell.** The process that hosts the renderer and answers `ShellApi`:
