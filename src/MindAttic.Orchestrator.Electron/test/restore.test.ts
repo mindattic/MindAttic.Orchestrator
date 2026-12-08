@@ -1,0 +1,56 @@
+// The page and selected CLI restored at start on this machine (M.ORCH-T3752). Run only when the owner asks: npm test.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { cliFallback, parseSession, sessionOf, startPath } from "../src/renderer/restore.ts";
+import type { TabEntry, TabsSlice } from "../src/renderer/tabs/tabStrip.ts";
+
+const tab = (id: string): TabEntry => ({
+  id,
+  kind: "terminal",
+  title: id,
+  status: "idle",
+  color: null,
+  order: "a",
+  node: null,
+  provider: null,
+  repo: null,
+});
+
+const tabs = (logins: Record<string, string[]>): TabsSlice =>
+  ({ logins: Object.entries(logins).map(([login, ids]) => ({ login, tabs: ids.map(tab) })) }) as unknown as TabsSlice;
+
+void test("a saved session reads back only when it is a route", () => {
+  assert.deepEqual(parseSession(JSON.stringify({ path: "/code/cli/abc", login: "ann@x" })), {
+    path: "/code/cli/abc",
+    login: "ann@x",
+  });
+  assert.deepEqual(parseSession(JSON.stringify({ path: "/tickets" })), { path: "/tickets" });
+  assert.equal(parseSession(JSON.stringify({ path: "/nowhere/at/all" })), undefined);
+  assert.equal(parseSession("{not json"), undefined);
+  assert.equal(parseSession(null), undefined);
+  assert.equal(parseSession("42"), undefined);
+});
+
+void test("a CLI page is saved with its login, so it can fall back to it", () => {
+  const slice = tabs({ "ann@x": ["abc"], "bob@x": ["def"] });
+  assert.deepEqual(sessionOf("/code/cli/def", slice), { path: "/code/cli/def", login: "bob@x" });
+  assert.deepEqual(sessionOf("/code/cli/def", undefined), { path: "/code/cli/def" });
+  assert.deepEqual(sessionOf("/code/panel/inbox", slice), { path: "/code/panel/inbox" });
+  assert.equal(sessionOf("/code", slice), undefined);
+});
+
+void test("restore order: the saved page first, only in a window that started on no route; a start link routes after it", () => {
+  const saved = { path: "/code/cli/abc", login: "ann@x" };
+  assert.equal(startPath(saved, ""), "/code/cli/abc");
+  assert.equal(startPath(saved, "#/"), "/code/cli/abc");
+  assert.equal(startPath(saved, "#/code/panel/dashboard"), undefined);
+  assert.equal(startPath(undefined, ""), undefined);
+});
+
+void test("restore order: once the tabs are in, a restored CLI still open stays; a gone one lands on its login, else Code", () => {
+  const saved = { path: "/code/cli/abc", login: "Ann@x" };
+  assert.equal(cliFallback(saved, tabs({ "ann@x": ["abc"] })), undefined);
+  assert.equal(cliFallback(saved, tabs({ "ann@x": ["zzz"] })), "/code/login/ann%40x");
+  assert.equal(cliFallback(saved, tabs({ "bob@x": [] })), "/code");
+  assert.equal(cliFallback({ path: "/tickets" }, tabs({})), undefined);
+});
