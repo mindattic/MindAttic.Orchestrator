@@ -1,12 +1,12 @@
 /**
- * The terminal relay between the renderer and UiHost's /term socket (protocol.md section 6). Main owns the socket, so
- * the launch token never reaches the renderer: the renderer asks Main to open a session over TERM_OPEN_CHANNEL and gets
- * a MessagePort back on TERM_PORT_CHANNEL that carries the socket's own messages (binary as Uint8Array, text as
- * string), then one TermClosed object when the socket closes.
+ * The terminal stream between the renderer and UiHost's /term socket (protocol.md section 6), relayed by the kit's
+ * createApp({ streams }) (M.ORCH-T4042). Main owns the socket, so the launch token never reaches the renderer: the
+ * renderer opens the TERM_STREAM stream with TermParams, Main sends termFirstFrame, and the stream carries the
+ * socket's own messages (binary as Uint8Array, text as string) until it closes.
  */
 
-export const TERM_OPEN_CHANNEL = "orchestrator:term-open";
-export const TERM_PORT_CHANNEL = "orchestrator:term-port";
+/** The stream's name in createApp({ streams }). */
+export const TERM_STREAM = "term";
 /** UiHost's terminal socket path. */
 export const TERM_PATH = "/term";
 /** The largest message either way; a larger one from the page closes the socket with 1009. */
@@ -23,16 +23,14 @@ export const TermCloseCode = {
   helloTimeout: 4408,
 } as const;
 
-export interface TermOpenRequest {
-  readonly requestId: string;
+export interface TermParams {
   readonly sessionId: string;
   readonly cols: number;
   readonly rows: number;
 }
 
-/** The last message on a session's port. */
+/** How a session's stream closed. */
 export interface TermClosed {
-  readonly type: "closed";
   readonly code: number;
   readonly reason: string;
 }
@@ -44,14 +42,20 @@ export type TermHostText =
 
 const MAX_SESSION_ID = 200;
 
-/** The request when `value` is a well-formed one, else undefined. */
-export function readOpenRequest(value: unknown): TermOpenRequest | undefined {
+/** The params when `value` is well-formed, else undefined. */
+export function readTermParams(value: unknown): TermParams | undefined {
   if (typeof value !== "object" || value === null) return undefined;
-  const { requestId, sessionId, cols, rows } = value as Record<string, unknown>;
-  if (typeof requestId !== "string" || requestId.length === 0 || requestId.length > 100) return undefined;
+  const { sessionId, cols, rows } = value as Record<string, unknown>;
   if (typeof sessionId !== "string" || sessionId.length === 0 || sessionId.length > MAX_SESSION_ID) return undefined;
   if (!isSize(cols) || !isSize(rows)) return undefined;
-  return { requestId, sessionId, cols, rows };
+  return { sessionId, cols, rows };
+}
+
+/** /term's first frame: the launch token with the session and its size; throws (refusing the stream) on bad params. */
+export function termFirstFrame(token: string, params: unknown): string {
+  const request = readTermParams(params);
+  if (!request) throw new Error("A terminal stream needs a sessionId, cols and rows.");
+  return JSON.stringify({ token, ...request });
 }
 
 function isSize(value: unknown): value is number {
@@ -75,11 +79,6 @@ export function parseHostText(text: string): TermHostText | undefined {
   }
   if (message.type === "exit" && typeof message.code === "number") return { type: "exit", code: message.code };
   return undefined;
-}
-
-/** Whether `value` is the closed message Main sends last. */
-export function isTermClosed(value: unknown): value is TermClosed {
-  return typeof value === "object" && value !== null && (value as Record<string, unknown>).type === "closed";
 }
 
 /** `bytes` as messages of at most `max` bytes, in order. */

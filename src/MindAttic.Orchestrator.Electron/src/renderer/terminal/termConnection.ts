@@ -1,24 +1,13 @@
+import type { MindatticApi, MindatticStream } from "@mindattic/electron-bridge";
 import {
   chunkBytes,
-  isTermClosed,
   parseHostText,
-  TERM_PORT_CHANNEL,
+  TERM_STREAM,
   TermCloseCode,
   type TermClosed,
   type TermHostText,
-  type TermOpenRequest,
+  type TermParams,
 } from "../../shared/termWire";
-
-interface OrchestratorTermApi {
-  open(request: TermOpenRequest): Promise<boolean>;
-}
-
-declare global {
-  interface Window {
-    /** The preload's terminal opener (M.ORCH-T3729); absent outside Electron. */
-    readonly orchestratorTerm?: OrchestratorTermApi;
-  }
-}
 
 export type TermState =
   | { readonly kind: "connecting"; readonly attempt: number }
@@ -57,7 +46,7 @@ export class TermConnection {
   #sessionId: string;
   #events: TermConnectionEvents;
   #size: { cols: number; rows: number };
-  #port: MessagePort | undefined;
+  #stream: MindatticStream | undefined;
   #attempt = 0;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #closed = false;
@@ -74,21 +63,21 @@ export class TermConnection {
   }
 
   get online(): boolean {
-    return this.#port !== undefined;
+    return this.#stream !== undefined;
   }
 
   /** Sends input; false when there's no session to take it right now. */
   sendInput(data: string): boolean {
-    const port = this.#port;
-    if (!port) return false;
-    for (const chunk of chunkBytes(this.#encoder.encode(data))) port.postMessage(chunk);
+    const stream = this.#stream;
+    if (!stream) return false;
+    for (const chunk of chunkBytes(this.#encoder.encode(data))) stream.send(chunk);
     return true;
   }
 
   /** Sends the terminal's size; kept for the next attach either way. */
   sendResize(cols: number, rows: number): void {
     this.#size = { cols, rows };
-    this.#port?.postMessage(JSON.stringify({ type: "resize", cols, rows }));
+    this.#stream?.send(JSON.stringify({ type: "resize", cols, rows }));
   }
 
   /** Attaches again now (after an exit too). */
@@ -108,72 +97,59 @@ export class TermConnection {
   #drop(): void {
     clearTimeout(this.#timer);
     this.#timer = undefined;
-    const port = this.#port;
-    this.#port = undefined;
-    if (port) {
-      port.onmessage = null;
-      port.close();
-    }
+    const stream = this.#stream;
+    this.#stream = undefined;
+    stream?.close();
   }
 
   async #open(): Promise<void> {
-    const api = window.orchestratorTerm;
+    const api = (globalThis as { readonly mindattic?: MindatticApi }).mindattic;
     if (!api) {
       this.#events.state({ kind: "unavailable" });
       return;
     }
     this.#events.state({ kind: "connecting", attempt: this.#attempt });
-    const requestId = crypto.randomUUID();
-    const port = await new Promise<MessagePort | undefined>((resolve) => {
-      const onMessage = (event: MessageEvent) => {
-        const data = event.data as { channel?: unknown; requestId?: unknown } | null;
-        if (data?.channel !== TERM_PORT_CHANNEL || data.requestId !== requestId) return;
-        window.removeEventListener("message", onMessage);
-        resolve(event.ports[0]);
-      };
-      window.addEventListener("message", onMessage);
-      api.open({ requestId, sessionId: this.#sessionId, ...this.#size }).catch(() => {
-        window.removeEventListener("message", onMessage);
-        resolve(undefined);
-      });
-    });
+    const params: TermParams = { sessionId: this.#sessionId, ...this.#size };
+    const stream = await api.openStream(TERM_STREAM, params).catch(() => undefined);
     if (this.#closed) {
-      port?.close();
+      stream?.close();
       return;
     }
-    if (!port) {
-      this.#retry({ type: "closed", code: TermCloseCode.backendDown, reason: "The terminal couldn't be opened." });
+    if (!stream) {
+      this.#retry({ code: TermCloseCode.backendDown, reason: "The terminal couldn't be opened." });
       return;
     }
     this.#decoder = new TextDecoder();
-    this.#port = port;
-    port.onmessage = (event: MessageEvent<unknown>) => {
-      this.#receive(port, event.data);
-    };
-    port.start();
+    this.#stream = stream;
+    stream.onMessage((data) => {
+      this.#receive(stream, data);
+    });
+    stream.onClose((code, reason) => {
+      this.#closedBy(stream, { code, reason });
+    });
   }
 
-  #receive(port: MessagePort, data: unknown): void {
-    if (port !== this.#port) return;
-    if (data instanceof Uint8Array) {
-      if (!this.#opened) this.#markOpen();
+  #receive(stream: MindatticStream, data: string | Uint8Array): void {
+    if (stream !== this.#stream) return;
+    if (!this.#opened) this.#markOpen();
+    if (typeof data !== "string") {
       const text = this.#decoder.decode(data, { stream: true });
       if (text) this.#events.output(text);
-    } else if (typeof data === "string") {
-      if (!this.#opened) this.#markOpen();
-      const message = parseHostText(data);
-      if (!message) return;
-      if (message.type === "exit") this.#exitCode = message.code;
-      this.#events.hostText(message);
-    } else if (isTermClosed(data)) {
-      this.#port = undefined;
-      port.onmessage = null;
-      port.close();
-      if (this.#exitCode !== undefined) {
-        this.#opened = false;
-        this.#events.state({ kind: "exited", code: this.#exitCode });
-      } else this.#retry(data);
+      return;
     }
+    const message = parseHostText(data);
+    if (!message) return;
+    if (message.type === "exit") this.#exitCode = message.code;
+    this.#events.hostText(message);
+  }
+
+  #closedBy(stream: MindatticStream, closed: TermClosed): void {
+    if (stream !== this.#stream) return;
+    this.#stream = undefined;
+    if (this.#exitCode !== undefined) {
+      this.#opened = false;
+      this.#events.state({ kind: "exited", code: this.#exitCode });
+    } else this.#retry(closed);
   }
 
   #markOpen(): void {

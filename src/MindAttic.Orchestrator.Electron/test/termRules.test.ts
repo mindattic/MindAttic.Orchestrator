@@ -11,7 +11,7 @@ import {
   pastePayload,
   type KeyChord,
 } from "../src/renderer/terminal/termRules.ts";
-import { chunkBytes, parseHostText, readOpenRequest } from "../src/shared/termWire.ts";
+import { chunkBytes, parseHostText, readTermParams, termFirstFrame } from "../src/shared/termWire.ts";
 
 const key = (key: string, mods: Partial<Omit<KeyChord, "key">> = {}): KeyChord => ({
   key,
@@ -92,15 +92,17 @@ void test("host text messages parse; others are ignored", () => {
 });
 
 void test("open requests are checked before Main opens a socket", () => {
-  assert.deepEqual(readOpenRequest({ requestId: "r", sessionId: "s", cols: 80, rows: 24 }), {
-    requestId: "r",
+  assert.deepEqual(readTermParams({ sessionId: "s", cols: 80, rows: 24 }), { sessionId: "s", cols: 80, rows: 24 });
+  assert.equal(readTermParams({ sessionId: "", cols: 80, rows: 24 }), undefined);
+  assert.equal(readTermParams({ sessionId: "s", cols: 0, rows: 24 }), undefined);
+  assert.equal(readTermParams("s"), undefined);
+  assert.deepEqual(JSON.parse(termFirstFrame("t", { sessionId: "s", cols: 80, rows: 24 })), {
+    token: "t",
     sessionId: "s",
     cols: 80,
     rows: 24,
   });
-  assert.equal(readOpenRequest({ requestId: "r", sessionId: "", cols: 80, rows: 24 }), undefined);
-  assert.equal(readOpenRequest({ requestId: "r", sessionId: "s", cols: 0, rows: 24 }), undefined);
-  assert.equal(readOpenRequest("s"), undefined);
+  assert.throws(() => termFirstFrame("t", { sessionId: "s" }));
 });
 
 void test("input over 64 KB goes as several messages in order", () => {

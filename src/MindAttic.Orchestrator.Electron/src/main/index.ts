@@ -1,5 +1,5 @@
 import { createApp } from "@mindattic/electron-main";
-import { serveTerminals } from "./termRelay";
+import { TERM_PATH, TERM_STREAM, termFirstFrame } from "../shared/termWire";
 
 // M.ORCH-T3650: UiHost is reused from its discovery file when its hello answers, else started detached; it outlives
 // this app (UiHost exits itself after UiHostIdleExitMinutes with no client), and the kit restarts it with backoff.
@@ -19,6 +19,6 @@ void createApp({
     devPath: "../MindAttic.Orchestrator.UiHost/bin/{configuration}/net10.0-windows/MindAttic.Orchestrator.UiHost.exe",
     outlivesUi: true,
   },
-}).then((orchestrator) => {
-  if (orchestrator) serveTerminals({ origin: orchestrator.origin, backend: orchestrator.backend });
+  // M.ORCH-T4042: each terminal page's /term socket, opened by Main with the launch token (the kit's stream relay).
+  streams: { [TERM_STREAM]: { path: TERM_PATH, firstFrame: termFirstFrame } },
 });
