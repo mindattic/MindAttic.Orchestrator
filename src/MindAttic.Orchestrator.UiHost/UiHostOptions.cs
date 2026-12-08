@@ -9,6 +9,10 @@ namespace MindAttic.Orchestrator.UiHost;
 /// </summary>
 public sealed record UiHostOptions(TimeSpan IdleExit, int SliceCoalesceMs = 33)
 {
+    /// <summary>Whether the last run's tabs come back at start and this run's are kept for the next (M.ORCH-T4085): on in the
+    /// real host (<see cref="Load"/>), off in one a test builds.</summary>
+    public bool RestoreSessions { get; init; }
+
     /// <summary>The kit's app name: the discovery file is <c>%LOCALAPPDATA%\MindAttic\Orchestrator\uihost.json</c>.</summary>
     public const string AppName = "Orchestrator";
 
@@ -24,5 +28,6 @@ public sealed record UiHostOptions(TimeSpan IdleExit, int SliceCoalesceMs = 33)
         new(TimeSpan.FromMinutes(Math.Clamp(settings.UiHostIdleExitMinutes, 1, 1440)), Math.Clamp(settings.UiHostSliceCoalesceMs, 0, 1000));
 
     /// <summary>The options from this machine's settings, or the defaults when they can't be read.</summary>
-    public static UiHostOptions Load() => From(new JsonStore().TryLoadSettings(out var settings) ? settings : new OrchestratorSettings());
+    public static UiHostOptions Load() =>
+        From(new JsonStore().TryLoadSettings(out var settings) ? settings : new OrchestratorSettings()) with { RestoreSessions = true };
 }

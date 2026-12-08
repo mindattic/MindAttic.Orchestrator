@@ -1,0 +1,137 @@
+using System.Diagnostics;
+using MindAttic.Orchestrator.Sessions;
+
+namespace MindAttic.Orchestrator.Ui.Dashboard.Sessions;
+
+/// <summary>
+/// Session restore for a host with no panes (M.ORCH-T4085), as WPF's SessionRestore does for its own: at start the last run's
+/// file is read and rotated aside, and its tabs whose TermHost died since come back on their own (M.ORCH-T1867) through the
+/// open-CLI seam (<see cref="IOpenClis.Reopen"/>); from then on the open CLIs are written to <see cref="SessionRestoreStore"/>'s
+/// file whenever the tabs slice changes, and once more, marked clean, at exit. While another running dashboard owns the current
+/// file (WPF, which keeps more of its tabs, wrote it and still runs) this host neither reads nor writes it, so the two never
+/// reopen the same tab. Every step is contained: nothing here may take the host down.
+/// </summary>
+public sealed class StartRestore(DashboardModel model, SessionRestoreStore? store = null, Func<int, bool>? processAlive = null,
+    Func<string, bool>? hostAlive = null) : IDisposable
+{
+    private static readonly Serilog.ILogger Log = OrchestratorLog.For("Restore");
+
+    /// <summary>How long a burst of tab changes is gathered into one write.</summary>
+    public static readonly TimeSpan Settle = TimeSpan.FromSeconds(1);
+
+    private readonly SessionRestoreStore store = store ?? new();
+    private readonly object gate = new();
+    private RestoreState? last;
+    private bool owned, tracking, frozen;
+    private int pending;
+
+    /// <summary>The last run's state, read at <see cref="Begin"/> before it was rotated aside; null when there was none, or
+    /// another running dashboard owns the file.</summary>
+    public RestoreState? Previous { get; private set; }
+
+    /// <summary>At start: reads the last run's file, rotates it to <c>session.1.json</c> and reopens its tabs whose host is gone
+    /// (every tab after an unclean exit, only hosted ones after a clean one). One line per tab it tried; none when there was
+    /// nothing to reopen.</summary>
+    public IReadOnlyList<string> Begin()
+    {
+        try
+        {
+            var current = store.Load();
+            if (current is { Pid: > 0 } other && other.Pid != Environment.ProcessId && (processAlive ?? Alive)(other.Pid))
+            {
+                Log.Information("Session restore: the file is process {Pid}'s, which still runs; left to it", other.Pid);
+                return [];
+            }
+            owned = true;
+            Previous = current;
+            var rotated = store.Rotate();
+            if (Previous is not { } previous) return [];
+            Log.Information("Last run's session-restore file ({Reason:l}, {Clean:l}, {Count} tab(s), saved {Saved:u}) kept as {Path:l}",
+                previous.Reason ?? "?", previous.Clean ? "clean exit" : "not a clean exit", previous.Tabs.Count, previous.SavedUtc, rotated ?? "(not rotated)");
+            var unhosted = SessionRestoreStore.Unhosted(previous, hostAlive);
+            if (!SessionRestoreStore.ShouldOffer(unhosted)) return [];
+            var clis = OpenClis.For(model);
+            var lines = new List<string>();
+            foreach (var tab in SessionRestoreStore.ToReopen(unhosted).Tabs)
+            {
+                var (_, line) = clis.Reopen(tab);
+                Log.Information("Restore: {Line:l}", line);
+                lines.Add(line);
+            }
+            return lines;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Log.Error(ex, "Restoring the last session's tabs failed; contained");
+            return [];
+        }
+    }
+
+    /// <summary>Starts writing the open CLIs whenever the tabs slice changes; nothing while another dashboard owns the file.</summary>
+    public void Track()
+    {
+        lock (gate)
+        {
+            if (!owned || tracking) return;
+            tracking = true;
+        }
+        model.Tabs.Changed += Changed;
+        Changed();
+    }
+
+    private void Changed()
+    {
+        if (frozen || Interlocked.Exchange(ref pending, 1) == 1) return;
+        _ = Task.Delay(Settle).ContinueWith(_ =>
+        {
+            Interlocked.Exchange(ref pending, 0);
+            Write();
+        }, TaskScheduler.Default);
+    }
+
+    /// <summary>Writes the open CLIs now, as an unclean state: what a crash or a kill leaves behind.</summary>
+    public void Write()
+    {
+        lock (gate)
+        {
+            if (!owned || frozen) return;
+            try
+            {
+                last = OpenClis.For(model).Capture("change", clean: false);
+                store.Save(last);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { Log.Error(ex, "Writing the session-restore file failed; contained"); }
+        }
+    }
+
+    /// <summary>The host is exiting on its own: the last state written again, marked clean, and nothing after it. Its CLIs run
+    /// on in their TermHosts, so the next start reopens only the ones whose host died meanwhile.</summary>
+    public void Exit(string reason = "exit")
+    {
+        lock (gate)
+        {
+            if (!owned || frozen) return;
+            frozen = true;
+            try
+            {
+                if (last is not null) store.Save(last with { Reason = reason, Clean = true, SavedUtc = DateTime.UtcNow });
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { Log.Warning(ex, "Rewriting the last session-restore state failed; contained"); }
+        }
+    }
+
+    public void Dispose()
+    {
+        if (tracking) model.Tabs.Changed -= Changed;
+    }
+
+    private static bool Alive(int pid)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(pid);
+            return !process.HasExited;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { return false; }
+    }
+}

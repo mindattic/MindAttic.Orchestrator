@@ -58,6 +58,10 @@ public interface IOpenClis
     /// <summary>Every tab now as a save state keeps it (M.ORCH-T4111): the open CLIs as the seam has them, unless the host keeps
     /// more of its tabs (parked ones, each person's chosen one, who is on screen) and gives its own.</summary>
     RestoreState Capture(string reason, bool clean) => OpenCliSaveAll.Capture(this, reason, clean);
+
+    /// <summary>Reopens one saved tab (M.ORCH-T4085, <see cref="SessionRestoreStore.ReopenRequest"/>): its CLI, or null when
+    /// none was opened, and a line for the log. Never throws. A host that reopens no tabs through the seam opens none.</summary>
+    (IOpenCli? Cli, string Line) Reopen(RestoreTab tab) => (null, $"{tab.Request.Title}: not reopened (this host reopens no tabs here)");
 }
 
 /// <summary>Whose open CLIs a <see cref="DashboardModel"/>'s quick save and load work on (M.ORCH-T4110): the TermHost sessions
