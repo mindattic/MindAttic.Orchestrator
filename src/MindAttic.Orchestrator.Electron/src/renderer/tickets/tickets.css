@@ -1,0 +1,96 @@
+/* The Tickets area (M.ORCH-T3903): the filters over the hierarchy tree, which fills the rest. */
+.orch-tickets {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  gap: var(--ma-space-2);
+  padding: var(--ma-space-2);
+}
+
+.orch-ticket-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ma-space-2);
+}
+
+.orch-tickets__note {
+  margin: 0;
+  color: var(--ma-muted);
+}
+
+.orch-ticket-tree {
+  flex: 1;
+  min-height: 0;
+}
+
+.orch-ticket-row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--ma-space-2);
+  min-width: 0;
+  height: 100%;
+}
+
+.orch-ticket-row--repo .orch-ticket-row__title {
+  font-weight: 600;
+}
+
+.orch-ticket-row[data-status="closed"] .orch-ticket-row__title {
+  color: var(--ma-muted);
+}
+
+.orch-ticket-row__level {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border-radius: var(--ma-radius-sm);
+  font-size: var(--ma-text-xs);
+  font-weight: 700;
+  color: var(--ma-on-accent);
+  background: var(--ma-muted);
+}
+
+.orch-ticket-row__level--epic {
+  background: var(--ma-bad);
+}
+
+.orch-ticket-row__level--feature {
+  background: var(--ma-warn);
+}
+
+.orch-ticket-row__level--story {
+  background: var(--ma-accent);
+}
+
+.orch-ticket-row__level--task {
+  background: var(--ma-good);
+}
+
+.orch-ticket-row__id {
+  flex: none;
+  font-family: var(--ma-font-mono);
+  color: var(--ma-muted);
+}
+
+.orch-ticket-row__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.orch-ticket-row__meta {
+  flex: none;
+  color: var(--ma-muted);
+}
+
+.orch-ticket-row__progress {
+  flex: none;
+  width: 80px;
+}

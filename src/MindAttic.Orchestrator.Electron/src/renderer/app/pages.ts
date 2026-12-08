@@ -5,9 +5,9 @@ import { FlowPage } from "../pages/FlowPage";
 import { HomePage } from "../pages/HomePage";
 import { LoginPage } from "../pages/LoginPage";
 import { PanelPage } from "../pages/PanelPage";
-import { TicketsPage } from "../pages/TicketsPage";
 import { VariantsPage } from "../pages/VariantsPage";
 import { withLoginTabs } from "../tabs/LoginTabs";
+import { TicketsArea } from "../tickets/TicketsArea";
 
 type AreaPages = NonNullable<AreaConfig["pages"]>;
 
@@ -22,8 +22,8 @@ export const codePages: AreaPages = [
 
 /** The Tickets area's pages, under /tickets. */
 export const ticketsPages: AreaPages = [
-  { id: "tickets", title: "Tickets", path: "/", component: TicketsPage },
-  { id: "ticket", title: "Ticket", path: "/:id", sidebar: false, component: TicketsPage },
+  { id: "tickets", title: "Tickets", path: "/", component: TicketsArea },
+  { id: "ticket", title: "Ticket", path: "/:id", sidebar: false, component: TicketsArea },
 ];
 
 /** The Flow area's pages, under /flow. */

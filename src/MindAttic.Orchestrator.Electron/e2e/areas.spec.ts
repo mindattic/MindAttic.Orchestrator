@@ -27,7 +27,7 @@ test("Ctrl+2 and Ctrl+3 open Tickets and Flow, and Ctrl+1 returns to the CLI Cod
   await expect(window.getByRole("group", { name: "MindAttic.Orchestrator" })).toBeVisible();
   await window.keyboard.press("Control+2");
   await expect(window).toHaveURL(/#\/tickets$/);
-  await expect(window.getByText("The tickets tree isn't in the Electron app yet.")).toBeVisible();
+  await expect(window.getByRole("tree", { name: "Ticket hierarchy" })).toBeVisible();
   await window.keyboard.press("Control+3");
   await expect(window).toHaveURL(/#\/flow$/);
   await expect(window.getByText("The flow graph isn't in the Electron app yet.")).toBeVisible();
@@ -49,5 +49,5 @@ test("the Code area stays mounted while another shows, so its CLI stays attached
 test("a ticket's Tickets route opens the Tickets area on it", async ({ window }) => {
   await window.evaluate(() => (location.hash = "#/tickets/M.ORCH-T3869"));
   await expect(window.getByRole("tablist", { name: "Areas" }).getByRole("tab", { name: "Tickets" })).toHaveAttribute("aria-selected", "true");
-  await expect(window.getByText("M.ORCH-T3869", { exact: true })).toBeVisible();
+  await expect(window.getByRole("tree", { name: "Ticket hierarchy" })).toBeVisible();
 });
