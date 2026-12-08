@@ -30,16 +30,22 @@ void test("electronNative maps each call to the preload", async () => {
       seen.push(["openAdminShell", exe, root]);
       return Promise.resolve("refused");
     },
+    trayDaemon: (daemonRunning) => {
+      seen.push(["trayDaemon", daemonRunning]);
+      return Promise.resolve();
+    },
   });
   assert.equal(await native?.carryOut?.(instruction), null);
   assert.equal(await native?.windowHandle?.(), "1234");
   assert.equal(await native?.captureWindow?.(), "png");
   assert.equal(await native?.openAdminShell?.("cmd.exe", "D:\\Projects"), "refused");
+  await native?.trayDaemon?.(false);
   assert.deepEqual(seen, [
     ["carryOut", instruction],
     ["windowHandle"],
     ["captureWindow"],
     ["openAdminShell", "cmd.exe", "D:\\Projects"],
+    ["trayDaemon", false],
   ]);
   assert.deepEqual(capabilitiesOf(native), {
     hostInstructions: true,

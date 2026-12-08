@@ -16,6 +16,8 @@ export interface OrchestratorNative {
   readonly captureWindow?: () => Promise<string | null>;
   /** Starts cmd.exe or powershell.exe elevated in `root` (M.ORCH-T3747); resolves why it couldn't, or null. */
   readonly openAdminShell?: (exe: string, root: string) => Promise<string | null>;
+  /** Shows hostStats.daemonRunning on the tray (M.ORCH-T4288): true running, false down, null not read yet. */
+  readonly trayDaemon?: (daemonRunning: boolean | null) => Promise<void>;
 }
 
 export interface NativeCapabilities {

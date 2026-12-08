@@ -129,8 +129,8 @@ State of the keys checked by reading Electron's code against these rows (M.ORCH-
 
 | # | Behaviour | Source | Electron ticket |
 | --- | --- | --- | --- |
-| 78 | Tray icon: left or double click shows the window, tooltip says daemon running or down | `Tray.cs` | M.ORCH-T3613 |
-| 79 | Tray menu: Daemon status label, Open Dashboard, Restart Daemon, Exit | `Tray.cs` | M.ORCH-T3613 |
+| 78 | Tray icon: left or double click shows the window, tooltip says daemon running or down | `Tray.cs` | M.ORCH-T3613, M.ORCH-T4288 |
+| 79 | Tray menu: Daemon status label, Open Dashboard, Restart Daemon, Exit | `Tray.cs` | M.ORCH-T3613, M.ORCH-T4288 |
 | 80 | Minimize or close hides to the tray; Exit quits for real; an upgrade asks the dashboard to exit | `Tray.cs`, cs `OnClosing` | M.ORCH-T3613 |
 | 81 | Daemon restart error balloon | `Tray.cs` | M.ORCH-T3613 |
 | 82 | Window title `v{X}` | cs `VersionedTitle` | M.ORCH-T3597 |
@@ -302,7 +302,7 @@ Source paths are under `src/MindAttic.Orchestrator.Wpf/` unless they start with 
 | 33 | Commit + push all window | `CommitAllWindow.cs` | M.ORCH-T3744 | | |
 | 34 | Team Wall window: paged grid of read-only terminals, offline gateways, pause when minimized | `TeamWallWindow.cs` | M.ORCH-T3738 | | |
 | 35 | Team Wall tile: font fit, click to type or open larger | `TeamWallTile.cs` | M.ORCH-T3738 | | |
-| 36 | Tray: hide on close, daemon state tooltip, Exit | `Tray.cs` | M.ORCH-T3751 | | |
+| 36 | Tray: hide on close, daemon state tooltip, Exit | `Tray.cs` | M.ORCH-T3751, M.ORCH-T4288 | | |
 | 37 | Term.Wpf: headless screen model, text view, frame (libghostty) | `Term.Wpf/TermScreen.cs`, `ScreenFrame.cs`, `TerminalTextView.cs`, `ScreenTerminal.cs`, `IScreenSink.cs` | M.ORCH-T3729 | | |
 | 38 | Term.Wpf: selection (drag, word, line, scrollback), mouse reports with Shift | `Term.Wpf/TerminalSelection.cs` | M.ORCH-T3729 | | |
 | 39 | Term.Wpf: key input as win32-input-mode, focus reports, query replies | `Term.Wpf/TerminalKeyInput.cs` | M.ORCH-T3729 | | |
