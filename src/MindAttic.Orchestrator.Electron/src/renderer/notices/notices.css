@@ -1,0 +1,39 @@
+/* The notices view (M.ORCH-T3732): WPF's NoticesWindow, each red or orange message in full with its Dismiss. */
+.orch-notices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ma-space-6);
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.orch-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ma-space-2);
+}
+
+.orch-notice__text {
+  font-weight: 600;
+  user-select: text;
+  white-space: pre-wrap;
+}
+
+.orch-notice__text--bad {
+  color: var(--ma-bad);
+}
+
+.orch-notice__text--warn {
+  color: var(--ma-warn);
+}
+
+.orch-notice__detail {
+  color: var(--ma-text);
+  user-select: text;
+  white-space: pre-wrap;
+}
+
+.orch-notices__none {
+  color: var(--ma-muted);
+}
