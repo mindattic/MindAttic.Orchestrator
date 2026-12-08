@@ -138,6 +138,7 @@ public sealed class GatewayClient : IDisposable
 
     private readonly Func<GatewayRemote?>? latest;
     private readonly Action? peerKeyRefused;
+    private readonly Flow.FlowCounter? flow;
 
     /// <param name="latest">This remote as the settings hold it now (read again each time), so an open stream can send the
     /// gateway the fresh token the member was given since (M.ORCH-T1041); null: streams last only as long as this token.</param>
@@ -163,7 +164,8 @@ public sealed class GatewayClient : IDisposable
             SslOptions = new SslClientAuthenticationOptions { RemoteCertificateValidationCallback = (_, cert, _, errors) => Trusted(cert, errors) },
         };
         // A mesh peer's calls counted on its Flow edge (M.ORCH-T4119), when this process counts them: the counter is taken here, once.
-        if (peerKey is not null && Flow.MeshHttpFlow.To(remote.Name) is { } flow) handler.ConnectCallback = Flow.MeshHttpFlow.Connect(flow);
+        flow = peerKey is null ? null : Flow.MeshHttpFlow.To(remote.Name);
+        if (flow is not null) handler.ConnectCallback = Flow.MeshHttpFlow.Connect(flow);
         http = new HttpClient(handler) { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
         // Names this process on every call, so the gateway's stale-key notice says who presented a refused key (M.ORCH-T2857).
         http.DefaultRequestHeaders.UserAgent.TryParseAdd(ProcessAgent());
@@ -1035,7 +1037,6 @@ public sealed class GatewayClient : IDisposable
         try
         {
             socket.Options.SetRequestHeader("Authorization", "Bearer " + token);
-            socket.Options.RemoteCertificateValidationCallback = (_, cert, _, errors) => Trusted(cert, errors);
             socket.Options.KeepAliveInterval = TimeSpan.FromSeconds(30);
             // permessage-deflate (spike section 5): VT compresses 5 to 10x. The gateway offers it with a 15-bit window and
             // context takeover (M.ORCH-T933); asking for the same makes it negotiate.
@@ -1048,7 +1049,7 @@ public sealed class GatewayClient : IDisposable
             };
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(ConnectTimeout);
-            await socket.ConnectAsync(url, timeout.Token).ConfigureAwait(false);
+            await ConnectSocketAsync(socket, url, timeout.Token).ConfigureAwait(false);
             return new WebSocketFrameStream(socket, !refreshes || latest is null && ownerKey is null && memberKey is null ? null : FreshToken, token);
         }
         catch
@@ -1074,12 +1075,11 @@ public sealed class GatewayClient : IDisposable
         try
         {
             socket.Options.SetRequestHeader("Authorization", "Bearer " + token);
-            socket.Options.RemoteCertificateValidationCallback = (_, cert, _, errors) => Trusted(cert, errors);
             socket.Options.KeepAliveInterval = keepAlive;
             socket.Options.KeepAliveTimeout = keepAlive * 2;
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(ConnectTimeout);
-            await socket.ConnectAsync(url, timeout.Token).ConfigureAwait(false);
+            await ConnectSocketAsync(socket, url, timeout.Token).ConfigureAwait(false);
             return socket;
         }
         catch
@@ -1087,6 +1087,28 @@ public sealed class GatewayClient : IDisposable
             socket.Dispose();
             throw;
         }
+    }
+
+    /// <summary>Connects <paramref name="socket"/> to <paramref name="url"/> over the pinned certificate. A mesh peer's stream is
+    /// counted on its Flow edge as its HTTP calls are (M.ORCH-T4229): the socket connects through a handler of its own with
+    /// <see cref="Flow.MeshHttpFlow.Connect"/>, which holds the certificate check there, since a socket given a handler takes
+    /// none of its own; the upgraded connection is the socket's, so the handler goes once it is open.</summary>
+    private async Task ConnectSocketAsync(ClientWebSocket socket, Uri url, CancellationToken ct)
+    {
+        if (flow is null)
+        {
+            socket.Options.RemoteCertificateValidationCallback = (_, cert, _, errors) => Trusted(cert, errors);
+            await socket.ConnectAsync(url, ct).ConfigureAwait(false);
+            return;
+        }
+        using var invoker = new HttpMessageInvoker(new SocketsHttpHandler
+        {
+            ConnectCallback = Flow.MeshHttpFlow.Connect(flow),
+            PooledConnectionLifetime = TimeSpan.Zero,
+            UseCookies = false,
+            SslOptions = new SslClientAuthenticationOptions { RemoteCertificateValidationCallback = (_, cert, _, errors) => Trusted(cert, errors) },
+        });
+        await socket.ConnectAsync(url, invoker, ct).ConfigureAwait(false);
     }
 
     /// <summary>The member's token for this gateway as the settings hold it now: only while the remote still names the same

@@ -47,7 +47,7 @@ public sealed class MeshFlow(FlowRegistry registry, string selfNodeId)
         })];
     }
 
-    private static Edge Of(FlowCounter counter)
+    internal static Edge Of(FlowCounter counter)
     {
         var t = counter.Totals;
         var r = counter.Rate;

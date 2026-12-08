@@ -31,6 +31,26 @@ public static class MeshHttpFlow
     /// <summary>The counter of the edge to <paramref name="peer"/>; null until <see cref="Use"/>.</summary>
     public static FlowCounter? To(string peer) => Volatile.Read(ref taken) is { } t ? t.Registry.Counter(EdgeOf(t.Node, peer)) : null;
 
+    /// <summary>What a reported edge names as its carrier.</summary>
+    public const string Carrier = "https";
+
+    /// <summary>Each peer's Tailscale edge as <see cref="MeshFlow.Report"/> reports a link (M.ORCH-T4229), by peer: its path, the
+    /// time its last connection took to open as its round trip (<see cref="FlowCounter.RoundTrip"/>; 0, and not open, before one
+    /// did), its counters and no channels. Samples the counters first unless <paramref name="sample"/> is false, for a caller
+    /// that just did. Empty until <see cref="Use"/>.</summary>
+    public static IReadOnlyList<MeshFlow.Link> Report(bool sample = true)
+    {
+        if (Volatile.Read(ref taken) is not { } t) return [];
+        if (sample) t.Registry.Sample();
+        var prefix = EdgeOf(t.Node, "").Value[..^(MeshPaths.Tailscale.Length + 1)];
+        var suffix = ":" + MeshPaths.Tailscale;
+        return [.. t.Registry.Counters
+            .Where(c => c.Id.Value.Length > prefix.Length + suffix.Length && c.Id.Value.StartsWith(prefix, StringComparison.Ordinal) && c.Id.Value.EndsWith(suffix, StringComparison.Ordinal))
+            .Select(c => new MeshFlow.Link(c.Id.Value[prefix.Length..^suffix.Length], MeshPaths.Tailscale, Carrier, c.RoundTrip?.TotalMilliseconds ?? 0,
+                c.RoundTrip is not null, MeshFlow.Of(c), []))
+            .OrderBy(l => l.NodeId, StringComparer.OrdinalIgnoreCase)];
+    }
+
     /// <summary>A <see cref="SocketsHttpHandler.ConnectCallback"/> that connects as the handler does by default and counts the
     /// connection on <paramref name="counter"/>: a failed connect is an error, the time a good one took is the round trip.</summary>
     public static Func<SocketsHttpConnectionContext, CancellationToken, ValueTask<Stream>> Connect(FlowCounter counter) => async (context, ct) =>

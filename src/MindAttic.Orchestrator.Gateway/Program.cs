@@ -156,7 +156,10 @@ try
         MeshPaths = meshLinks is null ? null : () => MindAttic.Orchestrator.Mesh.MeshPaths.Of(meshLinks.Manager.Links,
             MindAttic.Orchestrator.Term.MeshOverlayChoice.Of(MindAttic.Orchestrator.Term.MeshOverlayKind.MindAtticTransport)?.Peers()),
         // M.ORCH-T4117: what this node's links and their channels carried, from the process's one Flow registry.
-        MeshFlow = meshLinks?.Manager.Flow is { } meshFlow ? () => meshFlow.Report(meshLinks.Manager.Links) : null,
+        // Beside them the peers reached at their gateway address, the Tailscale path (M.ORCH-T4229), from the same registry.
+        MeshFlow = meshLinks?.Manager.Flow is { } meshFlow
+            ? () => [.. meshFlow.Report(meshLinks.Manager.Links), .. MindAttic.Orchestrator.Flow.MeshHttpFlow.Report(sample: false)]
+            : () => MindAttic.Orchestrator.Flow.MeshHttpFlow.Report(),
         MeshLink = meshLinks is null ? null : new MeshLinkEndpoint(meshLinks.AcceptWssAsync, options.MeshLinks.KeepAlive, options.MeshLinks.IdleTimeout),
         // M.ORCH-T3798: orchestrator mesh deploy on this machine ships a build over a peer's link at POST /mesh/deploy.
         MeshDeploy = meshLinks is null ? null : GatewayMeshDeploy.For(meshLinks.Manager, options.MeshDeploy),
