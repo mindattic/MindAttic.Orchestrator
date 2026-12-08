@@ -38,6 +38,10 @@ internal sealed class OrchestratorMethods(DashboardModel model, IHostCallContext
 
     public Task<HostInstruction> CmdRoadmapShowAsync(CmdRoadmapShowParams parameters, CancellationToken cancellationToken) => RunAsync<HostInstruction>(OrchestratorMethodNames.CmdRoadmapShow, parameters, cancellationToken);
 
+    public Task<bool> CmdTicketsExpandAsync(CmdTicketsExpandParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdTicketsExpand, parameters, cancellationToken);
+
+    public Task<bool> CmdTicketsCollapseAsync(CmdTicketsCollapseParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdTicketsCollapse, parameters, cancellationToken);
+
     public Task<bool> CmdPlansToggleAsync(CmdPlansToggleParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdPlansToggle, parameters, cancellationToken);
 
     public Task<bool> CmdPlansCloseAsync(CmdPlansCloseParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdPlansClose, parameters, cancellationToken);

@@ -116,7 +116,7 @@ public sealed class SliceAdapterTests
                 OrchestratorStatePaths.Prompts, OrchestratorStatePaths.Phases, OrchestratorStatePaths.Activity,
                 OrchestratorStatePaths.Billing, OrchestratorStatePaths.Logins, OrchestratorStatePaths.Charts,
                 OrchestratorStatePaths.Presence, OrchestratorStatePaths.Sidebar, OrchestratorStatePaths.Assigned,
-                OrchestratorStatePaths.Agents, OrchestratorStatePaths.Repos, OrchestratorStatePaths.Users, OrchestratorStatePaths.Orgs,
+                OrchestratorStatePaths.Agents, OrchestratorStatePaths.Repos, OrchestratorStatePaths.Users, OrchestratorStatePaths.Orgs, OrchestratorStatePaths.TicketTree,
             }));
             foreach (var path in paths) Assert.That(state.Seq(path), Is.GreaterThanOrEqualTo(1), path);
             Assert.That(state.Get<HostStatsSlice>(OrchestratorStatePaths.HostStats)!.Drives, Is.Empty);
@@ -139,6 +139,7 @@ public sealed class SliceAdapterTests
             Assert.That(state.Get<ReposSlice>(OrchestratorStatePaths.Repos)!.Repos, Is.Empty);
             Assert.That(state.Get<UsersSlice>(OrchestratorStatePaths.Users)!.Users, Is.Empty);
             Assert.That(state.Get<OrgsSlice>(OrchestratorStatePaths.Orgs)!.HasOrgs, Is.False);
+            Assert.That(state.Get<TicketTreeSlice>(OrchestratorStatePaths.TicketTree)!.Repos, Is.Empty);
         });
 
         await app.StopAsync();

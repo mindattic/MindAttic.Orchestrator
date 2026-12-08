@@ -117,6 +117,52 @@
         "description": "Something only the window process can do (open or reveal a file, open Tickets Desktop), carried out by Electron main."
       }
     },
+    "cmd.tickets.expand": {
+      "description": "The ticket tree's chevron; true when it wasn't expanded.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "A repo name or a ticket id."
+          },
+          "login": {
+            "type": "string",
+            "description": "None: the global login."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.tickets.collapse": {
+      "description": "The ticket tree's chevron; true when it was expanded.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "A repo name or a ticket id."
+          },
+          "login": {
+            "type": "string",
+            "description": "None: the global login."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
     "cmd.plans.toggle": {
       "description": "The menu bar Plans button; true when the list is now open.",
       "params": {
@@ -3984,6 +4030,217 @@
       ],
       "additionalProperties": false,
       "description": "Every org's pill, the default first, and the org shown (Core's OrgsModel)."
+    },
+    "ticketTree": {
+      "type": "object",
+      "properties": {
+        "repos": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "repo": {
+                "type": "string"
+              },
+              "open": {
+                "type": "integer"
+              },
+              "leaves": {
+                "type": "integer"
+              },
+              "leavesDone": {
+                "type": "integer"
+              },
+              "progress": {
+                "type": "number",
+                "description": "0 to 1."
+              },
+              "roots": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "repo",
+              "open",
+              "leaves",
+              "leavesDone",
+              "progress",
+              "roots"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "repo": {
+                "type": "string"
+              },
+              "parentId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Null for a repo's root."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "title": {
+                "type": "string"
+              },
+              "level": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "epic, feature, story or task."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "status": {
+                "type": "string"
+              },
+              "approval": {
+                "type": "string"
+              },
+              "priority": {
+                "type": "integer"
+              },
+              "estimate": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "description": "Tokens."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "blocked": {
+                "type": "boolean",
+                "description": "A ticket it requires is still open."
+              },
+              "blockedBy": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "leaves": {
+                "type": "integer"
+              },
+              "leavesDone": {
+                "type": "integer"
+              },
+              "progress": {
+                "type": "number",
+                "description": "0 to 1, rolled up from the leaves."
+              },
+              "childCount": {
+                "type": "integer"
+              },
+              "expandable": {
+                "type": "boolean"
+              },
+              "working": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "login": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "session": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "node": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "login",
+                      "session",
+                      "node"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "repo",
+              "parentId",
+              "title",
+              "level",
+              "status",
+              "approval",
+              "priority",
+              "estimate",
+              "blocked",
+              "blockedBy",
+              "leaves",
+              "leavesDone",
+              "progress",
+              "childCount",
+              "expandable",
+              "working"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "expanded": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "description": "By login email (\"\" the global login): its expanded repos and tickets."
+        }
+      },
+      "required": [
+        "repos",
+        "nodes",
+        "expanded"
+      ],
+      "additionalProperties": false,
+      "description": "Every repo and, in tree order, the children of whatever a login expanded, each naming its parent (Core's TicketTreeModel)."
     }
   },
   "events": {

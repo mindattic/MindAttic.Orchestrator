@@ -77,6 +77,16 @@ export default defineContract({
     'cmd.tickets.open': command(t.object({ id: t.string() }), hostInstruction, 'Any ticket link: openTicket.'),
     'cmd.tickets.app': command(none(), hostInstruction, 'The Tickets button: openTicketsApp.'),
     'cmd.roadmap.show': command(none(), hostInstruction, 'Dashboard menu > Roadmap: openRoadmap.'),
+    'cmd.tickets.expand': command(
+      t.object({ id: t.string().describe('A repo name or a ticket id.'), login: t.optional(t.string().describe('None: the global login.')) }),
+      done,
+      "The ticket tree's chevron; true when it wasn't expanded.",
+    ),
+    'cmd.tickets.collapse': command(
+      t.object({ id: t.string().describe('A repo name or a ticket id.'), login: t.optional(t.string().describe('None: the global login.')) }),
+      done,
+      "The ticket tree's chevron; true when it was expanded.",
+    ),
     'cmd.plans.toggle': command(none(), done, 'The menu bar Plans button; true when the list is now open.'),
     'cmd.plans.close': command(none(), done, 'The Plans list close button or Esc.'),
     'cmd.plans.open': command(t.object({ path: t.string() }), hostInstruction, 'A plan row title: openFile.'),
@@ -688,6 +698,45 @@ export default defineContract({
       })
       .describe("Every org's pill, the default first, and the org shown (Core's OrgsModel).")
       .named('OrgsSlice'),
+    ticketTree: t
+      .object({
+        repos: t.array(
+          t.object({
+            repo: t.string(),
+            open: t.integer(),
+            leaves: t.integer(),
+            leavesDone: t.integer(),
+            progress: t.number().describe('0 to 1.'),
+            roots: t.integer(),
+          }).named('TicketTreeRepo'),
+        ),
+        nodes: t.array(
+          t.object({
+            id: t.string(),
+            repo: t.string(),
+            parentId: t.nullable(t.string().describe("Null for a repo's root.")),
+            title: t.string(),
+            level: t.nullable(t.string().describe('epic, feature, story or task.')),
+            status: t.string(),
+            approval: t.string(),
+            priority: t.integer(),
+            estimate: t.nullable(t.integer().describe('Tokens.')),
+            blocked: t.boolean().describe('A ticket it requires is still open.'),
+            blockedBy: t.array(t.string()),
+            leaves: t.integer(),
+            leavesDone: t.integer(),
+            progress: t.number().describe('0 to 1, rolled up from the leaves.'),
+            childCount: t.integer(),
+            expandable: t.boolean(),
+            working: t.nullable(
+              t.object({ login: t.nullable(t.string()), session: t.nullable(t.string()), node: t.nullable(t.string()) }).named('TicketWorker'),
+            ),
+          }).named('TicketTreeNode'),
+        ),
+        expanded: t.record(t.array(t.string())).describe('By login email ("" the global login): its expanded repos and tickets.'),
+      })
+      .describe("Every repo and, in tree order, the children of whatever a login expanded, each naming its parent (Core's TicketTreeModel).")
+      .named('TicketTreeSlice'),
   },
   events: {
     toast: t.object({

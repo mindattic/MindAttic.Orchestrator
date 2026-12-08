@@ -27,6 +27,14 @@ public interface IOrchestratorMethods
     [HostMethod(OrchestratorMethodNames.CmdRoadmapShow)]
     Task<HostInstruction> CmdRoadmapShowAsync(CmdRoadmapShowParams parameters, CancellationToken cancellationToken);
 
+    /// <summary>The ticket tree's chevron; true when it wasn't expanded.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdTicketsExpand)]
+    Task<bool> CmdTicketsExpandAsync(CmdTicketsExpandParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>The ticket tree's chevron; true when it was expanded.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdTicketsCollapse)]
+    Task<bool> CmdTicketsCollapseAsync(CmdTicketsCollapseParams parameters, CancellationToken cancellationToken);
+
     /// <summary>The menu bar Plans button; true when the list is now open.</summary>
     [HostMethod(OrchestratorMethodNames.CmdPlansToggle)]
     Task<bool> CmdPlansToggleAsync(CmdPlansToggleParams parameters, CancellationToken cancellationToken);

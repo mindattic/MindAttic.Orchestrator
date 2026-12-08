@@ -35,6 +35,16 @@ public sealed record CmdTicketsAppParams();
 
 public sealed record CmdRoadmapShowParams();
 
+/// <param name="Id">A repo name or a ticket id.</param>
+public sealed record CmdTicketsExpandParams(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("login"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Login = null);
+
+/// <param name="Id">A repo name or a ticket id.</param>
+public sealed record CmdTicketsCollapseParams(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("login"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Login = null);
+
 public sealed record CmdPlansToggleParams();
 
 public sealed record CmdPlansCloseParams();
@@ -817,6 +827,48 @@ public sealed record OrgsSlice(
     [property: JsonPropertyName("selectedId")] string SelectedId,
     [property: JsonPropertyName("hasOrgs")] bool HasOrgs);
 
+/// <param name="Progress">0 to 1.</param>
+public sealed record TicketTreeRepo(
+    [property: JsonPropertyName("repo")] string Repo,
+    [property: JsonPropertyName("open")] long Open,
+    [property: JsonPropertyName("leaves")] long Leaves,
+    [property: JsonPropertyName("leavesDone")] long LeavesDone,
+    [property: JsonPropertyName("progress")] double Progress,
+    [property: JsonPropertyName("roots")] long Roots);
+
+public sealed record TicketWorker(
+    [property: JsonPropertyName("login")] string? Login,
+    [property: JsonPropertyName("session")] string? Session,
+    [property: JsonPropertyName("node")] string? Node);
+
+/// <param name="Blocked">A ticket it requires is still open.</param>
+/// <param name="Progress">0 to 1, rolled up from the leaves.</param>
+public sealed record TicketTreeNode(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("repo")] string Repo,
+    [property: JsonPropertyName("parentId")] string? ParentId,
+    [property: JsonPropertyName("title")] string Title,
+    [property: JsonPropertyName("level")] string? Level,
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("approval")] string Approval,
+    [property: JsonPropertyName("priority")] long Priority,
+    [property: JsonPropertyName("estimate")] long? Estimate,
+    [property: JsonPropertyName("blocked")] bool Blocked,
+    [property: JsonPropertyName("blockedBy")] IReadOnlyList<string> BlockedBy,
+    [property: JsonPropertyName("leaves")] long Leaves,
+    [property: JsonPropertyName("leavesDone")] long LeavesDone,
+    [property: JsonPropertyName("progress")] double Progress,
+    [property: JsonPropertyName("childCount")] long ChildCount,
+    [property: JsonPropertyName("expandable")] bool Expandable,
+    [property: JsonPropertyName("working")] TicketWorker? Working);
+
+/// <summary>Every repo and, in tree order, the children of whatever a login expanded, each naming its parent (Core's TicketTreeModel).</summary>
+/// <param name="Expanded">By login email ("" the global login): its expanded repos and tickets.</param>
+public sealed record TicketTreeSlice(
+    [property: JsonPropertyName("repos")] IReadOnlyList<TicketTreeRepo> Repos,
+    [property: JsonPropertyName("nodes")] IReadOnlyList<TicketTreeNode> Nodes,
+    [property: JsonPropertyName("expanded")] IReadOnlyDictionary<string, IReadOnlyList<string>> Expanded);
+
 /// <param name="Kind">working, waiting, tickets, quiet, over or other.</param>
 /// <param name="At">ISO 8601 UTC time.</param>
 public sealed record ToastEvent(
@@ -847,6 +899,8 @@ public static class OrchestratorMethodNames
     public const string CmdTicketsOpen = "cmd.tickets.open";
     public const string CmdTicketsApp = "cmd.tickets.app";
     public const string CmdRoadmapShow = "cmd.roadmap.show";
+    public const string CmdTicketsExpand = "cmd.tickets.expand";
+    public const string CmdTicketsCollapse = "cmd.tickets.collapse";
     public const string CmdPlansToggle = "cmd.plans.toggle";
     public const string CmdPlansClose = "cmd.plans.close";
     public const string CmdPlansOpen = "cmd.plans.open";
@@ -908,6 +962,7 @@ public static class OrchestratorStatePaths
     public const string Repos = "repos";
     public const string Users = "users";
     public const string Orgs = "orgs";
+    public const string TicketTree = "ticketTree";
 }
 
 /// <summary>Each event name, without the event. prefix (ElectronEvents.Publish takes it so).</summary>

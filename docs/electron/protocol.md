@@ -47,7 +47,10 @@ session id, the other nodes' `PresenceMarkInfo`), `sidebar` (`SidebarSlice`: eve
 `agents` (`AgentsSlice`: each login's `LoginAgents`, an `AgentEntry` per agent not retired), `repos` (`ReposSlice`: every
 `RepoTileEntry` and the cross-repo queue's `QueueRowEntry`s in rank order), `users` (`UsersSlice`: every login's `UserRow`
 and each roster member's `UserCredentialRow`, whether a credential is saved and what the last Save or Delete said, never
-the password), `orgs` (`OrgsSlice`: every `OrgRow` pill, the default first, and the org shown), and the four UiHost events.
+the password), `orgs` (`OrgsSlice`: every `OrgRow` pill, the default first, and the org shown), `ticketTree`
+(`TicketTreeSlice`: every `TicketTreeRepo` and, in tree order, the `TicketTreeNode`s under whatever a login expanded, each
+with its parent, level, status, approval, priority, estimate, blocked flag, leaf roll-up and `TicketWorker`), and the four
+UiHost events.
 
 Where the generator writes (M.ORCH-T3789): `--records-out` is `src/MindAttic.Orchestrator.Core/Ui/Contract`
 (`Orchestrator.Contract.g.cs` and `contract.schema.json`), so the records compile in Core, which needs nothing from
@@ -85,7 +88,10 @@ works it out), `DashboardModel.Prompts` at `prompts` (read from the shared repli
 sidebar carries them. `DashboardModel.Work`'s three `UiSliceValue` sources publish at `assigned`, `agents` and `repos`
 (WPF's global tab sets them as it applies the people and tickets, the agents read and the plan), `DashboardModel.Users.Source`
 at `users` (the rows set with each tabs apply, the credentials when User Management reads or changes them) and
-`DashboardModel.Orgs.Source` at `orgs` (the global tab's `OrgsModel`, published with each pill update and org switch).
+`DashboardModel.Orgs.Source` at `orgs` (the global tab's `OrgsModel`, published with each pill update and org switch), and
+`DashboardModel.TicketTree` at `ticketTree` (M.ORCH-T3872: read-only from the ticket database through the process's
+`TicketCache`, read again only when the store's change version moved, looked at every 15 s while UiHost runs; only the
+children of what some login expanded with `cmd.tickets.expand` are in it).
 
 ## 1. Envelope
 
@@ -176,6 +182,8 @@ Slices (filled in by M.ORCH-T3646 and the Core extraction tasks T3679 to T3690):
   | `cmd.tickets.open` | `OpenTicketCommand { id }` | `HostInstruction openTicket` | any ticket link (OpenInTicketsCommand) | Core |
   | `cmd.tickets.app` | none | `HostInstruction openTicketsApp` | the Tickets button (OpenTicketsAppCommand) | Core |
   | `cmd.roadmap.show` | none | `HostInstruction openRoadmap` | Dashboard menu > Roadmap (ShowRoadmapCommand) | Core |
+  | `cmd.tickets.expand` | `ExpandTicketCommand { id, login? }` (a repo or a ticket; no login: the global login) | bool (newly expanded) | the ticket tree's chevron (Electron) | Core |
+  | `cmd.tickets.collapse` | `CollapseTicketCommand { id, login? }` | bool (was expanded) | the ticket tree's chevron (Electron) | Core |
   | `cmd.plans.toggle` | none | bool (open) | the menu bar's Plans button (TogglePlansCommand) | host |
   | `cmd.plans.close` | none | bool | the Plans list's close button, Esc (ClosePlansCommand) | host |
   | `cmd.plans.open` | `OpenPlanCommand { path }` (full path) | `HostInstruction openFile` | a plan row's title (OpenPlanCommand) | Core |

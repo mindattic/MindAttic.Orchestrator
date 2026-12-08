@@ -37,6 +37,7 @@ public sealed class DashboardModel : IUiSliceSource
         Control = new SessionControl(Aggregator.Options);
         Logins = new(scheduler);
         Orgs = new(Store);
+        TicketTree = new(Aggregator.Options.WorkspaceRoot, session => Tabs.Get(session)?.Node);
     }
 
     /// <summary>Where the model's reported changes run.</summary>
@@ -91,6 +92,9 @@ public sealed class DashboardModel : IUiSliceSource
 
     /// <summary>Every login's Users row and each roster member's credential state (M.ORCH-T3689) as WPF's root tab sets them.</summary>
     public People.UsersModel Users { get; } = new();
+
+    /// <summary>Each repo's ticket hierarchy as each login has it expanded (M.ORCH-T3872), read from the ticket database.</summary>
+    public Tickets.TicketTreeModel TicketTree { get; }
 
     /// <summary>Whether <see cref="Start"/> has run and <see cref="Stop"/> hasn't.</summary>
     public bool IsRunning => Volatile.Read(ref state) == 1;
