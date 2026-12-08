@@ -1,20 +1,30 @@
+import type { EventOf, ResultOf } from "@mindattic/electron-bridge/contract";
 import type { TreeNode } from "@mindattic/electron-react";
+import type contract from "@mindattic/orchestrator-contract";
 
-/** How committing and pushing one project went (Core's ProjectCommitOutcome). */
-export type CommitOutcome = "pushed" | "nothingToDo" | "failed";
+/** One project's result as it lands (the commitResult event, Core's ProjectCommitResult with the project by name). */
+export type CommitResult = EventOf<typeof contract, "commitResult">;
 
-/** One project's result (Core's ProjectCommitResult, the project by name). */
-export interface CommitResult {
-  readonly project: string;
-  readonly outcome: CommitOutcome;
-  readonly detail: string;
-  /** The ticket the commit names: one the message already named, or one the run created for it. */
-  readonly ticketId?: string | null;
-  readonly ticketCreated?: boolean;
-}
+/** A line Commit + push all printed (the commitLine event). */
+export type CommitLine = EventOf<typeof contract, "commitLine">;
+
+/** A roster project on this machine with its changed-file count (cmd.commit.changes). */
+export type ProjectChanges = ResultOf<typeof contract, "cmd.commit.changes">[number];
+
+/** A Commit and push projects run's totals (cmd.commit.run). */
+export type CommitRunResult = ResultOf<typeof contract, "cmd.commit.run">;
+
+/** A result's outcome, as Core names it (ProjectCommitOutcome). */
+export const PUSHED = "Pushed";
+export const NOTHING_TO_DO = "NothingToDo";
+export const FAILED = "Failed";
 
 /** Each project's changed-file count by name: null isn't a git checkout git can read, absent isn't read yet. */
 export type ChangedCounts = Readonly<Record<string, number | null | undefined>>;
+
+/** The counts cmd.commit.changes read, by project name. */
+export const changedCounts = (changes: readonly ProjectChanges[]): ChangedCounts =>
+  Object.fromEntries(changes.map((c) => [c.name, c.changed ?? null]));
 
 /** The ticket a result names, as the commit windows show it (ProjectCommitResult.TicketNote). */
 export const ticketNote = (result: CommitResult): string =>
@@ -92,7 +102,8 @@ export type CommitRunEvent =
   | { readonly kind: "result"; readonly result: CommitResult }
   /** The run itself threw: counted as a failure. */
   | { readonly kind: "error"; readonly message: string }
-  | { readonly kind: "done" };
+  /** The run is over: `totals` is what cmd.commit.run answered, none when the call itself failed. */
+  | { readonly kind: "done"; readonly totals?: CommitRunResult };
 
 /** A Commit and push projects run as the window shows it. */
 export interface CommitRun {
@@ -129,26 +140,32 @@ export function commitRunReduce(run: CommitRun, event: CommitRunEvent): CommitRu
       return {
         ...run,
         lines: [...run.lines, `  ${result.project}: ${detailWithTicket(result)}`],
-        pushed: run.pushed + (result.outcome === "pushed" ? 1 : 0),
-        nothing: run.nothing + (result.outcome === "nothingToDo" ? 1 : 0),
-        failed: run.failed + (result.outcome === "failed" ? 1 : 0),
+        pushed: run.pushed + (result.outcome === PUSHED ? 1 : 0),
+        nothing: run.nothing + (result.outcome === NOTHING_TO_DO ? 1 : 0),
+        failed: run.failed + (result.outcome === FAILED ? 1 : 0),
         created: fresh && result.ticketCreated ? [...run.created, id] : run.created,
         used: fresh && !result.ticketCreated ? [...run.used, id] : run.used,
       };
     }
     case "error":
       return { ...run, lines: [...run.lines, `  ${event.message}`], failed: run.failed + 1 };
-    case "done":
+    case "done": {
+      const { pushed, nothingToDo, failed, error } = event.totals ?? { pushed: run.pushed, nothingToDo: run.nothing, failed: run.failed };
       return {
         ...run,
         busy: false,
+        pushed,
+        nothing: nothingToDo,
+        failed,
         lines: [
           ...run.lines,
-          `Done: ${String(run.pushed)} pushed, ${String(run.nothing)} with nothing to do, ${String(run.failed)} failed.`,
+          ...(error ? [`  ${error}`] : []),
+          `Done: ${String(pushed)} pushed, ${String(nothingToDo)} with nothing to do, ${String(failed)} failed.`,
           ...(run.created.length > 0 ? [`New tickets: ${run.created.join(", ")}`] : []),
           ...(run.used.length > 0 ? [`Tickets named: ${run.used.join(", ")}`] : []),
         ],
       };
+    }
   }
 }
 
@@ -194,7 +211,7 @@ export function commitProjectReduce(state: CommitProject, event: CommitProjectEv
     case "started":
       return state.running || state.finished ? state : { status: COMMITTING_STATUS, running: true, finished: false };
     case "result":
-      return { status: detailWithTicket(event.result), running: false, finished: event.result.outcome !== "failed" };
+      return { status: detailWithTicket(event.result), running: false, finished: event.result.outcome !== FAILED };
   }
 }
 
@@ -223,7 +240,7 @@ export const createdTickets = (line: string): string[] =>
 
 export type CommitAllEvent =
   | { readonly kind: "started"; readonly message: string | null }
-  | { readonly kind: "line"; readonly line: string }
+  | ({ readonly kind: "line" } & CommitLine)
   /** The run itself threw: it ends with failures. */
   | { readonly kind: "error"; readonly message: string }
   | { readonly kind: "done"; readonly exitCode: number };

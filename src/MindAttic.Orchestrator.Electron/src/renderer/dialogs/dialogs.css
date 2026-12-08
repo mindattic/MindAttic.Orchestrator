@@ -88,3 +88,31 @@
   font-family: Consolas, monospace;
   font-size: 12px;
 }
+
+.orch-commit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ma-space-2);
+}
+
+.orch-commit__header {
+  margin: 0;
+  color: var(--ma-muted);
+}
+
+.orch-commit__tree {
+  height: min(280px, 35vh);
+}
+
+.orch-commit__status {
+  color: var(--ma-muted);
+}
+
+.orch-commit__log {
+  height: min(180px, 25vh);
+  margin: 0;
+  overflow: auto;
+  white-space: pre;
+  font-family: Consolas, monospace;
+  font-size: 12px;
+}

@@ -1,4 +1,5 @@
 import type { StatusItemContribution } from "@mindattic/electron-shell";
+import { CommitDialogsHost } from "../dialogs/CommitProjectsDialog";
 import { NewCliDialogHost } from "../dialogs/NewCliDialog";
 import { OpenProjectDialogHost } from "../dialogs/OpenProjectDialog";
 import { HostInfoStatus } from "../HostInfoStatus";
@@ -38,4 +39,6 @@ export const statusItems: readonly StatusItemContribution[] = [
   { id: "preferences-sync", order: 1008, component: PreferencesSync },
   // The keyboard commands' slices: the tabs they step through and the CLIs waiting (Ctrl+J); renders nothing.
   { id: "keymap-host", order: 1009, component: KeymapHost },
+  // The commit dialogs: render nothing until the Git menu's commit items or a project's Commit… open one (cmd.commit.start).
+  { id: "commit-dialogs", order: 1010, component: CommitDialogsHost },
 ];

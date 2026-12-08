@@ -1,4 +1,4 @@
-// The commit dialogs' selection, message and progress events (M.ORCH-T4104). Run only when the owner asks: npm test.
+// The commit dialogs' selection, message and progress events (M.ORCH-T4104, M.ORCH-T4107). Run only when the owner asks: npm test.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { TreeNode } from "@mindattic/electron-react";
@@ -7,6 +7,7 @@ import {
   canCommitAll,
   canPickChanged,
   canSave,
+  changedCounts,
   changedStatus,
   checkState,
   clearPicks,
@@ -15,6 +16,9 @@ import {
   commitAllReduce,
   commitAllStart,
   commitLabel,
+  FAILED,
+  NOTHING_TO_DO,
+  PUSHED,
   commitProjectReduce,
   commitProjectStart,
   commitRunReduce,
@@ -108,6 +112,17 @@ void test("Pick changed picks every project with changes, and Clear none", () =>
   assert.equal(clearPicks().size, 0);
 });
 
+void test("the counts cmd.commit.changes read are kept by name, a folder git can't read as null", () => {
+  assert.deepEqual(changedCounts([{ name: "A", path: "D:/A", changed: 3 }, { name: "B", path: "D:/B" }]), { A: 3, B: null });
+});
+
+void test("the totals cmd.commit.run answers end the run, its own failure named first", () => {
+  const running = commitRunReduce(commitRunStart(), { kind: "started", count: 2 });
+  const done = commitRunReduce(running, { kind: "done", totals: { pushed: 1, nothingToDo: 0, failed: 1, error: "git broke" } });
+  assert.deepEqual(done.lines.slice(1), ["  git broke", "Done: 1 pushed, 0 with nothing to do, 1 failed."]);
+  assert.equal(done.failed, 1);
+});
+
 void test("a leaf's label carries its changed count once read", () => {
   assert.equal(leafLabel("EZ", undefined), "EZ");
   assert.equal(leafLabel("EZ", 0), "EZ");
@@ -126,23 +141,23 @@ void test("the commit button counts the picks and needs a message", () => {
 });
 
 void test("a result names its ticket when its detail doesn't", () => {
-  const created = result("A", "failed", "The push failed: rejected", "M.ORCH-T9", true);
+  const created = result("A", FAILED, "The push failed: rejected", "M.ORCH-T9", true);
   assert.equal(ticketNote(created), "new ticket M.ORCH-T9");
   assert.equal(detailWithTicket(created), "The push failed: rejected (new ticket M.ORCH-T9)");
-  const named = result("A", "failed", "The push failed: rejected", "M.ORCH-T9");
+  const named = result("A", FAILED, "The push failed: rejected", "M.ORCH-T9");
   assert.equal(detailWithTicket(named), "The push failed: rejected (ticket M.ORCH-T9)");
-  const cited = result("A", "pushed", "Committed and pushed abc1234 to main (M.ORCH-T9).", "M.ORCH-T9");
+  const cited = result("A", PUSHED, "Committed and pushed abc1234 to main (M.ORCH-T9).", "M.ORCH-T9");
   assert.equal(detailWithTicket(cited), cited.detail);
-  assert.equal(ticketNote(result("A", "nothingToDo", "Nothing to commit or push.")), "");
+  assert.equal(ticketNote(result("A", NOTHING_TO_DO, "Nothing to commit or push.")), "");
 });
 
 void test("a projects run logs each result, then the totals and its tickets", () => {
   const events: CommitRunEvent[] = [
     { kind: "started", count: 3 },
-    { kind: "result", result: result("A", "pushed", "Committed and pushed abc1234 to main (new ticket M.A-T1).", "M.A-T1", true) },
-    { kind: "result", result: result("B", "nothingToDo", "Nothing to commit or push.") },
-    { kind: "result", result: result("C", "failed", "The push failed: rejected", "M.C-T7") },
-    { kind: "result", result: result("MindAttic.Tickets", "pushed", "Synced the ticket database (M.A-T1).", "M.A-T1") },
+    { kind: "result", result: result("A", PUSHED, "Committed and pushed abc1234 to main (new ticket M.A-T1).", "M.A-T1", true) },
+    { kind: "result", result: result("B", NOTHING_TO_DO, "Nothing to commit or push.") },
+    { kind: "result", result: result("C", FAILED, "The push failed: rejected", "M.C-T7") },
+    { kind: "result", result: result("MindAttic.Tickets", PUSHED, "Synced the ticket database (M.A-T1).", "M.A-T1") },
   ];
   const running = events.reduce(commitRunReduce, commitRunStart());
   assert.equal(running.busy, true);
@@ -192,7 +207,7 @@ void test("Save turns into Close once the commit lands", () => {
   // A changed count that arrives late doesn't replace the run's status.
   assert.equal(commitProjectReduce(running, { kind: "changes", count: 2 }).status, "Committing and pushing…");
 
-  const landed: CommitProjectEvent = { kind: "result", result: result("A", "pushed", "Committed and pushed abc1234 to main (M.A-T1).", "M.A-T1") };
+  const landed: CommitProjectEvent = { kind: "result", result: result("A", PUSHED, "Committed and pushed abc1234 to main (M.A-T1).", "M.A-T1") };
   const done = commitProjectReduce(running, landed);
   assert.equal(done.status, "Committed and pushed abc1234 to main (M.A-T1).");
   assert.equal(saveLabel(done), "Close");
@@ -203,7 +218,7 @@ void test("Save turns into Close once the commit lands", () => {
 
 void test("a failed commit leaves Save so the message can be fixed", () => {
   const running = commitProjectReduce(commitProjectStart(), { kind: "started" });
-  const failed = commitProjectReduce(running, { kind: "result", result: result("A", "failed", "git commit failed: hook", "M.A-T2", true) });
+  const failed = commitProjectReduce(running, { kind: "result", result: result("A", FAILED, "git commit failed: hook", "M.A-T2", true) });
   assert.equal(failed.status, "git commit failed: hook (new ticket M.A-T2)");
   assert.equal(saveLabel(failed), "Save");
   assert.equal(messageLocked(failed), false);
@@ -212,7 +227,7 @@ void test("a failed commit leaves Save so the message can be fixed", () => {
 });
 
 void test("nothing to do still finishes Commit project", () => {
-  const done = commitProjectReduce(commitProjectStart(), { kind: "result", result: result("A", "nothingToDo", "Nothing to commit or push.") });
+  const done = commitProjectReduce(commitProjectStart(), { kind: "result", result: result("A", NOTHING_TO_DO, "Nothing to commit or push.") });
   assert.equal(saveLabel(done), "Close");
 });
 
