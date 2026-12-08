@@ -230,6 +230,47 @@ public static class CliMarks
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return !File.Exists(allocate); }
     }
 
+    /// <summary>Turns /allocate on in CLI <paramref name="pid"/> for <paramref name="repos"/> (its <c>allocate</c> mark, any
+    /// <c>noallocate</c> one gone), or with none off (<c>noallocate</c>="wind", <c>allocate</c> cleared), as the gate records a
+    /// typed /allocate or /allocate off for that CLI (M.ORCH-T4096). A mark a file holds is changed too, since every reader takes
+    /// the file over the row. False when the database or such a file couldn't be written.</summary>
+    public static bool SetAllocate(string directory, int pid, IReadOnlyList<string>? repos)
+    {
+        var on = repos is { Count: > 0 } ? string.Join(",", repos) : null;
+        try
+        {
+            var db = Db();
+            if (!File.Exists(db.Path)) return false;
+            db.LocalStore.Write((connection, tx) =>
+            {
+                Upsert(connection, tx, NoAllocate, pid, on is null ? "wind" : null);
+                Upsert(connection, tx, Allocate, pid, on);
+            }, dump: false);
+        }
+        catch (Exception ex) when (ex is System.Data.Common.DbException or IOException) { return false; }
+        return on is null ? WindDownFiles(directory, pid) : TurnOnFiles(directory, pid, on);
+    }
+
+    /// <summary>Makes the file marks agree with <paramref name="pid"/>'s rows just written on: an <c>allocate</c> file holds
+    /// <paramref name="repos"/> and its <c>.cleared</c> is gone, and a <c>noallocate</c> file becomes <c>.cleared</c>.</summary>
+    private static bool TurnOnFiles(string directory, int pid, string repos)
+    {
+        var allocate = Path.Combine(directory, $"{Allocate}-{pid}");
+        var noAllocate = Path.Combine(directory, $"{NoAllocate}-{pid}");
+        try
+        {
+            File.Delete(allocate + ClearedSuffix);
+            if (File.Exists(allocate)) File.WriteAllText(allocate, repos);
+            if (File.Exists(noAllocate))
+            {
+                File.WriteAllText(noAllocate + ClearedSuffix, "");
+                File.Delete(noAllocate);
+            }
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
+
     private static void Upsert(SqliteConnection connection, SqliteTransaction tx, string kind, int pid, string? value)
     {
         using var command = connection.CreateCommand();

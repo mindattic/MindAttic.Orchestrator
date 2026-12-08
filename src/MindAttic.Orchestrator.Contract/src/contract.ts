@@ -389,6 +389,15 @@ export default defineContract({
       'The Unattended page Pause all: the master /allocate switch off; true when anything changed.',
     ),
     'cmd.unattended.resumeAll': command(none(), done, 'The Unattended page Resume all: /allocate on and the pause-all locks lifted.'),
+    'cmd.allocate.set': command(
+      t.object({
+        sessionIds: t.optional(t.array(t.string()).describe('The CLIs to change; with target others, the ones to leave.')),
+        target: t.optional(t.enum(['others', 'all']).describe('Every CLI but sessionIds, or every one.')),
+        on: t.boolean(),
+      }),
+      t.integer().describe('How many CLIs changed.'),
+      'A CLI’s /allocate switch, as /allocate -target does: on works its own repo, off winds it down. Sent only by a person’s click.',
+    ),
     'cmd.presence.report': command(
       t.object({
         shown: t.optional(t.string().describe("The CLI tab on screen; none when no CLI's terminal is shown.")),

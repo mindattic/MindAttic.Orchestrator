@@ -1914,6 +1914,40 @@
         "type": "boolean"
       }
     },
+    "cmd.allocate.set": {
+      "description": "A CLI’s /allocate switch, as /allocate -target does: on works its own repo, off winds it down. Sent only by a person’s click.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "sessionIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The CLIs to change; with target others, the ones to leave."
+          },
+          "target": {
+            "type": "string",
+            "enum": [
+              "others",
+              "all"
+            ],
+            "description": "Every CLI but sessionIds, or every one."
+          },
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "integer",
+        "description": "How many CLIs changed."
+      }
+    },
     "cmd.presence.report": {
       "description": "What this window shows, for the other nodes' presence marks: published, or cleared once it's idle past PresenceIdleMinutes.",
       "params": {

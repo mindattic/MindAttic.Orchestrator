@@ -377,6 +377,19 @@ public sealed record CmdUnattendedPauseAllParams(
 
 public sealed record CmdUnattendedResumeAllParams();
 
+/// <summary>Every CLI but sessionIds, or every one.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<CmdAllocateSetParamsTarget>))]
+public enum CmdAllocateSetParamsTarget
+{
+    [JsonStringEnumMemberName("others")] Others,
+    [JsonStringEnumMemberName("all")] All,
+}
+
+public sealed record CmdAllocateSetParams(
+    [property: JsonPropertyName("on")] bool On,
+    [property: JsonPropertyName("sessionIds"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? SessionIds = null,
+    [property: JsonPropertyName("target"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CmdAllocateSetParamsTarget? Target = null);
+
 /// <param name="Open">Every CLI tab this window has open.</param>
 /// <param name="LastInputAt">When the person last typed or clicked in the window (ISO 8601 UTC).</param>
 public sealed record CmdPresenceReportParams(
@@ -1450,6 +1463,7 @@ public static class OrchestratorMethodNames
     public const string CmdLoginSetColour = "cmd.login.setColour";
     public const string CmdUnattendedPauseAll = "cmd.unattended.pauseAll";
     public const string CmdUnattendedResumeAll = "cmd.unattended.resumeAll";
+    public const string CmdAllocateSet = "cmd.allocate.set";
     public const string CmdPresenceReport = "cmd.presence.report";
     public const string CmdDesktopPin = "cmd.desktop.pin";
     public const string CmdTimelapseDue = "cmd.timelapse.due";
