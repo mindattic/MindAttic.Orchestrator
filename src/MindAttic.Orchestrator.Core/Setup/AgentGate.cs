@@ -3970,8 +3970,8 @@ public static class AgentGate
             # What `orchestrator next` itself would hand this CLI now (a dry run: nothing is claimed), so a stop is pushed back
             # only for tickets it will get. The files workable() reads trail it: a ticket another live session filed a moment
             # ago is held by next at once, but by the daemon's holds only after its next tick, and every stop until then was
-            # sent back for a ticket next refused (M.ORCH-T385). None when next can't be asked (not installed, failed, too slow):
-            # then workable()'s own count stands. Its timeout is 30s, under the 60s hook timeout (M.ORCH-T901: next took 17s on a busy
+            # sent back for a ticket next refused (M.ORCH-T385). None when next can't be asked (not installed, no time left):
+            # then workable()'s own count stands; [] when it ran and failed or timed out (M.ORCH-T3563). Its timeout is 30s, under the 60s hook timeout (M.ORCH-T901: next took 17s on a busy
             # machine, past the old 6s, so the cheap count always stood and nagged).
             try:
                 import shutil, subprocess
@@ -3985,10 +3985,25 @@ public static class AgentGate
                 wait = min(30, time_left() - 2)
                 if wait < 3:
                     return None
-                r = subprocess.run([exe, "next", "--repos", ",".join(repos)], capture_output=True, text=True, encoding="utf-8",
-                                   errors="ignore", timeout=wait, env=env, stdin=subprocess.DEVNULL)
-                ids = re.findall(r"^=== (\S+) \(", r.stdout or "", re.M)
-                return ids if r.returncode == 0 and (ids or "Nothing handed out" in (r.stdout or "")) else None
+                # Popen, not run: past the timeout run() kills only exe itself, and what it started keeps the pipes open, so the
+                # hook hung on reading them. The whole tree goes (M.ORCH-T3563).
+                p = subprocess.Popen([exe, "next", "--repos", ",".join(repos)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                     encoding="utf-8", errors="ignore", env=env, stdin=subprocess.DEVNULL)
+                try:
+                    out, _ = p.communicate(timeout=wait)
+                except subprocess.TimeoutExpired:
+                    subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                   stderr=subprocess.DEVNULL, timeout=5)
+                    p.kill()
+                    try:
+                        p.communicate(timeout=2)
+                    except Exception:
+                        pass
+                    return []
+                ids = re.findall(r"^=== (\S+) \(", out or "", re.M)
+                # A call that ran and failed is no answer, and the cheap count (Tickets.db, which next's own failure may be about)
+                # must not stand in for it: nothing is handed out, so the stop isn't sent back (M.ORCH-T3563).
+                return ids if p.returncode == 0 and (ids or "Nothing handed out" in (out or "")) else []
             except Exception:
                 return None
 
