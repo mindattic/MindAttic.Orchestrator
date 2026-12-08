@@ -14,8 +14,15 @@ const ADMIN_SHELLS: [&str; 2] = ["cmd.exe", "powershell.exe"];
 const NOT_AN_INSTRUCTION: &str = "Not a host instruction.";
 const NO_TICKETS_LAUNCH: &str = "Tickets Desktop's location didn't come with the instruction.";
 const NOT_AN_ADMIN_SHELL: &str = "Only Command Prompt or PowerShell, in a whole folder path, can be started.";
+const NOT_A_WEB_ADDRESS: &str = "Only an http or https address can be opened.";
 #[cfg(not(windows))]
 const WINDOWS_ONLY: &str = "This call is only answered on Windows.";
+
+/// `raw` parsed and written back out when it is an http or https address with a host; nothing else is opened outside the app.
+fn web_address(raw: &Value) -> Option<String> {
+    let url = tauri::Url::parse(raw.as_str()?).ok()?;
+    (matches!(url.scheme(), "http" | "https") && url.has_host()).then(|| url.into())
+}
 
 /// What a valid host instruction asks for.
 #[derive(Debug, PartialEq)]
@@ -129,6 +136,16 @@ pub fn open_admin_shell(exe: Value, root: Value) -> Option<String> {
     }
 }
 
+/// Opens an http or https address with the default browser (M.ORCH-T4330: the webview refuses the page's window.open);
+/// answers why it couldn't, or null once handed over.
+#[tauri::command]
+pub fn open_external(url: Value) -> Option<String> {
+    match web_address(&url) {
+        Some(address) => open_address(&address).err(),
+        None => Some(NOT_A_WEB_ADDRESS.to_owned()),
+    }
+}
+
 /// The main window's native handle in decimal, or null when there is none.
 #[tauri::command]
 pub fn window_handle(window: tauri::Window) -> Option<String> {
@@ -147,10 +164,15 @@ pub fn capture_window(webview: tauri::Webview) -> Result<tauri::ipc::Response, S
 }
 
 #[cfg(windows)]
-use win::{capture, handle_of, perform, start_elevated};
+use win::{capture, handle_of, open_address, perform, start_elevated};
 
 #[cfg(not(windows))]
 fn perform(_action: HostAction) -> Result<(), String> {
+    Err(WINDOWS_ONLY.to_owned())
+}
+
+#[cfg(not(windows))]
+fn open_address(_address: &str) -> Result<(), String> {
     Err(WINDOWS_ONLY.to_owned())
 }
 
@@ -204,6 +226,10 @@ mod win {
 
     pub fn start_elevated(exe: &str, arguments: &str) -> Result<(), String> {
         shell_execute(w!("runas"), exe, Some(arguments))
+    }
+
+    pub fn open_address(address: &str) -> Result<(), String> {
+        shell_execute(PCWSTR::null(), address, None)
     }
 
     pub fn handle_of(window: &tauri::Window) -> usize {

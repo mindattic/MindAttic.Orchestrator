@@ -2,6 +2,7 @@ import "@mindattic/electron-react/styles.css";
 import "@mindattic/electron-shell/styles.css";
 import "../../MindAttic.Orchestrator.Electron/src/renderer/theme/orchestrator.css";
 import { browserShell, createBridge } from "@mindattic/electron-react";
+import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { mountOrchestrator } from "../../MindAttic.Orchestrator.Electron/src/renderer/mount";
 import { setOrchestratorNative } from "../../MindAttic.Orchestrator.Electron/src/renderer/native";
@@ -16,7 +17,12 @@ import { tauriTransport } from "./tauriTransport";
 // M.ORCH-T4326: the Tauri webview refuses window.open, so the shell has no second window to offer.
 const { openWindow: _refused, ...browser } = browserShell();
 void mountOrchestrator({
-  shell: { ...browser, capabilities: { ...browser.capabilities, secondaryWindows: false } },
+  shell: {
+    ...browser,
+    capabilities: { ...browser.capabilities, secondaryWindows: false },
+    // M.ORCH-T4330: the kit's openExternal is window.open too; the shell hands an http(s) address to the default browser.
+    openExternal: (url) => void invoke<string | null>("open_external", { url }),
+  },
   native: await tauriNative(setOrchestratorNative),
   // M.ORCH-T4299: a Tauri window does not follow document.title.
   title: { platform: "Tauri", apply: (title) => void getCurrentWindow().setTitle(title) },
