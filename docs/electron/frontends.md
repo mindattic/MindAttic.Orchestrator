@@ -65,7 +65,9 @@ web APIs (`fetch`, `navigator.clipboard`, `localStorage`, DOM drag and drop). Ev
 
 The Tauri shell (M.ORCH-T3911) is a second desktop shell around the same renderer; it implements the same `ShellApi`
 with the desktop answers (M.ORCH-T4132). Its Rust side is a thin shell: it finds or starts UiHost as a separate, detached
-process and passes frames through; no FFI, no second transport, and it never stops a host. MAUI + Blazor (M.ORCH-T3927) has its own pages and is outside this document.
+process and passes frames through; no FFI, no second transport, and it never stops a host. `npm run app:release`
+(`scripts/version.mjs build`, M.ORCH-T4166) builds it with `version.ps1`'s vN as the exe's version and in the window title and copies
+the one exe to `src-tauri/target/flat`: no installer, no bundled hosts, the system's webview. MAUI + Blazor (M.ORCH-T3927) has its own pages and is outside this document.
 
 ## 2. ShellApi
 

@@ -11,7 +11,8 @@
     "build": "vite build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "app:dev": "tauri dev",
-    "app:build": "tauri build --no-bundle"
+    "app:build": "tauri build --no-bundle",
+    "app:release": "node scripts/version.mjs build"
   },
   "devDependencies": {
     "@mindattic/electron-bridge": "file:../MindAttic.Orchestrator.Electron/kit/mindattic-electron-bridge-1.0.0.tgz",
