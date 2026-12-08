@@ -731,6 +731,14 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public string MeshUiReplicaSync { get; init; } = Mesh.Transport.ReplicaSyncChoice.Default;
 
+    /// <summary>Into how many key ranges the ui-sync splits a range whose hash differs from the peer's (M.ORCH-T3915).</summary>
+    [MeshShared]
+    public int MeshUiDigestFanout { get; init; } = 16;
+
+    /// <summary>The most entries a ui-sync key range holds on one side before its keys are listed instead of split (M.ORCH-T3915).</summary>
+    [MeshShared]
+    public int MeshUiDigestLeafKeys { get; init; } = 64;
+
     /// <summary>Seconds a hosted CLI must have stayed idle, and since the last queued prompt typed into it, before the next one
     /// is delivered (M.ORCH-T3134).</summary>
     [MeshShared]

@@ -149,7 +149,8 @@ public sealed record GatewaySettings
         if (MeshUiSync is { } u && u != Mesh.Transport.UiSyncOptions.Default)
             args.AddRange(["--mesh-ui-peer-batch-rows", u.BatchRows.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 "--mesh-ui-peer-sync-ms", ((long)u.SyncEvery.TotalMilliseconds).ToString(System.Globalization.CultureInfo.InvariantCulture),
-                "--mesh-ui-sync", u.Mode]);
+                "--mesh-ui-sync", u.Mode, "--mesh-ui-digest-fanout", u.Fanout.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                "--mesh-ui-digest-leaf-keys", u.LeafKeys.ToString(System.Globalization.CultureInfo.InvariantCulture)]);
         if (MeshDeploy is { } d && d != Mesh.Transport.DeployOptions.Default)
         {
             static string N(double n) => ((long)n).ToString(System.Globalization.CultureInfo.InvariantCulture);

@@ -386,6 +386,8 @@ public sealed class LampSettingsTests
         Case("meshMaxLeaseHours", s => s with { MeshMaxLeaseHours = 24 }, 24, v => v.MeshMaxLeaseHours = 8, 8, s => s.MeshMaxLeaseHours),
         Case("meshServeWaitSeconds", s => s with { MeshServeWaitSeconds = 90 }, 90, v => v.MeshServeWaitSeconds = 45, 45, s => s.MeshServeWaitSeconds),
         Case("meshUiReplicaSync", s => s with { MeshUiReplicaSync = "peer" }, "peer", v => v.MeshUiReplicaSync = "sql", "sql", s => s.MeshUiReplicaSync),
+        Case("meshUiDigestFanout", s => s with { MeshUiDigestFanout = 8 }, 8, v => v.MeshUiDigestFanout = 32, 32, s => s.MeshUiDigestFanout),
+        Case("meshUiDigestLeafKeys", s => s with { MeshUiDigestLeafKeys = 16 }, 16, v => v.MeshUiDigestLeafKeys = 128, 128, s => s.MeshUiDigestLeafKeys),
         Case("meshInviteWaitSeconds", s => s with { MeshInviteWaitSeconds = 900 }, 900, v => v.MeshInviteWaitSeconds = 300, 300, s => s.MeshInviteWaitSeconds),
         Case("meshDeployParallel", s => s with { MeshDeployParallel = 8 }, 8, v => v.MeshDeployParallel = 2, 2, s => s.MeshDeployParallel),
         Case("meshDeployTimeoutMinutes", s => s with { MeshDeployTimeoutMinutes = 60 }, 60, v => v.MeshDeployTimeoutMinutes = 20, 20, s => s.MeshDeployTimeoutMinutes),

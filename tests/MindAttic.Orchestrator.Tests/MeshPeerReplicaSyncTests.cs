@@ -14,7 +14,8 @@ namespace MindAttic.Orchestrator.Tests;
 /// the Gateway as --mesh-* arguments. M.ORCH-T3803: HLC readings order and never go back; an edit made without the store travels as
 /// a peer edit (with replica.sync = peer at once, with both once a send to the store failed), the higher HLC wins, and the store's row
 /// above its base replaces it. M.ORCH-T3913: with peer the store's path (SqlReplicaSync) isn't there and a stamped edit leaves the
-/// outbox.</summary>
+/// outbox. M.ORCH-T3915: key-range digests split where hashes differ, so one differing key sends only its range's rows, and the
+/// two digest settings reach the Gateway.</summary>
 public sealed class MeshPeerReplicaSyncTests
 {
     private readonly TempDirs temps = new();
@@ -107,6 +108,58 @@ public sealed class MeshPeerReplicaSyncTests
             s2.Dispose();
             foreach (var link in links) await link.DisposeAsync();
         }
+    }
+
+    [Test]
+    public async Task Ranges_OneDifferingKeySendsOnlyThatRangesRows()
+    {
+        var keys = Enumerable.Range(0, 300).Select(i => $"banner/range-{i:D3}").ToList();
+        Assert.That(keys.All(MeshUiKeys.IsShared), Is.True);
+        var one = Replica(4, [.. keys.Select((k, i) => Row(k, "\"same\"", i + 1))]);
+        var two = Replica(4, [.. keys.Select((k, i) => k == keys[150] ? Row(k, "\"newer\"", 500) : Row(k, "\"same\"", i + 1))]);
+        var options = UiSyncOptions.Default with { Fanout = 4, LeafKeys = 8 };
+        var (s1, s2, links) = await Connect(one, two, options);
+        try
+        {
+            await Until(() => ValueOf(one, keys[150]) == "\"newer\"");
+            await Task.Delay(300);
+            Assert.That(s1.RowsSent, Is.Zero, "the other side held nothing this one lacked");
+            Assert.That(s2.RowsSent, Is.InRange(1, 2), "only the differing key's row, once per side's ranges at most");
+            Assert.That(s1.DigestKeysSent + s2.DigestKeysSent, Is.LessThanOrEqualTo(4 * options.LeafKeys), "digests only at the leaves");
+            Assert.That(one.Rows.Values.Select(r => (r.Key, r.Rev)), Is.EquivalentTo(two.Rows.Values.Select(r => (r.Key, r.Rev))));
+        }
+        finally
+        {
+            s1.Dispose();
+            s2.Dispose();
+            foreach (var link in links) await link.DisposeAsync();
+        }
+    }
+
+    [Test]
+    public void Ranges_SplitCoversTheRangeAtKeyBounds()
+    {
+        var replica = Replica(1, [.. Enumerable.Range(0, 10).Select(i => Row($"banner/split-{i}", "\"v\"", i + 1))]);
+        using var sync = new PeerReplicaSync(replica, UiSyncOptions.Default with { Fanout = 3 });
+        var entries = sync.Entries("", null);
+        var ranges = sync.Split(entries, "", null);
+        Assert.That(ranges, Has.Count.EqualTo(3));
+        Assert.That(ranges[0].From, Is.EqualTo(""));
+        Assert.That(ranges[^1].To, Is.Null);
+        for (var i = 1; i < ranges.Count; i++) Assert.That(ranges[i].From, Is.EqualTo(ranges[i - 1].To));
+        Assert.That(ranges.Sum(r => r.Count), Is.EqualTo(10));
+        Assert.That(sync.Split([], "banner/a", "banner/b"), Is.EqualTo(new[] { new UiSyncRange("banner/a", "banner/b", 0, PeerReplicaSync.Hash([])) }));
+    }
+
+    [Test]
+    public void TheDigestSettingsReachTheGateway()
+    {
+        var sync = UiSyncOptions.From(new OrchestratorSettings { MeshUiDigestFanout = 8, MeshUiDigestLeafKeys = 32 });
+        Assert.That((sync.Fanout, sync.LeafKeys), Is.EqualTo((8, 32)));
+        Assert.That(UiSyncOptions.From(new OrchestratorSettings { MeshUiDigestFanout = 1, MeshUiDigestLeafKeys = 0 }) is { Fanout: UiSyncOptions.MinFanout, LeafKeys: UiSyncOptions.MinLeafKeys });
+        Assert.That(GatewayOptions.Parse(new GatewaySettings { MeshUiSync = sync }.Arguments(), out _)!.MeshUiSync, Is.EqualTo(sync));
+        Assert.That(GatewayOptions.Parse(["serve", "--mesh-ui-digest-fanout", "1"], out _), Is.Null);
+        Assert.That(GatewayOptions.Parse(["serve", "--mesh-ui-digest-leaf-keys", "5001"], out _), Is.Null);
     }
 
     [Test]

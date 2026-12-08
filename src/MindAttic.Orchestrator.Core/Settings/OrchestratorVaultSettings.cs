@@ -755,6 +755,18 @@ public sealed class OrchestratorVaultSettings
     [SettingChoices(Mesh.Transport.ReplicaSyncChoice.Sql, Mesh.Transport.ReplicaSyncChoice.Peer, Mesh.Transport.ReplicaSyncChoice.Both)]
     public string MeshUiReplicaSync { get; set; } = Mesh.Transport.ReplicaSyncChoice.Default;
 
+    /// <summary>Into how many key ranges the ui-sync splits a range that differs from the peer's (M.ORCH-T3915).</summary>
+    [Setting("Mesh UI digest fanout", Group = "Scheduler", Order = 11,
+        Help = "When two mesh machines compare their shared-UI rows, a range of keys whose fingerprint differs is split into this many smaller ranges, so only the part that differs is sent.")]
+    [SettingRange(2, 256)]
+    public int MeshUiDigestFanout { get; set; } = 16;
+
+    /// <summary>The most entries a ui-sync key range holds on one side before its keys are listed instead of split (M.ORCH-T3915).</summary>
+    [Setting("Mesh UI digest leaf (keys)", Group = "Scheduler", Order = 11,
+        Help = "When a differing range of shared-UI keys holds at most this many on either machine, its keys and revisions are listed and the missing rows sent, instead of splitting it further.")]
+    [SettingRange(1, 5000)]
+    public int MeshUiDigestLeafKeys { get; set; } = 64;
+
     /// <summary>Seconds a hosted CLI stays idle before its next queued prompt is typed into it (M.ORCH-T3134).</summary>
     [Setting("Prompt queue settle (s)", Group = "Scheduler", Order = 11,
         Help = "Seconds a CLI must have sat idle at its prompt, and since the last queued prompt was typed into it, before the next queued prompt is delivered.")]
@@ -2775,6 +2787,8 @@ public sealed class OrchestratorVaultSettings
         MeshUiPeerBatchRows = s.MeshUiPeerBatchRows,
         MeshUiPeerSyncMs = s.MeshUiPeerSyncMs,
         MeshUiReplicaSync = s.MeshUiReplicaSync,
+        MeshUiDigestFanout = s.MeshUiDigestFanout,
+        MeshUiDigestLeafKeys = s.MeshUiDigestLeafKeys,
         PromptQueueSettleSeconds = s.PromptQueueSettleSeconds,
         PromptImageMaxKB = s.PromptImageMaxKB,
         PromptImageChipTimeoutMs = s.PromptImageChipTimeoutMs,
@@ -3241,6 +3255,8 @@ public sealed class OrchestratorVaultSettings
         MeshUiPeerBatchRows = Math.Clamp(MeshUiPeerBatchRows, 1, 5000),
         MeshUiPeerSyncMs = Math.Clamp(MeshUiPeerSyncMs, 100, 60000),
         MeshUiReplicaSync = Mesh.Transport.ReplicaSyncChoice.Normalize(MeshUiReplicaSync) ?? Mesh.Transport.ReplicaSyncChoice.Default,
+        MeshUiDigestFanout = Math.Clamp(MeshUiDigestFanout, 2, 256),
+        MeshUiDigestLeafKeys = Math.Clamp(MeshUiDigestLeafKeys, 1, 5000),
         PromptQueueSettleSeconds = Math.Clamp(PromptQueueSettleSeconds, 1, 120),
         PromptImageMaxKB = Math.Clamp(PromptImageMaxKB, 1, 51200),
         PromptImageChipTimeoutMs = Math.Clamp(PromptImageChipTimeoutMs, 250, 30000),

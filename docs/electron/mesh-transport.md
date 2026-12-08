@@ -354,7 +354,14 @@ every node. The two paths are `IReplicaSync`s (M.ORCH-T3913): `SqlReplicaSync` s
 above the watermark, as the follower, the CLI and the dashboard's settings flush always did, and `PeerReplicaSync` stamps and
 gossips. With `peer` there is no `SqlReplicaSync`: the follower, the CLI and the dashboard leave the database alone, the edits
 wait in the kept outbox until the Gateway's `PeerReplicaSync` stamps them, and a stamped edit leaves the outbox (`Settle`) and
-stands as the peer edit. Still to come: key-range digests and the three-node convergence property test.
+stands as the peer edit. Anti-entropy goes by key ranges (M.ORCH-T3915): on (re)connect, an epoch change or `CatchUp` each side
+sends `ranges`, its sorted keys split into at most `MeshUiDigestFanout` (16, 2 to 256) ranges `{from, to, count, hash}`, `from`
+inclusive and `to` exclusive (null is the end), the hash over each row's key and revision and each peer edit's key and HLC. The
+other side skips a range whose count and hash match its own and splits one that differs by its own keys, sending those back;
+once either side holds at most `MeshUiDigestLeafKeys` (64, 1 to 5000) entries there it sends a `digest` of just that range
+(`from`, `to`) with `ask`, and each side answers with that range's rows and peer edits the other lacks. A digest without
+`from`, an older node's, still covers every key. The two settings reach the Gateway as `--mesh-ui-digest-fanout` and
+`--mesh-ui-digest-leaf-keys`. Still to come: the three-node convergence property test.
 
 **Terminal and chat streams (M.ORCH-T3705).** `TermStreamChannel` and `ChatSessionChannel` (Core/Mesh/Transport/StreamChannels.cs)
 carry the session's or chat's id in the `channel.open` metadata (`session` and `mode` = `watch`; `chat`), and the handler answers

@@ -1,19 +1,26 @@
 using System.Collections.Concurrent;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using MindAttic.Orchestrator.Settings;
 
 namespace MindAttic.Orchestrator.Mesh.Transport;
 
-/// <summary>How the ui-sync channel batches and how often it looks for rows other processes on this machine kept (M.ORCH-T3704), and
-/// <see cref="Mode"/>, the <c>replica.sync</c> setting (<see cref="ReplicaSyncChoice"/>, M.ORCH-T3803).</summary>
-public sealed record UiSyncOptions(int BatchRows, TimeSpan SyncEvery, string Mode = ReplicaSyncChoice.Default)
+/// <summary>How the ui-sync channel batches and how often it looks for rows other processes on this machine kept (M.ORCH-T3704),
+/// <see cref="Mode"/>, the <c>replica.sync</c> setting (<see cref="ReplicaSyncChoice"/>, M.ORCH-T3803), and how its key-range
+/// digests split (M.ORCH-T3915): a differing range into at most <see cref="Fanout"/> parts, until one side holds at most
+/// <see cref="LeafKeys"/> entries in it.</summary>
+public sealed record UiSyncOptions(int BatchRows, TimeSpan SyncEvery, string Mode = ReplicaSyncChoice.Default, int Fanout = 16, int LeafKeys = 64)
 {
     public const int MinBatchRows = 1, MaxBatchRows = 5000, MinSyncMs = 100, MaxSyncMs = 60000;
+    public const int MinFanout = 2, MaxFanout = 256, MinLeafKeys = 1, MaxLeafKeys = 5000;
 
     public static UiSyncOptions From(OrchestratorSettings s) => new(
         Math.Clamp(s.MeshUiPeerBatchRows, MinBatchRows, MaxBatchRows),
         TimeSpan.FromMilliseconds(Math.Clamp(s.MeshUiPeerSyncMs, MinSyncMs, MaxSyncMs)),
-        ReplicaSyncChoice.Normalize(s.MeshUiReplicaSync) ?? ReplicaSyncChoice.Default);
+        ReplicaSyncChoice.Normalize(s.MeshUiReplicaSync) ?? ReplicaSyncChoice.Default,
+        Math.Clamp(s.MeshUiDigestFanout, MinFanout, MaxFanout),
+        Math.Clamp(s.MeshUiDigestLeafKeys, MinLeafKeys, MaxLeafKeys));
 
     public static UiSyncOptions Default { get; } = From(new OrchestratorSettings());
 }
@@ -21,11 +28,18 @@ public sealed record UiSyncOptions(int BatchRows, TimeSpan SyncEvery, string Mod
 /// <summary>One key and the revision held for it, in a <c>digest</c>.</summary>
 public sealed record UiSyncKey(string Key, long Rev);
 
+/// <summary>A key range in a <c>ranges</c> message (M.ORCH-T3915): keys from <see cref="From"/> (inclusive) up to <see cref="To"/>
+/// (exclusive; null is the end), how many entries the sender holds there (a row the store numbered or a peer edit each) and a hash
+/// of their keys with each row's revision and each edit's HLC.</summary>
+public sealed record UiSyncRange(string From, string? To, int Count, string Hash);
+
 /// <summary>One message of the ui-sync channel: a <c>digest</c> (part of the keys and revisions held; <see cref="Last"/> on its final
-/// part, and <see cref="Ask"/> there when the sender wants the other's digest back), <c>rows</c> or <c>edits</c> (edits made without
-/// the store, M.ORCH-T3803), always for one scope and restore epoch.</summary>
+/// part, and <see cref="Ask"/> there when the sender wants the other's digest back), <c>ranges</c> (key ranges and their hashes,
+/// M.ORCH-T3915), <c>rows</c> or <c>edits</c> (edits made without the store, M.ORCH-T3803), always for one scope and restore epoch.
+/// A digest with <see cref="From"/> covers only the keys from it up to <see cref="To"/>; one without, every key.</summary>
 public sealed record UiSyncMessage(int V, string Type, string Scope, long Epoch, IReadOnlyList<UiSyncKey>? Digest = null,
-    IReadOnlyList<MeshUiState.Row>? Rows = null, bool Last = false, bool Ask = false, IReadOnlyList<PeerEdit>? Edits = null);
+    IReadOnlyList<MeshUiState.Row>? Rows = null, bool Last = false, bool Ask = false, IReadOnlyList<PeerEdit>? Edits = null,
+    IReadOnlyList<UiSyncRange>? Ranges = null, string? From = null, string? To = null);
 
 /// <summary>
 /// Carries <see cref="MeshUiReplica"/>'s rows peer to peer on the <see cref="ChannelKinds.UiSync"/> channel (M.ORCH-T3704,
@@ -36,12 +50,18 @@ public sealed record UiSyncMessage(int V, string Type, string Scope, long Epoch,
 /// to every other link as it changes. Only rows the store has numbered travel, never a pending edit, and they merge with
 /// <see cref="MeshUiReplica.Apply(MeshUiState.Row)"/>: a key keeps the higher revision and an equal one leaves the row held, so
 /// a row that arrives by both paths, or twice, changes nothing the second time. Rows and digests of another scope or restore
-/// epoch are ignored, since revisions of different epochs don't compare; when the replica's epoch changes, a digest asking for the
-/// other's back goes on every live channel, so two nodes that move to a new epoch one after the other still catch up (M.ORCH-T3802).
+/// epoch are ignored, since revisions of different epochs don't compare; when the replica's epoch changes, its ranges go again on every
+/// live channel, so two nodes that move to a new epoch one after the other still catch up (M.ORCH-T3802).
 /// Edits the store hasn't answered travel as <see cref="PeerEdit"/>s stamped by this node's <see cref="HlcClock"/> (M.ORCH-T3803):
 /// every one with <c>replica.sync = peer</c>, and with <c>both</c> those waiting while the store can't be reached. Each side sends the
 /// ones it holds after its digest, a received one moves the clock past its reading, and one the replica takes goes on to the other
-/// links, so they reach every node and the higher reading wins everywhere. With <c>peer</c> the store never answers them, so a
+/// links, so they reach every node and the higher reading wins everywhere. Anti-entropy goes by key ranges (M.ORCH-T3915): on
+/// (re)connect, an epoch change or <see cref="CatchUp"/> a side sends <c>ranges</c>, its sorted keys split into at most
+/// <see cref="UiSyncOptions.Fanout"/> ranges, each with a hash of its rows' revisions and its peer edits' readings; the other
+/// skips a range whose hash matches its own, splits one that differs by its own keys and sends those back, and once either side
+/// holds at most <see cref="UiSyncOptions.LeafKeys"/> entries in it sends a digest of just that range asking for the other's,
+/// so each side then sends only that range's rows and edits the other lacks. A digest without a range (an older node's) is
+/// answered as before, over every key. With <c>peer</c> the store never answers them, so a
 /// stamped edit leaves the outbox and stands as the peer edit (M.ORCH-T3913). As an <see cref="IReplicaSync"/>, <see cref="Flush"/>
 /// stamps and <see cref="CatchUp"/> re-reads the kept copy and asks every live peer for its digest.
 /// </summary>
@@ -61,7 +81,7 @@ public sealed class PeerReplicaSync : IReplicaSync, IDisposable
     private HlcClock clock;
     private readonly CancellationTokenSource stop = new();
     private int maxMessage = ChannelOptions.Default.MaxMessage;
-    private long announced;
+    private long announced, rowsSent, keysSent;
 
     /// <summary><paramref name="node"/> names this node in the HLC readings of its edits (the machine name when not given;
     /// <see cref="Attach"/> uses the links' node id).</summary>
@@ -75,6 +95,11 @@ public sealed class PeerReplicaSync : IReplicaSync, IDisposable
         replica.Changed += OnChanged;
         replica.OfflineChanged += OnOfflineChanged;
     }
+
+    /// <summary>How many rows this side has sent, and how many keys in its digests.</summary>
+    public long RowsSent => Interlocked.Read(ref rowsSent);
+
+    public long DigestKeysSent => Interlocked.Read(ref keysSent);
 
     /// <summary>Serves the ui-sync channel on <paramref name="channels"/>: each one a peer opens runs a session.</summary>
     public void Register(ChannelRegistry channels)
@@ -114,21 +139,38 @@ public sealed class PeerReplicaSync : IReplicaSync, IDisposable
         live[channel] = 0;
         try
         {
-            await SendDigestAsync(channel, cancel);
             StampPending();
-            if (replica.PeerEdits is { Count: > 0 } held) await SendEditsAsync(channel, held, cancel);
-            var theirs = new Dictionary<string, long>(StringComparer.Ordinal);
+            await SendRangesAsync(channel, cancel);
+            var theirs = new Dictionary<(string?, string?), Dictionary<string, long>>();
             while (await channel.ReceiveAsync(cancel) is { } bytes)
             {
                 if (JsonSerializer.Deserialize<UiSyncMessage>(bytes, Json) is not { V: Version } message
                     || message.Scope != replica.Scope || message.Epoch != replica.Epoch) continue;
                 if (message.Type == "digest")
                 {
-                    foreach (var key in message.Digest ?? []) theirs[key.Key] = key.Rev;
+                    var range = (message.From, message.To);
+                    if (!theirs.TryGetValue(range, out var keys)) theirs[range] = keys = new(StringComparer.Ordinal);
+                    foreach (var key in message.Digest ?? []) keys[key.Key] = key.Rev;
                     if (!message.Last) continue;
-                    await SendRowsAsync(channel, Held().Where(r => !theirs.TryGetValue(r.Key, out var rev) || r.Rev > rev), cancel);
-                    theirs.Clear();
-                    if (message.Ask) await SendDigestAsync(channel, cancel);
+                    theirs.Remove(range);
+                    var (from, to) = (message.From ?? "", message.To);
+                    await SendRowsAsync(channel, Held().Where(r => In(r.Key, from, to) && (!keys.TryGetValue(r.Key, out var rev) || r.Rev > rev)), cancel);
+                    if (replica.PeerEdits.Where(e => In(e.Key, from, to)).ToList() is { Count: > 0 } held) await SendEditsAsync(channel, held, cancel);
+                    if (message.Ask && message.From is null) await SendDigestAsync(channel, cancel);
+                    else if (message.Ask) await SendDigestAsync(channel, Entries(from, to), from, to, false, cancel);
+                }
+                else if (message.Type == "ranges" && message.Ranges is { Count: > 0 } ranges)
+                {
+                    var split = new List<UiSyncRange>();
+                    foreach (var range in ranges)
+                    {
+                        var mine = Entries(range.From, range.To);
+                        if (mine.Count == range.Count && Hash(mine) == range.Hash) continue;
+                        if (range.Count <= options.LeafKeys || mine.Count <= options.LeafKeys || mine.Select(e => e.Key).Distinct(StringComparer.Ordinal).Count() < 2)
+                            await SendDigestAsync(channel, mine, range.From, range.To, true, cancel);
+                        else split.AddRange(Split(mine, range.From, range.To));
+                    }
+                    await SendRangesAsync(channel, split, cancel);
                 }
                 else if (message.Type == "rows" && message.Rows is { Count: > 0 } rows)
                 {
@@ -164,20 +206,87 @@ public sealed class PeerReplicaSync : IReplicaSync, IDisposable
     public IReadOnlyList<MeshUiReplica.Change> CatchUp()
     {
         var changes = replica.Sync();
-        foreach (var channel in live.Keys) _ = TrySendDigestAsync(channel);
+        foreach (var channel in live.Keys) _ = TrySendRangesAsync(channel);
         return changes;
     }
 
     /// <summary>The rows the store numbered that this replica holds, tombstones included; pending edits stay out.</summary>
     private List<MeshUiState.Row> Held() => [.. replica.Dump().Rows.Where(r => r.Rev > 0)];
 
-    private async Task SendDigestAsync(PeerChannel channel, CancellationToken cancel, bool ask = false)
+    private static bool In(string key, string from, string? to) =>
+        string.CompareOrdinal(key, from) >= 0 && (to is null || string.CompareOrdinal(key, to) < 0);
+
+    /// <summary>One held entry of a key range: a row the store numbered (<see cref="Rev"/>) or a peer edit (<see cref="Hlc"/>).</summary>
+    internal readonly record struct Entry(string Key, long Rev, Hlc? Hlc);
+
+    /// <summary>The entries held for keys from <paramref name="from"/> up to <paramref name="to"/>, by key (ordinal), a key's row
+    /// before its edit.</summary>
+    internal List<Entry> Entries(string from, string? to) =>
+    [
+        .. Held().Where(r => In(r.Key, from, to)).Select(r => new Entry(r.Key, r.Rev, null))
+            .Concat(replica.PeerEdits.Where(e => In(e.Key, from, to)).Select(e => new Entry(e.Key, 0, e.Hlc)))
+            .OrderBy(e => e.Key, StringComparer.Ordinal).ThenBy(e => e.Hlc is null ? 0 : 1)
+    ];
+
+    /// <summary>A hash of <paramref name="entries"/>, in their order: each key with its row's revision or its edit's reading.</summary>
+    internal static string Hash(IEnumerable<Entry> entries)
+    {
+        using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        foreach (var e in entries)
+            sha.AppendData(Encoding.UTF8.GetBytes(e.Hlc is { } h ? $"{e.Key}\0e{h.Wall}.{h.Counter}.{h.Node}\n" : $"{e.Key}\0r{e.Rev}\n"));
+        return Convert.ToHexString(sha.GetHashAndReset(), 0, 8);
+    }
+
+    /// <summary>Splits <paramref name="entries"/>, sorted, of the range from <paramref name="from"/> up to <paramref name="to"/> into
+    /// at most <see cref="UiSyncOptions.Fanout"/> ranges that together cover it, bounded at their keys (never between one key's
+    /// entries); one range when there are none.</summary>
+    internal List<UiSyncRange> Split(List<Entry> entries, string from, string? to)
+    {
+        var keys = entries.Select(e => e.Key).Distinct(StringComparer.Ordinal).ToList();
+        var parts = Math.Max(1, Math.Min(options.Fanout, keys.Count));
+        var ranges = new List<UiSyncRange>(parts);
+        for (var p = 0; p < parts; p++)
+        {
+            var lo = p == 0 ? from : keys[p * keys.Count / parts];
+            var hi = p == parts - 1 ? to : keys[(p + 1) * keys.Count / parts];
+            var slice = entries.Where(e => In(e.Key, lo, hi)).ToList();
+            ranges.Add(new(lo, hi, slice.Count, Hash(slice)));
+        }
+        return ranges;
+    }
+
+    /// <summary>Sends every key held as <c>ranges</c>, for the other side to compare with its own.</summary>
+    private Task SendRangesAsync(PeerChannel channel, CancellationToken cancel) => SendRangesAsync(channel, Split(Entries("", null), "", null), cancel);
+
+    private async Task SendRangesAsync(PeerChannel channel, List<UiSyncRange> ranges, CancellationToken cancel)
+    {
+        var (scope, epoch) = (replica.Scope, replica.Epoch);
+        foreach (var batch in ranges.Chunk(Math.Max(1, Math.Min(options.BatchRows, maxMessage / 1024))))
+            await SendAsync(channel, new UiSyncMessage(Version, "ranges", scope, epoch, Ranges: batch), cancel);
+    }
+
+    /// <summary>Sends the revisions of the rows among <paramref name="entries"/> as the digest of the range from
+    /// <paramref name="from"/> up to <paramref name="to"/>, asking for the other's back when <paramref name="ask"/>.</summary>
+    private async Task SendDigestAsync(PeerChannel channel, List<Entry> entries, string from, string? to, bool ask, CancellationToken cancel)
+    {
+        var (scope, epoch) = (replica.Scope, replica.Epoch);
+        var keys = entries.Where(e => e.Hlc is null).Select(e => new UiSyncKey(e.Key, e.Rev)).ToList();
+        var size = Math.Max(1, Math.Min(options.BatchRows, maxMessage / 1024));
+        Interlocked.Add(ref keysSent, keys.Count);
+        for (var i = 0; i == 0 || i < keys.Count; i += size)
+            await SendAsync(channel, new UiSyncMessage(Version, "digest", scope, epoch, Digest: keys.Skip(i).Take(size).ToList(),
+                Last: i + size >= keys.Count, Ask: ask && i + size >= keys.Count, From: from, To: to), cancel);
+    }
+
+    /// <summary>The digest of every key, without a range, as an older node sends and asks for.</summary>
+    private async Task SendDigestAsync(PeerChannel channel, CancellationToken cancel)
     {
         var (scope, epoch) = (replica.Scope, replica.Epoch);
         var keys = Held().Select(r => new UiSyncKey(r.Key, r.Rev)).ToList();
         var size = Math.Max(1, Math.Min(options.BatchRows, maxMessage / 1024));
+        Interlocked.Add(ref keysSent, keys.Count);
         for (var i = 0; i == 0 || i < keys.Count; i += size)
-            await SendAsync(channel, new UiSyncMessage(Version, "digest", scope, epoch, Digest: keys.Skip(i).Take(size).ToList(), Last: i + size >= keys.Count, Ask: ask && i + size >= keys.Count), cancel);
+            await SendAsync(channel, new UiSyncMessage(Version, "digest", scope, epoch, Digest: keys.Skip(i).Take(size).ToList(), Last: i + size >= keys.Count), cancel);
     }
 
     /// <summary>Sends <paramref name="rows"/> in batches of at most <see cref="UiSyncOptions.BatchRows"/> rows and half a channel
@@ -189,6 +298,7 @@ public sealed class PeerReplicaSync : IReplicaSync, IDisposable
         var bytes = 0;
         foreach (var row in rows)
         {
+            Interlocked.Increment(ref rowsSent);
             var size = 256 + 2 * (row.Key.Length + (row.Value?.Length ?? 0) + row.SetBy.Length + (row.SetByUser?.Length ?? 0));
             if (batch.Count > 0 && (batch.Count >= options.BatchRows || bytes + size > maxMessage / 2))
             {
@@ -267,21 +377,21 @@ public sealed class PeerReplicaSync : IReplicaSync, IDisposable
         if (offline) StampPending();
     }
 
-    /// <summary>When the replica moved to another restore epoch since the last look, asks every live channel's peer to exchange
-    /// digests again in it.</summary>
+    /// <summary>When the replica moved to another restore epoch since the last look, sends every live channel's peer its ranges
+    /// again in it.</summary>
     private void CheckEpoch()
     {
         var epoch = replica.Epoch;
         if (Interlocked.Exchange(ref announced, epoch) == epoch) return;
-        foreach (var channel in live.Keys) _ = TrySendDigestAsync(channel);
+        foreach (var channel in live.Keys) _ = TrySendRangesAsync(channel);
     }
 
-    private async Task TrySendDigestAsync(PeerChannel channel)
+    private async Task TrySendRangesAsync(PeerChannel channel)
     {
-        try { await SendDigestAsync(channel, stop.Token, ask: true); }
+        try { await SendRangesAsync(channel, stop.Token); }
         catch (Exception e) when (e is IOException or ObjectDisposedException or OperationCanceledException or System.Net.Quic.QuicException)
         {
-            log?.Invoke($"ui sync digest to {Short(channel.PeerNodeId)} failed: {e.Message}");
+            log?.Invoke($"ui sync ranges to {Short(channel.PeerNodeId)} failed: {e.Message}");
         }
     }
 

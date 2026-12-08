@@ -116,8 +116,12 @@ internal sealed record GatewayOptions
     /// <summary>The daemon's <c>replica.sync</c> (M.ORCH-T3803): sql, peer or both.</summary>
     public string MeshUiReplicaSync { get; init; } = MindAttic.Orchestrator.Mesh.Transport.ReplicaSyncChoice.Default;
 
+    /// <summary>The daemon's <c>MeshUiDigestFanout</c> and <c>MeshUiDigestLeafKeys</c> (M.ORCH-T3915).</summary>
+    public int MeshUiDigestFanout { get; init; } = 16;
+    public int MeshUiDigestLeafKeys { get; init; } = 64;
+
     /// <summary>The ui-sync options these make.</summary>
-    public MindAttic.Orchestrator.Mesh.Transport.UiSyncOptions MeshUiSync => new(MeshUiPeerBatchRows, TimeSpan.FromMilliseconds(MeshUiPeerSyncMs), MeshUiReplicaSync);
+    public MindAttic.Orchestrator.Mesh.Transport.UiSyncOptions MeshUiSync => new(MeshUiPeerBatchRows, TimeSpan.FromMilliseconds(MeshUiPeerSyncMs), MeshUiReplicaSync, MeshUiDigestFanout, MeshUiDigestLeafKeys);
 
     /// <summary>The file-transfer and deploy channels' numbers (M.ORCH-T3814), the daemon's <c>MeshFile*</c>, <c>MeshDeployMaxMb</c>
     /// and <c>MeshDeployTimeoutMinutes</c> settings.</summary>
@@ -246,6 +250,8 @@ internal sealed record GatewayOptions
                 case "--mesh-deploy-max-mb" when int.TryParse(value, out var dm) && dm is >= 16 and <= 65536: o = o with { MeshDeployMaxMb = dm }; break;
                 case "--mesh-deploy-timeout-minutes" when int.TryParse(value, out var dt) && dt is >= 5 and <= 240: o = o with { MeshDeployTimeoutMinutes = dt }; break;
                 case "--mesh-ui-peer-sync-ms" when int.TryParse(value, out var us) && us is >= 100 and <= 60000: o = o with { MeshUiPeerSyncMs = us }; break;
+                case "--mesh-ui-digest-fanout" when int.TryParse(value, out var df) && df is >= 2 and <= 256: o = o with { MeshUiDigestFanout = df }; break;
+                case "--mesh-ui-digest-leaf-keys" when int.TryParse(value, out var dl) && dl is >= 1 and <= 5000: o = o with { MeshUiDigestLeafKeys = dl }; break;
                 case "--mesh-ui-sync" when MindAttic.Orchestrator.Mesh.Transport.ReplicaSyncChoice.Normalize(value) is { } um: o = o with { MeshUiReplicaSync = um }; break;
                 case "--mesh-rendezvous" when MindAttic.Orchestrator.Mesh.Transport.MeshTraversalOptions.RendezvousAddress(value, 7446) is not null: o = o with { MeshRendezvous = value.Trim() }; break;
                 case "--mesh-rendezvous-port" when int.TryParse(value, out var rp) && rp is >= 1 and <= 65535: o = o with { MeshRendezvousPort = rp }; break;
