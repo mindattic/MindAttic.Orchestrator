@@ -264,6 +264,7 @@ public sealed class DashboardCommands
         commands.Declare<RestartTabCommand, bool>(RestartTabCommand.Name, "a terminal page's Restart session (orchestrator restart)", p => Blank(p.TabId, "tab"));
         TabActions.Add(commands, model);
         Presence.BroadcastPause.Add(commands, Presence.BroadcastPause.For(model));
+        PresenceModel.Add(commands, model.Presence);
         commands.Declare<MoveTabCommand, bool>(MoveTabCommand.Name, "a CLI tab's Move to, dropping a tree CLI on a login (MoveToAccountAsync)", p => MoveTab(model, p));
         commands.Declare<RestartDaemonCommand, bool>(RestartDaemonCommand.Name, "tray > Restart Daemon (Tray.RestartDaemon)");
         commands.Declare<OpenProjectCommand, bool>(OpenProjectCommand.Name, "Projects menu > Open Project…, a login's + Add (OpenProjectWindow)",

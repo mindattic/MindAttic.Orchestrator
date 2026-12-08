@@ -6,6 +6,7 @@ import { NoticesStatus } from "../notices/NoticesPanel";
 import { NoticeBadgesStatus } from "../notices/NotificationsModal";
 import { NotificationsStatus } from "../notices/NotificationsStatus";
 import { PhoneLayoutHost } from "../shell/PhoneLayout";
+import { PresenceReporter } from "../shell/PresenceReporter";
 
 export const statusItems: readonly StatusItemContribution[] = [
   { id: "notice-badges", align: "end", order: 5, component: NoticeBadgesStatus },
@@ -17,4 +18,6 @@ export const statusItems: readonly StatusItemContribution[] = [
   { id: "open-project-dialog", order: 1001, component: OpenProjectDialogHost },
   // The phone layout below the breakpoints: renders its touch bar through a portal, since it hides the status bar.
   { id: "phone-layout", order: 1002, component: PhoneLayoutHost },
+  // Reports what this window shows for the other nodes' presence marks (cmd.presence.report); renders nothing.
+  { id: "presence-reporter", order: 1003, component: PresenceReporter },
 ];

@@ -20,6 +20,19 @@ public sealed class DashboardPresenceTests
         to.Apply(new MeshUiState.Row(MeshUiState.OwnerScope, key, value, value is null, ++rev, Guid.NewGuid(), machine, null, Now));
 
     [Test]
+    public async Task A_window_reports_what_it_shows_through_core_and_a_blank_open_tab_is_refused()
+    {
+        var dir = temps.New();
+        var model = new DashboardModel(new ThreadPoolUiScheduler(), new JsonStore(Path.Combine(dir, "store")), new OrchestratorOptions { WorkspaceRoot = dir });
+
+        var reported = await model.Commands.InvokeAsync(ReportPresenceCommand.Name, new ReportPresenceCommand("s1", ["s1", "s2"], Now));
+        var blank = await model.Commands.InvokeAsync(ReportPresenceCommand.Name, new ReportPresenceCommand(null, ["s1", " "], Now));
+
+        Assert.That(reported.Ok, Is.True, string.Join(" ", reported.Problems));
+        Assert.That(blank.Problems.Single(), Does.Contain("blank"));
+    }
+
+    [Test]
     public void The_presence_snapshot_marks_each_cli_with_every_other_live_member_showing_it()
     {
         var replica = new MeshUiReplica(null);

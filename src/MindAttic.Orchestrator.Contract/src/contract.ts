@@ -247,6 +247,15 @@ export default defineContract({
       'The Unattended page Pause all: the master /allocate switch off; true when anything changed.',
     ),
     'cmd.unattended.resumeAll': command(none(), done, 'The Unattended page Resume all: /allocate on and the pause-all locks lifted.'),
+    'cmd.presence.report': command(
+      t.object({
+        shown: t.optional(t.string().describe("The CLI tab on screen; none when no CLI's terminal is shown.")),
+        open: t.array(t.string()).describe('Every CLI tab this window has open.'),
+        lastInputAt: t.string().describe("When the person last typed or clicked in the window (ISO 8601 UTC)."),
+      }),
+      done,
+      "What this window shows, for the other nodes' presence marks: published, or cleared once it's idle past PresenceIdleMinutes.",
+    ),
     'cmd.broadcast.pause': command(
       t.object({
         sessionId: t.optional(t.string().describe("The CLI's session id; omit with all.")),

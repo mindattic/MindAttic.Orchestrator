@@ -1389,6 +1389,37 @@
         "type": "boolean"
       }
     },
+    "cmd.presence.report": {
+      "description": "What this window shows, for the other nodes' presence marks: published, or cleared once it's idle past PresenceIdleMinutes.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "shown": {
+            "type": "string",
+            "description": "The CLI tab on screen; none when no CLI's terminal is shown."
+          },
+          "open": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Every CLI tab this window has open."
+          },
+          "lastInputAt": {
+            "type": "string",
+            "description": "When the person last typed or clicked in the window (ISO 8601 UTC)."
+          }
+        },
+        "required": [
+          "open",
+          "lastInputAt"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
     "cmd.broadcast.pause": {
       "description": "The CLI banner's Pause broadcast (Ctrl+Shift+B) and Pause all: what remote viewers see paused or resumed; resuming one while all are paused resumes all.",
       "params": {

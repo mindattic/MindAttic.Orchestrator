@@ -207,6 +207,10 @@ public interface IOrchestratorMethods
     [HostMethod(OrchestratorMethodNames.CmdUnattendedResumeAll)]
     Task<bool> CmdUnattendedResumeAllAsync(CmdUnattendedResumeAllParams parameters, CancellationToken cancellationToken);
 
+    /// <summary>What this window shows, for the other nodes' presence marks: published, or cleared once it's idle past PresenceIdleMinutes.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdPresenceReport)]
+    Task<bool> CmdPresenceReportAsync(CmdPresenceReportParams parameters, CancellationToken cancellationToken);
+
     /// <summary>The CLI banner's Pause broadcast (Ctrl+Shift+B) and Pause all: what remote viewers see paused or resumed; resuming one while all are paused resumes all.</summary>
     [HostMethod(OrchestratorMethodNames.CmdBroadcastPause)]
     Task<bool> CmdBroadcastPauseAsync(CmdBroadcastPauseParams parameters, CancellationToken cancellationToken);

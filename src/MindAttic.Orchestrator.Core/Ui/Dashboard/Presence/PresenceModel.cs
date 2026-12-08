@@ -100,6 +100,20 @@ public sealed class PresenceModel(MeshUiFollower ui, JsonStore store)
     public PresenceSlice Snapshot(PresenceMesh? mesh, DateTime now, string hereName, IReadOnlyDictionary<string, string?> displayNames) =>
         Snapshot(mesh, now, m => Sidebar.SidebarRules.Name(m, mesh?.Self, hereName, displayNames.TryGetValue(m, out var display) ? display : null));
 
+    /// <summary>Handles <see cref="ReportPresenceCommand"/>: a window without the WPF timer (Electron, M.ORCH-T4057) reports what it
+    /// shows, and this reads the settings afresh and <see cref="Publish"/>es it, as WPF's presence timer does every tick.</summary>
+    internal static void Add(DashboardCommands commands, PresenceModel presence)
+    {
+        commands.Declare<ReportPresenceCommand, bool>(ReportPresenceCommand.Name, "what the window shows, for presence (MainViewModel.PublishPresence)",
+            p => p.Open is null || p.Open.Any(string.IsNullOrWhiteSpace) ? ["An open tab is blank."] : []);
+        commands.Handle<ReportPresenceCommand, bool>(ReportPresenceCommand.Name, async (p, ct) =>
+        {
+            await presence.ReadAsync().WaitAsync(ct);
+            presence.Publish(p.Shown, p.Open, p.LastInputAt.ToUniversalTime(), DateTime.UtcNow);
+            return true;
+        });
+    }
+
     /// <summary>The dashboard is exiting: its presence row is deleted from the shared store straight away (the replica's outbox
     /// would only send it on the next start), within the mesh connect timeout. Never throws.</summary>
     public void End()
@@ -117,4 +131,11 @@ public sealed class PresenceModel(MeshUiFollower ui, JsonStore store)
             OrchestratorLog.For("Dashboard").Information("Couldn't clear this dashboard's presence on exit: {Message:l}", ex.Message);
         }
     }
+}
+
+/// <summary><c>cmd.presence.report</c>: tab <see cref="Shown"/> on screen (null for none), every tab in <see cref="Open"/> open, and
+/// the person's last input at <see cref="LastInputAt"/> (M.ORCH-T4057).</summary>
+public sealed record ReportPresenceCommand(string? Shown, IReadOnlyList<string> Open, DateTime LastInputAt)
+{
+    public const string Name = "cmd.presence.report";
 }

@@ -265,6 +265,13 @@ public sealed record CmdUnattendedPauseAllParams(
 
 public sealed record CmdUnattendedResumeAllParams();
 
+/// <param name="Open">Every CLI tab this window has open.</param>
+/// <param name="LastInputAt">When the person last typed or clicked in the window (ISO 8601 UTC).</param>
+public sealed record CmdPresenceReportParams(
+    [property: JsonPropertyName("open")] IReadOnlyList<string> Open,
+    [property: JsonPropertyName("lastInputAt")] string LastInputAt,
+    [property: JsonPropertyName("shown"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Shown = null);
+
 public sealed record CmdBroadcastPauseParams(
     [property: JsonPropertyName("paused")] bool Paused,
     [property: JsonPropertyName("sessionId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SessionId = null,
@@ -1172,6 +1179,7 @@ public static class OrchestratorMethodNames
     public const string CmdLoginSetColour = "cmd.login.setColour";
     public const string CmdUnattendedPauseAll = "cmd.unattended.pauseAll";
     public const string CmdUnattendedResumeAll = "cmd.unattended.resumeAll";
+    public const string CmdPresenceReport = "cmd.presence.report";
     public const string CmdBroadcastPause = "cmd.broadcast.pause";
     public const string CmdGuardReclaim = "cmd.guard.reclaim";
     public const string CmdGuardSetThresholds = "cmd.guard.setThresholds";
