@@ -1,4 +1,5 @@
 using MindAttic.Components.Electron.Host;
+using MindAttic.Orchestrator.Settings;
 using MindAttic.Orchestrator.Ui;
 using MindAttic.Orchestrator.Ui.Contract;
 using MindAttic.Orchestrator.Ui.Dashboard;
@@ -10,20 +11,11 @@ namespace MindAttic.Orchestrator.UiHost;
 public static class UiHostStartup
 {
     /// <summary>
-    /// Takes <see cref="UiHostOptions.MutexName"/>; null when another UiHost on this machine and Windows user already holds it.
-    /// Dispose the mutex at exit.
-    /// </summary>
-    public static Mutex? TakeInstance()
-    {
-        var mutex = new Mutex(initiallyOwned: true, UiHostOptions.MutexName, out var created);
-        if (created) return mutex;
-        mutex.Dispose();
-        return null;
-    }
-
-    /// <summary>
-    /// The kit host as Orchestrator's: app name Orchestrator, path <c>/ui</c>, its <c>ILogger</c> output into OrchestratorLog
-    /// (the static Serilog logger <see cref="OrchestratorLog.Start"/> set) instead of the kit's own log database, the idle exit,
+    /// The kit host as Orchestrator's: app name Orchestrator, path <c>/ui</c>, one per Windows user (the kit's
+    /// <see cref="ElectronHostOptions.SingleInstance"/>; <see cref="IElectronHostInfo.IsPrimary"/> is false in a second one), the
+    /// kit's idle exit after <see cref="UiHostOptions.IdleExit"/>, its <c>ILogger</c> output into OrchestratorLog (the static
+    /// Serilog logger <see cref="OrchestratorLog.Start"/> set, tagged with <see cref="UiHostOptions.Component"/>) instead of the
+    /// kit's own log database, whose rows would go under the app name Orchestrator rather than MindAttic.Orchestrator,
     /// the generated <see cref="IOrchestratorMethods"/> contract run on the hosted <see cref="DashboardModel"/>, the
     /// <c>host.info</c> state path and the model's slices published through <see cref="SliceAdapter"/> (M.ORCH-T3646).
     /// Register more with <c>AddSingleton&lt;IUiSliceSource&gt;</c> before <c>Build</c>.
@@ -34,15 +26,20 @@ public static class UiHostStartup
         {
             host.AppName = UiHostOptions.AppName;
             host.Path = UiHostOptions.SocketPath;
+            host.SingleInstance = true;
+            host.IdleExitAfter = options.IdleExit;
             host.UseMindAtticLog = false;
         });
         builder.Logging.ClearProviders();
         builder.Logging.AddSerilog(dispose: false);
         builder.Services.AddSingleton(options);
-        builder.Services.AddHostedService<IdleExitService>();
         builder.Services.AddHostedService<HostInfoService>();
-        builder.Services.AddSingleton(_ => new DashboardModel(new ThreadPoolUiScheduler()));
+        builder.Services.AddSingleton(_ => new JsonStore());
+        builder.Services.AddSingleton(services => OrchestratorOptions.Load(services.GetRequiredService<JsonStore>()));
+        builder.Services.AddSingleton(services => new DashboardModel(new ThreadPoolUiScheduler(),
+            services.GetRequiredService<JsonStore>(), services.GetRequiredService<OrchestratorOptions>()));
         builder.Services.AddHostedService<DashboardModelService>();
+        builder.Services.AddSingleton<IUiSliceSource>(services => services.GetRequiredService<DashboardModel>());
         builder.Services.AddSingleton<IUiSliceSource>(services => services.GetRequiredService<DashboardModel>().Tabs);
         builder.Services.AddHostedService<SliceAdapter>();
         builder.AddContract<IOrchestratorMethods, OrchestratorMethods>();

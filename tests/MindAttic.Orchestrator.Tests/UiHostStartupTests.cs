@@ -13,8 +13,8 @@ using NUnit.Framework;
 namespace MindAttic.Orchestrator.Tests;
 
 /// <summary>
-/// UiHost on the kit host (M.ORCH-T3643): Orchestrator's wiring (app name, <c>/ui</c>, no kit log database, the idle exit) on an
-/// in-memory TestServer, a hello answered on <c>/ui</c>, the one-per-machine mutex and the idle-exit rule.
+/// UiHost on the kit host (M.ORCH-T3643): Orchestrator's wiring (app name, <c>/ui</c>, no kit log database, the kit's single
+/// instance and idle exit, M.ORCH-T3794) on an in-memory TestServer, a hello answered on <c>/ui</c> and the idle exit's setting.
 /// </summary>
 public sealed class UiHostStartupTests
 {
@@ -28,6 +28,7 @@ public sealed class UiHostStartupTests
         UiHostStartup.Configure(builder, new UiHostOptions(TimeSpan.FromMinutes(10)));
         builder.Services.AddSingleton(LaunchToken.FromValue(Token));
         await using var app = builder.Build();
+        Assume.That(app.Services.GetRequiredService<IElectronHostInfo>().IsPrimary, Is.True, "a UiHost is already running on this machine");
         app.MapElectronHost();
         await app.StartAsync();
 
@@ -37,7 +38,8 @@ public sealed class UiHostStartupTests
             Assert.That(options.AppName, Is.EqualTo("Orchestrator"));
             Assert.That(options.Path, Is.EqualTo("/ui"));
             Assert.That(options.UseMindAtticLog, Is.False, "UiHost logs through OrchestratorLog");
-            Assert.That(app.Services.GetServices<Microsoft.Extensions.Hosting.IHostedService>().OfType<IdleExitService>(), Is.Not.Empty);
+            Assert.That(options.SingleInstance, Is.True);
+            Assert.That(options.IdleExitAfter, Is.EqualTo(TimeSpan.FromMinutes(10)));
         });
 
         using var socket = await app.GetTestServer().CreateWebSocketClient().ConnectAsync(new Uri("ws://localhost/ui"), CancellationToken.None);
@@ -51,28 +53,6 @@ public sealed class UiHostStartupTests
         Assert.That(reply["result"], Is.Not.Null, reply.ToJsonString());
 
         await app.StopAsync();
-    }
-
-    [Test]
-    public void A_second_start_finds_the_mutex_taken()
-    {
-        using var first = UiHostStartup.TakeInstance();
-        Assume.That(first, Is.Not.Null, "a UiHost is already running on this machine");
-        var second = Task.Run(UiHostStartup.TakeInstance).GetAwaiter().GetResult();
-        Assert.That(second, Is.Null);
-        first!.ReleaseMutex();
-    }
-
-    [Test]
-    public void It_exits_only_after_the_idle_time_with_no_client()
-    {
-        var start = new DateTime(2026, 12, 7, 12, 0, 0, DateTimeKind.Utc);
-        var idle = TimeSpan.FromMinutes(10);
-        Assert.Multiple(() =>
-        {
-            Assert.That(IdleExitService.Due(start, start.AddMinutes(9), idle), Is.False);
-            Assert.That(IdleExitService.Due(start, start.AddMinutes(10), idle), Is.True);
-        });
     }
 
     [Test]

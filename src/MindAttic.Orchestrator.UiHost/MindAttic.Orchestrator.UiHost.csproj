@@ -3,8 +3,9 @@
   <!--
     M.ORCH-T3643: the Electron dashboard's UI host (docs/electron/architecture.md). Built on the shared kit's
     MindAttic.Components.Electron.Host (loopback WebSocket, per-start token, discovery file, hello, method registry, state
-    store); this project adds only Orchestrator's one-per-machine mutex, its idle exit (UiHostIdleExitMinutes) and its log
-    component. WinExe with no window, so Electron main starting it detached flashes no console.
+    store, and since 2.0.0 the single-instance mutex and the idle exit); this project adds only Orchestrator's settings for
+    them (one per Windows user, UiHostIdleExitMinutes) and its log component. WinExe with no window, so Electron main
+    starting it detached flashes no console.
   -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>

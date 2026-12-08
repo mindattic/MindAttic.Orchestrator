@@ -40,7 +40,8 @@ interface with `builder.AddContract<IOrchestratorMethods, OrchestratorMethods>()
 store (`HostInfoService`: the machine name, this node's mesh NodeId or empty when it isn't enrolled, `vN` from the
 build's version, Debug or Release, and uptime since the host started, refreshed every minute). Each `cmd.*` method runs
 the same-named command on UiHost's own `DashboardModel` (M.ORCH-T3645; started with the host on a `ThreadPoolUiScheduler`,
-stopped at exit), its params handed over as their JSON and its result read back as the contract's record; refusals and
+stopped at exit, and built over this machine's settings `JsonStore` and the `OrchestratorOptions` loaded from it,
+M.ORCH-T3816), its params handed over as their JSON and its result read back as the contract's record; refusals and
 commands only WPF runs answer the 2000-range errors of section 3.
 
 Slices (M.ORCH-T3646): a Core area model implements `IUiSliceSource` (`Core/Ui/IUiSliceSource.cs`: its contract state
