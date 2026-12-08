@@ -52,8 +52,9 @@ public sealed record RestartTabCommand(string TabId)
     public const string Name = "cmd.tab.restart";
 }
 
-/// <summary>Moves the CLI in tab <paramref name="TabId"/> to login <paramref name="ToLogin"/> (an email).</summary>
-public sealed record MoveTabCommand(string TabId, string ToLogin)
+/// <summary>Moves the CLI in tab <paramref name="TabId"/> to login <paramref name="ToLogin"/> (an email), on mesh machine
+/// <paramref name="ToNode"/> (a sidebar node id) when that names another machine than this one (M.ORCH-T4080).</summary>
+public sealed record MoveTabCommand(string TabId, string ToLogin, string? ToNode = null)
 {
     public const string Name = "cmd.tab.move";
 }

@@ -1,4 +1,5 @@
 using MindAttic.Orchestrator.Sessions;
+using MindAttic.Orchestrator.Settings;
 using MindAttic.Orchestrator.Term;
 using MindAttic.Orchestrator.Ui.Dashboard.Tabs;
 
@@ -20,6 +21,66 @@ public static class TabActions
         commands.Handle<RenameTabCommand, bool>(RenameTabCommand.Name, p => model.Tabs.Rename(p.TabId, p.Title.Trim()));
         commands.Handle<ReorderTabCommand, bool>(ReorderTabCommand.Name, p => Reorder(model.Tabs, p.TabId, p.After, p.Before));
         commands.Handle<RestartTabCommand, bool>(RestartTabCommand.Name, (p, _) => RestartAsync(model.Tabs, p.TabId, restart: target => Restart(model, target)));
+        commands.Handle<MoveTabCommand, bool>(MoveTabCommand.Name, (p, ct) =>
+            NewCli.IsPeer(model, p.ToNode) ? MoveToNodeAsync(model, p, ct) : MoveHereAsync(model, p));
+    }
+
+    /// <summary>Moves tab <paramref name="p"/>'s CLI to another login on this machine without a window (M.ORCH-T4080), as
+    /// <c>orchestrator move</c> does: its Launcher tab restarts it there at its next idle point, keeping its session. False, with
+    /// why logged, for no such tab, a peer machine's tab, no running session, or a move refused; the CLI stays as it is then.</summary>
+    private static async Task<bool> MoveHereAsync(DashboardModel model, MoveTabCommand p)
+    {
+        var log = OrchestratorLog.For("Dashboard");
+        bool No(string why)
+        {
+            log.Warning("Move tab {Tab:l} to {Login:l}: not moved: {Why:l}", p.TabId, p.ToLogin, why);
+            return false;
+        }
+        if (model.Tabs.Get(p.TabId) is not { } tab) return No("no such tab");
+        if (tab.Node is not null) return No($"it runs on {tab.Node}, whose host moves it");
+        if (TermSessions.Get(p.TabId) is not { } running) return No("its session isn't running here");
+        var target = running.HostPid > 0 ? running.HostPid.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            : string.IsNullOrWhiteSpace(running.Cwd) ? null : running.Cwd.Trim();
+        if (target is null) return No("it has no host or folder to name");
+        var move = AccountMove.Default(store: model.Store);
+        var now = DateTime.UtcNow;
+        var found = AccountMove.Find(move.Live(new HostSessionScanner(model.Aggregator.Options).Scan(), now), target);
+        if (found.Count != 1) return No(found.Count == 0 ? $"no live Claude CLI is {target}" : $"{found.Count} Claude CLIs run in {target}");
+        var result = await move.MoveAsync(found[0], p.ToLogin, now, repo: tab.Repo).ConfigureAwait(false);
+        if (!result.Ok) return No(result.Message);
+        log.Information("Move tab {Tab:l} to {Login:l}: {Message:l}", p.TabId, p.ToLogin, result.Message);
+        return true;
+    }
+
+    /// <summary>Moves tab <paramref name="p"/>'s CLI to its login on mesh machine <see cref="MoveTabCommand.ToNode"/> (M.ORCH-T4080):
+    /// that machine starts a CLI in the tab's repo on the login first (<see cref="PeerCommands.StartAsync"/>, its answer under the
+    /// login in the sidebar), and only once it has does the tab here close (<paramref name="close"/>; <see cref="Close"/> by
+    /// default). So a machine that refuses, no gateway to it, or a link that drops leaves the CLI here untouched and comes back
+    /// false; a tab that won't close after the start stays open here, logged, and comes back true. False too, with nothing
+    /// started, for no such tab, a peer machine's tab, a chat page, a CLI that is working or asking, or a tab with no repo.
+    /// The new CLI starts fresh: the session's conversation stays on this machine.</summary>
+    public static async Task<bool> MoveToNodeAsync(DashboardModel model, MoveTabCommand p, CancellationToken ct,
+        Func<GatewayRemote, PeerCommands.IPeerGateway>? gateway = null, Func<string, bool>? close = null)
+    {
+        var log = OrchestratorLog.For("Dashboard");
+        bool No(string why)
+        {
+            log.Warning("Move tab {Tab:l} to {Login:l} on {Machine:l}: not moved: {Why:l}", p.TabId, p.ToLogin, p.ToNode, why);
+            return false;
+        }
+        if (string.IsNullOrWhiteSpace(p.ToNode)) return No("no machine is named");
+        if (model.Tabs.Get(p.TabId) is not { } tab) return No("no such tab");
+        if (tab.Node is not null) return No($"it runs on {tab.Node}, whose host moves it");
+        if (tab.Kind != TabKind.Terminal) return No("a chat page doesn't start on another machine yet");
+        if (tab.Status is TabState.Busy or TabState.Asking) return No("its CLI is working; move it once it's idle");
+        if (string.IsNullOrWhiteSpace(tab.Repo)) return No("its repo isn't known");
+        if (!await PeerCommands.StartAsync(model, new StartOnPeerCommand(p.ToNode, p.ToLogin, tab.Repo), ct, gateway).ConfigureAwait(false))
+            return No("that machine didn't start it, so it stays here");
+        if (!(close ?? (id => Close(model.Tabs, id)))(p.TabId))
+            log.Warning("Move tab {Tab:l} to {Login:l} on {Machine:l}: started there, but the tab here didn't close, so it runs on both",
+                p.TabId, p.ToLogin, p.ToNode);
+        else log.Information("Move tab {Tab:l}: started in {Repo:l} on {Login:l} on {Machine:l} and closed here", p.TabId, tab.Repo, p.ToLogin, p.ToNode);
+        return true;
     }
 
     /// <summary>Ends tab <paramref name="tabId"/>'s session (<paramref name="session"/> finds it, <paramref name="kill"/> ends it;
