@@ -2,6 +2,7 @@ import type { StatusItemContribution } from "@mindattic/electron-shell";
 import { NewCliDialogHost } from "../dialogs/NewCliDialog";
 import { OpenProjectDialogHost } from "../dialogs/OpenProjectDialog";
 import { HostInfoStatus } from "../HostInfoStatus";
+import { KeymapHost } from "./keymap";
 import { MainMenuHost } from "./mainMenu";
 import { PreferencesSync } from "./PreferencesSync";
 import { NoticesStatus } from "../notices/NoticesPanel";
@@ -35,4 +36,6 @@ export const statusItems: readonly StatusItemContribution[] = [
   { id: "main-menu-host", order: 1007, component: MainMenuHost },
   // Applies the dashboard font and sends a font or theme change to Core (cmd.settings.set); renders nothing.
   { id: "preferences-sync", order: 1008, component: PreferencesSync },
+  // The keyboard commands' slices: the tabs they step through and the CLIs waiting (Ctrl+J); renders nothing.
+  { id: "keymap-host", order: 1009, component: KeymapHost },
 ];

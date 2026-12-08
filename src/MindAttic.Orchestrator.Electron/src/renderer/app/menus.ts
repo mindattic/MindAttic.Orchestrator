@@ -5,6 +5,7 @@ import { openDashboardWindow } from "../dashboard/dashboardTabs";
 import { openNewCliDialog } from "../dialogs/NewCliDialog";
 import { openOpenProjectDialog, refreshProjects } from "../dialogs/OpenProjectDialog";
 import { toggleCompact } from "../shell/PhoneLayout";
+import { jumpToWaiting, stepCli, stepLogin } from "./keymap";
 import { openAdminShell, openTicketsApp, pendingReasons, restartDaemon, showRoadmap } from "./mainMenu";
 import { openRoute, panels, type PanelName } from "./routes";
 
@@ -36,7 +37,56 @@ export const commands: readonly CommandContribution[] = [
       openOpenProjectDialog();
     },
   },
-  { id: "orchestrator.projects.refresh", title: "Refresh projects", category: "Git", run: refreshProjects },
+  {
+    id: "orchestrator.projects.refresh",
+    title: "Refresh projects",
+    category: "Git",
+    accelerator: "F5",
+    run: refreshProjects,
+  },
+  {
+    id: "orchestrator.login.next",
+    title: "Next login",
+    category: "Dashboard",
+    accelerator: "Ctrl+Tab",
+    run: () => {
+      stepLogin(1);
+    },
+  },
+  {
+    id: "orchestrator.login.previous",
+    title: "Previous login",
+    category: "Dashboard",
+    accelerator: "Ctrl+Shift+Tab",
+    run: () => {
+      stepLogin(-1);
+    },
+  },
+  {
+    id: "orchestrator.cli.next",
+    title: "Next CLI",
+    category: "Dashboard",
+    accelerator: "Ctrl+Right",
+    run: () => {
+      stepCli(1);
+    },
+  },
+  {
+    id: "orchestrator.cli.previous",
+    title: "Previous CLI",
+    category: "Dashboard",
+    accelerator: "Ctrl+Left",
+    run: () => {
+      stepCli(-1);
+    },
+  },
+  {
+    id: "orchestrator.cli.waiting",
+    title: "Jump to the next waiting CLI",
+    category: "Dashboard",
+    accelerator: "Ctrl+J",
+    run: jumpToWaiting,
+  },
   { id: "orchestrator.roadmap", title: "Roadmap", category: "Dashboard", run: () => void showRoadmap() },
   { id: "orchestrator.tickets.app", title: "Open Tickets", category: "Dashboard", run: () => void openTicketsApp() },
   { id: "orchestrator.daemon.restart", title: "Restart Daemon", category: "Dashboard", run: () => void restartDaemon() },
