@@ -98,6 +98,17 @@ public sealed class DashboardModel : IUiSliceSource
     /// <summary>The ticket-less running sessions (M.ORCH-T3688) as WPF's global tab syncs them.</summary>
     public Live.LiveActivityModel LiveActivity { get; } = new();
 
+    private Live.PlansActivityFeed? plansActivityFeed;
+
+    /// <summary>The plans <see cref="PlansActivityFeed"/> reads beside each login cards pass (M.ORCH-T4026): this model's workspace
+    /// by default; a test hands in its fixture, and null from it keeps the last list.</summary>
+    public Func<Logins.LoginCardsRead, DateTime, IReadOnlyList<Status.PlanEntry>?>? ReadPlans { get; init; }
+
+    /// <summary>Works out <see cref="Plans"/>' rows and <see cref="LiveActivity"/> in Core after each pass of <see cref="LoginsFeed"/>
+    /// once started (M.ORCH-T4026), so a host with no WPF publishes the plans and activity slices live; UiHost starts it.</summary>
+    public Live.PlansActivityFeed PlansActivityFeed => LazyInitializer.EnsureInitialized(ref plansActivityFeed,
+        () => new(this, ReadPlans ?? Live.PlansActivityFeed.Reader(this)));
+
     /// <summary>Who every CLI bills (M.ORCH-T3689) as WPF's global tab applies it.</summary>
     public People.BillingModel Billing { get; } = new();
 
