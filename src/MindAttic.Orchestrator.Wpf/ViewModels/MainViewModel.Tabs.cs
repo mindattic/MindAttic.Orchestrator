@@ -389,6 +389,9 @@ public sealed partial class MainViewModel
         using var tail = Doing("");
         using (Doing("UpdateOrgPills")) UpdateOrgPills();
         Took("UpdateOrgPills");
+        // The logins and charts slices (M.ORCH-T4002), from every tab as just applied.
+        using (Doing("MirrorLoginCards")) MirrorLoginCards();
+        Took("MirrorLoginCards");
         // Each login's Agents panel (M.ORCH-T1747), from the agents its read found.
         using (Doing("ApplyAgents")) ApplyAgents();
         Took("ApplyAgents");

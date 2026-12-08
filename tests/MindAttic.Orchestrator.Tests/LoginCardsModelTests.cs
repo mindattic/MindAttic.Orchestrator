@@ -186,6 +186,34 @@ public sealed class LoginCardsModelTests
         Assert.That(changes, Is.EqualTo(1), "an equal card is no change");
     }
 
+    [Test]
+    public void The_published_slices_carry_the_fed_cards_and_charts()
+    {
+        var scheduler = new RecordingScheduler();
+        var model = new LoginCardsModel(scheduler);
+        var published = 0;
+        model.LoginsSource.Changed += () => published++;
+        var team = new LoginCard("a@x.com", "A", "#123456", true, false, false, new(40, Start.AddHours(2)), new(75, Start.AddDays(3)), "Team", "Org");
+        var ultra = new LoginCard("b@x.com", "B", null, true, true, true, new(null, null), new(12, null), "Ultra", null);
+        UsageCutoff[] cutoffs = [new() { Email = "a@x.com", WeeklyPercent = 95, FiveHourPercent = 60 }];
+        var teamChart = LoginCardsModel.Chart("a@x.com", Window(30, 50, line: (1, 30)), Window(60, 70, line: (1, 60)), hasFiveHourWindow: true, cutoffs);
+        var ultraChart = LoginCardsModel.Chart("b@x.com", Window(30, 50), Window(12, 20), hasFiveHourWindow: false, cutoffs,
+            fiveHourFallback: 95, weeklyFallback: 88);
+
+        model.Update([team, ultra], [teamChart, ultraChart]);
+        scheduler.RunAll();
+
+        Assert.That(model.LoginsSource.Value.Logins, Is.EqualTo(new[] { team, ultra }));
+        Assert.That(published, Is.EqualTo(1));
+        var charts = model.ChartsSource.Value.Charts;
+        Assert.That(charts.Select(c => c.Email), Is.EqualTo(new[] { "a@x.com", "b@x.com" }));
+        Assert.That((charts[0].FiveHourCutoffPercent, charts[0].WeeklyCutoffPercent), Is.EqualTo((60, 95)), "the login's own cutoffs");
+        Assert.That(charts[0].FiveHour, Is.Not.Null);
+        Assert.That((charts[1].FiveHourCutoffPercent, charts[1].WeeklyCutoffPercent), Is.EqualTo((95, 88)), "the live settings with none of its own");
+        Assert.That(charts[1].FiveHour, Is.Null, "a solo Ultra login has no 5-hour series");
+        Assert.That(charts[1].Weekly, Is.Not.Null);
+    }
+
     private sealed class RecordingScheduler : IUiScheduler
     {
         private readonly List<Action> posted = [];
