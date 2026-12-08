@@ -91,8 +91,20 @@ public abstract class PeerLink(string peerNodeId, string dialledBy, string carri
 
     public void ReportRtt(TimeSpan rtt) => Interlocked.Exchange(ref rttTicks, rtt.Ticks);
 
-    internal void CountSent(int bytes) => Interlocked.Add(ref sent, bytes);
-    internal void CountReceived(int bytes) => Interlocked.Add(ref received, bytes);
+    /// <summary>The link's Flow counter (M.ORCH-T3931), set by the manager that adopts it; none until then.</summary>
+    internal Flow.FlowCounter? Flow { get; set; }
+
+    internal void CountSent(int bytes)
+    {
+        Interlocked.Add(ref sent, bytes);
+        Flow?.Sent(bytes);
+    }
+
+    internal void CountReceived(int bytes)
+    {
+        Interlocked.Add(ref received, bytes);
+        if (bytes > 0) Flow?.Received(bytes);
+    }
 
     /// <summary>Marks the link closed with <paramref name="reason"/>; the first reason wins.</summary>
     protected void MarkClosed(string reason) => closed.TrySetResult(reason);

@@ -11,10 +11,12 @@ public sealed class PeerChannel : IAsyncDisposable
 {
     private readonly SemaphoreSlim sending = new(1, 1);
     private readonly int maxMessage;
+    private readonly Flow.FlowCounter? flow;
     private int disposed;
 
-    internal PeerChannel(ChannelKind kind, IReadOnlyDictionary<string, string> meta, string peerNodeId, Stream stream, int maxMessage)
+    internal PeerChannel(ChannelKind kind, IReadOnlyDictionary<string, string> meta, string peerNodeId, Stream stream, int maxMessage, Flow.FlowCounter? flow = null)
     {
+        this.flow = flow;
         Kind = kind;
         Meta = meta;
         PeerNodeId = peerNodeId;
@@ -37,10 +39,20 @@ public sealed class PeerChannel : IAsyncDisposable
         await sending.WaitAsync(cancel);
         try { await ChannelFraming.WriteAsync(Stream, message, maxMessage, cancel); }
         finally { sending.Release(); }
+        flow?.Sent(message.Length);
     }
 
     /// <summary>The next message, or null once the peer ended the channel.</summary>
-    public ValueTask<byte[]?> ReceiveAsync(CancellationToken cancel = default) => ChannelFraming.ReadAsync(Stream, maxMessage, cancel);
+    public ValueTask<byte[]?> ReceiveAsync(CancellationToken cancel = default) =>
+        flow is null ? ChannelFraming.ReadAsync(Stream, maxMessage, cancel) : ReceiveCountedAsync(flow, cancel);
+
+    [System.Runtime.CompilerServices.AsyncMethodBuilder(typeof(System.Runtime.CompilerServices.PoolingAsyncValueTaskMethodBuilder<>))]
+    private async ValueTask<byte[]?> ReceiveCountedAsync(Flow.FlowCounter counter, CancellationToken cancel)
+    {
+        var message = await ChannelFraming.ReadAsync(Stream, maxMessage, cancel);
+        if (message is not null) counter.Received(message.Length);
+        return message;
+    }
 
     public async ValueTask DisposeAsync()
     {
@@ -58,8 +70,10 @@ public sealed class PeerChannel : IAsyncDisposable
 /// a kind this build doesn't know or doesn't serve, a peer not allowed it, a second rpc or ui-sync on the link, or more than
 /// <see cref="ChannelOptions.MaxPerLink"/> open at once. Each channel's stream sends at its kind's priority, and per-stream
 /// flow control (QUIC's own, or <see cref="LinkMux"/>'s credit window) keeps a slow reader from holding up the others.
+/// With a <see cref="Flow.MeshFlow"/> each channel counts its messages on its peer and kind's counter, taken when it opens
+/// (M.ORCH-T3931); a refused open counts as that counter's error.
 /// </summary>
-public sealed class ChannelRegistry(ChannelOptions options)
+public sealed class ChannelRegistry(ChannelOptions options, Flow.MeshFlow? flow = null)
 {
     private sealed record Handler(ChannelKind Kind, Func<PeerChannel, CancellationToken, Task> Run, Func<string, bool> Allowed);
 
@@ -87,6 +101,7 @@ public sealed class ChannelRegistry(ChannelOptions options)
     public async Task<PeerChannel> OpenAsync(IPeerLink link, ChannelKind kind, IReadOnlyDictionary<string, string>? meta = null, CancellationToken cancel = default)
     {
         meta ??= new Dictionary<string, string>();
+        var counter = flow?.ChannelTo(link.PeerNodeId, kind.Name);
         var stream = await link.OpenStreamAsync(cancel);
         if (stream is IPrioritizedStream prioritized) prioritized.Priority = kind.Priority;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
@@ -100,11 +115,13 @@ public sealed class ChannelRegistry(ChannelOptions options)
         catch (OperationCanceledException) when (!cancel.IsCancellationRequested)
         {
             await stream.DisposeAsync();
+            counter?.Failed();
             throw new ChannelRefusedException(kind.Name, $"no answer within {Options.OpenTimeout.TotalSeconds:0} s");
         }
         catch (EndOfStreamException)
         {
             await stream.DisposeAsync();
+            counter?.Failed();
             throw new ChannelRefusedException(kind.Name, "the peer closed it");
         }
         catch
@@ -115,9 +132,10 @@ public sealed class ChannelRegistry(ChannelOptions options)
         if (!answer.Ok)
         {
             await stream.DisposeAsync();
+            counter?.Failed();
             throw new ChannelRefusedException(kind.Name, answer.Reason ?? "refused");
         }
-        return new PeerChannel(kind, meta, link.PeerNodeId, stream, Options.MaxMessage);
+        return new PeerChannel(kind, meta, link.PeerNodeId, stream, Options.MaxMessage, counter);
     }
 
     /// <summary>Accepts the channels the link's peer opens and runs each one's handler, until the link closes or
@@ -154,7 +172,8 @@ public sealed class ChannelRegistry(ChannelOptions options)
                     handler = null;
                     return;
                 }
-                channel = new PeerChannel(handler!.Kind, open.Meta ?? new Dictionary<string, string>(), link.PeerNodeId, stream, Options.MaxMessage);
+                channel = new PeerChannel(handler!.Kind, open.Meta ?? new Dictionary<string, string>(), link.PeerNodeId, stream, Options.MaxMessage,
+                    flow?.ChannelTo(link.PeerNodeId, handler.Kind.Name));
             }
             await handler.Run(channel, cancel);
         }

@@ -9,7 +9,8 @@ namespace MindAttic.Orchestrator.Mesh.Transport;
 /// channel layer's (M.ORCH-T3702): every link kept is served by <see cref="Channels"/> from the moment it is adopted
 /// (M.ORCH-T3795), so that registry is the only thing accepting a link's streams.
 /// </summary>
-public sealed class PeerConnectionManager(PeerLinkSecurity self, PeerLinkOptions options, Action<string>? log = null, ChannelRegistry? channels = null) : IAsyncDisposable
+public sealed class PeerConnectionManager(PeerLinkSecurity self, PeerLinkOptions options, Action<string>? log = null, ChannelRegistry? channels = null,
+    Flow.MeshFlow? flow = null) : IAsyncDisposable
 {
     private readonly Lock gate = new();
     private readonly Dictionary<string, IPeerLink> links = new(StringComparer.Ordinal);
@@ -20,7 +21,10 @@ public sealed class PeerConnectionManager(PeerLinkSecurity self, PeerLinkOptions
 
     /// <summary>The one registry serving every link this manager keeps: register a kind's handler on it, and open channels
     /// through it.</summary>
-    public ChannelRegistry Channels { get; } = channels ?? new ChannelRegistry(ChannelOptions.Default with { Window = options.ChannelWindow });
+    public ChannelRegistry Channels { get; } = channels ?? new ChannelRegistry(ChannelOptions.Default with { Window = options.ChannelWindow }, flow);
+
+    /// <summary>The Flow counters of this manager's links and channels (M.ORCH-T3931), when it counts.</summary>
+    public Flow.MeshFlow? Flow => flow;
 
     /// <summary>A link came up, or replaced the peer's earlier one.</summary>
     public event Action<IPeerLink>? LinkUp;
@@ -44,6 +48,7 @@ public sealed class PeerConnectionManager(PeerLinkSecurity self, PeerLinkOptions
     public IPeerLink Adopt(IPeerLink link)
     {
         var peer = link.PeerNodeId;
+        if (flow is not null && link is PeerLink counted) counted.Flow = flow.LinkTo(peer);
         if (self.Refuses(peer))
         {
             _ = link.CloseAsync("the node is revoked");
