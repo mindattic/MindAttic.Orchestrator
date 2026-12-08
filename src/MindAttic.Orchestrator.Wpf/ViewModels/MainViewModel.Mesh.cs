@@ -96,7 +96,7 @@ public sealed partial class MainViewModel
     /// on this dashboard's replica and replay once it answers. Empty while it answers, and outside a mesh.</summary>
     public string MeshUiOfflineText => MeshUiOfflineLine(dashboard.MeshUiOffline);
 
-    internal static string MeshUiOfflineLine(bool offline) => offline ? "Shared UI offline - edits queue here and replay once it's back" : "";
+    internal static string MeshUiOfflineLine(bool offline) => Ui.Dashboard.Notices.StatusNotices.MeshUiOfflineLine(offline);
 
     /// <summary>The root's dashboard model on the WPF dispatcher, its shared UI state wired to the badge and to a "not applied"
     /// toast for each replayed edit the store refused.</summary>
@@ -550,14 +550,10 @@ public sealed partial class MainViewModel
     /// anywhere meanwhile. Empty while it answers, and outside a mesh.</summary>
     public string MeshDownText => MeshDownLine(meshDownSince);
 
-    internal static string MeshDownLine(DateTime? since) => since is { } s ? $"Shared database unreachable since {s:HH:mm} - no new tickets" : "";
+    internal static string MeshDownLine(DateTime? since) => Ui.Dashboard.Notices.StatusNotices.MeshDownLine(since);
 
     /// <summary>What the banner's tooltip says: what stops, what carries on, and what happens once it's back.</summary>
-    public string MeshDownToolTip => meshDownSince is null ? ""
-        : "The mesh's shared database (MindAttic.Mesh and MindAttic.Tickets on the shared server) isn't answering. No machine claims, files or closes a " +
-          "ticket until it's back; running CLIs carry on, commits and pushes still work, the tickets CLI reads from its Tickets.db copy, and each login " +
-          "is paced on the offline fallback. Once it's back, each machine renews its own claims first and sets recovered_at, so no lapsed claim " +
-          "is requeued before the grace after that.";
+    public string MeshDownToolTip => Ui.Dashboard.Notices.StatusNotices.MeshDownDetail(meshDownSince);
 
     private IReadOnlyList<string> meshMachines = [];
     private IReadOnlyList<MeshLoginRow> meshLoginRows = [];

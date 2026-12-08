@@ -222,6 +222,17 @@ public sealed class DashboardModel : IUiSliceSource
     /// <summary>The notices, shared toasts, waiting CLIs and inbox rows (M.ORCH-T3684), made on first use; WPF delegates to this one.</summary>
     public Notices.NoticesModel Notices => LazyInitializer.EnsureInitialized(ref notices, () => new(MeshUi.Replica, MeshUi.Tick, Scheduler));
 
+    private Notices.NoticesFeed? noticesFeed;
+
+    /// <summary>What <see cref="NoticesFeed"/> reads beside each login cards pass (M.ORCH-T4055): this machine's notices and the CLIs
+    /// asking the person by default; a test hands in its fixture, and null from it keeps the last slices.</summary>
+    public Func<Logins.LoginCardsRead, DateTime, Notices.NoticesRead?>? ReadNotices { get; init; }
+
+    /// <summary>Works out the waiting CLIs and the shown notices in <see cref="Notices"/> after each pass of <see cref="LoginsFeed"/>
+    /// once started (M.ORCH-T4055), so a host with no WPF publishes the waiting and notices slices live; UiHost starts it.</summary>
+    public Notices.NoticesFeed NoticesFeed => LazyInitializer.EnsureInitialized(ref noticesFeed,
+        () => new(this, ReadNotices ?? Dashboard.Notices.NoticesFeed.Reader(this)));
+
     /// <summary>Every CLI's prompt queue (M.ORCH-T3685), published at the prompts slice, made on first use.</summary>
     public Prompts.PromptsModel Prompts => LazyInitializer.EnsureInitialized(ref prompts, () => new(MeshUi.Replica, Scheduler));
 

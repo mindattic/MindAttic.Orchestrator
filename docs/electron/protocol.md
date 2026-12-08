@@ -197,7 +197,7 @@ moving each WPF-fed one into Core (all required by the cut-over, M.ORCH-T3766):
 | `hostStats`, `billing` | Core: `DashboardModel.HostStatusFeed` after each `LoginsFeed` pass: this machine's drives, RAM, memory and disk guards, allocate's switch and the host's connected members, every node's RAM and CPU from `MeshFeed`'s last read, and the snapshot's billing; WPF still sets its own model | M.ORCH-T4046 |
 | `prompts` | Core: `PromptsModel` follows the shared UI replica's queue rows | - |
 | `sessions` | Core: `SessionsModel`'s saving and loading flags, set only by quick save and load, which are host-run (2000 in UiHost), so idle there is right | - |
-| `waiting`, `notices` | WPF (`NoticesModel.Waiting.Update` from the waiting badge, `NoticesModel.Shown` from the notices window) | M.ORCH-T4055 |
+| `waiting`, `notices` | Core: `DashboardModel.NoticesFeed` after each `LoginsFeed` pass: the CLIs asking the person, this machine's hosted ones by their badge (`TermActivity`) and every online peer's from `MeshFeed`'s last read, through `NoticesModel.Waiting.Update`, and the status bar's notices (`StatusNotices.Gather`: the snapshot's warnings, the host readout's disk hold and allocate pause, the mesh read's outage and schema lag, the shared UI's offline state, the stale checkouts and the waiting joins) through `NoticesModel.Shown`, capped at `MaxNotices`; WPF gathers its own the same way | M.ORCH-T4055 |
 | `notifications`, `inbox` | WPF (`NoticesModel.Live` from the toasts' read, `NoticesModel.Inbox` from the inbox read) | M.ORCH-T4056 |
 | `presence` | WPF (`PresenceModel.Publish` with the shown and open tabs and the last input); Electron needs a command to report them | M.ORCH-T4057 |
 

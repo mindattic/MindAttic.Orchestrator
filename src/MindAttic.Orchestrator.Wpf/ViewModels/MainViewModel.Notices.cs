@@ -17,29 +17,10 @@ public sealed partial class MainViewModel
     private static readonly HashSet<string> NoticeSources =
         [nameof(AllocatePausedText), nameof(TicketsLoadingText), nameof(DiskHoldText), nameof(MeshDownText), nameof(MeshSchemaText), nameof(MeshUiOfflineText), nameof(Warnings)];
 
-    /// <summary>Every red and orange status-bar message now showing, the red ones first.</summary>
-    public IReadOnlyList<StatusNotice> StatusNotices
-    {
-        get
-        {
-            var notices = new List<StatusNotice>();
-            var workspace = WorkspaceProblems;
-            if (workspace.Count > 0) notices.Add(new(true, WarningsText.Replace(", hover for details", ""), string.Join(Environment.NewLine, workspace), "workspace"));
-            var failed = Warnings.Where(w => MeshDoctor.VerdictOf(w) == MeshDoctor.Verdict.Fail).ToList();
-            if (failed.Count > 0) notices.Add(new(true, MeshLine(failed.Count, "failed check", "failed checks"), string.Join(Environment.NewLine, failed), "mesh-failed"));
-            if (DiskHoldText.Length > 0) notices.Add(new(true, DiskHoldText, DiskHoldToolTip, "disk-hold"));
-            if (MeshDownText.Length > 0) notices.Add(new(true, MeshDownText, MeshDownToolTip, "mesh-down"));
-            if (MeshSchemaText.Length > 0) notices.Add(new(false, MeshSchemaText, "", "mesh-schema"));
-            if (MeshUiOfflineText.Length > 0) notices.Add(new(false, MeshUiOfflineText, "The shared UI state (sidebar, tab names, locks, settings) can't reach the mesh's store; this dashboard keeps working on its own copy and queues each edit. Once the store answers the queued edits replay, and one another machine changed meanwhile keeps the newer value and says so.", "mesh-ui-offline"));
-            if (AllocatePausedText.Length > 0) notices.Add(new(false, AllocatePausedText, AllocatePausedToolTip, "allocate-paused"));
-            if (TicketsLoadingText.Length > 0) notices.Add(new(false, TicketsLoadingText, "The ticket database is slow to answer; the dashboard fills in once it does", "tickets-loading"));
-            var warned = Warnings.Where(w => MeshDoctor.VerdictOf(w) == MeshDoctor.Verdict.Warn).ToList();
-            if (warned.Count > 0) notices.Add(new(false, MeshLine(warned.Count, "warning", "warnings"), string.Join(Environment.NewLine, warned), "mesh-warn"));
-            if (Root.staleCheckouts is { Count: > 0 } stale) notices.Add(new(false, StaleCheckoutsLine(stale.Count), StaleCheckoutsDetail(stale), "repo-stale"));
-            if (NoticeRules.PendingJoins(Root.pendingJoins) is { } joins) notices.Add(joins);
-            return NoticeModel.Shown(notices, DashboardTimings.MaxNotices);
-        }
-    }
+    /// <summary>Every red and orange status-bar message now showing, the red ones first, as Core gathers them (M.ORCH-T4055).</summary>
+    public IReadOnlyList<StatusNotice> StatusNotices => NoticeModel.Shown(NoticeRules.Gather(new(Warnings, DiskHoldText, DiskHoldToolTip,
+        MeshDownText, MeshDownToolTip, MeshSchemaText, MeshUiOfflineText, AllocatePausedText, AllocatePausedToolTip, TicketsLoadingText,
+        Root.staleCheckouts, Root.pendingJoins)), DashboardTimings.MaxNotices);
 
     /// <summary>The Core notices model this dashboard's notices, toasts, waiting CLIs and inbox delegate to (M.ORCH-T3684): the
     /// <see cref="Ui.Dashboard.DashboardModel"/>'s own, which its commands act on (M.ORCH-T3785).</summary>

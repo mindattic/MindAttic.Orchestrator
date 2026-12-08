@@ -126,9 +126,7 @@ public sealed partial class MainViewModel
     internal static string AllocatePausedLine(bool paused) => HostStatsModel.AllocatePausedLine(paused);
 
     /// <summary>What the banner's tooltip says: why nothing is handed out, and how to resume it.</summary>
-    public string AllocatePausedToolTip =>
-        "The master switch for /allocate is off: the CLIs that typed /allocate keep it, but orchestrator next hands none of them a ticket. " +
-        "orchestrator settings --allocate true resumes it, or the Allocate setting in MindAttic Vault's Orchestrator page.";
+    public string AllocatePausedToolTip => Ui.Dashboard.Notices.StatusNotices.AllocatePausedDetail;
 
     // ── Connected members (hub phase 1, M.ORCH-T1640) ──────────────────────
     // On the host, the org members whose own PCs are connected to its gateway with their member keys: read with the rest of
