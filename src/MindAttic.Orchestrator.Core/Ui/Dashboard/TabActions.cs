@@ -10,7 +10,7 @@ namespace MindAttic.Orchestrator.Ui.Dashboard;
 /// (<see cref="TermHostKill"/>, as the WPF tab's X does) and drops it from <see cref="TabsModel"/>; rename sets its title there
 /// and reorder its place among its login's tabs.
 /// The tabs slice publishes either. The page asks before a close, so this closes at once; the WPF host handles both commands
-/// with its own panes instead, and a peer machine's tab is its own host's to close.
+/// with its own panes instead, and closing a peer machine's tab only stops showing it here.
 /// </summary>
 public static class TabActions
 {
@@ -93,8 +93,9 @@ public static class TabActions
 
     /// <summary>Ends tab <paramref name="tabId"/>'s session (<paramref name="session"/> finds it, <paramref name="kill"/> ends it;
     /// <see cref="TermSessions.Get(string, string?)"/> and <see cref="TermHostKill.Kill"/> by default) and drops the tab; false,
-    /// with why logged, when there's no such tab, it runs on a peer machine or its host couldn't be ended (the tab stays then).
-    /// A tab whose session is gone already just closes.</summary>
+    /// with why logged, when there's no such tab or its host couldn't be ended (the tab stays then).
+    /// A tab whose session is gone already just closes. A peer machine's CLI opened here (M.ORCH-T4131) only stops being shown
+    /// here, as closing WPF's mirrored tab does: it leaves <see cref="TabsModel.Peers"/> and the tabs, and its CLI runs on.</summary>
     public static bool Close(TabsModel tabs, string tabId, Func<string, TermSessionRecord?>? session = null, Func<TermSessionRecord, bool>? kill = null)
     {
         var log = OrchestratorLog.For("Dashboard");
@@ -104,7 +105,11 @@ public static class TabActions
             return false;
         }
         if (tabs.Get(tabId) is not { } tab) return No("no such tab");
-        if (tab.Node is not null) return No($"it runs on {tab.Node}, whose host closes it");
+        if (tab.Node is not null)
+        {
+            tabs.Peers.Close(tabId);
+            return tabs.Close(tabId);
+        }
         if ((session ?? (id => TermSessions.Get(id)))(tabId) is { } running && !(kill ?? TermHostKill.Kill)(running))
             return No("its host couldn't be ended");
         return tabs.Close(tabId);

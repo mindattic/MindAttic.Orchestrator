@@ -79,13 +79,39 @@ public sealed class TabActionsTests
     }
 
     [Test]
-    public void A_peer_machines_tab_and_an_unknown_tab_are_not_closed_here()
+    public void An_unknown_tab_is_not_closed_here()
     {
         var model = NewModel();
 
-        Assert.That(TabActions.Close(model.Tabs, "t4034-peer", _ => null, _ => true), Is.False);
         Assert.That(TabActions.Close(model.Tabs, "nope", _ => null, _ => true), Is.False);
         Assert.That(Ids(model), Does.Contain("t4034-peer"));
+    }
+
+    [Test]
+    public void Closing_a_peer_machines_tab_drops_it_here_and_ends_nothing()
+    {
+        var model = NewModel();
+        var peer = Tab("other-pc/t4131") with { Node = "other-pc" };
+        model.Tabs.Peers.Open("a@b.com", peer);
+        model.Tabs.Put("a@b.com", peer);
+        var killed = new List<string>();
+
+        var closed = TabActions.Close(model.Tabs, "other-pc/t4131", id => new TermSessionRecord { Id = id, HostPid = 1 }, s => { killed.Add(s.Id); return true; });
+
+        Assert.That((closed, killed.Count), Is.EqualTo((true, 0)));
+        Assert.That(Ids(model), Does.Not.Contain("other-pc/t4131"));
+        Assert.That(model.Tabs.Peers.Alive(null), Is.Empty);
+    }
+
+    [Test]
+    public async Task The_close_command_closes_a_peer_machines_tab()
+    {
+        var model = NewModel();
+
+        var outcome = await model.Commands.InvokeAsync(CloseTabCommand.Name, new CloseTabCommand("t4034-peer"));
+
+        Assert.That(outcome.Ok, Is.True);
+        Assert.That(Ids(model), Is.EqualTo(new[] { "t4034-local" }));
     }
 
     [Test]
