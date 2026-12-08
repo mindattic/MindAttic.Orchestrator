@@ -72,6 +72,9 @@ void test("the dashboard keeps its chords; every other key is the CLI's", () => 
     key("F5"),
     key("F2"),
     key("B", { ctrlKey: true, shiftKey: true }),
+    key("=", { ctrlKey: true }),
+    key("-", { ctrlKey: true }),
+    key("0", { ctrlKey: true }),
   ]) {
     assert.equal(isKeptChord(kept), true, kept.key);
   }
@@ -84,6 +87,8 @@ void test("the dashboard keeps its chords; every other key is the CLI's", () => 
     key("F5", { ctrlKey: true }),
     key("F2", { shiftKey: true }),
     key("b", { ctrlKey: true }),
+    key("0"),
+    key("-", { ctrlKey: true, altKey: true }),
     key("j"),
   ]) {
     assert.equal(isKeptChord(cli), false, cli.key);

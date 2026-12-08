@@ -1,8 +1,9 @@
-import { prompt, toast } from "@mindattic/electron-react";
+import { platform, prompt, toast } from "@mindattic/electron-react";
 import { currentLocation } from "@mindattic/electron-shell";
 import { useEffect } from "react";
 import { parseRoute, type OrchestratorRoute } from "../../shared/deeplink";
 import { host } from "../host";
+import { steppedZoom } from "../shell/zoom";
 import { nextWaitingRoute, stepCliRoute, stepLoginRoute } from "../tabs/tabNav";
 import { broadcastPaused, loginOfTab, pauseCall, renameCall, type BroadcastSlice, type TabsSlice } from "../tabs/tabStrip";
 import { openRoute } from "./routes";
@@ -64,6 +65,20 @@ export const toggleBroadcast = async (): Promise<void> => {
   if (!tabId) return;
   const done = await state?.pause(pauseCall(tabId, !broadcastPaused(state.broadcast, tabId)));
   if (done === undefined) toast({ kind: "error", message: "Couldn't change the broadcast." });
+};
+
+/** Whether the shell can zoom this window (the ShellApi's zoom capability): when the zoom keys apply. */
+export const zoomAvailable = (): boolean => platform().capabilities.zoom;
+
+/** Ctrl+= (+1) and Ctrl+- (-1): this window's zoom one step in or out, within WPF's bounds; Main saves it per window. */
+export const zoomBy = async (by: 1 | -1): Promise<void> => {
+  const zoom = platform().zoom;
+  if (zoom) await zoom.set(steppedZoom(await zoom.get(), by));
+};
+
+/** Ctrl+0: this window back at 100%. */
+export const resetZoom = async (): Promise<void> => {
+  await platform().zoom?.set(1);
 };
 
 /** Gives the keyboard commands the slices and host calls they use; renders nothing (a status item, so it has the host). */

@@ -67,13 +67,13 @@ export function isShiftInsert(e: KeyChord): boolean {
 /**
  * The dashboard's chords even while a terminal has the keyboard: Ctrl+Tab and Ctrl+Shift+Tab (logins), Ctrl+Left and
  * Ctrl+Right (CLI tabs), Ctrl+J (the next CLI waiting on you), F5 (refresh), F2 (rename the CLI's tab) and Ctrl+Shift+B
- * (pause or resume its broadcast). Every other key belongs to the CLI.
+ * (pause or resume its broadcast), and Ctrl+=, Ctrl+- and Ctrl+0 (the window's zoom). Every other key belongs to the CLI.
  */
 export function isKeptChord(e: KeyChord): boolean {
   if (e.key === "F5" || e.key === "F2") return none(e);
   if (e.key.toLowerCase() === "b") return e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey;
   if (e.key === "Tab") return e.ctrlKey && !e.altKey && !e.metaKey;
-  if (e.key === "ArrowLeft" || e.key === "ArrowRight") return ctrlOnly(e);
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "=" || e.key === "-" || e.key === "0") return ctrlOnly(e);
   return ctrlOnly(e) && e.key.toLowerCase() === "j";
 }
 

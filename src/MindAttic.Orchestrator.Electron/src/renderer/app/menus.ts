@@ -5,7 +5,17 @@ import { openDashboardWindow } from "../dashboard/dashboardTabs";
 import { openNewCliDialog } from "../dialogs/NewCliDialog";
 import { openOpenProjectDialog, refreshProjects } from "../dialogs/OpenProjectDialog";
 import { toggleCompact } from "../shell/PhoneLayout";
-import { cliShown, jumpToWaiting, renameShownCli, stepCli, stepLogin, toggleBroadcast } from "./keymap";
+import {
+  cliShown,
+  jumpToWaiting,
+  renameShownCli,
+  resetZoom,
+  stepCli,
+  stepLogin,
+  toggleBroadcast,
+  zoomAvailable,
+  zoomBy,
+} from "./keymap";
 import { openAdminShell, openTicketsApp, pendingReasons, restartDaemon, showRoadmap } from "./mainMenu";
 import { openRoute, panels, type PanelName } from "./routes";
 
@@ -102,6 +112,30 @@ export const commands: readonly CommandContribution[] = [
     accelerator: "Ctrl+Shift+B",
     when: cliShown,
     run: toggleBroadcast,
+  },
+  {
+    id: "orchestrator.zoom.in",
+    title: "Zoom in",
+    category: "View",
+    accelerator: "CmdOrCtrl+=",
+    when: zoomAvailable,
+    run: () => zoomBy(1),
+  },
+  {
+    id: "orchestrator.zoom.out",
+    title: "Zoom out",
+    category: "View",
+    accelerator: "CmdOrCtrl+-",
+    when: zoomAvailable,
+    run: () => zoomBy(-1),
+  },
+  {
+    id: "orchestrator.zoom.reset",
+    title: "Reset zoom",
+    category: "View",
+    accelerator: "CmdOrCtrl+0",
+    when: zoomAvailable,
+    run: resetZoom,
   },
   { id: "orchestrator.roadmap", title: "Roadmap", category: "Dashboard", run: () => void showRoadmap() },
   { id: "orchestrator.tickets.app", title: "Open Tickets", category: "Dashboard", run: () => void openTicketsApp() },
