@@ -6,6 +6,8 @@ import { HostStats } from "../live/HostStats";
 import { LiveActivity } from "../live/LiveActivity";
 import { UserManagementModal } from "../people/UserManagementModal";
 import { UsersWindow } from "../people/UsersWindow";
+import { InboxModal } from "../notices/InboxModal";
+import { NotificationsModal } from "../notices/NotificationsModal";
 import { PhasesView } from "../plans/PhasesView";
 import { PlansModal } from "../plans/PlansModal";
 import { PromptQueuePanel } from "../prompts/PromptQueuePanel";
@@ -18,6 +20,8 @@ import "../prompts/prompts.css";
 
 /** Each built panel's component; a panel not here shows its title until its page lands. */
 const panelComponents: Partial<Record<PanelName, ComponentType>> = {
+  inbox: InboxModal,
+  notifications: NotificationsModal,
   prompts: PromptQueuePanel,
   plans: PlansModal,
   phases: PhasesView,

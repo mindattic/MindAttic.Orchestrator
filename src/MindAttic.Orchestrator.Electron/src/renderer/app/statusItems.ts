@@ -2,9 +2,11 @@ import type { StatusItemContribution } from "@mindattic/electron-shell";
 import { NewCliDialogHost } from "../dialogs/NewCliDialog";
 import { HostInfoStatus } from "../HostInfoStatus";
 import { NoticesStatus } from "../notices/NoticesPanel";
+import { NoticeBadgesStatus } from "../notices/NotificationsModal";
 import { NotificationsStatus } from "../notices/NotificationsStatus";
 
 export const statusItems: readonly StatusItemContribution[] = [
+  { id: "notice-badges", align: "end", order: 5, component: NoticeBadgesStatus },
   { id: "notices", align: "end", order: 10, component: NoticesStatus },
   { id: "notifications", align: "end", order: 20, component: NotificationsStatus },
   { id: "host-info", align: "end", order: 30, component: HostInfoStatus },

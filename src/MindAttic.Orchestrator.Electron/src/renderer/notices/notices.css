@@ -37,3 +37,109 @@
 .orch-notices__none {
   color: var(--ma-muted);
 }
+
+/* The Inbox modal (M.ORCH-T3733): WPF's InboxModal, one card per thing waiting on the owner. */
+.orch-inbox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ma-space-4);
+}
+
+.orch-inbox__list,
+.orch-toasts {
+  height: min(520px, 60vh);
+}
+
+.orch-inbox__row,
+.orch-toast {
+  padding: var(--ma-space-4) 0;
+  border-bottom: 1px solid var(--ma-border);
+}
+
+.orch-inbox__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ma-space-4);
+  align-items: baseline;
+}
+
+.orch-inbox__kind {
+  font-weight: 600;
+  color: var(--ma-warn);
+}
+
+.orch-inbox__where,
+.orch-inbox__command code,
+.orch-toast__text {
+  color: var(--ma-muted);
+}
+
+.orch-inbox__title {
+  margin-top: var(--ma-space-2);
+  white-space: normal;
+}
+
+.orch-inbox__buttons,
+.orch-inbox__delegate {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ma-space-3);
+  margin-top: var(--ma-space-3);
+  align-items: center;
+}
+
+.orch-inbox__delegate {
+  margin-top: 0;
+}
+
+.orch-inbox__command {
+  display: flex;
+  gap: var(--ma-space-3);
+  align-items: center;
+  justify-content: space-between;
+  margin-top: var(--ma-space-3);
+}
+
+.orch-inbox__command code {
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+/* The Notifications modal: WPF's NotificationsModal, each shared toast with its accent light and dismiss X. */
+.orch-toast {
+  display: flex;
+  gap: var(--ma-space-4);
+  align-items: flex-start;
+}
+
+.orch-toast__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.orch-toast__title {
+  all: unset;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--ma-link);
+}
+
+.orch-toast__title:focus-visible {
+  outline: 2px solid var(--ma-focus-ring, var(--ma-link));
+}
+
+.orch-toast__light {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: var(--ma-space-3);
+  border-radius: 50%;
+  background: var(--ma-muted);
+}
+
+.orch-toast__light--working { background: var(--orch-task-working); }
+.orch-toast__light--waiting { background: var(--orch-task-waiting); }
+.orch-toast__light--tickets { background: var(--orch-task-tickets); }
+.orch-toast__light--quiet { background: var(--orch-task-quiet); }
+.orch-toast__light--over { background: var(--orch-task-over); }
+.orch-toast__light--other { background: var(--orch-task-other); }
