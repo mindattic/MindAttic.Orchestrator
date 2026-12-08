@@ -3973,27 +3973,35 @@ public static class AgentGate
             # sent back for a ticket next refused (M.ORCH-T385). None when next can't be asked (not installed, no time left):
             # then workable()'s own count stands; [] when it ran and failed or timed out (M.ORCH-T3563). Its timeout is 30s, under the 60s hook timeout (M.ORCH-T901: next took 17s on a busy
             # machine, past the old 6s, so the cheap count always stood and nagged).
+            import shutil, subprocess
+            exe = os.environ.get("MINDATTIC_ORCHESTRATOR") or shutil.which("orchestrator") or "{{{OrchestratorCliPython}}}"
             try:
-                import shutil, subprocess
-                exe = os.environ.get("MINDATTIC_ORCHESTRATOR") or shutil.which("orchestrator") or "{{{OrchestratorCliPython}}}"
                 if not Path(exe).exists():
                     return None
-                env = dict(os.environ)
-                if pid:
-                    env["MINDATTIC_CLI_PID"] = str(pid)  # this CLI, so what it filed itself stays its own (M.ORCH-T328)
-                # At most 30s, and never past the hook's budget (M.ORCH-T1005): too little left and the cheap count stands.
-                wait = min(30, time_left() - 2)
+                # At most 30s, and never past the hook's budget (M.ORCH-T1005), less the 7s the kill below may take: too little
+                # left and the cheap count stands.
+                wait = min(30, time_left() - 9)
                 if wait < 3:
                     return None
+                env = dict(os.environ)
+            except Exception:
+                return None
+            # From here next was asked: whatever goes wrong is no answer, and the cheap count must not stand in for it (M.ORCH-T3563).
+            try:
+                if pid:
+                    env["MINDATTIC_CLI_PID"] = str(pid)  # this CLI, so what it filed itself stays its own (M.ORCH-T328)
                 # Popen, not run: past the timeout run() kills only exe itself, and what it started keeps the pipes open, so the
-                # hook hung on reading them. The whole tree goes (M.ORCH-T3563).
+                # hook hung on reading them. The whole tree goes.
                 p = subprocess.Popen([exe, "next", "--repos", ",".join(repos)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                      encoding="utf-8", errors="ignore", env=env, stdin=subprocess.DEVNULL)
                 try:
                     out, _ = p.communicate(timeout=wait)
                 except subprocess.TimeoutExpired:
-                    subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                   stderr=subprocess.DEVNULL, timeout=5)
+                    try:
+                        subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                       stderr=subprocess.DEVNULL, timeout=5)
+                    except Exception:
+                        pass
                     p.kill()
                     try:
                         p.communicate(timeout=2)
@@ -4001,11 +4009,9 @@ public static class AgentGate
                         pass
                     return []
                 ids = re.findall(r"^=== (\S+) \(", out or "", re.M)
-                # A call that ran and failed is no answer, and the cheap count (Tickets.db, which next's own failure may be about)
-                # must not stand in for it: nothing is handed out, so the stop isn't sent back (M.ORCH-T3563).
                 return ids if p.returncode == 0 and (ids or "Nothing handed out" in (out or "")) else []
             except Exception:
-                return None
+                return []
 
         def keep_going(repos, ids, sid, why, insisted, provider="Claude"):
             repo = ", ".join(repos)
