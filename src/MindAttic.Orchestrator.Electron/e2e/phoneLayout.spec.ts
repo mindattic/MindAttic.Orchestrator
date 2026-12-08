@@ -28,3 +28,22 @@ test("Compact layout turns the phone layout on at desktop width", async ({ windo
   await window.keyboard.press("Enter");
   await expect(window.getByTestId("touch-bar")).toBeVisible();
 });
+
+test("under the breakpoint the area tabs are a touch-sized bar at the bottom (M.ORCH-T3902)", async ({ window }) => {
+  await window.setViewportSize({ width: 600, height: 900 });
+  const bar = window.getByTestId("area-bar");
+  await expect(bar).toBeVisible();
+  const box = await bar.boundingBox();
+  expect(box && box.y + box.height).toBeGreaterThan(850);
+  for (const name of ["Code", "Tickets", "Flow"]) {
+    const tab = bar.getByRole("tab", { name });
+    const size = await tab.boundingBox();
+    expect(size?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect(size?.width ?? 0).toBeGreaterThanOrEqual(44);
+  }
+  await bar.getByRole("tab", { name: "Tickets" }).click();
+  await expect(window.getByRole("search", { name: "Ticket filters" })).toBeVisible();
+  await expect(window.getByRole("button", { name: "Send to the CLI" })).toHaveCount(0);
+  await bar.getByRole("tab", { name: "Code" }).click();
+  await expect(window.getByRole("button", { name: "Send to the CLI" })).toBeVisible();
+});

@@ -60,3 +60,9 @@ export function sayInputs(text: string, bracketed: boolean): string[] {
   const said = text.trim();
   return said.length > 0 ? [pastePayload(said, bracketed), "\r"] : ["\r"];
 }
+
+/** What the phone layout's bottom bar holds in area `area`: the say row and touch keys only where a CLI can be on screen
+ * (Code); the area tabs always, under them. */
+export function phoneBarRows(area: string | undefined): { readonly cli: boolean; readonly areas: boolean } {
+  return { cli: area === undefined || area === "code", areas: true };
+}

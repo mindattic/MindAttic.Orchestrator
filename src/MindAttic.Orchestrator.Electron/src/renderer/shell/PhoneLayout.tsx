@@ -1,8 +1,10 @@
 import { Button, IconButton, Portal, Textbox } from "@mindattic/electron-react";
+import { useRoute } from "@mindattic/electron-shell";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { parseRoute } from "../../shared/deeplink";
-import { phoneLayout, sayInputs, touchKeys, touchSequence, wantsCompact } from "./compact";
+import { phoneBarRows, phoneLayout, sayInputs, touchKeys, touchSequence, wantsCompact } from "./compact";
 import { shownTerminal } from "./shownTerminal";
+import { TopTabs } from "./TopTabs";
 import "./phone.css";
 
 const COMPACT_KEY = "orchestrator.compact";
@@ -69,9 +71,13 @@ export function PhoneLayoutHost() {
   const phone = phoneLayout(small, forced);
 
   useEffect(() => {
-    const onResize = () => { setSmall((now) => wantsCompact(window.innerWidth, window.innerHeight, now)); };
+    const onResize = () => {
+      setSmall((now) => wantsCompact(window.innerWidth, window.innerHeight, now));
+    };
     window.addEventListener("resize", onResize);
-    return () => { window.removeEventListener("resize", onResize); };
+    return () => {
+      window.removeEventListener("resize", onResize);
+    };
   }, []);
 
   useEffect(() => {
@@ -81,9 +87,13 @@ export function PhoneLayoutHost() {
 
   useEffect(() => {
     // The drawer closes once a person or CLI is chosen in it.
-    const onRoute = () => { if (drawerOpen) setDrawer(false); };
+    const onRoute = () => {
+      if (drawerOpen) setDrawer(false);
+    };
     window.addEventListener("hashchange", onRoute);
-    return () => { window.removeEventListener("hashchange", onRoute); };
+    return () => {
+      window.removeEventListener("hashchange", onRoute);
+    };
   }, []);
 
   return phone ? (
@@ -96,21 +106,34 @@ export function PhoneLayoutHost() {
 /** The phone layout's menu button (PhonePickers' DrawerButton): opens the sidebar as a drawer. Hidden on the desktop. */
 export function PhonePickers() {
   const open = useSyncExternalStore(subscribe, () => drawerOpen);
+  if (useRoute().area?.id !== "code") return null;
   return (
     <span className="orch-phone-pickers">
-      <IconButton icon="☰" label="Show people and tickets" title="People, organizations and their tickets" aria-pressed={open} onClick={() => { setDrawer(!open); }} />
+      <IconButton
+        icon="☰"
+        label="Show people and tickets"
+        title="People, organizations and their tickets"
+        aria-pressed={open}
+        onClick={() => {
+          setDrawer(!open);
+        }}
+      />
     </span>
   );
 }
 
-/** The touch bar (TouchBar): the say row over the touch keys, its height kept in --orch-touchbar-height for the page above. */
+/** The touch bar (TouchBar): the say row over the touch keys on the Code area, then the area tabs; its height kept in
+ * --orch-touchbar-height for the page above. */
 export function TouchBar() {
   const bar = useRef<HTMLDivElement>(null);
+  const rows = phoneBarRows(useRoute().area?.id);
   useEffect(() => {
     const element = bar.current;
     if (!element) return;
     const root = document.documentElement;
-    const observer = new ResizeObserver(() => { root.style.setProperty("--orch-touchbar-height", `${String(element.offsetHeight)}px`); });
+    const observer = new ResizeObserver(() => {
+      root.style.setProperty("--orch-touchbar-height", `${String(element.offsetHeight)}px`);
+    });
     observer.observe(element);
     return () => {
       observer.disconnect();
@@ -119,22 +142,29 @@ export function TouchBar() {
   }, []);
   return (
     <div className="orch-touchbar" ref={bar} role="toolbar" aria-label="Touch keys for the CLI" data-testid="touch-bar">
-      <SayRow />
-      <div className="orch-touchbar__keys">
-        {touchKeys.map((key) => (
-          <Button
-            key={key.name}
-            className="orch-touchbar__key"
-            tabIndex={-1}
-            aria-label={key.label}
-            title={key.tip}
-            onMouseDown={(e) => { e.preventDefault(); }}
-            onClick={() => { sendToShown([touchSequence(key.name) ?? ""]); }}
-          >
-            {key.face}
-          </Button>
-        ))}
-      </div>
+      {rows.cli ? <SayRow /> : null}
+      {rows.cli ? (
+        <div className="orch-touchbar__keys">
+          {touchKeys.map((key) => (
+            <Button
+              key={key.name}
+              className="orch-touchbar__key"
+              tabIndex={-1}
+              aria-label={key.label}
+              title={key.tip}
+              onMouseDown={(e) => {
+                e.preventDefault();
+              }}
+              onClick={() => {
+                sendToShown([touchSequence(key.name) ?? ""]);
+              }}
+            >
+              {key.face}
+            </Button>
+          ))}
+        </div>
+      ) : null}
+      {rows.areas ? <TopTabs /> : null}
     </div>
   );
 }

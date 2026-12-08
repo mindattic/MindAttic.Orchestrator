@@ -1,7 +1,16 @@
 // The phone layout's breakpoints, compact toggle, touch keys and say row (M.ORCH-T3728). Run only when the owner asks: npm test.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { COMPACT_BELOW, COMPACT_HYSTERESIS, phoneLayout, sayInputs, touchKeys, touchSequence, wantsCompact } from "../src/renderer/shell/compact.ts";
+import {
+  COMPACT_BELOW,
+  COMPACT_HYSTERESIS,
+  phoneBarRows,
+  phoneLayout,
+  sayInputs,
+  touchKeys,
+  touchSequence,
+  wantsCompact,
+} from "../src/renderer/shell/compact.ts";
 import { registerShownTerminal, shownTerminal } from "../src/renderer/shell/shownTerminal.ts";
 
 void test("the layout switches at WPF's breakpoints", () => {
@@ -26,7 +35,10 @@ void test("Compact layout turns the phone layout on at any width", () => {
 });
 
 void test("each touch key sends the bytes its key would", () => {
-  assert.deepEqual(touchKeys.map((k) => k.name), ["esc", "tab", "shift-tab", "up", "down", "left", "right", "ctrl-c", "enter", "voice"]);
+  assert.deepEqual(
+    touchKeys.map((k) => k.name),
+    ["esc", "tab", "shift-tab", "up", "down", "left", "right", "ctrl-c", "enter", "voice"],
+  );
   assert.ok(touchKeys.every((k) => touchSequence(k.name) !== undefined));
   assert.equal(touchSequence("shift-tab"), "\x1b[Z");
   assert.equal(touchSequence("CTRL-C"), "\x03");
@@ -49,4 +61,11 @@ void test("the shown terminal is the last one registered until it leaves", () =>
   assert.equal(shownTerminal(), second);
   leaveSecond();
   assert.equal(shownTerminal(), undefined);
+});
+
+void test("the bottom bar holds the CLI rows on Code only and the area tabs everywhere (M.ORCH-T3902)", () => {
+  assert.deepEqual(phoneBarRows("code"), { cli: true, areas: true });
+  assert.deepEqual(phoneBarRows("tickets"), { cli: false, areas: true });
+  assert.deepEqual(phoneBarRows("flow"), { cli: false, areas: true });
+  assert.deepEqual(phoneBarRows(undefined), { cli: true, areas: true });
 });

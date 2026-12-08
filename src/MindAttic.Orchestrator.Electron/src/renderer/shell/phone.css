@@ -70,3 +70,35 @@
   min-height: 44px;
   font-size: 15px;
 }
+
+/* The area tabs move from under the title bar to the bottom bar (M.ORCH-T3902), each an even, touch-sized share. */
+:root[data-orch-phone] .ma-shell > .ma-shell-areas {
+  display: none;
+}
+
+.orch-toptabs .ma-tabstrip {
+  border-top: 1px solid var(--ma-chrome-border);
+  border-bottom: 0;
+}
+
+.orch-toptabs .ma-tabstrip__list {
+  flex: 1;
+}
+
+.orch-toptabs .ma-tab {
+  flex: 1;
+  justify-content: center;
+  max-width: none;
+  min-height: 48px;
+}
+
+.orch-toptabs .ma-tab--selected,
+.orch-toptabs .ma-tab--selected:hover:not(.ma-tab--disabled) {
+  box-shadow: inset 0 2px 0 var(--ma-tab-accent);
+}
+
+/* The Tickets area's phone layout: each filter takes the row's width and the controls are touch high. */
+:root[data-orch-phone] .orch-ticket-filters > * {
+  flex: 1 1 100%;
+  min-height: 44px;
+}
