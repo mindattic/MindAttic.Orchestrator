@@ -28,8 +28,22 @@
   font-size: 10px;
 }
 
+/* The kit's .ma-progress has min-width: 80px, which two bars can't have in a 240px sidebar: the bars give way, the name doesn't. */
 .orch-usage-bar__bar {
+  flex: 0 1 28px;
   width: 28px;
+  min-width: 8px;
+}
+
+.orch-login-card__bars,
+.orch-usage-bar {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.orch-login-card .orch-sidebar-login__name {
+  flex: 0 0 auto;
+  max-width: 60%;
 }
 
 .orch-usage-bar__bar .ma-progress__track {
