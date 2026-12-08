@@ -425,6 +425,10 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         [Description("true (default): once the window a CLI stopped for resets, a resume nudge is left for its hook to add at its next prompt (nothing is typed into its box); false only alerts you that it's waiting.")]
         public bool? ResumeAfterReset { get; init; }
 
+        [CommandOption("--resume-after-reset-minutes <M>")]
+        [Description("Minutes past its reset before the work of a CLI stopped at its 5-hour cutoff is resumed: its resume is queued and typed once it settles idle (0 to 1440, default 1; never less than the wake grace). The weekly cutoff isn't resumed past.")]
+        public double? ResumeAfterResetMinutes { get; init; }
+
         [CommandOption("--orphan-redispatches <N>")]
         [Description("How many times a ticket whose CLI or tab exited mid-task (orphaned) is redispatched, handed back to its repo's /allocate CLI or started again in a new tab in its repo's checkout, before it's left for you as one that keeps dying (default 3; 0 only shows it as orphaned).")]
         public int? OrphanRedispatches { get; init; }
@@ -1102,6 +1106,12 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
             s = s with { ResumeAfterReset = resume };
             changed = true;
         }
+        if (settings.ResumeAfterResetMinutes is { } resumeDelay)
+        {
+            if (resumeDelay is < 0 or > 1440) { AnsiConsole.MarkupLine("[red]--resume-after-reset-minutes is 0 to 1440.[/]"); return 1; }
+            s = s with { LimitResumeDelayMinutes = resumeDelay };
+            changed = true;
+        }
         if (settings.OrphanRedispatches is { } redispatches)
         {
             if (redispatches is < 0 or > 20) { AnsiConsole.MarkupLine("[red]--orphan-redispatches is 0 to 20.[/]"); return 1; }
@@ -1305,7 +1315,7 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
                   Markup.Escape(string.Join("; ", clis.Select(c => $"CLI {c.Key} for {string.Join(", ", c.Value)}")))) +
             " · a new CLI starts with it off until /allocate is typed there" +
             (s.KeepGoing ? " · /allocate CLIs keep going through their workable tickets without asking" : " · /allocate CLIs may stop between tickets") +
-            (s.ResumeAfterReset ? " · a CLI stopped for a window is told to carry on once it resets" : " · you're alerted when a CLI stopped for a window could carry on after its reset") +
+            (s.ResumeAfterReset ? $" · a CLI stopped for a window is told to carry on once it resets (a 5-hour stop {s.LimitResumeDelayMinutes:0.#} min after)" : " · you're alerted when a CLI stopped for a window could carry on after its reset") +
             (s.OrphanRedispatches > 0 ? $" · a ticket whose CLI or tab exited mid-task is orphaned after {s.OrphanQuietMinutes} quiet min and redispatched in its repo's checkout, up to {s.OrphanRedispatches} times"
                 : $" · a ticket whose CLI or tab exited mid-task is shown as orphaned after {s.OrphanQuietMinutes} quiet min, not redispatched") +
             (s.AutoLogin ? " · a new Claude tab goes on a free per-CLI login (one CLI per account), else the API key while billing is on" : " · a new Claude tab needs --account (or the API key while billing is on)") +

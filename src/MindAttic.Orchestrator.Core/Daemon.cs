@@ -132,7 +132,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
             status?.PublishReadings([Status.MeterReading.Of(probe.Label, reading, signedIn: null, "probe")]);
         var cycler = new ContextCycler();
         var allocate = new Allocate(store, cycler, lease) { WaitingPath = Allocate.DefaultWaitingPath };
-        var waker = new LimitWaker(cycler, store);
+        var waker = new LimitWaker(cycler, store) { Queue = QueueResume };
         var pilotWaker = new AllocateWaker(cycler, store);
         // One daemon wakes the CLIs: an `orchestrator daemon` run beside the logon one would type every resume twice.
         using var wakeLease = new DispatchLease(store.Directory, LimitWaker.LeaseName, store.Db);
@@ -812,6 +812,25 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
             () => Mesh.PromptQueueDelivery.Settle(store.LoadSettings()) + TimeSpan.FromMilliseconds(500),
             failed: failure => Say(LogEventLevel.Warning, $"queued prompts: couldn't deliver them (retrying on the next badge change or tick): {failure}"),
             delivered: () => MeshUi.Tick());
+    }
+
+    /// <summary>Queues <paramref name="text"/> on the prompt queue of the hosted CLI that runs Claude process <paramref name="pid"/>
+    /// (M.ORCH-T3908), typed by <see cref="PromptDelivery"/> once it settles idle; false when no CLI hosted here runs it.</summary>
+    private bool QueueResume(int pid, string text)
+    {
+        try
+        {
+            var parents = ProcessTree.ParentMap();
+            if (Term.TermSessions.Enumerate().FirstOrDefault(r => r.HostPid > 0 && ProcessTree.IsAncestor(r.HostPid, pid, parents)) is not { } host)
+                return false;
+            Mesh.PromptQueue.Add(MeshUi.Replica, host.Id, text, "orchestrator");
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.Data.Common.DbException)
+        {
+            Say(LogEventLevel.Warning, $"resume after reset: couldn't queue it for the CLI (pid {pid}): {ex.Message}");
+            return false;
+        }
     }
 
     private Task shareLocks = Task.CompletedTask;

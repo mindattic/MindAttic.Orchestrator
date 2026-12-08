@@ -223,4 +223,38 @@ public sealed class LimitWakerTests
         daemon.ReportWakes([new LimitWaker.Wake("a", "Prose", stop, "told"), new LimitWaker.Wake("b", "Prose", stop, "waiting")]);
         Assert.That(alerts, Is.EqualTo(new[] { "told", "waiting" }));
     }
+
+    [Test]
+    public void A_cli_past_its_five_hour_cutoff_has_its_resume_queued_after_the_reset_plus_the_delay_and_not_before()
+    {
+        // M.ORCH-T3908: the stopped /allocate CLI carries on with no one there and no timer an agent made: its resume is queued
+        // on its own prompt queue, typed once it settles idle, at reset + the resume delay.
+        var settings = new OrchestratorSettings { LimitWakeGraceMinutes = 1, LimitResumeDelayMinutes = 2 };
+        var queued = new List<(int Pid, string Text)>();
+        var waker = new LimitWaker(cycler, store) { IsAlive = _ => true, Queue = (pid, text) => { queued.Add((pid, text)); return true; } };
+        State("stopped", 42, "busy", Now.AddMinutes(-10), until: null);
+        Assert.That(waker.Tick(Wall, true, Now, settings), Is.Empty, "held at the cutoff");
+        State("stopped", 42, "idle", Now, until: Reset);
+
+        Assert.That(waker.Tick(Open, true, Reset.AddMinutes(1), settings), Is.Empty, "past the grace but not the delay");
+        Assert.That(queued, Is.Empty);
+        var w = waker.Tick(Open, true, Reset.AddMinutes(2), settings).Single();
+        Assert.That((w.SessionId, w.Stop.UntilUtc), Is.EqualTo(("stopped", Reset)));
+        Assert.That(queued.Single().Pid, Is.EqualTo(42));
+        Assert.That(queued.Single().Text, Does.Contain("The 5-hour window you stopped for reset"));
+        Assert.That(w.Line, Does.Contain("resume queued"));
+        Assert.That(Nudges(), Is.Empty, "queued, so no hook nudge as well");
+        Assert.That(waker.Tick(Open, true, Reset.AddMinutes(3), settings), Is.Empty, "once");
+        Assert.That(LimitWaker.ResumeUtc(Reset, settings), Is.EqualTo(Reset.AddMinutes(2)));
+    }
+
+    [Test]
+    public void A_weekly_stop_is_never_queued_a_resume()
+    {
+        var queued = 0;
+        var waker = new LimitWaker(cycler, store) { IsAlive = _ => true, Queue = (_, _) => { queued++; return true; } };
+        State("week", 42, "idle", Now.AddHours(-1), until: Now.AddMinutes(-5), window: "weekly");
+        Assert.That(waker.Tick(Open, true, Now, new OrchestratorSettings { LimitResumeDelayMinutes = 2 }), Has.Count.EqualTo(1));
+        Assert.That((queued, Nudges().Count), Is.EqualTo((0, 1)), "only the hook's nudge");
+    }
 }

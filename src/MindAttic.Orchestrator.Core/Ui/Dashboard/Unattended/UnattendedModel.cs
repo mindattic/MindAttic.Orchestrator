@@ -164,7 +164,7 @@ public sealed class UnattendedModel(Func<DateTime, UnattendedRead?> read) : IUiS
                 ? (UnattendedState.Locked, $"Locked ({locked.Reason}) since {WeeklyAllowances.When(locked.SinceUtc)}", locked.Reason == LoginLocks.ReasonWeeklyCutoff ? row?.WeekResetAt(nowUtc) : null)
                 : !dir.SignedIn ? (UnattendedState.Off, "Not signed in on this machine", (DateTime?)null)
                 : week is { } w && w >= weeklyCutoff ? (UnattendedState.WeeklyCutoff, Until($"At its {weeklyCutoff}% weekly cutoff", row?.WeekResetAt(nowUtc)), row?.WeekResetAt(nowUtc))
-                : five is { } f && f >= fiveHourCutoff ? (UnattendedState.WaitingReset, Until($"Waiting for its 5-hour reset ({fiveHourCutoff}% cutoff)", row?.FiveHourResetAt(nowUtc)), row?.FiveHourResetAt(nowUtc))
+                : five is { } f && f >= fiveHourCutoff ? (UnattendedState.WaitingReset, Resumes($"Waiting for its 5-hour reset ({fiveHourCutoff}% cutoff)", row?.FiveHourResetAt(nowUtc), r.Settings), row?.FiveHourResetAt(nowUtc))
                 : r.Memory is { Level: > MemoryLevel.Ok } m ? (UnattendedState.MemoryHold, $"Held by the memory guard ({m.Key})", null)
                 : working.Count > 0 || mine.Any(c => !c.Idle) ? (UnattendedState.Working, working.Count > 0 ? $"Working {string.Join(", ", working)}" : "Working", null)
                 : (UnattendedState.Idle, queued.Count > 0 ? $"Idle, {queued.Count} queued" : "Idle", null);
@@ -210,6 +210,12 @@ public sealed class UnattendedModel(Func<DateTime, UnattendedRead?> read) : IUiS
         [.. rows.Select(t => t.Id.ToUpperInvariant()).Order(StringComparer.Ordinal)];
 
     private static string Until(string what, DateTime? whenUtc) => whenUtc is { } w ? $"{what} until {WeeklyAllowances.When(w)}" : what;
+
+    /// <summary>When a login waiting for its 5-hour reset has its work resumed (M.ORCH-T3908): the reset plus the resume delay.</summary>
+    private static DateTime? Resume(DateTime? resetUtc, OrchestratorSettings s) => resetUtc is { } r ? LimitWaker.ResumeUtc(r, s) : null;
+
+    private static string Resumes(string what, DateTime? resetUtc, OrchestratorSettings s) =>
+        Resume(resetUtc, s) is { } at ? $"{Until(what, resetUtc)}; work resumes at {WeeklyAllowances.When(at)}" : what;
 
     /// <summary>What the stores hold now: <paramref name="store"/>'s settings, cutoffs, allowances and locks, its database's usage
     /// rows and CLI roster, the login folders in <paramref name="dirs"/>, the shared memory guard's state, and the ticket rows of

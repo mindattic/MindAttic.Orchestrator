@@ -65,6 +65,17 @@ public sealed class UnattendedTests
     }
 
     [Test]
+    public void A_login_waiting_for_its_five_hour_reset_says_when_its_work_resumes()
+    {
+        // M.ORCH-T3908: the reset plus the resume delay, as LimitWaker resumes it.
+        var r = Read();
+        var slice = UnattendedModel.Of(r with { Settings = r.Settings with { LimitResumeDelayMinutes = 2 } }, Now);
+        var five = Login(slice, "five@x.com");
+        Assert.That(five.Until, Is.EqualTo((DateTime?)Now.AddHours(2)), "Until stays the reset");
+        Assert.That(five.Line, Does.EndWith($"work resumes at {WeeklyAllowances.When(Now.AddHours(2).AddMinutes(2))}"));
+    }
+
+    [Test]
     public void A_window_whose_reset_passed_on_the_clock_lifts_its_wait()
     {
         var later = Now.AddHours(3);

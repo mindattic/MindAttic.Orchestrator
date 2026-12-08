@@ -37,6 +37,11 @@ public sealed class LimitWaker(ContextCycler cycler, JsonStore store)
     /// <summary>Whether the CLI process is still running (seam).</summary>
     internal Func<int, bool> IsAlive { get; init; } = ContextCycler.IsClaude;
 
+    /// <summary>Queues a prompt on the CLI process's own prompt queue (M.ORCH-T3908), which types it once that CLI has settled idle,
+    /// so a CLI stopped at its 5-hour cutoff carries on with no one there; false when it has no queue (not hosted here, no shared
+    /// UI state). Null leaves only the hook's nudge.</summary>
+    public Func<int, string, bool>? Queue { get; init; }
+
     /// <param name="Line">What's said to you (log and dashboard alert); the resume nudge itself is left for the CLI's hook.</param>
     public sealed record Wake(string SessionId, string Where, LimitStop Stop, string Line);
 
@@ -120,7 +125,7 @@ public sealed class LimitWaker(ContextCycler cycler, JsonStore store)
 
         var newest = Newest();
         var due = newest
-            .Where(c => c is { Idle: true, LimitStop: { } stop } && nowUtc - stop.UntilUtc >= grace &&
+            .Where(c => c is { Idle: true, LimitStop: { } stop } && nowUtc - stop.UntilUtc >= Wait(stop) &&
                         nowUtc - HeldPast(stop.UntilUtc) <= forget &&
                         !woken.ContainsKey(Key(c.SessionId, stop)))
             .Where(c => IsAlive(c.Pid!.Value))
@@ -152,9 +157,12 @@ public sealed class LimitWaker(ContextCycler cycler, JsonStore store)
             foreach (var (c, stop) in due)
             {
                 var where = Where(c.Cwd);
-                var left = nudge && CliNudges.Leave(cycler.Directory, c.Pid!.Value, "resume", ResumePrompt(stop, nowUtc));
+                var queued = nudge && !Weekly(stop) && Queue is { } queue && queue(c.Pid!.Value, ResumePrompt(stop, nowUtc));
+                var left = queued || nudge && CliNudges.Leave(cycler.Directory, c.Pid!.Value, "resume", ResumePrompt(stop, nowUtc));
                 var reset = Clock(stop.UntilUtc, nowUtc);
-                var line = left
+                var line = queued
+                    ? $"after the {stop.Window} window reset at {reset}, the CLI in {where} (it stopped for the limit at {Clock(stop.StoppedUtc, nowUtc)}) has its resume queued; it's typed once the CLI settles idle"
+                    : left
                     ? $"after the {stop.Window} window reset at {reset}, the CLI in {where} (it stopped for the limit at {Clock(stop.StoppedUtc, nowUtc)}) is told to carry on at its next prompt; nothing is typed into its box"
                     : $"The {stop.Window} window reset at {reset}: the CLI in {where} stopped for it at {Clock(stop.StoppedUtc, nowUtc)} and " +
                       (c.Idle ? "is still idle" : "hasn't gone on since") + ". Tell it to carry on (" +
@@ -168,6 +176,17 @@ public sealed class LimitWaker(ContextCycler cycler, JsonStore store)
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         return wakes;
     }
+
+    /// <summary>How long past its reset a stop waits before it's woken: <see cref="OrchestratorSettings.LimitResumeDelayMinutes"/> for a
+    /// 5-hour stop (M.ORCH-T3908), never less than the grace; the grace alone for a weekly one.</summary>
+    private TimeSpan Wait(LimitStop stop) => Weekly(stop) || resumeDelay < grace ? grace : resumeDelay;
+
+    private static bool Weekly(LimitStop stop) => stop.Window.Equals("weekly", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>When a stop at the 5-hour cutoff whose window resets at <paramref name="resetUtc"/> is resumed under <paramref name="s"/>:
+    /// the later of the grace and <see cref="OrchestratorSettings.LimitResumeDelayMinutes"/> past it (M.ORCH-T3908).</summary>
+    public static DateTime ResumeUtc(DateTime resetUtc, OrchestratorSettings s) =>
+        resetUtc + TimeSpan.FromMinutes(Math.Max(Math.Max(0, s.LimitWakeGraceMinutes), Math.Max(0, s.LimitResumeDelayMinutes)));
 
     /// <summary>The newest session of each CLI that recorded its process id.</summary>
     private List<SessionContext> Newest() => [.. cycler.Load()
