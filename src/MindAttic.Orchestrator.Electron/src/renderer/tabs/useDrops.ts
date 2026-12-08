@@ -1,0 +1,66 @@
+import { TAB_DRAG_TYPE, toast } from "@mindattic/electron-react";
+import { useSyncExternalStore, type DragEvent } from "react";
+import { host } from "../host";
+import { waitingOn, type DropPlan } from "./drops";
+
+let moving: ReadonlySet<string> = new Set();
+const listeners = new Set<() => void>();
+
+function setMoving(next: ReadonlySet<string>) {
+  moving = next;
+  for (const listener of listeners) listener();
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/** The tabs whose move to another login hasn't landed yet; each shows a spinner until it does. */
+export function useMovingTabs(): ReadonlySet<string> {
+  return useSyncExternalStore(subscribe, () => moving);
+}
+
+/** Runs a drop's plan: a move to another login here goes to cmd.tab.move; one still waiting on Core says why. */
+export function useRunDrop(): (plan: DropPlan) => void {
+  const move = host.useHostCall("cmd.tab.move");
+  return (plan) => {
+    const reason = waitingOn(plan);
+    if (reason) {
+      toast({ kind: "info", message: reason });
+      return;
+    }
+    if (plan.kind !== "moveTab") return;
+    const { tabId, toLogin } = plan.params;
+    setMoving(new Set([...moving, tabId]));
+    void move
+      .call(plan.params)
+      .then((done) => {
+        if (!done) toast({ kind: "error", message: `Couldn't move the CLI to ${toLogin}.` });
+      })
+      .finally(() => {
+        setMoving(new Set([...moving].filter((id) => id !== tabId)));
+      });
+  };
+}
+
+/** The tab key a drag carries from a kit TabStrip, or undefined (readable only on drop). */
+export const draggedTab = (event: DragEvent): string | undefined =>
+  event.dataTransfer.getData(TAB_DRAG_TYPE) || undefined;
+
+/** Whether a drag carries a tab, readable while it hovers. */
+export const carriesTab = (event: DragEvent): boolean => event.dataTransfer.types.includes(TAB_DRAG_TYPE);
+
+/** Shows `text` as the drag's ghost in place of the browser's snapshot of the tab. */
+export function setDragGhost(dataTransfer: DataTransfer, text: string) {
+  const ghost = document.createElement("div");
+  ghost.className = "orch-drag-ghost";
+  ghost.textContent = text;
+  document.body.appendChild(ghost);
+  dataTransfer.setDragImage(ghost, 12, 12);
+  setTimeout(() => {
+    ghost.remove();
+  }, 0);
+}

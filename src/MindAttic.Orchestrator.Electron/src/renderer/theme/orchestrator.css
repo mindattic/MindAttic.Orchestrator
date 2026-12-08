@@ -299,3 +299,26 @@
 .orch-broadcast__text {
   flex: 1;
 }
+
+/* A tab dragged from the strip onto a login row (M.ORCH-T3726): the row it would move to, and the ghost naming the tab. */
+.orch-tab-drop {
+  display: contents;
+}
+
+.orch-tab-drop--over > * {
+  outline: 1px dashed var(--ma-accent);
+  outline-offset: -1px;
+}
+
+.orch-drag-ghost {
+  position: fixed;
+  top: -1000px;
+  left: -1000px;
+  padding: var(--ma-space-1) var(--ma-space-2);
+  border: 1px solid var(--ma-accent);
+  border-radius: var(--ma-radius-sm);
+  background: var(--ma-surface);
+  color: var(--ma-text);
+  font: inherit;
+  white-space: nowrap;
+}
