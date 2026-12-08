@@ -24,6 +24,26 @@ who the node is, which overlay networks it is on and at what address, and which 
 | `peerKeyFingerprint` | string or null | Fingerprint of the Orchestrator peer key the node signs with. |
 | `gatewayUrl` | string or null | The node's Orchestrator gateway URL; null when it serves none. |
 | `protocolVersion` | integer | The Orchestrator mesh protocol the node speaks (`MeshClaims.Protocol`). |
+| `keyNodeId` | string or null | The node's mesh-transport NodeId (M.ORCH-T3694): lowercase base32 of the first 20 bytes of SHA-256 over its mesh public key's SubjectPublicKeyInfo, 32 characters. Null until the node has a mesh key. |
+
+## Mesh keys and certificates (M.ORCH-T3694)
+
+The transport identity behind `keyNodeId`, in `src/MindAttic.Orchestrator.Core/Mesh/Transport/` and designed in
+[`docs/electron/mesh-transport.md`](../electron/mesh-transport.md) section 3:
+
+- `NodeKeys`: the node's ECDSA P-256 key pair, a PKCS#8 file sealed with DPAPI (`CurrentUser`) at
+  `%LOCALAPPDATA%\MindAttic\Orchestrator\mesh\node.key.dpapi`, ACL'd to that user; `NodeId(...)` is the hash above.
+- `MeshCa`: the mesh root (10 years, key sealed with DPAPI `LocalMachine` on the founding node, leaving it only through
+  `ExportRoot`, a passphrase-encrypted PKCS#8 export for an explicit owner command) and issuer certificates (1 year). The
+  mesh id is the first 16 hex characters of SHA-256 over the root's SubjectPublicKeyInfo.
+- `NodeCertificate`: an issuer-signed node certificate, `CN=<machine>`, SAN URI `mindattic-mesh://<meshId>/node/<NodeId>`,
+  EKU server and client auth, not a CA, 16-byte random serial, 1 year by default; renewed once two thirds of its life has
+  passed.
+- `PeerValidator`: accepts a peer only when its chain ends at the mesh root (custom root trust, no Windows store, no online
+  revocation), its key's NodeId equals its SAN's and its mesh id is this mesh's, it has both EKUs and isn't a CA, neither
+  it nor an issuer in its chain is revoked, and when dialling it is the NodeId meant.
+
+No private key, passphrase or export is ever logged, printed, committed or put in this record.
 
 ## Rules
 
@@ -64,6 +84,7 @@ who the node is, which overlay networks it is on and at what address, and which 
   "wireGuardPublicKey": "xTIBA5rboUvnH4htodjb6e697QjLERt1NAB4mZqp8Dg=",
   "peerKeyFingerprint": "SHA256:9b1c0f4e2a7d6e8f3c5b1a0d9e8f7c6b5a4d3e2f1c0b9a8d7e6f5c4b3a2d1e0f",
   "gatewayUrl": "https://desktop-01.tailnet-example.ts.net:7443/",
-  "protocolVersion": 2
+  "protocolVersion": 2,
+  "keyNodeId": "mfrggzdfmztwq2lknnwg23tpobyxe43u"
 }
 ```

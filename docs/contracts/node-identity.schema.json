@@ -27,6 +27,7 @@
     "wireGuardPublicKey": { "type": ["string", "null"], "pattern": "^[A-Za-z0-9+/]{43}=$", "description": "WireGuard public key (base64); set only with a mindattic-mesh overlay." },
     "peerKeyFingerprint": { "type": ["string", "null"], "description": "Fingerprint of the Orchestrator peer key the node signs with." },
     "gatewayUrl": { "type": ["string", "null"], "format": "uri" },
-    "protocolVersion": { "type": "integer", "minimum": 1, "description": "The Orchestrator mesh protocol the node speaks." }
+    "protocolVersion": { "type": "integer", "minimum": 1, "description": "The Orchestrator mesh protocol the node speaks." },
+    "keyNodeId": { "type": ["string", "null"], "pattern": "^[a-z2-7]{32}$", "description": "The mesh-transport NodeId: lowercase base32 of the first 20 bytes of SHA-256 over the node's mesh public key (SubjectPublicKeyInfo)." }
   }
 }

@@ -20,6 +20,8 @@ namespace MindAttic.Orchestrator.Mesh;
 /// <param name="PeerKeyFingerprint">The fingerprint of the Orchestrator peer key the node signs with.</param>
 /// <param name="GatewayUrl">The node's Orchestrator gateway URL, null when it serves none.</param>
 /// <param name="ProtocolVersion">The Orchestrator mesh protocol the node speaks (<see cref="MeshClaims.Protocol"/>).</param>
+/// <param name="KeyNodeId">The node's mesh-transport NodeId, the hash of its mesh public key (<see cref="Transport.NodeKeys.NodeId(System.Security.Cryptography.ECDsa)"/>);
+/// null until the node has a mesh key.</param>
 public sealed record MeshNodeIdentity(
     int ContractVersion,
     Guid NodeId,
@@ -31,7 +33,8 @@ public sealed record MeshNodeIdentity(
     string? WireGuardPublicKey,
     string? PeerKeyFingerprint,
     string? GatewayUrl,
-    int ProtocolVersion)
+    int ProtocolVersion,
+    string? KeyNodeId = null)
 {
     /// <summary>The contract version this build writes.</summary>
     public const int CurrentContractVersion = 1;
