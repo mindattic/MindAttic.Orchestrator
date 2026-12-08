@@ -1,3 +1,4 @@
+import type { MenuItemModel } from "@mindattic/electron-bridge";
 import type { StateOf } from "@mindattic/electron-bridge/contract";
 import type contract from "@mindattic/orchestrator-contract";
 import type { OrchestratorRoute } from "../../shared/deeplink";
@@ -52,6 +53,16 @@ export const canDelegate = (row: InboxRow): boolean => row.isTicket && row.canDe
 
 /** A Dashboard menu label with its badge, as WPF's "Inbox (3)"; the bare label with none. */
 export const badgeLabel = (label: string, badge: string | undefined): string => (badge ? `${label} (${badge})` : label);
+
+/** The menu item, and its submenu's, with badgeLabel as the label of each whose id has a badge in `badges`. */
+export function badgeMenuItem(item: MenuItemModel, badges: Readonly<Record<string, string | undefined>>): MenuItemModel {
+  const badge = item.id === undefined ? undefined : badges[item.id];
+  return {
+    ...item,
+    ...(badge && item.label !== undefined ? { label: badgeLabel(item.label, badge) } : {}),
+    ...(item.submenu ? { submenu: item.submenu.map((child) => badgeMenuItem(child, badges)) } : {}),
+  };
+}
 
 /** What the Inbox says after an act: Core's message, then the line of the Queue's Release or Start it led to, if any. */
 export const actResultText = (result: { readonly message: string }, queued?: string): string =>

@@ -6,6 +6,7 @@ import { mountApp } from "@mindattic/electron-shell";
 import contract from "@mindattic/orchestrator-contract";
 import { app } from "./app/app";
 import { routeDeepLinks } from "./app/deepLinks";
+import { BadgedMenu } from "./notices/BadgedMenu";
 import { beginSessionRestore, SessionRestore } from "./SessionRestore";
 import { PhonePickers } from "./shell/PhoneLayout";
 
@@ -17,6 +18,7 @@ mountApp(app, "#root", {
   bridge,
   deepLinks: false,
   frame: {
+    menu: <BadgedMenu />,
     actions: (
       <>
         <PhonePickers />

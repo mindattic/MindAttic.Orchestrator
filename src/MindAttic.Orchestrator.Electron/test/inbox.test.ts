@@ -1,7 +1,7 @@
 // The Inbox and Notifications modals (M.ORCH-T3733). Run only when the owner asks: npm test.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { actResultText, badgeLabel, canDelegate, inboxButtons, toastItemRoute, toastLight, type InboxRow } from "../src/renderer/notices/inbox.ts";
+import { actResultText, badgeLabel, badgeMenuItem, canDelegate, inboxButtons, toastItemRoute, toastLight, type InboxRow } from "../src/renderer/notices/inbox.ts";
 
 const row = (over: Partial<InboxRow> = {}): InboxRow => ({
   key: "k",
@@ -58,4 +58,16 @@ void test("opening a notification goes to its tab, else its ticket; mark-read co
   assert.equal(toastItemRoute({ tab: null, ticket: null }), undefined);
   assert.equal(toastLight("waiting"), "waiting");
   assert.equal(toastLight("strange"), "other");
+});
+
+void test("a menu's badged items read as WPF's Dashboard menu, the rest as they were (M.ORCH-T4049)", () => {
+  const dashboard = {
+    label: "Dashboard",
+    submenu: [{ id: "inbox", label: "Inbox" }, { id: "notifications", label: "Notifications" }, { type: "separator" as const }, { id: "plans", label: "Plans" }],
+  };
+  assert.deepEqual(badgeMenuItem(dashboard, { inbox: "3", notifications: "" }), {
+    label: "Dashboard",
+    submenu: [{ id: "inbox", label: "Inbox (3)" }, { id: "notifications", label: "Notifications" }, { type: "separator" }, { id: "plans", label: "Plans" }],
+  });
+  assert.deepEqual(badgeMenuItem(dashboard, {}), dashboard);
 });
