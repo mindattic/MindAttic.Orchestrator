@@ -5,9 +5,10 @@ namespace MindAttic.Orchestrator.Ui.Dashboard.Sessions;
 /// <summary>
 /// Save and restore as the dashboard runs them (M.ORCH-T3690): one Quick Save All and one Quick Load All at a time, and the
 /// /allocate and /crossrepo each CLI had when Quick Save All wound it down (M.ORCH-T2071), kept until its /allocate is on again so
-/// the newer autosave never loses what the save state had. Panes are keyed by reference.
+/// the newer autosave never loses what the save state had. Panes are keyed by reference. <see cref="Slice"/> is what a host
+/// publishes as the sessions slice (<see cref="IUiSliceSource"/>, M.ORCH-T3772).
 /// </summary>
-public sealed class SessionsModel
+public sealed class SessionsModel : IUiSliceSource
 {
     private readonly Dictionary<object, (IReadOnlyList<string>? Allocate, IReadOnlyList<string>? Crossrepo)> windMarks =
         new(ReferenceEqualityComparer.Instance);
@@ -19,17 +20,27 @@ public sealed class SessionsModel
     /// <summary>Whether a Quick Load All is running.</summary>
     public bool IsLoading => Volatile.Read(ref loading) == 1;
 
+    /// <summary>Raised when a Quick Save All or a Quick Load All starts or ends, on the caller's thread.</summary>
+    public event Action? Changed;
+
     /// <summary>Starts a Quick Save All; false when one is already running.</summary>
-    public bool TryBeginSave() => Interlocked.CompareExchange(ref saving, 1, 0) == 0;
+    public bool TryBeginSave() => Flip(ref saving, 0, 1);
 
     /// <summary>The Quick Save All is done.</summary>
-    public void EndSave() => Volatile.Write(ref saving, 0);
+    public void EndSave() => Flip(ref saving, 1, 0);
 
     /// <summary>Starts a Quick Load All; false when one is already running.</summary>
-    public bool TryBeginLoad() => Interlocked.CompareExchange(ref loading, 1, 0) == 0;
+    public bool TryBeginLoad() => Flip(ref loading, 0, 1);
 
     /// <summary>The Quick Load All is done.</summary>
-    public void EndLoad() => Volatile.Write(ref loading, 0);
+    public void EndLoad() => Flip(ref loading, 1, 0);
+
+    private bool Flip(ref int flag, int from, int to)
+    {
+        if (Interlocked.CompareExchange(ref flag, to, from) != from) return false;
+        Changed?.Invoke();
+        return true;
+    }
 
     /// <summary>The note a run that found one already running says.</summary>
     public const string SaveRunning = "A Quick Save All is already running.";
@@ -66,4 +77,8 @@ public sealed class SessionsModel
 
     /// <summary>The slice as it is now.</summary>
     public SessionsSlice Slice() => new(IsSaving, IsLoading);
+
+    string IUiSliceSource.StatePath => Contract.OrchestratorStatePaths.Sessions;
+
+    object IUiSliceSource.Slice() => Slice();
 }

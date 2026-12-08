@@ -1093,6 +1093,443 @@
       ],
       "additionalProperties": false,
       "description": "Every login's tabs in order and the moves between logins in flight (Core's TabsModel)."
+    },
+    "hostStats": {
+      "type": "object",
+      "properties": {
+        "drives": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "root": {
+                "type": "string"
+              },
+              "freeGb": {
+                "type": "number"
+              },
+              "usedPercent": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "description": "Null when it can't be read."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "root",
+              "freeGb",
+              "usedPercent"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "ramUsedPercent": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ramFreeGb": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "memory": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "level": {
+                  "type": "string",
+                  "enum": [
+                    "ok",
+                    "tight",
+                    "critical",
+                    "emergency"
+                  ]
+                },
+                "reading": {
+                  "type": "object",
+                  "properties": {
+                    "freeGb": {
+                      "type": "number"
+                    },
+                    "commitPercent": {
+                      "type": "number"
+                    },
+                    "commitCounted": {
+                      "type": "boolean"
+                    },
+                    "simulated": {
+                      "type": "boolean"
+                    },
+                    "usedPercent": {
+                      "type": "number"
+                    },
+                    "commitGb": {
+                      "type": "number"
+                    },
+                    "commitLimitGb": {
+                      "type": "number"
+                    },
+                    "handles": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "freeGb",
+                    "commitPercent",
+                    "commitCounted",
+                    "simulated",
+                    "usedPercent",
+                    "commitGb",
+                    "commitLimitGb",
+                    "handles"
+                  ],
+                  "additionalProperties": false
+                },
+                "why": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string",
+                  "description": "The level in lower case."
+                },
+                "lines": {
+                  "type": "object",
+                  "properties": {
+                    "tightGb": {
+                      "type": "number"
+                    },
+                    "criticalGb": {
+                      "type": "number"
+                    },
+                    "emergencyGb": {
+                      "type": "number"
+                    },
+                    "perSubagentGb": {
+                      "type": "number"
+                    },
+                    "tightCommitPercent": {
+                      "type": "number"
+                    },
+                    "criticalCommitPercent": {
+                      "type": "number"
+                    },
+                    "emergencyCommitPercent": {
+                      "type": "number"
+                    },
+                    "resumeMarginGb": {
+                      "type": "number"
+                    },
+                    "resumeMarginCommit": {
+                      "type": "number"
+                    },
+                    "startPercent": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "tightGb",
+                    "criticalGb",
+                    "emergencyGb",
+                    "perSubagentGb",
+                    "tightCommitPercent",
+                    "criticalCommitPercent",
+                    "emergencyCommitPercent",
+                    "resumeMarginGb",
+                    "resumeMarginCommit",
+                    "startPercent"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "level",
+                "reading",
+                "why",
+                "key",
+                "lines"
+              ],
+              "additionalProperties": false,
+              "description": "The memory guard's level, the reading it judged and its free-RAM lines."
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "allocatePaused": {
+          "type": "boolean"
+        },
+        "diskHold": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "drive": {
+                  "type": "object",
+                  "properties": {
+                    "root": {
+                      "type": "string"
+                    },
+                    "freeGb": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "root",
+                    "freeGb"
+                  ],
+                  "additionalProperties": false
+                },
+                "floorGb": {
+                  "type": "number"
+                },
+                "resumeGb": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "drive",
+                "floorGb",
+                "resumeGb"
+              ],
+              "additionalProperties": false,
+              "description": "The disk floor's hold on new work."
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "connectedMembers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "machine": {
+                "type": "string"
+              },
+              "measuredUtc": {
+                "type": "string",
+                "description": "ISO 8601 UTC time."
+              },
+              "ageSeconds": {
+                "type": "integer"
+              },
+              "ramTotal": {
+                "type": "integer",
+                "description": "Bytes."
+              },
+              "ramFree": {
+                "type": "integer",
+                "description": "Bytes."
+              },
+              "cpuPercent": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "admissionLevel": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "ok",
+                      "tight",
+                      "critical",
+                      "emergency"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "admissionFits": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "ramUsedPercent": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "ramFreeGb": {
+                "type": "number"
+              },
+              "ramTotalGb": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "machine",
+              "measuredUtc",
+              "ageSeconds",
+              "ramTotal",
+              "ramFree",
+              "cpuPercent",
+              "admissionLevel",
+              "admissionFits",
+              "ramUsedPercent",
+              "ramFreeGb",
+              "ramTotalGb"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "drives",
+        "ramUsedPercent",
+        "ramFreeGb",
+        "memory",
+        "allocatePaused",
+        "diskHold",
+        "connectedMembers",
+        "nodes"
+      ],
+      "additionalProperties": false,
+      "description": "This machine's drives and RAM, the memory guard, the disk hold, the /allocate switch, connected members and every mesh node's RAM and CPU (Core's HostStatsModel)."
+    },
+    "sessions": {
+      "type": "object",
+      "properties": {
+        "saving": {
+          "type": "boolean"
+        },
+        "loading": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "saving",
+        "loading"
+      ],
+      "additionalProperties": false,
+      "description": "Whether a Quick Save All or a Quick Load All is running (Core's SessionsModel)."
+    },
+    "plans": {
+      "type": "object",
+      "properties": {
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "repo": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "summary": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "where": {
+                "type": "string"
+              },
+              "accessibleName": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "key",
+              "title",
+              "repo",
+              "status",
+              "summary",
+              "path",
+              "where",
+              "accessibleName"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "isOpen": {
+          "type": "boolean"
+        },
+        "toolTip": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "emptyText": {
+          "type": "string"
+        },
+        "roadmapFraction": {
+          "anyOf": [
+            {
+              "type": "number",
+              "description": "0 to 1; null until the Roadmap is read."
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "roadmapLabel": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "rows",
+        "isOpen",
+        "toolTip",
+        "title",
+        "emptyText",
+        "roadmapFraction",
+        "roadmapLabel"
+      ],
+      "additionalProperties": false,
+      "description": "Every saved plan newest first, whether the list is open and the Roadmap's done share (Core's PlansModel)."
     }
   },
   "events": {

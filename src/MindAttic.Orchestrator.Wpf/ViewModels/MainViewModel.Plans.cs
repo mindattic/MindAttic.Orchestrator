@@ -46,7 +46,7 @@ public sealed class PlanRowViewModel(PlanRow row)
 public sealed partial class MainViewModel
 {
     private volatile IReadOnlyList<PlanEntry>? plansRead;
-    private readonly PlansModel plansModel = new();
+    private PlansModel plansModel => dashboard.Plans;
     private readonly ObservableCollection<PlanRowViewModel> planRows = [];
     private ICommand? togglePlansCommand, closePlansCommand, openPlanCommand, revealPlanCommand;
 

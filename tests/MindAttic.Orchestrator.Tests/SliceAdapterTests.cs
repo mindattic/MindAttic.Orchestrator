@@ -13,7 +13,12 @@ using MindAttic.Orchestrator.Ui.Contract;
 using MindAttic.Orchestrator.Ui.Dashboard;
 using MindAttic.Orchestrator.UiHost;
 using NUnit.Framework;
+using CoreLive = MindAttic.Orchestrator.Ui.Dashboard.Live;
 using CoreTabs = MindAttic.Orchestrator.Ui.Dashboard.Tabs;
+using HostStatsSlice = MindAttic.Orchestrator.Ui.Contract.HostStatsSlice;
+using MemoryLevel = MindAttic.Orchestrator.Ui.Contract.MemoryLevel;
+using PlansSlice = MindAttic.Orchestrator.Ui.Contract.PlansSlice;
+using SessionsSlice = MindAttic.Orchestrator.Ui.Contract.SessionsSlice;
 using TabEntry = MindAttic.Orchestrator.Ui.Contract.TabEntry;
 using TabKind = MindAttic.Orchestrator.Ui.Contract.TabKind;
 using TabState = MindAttic.Orchestrator.Ui.Contract.TabState;
@@ -24,7 +29,8 @@ namespace MindAttic.Orchestrator.Tests;
 /// <summary>
 /// Core slices on the kit state store (M.ORCH-T3646): a burst of changes to a <see cref="IUiSliceSource"/> reaches a subscriber
 /// over <c>/ui</c> as one state.patch, the tabs slice reads back as the contract's generated <see cref="TabsSlice"/>, and
-/// <c>host.info</c> still publishes beside it.
+/// <c>host.info</c> still publishes beside it; every registered area publishes at its own path and reads back as its contract
+/// type (M.ORCH-T3772).
 /// </summary>
 public sealed class SliceAdapterTests
 {
@@ -64,6 +70,59 @@ public sealed class SliceAdapterTests
             Assert.That(slice.Logins[1].Tabs[0], Is.EqualTo(new TabEntry("t3", TabKind.Terminal, "Three", TabState.Busy, "#112233",
                 slice.Logins[1].Tabs[0].Order, null, null, null)));
             Assert.That(slice.PendingMoves, Is.Empty);
+        });
+
+        await app.StopAsync();
+    }
+
+    [Test]
+    public async Task Every_registered_area_publishes_at_its_path()
+    {
+        await using var app = await StartAsync();
+        var state = app.Services.GetRequiredService<IElectronState>();
+        var paths = app.Services.GetServices<IUiSliceSource>().Select(s => s.StatePath).ToList();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(paths, Is.EquivalentTo(new[]
+            {
+                OrchestratorStatePaths.Dashboard, OrchestratorStatePaths.Tabs, OrchestratorStatePaths.HostStats,
+                OrchestratorStatePaths.Sessions, OrchestratorStatePaths.Plans,
+            }));
+            foreach (var path in paths) Assert.That(state.Seq(path), Is.GreaterThanOrEqualTo(1), path);
+            Assert.That(state.Get<HostStatsSlice>(OrchestratorStatePaths.HostStats)!.Drives, Is.Empty);
+            Assert.That(state.Get<SessionsSlice>(OrchestratorStatePaths.Sessions), Is.EqualTo(new SessionsSlice(false, false)));
+            Assert.That(state.Get<PlansSlice>(OrchestratorStatePaths.Plans)!.IsOpen, Is.False);
+        });
+
+        await app.StopAsync();
+    }
+
+    [Test]
+    public async Task Area_changes_publish_as_their_contract_types()
+    {
+        await using var app = await StartAsync();
+        var state = app.Services.GetRequiredService<IElectronState>();
+        var model = app.Services.GetRequiredService<DashboardModel>();
+        var memory = new Activity.MemoryState(Activity.MemoryLevel.Tight, new Activity.MemoryReading(3.5, 80, true), "low");
+
+        model.HostStats.Apply([new CoreLive.DriveStat("C:\\", 120.5, 40)], (75, 8), memory, true, null, ["b@example.com"]);
+        model.Sessions.TryBeginSave();
+        model.Plans.Toggle();
+        await Task.Delay(300);
+
+        var host = state.Get<HostStatsSlice>(OrchestratorStatePaths.HostStats)!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.Drives.Single().FreeGb, Is.EqualTo(120.5));
+            Assert.That(host.RamUsedPercent, Is.EqualTo(75));
+            Assert.That(host.Memory!.Level, Is.EqualTo(MemoryLevel.Tight));
+            Assert.That(host.Memory.Key, Is.EqualTo("tight"));
+            Assert.That(host.Memory.Reading.FreeGb, Is.EqualTo(3.5));
+            Assert.That(host.AllocatePaused, Is.True);
+            Assert.That(host.ConnectedMembers, Is.EqualTo(new[] { "b@example.com" }));
+            Assert.That(state.Get<SessionsSlice>(OrchestratorStatePaths.Sessions), Is.EqualTo(new SessionsSlice(true, false)));
+            Assert.That(state.Get<PlansSlice>(OrchestratorStatePaths.Plans)!.IsOpen, Is.True);
         });
 
         await app.StopAsync();

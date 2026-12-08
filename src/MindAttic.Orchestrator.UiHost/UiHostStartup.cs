@@ -41,6 +41,9 @@ public static class UiHostStartup
         builder.Services.AddHostedService<DashboardModelService>();
         builder.Services.AddSingleton<IUiSliceSource>(services => services.GetRequiredService<DashboardModel>());
         builder.Services.AddSingleton<IUiSliceSource>(services => services.GetRequiredService<DashboardModel>().Tabs);
+        builder.Services.AddSingleton<IUiSliceSource>(services => services.GetRequiredService<DashboardModel>().HostStats);
+        builder.Services.AddSingleton<IUiSliceSource>(services => services.GetRequiredService<DashboardModel>().Sessions);
+        builder.Services.AddSingleton<IUiSliceSource>(services => services.GetRequiredService<DashboardModel>().Plans);
         builder.Services.AddHostedService<SliceAdapter>();
         builder.AddContract<IOrchestratorMethods, OrchestratorMethods>();
         return builder;

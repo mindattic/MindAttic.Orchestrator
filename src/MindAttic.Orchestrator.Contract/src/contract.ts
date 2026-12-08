@@ -161,6 +161,100 @@ export default defineContract({
       })
       .describe("Every login's tabs in order and the moves between logins in flight (Core's TabsModel).")
       .named('TabsSlice'),
+    hostStats: t
+      .object({
+        drives: t.array(
+          t.object({
+            root: t.string(),
+            freeGb: t.number(),
+            usedPercent: t.nullable(t.number().describe("Null when it can't be read.")),
+          }).named('DriveStat'),
+        ),
+        ramUsedPercent: t.nullable(t.number()),
+        ramFreeGb: t.nullable(t.number()),
+        memory: t.nullable(
+          t.object({
+            level: t.enum(['ok', 'tight', 'critical', 'emergency']).named('MemoryLevel'),
+            reading: t.object({
+              freeGb: t.number(),
+              commitPercent: t.number(),
+              commitCounted: t.boolean(),
+              simulated: t.boolean(),
+              usedPercent: t.number(),
+              commitGb: t.number(),
+              commitLimitGb: t.number(),
+              handles: t.integer(),
+            }).named('MemoryReading'),
+            why: t.string(),
+            key: t.string().describe('The level in lower case.'),
+            lines: t.object({
+              tightGb: t.number(),
+              criticalGb: t.number(),
+              emergencyGb: t.number(),
+              perSubagentGb: t.number(),
+              tightCommitPercent: t.number(),
+              criticalCommitPercent: t.number(),
+              emergencyCommitPercent: t.number(),
+              resumeMarginGb: t.number(),
+              resumeMarginCommit: t.number(),
+              startPercent: t.number(),
+            }).named('MemoryLines'),
+          }).describe("The memory guard's level, the reading it judged and its free-RAM lines.").named('MemoryState'),
+        ),
+        allocatePaused: t.boolean(),
+        diskHold: t.nullable(
+          t.object({
+            drive: t.object({ root: t.string(), freeGb: t.number() }).named('DriveFree'),
+            floorGb: t.number(),
+            resumeGb: t.number(),
+          }).describe("The disk floor's hold on new work.").named('DiskHold'),
+        ),
+        connectedMembers: t.array(t.string()),
+        nodes: t.array(
+          t.object({
+            machine: t.string(),
+            measuredUtc: t.string().describe('ISO 8601 UTC time.'),
+            ageSeconds: t.integer(),
+            ramTotal: t.integer().describe('Bytes.'),
+            ramFree: t.integer().describe('Bytes.'),
+            cpuPercent: t.nullable(t.number()),
+            admissionLevel: t.nullable(t.enum(['ok', 'tight', 'critical', 'emergency']).named('MemoryLevel')),
+            admissionFits: t.nullable(t.integer()),
+            ramUsedPercent: t.nullable(t.number()),
+            ramFreeGb: t.number(),
+            ramTotalGb: t.number(),
+          }).named('NodeHostStats'),
+        ),
+      })
+      .describe("This machine's drives and RAM, the memory guard, the disk hold, the /allocate switch, connected members and every mesh node's RAM and CPU (Core's HostStatsModel).")
+      .named('HostStatsSlice'),
+    sessions: t
+      .object({ saving: t.boolean(), loading: t.boolean() })
+      .describe("Whether a Quick Save All or a Quick Load All is running (Core's SessionsModel).")
+      .named('SessionsSlice'),
+    plans: t
+      .object({
+        rows: t.array(
+          t.object({
+            key: t.string(),
+            title: t.string(),
+            repo: t.string(),
+            status: t.string(),
+            summary: t.string(),
+            path: t.string(),
+            where: t.string(),
+            accessibleName: t.string(),
+          }).named('PlanRow'),
+        ),
+        isOpen: t.boolean(),
+        toolTip: t.string(),
+        title: t.string(),
+        emptyText: t.string(),
+        roadmapFraction: t.nullable(t.number().describe('0 to 1; null until the Roadmap is read.')),
+        roadmapLabel: t.string(),
+      })
+      .describe("Every saved plan newest first, whether the list is open and the Roadmap's done share (Core's PlansModel).")
+      .named('PlansSlice'),
   },
   events: {
     toast: t.object({

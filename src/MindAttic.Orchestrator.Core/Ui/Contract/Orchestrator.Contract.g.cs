@@ -246,6 +246,122 @@ public sealed record TabsSlice(
     [property: JsonPropertyName("logins")] IReadOnlyList<LoginTabs> Logins,
     [property: JsonPropertyName("pendingMoves")] IReadOnlyList<PendingTabMove> PendingMoves);
 
+public sealed record DriveStat(
+    [property: JsonPropertyName("root")] string Root,
+    [property: JsonPropertyName("freeGb")] double FreeGb,
+    [property: JsonPropertyName("usedPercent")] double? UsedPercent);
+
+[JsonConverter(typeof(JsonStringEnumConverter<MemoryLevel>))]
+public enum MemoryLevel
+{
+    [JsonStringEnumMemberName("ok")] Ok,
+    [JsonStringEnumMemberName("tight")] Tight,
+    [JsonStringEnumMemberName("critical")] Critical,
+    [JsonStringEnumMemberName("emergency")] Emergency,
+}
+
+public sealed record MemoryReading(
+    [property: JsonPropertyName("freeGb")] double FreeGb,
+    [property: JsonPropertyName("commitPercent")] double CommitPercent,
+    [property: JsonPropertyName("commitCounted")] bool CommitCounted,
+    [property: JsonPropertyName("simulated")] bool Simulated,
+    [property: JsonPropertyName("usedPercent")] double UsedPercent,
+    [property: JsonPropertyName("commitGb")] double CommitGb,
+    [property: JsonPropertyName("commitLimitGb")] double CommitLimitGb,
+    [property: JsonPropertyName("handles")] long Handles);
+
+public sealed record MemoryLines(
+    [property: JsonPropertyName("tightGb")] double TightGb,
+    [property: JsonPropertyName("criticalGb")] double CriticalGb,
+    [property: JsonPropertyName("emergencyGb")] double EmergencyGb,
+    [property: JsonPropertyName("perSubagentGb")] double PerSubagentGb,
+    [property: JsonPropertyName("tightCommitPercent")] double TightCommitPercent,
+    [property: JsonPropertyName("criticalCommitPercent")] double CriticalCommitPercent,
+    [property: JsonPropertyName("emergencyCommitPercent")] double EmergencyCommitPercent,
+    [property: JsonPropertyName("resumeMarginGb")] double ResumeMarginGb,
+    [property: JsonPropertyName("resumeMarginCommit")] double ResumeMarginCommit,
+    [property: JsonPropertyName("startPercent")] double StartPercent);
+
+/// <summary>The memory guard's level, the reading it judged and its free-RAM lines.</summary>
+/// <param name="Key">The level in lower case.</param>
+public sealed record MemoryState(
+    [property: JsonPropertyName("level")] MemoryLevel Level,
+    [property: JsonPropertyName("reading")] MemoryReading Reading,
+    [property: JsonPropertyName("why")] string Why,
+    [property: JsonPropertyName("key")] string Key,
+    [property: JsonPropertyName("lines")] MemoryLines Lines);
+
+public sealed record DriveFree(
+    [property: JsonPropertyName("root")] string Root,
+    [property: JsonPropertyName("freeGb")] double FreeGb);
+
+/// <summary>The disk floor's hold on new work.</summary>
+public sealed record DiskHold(
+    [property: JsonPropertyName("drive")] DriveFree Drive,
+    [property: JsonPropertyName("floorGb")] double FloorGb,
+    [property: JsonPropertyName("resumeGb")] double ResumeGb);
+
+[JsonConverter(typeof(JsonStringEnumConverter<MemoryLevel2>))]
+public enum MemoryLevel2
+{
+    [JsonStringEnumMemberName("ok")] Ok,
+    [JsonStringEnumMemberName("tight")] Tight,
+    [JsonStringEnumMemberName("critical")] Critical,
+    [JsonStringEnumMemberName("emergency")] Emergency,
+}
+
+/// <param name="MeasuredUtc">ISO 8601 UTC time.</param>
+/// <param name="RamTotal">Bytes.</param>
+/// <param name="RamFree">Bytes.</param>
+public sealed record NodeHostStats(
+    [property: JsonPropertyName("machine")] string Machine,
+    [property: JsonPropertyName("measuredUtc")] string MeasuredUtc,
+    [property: JsonPropertyName("ageSeconds")] long AgeSeconds,
+    [property: JsonPropertyName("ramTotal")] long RamTotal,
+    [property: JsonPropertyName("ramFree")] long RamFree,
+    [property: JsonPropertyName("cpuPercent")] double? CpuPercent,
+    [property: JsonPropertyName("admissionLevel")] MemoryLevel2? AdmissionLevel,
+    [property: JsonPropertyName("admissionFits")] long? AdmissionFits,
+    [property: JsonPropertyName("ramUsedPercent")] double? RamUsedPercent,
+    [property: JsonPropertyName("ramFreeGb")] double RamFreeGb,
+    [property: JsonPropertyName("ramTotalGb")] double RamTotalGb);
+
+/// <summary>This machine's drives and RAM, the memory guard, the disk hold, the /allocate switch, connected members and every mesh node's RAM and CPU (Core's HostStatsModel).</summary>
+public sealed record HostStatsSlice(
+    [property: JsonPropertyName("drives")] IReadOnlyList<DriveStat> Drives,
+    [property: JsonPropertyName("ramUsedPercent")] double? RamUsedPercent,
+    [property: JsonPropertyName("ramFreeGb")] double? RamFreeGb,
+    [property: JsonPropertyName("memory")] MemoryState? Memory,
+    [property: JsonPropertyName("allocatePaused")] bool AllocatePaused,
+    [property: JsonPropertyName("diskHold")] DiskHold? DiskHold,
+    [property: JsonPropertyName("connectedMembers")] IReadOnlyList<string> ConnectedMembers,
+    [property: JsonPropertyName("nodes")] IReadOnlyList<NodeHostStats> Nodes);
+
+/// <summary>Whether a Quick Save All or a Quick Load All is running (Core's SessionsModel).</summary>
+public sealed record SessionsSlice(
+    [property: JsonPropertyName("saving")] bool Saving,
+    [property: JsonPropertyName("loading")] bool Loading);
+
+public sealed record PlanRow(
+    [property: JsonPropertyName("key")] string Key,
+    [property: JsonPropertyName("title")] string Title,
+    [property: JsonPropertyName("repo")] string Repo,
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("summary")] string Summary,
+    [property: JsonPropertyName("path")] string Path,
+    [property: JsonPropertyName("where")] string Where,
+    [property: JsonPropertyName("accessibleName")] string AccessibleName);
+
+/// <summary>Every saved plan newest first, whether the list is open and the Roadmap's done share (Core's PlansModel).</summary>
+public sealed record PlansSlice(
+    [property: JsonPropertyName("rows")] IReadOnlyList<PlanRow> Rows,
+    [property: JsonPropertyName("isOpen")] bool IsOpen,
+    [property: JsonPropertyName("toolTip")] string ToolTip,
+    [property: JsonPropertyName("title")] string Title,
+    [property: JsonPropertyName("emptyText")] string EmptyText,
+    [property: JsonPropertyName("roadmapFraction")] double? RoadmapFraction,
+    [property: JsonPropertyName("roadmapLabel")] string RoadmapLabel);
+
 /// <param name="Kind">working, waiting, tickets, quiet, over or other.</param>
 /// <param name="At">ISO 8601 UTC time.</param>
 public sealed record ToastEvent(
@@ -316,6 +432,9 @@ public static class OrchestratorStatePaths
     public const string HostInfo = "host.info";
     public const string Dashboard = "dashboard";
     public const string Tabs = "tabs";
+    public const string HostStats = "hostStats";
+    public const string Sessions = "sessions";
+    public const string Plans = "plans";
 }
 
 /// <summary>Each event name, without the event. prefix (ElectronEvents.Publish takes it so).</summary>

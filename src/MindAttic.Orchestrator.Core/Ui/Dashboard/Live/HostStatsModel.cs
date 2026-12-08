@@ -8,13 +8,21 @@ namespace MindAttic.Orchestrator.Ui.Dashboard.Live;
 /// The menu bar's and sidebar's host readout (M.ORCH-T1499, M.ORCH-T3688): this machine's own drives and RAM, not any login's, read
 /// off the UI thread with each refresh (<see cref="ReadDrives"/>, <see cref="ReadRam"/>) and applied on it (<see cref="Apply"/>), plus
 /// every mesh node's RAM and CPU (<see cref="SetNodes"/>). The words each readout shows are worked out here, so any UI shows the same.
+/// <see cref="Current"/> is what a host publishes as the hostStats slice (<see cref="IUiSliceSource"/>, M.ORCH-T3772).
 /// </summary>
-public sealed class HostStatsModel
+public sealed class HostStatsModel : IUiSliceSource
 {
     private volatile HostStatsSlice current = HostStatsSlice.Empty;
 
     /// <summary>What was applied last.</summary>
     public HostStatsSlice Current => current;
+
+    /// <summary>Raised after <see cref="Apply"/> or <see cref="SetNodes"/>, on the caller's thread.</summary>
+    public event Action? Changed;
+
+    string IUiSliceSource.StatePath => Contract.OrchestratorStatePaths.HostStats;
+
+    object IUiSliceSource.Slice() => current;
 
     /// <summary>Every ready local drive, fixed or removable (M.ORCH-T2169, M.ORCH-T2687), found anew on each call rather than from a
     /// fixed list, so one added or removed later just appears or disappears. Reads the disk: call it off the UI thread.</summary>
@@ -27,18 +35,25 @@ public sealed class HostStatsModel
     /// <summary>Takes this machine's latest readings; the nodes stay as they were.</summary>
     public HostStatsSlice Apply(IReadOnlyList<DriveStat> drives, (double UsedPercent, double FreeGb)? ram, MemoryState? memory,
         bool allocatePaused, DiskHold? diskHold, IReadOnlyList<string> connectedMembers) =>
-        current = current with
+        Set(current with
         {
             Drives = drives, RamUsedPercent = ram?.UsedPercent, RamFreeGb = ram?.FreeGb, Memory = memory,
             AllocatePaused = allocatePaused, DiskHold = diskHold, ConnectedMembers = connectedMembers,
-        };
+        });
 
     /// <summary>Takes every mesh node's latest <c>mesh_resources</c> row, by machine; none (outside a mesh) clears them.</summary>
     public HostStatsSlice SetNodes(IEnumerable<MeshResources.Row>? rows) =>
-        current = current with
+        Set(current with
         {
             Nodes = rows is null ? [] : [.. rows.Select(NodeHostStats.From).OrderBy(n => n.Machine, StringComparer.OrdinalIgnoreCase)],
-        };
+        });
+
+    private HostStatsSlice Set(HostStatsSlice next)
+    {
+        current = next;
+        Changed?.Invoke();
+        return next;
+    }
 
     /// <summary><paramref name="machine"/>'s RAM and CPU; null when no row for it has been read.</summary>
     public NodeHostStats? Node(string machine) =>

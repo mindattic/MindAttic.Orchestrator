@@ -62,6 +62,9 @@ public sealed class DashboardModel : IUiSliceSource
     /// <summary>Quick save and load and the session-restore marks (M.ORCH-T3690).</summary>
     public Sessions.SessionsModel Sessions { get; } = new();
 
+    /// <summary>The saved plans and the Roadmap's done share (M.ORCH-T3686), the whole dashboard's; WPF's root tab shows this one.</summary>
+    public Plans.PlansModel Plans { get; } = new();
+
     /// <summary>The host readout (M.ORCH-T3688): this machine's drives and RAM and every mesh node's RAM and CPU (M.ORCH-T3775).</summary>
     public Live.HostStatsModel HostStats { get; } = new();
 

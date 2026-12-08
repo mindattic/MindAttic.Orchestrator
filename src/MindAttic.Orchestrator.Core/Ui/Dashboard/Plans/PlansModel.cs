@@ -14,13 +14,15 @@ public enum PlansApplied { Kept, Refreshed, Changed }
 /// the Dashboard menu's Roadmap item, M.ORCH-T3455). A plan is a markdown file under <c>docs\plans</c> in the workspace or any
 /// repo, read off the UI thread (<see cref="Read"/>) and applied on it; the Roadmap is read with the settings' closed-epic days
 /// and working credit (<see cref="ReadRoadmap"/>). One for the whole dashboard, shown from every tab. Not thread-safe: applied
-/// and read on the dashboard's scheduler.
+/// and read on the dashboard's scheduler. <see cref="Slice"/> is what a host publishes as the plans slice
+/// (<see cref="IUiSliceSource"/>, M.ORCH-T3772).
 /// </summary>
-public sealed class PlansModel
+public sealed class PlansModel : IUiSliceSource
 {
     private IReadOnlyList<PlanRow> rows = [];
     private bool isOpen;
     private RoadmapTree? roadmap;
+    private Action? sliceChanged;
 
     /// <summary>Raised when the rows, the open state or the Roadmap change.</summary>
     public event EventHandler? Changed;
@@ -39,7 +41,7 @@ public sealed class PlansModel
         {
             if (isOpen == value) return;
             isOpen = value;
-            Changed?.Invoke(this, EventArgs.Empty);
+            OnChanged();
         }
     }
 
@@ -55,6 +57,22 @@ public sealed class PlansModel
     /// <summary>The phases slice as it stands: empty until the Roadmap has been read.</summary>
     public PhasesSlice Phases => PhasesOf(roadmap);
 
+    string IUiSliceSource.StatePath => Contract.OrchestratorStatePaths.Plans;
+
+    object IUiSliceSource.Slice() => Slice;
+
+    event Action? IUiSliceSource.Changed
+    {
+        add => sliceChanged += value;
+        remove => sliceChanged -= value;
+    }
+
+    private void OnChanged()
+    {
+        Changed?.Invoke(this, EventArgs.Empty);
+        sliceChanged?.Invoke();
+    }
+
     /// <summary>Opens the list, or closes it (<see cref="TogglePlansCommand"/>).</summary>
     public void Toggle() => IsOpen = !IsOpen;
 
@@ -69,7 +87,7 @@ public sealed class PlansModel
         if (same && isOpen) return PlansApplied.Kept;
         rows = [.. plans.Select(p => PlanRow.From(p, nowUtc))];
         if (same) return PlansApplied.Refreshed;
-        Changed?.Invoke(this, EventArgs.Empty);
+        OnChanged();
         return PlansApplied.Changed;
     }
 
@@ -77,7 +95,7 @@ public sealed class PlansModel
     public void SetRoadmap(RoadmapTree tree)
     {
         roadmap = tree;
-        Changed?.Invoke(this, EventArgs.Empty);
+        OnChanged();
     }
 
     /// <summary>The plans saved in <paramref name="workspaceRoot"/> and in <paramref name="built"/>'s repos; null (the last list
