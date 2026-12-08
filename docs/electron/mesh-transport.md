@@ -292,13 +292,23 @@ transfer with the verified ones kept, a failed whole file is deleted. Files over
 out of the receiver's folder are refused; a transfer waits `MeshFileStallSeconds` (60) for its next message. The Gateway
 (`GatewayDeployChannel`) keeps members' files in `mesh-inbox\<peer>`. `DeployChannel` sends a build's manifest (core app,
 commit, vN, every file's path, size and SHA-256; at most `MeshDeployMaxMb`, 4096), then each file as a `FileTransfer` on the
-same channel checked against the manifest, into `mesh-deploy\<app>-<commit>`; once all are verified the Gateway hands it to
-the node's existing update path (`orchestrator node update --app --commit` here: update-node-app.ps1 and run.ps1 -Redeploy
-with its busy gate and TermHost survival) and answers with its exit code within `MeshDeployTimeoutMinutes`. Only members
-the roster names as issuers may open `deploy` (`DeployChannel.FromIssuers`). `ShipOrFallbackAsync` takes today's path when
-there is no link or the peer refuses the channel. The Gateway uses the settings' defaults until its `--mesh-*` arguments
-carry them, and `orchestrator mesh deploy` choosing the channel needs a route from the CLI to the Gateway's link manager
-(follow-ups).
+same channel checked against the manifest, into `mesh-deploy\<app>-<commit>`; once all are verified the Gateway writes the
+manifest beside that folder as `mesh-deploy\<app>-<commit>.manifest.json` (`app`, `commit`, `version`, and `files` each
+with `path`, `size` and `sha256`), drops the empty `.partial` folder, and installs the build from there without building
+it (`orchestrator node update --app --commit --staged <folder>` here: update-node-app.ps1 -Staged and run.ps1 -Staged,
+which checks every file against the manifest again and keeps the busy gate and TermHost survival, T3799, T3815) and
+answers with its exit code within `MeshDeployTimeoutMinutes`. Only members the roster names as issuers may open `deploy`
+(`DeployChannel.FromIssuers`). `ShipOrFallbackAsync` takes today's path when there is no link or the peer refuses the
+channel. The daemon passes these five settings to the Gateway as `--mesh-file-chunk-kb`, `--mesh-file-max-mb`,
+`--mesh-file-stall-seconds`, `--mesh-deploy-max-mb` and `--mesh-deploy-timeout-minutes` (T3814); `orchestrator mesh
+deploy` choosing the channel needs a route from the CLI to the Gateway's link manager (follow-up).
+
+The folder a sender ships is the layout run.ps1 -Staged installs, with the manifest naming every file in it and nothing
+else there (a file the manifest doesn't name, or a missing one, stops the install): for MindAttic.Orchestrator,
+`MindAttic.Orchestrator.Wpf.exe` (required), `MindAttic.Orchestrator.Daemon.exe` and `.publish.json` at the top, and the
+`Cli`, `TermHost`, `Gateway` and `TermViewer` folders, each installed only when it holds its exe (a build without `Cli`
+leaves the installed CLI as it is). The manifest's `commit` is the one `--commit` names. An app whose run.ps1 takes no
+-Staged is built from the commit as before.
 
 **Node capacity (M.ORCH-T3800).** The daemon writes each reading it takes for its `mesh_resources` row (every
 `MeshResourcePublishSeconds`, 30) to this machine's `CapacityBook` too (`capacity.json` in the node keys folder) before it
