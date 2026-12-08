@@ -70,3 +70,9 @@ for (const status of tabStatusNames) registerBadgeVariant(tabStatusKind(status),
 export function tabStatusOf(state: string | null | undefined): TabStatus | undefined {
   return (tabStatusNames as readonly string[]).includes(state ?? "") ? (state as TabStatus) : undefined;
 }
+
+/** The Badge kind a tab state leads with, or undefined for disabled or unknown. */
+export function tabBadgeOf(state: string | null | undefined): `tab-${TabStatus}` | undefined {
+  const status = tabStatusOf(state);
+  return status ? tabStatusKind(status) : undefined;
+}
