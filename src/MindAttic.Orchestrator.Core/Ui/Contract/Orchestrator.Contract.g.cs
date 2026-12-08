@@ -204,6 +204,11 @@ public sealed record CmdLoginSetColourParams(
     [property: JsonPropertyName("login")] string Login,
     [property: JsonPropertyName("colour"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Colour = null);
 
+public sealed record CmdUnattendedPauseAllParams(
+    [property: JsonPropertyName("lockLogins"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? LockLogins = null);
+
+public sealed record CmdUnattendedResumeAllParams();
+
 public sealed record CmdSettingsSetParams(
     [property: JsonPropertyName("setting")] string Setting,
     [property: JsonPropertyName("value"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Value = null);
@@ -890,6 +895,68 @@ public sealed record TicketTreeSlice(
     [property: JsonPropertyName("nodes")] IReadOnlyList<TicketTreeNode> Nodes,
     [property: JsonPropertyName("expanded")] IReadOnlyDictionary<string, IReadOnlyList<string>> Expanded);
 
+[JsonConverter(typeof(JsonStringEnumConverter<MemoryLevel3>))]
+public enum MemoryLevel3
+{
+    [JsonStringEnumMemberName("ok")] Ok,
+    [JsonStringEnumMemberName("tight")] Tight,
+    [JsonStringEnumMemberName("critical")] Critical,
+    [JsonStringEnumMemberName("emergency")] Emergency,
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<UnattendedState>))]
+public enum UnattendedState
+{
+    [JsonStringEnumMemberName("locked")] Locked,
+    [JsonStringEnumMemberName("off")] Off,
+    [JsonStringEnumMemberName("weeklyCutoff")] WeeklyCutoff,
+    [JsonStringEnumMemberName("waitingReset")] WaitingReset,
+    [JsonStringEnumMemberName("memoryHold")] MemoryHold,
+    [JsonStringEnumMemberName("working")] Working,
+    [JsonStringEnumMemberName("idle")] Idle,
+}
+
+public sealed record UnattendedCli(
+    [property: JsonPropertyName("sessionId")] string SessionId,
+    [property: JsonPropertyName("pid")] long Pid,
+    [property: JsonPropertyName("repo")] string Repo,
+    [property: JsonPropertyName("login")] string? Login,
+    [property: JsonPropertyName("allocate")] bool Allocate,
+    [property: JsonPropertyName("allocateRepos")] IReadOnlyList<string> AllocateRepos,
+    [property: JsonPropertyName("idle")] bool Idle);
+
+public sealed record UnattendedLogin(
+    [property: JsonPropertyName("email")] string Email,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("state")] UnattendedState State,
+    [property: JsonPropertyName("line")] string Line,
+    [property: JsonPropertyName("until")] string? Until,
+    [property: JsonPropertyName("fiveHourUsed")] double? FiveHourUsed,
+    [property: JsonPropertyName("fiveHourCutoffPercent")] long FiveHourCutoffPercent,
+    [property: JsonPropertyName("weeklyUsed")] double? WeeklyUsed,
+    [property: JsonPropertyName("weeklyCutoffPercent")] long WeeklyCutoffPercent,
+    [property: JsonPropertyName("allowedPastWeek")] bool AllowedPastWeek,
+    [property: JsonPropertyName("working")] IReadOnlyList<string> Working,
+    [property: JsonPropertyName("queued")] IReadOnlyList<string> Queued,
+    [property: JsonPropertyName("clis")] IReadOnlyList<UnattendedCli> Clis);
+
+public sealed record UnattendedCli2(
+    [property: JsonPropertyName("sessionId")] string SessionId,
+    [property: JsonPropertyName("pid")] long Pid,
+    [property: JsonPropertyName("repo")] string Repo,
+    [property: JsonPropertyName("login")] string? Login,
+    [property: JsonPropertyName("allocate")] bool Allocate,
+    [property: JsonPropertyName("allocateRepos")] IReadOnlyList<string> AllocateRepos,
+    [property: JsonPropertyName("idle")] bool Idle);
+
+/// <summary>Each login's unattended state with its cutoffs, work, queue and CLIs; the API key is never listed (Core's UnattendedModel).</summary>
+/// <param name="AllocateOn">The master /allocate switch.</param>
+public sealed record UnattendedSlice(
+    [property: JsonPropertyName("allocateOn")] bool AllocateOn,
+    [property: JsonPropertyName("memory")] MemoryLevel3? Memory,
+    [property: JsonPropertyName("logins")] IReadOnlyList<UnattendedLogin> Logins,
+    [property: JsonPropertyName("unplaced")] IReadOnlyList<UnattendedCli2> Unplaced);
+
 /// <param name="Kind">working, waiting, tickets, quiet, over or other.</param>
 /// <param name="At">ISO 8601 UTC time.</param>
 public sealed record ToastEvent(
@@ -954,6 +1021,8 @@ public static class OrchestratorMethodNames
     public const string CmdProjectsRefresh = "cmd.projects.refresh";
     public const string CmdCommitStart = "cmd.commit.start";
     public const string CmdLoginSetColour = "cmd.login.setColour";
+    public const string CmdUnattendedPauseAll = "cmd.unattended.pauseAll";
+    public const string CmdUnattendedResumeAll = "cmd.unattended.resumeAll";
     public const string CmdSettingsSet = "cmd.settings.set";
     public const string ChatLaunchEnv = "chat.launchEnv";
 }
@@ -985,6 +1054,7 @@ public static class OrchestratorStatePaths
     public const string Users = "users";
     public const string Orgs = "orgs";
     public const string TicketTree = "ticketTree";
+    public const string Unattended = "unattended";
 }
 
 /// <summary>Each event name, without the event. prefix (ElectronEvents.Publish takes it so).</summary>

@@ -952,6 +952,35 @@
         "type": "boolean"
       }
     },
+    "cmd.unattended.pauseAll": {
+      "description": "The Unattended page Pause all: the master /allocate switch off; true when anything changed.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "lockLogins": {
+            "type": "boolean",
+            "description": "Also lock every login by hand."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.unattended.resumeAll": {
+      "description": "The Unattended page Resume all: /allocate on and the pause-all locks lifted.",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
     "cmd.settings.set": {
       "description": "A scalar Vault setting by name, value as text, inside its own range and choices.",
       "params": {
@@ -4296,6 +4325,234 @@
       ],
       "additionalProperties": false,
       "description": "Every repo and, in tree order, the children of whatever a login expanded, each naming its parent (Core's TicketTreeModel)."
+    },
+    "unattended": {
+      "type": "object",
+      "properties": {
+        "allocateOn": {
+          "type": "boolean",
+          "description": "The master /allocate switch."
+        },
+        "memory": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "ok",
+                "tight",
+                "critical",
+                "emergency"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "logins": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "email": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "locked",
+                  "off",
+                  "weeklyCutoff",
+                  "waitingReset",
+                  "memoryHold",
+                  "working",
+                  "idle"
+                ]
+              },
+              "line": {
+                "type": "string"
+              },
+              "until": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "ISO 8601 UTC time the state lifts; null when nothing times it."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "fiveHourUsed": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "fiveHourCutoffPercent": {
+                "type": "integer"
+              },
+              "weeklyUsed": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "weeklyCutoffPercent": {
+                "type": "integer"
+              },
+              "allowedPastWeek": {
+                "type": "boolean"
+              },
+              "working": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "queued": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "clis": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "sessionId": {
+                      "type": "string"
+                    },
+                    "pid": {
+                      "type": "integer"
+                    },
+                    "repo": {
+                      "type": "string"
+                    },
+                    "login": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "allocate": {
+                      "type": "boolean"
+                    },
+                    "allocateRepos": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "idle": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "sessionId",
+                    "pid",
+                    "repo",
+                    "login",
+                    "allocate",
+                    "allocateRepos",
+                    "idle"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "email",
+              "name",
+              "state",
+              "line",
+              "until",
+              "fiveHourUsed",
+              "fiveHourCutoffPercent",
+              "weeklyUsed",
+              "weeklyCutoffPercent",
+              "allowedPastWeek",
+              "working",
+              "queued",
+              "clis"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "unplaced": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "sessionId": {
+                "type": "string"
+              },
+              "pid": {
+                "type": "integer"
+              },
+              "repo": {
+                "type": "string"
+              },
+              "login": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "allocate": {
+                "type": "boolean"
+              },
+              "allocateRepos": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "idle": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "sessionId",
+              "pid",
+              "repo",
+              "login",
+              "allocate",
+              "allocateRepos",
+              "idle"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "allocateOn",
+        "memory",
+        "logins",
+        "unplaced"
+      ],
+      "additionalProperties": false,
+      "description": "Each login's unattended state with its cutoffs, work, queue and CLIs; the API key is never listed (Core's UnattendedModel)."
     }
   },
   "events": {

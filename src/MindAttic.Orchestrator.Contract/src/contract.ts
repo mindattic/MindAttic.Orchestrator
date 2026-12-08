@@ -180,6 +180,12 @@ export default defineContract({
       done,
       'A login Change Color.',
     ),
+    'cmd.unattended.pauseAll': command(
+      t.object({ lockLogins: t.optional(t.boolean().describe('Also lock every login by hand.')) }),
+      done,
+      'The Unattended page Pause all: the master /allocate switch off; true when anything changed.',
+    ),
+    'cmd.unattended.resumeAll': command(none(), done, 'The Unattended page Resume all: /allocate on and the pause-all locks lifted.'),
     'cmd.settings.set': command(
       t.object({ setting: t.string(), value: t.optional(t.string()) }),
       done,
@@ -753,6 +759,51 @@ export default defineContract({
       })
       .describe("Every repo and, in tree order, the children of whatever a login expanded, each naming its parent (Core's TicketTreeModel).")
       .named('TicketTreeSlice'),
+    unattended: t
+      .object({
+        allocateOn: t.boolean().describe('The master /allocate switch.'),
+        memory: t.nullable(t.enum(['ok', 'tight', 'critical', 'emergency']).named('MemoryLevel')),
+        logins: t.array(
+          t.object({
+            email: t.string(),
+            name: t.string(),
+            state: t.enum(['locked', 'off', 'weeklyCutoff', 'waitingReset', 'memoryHold', 'working', 'idle']).named('UnattendedState'),
+            line: t.string(),
+            until: t.nullable(t.string().describe('ISO 8601 UTC time the state lifts; null when nothing times it.')),
+            fiveHourUsed: t.nullable(t.number()),
+            fiveHourCutoffPercent: t.integer(),
+            weeklyUsed: t.nullable(t.number()),
+            weeklyCutoffPercent: t.integer(),
+            allowedPastWeek: t.boolean(),
+            working: t.array(t.string()),
+            queued: t.array(t.string()),
+            clis: t.array(
+              t.object({
+              sessionId: t.string(),
+              pid: t.integer(),
+              repo: t.string(),
+              login: t.nullable(t.string()),
+              allocate: t.boolean(),
+              allocateRepos: t.array(t.string()),
+              idle: t.boolean(),
+            }).named('UnattendedCli'),
+            ),
+          }).named('UnattendedLogin'),
+        ),
+        unplaced: t.array(
+          t.object({
+            sessionId: t.string(),
+            pid: t.integer(),
+            repo: t.string(),
+            login: t.nullable(t.string()),
+            allocate: t.boolean(),
+            allocateRepos: t.array(t.string()),
+            idle: t.boolean(),
+          }).named('UnattendedCli'),
+        ),
+      })
+      .describe("Each login's unattended state with its cutoffs, work, queue and CLIs; the API key is never listed (Core's UnattendedModel).")
+      .named('UnattendedSlice'),
   },
   events: {
     toast: t.object({

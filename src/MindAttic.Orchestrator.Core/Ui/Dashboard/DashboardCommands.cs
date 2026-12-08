@@ -253,6 +253,7 @@ public sealed class DashboardCommands
         commands.Declare<SetSettingCommand, bool>(SetSettingCommand.Name, "the Orchestrator's settings (Vault; the dashboard's own switches)", SettingChange.Check);
         commands.Handle<SetSettingCommand, bool>(SetSettingCommand.Name, p => SettingChange.Apply(model.Store, p));
         Tickets.TicketTreeCommands.Add(commands, model.TicketTree);
+        Unattended.UnattendedCommands.Add(commands, model.Store, Unattended.UnattendedModel.For(model));
         return commands;
     }
 

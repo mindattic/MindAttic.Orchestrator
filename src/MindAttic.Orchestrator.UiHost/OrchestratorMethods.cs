@@ -106,6 +106,10 @@ internal sealed class OrchestratorMethods(DashboardModel model, IHostCallContext
 
     public Task<bool> CmdLoginSetColourAsync(CmdLoginSetColourParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdLoginSetColour, parameters, cancellationToken);
 
+    public Task<bool> CmdUnattendedPauseAllAsync(CmdUnattendedPauseAllParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdUnattendedPauseAll, parameters, cancellationToken);
+
+    public Task<bool> CmdUnattendedResumeAllAsync(CmdUnattendedResumeAllParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdUnattendedResumeAll, parameters, cancellationToken);
+
     public Task<bool> CmdSettingsSetAsync(CmdSettingsSetParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdSettingsSet, parameters, cancellationToken);
 
     public Task<ChatLaunch> ChatLaunchEnvAsync(ChatLaunchEnvParams parameters, CancellationToken cancellationToken) => Task.FromResult(chatLaunch.LaunchEnv(parameters));

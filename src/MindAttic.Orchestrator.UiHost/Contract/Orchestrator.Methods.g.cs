@@ -163,6 +163,14 @@ public interface IOrchestratorMethods
     [HostMethod(OrchestratorMethodNames.CmdLoginSetColour)]
     Task<bool> CmdLoginSetColourAsync(CmdLoginSetColourParams parameters, CancellationToken cancellationToken);
 
+    /// <summary>The Unattended page Pause all: the master /allocate switch off; true when anything changed.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdUnattendedPauseAll)]
+    Task<bool> CmdUnattendedPauseAllAsync(CmdUnattendedPauseAllParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>The Unattended page Resume all: /allocate on and the pause-all locks lifted.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdUnattendedResumeAll)]
+    Task<bool> CmdUnattendedResumeAllAsync(CmdUnattendedResumeAllParams parameters, CancellationToken cancellationToken);
+
     /// <summary>A scalar Vault setting by name, value as text, inside its own range and choices.</summary>
     [HostMethod(OrchestratorMethodNames.CmdSettingsSet)]
     Task<bool> CmdSettingsSetAsync(CmdSettingsSetParams parameters, CancellationToken cancellationToken);

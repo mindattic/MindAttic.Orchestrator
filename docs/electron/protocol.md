@@ -49,7 +49,10 @@ session id, the other nodes' `PresenceMarkInfo`), `sidebar` (`SidebarSlice`: eve
 and each roster member's `UserCredentialRow`, whether a credential is saved and what the last Save or Delete said, never
 the password), `orgs` (`OrgsSlice`: every `OrgRow` pill, the default first, and the org shown), `ticketTree`
 (`TicketTreeSlice`: every `TicketTreeRepo` and, in tree order, the `TicketTreeNode`s under whatever a login expanded, each
-with its parent, level, status, approval, priority, estimate, blocked flag, leaf roll-up and `TicketWorker`), and the four
+with its parent, level, status, approval, priority, estimate, blocked flag, leaf roll-up and `TicketWorker`), `unattended`
+(`UnattendedSlice`: the master /allocate switch, the memory guard's level, every `UnattendedLogin` but the API key's in its
+`UnattendedState` with its line, until when, its usage against its own cutoffs, its working and queued tickets and its
+`UnattendedCli`s, and the CLIs no login is known for), and the four
 UiHost events.
 
 Where the generator writes (M.ORCH-T3789): `--records-out` is `src/MindAttic.Orchestrator.Core/Ui/Contract`
@@ -91,7 +94,9 @@ at `users` (the rows set with each tabs apply, the credentials when User Managem
 `DashboardModel.Orgs.Source` at `orgs` (the global tab's `OrgsModel`, published with each pill update and org switch), and
 `DashboardModel.TicketTree` at `ticketTree` (M.ORCH-T3872: read-only from the ticket database through the process's
 `TicketCache`, read again only when the store's change version moved, looked at every 15 s while UiHost runs; only the
-children of what some login expanded with `cmd.tickets.expand` are in it).
+children of what some login expanded with `cmd.tickets.expand` are in it). `DashboardModel.Unattended` publishes at `unattended`
+(M.ORCH-T3876: read from the store's settings, cutoffs, allowances and locks, the account roster, the CLI roster, the
+shared memory guard and the ticket cache every 15 s while UiHost listens; `orchestrator unattended` prints the same).
 
 ## 1. Envelope
 
@@ -216,6 +221,8 @@ Slices (filled in by M.ORCH-T3646 and the Core extraction tasks T3679 to T3690):
   | `cmd.projects.refresh` | `{ login? }` | bool | Git menu and a login's menu > Refresh projects | host |
   | `cmd.commit.start` | `{ all?, login? }` | `HostInstruction showCommitProjects` or `showCommitAll` (target: login) | Git menu, a login's menu and the toolbar > Commit and push projects…, Commit + push all dirty projects… | Core |
   | `cmd.login.setColour` | `SetLoginColourCommand { login, colour? }` (#RRGGBB; none: its email's) | bool | a login's Change Color | host |
+  | `cmd.unattended.pauseAll` | `PauseAllCommand { lockLogins? }` | bool (anything changed) | the Unattended page's Pause all (Electron): the master /allocate switch off, with lockLogins every login locked by hand (never the API key) | Core |
+  | `cmd.unattended.resumeAll` | none | bool | the Unattended page's Resume all: /allocate on, and the locks a pause all set lifted | Core |
   | `cmd.settings.set` | `SetSettingCommand { setting, value? }` (a scalar Vault setting by name, value as text, inside its own range and choices; not the workspace root or alert recipient) | bool | the Orchestrator's settings | Core |
 
   "host" commands are declared with their checks in Core and handled by whoever hosts the model (WPF today); UiHost
