@@ -9,6 +9,15 @@
     { "name": "maui", "exe": "%MINDATTIC_RELEASE%MindAttic.Orchestrator\\MindAttic.Orchestrator.Maui.exe" }
   ],
 
+  // The hosts every frontend shares, by process image; they are sampled apart from the frontends. A host that runs under
+  // another program's exe also names a part of its command line: { "name": "chathost", "image": "node.exe", "commandLine": "ChatHost" }.
+  // A frontend may name its WebView2 "userDataFolder", so its WebView2 processes are found by it too.
+  "hosts": [
+    { "name": "uihost", "image": "MindAttic.Orchestrator.UiHost.exe" },
+    { "name": "chathost", "image": "MindAttic.Orchestrator.ChatHost.exe" },
+    { "name": "termhost", "image": "MindAttic.Orchestrator.TermHost.exe" }
+  ],
+
   // Fake CLIs streaming at once, one run per count.
   "cliCounts": [ 4, 16, 32 ],
   "bytesPerSecondPerCli": 16384,

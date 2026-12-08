@@ -7,6 +7,18 @@ public sealed class FrontendOptions
 {
     public string Name { get; set; } = "";
     public string Exe { get; set; } = "";
+
+    /// <summary>The WebView2 user data folder of a frontend that draws in one; its WebView2 processes are found by it.</summary>
+    public string UserDataFolder { get; set; } = "";
+}
+
+/// <summary>A host every frontend shares, sampled apart from them. CommandLine, when given, must be part of the process's
+/// command line too.</summary>
+public sealed class HostOptions
+{
+    public string Name { get; set; } = "";
+    public string Image { get; set; } = "";
+    public string CommandLine { get; set; } = "";
 }
 
 /// <summary>A scenario's own counts and rate; null takes the run's.</summary>
@@ -35,6 +47,13 @@ public sealed class StressOptions
         new() { Name = "electron", Exe = DefaultExe("Electron") },
         new() { Name = "tauri", Exe = DefaultExe("Tauri") },
         new() { Name = "maui", Exe = DefaultExe("Maui") },
+    ];
+
+    public List<HostOptions> Hosts { get; set; } =
+    [
+        new() { Name = "uihost", Image = "MindAttic.Orchestrator.UiHost.exe" },
+        new() { Name = "chathost", Image = "MindAttic.Orchestrator.ChatHost.exe" },
+        new() { Name = "termhost", Image = "MindAttic.Orchestrator.TermHost.exe" },
     ];
 
     public List<int> CliCounts { get; set; } = [4, 16, 32];
@@ -191,6 +210,7 @@ public sealed class StressOptions
         error = "";
         if (Frontends.Count == 0) error = "no frontends";
         else if (Frontends.Any(f => f.Name.Length == 0 || f.Exe.Length == 0)) error = "every frontend needs a name and an exe";
+        else if (Hosts.Any(h => h.Name.Length == 0 || h.Image.Length == 0)) error = "every host needs a name and an image";
         else if (Scenarios.Count == 0) error = "no scenarios";
         else if (Scenarios.Any(s => s.Name.Length == 0)) error = "every scenario needs a name";
         else if (Scenarios.Any(s => CountsOf(s).Count == 0)) error = "cliCounts is empty";
