@@ -56,6 +56,9 @@ public sealed class DashboardModel
     /// M.ORCH-T3778). A host sharing its moves with code outside the model hands its own <see cref="Tabs.PendingMoveSet"/> in.</summary>
     public Tabs.TabsModel Tabs { get; init; } = new();
 
+    /// <summary>Quick save and load and the session-restore marks (M.ORCH-T3690).</summary>
+    public Sessions.SessionsModel Sessions { get; } = new();
+
     /// <summary>Whether <see cref="Start"/> has run and <see cref="Stop"/> hasn't.</summary>
     public bool IsRunning => Volatile.Read(ref state) == 1;
 

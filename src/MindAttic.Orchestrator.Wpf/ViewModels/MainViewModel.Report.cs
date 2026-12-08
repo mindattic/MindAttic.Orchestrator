@@ -57,11 +57,5 @@ public sealed partial class MainViewModel
 
     /// <summary>Writes <paramref name="report"/> into <paramref name="folder"/> as an HTML page and a Markdown file of the same
     /// name (<see cref="UsageReport.FileName"/>); returns the page's path.</summary>
-    internal static string WriteUsageReport(UsageReport report, string folder)
-    {
-        var html = Path.Combine(folder, UsageReport.FileName(report.GeneratedUtc, ".html"));
-        report.WriteFile(html);
-        report.WriteFile(Path.ChangeExtension(html, ".md"));
-        return html;
-    }
+    internal static string WriteUsageReport(UsageReport report, string folder) => Ui.Dashboard.Sessions.UsageReportFiles.Write(report, folder);
 }

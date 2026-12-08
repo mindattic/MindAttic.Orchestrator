@@ -3,6 +3,7 @@ using System.Windows.Input;
 using MindAttic.Components.Wpf.Mvvm;
 using MindAttic.Orchestrator.Activity;
 using MindAttic.Orchestrator.Sessions;
+using MindAttic.Orchestrator.Ui.Dashboard.Sessions;
 
 namespace MindAttic.Orchestrator.Wpf.ViewModels;
 
@@ -20,8 +21,6 @@ namespace MindAttic.Orchestrator.Wpf.ViewModels;
 /// </summary>
 public sealed partial class MainViewModel
 {
-    private bool quicksavingAll, quickloadingAll;
-
     /// <summary>How long one pane's forced <c>/quicksave</c> is given to land in its repo's handoff file before it's given
     /// up on (not an error - just reported, and the rest of a Quick Save All run isn't held up by one stuck CLI).</summary>
     private static readonly TimeSpan QuickAllTimeout = TimeSpan.FromSeconds(90);
@@ -31,20 +30,12 @@ public sealed partial class MainViewModel
     /// <summary>How long a reopened CLI is given to come up (its agent seen by the status read) before it's typed into anyway.</summary>
     private static readonly TimeSpan ReopenReadyTimeout = TimeSpan.FromSeconds(60);
 
-    /// <summary>What a Quick Save All or Quick Load All did, for the completion modal.</summary>
-    internal sealed record QuickAllResult(TimeSpan Elapsed, int Acted, int Total, string Note)
-    {
-        /// <summary>Quick Load All only: one line per CLI it resumed (its tab, its repo, its handoff code or "carry on"), for
-        /// <c>/quickload all</c>'s report (M.ORCH-T2070).</summary>
-        public IReadOnlyList<string> Resumed { get; init; } = [];
-    }
-
     private void InitSave()
     {
         QuicksaveShownCommand = new RelayCommand(async () => await QuicksaveShownAsync(),
             () => AllTerminals.SelectedPane is { Ended: false, Request.IsMenu: false, Request.Unlisted: false });
-        QuickSaveAllCommand = new RelayCommand(async () => await QuickSaveAllAsync(), () => !quicksavingAll);
-        QuickLoadAllCommand = new RelayCommand(async () => await QuickLoadAllAsync(), () => !quickloadingAll);
+        QuickSaveAllCommand = new RelayCommand(async () => await QuickSaveAllAsync(), () => !(IsGlobalTab && dashboard.Sessions.IsSaving));
+        QuickLoadAllCommand = new RelayCommand(async () => await QuickLoadAllAsync(), () => !(IsGlobalTab && dashboard.Sessions.IsLoading));
     }
 
     /// <summary>Left-click: quicksaves the shown CLI alone.</summary>
@@ -76,8 +67,8 @@ public sealed partial class MainViewModel
     internal async Task<QuickAllResult> QuickSaveAllAsync()
     {
         if (!IsGlobalTab) return await Root.QuickSaveAllAsync();
-        if (quicksavingAll) return new(TimeSpan.Zero, 0, 0, "A Quick Save All is already running.");
-        quicksavingAll = true;
+        var sessions = dashboard.Sessions;
+        if (!sessions.TryBeginSave()) return new(TimeSpan.Zero, 0, 0, SessionsModel.SaveRunning);
         var clock = Stopwatch.StartNew();
         try
         {
@@ -93,17 +84,12 @@ public sealed partial class MainViewModel
                     ? (allocating.TryGetValue(pid, out var repos) ? repos : null, Safe(() => cycler.CrossRepoOf(pid), null))
                     : (null, null);
 
-            foreach (var (pane, m) in marks) if (m.Allocate is not null) windMarks[pane] = m;
+            foreach (var (pane, m) in marks) sessions.Wind(pane, m.Allocate, m.Crossrepo);
 
             // Stop spending: nothing new is claimed or started; subagents already working finish and land.
             var wound = Safe(() => CliMarks.WindDownEverywhere(cycler.Directory), 0);
 
-            var codes = new string?[panes.Count];
-            var byRepo = panes.Select((p, i) => (Pane: p, Index: i)).GroupBy(x => x.Pane.Request.Directory, StringComparer.OrdinalIgnoreCase);
-            await Task.WhenAll(byRepo.Select(async group =>
-            {
-                foreach (var (pane, index) in group) codes[index] = await QuicksaveOneAsync(pane);
-            }));
+            var codes = await QuickAll.PerRepoAsync(panes, p => p.Request.Directory, QuicksaveOneAsync);
 
             // The package: every tab as the session-restore file has it (the same order as its panes), plus what was read above.
             // The same tabs, in the same order, as CaptureRestore keeps (parked ones too, M.ORCH-T2073).
@@ -115,13 +101,12 @@ public sealed partial class MainViewModel
             SessionRestore.Changed();
 
             var saved = codes.Count(c => c is { Length: > 0 });
-            var note = (path is null ? "The save state couldn't be written (see the log)." : $"Saved {tabs.Count} tab(s) as one save state.")
-                + (wound > 0 ? $" /allocate is off in {wound} CLI(s); their running subagents finish, nothing new starts. Quick Load All turns it back on." : "");
+            var note = QuickAll.SaveNote(path is not null, tabs.Count, wound);
             OrchestratorLog.For("SaveState").Information("Quick Save All: {Saved} of {Total} quicksaved, {Wound} wound down, {Tabs} tab(s) saved to {Path:l}",
                 saved, panes.Count, wound, tabs.Count, path ?? "(not written)");
             return new(clock.Elapsed, saved, panes.Count, note);
         }
-        finally { quicksavingAll = false; }
+        finally { sessions.EndSave(); }
     }
 
     /// <summary>"Quick Load All" (right-click menu, confirmed first by <see cref="MainWindow"/>): the newer of the last save
@@ -134,8 +119,8 @@ public sealed partial class MainViewModel
     internal async Task<QuickAllResult> QuickLoadAllAsync(IReadOnlySet<TerminalPaneViewModel>? alive = null)
     {
         if (!IsGlobalTab) return await Root.QuickLoadAllAsync(alive);
-        if (quickloadingAll) return new(TimeSpan.Zero, 0, 0, "A Quick Load All is already running.");
-        quickloadingAll = true;
+        var sessions = dashboard.Sessions;
+        if (!sessions.TryBeginLoad()) return new(TimeSpan.Zero, 0, 0, SessionsModel.LoadRunning);
         var clock = Stopwatch.StartNew();
         try
         {
@@ -144,59 +129,27 @@ public sealed partial class MainViewModel
             new SaveStateStore().MarkLoaded(state);
             var auto = alive is not null;
 
-            var targets = new List<(TerminalPaneViewModel Pane, RestoreTab Tab, bool Reopened, bool Alive)>();
-            TerminalPaneViewModel? shown = null;
-            var reopened = 0;
-            var alreadyOpen = 0;
-            for (var i = 0; i < state.Tabs.Count; i++)
+            var plan = QuickLoadPlan<TerminalPaneViewModel>.Build(state, alive, OpenPaneOf, tab =>
             {
-                var tab = state.Tabs[i];
-                var pane = OpenPaneOf(tab);
-                var isNew = false;
                 // A parked stub of it (M.ORCH-T2073) resumes in its own tab rather than a second tab opening beside it.
-                if (pane is null && ParkedPaneOf(tab) is { } stub && AllTerminals.Resume(stub) is null)
-                {
-                    OrchestratorLog.For("SaveState").Information("Quick Load All: {Title:l}: resumed its parked tab", stub.Title);
-                    pane = stub;
-                    isNew = true;
-                    reopened++;
-                }
-                if (pane is null)
-                {
-                    var (opened, line) = ReopenTab(tab);
-                    OrchestratorLog.For("SaveState").Information("Quick Load All: {Line:l}", line);
-                    if (opened is null) continue;
-                    pane = opened;
-                    isNew = true;
-                    reopened++;
-                }
-                if (state.SelectedTab == i) shown = pane;
-                if (!tab.Request.IsMenu)
-                {
-                    targets.Add((pane, tab, isNew || auto && !alive!.Contains(pane), auto && alive!.Contains(pane)));
-                    if (!isNew) alreadyOpen++;
-                }
-            }
-            if (shown is not null && !auto) ShowPane(shown);
-
-            var sent = new bool[targets.Count];
-            var byRepo = targets.Select((t, i) => (Target: t, Index: i)).GroupBy(x => x.Target.Tab.Request.Directory, StringComparer.OrdinalIgnoreCase);
-            await Task.WhenAll(byRepo.Select(async group =>
+                if (ParkedPaneOf(tab) is not { } stub || AllTerminals.Resume(stub) is not null) return null;
+                OrchestratorLog.For("SaveState").Information("Quick Load All: {Title:l}: resumed its parked tab", stub.Title);
+                return stub;
+            }, tab =>
             {
-                foreach (var (target, index) in group) sent[index] = await ResumeOneAsync(target.Pane, target.Tab, target.Reopened, target.Alive);
-            }));
-            var allocating = targets.Count(t => t.Tab.Allocate is { Count: > 0 });
-            var note = $"From the {(state.Reason == SaveStateStore.SaveAllReason ? "save state" : "autosave")} of {state.SavedUtc.ToLocalTime():g}: "
-                + $"{reopened} tab(s) reopened, {alreadyOpen} already open"
-                + (allocating > 0 ? $", /allocate turned back on in {allocating}." : ".");
-            var resumed = targets.Where((_, i) => sent[i]).Select(t =>
-                $"{t.Pane.Name} in {System.IO.Path.GetFileName(t.Tab.Request.Directory.TrimEnd('\\', '/'))}: "
-                + (t.Alive ? "kept its place (/crossrepo and /allocate only)"
-                    : t.Tab.HandoffCode is { Length: > 0 } code ? $"/quickload {code}" : "carry on (no handoff code)")
-                + (t.Reopened ? ", reopened" : "")).ToList();
+                var (opened, line) = ReopenTab(tab);
+                OrchestratorLog.For("SaveState").Information("Quick Load All: {Line:l}", line);
+                return opened;
+            });
+            if (plan.Shown is { } shown && !auto) ShowPane(shown);
+
+            var targets = plan.Targets;
+            var sent = await QuickAll.PerRepoAsync(targets, t => t.Tab.Request.Directory, t => ResumeOneAsync(t.Pane, t.Tab, t.Reopened, t.Alive));
+            var note = QuickAll.LoadNote(state, plan);
+            var resumed = QuickAll.ResumedLines(plan, sent, p => p.Name);
             return new(clock.Elapsed, sent.Count(s => s), targets.Count, note) { Resumed = resumed };
         }
-        finally { quickloadingAll = false; }
+        finally { sessions.EndLoad(); }
     }
 
     /// <summary>On start (M.ORCH-T2069, M.ORCH-T1803 part 2): when the newer of the last save state and the last run's
@@ -242,21 +195,19 @@ public sealed partial class MainViewModel
             if (alive)
             {
                 var typed = false;
-                foreach (var command in new[] { SaveStateStore.CrossrepoCommand(tab), SaveStateStore.AllocateCommand(tab) })
-                    if (command is not null)
-                    {
-                        if (typed) await Task.Delay(QuickAllPoll);
-                        typed |= Type(pane, command);
-                    }
+                foreach (var command in QuickAll.ModeCommands(tab))
+                {
+                    if (typed) await Task.Delay(QuickAllPoll);
+                    typed |= Type(pane, command);
+                }
                 return typed;
             }
             if (!Type(pane, SaveStateStore.ResumePrompt(tab))) return false;
-            foreach (var command in new[] { SaveStateStore.CrossrepoCommand(tab), SaveStateStore.AllocateCommand(tab) })
-                if (command is not null)
-                {
-                    await Task.Delay(QuickAllPoll);
-                    Type(pane, command);
-                }
+            foreach (var command in QuickAll.ModeCommands(tab))
+            {
+                await Task.Delay(QuickAllPoll);
+                Type(pane, command);
+            }
             await Task.Delay(QuickAllPoll);
             return true;
         }

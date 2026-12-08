@@ -1,4 +1,5 @@
 using MindAttic.Orchestrator.Sessions;
+using MindAttic.Orchestrator.Ui.Dashboard.Sessions;
 
 namespace MindAttic.Orchestrator.Wpf.ViewModels;
 
@@ -9,9 +10,6 @@ public sealed partial class MainViewModel
     private List<(TerminalPaneViewModel Pane, bool Chosen)>? restored;
     private TerminalPaneViewModel? restoredShown;
     private string? restoredPerson;
-
-    /// <summary>The /allocate and /crossrepo each tab had when Quick Save All wound its CLI down (M.ORCH-T2071).</summary>
-    private readonly Dictionary<TerminalPaneViewModel, (IReadOnlyList<string>? Allocate, IReadOnlyList<string>? Crossrepo)> windMarks = [];
 
     /// <summary>Every terminal tab now, the session its CLI is in, who's shown and which tab (global login's tab; UI thread).</summary>
     internal RestoreState CaptureRestore(string reason, bool clean)
@@ -29,12 +27,8 @@ public sealed partial class MainViewModel
             var pid = p.StatusRow?.CliPid;
             IReadOnlyList<string>? allocate = null, crossrepo = null;
             if (pid is { } id)
-            {
-                if (allocating.TryGetValue(id, out var repos)) { allocate = repos; windMarks.Remove(p); }
-                else if (windMarks.TryGetValue(p, out var held)) allocate = held.Allocate;
-                crossrepo = Safe(() => cycler.CrossRepoOf(id), null);
-                if (crossrepo is null && windMarks.TryGetValue(p, out var h2)) crossrepo = h2.Crossrepo;
-            }
+                (allocate, crossrepo) = dashboard.Sessions.MarksOf(p, allocating.TryGetValue(id, out var repos) ? repos : null,
+                    Safe(() => cycler.CrossRepoOf(id), null));
             return (Pane: p, Allocate: allocate, Crossrepo: crossrepo);
         }).Select(x => new RestoreTab
         {
@@ -118,13 +112,11 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>The TermHost sessions of the tabs each person last had chosen (M.ORCH-T1436), from the last run's restore file.</summary>
-    internal static IReadOnlyList<string> RememberedTerms(RestoreState? previous) =>
-        [.. previous?.Tabs.Where(t => t.Chosen && t.HostId is { Length: > 0 }).Select(t => t.HostId!) ?? []];
+    internal static IReadOnlyList<string> RememberedTerms(RestoreState? previous) => SessionsModel.RememberedTerms(previous);
 
     /// <summary>The TermHost session of the CLI tab that was on screen when the last run's restore file was written
     /// (M.ORCH-T1510); null when none was, or it ran unhosted.</summary>
-    internal static string? RememberedShown(RestoreState? previous) =>
-        previous is { SelectedTab: { } i } && i >= 0 && i < previous.Tabs.Count && previous.Tabs[i].HostId is { Length: > 0 } id ? id : null;
+    internal static string? RememberedShown(RestoreState? previous) => SessionsModel.RememberedShown(previous);
 
     /// <summary>After the first refresh, on a start that reattached its hosted CLIs (M.ORCH-T1436): each person's last chosen
     /// tab, by its TermHost session, chosen again; one whose session is gone leaves that person's default. Never throws.</summary>
