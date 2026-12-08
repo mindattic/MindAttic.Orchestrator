@@ -157,11 +157,13 @@ public sealed class TimelapseCapture : IDisposable
 
     /// <summary>A brush drawing <paramref name="content"/> 1:1 over <paramref name="bounds"/>, clipped to it. A plain VisualBrush fits the
     /// visual's whole descendant bounds into the rectangle, so anything drawn outside the window (a headless terminal's off-screen
-    /// scrollback rows, a transformed element) shrank the whole dashboard into a corner of the capture (M.ORCH-T3543).</summary>
+    /// scrollback rows, a transformed element) shrank the whole dashboard into a corner of the capture (M.ORCH-T3543). An absolute
+    /// viewbox is measured in the visual's parent's space, so it is moved by the visual's offset there: content smaller than its
+    /// window (centred in it) was captured from the window's corner instead, missing it (M.ORCH-T3554).</summary>
     internal static VisualBrush Snapshot(Visual content, Rect bounds) => new(content)
     {
         ViewboxUnits = BrushMappingMode.Absolute,
-        Viewbox = bounds,
+        Viewbox = Rect.Offset(bounds, VisualTreeHelper.GetOffset(content)),
         ViewportUnits = BrushMappingMode.Absolute,
         Viewport = bounds,
         Stretch = Stretch.Fill,
