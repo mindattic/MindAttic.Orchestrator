@@ -492,6 +492,33 @@
         "type": "boolean"
       }
     },
+    "cmd.prompts.edit": {
+      "description": "A queued prompt's Edit, F2 or a double-click: its text replaced before it is sent; true when it changed, false when it is sending or gone or the text is the same.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          },
+          "itemId": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string",
+            "description": "The prompt's new text; not blank."
+          }
+        },
+        "required": [
+          "sessionId",
+          "itemId",
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
     "cmd.prompts.deliverNow": {
       "description": "A queued prompt send-next button.",
       "params": {

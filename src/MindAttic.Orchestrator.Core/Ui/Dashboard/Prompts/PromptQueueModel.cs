@@ -77,11 +77,7 @@ public sealed class PromptQueueModel : IDisposable
 
     /// <summary>Replaces item <paramref name="itemId"/>'s text with <paramref name="text"/>; false when it is sending or gone, or the
     /// text is blank or unchanged.</summary>
-    public bool Edit(string itemId, string text)
-    {
-        if (string.IsNullOrWhiteSpace(text) || PromptQueue.Get(replica, SessionId, itemId) is not { IsSending: false } now || now.Text == text) return false;
-        return PromptQueue.Edit(replica, SessionId, itemId, text) is not null;
-    }
+    public bool Edit(string itemId, string text) => PromptCommands.Edit(replica, new(SessionId, itemId, text));
 
     /// <summary>Cancels item <paramref name="itemId"/>; false when it is sending or gone.</summary>
     public bool Cancel(string itemId) => PromptCommands.Remove(replica, new(SessionId, itemId));

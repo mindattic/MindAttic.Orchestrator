@@ -67,6 +67,10 @@ public interface IOrchestratorMethods
     [HostMethod(OrchestratorMethodNames.CmdPromptsRemove)]
     Task<bool> CmdPromptsRemoveAsync(CmdPromptsRemoveParams parameters, CancellationToken cancellationToken);
 
+    /// <summary>A queued prompt's Edit, F2 or a double-click: its text replaced before it is sent; true when it changed, false when it is sending or gone or the text is the same.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdPromptsEdit)]
+    Task<bool> CmdPromptsEditAsync(CmdPromptsEditParams parameters, CancellationToken cancellationToken);
+
     /// <summary>A queued prompt send-next button.</summary>
     [HostMethod(OrchestratorMethodNames.CmdPromptsDeliverNow)]
     Task<bool> CmdPromptsDeliverNowAsync(CmdPromptsDeliverNowParams parameters, CancellationToken cancellationToken);

@@ -58,6 +58,8 @@ internal sealed class OrchestratorMethods(DashboardModel model, IHostCallContext
 
     public Task<bool> CmdPromptsRemoveAsync(CmdPromptsRemoveParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdPromptsRemove, parameters, cancellationToken);
 
+    public Task<bool> CmdPromptsEditAsync(CmdPromptsEditParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdPromptsEdit, parameters, cancellationToken);
+
     public Task<bool> CmdPromptsDeliverNowAsync(CmdPromptsDeliverNowParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdPromptsDeliverNow, parameters, cancellationToken);
 
     public Task<string?> CmdPromptsImageAsync(CmdPromptsImageParams parameters, CancellationToken cancellationToken) => RunAsync<string?>(OrchestratorMethodNames.CmdPromptsImage, parameters, cancellationToken, nullable: true);

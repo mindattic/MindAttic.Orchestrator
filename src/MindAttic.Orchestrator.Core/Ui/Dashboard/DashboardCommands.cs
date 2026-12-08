@@ -209,6 +209,9 @@ public sealed class DashboardCommands
         commands.Handle<PromptReorder, bool>("cmd.prompts.reorder", p => PromptCommands.Reorder(model.MeshUi.Replica, p));
         commands.Declare<PromptRemove, bool>("cmd.prompts.remove", "a queued prompt's remove button (PromptQueueViewModel)", p => QueueItem(p.SessionId, p.ItemId));
         commands.Handle<PromptRemove, bool>("cmd.prompts.remove", p => PromptCommands.Remove(model.MeshUi.Replica, p));
+        commands.Declare<PromptEdit, bool>(PromptEdit.Name, "a queued prompt's Edit, F2 or a double-click (PromptQueueModel.Edit)",
+            p => [.. QueueItem(p.SessionId, p.ItemId), .. Blank(p.Text, "prompt's text")]);
+        commands.Handle<PromptEdit, bool>(PromptEdit.Name, p => PromptCommands.Edit(model.MeshUi.Replica, p));
         commands.Declare<PromptDeliverNow, bool>("cmd.prompts.deliverNow", "a queued prompt's send-next button (PromptQueueViewModel)", p => QueueItem(p.SessionId, p.ItemId));
         commands.Handle<PromptDeliverNow, bool>("cmd.prompts.deliverNow", p => PromptCommands.DeliverNow(model.MeshUi.Replica, p));
         commands.Declare<PromptImageRequest, string?>("cmd.prompts.image", "a queued image's thumbnail (PromptQueueViewModel)",

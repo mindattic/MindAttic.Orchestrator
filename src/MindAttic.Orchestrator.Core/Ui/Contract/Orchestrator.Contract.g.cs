@@ -86,6 +86,12 @@ public sealed record CmdPromptsRemoveParams(
     [property: JsonPropertyName("sessionId")] string SessionId,
     [property: JsonPropertyName("itemId")] string ItemId);
 
+/// <param name="Text">The prompt's new text; not blank.</param>
+public sealed record CmdPromptsEditParams(
+    [property: JsonPropertyName("sessionId")] string SessionId,
+    [property: JsonPropertyName("itemId")] string ItemId,
+    [property: JsonPropertyName("text")] string Text);
+
 public sealed record CmdPromptsDeliverNowParams(
     [property: JsonPropertyName("sessionId")] string SessionId,
     [property: JsonPropertyName("itemId")] string ItemId);
@@ -1350,6 +1356,7 @@ public static class OrchestratorMethodNames
     public const string CmdSidebarSetExpanded = "cmd.sidebar.setExpanded";
     public const string CmdPromptsReorder = "cmd.prompts.reorder";
     public const string CmdPromptsRemove = "cmd.prompts.remove";
+    public const string CmdPromptsEdit = "cmd.prompts.edit";
     public const string CmdPromptsDeliverNow = "cmd.prompts.deliverNow";
     public const string CmdPromptsImage = "cmd.prompts.image";
     public const string CmdPromptsQueue = "cmd.prompts.queue";

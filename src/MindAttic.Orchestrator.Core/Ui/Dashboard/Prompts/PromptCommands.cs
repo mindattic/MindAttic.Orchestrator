@@ -90,6 +90,13 @@ public static class PromptCommands
     public static bool Remove(MeshUiReplica replica, PromptRemove command) =>
         CanChange(replica, command.SessionId, command.ItemId) && PromptQueue.Cancel(replica, command.SessionId, command.ItemId);
 
+    /// <summary>Replaces the item's text (<see cref="PromptQueue.Edit"/>); false when it is sending or gone, or the text is blank or
+    /// unchanged.</summary>
+    public static bool Edit(MeshUiReplica replica, PromptEdit command) =>
+        !string.IsNullOrWhiteSpace(command.Text) && CanChange(replica, command.SessionId, command.ItemId)
+        && PromptQueue.Get(replica, command.SessionId, command.ItemId)?.Text != command.Text
+        && PromptQueue.Edit(replica, command.SessionId, command.ItemId, command.Text) is not null;
+
     /// <summary>Moves the item to the head of its queue, the next one delivered; false when it is sending or gone.</summary>
     public static bool DeliverNow(MeshUiReplica replica, PromptDeliverNow command) =>
         Reorder(replica, new PromptReorder(command.SessionId, command.ItemId, 0));

@@ -122,6 +122,11 @@ export default defineContract({
       'Dragging a queued prompt; true when it moved.',
     ),
     'cmd.prompts.remove': command(t.object({ sessionId: t.string(), itemId: t.string() }), done, 'A queued prompt remove button.'),
+    'cmd.prompts.edit': command(
+      t.object({ sessionId: t.string(), itemId: t.string(), text: t.string().describe("The prompt's new text; not blank.") }),
+      done,
+      "A queued prompt's Edit, F2 or a double-click: its text replaced before it is sent; true when it changed, false when it is sending or gone or the text is the same.",
+    ),
     'cmd.prompts.deliverNow': command(t.object({ sessionId: t.string(), itemId: t.string() }), done, 'A queued prompt send-next button.'),
     'cmd.prompts.image': command(
       t.object({ sessionId: t.string(), sha256: t.string(), ext: t.optional(t.string()) }),
