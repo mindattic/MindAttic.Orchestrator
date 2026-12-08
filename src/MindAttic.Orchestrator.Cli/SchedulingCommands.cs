@@ -378,6 +378,10 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         [Description("How long the new-start cool-off gets to bend a login's trend back under before --agent-abort steps in, 0 to 60 (default 3).")]
         public int? AgentAbortAfterMinutes { get; init; }
 
+        [CommandOption("--uihost-idle-exit <MINUTES>")]
+        [Description("Minutes the Electron dashboard's UiHost keeps running with no window connected before it exits, 1 to 1440 (default 10).")]
+        public int? UiHostIdleExitMinutes { get; init; }
+
         [CommandOption("--timelapse <ON>")]
         [Description("true (default): while the dashboard is open, minimized included, it captures its own window every 15 minutes and stitches each 5-hour window's frames into a GIF at its reset; false captures nothing.")]
         public bool? Timelapse { get; init; }
@@ -1164,6 +1168,12 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         {
             if (agentAbortAfter is < 0 or > 60) { AnsiConsole.MarkupLine("[red]--agent-abort-after is 0 to 60.[/]"); return 1; }
             s = s with { AgentAbortAfterMinutes = agentAbortAfter };
+            changed = true;
+        }
+        if (settings.UiHostIdleExitMinutes is { } uiHostIdleExit)
+        {
+            if (uiHostIdleExit is < 1 or > 1440) { AnsiConsole.MarkupLine("[red]--uihost-idle-exit is 1 to 1440.[/]"); return 1; }
+            s = s with { UiHostIdleExitMinutes = uiHostIdleExit };
             changed = true;
         }
         if (settings.Timelapse is { } timelapse)

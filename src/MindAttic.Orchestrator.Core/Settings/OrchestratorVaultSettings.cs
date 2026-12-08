@@ -570,6 +570,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 3600)]
     public int MeshLinkRetryMaxSeconds { get; set; } = 30;
 
+    /// <summary>Minutes the Electron dashboard's UiHost keeps running with no client connected before it exits (M.ORCH-T3643).</summary>
+    [Setting("UiHost idle exit (minutes)", Group = "Dashboard", Order = 92,
+        Help = "Minutes the Electron dashboard's UiHost keeps running with no window connected before it exits. The next window starts it again.")]
+    [SettingRange(1, 1440)]
+    public int UiHostIdleExitMinutes { get; set; } = 10;
+
     /// <summary>Seconds the direct and punched paths to a mesh peer get before the link falls back to the relay (M.ORCH-T3701).</summary>
     [Setting("Mesh hole-punch timeout (seconds)", Group = "Scheduler", Order = 11,
         Help = "Seconds a new link to another mesh machine tries its local, public and hole-punched addresses before it goes through the rendezvous's relay instead.")]
@@ -2637,6 +2643,7 @@ public sealed class OrchestratorVaultSettings
         MeshLinkHandshakeSeconds = s.MeshLinkHandshakeSeconds,
         MeshLinkRetryMinMs = s.MeshLinkRetryMinMs,
         MeshLinkRetryMaxSeconds = s.MeshLinkRetryMaxSeconds,
+        UiHostIdleExitMinutes = s.UiHostIdleExitMinutes,
         MeshPunchTimeoutSeconds = s.MeshPunchTimeoutSeconds,
         MeshDirectRetrySeconds = s.MeshDirectRetrySeconds,
         MeshPunchPort = s.MeshPunchPort,
@@ -3085,6 +3092,7 @@ public sealed class OrchestratorVaultSettings
         MeshLinkHandshakeSeconds = MeshLinkHandshakeSeconds,
         MeshLinkRetryMinMs = MeshLinkRetryMinMs,
         MeshLinkRetryMaxSeconds = MeshLinkRetryMaxSeconds,
+        UiHostIdleExitMinutes = UiHostIdleExitMinutes,
         MeshPunchTimeoutSeconds = MeshPunchTimeoutSeconds,
         MeshDirectRetrySeconds = MeshDirectRetrySeconds,
         MeshPunchPort = MeshPunchPort,

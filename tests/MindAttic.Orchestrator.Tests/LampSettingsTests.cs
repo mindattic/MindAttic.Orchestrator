@@ -426,6 +426,7 @@ public sealed class LampSettingsTests
         Case("meshLinkHandshakeSeconds", s => s with { MeshLinkHandshakeSeconds = 20 }, 20, v => v.MeshLinkHandshakeSeconds = 15, 15, s => s.MeshLinkHandshakeSeconds),
         Case("meshLinkRetryMinMs", s => s with { MeshLinkRetryMinMs = 1000 }, 1000, v => v.MeshLinkRetryMinMs = 750, 750, s => s.MeshLinkRetryMinMs),
         Case("meshLinkRetryMaxSeconds", s => s with { MeshLinkRetryMaxSeconds = 60 }, 60, v => v.MeshLinkRetryMaxSeconds = 45, 45, s => s.MeshLinkRetryMaxSeconds),
+        Case("uiHostIdleExitMinutes", s => s with { UiHostIdleExitMinutes = 20 }, 20, v => v.UiHostIdleExitMinutes = 15, 15, s => s.UiHostIdleExitMinutes),
         Case("meshPunchTimeoutSeconds", s => s with { MeshPunchTimeoutSeconds = 12 }, 12, v => v.MeshPunchTimeoutSeconds = 10, 10, s => s.MeshPunchTimeoutSeconds),
         Case("meshDirectRetrySeconds", s => s with { MeshDirectRetrySeconds = 90 }, 90, v => v.MeshDirectRetrySeconds = 120, 120, s => s.MeshDirectRetrySeconds),
         Case("meshPunchPort", s => s with { MeshPunchPort = 7500 }, 7500, v => v.MeshPunchPort = 7501, 7501, s => s.MeshPunchPort),

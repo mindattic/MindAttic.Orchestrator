@@ -1,0 +1,36 @@
+using MindAttic.Components.Electron.Host;
+using MindAttic.Orchestrator;
+using MindAttic.Orchestrator.UiHost;
+
+// MindAttic.Orchestrator.UiHost.exe (M.ORCH-T3643): the Electron dashboard's headless .NET host, one per machine and Windows
+// user. Electron main starts it detached or reuses it through the kit's discovery file; it exits 0 at once when another one
+// holds the mutex, and on its own once no client has been connected for UiHostIdleExitMinutes.
+OrchestratorLog.Start(UiHostOptions.Component);
+var log = OrchestratorLog.For(UiHostOptions.Component);
+AppDomain.CurrentDomain.UnhandledException += (_, e) => log.Fatal(e.ExceptionObject as Exception, "UiHost crashed");
+TaskScheduler.UnobservedTaskException += (_, e) => log.Error(e.Exception, "Unobserved task exception");
+
+try
+{
+    using var instance = UiHostStartup.TakeInstance();
+    if (instance is null)
+    {
+        log.Information("Another UiHost is running on this machine; this one exits");
+        return 0;
+    }
+
+    var builder = UiHostStartup.Configure(WebApplication.CreateBuilder(args), UiHostOptions.Load());
+    var app = builder.Build();
+    app.MapElectronHost();
+    await app.RunAsync();
+    return 0;
+}
+catch (Exception ex)
+{
+    log.Fatal(ex, "UiHost failed to start or run");
+    return 1;
+}
+finally
+{
+    OrchestratorLog.Stop();
+}

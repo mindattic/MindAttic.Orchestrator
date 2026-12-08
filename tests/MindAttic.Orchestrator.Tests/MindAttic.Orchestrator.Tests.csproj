@@ -32,6 +32,8 @@
     <ProjectReference Include="..\..\src\MindAttic.Orchestrator.TermHost\MindAttic.Orchestrator.TermHost.csproj" />
     <!-- The team gateway (M.ORCH-T933), on a TestServer. -->
     <ProjectReference Include="..\..\src\MindAttic.Orchestrator.Gateway\MindAttic.Orchestrator.Gateway.csproj" />
+    <!-- The Electron dashboard's UI host on the kit host (M.ORCH-T3643). -->
+    <ProjectReference Include="..\..\src\MindAttic.Orchestrator.UiHost\MindAttic.Orchestrator.UiHost.csproj" />
   </ItemGroup>
 
   <ItemGroup>

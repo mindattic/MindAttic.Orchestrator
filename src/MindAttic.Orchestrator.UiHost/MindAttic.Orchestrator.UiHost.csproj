@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!--
+    M.ORCH-T3643: the Electron dashboard's UI host (docs/electron/architecture.md). Built on the shared kit's
+    MindAttic.Components.Electron.Host (loopback WebSocket, per-start token, discovery file, hello, method registry, state
+    store); this project adds only Orchestrator's one-per-machine mutex, its idle exit (UiHostIdleExitMinutes) and its log
+    component. WinExe with no window, so Electron main starting it detached flashes no console.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>MindAttic.Orchestrator.UiHost</RootNamespace>
+    <AssemblyName>MindAttic.Orchestrator.UiHost</AssemblyName>
+    <!-- HOUSE-LAW-1: whole-number versions only; bump the major. -->
+    <Version>1.0.0</Version>
+    <ApplicationIcon>..\..\assets\logo.ico</ApplicationIcon>
+    <!-- The workspace holding the sibling repos, as in MindAttic.Orchestrator.Cli.csproj (M.ORCH-T1313, M.ORCH-T1310). -->
+    <MindAtticRoot Condition="'$(MindAtticRoot)' == '' And Exists('$(MSBuildThisFileDirectory)..\..\..\MindAttic.Components')">$(MSBuildThisFileDirectory)..\..\..\</MindAtticRoot>
+    <_MindAtticWorktreesDir>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\..\..'))</_MindAtticWorktreesDir>
+    <MindAtticRoot Condition="'$(MindAtticRoot)' == '' And $(_MindAtticWorktreesDir.EndsWith('.worktrees'))">$(_MindAtticWorktreesDir.Substring(0, $([MSBuild]::Subtract($(_MindAtticWorktreesDir.Length), 10))))\</MindAtticRoot>
+    <MindAtticRoot Condition="'$(MindAtticRoot)' == ''">$(MSBuildThisFileDirectory)..\..\..\</MindAtticRoot>
+    <MindAtticDir>$([MSBuild]::EnsureTrailingSlash('$(MindAtticRoot)'))</MindAtticDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MindAttic.Orchestrator.Core\MindAttic.Orchestrator.Core.csproj" />
+    <!-- The kit's .NET host (MindAttic.Components, epic M.COMP-T307); not on the package feed yet, so from the sibling repo. -->
+    <ProjectReference Include="$(MindAtticDir)MindAttic.Components\dotnet\src\MindAttic.Components.Electron.Host\MindAttic.Components.Electron.Host.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MindAttic.Orchestrator.Tests" />
+  </ItemGroup>
+
+</Project>
