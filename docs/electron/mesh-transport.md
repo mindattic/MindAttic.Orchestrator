@@ -107,6 +107,36 @@ and when dialling, the NodeId equal to the one the dialler meant to reach.
 The code is never logged, never stored after use, and only its hash is held while it is live. The rendezvous mailbox
 holds handle and ciphertext only; it limits each source address to 10 join attempts an hour across all handles.
 
+### 4.1 As built: the gateway and the CLI (M.ORCH-T3780, M.ORCH-T3781)
+
+Until the rendezvous mailbox and LAN announcement carry joins, the joiner reaches the issuer's Gateway directly over
+HTTPS, and the code is 8 words from a fixed list rather than base32 plus a handle. The MACs bind the code to the SHA-256
+of the certificate chain the issuer's gateway presents, as in step 4.
+
+| Command | Runs on | What it does |
+| --- | --- | --- |
+| `orchestrator mesh invite [--found]` | issuer | Makes a one-time code, live `MeshJoinCodeMinutes` and burned after `MeshJoinCodeAttempts` wrong tries, and shows it once. A node holding the mesh root but no issuer certificate makes its issuer first (its key DPAPI-sealed); `--found` founds a mesh here when there is neither. Exit 1 when the node can't issue. |
+| `orchestrator mesh join <code> --via <host>` | joiner | Makes or loads the node key, submits its CSR with the joiner MAC, checks the issuer MAC, then asks every few seconds until a person answers. On approval it validates the certificate against the chain and root it was sent and keeps them with the peers. Exit 0 joined, 1 bad input, 2 refused or the issuer couldn't be trusted, 3 no answer. `--via rendezvous` is not available yet. |
+| `orchestrator mesh approve [<key>] [--refuse]` | issuer | With no key, lists the joins waiting: machine, Windows user, OS, source address and key (the first 8 characters of its NodeId). With a key, signs its node certificate for `MeshNodeCertDays` (or refuses it). Exit 1 when the node can't issue, 2 when the join isn't waiting. |
+
+The dashboard shows the same waiting joins as an orange notice in the notifications window ("1 machine is waiting to
+join the mesh"), read off the UI thread on each refresh, and each join there has Approve and Refuse buttons that run the
+same code as `orchestrator mesh approve` (Core's `EnrolIssuer.Answer`).
+
+The gateway routes, both unauthenticated but throttled like `/mesh/join`, and answering 404 when the gateway has no
+enrol step wired:
+
+- `POST /mesh/enrol` with `{ code, machine, user, os, csr, mac }` (CSR and MAC base64). 200 with
+  `{ id, issuerMac, expires }` once the code and the MAC over this gateway's chain check out; the join then waits for a
+  person. 403 with `{ error }` when refused, 429 when throttled, 400 for a malformed body.
+- `POST /mesh/enrol/collect` with `{ id, proof }`, the proof signed with the joiner's key. 202 with `{ state }` while
+  the join waits, 200 with `{ state, certificate, chain, root, peers }` once approved (certificates base64 DER), 403
+  when refused, lapsed or the proof doesn't match.
+
+The gateway hands each body to the hidden `orchestrator mesh enrol submit|collect` on standard input and never logs
+it; the log keeps only the step, the source address and whether it was answered. Neither the code nor any key material
+is logged or shown anywhere but the one time `mesh invite` prints the code.
+
 ## 5. Roster, revocation and rotation (M.ORCH-T3696)
 
 **Roster.** One JSON document listing every member (NodeId, machine name, roles: `node`, `issuer`, `rendezvous`,

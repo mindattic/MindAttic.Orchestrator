@@ -1,5 +1,8 @@
 using System.ComponentModel;
+using System.IO;
 using MindAttic.Orchestrator.Mesh;
+using MindAttic.Orchestrator.Mesh.Transport;
+using MindAttic.Orchestrator.Settings;
 using MindAttic.Orchestrator.Ui.Dashboard.Notices;
 using NoticeRules = MindAttic.Orchestrator.Ui.Dashboard.Notices.StatusNotices;
 
@@ -33,6 +36,7 @@ public sealed partial class MainViewModel
             var warned = Warnings.Where(w => MeshDoctor.VerdictOf(w) == MeshDoctor.Verdict.Warn).ToList();
             if (warned.Count > 0) notices.Add(new(false, MeshLine(warned.Count, "warning", "warnings"), string.Join(Environment.NewLine, warned), "mesh-warn"));
             if (Root.staleCheckouts is { Count: > 0 } stale) notices.Add(new(false, StaleCheckoutsLine(stale.Count), StaleCheckoutsDetail(stale), "repo-stale"));
+            if (NoticeRules.PendingJoins(Root.pendingJoins) is { } joins) notices.Add(joins);
             return NoticeModel.Shown(notices, DashboardTimings.MaxNotices);
         }
     }
@@ -63,6 +67,55 @@ public sealed partial class MainViewModel
         if (read.SequenceEqual(Root.staleCheckouts)) return;
         Root.staleCheckouts = read;
         RaiseNoticesOnEveryTab();
+    }
+
+    // M.ORCH-T3781: the machines waiting to join the mesh on this node's codes, read with each refresh off the UI thread, each with
+    // an Approve and a Refuse in the notifications window that run what orchestrator mesh approve does.
+    private volatile IReadOnlyList<PendingJoin> pendingJoinsRead = [];
+    private IReadOnlyList<PendingJoin> pendingJoins = [];
+
+    /// <summary>The joins waiting on a person here now, for the notifications window's Approve and Refuse.</summary>
+    internal IReadOnlyList<PendingJoin> PendingJoins => Root.pendingJoins;
+
+    /// <summary>Reads the waiting joins, off the UI thread; none on a node that has never taken one.</summary>
+    private void ReadPendingJoins()
+    {
+        if (!File.Exists(Enrolment.DefaultFile)) { Root.pendingJoinsRead = []; return; }
+        try { Root.pendingJoinsRead = new Enrolment(Enrolment.DefaultFile).Waiting(DateTimeOffset.UtcNow); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { /* read again next refresh */ }
+    }
+
+    /// <summary>Shows what <see cref="ReadPendingJoins"/> read, on every tab's icon when it changed.</summary>
+    private void ApplyPendingJoins()
+    {
+        var read = Root.pendingJoinsRead;
+        if (read.Select(j => j.Id).SequenceEqual(Root.pendingJoins.Select(j => j.Id))) return;
+        Root.pendingJoins = read;
+        RaiseNoticesOnEveryTab();
+    }
+
+    /// <summary>Approves (<paramref name="approve"/>) or refuses <paramref name="join"/> off the UI thread, as orchestrator mesh
+    /// approve does, signing for MeshNodeCertDays; the line saying how it went, and whether it was done.</summary>
+    internal async Task<(bool Done, string Line)> AnswerJoinAsync(PendingJoin join, bool approve)
+    {
+        var (exit, line) = await Task.Run(() =>
+        {
+            try
+            {
+                var days = Store.TryLoadSettings(out var s) ? s.MeshNodeCertDays : new OrchestratorSettings().MeshNodeCertDays;
+                var enrolment = new Enrolment(Enrolment.DefaultFile);
+                var answer = EnrolIssuer.Answer(enrolment, join.Id, approve, TimeSpan.FromDays(days), DateTimeOffset.UtcNow);
+                Root.pendingJoinsRead = enrolment.Waiting(DateTimeOffset.UtcNow);
+                return answer;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException or System.Text.Json.JsonException)
+            {
+                return (2, $"Couldn't answer the join: {ex.Message}");
+            }
+        });
+        OrchestratorLog.For("Mesh").Information("Join {Key} {Answer} from the dashboard: {Result}", join.Id, approve ? "approved" : "refused", exit == 0 ? "done" : line);
+        OnUiThread(ApplyPendingJoins);
+        return (exit == 0, line);
     }
 
     /// <summary>The notice's heading, e.g. "2 checkouts behind a push, left as they are".</summary>

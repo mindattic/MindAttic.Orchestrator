@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using MindAttic.Components.Wpf.Controls;
+using MindAttic.Orchestrator.Mesh.Transport;
 using MindAttic.Orchestrator.Ui.Dashboard.Notices;
 using MindAttic.Orchestrator.Wpf.ViewModels;
 
@@ -10,10 +11,12 @@ namespace MindAttic.Orchestrator.Wpf;
 /// <summary>
 /// The status bar's notifications icon's window (M.ORCH-T2723): every red and orange status-bar message in full, with what its
 /// tooltip says (the workspace problems' whole list), as selectable text, and a Copy all for the lot. The bar cuts them off.
+/// The machines waiting to join the mesh each get an Approve and a Refuse (M.ORCH-T3781).
 /// </summary>
 internal sealed class NoticesWindow : Window
 {
-    internal NoticesWindow(IReadOnlyList<StatusNotice> notices, Action<StatusNotice>? dismiss = null)
+    internal NoticesWindow(IReadOnlyList<StatusNotice> notices, Action<StatusNotice>? dismiss = null,
+        IReadOnlyList<PendingJoin>? joins = null, Func<PendingJoin, bool, Task<(bool Done, string Line)>>? answerJoin = null)
     {
         Title = "Notifications";
         Width = 720;
@@ -53,6 +56,8 @@ internal sealed class NoticesWindow : Window
                 detail.SetResourceReference(ForegroundProperty, "MaText");
                 item.Children.Add(detail);
             }
+            if (notice.Id == "mesh-joins" && joins is not null && answerJoin is not null)
+                foreach (var join in joins) item.Children.Add(JoinRow(join, answerJoin));
             // Dismissed on every node until its message changes (M.ORCH-T2953).
             if (dismiss is not null && notice.Id.Length > 0)
             {
@@ -98,5 +103,33 @@ internal sealed class NoticesWindow : Window
         Content = panel;
 
         PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; Close(); } };
+    }
+
+    /// <summary>One waiting join's Approve and Refuse, which run what orchestrator mesh approve does, then say how it went.</summary>
+    private static UIElement JoinRow(PendingJoin join, Func<PendingJoin, bool, Task<(bool Done, string Line)>> answerJoin)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        row.SetResourceReference(MarginProperty, "SpaceTS");
+        var approve = new Button { Content = $"Approve {join.Id}", ToolTip = $"Signs {join.Machine}'s certificate so it joins the mesh; check it's yours first" };
+        approve.SetResourceReference(StyleProperty, "MaButton");
+        var refuse = new Button { Content = "Refuse", ToolTip = $"Turns {join.Machine} away; it needs a new code to try again" };
+        refuse.SetResourceReference(StyleProperty, "MaButton");
+        refuse.SetResourceReference(MarginProperty, "SpaceLS");
+        var result = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+        result.SetResourceReference(MarginProperty, "SpaceLS");
+        async void Answer(bool yes)
+        {
+            approve.IsEnabled = refuse.IsEnabled = false;
+            var (done, line) = await answerJoin(join, yes);
+            result.Text = line;
+            result.SetResourceReference(ForegroundProperty, done ? "MaText" : "MaBad");
+            if (!done) approve.IsEnabled = refuse.IsEnabled = true;
+        }
+        approve.Click += (_, _) => Answer(true);
+        refuse.Click += (_, _) => Answer(false);
+        row.Children.Add(approve);
+        row.Children.Add(refuse);
+        row.Children.Add(result);
+        return row;
     }
 }

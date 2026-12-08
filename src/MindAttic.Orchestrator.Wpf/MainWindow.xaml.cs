@@ -1343,7 +1343,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void NoticesButton_Click(object sender, RoutedEventArgs e) => new NoticesWindow(model.StatusNotices, model.DismissNotice) { Owner = this }.ShowDialog();
+    private void NoticesButton_Click(object sender, RoutedEventArgs e) => new NoticesWindow(model.StatusNotices, model.DismissNotice, model.PendingJoins, model.AnswerJoinAsync) { Owner = this }.ShowDialog();
 
     private void RenameTabSave_Click(object sender, RoutedEventArgs e) => CloseRenameTab(RenameTabBox.Text);
 

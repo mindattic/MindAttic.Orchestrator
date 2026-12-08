@@ -561,6 +561,8 @@ public sealed partial class MainViewModel : ObservableObject, IExpandableNode
                 consentsRead = ConsentsNow(settingsNow);
                 // The checkouts here a peer's push couldn't fast-forward (M.ORCH-T3356): the notifications icon's notice.
                 ReadStaleCheckouts();
+                // The machines waiting to join the mesh on this node's codes (M.ORCH-T3781): the notifications icon's notice.
+                ReadPendingJoins();
                 // What ApplyAccounts shows, read here rather than on the UI thread (M.ORCH-T1735).
                 accountsRead = ReadAccounts(built.Account, DateTime.UtcNow);
                 AllTerminals.ParentsRead = ReadParents();
@@ -586,6 +588,7 @@ public sealed partial class MainViewModel : ObservableObject, IExpandableNode
                 ApplyInbox();
                 ApplyPlans();
                 ApplyStaleCheckouts();
+                ApplyPendingJoins();
                 // What a pushed snapshot's figures are laid over until the next read (M.ORCH-T872).
                 (lastMembers, lastOrgs, restShown) = (readMembers, nextOrgs, rest);
             }

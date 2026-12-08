@@ -1,4 +1,3 @@
-using System.Security.Cryptography.X509Certificates;
 using MindAttic.Orchestrator.Mesh.Transport;
 using MindAttic.Orchestrator.Term;
 using Spectre.Console;
@@ -22,7 +21,7 @@ internal sealed class MeshInviteCommand : Command<MeshInviteCommand.Settings>
     public override int Execute(CommandContext context, Settings settings)
     {
         var now = DateTimeOffset.UtcNow;
-        if (MeshEnrol.Issuer(settings.Found, now, out var problem) is not { } issuer)
+        if (EnrolIssuer.Issuer(settings.Found, now, out var problem) is not { } issuer)
         {
             AnsiConsole.MarkupLine($"[red]{Markup.Escape(problem!)}[/]");
             return 1;
@@ -71,20 +70,9 @@ internal sealed class MeshApproveCommand : Command<MeshApproveCommand.Settings>
             return 0;
         }
         var key = settings.Key.Trim();
-        if (settings.Refuse)
-        {
-            if (!enrolment.Refuse(key, Environment.UserName)) { AnsiConsole.MarkupLine($"[red]No join {Markup.Escape(key)} is waiting.[/]"); return 2; }
-            AnsiConsole.MarkupLine($"Refused {Markup.Escape(key)}.");
-            return 0;
-        }
-        using var issuer = MeshEnrol.Issuer(found: false, now, out var problem);
-        if (issuer is null) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(problem!)}[/]"); return 1; }
-        if (!File.Exists(MeshCa.RootCertFile)) { AnsiConsole.MarkupLine($"[red]No mesh root certificate at {Markup.Escape(MeshCa.RootCertFile)}.[/]"); return 1; }
-        using var root = X509CertificateLoader.LoadCertificateFromFile(MeshCa.RootCertFile);
-        var (grant, refused) = enrolment.Approve(key, issuer, [issuer], root, [Environment.MachineName],
-            TimeSpan.FromDays(Ctx.Settings.MeshNodeCertDays), Environment.UserName, now);
-        if (grant is null) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(refused ?? "refused")}[/]"); return 2; }
-        AnsiConsole.MarkupLine($"[green]Approved[/] {Markup.Escape(grant.Certificate.GetNameInfo(X509NameType.SimpleName, false))} until {grant.Certificate.NotAfter:yyyy-MM-dd}; it collects its certificate on its next ask.");
+        var (exit, line) = EnrolIssuer.Answer(enrolment, key, !settings.Refuse, TimeSpan.FromDays(Ctx.Settings.MeshNodeCertDays), now);
+        if (exit != 0) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(line)}[/]"); return exit; }
+        AnsiConsole.MarkupLine(settings.Refuse ? Markup.Escape(line) : $"[green]Approved[/]{Markup.Escape(line["Approved".Length..])}");
         return 0;
     }
 }
@@ -122,31 +110,9 @@ internal sealed class MeshEnrolCommand : Command<MeshEnrolCommand.Settings>
     }
 }
 
-/// <summary>This node's issuer, and the joiner's side of <c>orchestrator mesh join &lt;code&gt; --via &lt;host&gt;</c> (M.ORCH-T3780).</summary>
+/// <summary>The joiner's side of <c>orchestrator mesh join &lt;code&gt; --via &lt;host&gt;</c> (M.ORCH-T3780).</summary>
 internal static class MeshEnrol
 {
-    /// <summary>This node's issuer certificate with its key: the one kept here, else one made from the mesh root on this machine,
-    /// else, with <paramref name="found"/>, a new mesh founded here. Null with why when it can't issue.</summary>
-    public static X509Certificate2? Issuer(bool found, DateTimeOffset now, out string? problem)
-    {
-        problem = null;
-        if (MeshCa.LoadIssuer(MeshCa.IssuerKeyFile, MeshCa.IssuerCertFile) is { } issuer) return issuer;
-        var root = MeshCa.LoadRoot(MeshCa.RootKeyFile, MeshCa.RootCertFile);
-        if (root is null && found && !File.Exists(MeshCa.RootKeyFile)) root = MeshCa.Found(MeshCa.RootKeyFile, MeshCa.RootCertFile, now);
-        if (root is null)
-        {
-            problem = "This machine can't issue join codes: it holds no mesh issuer or root. Run orchestrator mesh invite on an issuer node, or --found to found a mesh here.";
-            return null;
-        }
-        using (root)
-        {
-            var key = NodeKeys.Create();
-            issuer = MeshCa.CreateIssuer(root, key, Environment.MachineName, now);
-            MeshCa.SaveIssuer(issuer, key, MeshCa.IssuerKeyFile, MeshCa.IssuerCertFile);
-            return issuer;
-        }
-    }
-
     /// <summary>Joins the mesh through the issuer's gateway at <paramref name="via"/> with <paramref name="code"/>, waiting for a
     /// person to approve it there. Exit 0 joined, 1 bad input, 2 refused or the issuer couldn't be trusted, 3 it didn't answer.</summary>
     public static int Join(string code, string via, TimeSpan timeout)
