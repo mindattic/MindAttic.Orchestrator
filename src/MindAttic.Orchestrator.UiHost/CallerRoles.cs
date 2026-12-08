@@ -6,12 +6,18 @@ namespace MindAttic.Orchestrator.UiHost;
 /// Who may call which UiHost method (M.ORCH-T3801, docs/electron/protocol.md section 2): the role a client declares in the
 /// kit's hello (<c>role</c>, <see cref="HostSession.Role"/>). <c>host.info</c> and <c>cmd.*</c> are open to every caller;
 /// a ChatHost-only method (<c>chat.launchEnv</c>, <c>usage.chatTurn</c>, <c>log.write</c>) calls <see cref="RequireChatHost"/>
-/// first, which answers the kit's <see cref="JsonRpcErrorCodes.Forbidden"/> (1006) to anyone else, Electron included.
+/// first, which answers the kit's <see cref="JsonRpcErrorCodes.Forbidden"/> (1006) to anyone else, the frontends included.
 /// </summary>
 internal static class CallerRoles
 {
     /// <summary>The Electron renderer's bridge.</summary>
     public const string Electron = "electron";
+
+    /// <summary>The Tauri shell's renderer (M.ORCH-T4163); a frontend with <see cref="Electron"/>'s rights.</summary>
+    public const string Tauri = "tauri";
+
+    /// <summary>The MAUI app (M.ORCH-T4163); a frontend with <see cref="Electron"/>'s rights.</summary>
+    public const string Maui = "maui";
 
     /// <summary>The Node ChatHost running the Agent SDK.</summary>
     public const string ChatHost = "chathost";

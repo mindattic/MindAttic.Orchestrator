@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace MindAttic.Orchestrator.Tests;
 
 /// <summary>
-/// UiHost's caller roles (M.ORCH-T3801): <c>host.info</c> and <c>cmd.*</c> answer an Electron caller, and the ChatHost-only
+/// UiHost's caller roles (M.ORCH-T3801): <c>host.info</c> and <c>cmd.*</c> answer each frontend (electron, tauri and maui, M.ORCH-T4163), and the ChatHost-only
 /// <c>chat.launchEnv</c> (M.ORCH-T3767) answers 1006 Forbidden to every role but <c>chathost</c>, read from the kit hello's
 /// <c>role</c> through <see cref="IHostCallContextAccessor"/>. The launch environment is a scratch one: made-up token and Vault
 /// key, login folders and token store in a temp directory.
@@ -30,11 +30,13 @@ public sealed class CallerRolesTests
     [TearDown]
     public void TearDown() => temps.DeleteAll();
 
-    [Test]
-    public async Task Host_info_and_commands_answer_an_electron_caller()
+    [TestCase(CallerRoles.Electron)]
+    [TestCase(CallerRoles.Tauri)]
+    [TestCase(CallerRoles.Maui)]
+    public async Task Host_info_and_commands_answer_a_frontend(string role)
     {
         await using var host = await StartAsync();
-        using var socket = await UiHostTestHost.HelloAsync(host, CallerRoles.Electron);
+        using var socket = await UiHostTestHost.HelloAsync(host, role);
 
         await ElectronTestHost.SendAsync(socket, """{"jsonrpc":"2.0","id":2,"method":"state.subscribe","params":{"paths":["host.info"]}}""");
         var snapshot = await UiHostTestHost.ReceiveAsync(socket, frame => (string?)frame["method"] == "state.snapshot");
@@ -50,6 +52,8 @@ public sealed class CallerRolesTests
     }
 
     [TestCase(CallerRoles.Electron)]
+    [TestCase(CallerRoles.Tauri)]
+    [TestCase(CallerRoles.Maui)]
     [TestCase(CallerRoles.Test)]
     [TestCase(null)]
     public async Task A_chathost_only_method_refuses_any_other_caller(string? role)
