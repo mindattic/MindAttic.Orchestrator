@@ -73,7 +73,8 @@ try
     // M.ORCH-T3787: the mesh link manager, only on a node enrolled in the mesh; elsewhere null, and GET /mesh/link answers 404.
     // M.ORCH-T3793: with a rendezvous set it dials through NAT traversal and runs LAN discovery.
     // M.ORCH-T3796: its channel registry runs with the node's channel settings.
-    var meshLinks = await MindAttic.Orchestrator.Mesh.Transport.MeshLinkHost.StartAsync(options.MeshLinks, log.Write, traversal: options.MeshTraversal, channels: options.MeshChannels).ConfigureAwait(false);
+    var meshLinks = await MindAttic.Orchestrator.Mesh.Transport.MeshLinkHost.StartAsync(options.MeshLinks, log.Write, traversal: options.MeshTraversal, channels: options.MeshChannels,
+        flow: MindAttic.Orchestrator.Flow.FlowRegistry.Process).ConfigureAwait(false);
     // M.ORCH-T3782: the signed roster gossiped over those links; a newer one is applied to them at once.
     if (meshLinks is not null && File.Exists(MindAttic.Orchestrator.Mesh.Transport.MeshCa.RootCertFile))
     {
@@ -145,6 +146,8 @@ try
         MirrorProbes = mirrorProbes,
         MeshPaths = meshLinks is null ? null : () => MindAttic.Orchestrator.Mesh.MeshPaths.Of(meshLinks.Manager.Links,
             MindAttic.Orchestrator.Term.MeshOverlayChoice.Of(MindAttic.Orchestrator.Term.MeshOverlayKind.MindAtticTransport)?.Peers()),
+        // M.ORCH-T4117: what this node's links and their channels carried, from the process's one Flow registry.
+        MeshFlow = meshLinks?.Manager.Flow is { } meshFlow ? () => meshFlow.Report(meshLinks.Manager.Links) : null,
         MeshLink = meshLinks is null ? null : new MeshLinkEndpoint(meshLinks.AcceptWssAsync, options.MeshLinks.KeepAlive, options.MeshLinks.IdleTimeout),
         // M.ORCH-T3798: orchestrator mesh deploy on this machine ships a build over a peer's link at POST /mesh/deploy.
         MeshDeploy = meshLinks is null ? null : GatewayMeshDeploy.For(meshLinks.Manager, options.MeshDeploy),

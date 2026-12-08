@@ -13,6 +13,9 @@ public sealed class MeshFlow(FlowRegistry registry, string selfNodeId)
 {
     public const string LinkKind = "mesh", ChannelKind = "mesh-channel";
 
+    /// <summary>Where a node's Gateway answers <see cref="Report"/>, on loopback (M.ORCH-T4117).</summary>
+    public const string Route = "/mesh/flow";
+
     /// <summary>One edge's totals and its rates over the last sample window.</summary>
     public sealed record Edge(string Id, long BytesSent, long BytesReceived, long MessagesSent, long MessagesReceived, long Errors,
         DateTimeOffset? LastActivity, double BytesSentPerSecond, double BytesReceivedPerSecond);

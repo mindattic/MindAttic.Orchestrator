@@ -486,6 +486,14 @@ up. A WebSocket relay reports `relay`, a link over the overlay's address `tailsc
 `mesh.transport` selects in order (`both`: the transport, then Tailscale) and takes the first that reaches the peer: an
 open link for the transport, a `tailscale ping` pong for Tailscale.
 
+The gateway also answers `GET /mesh/flow` (M.ORCH-T4117), on loopback only and only for the owner's own interact token
+(never a peer's; 401 without one, 403 for another, 404 on a node not enrolled), as `POST /mesh/deploy` checks. It is
+`MeshFlow.Report` over the manager's links: per link the peer's NodeId, path kind, carrier, round trip, whether it is up,
+its byte and message totals each way, errors, last activity and the bytes per second of the last sample window, and the
+same counters per channel kind opened on it. The links count into the process's one `FlowRegistry`
+(`FlowRegistry.Process`, sampled as the machine's `FlowSampleMs` and `FlowHistoryMinutes` settings say), which the gateway
+hands to `MeshLinkHost.StartAsync`. Totals and rates only: no token and nothing of what a link carried is returned or logged.
+
 `orchestrator mesh doctor` adds a `path <machine>` check per peer: ok over lan, direct, punched or tailscale, warn over
 a relay, fail when no selected transport reaches it, with `{ path, latencyMs, transport }` as its figures in `--json`.
 The Tailscale-only checks (tailscale, ping, dns, firewall) run only when the setting selects Tailscale, and the gateway

@@ -78,6 +78,11 @@ internal sealed class GatewayServices
     /// <see cref="MindAttic.Orchestrator.Mesh.MeshPaths.Of"/>). None by default, and then it answers 404.</summary>
     public Func<IReadOnlyList<MindAttic.Orchestrator.Mesh.MeshPaths.Link>>? MeshPaths { get; init; }
 
+    /// <summary>This machine's mesh links with their Flow counters and each channel kind's, at <c>GET /mesh/flow</c> on loopback
+    /// for the owner's own token (M.ORCH-T4117, <see cref="MindAttic.Orchestrator.Flow.MeshFlow.Report"/>). None by default, and
+    /// then it answers 404.</summary>
+    public Func<IReadOnlyList<MindAttic.Orchestrator.Flow.MeshFlow.Link>>? MeshFlow { get; init; }
+
     /// <summary>Ships a build on this machine to a peer over its mesh link at <c>POST /mesh/deploy</c> (M.ORCH-T3798,
     /// <see cref="GatewayMeshDeploy.For(MindAttic.Orchestrator.Mesh.Transport.PeerConnectionManager, MindAttic.Orchestrator.Mesh.Transport.DeployOptions)"/>).
     /// None by default, and then it answers 404.</summary>
@@ -453,6 +458,16 @@ internal static class GatewayApp
             http.Connection.RemoteIpAddress is not { } address || !IPAddress.IsLoopback(address) || g.MeshPaths is not { } paths
                 ? Results.NotFound()
                 : Results.Json(paths()));
+
+        // What this machine's links and channels carried (M.ORCH-T4117): only from loopback, and only the owner's own interact
+        // token, never a peer's, as POST /mesh/deploy. Totals and rates only; nothing of what was carried.
+        app.MapGet(MindAttic.Orchestrator.Flow.MeshFlow.Route, (HttpContext http) =>
+        {
+            if (http.Connection.RemoteIpAddress is not { } address || !IPAddress.IsLoopback(address)) return Results.NotFound();
+            if (Authenticate(http, g) is not { } who) { AuditRefusal(g, "", RemoteOf(http), TokenRefusal(http)); return Results.Unauthorized(); }
+            if (!CanProbe(g, who) || who.Peer is not null) return Results.StatusCode(StatusCodes.Status403Forbidden);
+            return g.MeshFlow is { } flow ? Results.Json(flow()) : Results.NotFound();
+        });
 
         app.MapPost(GatewayMeshDeploy.Route, async (MeshDeployRequest? request, HttpContext http) =>
         {
