@@ -104,6 +104,17 @@ public sealed class DashboardModel : IUiSliceSource
     /// <summary>The assigned work, agents, and repo cards and queue (M.ORCH-T3687) as WPF's global tab works them out.</summary>
     public Work.WorkModel Work { get; } = new();
 
+    private Work.WorkFeed? workFeed;
+
+    /// <summary>What <see cref="WorkFeed"/> reads beside each login cards pass (M.ORCH-T4024): this model's stores by default; a test
+    /// hands in its fixture, and null from it skips the pass.</summary>
+    public Func<Logins.LoginCardsRead, DateTime, Work.WorkRead?>? ReadWork { get; init; }
+
+    /// <summary>Works out <see cref="Work"/> in Core after each pass of <see cref="LoginsFeed"/> once started (M.ORCH-T4024), so a
+    /// host with no WPF publishes the assigned, agents and repos slices live; UiHost starts it, made on first use.</summary>
+    public Work.WorkFeed WorkFeed => LazyInitializer.EnsureInitialized(ref workFeed,
+        () => new(this, ReadWork ?? Dashboard.Work.WorkFeed.Reader(this)));
+
     /// <summary>The orgs and the one shown (M.ORCH-T3689), WPF's root tab's.</summary>
     public People.OrgsModel Orgs { get; }
 

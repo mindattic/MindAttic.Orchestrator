@@ -23,6 +23,10 @@ public sealed class LoginCardsFeed(DashboardModel model, Func<DateTime, LoginCar
     private Timer? timer;
     private int disposed;
 
+    /// <summary>Raised on the pass's thread after each pass with what it read and when, so what else is worked out from the same
+    /// snapshot (the work slices, M.ORCH-T4024) reads it once.</summary>
+    public event Action<LoginCardsRead, DateTime>? Passed;
+
     /// <summary>Runs a pass now and then every poll interval, each one scheduled when the last is done.</summary>
     public void Start() => timer ??= new Timer(_ => Tick(), null, TimeSpan.Zero, Timeout.InfiniteTimeSpan);
 
@@ -37,6 +41,7 @@ public sealed class LoginCardsFeed(DashboardModel model, Func<DateTime, LoginCar
                 var options = model.Aggregator.Options;
                 var (cards, charts) = Build(r, options.WorkingWindow, options.WaitingWindow, now);
                 model.Logins.Update(cards, charts);
+                Passed?.Invoke(r, now);
             }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
