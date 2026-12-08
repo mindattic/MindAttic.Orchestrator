@@ -624,6 +624,23 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(20, 5000)]
     public int MeshPunchProbeMs { get; set; } = 200;
 
+    /// <summary>The mesh rendezvous this node registers with and punches through (M.ORCH-T3793).</summary>
+    [Setting("Mesh rendezvous", Group = "Scheduler", Order = 11,
+        Help = "The rendezvous mesh machines meet through to reach each other across routers, as host or host:port (e.g. rdv.example.com or rdv.example.com:7446). Empty uses none: machines on one network still find each other, and others are dialled on the overlay (Tailscale). Takes effect when the Gateway restarts.")]
+    public string MeshRendezvous { get; set; } = "";
+
+    /// <summary>The rendezvous's port when <see cref="MeshRendezvous"/> names none (M.ORCH-T3793).</summary>
+    [Setting("Mesh rendezvous port", Group = "Scheduler", Order = 11,
+        Help = "The port of the mesh rendezvous when its address doesn't name one: TCP for its HTTPS and UDP for the echo that tells this machine its public address.")]
+    [SettingRange(1, 65535)]
+    public int MeshRendezvousPort { get; set; } = 7446;
+
+    /// <summary>Seconds between this node's registrations with the mesh rendezvous (M.ORCH-T3793).</summary>
+    [Setting("Mesh rendezvous registration (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds between this machine's registrations with the mesh rendezvous, which refresh its addresses there and keep its router's mappings open. Also how long it waits on the rendezvous for another machine's request to punch through.")]
+    [SettingRange(5, 300)]
+    public int MeshRendezvousRegisterSeconds { get; set; } = 25;
+
     /// <summary>Seconds between the daemon's cross-machine mail relay passes (M.ORCH-T2717).</summary>
     [Setting("Mesh mail relay (seconds)", Group = "Scheduler", Order = 11,
         Help = "Seconds between the daemon's passes over the shared mesh database's mail table: messages other machines sent to CLIs here are put in the local mailbox (each CLI takes its mail at its next prompt), and read receipts go back for the ones already taken.")]
@@ -2676,6 +2693,9 @@ public sealed class OrchestratorVaultSettings
         MeshDirectRetrySeconds = s.MeshDirectRetrySeconds,
         MeshPunchPort = s.MeshPunchPort,
         MeshPunchProbeMs = s.MeshPunchProbeMs,
+        MeshRendezvous = s.MeshRendezvous,
+        MeshRendezvousPort = s.MeshRendezvousPort,
+        MeshRendezvousRegisterSeconds = s.MeshRendezvousRegisterSeconds,
         MeshMailRelaySeconds = s.MeshMailRelaySeconds,
         MeshMailWaitPollSeconds = s.MeshMailWaitPollSeconds,
         MeshMirrorStaleSeconds = s.MeshMirrorStaleSeconds,
@@ -3129,6 +3149,9 @@ public sealed class OrchestratorVaultSettings
         MeshDirectRetrySeconds = MeshDirectRetrySeconds,
         MeshPunchPort = MeshPunchPort,
         MeshPunchProbeMs = MeshPunchProbeMs,
+        MeshRendezvous = MeshRendezvous ?? "",
+        MeshRendezvousPort = MeshRendezvousPort,
+        MeshRendezvousRegisterSeconds = MeshRendezvousRegisterSeconds,
         MeshMailRelaySeconds = MeshMailRelaySeconds,
         MeshMailWaitPollSeconds = MeshMailWaitPollSeconds,
         MeshMirrorStaleSeconds = MeshMirrorStaleSeconds,

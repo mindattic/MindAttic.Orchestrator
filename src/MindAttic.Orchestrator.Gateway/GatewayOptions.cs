@@ -87,6 +87,24 @@ internal sealed record GatewayOptions
         TimeSpan.FromSeconds(MeshLinkKeepAliveSeconds), TimeSpan.FromSeconds(MeshLinkHandshakeSeconds), TimeSpan.FromMilliseconds(MeshLinkRetryMinMs),
         TimeSpan.FromSeconds(Math.Max(MeshLinkRetryMaxSeconds, MeshLinkRetryMinMs / 1000.0)));
 
+    /// <summary>NAT traversal's numbers (M.ORCH-T3793), the daemon's <c>MeshRendezvous*</c>, <c>MeshLan*</c> and path settings;
+    /// no rendezvous leaves peers dialled on the overlay.</summary>
+    public string MeshRendezvous { get; init; } = "";
+    public int MeshRendezvousPort { get; init; } = 7446;
+    public int MeshRendezvousRegisterSeconds { get; init; } = 25;
+    public bool MeshLanDiscovery { get; init; } = true;
+    public int MeshLanAnnounceSeconds { get; init; } = 5;
+    public int MeshPunchTimeoutSeconds { get; init; } = 8;
+    public int MeshDirectRetrySeconds { get; init; } = 60;
+    public int MeshPunchPort { get; init; } = 7448;
+    public int MeshPunchProbeMs { get; init; } = 200;
+
+    /// <summary>The traversal options these make.</summary>
+    public MindAttic.Orchestrator.Mesh.Transport.MeshTraversalOptions MeshTraversal => new(MeshRendezvous, MeshRendezvousPort,
+        TimeSpan.FromSeconds(MeshRendezvousRegisterSeconds), MeshLanDiscovery, TimeSpan.FromSeconds(MeshLanAnnounceSeconds),
+        new(TimeSpan.FromSeconds(MeshPunchTimeoutSeconds), TimeSpan.FromSeconds(MeshDirectRetrySeconds), TimeSpan.FromMilliseconds(MeshPunchProbeMs),
+            MeshPunchPort, MindAttic.Orchestrator.Mesh.Transport.RendezvousRegistry.MaxCandidates));
+
     // token's own.
     public string Scope { get; init; } = GatewayScopes.Interact;
     public int? Minutes { get; init; }
@@ -173,6 +191,15 @@ internal sealed record GatewayOptions
                 case "--mesh-link-handshake-seconds" when int.TryParse(value, out var lh) && lh is >= 2 and <= 120: o = o with { MeshLinkHandshakeSeconds = lh }; break;
                 case "--mesh-link-retry-min-ms" when int.TryParse(value, out var rn) && rn is >= 50 and <= 60000: o = o with { MeshLinkRetryMinMs = rn }; break;
                 case "--mesh-link-retry-max-seconds" when int.TryParse(value, out var rx) && rx is >= 1 and <= 3600: o = o with { MeshLinkRetryMaxSeconds = rx }; break;
+                case "--mesh-rendezvous" when MindAttic.Orchestrator.Mesh.Transport.MeshTraversalOptions.RendezvousAddress(value, 7446) is not null: o = o with { MeshRendezvous = value.Trim() }; break;
+                case "--mesh-rendezvous-port" when int.TryParse(value, out var rp) && rp is >= 1 and <= 65535: o = o with { MeshRendezvousPort = rp }; break;
+                case "--mesh-rendezvous-register-seconds" when int.TryParse(value, out var rr) && rr is >= 5 and <= 300: o = o with { MeshRendezvousRegisterSeconds = rr }; break;
+                case "--mesh-lan-discovery" when value is "on" or "off": o = o with { MeshLanDiscovery = value == "on" }; break;
+                case "--mesh-lan-announce-seconds" when int.TryParse(value, out var la) && la is >= 1 and <= 3600: o = o with { MeshLanAnnounceSeconds = la }; break;
+                case "--mesh-punch-timeout-seconds" when int.TryParse(value, out var pt) && pt is >= 1 and <= 120: o = o with { MeshPunchTimeoutSeconds = pt }; break;
+                case "--mesh-direct-retry-seconds" when int.TryParse(value, out var dr) && dr is >= 5 and <= 3600: o = o with { MeshDirectRetrySeconds = dr }; break;
+                case "--mesh-punch-port" when int.TryParse(value, out var pp) && pp is >= 1024 and <= 65535: o = o with { MeshPunchPort = pp }; break;
+                case "--mesh-punch-probe-ms" when int.TryParse(value, out var pb) && pb is >= 20 and <= 5000: o = o with { MeshPunchProbeMs = pb }; break;
                 case "--scope" when GatewayScopes.IsValid(value): o = o with { Scope = value.ToLowerInvariant() }; break;
                 case "--minutes" when int.TryParse(value, out var m) && m is >= 1 and <= MaxTokenMinutes: o = o with { Minutes = m }; break;
                 default: error = $"Bad option or value: {name} {value}"; return null;

@@ -1,0 +1,274 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using System.Security.Cryptography.X509Certificates;
+using System.Text.RegularExpressions;
+using MindAttic.Orchestrator.Settings;
+
+namespace MindAttic.Orchestrator.Mesh.Transport;
+
+/// <summary>NAT traversal's numbers as a live node runs them (M.ORCH-T3793, docs/electron/mesh-transport.md section 13): the
+/// rendezvous address (<c>MeshRendezvous</c>, empty for none) and port, how often the node registers, LAN discovery, and the path
+/// selector's numbers. Each is a bounded setting.</summary>
+public sealed record MeshTraversalOptions(string Rendezvous, int RendezvousPort, TimeSpan Register, bool LanDiscovery, TimeSpan LanAnnounce, PathOptions Paths)
+{
+    /// <summary>The longest rendezvous address taken (a DNS name's limit).</summary>
+    public const int MaxRendezvousLength = 253;
+
+    public static MeshTraversalOptions From(OrchestratorSettings s) => new(
+        s.MeshRendezvous ?? "",
+        s.MeshRendezvousPort,
+        TimeSpan.FromSeconds(s.MeshRendezvousRegisterSeconds),
+        s.MeshLanDiscovery,
+        TimeSpan.FromSeconds(s.MeshLanAnnounceSeconds),
+        PathOptions.From(s));
+
+    public static MeshTraversalOptions Default { get; } = From(new OrchestratorSettings());
+
+    /// <summary>The rendezvous's https address, or null when none is set or it isn't one.</summary>
+    public Uri? RendezvousUri => RendezvousAddress(Rendezvous, RendezvousPort);
+
+    /// <summary><paramref name="text"/> (<c>host</c>, <c>host:port</c> or <c>https://host[:port]</c>) as the rendezvous's https
+    /// address, at <paramref name="port"/> when it names none; null when it is empty or anything else.</summary>
+    public static Uri? RendezvousAddress(string? text, int port)
+    {
+        var t = (text ?? "").Trim().TrimEnd('/');
+        if (t.Length == 0 || t.Length > MaxRendezvousLength + 14) return null;
+        if (!t.Contains("://", StringComparison.Ordinal)) t = "https://" + t;
+        if (!Uri.TryCreate(t, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps || uri.UserInfo.Length > 0
+            || uri.PathAndQuery != "/" || uri.Fragment.Length > 0 || uri.Host.Length > MaxRendezvousLength
+            || uri.HostNameType is not (UriHostNameType.Dns or UriHostNameType.IPv4 or UriHostNameType.IPv6)) return null;
+        var named = Regex.IsMatch(t, @":\d+$");
+        if (!named && port is < 1 or > 65535) return null;
+        return new UriBuilder(Uri.UriSchemeHttps, uri.Host, named ? uri.Port : port, "/").Uri;
+    }
+}
+
+/// <summary>What <see cref="MeshTraversal"/> needs of the rendezvous (<see cref="RendezvousClient"/>, or a fake in tests).</summary>
+public interface IRendezvousClient : IDisposable
+{
+    /// <summary>The rendezvous's certificate as its TLS handshake proved it (its key signs the reflexive echo); null before one.</summary>
+    X509Certificate2? ServerCertificate { get; }
+
+    /// <summary>The signed roster the last <c>/presence</c> answer carried; null when it carried none.</summary>
+    RevocationList? Roster { get; }
+
+    Task<IPEndPoint?> RegisterAsync(IReadOnlyList<RendezvousCandidate> candidates, string? natHint, CancellationToken cancel = default);
+
+    /// <summary>Offers <paramref name="roster"/> at <c>POST /roster</c>; null when kept, else why not.</summary>
+    Task<string?> OfferRosterAsync(RevocationList roster, CancellationToken cancel = default);
+
+    Task<PunchSignal?> PunchAsync(string peerNodeId, CancellationToken cancel = default);
+
+    Task<IReadOnlyList<PunchSignal>> SignalsAsync(TimeSpan wait, CancellationToken cancel = default);
+}
+
+/// <summary>
+/// NAT traversal wired into a live node (M.ORCH-T3793, docs/electron/mesh-transport.md sections 6 to 8). With a rendezvous set,
+/// <see cref="MeshLinkHost"/> dials each roster member through <see cref="DialAsync"/>: <see cref="PathSelector.Dialer"/> over the
+/// member's LAN hint (<see cref="Hint"/>, from <see cref="LanDiscovery"/>), the rendezvous's punch signal and its overlay address.
+/// <see cref="Start"/> registers this node every <see cref="MeshTraversalOptions.Register"/> (its LAN addresses and the public
+/// address the rendezvous's echo saw its punch port at, <see cref="Candidates.Registration"/>), keeps the roster in step with the
+/// rendezvous's (the newer one is kept here or offered there, M.ORCH-T3792), and long-polls <c>/signals</c>, answering each punch
+/// the other side asked for with <see cref="PathSelector.AnswerAsync"/>. Nothing logged is key material.
+/// </summary>
+public sealed class MeshTraversal(
+    MeshTraversalOptions options,
+    int quicPort,
+    IRendezvousClient rendezvous,
+    Func<string, Func<PeerCandidate, CancellationToken, Task<IPeerLink>>> dialVia,
+    Func<string, IPeerLink?> current,
+    Action<IPeerLink> adopt,
+    Func<CancellationToken, Task<IPEndPoint?>> observe,
+    Func<IReadOnlyList<IPAddress>> lanAddresses,
+    Func<string, CancellationToken, Task<IReadOnlyList<IPEndPoint>>> overlay,
+    Func<RevocationList?> heldRoster,
+    Func<RevocationList, string?> keepRoster,
+    Func<Task> rosterKept,
+    Action<string> log) : IDisposable
+{
+    private readonly PathSelector selector = new(options.Paths, log);
+    private readonly ConcurrentDictionary<string, LanPeerHint> hints = new(StringComparer.Ordinal);
+    private string? lastProblem;
+
+    public MeshTraversalOptions Options => options;
+
+    /// <summary>The traversal of a node whose links <paramref name="manager"/> keeps, through the rendezvous at
+    /// <paramref name="rendezvousUri"/>; a newer roster from it is kept in <paramref name="store"/> (checked against
+    /// <paramref name="root"/>) and <paramref name="rosterKept"/> runs.</summary>
+    public static MeshTraversal For(MeshTraversalOptions options, Uri rendezvousUri, PeerConnectionManager manager, RosterStore store,
+        X509Certificate2 root, Func<Task> rosterKept, Action<string> log)
+    {
+        var link = manager.Options;
+        var client = new RendezvousClient(rendezvousUri, manager.Self, options.Register + options.Register + link.Handshake);
+        var punch = new PunchPort(options.Paths.PunchPort);
+        var selector = new PathSelector(options.Paths, log);
+        return new MeshTraversal(options, link.QuicPort, client,
+            peer => selector.Dial(peer, manager.Self, link, punch, rendezvousUri),
+            manager.Link,
+            l => manager.Adopt(l),
+            cancel => ObserveAsync(client, punch, rendezvousUri, options.Paths.PunchTimeout, cancel),
+            LocalAddresses,
+            (machine, cancel) => OverlayAsync(machine, link.QuicPort, cancel),
+            () => store.Signed,
+            incoming => store.Offer(incoming, root, DateTimeOffset.UtcNow),
+            rosterKept,
+            log);
+    }
+
+    /// <summary>A LAN announcement heard from a member: its addresses are tried first the next time it is dialled.</summary>
+    public void Hint(LanPeerHint hint) => hints[hint.NodeId] = hint;
+
+    /// <summary>The member's LAN hint while it is fresh.</summary>
+    public LanPeerHint? HintFor(string nodeId) =>
+        hints.TryGetValue(nodeId, out var hint) && DateTimeOffset.UtcNow - hint.SeenAt <= LanDiscovery.MaxAge ? hint : null;
+
+    /// <summary>The dial <see cref="PeerConnectionManager.Keep"/> runs for <paramref name="member"/>.</summary>
+    public Task<IPeerLink> DialAsync(RosterMember member, CancellationToken cancel) =>
+        selector.Dialer(c => CandidatesAsync(member, c), dialVia(member.NodeId), adopt)(cancel);
+
+    /// <summary>The member's candidates now: its LAN hint, the rendezvous's punch signal (which also has the member punch toward
+    /// this node) and its overlay address; whichever can't be had is left out.</summary>
+    public async Task<IReadOnlyList<PeerCandidate>> CandidatesAsync(RosterMember member, CancellationToken cancel)
+    {
+        PunchSignal? signal = null;
+        try { signal = await rendezvous.PunchAsync(member.NodeId, cancel).ConfigureAwait(false); }
+        catch (Exception e) when (!cancel.IsCancellationRequested) { log($"mesh rendezvous: no punch toward {Short(member.NodeId)} ({e.Message})"); }
+        IReadOnlyList<IPEndPoint> overlayAt = [];
+        try { overlayAt = await overlay(member.Machine, cancel).ConfigureAwait(false); }
+        catch (Exception e) when (!cancel.IsCancellationRequested && e is SocketException or ArgumentException) { }
+        return Candidates.Order(HintFor(member.NodeId), signal, overlayAt, options.Paths.MaxCandidates);
+    }
+
+    /// <summary>Runs the registration and signal loops until <paramref name="stop"/>.</summary>
+    public void Start(CancellationToken stop)
+    {
+        _ = RegisterLoopAsync(stop);
+        _ = SignalLoopAsync(stop);
+    }
+
+    /// <summary>One registration: this node's candidates (with the echo's view of its punch port, registered again when that
+    /// changed), then the roster brought in step. Returns the reflexive address registered.</summary>
+    public async Task<IPEndPoint?> RegisterOnceAsync(IPEndPoint? reflexive, CancellationToken cancel)
+    {
+        await rendezvous.RegisterAsync(Candidates.Registration(lanAddresses(), quicPort, reflexive), null, cancel).ConfigureAwait(false);
+        await SyncRosterAsync(cancel).ConfigureAwait(false);
+        if (await observe(cancel).ConfigureAwait(false) is { } seen && !seen.Equals(reflexive))
+        {
+            reflexive = seen;
+            await rendezvous.RegisterAsync(Candidates.Registration(lanAddresses(), quicPort, reflexive), null, cancel).ConfigureAwait(false);
+        }
+        return reflexive;
+    }
+
+    /// <summary>Keeps the rendezvous's roster here when it is newer, or offers this node's there when this one is.</summary>
+    public async Task SyncRosterAsync(CancellationToken cancel)
+    {
+        var held = heldRoster();
+        var heldVersion = held?.Read()?.Version ?? 0;
+        if (rendezvous.Roster is { } theirs)
+        {
+            var version = theirs.Read()?.Version ?? 0;
+            if (version > heldVersion)
+            {
+                if (keepRoster(theirs) is { } problem) Problem($"mesh rendezvous: its roster v{version} wasn't kept ({problem})");
+                else
+                {
+                    log($"mesh rendezvous: kept its roster v{version}");
+                    await rosterKept().ConfigureAwait(false);
+                }
+                return;
+            }
+            if (version == heldVersion) return;
+        }
+        if (held is null || heldVersion == 0) return;
+        if (await rendezvous.OfferRosterAsync(held, cancel).ConfigureAwait(false) is { } refused)
+            Problem($"mesh rendezvous: it didn't keep roster v{heldVersion} ({refused})");
+        else log($"mesh rendezvous: offered it roster v{heldVersion}");
+    }
+
+    /// <summary>Answers one punch signal the other side asked for.</summary>
+    public async Task AnswerAsync(PunchSignal signal, CancellationToken cancel)
+    {
+        try
+        {
+            await selector.AnswerAsync(signal, HintFor(signal.PeerNodeId), current(signal.PeerNodeId), dialVia(signal.PeerNodeId), adopt, cancel)
+                .ConfigureAwait(false);
+        }
+        catch (Exception e) when (!cancel.IsCancellationRequested) { log($"mesh rendezvous: answering {Short(signal.PeerNodeId)}'s punch failed: {e.Message}"); }
+    }
+
+    private async Task RegisterLoopAsync(CancellationToken stop)
+    {
+        IPEndPoint? reflexive = null;
+        while (!stop.IsCancellationRequested)
+        {
+            try
+            {
+                reflexive = await RegisterOnceAsync(reflexive, stop).ConfigureAwait(false);
+                lastProblem = null;
+            }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested) { return; }
+            catch (Exception e) { Problem($"mesh rendezvous: registering failed: {e.Message}"); }
+            try { await Task.Delay(options.Register, stop).ConfigureAwait(false); }
+            catch (OperationCanceledException) { return; }
+        }
+    }
+
+    private async Task SignalLoopAsync(CancellationToken stop)
+    {
+        while (!stop.IsCancellationRequested)
+        {
+            var asked = Stopwatch.StartNew();
+            IReadOnlyList<PunchSignal> signals;
+            try { signals = await rendezvous.SignalsAsync(options.Register, stop).ConfigureAwait(false); }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested) { return; }
+            catch (Exception) { signals = []; }
+            foreach (var signal in signals) _ = AnswerAsync(signal, stop);
+            if (signals.Count > 0 || asked.Elapsed >= options.Register / 2) continue;
+            try { await Task.Delay(options.Register, stop).ConfigureAwait(false); }
+            catch (OperationCanceledException) { return; }
+        }
+    }
+
+    private void Problem(string message)
+    {
+        if (message == lastProblem) return;
+        lastProblem = message;
+        log(message);
+    }
+
+    /// <summary>This machine's unicast addresses on interfaces that are up, loopback and IPv6 link-local left out.</summary>
+    public static IReadOnlyList<IPAddress> LocalAddresses()
+    {
+        try
+        {
+            return NetworkInterface.GetAllNetworkInterfaces()
+                .Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+                .SelectMany(n => n.GetIPProperties().UnicastAddresses.Select(u => u.Address))
+                .Where(a => !IPAddress.IsLoopback(a) && !a.IsIPv6LinkLocal)
+                .Distinct()
+                .ToList();
+        }
+        catch (NetworkInformationException) { return []; }
+    }
+
+    private static async Task<IReadOnlyList<IPEndPoint>> OverlayAsync(string machine, int port, CancellationToken cancel) =>
+        string.IsNullOrWhiteSpace(machine) ? []
+            : (await Dns.GetHostAddressesAsync(machine, cancel).ConfigureAwait(false)).Take(2).Select(a => new IPEndPoint(a, port)).ToList();
+
+    private static async Task<IPEndPoint?> ObserveAsync(IRendezvousClient client, PunchPort punch, Uri rendezvous, TimeSpan timeout, CancellationToken cancel)
+    {
+        if (client.ServerCertificate is not { } certificate) return null;
+        var addresses = await Dns.GetHostAddressesAsync(rendezvous.DnsSafeHost, cancel).ConfigureAwait(false);
+        if (addresses.FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork) is not { } address) return null;
+        using var key = certificate.GetECDsaPublicKey();
+        return key is null ? null : await punch.ObserveAsync(new IPEndPoint(address, rendezvous.Port), key, timeout, cancel).ConfigureAwait(false);
+    }
+
+    private static string Short(string nodeId) => nodeId.Length > 8 ? nodeId[..8] : nodeId;
+
+    public void Dispose() => rendezvous.Dispose();
+}

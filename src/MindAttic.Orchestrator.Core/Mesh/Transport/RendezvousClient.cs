@@ -14,7 +14,7 @@ namespace MindAttic.Orchestrator.Mesh.Transport;
 /// <see cref="SignalsAsync"/> long-polls <c>/signals</c> for punches the other side asked for. Nothing it sends or logs is key
 /// material: candidates, NodeIds and session ids only.
 /// </summary>
-public sealed class RendezvousClient : IDisposable
+public sealed class RendezvousClient : IRendezvousClient
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private readonly HttpClient http;
@@ -29,11 +29,22 @@ public sealed class RendezvousClient : IDisposable
                 ClientCertificateContext = self.Certificate,
                 EnabledSslProtocols = SslProtocols.Tls13,
                 CertificateRevocationCheckMode = X509RevocationMode.NoCheck,
-                RemoteCertificateValidationCallback = (_, cert, chain, _) => MeshTls.Accepts(self.Validator, cert, chain, null),
+                RemoteCertificateValidationCallback = (_, cert, chain, _) =>
+                {
+                    if (!MeshTls.Accepts(self.Validator, cert, chain, null)) return false;
+                    ServerCertificate = X509CertificateLoader.LoadCertificate(cert!.GetRawCertData());
+                    return true;
+                },
             },
         };
         http = new HttpClient(handler) { BaseAddress = baseAddress, Timeout = timeout };
     }
+
+    /// <summary>The rendezvous's certificate as its last TLS handshake proved it; its key signs the reflexive echo.</summary>
+    public X509Certificate2? ServerCertificate { get; private set; }
+
+    /// <summary>The signed roster the last <c>/presence</c> answer carried (M.ORCH-T3792); null when it carried none.</summary>
+    public RevocationList? Roster { get; private set; }
 
     /// <summary>Registers (or refreshes) this node's <paramref name="candidates"/>; returns the address the rendezvous saw the
     /// request come from, when it says.</summary>
@@ -42,7 +53,17 @@ public sealed class RendezvousClient : IDisposable
         using var response = await http.PostAsJsonAsync("presence", new { candidates, natHint }, Json, cancel);
         response.EnsureSuccessStatusCode();
         var body = await response.Content.ReadFromJsonAsync<PresenceAnswer>(Json, cancel);
+        Roster = body?.Roster;
         return Candidates.Parse(body?.Observed);
+    }
+
+    /// <summary>Offers <paramref name="roster"/> at <c>POST /roster</c> (M.ORCH-T3792); null when the rendezvous kept it, else why not.</summary>
+    public async Task<string?> OfferRosterAsync(RevocationList roster, CancellationToken cancel = default)
+    {
+        using var response = await http.PostAsJsonAsync("roster", roster, RevocationList.Json, cancel);
+        if (response.IsSuccessStatusCode) return null;
+        var why = await response.Content.ReadAsStringAsync(cancel);
+        return $"{(int)response.StatusCode} {(why.Length > 200 ? why[..200] : why)}".Trim();
     }
 
     /// <summary>Every other registered node of this node's mesh.</summary>
@@ -65,5 +86,5 @@ public sealed class RendezvousClient : IDisposable
 
     public void Dispose() => http.Dispose();
 
-    private sealed record PresenceAnswer(string? Observed);
+    private sealed record PresenceAnswer(string? Observed, RevocationList? Roster);
 }

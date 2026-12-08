@@ -638,6 +638,19 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public int MeshPunchProbeMs { get; init; } = 200;
 
+    /// <summary>The mesh rendezvous this node registers with and punches through, as host or host:port; empty for none, when
+    /// peers are dialled on the overlay (M.ORCH-T3793).</summary>
+    [MeshShared]
+    public string MeshRendezvous { get; init; } = "";
+
+    /// <summary>The rendezvous's TCP port (HTTPS) and UDP port (its address echo) when <see cref="MeshRendezvous"/> names none (M.ORCH-T3793).</summary>
+    [MeshShared]
+    public int MeshRendezvousPort { get; init; } = 7446;
+
+    /// <summary>Seconds between this node's registrations with the mesh rendezvous (M.ORCH-T3793).</summary>
+    [MeshShared]
+    public int MeshRendezvousRegisterSeconds { get; init; } = 25;
+
     /// <summary>Seconds between the daemon's passes taking this machine's cross-machine mail (<c>mesh_mail</c>) into its local
     /// mailbox and sending read receipts back (M.ORCH-T2717).</summary>
     [MeshShared]

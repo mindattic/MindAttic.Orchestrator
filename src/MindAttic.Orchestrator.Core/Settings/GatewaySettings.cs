@@ -80,6 +80,11 @@ public sealed record GatewaySettings
     [System.Text.Json.Serialization.JsonIgnore]
     public Mesh.Transport.PeerLinkOptions? MeshLinks { get; init; }
 
+    /// <summary>NAT traversal's settings for the same link manager (M.ORCH-T3793): the daemon sets them from
+    /// <see cref="Mesh.Transport.MeshTraversalOptions.From"/> on each tick; null, or the defaults, adds no arguments.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public Mesh.Transport.MeshTraversalOptions? MeshTraversal { get; init; }
+
     /// <summary>The gateway's arguments for these settings (never a secret): what it runs with, and how the daemon tells a change.</summary>
     public IReadOnlyList<string> Arguments()
     {
@@ -105,6 +110,15 @@ public sealed record GatewaySettings
             args.AddRange(["--mesh-quic-port", N(l.QuicPort), "--mesh-link-idle-seconds", N(l.IdleTimeout.TotalSeconds),
                 "--mesh-link-keepalive-seconds", N(l.KeepAlive.TotalSeconds), "--mesh-link-handshake-seconds", N(l.Handshake.TotalSeconds),
                 "--mesh-link-retry-min-ms", N(l.RetryMin.TotalMilliseconds), "--mesh-link-retry-max-seconds", N(l.RetryMax.TotalSeconds)]);
+        }
+        if (MeshTraversal is { } t && t != Mesh.Transport.MeshTraversalOptions.Default)
+        {
+            static string N(double n) => ((long)n).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (!string.IsNullOrWhiteSpace(t.Rendezvous)) args.AddRange(["--mesh-rendezvous", t.Rendezvous.Trim()]);
+            args.AddRange(["--mesh-rendezvous-port", N(t.RendezvousPort), "--mesh-rendezvous-register-seconds", N(t.Register.TotalSeconds),
+                "--mesh-lan-discovery", t.LanDiscovery ? "on" : "off", "--mesh-lan-announce-seconds", N(t.LanAnnounce.TotalSeconds),
+                "--mesh-punch-timeout-seconds", N(t.Paths.PunchTimeout.TotalSeconds), "--mesh-direct-retry-seconds", N(t.Paths.DirectRetry.TotalSeconds),
+                "--mesh-punch-port", N(t.Paths.PunchPort), "--mesh-punch-probe-ms", N(t.Paths.Probe.TotalMilliseconds)]);
         }
         return args;
     }

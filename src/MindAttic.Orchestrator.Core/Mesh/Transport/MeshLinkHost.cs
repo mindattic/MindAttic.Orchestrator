@@ -22,7 +22,21 @@ public sealed class MeshLinkHost : IAsyncDisposable
     private readonly SemaphoreSlim applying = new(1, 1);
     private readonly HashSet<string> kept = new(StringComparer.Ordinal);
     private QuicPeerListener? listener;
+    private MeshTraversal? paths;
+    private Enrolled? enrolled;
     private long appliedVersion = -1;
+
+    /// <summary>What LAN discovery signs and checks with: the mesh root, this node's key (in memory only, never logged) and its
+    /// certificate.</summary>
+    private sealed record Enrolled(X509Certificate2 Root, System.Security.Cryptography.ECDsa Key, X509Certificate2 Certificate) : IDisposable
+    {
+        public void Dispose()
+        {
+            Root.Dispose();
+            Key.Dispose();
+            Certificate.Dispose();
+        }
+    }
 
     private MeshLinkHost(PeerConnectionManager manager, RosterStore roster, Func<RosterMember, CancellationToken, Task<IPeerLink>>? dial, Action<string> log)
     {
@@ -35,13 +49,24 @@ public sealed class MeshLinkHost : IAsyncDisposable
     public PeerConnectionManager Manager => manager;
 
     /// <summary>Starts this node's links from its enrolment files; null, saying nothing, when the node isn't enrolled. Which paths a
-    /// peer is dialled on is <paramref name="dial"/>'s (NAT traversal, M.ORCH-T3701); by default the QUIC port at the member's
-    /// machine name on the overlay.</summary>
+    /// peer is dialled on is <paramref name="dial"/>'s; without one, NAT traversal's (<see cref="MeshTraversal"/>, M.ORCH-T3793)
+    /// when <paramref name="traversal"/> names a rendezvous, which also runs LAN discovery when it is on; otherwise the QUIC port at
+    /// the member's machine name on the overlay.</summary>
     public static async Task<MeshLinkHost?> StartAsync(PeerLinkOptions options, Action<string> log,
-        Func<RosterMember, CancellationToken, Task<IPeerLink>>? dial = null, string? rosterFile = null)
+        Func<RosterMember, CancellationToken, Task<IPeerLink>>? dial = null, string? rosterFile = null, MeshTraversalOptions? traversal = null)
     {
-        if (LoadSecurity(new RosterStore(rosterFile ?? RosterStore.DefaultFile)) is not var (security, store)) return null;
-        var host = new MeshLinkHost(new PeerConnectionManager(security, options, log), store, dial, log);
+        if (LoadSecurity(new RosterStore(rosterFile ?? RosterStore.DefaultFile)) is not var (security, store, enrolled)) return null;
+        var manager = new PeerConnectionManager(security, options, log);
+        MeshLinkHost? started = null;
+        MeshTraversal? paths = null;
+        if (dial is null && traversal is not null && !string.IsNullOrWhiteSpace(traversal.Rendezvous))
+        {
+            if (traversal.RendezvousUri is { } rendezvous)
+                paths = MeshTraversal.For(traversal, rendezvous, manager, store, enrolled.Root,
+                    () => started?.ApplyRosterAsync() ?? Task.CompletedTask, log);
+            else log("mesh links: the rendezvous address isn't a host or host:port; peers are dialled on the overlay");
+        }
+        var host = started = new MeshLinkHost(manager, store, dial ?? (paths is null ? null : new Func<RosterMember, CancellationToken, Task<IPeerLink>>(paths.DialAsync)), log) { paths = paths, enrolled = enrolled };
         if (QuicPeerLink.IsSupported)
         {
             try
@@ -52,6 +77,13 @@ public sealed class MeshLinkHost : IAsyncDisposable
             catch (Exception e) { log($"mesh links: no QUIC listener on UDP {options.QuicPort} ({e.Message}); peers reach this node at /mesh/link"); }
         }
         else log("mesh links: QUIC isn't available here; peers reach this node at /mesh/link");
+        if (paths is not null)
+        {
+            paths.Start(host.stop.Token);
+            var lan = new LanDiscovery(enrolled.Root, enrolled.Key, enrolled.Certificate, store.Certificate, security.Validator);
+            _ = lan.RunAsync(paths.Options.LanDiscovery, paths.Options.LanAnnounce, options.QuicPort, MeshTraversal.LocalAddresses, paths.Hint, host.stop.Token);
+            log($"mesh links: NAT traversal through the rendezvous at {paths.Options.RendezvousUri!.Authority}, LAN discovery {(paths.Options.LanDiscovery ? "on" : "off")}");
+        }
         log($"mesh links up as node {security.NodeId[..8]}");
         await host.ApplyRosterAsync().ConfigureAwait(false);
         _ = host.WatchRosterAsync(options.KeepAlive);
@@ -111,21 +143,26 @@ public sealed class MeshLinkHost : IAsyncDisposable
 
     /// <summary>This node's link security from its enrolment files, or null when any is missing or unreadable. The private key
     /// stays in memory and is never logged.</summary>
-    private static (PeerLinkSecurity, RosterStore)? LoadSecurity(RosterStore store)
+    private static (PeerLinkSecurity, RosterStore, Enrolled)? LoadSecurity(RosterStore store)
     {
         if (!File.Exists(NodeKeys.NodeKeyFile) || !File.Exists(EnrolWire.NodeCertFile) || !File.Exists(MeshCa.RootCertFile)) return null;
         try
         {
-            using var key = NodeKeys.Load(NodeKeys.NodeKeyFile);
+            var key = NodeKeys.Load(NodeKeys.NodeKeyFile);
             if (key is null) return null;
-            using var cert = X509CertificateLoader.LoadCertificateFromFile(EnrolWire.NodeCertFile);
-            if (NodeKeys.NodeId(cert) != NodeKeys.NodeId(key)) return null;
+            var cert = X509CertificateLoader.LoadCertificateFromFile(EnrolWire.NodeCertFile);
+            if (NodeKeys.NodeId(cert) != NodeKeys.NodeId(key))
+            {
+                key.Dispose();
+                cert.Dispose();
+                return null;
+            }
             using var withKey = NodeCertificate.WithKey(cert, key);
             var usable = X509CertificateLoader.LoadPkcs12(withKey.Export(X509ContentType.Pkcs12), null, X509KeyStorageFlags.EphemeralKeySet);
             var chain = new X509Certificate2Collection();
             if (File.Exists(EnrolWire.ChainFile)) chain.ImportFromPemFile(EnrolWire.ChainFile);
             var root = X509CertificateLoader.LoadCertificateFromFile(MeshCa.RootCertFile);
-            return (PeerLinkSecurity.For(root, SslStreamCertificateContext.Create(usable, chain, offline: true), store), store);
+            return (PeerLinkSecurity.For(root, SslStreamCertificateContext.Create(usable, chain, offline: true), store), store, new Enrolled(root, key, cert));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException) { return null; }
     }
@@ -135,6 +172,8 @@ public sealed class MeshLinkHost : IAsyncDisposable
         await stop.CancelAsync().ConfigureAwait(false);
         if (listener is not null) await listener.DisposeAsync().ConfigureAwait(false);
         await manager.DisposeAsync().ConfigureAwait(false);
+        paths?.Dispose();
+        enrolled?.Dispose();
         stop.Dispose();
     }
 }

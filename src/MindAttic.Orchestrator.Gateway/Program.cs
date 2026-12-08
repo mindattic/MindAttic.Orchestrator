@@ -69,7 +69,8 @@ try
     var meshUi = new MeshUiMirror();
     var meshUiFeed = new MeshUiFeed(meshUi, MeshUiFeed.Follow(options.UiFollowPollMs, log.Write), log.Write);
     // M.ORCH-T3787: the mesh link manager, only on a node enrolled in the mesh; elsewhere null, and GET /mesh/link answers 404.
-    var meshLinks = await MindAttic.Orchestrator.Mesh.Transport.MeshLinkHost.StartAsync(options.MeshLinks, log.Write).ConfigureAwait(false);
+    // M.ORCH-T3793: with a rendezvous set it dials through NAT traversal and runs LAN discovery.
+    var meshLinks = await MindAttic.Orchestrator.Mesh.Transport.MeshLinkHost.StartAsync(options.MeshLinks, log.Write, traversal: options.MeshTraversal).ConfigureAwait(false);
     // M.ORCH-T3782: the signed roster gossiped over those links; a newer one is applied to them at once.
     if (meshLinks is not null && File.Exists(MindAttic.Orchestrator.Mesh.Transport.MeshCa.RootCertFile))
     {
