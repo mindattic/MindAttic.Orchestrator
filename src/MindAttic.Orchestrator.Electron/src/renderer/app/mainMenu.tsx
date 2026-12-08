@@ -12,7 +12,6 @@ import { carryOut } from "./hostInstruction";
  */
 export const pendingReasons = {
   teamWall: "The team wall comes to Electron with M.ORCH-T3738.",
-  quickSaveAll: "Quick Save All still runs in WPF's dashboard only (M.ORCH-T4082).",
   quickLoadAll: "Quick Load All still runs in WPF's dashboard only (M.ORCH-T4082).",
   projectSettings: "Project settings, Provider and Model need commands in Core (M.ORCH-T4083).",
   vault:
@@ -39,6 +38,7 @@ interface MenuCalls {
   readonly roadmap: () => Promise<boolean>;
   readonly ticketsApp: () => Promise<boolean>;
   readonly restartDaemon: () => Promise<boolean>;
+  readonly quickSaveAll: () => Promise<boolean>;
   readonly root: string | undefined;
 }
 
@@ -57,6 +57,9 @@ export const openTicketsApp = (): Promise<boolean> => calls?.ticketsApp() ?? Pro
 
 /** Shells > Restart Daemon, and the tray's: cmd.daemon.restart, which Core carries out (starts the daemon when none runs). */
 export const restartDaemon = (): Promise<boolean> => calls?.restartDaemon() ?? Promise.resolve(notConnected());
+
+/** Dashboard > Quick Save All: cmd.sessions.quickSaveAll, which Core runs and reports in a toast; false when one is running. */
+export const quickSaveAll = (): Promise<boolean> => calls?.quickSaveAll() ?? Promise.resolve(notConnected());
 
 /** Shells > Command Prompt or PowerShell (Admin): Main starts it elevated in the workspace root. */
 export async function openAdminShell(exe: AdminShell): Promise<boolean> {
@@ -81,6 +84,7 @@ export function MainMenuHost() {
   const roadmap = host.useHostCall("cmd.roadmap.show");
   const ticketsApp = host.useHostCall("cmd.tickets.app");
   const daemon = host.useHostCall("cmd.daemon.restart");
+  const saveAll = host.useHostCall("cmd.sessions.quickSaveAll");
   const projects = host.useHostState("projects");
   const hostInfo = host.useHostState("host.info");
   useEffect(() => {
@@ -91,12 +95,13 @@ export function MainMenuHost() {
       roadmap: () => roadmap.call({}).then(carryOut),
       ticketsApp: () => ticketsApp.call({}).then(carryOut),
       restartDaemon: () => daemon.call({}).then((ok) => ok === true),
+      quickSaveAll: () => saveAll.call({}).then((ok) => ok === true),
       root: workspaceRootOf(projects?.projects.filter((p) => !p.notCloned).map((p) => p.path) ?? []),
     };
     calls = own;
     return () => {
       if (calls === own) calls = undefined;
     };
-  }, [roadmap, ticketsApp, daemon, projects]);
+  }, [roadmap, ticketsApp, daemon, saveAll, projects]);
   return null;
 }

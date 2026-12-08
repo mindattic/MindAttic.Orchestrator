@@ -19,7 +19,7 @@ import {
   zoomAvailable,
   zoomBy,
 } from "./keymap";
-import { openAdminShell, openTicketsApp, pendingReasons, restartDaemon, showRoadmap } from "./mainMenu";
+import { openAdminShell, openTicketsApp, pendingReasons, quickSaveAll, restartDaemon, showRoadmap } from "./mainMenu";
 import { openRoute, panels, type PanelName } from "./routes";
 
 /** The command that opens panel `name`. */
@@ -133,6 +133,12 @@ export const commands: readonly CommandContribution[] = [
     run: toggleBroadcast,
   },
   {
+    id: "orchestrator.sessions.quickSaveAll",
+    title: "Quick Save All",
+    category: "Dashboard",
+    run: () => void quickSaveAll(),
+  },
+  {
     id: "orchestrator.sessions.quicksaveShown",
     title: "Quicksave shown CLI",
     category: "Dashboard",
@@ -228,7 +234,7 @@ export const menus: readonly MenuContribution[] = [
     { id: "shell.openSettings", label: "Settings" },
     { id: "orchestrator.dashboard.window", label: "Dashboard window" },
     separator,
-    pendingItem("orchestrator.sessions.quickSaveAll", "Quick Save All", pendingReasons.quickSaveAll),
+    { id: "orchestrator.sessions.quickSaveAll", label: "Quick Save All" },
     { id: "orchestrator.sessions.quicksaveShown", label: "Quicksave shown CLI" },
     pendingItem("orchestrator.sessions.quickLoadAll", "Quick Load All", pendingReasons.quickLoadAll),
     separator,
