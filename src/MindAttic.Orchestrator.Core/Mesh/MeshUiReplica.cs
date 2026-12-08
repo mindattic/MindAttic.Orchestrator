@@ -237,6 +237,24 @@ public sealed class MeshUiReplica
         return op;
     }
 
+    /// <summary>Takes edit <paramref name="opId"/> out of the outbox without the store's answer (M.ORCH-T3913): with
+    /// <c>replica.sync = peer</c> it went to the peers as a <see cref="PeerEdit"/> instead. Announces the key when it now shows
+    /// differently.</summary>
+    public void Settle(Guid opId)
+    {
+        var changes = new List<Change>();
+        lock (gate)
+        {
+            if (outbox.Find(o => o.OpId == opId) is not { } op) return;
+            var old = Shown(op.Key);
+            outbox.RemoveAll(o => o.OpId == opId);
+            Drop(opId);
+            if (Shown(op.Key) is var now && !Equals(old, now)) changes.Add(new(op.Key, old, now));
+            Keep();
+        }
+        Raise(changes);
+    }
+
     /// <summary>Sends every due edit through <paramref name="state"/>, last writer wins, or <c>if-unchanged</c> for a <see cref="Op.Replay"/>,
     /// backing off by <see cref="OrchestratorSettings.MeshUiOutboxBackoffMs"/> up to <see cref="OrchestratorSettings.MeshUiOutboxBackoffMaxMs"/>.</summary>
     public int Flush(MeshUiState state, OrchestratorSettings settings, string? byUser = null) =>

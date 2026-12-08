@@ -41,9 +41,11 @@ public sealed record UiSyncMessage(int V, string Type, string Scope, long Epoch,
 /// Edits the store hasn't answered travel as <see cref="PeerEdit"/>s stamped by this node's <see cref="HlcClock"/> (M.ORCH-T3803):
 /// every one with <c>replica.sync = peer</c>, and with <c>both</c> those waiting while the store can't be reached. Each side sends the
 /// ones it holds after its digest, a received one moves the clock past its reading, and one the replica takes goes on to the other
-/// links, so they reach every node and the higher reading wins everywhere.
+/// links, so they reach every node and the higher reading wins everywhere. With <c>peer</c> the store never answers them, so a
+/// stamped edit leaves the outbox and stands as the peer edit (M.ORCH-T3913). As an <see cref="IReplicaSync"/>, <see cref="Flush"/>
+/// stamps and <see cref="CatchUp"/> re-reads the kept copy and asks every live peer for its digest.
 /// </summary>
-public sealed class PeerReplicaSync : IDisposable
+public sealed class PeerReplicaSync : IReplicaSync, IDisposable
 {
     public const int Version = 1;
 
@@ -157,6 +159,15 @@ public sealed class PeerReplicaSync : IDisposable
         finally { live.TryRemove(channel, out _); }
     }
 
+    public int Flush() => StampPending();
+
+    public IReadOnlyList<MeshUiReplica.Change> CatchUp()
+    {
+        var changes = replica.Sync();
+        foreach (var channel in live.Keys) _ = TrySendDigestAsync(channel);
+        return changes;
+    }
+
     /// <summary>The rows the store numbered that this replica holds, tombstones included; pending edits stay out.</summary>
     private List<MeshUiState.Row> Held() => [.. replica.Dump().Rows.Where(r => r.Rev > 0)];
 
@@ -198,20 +209,26 @@ public sealed class PeerReplicaSync : IDisposable
     }
 
     /// <summary>Stamps each edit the store hasn't answered that should travel (every one with <c>peer</c>, with <c>both</c> only while
-    /// the store can't be reached: this replica says it is offline, or a send of the edit failed) as a <see cref="PeerEdit"/>, once per op, and sends the ones the replica takes to every link.</summary>
-    private void StampPending()
+    /// the store can't be reached: this replica says it is offline, or a send of the edit failed) as a <see cref="PeerEdit"/>, once per op, and sends the ones the replica takes to every link.
+    /// With <c>peer</c> each stamped edit then leaves the outbox. Answers how many were stamped.</summary>
+    private int StampPending()
     {
         var outbox = replica.Outbox;
         foreach (var id in stamped.Keys.Where(id => !outbox.Any(o => o.OpId == id))) stamped.TryRemove(id, out _);
-        if (options.Mode == ReplicaSyncChoice.Sql) return;
-        var all = options.Mode == ReplicaSyncChoice.Peer || replica.Offline;
+        if (options.Mode == ReplicaSyncChoice.Sql) return 0;
+        var peerOnly = options.Mode == ReplicaSyncChoice.Peer;
+        var all = peerOnly || replica.Offline;
         var taken = new List<PeerEdit>();
+        var count = 0;
         foreach (var op in outbox.Where(o => (all || o.Attempts > 0) && stamped.TryAdd(o.OpId, 0)))
         {
             var edit = new PeerEdit(op.Key, op.Deleted ? null : op.Value, op.BaseRev, clock.Node, clock.Now(), op.OpId, op.At);
             if (replica.Apply(edit)) taken.Add(edit);
+            if (peerOnly) replica.Settle(op.OpId);
+            count++;
         }
         if (taken.Count > 0) Gossip(taken, null);
+        return count;
     }
 
     private void Gossip(IReadOnlyList<PeerEdit> edits, string? from)

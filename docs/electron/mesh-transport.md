@@ -350,8 +350,11 @@ keeps, per key, the edit with the higher reading (ties by NodeId), shows it over
 revision above its `baseRev`, keeps it in the `mesh-ui` row beside the rows (`Saved.Peer`) and drops it with them on an epoch
 change; the store's row above `baseRev` (this edit's own answer once the outbox gets through, or a newer write) replaces it.
 Each side sends the edits it holds after its digest, and an edit the replica takes goes on to the other links, so it reaches
-every node. Still to come: the store path behind `IReplicaSync` with `peer` leaving the database alone, key-range digests, and
-the three-node convergence property test.
+every node. The two paths are `IReplicaSync`s (M.ORCH-T3913): `SqlReplicaSync` sends the outbox to the shared database and reads
+above the watermark, as the follower, the CLI and the dashboard's settings flush always did, and `PeerReplicaSync` stamps and
+gossips. With `peer` there is no `SqlReplicaSync`: the follower, the CLI and the dashboard leave the database alone, the edits
+wait in the kept outbox until the Gateway's `PeerReplicaSync` stamps them, and a stamped edit leaves the outbox (`Settle`) and
+stands as the peer edit. Still to come: key-range digests and the three-node convergence property test.
 
 **Terminal and chat streams (M.ORCH-T3705).** `TermStreamChannel` and `ChatSessionChannel` (Core/Mesh/Transport/StreamChannels.cs)
 carry the session's or chat's id in the `channel.open` metadata (`session` and `mode` = `watch`; `chat`), and the handler answers

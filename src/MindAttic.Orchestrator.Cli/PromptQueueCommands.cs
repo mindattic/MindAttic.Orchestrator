@@ -231,9 +231,9 @@ internal abstract class PromptQueueVerb<TSettings> : AsyncCommand<TSettings> whe
             AnsiConsole.MarkupLine($"[red]{Markup.Escape(outcome.Message)}[/]");
             return outcome.Exit;
         }
-        if (outcome.Key is { } key)
+        if (outcome.Key is { } key && MindAttic.Orchestrator.Mesh.Transport.SqlReplicaSync.For(replica, Ctx.Settings, state) is { } store)
         {
-            if (!UiCli.Guard(() => replica.Flush(state!, Ctx.Settings), out exit)) return exit;
+            if (!UiCli.Guard(() => store.Flush(), out exit)) return exit;
             if (replica.Pending(key) is not null)
             {
                 AnsiConsole.MarkupLine($"[red]The shared database didn't take the edit yet; it waits in this machine's outbox and goes with the next flush.[/]");

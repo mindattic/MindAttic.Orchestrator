@@ -77,7 +77,7 @@ public static class MeshSettings
         if (changes.Count == 0 || store.Db.MeshShare is not { } mesh || MeshUiState.For(after, mesh) is not { } state) return 0;
         var replica = new MeshUiReplica(store);
         foreach (var (key, value) in changes) replica.Edit(key, value);
-        try { replica.Flush(state, after); }
+        try { Mesh.Transport.SqlReplicaSync.For(replica, after, state)?.Flush(); }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             log.Information("Couldn't send the shared settings now, they go on the next pass: {Message:l}", ex.Message);

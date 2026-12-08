@@ -1,3 +1,4 @@
+using MindAttic.Orchestrator.Mesh.Transport;
 using MindAttic.Orchestrator.Settings;
 
 namespace MindAttic.Orchestrator.Mesh;
@@ -14,7 +15,9 @@ namespace MindAttic.Orchestrator.Mesh;
 /// replaced the rows (first read, another epoch) is not measured, since those rows were written long before (M.ORCH-T3022).
 /// Each pass also keeps a <see cref="MeshUiStreamClient"/> link open to every paired peer's UI stream (M.ORCH-T3031), whose batches
 /// <see cref="Streamed"/> applies by the max-revision rule and measures as <c>push</c>; a link that drops, or a batch that leaves a
-/// gap, asks for a catch-up, so the hints and the timed pass stay the fallback.
+/// gap, asks for a catch-up, so the hints and the timed pass stay the fallback. The sends and reads go through
+/// <see cref="SqlReplicaSync"/>; with <c>replica.sync = peer</c> there is none and the follower leaves the store alone, the outbox
+/// going to the peers as HLC edits from the Gateway's <see cref="PeerReplicaSync"/> (M.ORCH-T3913).
 /// </summary>
 public sealed class MeshUiFollower
 {
@@ -102,14 +105,14 @@ public sealed class MeshUiFollower
                 var config = MeshConfig.Load();
                 var state = MeshUiState.For(current, config);
                 streams?.Sync(state is null ? [] : MeshUiStreamClient.Peers(current), settings);
-                if (state is not null)
+                if (SqlReplicaSync.For(replica, current, state) is { } store)
                 {
                     var sent = replica.Outbox.Select(o => o.Key).ToList();
-                    if (sent.Count > 0 && replica.Flush(state, current) > 0
+                    if (sent.Count > 0 && store.Flush() > 0
                         && sent.Select(k => replica.Get(k)?.Rev ?? 0).Max() is var rev and >= 1)
                         MeshPoker.PokeUi(rev, replica.Epoch, settings);
                     var (epoch, watermark) = (replica.Epoch, replica.Watermark);
-                    var changes = replica.CatchUp(state);
+                    var changes = store.CatchUp();
                     self = config?.Machine ?? self;
                     if (latency is not null && watermark > 0 && replica.Epoch == epoch)
                         latency.Record(changes, hint ? MeshUiLatency.Hint : MeshUiLatency.Poll, self);

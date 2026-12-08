@@ -85,7 +85,8 @@ internal static class UiCli
         Rows = replica.Rows.Values.OrderBy(r => r.Rev).ToList(),
     }, Indented);
 
-    /// <summary>The replica, caught up from the shared database; null after printing why it couldn't be (<paramref name="exit"/>).</summary>
+    /// <summary>The replica, caught up from the shared database (with <c>replica.sync = peer</c> as kept, the store left alone,
+    /// M.ORCH-T3913); null after printing why it couldn't be (<paramref name="exit"/>).</summary>
     internal static MeshUiReplica? CaughtUp(out MeshUiState? state, out int exit)
     {
         exit = 0;
@@ -97,7 +98,8 @@ internal static class UiCli
             return null;
         }
         var replica = new MeshUiReplica(Ctx.Store());
-        return Guard(() => replica.CatchUp(shared), out exit) ? replica : null;
+        if (MindAttic.Orchestrator.Mesh.Transport.SqlReplicaSync.For(replica, Ctx.Settings, shared) is not { } store) return replica;
+        return Guard(() => store.CatchUp(), out exit) ? replica : null;
     }
 
     /// <summary>Runs <paramref name="action"/> against the shared database, printing a failure; false (exit 3) when it failed.</summary>

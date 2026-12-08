@@ -104,8 +104,9 @@ internal sealed class SendKeysCommand : AsyncCommand<SendKeysCommand.Settings>
     /// set</c> does, so every node's queue shows it now.</summary>
     private static void Flush(MeshUiReplica replica, MeshUiState state)
     {
+        if (MindAttic.Orchestrator.Mesh.Transport.SqlReplicaSync.For(replica, Ctx.Settings, state) is not { } store) return;
         var keys = replica.Outbox.Select(o => o.Key).ToList();
-        replica.Flush(state, Ctx.Settings);
+        store.Flush();
         UiCli.PokePeers(keys.Select(k => replica.Get(k)?.Rev ?? 0).DefaultIfEmpty(0).Max(), replica.Epoch);
     }
 

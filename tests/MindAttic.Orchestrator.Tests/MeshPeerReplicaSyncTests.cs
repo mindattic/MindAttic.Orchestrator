@@ -13,7 +13,8 @@ namespace MindAttic.Orchestrator.Tests;
 /// node's dashboard keeps reaches the other's kept copy after both move to a new epoch one after the other; the two settings reach
 /// the Gateway as --mesh-* arguments. M.ORCH-T3803: HLC readings order and never go back; an edit made without the store travels as
 /// a peer edit (with replica.sync = peer at once, with both once a send to the store failed), the higher HLC wins, and the store's row
-/// above its base replaces it.</summary>
+/// above its base replaces it. M.ORCH-T3913: with peer the store's path (SqlReplicaSync) isn't there and a stamped edit leaves the
+/// outbox.</summary>
 public sealed class MeshPeerReplicaSyncTests
 {
     private readonly TempDirs temps = new();
@@ -155,6 +156,25 @@ public sealed class MeshPeerReplicaSyncTests
             s2.Dispose();
             foreach (var link in links) await link.DisposeAsync();
         }
+    }
+
+    [Test]
+    public void PeerMode_TheStoreIsLeftAlone_AndAStampedEditLeavesTheOutbox()
+    {
+        var state = new MeshUiState(new MeshConfig("Server=unreachable.invalid;Connect Timeout=1", "rig"));
+        var replica = Replica(3, Row(KeyA, "\"stored\"", 2));
+        Assert.That(SqlReplicaSync.For(replica, new OrchestratorSettings { MeshUiReplicaSync = "peer" }, state), Is.Null);
+        Assert.That(SqlReplicaSync.For(replica, new OrchestratorSettings { MeshUiReplicaSync = "sql" }, state), Is.Not.Null);
+        Assert.That(SqlReplicaSync.For(replica, new OrchestratorSettings(), state), Is.Not.Null, "both, the default, still uses the store");
+        Assert.That(SqlReplicaSync.For(replica, new OrchestratorSettings(), null), Is.Null, "outside a mesh");
+
+        using var sync = new PeerReplicaSync(replica, UiSyncOptions.Default with { Mode = ReplicaSyncChoice.Peer }, node: "one");
+        replica.Edit(KeyA, "\"peer\"");
+        Assert.That(replica.Outbox, Is.Empty);
+        Assert.That(replica.Peer(KeyA)?.Writer, Is.EqualTo("one"));
+        Assert.That(replica.Value(KeyA), Is.EqualTo("\"peer\""));
+        Assert.That(replica.Offline, Is.False, "nothing tried the store");
+        Assert.That(((IReplicaSync)sync).Flush(), Is.Zero);
     }
 
     [Test]
