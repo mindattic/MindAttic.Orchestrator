@@ -1,5 +1,6 @@
 import { IconButton, Menu, type MenuItem } from "@mindattic/electron-react";
 import { useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
+import { openOpenProjectDialog } from "../dialogs/OpenProjectDialog";
 import { UserSettingsModal } from "../people/UserSettingsModal";
 import { loginMenuEntries, type LoginCardEntry } from "./loginCards";
 
@@ -26,10 +27,15 @@ export function UserSettingsHost() {
 }
 
 /** The login menu's items for `email`, each choosing what its WPF item does or saying why it can't yet. */
-export function loginMenuItems(email: string, card: Pick<LoginCardEntry, "signedIn"> | undefined): MenuItem[] {
+export function loginMenuItems(email: string, card: Pick<LoginCardEntry, "signedIn" | "locked"> | undefined): MenuItem[] {
   return loginMenuEntries(card).map((entry) => ({
     ...entry,
-    onSelect: entry.id === "login.userSettings" ? () => { openUserSettings(email); } : undefined,
+    onSelect:
+      entry.id === "login.userSettings"
+        ? () => { openUserSettings(email); }
+        : entry.id === "login.openProject"
+          ? () => { openOpenProjectDialog(email); }
+          : undefined,
   }));
 }
 
@@ -44,7 +50,7 @@ export function LoginMenu({ email, name, card }: { readonly email: string; reado
         ref={anchor}
         icon={"⋯"}
         label={`More actions for ${name}`}
-        title="Open Project, Run Launcher, User Settings, Change Color"
+        title="Open Project, Refresh and Discover projects, User Settings, Change Color"
         onClick={() => { setOpen((was) => !was); }}
       />
       <Menu items={loginMenuItems(email, card)} anchor={anchor} open={open} onClose={() => { setOpen(false); }} label={`${name}'s login`} align="end" />

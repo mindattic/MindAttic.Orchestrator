@@ -1,6 +1,7 @@
 import type { MenuItemModel } from "@mindattic/electron-bridge";
 import type { CommandContribution, MenuContribution } from "@mindattic/electron-shell";
 import { openNewCliDialog } from "../dialogs/NewCliDialog";
+import { openOpenProjectDialog } from "../dialogs/OpenProjectDialog";
 import { openRoute, panels, type PanelName } from "./routes";
 
 /** The command that opens panel `name`. */
@@ -17,6 +18,7 @@ export const commands: readonly CommandContribution[] = [
     },
   })),
   { id: "orchestrator.newCli", title: "New CLI…", category: "Dashboard", accelerator: "CmdOrCtrl+Shift+N", run: openNewCliDialog },
+  { id: "orchestrator.project.open", title: "Open Project…", category: "Projects", run: () => { openOpenProjectDialog(); } },
 ];
 
 const panelItem = (name: PanelName, label: string = panels[name]): MenuItemModel => ({ id: panelCommandId(name), label });
@@ -44,7 +46,7 @@ export const menus: readonly MenuContribution[] = [
     separator,
     { id: "shell.about", label: "About" },
   ]),
-  menu("orchestrator.projects", "Projects", 20, [pendingItem("orchestrator.project.open", "Open Project…")]),
+  menu("orchestrator.projects", "Projects", 20, [{ id: "orchestrator.project.open", label: "Open Project…" }]),
   menu("orchestrator.git", "Git", 30, [
     pendingItem("orchestrator.commit.start", "Commit and push projects…"),
     pendingItem("orchestrator.projects.refresh", "Refresh projects"),

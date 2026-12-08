@@ -1,5 +1,6 @@
 import type { StatusItemContribution } from "@mindattic/electron-shell";
 import { NewCliDialogHost } from "../dialogs/NewCliDialog";
+import { OpenProjectDialogHost } from "../dialogs/OpenProjectDialog";
 import { HostInfoStatus } from "../HostInfoStatus";
 import { NoticesStatus } from "../notices/NoticesPanel";
 import { NoticeBadgesStatus } from "../notices/NotificationsModal";
@@ -12,4 +13,5 @@ export const statusItems: readonly StatusItemContribution[] = [
   { id: "host-info", align: "end", order: 30, component: HostInfoStatus },
   // The New CLI dialog: renders nothing until Dashboard > New CLI… opens it; mounted here so it has the host's context.
   { id: "new-cli-dialog", order: 1000, component: NewCliDialogHost },
+  { id: "open-project-dialog", order: 1001, component: OpenProjectDialogHost },
 ];

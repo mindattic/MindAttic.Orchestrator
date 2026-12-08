@@ -1,5 +1,6 @@
 import type { StateOf } from "@mindattic/electron-bridge/contract";
 import type contract from "@mindattic/orchestrator-contract";
+import { DISCOVER_TIP, REFRESH_TIP } from "../dialogs/openProject";
 
 export type LoginsSlice = StateOf<typeof contract, "logins">;
 export type LoginCardEntry = LoginsSlice["logins"][number];
@@ -50,8 +51,8 @@ export const cardOf = (slice: LoginsSlice | undefined, email: string): LoginCard
 export const chartOf = (charts: readonly LoginChart[] | undefined, email: string): LoginChart | undefined =>
   charts?.find((chart) => sameEmail(chart.email, email));
 
-/** Why Open Project and Run Launcher wait: Electron has no Open Project dialog yet. */
-export const OPEN_PROJECT_TIP = "Waits for the Open Project dialog (M.ORCH-T3742)";
+/** Open Project's tip (OpenProjectMenuItem); a locked login can't open one. */
+export const OPEN_PROJECT_TIP = "Open a CLI for a project from the tree, or the General Prompt";
 
 /** Why Change Color and the org switch wait: UiHost answers cmd.login.setColour and cmd.orgs.switch with 2000 until Core runs them. */
 export const WPF_ONLY_TIP = "Runs in the WPF dashboard for now: Core doesn't run it yet (M.ORCH-T4044)";
@@ -65,16 +66,24 @@ export interface LoginMenuEntry {
 }
 
 /**
- * WPF's login menu (ShowLoginMenu): Open Project, Run Launcher, User Settings and Change Color. User Settings opens the modal
- * (this login's name and own cutoffs); the rest stay disabled until their dialog or Core command exists. Signed out, a login
+ * WPF's login menu (ShowLoginMenu): Open Project, Refresh projects, Discover projects, User Settings and Change Color (Run
+ * Launcher was retired in WPF, M.ORCH-T3429). Open Project opens its dialog and User Settings the modal (this login's name and
+ * own cutoffs); the rest stay disabled until their Core command exists. Signed out, a login
  * keeps only what WPF keeps for it there, none of these, so each is disabled with why.
  */
-export function loginMenuEntries(card: Pick<LoginCardEntry, "signedIn"> | undefined): LoginMenuEntry[] {
+export function loginMenuEntries(card: Pick<LoginCardEntry, "signedIn" | "locked"> | undefined): LoginMenuEntry[] {
   const signedIn = card?.signedIn ?? false;
+  const locked = card?.locked ?? false;
   const signedOut = "Signed out: sign this login in first";
   return [
-    { id: "login.openProject", label: "Open Project…", enabled: false, toolTip: OPEN_PROJECT_TIP },
-    { id: "login.runLauncher", label: "Run Launcher", enabled: false, toolTip: OPEN_PROJECT_TIP },
+    {
+      id: "login.openProject",
+      label: "Open Project…",
+      enabled: signedIn && !locked,
+      toolTip: !signedIn ? signedOut : locked ? "Locked: it can't open a CLI until it's unlocked again" : OPEN_PROJECT_TIP,
+    },
+    { id: "login.refreshProjects", label: "Refresh projects", enabled: false, toolTip: REFRESH_TIP },
+    { id: "login.discoverProjects", label: "Discover projects…", enabled: false, toolTip: DISCOVER_TIP },
     {
       id: "login.userSettings",
       label: "User Settings…",

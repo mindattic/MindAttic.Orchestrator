@@ -10,3 +10,38 @@
   color: var(--ma-muted);
   font-size: 0.9em;
 }
+
+.orch-open-project {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ma-space-2);
+  min-width: min(420px, 100%);
+}
+
+.orch-open-project__header {
+  display: flex;
+  align-items: center;
+  gap: var(--ma-space-3);
+}
+
+.orch-open-project__hint {
+  flex: 1;
+  color: var(--ma-muted);
+}
+
+.orch-open-project__tree {
+  height: min(460px, 60vh);
+}
+
+.orch-open-project__empty {
+  margin: 0;
+  color: var(--ma-muted);
+}
+
+.orch-discover__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ma-space-1);
+  max-height: min(360px, 50vh);
+  overflow-y: auto;
+}
