@@ -25,14 +25,29 @@ public sealed record NodeCapacity(string Machine, double? RamFreeGb, double? Cpu
 
     /// <summary>The other nodes running <paramref name="cluster"/>'s login (a machine share with demand), each with its fresh
     /// capacity: the nodes a ready leaf may be placed on besides this one. Null when this machine isn't in a mesh or the login's
-    /// cluster isn't online across more than one machine, so a lone node reads nothing. The read returns none when the shared
-    /// database can't be reached.</summary>
+    /// cluster isn't online across more than one machine, so a lone node reads nothing. A peer's reading published over a link
+    /// (<see cref="Transport.CapacityBook"/>, M.ORCH-T3800) is taken over its <c>mesh_resources</c> row while fresh; the row is the
+    /// fallback (no MindAttic link, as under Tailscale, or a stale one). The rows read none when the shared database can't be
+    /// reached.</summary>
     public static Func<IReadOnlyList<NodeCapacity>>? PeersFor(OrchestratorSettings settings, MeshPace.ClusterUsage? cluster,
-        MeshConfig? config = null)
+        MeshConfig? config = null, Transport.CapacityBook? links = null)
     {
         if (cluster is not { Online: true, Machines.Count: > 1 } || MeshResources.PeersFor(settings, config) is not { } peers) return null;
         var shares = cluster.Machines.Where(m => m.Demand > 0)
             .GroupBy(m => m.Machine, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-        return () => [.. peers().Where(r => shares.ContainsKey(r.Machine)).Select(r => From(r, shares[r.Machine]))];
+        var book = links ?? Transport.CapacityBook.Default;
+        return () => Merge(peers(), book.Peers(), shares, settings.MeshPaceStaleSeconds, DateTime.UtcNow);
+    }
+
+    /// <summary>Each machine in <paramref name="shares"/>, from its freshest link reading no older than
+    /// <paramref name="freshSeconds"/>, else from its row.</summary>
+    public static IReadOnlyList<NodeCapacity> Merge(IEnumerable<MeshResources.Row> rows, IEnumerable<Transport.CapacityBook.Entry> linked,
+        IReadOnlyDictionary<string, MeshPace.MachineShare> shares, int freshSeconds, DateTime nowUtc)
+    {
+        var fresh = linked.Select(e => e.Capacity(nowUtc)).Where(c => c.AgeSeconds <= freshSeconds && shares.ContainsKey(c.Machine))
+            .GroupBy(c => c.Machine, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.MinBy(c => c.AgeSeconds)!, StringComparer.OrdinalIgnoreCase);
+        return [.. fresh.Values.Select(c => c with { ShareFree = ShareFreeOf(shares[c.Machine]) }),
+            .. rows.Where(r => shares.ContainsKey(r.Machine) && !fresh.ContainsKey(r.Machine)).Select(r => From(r, shares[r.Machine]))];
     }
 }

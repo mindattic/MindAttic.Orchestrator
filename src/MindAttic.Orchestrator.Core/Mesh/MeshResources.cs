@@ -250,7 +250,14 @@ public sealed partial class MeshResources(MeshConfig config, int connectTimeoutS
             catch (Exception ex) when (ex is SqlException or InvalidOperationException or IOException or UnauthorizedAccessException) { }
         }
 
-        private static Func<Reading, bool>? Default(OrchestratorSettings settings) => For(settings) is { } mesh ? mesh.Publish : null;
+        /// <summary>Writes the reading to this machine's <see cref="Transport.CapacityBook"/> first (M.ORCH-T3800), for the Gateway to
+        /// publish over its links even when the shared database can't be reached, then publishes the row.</summary>
+        private static Func<Reading, bool>? Default(OrchestratorSettings settings) => For(settings) is { } mesh ? reading =>
+        {
+            try { Transport.CapacityBook.Default.WriteSelf(Transport.CapacityReading.Of(mesh.Machine, reading, settings.MeshResourcePublishSeconds, DateTime.UtcNow)); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            return mesh.Publish(reading);
+        } : null;
     }
 
     [LibraryImport("kernel32.dll", SetLastError = true)]
