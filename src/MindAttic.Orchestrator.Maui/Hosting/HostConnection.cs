@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
+using MindAttic.Orchestrator.Blazor.Host;
 
 namespace MindAttic.Orchestrator.Maui.Hosting;
 
@@ -30,15 +31,18 @@ public enum HostState
 /// its hello answers, else starts the exe detached with a fresh token, and finds or starts it again with backoff when its
 /// process goes away, as the Electron kit's supervisor does with <c>outlivesUi</c>. The token is held here and nowhere
 /// else: it is not logged, not in the socket's address and not readable from this class. Disposing closes the socket and
-/// stops no host.
+/// stops no host. It is the pages' <see cref="IHostLink"/> (M.ORCH-T4204): their client reads the socket hello was answered
+/// on, and when that read ends while UiHost's process lives the host is found again the same way.
 /// </summary>
-public sealed class HostConnection(BackendOptions options, ILogger<HostConnection> logger) : IAsyncDisposable
+public sealed class HostConnection(BackendOptions options, ILogger<HostConnection> logger) : IAsyncDisposable, IHostLink
 {
     private readonly CancellationTokenSource _stop = new();
     private readonly object _gate = new();
     private readonly List<long> _exits = [];
     private Task? _run;
     private ClientWebSocket? _socket;
+    private TaskCompletionSource<string>? _dropped;
+    private Action? _changed;
 
     /// <summary>The state now.</summary>
     public HostState State { get; private set; } = HostState.Idle;
@@ -50,13 +54,31 @@ public sealed class HostConnection(BackendOptions options, ILogger<HostConnectio
     public string? LastError { get; private set; }
 
     /// <summary>The capabilities offered in <c>session.hello</c>; set before <see cref="Start"/>.</summary>
-    public IReadOnlyList<string> Capabilities { get; set; } = [];
+    public IReadOnlyList<string> Capabilities { get; set; } = ["cancel", "state", "state.patch", "state.resume", "events"];
 
     /// <summary>Raised on whichever thread changed the state.</summary>
     public event Action<HostState>? StateChanged;
 
-    /// <summary>The socket <c>session.hello</c> was answered on, for the typed client; null unless running.</summary>
-    internal ClientWebSocket? Socket => _socket;
+    ConnectionState IHostLink.State => State switch
+    {
+        HostState.Running => ConnectionState.Connected,
+        HostState.Restarting => ConnectionState.Reconnecting,
+        HostState.Down => ConnectionState.Down,
+        _ => ConnectionState.Connecting,
+    };
+
+    WebSocket? IHostLink.Socket => State == HostState.Running ? _socket : null;
+
+    event Action? IHostLink.Changed
+    {
+        add => _changed += value;
+        remove => _changed -= value;
+    }
+
+    void IHostLink.Dropped(WebSocket socket, string why)
+    {
+        if (ReferenceEquals(socket, _socket)) _dropped?.TrySetResult(why);
+    }
 
     /// <summary>Starts finding or starting UiHost in the background; a second call does nothing.</summary>
     public void Start()
@@ -82,13 +104,19 @@ public sealed class HostConnection(BackendOptions options, ILogger<HostConnectio
             string how;
             try
             {
+                var dropped = _dropped = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
                 var endpoint = await LaunchAsync(stop).ConfigureAwait(false);
                 Endpoint = endpoint;
                 LastError = null;
                 SetState(HostState.Running);
-                while (HostDiscovery.IsProcessAlive(endpoint.Pid))
-                    await Task.Delay(options.WatchIntervalMs, stop).ConfigureAwait(false);
-                how = "its process is gone";
+                string? closed = null;
+                while (closed is null && HostDiscovery.IsProcessAlive(endpoint.Pid))
+                {
+                    var wait = Task.Delay(options.WatchIntervalMs, stop);
+                    if (await Task.WhenAny(dropped.Task, wait).ConfigureAwait(false) == wait) await wait.ConfigureAwait(false);
+                    else closed = await dropped.Task.ConfigureAwait(false);
+                }
+                how = closed is null ? "its process is gone" : $"its socket closed ({closed})";
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested)
             {
@@ -263,6 +291,7 @@ public sealed class HostConnection(BackendOptions options, ILogger<HostConnectio
         if (state == State) return;
         State = state;
         StateChanged?.Invoke(state);
+        _changed?.Invoke();
     }
 
     private static string Base64Url(byte[] bytes) =>

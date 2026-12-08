@@ -1,3 +1,4 @@
+using MindAttic.Orchestrator.Blazor.Host;
 using MindAttic.Orchestrator.Maui.Hosting;
 
 namespace MindAttic.Orchestrator.Maui;
@@ -9,9 +10,13 @@ public static class MauiProgram
         var builder = MauiApp.CreateBuilder();
         builder.UseMauiApp<App>();
         builder.Services.AddMauiBlazorWebView();
-        builder.Services.AddSingleton(BackendOptions.FromEnvironment());
+        var options = BackendOptions.FromEnvironment();
+        builder.Services.AddSingleton(options);
         builder.Services.AddSingleton<HostConnection>();
+        builder.Services.AddSingleton<IHostLink>(services => services.GetRequiredService<HostConnection>());
+        builder.Services.AddOrchestratorClient(new OrchestratorClientOptions { UiPatchBatchMs = options.UiPatchBatchMs, RequestTimeoutMs = options.RequestTimeoutMs });
         var app = builder.Build();
+        app.Services.GetRequiredService<OrchestratorClient>();
         app.Services.GetRequiredService<HostConnection>().Start();
         return app;
     }

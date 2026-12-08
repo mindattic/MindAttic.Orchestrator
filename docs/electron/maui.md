@@ -6,8 +6,9 @@ a .NET MAUI app that shows Blazor pages in a BlazorWebView. It is a second UI ov
 
 **State today: a scaffold that connects.** `src/MindAttic.Orchestrator.Maui` and `src/MindAttic.Orchestrator.Blazor`
 exist and build (M.ORCH-T4182): one window hosting a BlazorWebView on a `Routes` component that renders nothing yet. The
-app finds or starts UiHost and keeps a connection to it (M.ORCH-T4203). There are no pages, no typed client, no contract
-types and no test project, and the kit the pages need, `MindAttic.Components.Maui` (M.COMP-T503), is not built. This
+app finds or starts UiHost and keeps a connection to it (M.ORCH-T4203), and the library's client reads that connection
+into slices, calls and events (M.ORCH-T4204). There are no pages, no contract types in the library and no test project,
+and the kit the pages need, `MindAttic.Components.Maui` (M.COMP-T503), is not built. This
 document says what the app is decided to be; each section marks what is built and what is planned. Nothing in it is a
 promise that a task has landed.
 
@@ -72,11 +73,28 @@ The app does not start a backend of its own. It uses the same headless hosts as 
   does not reference Core, and Electron's are the kit's defaults too.
 - **Connection state for the pages.** `HostConnection` is a singleton service: `State` (Idle, Starting, Running,
   Restarting, Down), `Endpoint`, `LastError` and a `StateChanged` event. No page reads it yet.
+- **The pages' client (built, M.ORCH-T4204).** `MindAttic.Orchestrator.Blazor/Host` holds `OrchestratorClient` and
+  `SliceStore`, registered by `AddOrchestratorClient`. The app gives them an `IHostLink` (`HostConnection`): the
+  socket hello was already answered on, never the token. The client reads the socket, sends calls
+  (`CallAsync<TResult>(method, params)`) and hands out the host's events (`On(name, handler)`). A page watches a state
+  path with `Watch(path, changed)` and reads it with `Slice<T>(path)`; the first watcher sends `state.subscribe`, the
+  last one leaving sends `state.unsubscribe`, and a watcher is told of changes at most once per `UiPatchBatchMs`
+  (16). `state.snapshot` and `state.patch` (RFC 6902, applied in `SliceStore`) keep the value; a patch that skips a
+  seq asks for a fresh snapshot. A host error is a `HostCallException` with the protocol's code; `Refused` (1004) carries
+  the message to show as is, and a call not answered in `RequestTimeoutMs` (30 s) is cancelled. Both waits are
+  `BackendOptions` settings. The types are whatever record the caller names: the generated contract records reach the
+  library with M.ORCH-T4185.
+- **A dropped socket.** When the client's read ends while UiHost's process lives, `HostConnection` goes to Restarting
+  and finds the host again with the same backoff; calls in flight fail with HostUnavailable (1001). On the new socket
+  the client sends `state.resume` with the epoch and each held slice's seq, and subscribes the rest afresh.
+- **Not from the kit yet.** The ticket wanted the client over the MAUI kit's protocol client and its tests on the kit's
+  `ElectronTestHost`. The kit has no MAUI client (M.COMP-T503), so the client and the patching are in the library and
+  move to the kit when it has them. Its tests are not written (M.ORCH-T4183 makes the test project first).
 - **Written here, meant for the kit.** The ticket wanted this from the MAUI kit's host client. The kit does not exist
   (M.COMP-T503), so the code is in the app and moves to the kit when the kit has a host client.
 - **The token stays in .NET.** `HostConnection` reads the token file and sends it in `session.hello`. It is not logged,
   not in the socket's address and not readable from the service. The token never enters the web view: a Razor page
-  reaches the host through the app's typed client (planned, M.ORCH-T4204), not through a socket or a token of its own.
+  reaches the host through the library's typed client (M.ORCH-T4204), not through a socket or a token of its own.
   This mirrors "the token stays in main" for Electron.
 - **No CLI runs in the app.** A CLI runs in TermHost (a terminal) or ChatHost (a Claude chat). The app attaches to its
   stream and sends input. Closing the app stops no CLI and no turn, and no CLI depends on a UI thread (M.ORCH-T3807).

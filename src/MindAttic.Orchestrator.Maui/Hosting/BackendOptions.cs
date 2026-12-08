@@ -68,6 +68,12 @@ public sealed record BackendOptions
     public int CrashLoopMaxRestarts { get; init; } = 5;
     public int CrashLoopWindowMs { get; init; } = 60_000;
 
+    /// <summary>A page watching a slice is told of its changes at most once in this long (M.ORCH-T4204).</summary>
+    public int UiPatchBatchMs { get; init; } = 16;
+
+    /// <summary>How long a call to UiHost may take before it is cancelled.</summary>
+    public int RequestTimeoutMs { get; init; } = 30_000;
+
     /// <summary>The folder holding the discovery and token files.</summary>
     public string DiscoveryFolder { get; init; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MindAttic", AppName);
@@ -95,6 +101,8 @@ public sealed record BackendOptions
             BackoffJitter = Number(nameof(BackoffJitter), defaults.BackoffJitter, 0, 1),
             CrashLoopMaxRestarts = Int(nameof(CrashLoopMaxRestarts), defaults.CrashLoopMaxRestarts, 0, 1_000),
             CrashLoopWindowMs = Int(nameof(CrashLoopWindowMs), defaults.CrashLoopWindowMs, 1_000, 3_600_000),
+            UiPatchBatchMs = Int(nameof(UiPatchBatchMs), defaults.UiPatchBatchMs, 0, 1_000),
+            RequestTimeoutMs = Int(nameof(RequestTimeoutMs), defaults.RequestTimeoutMs, 100, 600_000),
         };
     }
 
