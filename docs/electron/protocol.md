@@ -70,8 +70,14 @@ The first frame from the client, within `UiHelloTimeoutSeconds`:
 ```json
 { "jsonrpc": "2.0", "id": 1, "method": "session.hello",
   "params": { "token": "<from the token file>", "protocolVersion": 1, "client": "electron-main", "clientVersion": "vN",
-              "capabilities": ["state.patch", "resume"] } }
+              "capabilities": ["state.patch", "resume"], "role": "electron" } }
 ```
+
+`role` (kit Electron Host 3.0.0, M.ORCH-T3801; `src/MindAttic.Orchestrator.UiHost/CallerRoles.cs`) is what the caller is:
+`electron` (the renderer's bridge), `chathost` (the Node ChatHost) or `test` (a test fixture); a client that sends none
+has the role `""`. `host.info` and every `cmd.*` method are open to any role. ChatHost-only methods (`chat.launchEnv`,
+`usage.chatTurn`, `log.write`, as they reach the contract) answer 1006 Forbidden to every role but `chathost`, Electron
+included.
 
 Result: `{ "protocolVersion": 1, "host": "UiHost" | "ChatHost", "hostVersion": "vN", "pid", "capabilities": [...],
 "sessionId" }`.
@@ -97,6 +103,7 @@ Capabilities let an older Electron talk to a newer host and the reverse: a featu
 | 1003 | Conflict | the target changed since the client's `rev`; `data` carries the current value |
 | 1004 | Refused | a rule refused it (pace cutoff, lock, ACL); `message` is shown to the person as is |
 | 1005 | Busy | the target is mid-operation (a running turn, a deploy) |
+| 1006 | Forbidden | the caller's hello `role` may not call this method (section 2); `data: { role, allowed }` |
 | 2000 | NotAvailableHere | a `cmd.*` command declared in Core that only the WPF host runs so far; `message` names it, `data: { method }` |
 | 2001 | CommandRefused | Core refused a `cmd.*` command (params of another shape, or its check found them wrong); `message` is Core's problems, `data: { method, problems }` |
 | 2002 | UnknownCommand | the contract names a `cmd.*` command Core doesn't declare; `data: { method }` |
