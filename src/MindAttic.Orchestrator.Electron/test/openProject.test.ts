@@ -46,12 +46,21 @@ const login = (over: Partial<LoginCard> = {}): LoginCard => ({
 
 void test("the filter narrows by name from 3 characters, any case", () => {
   assert.equal(filterRepos(repos, "ti").length, 3);
-  assert.deepEqual(filterRepos(repos, " TICK ").map((r) => r.name), ["MindAttic.Tickets"]);
+  assert.deepEqual(
+    filterRepos(repos, " TICK ").map((r) => r.name),
+    ["MindAttic.Tickets"],
+  );
   assert.deepEqual(filterRepos(repos, "nothing"), []);
 });
 
 void test("the tree is General Prompt, a divider, then the projects; every group opens", () => {
-  const projects: TreeNode<RepoTile>[] = [{ key: "MindAttic", label: "MindAttic", children: [{ key: "MindAttic.Tickets", label: "Tickets", data: repos[1] }] }];
+  const projects: TreeNode<RepoTile>[] = [
+    {
+      key: "MindAttic",
+      label: "MindAttic",
+      children: [{ key: "MindAttic.Tickets", label: "Tickets", data: repos[1] }],
+    },
+  ];
   const nodes = openProjectNodes(projects);
   const [first] = nodes;
   assert.ok(first);
@@ -64,11 +73,17 @@ void test("the tree is General Prompt, a divider, then the projects; every group
 
 void test("picks keep the roster's order and survive the filter", () => {
   const checked = new Set(["GTFO.EZ", "MindAttic.Orchestrator"]);
-  assert.deepEqual(pickedRepos(repos, checked).map((r) => r.name), ["MindAttic.Orchestrator", "GTFO.EZ"]);
+  assert.deepEqual(
+    pickedRepos(repos, checked).map((r) => r.name),
+    ["MindAttic.Orchestrator", "GTFO.EZ"],
+  );
 });
 
 void test("a project opens on the login through cmd.cli.new", () => {
-  assert.deepEqual(openProjectParams("ryan@example.com", repo("MindAttic.Orchestrator")), { login: "ryan@example.com", repo: "MindAttic.Orchestrator" });
+  assert.deepEqual(openProjectParams("ryan@example.com", repo("MindAttic.Orchestrator")), {
+    login: "ryan@example.com",
+    repo: "MindAttic.Orchestrator",
+  });
 });
 
 void test("only a signed-in, unlocked login opens one", () => {

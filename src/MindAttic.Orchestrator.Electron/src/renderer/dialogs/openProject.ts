@@ -7,7 +7,8 @@ export const generalPromptKey = "general-prompt";
 const dividerKey = "general-prompt-divider";
 
 /** Why General Prompt waits: only WPF runs cmd.project.open with no repo so far (M.ORCH-T4053). */
-export const GENERAL_PROMPT_TIP = "Runs in the WPF dashboard for now: Core doesn't open the General Prompt yet (M.ORCH-T4053)";
+export const GENERAL_PROMPT_TIP =
+  "Runs in the WPF dashboard for now: Core doesn't open the General Prompt yet (M.ORCH-T4053)";
 
 /** Why Refresh projects waits: only WPF runs cmd.projects.refresh so far (M.ORCH-T4053). */
 export const REFRESH_TIP = "Runs in the WPF dashboard for now: Core doesn't reread the roster yet (M.ORCH-T4053)";
@@ -61,7 +62,8 @@ export const openProjectParams = (login: string, repo: RepoTile): NewCliParams =
 export const openProjectHint = (name?: string): string => `Tick what to open for ${name ?? "this login"}, then Add.`;
 
 /** What the list says when it shows nothing (ProjectRoster.EmptyReason, else the filter's miss). */
-export const emptyText = (all: number): string => (all === 0 ? "No repos are known yet." : "No repo matches that filter");
+export const emptyText = (all: number): string =>
+  all === 0 ? "No repos are known yet." : "No repo matches that filter";
 
 /** A discovered repo (ProjectDiscovery's DiscoveredRepo). */
 export interface DiscoveredRepo {
@@ -74,4 +76,5 @@ export const discoverHeader = (count: number): string =>
   `${String(count)} git repo${count === 1 ? "" : "s"} under the workspace root aren't on the roster yet. Pick which to add.`;
 
 /** Discover Projects' Add label: "Add", or "Add N project(s)". */
-export const discoverAddLabel = (picked: number): string => (picked === 0 ? "Add" : `Add ${String(picked)} project${picked === 1 ? "" : "s"}`);
+export const discoverAddLabel = (picked: number): string =>
+  picked === 0 ? "Add" : `Add ${String(picked)} project${picked === 1 ? "" : "s"}`;
