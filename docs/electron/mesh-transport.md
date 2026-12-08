@@ -329,6 +329,17 @@ digest goes again on every live ui-sync channel marked `ask`, and the peer answe
 digest, so two nodes that move to a new epoch one after the other (each ignoring the other's digest until it gets there)
 still catch up.
 
+**Terminal and chat streams (M.ORCH-T3705).** `TermStreamChannel` and `ChatSessionChannel` (Core/Mesh/Transport/StreamChannels.cs)
+carry the session's or chat's id in the `channel.open` metadata (`session` and `mode` = `watch`; `chat`), and the handler answers
+once more (`ChannelAdmission`, a `ChannelAnswer`) after its own ACL decides, before anything else crosses; a refusal there is a
+`StreamRefusedException`, final, never retried on the other path. A term-stream then carries WebSocket frames (RFC 6455 over the
+channel's stream, no upgrade, no keep-alive), one TermHost frame per binary message, exactly as `/sessions/{id}/stream`: the
+Gateway serves it with `GatewayTermChannel`, which calls the route's own `GatewayApp.ServeStreamAsync` as a mesh peer (the owner,
+peer scope, named by its roster machine), so grants, sharing, masking, pause, consent, audit and the keyboard rules don't fork,
+and the stream ends when the roster refuses the node. `TermStreamChannel.ConnectAsync` opens it over the link when the manager
+holds one and falls back to the Gateway over the overlay otherwise. A chat-session carries one JSON-RPC 2.0 object per channel
+message (the `chat.*` subset, notifications for what a chat streams); the chat relay that serves it is M.ORCH-T3711.
+
 **SQL (db-tunnel).** SQL Server on mindattic-01 then listens on loopback only. The node's connection string points at a
 local port the Gateway opens, which tunnels to it. SQL keeps its own logins and TLS; the tunnel adds mesh
 authentication in front, and removes the need to expose 1433 on any network.
@@ -349,6 +360,13 @@ authentication in front, and removes the need to expose 1433 on any network.
 - **The setting.** `mesh.transport` = `tailscale` (default until cut-over), `mindattic` or `both`. With `both`, peer
   traffic tries the transport first and falls back to the Tailscale URL in `mesh_members`; each request logs which one
   it used.
+- **As built (M.ORCH-T3706).** The setting is `GatewaySettings.MeshTransport` (Settings modal, Vault Gateway group;
+  `orchestrator gateway --transport tailscale|mindattic|both`), read through `Term.MeshTransportChoice`. The overlay is
+  `Mesh/Transport/TransportOverlay` (kind `MindAtticTransport`), which `MeshLinkHost` registers with
+  `MeshOverlayChoice.Register` when it starts the links. Its peers are named by machine with the NodeId as `DnsName`;
+  `ResolveAsync` answers null, since a transport peer has no IP address. `MeshPeers.Routes(transport, machine)` gives
+  the ways to reach a machine in the order to try them: the transport before Tailscale under `both`, and an online route
+  before an offline one.
 
 ## 11. Threat model
 
@@ -371,13 +389,6 @@ CLIs directly) and a compromised owner who approves a join.
 | Logs | n/a | n/a | n/a | no keys, codes, tokens or channel payloads logged; NodeIds and machine names are | log growth capped by LogPruner | n/a |
 
 **Security review (M.ORCH-T3709)** checks each row: key storage, certificate validation (including the expected
-- **As built (M.ORCH-T3706).** The setting is `GatewaySettings.MeshTransport` (Settings modal, Vault Gateway group;
-  `orchestrator gateway --transport tailscale|mindattic|both`), read through `Term.MeshTransportChoice`. The overlay is
-  `Mesh/Transport/TransportOverlay` (kind `MindAtticTransport`), which `MeshLinkHost` registers with
-  `MeshOverlayChoice.Register` when it starts the links. Its peers are named by machine with the NodeId as `DnsName`;
-  `ResolveAsync` answers null, since a transport peer has no IP address. `MeshPeers.Routes(transport, machine)` gives
-  the ways to reach a machine in the order to try them: the transport before Tailscale under `both`, and an online route
-  before an offline one.
 NodeId on dial), replay, downgrade, join brute force, relay abuse, secrets in logs. Each finding is fixed or filed.
 
 ## 12. Migration off Tailscale (M.ORCH-T3706 to T3710)
