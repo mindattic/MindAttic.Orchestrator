@@ -186,6 +186,28 @@ public sealed class SidebarModelTests
     }
 
     [Test]
+    public void The_published_slice_follows_the_fed_cards_and_tabs()
+    {
+        var tabs = new TabsSlice([new("amy@x.com", [new TabEntry("t1", TabKind.Terminal, "REA", TabState.Idle, null, "a")]), new("erin@x.com", [])], []);
+        static LoginCard Card(string email, bool locked) =>
+            new(email, email[..email.IndexOf('@')], null, true, locked, false, new(20, null), new(30, null), null, null);
+        var model = new SidebarModel();
+        var source = (MindAttic.Orchestrator.Ui.IUiSliceSource)model;
+        var published = 0;
+        source.Changed += () => published++;
+
+        model.Update(SidebarModel.Here("snowcrash", "SnowCrash", null, tabs, [Card("amy@x.com", false), Card("erin@x.com", false)]), []);
+        var slice = (SidebarSlice)source.Slice();
+        Assert.That(slice.Machines.Single().Logins.Select(l => (l.Email, l.Locked, l.Clis.Count)),
+            Is.EqualTo(new[] { ("amy@x.com", false, 1), ("erin@x.com", false, 0) }), "the strip's order, each login's tabs");
+
+        model.Update(SidebarModel.Here("snowcrash", "SnowCrash", null, tabs, [Card("amy@x.com", false), Card("erin@x.com", true)]), []);
+        slice = (SidebarSlice)source.Slice();
+        Assert.That(published, Is.EqualTo(2));
+        Assert.That(slice.Machines.Single().Logins[1] is { Locked: true, CanAdd: false }, Is.True, "a card locked since shows locked");
+    }
+
+    [Test]
     public void Stale_and_mirror_lines()
     {
         Assert.That(SidebarRules.Age(30), Is.EqualTo("30 s"));
