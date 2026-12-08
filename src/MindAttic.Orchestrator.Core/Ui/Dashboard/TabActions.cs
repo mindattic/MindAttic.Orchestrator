@@ -5,8 +5,9 @@ using MindAttic.Orchestrator.Ui.Dashboard.Tabs;
 namespace MindAttic.Orchestrator.Ui.Dashboard;
 
 /// <summary>
-/// A CLI tab's close and rename without a window (M.ORCH-T4034): close ends the tab's hosted session on this machine
-/// (<see cref="TermHostKill"/>, as the WPF tab's X does) and drops it from <see cref="TabsModel"/>; rename sets its title there.
+/// A CLI tab's close, rename and reorder without a window (M.ORCH-T4034): close ends the tab's hosted session on this machine
+/// (<see cref="TermHostKill"/>, as the WPF tab's X does) and drops it from <see cref="TabsModel"/>; rename sets its title there
+/// and reorder its place among its login's tabs.
 /// The tabs slice publishes either. The page asks before a close, so this closes at once; the WPF host handles both commands
 /// with its own panes instead, and a peer machine's tab is its own host's to close.
 /// </summary>
@@ -17,6 +18,7 @@ public static class TabActions
     {
         commands.Handle<CloseTabCommand, bool>(CloseTabCommand.Name, (p, ct) => Task.Run(() => Close(model.Tabs, p.TabId), ct));
         commands.Handle<RenameTabCommand, bool>(RenameTabCommand.Name, p => model.Tabs.Rename(p.TabId, p.Title.Trim()));
+        commands.Handle<ReorderTabCommand, bool>(ReorderTabCommand.Name, p => Reorder(model.Tabs, p.TabId, p.After, p.Before));
         commands.Handle<RestartTabCommand, bool>(RestartTabCommand.Name, (p, _) => RestartAsync(model.Tabs, p.TabId, restart: target => Restart(model, target)));
     }
 
@@ -38,6 +40,12 @@ public static class TabActions
             return No("its host couldn't be ended");
         return tabs.Close(tabId);
     }
+
+    /// <summary>Moves tab <paramref name="tabId"/> within its own login's tabs (M.ORCH-T4079), as dragging it along the WPF strip
+    /// does: after tab <paramref name="afterTabId"/>, else before tab <paramref name="beforeTabId"/>, else last. False when there's
+    /// no such tab or the neighbour isn't one of that login's other tabs.</summary>
+    public static bool Reorder(TabsModel tabs, string tabId, string? afterTabId = null, string? beforeTabId = null) =>
+        tabs.LoginOf(tabId) is { } login && tabs.Move(tabId, login, afterTabId, beforeTabId);
 
     /// <summary>Restarts tab <paramref name="tabId"/>'s CLI on the same login, resuming the same session (M.ORCH-T4045), the way
     /// <c>orchestrator restart</c> and the gateway's restart do: its TermHost's pid names it, else the folder it runs in.

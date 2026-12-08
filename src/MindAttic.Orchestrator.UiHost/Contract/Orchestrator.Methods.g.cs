@@ -191,6 +191,10 @@ public interface IOrchestratorMethods
     [HostMethod(OrchestratorMethodNames.CmdTabMove)]
     Task<bool> CmdTabMoveAsync(CmdTabMoveParams parameters, CancellationToken cancellationToken);
 
+    /// <summary>A CLI tab dragged along its login's strip: its new place among that login's tabs.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdTabsReorder)]
+    Task<bool> CmdTabsReorderAsync(CmdTabsReorderParams parameters, CancellationToken cancellationToken);
+
     /// <summary>Tray &gt; Restart Daemon.</summary>
     [HostMethod(OrchestratorMethodNames.CmdDaemonRestart)]
     Task<bool> CmdDaemonRestartAsync(CmdDaemonRestartParams parameters, CancellationToken cancellationToken);

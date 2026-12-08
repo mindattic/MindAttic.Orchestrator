@@ -41,6 +41,18 @@ public sealed class TabActionsTests
     }
 
     [Test]
+    public async Task Reorder_moves_a_tab_among_its_logins_tabs()
+    {
+        var model = NewModel();
+
+        var moved = await model.Commands.InvokeAsync(ReorderTabCommand.Name, new ReorderTabCommand("t4034-peer", Before: "t4034-local"));
+
+        Assert.That(moved.Ok, Is.True);
+        Assert.That(Ids(model), Is.EqualTo(new[] { "t4034-peer", "t4034-local" }));
+        Assert.That(TabActions.Reorder(model.Tabs, "t4034-local", afterTabId: "no-such-tab"), Is.False);
+    }
+
+    [Test]
     public async Task Close_drops_a_tab_whose_session_is_gone()
     {
         var model = NewModel();

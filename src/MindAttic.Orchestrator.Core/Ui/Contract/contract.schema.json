@@ -1323,6 +1323,32 @@
         "type": "boolean"
       }
     },
+    "cmd.tabs.reorder": {
+      "description": "A CLI tab dragged along its login's strip: its new place among that login's tabs.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "tabId": {
+            "type": "string"
+          },
+          "before": {
+            "type": "string",
+            "description": "The tab of the same login it lands before."
+          },
+          "after": {
+            "type": "string",
+            "description": "The tab of the same login it lands after; wins over before. Neither: last."
+          }
+        },
+        "required": [
+          "tabId"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
     "cmd.daemon.restart": {
       "description": "Tray > Restart Daemon.",
       "params": {

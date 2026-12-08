@@ -130,6 +130,8 @@ internal sealed class OrchestratorMethods(DashboardModel model, IHostCallContext
 
     public Task<bool> CmdTabMoveAsync(CmdTabMoveParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdTabMove, parameters, cancellationToken);
 
+    public Task<bool> CmdTabsReorderAsync(CmdTabsReorderParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdTabsReorder, parameters, cancellationToken);
+
     public Task<bool> CmdDaemonRestartAsync(CmdDaemonRestartParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdDaemonRestart, parameters, cancellationToken);
 
     public Task<bool> CmdProjectOpenAsync(CmdProjectOpenParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdProjectOpen, parameters, cancellationToken);
@@ -155,6 +157,7 @@ internal sealed class OrchestratorMethods(DashboardModel model, IHostCallContext
     public Task<bool> CmdGuardHoldAsync(CmdGuardHoldParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdGuardHold, parameters, cancellationToken);
 
     public Task<bool> CmdLayoutSidebarWidthAsync(CmdLayoutSidebarWidthParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdLayoutSidebarWidth, parameters, cancellationToken);
+
 
     public Task<bool> CmdSettingsSetAsync(CmdSettingsSetParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdSettingsSet, parameters, cancellationToken);
 

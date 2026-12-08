@@ -248,6 +248,15 @@ export default defineContract({
       'A terminal page Restart session: its CLI restarts on the same login and resumes the same session; true when asked.',
     ),
     'cmd.tab.move': command(t.object({ tabId: t.string(), toLogin: t.string() }), done, 'A CLI tab Move to, or a drop on a login.'),
+    'cmd.tabs.reorder': command(
+      t.object({
+        tabId: t.string(),
+        before: t.optional(t.string().describe('The tab of the same login it lands before.')),
+        after: t.optional(t.string().describe('The tab of the same login it lands after; wins over before. Neither: last.')),
+      }),
+      done,
+      "A CLI tab dragged along its login's strip: its new place among that login's tabs.",
+    ),
     'cmd.daemon.restart': command(none(), done, 'Tray > Restart Daemon.'),
     'cmd.project.open': command(
       t.object({ login: t.string(), repo: t.optional(t.string()), kind: t.string() }),

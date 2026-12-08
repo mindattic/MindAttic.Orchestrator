@@ -264,6 +264,11 @@ public sealed record CmdTabMoveParams(
     [property: JsonPropertyName("tabId")] string TabId,
     [property: JsonPropertyName("toLogin")] string ToLogin);
 
+public sealed record CmdTabsReorderParams(
+    [property: JsonPropertyName("tabId")] string TabId,
+    [property: JsonPropertyName("before"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Before = null,
+    [property: JsonPropertyName("after"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? After = null);
+
 public sealed record CmdDaemonRestartParams();
 
 public sealed record CmdProjectOpenParams(
@@ -1248,6 +1253,7 @@ public static class OrchestratorMethodNames
     public const string CmdTabRename = "cmd.tab.rename";
     public const string CmdTabRestart = "cmd.tab.restart";
     public const string CmdTabMove = "cmd.tab.move";
+    public const string CmdTabsReorder = "cmd.tabs.reorder";
     public const string CmdDaemonRestart = "cmd.daemon.restart";
     public const string CmdProjectOpen = "cmd.project.open";
     public const string CmdProjectsRefresh = "cmd.projects.refresh";

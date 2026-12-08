@@ -58,6 +58,13 @@ public sealed record MoveTabCommand(string TabId, string ToLogin)
     public const string Name = "cmd.tab.move";
 }
 
+/// <summary>Moves CLI tab <paramref name="TabId"/> within its login's tabs to sit after tab <paramref name="After"/>, else before
+/// tab <paramref name="Before"/>; neither: last (M.ORCH-T4079).</summary>
+public sealed record ReorderTabCommand(string TabId, string? Before = null, string? After = null)
+{
+    public const string Name = "cmd.tabs.reorder";
+}
+
 /// <summary>The tray's Restart Daemon: starts the daemon again when it's down.</summary>
 public sealed record RestartDaemonCommand
 {

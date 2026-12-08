@@ -262,6 +262,8 @@ public sealed class DashboardCommands
         commands.Declare<RenameTabCommand, bool>(RenameTabCommand.Name, "a CLI tab's Rename… (the Rename tab modal)",
             p => [.. Blank(p.TabId, "tab"), .. Blank(p.Title, "name")]);
         commands.Declare<RestartTabCommand, bool>(RestartTabCommand.Name, "a terminal page's Restart session (orchestrator restart)", p => Blank(p.TabId, "tab"));
+        commands.Declare<ReorderTabCommand, bool>(ReorderTabCommand.Name, "dragging a CLI tab along its strip (MaTabControl.AllowReorder)",
+            p => [.. Blank(p.TabId, "tab"), .. p.Before is null ? [] : Blank(p.Before, "tab before"), .. p.After is null ? [] : Blank(p.After, "tab after")]);
         TabActions.Add(commands, model);
         Presence.BroadcastPause.Add(commands, Presence.BroadcastPause.For(model));
         PresenceModel.Add(commands, model.Presence);
