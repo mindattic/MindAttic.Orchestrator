@@ -409,6 +409,18 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public int MeshDeployTimeoutMinutes { get; init; } = 30;
 
+    /// <summary>Days a node certificate an issuer signs at enrolment lasts (M.ORCH-T3695); renewed at two thirds of it.</summary>
+    [MeshShared]
+    public int MeshNodeCertDays { get; init; } = 90;
+
+    /// <summary>Minutes a join code from <c>orchestrator mesh invite</c> stays valid, which also bounds its approval prompt (M.ORCH-T3695).</summary>
+    [MeshShared]
+    public int MeshJoinCodeMinutes { get; init; } = 15;
+
+    /// <summary>Wrong join-code tries after which every live join code is burned (M.ORCH-T3695).</summary>
+    [MeshShared]
+    public int MeshJoinCodeAttempts { get; init; } = 5;
+
     /// <summary>How many previous Orchestrator builds run.ps1 keeps under <c>&lt;install&gt;\Previous</c> (M.ORCH-T2757).</summary>
     [MeshShared]
     public int KeepPreviousBuilds { get; init; } = 2;

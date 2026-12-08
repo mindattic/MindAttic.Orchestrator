@@ -1,0 +1,113 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+namespace MindAttic.Orchestrator.Mesh.Transport;
+
+/// <summary>What <see cref="JoinCodes.Redeem"/> decided about a code.</summary>
+public enum JoinRedeem { Ok, Wrong, Expired }
+
+/// <summary>A code <see cref="JoinCodes.Issue"/> made: the words to show the person once, and when it stops working.</summary>
+public sealed record JoinCode(string Text, DateTimeOffset Expires);
+
+/// <summary>
+/// One-time join codes an existing node hands out (M.ORCH-T3695, docs/electron/mesh-transport.md section 4): 8 words from
+/// <see cref="JoinWords"/> (88 bits from the CSPRNG), live for <c>MeshJoinCodeMinutes</c>, good for one use. Only each code's
+/// hash is kept, in <paramref name="file"/>; the code itself is never stored or logged. A wrong code can't say which live code it
+/// was meant for, so every wrong try counts against every live code, and a code that reaches <c>MeshJoinCodeAttempts</c> wrong
+/// tries is burned.
+/// </summary>
+public sealed class JoinCodes(string file)
+{
+    /// <summary>How many words a code has.</summary>
+    public const int Words = 8;
+
+    /// <summary>Where this node keeps its live codes' hashes.</summary>
+    public static string DefaultFile => Path.Combine(NodeKeys.Dir, "join-codes.json");
+
+    private sealed record Entry(string Hash, DateTimeOffset Expires, int Failures, int MaxFailures);
+
+    /// <summary>A fresh code of <see cref="Words"/> words joined by hyphens.</summary>
+    public static string Generate() =>
+        string.Join('-', Enumerable.Range(0, Words).Select(_ => JoinWords.All[RandomNumberGenerator.GetInt32(JoinWords.All.Length)]));
+
+    /// <summary><paramref name="text"/> as a code's canonical form (lowercase words joined by hyphens), or null when it isn't
+    /// <see cref="Words"/> words of the list. Spaces, hyphens and case are forgiven.</summary>
+    public static string? Normalize(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return null;
+        var words = text.ToLowerInvariant().Split([' ', '-', '\t'], StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length != Words || words.Any(w => Array.BinarySearch(JoinWords.All, w, StringComparer.Ordinal) < 0)) return null;
+        return string.Join('-', words);
+    }
+
+    /// <summary>The hash a code is kept under.</summary>
+    public static string Hash(string normalized) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("mindattic-mesh join code v1\n" + normalized)));
+
+    /// <summary>Makes a code live for <paramref name="lifetime"/> from <paramref name="now"/>, burned after
+    /// <paramref name="maxFailures"/> wrong tries.</summary>
+    public JoinCode Issue(DateTimeOffset now, TimeSpan lifetime, int maxFailures)
+    {
+        var text = Generate();
+        var expires = now + lifetime;
+        Update(entries => { entries.Add(new Entry(Hash(text), expires, 0, Math.Max(1, maxFailures))); return 0; });
+        return new JoinCode(text, expires);
+    }
+
+    /// <summary>Tries <paramref name="code"/> at <paramref name="now"/>: <see cref="JoinRedeem.Ok"/> uses it up (with when it
+    /// would have expired, which bounds the approval prompt), <see cref="JoinRedeem.Expired"/> drops it, anything else counts as
+    /// a wrong try against every live code.</summary>
+    public (JoinRedeem Result, DateTimeOffset Expires) Redeem(string? code, DateTimeOffset now) => Update(entries =>
+    {
+        entries.RemoveAll(e => e.Expires <= now - TimeSpan.FromDays(1));
+        var hash = Normalize(code) is { } normalized ? Hash(normalized) : null;
+        var match = hash is null ? -1 : entries.FindIndex(e => CryptographicOperations.FixedTimeEquals(
+            Encoding.ASCII.GetBytes(e.Hash), Encoding.ASCII.GetBytes(hash)));
+        if (match >= 0)
+        {
+            var entry = entries[match];
+            entries.RemoveAt(match);
+            return entry.Expires > now ? (JoinRedeem.Ok, entry.Expires) : (JoinRedeem.Expired, entry.Expires);
+        }
+        for (var i = entries.Count - 1; i >= 0; i--)
+        {
+            var failed = entries[i] with { Failures = entries[i].Failures + 1 };
+            if (failed.Failures >= failed.MaxFailures || failed.Expires <= now) entries.RemoveAt(i);
+            else entries[i] = failed;
+        }
+        return (JoinRedeem.Wrong, default(DateTimeOffset));
+    });
+
+    /// <summary>How many codes are live at <paramref name="now"/>.</summary>
+    public int Live(DateTimeOffset now) => Update(entries => entries.Count(e => e.Expires > now));
+
+    private T Update<T>(Func<List<Entry>, T> change) => LockedJson.Update(file, change);
+}
+
+/// <summary>A JSON list in one file, read and rewritten under an exclusive handle so two processes on the node can't interleave.</summary>
+internal static class LockedJson
+{
+    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web) { WriteIndented = true };
+
+    public static T Update<TItem, T>(string file, Func<List<TItem>, T> change)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
+        for (var attempt = 0; ; attempt++)
+        {
+            FileStream stream;
+            try { stream = new FileStream(file, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
+            catch (IOException) when (attempt < 100) { Thread.Sleep(20); continue; }
+            using (stream)
+            {
+                List<TItem> items;
+                try { items = stream.Length == 0 ? [] : JsonSerializer.Deserialize<List<TItem>>(stream, Options) ?? []; }
+                catch (JsonException) { items = []; }
+                var result = change(items);
+                stream.SetLength(0);
+                JsonSerializer.Serialize(stream, items, Options);
+                return result;
+            }
+        }
+    }
+}

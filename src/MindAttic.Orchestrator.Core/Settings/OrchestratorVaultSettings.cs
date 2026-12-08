@@ -308,6 +308,24 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(5, 240)]
     public int MeshDeployTimeoutMinutes { get; set; } = 30;
 
+    /// <summary>Days a node certificate an issuer signs at enrolment lasts (M.ORCH-T3695); renewed at two thirds of it.</summary>
+    [Setting("Mesh node certificate (days)", Group = "Scheduler", Order = 11,
+        Help = "Days the certificate a mesh issuer signs for a newly joined machine lasts. The machine renews it on the same key once two thirds of it has passed; one off longer than this joins again with a code.")]
+    [SettingRange(7, 365)]
+    public int MeshNodeCertDays { get; set; } = 90;
+
+    /// <summary>Minutes a join code from <c>orchestrator mesh invite</c> stays valid, which also bounds its approval prompt (M.ORCH-T3695).</summary>
+    [Setting("Mesh join code (minutes)", Group = "Scheduler", Order = 11,
+        Help = "Minutes the one-time code orchestrator mesh invite shows stays valid. A join it starts that no one approves in that time is refused.")]
+    [SettingRange(2, 60)]
+    public int MeshJoinCodeMinutes { get; set; } = 15;
+
+    /// <summary>Wrong join-code tries after which every live join code is burned (M.ORCH-T3695).</summary>
+    [Setting("Mesh join code tries", Group = "Scheduler", Order = 11,
+        Help = "Wrong join codes this machine accepts before it burns every code it has live, so guessing one is hopeless; issue a new code afterwards.")]
+    [SettingRange(1, 20)]
+    public int MeshJoinCodeAttempts { get; set; } = 5;
+
     /// <summary>How many previous Orchestrator builds run.ps1 keeps under <c>&lt;install&gt;\Previous</c> (M.ORCH-T2757).</summary>
     [Setting("Keep previous builds", Group = "Scheduler", Order = 11,
         Help = "How many earlier Orchestrator builds (dashboard, daemon and CLI) a deploy keeps on disk under the install's Previous folder, newest first, so one can be put back by hand. Older ones are removed after a successful deploy.")]
@@ -2510,6 +2528,9 @@ public sealed class OrchestratorVaultSettings
         MeshStoreCutoverTimeoutSeconds = s.MeshStoreCutoverTimeoutSeconds,
         MeshDeployParallel = s.MeshDeployParallel,
         MeshDeployTimeoutMinutes = s.MeshDeployTimeoutMinutes,
+        MeshNodeCertDays = s.MeshNodeCertDays,
+        MeshJoinCodeMinutes = s.MeshJoinCodeMinutes,
+        MeshJoinCodeAttempts = s.MeshJoinCodeAttempts,
         KeepPreviousBuilds = s.KeepPreviousBuilds,
         MeshClaimRetries = s.MeshClaimRetries,
         MeshPeerStaleSeconds = s.MeshPeerStaleSeconds,
@@ -2943,6 +2964,9 @@ public sealed class OrchestratorVaultSettings
         MeshClaimRetries = MeshClaimRetries,
         MeshDeployParallel = MeshDeployParallel,
         MeshDeployTimeoutMinutes = MeshDeployTimeoutMinutes,
+        MeshNodeCertDays = MeshNodeCertDays,
+        MeshJoinCodeMinutes = MeshJoinCodeMinutes,
+        MeshJoinCodeAttempts = MeshJoinCodeAttempts,
         KeepPreviousBuilds = KeepPreviousBuilds,
         MeshPeerStaleSeconds = MeshPeerStaleSeconds,
         MeshPairCheckSeconds = MeshPairCheckSeconds,
