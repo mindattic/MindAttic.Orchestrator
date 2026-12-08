@@ -382,6 +382,10 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         [Description("Minutes the Electron dashboard's UiHost keeps running with no window connected before it exits, 1 to 1440 (default 10).")]
         public int? UiHostIdleExitMinutes { get; init; }
 
+        [CommandOption("--uihost-slice-coalesce <MS>")]
+        [Description("Milliseconds UiHost gathers a burst of changes to one dashboard slice into one update, 0 to 1000 (default 33).")]
+        public int? UiHostSliceCoalesceMs { get; init; }
+
         [CommandOption("--timelapse <ON>")]
         [Description("true (default): while the dashboard is open, minimized included, it captures its own window every 15 minutes and stitches each 5-hour window's frames into a GIF at its reset; false captures nothing.")]
         public bool? Timelapse { get; init; }
@@ -1174,6 +1178,12 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         {
             if (uiHostIdleExit is < 1 or > 1440) { AnsiConsole.MarkupLine("[red]--uihost-idle-exit is 1 to 1440.[/]"); return 1; }
             s = s with { UiHostIdleExitMinutes = uiHostIdleExit };
+            changed = true;
+        }
+        if (settings.UiHostSliceCoalesceMs is { } uiHostSliceCoalesce)
+        {
+            if (uiHostSliceCoalesce is < 0 or > 1000) { AnsiConsole.MarkupLine("[red]--uihost-slice-coalesce is 0 to 1000.[/]"); return 1; }
+            s = s with { UiHostSliceCoalesceMs = uiHostSliceCoalesce };
             changed = true;
         }
         if (settings.Timelapse is { } timelapse)

@@ -600,6 +600,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 1440)]
     public int UiHostIdleExitMinutes { get; set; } = 10;
 
+    /// <summary>Milliseconds UiHost gathers a burst of changes to one dashboard slice into one state patch (M.ORCH-T3646).</summary>
+    [Setting("UiHost slice coalesce (ms)", Group = "Dashboard", Order = 93,
+        Help = "Milliseconds UiHost waits after a dashboard slice changes before sending it, so a burst of changes goes to the window as one update. 0 sends each change at once.")]
+    [SettingRange(0, 1000)]
+    public int UiHostSliceCoalesceMs { get; set; } = 33;
+
     /// <summary>Seconds the direct and punched paths to a mesh peer get before the link falls back to the relay (M.ORCH-T3701).</summary>
     [Setting("Mesh hole-punch timeout (seconds)", Group = "Scheduler", Order = 11,
         Help = "Seconds a new link to another mesh machine tries its local, public and hole-punched addresses before it goes through the rendezvous's relay instead.")]
@@ -2713,6 +2719,7 @@ public sealed class OrchestratorVaultSettings
         MeshLinkRetryMinMs = s.MeshLinkRetryMinMs,
         MeshLinkRetryMaxSeconds = s.MeshLinkRetryMaxSeconds,
         UiHostIdleExitMinutes = s.UiHostIdleExitMinutes,
+        UiHostSliceCoalesceMs = s.UiHostSliceCoalesceMs,
         MeshPunchTimeoutSeconds = s.MeshPunchTimeoutSeconds,
         MeshDirectRetrySeconds = s.MeshDirectRetrySeconds,
         MeshPunchPort = s.MeshPunchPort,
@@ -3173,6 +3180,7 @@ public sealed class OrchestratorVaultSettings
         MeshLinkRetryMinMs = MeshLinkRetryMinMs,
         MeshLinkRetryMaxSeconds = MeshLinkRetryMaxSeconds,
         UiHostIdleExitMinutes = UiHostIdleExitMinutes,
+        UiHostSliceCoalesceMs = Math.Clamp(UiHostSliceCoalesceMs, 0, 1000),
         MeshPunchTimeoutSeconds = MeshPunchTimeoutSeconds,
         MeshDirectRetrySeconds = MeshDirectRetrySeconds,
         MeshPunchPort = MeshPunchPort,

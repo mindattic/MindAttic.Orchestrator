@@ -2,7 +2,8 @@ import { defineContract, t, type ObjectSchema, type Schema, type Shape } from '@
 
 // The Orchestrator UI contract (M.ORCH-T3644, docs/electron/protocol.md). Naming: dashboard actions are `cmd.<area>.<verb>`
 // (declared in Core's DashboardCommands), chat methods `chat.*` (ChatHost, M.ORCH-T3654), state paths are the dashboard's
-// slices (`host.info`, then `tabs`, `logins`, `sidebar`, ... each added by the task that publishes it, M.ORCH-T3646) and
+// slices (`host.info`, `tabs`, then `logins`, `sidebar`, ... each added by the task that publishes it; a Core model publishes
+// its slice through IUiSliceSource, M.ORCH-T3646) and
 // events go without the `event.` prefix. Framing, hello, tokens, snapshot/patch and resume are the kit's, not declared here.
 
 /** No params: each command gets its own empty record. */
@@ -120,6 +121,40 @@ export default defineContract({
       build: t.enum(['Debug', 'Release']).named('BuildKind'),
       uptimeSeconds: t.integer(),
     }).named('HostInfo'),
+    tabs: t
+      .object({
+        logins: t.array(
+          t.object({
+            login: t.string(),
+            tabs: t.array(
+              t.object({
+                id: t.string(),
+                kind: t.enum(['terminal', 'chat']).named('TabKind'),
+                title: t.string(),
+                status: t.enum(['idle', 'busy', 'asking', 'goal', 'locked', 'disabled']).named('TabState'),
+                color: t.nullable(t.string().describe("#RRGGBB; null for its login's colour.")),
+                order: t.string().describe('Its fractional order key; ties sort by id.'),
+                node: t.nullable(t.string()),
+                provider: t.nullable(t.string()),
+                repo: t.nullable(t.string()),
+              }).named('TabEntry'),
+            ),
+          }).named('LoginTabs'),
+        ),
+        pendingMoves: t.array(
+          t.object({
+            sessionId: t.string(),
+            fromLogin: t.nullable(t.string()),
+            toLogin: t.nullable(t.string()),
+            toName: t.string(),
+            repo: t.string(),
+            startedUtc: t.string().describe('ISO 8601 UTC time.'),
+            tickets: t.array(t.string()),
+          }).named('PendingTabMove'),
+        ),
+      })
+      .describe("Every login's tabs in order and the moves between logins in flight (Core's TabsModel).")
+      .named('TabsSlice'),
   },
   events: {
     toast: t.object({

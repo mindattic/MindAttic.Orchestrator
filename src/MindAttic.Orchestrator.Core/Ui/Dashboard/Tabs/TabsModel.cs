@@ -6,9 +6,9 @@ namespace MindAttic.Orchestrator.Ui.Dashboard.Tabs;
 /// Every login's tabs, their order, status, colour and title, and the moves between logins in flight (M.ORCH-T3680): the
 /// UI-neutral state behind the tab strip and the login tree. A tab's place is a <see cref="FractionalIndex"/> key, so moving one
 /// changes only that tab; ties sort by tab id, so every host shows the same order. Logins and tab ids compare ignoring case.
-/// <see cref="Slice"/> is what a host publishes as the tabs slice.
+/// <see cref="Slice"/> is what a host publishes as the tabs slice (<see cref="IUiSliceSource"/>, M.ORCH-T3646).
 /// </summary>
-public sealed class TabsModel(PendingMoveSet? moves = null)
+public sealed class TabsModel(PendingMoveSet? moves = null) : IUiSliceSource
 {
     private readonly Dictionary<string, Dictionary<string, TabEntry>> logins = new(StringComparer.OrdinalIgnoreCase);
 
@@ -144,6 +144,17 @@ public sealed class TabsModel(PendingMoveSet? moves = null)
     public IReadOnlyList<TabEntry> TabsFor(string login)
     {
         lock (logins) return logins.TryGetValue(login, out var tabs) ? Sorted(tabs.Values) : [];
+    }
+
+    string IUiSliceSource.StatePath => Contract.OrchestratorStatePaths.Tabs;
+
+    object IUiSliceSource.Slice() => Slice();
+
+    /// <summary>A tab or a move in flight changed.</summary>
+    event Action? IUiSliceSource.Changed
+    {
+        add { Changed += value; Moves.Changed += value; }
+        remove { Changed -= value; Moves.Changed -= value; }
     }
 
     /// <summary>The tabs slice: every login with a tab, by login, each one's tabs in order, and the moves in flight.</summary>

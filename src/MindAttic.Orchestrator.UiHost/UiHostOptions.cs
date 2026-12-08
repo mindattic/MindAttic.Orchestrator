@@ -5,9 +5,9 @@ namespace MindAttic.Orchestrator.UiHost;
 /// <summary>
 /// What Orchestrator sets on the kit's Electron host (M.ORCH-T3643, docs/electron/architecture.md): its app name (the
 /// discovery folder <c>%LOCALAPPDATA%\MindAttic\Orchestrator</c>), the <c>/ui</c> socket path, the one-per-machine mutex, the
-/// log component and how long it stays up with no client.
+/// log component, how long it stays up with no client and how long a slice's burst of changes is gathered into one publish.
 /// </summary>
-public sealed record UiHostOptions(TimeSpan IdleExit)
+public sealed record UiHostOptions(TimeSpan IdleExit, int SliceCoalesceMs = 33)
 {
     /// <summary>The kit's app name: the discovery file is <c>%LOCALAPPDATA%\MindAttic\Orchestrator\uihost.json</c>.</summary>
     public const string AppName = "Orchestrator";
@@ -21,9 +21,10 @@ public sealed record UiHostOptions(TimeSpan IdleExit)
     /// <summary>Held for the process's life, so a second start on this machine and Windows user exits at once.</summary>
     public const string MutexName = @"Local\MindAttic.Orchestrator.UiHost";
 
-    /// <summary>The idle exit from <see cref="OrchestratorSettings.UiHostIdleExitMinutes"/>, kept within its setting's range.</summary>
+    /// <summary>The idle exit from <see cref="OrchestratorSettings.UiHostIdleExitMinutes"/> and the slice coalescing from
+    /// <see cref="OrchestratorSettings.UiHostSliceCoalesceMs"/>, each kept within its setting's range.</summary>
     public static UiHostOptions From(OrchestratorSettings settings) =>
-        new(TimeSpan.FromMinutes(Math.Clamp(settings.UiHostIdleExitMinutes, 1, 1440)));
+        new(TimeSpan.FromMinutes(Math.Clamp(settings.UiHostIdleExitMinutes, 1, 1440)), Math.Clamp(settings.UiHostSliceCoalesceMs, 0, 1000));
 
     /// <summary>The options from this machine's settings, or the defaults when they can't be read.</summary>
     public static UiHostOptions Load() => From(new JsonStore().TryLoadSettings(out var settings) ? settings : new OrchestratorSettings());

@@ -906,6 +906,179 @@
         "uptimeSeconds"
       ],
       "additionalProperties": false
+    },
+    "tabs": {
+      "type": "object",
+      "properties": {
+        "logins": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "login": {
+                "type": "string"
+              },
+              "tabs": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "terminal",
+                        "chat"
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "idle",
+                        "busy",
+                        "asking",
+                        "goal",
+                        "locked",
+                        "disabled"
+                      ]
+                    },
+                    "color": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "description": "#RRGGBB; null for its login's colour."
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "order": {
+                      "type": "string",
+                      "description": "Its fractional order key; ties sort by id."
+                    },
+                    "node": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "provider": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "repo": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "title",
+                    "status",
+                    "color",
+                    "order",
+                    "node",
+                    "provider",
+                    "repo"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "login",
+              "tabs"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "pendingMoves": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "sessionId": {
+                "type": "string"
+              },
+              "fromLogin": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "toLogin": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "toName": {
+                "type": "string"
+              },
+              "repo": {
+                "type": "string"
+              },
+              "startedUtc": {
+                "type": "string",
+                "description": "ISO 8601 UTC time."
+              },
+              "tickets": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "sessionId",
+              "fromLogin",
+              "toLogin",
+              "toName",
+              "repo",
+              "startedUtc",
+              "tickets"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "logins",
+        "pendingMoves"
+      ],
+      "additionalProperties": false,
+      "description": "Every login's tabs in order and the moves between logins in flight (Core's TabsModel)."
     }
   },
   "events": {

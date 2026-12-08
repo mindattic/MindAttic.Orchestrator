@@ -622,6 +622,9 @@ public sealed record OrchestratorSettings
     /// <summary>Minutes the Electron dashboard's UiHost keeps running with no client connected before it exits (M.ORCH-T3643).</summary>
     public int UiHostIdleExitMinutes { get; init; } = 10;
 
+    /// <summary>Milliseconds UiHost gathers a burst of changes to one dashboard slice into one state patch (M.ORCH-T3646).</summary>
+    public int UiHostSliceCoalesceMs { get; init; } = 33;
+
     /// <summary>Seconds the direct and punched paths to a mesh peer get before the link falls back to the relay (M.ORCH-T3701).</summary>
     [MeshShared]
     public int MeshPunchTimeoutSeconds { get; init; } = 8;

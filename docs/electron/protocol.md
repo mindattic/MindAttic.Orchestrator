@@ -29,7 +29,8 @@ Naming: dashboard actions are `cmd.<area>.<verb>` (section 5), ChatHost methods 
 dashboard's slices (section 4), events named without the `event.` prefix (`toast`, `notify`, `focusTab`, `sound`). Each
 method, slice and event is added to `contract.ts` by the task that implements it. Declared so far: every `cmd.*` method
 of section 5, the `host.info` state path `{ machine, nodeId, appVersion: "vN", build: "Debug" | "Release",
-uptimeSeconds }`, and the four UiHost events.
+uptimeSeconds }`, the `tabs` state path (`TabsSlice`: every login's tabs in order and the moves in flight), and the
+four UiHost events.
 
 Where the generator writes (M.ORCH-T3789): `--records-out` is `src/MindAttic.Orchestrator.Core/Ui/Contract`
 (`Orchestrator.Contract.g.cs` and `contract.schema.json`), so the records compile in Core, which needs nothing from
@@ -41,6 +42,12 @@ build's version, Debug or Release, and uptime since the host started, refreshed 
 the same-named command on UiHost's own `DashboardModel` (M.ORCH-T3645; started with the host on a `ThreadPoolUiScheduler`,
 stopped at exit), its params handed over as their JSON and its result read back as the contract's record; refusals and
 commands only WPF runs answer the 2000-range errors of section 3.
+
+Slices (M.ORCH-T3646): a Core area model implements `IUiSliceSource` (`Core/Ui/IUiSliceSource.cs`: its contract state
+path, its current slice as a plain record whose JSON matches the path's contract type, and `Changed`). UiHost's
+`SliceAdapter` publishes every source registered as `IUiSliceSource` into the kit's state store at its path, once at
+start and then once per burst of `Changed`, gathered for `UiHostSliceCoalesceMs` (default 33, 0 to 1000; the kit store
+diffs and pushes but doesn't batch). So far: `DashboardModel.Tabs` at `tabs`; the other areas are M.ORCH-T3772.
 
 ## 1. Envelope
 
@@ -102,7 +109,7 @@ Capabilities let an older Electron talk to a newer host and the reverse: a featu
 - `state.patch { slice, fromRev, rev, ops }`: RFC 6902 ops turning the value at `fromRev` into the value at `rev`. A
   client whose rev is not `fromRev` drops the patch and re-subscribes that slice with `from`.
 - `state.unsubscribe { slices }`.
-- Patches are batched for `UiPatchBatchMs`; revs are per slice, start at 1 on each host start, and the snapshot carries a
+- Patches are batched for `UiHostSliceCoalesceMs` (per slice, in UiHost's `SliceAdapter`); revs are per slice, start at 1 on each host start, and the snapshot carries a
   host `epoch` so a restarted host forces fresh snapshots.
 
 Slices (filled in by M.ORCH-T3646 and the Core extraction tasks T3679 to T3690): `host`, `tabs`, `logins`, `usage`,
@@ -168,10 +175,28 @@ Slices (filled in by M.ORCH-T3646 and the Core extraction tasks T3679 to T3690):
 
 ## 6. `/term`
 
-Binary WebSocket `/term?session=<id>` after the same hello (sent as a text frame). Frames: first byte is the kind,
-then the payload. `0x01` output (host to client, raw VT bytes), `0x02` input (client to host), `0x03` resize
-(`cols:u16, rows:u16`, little-endian), `0x04` scrollback-begin, `0x05` scrollback-end, `0x06` closed (UTF-8 reason).
-Scrollback is replayed between `0x04` and `0x05` on attach. Filled in by M.ORCH-T3692.
+UiHost's `/term` (M.ORCH-T3692, `src/MindAttic.Orchestrator.UiHost/Term`) is one WebSocket per terminal page, attached to
+one TermHost session through the same frame stream the WPF TerminalView's `RelayConnection` uses: the session's pipe
+(its registry record's, else `TermProtocol.PipeName(id)`), opened with Core's `TermSendKeys.ConnectPipeAsync`. UiHost
+says an interactive owner's Hello with the page's size (120x30 when it gave none), as the dashboard does. TermHost and
+its wire are unchanged.
+
+- **First frame (text, page to host):** `{ token, sessionId, cols, rows }`. The token is the launch token `/ui`'s
+  `session.hello` proves; it is never in the URL. Refusals close the socket: 4400 not that shape, 4401 wrong token, 4408
+  nothing within the kit's hello timeout, 4404 no live host serves the session (5 seconds to reach its pipe).
+- **Host to page:** binary messages are output bytes (raw VT). On attach the session's replay comes first: a
+  `{ type: "resize", cols, rows }` text message with the replayed screen's size, then its data (which may start with a
+  full reset, `ESC c`) and its re-asserted modes as binary; every Output after it is binary too. A Size frame from the
+  host is `{ type: "resize", cols, rows, owned }` (`owned`: whether this page owns the session's size; one that doesn't
+  shows it at that size and letterboxes). The CLI's exit is `{ type: "exit", code }` (also sent on attach once it has
+  exited). When the host's stream ends the socket closes with 1000. The host's other frames (Modes, Title, Typing,
+  Live) are not forwarded.
+- **Page to host:** binary messages are input bytes (an Input frame each); `{ type: "resize", cols, rows }` is a Resize
+  frame. Other text is ignored.
+- **Sizes:** one message carries at most 64 KB either way; larger output goes as several messages, and a larger message
+  from the page closes the socket with 1009.
+- **Electron:** main owns the socket and relays it to the renderer over a MessagePort as the same binary and text
+  messages (no base64 JSON).
 
 ## 7. ChatHost methods
 

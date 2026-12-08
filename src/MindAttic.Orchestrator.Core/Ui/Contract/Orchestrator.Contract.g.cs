@@ -192,6 +192,55 @@ public sealed record HostInfo(
     [property: JsonPropertyName("build")] BuildKind Build,
     [property: JsonPropertyName("uptimeSeconds")] long UptimeSeconds);
 
+[JsonConverter(typeof(JsonStringEnumConverter<TabKind>))]
+public enum TabKind
+{
+    [JsonStringEnumMemberName("terminal")] Terminal,
+    [JsonStringEnumMemberName("chat")] Chat,
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<TabState>))]
+public enum TabState
+{
+    [JsonStringEnumMemberName("idle")] Idle,
+    [JsonStringEnumMemberName("busy")] Busy,
+    [JsonStringEnumMemberName("asking")] Asking,
+    [JsonStringEnumMemberName("goal")] Goal,
+    [JsonStringEnumMemberName("locked")] Locked,
+    [JsonStringEnumMemberName("disabled")] Disabled,
+}
+
+/// <param name="Order">Its fractional order key; ties sort by id.</param>
+public sealed record TabEntry(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("kind")] TabKind Kind,
+    [property: JsonPropertyName("title")] string Title,
+    [property: JsonPropertyName("status")] TabState Status,
+    [property: JsonPropertyName("color")] string? Color,
+    [property: JsonPropertyName("order")] string Order,
+    [property: JsonPropertyName("node")] string? Node,
+    [property: JsonPropertyName("provider")] string? Provider,
+    [property: JsonPropertyName("repo")] string? Repo);
+
+public sealed record LoginTabs(
+    [property: JsonPropertyName("login")] string Login,
+    [property: JsonPropertyName("tabs")] IReadOnlyList<TabEntry> Tabs);
+
+/// <param name="StartedUtc">ISO 8601 UTC time.</param>
+public sealed record PendingTabMove(
+    [property: JsonPropertyName("sessionId")] string SessionId,
+    [property: JsonPropertyName("fromLogin")] string? FromLogin,
+    [property: JsonPropertyName("toLogin")] string? ToLogin,
+    [property: JsonPropertyName("toName")] string ToName,
+    [property: JsonPropertyName("repo")] string Repo,
+    [property: JsonPropertyName("startedUtc")] string StartedUtc,
+    [property: JsonPropertyName("tickets")] IReadOnlyList<string> Tickets);
+
+/// <summary>Every login's tabs in order and the moves between logins in flight (Core's TabsModel).</summary>
+public sealed record TabsSlice(
+    [property: JsonPropertyName("logins")] IReadOnlyList<LoginTabs> Logins,
+    [property: JsonPropertyName("pendingMoves")] IReadOnlyList<PendingTabMove> PendingMoves);
+
 /// <param name="Kind">working, waiting, tickets, quiet, over or other.</param>
 /// <param name="At">ISO 8601 UTC time.</param>
 public sealed record ToastEvent(
@@ -260,6 +309,7 @@ public static class OrchestratorMethodNames
 public static class OrchestratorStatePaths
 {
     public const string HostInfo = "host.info";
+    public const string Tabs = "tabs";
 }
 
 /// <summary>Each event name, without the event. prefix (ElectronEvents.Publish takes it so).</summary>
