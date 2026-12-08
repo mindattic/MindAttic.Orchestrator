@@ -46,11 +46,19 @@ public static class TabActions
         var now = DateTime.UtcNow;
         var found = AccountMove.Find(move.Live(new HostSessionScanner(model.Aggregator.Options).Scan(), now), target);
         if (found.Count != 1) return No(found.Count == 0 ? $"no live Claude CLI is {target}" : $"{found.Count} Claude CLIs run in {target}");
-        var result = await move.MoveAsync(found[0], p.ToLogin, now, repo: tab.Repo).ConfigureAwait(false);
+        var to = MoveEmail(move.TargetsFor(move.CurrentLogin(found[0])), LoginLook.GlobalEmail(move.Dirs), p.ToLogin);
+        var result = await move.MoveAsync(found[0], to, now, repo: tab.Repo).ConfigureAwait(false);
         if (!result.Ok) return No(result.Message);
         log.Information("Move tab {Tab:l} to {Login:l}: {Message:l}", p.TabId, p.ToLogin, result.Message);
         return true;
     }
+
+    /// <summary>The email <see cref="AccountMove.MoveAsync"/> takes for a move to <paramref name="toLogin"/>: null, the global
+    /// login, when the first of <paramref name="targets"/> it names is the global one (signed in as <paramref name="globalEmail"/>),
+    /// as WPF's handler matches its move targets (M.ORCH-T4115); <paramref name="toLogin"/> itself otherwise.</summary>
+    internal static string? MoveEmail(IReadOnlyList<MoveTarget> targets, string? globalEmail, string toLogin) =>
+        targets.FirstOrDefault(t => string.Equals(t.IsGlobal ? globalEmail : t.Email, toLogin, StringComparison.OrdinalIgnoreCase)) is { IsGlobal: true }
+            ? null : toLogin;
 
     /// <summary>Moves tab <paramref name="p"/>'s CLI to its login on mesh machine <see cref="MoveTabCommand.ToNode"/> (M.ORCH-T4080):
     /// that machine starts a CLI in the tab's repo on the login first (<see cref="PeerCommands.StartAsync"/>, its answer under the
