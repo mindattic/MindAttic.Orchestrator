@@ -97,6 +97,7 @@ public sealed class GuardModel(JsonStore store, Func<OrchestratorSettings, DateT
             var settings = store.TryLoadSettings(out var s) ? s : new OrchestratorSettings();
             var memory = (observe ?? MemoryGuard.Shared.Observe)(settings, now);
             if (MemoryGuard.Shared.LastReclaim is { Note: { } note } reclaim) Keep(new(reclaim.StartedUtc, "reclaim", note));
+            foreach (var shed in GuardSheds.Load(store)) Keep(GuardSheds.Action(shed));
             IReadOnlyList<GuardAction> kept;
             lock (gate) kept = [.. actions];
             var next = Of(settings, memory, kept);

@@ -103,4 +103,22 @@ public sealed class GuardModelTests
             Assert.That(refused.Ok, Is.False);
         });
     }
+    [Test]
+    public void The_daemons_sheds_show_with_their_ticket_ids_newest_first_within_KeepActions()
+    {
+        var start = new DateTime(2026, 12, 8, 9, 0, 0, DateTimeKind.Utc);
+        for (var i = 0; i < GuardModel.KeepActions + 3; i++)
+            GuardSheds.Record(store, new GuardShed(start.AddMinutes(i), $"M.ORCH-T{i}", $"agent-{i}", "jo@example.com"));
+
+        var actions = Model(At(MemoryLevel.Critical, 0.5)).Tick().Actions;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(actions, Has.Count.EqualTo(GuardModel.KeepActions));
+            Assert.That(actions[0].Kind, Is.EqualTo("shed"));
+            Assert.That(actions[0].TicketId, Is.EqualTo($"M.ORCH-T{GuardModel.KeepActions + 2}"));
+            Assert.That(actions[0].Text, Does.Contain($"agent-{GuardModel.KeepActions + 2}"));
+            Assert.That(actions.Select(a => a.AtUtc), Is.Ordered.Descending);
+        });
+    }
 }
