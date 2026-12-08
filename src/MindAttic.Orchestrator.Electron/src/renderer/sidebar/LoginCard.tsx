@@ -3,7 +3,7 @@ import type { CSSProperties } from "react";
 import { host } from "../host";
 import { useNow } from "../live/LiveActivity";
 import { tabStatusKind } from "../theme/variants";
-import { LoginMenu, loginMenuItems, useSetLoginColour } from "./LoginMenu";
+import { LoginMenu, loginMenuItems, useRefreshProjects, useSetLoginColour } from "./LoginMenu";
 import { cardOf, chartOf } from "./loginCards";
 import type { SidebarLogin } from "./sidebarNodes";
 import { UsageBar } from "./UsageBar";
@@ -19,12 +19,13 @@ export function LoginCard({ login }: { readonly login: SidebarLogin }) {
   const chart = chartOf(host.useHostState("charts")?.charts, login.email);
   const nowMs = useNow();
   const setColour = useSetLoginColour();
+  const refreshProjects = useRefreshProjects();
   const tip = [login.statusWord, login.said].filter(Boolean).join(" · ");
   const colour = { ["--orch-login-colour" as string]: card?.color ?? "var(--ma-muted)" } as CSSProperties;
   return (
     <ContextMenu
       className={login.off ? "orch-sidebar-row orch-login-card orch-sidebar-row--dim" : "orch-sidebar-row orch-login-card"}
-      items={loginMenuItems(login.email, card, setColour)}
+      items={loginMenuItems(login.email, card, setColour, refreshProjects)}
       label={`${login.name}'s login`}
       title={tip || undefined}
     >

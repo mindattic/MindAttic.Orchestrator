@@ -1,5 +1,5 @@
 import { Button, Modal, Textbox, TreeView, toast, treeFromPaths } from "@mindattic/electron-react";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import "./dialogs.css";
 import { parseRoute } from "../../shared/deeplink";
 import { host } from "../host";
@@ -11,10 +11,11 @@ import {
   generalPromptKey,
   groupKeys,
   openProblem,
+  openProjectCalls,
   openProjectHint,
   openProjectNodes,
-  openProjectParams,
   pickedRepos,
+  projectTip,
   REFRESH_TIP,
 } from "./openProject";
 
@@ -35,9 +36,28 @@ export const openOpenProjectDialog = (email?: string): void => {
   setOpenFor(email ?? "");
 };
 
-/** Mounts Open Project while it's open; rendered once inside the shell so it has the host's context. */
+/** How many times the Git menu's Refresh projects was chosen; the host sends cmd.projects.refresh on each. */
+let refreshAsked = 0;
+
+/** The Git menu's Refresh projects: reads the roster again (cmd.projects.refresh), for the login shown. */
+export const refreshProjects = (): void => {
+  refreshAsked++;
+  for (const listener of listeners) listener();
+};
+
+/** Mounts Open Project while it's open, and sends the Git menu's Refresh projects; rendered once inside the shell so it has the
+ * host's context. */
 export function OpenProjectDialogHost() {
   const email = useSyncExternalStore(subscribe, () => openFor);
+  const asked = useSyncExternalStore(subscribe, () => refreshAsked);
+  const refresh = host.useHostCall("cmd.projects.refresh");
+  useEffect(() => {
+    if (asked === 0) return;
+    const shown = shownLogin();
+    void refresh.call(shown ? { login: shown } : {});
+    // Only a new ask sends; the call's own state changing doesn't.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked]);
   return email === undefined ? null : <OpenProjectDialog email={email} onClose={() => { setOpenFor(undefined); }} />;
 }
 
@@ -49,13 +69,15 @@ function shownLogin(): string {
 
 /**
  * WPF's OpenProjectWindow on the kit: a filter (3+ characters narrows by name), then a check-box tree of General Prompt, a
- * divider and the repos grouped by "."; Add opens every ticked repo on this login through cmd.cli.new (Claude, a terminal).
- * General Prompt and Refresh wait on Core (M.ORCH-T4053) and say so.
+ * divider and the roster (the projects slice) grouped by "."; Add opens General Prompt and every ticked repo on this login through
+ * cmd.project.open (Claude), and Refresh reads the roster again through cmd.projects.refresh (M.ORCH-T4053).
  */
 export function OpenProjectDialog({ email, onClose }: { readonly email: string; readonly onClose: () => void }) {
   const logins = host.useHostState("logins")?.logins ?? [];
-  const repos = host.useHostState("repos")?.repos ?? [];
-  const start = host.useHostCall("cmd.cli.new");
+  const roster = host.useHostState("projects");
+  const repos = roster?.projects ?? [];
+  const start = host.useHostCall("cmd.project.open");
+  const refresh = host.useHostCall("cmd.projects.refresh");
   const [filter, setFilter] = useState("");
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const [expanded, setExpanded] = useState<ReadonlySet<string> | undefined>(undefined);
@@ -66,14 +88,15 @@ export function OpenProjectDialog({ email, onClose }: { readonly email: string; 
   const nodes = openProjectNodes(treeFromPaths(shown, (r) => r.name));
   const allGroups = groupKeys(nodes);
   const picks = pickedRepos(repos, checked);
-  const problem = openProblem(login) ?? (picks.length === 0 ? "Tick a repo to open." : undefined);
+  const general = checked.has(generalPromptKey);
+  const problem = openProblem(login) ?? (picks.length === 0 && !general ? "Tick a repo to open." : undefined);
 
   const add = async () => {
     if (problem || !login || start.loading) return;
     onClose();
-    for (const repo of picks) {
-      const started = await start.call(openProjectParams(login.email, repo));
-      if (started === false) toast({ kind: "warning", message: `${repo.name} didn't start; the log says why.` });
+    for (const params of openProjectCalls(login.email, picks, general)) {
+      const started = await start.call(params);
+      if (started === false) toast({ kind: "warning", message: `${params.repo ?? "General Prompt"} didn't start; the log says why.` });
     }
   };
 
@@ -88,7 +111,11 @@ export function OpenProjectDialog({ email, onClose }: { readonly email: string; 
           <span className="orch-newcli__problem" role="status" data-testid="open-project-problem">
             {start.error?.message ?? problem ?? ""}
           </span>
-          <Button disabled title={REFRESH_TIP}>
+          <Button
+            title={REFRESH_TIP}
+            disabled={refresh.loading}
+            onClick={() => void refresh.call(login ? { login: login.email } : {})}
+          >
             Refresh
           </Button>
           <Button onClick={onClose}>Cancel</Button>
@@ -119,12 +146,14 @@ export function OpenProjectDialog({ email, onClose }: { readonly email: string; 
           nodes={nodes}
           checkboxes
           checkedKeys={checked}
-          onCheckedChange={(keys) => { setChecked(new Set([...keys].filter((k) => k !== generalPromptKey))); }}
+          onCheckedChange={(keys) => { setChecked(new Set(keys)); }}
           expandedKeys={expanded ?? allGroups}
           onExpandedChange={setExpanded}
-          renderNode={(node) => <span title={node.key === generalPromptKey ? GENERAL_PROMPT_TIP : node.data?.path}>{node.label}</span>}
+          renderNode={(node) => (
+            <span title={node.key === generalPromptKey ? GENERAL_PROMPT_TIP : node.data ? projectTip(node.data) : undefined}>{node.label}</span>
+          )}
         />
-        {shown.length === 0 ? <p className="orch-open-project__empty">{emptyText(repos.length)}</p> : null}
+        {shown.length === 0 ? <p className="orch-open-project__empty">{emptyText(repos.length, roster?.emptyReason, roster?.loaded ?? false)}</p> : null}
       </div>
     </Modal>
   );

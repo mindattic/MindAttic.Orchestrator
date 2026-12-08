@@ -1136,6 +1136,19 @@ public sealed record BroadcastSlice(
     [property: JsonPropertyName("pauseAll")] bool PauseAll,
     [property: JsonPropertyName("paused")] IReadOnlyList<string> Paused);
 
+/// <param name="NotCloned">Tagged on GitHub with no folder here yet.</param>
+public sealed record ProjectEntry(
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("path")] string Path,
+    [property: JsonPropertyName("notCloned")] bool NotCloned);
+
+/// <summary>The project roster the Open Project picker lists, by name (Core's ProjectsModel, read again by cmd.projects.refresh).</summary>
+/// <param name="Loaded">False until the first roster read is done.</param>
+public sealed record ProjectsSlice(
+    [property: JsonPropertyName("projects")] IReadOnlyList<ProjectEntry> Projects,
+    [property: JsonPropertyName("loaded")] bool Loaded,
+    [property: JsonPropertyName("emptyReason")] string? EmptyReason);
+
 /// <param name="Kind">working, waiting, tickets, quiet, over or other.</param>
 /// <param name="At">ISO 8601 UTC time.</param>
 public sealed record ToastEvent(
@@ -1255,6 +1268,7 @@ public static class OrchestratorStatePaths
     public const string Unattended = "unattended";
     public const string Guard = "guard";
     public const string Broadcast = "broadcast";
+    public const string Projects = "projects";
 }
 
 /// <summary>Each event name, without the event. prefix (ElectronEvents.Publish takes it so).</summary>

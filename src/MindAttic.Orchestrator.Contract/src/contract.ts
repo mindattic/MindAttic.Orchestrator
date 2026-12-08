@@ -992,6 +992,20 @@ export default defineContract({
       })
       .describe("What remote viewers see of this machine's CLIs, paused or not (Core's BroadcastPause).")
       .named('BroadcastSlice'),
+    projects: t
+      .object({
+        projects: t.array(
+          t.object({
+            name: t.string(),
+            path: t.string(),
+            notCloned: t.boolean().describe('Tagged on GitHub with no folder here yet.'),
+          }).named('ProjectEntry'),
+        ),
+        loaded: t.boolean().describe('False until the first roster read is done.'),
+        emptyReason: t.nullable(t.string().describe('Why the roster is empty, in the picker’s words; null when it isn’t.')),
+      })
+      .describe("The project roster the Open Project picker lists, by name (Core's ProjectsModel, read again by cmd.projects.refresh).")
+      .named('ProjectsSlice'),
   },
   events: {
     toast: t.object({

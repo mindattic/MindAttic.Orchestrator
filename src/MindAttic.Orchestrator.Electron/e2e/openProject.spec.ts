@@ -1,4 +1,4 @@
-// Open Project opens the ticked repos on a login through cmd.cli.new (M.ORCH-T3742). Run only when the owner asks:
+// Open Project opens the ticked repos on a login through cmd.project.open (M.ORCH-T3742, M.ORCH-T4053). Run only when the owner asks:
 // npm run test:e2e, after npx mindattic-electron build.
 import type { Page } from "@playwright/test";
 import { expect, testWithFakeHost as test } from "@mindattic/electron-testing/playwright";
@@ -7,13 +7,13 @@ const window5 = { used: 10, resetAt: null, bar: 10, band: "low" };
 const logins = {
   logins: [{ email: "ryan@example.com", displayName: "Ryan", color: null, signedIn: true, locked: false, off: false, fiveHour: window5, weekly: window5, billing: null, org: null }],
 };
-const tile = (name: string) => ({ name, path: `D:/Projects/MindAttic/${name}`, state: "dormant", openTickets: 0, tokensToday: 0, tokensText: "", stateLabel: "", subtitle: "", headline: "" });
-const repos = { repos: [tile("MindAttic.Orchestrator"), tile("MindAttic.Tickets"), tile("GTFO.EZ")], queue: [] };
+const project = (name: string) => ({ name, path: `D:/Projects/MindAttic/${name}`, notCloned: false });
+const projects = { projects: [project("MindAttic.Orchestrator"), project("MindAttic.Tickets"), project("GTFO.EZ")], loaded: true, emptyReason: null };
 
 test.use({
   appPath: ".",
   appName: "MindAttic.Orchestrator",
-  fakeHostOptions: { state: { logins, repos }, methods: { "cmd.cli.new": () => true } },
+  fakeHostOptions: { state: { logins, projects }, methods: { "cmd.project.open": () => true, "cmd.projects.refresh": () => true } },
 });
 
 const openDialog = async (window: Page) => {
@@ -30,7 +30,13 @@ test("Open Project lists the repos and filters them by name", async ({ window })
   await dialog.getByRole("textbox", { name: "Filter" }).fill("tick");
   await expect(tree.getByRole("treeitem", { name: /Tickets/ })).toBeVisible();
   await expect(tree.getByRole("treeitem", { name: /EZ/ })).toHaveCount(0);
-  await expect(dialog.getByRole("button", { name: "Refresh" })).toBeDisabled();
+});
+
+test("Refresh reads the roster again for the login", async ({ window, fakeHost }) => {
+  const dialog = await openDialog(window);
+  await dialog.getByRole("button", { name: "Refresh" }).click();
+  const call = await fakeHost.calls.waitFor("cmd.projects.refresh");
+  expect(call.params).toEqual({ login: "ryan@example.com" });
 });
 
 test("Add opens every ticked repo on the login", async ({ window, fakeHost }) => {
@@ -38,7 +44,7 @@ test("Add opens every ticked repo on the login", async ({ window, fakeHost }) =>
   await expect(dialog.getByRole("button", { name: "Add" })).toBeDisabled();
   await dialog.getByRole("tree", { name: "Projects" }).getByRole("treeitem", { name: /EZ/ }).getByRole("checkbox").check();
   await dialog.getByRole("button", { name: "Add" }).click();
-  const call = await fakeHost.calls.waitFor("cmd.cli.new");
-  expect(call.params).toEqual({ login: "ryan@example.com", repo: "GTFO.EZ" });
+  const call = await fakeHost.calls.waitFor("cmd.project.open");
+  expect(call.params).toEqual({ login: "ryan@example.com", repo: "GTFO.EZ", kind: "Claude" });
   await expect(dialog).toBeHidden();
 });

@@ -1,7 +1,7 @@
 import type { MenuItemModel } from "@mindattic/electron-bridge";
 import type { CommandContribution, MenuContribution } from "@mindattic/electron-shell";
 import { openNewCliDialog } from "../dialogs/NewCliDialog";
-import { openOpenProjectDialog } from "../dialogs/OpenProjectDialog";
+import { openOpenProjectDialog, refreshProjects } from "../dialogs/OpenProjectDialog";
 import { toggleCompact } from "../shell/PhoneLayout";
 import { openRoute, panels, type PanelName } from "./routes";
 
@@ -20,6 +20,7 @@ export const commands: readonly CommandContribution[] = [
   })),
   { id: "orchestrator.newCli", title: "New CLI…", category: "Dashboard", accelerator: "CmdOrCtrl+Shift+N", run: openNewCliDialog },
   { id: "orchestrator.project.open", title: "Open Project…", category: "Projects", run: () => { openOpenProjectDialog(); } },
+  { id: "orchestrator.projects.refresh", title: "Refresh projects", category: "Git", run: refreshProjects },
   { id: "orchestrator.layout.compact", title: "Compact layout", category: "Dashboard", run: toggleCompact },
 ];
 
@@ -51,7 +52,7 @@ export const menus: readonly MenuContribution[] = [
   menu("orchestrator.projects", "Projects", 20, [{ id: "orchestrator.project.open", label: "Open Project…" }]),
   menu("orchestrator.git", "Git", 30, [
     pendingItem("orchestrator.commit.start", "Commit and push projects…"),
-    pendingItem("orchestrator.projects.refresh", "Refresh projects"),
+    { id: "orchestrator.projects.refresh", label: "Refresh projects" },
     pendingItem("orchestrator.commit.all", "Commit + push all dirty projects…"),
   ]),
   menu("orchestrator.settings", "Settings", 40, [{ id: "shell.openSettings", label: "Vault" }, panelItem("users", "Users…")]),

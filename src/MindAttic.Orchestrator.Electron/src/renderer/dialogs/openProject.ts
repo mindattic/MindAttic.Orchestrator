@@ -1,17 +1,30 @@
+import type { ParamsOf, StateOf } from "@mindattic/electron-bridge/contract";
 import type { TreeNode } from "@mindattic/electron-react";
-import { loginProblem, type LoginCard, type NewCliParams, type RepoTile } from "./newCli";
+import type contract from "@mindattic/orchestrator-contract";
+import { loginProblem, type LoginCard } from "./newCli";
+
+/** A project on the roster (the projects slice, Core's ProjectsModel). */
+export type ProjectEntry = StateOf<typeof contract, "projects">["projects"][number];
+
+/** cmd.project.open's params. */
+export type OpenProjectParams = ParamsOf<typeof contract, "cmd.project.open">;
+
+/** The provider Open Project starts, as the Open Project window's Add does (OpenProjectWindow.ProviderKey). */
+export const OPEN_PROJECT_PROVIDER = "Claude";
+
+/** How the picker marks a roster repo with no folder here yet (ProjectRoster.NotClonedNote). */
+export const NOT_CLONED_NOTE = "not on this machine yet";
 
 /** The General Prompt root's key: checkable like a project, never one itself. */
 export const generalPromptKey = "general-prompt";
 
 const dividerKey = "general-prompt-divider";
 
-/** Why General Prompt waits: only WPF runs cmd.project.open with no repo so far (M.ORCH-T4053). */
-export const GENERAL_PROMPT_TIP =
-  "Runs in the WPF dashboard for now: Core doesn't open the General Prompt yet (M.ORCH-T4053)";
+/** What General Prompt opens (OpenGeneralPromptAsync). */
+export const GENERAL_PROMPT_TIP = "A CLI at the workspace root, not in any one project";
 
-/** Why Refresh projects waits: only WPF runs cmd.projects.refresh so far (M.ORCH-T4053). */
-export const REFRESH_TIP = "Runs in the WPF dashboard for now: Core doesn't reread the roster yet (M.ORCH-T4053)";
+/** What Refresh projects does (RefreshProjectListAsync). */
+export const REFRESH_TIP = "Read the project roster from GitHub again";
 
 /** Why Discover projects waits: no contract command lists or adds unregistered repos yet (M.ORCH-T4054). */
 export const DISCOVER_TIP = "Waits for Core to list and add unregistered repos (M.ORCH-T4054)";
@@ -20,14 +33,14 @@ export const DISCOVER_TIP = "Waits for Core to list and add unregistered repos (
 export const FILTER_MIN = 3;
 
 /** The repos `filter` keeps: 3+ characters is a case-insensitive Contains on the name; fewer keeps them all. */
-export function filterRepos(repos: readonly RepoTile[], filter: string): readonly RepoTile[] {
+export function filterRepos<T extends { readonly name: string }>(repos: readonly T[], filter: string): readonly T[] {
   const text = filter.trim().toLowerCase();
   return text.length >= FILTER_MIN ? repos.filter((r) => r.name.toLowerCase().includes(text)) : repos;
 }
 
 /** The tree's roots: General Prompt, a divider, then `projects` (the repos grouped by ".", MaTreeNode.GroupByDelimiter). */
-export const openProjectNodes = (projects: readonly TreeNode<RepoTile>[]): TreeNode<RepoTile>[] => [
-  { key: generalPromptKey, label: "General Prompt", disabled: true },
+export const openProjectNodes = <T>(projects: readonly TreeNode<T>[]): TreeNode<T>[] => [
+  { key: generalPromptKey, label: "General Prompt" },
   { key: dividerKey, label: "", divider: true },
   ...projects,
 ];
@@ -48,22 +61,29 @@ export function groupKeys<T>(nodes: readonly TreeNode<T>[]): Set<string> {
 }
 
 /** The ticked repos in the roster's order; a tick on a repo the filter hides still counts. */
-export const pickedRepos = (repos: readonly RepoTile[], checked: ReadonlySet<string>): RepoTile[] =>
+export const pickedRepos = <T extends { readonly name: string }>(repos: readonly T[], checked: ReadonlySet<string>): T[] =>
   repos.filter((r) => checked.has(r.name));
 
 /** Why Open Project can't open on `login`, or undefined when it can (OpenProjectMenuItem: signed in and not locked). */
 export const openProblem = (login: LoginCard | undefined): string | undefined =>
   login ? loginProblem(login) : "No login is signed in on this machine.";
 
-/** cmd.cli.new's params for opening `repo` on `login`: Claude, a terminal, as the Open Project window's Add does. */
-export const openProjectParams = (login: string, repo: RepoTile): NewCliParams => ({ login, repo: repo.name });
+/** cmd.project.open's params for each pick on `login`, the General Prompt first when ticked: Claude, as the window's Add does. */
+export const openProjectCalls = (login: string, repos: readonly { readonly name: string }[], generalPrompt: boolean): OpenProjectParams[] => [
+  ...(generalPrompt ? [{ login, kind: OPEN_PROJECT_PROVIDER }] : []),
+  ...repos.map((r) => ({ login, repo: r.name, kind: OPEN_PROJECT_PROVIDER })),
+];
+
+/** A project's tip: its folder, and that it isn't cloned here yet. */
+export const projectTip = (project: ProjectEntry): string =>
+  project.notCloned ? `${project.path} (${NOT_CLONED_NOTE})` : project.path;
 
 /** The window's hint (OpenProjectWindow), naming the login when known. */
 export const openProjectHint = (name?: string): string => `Tick what to open for ${name ?? "this login"}, then Add.`;
 
-/** What the list says when it shows nothing (ProjectRoster.EmptyReason, else the filter's miss). */
-export const emptyText = (all: number): string =>
-  all === 0 ? "No repos are known yet." : "No repo matches that filter";
+/** What the list says when it shows nothing (ProjectRoster.EmptyReason, else the filter's miss); still loading says so. */
+export const emptyText = (all: number, reason?: string | null, loaded = true): string =>
+  !loaded ? "Reading the project roster…" : all === 0 ? (reason ?? "No repos are known yet.") : "No repo matches that filter";
 
 /** A discovered repo (ProjectDiscovery's DiscoveredRepo). */
 export interface DiscoveredRepo {

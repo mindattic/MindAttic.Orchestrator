@@ -5424,6 +5424,57 @@
       ],
       "additionalProperties": false,
       "description": "What remote viewers see of this machine's CLIs, paused or not (Core's BroadcastPause)."
+    },
+    "projects": {
+      "type": "object",
+      "properties": {
+        "projects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "notCloned": {
+                "type": "boolean",
+                "description": "Tagged on GitHub with no folder here yet."
+              }
+            },
+            "required": [
+              "name",
+              "path",
+              "notCloned"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "loaded": {
+          "type": "boolean",
+          "description": "False until the first roster read is done."
+        },
+        "emptyReason": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "Why the roster is empty, in the picker’s words; null when it isn’t."
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "projects",
+        "loaded",
+        "emptyReason"
+      ],
+      "additionalProperties": false,
+      "description": "The project roster the Open Project picker lists, by name (Core's ProjectsModel, read again by cmd.projects.refresh)."
     }
   },
   "events": {

@@ -33,11 +33,18 @@ export function useSetLoginColour(): (email: string, colour: string | null) => v
   return (email, colour) => void set.call(colour ? { login: email, colour } : { login: email });
 }
 
+/** Refresh projects' send: cmd.projects.refresh, saying so on the login. */
+export function useRefreshProjects(): (email: string) => void {
+  const refresh = host.useHostCall("cmd.projects.refresh");
+  return (email) => void refresh.call({ login: email });
+}
+
 /** The login menu's items for `email`, each choosing what its WPF item does or saying why it can't yet. */
 export function loginMenuItems(
   email: string,
   card: (Pick<LoginCardEntry, "signedIn" | "locked"> & { readonly color?: string | null }) | undefined,
   setColour: (email: string, colour: string | null) => void,
+  refreshProjects?: (email: string) => void,
 ): MenuItem[] {
   return loginMenuEntries(card).map((entry) => ({
     ...entry,
@@ -56,7 +63,9 @@ export function loginMenuItems(
         ? () => { openUserSettings(email); }
         : entry.id === "login.openProject"
           ? () => { openOpenProjectDialog(email); }
-          : undefined,
+          : entry.id === "login.refreshProjects" && refreshProjects
+            ? () => { refreshProjects(email); }
+            : undefined,
   }));
 }
 
@@ -65,6 +74,7 @@ export function LoginMenu({ email, name, card }: { readonly email: string; reado
   const anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const setColour = useSetLoginColour();
+  const refreshProjects = useRefreshProjects();
   const stop = (event: MouseEvent) => { event.stopPropagation(); };
   return (
     <span className="orch-login-card__more" onClick={stop} onMouseDown={stop}>
@@ -75,7 +85,7 @@ export function LoginMenu({ email, name, card }: { readonly email: string; reado
         title="Open Project, Refresh and Discover projects, User Settings, Change Color"
         onClick={() => { setOpen((was) => !was); }}
       />
-      <Menu items={loginMenuItems(email, card, setColour)} anchor={anchor} open={open} onClose={() => { setOpen(false); }} label={`${name}'s login`} align="end" />
+      <Menu items={loginMenuItems(email, card, setColour, refreshProjects)} anchor={anchor} open={open} onClose={() => { setOpen(false); }} label={`${name}'s login`} align="end" />
     </span>
   );
 }

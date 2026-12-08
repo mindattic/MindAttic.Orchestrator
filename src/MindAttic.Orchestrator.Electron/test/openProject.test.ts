@@ -12,9 +12,10 @@ import {
   groupKeys,
   openProblem,
   openProjectHint,
+  openProjectCalls,
   openProjectNodes,
-  openProjectParams,
   pickedRepos,
+  projectTip,
 } from "../src/renderer/dialogs/openProject.ts";
 
 const repo = (name: string): RepoTile => ({
@@ -65,7 +66,7 @@ void test("the tree is General Prompt, a divider, then the projects; every group
   const [first] = nodes;
   assert.ok(first);
   assert.equal(first.key, generalPromptKey);
-  assert.equal(first.disabled, true);
+  assert.equal(first.disabled, undefined);
   assert.equal(nodes[1]?.divider, true);
   assert.equal(nodes[2], projects[0]);
   assert.deepEqual([...groupKeys(nodes)], ["MindAttic"]);
@@ -79,11 +80,20 @@ void test("picks keep the roster's order and survive the filter", () => {
   );
 });
 
-void test("a project opens on the login through cmd.cli.new", () => {
-  assert.deepEqual(openProjectParams("ryan@example.com", repo("MindAttic.Orchestrator")), {
-    login: "ryan@example.com",
-    repo: "MindAttic.Orchestrator",
-  });
+void test("the General Prompt and each project open on the login through cmd.project.open", () => {
+  assert.deepEqual(openProjectCalls("ryan@example.com", [repo("MindAttic.Orchestrator")], true), [
+    { login: "ryan@example.com", kind: "Claude" },
+    { login: "ryan@example.com", repo: "MindAttic.Orchestrator", kind: "Claude" },
+  ]);
+  assert.deepEqual(openProjectCalls("ryan@example.com", [], false), []);
+});
+
+void test("a project not cloned here says so in its tip", () => {
+  assert.equal(projectTip({ name: "GTFO.EZ", path: "D:/Projects/MindAttic/GTFO.EZ", notCloned: false }), "D:/Projects/MindAttic/GTFO.EZ");
+  assert.equal(
+    projectTip({ name: "GTFO.EZ", path: "D:/Projects/MindAttic/GTFO.EZ", notCloned: true }),
+    "D:/Projects/MindAttic/GTFO.EZ (not on this machine yet)",
+  );
 });
 
 void test("only a signed-in, unlocked login opens one", () => {
@@ -98,6 +108,8 @@ void test("the window's words", () => {
   assert.equal(openProjectHint(), "Tick what to open for this login, then Add.");
   assert.equal(emptyText(0), "No repos are known yet.");
   assert.equal(emptyText(3), "No repo matches that filter");
+  assert.equal(emptyText(0, "No GitHub token in Vault."), "No GitHub token in Vault.");
+  assert.equal(emptyText(0, null, false), "Reading the project roster…");
   assert.equal(discoverHeader(1), "1 git repo under the workspace root aren't on the roster yet. Pick which to add.");
   assert.equal(discoverAddLabel(0), "Add");
   assert.equal(discoverAddLabel(1), "Add 1 project");
