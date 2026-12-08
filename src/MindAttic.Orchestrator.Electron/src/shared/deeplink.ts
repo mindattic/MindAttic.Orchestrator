@@ -178,13 +178,16 @@ export function parseDeepLink(text: string, query: Readonly<Record<string, strin
     }
     case "open-file": {
       const path = value ? decode(value) : query.path;
-      return path && path.length <= 1024 && ABSOLUTE_PATH.test(path) && !hasControl(path)
-        ? { kind: "openFile", path }
-        : undefined;
+      return path && isWholePath(path) ? { kind: "openFile", path } : undefined;
     }
     default:
       return undefined;
   }
+}
+
+/** Whether `path` is a whole drive or UNC path of at most 1024 characters with no control characters. */
+export function isWholePath(path: string): boolean {
+  return path.length <= 1024 && ABSOLUTE_PATH.test(path) && !hasControl(path);
 }
 
 function hasControl(text: string): boolean {

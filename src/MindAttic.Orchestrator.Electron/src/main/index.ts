@@ -1,5 +1,9 @@
-import { createApp } from "@mindattic/electron-main";
+import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { createApp, isTrustedSender } from "@mindattic/electron-main";
+import { ipcMain, shell } from "electron";
 import { DEFAULT_UI_ENV, isElectronDefaultUi } from "../shared/deeplink";
+import { carryOutInstruction, HOST_INSTRUCTION_CHANNEL, type HostActions } from "../shared/hostInstruction";
 import { TERM_PATH, TERM_STREAM, termFirstFrame } from "../shared/termWire";
 
 // M.ORCH-T3650: UiHost is reused from its discovery file when its hello answers, else started detached; it outlives
@@ -25,4 +29,23 @@ void createApp({
   },
   // M.ORCH-T4042: each terminal page's /term socket, opened by Main with the launch token (the kit's stream relay).
   streams: { [TERM_STREAM]: { path: TERM_PATH, firstFrame: termFirstFrame } },
+}).then((app) => {
+  if (!app) return;
+  // M.ORCH-T4031: the HostInstruction a cmd.* returns, handed over by the renderer's carryOut.
+  const actions: HostActions = {
+    openPath: (path) => shell.openPath(path),
+    showItemInFolder: (path) => {
+      shell.showItemInFolder(path);
+    },
+    start: (program, args) => {
+      if (!existsSync(program)) throw new Error(`Tickets Desktop not found at ${program} (run MindAttic.Tickets/run.ps1).`);
+      spawn(program, args, { detached: true, stdio: "ignore" }).unref();
+    },
+  };
+  ipcMain.handle(HOST_INSTRUCTION_CHANNEL, async (event, raw: unknown) => {
+    if (!isTrustedSender(event, app.origin)) throw new Error("This IPC call is not allowed from this frame.");
+    const error = await carryOutInstruction(raw, actions);
+    if (error) app.logger.warn("hostInstruction", `A host instruction wasn't carried out: ${error}`);
+    return error ?? null;
+  });
 });

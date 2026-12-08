@@ -13,6 +13,12 @@ const hostInstruction = t
   .object({
     kind: t.enum(['openFile', 'revealFile', 'openTicket', 'openTicketsApp', 'openRoadmap', 'showCommitProjects', 'showCommitAll']).named('HostInstructionKind'),
     target: t.string().describe('A path, a ticket id, a login or empty, by kind.'),
+    launch: t.optional(
+      t
+        .object({ program: t.string(), arguments: t.array(t.string()) })
+        .describe('Tickets Desktop and what it is started with, for the ticket kinds (Core knows where it is installed).')
+        .named('HostLaunch'),
+    ),
   })
   .describe('Something only the window process can do (open or reveal a file, open Tickets Desktop), carried out by Electron main.')
   .named('HostInstruction');

@@ -66,6 +66,18 @@ public static partial class TicketsDesktop
             ? $"Not a repo or ticket id: {target}"
             : Start(RoadmapArguments(target, options.WorkspaceRoot), options);
 
+    /// <summary>What the window process starts to open <paramref name="ticketId"/> (M.ORCH-T4031).</summary>
+    public static Ui.Dashboard.HostLaunch OpenLaunch(string ticketId, OrchestratorOptions options) =>
+        new(options.TicketsDesktopExe, Arguments(ticketId, options.WorkspaceRoot));
+
+    /// <summary>What the window process starts to open the Roadmap where it was left (M.ORCH-T4031).</summary>
+    public static Ui.Dashboard.HostLaunch RoadmapLaunch(OrchestratorOptions options) =>
+        new(options.TicketsDesktopExe, RoadmapArguments(null, options.WorkspaceRoot));
+
+    /// <summary>What the window process starts to open Tickets Desktop, which brings a running one forward (M.ORCH-T4031).</summary>
+    public static Ui.Dashboard.HostLaunch AppLaunch(OrchestratorOptions options) =>
+        new(options.TicketsDesktopExe, ["--root", options.WorkspaceRoot]);
+
     private static string? Start(IReadOnlyList<string> arguments, OrchestratorOptions options)
     {
         if (!File.Exists(options.TicketsDesktopExe))

@@ -12,8 +12,9 @@ namespace MindAttic.Orchestrator.Ui.Dashboard;
 
 /// <summary>Something only the window's own process can do, handed back by a command instead of done by it (M.ORCH-T3691): UiHost
 /// never opens a window, so Electron main (or the WPF view model) carries it out. <see cref="Target"/> is a path, a ticket id or
-/// empty, by <see cref="Kind"/>.</summary>
-public sealed record HostInstruction(string Kind, string Target)
+/// empty, by <see cref="Kind"/>; <see cref="Launch"/> is the program a ticket kind starts, since only Core knows where Tickets
+/// Desktop is installed.</summary>
+public sealed record HostInstruction(string Kind, string Target, HostLaunch? Launch = null)
 {
     /// <summary>Open the file at <see cref="Target"/> in whatever program opens it.</summary>
     public const string OpenFile = "openFile";
@@ -37,6 +38,9 @@ public sealed record HostInstruction(string Kind, string Target)
     /// one shown).</summary>
     public const string ShowCommitAll = "showCommitAll";
 }
+
+/// <summary>A program and its arguments, for the window process to start (M.ORCH-T4031).</summary>
+public sealed record HostLaunch(string Program, IReadOnlyList<string> Arguments);
 
 /// <summary>Opens ticket <paramref name="Id"/> in Tickets Desktop (any ticket link in the window).</summary>
 public sealed record OpenTicketCommand(string Id)
@@ -173,11 +177,12 @@ public sealed class DashboardCommands
 
         commands.Declare<OpenTicketCommand, HostInstruction>(OpenTicketCommand.Name, "any ticket link (OpenInTicketsCommand)",
             p => TicketsDesktop.IsTicketId(p.Id) ? [] : [$"Not a ticket id: {p.Id}"]);
-        commands.Handle<OpenTicketCommand, HostInstruction>(OpenTicketCommand.Name, p => new(HostInstruction.OpenTicket, p.Id.ToUpperInvariant()));
+        commands.Handle<OpenTicketCommand, HostInstruction>(OpenTicketCommand.Name, p => new(HostInstruction.OpenTicket, p.Id.ToUpperInvariant(),
+            TicketsDesktop.OpenLaunch(p.Id, model.Aggregator.Options)));
         commands.Declare<OpenTicketsAppCommand, HostInstruction>(OpenTicketsAppCommand.Name, "the Tickets button (OpenTicketsAppCommand)");
-        commands.Handle<OpenTicketsAppCommand, HostInstruction>(OpenTicketsAppCommand.Name, _ => new(HostInstruction.OpenTicketsApp, ""));
+        commands.Handle<OpenTicketsAppCommand, HostInstruction>(OpenTicketsAppCommand.Name, _ => new(HostInstruction.OpenTicketsApp, "", TicketsDesktop.AppLaunch(model.Aggregator.Options)));
         commands.Declare<ShowRoadmapCommand, HostInstruction>(ShowRoadmapCommand.Name, "Dashboard menu > Roadmap (ShowRoadmapCommand)");
-        commands.Handle<ShowRoadmapCommand, HostInstruction>(ShowRoadmapCommand.Name, _ => new(HostInstruction.OpenRoadmap, ""));
+        commands.Handle<ShowRoadmapCommand, HostInstruction>(ShowRoadmapCommand.Name, _ => new(HostInstruction.OpenRoadmap, "", TicketsDesktop.RoadmapLaunch(model.Aggregator.Options)));
 
         commands.Declare<TogglePlansCommand, bool>(TogglePlansCommand.Name, "the menu bar's Plans button (TogglePlansCommand)");
         commands.Declare<ClosePlansCommand, bool>(ClosePlansCommand.Name, "the Plans list's close button, Esc (ClosePlansCommand)");

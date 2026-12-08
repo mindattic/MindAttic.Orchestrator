@@ -35,6 +35,26 @@
           "target": {
             "type": "string",
             "description": "A path, a ticket id, a login or empty, by kind."
+          },
+          "launch": {
+            "type": "object",
+            "properties": {
+              "program": {
+                "type": "string"
+              },
+              "arguments": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "program",
+              "arguments"
+            ],
+            "additionalProperties": false,
+            "description": "Tickets Desktop and what it is started with, for the ticket kinds (Core knows where it is installed)."
           }
         },
         "required": [
@@ -71,6 +91,26 @@
           "target": {
             "type": "string",
             "description": "A path, a ticket id, a login or empty, by kind."
+          },
+          "launch": {
+            "type": "object",
+            "properties": {
+              "program": {
+                "type": "string"
+              },
+              "arguments": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "program",
+              "arguments"
+            ],
+            "additionalProperties": false,
+            "description": "Tickets Desktop and what it is started with, for the ticket kinds (Core knows where it is installed)."
           }
         },
         "required": [
@@ -107,6 +147,26 @@
           "target": {
             "type": "string",
             "description": "A path, a ticket id, a login or empty, by kind."
+          },
+          "launch": {
+            "type": "object",
+            "properties": {
+              "program": {
+                "type": "string"
+              },
+              "arguments": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "program",
+              "arguments"
+            ],
+            "additionalProperties": false,
+            "description": "Tickets Desktop and what it is started with, for the ticket kinds (Core knows where it is installed)."
           }
         },
         "required": [
@@ -219,6 +279,26 @@
           "target": {
             "type": "string",
             "description": "A path, a ticket id, a login or empty, by kind."
+          },
+          "launch": {
+            "type": "object",
+            "properties": {
+              "program": {
+                "type": "string"
+              },
+              "arguments": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "program",
+              "arguments"
+            ],
+            "additionalProperties": false,
+            "description": "Tickets Desktop and what it is started with, for the ticket kinds (Core knows where it is installed)."
           }
         },
         "required": [
@@ -261,6 +341,26 @@
           "target": {
             "type": "string",
             "description": "A path, a ticket id, a login or empty, by kind."
+          },
+          "launch": {
+            "type": "object",
+            "properties": {
+              "program": {
+                "type": "string"
+              },
+              "arguments": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "program",
+              "arguments"
+            ],
+            "additionalProperties": false,
+            "description": "Tickets Desktop and what it is started with, for the ticket kinds (Core knows where it is installed)."
           }
         },
         "required": [
@@ -533,6 +633,26 @@
           "target": {
             "type": "string",
             "description": "A path, a ticket id, a login or empty, by kind."
+          },
+          "launch": {
+            "type": "object",
+            "properties": {
+              "program": {
+                "type": "string"
+              },
+              "arguments": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "program",
+              "arguments"
+            ],
+            "additionalProperties": false,
+            "description": "Tickets Desktop and what it is started with, for the ticket kinds (Core knows where it is installed)."
           }
         },
         "required": [
@@ -920,6 +1040,26 @@
           "target": {
             "type": "string",
             "description": "A path, a ticket id, a login or empty, by kind."
+          },
+          "launch": {
+            "type": "object",
+            "properties": {
+              "program": {
+                "type": "string"
+              },
+              "arguments": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "program",
+              "arguments"
+            ],
+            "additionalProperties": false,
+            "description": "Tickets Desktop and what it is started with, for the ticket kinds (Core knows where it is installed)."
           }
         },
         "required": [

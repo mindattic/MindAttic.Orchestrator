@@ -25,11 +25,17 @@ public enum HostInstructionKind
     [JsonStringEnumMemberName("showCommitAll")] ShowCommitAll,
 }
 
+/// <summary>Tickets Desktop and what it is started with, for the ticket kinds (Core knows where it is installed).</summary>
+public sealed record HostLaunch(
+    [property: JsonPropertyName("program")] string Program,
+    [property: JsonPropertyName("arguments")] IReadOnlyList<string> Arguments);
+
 /// <summary>Something only the window process can do (open or reveal a file, open Tickets Desktop), carried out by Electron main.</summary>
 /// <param name="Target">A path, a ticket id, a login or empty, by kind.</param>
 public sealed record HostInstruction(
     [property: JsonPropertyName("kind")] HostInstructionKind Kind,
-    [property: JsonPropertyName("target")] string Target);
+    [property: JsonPropertyName("target")] string Target,
+    [property: JsonPropertyName("launch"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] HostLaunch? Launch = null);
 
 public sealed record CmdTicketsAppParams();
 

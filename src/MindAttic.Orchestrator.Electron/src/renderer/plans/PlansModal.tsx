@@ -1,5 +1,6 @@
 import { Button, Card, EmptyState, Modal, ProgressBar } from "@mindattic/electron-react";
 import { navigateTo } from "@mindattic/electron-shell";
+import { carryOut } from "../app/hostInstruction";
 import { host } from "../host";
 import { doneTone, roadmapLabel, type PlanRow, type PlansSlice } from "./plans";
 
@@ -9,7 +10,7 @@ export function RoadmapEntry({ fraction }: { readonly fraction: number | null })
   const label = roadmapLabel(fraction);
   return (
     <div className="orch-roadmap" data-testid="roadmap-entry">
-      <Button onClick={() => void show.call({})} label={`Open the ${label} in Tickets Desktop`}>
+      <Button onClick={() => void show.call({}).then(carryOut)} label={`Open the ${label} in Tickets Desktop`}>
         {label}
       </Button>
       {fraction !== null && <ProgressBar className="orch-roadmap__bar" value={fraction * 100} tone={doneTone(fraction)} label={label} />}
@@ -90,7 +91,11 @@ export function PlansModal() {
       {plans ? (
         <div className="orch-plans-modal" data-testid="plans-modal">
           <RoadmapEntry fraction={plans.roadmapFraction} />
-          <PlansList plans={plans} onOpen={(row) => void open.call({ path: row.path })} onReveal={(row) => void reveal.call({ path: row.path })} />
+          <PlansList
+            plans={plans}
+            onOpen={(row) => void open.call({ path: row.path }).then(carryOut)}
+            onReveal={(row) => void reveal.call({ path: row.path }).then(carryOut)}
+          />
         </div>
       ) : (
         <EmptyState title="Plans" description="Connecting to the backend..." />
