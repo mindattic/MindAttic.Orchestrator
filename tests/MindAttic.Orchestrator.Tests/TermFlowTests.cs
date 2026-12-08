@@ -1,137 +1,118 @@
-using MindAttic.Orchestrator.Flow;
-using MindAttic.Orchestrator.Status;
 using MindAttic.Orchestrator.Term;
-using MindAttic.Orchestrator.Tickets;
+using MindAttic.Orchestrator.TermHost;
 using NUnit.Framework;
 
 namespace MindAttic.Orchestrator.Tests;
 
-/// <summary>M.ORCH-T4136: a counter takes reported totals (set, not added) and works the rate out from two reports; TermFlow
-/// keeps a hosted CLI's two edges from its host's term-session reports, unknown until one carries totals, gone when it ends.</summary>
-public sealed class TermFlowTests
+/// <summary>M.ORCH-T3930: a TermHost's flow totals in the <c>term-session</c> message.</summary>
+[TestFixture]
+public class TermFlowTests
 {
-    private static readonly DateTime Start = new(2026, 12, 8, 12, 0, 0, DateTimeKind.Utc);
-    private static readonly FlowOptions Options = new(TimeSpan.FromSeconds(1), 4);
-
-    private sealed class ManualClock(DateTimeOffset now) : TimeProvider
+    private static TermSessionRecord Record() => new()
     {
-        private DateTimeOffset now = now;
-        public override DateTimeOffset GetUtcNow() => now;
-        public void Advance(TimeSpan by) => now += by;
-    }
-
-    private static TermSessionEvent Message(string id, string sessionEvent, TermFlowCounts? flow = null) =>
-        new(new TermSessionRecord { Id = id, HostPid = 4242, Flow = flow }, sessionEvent);
-
-    private static TermFlowCounts Counts(double seconds, long cliOut = 0, long cliIn = 0, long viewerOut = 0, long viewerIn = 0, long errors = 0) => new()
-    {
-        CliOutBytes = cliOut, CliOutChunks = cliOut / 100, CliInBytes = cliIn, CliInWrites = cliIn / 10,
-        ViewerOutBytes = viewerOut, ViewerOutFrames = viewerOut / 100, ViewerInBytes = viewerIn, ViewerInFrames = viewerIn / 10,
-        Errors = errors, Viewers = 1, AtUtc = Start.AddSeconds(seconds),
+        Id = "abc123", HostPid = 7, HostStartUtc = new DateTime(2026, 12, 8, 1, 0, 0, DateTimeKind.Utc), Pipe = "p",
+        CommandLine = "claude", Cols = 120, Rows = 30, StartedUtc = new DateTime(2026, 12, 8, 1, 0, 1, DateTimeKind.Utc),
     };
 
     [Test]
-    public void ReportedTotalsReplaceTheCountersAndTwoReportsGiveTheRate()
+    public void The_meter_totals_bytes_and_messages_each_way()
     {
-        var counter = new FlowCounter(FlowEdgeId.Of("cli", "a", "b"), Options, new ManualClock(Start));
+        var meter = new TermFlowMeter();
+        meter.CliOutput(100);
+        meter.CliOutput(28);
+        meter.CliInput(3);
+        meter.ViewerSent(133);
+        meter.ViewerSent(5);
+        meter.ViewerReceived(8);
+        meter.Failed();
+        var at = new DateTime(2026, 12, 8, 2, 0, 0, DateTimeKind.Utc);
 
-        counter.Report(1000, 4000, 10, 40, 0, Start);
-        Assert.That(counter.Rate, Is.EqualTo(default(FlowRate)), "one report has no rate");
-        Assert.That(counter.Totals.BytesSent, Is.EqualTo(1000));
-
-        var rate = counter.Report(1500, 6000, 15, 60, 2, Start.AddSeconds(2));
-        Assert.That(counter.Totals, Is.EqualTo(new FlowTotals(1500, 6000, 15, 60, 2, Start.AddSeconds(2))), "set, not added");
-        Assert.That(rate, Is.EqualTo(new FlowRate(Start.AddSeconds(2), 250, 1000, 2.5, 10)));
-        Assert.That(counter.History(), Has.Length.EqualTo(1));
+        Assert.That(meter.Snapshot(2, at), Is.EqualTo(new TermFlowCounts
+        {
+            CliOutBytes = 128, CliOutChunks = 2, CliInBytes = 3, CliInWrites = 1, ViewerOutBytes = 138, ViewerOutFrames = 2,
+            ViewerInBytes = 8, ViewerInFrames = 1, Errors = 1, Viewers = 2, AtUtc = at,
+        }));
     }
 
     [Test]
-    public void ALowerTotalStartsANewBaseline()
+    public void The_meter_loses_no_count_under_concurrent_adds()
     {
-        var counter = new FlowCounter(FlowEdgeId.Of("cli", "a", "b"), Options, new ManualClock(Start));
-        counter.Report(1000, 0, 10, 0, 0, Start);
-        var before = counter.Report(2000, 0, 20, 0, 0, Start.AddSeconds(1));
+        var meter = new TermFlowMeter();
+        Parallel.For(0, 8, _ => { for (var i = 0; i < 10_000; i++) { meter.CliOutput(3); meter.ViewerSent(8); } });
 
-        Assert.That(counter.Report(100, 0, 1, 0, 0, Start.AddSeconds(2)), Is.EqualTo(before), "the host restarted: no rate from a negative difference");
-        Assert.That(counter.Totals.BytesSent, Is.EqualTo(100));
-        Assert.That(counter.Report(400, 0, 4, 0, 0, Start.AddSeconds(3)).BytesSent, Is.EqualTo(300));
+        var totals = meter.Snapshot(0, DateTime.UtcNow);
+        Assert.That(totals.CliOutBytes, Is.EqualTo(240_000));
+        Assert.That(totals.CliOutChunks, Is.EqualTo(80_000));
+        Assert.That(totals.ViewerOutBytes, Is.EqualTo(640_000));
+        Assert.That(totals.ViewerOutFrames, Is.EqualTo(80_000));
     }
 
     [Test]
-    public void AReportedCounterGoesQuietAfterTwoWindowsWithoutAReport()
+    public void Counts_round_trip_in_a_flow_message()
     {
-        var clock = new ManualClock(Start);
-        var counter = new FlowCounter(FlowEdgeId.Of("cli", "a", "b"), Options, clock);
-        counter.Report(0, 0, 0, 0, 0, Start);
-        counter.Report(500, 0, 5, 0, 0, Start.AddSeconds(1));
+        var meter = new TermFlowMeter();
+        meter.CliOutput(4096);
+        meter.ViewerSent(4101);
+        var counts = meter.Snapshot(1, new DateTime(2026, 12, 8, 2, 0, 0, DateTimeKind.Utc));
+        var sent = new TermSessionEvent(Record() with { Flow = counts }, TermSessionEvents.Flow);
 
-        clock.Advance(TimeSpan.FromSeconds(1.5));
-        Assert.That(counter.Sample().BytesSent, Is.EqualTo(500), "a sample between reports keeps the reported rate");
-        clock.Advance(TimeSpan.FromSeconds(2));
-        Assert.That(counter.Sample().BytesSent, Is.Zero);
-        Assert.That(counter.Totals.BytesSent, Is.EqualTo(500));
+        var parsed = TermBus.Parse(TermBus.Envelope(sent, DateTime.UtcNow, 7));
+
+        Assert.That(parsed, Is.EqualTo(sent));
+        Assert.That(parsed!.Event, Is.EqualTo("flow"));
+        Assert.That(parsed.Flow, Is.EqualTo(counts));
     }
 
     [Test]
-    public void TwoReportsFromAHostGiveTheSessionsRates()
+    public void An_older_hosts_message_without_counts_still_parses_and_its_flow_is_unknown()
     {
-        var registry = new FlowRegistry(Options, new ManualClock(Start));
-        var flow = new TermFlow(registry, "node1");
+        var line = TermBus.Envelope(new TermSessionEvent(Record(), TermSessionEvents.Changed), DateTime.UtcNow, 7);
+        Assert.That(line, Does.Not.Contain("\"flow\""), "a message without counts is what an older host writes");
 
-        flow.Take(Message("abc123", TermSessionEvents.Started, Counts(0, cliOut: 1000, cliIn: 100, viewerOut: 2000, viewerIn: 200)));
-        flow.Take(Message("abc123", TermSessionEvents.Flow, Counts(2, cliOut: 5000, cliIn: 300, viewerOut: 8000, viewerIn: 400, errors: 1)));
+        var parsed = TermBus.Parse(line);
 
-        var session = flow.Of("abc123");
-        Assert.That(session, Is.Not.Null);
-        Assert.That(session!.Cli.Id.Value, Is.EqualTo("cli:p:node1:term:abc123>p:node1:term:abc123:cli"));
-        Assert.That(session.Viewers.Id.Value, Is.EqualTo("viewer:p:node1:viewers>p:node1:term:abc123"));
-        Assert.That(session.Cli.Rate.BytesReceived, Is.EqualTo(2000), "what the CLI wrote out, per second");
-        Assert.That(session.Cli.Rate.BytesSent, Is.EqualTo(100));
-        Assert.That(session.Viewers.Rate.BytesReceived, Is.EqualTo(3000), "what the host wrote to its viewers, per second");
-        Assert.That(session.Viewers.Rate.BytesSent, Is.EqualTo(100));
-        Assert.That(session.Viewers.Totals.Errors, Is.EqualTo(1));
-        Assert.That(registry.Counters, Has.Count.EqualTo(2));
+        Assert.That(parsed, Is.Not.Null);
+        Assert.That(parsed!.Id, Is.EqualTo("abc123"));
+        Assert.That(parsed.Flow, Is.Null);
     }
 
     [Test]
-    public void AMessageWithoutCountsLeavesTheSessionUnknown()
+    public void The_record_alone_carries_no_counts()
     {
-        var registry = new FlowRegistry(Options);
-        var flow = new TermFlow(registry, "node1");
-
-        flow.Take(Message("old001", TermSessionEvents.Started));
-        flow.Take(Message("old001", TermSessionEvents.Changed));
-
-        Assert.That(flow.Of("old001"), Is.Null, "unknown, not zero");
-        Assert.That(registry.Counters, Is.Empty);
+        var sent = new TermSessionEvent(Record() with { Flow = new TermFlowCounts { CliOutBytes = 1 } }, TermSessionEvents.Flow);
+        Assert.That(sent.ToRecord().Flow, Is.Null);
     }
 
     [Test]
-    public void EndedRemovesTheSessionsEdges()
+    public void The_host_takes_the_report_interval_as_an_argument_and_keeps_it_when_detaching()
     {
-        var registry = new FlowRegistry(Options);
-        var flow = new TermFlow(registry, "node1");
-        flow.Take(Message("abc123", TermSessionEvents.Started, Counts(0, cliOut: 1000)));
-        flow.Take(Message("other1", TermSessionEvents.Started, Counts(0, cliOut: 1000)));
-
-        flow.Take(Message("abc123", TermSessionEvents.Ended, Counts(1, cliOut: 1200)));
-
-        Assert.That(flow.Of("abc123"), Is.Null);
-        Assert.That(registry.Counters.Select(c => c.Id), Is.EquivalentTo(new[] { flow.CliEdge("other1"), flow.ViewerEdge("other1") }));
+        var options = HostOptions.Parse(["--flow-sample", "250", "--", "cmd"], out var error);
+        Assert.That(error, Is.Null);
+        Assert.That(options!.FlowSample, Is.EqualTo(TimeSpan.FromMilliseconds(250)));
+        Assert.That(options.DetachedArguments(), Does.Contain("--flow-sample").And.Contain("250"));
+        Assert.That(HostOptions.Parse(["--flow-sample", "99"], out error), Is.Null);
+        Assert.That(HostOptions.Parse(["--flow-sample", "60001"], out error), Is.Null);
+        Assert.That(HostOptions.Parse([], out _)!.FlowSample, Is.EqualTo(TimeSpan.FromMilliseconds(TermProtocol.DefaultFlowSampleMs)));
     }
 
     [Test]
-    public void TheHubFeedsItsTermFlowFromTheTermSessionMessages()
+    public void A_viewer_link_counts_each_frame_it_wrote_and_a_failure_once()
     {
-        using var stream = new StatusStreamServer { PipeName = "test-" + Guid.NewGuid() };
-        var flow = new TermFlow(new FlowRegistry(Options), "node1");
-        var hub = new AppBusHub(stream, new TicketActivityFeed()) { TermFlow = flow };
+        using var log = new HostLog("flow-test-" + Guid.NewGuid().ToString("N"));
+        var meter = new TermFlowMeter();
+        var link = new ViewerLink(new MemoryStream(), log, meter);
+        Assert.That(link.Post(TermFrameKind.Output, new byte[100]), Is.True);
+        Assert.That(link.Post(TermFrameKind.Output, new byte[20]), Is.True);
+        link.Complete();
+        Assert.That(link.Writer.Wait(TimeSpan.FromSeconds(10)), Is.True);
 
-        hub.Take(StatusEnvelope.Of(TermBus.Kind, Message("abc123", TermSessionEvents.Flow, Counts(0, cliOut: 1000)), TermBus.Version));
-        hub.Take(StatusEnvelope.Of(TermBus.Kind, Message("abc123", TermSessionEvents.Flow, Counts(1, cliOut: 1800)), TermBus.Version));
-        Assert.That(flow.Of("abc123")?.Cli.Rate.BytesReceived, Is.EqualTo(800));
+        var counts = meter.Snapshot(0, DateTime.UtcNow);
+        Assert.That(counts.ViewerOutFrames, Is.EqualTo(2));
+        Assert.That(counts.ViewerOutBytes, Is.EqualTo(105 + 25), "the frames as written, headers included");
+        Assert.That(counts.Errors, Is.Zero, "a link that ended in order didn't fail");
 
-        hub.Take(StatusEnvelope.Of(TermBus.Kind, Message("abc123", TermSessionEvents.Ended), TermBus.Version));
-        Assert.That(flow.Of("abc123"), Is.Null);
+        link.Failed();
+        link.Failed();
+        Assert.That(meter.Snapshot(0, DateTime.UtcNow).Errors, Is.EqualTo(1));
     }
 }
