@@ -21,6 +21,7 @@ internal sealed record RendezvousOptions
           --punch-lead-ms <n>         how far ahead a punch's shared start time is set, 0 to 10000 (default 500)
           --signal-wait-seconds <n>   longest GET /signals holds a request open, 0 to 120 (default 25)
           --snapshot <file>           keep registrations across restarts in this file (default none)
+          --rosters <dir>             where each mesh's signed roster is kept (default a rosters folder beside --key)
           --relay-mbps <n>            relay rate per node in megabits a second, 1 to 10000 (default 20)
           --relay-gb-per-day <n>      relayed gigabytes per node per UTC day, 1 to 100000 (default 50)
           --relay-sessions <n>        live or waiting relay sessions per node, 1 to 256 (default 8)
@@ -39,6 +40,7 @@ internal sealed record RendezvousOptions
     public int PunchLeadMs { get; init; } = 500;
     public int SignalWaitSeconds { get; init; } = 25;
     public string? Snapshot { get; init; }
+    public string? Rosters { get; init; }
     public int RelayMbps { get; init; } = 20;
     public int RelayGbPerDay { get; init; } = 50;
     public int RelaySessions { get; init; } = 8;
@@ -86,6 +88,7 @@ internal sealed record RendezvousOptions
                     case "--punch-lead-ms": o = o with { PunchLeadMs = Number(0, 10000) }; break;
                     case "--signal-wait-seconds": o = o with { SignalWaitSeconds = Number(0, 120) }; break;
                     case "--snapshot": o = o with { Snapshot = value }; break;
+                    case "--rosters": o = o with { Rosters = value }; break;
                     case "--relay-mbps": o = o with { RelayMbps = Number(1, 10000) }; break;
                     case "--relay-gb-per-day": o = o with { RelayGbPerDay = Number(1, 100000) }; break;
                     case "--relay-sessions": o = o with { RelaySessions = Number(1, 256) }; break;

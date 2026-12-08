@@ -118,18 +118,7 @@ internal static class MeshRosters
     }
 
     /// <summary>The roster an issuer starts from when it holds none: itself as issuer and, when this machine is a node, its node key.</summary>
-    public static RosterBody First(X509Certificate2 signer, X509Certificate2 root, DateTimeOffset now)
-    {
-        var members = new List<RosterMember>();
-        if (!signer.RawDataMemory.Span.SequenceEqual(root.RawDataMemory.Span))
-            members.Add(RosterMember.For(signer, [RosterMember.Issuer], Environment.UserName, now) with { Machine = Environment.MachineName });
-        if (File.Exists(EnrolWire.NodeCertFile))
-        {
-            using var node = X509CertificateLoader.LoadCertificateFromFile(EnrolWire.NodeCertFile);
-            members.Add(RosterMember.For(node, [RosterMember.Node], Environment.UserName, now));
-        }
-        return RosterBody.First(MeshCa.MeshId(root), members) with { Version = 0 };
-    }
+    public static RosterBody First(X509Certificate2 signer, X509Certificate2 root, DateTimeOffset now) => EnrolIssuer.FirstRoster(signer, root, now);
 
     /// <summary>Signs <paramref name="roster"/> with <paramref name="signer"/> and keeps it; null when kept, else why not.</summary>
     public static string? Publish(RosterStore store, RosterBody roster, X509Certificate2 signer, X509Certificate2 root, DateTimeOffset now) =>

@@ -101,6 +101,14 @@ public sealed class RendezvousRegistry(TimeSpan presenceTtl, TimeProvider? clock
         return taken;
     }
 
+    /// <summary>Drops <paramref name="nodeId"/>'s registration in <paramref name="meshId"/> and the signals waiting for it (a revoked
+    /// node).</summary>
+    public void Drop(string meshId, string nodeId)
+    {
+        presences.TryRemove((meshId, nodeId), out _);
+        signals.TryRemove((meshId, nodeId), out _);
+    }
+
     /// <summary>Drops every registration older than the TTL, and the signals waiting for it.</summary>
     public void Sweep()
     {

@@ -17,9 +17,9 @@ public sealed record EnrolSubmitAnswer(string Id, string IssuerMac, DateTimeOffs
 public sealed record EnrolCollectBody(string? Id, string? Proof);
 
 /// <summary><c>POST /mesh/enrol/collect</c>'s answer: the join's state and, once approved, the certificate, the issuer chain and
-/// root (base64 DER) and the peers.</summary>
+/// root (base64 DER), the peers and the issuer's signed roster (M.ORCH-T3782).</summary>
 public sealed record EnrolCollectAnswer(string State, string? Certificate = null, IReadOnlyList<string>? Chain = null, string? Root = null,
-    IReadOnlyList<string>? Peers = null);
+    IReadOnlyList<string>? Peers = null, RevocationList? Roster = null);
 
 /// <summary>
 /// Join-code enrolment over the gateway (M.ORCH-T3780, docs/electron/mesh-transport.md section 4). The issuer's gateway hands each
@@ -60,8 +60,9 @@ public static class EnrolWire
     }
 
     /// <summary>The issuer's answer to a collect <paramref name="body"/>: <see cref="Ok"/> with the grant once approved,
-    /// <see cref="Waiting"/> while a person hasn't answered, <see cref="Refused"/> otherwise.</summary>
-    public static (int Exit, string Json) Collect(string body, Enrolment enrolment, DateTimeOffset now)
+    /// <see cref="Waiting"/> while a person hasn't answered, <see cref="Refused"/> otherwise. The grant carries
+    /// <paramref name="roster"/>, the roster this issuer holds.</summary>
+    public static (int Exit, string Json) Collect(string body, Enrolment enrolment, DateTimeOffset now, RevocationList? roster = null)
     {
         if (Read<EnrolCollectBody>(body) is not { Id: { Length: >= 8 and <= 64 } id } collect || Bytes(collect.Proof, 256) is not { } proof)
             return Error("not a collect request");
@@ -69,7 +70,7 @@ public static class EnrolWire
         if (grant is null)
             return (state == PendingJoin.Pending ? Waiting : Refused, JsonSerializer.Serialize(new EnrolCollectAnswer(state), Json));
         return (Ok, JsonSerializer.Serialize(new EnrolCollectAnswer(state, Der(grant.Certificate), [.. grant.Chain.Select(Der)], Der(grant.Root),
-            grant.Peers), Json));
+            grant.Peers, roster), Json));
     }
 
     /// <summary>The grant in <paramref name="answer"/>; null when it carries none or a part isn't a certificate.</summary>
@@ -79,7 +80,7 @@ public static class EnrolWire
         try
         {
             static X509Certificate2 Load(string der) => X509CertificateLoader.LoadCertificate(Convert.FromBase64String(der));
-            return new JoinGrant(Load(answer.Certificate), [.. (answer.Chain ?? []).Select(Load)], Load(answer.Root), answer.Peers ?? []);
+            return new JoinGrant(Load(answer.Certificate), [.. (answer.Chain ?? []).Select(Load)], Load(answer.Root), answer.Peers ?? [], answer.Roster);
         }
         catch (Exception ex) when (ex is FormatException or CryptographicException) { return null; }
     }
@@ -92,14 +93,17 @@ public static class EnrolWire
         return check.Ok ? null : check.Reason;
     }
 
-    /// <summary>Keeps <paramref name="grant"/> on the joiner: its certificate, the chain, the root and the peers (all public).</summary>
-    public static void Keep(JoinGrant grant, string certFile, string chainFile, string rootFile, string peersFile)
+    /// <summary>Keeps <paramref name="grant"/> on the joiner: its certificate, the chain, the root and the peers (all public), and its
+    /// roster in <paramref name="roster"/>. Null when all were kept, else why the roster wasn't.</summary>
+    public static string? Keep(JoinGrant grant, string certFile, string chainFile, string rootFile, string peersFile, RosterStore? roster = null, DateTimeOffset? now = null)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(certFile))!);
         File.WriteAllBytes(certFile, grant.Certificate.Export(X509ContentType.Cert));
         File.WriteAllText(chainFile, string.Concat(grant.Chain.Select(c => c.ExportCertificatePem() + "\n")));
         File.WriteAllBytes(rootFile, grant.Root.Export(X509ContentType.Cert));
         File.WriteAllText(peersFile, JsonSerializer.Serialize(grant.Peers, Json));
+        if (roster is null) return null;
+        return grant.Roster is null ? "the issuer sent no roster" : roster.Offer(grant.Roster, grant.Root, now ?? DateTimeOffset.UtcNow);
     }
 
     private static string Der(X509Certificate2 cert) => Convert.ToBase64String(cert.RawData);

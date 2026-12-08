@@ -70,6 +70,16 @@ try
     var meshUiFeed = new MeshUiFeed(meshUi, MeshUiFeed.Follow(options.UiFollowPollMs, log.Write), log.Write);
     // M.ORCH-T3787: the mesh link manager, only on a node enrolled in the mesh; elsewhere null, and GET /mesh/link answers 404.
     var meshLinks = await MindAttic.Orchestrator.Mesh.Transport.MeshLinkHost.StartAsync(options.MeshLinks, log.Write).ConfigureAwait(false);
+    // M.ORCH-T3782: the signed roster gossiped over those links; a newer one is applied to them at once.
+    if (meshLinks is not null && File.Exists(MindAttic.Orchestrator.Mesh.Transport.MeshCa.RootCertFile))
+    {
+        var gossip = new MindAttic.Orchestrator.Mesh.Transport.RosterGossip(
+            new MindAttic.Orchestrator.Mesh.Transport.RosterStore(MindAttic.Orchestrator.Mesh.Transport.RosterStore.DefaultFile),
+            System.Security.Cryptography.X509Certificates.X509CertificateLoader.LoadCertificateFromFile(MindAttic.Orchestrator.Mesh.Transport.MeshCa.RootCertFile),
+            log.Write);
+        gossip.Applied += roster => _ = meshLinks.ApplyRosterAsync();
+        gossip.Attach(meshLinks.Manager);
+    }
     var services = new GatewayServices
     {
         Options = options,

@@ -23,8 +23,9 @@ public sealed record PendingJoin(string Id, string NodeId, string Machine, strin
 }
 
 /// <summary>What the joiner receives once approved: its certificate, the issuer chain above it (issuer first), the mesh root and
-/// the members it can reach.</summary>
-public sealed record JoinGrant(X509Certificate2 Certificate, IReadOnlyList<X509Certificate2> Chain, X509Certificate2 Root, IReadOnlyList<string> Peers);
+/// the members it can reach; collected over the wire, also the issuer's signed roster.</summary>
+public sealed record JoinGrant(X509Certificate2 Certificate, IReadOnlyList<X509Certificate2> Chain, X509Certificate2 Root, IReadOnlyList<string> Peers,
+    RevocationList? Roster = null);
 
 /// <summary>
 /// Joining the mesh with a code (M.ORCH-T3695, docs/electron/mesh-transport.md section 4). The joiner makes a certificate request

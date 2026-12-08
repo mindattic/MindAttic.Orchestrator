@@ -82,6 +82,7 @@ public sealed class RelayHub(RelayLimits limits, TimeProvider? clock = null)
         public readonly RelayQuota Quota = quota;
         public long BytesIn, BytesOut, Sessions, Drops;
         public int Active;
+        public CancellationTokenSource Cut = new();
     }
 
     private sealed record Waiting(string NodeId, string PeerNodeId, Stream Stream, CancellationToken Cancel, TaskCompletionSource<RelayOutcome> Done);
@@ -99,6 +100,8 @@ public sealed class RelayHub(RelayLimits limits, TimeProvider? clock = null)
     public async Task<RelayOutcome> JoinAsync(string meshId, string nodeId, string peerNodeId, string sessionId, Stream stream, CancellationToken cancel = default)
     {
         var me = NodeOf(meshId, nodeId);
+        using var cut = CancellationTokenSource.CreateLinkedTokenSource(cancel, Volatile.Read(ref me.Cut).Token);
+        cancel = cut.Token;
         if (!IsSessionId(sessionId) || nodeId == peerNodeId) { Interlocked.Increment(ref me.Drops); return RelayOutcome.Refused; }
         if (Interlocked.Increment(ref me.Active) > limits.SessionsPerNode)
         {
@@ -183,6 +186,12 @@ public sealed class RelayHub(RelayLimits limits, TimeProvider? clock = null)
 
     private Node NodeOf(string meshId, string nodeId) =>
         nodes.GetOrAdd((meshId, nodeId), _ => new Node(new RelayQuota(limits.MbpsPerNode, limits.GbPerDay, clock)));
+
+    /// <summary>Ends every session <paramref name="nodeId"/> of <paramref name="meshId"/> is in or waiting on (a revoked node).</summary>
+    public void Drop(string meshId, string nodeId)
+    {
+        if (nodes.TryGetValue((meshId, nodeId), out var node)) Interlocked.Exchange(ref node.Cut, new CancellationTokenSource()).Cancel();
+    }
 
     /// <summary>Every node's counters so far, by mesh then NodeId.</summary>
     public IReadOnlyList<RelayNodeMetrics> Metrics() => nodes

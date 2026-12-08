@@ -32,8 +32,10 @@ public static class EnrolIssuer
 
     /// <summary>Approves (<paramref name="approve"/>, signing its node certificate with this node's issuer for
     /// <paramref name="lifetime"/>, which the joiner then collects) or refuses the waiting join <paramref name="key"/> as this
-    /// Windows user. Exit 0 done, 1 this node can't issue, 2 the join isn't waiting; and a line fit to show saying how it went.</summary>
-    public static (int Exit, string Line) Answer(Enrolment enrolment, string key, bool approve, TimeSpan lifetime, DateTimeOffset now)
+    /// Windows user. An approved node is added to the roster this node holds (<paramref name="rosters"/>, the default file when
+    /// null), and is given the roster's nodes as its peers. Exit 0 done, 1 this node can't issue, 2 the join isn't waiting; and a
+    /// line fit to show saying how it went.</summary>
+    public static (int Exit, string Line) Answer(Enrolment enrolment, string key, bool approve, TimeSpan lifetime, DateTimeOffset now, RosterStore? rosters = null)
     {
         if (!approve)
             return enrolment.Refuse(key, Environment.UserName) ? (0, $"Refused {key}.") : (2, $"No join {key} is waiting.");
@@ -41,9 +43,34 @@ public static class EnrolIssuer
         if (issuer is null) return (1, problem!);
         if (!File.Exists(MeshCa.RootCertFile)) return (1, $"No mesh root certificate at {MeshCa.RootCertFile}.");
         using var root = X509CertificateLoader.LoadCertificateFromFile(MeshCa.RootCertFile);
-        var (grant, refused) = enrolment.Approve(key, issuer, [issuer], root, [Environment.MachineName], lifetime, Environment.UserName, now);
-        return grant is null
-            ? (2, refused ?? "refused")
-            : (0, $"Approved {grant.Certificate.GetNameInfo(X509NameType.SimpleName, false)} until {grant.Certificate.NotAfter:yyyy-MM-dd}; it collects its certificate on its next ask.");
+        rosters ??= new RosterStore(RosterStore.DefaultFile);
+        var held = rosters.Roster;
+        var (grant, refused) = enrolment.Approve(key, issuer, [issuer], root, Peers(held, now), lifetime, Environment.UserName, now);
+        if (grant is null) return (2, refused ?? "refused");
+        var roster = (held ?? FirstRoster(issuer, root, now)).With(RosterMember.For(grant.Certificate, [RosterMember.Node], Environment.UserName, now));
+        var kept = rosters.Offer(RevocationList.Sign(roster, issuer), root, now);
+        return (0, $"Approved {grant.Certificate.GetNameInfo(X509NameType.SimpleName, false)} until {grant.Certificate.NotAfter:yyyy-MM-dd}; it collects its certificate on its next ask."
+            + (kept is null ? "" : $" It isn't in the roster: {kept}."));
+    }
+
+    /// <summary>The machines a joiner is given as peers: this one and every node <paramref name="roster"/> still accepts.</summary>
+    public static IReadOnlyList<string> Peers(RosterBody? roster, DateTimeOffset now) =>
+        [.. new[] { Environment.MachineName }
+            .Concat((roster?.Members ?? []).Where(m => m.Has(RosterMember.Node) && !roster!.Refuses(m.NodeId, now)).Select(m => m.Machine))
+            .Distinct(StringComparer.OrdinalIgnoreCase)];
+
+    /// <summary>The roster an issuer starts from when it holds none (version 0, so its first signed one is 1):
+    /// <paramref name="signer"/> as issuer unless it is the root and, when this machine is a node, its node key.</summary>
+    public static RosterBody FirstRoster(X509Certificate2 signer, X509Certificate2 root, DateTimeOffset now)
+    {
+        var members = new List<RosterMember>();
+        if (!signer.RawDataMemory.Span.SequenceEqual(root.RawDataMemory.Span))
+            members.Add(RosterMember.For(signer, [RosterMember.Issuer], Environment.UserName, now) with { Machine = Environment.MachineName });
+        if (File.Exists(EnrolWire.NodeCertFile))
+        {
+            using var node = X509CertificateLoader.LoadCertificateFromFile(EnrolWire.NodeCertFile);
+            members.Add(RosterMember.For(node, [RosterMember.Node], Environment.UserName, now));
+        }
+        return RosterBody.First(MeshCa.MeshId(root), members) with { Version = 0 };
     }
 }

@@ -17,7 +17,8 @@ if (options is null)
 }
 
 var roots = options.Roots.Select(X509CertificateLoader.LoadCertificateFromFile).ToList();
-var gate = new RendezvousGate(roots);
+var rosters = new RendezvousRosters(options.Rosters ?? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(options.Key!))!, "rosters"), roots);
+var gate = new RendezvousGate(roots, rosters.Refuses);
 using var key = NodeKeys.Load(options.Key!, options.KeyScope)
     ?? throw new InvalidOperationException($"no key in {options.Key}");
 // SChannel won't serve an ephemeral key, so the certificate and key go through PKCS#12 in memory (never to disk).
@@ -49,9 +50,11 @@ app.UseWebSockets();
 var log = app.Logger;
 var punchLead = TimeSpan.FromMilliseconds(options.PunchLeadMs);
 
-// Every request is from a node that passed the handshake's check; this re-reads who it is and which mesh it belongs to.
+// Every request is from a node that passed the handshake's check; this re-reads who it is and which mesh it belongs to, and
+// refuses a node revoked since its connection opened.
 (string MeshId, string NodeId)? Caller(HttpContext http) =>
-    http.Connection.ClientCertificate is { } cert && NodeCertificate.ReadSan(cert) is { } san ? (san.MeshId, NodeKeys.NodeId(cert)) : null;
+    http.Connection.ClientCertificate is { } cert && NodeCertificate.ReadSan(cert) is { } san && NodeKeys.NodeId(cert) is var nodeId
+        && !rosters.Refuses(san.MeshId, nodeId) ? (san.MeshId, nodeId) : null;
 
 app.MapPost("/presence", (HttpContext http, PresenceRequest body) =>
 {
@@ -60,7 +63,25 @@ app.MapPost("/presence", (HttpContext http, PresenceRequest body) =>
     var presence = registry.Register(caller.MeshId, caller.NodeId, body.Candidates, body.NatHint);
     log.LogInformation("presence {NodeId}: {Count} candidates", caller.NodeId, presence.Candidates.Count);
     var observed = http.Connection.RemoteIpAddress is { } ip ? new IPEndPoint(ip.IsIPv4MappedToIPv6 ? ip.MapToIPv4() : ip, http.Connection.RemotePort).ToString() : null;
-    return Results.Ok(new { presence.NodeId, presence.Candidates, presence.NatHint, observed, expiresInSeconds = options.PresenceSeconds });
+    return Results.Ok(new { presence.NodeId, presence.Candidates, presence.NatHint, observed, expiresInSeconds = options.PresenceSeconds,
+        roster = rosters.Signed(caller.MeshId) });
+});
+
+app.MapGet("/roster", (HttpContext http) =>
+    Caller(http) is { } caller ? Results.Ok(rosters.Signed(caller.MeshId)) : Results.Unauthorized());
+
+app.MapPost("/roster", (HttpContext http, RevocationList body) =>
+{
+    if (Caller(http) is not { } caller) return Results.Unauthorized();
+    var (problem, refused) = rosters.Offer(caller.MeshId, body, DateTimeOffset.UtcNow);
+    if (problem is not null) return Results.Problem(problem, statusCode: 409);
+    foreach (var nodeId in refused)
+    {
+        registry.Drop(caller.MeshId, nodeId);
+        relay.Drop(caller.MeshId, nodeId);
+    }
+    log.LogInformation("roster version {Version} kept from {NodeId}; {Refused} node(s) refused", body.Read()?.Version, caller.NodeId, refused.Count);
+    return Results.Ok(new { version = body.Read()?.Version });
 });
 
 app.MapGet("/peers", (HttpContext http) =>

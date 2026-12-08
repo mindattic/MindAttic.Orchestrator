@@ -101,7 +101,7 @@ internal sealed class MeshEnrolCommand : Command<MeshEnrolCommand.Settings>
         var now = DateTimeOffset.UtcNow;
         var enrolment = new Enrolment(Enrolment.DefaultFile);
         (int Exit, string Json) answer;
-        if (settings.Step == "collect") answer = EnrolWire.Collect(body, enrolment, now);
+        if (settings.Step == "collect") answer = EnrolWire.Collect(body, enrolment, now, new RosterStore(RosterStore.DefaultFile).Signed);
         else if (settings.Step == "submit" && settings.Chain.Length == 64 && settings.Chain.All(char.IsAsciiHexDigit))
             answer = EnrolWire.Submit(body, Convert.FromHexString(settings.Chain), settings.From, new JoinCodes(JoinCodes.DefaultFile), enrolment, now);
         else answer = (EnrolWire.Refused, """{"error":"bad enrol step"}""");
@@ -144,7 +144,9 @@ internal static class MeshEnrol
                 if (state == PendingJoin.Approved && grant is not null)
                 {
                     if (EnrolWire.Check(grant, key, DateTimeOffset.UtcNow) is { } bad) { AnsiConsole.MarkupLine($"[red]The certificate the issuer sent doesn't check out: {Markup.Escape(bad)}[/]"); return 2; }
-                    EnrolWire.Keep(grant, EnrolWire.NodeCertFile, EnrolWire.ChainFile, MeshCa.RootCertFile, EnrolWire.PeersFile);
+                    if (EnrolWire.Keep(grant, EnrolWire.NodeCertFile, EnrolWire.ChainFile, MeshCa.RootCertFile, EnrolWire.PeersFile,
+                        new RosterStore(RosterStore.DefaultFile)) is { } rosterProblem)
+                        AnsiConsole.MarkupLine($"[yellow]The mesh roster wasn't kept: {Markup.Escape(rosterProblem)}; it arrives from a peer once linked.[/]");
                     AnsiConsole.MarkupLine($"[green]Joined[/] mesh {Markup.Escape(MeshCa.MeshId(grant.Root))} as {Markup.Escape(NodeKeys.NodeId(key)[..8])}, certified until {grant.Certificate.NotAfter:yyyy-MM-dd}.");
                     return 0;
                 }
