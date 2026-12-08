@@ -695,6 +695,18 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1000, 600000)]
     public int MeshUiOutboxBackoffMaxMs { get; set; } = 30000;
 
+    /// <summary>The most shared-UI rows one ui-sync message carries between mesh peers (M.ORCH-T3704).</summary>
+    [Setting("Mesh UI peer batch (rows)", Group = "Scheduler", Order = 11,
+        Help = "The most shared-UI rows (panels, tab names, order) sent in one message straight to another enrolled mesh machine. When two machines reconnect they swap what they hold in batches this size.")]
+    [SettingRange(1, 5000)]
+    public int MeshUiPeerBatchRows { get; set; } = 500;
+
+    /// <summary>Milliseconds between the peer ui-sync's looks at the rows this machine's other processes kept (M.ORCH-T3704).</summary>
+    [Setting("Mesh UI peer sync (ms)", Group = "Scheduler", Order = 11,
+        Help = "Milliseconds between looks at the shared-UI rows this machine's dashboard, daemon and CLI took in, so they are sent straight to the other enrolled mesh machines.")]
+    [SettingRange(100, 60000)]
+    public int MeshUiPeerSyncMs { get; set; } = 1000;
+
     /// <summary>Seconds a hosted CLI stays idle before its next queued prompt is typed into it (M.ORCH-T3134).</summary>
     [Setting("Prompt queue settle (s)", Group = "Scheduler", Order = 11,
         Help = "Seconds a CLI must have sat idle at its prompt, and since the last queued prompt was typed into it, before the next queued prompt is delivered.")]
@@ -2705,6 +2717,8 @@ public sealed class OrchestratorVaultSettings
         MeshUiPokeCoalesceMs = s.MeshUiPokeCoalesceMs,
         MeshUiOutboxBackoffMs = s.MeshUiOutboxBackoffMs,
         MeshUiOutboxBackoffMaxMs = s.MeshUiOutboxBackoffMaxMs,
+        MeshUiPeerBatchRows = s.MeshUiPeerBatchRows,
+        MeshUiPeerSyncMs = s.MeshUiPeerSyncMs,
         PromptQueueSettleSeconds = s.PromptQueueSettleSeconds,
         PromptImageMaxKB = s.PromptImageMaxKB,
         PromptImageChipTimeoutMs = s.PromptImageChipTimeoutMs,
@@ -3161,6 +3175,8 @@ public sealed class OrchestratorVaultSettings
         MeshUiPokeCoalesceMs = MeshUiPokeCoalesceMs,
         MeshUiOutboxBackoffMs = MeshUiOutboxBackoffMs,
         MeshUiOutboxBackoffMaxMs = MeshUiOutboxBackoffMaxMs,
+        MeshUiPeerBatchRows = Math.Clamp(MeshUiPeerBatchRows, 1, 5000),
+        MeshUiPeerSyncMs = Math.Clamp(MeshUiPeerSyncMs, 100, 60000),
         PromptQueueSettleSeconds = Math.Clamp(PromptQueueSettleSeconds, 1, 120),
         PromptImageMaxKB = Math.Clamp(PromptImageMaxKB, 1, 51200),
         PromptImageChipTimeoutMs = Math.Clamp(PromptImageChipTimeoutMs, 250, 30000),

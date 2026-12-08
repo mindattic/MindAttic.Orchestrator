@@ -692,6 +692,15 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public int MeshUiOutboxBackoffMaxMs { get; init; } = 30000;
 
+    /// <summary>The most shared-UI rows (or digest keys) one ui-sync message carries between mesh peers (M.ORCH-T3704).</summary>
+    [MeshShared]
+    public int MeshUiPeerBatchRows { get; init; } = 500;
+
+    /// <summary>Milliseconds between the peer ui-sync's looks at the rows this machine's other processes kept, so they reach the
+    /// mesh peers (M.ORCH-T3704).</summary>
+    [MeshShared]
+    public int MeshUiPeerSyncMs { get; init; } = 1000;
+
     /// <summary>Seconds a hosted CLI must have stayed idle, and since the last queued prompt typed into it, before the next one
     /// is delivered (M.ORCH-T3134).</summary>
     [MeshShared]
