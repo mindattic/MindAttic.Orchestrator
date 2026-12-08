@@ -193,8 +193,13 @@ moving each WPF-fed one into Core (all required by the cut-over, M.ORCH-T3766):
 | `assigned`, `agents`, `repos` | Core: `DashboardModel.WorkFeed` after each `LoginsFeed` pass, from its snapshot and logins plus the plan, the agents, the closed tickets and the names; WPF still sets its own model | M.ORCH-T4024 |
 | `users`, `orgs` | Core: `DashboardModel.PeopleFeed` after each `LoginsFeed` pass: every login's row from its tab, lock and CLI tabs, the roster's credential state every `UsersCredentialReadSeconds` (never a password), the orgs read and their pills; WPF still sets its own model | M.ORCH-T4025 |
 | `plans` rows, `activity` | Core: `DashboardModel.PlansActivityFeed` after each `LoginsFeed` pass: the saved plans of the workspace and the snapshot's repos, and the snapshot's agent board; WPF still sets its own model | M.ORCH-T4026 |
-| `presence`, `waiting`, `sessions`, `tabs` | WPF (`PresenceModel.Publish`, the waiting badge, quick save and load, the tab strip) | M.ORCH-T4046 |
-| `notices`, `notifications`, `inbox`, `prompts`, `billing`, `hostStats` | Mostly WPF, with some Core callers; to confirm | M.ORCH-T4046 |
+| `tabs` | Core: `DashboardModel.TabsFeed` after each `LoginsFeed` pass mirrors this machine's hosted CLIs (`TermSessions.Enumerate`) under their logins, each one's badge (`TermActivity`) as its status and a locked login's tabs locked; WPF still mirrors its own strip into its own model | M.ORCH-T4046 |
+| `hostStats`, `billing` | Core: `DashboardModel.HostStatusFeed` after each `LoginsFeed` pass: this machine's drives, RAM, memory and disk guards, allocate's switch and the host's connected members, every node's RAM and CPU from `MeshFeed`'s last read, and the snapshot's billing; WPF still sets its own model | M.ORCH-T4046 |
+| `prompts` | Core: `PromptsModel` follows the shared UI replica's queue rows | - |
+| `sessions` | Core: `SessionsModel`'s saving and loading flags, set only by quick save and load, which are host-run (2000 in UiHost), so idle there is right | - |
+| `waiting`, `notices` | WPF (`NoticesModel.Waiting.Update` from the waiting badge, `NoticesModel.Shown` from the notices window) | M.ORCH-T4055 |
+| `notifications`, `inbox` | WPF (`NoticesModel.Live` from the toasts' read, `NoticesModel.Inbox` from the inbox read) | M.ORCH-T4056 |
+| `presence` | WPF (`PresenceModel.Publish` with the shown and open tabs and the last input); Electron needs a command to report them | M.ORCH-T4057 |
 
 ## 5. UiHost methods
 

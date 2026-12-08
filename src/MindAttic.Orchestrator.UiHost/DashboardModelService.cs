@@ -7,7 +7,7 @@ namespace MindAttic.Orchestrator.UiHost;
 /// (M.ORCH-T3645); <see cref="SliceAdapter"/> publishes its slices (M.ORCH-T3771). While it runs, the ticket tree follows the
 /// ticket database (M.ORCH-T3872) and the login cards are worked out in Core (M.ORCH-T4020), the sidebar built from them
 /// (M.ORCH-T4021), with the other mesh machines from Core's mesh read (M.ORCH-T4030), and the work, users, orgs, plans and activity slices from the same
-/// reads (M.ORCH-T4024, M.ORCH-T4025, M.ORCH-T4026).</summary>
+/// reads (M.ORCH-T4024, M.ORCH-T4025, M.ORCH-T4026), as are the tabs, hostStats and billing slices (M.ORCH-T4046).</summary>
 internal sealed class DashboardModelService(DashboardModel model) : IHostedService
 {
     private readonly CancellationTokenSource stopping = new();
@@ -22,6 +22,8 @@ internal sealed class DashboardModelService(DashboardModel model) : IHostedServi
         model.WorkFeed.Start();
         model.PeopleFeed.Start();
         model.PlansActivityFeed.Start();
+        model.TabsFeed.Start();
+        model.HostStatusFeed.Start();
         model.LoginsFeed.Start();
         watching = model.TicketTree.WatchAsync(stopping.Token);
         return Task.CompletedTask;
@@ -36,6 +38,8 @@ internal sealed class DashboardModelService(DashboardModel model) : IHostedServi
         model.WorkFeed.Dispose();
         model.PeopleFeed.Dispose();
         model.PlansActivityFeed.Dispose();
+        model.TabsFeed.Dispose();
+        model.HostStatusFeed.Dispose();
         sidebar.Dispose();
         model.Stop();
     }

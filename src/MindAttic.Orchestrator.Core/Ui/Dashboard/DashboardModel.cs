@@ -65,6 +65,17 @@ public sealed class DashboardModel : IUiSliceSource
     /// M.ORCH-T3778). A host sharing its moves with code outside the model hands its own <see cref="Tabs.PendingMoveSet"/> in.</summary>
     public Tabs.TabsModel Tabs { get; init; } = new();
 
+    private Tabs.TabsFeed? tabsFeed;
+
+    /// <summary>The tabs <see cref="TabsFeed"/> reads beside each login cards pass (M.ORCH-T4046): this machine's hosted CLIs by
+    /// default; a test hands in its fixture, and null from it keeps the last strip.</summary>
+    public Func<Logins.LoginCardsRead, DateTime, IReadOnlyList<Tabs.LoginTabs>?>? ReadTabs { get; init; }
+
+    /// <summary>Mirrors this machine's hosted CLIs into <see cref="Tabs"/> after each pass of <see cref="LoginsFeed"/> once started
+    /// (M.ORCH-T4046), so a host with no WPF publishes the tabs slice live; UiHost starts it, made on first use.</summary>
+    public Tabs.TabsFeed TabsFeed => LazyInitializer.EnsureInitialized(ref tabsFeed,
+        () => new(this, ReadTabs ?? Dashboard.Tabs.TabsFeed.Reader()));
+
     /// <summary>Quick save and load and the session-restore marks (M.ORCH-T3690).</summary>
     public Sessions.SessionsModel Sessions { get; } = new();
 
@@ -77,6 +88,17 @@ public sealed class DashboardModel : IUiSliceSource
 
     /// <summary>The host readout (M.ORCH-T3688): this machine's drives and RAM and every mesh node's RAM and CPU (M.ORCH-T3775).</summary>
     public Live.HostStatsModel HostStats { get; } = new();
+
+    private Live.HostStatusFeed? hostStatusFeed;
+
+    /// <summary>What <see cref="HostStatusFeed"/> reads of this machine beside each login cards pass (M.ORCH-T4046): its drives,
+    /// RAM and guards by default; a test hands in its fixture, and null from it keeps the last readings.</summary>
+    public Func<Logins.LoginCardsRead, DateTime, Live.HostStatusRead?>? ReadHostStatus { get; init; }
+
+    /// <summary>Works out <see cref="HostStats"/> and <see cref="Billing"/> in Core after each pass of <see cref="LoginsFeed"/> once
+    /// started (M.ORCH-T4046), so a host with no WPF publishes the hostStats and billing slices live; UiHost starts it.</summary>
+    public Live.HostStatusFeed HostStatusFeed => LazyInitializer.EnsureInitialized(ref hostStatusFeed,
+        () => new(this, ReadHostStatus ?? Live.HostStatusFeed.Reader()));
 
     /// <summary>The login cards and their usage charts (M.ORCH-T3681), changed on the scheduler.</summary>
     public Logins.LoginCardsModel Logins { get; }

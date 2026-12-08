@@ -32,6 +32,19 @@ public sealed class HostStatsModel : IUiSliceSource
     /// <summary>This machine's RAM in use and free right now; null when Windows can't say.</summary>
     public static (double UsedPercent, double FreeGb)? ReadRam() => MachineHealth.Ram();
 
+    /// <summary>The members connected to this host now, by email (hub phase 1, M.ORCH-T1640), from the gateway's members-seen.json;
+    /// empty unless this machine is the host. Never throws.</summary>
+    public static IReadOnlyList<string> ReadConnectedMembers(Settings.OrchestratorSettings? settings)
+    {
+        try
+        {
+            if (!Setup.MachineTopology.Current.IsHost) return [];
+            var minutes = settings?.MemberConnectedMinutes ?? Settings.OrchestratorSettings.DefaultMemberConnectedMinutes;
+            return Term.TermMemberKeys.Connected(DateTime.UtcNow, TimeSpan.FromMinutes(Math.Max(0.1, minutes)));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { return []; }
+    }
+
     /// <summary>Takes this machine's latest readings; the nodes stay as they were.</summary>
     public HostStatsSlice Apply(IReadOnlyList<DriveStat> drives, (double UsedPercent, double FreeGb)? ram, MemoryState? memory,
         bool allocatePaused, DiskHold? diskHold, IReadOnlyList<string> connectedMembers) =>

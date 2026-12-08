@@ -1,0 +1,56 @@
+using MindAttic.Orchestrator.Activity;
+using MindAttic.Orchestrator.Ui.Dashboard.Logins;
+
+namespace MindAttic.Orchestrator.Ui.Dashboard.Live;
+
+/// <summary>What one pass of <see cref="HostStatusFeed"/> reads of this machine (M.ORCH-T4046): its drives and RAM, the memory guard's
+/// level and the disk floor's hold, whether allocate is paused, and on the host the members connected to it.</summary>
+public sealed record HostStatusRead(IReadOnlyList<DriveStat> Drives, (double UsedPercent, double FreeGb)? Ram, MemoryState? Memory,
+    bool AllocatePaused, DiskHold? DiskHold, IReadOnlyList<string> ConnectedMembers);
+
+/// <summary>
+/// The hostStats and billing slices worked out in Core (M.ORCH-T4046), so UiHost publishes them with no WPF: after each pass of
+/// <see cref="DashboardModel.LoginsFeed"/>, this machine's readings and every mesh node's (<see cref="DashboardModel.MeshFeed"/>'s
+/// last read) into <see cref="DashboardModel.HostStats"/>, and the pass's snapshot's billing into <see cref="DashboardModel.Billing"/>,
+/// as WPF's refresh applies them. UiHost runs one over its model.
+/// </summary>
+public sealed class HostStatusFeed(DashboardModel model, Func<LoginCardsRead, DateTime, HostStatusRead?> readHost) : IDisposable
+{
+    private int started;
+
+    /// <summary>Works both out after every login cards pass from now on.</summary>
+    public void Start()
+    {
+        if (Interlocked.Exchange(ref started, 1) == 1) return;
+        model.LoginsFeed.Passed += Pass;
+    }
+
+    /// <summary>One pass over <paramref name="cards"/>. Never throws; readings that couldn't be taken keep the last ones.</summary>
+    public void Pass(LoginCardsRead cards, DateTime nowUtc)
+    {
+        try
+        {
+            model.Billing.Apply(cards.Snapshot.Billing, nowUtc);
+            if (readHost(cards, nowUtc) is not { } host) return;
+            model.HostStats.Apply(host.Drives, host.Ram, host.Memory, host.AllocatePaused, host.DiskHold, host.ConnectedMembers);
+            model.HostStats.SetNodes(model.MeshFeed.Last?.Resources);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            OrchestratorLog.For("Dashboard").Warning(ex, "The host readout and billing couldn't be worked out");
+        }
+    }
+
+    /// <summary>Stops following the login cards' passes.</summary>
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref started, 2) != 1) return;
+        model.LoginsFeed.Passed -= Pass;
+    }
+
+    /// <summary>This machine's readings now, as WPF's refresh reads them: the daemon's memory level and disk hold as the snapshot's
+    /// pace carries them, else this process's own.</summary>
+    public static Func<LoginCardsRead, DateTime, HostStatusRead?> Reader() =>
+        (cards, _) => new(HostStatsModel.ReadDrives(), HostStatsModel.ReadRam(), cards.Snapshot.Pace?.Memory ?? MemoryGuard.Shared.Last,
+            !cards.Settings.Allocate, cards.Snapshot.Pace?.Disk ?? DiskGuard.Shared.Last, HostStatsModel.ReadConnectedMembers(cards.Settings));
+}

@@ -137,16 +137,8 @@ public sealed partial class MainViewModel
     private volatile IReadOnlyList<string> connectedMembersRead = [];
 
     /// <summary>The members connected to this host now, by email; empty unless this machine is the host. Never throws.</summary>
-    internal static IReadOnlyList<string> ConnectedMembersNow(MindAttic.Orchestrator.Settings.OrchestratorSettings? settings)
-    {
-        try
-        {
-            if (!MindAttic.Orchestrator.Setup.MachineTopology.Current.IsHost) return [];
-            var minutes = settings?.MemberConnectedMinutes ?? MindAttic.Orchestrator.Settings.OrchestratorSettings.DefaultMemberConnectedMinutes;
-            return MindAttic.Orchestrator.Term.TermMemberKeys.Connected(DateTime.UtcNow, TimeSpan.FromMinutes(Math.Max(0.1, minutes)));
-        }
-        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { return []; }
-    }
+    internal static IReadOnlyList<string> ConnectedMembersNow(MindAttic.Orchestrator.Settings.OrchestratorSettings? settings) =>
+        HostStatsModel.ReadConnectedMembers(settings);
 
     /// <summary>The menu bar's chip on the host: "2 members connected"; empty when none is (or this isn't the host).</summary>
     public string ConnectedMembersText => hostStats.ConnectedMembersText;
