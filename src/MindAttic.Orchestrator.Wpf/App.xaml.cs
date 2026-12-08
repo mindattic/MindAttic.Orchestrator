@@ -529,29 +529,9 @@ public partial class App : Application
     /// <summary>Makes <paramref name="folder"/> the workspace; false (said) when it couldn't be saved.</summary>
     internal static bool SaveWorkspaceRoot(string folder, Serilog.ILogger log)
     {
-        var store = new JsonStore();
-        // Not LoadSettings: a settings.json that can't be read would be saved over with defaults, every budget, priority,
-        // approval and reservation lost; and a save that fails is said, not a crash at startup (M.ORCH-T337).
-        // Saved as the orchestrator's own override of Vault Global's workspace root (M.ORCH-T1328).
-        try
-        {
-            var global = store.LoadGlobal();
-            store.UpdateSettings(current =>
-            {
-                var settings = OrchestratorVaultSettings.WithWorkspaceRoot(current, folder, global);
-                // The worktree root beside it, unless one was chosen (M.ORCH-T1558): the default names a D: drive a new PC may lack.
-                if (string.Equals(settings.WorktreeRoot, new OrchestratorSettings().WorktreeRoot, StringComparison.OrdinalIgnoreCase))
-                    settings = settings with { WorktreeRoot = Path.Combine(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(folder)) ?? folder, Path.GetFileName(Path.TrimEndingDirectorySeparator(folder)) + ".worktrees") };
-                return settings;
-            });
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
-        {
-            log.Error(ex, "Couldn't save the workspace folder");
-            MaMessageBox.Show($"Couldn't save the workspace folder: {ex.Message}", "MindAttic Orchestrator", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return false;
-        }
-        log.Information("Workspace set to {Root:l}", folder);
-        return true;
+        // A save that fails is said, not a crash at startup (M.ORCH-T337).
+        if (Ui.WelcomeModel.SaveWorkspaceRoot(folder) is not { } error) return true;
+        MaMessageBox.Show($"Couldn't save the workspace folder: {error}", "MindAttic Orchestrator", MessageBoxButton.OK, MessageBoxImage.Warning);
+        return false;
     }
 }
