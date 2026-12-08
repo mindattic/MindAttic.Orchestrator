@@ -2,11 +2,21 @@ import { TreeView, type TreeNode, type TreeRowState } from "@mindattic/electron-
 import { useRoute } from "@mindattic/electron-shell";
 import { useMemo, useState } from "react";
 import { openRoute } from "../app/routes";
+import { openOpenProjectDialog } from "../dialogs/OpenProjectDialog";
 import { host } from "../host";
 import { LoginCard } from "./LoginCard";
+import { openPeerAddDialog } from "./PeerAddDialog";
 import { LeafRow } from "./rows/LeafRow";
 import { MachineRow } from "./rows/MachineRow";
-import { expandedKeysOf, expansionChanges, localExpandedKeys, sidebarKeys, sidebarNodes, tabIdOfKey, type SidebarRow } from "./sidebarNodes";
+import {
+  expandedKeysOf,
+  expansionChanges,
+  localExpandedKeys,
+  rowOfKey,
+  sidebarKeys,
+  sidebarNodes,
+  type SidebarRow,
+} from "./sidebarNodes";
 
 function renderRow(node: TreeNode<SidebarRow>, _state: TreeRowState) {
   const row = node.data;
@@ -23,7 +33,8 @@ function renderRow(node: TreeNode<SidebarRow>, _state: TreeRowState) {
 
 /**
  * The left tree: machines > logins > CLIs from the sidebar slice. Machine and login expansion is the mesh's (sent with
- * cmd.sidebar.setExpanded, drawn from the slice); the selection follows the routed CLI and is this machine's own.
+ * cmd.sidebar.setExpanded, drawn from the slice); the selection follows the routed CLI and is this machine's own. "+ Add"
+ * opens Open Project for this machine's login, or the remote Add (cmd.mesh.startOnPeer) for another machine's.
  */
 export function SidebarTree() {
   const slice = host.useHostState("sidebar");
@@ -37,7 +48,11 @@ export function SidebarTree() {
   const selectedKeys = useMemo(() => {
     const tabId = route.params.tabId;
     if (!tabId || !slice) return new Set<string>();
-    const keys = slice.machines.flatMap((machine) => machine.logins.flatMap((login) => login.clis.filter((cli) => cli.tabId === tabId).map((cli) => sidebarKeys.cli(machine, cli))));
+    const keys = slice.machines.flatMap((machine) =>
+      machine.logins.flatMap((login) =>
+        login.clis.filter((cli) => cli.tabId === tabId).map((cli) => sidebarKeys.cli(machine, cli)),
+      ),
+    );
     return new Set(keys.slice(0, 1));
   }, [route.params.tabId, slice]);
 
@@ -48,8 +63,12 @@ export function SidebarTree() {
 
   const onSelectionChange = (keys: ReadonlySet<string>) => {
     const [key] = keys;
-    const tabId = key === undefined ? undefined : tabIdOfKey(key);
-    if (tabId) openRoute({ kind: "cli", tabId });
+    const row = key === undefined ? undefined : rowOfKey(nodes, key);
+    if (row?.kind === "cli" && row.machine.isThis) openRoute({ kind: "cli", tabId: row.cli.tabId });
+    if (row?.kind === "add" && row.login.canAdd) {
+      if (row.machine.isThis) openOpenProjectDialog(row.login.email);
+      else openPeerAddDialog(row.machine, row.login);
+    }
   };
 
   return (

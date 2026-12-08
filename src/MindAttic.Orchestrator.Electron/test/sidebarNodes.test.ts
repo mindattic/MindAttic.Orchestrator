@@ -5,8 +5,12 @@ import {
   elbowOf,
   expandedKeysOf,
   expansionChanges,
+  peerAddHint,
+  rowOfKey,
   sidebarKeys,
   sidebarNodes,
+  startOnPeerParams,
+  stopOnPeerParams,
   tabIdOfKey,
   type SidebarLogin,
   type SidebarMachine,
@@ -44,7 +48,12 @@ const machine = (nodeId: string, logins: SidebarLogin[], over: Partial<SidebarMa
   ...over,
 });
 
-const cli = (tabId: string, status: SidebarLogin["clis"][number]["status"] = "idle") => ({ tabId, title: tabId, status, kind: "terminal" as const });
+const cli = (tabId: string, status: SidebarLogin["clis"][number]["status"] = "idle") => ({
+  tabId,
+  title: tabId,
+  status,
+  kind: "terminal" as const,
+});
 
 const slice: SidebarSlice = {
   machines: [
@@ -53,16 +62,39 @@ const slice: SidebarSlice = {
       login("b@example.com"),
       login("c@example.com", { canAdd: false, addDimmed: true, locked: true, statusWord: "Locked" }),
     ]),
-    machine("pc2", [login("a@example.com", { clis: [cli("r1")], expanded: false })], { isThis: false, expanded: false }),
+    machine("pc2", [login("a@example.com", { clis: [cli("r1")], expanded: false })], {
+      isThis: false,
+      expanded: false,
+    }),
   ],
 };
 
-const agents = { logins: [{ login: "A@example.com", agents: [{ id: "agt-1", role: "reviewer", state: "idle", unit: "", heartbeat: "", isRunning: false, line: "idle", tip: "", key: "k" }] }] };
+const agents = {
+  logins: [
+    {
+      login: "A@example.com",
+      agents: [
+        {
+          id: "agt-1",
+          role: "reviewer",
+          state: "idle",
+          unit: "",
+          heartbeat: "",
+          isRunning: false,
+          line: "idle",
+          tip: "",
+          key: "k",
+        },
+      ],
+    },
+  ],
+};
 
 const childAt = (node: SidebarNode | undefined, index: number): SidebarNode | undefined => node?.children?.at(index);
 const kindsOf = (node: SidebarNode | undefined) => node?.children?.map((child) => child.data?.kind);
 const spineOf = (node: SidebarNode) => (node.children ?? []).filter((child) => child.data?.kind !== "agents");
-const elbows = (node: SidebarNode) => spineOf(node).map((child) => (child.data && "elbow" in child.data ? child.data.elbow : undefined));
+const elbows = (node: SidebarNode) =>
+  spineOf(node).map((child) => (child.data && "elbow" in child.data ? child.data.elbow : undefined));
 
 void test("only the last spine child is the L elbow", () => {
   assert.equal(elbowOf(0, 1), "last");
@@ -128,4 +160,90 @@ void test("a CLI key carries its tab id", () => {
   const [pc1] = slice.machines as [SidebarMachine];
   assert.equal(tabIdOfKey(sidebarKeys.cli(pc1, cli("t|1"))), "t|1");
   assert.equal(tabIdOfKey(sidebarKeys.machine(pc1)), undefined);
+});
+
+// Other nodes' sections (M.ORCH-T3724), over a two-node fixture: this PC and pc2 with a locked and a signed-out login.
+const twoNodes: SidebarSlice = {
+  machines: [
+    machine("pc1", [login("a@example.com", { clis: [cli("t1", "busy")] })]),
+    machine(
+      "pc2",
+      [
+        login("a@example.com", { clis: [cli("pc2/s1", "asking"), cli("pc2/s2")] }),
+        login("l@example.com", { canAdd: false, addDimmed: true, locked: true, statusWord: "Locked on PC2" }),
+        login("o@example.com", {
+          signedInThere: false,
+          showBars: false,
+          canAdd: false,
+          addDimmed: true,
+          off: true,
+          statusWord: "Signed out",
+        }),
+      ],
+      { isThis: false, colour: "#336699" },
+    ),
+  ],
+};
+
+void test("another node is its own section with its logins, their CLIs and + Add last", () => {
+  const peer = sidebarNodes(twoNodes)[1];
+  assert.ok(peer);
+  assert.equal(peer.label, "PC2");
+  const logins = peer.children ?? [];
+  assert.deepEqual(
+    logins.map((n) => n.label),
+    ["a", "l", "o"],
+  );
+  assert.deepEqual(
+    (logins[0]?.children ?? []).map((n) => n.label),
+    ["pc2/s1", "pc2/s2", "Add"],
+  );
+});
+
+void test("another node's + Add is disabled while that login is locked or signed out there, and no General Prompt stands in", () => {
+  const peer = sidebarNodes(twoNodes)[1];
+  assert.ok(peer);
+  const [, locked, off] = peer.children ?? [];
+  assert.ok(locked && off);
+  assert.deepEqual(
+    (locked.children ?? []).map((n) => [n.label, n.disabled]),
+    [["Add", true]],
+  );
+  assert.deepEqual(
+    (off.children ?? []).map((n) => [n.label, n.disabled]),
+    [["Add", true]],
+  );
+  const row = locked.data;
+  assert.ok(row?.kind === "login" && row.login.locked && !row.login.off);
+  const offRow = off.data;
+  assert.ok(offRow?.kind === "login" && offRow.login.off && !offRow.login.showBars);
+});
+
+void test("a key finds its row, and a peer CLI's key is not this machine's", () => {
+  const nodes = sidebarNodes(twoNodes);
+  const [here, peer] = twoNodes.machines;
+  assert.ok(here && peer);
+  const own = rowOfKey(nodes, sidebarKeys.cli(here, cli("t1")));
+  assert.ok(own?.kind === "cli" && own.machine.isThis);
+  const remote = rowOfKey(nodes, sidebarKeys.cli(peer, cli("pc2/s1")));
+  assert.ok(remote?.kind === "cli" && !remote.machine.isThis);
+  const add = rowOfKey(nodes, sidebarKeys.add(peer, login("a@example.com")));
+  assert.ok(add?.kind === "add" && add.machine.nodeId === "pc2");
+  assert.equal(rowOfKey(nodes, "c|nowhere|x"), undefined);
+});
+
+void test("a peer's Stop and + Add name its gateway, session, login and repo", () => {
+  const peer = twoNodes.machines[1];
+  assert.ok(peer);
+  assert.deepEqual(stopOnPeerParams(peer, cli("pc2/s1")), { gateway: "pc2", sessionId: "s1" });
+  assert.deepEqual(stopOnPeerParams(peer, cli("bare")), { gateway: "pc2", sessionId: "bare" });
+  assert.deepEqual(startOnPeerParams(peer, login("a@example.com"), "MindAttic.Web"), {
+    machine: "pc2",
+    login: "a@example.com",
+    repo: "MindAttic.Web",
+  });
+  assert.equal(
+    peerAddHint(peer, login("a@example.com")),
+    "Tick the repos to start a CLI in on a@example.com on PC2, then Add. PC2 clones any it doesn't have.",
+  );
 });

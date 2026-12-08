@@ -20,8 +20,19 @@ export type Elbow = "tee" | "last" | "none";
 export type SidebarRow =
   | { readonly kind: "machine"; readonly machine: SidebarMachine }
   | { readonly kind: "login"; readonly machine: SidebarMachine; readonly login: SidebarLogin }
-  | { readonly kind: "cli"; readonly machine: SidebarMachine; readonly login: SidebarLogin; readonly cli: SidebarCli; readonly elbow: Elbow }
-  | { readonly kind: "generalPrompt"; readonly machine: SidebarMachine; readonly login: SidebarLogin; readonly elbow: Elbow }
+  | {
+      readonly kind: "cli";
+      readonly machine: SidebarMachine;
+      readonly login: SidebarLogin;
+      readonly cli: SidebarCli;
+      readonly elbow: Elbow;
+    }
+  | {
+      readonly kind: "generalPrompt";
+      readonly machine: SidebarMachine;
+      readonly login: SidebarLogin;
+      readonly elbow: Elbow;
+    }
   | { readonly kind: "add"; readonly machine: SidebarMachine; readonly login: SidebarLogin; readonly elbow: Elbow }
   | { readonly kind: "agents"; readonly login: SidebarLogin; readonly count: number; readonly elbow: Elbow }
   | { readonly kind: "agent"; readonly agent: AgentEntry };
@@ -60,9 +71,21 @@ function loginNode(machine: SidebarMachine, login: SidebarLogin, agents: readonl
       row: (elbow: Elbow): SidebarRow => ({ kind: "cli", machine, login, cli, elbow }),
     })),
     ...(showsGeneralPrompt(login)
-      ? [{ key: sidebarKeys.generalPrompt(machine, login), label: "General Prompt", disabled: true, row: (elbow: Elbow): SidebarRow => ({ kind: "generalPrompt", machine, login, elbow }) }]
+      ? [
+          {
+            key: sidebarKeys.generalPrompt(machine, login),
+            label: "General Prompt",
+            disabled: true,
+            row: (elbow: Elbow): SidebarRow => ({ kind: "generalPrompt", machine, login, elbow }),
+          },
+        ]
       : []),
-    { key: sidebarKeys.add(machine, login), label: "Add", disabled: !login.canAdd, row: (elbow: Elbow): SidebarRow => ({ kind: "add", machine, login, elbow }) },
+    {
+      key: sidebarKeys.add(machine, login),
+      label: "Add",
+      disabled: !login.canAdd,
+      row: (elbow: Elbow): SidebarRow => ({ kind: "add", machine, login, elbow }),
+    },
   ];
   const children: SidebarNode[] = spine.map((child, index) => ({
     key: child.key,
@@ -75,16 +98,26 @@ function loginNode(machine: SidebarMachine, login: SidebarLogin, agents: readonl
       key: sidebarKeys.agents(machine, login),
       label: "Agents",
       data: { kind: "agents", login, count: agents.length, elbow: "none" },
-      children: agents.map((agent) => ({ key: sidebarKeys.agent(machine, agent), label: agent.role, data: { kind: "agent", agent } })),
+      children: agents.map((agent) => ({
+        key: sidebarKeys.agent(machine, agent),
+        label: agent.role,
+        data: { kind: "agent", agent },
+      })),
     });
   }
-  return { key: sidebarKeys.login(machine, login), label: login.name, data: { kind: "login", machine, login }, children };
+  return {
+    key: sidebarKeys.login(machine, login),
+    label: login.name,
+    data: { kind: "login", machine, login },
+    children,
+  };
 }
 
 /** The tree's nodes: each machine, its logins and under each its CLIs, the General Prompt's place, "+ Add" and its Agents. */
 export function sidebarNodes(slice: SidebarSlice | undefined, agents?: AgentsSlice): SidebarNode[] {
   if (!slice) return [];
-  const agentsOf = (email: string) => agents?.logins.find((entry) => entry.login.toLowerCase() === email.toLowerCase())?.agents ?? [];
+  const agentsOf = (email: string) =>
+    agents?.logins.find((entry) => entry.login.toLowerCase() === email.toLowerCase())?.agents ?? [];
   return slice.machines.map((machine) => ({
     key: sidebarKeys.machine(machine),
     label: machine.name,
@@ -119,14 +152,16 @@ export function expansionChanges(slice: SidebarSlice | undefined, next: Readonly
     if (open !== machine.expanded) changes.push({ machine: machine.nodeId, expanded: open });
     for (const login of machine.logins) {
       const loginOpen = next.has(sidebarKeys.login(machine, login));
-      if (loginOpen !== login.expanded) changes.push({ machine: machine.nodeId, login: login.email, expanded: loginOpen });
+      if (loginOpen !== login.expanded)
+        changes.push({ machine: machine.nodeId, login: login.email, expanded: loginOpen });
     }
   }
   return changes;
 }
 
 /** The Agents node keys in `keys`: their expansion is this window's own. */
-export const localExpandedKeys = (keys: ReadonlySet<string>): Set<string> => new Set([...keys].filter((key) => key.startsWith("g|")));
+export const localExpandedKeys = (keys: ReadonlySet<string>): Set<string> =>
+  new Set([...keys].filter((key) => key.startsWith("g|")));
 
 /** The tab id of a CLI key, or undefined for any other node. */
 export function tabIdOfKey(key: string): string | undefined {
@@ -134,3 +169,40 @@ export function tabIdOfKey(key: string): string | undefined {
   const rest = key.slice(2);
   return rest.slice(rest.indexOf("|") + 1);
 }
+
+/** The row behind node `key` in `nodes`, depth-first; undefined when no node has it. */
+export function rowOfKey(nodes: readonly SidebarNode[], key: string): SidebarRow | undefined {
+  for (const node of nodes) {
+    if (node.key === key) return node.data;
+    const found = node.children ? rowOfKey(node.children, key) : undefined;
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/** Why another machine's CLI doesn't open here yet: no contract command opens a peer's CLI as a tab (M.ORCH-T4077). */
+export const PEER_OPEN_TIP = "Opening another machine's CLI here waits on Core (M.ORCH-T4077)";
+
+/** cmd.mesh.stopOnPeer's params for another machine's CLI: its gateway is the machine's node id, its tab id "gateway/session". */
+export function stopOnPeerParams(machine: SidebarMachine, cli: SidebarCli): { gateway: string; sessionId: string } {
+  const prefix = `${machine.nodeId}/`;
+  return {
+    gateway: machine.nodeId,
+    sessionId: cli.tabId.startsWith(prefix) ? cli.tabId.slice(prefix.length) : cli.tabId,
+  };
+}
+
+/** cmd.mesh.startOnPeer's params for another machine's "+ Add" of `repo` on `login`. */
+export const startOnPeerParams = (
+  machine: SidebarMachine,
+  login: SidebarLogin,
+  repo: string,
+): { machine: string; login: string; repo: string } => ({
+  machine: machine.nodeId,
+  login: login.email,
+  repo,
+});
+
+/** Another machine's "+ Add" hint, as WPF's remote Add window says it. */
+export const peerAddHint = (machine: SidebarMachine, login: SidebarLogin): string =>
+  `Tick the repos to start a CLI in on ${login.email} on ${machine.name}, then Add. ${machine.name} clones any it doesn't have.`;

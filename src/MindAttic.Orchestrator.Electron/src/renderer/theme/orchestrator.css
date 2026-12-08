@@ -182,6 +182,35 @@
   font-size: var(--ma-text-sm);
 }
 
+/* Other nodes with a CLI on screen (WPF's presence marks) and another machine's CLI Stop, right of the row. */
+.orch-presence-marks {
+  display: inline-flex;
+  gap: 3px;
+  margin-left: auto;
+}
+
+.orch-presence-mark {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--orch-machine-colour);
+}
+
+.orch-sidebar-leaf__action {
+  flex: none;
+  margin-left: 6px;
+  padding: 0 4px;
+  border: none;
+  background: transparent;
+  color: var(--ma-muted);
+  font-size: var(--ma-text-sm);
+  cursor: pointer;
+}
+
+.orch-sidebar-leaf__action:hover {
+  color: var(--ma-text);
+}
+
 /* The spine: a tee for every child but the last, whose "L" stops at its own branch (WPF's LoginTreeChildRow). */
 .orch-elbow {
   position: relative;

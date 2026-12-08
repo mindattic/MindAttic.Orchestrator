@@ -8,6 +8,7 @@ import { NotificationsStatus } from "../notices/NotificationsStatus";
 import { PhoneLayoutHost } from "../shell/PhoneLayout";
 import { PresenceReporter } from "../shell/PresenceReporter";
 import { DesktopPinner } from "../shell/DesktopPinner";
+import { PeerAddDialogHost } from "../sidebar/PeerAddDialog";
 
 export const statusItems: readonly StatusItemContribution[] = [
   { id: "notice-badges", align: "end", order: 5, component: NoticeBadgesStatus },
@@ -23,4 +24,6 @@ export const statusItems: readonly StatusItemContribution[] = [
   { id: "presence-reporter", order: 1003, component: PresenceReporter },
   // Keeps this window on Desktop 1 while Default to Desktop 1 is on (cmd.desktop.pin); renders nothing.
   { id: "desktop-pinner", order: 1004, component: DesktopPinner },
+  // Another mesh machine's "+ Add" (cmd.mesh.startOnPeer): renders nothing until a peer login's Add leaf opens it.
+  { id: "peer-add-dialog", order: 1005, component: PeerAddDialogHost },
 ];
