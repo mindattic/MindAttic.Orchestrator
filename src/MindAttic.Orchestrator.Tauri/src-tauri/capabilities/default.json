@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The main window: core defaults and Orchestrator's own native commands and the Bridge relay's",
+  "description": "The main window: core defaults and Orchestrator's own native commands, the Bridge relay's and the terminal streams'",
   "windows": ["main"],
   "permissions": [
     "core:default",
@@ -13,6 +13,11 @@
     "allow-bridge-open",
     "allow-bridge-send",
     "allow-bridge-close",
-    "allow-bridge-ack"
+    "allow-bridge-ack",
+    "allow-term-open",
+    "allow-term-send",
+    "allow-term-input",
+    "allow-term-close",
+    "allow-term-ack"
   ]
 }
