@@ -94,7 +94,8 @@ public sealed record GatewaySettings
     [System.Text.Json.Serialization.JsonIgnore]
     public Mesh.Transport.ChannelOptions? MeshChannels { get; init; }
 
-    /// <summary>How the link manager's peer UI sync batches and re-reads the kept replica (M.ORCH-T3802): the daemon sets it from
+    /// <summary>How the link manager's peer UI sync batches and re-reads the kept replica (M.ORCH-T3802) and the <c>replica.sync</c>
+    /// mode (M.ORCH-T3803): the daemon sets it from
     /// <see cref="Mesh.Transport.UiSyncOptions.From"/> on each tick; null, or the defaults, adds no arguments.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public Mesh.Transport.UiSyncOptions? MeshUiSync { get; init; }
@@ -147,7 +148,8 @@ public sealed record GatewaySettings
         }
         if (MeshUiSync is { } u && u != Mesh.Transport.UiSyncOptions.Default)
             args.AddRange(["--mesh-ui-peer-batch-rows", u.BatchRows.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                "--mesh-ui-peer-sync-ms", ((long)u.SyncEvery.TotalMilliseconds).ToString(System.Globalization.CultureInfo.InvariantCulture)]);
+                "--mesh-ui-peer-sync-ms", ((long)u.SyncEvery.TotalMilliseconds).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                "--mesh-ui-sync", u.Mode]);
         if (MeshDeploy is { } d && d != Mesh.Transport.DeployOptions.Default)
         {
             static string N(double n) => ((long)n).ToString(System.Globalization.CultureInfo.InvariantCulture);

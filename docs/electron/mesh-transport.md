@@ -339,6 +339,20 @@ digest goes again on every live ui-sync channel marked `ask`, and the peer answe
 digest, so two nodes that move to a new epoch one after the other (each ignoring the other's digest until it gets there)
 still catch up.
 
+**Edits without the store (M.ORCH-T3803).** `replica.sync` (`MeshUiReplicaSync`, Settings modal and the Gateway's
+`--mesh-ui-sync`) picks how rows travel: `sql` only through the shared database (the Gateway hosts no `PeerReplicaSync`),
+`both` (the default, what ran before) through the database and over links, and `peer` the same with every edit going to
+the peers at once. An edit the store hasn't answered goes to the peers as a `PeerEdit` `{key, value, baseRev, writer, hlc,
+opId, at}` on an `edits` message of the ui-sync channel: with `peer` every one, with `both` once the store can't be reached
+(the replica is offline or a send of the edit failed). `hlc` is the writing node's `HlcClock` reading `(wall ms, counter,
+NodeId)`: a reading never goes back, and every reading received moves the clock past it. `MeshUiReplica.Apply(PeerEdit)`
+keeps, per key, the edit with the higher reading (ties by NodeId), shows it over the store's row while the store holds no
+revision above its `baseRev`, keeps it in the `mesh-ui` row beside the rows (`Saved.Peer`) and drops it with them on an epoch
+change; the store's row above `baseRev` (this edit's own answer once the outbox gets through, or a newer write) replaces it.
+Each side sends the edits it holds after its digest, and an edit the replica takes goes on to the other links, so it reaches
+every node. Still to come: the store path behind `IReplicaSync` with `peer` leaving the database alone, key-range digests, and
+the three-node convergence property test.
+
 **Terminal and chat streams (M.ORCH-T3705).** `TermStreamChannel` and `ChatSessionChannel` (Core/Mesh/Transport/StreamChannels.cs)
 carry the session's or chat's id in the `channel.open` metadata (`session` and `mode` = `watch`; `chat`), and the handler answers
 once more (`ChannelAdmission`, a `ChannelAnswer`) after its own ACL decides, before anything else crosses; a refusal there is a
@@ -439,7 +453,7 @@ Every number here is a Vault setting (ORCH-LAW-5); defaults in brackets: `MeshNo
 `MeshQuicPort` (7445), `MeshLinkIdleSeconds` (30), `MeshLinkKeepAliveSeconds` (10), `MeshLinkHandshakeSeconds` (10),
 `MeshLinkRetryMinMs` (500), `MeshLinkRetryMaxSeconds` (30), `MeshPunchTimeoutSeconds` (8), `MeshDirectRetrySeconds` (60), `MeshPunchPort` (7448), `MeshPunchProbeMs` (200), `MeshLanAnnounceSeconds` (5), `MeshLanDiscovery` (on),
 `MeshRelayMbpsPerNode` (20), `MeshRelayGbPerDay` (50), `MeshTransportMinProtocol` (1), plus `mesh.transport`
-(`tailscale`) and the rendezvous address.
+(`tailscale`), `replica.sync` (`both`) and the rendezvous address.
 
 ## 14. Open questions for the owner
 

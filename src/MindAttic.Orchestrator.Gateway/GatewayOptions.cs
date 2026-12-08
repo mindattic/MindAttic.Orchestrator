@@ -42,6 +42,7 @@ internal sealed record GatewayOptions
           --mesh-channels-per-link <n>    channels a peer may hold open on one link, 4 to 4096 (default 256)
           --mesh-ui-peer-batch-rows <n>   most shared-UI rows one ui-sync message carries to a peer, 1 to 5000 (default 500)
           --mesh-ui-peer-sync-ms <n>      how often the peer UI sync reads this machine's kept rows, 100 to 60000 (default 1000)
+          --mesh-ui-sync <mode>           how shared-UI rows travel: sql (no peer sync), peer or both (default both)
           --mesh-file-chunk-kb <n>        each chunk of a mesh file transfer, in KB, 16 to 1536 (default 1024)
           --mesh-file-max-mb <n>          largest file a mesh file transfer brings here, in MB, 1 to 65536 (default 4096)
           --mesh-file-stall-seconds <n>   a mesh file transfer waits on its next message, 5 to 3600 (default 60)
@@ -112,8 +113,11 @@ internal sealed record GatewayOptions
     public int MeshUiPeerBatchRows { get; init; } = 500;
     public int MeshUiPeerSyncMs { get; init; } = 1000;
 
+    /// <summary>The daemon's <c>replica.sync</c> (M.ORCH-T3803): sql, peer or both.</summary>
+    public string MeshUiReplicaSync { get; init; } = MindAttic.Orchestrator.Mesh.Transport.ReplicaSyncChoice.Default;
+
     /// <summary>The ui-sync options these make.</summary>
-    public MindAttic.Orchestrator.Mesh.Transport.UiSyncOptions MeshUiSync => new(MeshUiPeerBatchRows, TimeSpan.FromMilliseconds(MeshUiPeerSyncMs));
+    public MindAttic.Orchestrator.Mesh.Transport.UiSyncOptions MeshUiSync => new(MeshUiPeerBatchRows, TimeSpan.FromMilliseconds(MeshUiPeerSyncMs), MeshUiReplicaSync);
 
     /// <summary>The file-transfer and deploy channels' numbers (M.ORCH-T3814), the daemon's <c>MeshFile*</c>, <c>MeshDeployMaxMb</c>
     /// and <c>MeshDeployTimeoutMinutes</c> settings.</summary>
@@ -242,6 +246,7 @@ internal sealed record GatewayOptions
                 case "--mesh-deploy-max-mb" when int.TryParse(value, out var dm) && dm is >= 16 and <= 65536: o = o with { MeshDeployMaxMb = dm }; break;
                 case "--mesh-deploy-timeout-minutes" when int.TryParse(value, out var dt) && dt is >= 5 and <= 240: o = o with { MeshDeployTimeoutMinutes = dt }; break;
                 case "--mesh-ui-peer-sync-ms" when int.TryParse(value, out var us) && us is >= 100 and <= 60000: o = o with { MeshUiPeerSyncMs = us }; break;
+                case "--mesh-ui-sync" when MindAttic.Orchestrator.Mesh.Transport.ReplicaSyncChoice.Normalize(value) is { } um: o = o with { MeshUiReplicaSync = um }; break;
                 case "--mesh-rendezvous" when MindAttic.Orchestrator.Mesh.Transport.MeshTraversalOptions.RendezvousAddress(value, 7446) is not null: o = o with { MeshRendezvous = value.Trim() }; break;
                 case "--mesh-rendezvous-port" when int.TryParse(value, out var rp) && rp is >= 1 and <= 65535: o = o with { MeshRendezvousPort = rp }; break;
                 case "--mesh-rendezvous-register-seconds" when int.TryParse(value, out var rr) && rr is >= 5 and <= 300: o = o with { MeshRendezvousRegisterSeconds = rr }; break;

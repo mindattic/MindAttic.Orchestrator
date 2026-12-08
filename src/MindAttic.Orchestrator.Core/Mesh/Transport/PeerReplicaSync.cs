@@ -4,14 +4,16 @@ using MindAttic.Orchestrator.Settings;
 
 namespace MindAttic.Orchestrator.Mesh.Transport;
 
-/// <summary>How the ui-sync channel batches and how often it looks for rows other processes on this machine kept (M.ORCH-T3704).</summary>
-public sealed record UiSyncOptions(int BatchRows, TimeSpan SyncEvery)
+/// <summary>How the ui-sync channel batches and how often it looks for rows other processes on this machine kept (M.ORCH-T3704), and
+/// <see cref="Mode"/>, the <c>replica.sync</c> setting (<see cref="ReplicaSyncChoice"/>, M.ORCH-T3803).</summary>
+public sealed record UiSyncOptions(int BatchRows, TimeSpan SyncEvery, string Mode = ReplicaSyncChoice.Default)
 {
     public const int MinBatchRows = 1, MaxBatchRows = 5000, MinSyncMs = 100, MaxSyncMs = 60000;
 
     public static UiSyncOptions From(OrchestratorSettings s) => new(
         Math.Clamp(s.MeshUiPeerBatchRows, MinBatchRows, MaxBatchRows),
-        TimeSpan.FromMilliseconds(Math.Clamp(s.MeshUiPeerSyncMs, MinSyncMs, MaxSyncMs)));
+        TimeSpan.FromMilliseconds(Math.Clamp(s.MeshUiPeerSyncMs, MinSyncMs, MaxSyncMs)),
+        ReplicaSyncChoice.Normalize(s.MeshUiReplicaSync) ?? ReplicaSyncChoice.Default);
 
     public static UiSyncOptions Default { get; } = From(new OrchestratorSettings());
 }
@@ -20,10 +22,10 @@ public sealed record UiSyncOptions(int BatchRows, TimeSpan SyncEvery)
 public sealed record UiSyncKey(string Key, long Rev);
 
 /// <summary>One message of the ui-sync channel: a <c>digest</c> (part of the keys and revisions held; <see cref="Last"/> on its final
-/// part, and <see cref="Ask"/> there when the sender wants the other's digest back) or <c>rows</c>, always for one scope and restore
-/// epoch.</summary>
+/// part, and <see cref="Ask"/> there when the sender wants the other's digest back), <c>rows</c> or <c>edits</c> (edits made without
+/// the store, M.ORCH-T3803), always for one scope and restore epoch.</summary>
 public sealed record UiSyncMessage(int V, string Type, string Scope, long Epoch, IReadOnlyList<UiSyncKey>? Digest = null,
-    IReadOnlyList<MeshUiState.Row>? Rows = null, bool Last = false, bool Ask = false);
+    IReadOnlyList<MeshUiState.Row>? Rows = null, bool Last = false, bool Ask = false, IReadOnlyList<PeerEdit>? Edits = null);
 
 /// <summary>
 /// Carries <see cref="MeshUiReplica"/>'s rows peer to peer on the <see cref="ChannelKinds.UiSync"/> channel (M.ORCH-T3704,
@@ -36,6 +38,10 @@ public sealed record UiSyncMessage(int V, string Type, string Scope, long Epoch,
 /// a row that arrives by both paths, or twice, changes nothing the second time. Rows and digests of another scope or restore
 /// epoch are ignored, since revisions of different epochs don't compare; when the replica's epoch changes, a digest asking for the
 /// other's back goes on every live channel, so two nodes that move to a new epoch one after the other still catch up (M.ORCH-T3802).
+/// Edits the store hasn't answered travel as <see cref="PeerEdit"/>s stamped by this node's <see cref="HlcClock"/> (M.ORCH-T3803):
+/// every one with <c>replica.sync = peer</c>, and with <c>both</c> those waiting while the store can't be reached. Each side sends the
+/// ones it holds after its digest, a received one moves the clock past its reading, and one the replica takes goes on to the other
+/// links, so they reach every node and the higher reading wins everywhere.
 /// </summary>
 public sealed class PeerReplicaSync : IDisposable
 {
@@ -49,17 +55,23 @@ public sealed class PeerReplicaSync : IDisposable
     private readonly UiSyncOptions options;
     private readonly Action<string>? log;
     private readonly ConcurrentDictionary<PeerChannel, byte> live = new();
+    private readonly ConcurrentDictionary<Guid, byte> stamped = new();
+    private HlcClock clock;
     private readonly CancellationTokenSource stop = new();
     private int maxMessage = ChannelOptions.Default.MaxMessage;
     private long announced;
 
-    public PeerReplicaSync(MeshUiReplica replica, UiSyncOptions? options = null, Action<string>? log = null)
+    /// <summary><paramref name="node"/> names this node in the HLC readings of its edits (the machine name when not given;
+    /// <see cref="Attach"/> uses the links' node id).</summary>
+    public PeerReplicaSync(MeshUiReplica replica, UiSyncOptions? options = null, Action<string>? log = null, string? node = null)
     {
         this.replica = replica;
         this.options = options ?? UiSyncOptions.Default;
         this.log = log;
+        clock = new(node ?? Environment.MachineName);
         announced = replica.Epoch;
         replica.Changed += OnChanged;
+        replica.OfflineChanged += OnOfflineChanged;
     }
 
     /// <summary>Serves the ui-sync channel on <paramref name="channels"/>: each one a peer opens runs a session.</summary>
@@ -83,6 +95,7 @@ public sealed class PeerReplicaSync : IDisposable
     /// <see cref="UiSyncOptions.SyncEvery"/> so rows the dashboard, daemon or CLI took in reach the peers.</summary>
     public void Attach(PeerConnectionManager manager)
     {
+        clock = new(manager.Self.NodeId);
         Register(manager.Channels);
         foreach (var link in manager.Links.Where(l => l.DialledBy == manager.Self.NodeId)) _ = TryOpenAsync(manager.Channels, link);
         manager.LinkUp += link =>
@@ -100,6 +113,8 @@ public sealed class PeerReplicaSync : IDisposable
         try
         {
             await SendDigestAsync(channel, cancel);
+            StampPending();
+            if (replica.PeerEdits is { Count: > 0 } held) await SendEditsAsync(channel, held, cancel);
             var theirs = new Dictionary<string, long>(StringComparer.Ordinal);
             while (await channel.ReceiveAsync(cancel) is { } bytes)
             {
@@ -121,6 +136,16 @@ public sealed class PeerReplicaSync : IDisposable
                         foreach (var row in rows) replica.Apply(row);
                     }
                     finally { applyingFrom = null; }
+                }
+                else if (message.Type == "edits" && message.Edits is { Count: > 0 } edits)
+                {
+                    var taken = new List<PeerEdit>();
+                    foreach (var edit in edits)
+                    {
+                        clock.Observe(edit.Hlc);
+                        if (replica.Apply(edit)) taken.Add(edit);
+                    }
+                    if (taken.Count > 0) Gossip(taken, channel.PeerNodeId);
                 }
             }
         }
@@ -165,6 +190,44 @@ public sealed class PeerReplicaSync : IDisposable
         if (batch.Count > 0) await SendAsync(channel, new UiSyncMessage(Version, "rows", scope, epoch, Rows: batch), cancel);
     }
 
+    private async Task SendEditsAsync(PeerChannel channel, IReadOnlyList<PeerEdit> edits, CancellationToken cancel)
+    {
+        var (scope, epoch) = (replica.Scope, replica.Epoch);
+        foreach (var batch in edits.Chunk(Math.Max(1, Math.Min(options.BatchRows, maxMessage / 1024))))
+            await SendAsync(channel, new UiSyncMessage(Version, "edits", scope, epoch, Edits: batch), cancel);
+    }
+
+    /// <summary>Stamps each edit the store hasn't answered that should travel (every one with <c>peer</c>, with <c>both</c> only while
+    /// the store can't be reached: this replica says it is offline, or a send of the edit failed) as a <see cref="PeerEdit"/>, once per op, and sends the ones the replica takes to every link.</summary>
+    private void StampPending()
+    {
+        var outbox = replica.Outbox;
+        foreach (var id in stamped.Keys.Where(id => !outbox.Any(o => o.OpId == id))) stamped.TryRemove(id, out _);
+        if (options.Mode == ReplicaSyncChoice.Sql) return;
+        var all = options.Mode == ReplicaSyncChoice.Peer || replica.Offline;
+        var taken = new List<PeerEdit>();
+        foreach (var op in outbox.Where(o => (all || o.Attempts > 0) && stamped.TryAdd(o.OpId, 0)))
+        {
+            var edit = new PeerEdit(op.Key, op.Deleted ? null : op.Value, op.BaseRev, clock.Node, clock.Now(), op.OpId, op.At);
+            if (replica.Apply(edit)) taken.Add(edit);
+        }
+        if (taken.Count > 0) Gossip(taken, null);
+    }
+
+    private void Gossip(IReadOnlyList<PeerEdit> edits, string? from)
+    {
+        foreach (var channel in live.Keys.Where(c => c.PeerNodeId != from)) _ = TrySendEditsAsync(channel, edits);
+    }
+
+    private async Task TrySendEditsAsync(PeerChannel channel, IReadOnlyList<PeerEdit> edits)
+    {
+        try { await SendEditsAsync(channel, edits, stop.Token); }
+        catch (Exception e) when (e is IOException or ObjectDisposedException or OperationCanceledException or System.Net.Quic.QuicException)
+        {
+            log?.Invoke($"ui sync edits to {Short(channel.PeerNodeId)} failed: {e.Message}");
+        }
+    }
+
     private static ValueTask SendAsync(PeerChannel channel, UiSyncMessage message, CancellationToken cancel) =>
         channel.SendAsync(JsonSerializer.SerializeToUtf8Bytes(message, Json), cancel);
 
@@ -172,9 +235,19 @@ public sealed class PeerReplicaSync : IDisposable
     private void OnChanged(object? sender, MeshUiReplica.Change change)
     {
         CheckEpoch();
-        if (change.New is not { Rev: > 0 } row || replica.Pending(change.Key) is not null) return;
+        if (replica.Pending(change.Key) is not null)
+        {
+            StampPending();
+            return;
+        }
+        if (change.New is not { Rev: > 0 } row || replica.Peer(change.Key) is not null) return;
         var from = applyingFrom;
         foreach (var channel in live.Keys.Where(c => c.PeerNodeId != from)) _ = TrySendRowsAsync(channel, [row]);
+    }
+
+    private void OnOfflineChanged(object? sender, bool offline)
+    {
+        if (offline) StampPending();
     }
 
     /// <summary>When the replica moved to another restore epoch since the last look, asks every live channel's peer to exchange
@@ -220,6 +293,7 @@ public sealed class PeerReplicaSync : IDisposable
                 await Task.Delay(options.SyncEvery, cancel);
                 replica.Sync();
                 CheckEpoch();
+                StampPending();
             }
             catch (OperationCanceledException) when (cancel.IsCancellationRequested) { return; }
             catch (Exception e) { log?.Invoke($"ui sync: reading the kept replica failed: {e.Message}"); }
@@ -229,6 +303,7 @@ public sealed class PeerReplicaSync : IDisposable
     public void Dispose()
     {
         replica.Changed -= OnChanged;
+        replica.OfflineChanged -= OnOfflineChanged;
         stop.Cancel();
         stop.Dispose();
     }

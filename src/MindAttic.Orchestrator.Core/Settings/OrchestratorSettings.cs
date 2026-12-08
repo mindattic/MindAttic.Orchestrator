@@ -726,6 +726,11 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public int MeshUiPeerSyncMs { get; init; } = 1000;
 
+    /// <summary><c>replica.sync</c>: how shared-UI rows travel between nodes, sql, peer or both (M.ORCH-T3803,
+    /// <see cref="Mesh.Transport.ReplicaSyncChoice"/>).</summary>
+    [MeshShared]
+    public string MeshUiReplicaSync { get; init; } = Mesh.Transport.ReplicaSyncChoice.Default;
+
     /// <summary>Seconds a hosted CLI must have stayed idle, and since the last queued prompt typed into it, before the next one
     /// is delivered (M.ORCH-T3134).</summary>
     [MeshShared]

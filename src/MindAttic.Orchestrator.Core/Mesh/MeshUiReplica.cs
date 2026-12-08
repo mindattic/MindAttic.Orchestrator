@@ -1,4 +1,5 @@
 using System.Data.Common;
+using MindAttic.Orchestrator.Mesh.Transport;
 using MindAttic.Orchestrator.Settings;
 
 namespace MindAttic.Orchestrator.Mesh;
@@ -23,6 +24,9 @@ namespace MindAttic.Orchestrator.Mesh;
 /// the row in one write transaction and merges, rows by revision and the outbox by op id, taking in the other processes' pending
 /// edits and keeping its own; an edit leaves the row only once a process got the store's answer for it or replaced it with a newer
 /// edit of its key (M.ORCH-T3043). <see cref="Sync"/> takes in what the others kept without anything of its own to save.
+/// Edits made without the store arrive from mesh peers as <see cref="PeerEdit"/>s (M.ORCH-T3803): of two for a key the higher HLC
+/// wins, and one shows over the store's row until the store numbers a revision above the one it was made on; they are kept with the
+/// rows and dropped with them when the epoch changes.
 /// </summary>
 public sealed class MeshUiReplica
 {
@@ -37,6 +41,7 @@ public sealed class MeshUiReplica
         public long Watermark { get; set; }
         public List<MeshUiState.Row> Rows { get; set; } = [];
         public List<Op> Outbox { get; set; } = [];
+        public List<PeerEdit> Peer { get; set; } = [];
     }
 
     /// <summary>One key whose row changed: what it held before (null: nothing) and what it holds now (null: dropped by a snapshot).</summary>
@@ -89,6 +94,7 @@ public sealed class MeshUiReplica
     private readonly Dictionary<string, (Guid OpId, DateTime At)> acked = new(StringComparer.Ordinal);
     private readonly List<LostEdit> lost = [];
     private readonly Dictionary<string, MeshUiState.Row> rows = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, PeerEdit> peer = new(StringComparer.Ordinal);
     private readonly List<Op> outbox = [];
     private readonly HashSet<Guid> unsaved = [];
     private readonly HashSet<Guid> dropped = [];
@@ -127,6 +133,7 @@ public sealed class MeshUiReplica
                 (epoch, watermark) = (saved.Epoch, saved.Watermark);
                 foreach (var row in saved.Rows.Where(Shared)) MeshUiState.Apply(rows, row);
                 outbox.AddRange((saved.Outbox ?? []).Where(o => MeshUiKeys.IsShared(o.Key)));
+                foreach (var edit in saved.Peer ?? []) MergePeer(edit);
                 caughtUp = saved.Watermark > 0;
             }
         }
@@ -148,6 +155,7 @@ public sealed class MeshUiReplica
             lock (gate)
             {
                 var shown = new Dictionary<string, MeshUiState.Row>(rows, StringComparer.Ordinal);
+                foreach (var edit in peer.Values.Where(Stands)) shown[edit.Key] = PeerRow(edit);
                 foreach (var op in outbox) shown[op.Key] = PendingRow(op);
                 return shown;
             }
@@ -169,6 +177,38 @@ public sealed class MeshUiReplica
 
     /// <summary><paramref name="key"/>'s JSON value; null when it has none or was deleted.</summary>
     public string? Value(string key) => Get(key) is { Deleted: false } row ? row.Value : null;
+
+    /// <summary>The peer's edit standing over the store's row for <paramref name="key"/>; null when none does.</summary>
+    public PeerEdit? Peer(string key) { lock (gate) return peer.TryGetValue(key, out var edit) && Stands(edit) ? edit : null; }
+
+    /// <summary>A copy of every peer's edit standing over the store's rows.</summary>
+    public IReadOnlyList<PeerEdit> PeerEdits { get { lock (gate) return [.. peer.Values.Where(Stands)]; } }
+
+    /// <summary>Takes in <paramref name="edit"/>, made without the store, when it beats the peer edit held for its key and the store
+    /// holds no revision above its base; answers whether it was taken. Announces the key when it now shows differently.</summary>
+    public bool Apply(PeerEdit edit)
+    {
+        var changes = new List<Change>();
+        lock (gate)
+        {
+            var old = Shown(edit.Key);
+            if (!MergePeer(edit)) return false;
+            if (Shown(edit.Key) is var now && !Equals(old, now)) changes.Add(new(edit.Key, old, now));
+            Keep();
+        }
+        Raise(changes);
+        return true;
+    }
+
+    private bool MergePeer(PeerEdit edit)
+    {
+        if (!MeshUiKeys.IsShared(edit.Key) || !Stands(edit)) return false;
+        if (peer.TryGetValue(edit.Key, out var held) && held.Hlc.CompareTo(edit.Hlc) >= 0) return false;
+        peer[edit.Key] = edit;
+        return true;
+    }
+
+    private bool Stands(PeerEdit edit) => edit.BaseRev >= (rows.GetValueOrDefault(edit.Key)?.Rev ?? 0);
 
     /// <summary>The edit waiting for the store on <paramref name="key"/>; null when none is.</summary>
     public Op? Pending(string key) { lock (gate) return outbox.Find(o => o.Key == key); }
@@ -364,6 +404,7 @@ public sealed class MeshUiReplica
                 foreach (var (key, old) in rows)
                     if (next.TryGetValue(key, out var now)) NoteLost(key, old, now);
                 if (caughtUp && batch.Epoch != epoch) ReplayAll();
+                if (batch.Epoch != epoch) peer.Clear();
                 rows.Clear();
                 foreach (var (key, row) in next) rows[key] = row;
                 (epoch, watermark) = (batch.Epoch, batch.To);
@@ -397,12 +438,13 @@ public sealed class MeshUiReplica
         foreach (var row in incoming.Where(r => r.Scope == Scope && Shared(r)))
         {
             var old = rows.GetValueOrDefault(row.Key);
+            var shown = Shown(row.Key);
             if (!MeshUiState.Apply(rows, row)) continue;
             NoteLost(row.Key, old, row);
-            before.TryAdd(row.Key, old);
+            before.TryAdd(row.Key, shown);
         }
         foreach (var (key, old) in before)
-            if (!IsPending(key)) changes.Add(new(key, old, rows[key]));
+            if (!IsPending(key) && Shown(key) is var now && !Equals(old, now)) changes.Add(new(key, old, now));
         return before.Count > 0;
     }
 
@@ -420,7 +462,12 @@ public sealed class MeshUiReplica
 
     private bool IsPending(string key) => outbox.Exists(o => o.Key == key);
 
-    private MeshUiState.Row? Shown(string key) => outbox.Find(o => o.Key == key) is { } op ? PendingRow(op) : rows.GetValueOrDefault(key);
+    private MeshUiState.Row? Shown(string key) =>
+        outbox.Find(o => o.Key == key) is { } op ? PendingRow(op)
+        : peer.TryGetValue(key, out var edit) && Stands(edit) ? PeerRow(edit)
+        : rows.GetValueOrDefault(key);
+
+    private MeshUiState.Row PeerRow(PeerEdit edit) => new(Scope, edit.Key, edit.Value, edit.Value is null, edit.BaseRev, edit.OpId, edit.Writer, null, edit.At);
 
     private MeshUiState.Row PendingRow(Op op) => new(Scope, op.Key, op.Deleted ? null : op.Value, op.Deleted, op.BaseRev, op.OpId, "", null, op.At);
 
@@ -472,11 +519,12 @@ public sealed class MeshUiReplica
                 (saved.Scope, saved.Epoch, saved.Watermark) = (Scope, epoch, watermark);
                 saved.Rows = [.. rows.Values.OrderBy(r => r.Rev)];
                 saved.Outbox = [.. outbox];
+                saved.Peer = [.. peer.Values.Where(Stands)];
             });
         }
         catch (InvalidDataException)
         {
-            try { store.Save(StateName, new Saved { Scope = Scope, Epoch = epoch, Watermark = watermark, Rows = [.. rows.Values.OrderBy(r => r.Rev)], Outbox = [.. outbox] }); }
+            try { store.Save(StateName, new Saved { Scope = Scope, Epoch = epoch, Watermark = watermark, Rows = [.. rows.Values.OrderBy(r => r.Rev)], Outbox = [.. outbox], Peer = [.. peer.Values.Where(Stands)] }); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DbException) { return; }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DbException) { return; }
@@ -501,13 +549,16 @@ public sealed class MeshUiReplica
                 if (MeshUiState.Apply(rows, row)) NoteLost(row.Key, old, row);
             }
             watermark = Math.Max(watermark, saved.Watermark);
+            foreach (var edit in saved.Peer ?? []) MergePeer(edit);
         }
         else if (saved.Epoch > epoch)
         {
             if (caughtUp) ReplayAll();
             rows.Clear();
+            peer.Clear();
             foreach (var row in saved.Rows.Where(Shared)) MeshUiState.Apply(rows, row);
             (epoch, watermark) = (saved.Epoch, saved.Watermark);
+            foreach (var edit in saved.Peer ?? []) MergePeer(edit);
         }
         caughtUp |= watermark > 0;
         var mine = outbox.ToDictionary(o => o.OpId);

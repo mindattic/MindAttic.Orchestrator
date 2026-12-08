@@ -749,6 +749,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(100, 60000)]
     public int MeshUiPeerSyncMs { get; set; } = 1000;
 
+    /// <summary><c>replica.sync</c>: how shared-UI rows travel between mesh machines (M.ORCH-T3803).</summary>
+    [Setting("Mesh UI replica sync", Group = "Scheduler", Order = 11,
+        Help = "How shared-UI rows (panels, tab names, order) travel between mesh machines: sql only through the shared database; peer also straight between enrolled machines, every edit going to them at once even before the database takes it; both (the default) through the database and straight between machines, edits going straight only while the database can't be reached.")]
+    [SettingChoices(Mesh.Transport.ReplicaSyncChoice.Sql, Mesh.Transport.ReplicaSyncChoice.Peer, Mesh.Transport.ReplicaSyncChoice.Both)]
+    public string MeshUiReplicaSync { get; set; } = Mesh.Transport.ReplicaSyncChoice.Default;
+
     /// <summary>Seconds a hosted CLI stays idle before its next queued prompt is typed into it (M.ORCH-T3134).</summary>
     [Setting("Prompt queue settle (s)", Group = "Scheduler", Order = 11,
         Help = "Seconds a CLI must have sat idle at its prompt, and since the last queued prompt was typed into it, before the next queued prompt is delivered.")]
@@ -2768,6 +2774,7 @@ public sealed class OrchestratorVaultSettings
         MeshUiOutboxBackoffMaxMs = s.MeshUiOutboxBackoffMaxMs,
         MeshUiPeerBatchRows = s.MeshUiPeerBatchRows,
         MeshUiPeerSyncMs = s.MeshUiPeerSyncMs,
+        MeshUiReplicaSync = s.MeshUiReplicaSync,
         PromptQueueSettleSeconds = s.PromptQueueSettleSeconds,
         PromptImageMaxKB = s.PromptImageMaxKB,
         PromptImageChipTimeoutMs = s.PromptImageChipTimeoutMs,
@@ -3233,6 +3240,7 @@ public sealed class OrchestratorVaultSettings
         MeshUiOutboxBackoffMaxMs = MeshUiOutboxBackoffMaxMs,
         MeshUiPeerBatchRows = Math.Clamp(MeshUiPeerBatchRows, 1, 5000),
         MeshUiPeerSyncMs = Math.Clamp(MeshUiPeerSyncMs, 100, 60000),
+        MeshUiReplicaSync = Mesh.Transport.ReplicaSyncChoice.Normalize(MeshUiReplicaSync) ?? Mesh.Transport.ReplicaSyncChoice.Default,
         PromptQueueSettleSeconds = Math.Clamp(PromptQueueSettleSeconds, 1, 120),
         PromptImageMaxKB = Math.Clamp(PromptImageMaxKB, 1, 51200),
         PromptImageChipTimeoutMs = Math.Clamp(PromptImageChipTimeoutMs, 250, 30000),

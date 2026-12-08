@@ -11,7 +11,9 @@ namespace MindAttic.Orchestrator.Tests;
 /// database's path is applied once, an equal revision leaves the held row (the replica's rule), and another epoch's rows are ignored.
 /// M.ORCH-T3802: hosted as the Gateway hosts it (attached to two link managers, each replica on its node's kept copy), a row one
 /// node's dashboard keeps reaches the other's kept copy after both move to a new epoch one after the other; the two settings reach
-/// the Gateway as --mesh-* arguments.</summary>
+/// the Gateway as --mesh-* arguments. M.ORCH-T3803: HLC readings order and never go back; an edit made without the store travels as
+/// a peer edit (with replica.sync = peer at once, with both once a send to the store failed), the higher HLC wins, and the store's row
+/// above its base replaces it.</summary>
 public sealed class MeshPeerReplicaSyncTests
 {
     private readonly TempDirs temps = new();
@@ -42,14 +44,15 @@ public sealed class MeshPeerReplicaSyncTests
         }
     }
 
-    private static async Task<(PeerReplicaSync One, PeerReplicaSync Two, IAsyncDisposable[] Links)> Connect(MeshUiReplica one, MeshUiReplica two)
+    private static async Task<(PeerReplicaSync One, PeerReplicaSync Two, IAsyncDisposable[] Links)> Connect(MeshUiReplica one, MeshUiReplica two,
+        UiSyncOptions? options = null)
     {
         var (dialled, accepted) = await MeshChannelTests.WssPair(PeerLinkOptions.Default);
         var serving = new ChannelRegistry(ChannelOptions.Default);
-        var syncTwo = new PeerReplicaSync(two);
+        var syncTwo = new PeerReplicaSync(two, options, node: "two");
         syncTwo.Register(serving);
         _ = serving.ServeAsync(accepted);
-        var syncOne = new PeerReplicaSync(one);
+        var syncOne = new PeerReplicaSync(one, options, node: "one");
         _ = syncOne.OpenAsync(new ChannelRegistry(ChannelOptions.Default), dialled);
         return (syncOne, syncTwo, [dialled, accepted]);
     }
@@ -96,6 +99,78 @@ public sealed class MeshPeerReplicaSyncTests
             Assert.That(two.Apply(row), Is.Empty, "the same row from the shared database changes nothing");
             await Task.Delay(200);
             Assert.That(changes, Is.EqualTo(1));
+        }
+        finally
+        {
+            s1.Dispose();
+            s2.Dispose();
+            foreach (var link in links) await link.DisposeAsync();
+        }
+    }
+
+    [Test]
+    public void Hlc_ReadingsNeverGoBack_AndStayAheadOfWhatWasObserved()
+    {
+        var at = new DateTime(2026, 12, 7, 12, 0, 0, DateTimeKind.Utc);
+        var clock = new HlcClock("one", () => at);
+        var first = clock.Now();
+        var second = clock.Now();
+        Assert.That(second.CompareTo(first), Is.GreaterThan(0), "same millisecond: the counter moves");
+        var remote = new Hlc(first.Wall + 60_000, 5, "two");
+        clock.Observe(remote);
+        Assert.That(clock.Now().CompareTo(remote), Is.GreaterThan(0), "a peer's clock ahead: the next reading still orders after it");
+        Assert.That(new Hlc(1, 0, "b").CompareTo(new Hlc(1, 0, "a")), Is.GreaterThan(0), "equal readings order by node");
+    }
+
+    [Test]
+    public void PeerEdit_TheHigherHlcWins_AndTheStoresRowAboveItsBaseReplacesIt()
+    {
+        var replica = Replica(2, Row(KeyA, "\"stored\"", 5));
+        PeerEdit Edit(string value, long wall, long baseRev = 5) => new(KeyA, value, baseRev, "n", new Hlc(wall, 0, "n"), Guid.NewGuid(), DateTime.UtcNow);
+        Assert.That(replica.Apply(Edit("\"late\"", 20)), Is.True);
+        Assert.That(replica.Apply(Edit("\"early\"", 10)), Is.False, "a lower HLC loses");
+        Assert.That(replica.Apply(Edit("\"stale\"", 30, baseRev: 4)), Is.False, "made on a revision the store has passed");
+        Assert.That(ValueOf(replica, KeyA), Is.EqualTo("\"late\""));
+        replica.Apply(Row(KeyA, "\"newer\"", 6));
+        Assert.That(ValueOf(replica, KeyA), Is.EqualTo("\"newer\""));
+        Assert.That(replica.Peer(KeyA), Is.Null);
+    }
+
+    [Test]
+    public async Task PeerMode_AnEditWithoutTheStoreReachesThePeer()
+    {
+        var one = Replica(3, Row(KeyA, "\"stored\"", 2));
+        var two = Replica(3, Row(KeyA, "\"stored\"", 2));
+        var (s1, s2, links) = await Connect(one, two, UiSyncOptions.Default with { Mode = ReplicaSyncChoice.Peer });
+        try
+        {
+            await Task.Delay(200);
+            one.Edit(KeyA, "\"peer\"");
+            await Until(() => ValueOf(two, KeyA) == "\"peer\"");
+            Assert.That(two.Peer(KeyA)?.Writer, Is.EqualTo("one"));
+        }
+        finally
+        {
+            s1.Dispose();
+            s2.Dispose();
+            foreach (var link in links) await link.DisposeAsync();
+        }
+    }
+
+    [Test]
+    public async Task BothMode_AnEditTravelsOnlyOnceASendToTheStoreFailed()
+    {
+        var one = Replica(3);
+        var two = Replica(3);
+        var (s1, s2, links) = await Connect(one, two, UiSyncOptions.Default with { Mode = ReplicaSyncChoice.Both });
+        try
+        {
+            await Task.Delay(200);
+            one.Edit(KeyA, "\"waiting\"");
+            await Task.Delay(300);
+            Assert.That(ValueOf(two, KeyA), Is.Null, "the store can still be reached");
+            one.Flush(_ => throw new TimeoutException(), 10, 100);
+            await Until(() => ValueOf(two, KeyA) == "\"waiting\"");
         }
         finally
         {
@@ -175,6 +250,9 @@ public sealed class MeshPeerReplicaSyncTests
         var options = GatewayOptions.Parse(new GatewaySettings { MeshUiSync = sync }.Arguments(), out var error);
         Assert.That(error, Is.Empty);
         Assert.That(options!.MeshUiSync, Is.EqualTo(sync));
+        var sql = UiSyncOptions.From(new OrchestratorSettings { MeshUiReplicaSync = "SQL" });
+        Assert.That(GatewayOptions.Parse(new GatewaySettings { MeshUiSync = sql }.Arguments(), out _)!.MeshUiSync.Mode, Is.EqualTo(ReplicaSyncChoice.Sql));
+        Assert.That(GatewayOptions.Parse(["serve", "--mesh-ui-sync", "carrier-pigeon"], out _), Is.Null);
         Assert.That(GatewayOptions.Parse([], out _)!.MeshUiSync, Is.EqualTo(UiSyncOptions.Default));
         Assert.That(GatewayOptions.Parse(["serve", "--mesh-ui-peer-batch-rows", "0"], out _), Is.Null);
         Assert.That(GatewayOptions.Parse(["serve", "--mesh-ui-peer-sync-ms", "often"], out _), Is.Null);

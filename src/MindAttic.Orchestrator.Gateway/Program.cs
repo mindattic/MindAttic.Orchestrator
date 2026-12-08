@@ -84,8 +84,9 @@ try
     }
     // M.ORCH-T3802: the shared UI rows synced peer to peer over those links, from a replica on this machine's own kept copy (the
     // orchestrator.db state row the dashboard, daemon and CLI keep): rows they take in reach the peers, and the peers' rows reach them.
+    // M.ORCH-T3803: replica.sync = sql leaves the rows to the shared database alone.
     MindAttic.Orchestrator.Mesh.Transport.PeerReplicaSync? uiSync = null;
-    if (meshLinks is not null)
+    if (meshLinks is not null && options.MeshUiSync.Mode != MindAttic.Orchestrator.Mesh.Transport.ReplicaSyncChoice.Sql)
     {
         uiSync = new MindAttic.Orchestrator.Mesh.Transport.PeerReplicaSync(
             new MindAttic.Orchestrator.Mesh.MeshUiReplica(new MindAttic.Orchestrator.Settings.JsonStore()), options.MeshUiSync, log.Write);
