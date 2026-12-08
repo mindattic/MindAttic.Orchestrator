@@ -16,6 +16,10 @@ namespace MindAttic.Orchestrator.Ui.Dashboard.Tabs;
 /// reorder here writes those rows (<see cref="ShareOrder"/>), so every node lists a login's tabs alike. A tab's own colour is
 /// shared the same way (M.ORCH-T4103): its <c>tab/{gateway|id}/color</c> row (<see cref="SharedColors"/>) is laid over the
 /// tab's colour, a cleared row giving its login's again, and <see cref="ShareColor"/> writes it.
+/// <para>In a mesh or not, a tab here keeps its own place and colour in its session's <see cref="TermPaneFile"/>, where WPF's
+/// strip keeps them (M.ORCH-T4227): a reorder stamps <see cref="PaneRequest.Order"/> on each of the login's tabs and a recolour
+/// sets <see cref="PaneRequest.CustomColor"/>, and every pass lays the tabs out and paints them from those files
+/// (<see cref="Kept"/>) before the shared rows, so neither is undone by the next pass or a restart of the host.</para>
 /// </summary>
 public sealed class TabsFeed(DashboardModel model, Func<LoginCardsRead, DateTime, IReadOnlyList<LoginTabs>?> readTabs) : IDisposable
 {
@@ -25,6 +29,36 @@ public sealed class TabsFeed(DashboardModel model, Func<LoginCardsRead, DateTime
     /// <summary>The gateway name the mesh knows this machine's sessions by (<see cref="TeamWall.KeyOf"/>), as WPF's tab strip
     /// names them.</summary>
     public Func<string> HereGateway { get; set; } = () => Environment.MachineName;
+
+    /// <summary>The pane file of the session a tab here shows (<see cref="TermPaneFile.Read"/>); null for none.</summary>
+    public Func<string, PaneRequest?> ReadPane { get; set; } = id => TermPaneFile.Read(id);
+
+    /// <summary>Saves a change to the pane file of the session a tab here shows (<see cref="SavePaneFile"/>); false when it
+    /// has no session or the file couldn't be written.</summary>
+    public Func<string, Func<PaneRequest, PaneRequest>, bool> SavePane { get; set; } = (id, change) => SavePaneFile(id, change);
+
+    /// <summary>Session <paramref name="id"/>'s pane file with <paramref name="change"/> made to it, built from the session's
+    /// record when it has none (<see cref="TermPaneFile.FromRecord"/>); false for no such session or a file that couldn't be
+    /// written.</summary>
+    public static bool SavePaneFile(string id, Func<PaneRequest, PaneRequest> change, string? directory = null)
+    {
+        var request = TermPaneFile.Read(id, directory) ?? (TermSessions.Get(id, directory) is { } session ? TermPaneFile.FromRecord(session) : null);
+        return request is not null && TermPaneFile.Write(id, change(request), directory);
+    }
+
+    /// <summary><paramref name="login"/>'s tabs of this machine as their pane files have them (M.ORCH-T4227): by the place each
+    /// was last moved to (<see cref="PaneRequest.Order"/>, as WPF's strip sorts them), one with none after those in the order
+    /// given, and each in the colour picked for it (<see cref="PaneRequest.CustomColor"/>).</summary>
+    public LoginTabs Kept(LoginTabs login)
+    {
+        var panes = login.Tabs.Select(t => (Tab: t, Pane: t.Node is null ? ReadPane(t.Id) : null)).ToList();
+        if (panes.All(p => p.Pane is null)) return login;
+        return login with
+        {
+            Tabs = [.. panes.OrderBy(p => p.Pane?.Order ?? long.MaxValue)
+                .Select(p => LoginLook.CleanColor(p.Pane?.CustomColor) is { } hex ? p.Tab with { Color = hex } : p.Tab)],
+        };
+    }
 
     /// <summary>Mirrors the tabs after every login cards pass from now on, and lays them out again whenever a tab's shared order
     /// or colour row changes.</summary>
@@ -54,7 +88,7 @@ public sealed class TabsFeed(DashboardModel model, Func<LoginCardsRead, DateTime
 
     /// <summary><paramref name="all"/> with each login's tabs laid out by the shared order (<see cref="TabOrder.Arrange"/>): the
     /// tabs with an order row sort among themselves, the rest keep their slots. A tab with a shared colour row is in that
-    /// colour, its login's (null) for a cleared row. As given outside a mesh.</summary>
+    /// colour, its login's (null) for a cleared row. As given outside a mesh, where <see cref="Kept"/> alone lays them out.</summary>
     public IReadOnlyList<LoginTabs> Arranged(IReadOnlyList<LoginTabs> all)
     {
         if (model.MeshFeed.Last is null) return all;
@@ -66,22 +100,42 @@ public sealed class TabsFeed(DashboardModel model, Func<LoginCardsRead, DateTime
         SharedColors.From(model.MeshUi.Replica.Get(SharedColors.TabKey(SessionKeyOf(tab)))) is (true, var hex) ? tab with { Color = hex } : tab;
 
     /// <summary>Tab <paramref name="tabId"/> was moved among its login's tabs here: its new place goes to the shared UI state
-    /// (the rows <see cref="TabOrder.Moved"/> picks), so every node lays the tab out there. Nothing outside a mesh.</summary>
+    /// (the rows <see cref="TabOrder.Moved"/> picks), so every node lays the tab out there; outside a mesh only this machine
+    /// keeps it (<see cref="KeepOrder"/>).</summary>
     public void ShareOrder(string tabId)
     {
-        if (model.MeshFeed.Last is null || model.Tabs.Get(tabId) is not { } tab || model.Tabs.LoginOf(tabId) is not { } login) return;
+        if (model.Tabs.Get(tabId) is not { } tab || model.Tabs.LoginOf(tabId) is not { } login) return;
+        KeepOrder(login);
+        if (model.MeshFeed.Last is null) return;
         foreach (var (key, order) in TabOrder.Moved([.. model.Tabs.TabsFor(login).Select(SessionKeyOf)], SessionKeyOf(tab), SharedOrder))
             model.MeshUi.Replica.Edit(TabOrder.SharedKey(key), TabOrder.ValueOf(order));
         model.MeshUi.Tick();
     }
 
     /// <summary>Tab <paramref name="tabId"/> was given a colour of its own here, or its login's again: that goes to the shared UI
-    /// state under its session key, so every node paints the tab alike. Nothing outside a mesh.</summary>
+    /// state under its session key, so every node paints the tab alike; outside a mesh only this machine keeps it, in the
+    /// tab's pane file.</summary>
     public void ShareColor(string tabId)
     {
-        if (model.MeshFeed.Last is null || model.Tabs.Get(tabId) is not { } tab) return;
+        if (model.Tabs.Get(tabId) is not { } tab) return;
+        if (tab.Node is null && !SavePane(tab.Id, pane => pane with { CustomColor = tab.Color }))
+            OrchestratorLog.For("Dashboard").Warning("Couldn't save tab {Tab:l}'s colour to its tab file", tab.Id);
+        if (model.MeshFeed.Last is null) return;
         model.MeshUi.Replica.Edit(SharedColors.TabKey(SessionKeyOf(tab)), SharedColors.ValueOf(tab.Color));
         model.MeshUi.Tick();
+    }
+
+    /// <summary>Stamps every tab of <paramref name="login"/> that runs here with a fresh, rising place in the order they are
+    /// listed now, in each one's pane file, as WPF's strip does after a drag (M.ORCH-T1526).</summary>
+    private void KeepOrder(string login)
+    {
+        var stamp = DateTime.UtcNow.Ticks;
+        foreach (var tab in model.Tabs.TabsFor(login).Where(t => t.Node is null))
+        {
+            var order = stamp++;
+            if (!SavePane(tab.Id, pane => pane with { Order = order }))
+                OrchestratorLog.For("Dashboard").Warning("Couldn't save tab {Tab:l}'s new place to its tab file", tab.Id);
+        }
     }
 
     private string? SharedOrder(string sessionKey) => TabOrder.OrderFrom(model.MeshUi.Replica.Value(TabOrder.SharedKey(sessionKey)));
@@ -92,7 +146,7 @@ public sealed class TabsFeed(DashboardModel model, Func<LoginCardsRead, DateTime
         try
         {
             if (readTabs(cards, nowUtc) is not { } tabs) return;
-            lock (mirroring) model.Tabs.Mirror(Arranged([.. tabs, .. model.Tabs.Peers.Alive(model.MeshFeed.Last?.Sources)]));
+            lock (mirroring) model.Tabs.Mirror(Arranged([.. tabs.Select(Kept), .. model.Tabs.Peers.Alive(model.MeshFeed.Last?.Sources)]));
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

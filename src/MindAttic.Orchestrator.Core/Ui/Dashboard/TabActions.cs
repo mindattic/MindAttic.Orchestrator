@@ -8,7 +8,8 @@ namespace MindAttic.Orchestrator.Ui.Dashboard;
 /// <summary>
 /// A CLI tab's close, rename and reorder without a window (M.ORCH-T4034): close ends the tab's hosted session on this machine
 /// (<see cref="TermHostKill"/>, as the WPF tab's X does) and drops it from <see cref="TabsModel"/>; rename sets its title there
-/// and reorder its place among its login's tabs, which in a mesh goes to the shared UI state too (<see cref="TabsFeed.ShareOrder"/>).
+/// and reorder its place among its login's tabs, which its pane file keeps (M.ORCH-T4227) and in a mesh the shared UI state too
+/// (<see cref="TabsFeed.ShareOrder"/>).
 /// The tabs slice publishes either. The page asks before a close, so this closes at once; the WPF host handles both commands
 /// with its own panes instead, and closing a peer machine's tab only stops showing it here.
 /// </summary>
