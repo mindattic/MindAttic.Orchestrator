@@ -45,3 +45,46 @@
   max-height: min(360px, 50vh);
   overflow-y: auto;
 }
+
+.orch-welcome {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ma-space-3);
+}
+
+.orch-welcome__heading {
+  margin: 0;
+}
+
+.orch-welcome__muted {
+  margin: 0;
+  color: var(--ma-muted);
+}
+
+.orch-welcome__extra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ma-space-2);
+  margin-top: var(--ma-space-2);
+}
+
+.orch-build {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ma-space-2);
+}
+
+.orch-build__header {
+  margin: 0;
+  font-size: 1.1em;
+}
+
+.orch-build__log {
+  height: min(320px, 50vh);
+  margin: 0;
+  overflow: auto;
+  white-space: pre;
+  font-family: Consolas, monospace;
+  font-size: 12px;
+}
