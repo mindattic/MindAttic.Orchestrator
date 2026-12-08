@@ -55,15 +55,20 @@ const enabled = {
     "Open Tickets",
     "User Management",
     "Settings",
+    "Dashboard window",
+    "Quick Save All",
     "About",
   ],
-  Settings: ["Vault", "Project settings", "Provider", "Model"],
-  Shells: ["Command Prompt (Admin)", "PowerShell (Admin)"],
+  Git: ["Commit and push projects…", "Refresh projects", "Commit + push all dirty projects…"],
+  Settings: ["Vault", "Provider", "Model"],
+  Shells: ["Command Prompt (Admin)", "PowerShell (Admin)", "Restart Daemon"],
 } as const;
 
+// Team Wall and Quick Load All are still pending; Quicksave shown CLI and Project settings need a CLI's page shown, and the
+// fake host's roster has none. Nothing here is clicked: Quick Save All and the rest act on real CLIs.
 const disabled = {
-  Dashboard: ["Team Wall", "Quick Save All", "Quick Load All"],
-  Shells: ["Restart Daemon"],
+  Dashboard: ["Team Wall", "Quicksave shown CLI", "Quick Load All"],
+  Settings: ["Project settings"],
 } as const;
 
 for (const [menu, labels] of Object.entries(enabled)) {
@@ -77,7 +82,7 @@ for (const [menu, labels] of Object.entries(enabled)) {
 }
 
 for (const [menu, labels] of Object.entries(disabled)) {
-  test(`${menu} shows the items still to come disabled`, async ({ window }) => {
+  test(`${menu} shows the pending and no-CLI-shown items disabled`, async ({ window }) => {
     await window
       .getByRole("menubar", { name: "Application menu" })
       .getByRole("menuitem", { name: menu, exact: true })

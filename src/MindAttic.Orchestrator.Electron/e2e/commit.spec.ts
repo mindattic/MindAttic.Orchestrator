@@ -31,6 +31,12 @@ const openFromGit = async (window: Page, item: string, title: string) => {
   return window.getByRole("dialog", { name: title });
 };
 
+test("The Git menu's items are live: enabled, none of them clicked", async ({ window }) => {
+  await window.getByRole("menubar", { name: "Application menu" }).getByRole("menuitem", { name: "Git", exact: true }).click();
+  for (const item of ["Commit and push projects…", "Refresh projects", "Commit + push all dirty projects…"])
+    await expect(window.getByRole("menuitem", { name: item, exact: true })).toBeEnabled();
+});
+
 test("Commit and push projects commits the picked projects under the message and shows the totals", async ({ window, fakeHost }) => {
   const dialog = await openFromGit(window, "Commit and push projects…", "Commit and push projects");
   const tree = dialog.getByRole("tree", { name: "Projects" });
