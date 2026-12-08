@@ -44,8 +44,8 @@ function keepView(view: TicketView): void {
  */
 export function TicketsArea({ params }: PageProps) {
   const slice = host.useHostState("ticketTree");
-  const expand = host.useHostCall("cmd.tickets.expand");
-  const reveal = host.useHostCall("cmd.tickets.reveal");
+  const { call: expand } = host.useHostCall("cmd.tickets.expand");
+  const { call: reveal } = host.useHostCall("cmd.tickets.reveal");
   const [found, setFound] = useState<ReadonlyMap<string, string | null>>(new Map());
   const [filter, setFilter] = useState<TicketFilter>(noTicketFilter);
   const [view, setView] = useState<TicketView>(readView);
@@ -59,7 +59,7 @@ export function TicketsArea({ params }: PageProps) {
       const key = `reveal:${id.toUpperCase()}`;
       if (!slice || asked.current.has(key)) return;
       asked.current.add(key);
-      void reveal.call({ id }).then((answer) => {
+      void reveal({ id }).then((answer) => {
         if (answer !== undefined) setFound((was) => new Map([...was, [id.toUpperCase(), answer?.repo ?? null]]));
       });
       return;
@@ -69,7 +69,7 @@ export function TicketsArea({ params }: PageProps) {
       const key = index === 0 ? ticketKeys.repo(step) : ticketKeys.ticket(step);
       if (open.has(key) || asked.current.has(key)) return;
       asked.current.add(key);
-      void expand.call({ id: step });
+      void expand({ id: step });
     });
   }, [id, slice, expand, reveal]);
 
