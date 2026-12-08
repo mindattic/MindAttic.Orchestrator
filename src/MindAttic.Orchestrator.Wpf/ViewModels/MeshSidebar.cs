@@ -2,6 +2,7 @@ using System.Windows.Input;
 using MindAttic.Orchestrator.Activity;
 using MindAttic.Orchestrator.Mesh;
 using MindAttic.Orchestrator.Sessions;
+using MindAttic.Orchestrator.Ui.Dashboard.Sidebar;
 
 namespace MindAttic.Orchestrator.Wpf.ViewModels;
 
@@ -96,31 +97,22 @@ public sealed record MeshSidebarLogin(string Login, MainViewModel? Tab, IReadOnl
     public string Name => NameOf(Login, Published, Tab);
 
     internal static string NameOf(string login, MeshLogins.Usage? published, MainViewModel? tab) =>
-        published?.DisplayName is { Length: > 0 } name ? name
-        : tab?.TabFaceTitle is { Length: > 0 } title ? title
-        : Billing.ApiKeyPerson.Is(login) ? Billing.ApiKeyPerson.Name
-        : LoginLook.DefaultAlias(login) is { Length: > 0 } alias ? alias : login.Length > 0 ? login : "Unknown login";
+        SidebarRules.LoginName(login, published, tab?.TabFaceTitle);
 
     /// <summary>Its icon as its own node's section draws it (M.ORCH-T3541, from <see cref="Status"/>, the status its node published
     /// for it there): the person icon, the red lock box over it while locked, or in its place the small lock (past a cutoff) or the
     /// blocked icon (signed out). An unknown status (an older node) draws the person icon alone.</summary>
-    public bool ShowsLockedBadge => Status == MeshLogins.StatusLocked;
-    public bool ShowsDisabledIcon => Status is MeshLogins.StatusPastCutoff or MeshLogins.StatusSignedOut;
+    public bool ShowsLockedBadge => SidebarRules.IsLocked(Status);
+    public bool ShowsDisabledIcon => SidebarRules.IsOff(Status);
     public string DisabledGlyph => MainViewModel.DisabledGlyphOf(Status != MeshLogins.StatusSignedOut);
     /// <summary>The icon in words, so it's never only a picture.</summary>
-    public string StatusWord => Status switch
-    {
-        MeshLogins.StatusLocked => "Locked",
-        MeshLogins.StatusPastCutoff => Billing.ApiKeyPerson.Is(Login) ? "Disabled: its API credit is spent" : "Disabled: past its cutoff",
-        MeshLogins.StatusSignedOut => Billing.ApiKeyPerson.Is(Login) ? "Disabled: no key in the Vault" : "Disabled: signed out",
-        _ => Name,
-    };
+    public string StatusWord => SidebarRules.StatusWord(Login, Status, Name);
     public bool HasUsage => HasPublished || ShowsTabUsage;
     /// <summary>Whether it draws bars at all, by its own node's row's rule (ShowsTabUsageBars, M.ORCH-T3556): only while signed in
     /// there (<see cref="SignedInThere"/>), and never for the API key, whose row shows money.</summary>
-    public bool ShowsUsage => SignedInThere && !Billing.ApiKeyPerson.Is(Login);
+    public bool ShowsUsage => SidebarRules.ShowsBars(Login, SignedInThere);
     /// <summary>Whether its node published figures for it; a name published before any usage is known (M.ORCH-T3540) draws no bars.</summary>
-    public bool HasPublished => ShowsUsage && Published is { WeeklyPercent: not null } or { FiveHourPercent: not null };
+    public bool HasPublished => SidebarRules.HasPublished(ShowsUsage, Published);
     /// <summary>Whether the bars bind to this dashboard's own tab: only when no figures were published.</summary>
     public bool ShowsTabUsage => ShowsUsage && !HasPublished && Tab is not null;
     public double WeeklyPercent => Math.Max(0, Published?.WeeklyPercent ?? 0);
@@ -142,9 +134,9 @@ public sealed record MeshSidebarLogin(string Login, MainViewModel? Tab, IReadOnl
     /// <summary>The login's stripe, the same colour as its own node in this machine's tree; muted when this machine has no tab for it.</summary>
     public System.Windows.Media.Brush? Stripe => Tab?.TabBrush ?? System.Windows.Application.Current?.TryFindResource("MaMuted") as System.Windows.Media.Brush;
     /// <summary>Whether "+ Add" is enabled: offered there, and neither locked nor signed out (its own node's CanAddCli, M.ORCH-T3556).</summary>
-    public bool CanAdd => Add is not null && Status is not (MeshLogins.StatusLocked or MeshLogins.StatusSignedOut);
+    public bool CanAdd => SidebarRules.CanAdd(Add is not null, Status);
     /// <summary>"+ Add" dims while disabled, as its own node's leaf does (AddCliOpacity).</summary>
-    public double AddOpacity => CanAdd ? 1.0 : 0.35;
+    public double AddOpacity => SidebarRules.AddOpacity(CanAdd);
     public string AddToolTip => $"Start a CLI on {Login} on that machine";
     public string SaidText => Said ?? "";
 }
@@ -234,28 +226,15 @@ public static class MeshSidebar
     /// <summary>The alpha of a machine pane's tint (M.ORCH-T2773): very subtle, just enough to tell two panes apart.</summary>
     public const byte TintAlpha = 0x18;
 
-    /// <summary>Whether a peer CLI's tab keeps attaching again after its stream drops (M.ORCH-T2873): while the last sidebar read
-    /// knows the CLI's machine (<paramref name="sourceKnown"/>), and either its gateway still lists the CLI (<paramref name="listed"/>)
-    /// or the gateway didn't answer (<paramref name="online"/> false), so an unreachable gateway keeps the tab reattaching with
-    /// backoff instead of ending it. Only a gateway that answers without the CLI, or a machine no longer read, ends it.</summary>
-    public static bool KeepReattaching(bool sourceKnown, bool online, bool listed) => sourceKnown && (listed || !online);
+    /// <summary>Whether a peer CLI's tab keeps attaching again after its stream drops (M.ORCH-T2873): <see cref="SidebarRules.KeepReattaching"/>.</summary>
+    public static bool KeepReattaching(bool sourceKnown, bool online, bool listed) => SidebarRules.KeepReattaching(sourceKnown, online, listed);
 
     /// <summary>Whether a tab opened from this machine's own peer start still waits for a sidebar read to list its CLI
-    /// (M.ORCH-T3529): the CLI started at <paramref name="startedUtc"/> (null for any other tab) and no read taken at or after that
-    /// moment (<paramref name="readUtc"/>, null before the first) has had the chance to list it. Until then the tab keeps
-    /// reattaching, as <see cref="KeepReattaching"/> would end it for a CLI the last read didn't list yet.</summary>
-    public static bool StartPending(DateTime? startedUtc, DateTime? readUtc) => startedUtc is { } started && (readUtc is not { } read || read < started);
+    /// (M.ORCH-T3529): <see cref="SidebarRules.StartPending"/>.</summary>
+    public static bool StartPending(DateTime? startedUtc, DateTime? readUtc) => SidebarRules.StartPending(startedUtc, readUtc);
 
-    /// <summary>A machine's tint hue in degrees (M.ORCH-T2773): its place among every mesh machine's key in name order, spread by the
-    /// golden angle, so any two machines differ by at least 137.5° mod 360 and each machine gets the same hue on every node
-    /// (every node reads the same members). A machine missing from <paramref name="machines"/> takes the next place.</summary>
-    public static double TintHue(string machine, IEnumerable<string> machines)
-    {
-        var keys = machines.Append(machine).Where(m => !string.IsNullOrWhiteSpace(m)).Select(m => m.Trim().ToLowerInvariant())
-            .Distinct().Order(StringComparer.Ordinal).ToList();
-        var index = keys.IndexOf(machine.Trim().ToLowerInvariant());
-        return (200.0 + index * 137.508) % 360.0;
-    }
+    /// <summary>A machine's tint hue in degrees (M.ORCH-T2773): <see cref="SidebarRules.TintHue"/>.</summary>
+    public static double TintHue(string machine, IEnumerable<string> machines) => SidebarRules.TintHue(machine, machines);
 
     /// <summary>The pane's background (M.ORCH-T2773): <see cref="TintHue"/> at <see cref="TintAlpha"/>, frozen.</summary>
     public static System.Windows.Media.Brush Tint(string machine, IEnumerable<string> machines)
@@ -276,74 +255,32 @@ public static class MeshSidebar
         return brush;
     }
 
-    internal static (byte R, byte G, byte B) Hsl(double hue, double s, double l)
-    {
-        var c = (1 - Math.Abs(2 * l - 1)) * s;
-        var h = hue / 60.0;
-        var x = c * (1 - Math.Abs(h % 2 - 1));
-        var (r, g, b) = h switch { < 1 => (c, x, 0.0), < 2 => (x, c, 0.0), < 3 => (0.0, c, x), < 4 => (0.0, x, c), < 5 => (x, 0.0, c), _ => (c, 0.0, x) };
-        var m = l - c / 2;
-        static byte B(double v) => (byte)Math.Round(Math.Clamp(v, 0, 1) * 255);
-        return (B(r + m), B(g + m), B(b + m));
-    }
+    internal static (byte R, byte G, byte B) Hsl(double hue, double s, double l) => SidebarRules.Hsl(hue, s, l);
 
-    /// <summary><paramref name="title"/> without a leading "<paramref name="machineName"/>: " (M.ORCH-T3351), case-insensitive, since the
-    /// machine's own section already names the node; unchanged when it has no such prefix or nothing would be left.</summary>
-    public static string? DropMachinePrefix(string? title, string machineName)
-    {
-        if (title is null || machineName.Length == 0) return title;
-        var prefix = machineName + ": ";
-        return title.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && title.Length > prefix.Length
-            ? title[prefix.Length..].TrimStart() : title;
-    }
+    /// <summary><see cref="SidebarRules.DropMachinePrefix"/> (M.ORCH-T3351).</summary>
+    public static string? DropMachinePrefix(string? title, string machineName) => SidebarRules.DropMachinePrefix(title, machineName);
 
     /// <summary>The key a login's last remote start or stop answer is kept under: its machine and login.</summary>
-    public static string SaidKey(string machine, string login) => machine.ToLowerInvariant() + "|" + login.ToLowerInvariant();
+    public static string SaidKey(string machine, string login) => SidebarRules.SaidKey(machine, login);
 
-    /// <summary>The line a remote start or stop leaves under its login: what was done when the machine did it, else its refusal or
-    /// problem as the machine (or GatewayClient) worded it, on one line.</summary>
-    public static string SaidLine(bool stop, string what, int exitCode, string output)
-    {
-        if (exitCode == 0) return (stop ? "Stopped " : "Started ") + what + ".";
-        var why = string.Join(" ", (output ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
-        return $"Couldn't {(stop ? "stop" : "start")} {what}" + (why.Length > 0 ? ": " + why : ".");
-    }
+    /// <summary>The line a remote start or stop leaves under its login (<see cref="SidebarRules.SaidLine"/>).</summary>
+    public static string SaidLine(bool stop, string what, int exitCode, string output) => SidebarRules.SaidLine(stop, what, exitCode, output);
 
-    /// <summary>The tab another machine's CLI opens as here (M.ORCH-T2656): named "Omni: Repo", on the login it runs on there, in no
-    /// folder of this machine's, so nothing here takes it for one of its own CLIs (a General Prompt, a Launcher).</summary>
-    public static PaneRequest TabRequest(WallSession session, string machineName)
-    {
-        var what = !string.IsNullOrWhiteSpace(session.Repo) ? session.Repo! : session.Name ?? session.Id;
-        return new($"{machineName}: {what}", $"{machineName}:{what}")
-        {
-            Repo = what,
-            Email = session.Login,
-            CustomName = $"{machineName}: {what}",
-        };
-    }
+    /// <summary>The tab another machine's CLI opens as here (M.ORCH-T2656): <see cref="SidebarRules.TabRequest"/>.</summary>
+    public static PaneRequest TabRequest(WallSession session, string machineName) => SidebarRules.TabRequest(session, machineName);
 
     /// <summary>This computer's name in its own casing (the DNS host name keeps it; Environment.MachineName is upper case).</summary>
     public static string HereName() => MeshMembers.HereDisplayName();
 
-    /// <summary>A mesh machine's display name: this machine's own casing for its key, the name the machine published on
-    /// <c>mesh_members.display_name</c> (M.ORCH-T2615), else a key kept in some casing as it is, and an all-lower-case key (the
-    /// default mesh key) with its first letter raised.</summary>
-    public static string Name(string machine, string? here, string hereName, string? displayName = null)
-    {
-        if (here is not null && machine.Equals(here, StringComparison.OrdinalIgnoreCase)) return hereName;
-        if (machine.Equals(hereName, StringComparison.OrdinalIgnoreCase)) return hereName;
-        if (!string.IsNullOrWhiteSpace(displayName)) return displayName.Trim();
-        return machine.Length > 0 && machine == machine.ToLowerInvariant() ? char.ToUpperInvariant(machine[0]) + machine[1..] : machine;
-    }
+    /// <summary>A mesh machine's display name (<see cref="SidebarRules.Name(string, string?, string, string?)"/>).</summary>
+    public static string Name(string machine, string? here, string hereName, string? displayName = null) =>
+        SidebarRules.Name(machine, here, hereName, displayName);
 
-    /// <summary>Every mesh machine but <paramref name="here"/>, by name: the members and any machine with <c>mesh_logins</c> rows. A
-    /// machine's logins are every one on its roster (its <c>mesh_logins</c> rows, signed in or not, M.ORCH-T3541) and any its gateway
-    /// lists a CLI for, each with its status there (<see cref="StatusOf"/>); a CLI with no login goes under "Unknown login".
-    /// The same login may be under several machines. Each machine's <paramref name="resources"/> row, else its <paramref name="stats"/> row,
-    /// is its Resources section (<see cref="Pc"/>), stale once older than <paramref name="staleSeconds"/>; <paramref name="displayNames"/>
-    /// are the members' own names.
-    /// <para>A peer whose heartbeat is stale is lost only when its gateway doesn't answer either; it is cut off from the shared
-    /// database while its gateway answers, and not marked lost at all while <paramref name="selfLate"/> (M.ORCH-T2640).</para>
+    /// <summary>Every mesh machine but <paramref name="here"/>, laid out by Core's <see cref="SidebarModel.Read"/> (M.ORCH-T3683): the
+    /// members and any machine with <c>mesh_logins</c> rows, each with every login on its roster and any its gateway lists a CLI for.
+    /// Each machine's <paramref name="resources"/> row, else its <paramref name="stats"/> row, is its Resources section
+    /// (<see cref="Pc"/>), stale once older than <paramref name="staleSeconds"/>; <paramref name="displayNames"/> are the members' own
+    /// names.
     /// <para>Remote controls (M.ORCH-T2627), only on a machine whose paired gateway answers: <paramref name="add"/> (machine, login) for
     /// each login signed in there, <paramref name="stop"/> and <paramref name="openHere"/> (M.ORCH-T2656) for each CLI; <paramref name="said"/> holds each login's last answer by
     /// <see cref="SaidKey"/>.</para>
@@ -357,120 +294,43 @@ public static class MeshSidebar
         IReadOnlyList<MeshResources.Row>? resources = null, bool symbols = true, MeshNodeExpansion? expansion = null, string? nodeColours = null,
         Func<string, IReadOnlyList<PresenceMark>>? viewers = null)
     {
-        var every = members.Concat(rows.Select(r => r.Machine)).Where(m => !string.IsNullOrWhiteSpace(m)).ToList();
-        var colours = MeshNodeColours.Assign(here is null ? every : every.Append(here), nodeColours);
-        var machines = every
-            .Where(m => here is null || !m.Equals(here, StringComparison.OrdinalIgnoreCase))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Order(StringComparer.OrdinalIgnoreCase);
-        var list = new List<MeshSidebarMachine>();
-        foreach (var machine in machines)
-        {
-            var name = Name(machine, here, hereName, displayNames?.FirstOrDefault(d => d.Key.Equals(machine, StringComparison.OrdinalIgnoreCase)).Value);
-            var peer = peers.FirstOrDefault(p => p.Machine.Equals(machine, StringComparison.OrdinalIgnoreCase));
-            var source = sources.FirstOrDefault(s => s.Gateway.Equals(machine, StringComparison.OrdinalIgnoreCase));
-            var reach = peer is null ? MeshPeers.Reach.Fine : MeshPeers.Judge(peer, source?.Online, selfLate);
-            var problem = (reach switch
-                {
-                    MeshPeers.Reach.CutOff => MeshPeers.CutOff(machine, peer!.LastSeenUtc),
-                    MeshPeers.Reach.Unsure => peer!.NeedsUpdate ? MeshCompat.NeedsUpdate(machine) : null,
-                    _ => peer?.Label,
-                })
-                ?? (reach != MeshPeers.Reach.Unsure && source is { Online: false } ? $"{name}'s gateway isn't answering: {source.Problem ?? "no answer"}" : null);
-            var note = reach == MeshPeers.Reach.Unsure ? MeshPeers.Unsure(machine)
-                : source is null ? $"No gateway to {name} is paired here, so its CLIs can't be listed" : null;
-            var online = source is { Online: true };
-            var sessions = online ? source!.Sessions.Where(s => !s.IsMenu).ToList() : [];
-            var roster = rows.Where(r => r.Machine.Equals(machine, StringComparison.OrdinalIgnoreCase)).ToList();
-            var signedIn = roster.Where(r => r.SignedIn).Select(r => r.Login).ToList();
-            var logins = LoginOrder(roster.Select(r => r.Login).Concat(sessions.Select(s => s.Login ?? "")).Distinct(StringComparer.OrdinalIgnoreCase),
-                login => MeshSidebarLogin.NameOf(login, Published(login, machine, rows), login.Length == 0 ? null : tabOf(login)));
-            var placed = ArrangeLogins(machine, logins, expansion)
-                .Select(login => (Published(login, machine, rows), new MeshSidebarLogin(login, login.Length == 0 ? null : tabOf(login), [.. sessions
-                    .Where(s => (s.Login ?? "").Equals(login, StringComparison.OrdinalIgnoreCase))
-                    .Order(CliOrder)
-                    .Select(s => new MeshSidebarCli(s, open(s), online ? stop?.Invoke(s) : null, online && s.Streamable ? openHere?.Invoke(s) : null)
-                        { Viewers = viewers?.Invoke(s.Key) ?? [], MachineName = name })],
-                    online && login.Length > 0 && signedIn.Contains(login, StringComparer.OrdinalIgnoreCase) ? add?.Invoke(machine, login) : null,
-                    said is not null && said.TryGetValue(SaidKey(machine, login), out var line) ? line : null)))
-                .Select(p => p.Item2 with { Published = p.Item1, UsageStale = p.Item1 is { } u ? UsageStale(u, staleSeconds) : null, Symbols = symbols,
-                    Machine = machine, Expansion = expansion, Status = StatusOf(p.Item2.Login, roster), SignedInThere = SignedInThere(p.Item2.Login, roster) })
-                .ToList();
-            var pc = Pc(machine, name, here, hereName, resources, stats, staleSeconds);
-            list.Add(new(machine, name, problem, note, placed, pc, mirror, Tint(machine, here is null ? every : every.Append(here)),
-                colours.TryGetValue(machine, out var colour) ? colour : null, expansion));
-        }
-        return list;
+        var read = new SidebarRead(here, hereName, [.. members], rows, peers, sources, displayNames, selfLate, nodeColours);
+        return [.. SidebarModel.Read(read, login => tabOf(login)?.TabFaceTitle, expansion).Select(m => new MeshSidebarMachine(m.Machine, m.Name, m.Problem, m.Note,
+            [.. m.Logins.Select(l => new MeshSidebarLogin(l.Login, l.Login.Length == 0 ? null : tabOf(l.Login), [.. l.Sessions
+                    .Select(s => new MeshSidebarCli(s, open(s), m.Online ? stop?.Invoke(s) : null, m.Online && s.Streamable ? openHere?.Invoke(s) : null)
+                        { Viewers = viewers?.Invoke(s.Key) ?? [], MachineName = m.Name })],
+                l.Offered ? add?.Invoke(m.Machine, l.Login) : null,
+                said is not null && said.TryGetValue(SaidKey(m.Machine, l.Login), out var line) ? line : null,
+                l.Published, l.Published is { } u ? UsageStale(u, staleSeconds) : null, symbols, m.Machine, expansion, l.Status, l.SignedInThere))],
+            Pc(m.Machine, m.Name, here, hereName, resources, stats, staleSeconds), mirror, Tint(m.Machine, m.Mesh), m.Colour, expansion))];
     }
 
-    /// <summary>How a machine's logins are listed by default (M.ORCH-T3540), as that machine's own section lists its tabs
-    /// (LoginScope.Tabs, M.ORCH-T752): by the name each shows, case-insensitive, ties by email; the API key's person after them
-    /// (M.ORCH-T906) and the CLIs with no login last. <see cref="ArrangeLogins"/> then applies the order people moved them into.</summary>
-    public static IReadOnlyList<string> LoginOrder(IEnumerable<string> logins, Func<string, string> nameOf) =>
-        [.. logins
-            .OrderBy(l => l.Length == 0)
-            .ThenBy(l => Billing.ApiKeyPerson.Is(l))
-            .ThenBy(nameOf, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(l => l, StringComparer.OrdinalIgnoreCase)];
+    /// <summary>How a machine's logins are listed by default (M.ORCH-T3540): <see cref="SidebarRules.LoginOrder"/>.</summary>
+    public static IReadOnlyList<string> LoginOrder(IEnumerable<string> logins, Func<string, string> nameOf) => SidebarRules.LoginOrder(logins, nameOf);
 
-    /// <summary><paramref name="logins"/> (as listed by default) laid out by the order the people of the mesh moved them into
-    /// (M.ORCH-T2947): <see cref="TabOrder.Arrange"/> over each login's shared <c>sidebar/login-order/{machine}|{login}</c> key, so a
-    /// login moved on one node sits there on every node; a login no one moved, and the unnamed one, keep their slots.</summary>
+    /// <summary>A machine's logins laid out by the order the people of the mesh moved them into (M.ORCH-T2947):
+    /// <see cref="SidebarRules.ArrangeLogins"/>.</summary>
     public static IReadOnlyList<string> ArrangeLogins(string machine, IReadOnlyList<string> logins, MeshNodeExpansion? expansion) =>
-        expansion is null ? logins
-            : TabOrder.Arrange(logins, login => login.Length > 0 ? login : null, login => expansion.LoginOrder(machine, login));
+        SidebarRules.ArrangeLogins(machine, logins, expansion);
 
-    /// <summary>Shares a move of <paramref name="moved"/> among <paramref name="machine"/>'s logins, now listed as
-    /// <paramref name="logins"/> (M.ORCH-T2947): writes the order keys <see cref="TabOrder.Moved"/> picks, one row when the move fits
-    /// between its neighbours' keys, so every node lists that machine's logins the same way. <paramref name="globalEmail"/> is
-    /// <paramref name="machine"/>'s global login when this is that machine, listed by its email as every node lists it (M.ORCH-T3552).</summary>
-    public static void MoveLogin(string machine, IReadOnlyList<string> logins, string moved, MeshNodeExpansion expansion, string? globalEmail = null)
-    {
-        var keys = logins.Select(l => l.Length > 0 ? l.ToLowerInvariant() : null).ToList();
-        foreach (var (login, order) in TabOrder.Moved(keys, moved.ToLowerInvariant(), l => expansion.LoginOrder(machine, l, globalEmail)))
-            expansion.SetLoginOrder(machine, login, order);
-    }
+    /// <summary>Shares a move of a machine's login (M.ORCH-T2947, M.ORCH-T3552): <see cref="SidebarRules.MoveLogin"/>.</summary>
+    public static void MoveLogin(string machine, IReadOnlyList<string> logins, string moved, MeshNodeExpansion expansion, string? globalEmail = null) =>
+        SidebarRules.MoveLogin(machine, logins, moved, expansion, globalEmail);
 
-    /// <summary>How a login's CLIs are listed under it (M.ORCH-T2913): the mesh-wide tab rule (<see cref="TabOrder"/>), so every
-    /// repo family's CLIs (Dissertation.*, REA.*, GTFO.*) sit together, each family by start time, the same on every node.</summary>
-    public static readonly IComparer<WallSession> CliOrder = Comparer<WallSession>.Create((a, b) =>
-        TabOrder.Compare(new TabOrder.Place(a.Login, a.StartedUtc, a.Key, a.Repo), new TabOrder.Place(b.Login, b.StartedUtc, b.Key, b.Repo)));
+    /// <summary>How a login's CLIs are listed under it (M.ORCH-T2913): <see cref="SidebarRules.CliOrder"/>.</summary>
+    public static readonly IComparer<WallSession> CliOrder = SidebarRules.CliOrder;
 
-    /// <summary>A login's published name and usage (M.ORCH-T2814): the figures from <paramref name="machine"/>'s own row for it when
-    /// that has some, else the freshest figures any node published; with no figures anywhere, the name alone (a node publishes its
-    /// name before its usage is known, M.ORCH-T3540). The name is that row's, else <paramref name="machine"/>'s, else the freshest
-    /// any node published, so a login known on any node shows by its name everywhere; null when none published anything.</summary>
-    public static MeshLogins.Usage? Published(string login, string machine, IReadOnlyList<MeshLogins.Row> rows)
-    {
-        if (login.Length == 0) return null;
-        var mine = rows.Where(r => r.Usage is not null && r.Login.Equals(login, StringComparison.OrdinalIgnoreCase))
-            .OrderBy(r => !r.Machine.Equals(machine, StringComparison.OrdinalIgnoreCase)).ThenBy(r => r.Usage!.AgeSeconds)
-            .Select(r => r.Usage!).ToList();
-        var chosen = mine.FirstOrDefault(u => u.WeeklyPercent is not null || u.FiveHourPercent is not null) ?? mine.FirstOrDefault();
-        return chosen is { DisplayName: null or "" } && mine.Select(u => u.DisplayName).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n)) is { } name
-            ? chosen with { DisplayName = name } : chosen;
-    }
+    /// <summary>A login's published name and usage (M.ORCH-T2814): <see cref="SidebarRules.Published"/>.</summary>
+    public static MeshLogins.Usage? Published(string login, string machine, IReadOnlyList<MeshLogins.Row> rows) => SidebarRules.Published(login, machine, rows);
 
-    /// <summary>A login's status on its machine (M.ORCH-T3541): what that machine published for it, else signed out when its row there
-    /// says so, else null (unknown: a node or schema older than <see cref="MeshLogins.StatusSchemaVersion"/>, or a CLI's login with no
-    /// row there, or a roster row with no status, whose flag says nothing, M.ORCH-T3548).</summary>
-    public static string? StatusOf(string login, IReadOnlyList<MeshLogins.Row> roster) =>
-        roster.FirstOrDefault(r => r.Login.Equals(login, StringComparison.OrdinalIgnoreCase)) is not { } row ? null
-            : row.Usage?.Status is { Length: > 0 } status ? status
-            : row.SignedIn || row.IsRoster ? null : MeshLogins.StatusSignedOut;
+    /// <summary>A login's status on its machine (M.ORCH-T3541): <see cref="SidebarRules.StatusOf"/>.</summary>
+    public static string? StatusOf(string login, IReadOnlyList<MeshLogins.Row> roster) => SidebarRules.StatusOf(login, roster);
 
-    /// <summary>Whether a login is signed in on its machine, so its row there draws bars (M.ORCH-T3556): that machine's own row
-    /// published figures for it (a node publishes them only while signed in), else that row is signed in, not a roster row and not
-    /// published as signed out; a CLI's login with no row there is taken as signed in.</summary>
-    public static bool SignedInThere(string login, IReadOnlyList<MeshLogins.Row> roster) =>
-        roster.FirstOrDefault(r => r.Login.Equals(login, StringComparison.OrdinalIgnoreCase)) is not { } row
-        || row.Usage is { WeeklyPercent: not null } or { FiveHourPercent: not null }
-        || row.SignedIn && !row.IsRoster && row.Usage?.Status != MeshLogins.StatusSignedOut;
+    /// <summary>Whether a login is signed in on its machine (M.ORCH-T3556): <see cref="SidebarRules.SignedInThere"/>.</summary>
+    public static bool SignedInThere(string login, IReadOnlyList<MeshLogins.Row> roster) => SidebarRules.SignedInThere(login, roster);
 
-    /// <summary>Why a published usage reading is greyed ("Published 12 min ago"), or null while it's within
-    /// <paramref name="staleSeconds"/> (0: never stale).</summary>
-    public static string? UsageStale(MeshLogins.Usage usage, int staleSeconds) =>
-        staleSeconds <= 0 || usage.AgeSeconds <= staleSeconds ? null : $"Published {Age(usage.AgeSeconds)} ago";
+    /// <summary>Why a published usage reading is greyed: <see cref="SidebarRules.UsageStale"/>.</summary>
+    public static string? UsageStale(MeshLogins.Usage usage, int staleSeconds) => SidebarRules.UsageStale(usage, staleSeconds);
 
     /// <summary>Another machine's Resources section (M.ORCH-T2813): its own <c>mesh_resources</c> row, else its <c>mesh_machine_stats</c>
     /// row, else none. Never this machine's (by key or by name): its pane shows its own figures, measured here.</summary>
@@ -485,23 +345,14 @@ public static class MeshSidebar
             ? MeshSidebarPc.From(stat, Stale(name, stat.AgeSeconds, staleSeconds)) : null;
     }
 
-    /// <summary>Why a Resources reading <paramref name="ageSeconds"/> old is greyed ("Omni's Resources reading is 12 min old"), or null while
-    /// it's within <paramref name="staleSeconds"/> (0: never stale).</summary>
-    public static string? Stale(string name, int ageSeconds, int staleSeconds) =>
-        staleSeconds <= 0 || ageSeconds <= staleSeconds ? null : $"{name}'s Resources reading is {Age(ageSeconds)} old";
+    /// <summary>Why a Resources reading is greyed: <see cref="SidebarRules.Stale"/>.</summary>
+    public static string? Stale(string name, int ageSeconds, int staleSeconds) => SidebarRules.Stale(name, ageSeconds, staleSeconds);
 
     /// <summary>"12 s", "4 min", "3 h".</summary>
-    public static string Age(int seconds) => seconds >= 7200 ? $"{seconds / 3600} h" : seconds >= 120 ? $"{seconds / 60} min" : $"{seconds} s";
+    public static string Age(int seconds) => SidebarRules.Age(seconds);
 
-    /// <summary>The stale-copy label every other machine's group carries once this dashboard's last good read of the mesh
-    /// (<paramref name="readUtc"/>) is older than <paramref name="staleSeconds"/> (M.ORCH-T2655): "Stale: as last read at 14:02, 4 min
-    /// ago". Null while fresh, before any read, or with 0 (never labelled).</summary>
-    public static string? Mirror(DateTime? readUtc, DateTime nowUtc, int staleSeconds)
-    {
-        if (readUtc is not { } read || staleSeconds <= 0) return null;
-        var age = (int)Math.Max(0, (nowUtc - read).TotalSeconds);
-        return age <= staleSeconds ? null : $"Stale: as last read at {read.ToLocalTime():HH:mm}, {Age(age)} ago";
-    }
+    /// <summary>The stale-copy label (M.ORCH-T2655): <see cref="SidebarRules.Mirror"/>.</summary>
+    public static string? Mirror(DateTime? readUtc, DateTime nowUtc, int staleSeconds) => SidebarRules.Mirror(readUtc, nowUtc, staleSeconds);
 
     /// <summary>Whether two builds of the groups show the same thing, so an unchanged read doesn't redraw the sidebar.</summary>
     public static bool Same(IReadOnlyList<MeshSidebarMachine> a, IReadOnlyList<MeshSidebarMachine> b) =>

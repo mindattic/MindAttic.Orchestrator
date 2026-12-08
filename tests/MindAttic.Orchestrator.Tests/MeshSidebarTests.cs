@@ -1,5 +1,6 @@
 using MindAttic.Orchestrator.Mesh;
 using MindAttic.Orchestrator.Sessions;
+using MindAttic.Orchestrator.Ui.Dashboard.Sidebar;
 using MindAttic.Orchestrator.Wpf.ViewModels;
 using NUnit.Framework;
 
@@ -22,9 +23,9 @@ public sealed class MeshSidebarTests
     [Test]
     public void Panes_are_titled_with_the_machines_name()
     {
-        Assert.That(MeshSidebar.Name("snowcrash", "snowcrash", "SnowCrash"), Is.EqualTo("SnowCrash"), "this machine keeps its own casing");
-        Assert.That(MeshSidebar.Name("omni", "snowcrash", "SnowCrash"), Is.EqualTo("Omni"), "a lower-case mesh key is raised");
-        Assert.That(MeshSidebar.Name("OmniBook", "snowcrash", "SnowCrash"), Is.EqualTo("OmniBook"), "a key kept in casing stays");
+        Assert.That(SidebarRules.Name("snowcrash", "snowcrash", "SnowCrash"), Is.EqualTo("SnowCrash"), "this machine keeps its own casing");
+        Assert.That(SidebarRules.Name("omni", "snowcrash", "SnowCrash"), Is.EqualTo("Omni"), "a lower-case mesh key is raised");
+        Assert.That(SidebarRules.Name("OmniBook", "snowcrash", "SnowCrash"), Is.EqualTo("OmniBook"), "a key kept in casing stays");
     }
 
     [Test]
@@ -244,8 +245,8 @@ public sealed class MeshSidebarTests
         Assert.That(pc.IsStale, Is.True);
         Assert.That(pc.Opacity, Is.LessThan(1.0));
         Assert.That(pc.Why, Is.EqualTo("Omni's Resources reading is 12 min old"));
-        Assert.That(MeshSidebar.Stale("Omni", 30, 600), Is.Null);
-        Assert.That(MeshSidebar.Stale("Omni", 99999, 0), Is.Null, "0 never greys");
+        Assert.That(SidebarRules.Stale("Omni", 30, 600), Is.Null);
+        Assert.That(SidebarRules.Stale("Omni", 99999, 0), Is.Null, "0 never greys");
     }
 
     [Test]
@@ -343,7 +344,7 @@ public sealed class MeshSidebarTests
     [Test]
     public void A_logins_last_answer_shows_under_it_and_a_new_one_redraws()
     {
-        var said = new Dictionary<string, string> { [MeshSidebar.SaidKey("Omni", "Ryan@x.com")] = "Couldn't start Foo: pinned to Attic" };
+        var said = new Dictionary<string, string> { [SidebarRules.SaidKey("Omni", "Ryan@x.com")] = "Couldn't start Foo: pinned to Attic" };
         var omni = Controlled(online: true, said).Single();
         Assert.That(omni.Logins.Single(l => l.Login == "ryan@x.com").SaidText, Is.EqualTo("Couldn't start Foo: pinned to Attic"));
         Assert.That(omni.Logins.Single(l => l.Login == "amy@x.com").SaidText, Is.Empty);
@@ -354,11 +355,11 @@ public sealed class MeshSidebarTests
     [Test]
     public void Said_lines_say_what_was_done_or_the_machines_reason()
     {
-        Assert.That(MeshSidebar.SaidLine(false, "Foo", 0, "started"), Is.EqualTo("Started Foo."));
-        Assert.That(MeshSidebar.SaidLine(true, "Foo", 0, ""), Is.EqualTo("Stopped Foo."));
-        Assert.That(MeshSidebar.SaidLine(false, "Foo", 1, "The host refused it:\n login not signed in.\n"),
+        Assert.That(SidebarRules.SaidLine(false, "Foo", 0, "started"), Is.EqualTo("Started Foo."));
+        Assert.That(SidebarRules.SaidLine(true, "Foo", 0, ""), Is.EqualTo("Stopped Foo."));
+        Assert.That(SidebarRules.SaidLine(false, "Foo", 1, "The host refused it:\n login not signed in.\n"),
             Is.EqualTo("Couldn't start Foo: The host refused it: login not signed in."));
-        Assert.That(MeshSidebar.SaidLine(true, "Foo", 1, ""), Is.EqualTo("Couldn't stop Foo."));
+        Assert.That(SidebarRules.SaidLine(true, "Foo", 1, ""), Is.EqualTo("Couldn't stop Foo."));
     }
 
     // ── Stale mirror labels (M.ORCH-T2655) ──────────────────────────────────
@@ -367,10 +368,10 @@ public sealed class MeshSidebarTests
     public void The_view_of_other_machines_is_labelled_stale_with_its_age_past_the_setting()
     {
         var read = new DateTime(2026, 12, 3, 9, 0, 0, DateTimeKind.Utc);
-        Assert.That(MeshSidebar.Mirror(read, read.AddSeconds(120), 120), Is.Null);
-        Assert.That(MeshSidebar.Mirror(read, read.AddMinutes(4), 120), Is.EqualTo($"Stale: as last read at {read.ToLocalTime():HH:mm}, 4 min ago"));
-        Assert.That(MeshSidebar.Mirror(read, read.AddHours(1), 0), Is.Null, "0 never labels it");
-        Assert.That(MeshSidebar.Mirror(null, read, 120), Is.Null);
+        Assert.That(SidebarRules.Mirror(read, read.AddSeconds(120), 120), Is.Null);
+        Assert.That(SidebarRules.Mirror(read, read.AddMinutes(4), 120), Is.EqualTo($"Stale: as last read at {read.ToLocalTime():HH:mm}, 4 min ago"));
+        Assert.That(SidebarRules.Mirror(read, read.AddHours(1), 0), Is.Null, "0 never labels it");
+        Assert.That(SidebarRules.Mirror(null, read, 120), Is.Null);
         var stale = MeshSidebar.Remotes("snowcrash", "SnowCrash", ["omni"], [], [], [], _ => null, _ => null, mirror: "Stale").Single();
         Assert.That(stale.IsMirrorStale && stale.Opacity < 1, Is.True);
         Assert.That(MeshSidebar.Same([stale], MeshSidebar.Remotes("snowcrash", "SnowCrash", ["omni"], [], [], [], _ => null, _ => null)), Is.False);
@@ -396,12 +397,12 @@ public sealed class MeshSidebarTests
     [Test]
     public void A_remote_tab_is_named_for_its_machine_and_runs_in_no_folder_here()
     {
-        var request = MeshSidebar.TabRequest(Cli("omni", "a", "Ryan@x.com") with { Repo = "MindAttic.Tickets" }, "Omni");
+        var request = SidebarRules.TabRequest(Cli("omni", "a", "Ryan@x.com") with { Repo = "MindAttic.Tickets" }, "Omni");
         Assert.That(request.Title, Is.EqualTo("Omni: MindAttic.Tickets"));
         Assert.That(request.CustomName, Is.EqualTo("Omni: MindAttic.Tickets"));
         Assert.That(request.Login, Is.EqualTo("ryan@x.com"), "it goes on its login's page here");
         Assert.That(System.IO.Directory.Exists(request.Directory), Is.False);
-        Assert.That(MeshSidebar.TabRequest(Cli("omni", "a", null) with { Title = null }, "Omni").Repo, Is.EqualTo("a"));
+        Assert.That(SidebarRules.TabRequest(Cli("omni", "a", null) with { Title = null }, "Omni").Repo, Is.EqualTo("a"));
     }
 
     [Test]
@@ -440,10 +441,10 @@ public sealed class MeshSidebarTests
     public void Each_machine_gets_one_tint_hue_on_every_node_and_two_machines_differ()
     {
         // M.ORCH-T2773: a machine's pane is tinted the same on every node, whatever order a node reads the members in.
-        var onSnowCrash = MeshSidebar.TintHue("omni", ["snowcrash", "omni"]);
-        var onOmni = MeshSidebar.TintHue("omni", ["omni", "SnowCrash"]);
+        var onSnowCrash = SidebarRules.TintHue("omni", ["snowcrash", "omni"]);
+        var onOmni = SidebarRules.TintHue("omni", ["omni", "SnowCrash"]);
         Assert.That(onOmni, Is.EqualTo(onSnowCrash));
-        var other = MeshSidebar.TintHue("snowcrash", ["omni", "snowcrash"]);
+        var other = SidebarRules.TintHue("snowcrash", ["omni", "snowcrash"]);
         var apart = Math.Abs(other - onOmni) % 360;
         Assert.That(Math.Min(apart, 360 - apart), Is.GreaterThan(90), "two machines' tints must be easy to tell apart");
     }
@@ -476,7 +477,7 @@ public sealed class MeshSidebarTests
     [Test]
     public void The_api_key_sorts_after_every_login_and_a_cli_with_no_login_last()
     {
-        var order = MeshSidebar.LoginOrder(["", Billing.ApiKeyPerson.Email, "zed@x.com", "amy@x.com"], l => l.Length == 0 ? "Unknown login" : l == "zed@x.com" ? "Aaron" : "Amy");
+        var order = SidebarRules.LoginOrder(["", Billing.ApiKeyPerson.Email, "zed@x.com", "amy@x.com"], l => l.Length == 0 ? "Unknown login" : l == "zed@x.com" ? "Aaron" : "Amy");
         Assert.That(order, Is.EqualTo(new[] { "zed@x.com", "amy@x.com", Billing.ApiKeyPerson.Email, "" }));
     }
 
@@ -496,10 +497,10 @@ public sealed class MeshSidebarTests
             new("omni", "ryan@x.com", true, default, new MeshLogins.Usage(null, null, null, null, null, 5)),
             new("attic", "ryan@x.com", true, default, Titled("Ryan", weekly: 40, age: 30)),
         };
-        var usage = MeshSidebar.Published("ryan@x.com", "omni", rows);
+        var usage = SidebarRules.Published("ryan@x.com", "omni", rows);
         Assert.That(usage?.WeeklyPercent, Is.EqualTo(40));
         Assert.That(usage?.DisplayName, Is.EqualTo("Ryan"));
-        Assert.That(MeshSidebar.Published("ryan@x.com", "omni", [rows[0], new("omni", "ryan@x.com", true, default, Titled("Ryan"))])?.DisplayName,
+        Assert.That(SidebarRules.Published("ryan@x.com", "omni", [rows[0], new("omni", "ryan@x.com", true, default, Titled("Ryan"))])?.DisplayName,
             Is.EqualTo("Ryan"), "a name from any row fills a row without one");
     }
 
@@ -507,7 +508,7 @@ public sealed class MeshSidebarTests
     public void The_shared_manual_order_still_wins_over_the_name_order()
     {
         var expansion = new MeshNodeExpansion();
-        MeshSidebar.MoveLogin("omni", ["ultra@x.com", "amy@x.com"], "ultra@x.com", expansion);
+        SidebarRules.MoveLogin("omni", ["ultra@x.com", "amy@x.com"], "ultra@x.com", expansion);
         var logins = MeshSidebar.Remotes("snowcrash", "SnowCrash", ["omni"],
             [new("omni", "amy@x.com", true, default, Titled("Amy")), new("omni", "ultra@x.com", true, default, Titled("Ultra"))],
             [], [], _ => null, _ => null, expansion: expansion).Single().Logins;
@@ -526,9 +527,9 @@ public sealed class MeshSidebarTests
         Assert.That(expansion.LoginOrder("omni", "ryan@x.com", null), Is.Null, "only for the global login");
         Assert.That(expansion.LoginOrder("omni", "amy@x.com", "ryan@x.com"), Is.EqualTo(keys[0]));
 
-        MeshSidebar.MoveLogin("omni", ["ryan@x.com", "amy@x.com"], "ryan@x.com", expansion, "ryan@x.com");
+        SidebarRules.MoveLogin("omni", ["ryan@x.com", "amy@x.com"], "ryan@x.com", expansion, "ryan@x.com");
         Assert.That(expansion.LoginOrder("omni", "ryan@x.com"), Is.Not.Null, "written under its email");
-        Assert.That(MeshSidebar.ArrangeLogins("omni", ["amy@x.com", "ryan@x.com"], expansion), Is.EqualTo(new[] { "ryan@x.com", "amy@x.com" }),
+        Assert.That(SidebarRules.ArrangeLogins("omni", ["amy@x.com", "ryan@x.com"], expansion), Is.EqualTo(new[] { "ryan@x.com", "amy@x.com" }),
             "another node's section, which lists it by its email, puts it where its own node moved it");
     }
 
@@ -589,7 +590,7 @@ public sealed class MeshSidebarTests
         var logins = Group(["omni"], [new("omni", "amy@x.com", true), new("omni", "erin@x.com", false)]).Single().Logins;
         Assert.That(logins.Select(l => l.Status), Is.EqualTo(new[] { null, MeshLogins.StatusSignedOut }));
         Assert.That(logins[0].ShowsDisabledIcon || logins[0].ShowsLockedBadge, Is.False, "unknown draws the person icon alone");
-        Assert.That(MeshSidebar.StatusOf("nobody@x.com", [new("omni", "amy@x.com", true)]), Is.Null, "a CLI's login with no row there");
+        Assert.That(SidebarRules.StatusOf("nobody@x.com", [new("omni", "amy@x.com", true)]), Is.Null, "a CLI's login with no row there");
     }
 
     [Test]

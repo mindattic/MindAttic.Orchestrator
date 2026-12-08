@@ -55,7 +55,7 @@ public sealed partial class MainViewModel
         if (root is not null) return root.PresenceMarks();
         if (meshSidebarRead is not { } read || meshMachineRead is not { } self) return new Dictionary<string, IReadOnlyList<PresenceMark>>();
         var slice = dashboard.Presence.Snapshot(new(self, read.Members, [.. read.Rows.Select(r => r.Machine)], read.NodeColours), DateTime.UtcNow,
-            m => MeshSidebar.Name(m, self, hereName.Value, read.DisplayNames.TryGetValue(m, out var display) ? display : null));
+            hereName.Value, read.DisplayNames);
         return slice.Viewers.ToDictionary(v => v.Key, v => (IReadOnlyList<PresenceMark>)[.. v.Value.Select(m => new PresenceMark(m.Machine, m.Name, m.Colour))],
             StringComparer.Ordinal);
     }

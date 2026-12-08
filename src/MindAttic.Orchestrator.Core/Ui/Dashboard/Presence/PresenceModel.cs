@@ -85,6 +85,11 @@ public sealed class PresenceModel(MeshUiFollower ui, JsonStore store)
             new PresenceMarkInfo(m, nameOf(m), colours.GetValueOrDefault(m)))], StringComparer.Ordinal));
     }
 
+    /// <summary>The presence slice with each node named as the sidebar names it (<see cref="Sidebar.SidebarRules.Name(string, string?, string, string?)"/>):
+    /// this machine as <paramref name="hereName"/>, any other by the name it published in <paramref name="displayNames"/>.</summary>
+    public PresenceSlice Snapshot(PresenceMesh? mesh, DateTime now, string hereName, IReadOnlyDictionary<string, string?> displayNames) =>
+        Snapshot(mesh, now, m => Sidebar.SidebarRules.Name(m, mesh?.Self, hereName, displayNames.TryGetValue(m, out var display) ? display : null));
+
     /// <summary>The dashboard is exiting: its presence row is deleted from the shared store straight away (the replica's outbox
     /// would only send it on the next start), within the mesh connect timeout. Never throws.</summary>
     public void End()
