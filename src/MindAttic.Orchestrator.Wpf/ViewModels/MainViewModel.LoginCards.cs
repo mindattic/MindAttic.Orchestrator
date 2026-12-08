@@ -434,9 +434,9 @@ public sealed partial class MainViewModel
     /// opacity (0.35) so the leaf still reads the same as every other disabled icon button in this window.</summary>
     public double AddCliOpacity => CanAddCli ? 1.0 : 0.35;
 
-    internal static bool CanAddCliOf(bool signedIn, bool locked) => signedIn && !locked;
+    internal static bool CanAddCliOf(bool signedIn, bool locked) => Ui.Dashboard.Logins.LoginCardsModel.CanAddCli(signedIn, locked);
 
-    internal static string? AddCliLockedTipOf(bool locked) => locked ? "Locked: right-click > Unlock to use this login" : null;
+    internal static string? AddCliLockedTipOf(bool locked) => Ui.Dashboard.Logins.LoginCardsModel.AddCliLockedTip(locked);
 
     /// <summary>
     /// "Lock"/"Unlock" (M.ORCH-T2118), on every real login's right-click menu (never the API key's): a locked login can't

@@ -4,6 +4,7 @@ using System.Windows.Data;
 using System.Windows.Media;
 using MindAttic.Components.Wpf.Controls;
 using MindAttic.Orchestrator.Budget;
+using MindAttic.Orchestrator.Ui.Dashboard.Logins;
 using MindAttic.Orchestrator.Wpf.ViewModels;
 
 namespace MindAttic.Orchestrator.Wpf;
@@ -18,29 +19,8 @@ namespace MindAttic.Orchestrator.Wpf;
 /// </summary>
 public static class WeeklyUtilizationChartData
 {
-    /// <summary>What the chart draws for <paramref name="u"/>.</summary>
-    public static MaLineChartData From(Utilization u, UtilizationChartData.ChartBrushes brushes)
-    {
-        if (u.Ended && u.Actual.Count == 0) return new MaLineChartData(u.StartUtc, u.EndUtc, []);
-
-        var target = MaChartReferenceLine.Level(u.StartUtc, u.EndUtc, u.TargetPercent, brushes.Accent,
-            label: string.Create(CultureInfo.CurrentCulture, $"{u.TargetPercent:0}% target"));
-
-        var pace = MaChartReferenceLine.Curve(u.StartUtc, u.EndUtc, u.PaceAt, steps: u.Curved ? 60 : 1);
-        var points = u.Actual.Select(p => new MaChartPoint(p.AtUtc, p.Percent, p.Percent > u.PaceAt(p.AtUtc) ? brushes.Bad : brushes.Good)).ToList();
-        var now = new MaChartPoint(u.NowUtc, u.NowPercent, u.NowPercent > u.PaceAt(u.NowUtc) ? brushes.Bad : brushes.Good);
-        if (points.Count == 0 || u.NowUtc > points[^1].AtUtc) points.Add(now);
-        else if (u.NowUtc == points[^1].AtUtc) points[^1] = now;
-
-        if (u.Ended)
-            return new MaLineChartData(u.StartUtc, u.EndUtc, points, $"ended {Formatting.FiveHourPercent(u.NowPercent)}",
-                ReferenceLines: [target, pace]);
-
-        var lands = u.ProjectedEndPercent > 100 ? brushes.Bad : u.ProjectedEndPercent > u.TargetPercent ? brushes.Warn : brushes.Good;
-        return new MaLineChartData(u.StartUtc, u.EndUtc, points, $"now {Formatting.FiveHourPercent(u.NowPercent)}",
-            new MaChartProjection(u.EndUtc, u.ProjectedEndPercent, lands, $"{Formatting.FiveHourPercent(u.ProjectedEndPercent)} at reset"),
-            [target, pace]);
-    }
+    /// <summary>What the chart draws for <paramref name="u"/>: Core's weekly series (<see cref="LoginCharts.Weekly"/>, M.ORCH-T3681).</summary>
+    public static MaLineChartData From(Utilization u, UtilizationChartData.ChartBrushes brushes) => From(u, brushes, compact: false);
 
     /// <summary>Binds the view model's <see cref="MainViewModel.WeeklyUtilization"/> to <see cref="MaLineChart.Data"/>.</summary>
     public static IValueConverter Converter { get; } = new WeeklyUtilizationConverter();
@@ -50,17 +30,8 @@ public static class WeeklyUtilizationChartData
     public static IValueConverter CompactConverter { get; } = new WeeklyUtilizationConverter(compact: true);
 
     /// <summary><see cref="From(Utilization, UtilizationChartData.ChartBrushes)"/>, optionally with only the projection's percent labelled.</summary>
-    public static MaLineChartData From(Utilization u, UtilizationChartData.ChartBrushes brushes, bool compact)
-    {
-        var data = From(u, brushes);
-        if (!compact) return data;
-        return data with
-        {
-            EndLabel = null,
-            Projection = data.Projection is { } p ? p with { Label = Formatting.FiveHourPercent(u.ProjectedEndPercent) } : null,
-            ReferenceLines = data.ReferenceLines is { } lines ? [.. lines.Select(l => l with { Label = null })] : null,
-        };
-    }
+    public static MaLineChartData From(Utilization u, UtilizationChartData.ChartBrushes brushes, bool compact) =>
+        UtilizationChartData.ToChart(LoginCharts.Weekly(u, compact), brushes);
 
     private sealed class WeeklyUtilizationConverter(bool compact = false) : IValueConverter
     {

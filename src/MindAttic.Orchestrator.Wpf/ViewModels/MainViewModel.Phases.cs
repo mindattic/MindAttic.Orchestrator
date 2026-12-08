@@ -353,14 +353,14 @@ public sealed partial class MainViewModel
 
     /// <summary>The same live 5-hour used percent already on the tab strip and login list (<see cref="FiveHourUsed"/>,
     /// M.ORCH-T968), surfaced here rather than computed anew (LoginUsageBarsTemplate, the pinned Usage tab's header).</summary>
-    public double FiveHourLimitPercent => Math.Max(0, FiveHourUsed ?? 0);
+    public double FiveHourLimitPercent => Ui.Dashboard.Logins.LoginCardsModel.BarPercent(FiveHourUsed);
 
     /// <summary>That bar's figure and colour (M.ORCH-T1191, author request): banded by the raw percentage itself, the same
     /// reading the 5-hour graph plots, not this login's own cutoff.</summary>
     public Brush FiveHourLimitBrush => BandBrush(FiveHourUsed);
 
     /// <summary>The same live weekly used percent already on the tab strip and login list (<see cref="WeekUsed"/>).</summary>
-    public double WeeklyLimitPercent => Math.Max(0, WeekUsed ?? 0);
+    public double WeeklyLimitPercent => Ui.Dashboard.Logins.LoginCardsModel.BarPercent(WeekUsed);
 
     /// <summary>That bar's figure and colour (M.ORCH-T1191): the same band as <see cref="FiveHourLimitBrush"/>.</summary>
     public Brush WeeklyLimitBrush => BandBrush(WeekUsed);
@@ -377,10 +377,10 @@ public sealed partial class MainViewModel
     /// <summary>The 5hr/weekly/graph usage band (M.ORCH-T1191, author request): green under a third, the theme's own text
     /// colour through the middle third, orange from two-thirds up -- a fixed band on the raw percentage, unlike the tab
     /// light's cutoff-relative Good/Warn/Over (<see cref="StatusOf"/>).</summary>
-    internal static Brush BandBrush(double? usedPercent) => usedPercent switch
+    internal static Brush BandBrush(double? usedPercent) => Ui.Dashboard.Logins.LoginCardsModel.BandOf(usedPercent) switch
     {
-        { } u when u >= 67 => Palette.Waiting,
-        { } u when u >= 34 => Palette.Text,
+        Ui.Dashboard.Logins.UsageBand.High => Palette.Waiting,
+        Ui.Dashboard.Logins.UsageBand.Mid => Palette.Text,
         _ => Palette.Working,
     };
 

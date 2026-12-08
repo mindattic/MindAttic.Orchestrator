@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Windows.Data;
+using MindAttic.Orchestrator.Ui.Dashboard.Logins;
 
 namespace MindAttic.Orchestrator.Wpf;
 
@@ -14,22 +15,19 @@ namespace MindAttic.Orchestrator.Wpf;
 public static class TerminalChartHeight
 {
     /// <summary>The chart's share of the terminal frame's height.</summary>
-    public const double Share = 0.12;
+    public const double Share = TerminalChartSize.Share;
 
     /// <summary>The floor, in pixels: never shorter than this unless that's over <see cref="MaxShare"/> of the frame.</summary>
-    public const double MinHeight = 48;
+    public const double MinHeight = TerminalChartSize.MinHeight;
 
     /// <summary>Never more than this share of the frame, even when that's under <see cref="MinHeight"/>.</summary>
-    public const double MaxShare = 0.25;
+    public const double MaxShare = TerminalChartSize.MaxShare;
 
     /// <summary>The cap, in pixels: never taller than this however tall the frame.</summary>
-    public const double MaxHeight = 220;
+    public const double MaxHeight = TerminalChartSize.MaxHeight;
 
     /// <summary>The chart's height for a frame <paramref name="frameHeight"/> tall.</summary>
-    public static double For(double frameHeight) =>
-        double.IsFinite(frameHeight) && frameHeight > 0
-            ? Math.Clamp(frameHeight * Share, Math.Min(MinHeight, frameHeight * MaxShare), MaxHeight)
-            : 0;
+    public static double For(double frameHeight) => TerminalChartSize.HeightFor(frameHeight);
 
     /// <summary>Binds the frame's ActualHeight to the chart's Height.</summary>
     public static IValueConverter Converter { get; } = new HeightConverter();

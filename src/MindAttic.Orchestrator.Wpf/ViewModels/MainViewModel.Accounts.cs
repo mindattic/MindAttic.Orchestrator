@@ -28,9 +28,8 @@ public sealed partial class MainViewModel
     /// login's tab, the account with its email. Null when the roster doesn't know it.</summary>
     internal AccountRow? OwnRow => RowFor(accountRows, ScopeEmail, currentAccount);
 
-    internal static AccountRow? RowFor(IReadOnlyList<AccountRow> rows, string? email, string? current) => email is null
-        ? rows.FirstOrDefault(r => r.Account == current)
-        : rows.FirstOrDefault(r => string.Equals(r.Email, email, StringComparison.OrdinalIgnoreCase));
+    internal static AccountRow? RowFor(IReadOnlyList<AccountRow> rows, string? email, string? current) =>
+        Ui.Dashboard.Logins.LoginCardsModel.RowFor(rows, email, current);
 
     /// <summary>What <see cref="ApplyAccounts"/> shows, read from the database, the settings and the logins' files; each part
     /// null when it couldn't be read now, so what is shown stays.</summary>

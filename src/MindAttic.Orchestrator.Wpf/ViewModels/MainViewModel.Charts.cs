@@ -36,17 +36,6 @@ public sealed partial class MainViewModel
     /// <summary>The weekly graph in words (it's also the card's accessible name).</summary>
     public string WeeklyUtilizationText => WeeklyUtilizationCaption(WeeklyUtilization, snapshot is not null, LoginName);
 
-    internal static string WeeklyUtilizationCaption(Utilization? utilization, bool loaded, string login = "this login") => utilization switch
-    {
-        null => loaded ? "No weekly reset known yet, so there's no pace to draw this week against." : "",
-        { HasLastWindow: true } u =>
-            $"No week running: the last ended at {Formatting.ResetTime(u.EndUtc, DateTime.UtcNow)} at {Formatting.FiveHourPercent(u.NowPercent)}; " +
-            $"the next starts with {login}'s next prompt.",
-        { Ended: true } => "No week running: the next starts with your next prompt.",
-        { } u => RunningWeek(u),
-    };
-
-    private static string RunningWeek(Utilization u) =>
-        $"{Formatting.FiveHourPercent(u.NowPercent)} of the week used, {(u.OverNow ? "over" : "under")} pace ({u.PaceAt(u.NowUtc):0}% by now). " +
-        $"At the recent rate it ends near {u.ProjectedEndPercent:0}% at {Formatting.ResetTime(u.EndUtc, u.NowUtc)}; the target is {u.TargetPercent:0}%.";
+    internal static string WeeklyUtilizationCaption(Utilization? utilization, bool loaded, string login = "this login") =>
+        Ui.Dashboard.Logins.LoginCardsModel.WeeklyCaption(utilization, loaded, login);
 }

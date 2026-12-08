@@ -4,6 +4,7 @@ using System.Windows.Data;
 using System.Windows.Media;
 using MindAttic.Components.Wpf.Controls;
 using MindAttic.Orchestrator.Budget;
+using MindAttic.Orchestrator.Ui.Dashboard.Logins;
 using MindAttic.Orchestrator.Wpf.ViewModels;
 
 namespace MindAttic.Orchestrator.Wpf;
@@ -28,52 +29,29 @@ public static class UtilizationChartData
     /// <summary>The theme's MaAccent, MaGood, MaWarn and MaBad (the library theme's own outside the app, in tests).</summary>
     public static ChartBrushes ThemeBrushes() => new(Palette.Accent, Palette.Working, Palette.Waiting, Palette.Over);
 
-    /// <summary>What the chart draws for <paramref name="u"/>. <paramref name="compact"/> (M.ORCH-T1814; the chart under
-    /// each CLI since M.ORCH-T1887) is the same lines with one label only: the percent the window is predicted to end at.</summary>
-    public static MaLineChartData From(Utilization u, ChartBrushes brushes, bool compact = false)
+    /// <summary>What the chart draws for <paramref name="u"/>: Core's 5-hour series (<see cref="LoginCharts.FiveHour"/>,
+    /// M.ORCH-T3681) in these brushes. <paramref name="compact"/> (M.ORCH-T1814; the chart under each CLI since M.ORCH-T1887) is
+    /// the same lines with one label only: the percent the window is predicted to end at.</summary>
+    public static MaLineChartData From(Utilization u, ChartBrushes brushes, bool compact = false) =>
+        ToChart(LoginCharts.FiveHour(u, compact), brushes);
+
+    /// <summary><paramref name="series"/> as the library chart draws it, each tone in its brush.</summary>
+    public static MaLineChartData ToChart(ChartSeries series, ChartBrushes brushes)
     {
-        var data = Full(u, brushes);
-        if (!compact) return data;
-        return data with
+        Brush? Of(ChartTone? tone) => tone switch
         {
-            EndLabel = null,
-            Projection = data.Projection is { } p ? p with { Label = Formatting.FiveHourPercent(u.ProjectedEndPercent) } : null,
-            ReferenceLines = data.ReferenceLines is { } lines ? [.. lines.Select(l => l with { Label = null })] : null,
+            ChartTone.Accent => brushes.Accent,
+            ChartTone.Good => brushes.Good,
+            ChartTone.Warn => brushes.Warn,
+            ChartTone.Bad => brushes.Bad,
+            _ => null,
         };
-    }
-
-    private static MaLineChartData Full(Utilization u, ChartBrushes brushes)
-    {
-        // No window running and none on record: just the empty axis; the caption says the next starts with the next prompt.
-        if (u.Ended && u.Actual.Count == 0) return new MaLineChartData(u.StartUtc, u.EndUtc, []);
-
-        var target = MaChartReferenceLine.Level(u.StartUtc, u.EndUtc, u.TargetPercent, brushes.Accent,
-            label: string.Create(CultureInfo.CurrentCulture, $"{u.TargetPercent:0}% target"));
-        // A window with no percent yet (M.ORCH-T1669): the target line only, no point.
-        if (u.Unknown) return new MaLineChartData(u.StartUtc, u.EndUtc, [], ReferenceLines: [target]);
-        // Nothing running on the login (M.ORCH-T629): a flat line at its current % across the window, against the target.
-        if (u.Idle)
-            return new MaLineChartData(u.StartUtc, u.EndUtc,
-                [.. u.Actual.Select(p => new MaChartPoint(p.AtUtc, p.Percent, p.Percent > u.TargetPercent ? brushes.Bad : brushes.Good))],
-                $"idle {Formatting.FiveHourPercent(u.NowPercent)}", ReferenceLines: [target]);
-
-        var pace = MaChartReferenceLine.Curve(u.StartUtc, u.EndUtc, u.PaceAt, steps: u.Curved ? 60 : 1);
-
-        // The window so far, each stretch coloured by whether it ended above the pace line, ending at now.
-        var points = u.Actual.Select(p => new MaChartPoint(p.AtUtc, p.Percent, p.Percent > u.PaceAt(p.AtUtc) ? brushes.Bad : brushes.Good)).ToList();
-        var now = new MaChartPoint(u.NowUtc, u.NowPercent, u.NowPercent > u.PaceAt(u.NowUtc) ? brushes.Bad : brushes.Good);
-        if (points.Count == 0 || u.NowUtc > points[^1].AtUtc) points.Add(now);
-        else if (u.NowUtc == points[^1].AtUtc) points[^1] = now;
-
-        // The last window, between windows: where it ended, and no projection, since nothing more will be spent in it.
-        if (u.Ended)
-            return new MaLineChartData(u.StartUtc, u.EndUtc, points, $"ended {Formatting.FiveHourPercent(u.NowPercent)}",
-                ReferenceLines: [target, pace]);
-
-        var lands = u.ProjectedEndPercent > 100 ? brushes.Bad : u.ProjectedEndPercent > u.TargetPercent ? brushes.Warn : brushes.Good;
-        return new MaLineChartData(u.StartUtc, u.EndUtc, points, $"now {Formatting.FiveHourPercent(u.NowPercent)}",
-            new MaChartProjection(u.EndUtc, u.ProjectedEndPercent, lands, $"{Formatting.FiveHourPercent(u.ProjectedEndPercent)} at reset"),
-            [target, pace]);
+        MaChartPoint Point(ChartPoint p) => new(p.AtUtc, p.Percent, Of(p.Tone));
+        return new MaLineChartData(series.StartUtc, series.EndUtc, [.. series.Points.Select(Point)], series.EndLabel,
+            series.Projection is { } j ? new MaChartProjection(j.AtUtc, j.Percent, Of(j.Tone), j.Label) : null,
+            series.ReferenceLines is { } lines
+                ? [.. lines.Select(l => new MaChartReferenceLine([.. l.Path.Select(Point)], Of(l.Tone), (MaLineDash)l.Dash, l.Thickness, l.Label))]
+                : null);
     }
 
     /// <summary>Binds the view model's <see cref="Utilization"/> to <see cref="MaLineChart.Data"/>.</summary>
