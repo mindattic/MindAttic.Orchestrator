@@ -11,13 +11,15 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "gen:contract": "mindattic-contract src/contract.ts --records-out ../MindAttic.Orchestrator.Core/Ui/Contract --methods-out ../MindAttic.Orchestrator.UiHost/Contract",
-    "build": "tsc --noEmit && npm run gen:contract"
+    "build": "tsc --noEmit && npm run gen:contract",
+    "test": "node --test test/*.test.ts"
   },
   "dependencies": {
     "@mindattic/electron-bridge": "file:../../../MindAttic.Components/electron/MindAttic.Components.Electron.Bridge"
   },
   "devDependencies": {
     "@mindattic/electron-build": "file:../../../MindAttic.Components/electron/MindAttic.Components.Electron.Build",
+    "@types/node": "24.19.4",
     "eslint": "9.39.5",
     "typescript": "6.0.3"
   }

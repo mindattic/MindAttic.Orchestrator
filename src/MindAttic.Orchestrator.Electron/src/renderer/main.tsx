@@ -3,7 +3,7 @@ import "@mindattic/electron-shell/styles.css";
 import "./theme/orchestrator.css";
 import { createBridge } from "@mindattic/electron-react";
 import { defineApp, mountApp } from "@mindattic/electron-shell";
-import contract from "../../contract";
+import contract from "@mindattic/orchestrator-contract";
 import { HomePage } from "./pages/HomePage";
 import { VariantsPage } from "./pages/VariantsPage";
 

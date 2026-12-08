@@ -56,6 +56,13 @@ stopped at exit, and built over this machine's settings `JsonStore` and the `Orc
 M.ORCH-T3816), its params handed over as their JSON and its result read back as the contract's record; refusals and
 commands only WPF runs answer the 2000-range errors of section 3.
 
+One codegen path (M.ORCH-T3719): the Contract package's `npm run build` is the only place the generator runs. The
+Electron app depends on that package (`@mindattic/orchestrator-contract`, a `file:` link) and imports its contract, and its
+`build` and `release` scripts run `gen:contract` (that package's build) first; run `npm ci` in the Contract package once
+before. The JSON Schema export is `src/MindAttic.Orchestrator.Core/Ui/Contract/contract.schema.json`. Two drift checks
+regenerate into a temp folder and compare with the checked-in files, failing when `contract.ts` changed without a build:
+`npm test` in the Contract package (`test/generated.test.ts`) and the NUnit `ContractDriftTests`.
+
 Slices (M.ORCH-T3646): a Core area model implements `IUiSliceSource` (`Core/Ui/IUiSliceSource.cs`: its contract state
 path, its current slice as a plain record whose JSON matches the path's contract type, and `Changed`). UiHost's
 `SliceAdapter` publishes every source registered as `IUiSliceSource` into the kit's state store at its path, once at

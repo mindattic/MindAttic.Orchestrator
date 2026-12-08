@@ -7,13 +7,13 @@
   "main": "dist/main/index.js",
   "scripts": {
     "dev": "mindattic-electron dev",
-    "build": "mindattic-electron build",
-    "release": "mindattic-electron release",
+    "build": "npm run gen:contract && mindattic-electron build",
+    "release": "npm run gen:contract && mindattic-electron release",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.json",
     "lint": "eslint .",
     "test": "node --test test/*.test.ts",
     "format": "prettier --write .",
-    "contract": "mindattic-contract contract.ts --out ../MindAttic.Orchestrator.UiHost/Contract"
+    "gen:contract": "npm --prefix ../MindAttic.Orchestrator.Contract run build"
   },
   "devDependencies": {
     "@mindattic/electron-bridge": "file:kit/mindattic-electron-bridge-1.0.0.tgz",
@@ -22,6 +22,7 @@
     "@mindattic/electron-react": "file:kit/mindattic-electron-react-1.0.0.tgz",
     "@mindattic/electron-shell": "file:kit/mindattic-electron-shell-1.0.0.tgz",
     "@mindattic/electron-tokens": "file:kit/mindattic-electron-tokens-1.0.0.tgz",
+    "@mindattic/orchestrator-contract": "file:../MindAttic.Orchestrator.Contract",
     "@types/node": "24.19.4",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",

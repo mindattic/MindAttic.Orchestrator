@@ -3,5 +3,5 @@
   "compilerOptions": {
     "noEmit": true
   },
-  "include": ["src/main", "src/preload", "contract.ts"]
+  "include": ["src/main", "src/preload"]
 }
