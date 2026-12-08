@@ -104,6 +104,7 @@ internal static class DashboardTimings
         MaxNotices = Math.Clamp(s.MaxNotices, 1, 1000);
         // At least 50ms, so a refresh's blink queue stays bounded.
         TabBlinkMinSpacing = OrchestratorSettings.SecondsSpan(s.TabBlinkMinSpacingMs / 1000, 0.05);
+        MindAttic.Orchestrator.Ui.Dashboard.Tabs.TabBlinker.MinSpacing = TabBlinkMinSpacing;
         ProjectsRefresh = OrchestratorSettings.SecondsSpan(s.ProjectsRefreshMinutes * 60, 1);
         ProjectChangesRefresh = OrchestratorSettings.SecondsSpan(s.ProjectChangesRefreshSeconds, 1);
         ClosedRead = OrchestratorSettings.SecondsSpan(s.ClosedTicketsReadSeconds, 1);

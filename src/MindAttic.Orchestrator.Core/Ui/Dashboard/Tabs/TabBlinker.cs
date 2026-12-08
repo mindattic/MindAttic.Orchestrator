@@ -1,19 +1,4 @@
-namespace MindAttic.Orchestrator.Wpf.ViewModels;
-
-/// <summary>What a person tab's status badge shows (M.ORCH-T757, boxed M.ORCH-T1173): idle (a gray "zzz" box), busy (a green
-/// box holding its open CLI count, M.ORCH-T1261, that blinks once for every N tokens its login spends) or disabled (a gray icon:
-/// past its 5-hour or weekly cutoff, or signed out; on the 'API key' tab, API billing off).</summary>
-public enum TabActivity
-{
-    /// <summary>Usable, with nothing working or spending: a gray "zzz" box.</summary>
-    Idle,
-    /// <summary>A CLI is working or the login is spending: a green box with the open CLI count, blinking as tokens are
-    /// spent.</summary>
-    Busy,
-    /// <summary>Past the 5-hour or weekly cutoff, or signed out (on the API key's tab, API billing off): a gray
-    /// icon.</summary>
-    Disabled,
-}
+namespace MindAttic.Orchestrator.Ui.Dashboard.Tabs;
 
 /// <summary>
 /// One tab's blinks (M.ORCH-T757): once per <c>N</c> tokens its login spends. Each refresh hands it the login's token count, the
@@ -28,8 +13,8 @@ public sealed class TabBlinker(string key)
     public static readonly TimeSpan Flash = TimeSpan.FromMilliseconds(140);
 
     /// <summary>The shortest gap from one blink to the next, so each one still reads as a blink: 320ms by default, live from the
-    /// Vault setting TabBlinkMinSpacingMs (M.ORCH-T1624, <see cref="DashboardTimings.TabBlinkMinSpacing"/>).</summary>
-    public static TimeSpan MinSpacing => DashboardTimings.TabBlinkMinSpacing;
+    /// Vault setting TabBlinkMinSpacingMs (M.ORCH-T1624), which the host sets as it reads its settings.</summary>
+    public static TimeSpan MinSpacing { get; set; } = TimeSpan.FromMilliseconds(320);
 
     /// <summary>The span a refresh's blinks are spread over: the dashboard's refresh interval.</summary>
     public static readonly TimeSpan Spread = TimeSpan.FromSeconds(5);

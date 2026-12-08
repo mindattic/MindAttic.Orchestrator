@@ -6,22 +6,6 @@ using MindAttic.Orchestrator.Sessions;
 
 namespace MindAttic.Orchestrator.Wpf.ViewModels;
 
-/// <summary>What a tab's status light says (M.ORCH-T630): the theme's colour for it, and always a word as well.</summary>
-public enum TabLight
-{
-    /// <summary>Signed in and usable: MaGood.</summary>
-    Good,
-
-    /// <summary>Signed out: MaBad.</summary>
-    Bad,
-
-    /// <summary>Any other state (at its weekly stop line, 5-hour limit hit, signing in, signed in as someone else): MaOther.</summary>
-    Other,
-
-    /// <summary>The 'API key' tab: MaWarn, so billing the key is never left on unnoticed.</summary>
-    Warning,
-}
-
 /// <summary>
 /// Status at a glance on the person tab strip (M.ORCH-T630): each person's tab has a status light before its name and its
 /// weekly % left (after the M.ORCH-T609 reserve, so the room its CLIs still have) on its far right, so who has room shows
@@ -162,25 +146,14 @@ public sealed partial class MainViewModel
 
     /// <summary>The API key's person's light (M.ORCH-T906): red with no key in the Vault, purple once its credit is spent, else green.</summary>
     internal static (TabLight Light, string Word) ApiStatusOf(bool hasKey, ApiSpend? spend) =>
-        !hasKey ? (TabLight.Bad, "No Claude key in the MindAttic Vault")
-        : spend is { OutOfCredit: true } ? (TabLight.Other, "Its API credit is spent")
-        : (TabLight.Good, "Ready: its CLIs bill API credits");
+        TabStatusRules.ApiStatusOf(hasKey, spend is { OutOfCredit: true });
 
     /// <summary>A person's light and its word: red signed out, purple while signing in, signed in as someone else, at its weekly
     /// stop line (its own weekly cutoff, M.ORCH-T707) or at its 5-hour cutoff, else green. Purple too, saying what to run, while
     /// its meter can't be read until the person signs in again (<paramref name="signInAgain"/>, M.ORCH-T1119).</summary>
     internal static (TabLight Light, string Word) StatusOf(bool signedIn, bool signingIn, string? signedInAs, double? weekUsed,
-        int stopPercent, double? fiveHourUsed, int fiveHourStopPercent = 100, string? signInAgain = null)
-    {
-        if (signingIn) return (TabLight.Other, "Signing in");
-        if (!signedIn) return (TabLight.Bad, "Signed out");
-        if (signedInAs is not null) return (TabLight.Other, $"Login mismatch: signed in as {signedInAs}");
-        if (signInAgain is not null) return (TabLight.Other, $"Claude's meter can't be read: {signInAgain}");
-        if (weekUsed >= stopPercent) return (TabLight.Other, $"At its weekly stop line ({stopPercent}%)");
-        if (fiveHourUsed >= fiveHourStopPercent)
-            return (TabLight.Other, fiveHourStopPercent >= 100 ? "5-hour limit hit" : $"At its 5-hour cutoff ({fiveHourStopPercent}%)");
-        return (TabLight.Good, "Signed in and usable");
-    }
+        int stopPercent, double? fiveHourUsed, int fiveHourStopPercent = 100, string? signInAgain = null) =>
+        TabStatusRules.StatusOf(signedIn, signingIn, signedInAs, weekUsed, stopPercent, fiveHourUsed, fiveHourStopPercent, signInAgain);
 
     // ── The status icon (M.ORCH-T757) ───────────────────────────────────────
 
@@ -265,7 +238,7 @@ public sealed partial class MainViewModel
     /// cutoff; busy while one of its CLIs is alive (mid-turn, idle at a prompt, or just spent tokens) -- a live CLI counts
     /// whether it's hosted inside the Orchestrator's own Terminals panel or runs outside it (M.LNCH-T77); else idle.</summary>
     internal static TabActivity ActivityOf(bool usable, bool pastCutoff, bool working, bool spending) =>
-        !usable || pastCutoff ? TabActivity.Disabled : working || spending ? TabActivity.Busy : TabActivity.Idle;
+        TabStatusRules.ActivityOf(usable, pastCutoff, working, spending);
 
     /// <summary>Whether one of this login's live CLIs is genuinely busy right now -- its own turn mid-run or held by the pace
     /// gate while working, or it has a subagent or a background job running (M.ORCH-T1528) or an /allocate claim open (M.ORCH-T1393,
@@ -285,7 +258,7 @@ public sealed partial class MainViewModel
 
     /// <summary>Whether a login is at or past its weekly or its 5-hour cutoff (M.ORCH-T707/T742); never read is not past.</summary>
     internal static bool PastCutoffOf(double? weekUsed, int weeklyCutoff, double? fiveHourUsed, int fiveHourCutoff) =>
-        weekUsed >= weeklyCutoff || fiveHourUsed >= fiveHourCutoff;
+        TabStatusRules.PastCutoffOf(weekUsed, weeklyCutoff, fiveHourUsed, fiveHourCutoff);
 
     // Every tab shows its activity icon (the API key's person too, since M.ORCH-T906), its word in the tooltip and accessible name.
     /// <summary>A person tab's badge shows idle: its login is usable with nothing running, and not every CLI is
@@ -321,26 +294,20 @@ public sealed partial class MainViewModel
 
     /// <summary>"Locked (by you)"/"Locked at its weekly cutoff" (M.ORCH-T2119), for <see cref="TabActivityWord"/>; null
     /// unlocked, so that falls through to its usual wording.</summary>
-    internal static string? LockedWordOf(LoginLock? ownLock) => ownLock switch
-    {
-        null => null,
-        { Reason: LoginLocks.ReasonManual } => "Locked (by you)",
-        _ => "Locked at its weekly cutoff",
-    };
+    internal static string? LockedWordOf(LoginLock? ownLock) => TabStatusRules.LockedWordOf(ownLock);
 
     /// <summary>Why and since when this login is locked, for the tooltip (M.ORCH-T2119, folded into <see cref="TabCutoffsLine"/>):
     /// " Locked: by you since Mon 11/23 2:00 PM." or " Locked: at its weekly cutoff since ..."; empty unlocked.</summary>
     internal string TabLockLine => LockLineOf(OwnLock);
 
-    internal static string LockLineOf(LoginLock? ownLock) => ownLock is null ? ""
-        : $" Locked: {(ownLock.Reason == LoginLocks.ReasonManual ? "by you" : "at its weekly cutoff")} since {ownLock.SinceUtc.ToLocalTime():ddd M/d h:mm tt}.";
+    internal static string LockLineOf(LoginLock? ownLock) => TabStatusRules.LockLineOf(ownLock);
 
     /// <summary>The disabled icon's glyph (M.ORCH-T1254): a small lock while the login is signed in but past its own cutoff --
     /// never removed from the strip, just held back from new work until it's lifted (<c>org allow</c>) or its window resets --
     /// the old "blocked" glyph only while it's actually unusable (signed out, or the API key with no credit or no key).</summary>
     public string TabDisabledGlyph => DisabledGlyphOf(tab.SignedIn);
 
-    internal static string DisabledGlyphOf(bool signedIn) => signedIn ? "\uE72E" : "\uE733";
+    internal static string DisabledGlyphOf(bool signedIn) => TabStatusRules.DisabledGlyphOf(signedIn);
 
     /// <summary>Every open CLI of this person has stopped (M.ORCH-T890): folded into the gray "zzz" idle badge (M.ORCH-T1173,
     /// <see cref="ShowsIdleBadge"/>), with <see cref="TabActivityWord"/> saying "Stopped" rather than "Idle" so it still shows at

@@ -65,6 +65,7 @@
 
   <ItemGroup>
     <Using Include="MindAttic.Orchestrator.Term.Wpf" />
+    <Using Include="MindAttic.Orchestrator.Ui.Dashboard.Tabs" />
   </ItemGroup>
 
   <ItemGroup>
