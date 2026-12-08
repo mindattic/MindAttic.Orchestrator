@@ -1,19 +1,23 @@
 import type { MenuItemModel } from "@mindattic/electron-bridge";
 import type { CommandContribution, MenuContribution } from "@mindattic/electron-shell";
+import { openNewCliDialog } from "../dialogs/NewCliDialog";
 import { openRoute, panels, type PanelName } from "./routes";
 
 /** The command that opens panel `name`. */
 export const panelCommandId = (name: PanelName) => `orchestrator.panel.${name}`;
 
 /** One command per panel: the palette lists them and the menus run them. */
-export const commands: readonly CommandContribution[] = (Object.keys(panels) as PanelName[]).map((name) => ({
-  id: panelCommandId(name),
-  title: panels[name],
-  category: "Panels",
-  run: () => {
-    openRoute({ kind: "panel", name });
-  },
-}));
+export const commands: readonly CommandContribution[] = [
+  ...(Object.keys(panels) as PanelName[]).map((name) => ({
+    id: panelCommandId(name),
+    title: panels[name],
+    category: "Panels",
+    run: () => {
+      openRoute({ kind: "panel", name });
+    },
+  })),
+  { id: "orchestrator.newCli", title: "New CLI…", category: "Dashboard", accelerator: "CmdOrCtrl+Shift+N", run: openNewCliDialog },
+];
 
 const panelItem = (name: PanelName, label: string = panels[name]): MenuItemModel => ({ id: panelCommandId(name), label });
 
@@ -31,7 +35,7 @@ const menu = (id: string, label: string, order: number, submenu: readonly MenuIt
 /** WPF's menu bar (MainWindow.MainMenu.cs): Dashboard, Projects, Git, Settings, Shells. */
 export const menus: readonly MenuContribution[] = [
   menu("orchestrator.dashboard", "Dashboard", 10, [
-    pendingItem("orchestrator.newCli", "New CLI…"),
+    { id: "orchestrator.newCli", label: "New CLI…" },
     panelItem("inbox"),
     panelItem("notifications"),
     panelItem("plans"),

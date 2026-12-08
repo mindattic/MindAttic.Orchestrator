@@ -123,9 +123,13 @@ public interface IOrchestratorMethods
     [HostMethod(OrchestratorMethodNames.CmdBillingSet)]
     Task<bool> CmdBillingSetAsync(CmdBillingSetParams parameters, CancellationToken cancellationToken);
 
-    /// <summary>Dashboard menu &gt; New CLI.</summary>
+    /// <summary>Dashboard menu &gt; New CLI: started headless; its tab docks once its host registers.</summary>
     [HostMethod(OrchestratorMethodNames.CmdCliNew)]
     Task<bool> CmdCliNewAsync(CmdCliNewParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>The New CLI dialog's providers and models (the Launcher's).</summary>
+    [HostMethod(OrchestratorMethodNames.CmdCliProviders)]
+    Task<IReadOnlyList<CliProvider>> CmdCliProvidersAsync(CmdCliProvidersParams parameters, CancellationToken cancellationToken);
 
     /// <summary>A CLI tab close button; true when closed.</summary>
     [HostMethod(OrchestratorMethodNames.CmdTabClose)]

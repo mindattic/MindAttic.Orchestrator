@@ -140,9 +140,25 @@ export default defineContract({
     'cmd.orgs.switch': command(t.object({ orgId: t.string() }), done, 'The org switcher.'),
     'cmd.billing.set': command(t.object({ mode: t.enum(['team', 'api']).named('BillingMode') }), done, 'The billing switch; billing is only ever set by this explicit call.'),
     'cmd.cli.new': command(
-      t.object({ login: t.string(), repo: t.string(), machine: t.optional(t.string()), prompt: t.optional(t.string()) }),
+      t.object({
+        login: t.string(),
+        repo: t.string().describe("A roster repo's name, or a folder's full path."),
+        machine: t.optional(t.string()),
+        prompt: t.optional(t.string()),
+        provider: t.optional(t.string().describe('A cmd.cli.providers key; none is Claude.')),
+        model: t.optional(t.string()),
+        kind: t.optional(t.enum(['terminal', 'chat']).named('CliPageKind').describe('chat only for Claude; none is terminal.')),
+        elevated: t.optional(t.boolean()),
+      }),
       done,
-      'Dashboard menu > New CLI.',
+      'Dashboard menu > New CLI: started headless; its tab docks once its host registers.',
+    ),
+    'cmd.cli.providers': command(
+      none(),
+      t.array(
+        t.object({ key: t.string(), name: t.string(), models: t.array(t.string()).describe('Its current model first, then the known ones.') }).named('CliProvider'),
+      ),
+      "The New CLI dialog's providers and models (the Launcher's).",
     ),
     'cmd.tab.close': command(t.object({ tabId: t.string() }), done, 'A CLI tab close button; true when closed.'),
     'cmd.tab.rename': command(t.object({ tabId: t.string(), title: t.string() }), done, 'A CLI tab Rename.'),

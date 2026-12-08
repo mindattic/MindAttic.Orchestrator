@@ -88,6 +88,8 @@ internal sealed class OrchestratorMethods(DashboardModel model, IHostCallContext
 
     public Task<bool> CmdCliNewAsync(CmdCliNewParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdCliNew, parameters, cancellationToken);
 
+    public Task<IReadOnlyList<CliProvider>> CmdCliProvidersAsync(CmdCliProvidersParams parameters, CancellationToken cancellationToken) => RunAsync<IReadOnlyList<CliProvider>>(OrchestratorMethodNames.CmdCliProviders, parameters, cancellationToken);
+
     public Task<bool> CmdTabCloseAsync(CmdTabCloseParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdTabClose, parameters, cancellationToken);
 
     public Task<bool> CmdTabRenameAsync(CmdTabRenameParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdTabRename, parameters, cancellationToken);

@@ -1,0 +1,65 @@
+/* Live activity and host stats (M.ORCH-T3739): WPF's ticket-less session cards and its Resources bars, plus each node's trend. */
+.orch-live-panel,
+.orch-host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ma-space-6);
+  padding: var(--ma-space-6);
+}
+
+.orch-live {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ma-space-4);
+}
+
+.orch-live__summary {
+  overflow-wrap: anywhere;
+}
+
+.orch-live__overdue,
+.orch-host__text--warn {
+  color: var(--ma-warn);
+  font-weight: 600;
+}
+
+.orch-host__text--bad {
+  color: var(--ma-bad);
+  font-weight: 600;
+}
+
+.orch-live__empty,
+.orch-host__label,
+.orch-host__text--muted {
+  color: var(--ma-muted);
+}
+
+.orch-host__row,
+.orch-host__trend {
+  display: grid;
+  grid-template-columns: 4em 1fr 12em;
+  align-items: center;
+  gap: var(--ma-space-4);
+  margin: var(--ma-space-1) 0;
+}
+
+.orch-host__trend {
+  grid-template-columns: 4em 1fr 4em;
+}
+
+.orch-host__label {
+  font-size: 10px;
+}
+
+.orch-host__text {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.orch-host__messages,
+.orch-host__flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ma-space-4);
+  margin-top: var(--ma-space-2);
+}

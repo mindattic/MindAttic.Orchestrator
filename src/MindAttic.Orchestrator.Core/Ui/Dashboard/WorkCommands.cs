@@ -5,12 +5,34 @@ using MindAttic.Vault.Settings.Manifest;
 
 namespace MindAttic.Orchestrator.Ui.Dashboard;
 
-/// <summary>Starts a CLI in <paramref name="Repo"/> on <paramref name="Login"/> (an email; the global login's own), on this
-/// machine or, given <paramref name="Machine"/>, on that mesh machine with <paramref name="Prompt"/> as its first prompt.</summary>
+/// <summary>Starts a CLI in <paramref name="Repo"/> (a roster repo's name, or a folder's full path) on <paramref name="Login"/>
+/// (an email; the global login's own), on this machine or, given <paramref name="Machine"/>, on that mesh machine with
+/// <paramref name="Prompt"/> as its first prompt.</summary>
 public sealed record NewCliCommand(string Login, string Repo, string? Machine = null, string? Prompt = null)
 {
     public const string Name = "cmd.cli.new";
+
+    /// <summary>A <see cref="Sessions.LauncherProviders"/> key; null is Claude.</summary>
+    public string? Provider { get; init; }
+
+    /// <summary>The model it runs; null is the provider's own.</summary>
+    public string? Model { get; init; }
+
+    /// <summary>Its page: <see cref="NewCli.Terminal"/> (null) or, for Claude only, <see cref="NewCli.Chat"/>.</summary>
+    public string? Kind { get; init; }
+
+    /// <summary>Its host runs elevated.</summary>
+    public bool Elevated { get; init; }
 }
+
+/// <summary>The New CLI dialog's providers and models (<see cref="NewCli.Providers"/>).</summary>
+public sealed record CliProvidersCommand
+{
+    public const string Name = "cmd.cli.providers";
+}
+
+/// <summary>A provider the New CLI dialog offers: its key, name and models, its current one first.</summary>
+public sealed record CliProviderChoice(string Key, string Name, IReadOnlyList<string> Models);
 
 /// <summary>Closes CLI tab <paramref name="TabId"/> (its tabs-slice id), asking first as the host's close does.</summary>
 public sealed record CloseTabCommand(string TabId)

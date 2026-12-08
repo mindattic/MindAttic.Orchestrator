@@ -690,7 +690,7 @@
       }
     },
     "cmd.cli.new": {
-      "description": "Dashboard menu > New CLI.",
+      "description": "Dashboard menu > New CLI: started headless; its tab docks once its host registers.",
       "params": {
         "type": "object",
         "properties": {
@@ -698,13 +698,32 @@
             "type": "string"
           },
           "repo": {
-            "type": "string"
+            "type": "string",
+            "description": "A roster repo's name, or a folder's full path."
           },
           "machine": {
             "type": "string"
           },
           "prompt": {
             "type": "string"
+          },
+          "provider": {
+            "type": "string",
+            "description": "A cmd.cli.providers key; none is Claude."
+          },
+          "model": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "terminal",
+              "chat"
+            ],
+            "description": "chat only for Claude; none is terminal."
+          },
+          "elevated": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -715,6 +734,42 @@
       },
       "result": {
         "type": "boolean"
+      }
+    },
+    "cmd.cli.providers": {
+      "description": "The New CLI dialog's providers and models (the Launcher's).",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "models": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Its current model first, then the known ones."
+            }
+          },
+          "required": [
+            "key",
+            "name",
+            "models"
+          ],
+          "additionalProperties": false
+        }
       }
     },
     "cmd.tab.close": {

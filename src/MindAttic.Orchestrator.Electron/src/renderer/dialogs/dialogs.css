@@ -1,0 +1,12 @@
+.orch-newcli {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ma-space-3);
+  min-width: min(480px, 100%);
+}
+
+.orch-newcli__problem {
+  flex: 1;
+  color: var(--ma-muted);
+  font-size: 0.9em;
+}

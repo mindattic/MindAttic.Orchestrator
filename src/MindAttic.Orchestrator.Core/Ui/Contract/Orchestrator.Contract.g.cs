@@ -148,11 +148,32 @@ public enum BillingMode
 public sealed record CmdBillingSetParams(
     [property: JsonPropertyName("mode")] BillingMode Mode);
 
+/// <summary>chat only for Claude; none is terminal.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<CliPageKind>))]
+public enum CliPageKind
+{
+    [JsonStringEnumMemberName("terminal")] Terminal,
+    [JsonStringEnumMemberName("chat")] Chat,
+}
+
+/// <param name="Repo">A roster repo's name, or a folder's full path.</param>
 public sealed record CmdCliNewParams(
     [property: JsonPropertyName("login")] string Login,
     [property: JsonPropertyName("repo")] string Repo,
     [property: JsonPropertyName("machine"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Machine = null,
-    [property: JsonPropertyName("prompt"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Prompt = null);
+    [property: JsonPropertyName("prompt"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Prompt = null,
+    [property: JsonPropertyName("provider"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Provider = null,
+    [property: JsonPropertyName("model"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Model = null,
+    [property: JsonPropertyName("kind"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CliPageKind? Kind = null,
+    [property: JsonPropertyName("elevated"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Elevated = null);
+
+public sealed record CmdCliProvidersParams();
+
+/// <param name="Models">Its current model first, then the known ones.</param>
+public sealed record CliProvider(
+    [property: JsonPropertyName("key")] string Key,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("models")] IReadOnlyList<string> Models);
 
 public sealed record CmdTabCloseParams(
     [property: JsonPropertyName("tabId")] string TabId);
@@ -924,6 +945,7 @@ public static class OrchestratorMethodNames
     public const string CmdOrgsSwitch = "cmd.orgs.switch";
     public const string CmdBillingSet = "cmd.billing.set";
     public const string CmdCliNew = "cmd.cli.new";
+    public const string CmdCliProviders = "cmd.cli.providers";
     public const string CmdTabClose = "cmd.tab.close";
     public const string CmdTabRename = "cmd.tab.rename";
     public const string CmdTabMove = "cmd.tab.move";

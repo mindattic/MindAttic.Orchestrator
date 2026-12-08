@@ -1,0 +1,97 @@
+import type { ParamsOf, ResultOf, StateOf } from "@mindattic/electron-bridge/contract";
+import type contract from "@mindattic/orchestrator-contract";
+
+export type LoginCard = StateOf<typeof contract, "logins">["logins"][number];
+export type RepoTile = StateOf<typeof contract, "repos">["repos"][number];
+export type CliProvider = ResultOf<typeof contract, "cmd.cli.providers">[number];
+export type NewCliParams = ParamsOf<typeof contract, "cmd.cli.new">;
+export type CliPageKind = NonNullable<NewCliParams["kind"]>;
+
+/** The API key's person (Core's ApiKeyPerson.Email): offered, never picked for anyone. */
+export const apiKeyEmail = "api-key@mindattic.vault";
+
+export const isApiKey = (email: string): boolean => email.toLowerCase() === apiKeyEmail;
+
+/** The provider a CLI runs when none is picked, and the only one that opens as a chat. */
+export const claude = "Claude";
+
+export const supportsChat = (provider: string): boolean => provider.toLowerCase() === claude.toLowerCase();
+
+/** What the dialog holds; `model` "" is the provider's own default. */
+export interface NewCliForm {
+  readonly login: string;
+  readonly provider: string;
+  readonly model: string;
+  readonly repo: string;
+  readonly kind: CliPageKind;
+  readonly elevated: boolean;
+}
+
+/** Why a login can't start a CLI, or undefined when it can (NewCliViewModel.From's Why). */
+export function loginProblem(login: LoginCard): string | undefined {
+  if (!login.signedIn) return `${login.displayName} isn't signed in on this machine.`;
+  if (login.locked) return `${login.displayName} is locked.`;
+  return undefined;
+}
+
+/** The logins to offer: the people first in the slice's order, the API key last. */
+export const loginChoices = (logins: readonly LoginCard[]): LoginCard[] => [
+  ...logins.filter((l) => !isApiKey(l.email)),
+  ...logins.filter((l) => isApiKey(l.email)),
+];
+
+/** The login the dialog starts on: `preferred` when it can start one and isn't the API key, else the first person who can. Never the API key: billing is a person's choice. */
+export function defaultLogin(logins: readonly LoginCard[], preferred?: string): string {
+  const usable = logins.filter((l) => !isApiKey(l.email) && loginProblem(l) === undefined);
+  const wanted = preferred ? usable.find((l) => l.email.toLowerCase() === preferred.toLowerCase()) : undefined;
+  return (wanted ?? usable[0])?.email ?? "";
+}
+
+/** The models to offer for `provider`: its current one first, then the known ones. */
+export const modelsFor = (providers: readonly CliProvider[], provider: string): readonly string[] =>
+  providers.find((p) => p.key.toLowerCase() === provider.toLowerCase())?.models ?? [];
+
+/** What the person has picked so far; anything not picked yet resolves to its default (resolveForm). */
+export interface NewCliPicks {
+  readonly login?: string;
+  readonly provider?: string;
+  readonly model?: string;
+  readonly repo: string;
+  readonly kind: CliPageKind;
+  readonly elevated: boolean;
+}
+
+/** The form for `picks`: the default login, Claude (else the first provider), the provider's first model, and terminal for one that can't open as a chat. */
+export function resolveForm(picks: NewCliPicks, logins: readonly LoginCard[], providers: readonly CliProvider[]): NewCliForm {
+  const provider = picks.provider ?? (providers.some((p) => p.key === claude) ? claude : (providers[0]?.key ?? claude));
+  return {
+    login: picks.login ?? defaultLogin(logins),
+    provider,
+    model: picks.model ?? modelsFor(providers, provider)[0] ?? "",
+    repo: picks.repo,
+    kind: supportsChat(provider) ? picks.kind : "terminal",
+    elevated: picks.elevated,
+  };
+}
+
+/** Why Start can't run with these picks, else undefined. */
+export function formProblem(form: NewCliForm, logins: readonly LoginCard[]): string | undefined {
+  if (logins.length === 0) return "No login is signed in on this machine.";
+  const login = logins.find((l) => l.email === form.login);
+  if (!login) return "Pick a login.";
+  const why = loginProblem(login);
+  if (why) return why;
+  if (!form.provider) return "Pick a provider.";
+  if (form.kind === "chat" && !supportsChat(form.provider)) return "Only Claude opens as a chat.";
+  if (!form.repo.trim()) return "Pick a repo, or type a folder's full path.";
+  return undefined;
+}
+
+/** cmd.cli.new's params for the form: only what differs from the defaults is sent. */
+export function newCliParams(form: NewCliForm): NewCliParams {
+  const params: { -readonly [K in keyof NewCliParams]: NewCliParams[K] } = { login: form.login, repo: form.repo.trim(), provider: form.provider };
+  if (form.model) params.model = form.model;
+  if (form.kind !== "terminal") params.kind = form.kind;
+  if (form.elevated) params.elevated = true;
+  return params;
+}
