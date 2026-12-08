@@ -47,7 +47,7 @@ public sealed class SidebarModel : IUiSliceSource
     /// <summary>Raised on the updating thread when <see cref="Slice"/> changed.</summary>
     public event EventHandler? Changed;
 
-    /// <summary>Sets the tree to <paramref name="here"/> (none outside a mesh) followed by <paramref name="remotes"/>; true and
+    /// <summary>Sets the tree to <paramref name="here"/> (this machine's section, in a mesh or not; null for none) followed by <paramref name="remotes"/>; true and
     /// <see cref="Changed"/> raised when it differs from the last.</summary>
     public bool Update(SidebarMachine? here, IReadOnlyList<SidebarMachine> remotes)
     {

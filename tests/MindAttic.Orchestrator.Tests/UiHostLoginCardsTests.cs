@@ -28,21 +28,7 @@ public sealed class UiHostLoginCardsTests
     {
         var dir = temps.New();
         var now = DateTime.UtcNow;
-        var read = new CoreLogins.LoginCardsRead(
-            new Snapshot(now, [], []) { Account = "acct-ann", GlobalEmail = "ann@example.com" },
-            [new LoginTab(null, "Ann", "ann's own seat", "#112233"), new LoginTab("bob@example.com", "Bob", "bob's login", "#445566")],
-            [
-                new AccountRow { Account = "acct-ann", Email = "ann@example.com", Plan = "Max", Org = "MindAttic", FiveHourPercent = 12,
-                    FiveHourResetUtc = now.AddHours(2), WeekPercent = 40, WeekResetUtc = now.AddDays(3), ReadUtc = now },
-                new AccountRow { Account = "acct-bob", Email = "bob@example.com", Plan = "Pro", FiveHourPercent = 5,
-                    FiveHourResetUtc = now.AddHours(1), WeekPercent = 75, WeekResetUtc = now.AddDays(2), ReadUtc = now },
-            ],
-            new OrchestratorSettings(),
-            [new UsageCutoff { Email = "bob@example.com", WeeklyPercent = 70, FiveHourPercent = 95 }],
-            [],
-            [new LoginLock { Email = "bob@example.com", SinceUtc = now }],
-            new Dictionary<string, string>(),
-            null);
+        var read = Fixture(now);
         await using var host = await UiHostTestHost.StartAsync(builder => builder.Services.AddSingleton(
             new DashboardModel(new ThreadPoolUiScheduler(), new JsonStore(Path.Combine(dir, "store")), new OrchestratorOptions { WorkspaceRoot = dir })
                 { ReadLoginCards = _ => read }));
@@ -64,7 +50,25 @@ public sealed class UiHostLoginCardsTests
         });
     }
 
-    private static async Task<T> Published<T>(IElectronState state, string path, Func<T, bool> done) where T : class
+    /// <summary>Ann on the global login and Bob locked past his own weekly cutoff, as of <paramref name="now"/>.</summary>
+    internal static CoreLogins.LoginCardsRead Fixture(DateTime now) =>
+        new(
+        new Snapshot(now, [], []) { Account = "acct-ann", GlobalEmail = "ann@example.com" },
+        [new LoginTab(null, "Ann", "ann's own seat", "#112233"), new LoginTab("bob@example.com", "Bob", "bob's login", "#445566")],
+        [
+            new AccountRow { Account = "acct-ann", Email = "ann@example.com", Plan = "Max", Org = "MindAttic", FiveHourPercent = 12,
+                FiveHourResetUtc = now.AddHours(2), WeekPercent = 40, WeekResetUtc = now.AddDays(3), ReadUtc = now },
+            new AccountRow { Account = "acct-bob", Email = "bob@example.com", Plan = "Pro", FiveHourPercent = 5,
+                FiveHourResetUtc = now.AddHours(1), WeekPercent = 75, WeekResetUtc = now.AddDays(2), ReadUtc = now },
+        ],
+        new OrchestratorSettings(),
+        [new UsageCutoff { Email = "bob@example.com", WeeklyPercent = 70, FiveHourPercent = 95 }],
+        [],
+        [new LoginLock { Email = "bob@example.com", SinceUtc = now }],
+        new Dictionary<string, string>(),
+        null);
+
+    internal static async Task<T> Published<T>(IElectronState state, string path, Func<T, bool> done) where T : class
     {
         var until = DateTime.UtcNow.AddSeconds(5);
         while (true)

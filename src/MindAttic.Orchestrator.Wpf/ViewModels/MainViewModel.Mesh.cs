@@ -570,8 +570,6 @@ public sealed partial class MainViewModel
             Raise(nameof(HereSwatch));
             Raise(nameof(HasHereSwatch));
         }
-        // The sidebar slice (M.ORCH-T4015), from the same read.
-        if (root is null) MirrorSidebar();
         if (MeshSidebar.Same(groups, meshSidebarMachines)) return;
         meshSidebarMachines = groups;
         Raise(nameof(MeshSidebarMachines));
