@@ -207,6 +207,9 @@ public sealed record CmdTabRenameParams(
     [property: JsonPropertyName("tabId")] string TabId,
     [property: JsonPropertyName("title")] string Title);
 
+public sealed record CmdTabRestartParams(
+    [property: JsonPropertyName("tabId")] string TabId);
+
 public sealed record CmdTabMoveParams(
     [property: JsonPropertyName("tabId")] string TabId,
     [property: JsonPropertyName("toLogin")] string ToLogin);
@@ -1129,6 +1132,7 @@ public static class OrchestratorMethodNames
     public const string CmdCliProviders = "cmd.cli.providers";
     public const string CmdTabClose = "cmd.tab.close";
     public const string CmdTabRename = "cmd.tab.rename";
+    public const string CmdTabRestart = "cmd.tab.restart";
     public const string CmdTabMove = "cmd.tab.move";
     public const string CmdDaemonRestart = "cmd.daemon.restart";
     public const string CmdProjectOpen = "cmd.project.open";

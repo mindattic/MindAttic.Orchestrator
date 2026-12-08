@@ -189,6 +189,11 @@ export default defineContract({
     ),
     'cmd.tab.close': command(t.object({ tabId: t.string() }), done, 'A CLI tab close button; true when closed.'),
     'cmd.tab.rename': command(t.object({ tabId: t.string(), title: t.string() }), done, 'A CLI tab Rename.'),
+    'cmd.tab.restart': command(
+      t.object({ tabId: t.string() }),
+      done,
+      'A terminal page Restart session: its CLI restarts on the same login and resumes the same session; true when asked.',
+    ),
     'cmd.tab.move': command(t.object({ tabId: t.string(), toLogin: t.string() }), done, 'A CLI tab Move to, or a drop on a login.'),
     'cmd.daemon.restart': command(none(), done, 'Tray > Restart Daemon.'),
     'cmd.project.open': command(

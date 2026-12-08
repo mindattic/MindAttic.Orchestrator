@@ -1044,6 +1044,24 @@
         "type": "boolean"
       }
     },
+    "cmd.tab.restart": {
+      "description": "A terminal page Restart session: its CLI restarts on the same login and resumes the same session; true when asked.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "tabId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tabId"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
     "cmd.tab.move": {
       "description": "A CLI tab Move to, or a drop on a login.",
       "params": {

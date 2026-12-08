@@ -1,7 +1,8 @@
-import { Badge, Button, confirm, usePlatform, type BadgeKind } from "@mindattic/electron-react";
+import { Badge, Button, confirm, toast, usePlatform, type BadgeKind } from "@mindattic/electron-react";
 import { Terminal, TerminalSession, type TerminalHandle, type TerminalSize } from "@mindattic/electron-react/rich";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { routePath } from "../../shared/deeplink";
+import { host } from "../host";
 import { registerShownTerminal } from "../shell/shownTerminal";
 import { TermCloseCode, type TermHostText } from "../../shared/termWire";
 import { dialogOpen, focusedKind, shouldPinFocus } from "./focus";
@@ -29,8 +30,8 @@ export interface TerminalPageProps {
   readonly login: string;
 }
 
-/** Why Restart session waits. */
-const RESTART_TIP = "Restarting a session waits for the cmd.tab.restart command (M.ORCH-T4045)";
+/** What Restart session does (cmd.tab.restart, M.ORCH-T4045). */
+const RESTART_TIP = "Restart this CLI on the same login, resuming the same session at its next idle point";
 
 /**
  * A TermHost CLI in xterm (M.ORCH-T3729), over UiHost's /term socket relayed by Main: the replay then live output,
@@ -42,6 +43,17 @@ const RESTART_TIP = "Restarting a session waits for the cmd.tab.restart command 
 export function TerminalPage({ sessionId, title, login }: TerminalPageProps) {
   const page = useRef<HTMLDivElement>(null);
   const [chartHeight, setChartHeight] = useState(0);
+  const restart = host.useHostCall("cmd.tab.restart");
+  const restartSession = async () => {
+    const ok = await confirm({
+      title: "Restart session?",
+      message: `Restart ${title}? It ends at its next idle point and resumes the same session on the same login.`,
+      confirmLabel: "Restart",
+    });
+    if (!ok) return;
+    const asked = await restart.call({ tabId: sessionId });
+    if (asked === false) toast({ kind: "warning", title: "Not restarted", message: `${title} couldn't be restarted; the log says why.` });
+  };
   const terminal = useRef<TerminalHandle>(null);
   const frame = useRef<HTMLDivElement>(null);
   const connection = useRef<TermConnection | undefined>(undefined);
@@ -246,7 +258,7 @@ export function TerminalPage({ sessionId, title, login }: TerminalPageProps) {
         </div>
       )}
       <div className="orch-terminal-page__bar">
-        <Button size="sm" disabled title={RESTART_TIP}>
+        <Button size="sm" disabled={restart.loading} title={RESTART_TIP} onClick={() => void restartSession()}>
           Restart session
         </Button>
         {shell.capabilities.secondaryWindows && (

@@ -29,7 +29,7 @@ public sealed class DashboardWorkCommandsTests
     {
         Assert.That(NewModel().Commands.All.Select(c => c.Name), Is.SupersetOf(new[]
         {
-            NewCliCommand.Name, CloseTabCommand.Name, RenameTabCommand.Name, MoveTabCommand.Name, RestartDaemonCommand.Name,
+            NewCliCommand.Name, CloseTabCommand.Name, RenameTabCommand.Name, RestartTabCommand.Name, MoveTabCommand.Name, RestartDaemonCommand.Name,
             OpenProjectCommand.Name, RefreshProjectsCommand.Name, StartCommitCommand.Name, SetLoginColourCommand.Name, SetSettingCommand.Name,
         }));
     }

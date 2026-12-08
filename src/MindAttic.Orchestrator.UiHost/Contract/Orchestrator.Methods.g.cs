@@ -159,6 +159,10 @@ public interface IOrchestratorMethods
     [HostMethod(OrchestratorMethodNames.CmdTabRename)]
     Task<bool> CmdTabRenameAsync(CmdTabRenameParams parameters, CancellationToken cancellationToken);
 
+    /// <summary>A terminal page Restart session: its CLI restarts on the same login and resumes the same session; true when asked.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdTabRestart)]
+    Task<bool> CmdTabRestartAsync(CmdTabRestartParams parameters, CancellationToken cancellationToken);
+
     /// <summary>A CLI tab Move to, or a drop on a login.</summary>
     [HostMethod(OrchestratorMethodNames.CmdTabMove)]
     Task<bool> CmdTabMoveAsync(CmdTabMoveParams parameters, CancellationToken cancellationToken);

@@ -253,6 +253,7 @@ public sealed class DashboardCommands
         commands.Declare<CloseTabCommand, bool>(CloseTabCommand.Name, "a CLI tab's close button (TerminalsViewModel.CloseCommand)", p => Blank(p.TabId, "tab"));
         commands.Declare<RenameTabCommand, bool>(RenameTabCommand.Name, "a CLI tab's Rename… (the Rename tab modal)",
             p => [.. Blank(p.TabId, "tab"), .. Blank(p.Title, "name")]);
+        commands.Declare<RestartTabCommand, bool>(RestartTabCommand.Name, "a terminal page's Restart session (orchestrator restart)", p => Blank(p.TabId, "tab"));
         TabActions.Add(commands, model);
         Presence.BroadcastPause.Add(commands, Presence.BroadcastPause.For(model));
         commands.Declare<MoveTabCommand, bool>(MoveTabCommand.Name, "a CLI tab's Move to, dropping a tree CLI on a login (MoveToAccountAsync)", p => MoveTab(model, p));

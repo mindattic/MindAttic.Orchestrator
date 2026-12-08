@@ -74,4 +74,24 @@ public sealed class TabActionsTests
         Assert.That(TabActions.Close(model.Tabs, "nope", _ => null, _ => true), Is.False);
         Assert.That(Ids(model), Does.Contain("t4034-peer"));
     }
+
+    [Test]
+    public async Task Restart_names_the_sessions_host_else_its_folder_and_never_a_peers_tab()
+    {
+        var model = NewModel();
+        var asked = new List<string>();
+        Task<Sessions.AccountMoveResult> Restart(string target)
+        {
+            asked.Add(target);
+            return Task.FromResult(new Sessions.AccountMoveResult(true, "restarting"));
+        }
+
+        Assert.That(await TabActions.RestartAsync(model.Tabs, "t4034-local", _ => new TermSessionRecord { Id = "t4034-local", HostPid = 42 }, Restart), Is.True);
+        Assert.That(await TabActions.RestartAsync(model.Tabs, "t4034-local", _ => new TermSessionRecord { Id = "t4034-local", Cwd = @"D:\Repo" }, Restart), Is.True);
+        Assert.That(await TabActions.RestartAsync(model.Tabs, "t4034-local", _ => null, Restart), Is.False);
+        Assert.That(await TabActions.RestartAsync(model.Tabs, "t4034-peer", _ => new TermSessionRecord { HostPid = 7 }, Restart), Is.False);
+        Assert.That(await TabActions.RestartAsync(model.Tabs, "t4034-local", _ => new TermSessionRecord { HostPid = 42 },
+            _ => Task.FromResult(new Sessions.AccountMoveResult(false, "not in a Launcher tab"))), Is.False);
+        Assert.That(asked, Is.EqualTo(new[] { "42", @"D:\Repo" }));
+    }
 }

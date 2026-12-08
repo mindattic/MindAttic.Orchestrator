@@ -46,6 +46,12 @@ public sealed record RenameTabCommand(string TabId, string Title)
     public const string Name = "cmd.tab.rename";
 }
 
+/// <summary>Restarts CLI tab <paramref name="TabId"/>'s session: a restart-resume on the same login and session (M.ORCH-T4045).</summary>
+public sealed record RestartTabCommand(string TabId)
+{
+    public const string Name = "cmd.tab.restart";
+}
+
 /// <summary>Moves the CLI in tab <paramref name="TabId"/> to login <paramref name="ToLogin"/> (an email).</summary>
 public sealed record MoveTabCommand(string TabId, string ToLogin)
 {
