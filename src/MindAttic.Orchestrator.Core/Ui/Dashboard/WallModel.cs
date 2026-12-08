@@ -33,6 +33,8 @@ public sealed class WallModel
     private readonly bool timed;
     private TimeSpan interval;
     private CancellationTokenSource? loop;
+    private readonly object ownerGate = new();
+    private CancellationTokenRegistration ownerGone;
 
     /// <summary>A wall publishing on <paramref name="scheduler"/>. <paramref name="read"/> reads one tab's screen (null when its
     /// host has none to give); the default asks the tab's TermHost. <paramref name="readsPerSecond"/> is asked each time the
@@ -96,6 +98,18 @@ public sealed class WallModel
         }
         publish.Request();
         return true;
+    }
+
+    /// <summary>Makes the client that ends with <paramref name="gone"/> the watch's owner (M.ORCH-T4140): when it is cancelled
+    /// the watch stops, as an empty <see cref="Watch"/> stops it. The owner is the last one named, so call this before the
+    /// client's <see cref="Watch"/>; an earlier owner ending no longer stops anything.</summary>
+    public void EndWith(CancellationToken gone)
+    {
+        lock (ownerGate)
+        {
+            ownerGone.Dispose();
+            ownerGone = gone.Register(() => Watch([]));
+        }
     }
 
     /// <summary>Reads every watched tab that is due at <paramref name="nowUtc"/>: one whose last read began at least a read

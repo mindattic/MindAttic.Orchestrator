@@ -172,7 +172,11 @@ internal sealed class OrchestratorMethods(DashboardModel model, IHostCallContext
 
     public Task<bool> CmdLayoutCompactAsync(CmdLayoutCompactParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdLayoutCompact, parameters, cancellationToken);
 
-    public Task<bool> CmdWallWatchAsync(CmdWallWatchParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdWallWatch, parameters, cancellationToken);
+    public Task<bool> CmdWallWatchAsync(CmdWallWatchParams parameters, CancellationToken cancellationToken)
+    {
+        if (calls.Context is { } call) WallModel.For(model).EndWith(call.Session.Closed);
+        return RunAsync<bool>(OrchestratorMethodNames.CmdWallWatch, parameters, cancellationToken);
+    }
 
 
     public Task<bool> CmdSettingsSetAsync(CmdSettingsSetParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdSettingsSet, parameters, cancellationToken);

@@ -91,6 +91,29 @@ public sealed class WallModelTests
         Assert.That(wall.Source.Value.Tiles[0].Lines, Is.EqualTo(new[] { "changed" }));
     }
 
+    [Test]
+    public async Task The_watch_ends_with_the_client_that_owns_it()
+    {
+        var wall = Wall();
+        using var first = new CancellationTokenSource();
+        using var second = new CancellationTokenSource();
+        wall.EndWith(first.Token);
+        wall.Watch(["a"]);
+        wall.EndWith(second.Token);
+        wall.Watch(["a", "b"]);
+
+        first.Cancel();
+        Assert.That(wall.WatchedTabs, Is.EqualTo(new[] { "a", "b" }), "an earlier owner leaving stops nothing");
+
+        await wall.TickAsync(Start);
+        second.Cancel();
+        Assert.That(wall.WatchedTabs, Is.Empty);
+        Assert.That(wall.Source.Value.Tiles, Is.Empty);
+        reads.Clear();
+        await wall.TickAsync(Start.AddSeconds(1));
+        Assert.That(reads, Is.Empty);
+    }
+
     private sealed class Inline : IUiScheduler
     {
         public void Post(Action work) => work();
