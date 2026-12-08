@@ -59,11 +59,13 @@ web APIs (`fetch`, `navigator.clipboard`, `localStorage`, DOM drag and drop). Ev
 | Shell | Built | Hosts the renderer in | Connection to the hosts | Holds the token |
 |---|---|---|---|---|
 | Electron desktop | yes: `src/main/index.ts` (`createApp` from `@mindattic/electron-main`), `src/preload/index.ts` (the kit preload, `window.mindattic`) | a sandboxed `BrowserWindow` | Electron IPC to main, which relays to UiHost's loopback socket (kit `socketRelay`, renderer side `ipcTransport`) | main only (architecture.md section 3) |
+| Tauri desktop | yes: `src/MindAttic.Orchestrator.Tauri` (`src/main.tsx` on the same renderer, `src-tauri/src/lib.rs`); the kit's `browserShell` stands in for its `ShellApi` until the Tauri kit ships one (M.COMP-T502) | the system webview (WebView2 on Windows) in a Tauri 2 window | Tauri commands and a channel to the Rust shell, which relays to UiHost's loopback socket (`src-tauri/src/relay.rs`, page side `src/tauriTransport.ts`, M.ORCH-T4168); `/term` is M.ORCH-T4170, `/chat` M.ORCH-T4178 | the Rust shell only: `src-tauri/src/backend.rs` reads it from the discovery folder or makes it when it starts UiHost (M.ORCH-T4167), and the relay adds it to `session.hello` |
 | Browser | parked (M.ORCH-T3826, T3820); **proposal** | a tab, served by the Gateway | a direct WebSocket to the Gateway, which relays to UiHost and ChatHost on that node | the Gateway; the page holds a short-lived session token (section 4) |
 | Mobile | parked (M.ORCH-T3827); design is M.ORCH-T3998; **proposal** | a native app's web view | the same direct WebSocket to the Gateway as the browser | the app's secure storage keeps the paired-device key, never a host token |
 
 The Tauri shell (M.ORCH-T3911) is a second desktop shell around the same renderer; it implements the same `ShellApi`
-with the desktop answers. MAUI + Blazor (M.ORCH-T3927) has its own pages and is outside this document.
+with the desktop answers (M.ORCH-T4132). Its Rust side is a thin shell: it finds or starts UiHost as a separate, detached
+process and passes frames through; no FFI, no second transport, and it never stops a host. MAUI + Blazor (M.ORCH-T3927) has its own pages and is outside this document.
 
 ## 2. ShellApi
 

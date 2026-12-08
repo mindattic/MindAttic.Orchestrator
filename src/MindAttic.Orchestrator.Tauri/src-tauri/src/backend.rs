@@ -100,7 +100,6 @@ pub struct Backend {
 }
 
 impl Backend {
-    #[allow(dead_code)]
     pub fn live(&self) -> Option<Live> {
         self.current.lock().ok()?.clone()
     }
