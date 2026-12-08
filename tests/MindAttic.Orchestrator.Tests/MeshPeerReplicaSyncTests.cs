@@ -2,6 +2,7 @@ using MindAttic.Orchestrator.Gateway;
 using MindAttic.Orchestrator.Mesh;
 using MindAttic.Orchestrator.Mesh.Transport;
 using MindAttic.Orchestrator.Settings;
+using System.Text.Json;
 using NUnit.Framework;
 
 namespace MindAttic.Orchestrator.Tests;
@@ -15,7 +16,8 @@ namespace MindAttic.Orchestrator.Tests;
 /// a peer edit (with replica.sync = peer at once, with both once a send to the store failed), the higher HLC wins, and the store's row
 /// above its base replaces it. M.ORCH-T3913: with peer the store's path (SqlReplicaSync) isn't there and a stamped edit leaves the
 /// outbox. M.ORCH-T3915: key-range digests split where hashes differ, so one differing key sends only its range's rows, and the
-/// two digest settings reach the Gateway.</summary>
+/// two digest settings reach the Gateway. M.ORCH-T4008: a node linked to an older one, which sends only per-key digests and
+/// ignores ranges, still converges both ways, on connect and on CatchUp.</summary>
 public sealed class MeshPeerReplicaSyncTests
 {
     private readonly TempDirs temps = new();
@@ -134,6 +136,61 @@ public sealed class MeshPeerReplicaSyncTests
             s2.Dispose();
             foreach (var link in links) await link.DisposeAsync();
         }
+    }
+
+    [Test]
+    public async Task OlderPeer_PerKeyDigestsConvergeBothWays()
+    {
+        var mine = Replica(4, Row(KeyA, "\"a-new\"", 7), Row(KeyB, "\"b-old\"", 2));
+        var theirs = Replica(4, Row(KeyA, "\"a-old\"", 3), Row(KeyB, "\"b-new\"", 9));
+        var (dialled, accepted) = await MeshChannelTests.WssPair(PeerLinkOptions.Default);
+        var serving = new ChannelRegistry(ChannelOptions.Default);
+        serving.Register(ChannelKinds.UiSync, (channel, cancel) => OlderNodeAsync(theirs, channel, cancel));
+        _ = serving.ServeAsync(accepted);
+        using var sync = new PeerReplicaSync(mine, node: "new");
+        _ = sync.OpenAsync(new ChannelRegistry(ChannelOptions.Default), dialled);
+        try
+        {
+            await Until(() => ValueOf(mine, KeyB) == "\"b-new\"" && ValueOf(theirs, KeyA) == "\"a-new\"");
+            theirs.Apply(Row(KeyB, "\"b-later\"", 10));
+            ((IReplicaSync)sync).CatchUp();
+            await Until(() => ValueOf(mine, KeyB) == "\"b-later\"");
+        }
+        finally
+        {
+            await dialled.DisposeAsync();
+            await accepted.DisposeAsync();
+        }
+    }
+
+    /// <summary>The ui-sync side of a node from before key ranges (M.ORCH-T3915): its digest of every key on connect, rows for a
+    /// digest's last part and its own digest back when asked; ranges are ignored.</summary>
+    private static async Task OlderNodeAsync(MeshUiReplica replica, PeerChannel channel, CancellationToken cancel)
+    {
+        var json = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        Task Send(UiSyncMessage message) => channel.SendAsync(JsonSerializer.SerializeToUtf8Bytes(message, json), cancel).AsTask();
+        Task Digest() => Send(new(PeerReplicaSync.Version, "digest", replica.Scope, replica.Epoch,
+            Digest: [.. replica.Dump().Rows.Select(r => new UiSyncKey(r.Key, r.Rev))], Last: true));
+        try
+        {
+            await Digest();
+            var held = new Dictionary<string, long>(StringComparer.Ordinal);
+            while (await channel.ReceiveAsync(cancel) is { } bytes)
+            {
+                var message = JsonSerializer.Deserialize<UiSyncMessage>(bytes, json)!;
+                if (message.Type == "digest")
+                {
+                    foreach (var key in message.Digest ?? []) held[key.Key] = key.Rev;
+                    if (!message.Last) continue;
+                    var rows = replica.Dump().Rows.Where(r => !held.TryGetValue(r.Key, out var rev) || r.Rev > rev).ToList();
+                    held.Clear();
+                    if (rows.Count > 0) await Send(new(PeerReplicaSync.Version, "rows", replica.Scope, replica.Epoch, Rows: rows));
+                    if (message.Ask) await Digest();
+                }
+                else if (message.Type == "rows") foreach (var row in message.Rows ?? []) replica.Apply(row);
+            }
+        }
+        catch (Exception e) when (e is IOException or ObjectDisposedException or OperationCanceledException) { }
     }
 
     [Test]

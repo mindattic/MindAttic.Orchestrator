@@ -61,7 +61,9 @@ public sealed record UiSyncMessage(int V, string Type, string Scope, long Epoch,
 /// skips a range whose hash matches its own, splits one that differs by its own keys and sends those back, and once either side
 /// holds at most <see cref="UiSyncOptions.LeafKeys"/> entries in it sends a digest of just that range asking for the other's,
 /// so each side then sends only that range's rows and edits the other lacks. A digest without a range (an older node's) is
-/// answered as before, over every key. With <c>peer</c> the store never answers them, so a
+/// answered as before, over every key, and marks the link's peer as an older node, which ignores ranges (M.ORCH-T4008): this side
+/// sends it the digest of every key back once, and on an epoch change or <see cref="CatchUp"/> that digest asking for its own
+/// instead of ranges. With <c>peer</c> the store never answers them, so a
 /// stamped edit leaves the outbox and stands as the peer edit (M.ORCH-T3913). As an <see cref="IReplicaSync"/>, <see cref="Flush"/>
 /// stamps and <see cref="CatchUp"/> re-reads the kept copy and asks every live peer for its digest.
 /// </summary>
@@ -77,6 +79,7 @@ public sealed class PeerReplicaSync : IReplicaSync, IDisposable
     private readonly UiSyncOptions options;
     private readonly Action<string>? log;
     private readonly ConcurrentDictionary<PeerChannel, byte> live = new();
+    private readonly ConcurrentDictionary<PeerChannel, byte> older = new();
     private readonly ConcurrentDictionary<Guid, byte> stamped = new();
     private HlcClock clock;
     private readonly CancellationTokenSource stop = new();
@@ -145,8 +148,9 @@ public sealed class PeerReplicaSync : IReplicaSync, IDisposable
             var theirs = new Dictionary<(string?, string?), Dictionary<string, long>>();
             while (await channel.ReceiveAsync(cancel) is { } bytes)
             {
-                if (JsonSerializer.Deserialize<UiSyncMessage>(bytes, Json) is not { V: Version } message
-                    || message.Scope != replica.Scope || message.Epoch != replica.Epoch) continue;
+                if (JsonSerializer.Deserialize<UiSyncMessage>(bytes, Json) is not { V: Version } message || message.Scope != replica.Scope) continue;
+                var found = message.Type == "digest" && message.From is null && older.TryAdd(channel, 0);
+                if (message.Epoch != replica.Epoch) continue;
                 if (message.Type == "digest")
                 {
                     var range = (message.From, message.To);
@@ -157,7 +161,7 @@ public sealed class PeerReplicaSync : IReplicaSync, IDisposable
                     var (from, to) = (message.From ?? "", message.To);
                     await SendRowsAsync(channel, Held().Where(r => In(r.Key, from, to) && (!keys.TryGetValue(r.Key, out var rev) || r.Rev > rev)), cancel);
                     if (replica.PeerEdits.Where(e => In(e.Key, from, to)).ToList() is { Count: > 0 } held) await SendEditsAsync(channel, held, cancel);
-                    if (message.Ask && message.From is null) await SendDigestAsync(channel, cancel);
+                    if (message.From is null && (message.Ask || found)) await SendDigestAsync(channel, cancel);
                     else if (message.Ask) await SendDigestAsync(channel, Entries(from, to), from, to, false, cancel);
                 }
                 else if (message.Type == "ranges" && message.Ranges is { Count: > 0 } ranges)
@@ -199,7 +203,11 @@ public sealed class PeerReplicaSync : IReplicaSync, IDisposable
             log?.Invoke($"ui sync with {Short(channel.PeerNodeId)} ended: {e.Message}");
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested) { }
-        finally { live.TryRemove(channel, out _); }
+        finally
+        {
+            live.TryRemove(channel, out _);
+            older.TryRemove(channel, out _);
+        }
     }
 
     public int Flush() => StampPending();
@@ -279,15 +287,17 @@ public sealed class PeerReplicaSync : IReplicaSync, IDisposable
                 Last: i + size >= keys.Count, Ask: ask && i + size >= keys.Count, From: from, To: to), cancel);
     }
 
-    /// <summary>The digest of every key, without a range, as an older node sends and asks for.</summary>
-    private async Task SendDigestAsync(PeerChannel channel, CancellationToken cancel)
+    /// <summary>The digest of every key, without a range, as an older node sends and asks for, asking for its digest back when
+    /// <paramref name="ask"/>.</summary>
+    private async Task SendDigestAsync(PeerChannel channel, CancellationToken cancel, bool ask = false)
     {
         var (scope, epoch) = (replica.Scope, replica.Epoch);
         var keys = Held().Select(r => new UiSyncKey(r.Key, r.Rev)).ToList();
         var size = Math.Max(1, Math.Min(options.BatchRows, maxMessage / 1024));
         Interlocked.Add(ref keysSent, keys.Count);
         for (var i = 0; i == 0 || i < keys.Count; i += size)
-            await SendAsync(channel, new UiSyncMessage(Version, "digest", scope, epoch, Digest: keys.Skip(i).Take(size).ToList(), Last: i + size >= keys.Count), cancel);
+            await SendAsync(channel, new UiSyncMessage(Version, "digest", scope, epoch, Digest: keys.Skip(i).Take(size).ToList(),
+                Last: i + size >= keys.Count, Ask: ask && i + size >= keys.Count), cancel);
     }
 
     /// <summary>Sends <paramref name="rows"/> in batches of at most <see cref="UiSyncOptions.BatchRows"/> rows and half a channel
@@ -389,9 +399,15 @@ public sealed class PeerReplicaSync : IReplicaSync, IDisposable
         foreach (var channel in live.Keys) _ = TrySendRangesAsync(channel);
     }
 
+    /// <summary>Sends <paramref name="channel"/>'s peer this side's ranges, or to an older node (M.ORCH-T4008), which ignores ranges,
+    /// the digest of every key asking for its own back.</summary>
     private async Task TrySendRangesAsync(PeerChannel channel)
     {
-        try { await SendRangesAsync(channel, stop.Token); }
+        try
+        {
+            if (older.ContainsKey(channel)) await SendDigestAsync(channel, stop.Token, ask: true);
+            else await SendRangesAsync(channel, stop.Token);
+        }
         catch (Exception e) when (e is IOException or ObjectDisposedException or OperationCanceledException or System.Net.Quic.QuicException)
         {
             log?.Invoke($"ui sync ranges to {Short(channel.PeerNodeId)} failed: {e.Message}");
