@@ -273,7 +273,6 @@ export function TerminalPage({ sessionId, title, login }: TerminalPageProps) {
           </Button>
         )}
       </div>
-      <UsageStrip login={login} height={chartHeight} />
       <div ref={frame} className="orch-terminal-page__screen">
         <Terminal
           className="orch-terminal"
@@ -287,6 +286,7 @@ export function TerminalPage({ sessionId, title, login }: TerminalPageProps) {
           onSizeChange={onSizeChange}
         />
       </div>
+      <UsageStrip login={login} height={chartHeight} />
     </div>
   );
 }

@@ -62,7 +62,17 @@
 }
 
 .orch-terminal-page__usage {
+  position: relative;
   flex: none;
   padding: 0 var(--ma-space-3);
   background: var(--ma-chrome);
+}
+
+.orch-terminal-page__usage-caption {
+  position: absolute;
+  top: 2px;
+  left: var(--ma-space-3);
+  color: var(--ma-muted);
+  font-size: 10px;
+  pointer-events: none;
 }
