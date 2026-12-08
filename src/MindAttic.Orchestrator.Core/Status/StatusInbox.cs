@@ -1,5 +1,6 @@
 using System.IO.Pipes;
 using System.Text;
+using MindAttic.Orchestrator.Flow;
 using System.Text.Json;
 
 namespace MindAttic.Orchestrator.Status;
@@ -35,6 +36,9 @@ public sealed class StatusInbox : IDisposable
 
     /// <summary>Where a kind with no handler goes; null drops it.</summary>
     public Action<StatusEnvelope>? Relay { get; init; }
+
+    /// <summary>The Flow edge each line read is counted on (M.ORCH-T4121); null counts nothing.</summary>
+    public FlowCounter? Flow { get; init; }
 
     /// <summary>The daemon's inbox, which also acts on <see cref="Mesh.RepoPushDetector.Kind"/> (M.ORCH-T3354): a CLI on this node
     /// pushed, so each branch it moved becomes a <see cref="Mesh.RepoPushedEvent"/> from this node, recorded.</summary>
@@ -94,7 +98,11 @@ public sealed class StatusInbox : IDisposable
                 using var read = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 read.CancelAfter(TimeSpan.FromSeconds(5));
                 using var reader = new StreamReader(pipe, new UTF8Encoding(false), leaveOpen: true);
-                while (await reader.ReadLineAsync(read.Token).ConfigureAwait(false) is { } line) Take(line.Trim());
+                while (await reader.ReadLineAsync(read.Token).ConfigureAwait(false) is { } line)
+                {
+                    Flow?.Received(Encoding.UTF8.GetByteCount(line) + 1);
+                    Take(line.Trim());
+                }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { Release(); return; }
             catch (OperationCanceledException) { } // a writer held it open too long
@@ -107,7 +115,11 @@ public sealed class StatusInbox : IDisposable
                 Release();
                 try { await Task.Delay(TimeSpan.FromSeconds(1), ct).ConfigureAwait(false); } catch (OperationCanceledException) { return; }
             }
-            catch (Exception ex) when (ex is not OutOfMemoryException) { log.Warning(ex, "The status inbox failed; listening again"); }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                Flow?.Failed();
+                log.Warning(ex, "The status inbox failed; listening again");
+            }
             finally { Release(); }
 
             void Release()
@@ -124,9 +136,11 @@ public sealed class StatusInbox : IDisposable
     /// <summary>
     /// Writes <paramref name="envelope"/> to the inbox: best effort, for writers in .NET (the hooks are Python and write the same
     /// line themselves). No daemon, every listener busy, or a write that fails returns false at once; nothing is thrown.
+    /// Counted on <paramref name="flow"/>, this process's bus edge (<see cref="AppBusFlow.Counter"/>) when null.
     /// </summary>
-    public static bool TrySend(StatusEnvelope envelope, string? pipeName = null, int timeoutMs = 100)
+    public static bool TrySend(StatusEnvelope envelope, string? pipeName = null, int timeoutMs = 100, FlowCounter? flow = null)
     {
+        flow ??= AppBusFlow.Counter;
         try
         {
             using var pipe = new NamedPipeClientStream(".", pipeName ?? StatusStream.InboxPipeName, PipeDirection.Out, PipeOptions.CurrentUserOnly);
@@ -134,9 +148,14 @@ public sealed class StatusInbox : IDisposable
             var bytes = Encoding.UTF8.GetBytes(StatusStream.Serialize(envelope) + "\n");
             pipe.Write(bytes);
             pipe.Flush();
+            flow?.Sent(bytes.Length);
             return true;
         }
-        catch (Exception ex) when (ex is not OutOfMemoryException) { return false; }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            flow?.Failed();
+            return false;
+        }
     }
 
     /// <summary>Stops the inbox's pipe listeners.</summary>

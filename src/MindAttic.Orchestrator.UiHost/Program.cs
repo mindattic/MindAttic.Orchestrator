@@ -1,5 +1,7 @@
 using MindAttic.Components.Electron.Host;
 using MindAttic.Orchestrator;
+using MindAttic.Orchestrator.Flow;
+using MindAttic.Orchestrator.Status;
 using MindAttic.Orchestrator.UiHost;
 using MindAttic.Orchestrator.UiHost.Term;
 
@@ -21,6 +23,8 @@ try
         return 0;
     }
 
+    // This process's edge on the app bus (M.ORCH-T4121), taken once before anything sends or follows.
+    AppBusFlow.Use(AppBusFlow.UiHost, app.Services.GetService<FlowRegistry>());
     app.MapElectronHost();
     app.MapTermSocket();
     await app.RunAsync();

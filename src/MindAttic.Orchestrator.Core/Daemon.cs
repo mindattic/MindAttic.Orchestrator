@@ -66,7 +66,9 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         {
             if (change.Key.StartsWith(Mesh.MeshUiKeys.Queue, StringComparison.Ordinal)) prompts.Poke();
         };
-        using var status = ServeStatus ? new Status.StatusStreamServer { Files = WatchedUsage, ReadingsChanged = waiter.Poke } : null;
+        // The daemon's side of the app bus on Flow (M.ORCH-T4121): one counter, taken once, for the stream and the inbox.
+        var busFlow = ServeStatus ? Status.AppBusFlow.Use(Status.AppBusFlow.Daemon) : null;
+        using var status = ServeStatus ? new Status.StatusStreamServer { Files = WatchedUsage, ReadingsChanged = waiter.Poke, Flow = busFlow } : null;
         status?.Start();
         // Its inbox (M.ORCH-T872): a hook that ended a turn, or a writer of a usage file, says so the moment it does, rather than
         // the daemon noticing the file; any other kind written there is relayed to every subscriber.
@@ -91,7 +93,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
             // A peer wrote the shared UI state (M.ORCH-T3021): this machine's replica catches up unless it holds that revision.
             MeshUiHinted = hint => MeshUi.Hinted(hint.Rev, hint.Epoch),
         };
-        using var inbox = status is null ? null : new Status.StatusInbox { Relay = e => hub!.Take(e) }
+        using var inbox = status is null ? null : new Status.StatusInbox { Relay = e => hub!.Take(e), Flow = busFlow }
             .On(Status.StatusInbox.Poke, _ => waiter.Poke())
             .On(Status.StatusInbox.UsageWritten, _ => status.UsageWritten())
             // A peer's repo push (M.ORCH-T3355), deduped by event id; this node's own pushes go to every peer.

@@ -1,5 +1,6 @@
 using System.IO.Pipes;
 using System.Text;
+using MindAttic.Orchestrator.Flow;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.Channels;
@@ -236,6 +237,9 @@ public sealed class StatusStreamServer : IDisposable
     /// <summary>The pipe served; <see cref="StatusStream.PipeName"/> by default.</summary>
     public string PipeName { get; init; } = StatusStream.PipeName;
 
+    /// <summary>The Flow edge each line written to a subscriber is counted on (M.ORCH-T4121); null counts nothing.</summary>
+    public FlowCounter? Flow { get; init; }
+
     /// <summary>The usage files to watch, each with its login's email (null for the global login's) and whether it's signed in:
     /// a statusline or a per-CLI login's probe writing one is a reading landing. Read again every <see cref="FilesEvery"/>.</summary>
     public Func<IReadOnlyList<WatchedUsage>>? Files { get; init; }
@@ -468,12 +472,17 @@ public sealed class StatusStreamServer : IDisposable
                 {
                     await writer.WriteLineAsync(line.AsMemory(), ct).ConfigureAwait(false);
                     await writer.FlushAsync(ct).ConfigureAwait(false);
+                    Flow?.Sent(Encoding.UTF8.GetByteCount(line) + 1);
                 }
             }
         }
         // The dashboard closed (or the daemon is stopping): its pipe is gone, nothing to say.
         catch (Exception ex) when (ex is IOException or OperationCanceledException or ObjectDisposedException) { }
-        catch (Exception ex) when (ex is not OutOfMemoryException) { log.Warning(ex, "A status stream connection failed"); }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Flow?.Failed();
+            log.Warning(ex, "A status stream connection failed");
+        }
         finally
         {
             lock (gate) clients.Remove(channel);
@@ -555,16 +564,20 @@ public static class StatusStreamClient
     private static readonly Serilog.ILogger log = OrchestratorLog.For("StatusStream");
 
     /// <summary>The stream's own status kinds only (M.ORCH-T854's shape): every other kind is skipped.</summary>
-    public static Task RunAsync(Action<StatusMessage> onMessage, Action<bool> connected, CancellationToken ct, string? pipeName = null) =>
+    public static Task RunAsync(Action<StatusMessage> onMessage, Action<bool> connected, CancellationToken ct, string? pipeName = null,
+        FlowCounter? flow = null) =>
         RunAsync((StatusEnvelope e) =>
         {
             if (StatusMessage.IsStatusKind(e.Kind) && e.PayloadAs<StatusMessage>() is { } m) onMessage(StatusMessage.From(e, m));
-        }, connected, ct, pipeName);
+        }, connected, ct, pipeName, flow);
 
     /// <summary>Runs until <paramref name="ct"/> ends. <paramref name="connected"/> is told each time the stream comes up or goes
-    /// down; both callbacks run on the stream's thread, so the caller marshals to its UI thread.</summary>
-    public static async Task RunAsync(Action<StatusEnvelope> onEnvelope, Action<bool> connected, CancellationToken ct, string? pipeName = null)
+    /// down; both callbacks run on the stream's thread, so the caller marshals to its UI thread. Each line read is counted on
+    /// <paramref name="flow"/>, this process's bus edge (<see cref="AppBusFlow.Counter"/>) when null (M.ORCH-T4121).</summary>
+    public static async Task RunAsync(Action<StatusEnvelope> onEnvelope, Action<bool> connected, CancellationToken ct, string? pipeName = null,
+        FlowCounter? flow = null)
     {
+        flow ??= AppBusFlow.Counter;
         var wait = TimeSpan.FromSeconds(1);
         string? lastError = null;
         while (!ct.IsCancellationRequested)
@@ -594,10 +607,12 @@ public static class StatusStreamClient
                     }
                     if (line is null) break; // the daemon closed it: stopped or restarting
                     if (line.Length == 0) continue;
+                    flow?.Received(Encoding.UTF8.GetByteCount(line) + 1);
                     StatusEnvelope? envelope;
                     try { envelope = StatusStream.Deserialize(line); }
                     catch (JsonException ex)
                     {
+                        flow?.Failed();
                         log.Warning("An unreadable status stream message was skipped: {Message:l}", ex.Message);
                         continue;
                     }
@@ -608,6 +623,7 @@ public static class StatusStreamClient
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
                 // No daemon yet (a timeout) is the usual case and not worth a line; anything else is said once while it repeats.
+                if (ex is not TimeoutException) flow?.Failed();
                 if (ex is not TimeoutException && ex.Message != lastError)
                     log.Warning(ex, "The status stream failed; connecting again");
                 lastError ??= ex.Message;

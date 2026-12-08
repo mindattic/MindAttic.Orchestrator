@@ -47,6 +47,8 @@ try
         return 3;
     }
 
+    // This process's edge on the app bus (M.ORCH-T4121), taken once before anything sends.
+    MindAttic.Orchestrator.Status.AppBusFlow.Use(MindAttic.Orchestrator.Status.AppBusFlow.Gateway);
     var certificate = GatewayCertificates.Load(options);
     var pin = GatewayCertificates.Pin(certificate);
     // M.ORCH-T935: the Vault's secret values, held in memory only, so the masker hides them as literal strings on remote streams.
