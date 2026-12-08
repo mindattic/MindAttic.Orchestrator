@@ -78,13 +78,15 @@ public sealed class InboxFeed(DashboardModel model, Func<LoginCardsRead, DateTim
         timer?.Dispose();
     }
 
-    /// <summary>The owner inbox of the pass's snapshot and its plan, as WPF reads it; null (the last rows stay) while a repo's tickets
-    /// couldn't be read, when the list would be partial.</summary>
+    /// <summary>The owner inbox of the pass's snapshot and its plan, as WPF reads it, with the host's consent requests on a member's
+    /// PC (<see cref="DashboardModel.ReadConsents"/>, else <see cref="DashboardModel.Consents"/>, M.ORCH-T4063); null (the last rows
+    /// stay) while a repo's tickets couldn't be read, when the list would be partial.</summary>
     public static Func<LoginCardsRead, DateTime, IReadOnlyList<InboxRow>?> Reader(DashboardModel model) => (cards, nowUtc) =>
     {
+        var consents = (model.ReadConsents ?? model.Consents.Now)(cards.Settings);
         if (cards.Snapshot.UnknownRepos.Count > 0) return null;
         var plan = Scheduler.Plan(cards.Snapshot, cards.Settings, model.Store.LoadAssignments());
-        return [.. OwnerInbox.Build(OwnerInbox.Read(model.Store, cards.Snapshot, plan, cards.Settings, nowUtc)).Select(i => InboxRow.Of(i, nowUtc))];
+        return [.. OwnerInbox.Build(OwnerInbox.Read(model.Store, cards.Snapshot, plan, cards.Settings, nowUtc, consents)).Select(i => InboxRow.Of(i, nowUtc))];
     };
 
     // A toast's row changed here or on a peer: one read off the thread that applied it.

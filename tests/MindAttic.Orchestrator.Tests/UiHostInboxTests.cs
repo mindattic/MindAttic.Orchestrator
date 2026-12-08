@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using MindAttic.Components.Electron.Host;
+using MindAttic.Orchestrator.Sessions;
 using MindAttic.Orchestrator.Settings;
 using MindAttic.Orchestrator.Status;
 using MindAttic.Orchestrator.Ui.Contract;
@@ -41,6 +42,30 @@ public sealed class UiHostInboxTests
     }
 
     [Test]
+    public async Task UiHost_lists_the_hosts_consent_requests_in_the_inbox()
+    {
+        var dir = temps.New();
+        var now = DateTime.UtcNow;
+        var cards = UiHostLoginCardsTests.Fixture(now);
+        IReadOnlyList<RemoteConsent> consents =
+        [
+            new() { Id = "c-1", Session = "s-1", Viewer = "amy@x", Owner = "ryan@x", AskedUtc = now.AddSeconds(-10), DeadlineUtc = now.AddMinutes(2) },
+            new() { Id = "c-gone", Session = "s-2", Viewer = "amy@x", Owner = "ryan@x", AskedUtc = now.AddMinutes(-5), DeadlineUtc = now.AddMinutes(-1) },
+        ];
+        var model = new DashboardModel(new ThreadPoolUiScheduler(), new JsonStore(Path.Combine(dir, "store")), new OrchestratorOptions { WorkspaceRoot = dir })
+        {
+            ReadMesh = static _ => null, FollowStatus = static (_, _) => Task.CompletedTask, ReadLoginCards = _ => cards, ReadTabs = static (_, _) => null,
+            ReadHostStatus = static (_, _) => null, ReadNotices = static (_, _) => null, ReadConsents = _ => consents,
+        };
+        await using var app = await UiHostTestHost.StartAsync(builder => builder.Services.AddSingleton(model));
+
+        var inbox = await UiHostLoginCardsTests.Published<InboxSlice>(app.Service<IElectronState>(), OrchestratorStatePaths.Inbox,
+            s => s.Rows.Any(r => r.RawKind == OwnerInbox.Consent));
+
+        Assert.That(inbox.Rows.Where(r => r.RawKind == OwnerInbox.Consent).Select(r => r.Id), Is.EqualTo(new[] { "c-1" }));
+    }
+
+    [Test]
     public async Task UiHost_publishes_the_inbox_and_the_shared_toasts_from_Core()
     {
         var dir = temps.New();
@@ -51,7 +76,7 @@ public sealed class UiHostInboxTests
         var model = new DashboardModel(new ThreadPoolUiScheduler(), new JsonStore(Path.Combine(dir, "store")), new OrchestratorOptions { WorkspaceRoot = dir })
         {
             ReadMesh = static _ => null, FollowStatus = static (_, _) => Task.CompletedTask, ReadLoginCards = _ => cards, ReadTabs = static (_, _) => null,
-            ReadHostStatus = static (_, _) => null, ReadNotices = static (_, _) => null, ReadInbox = (_, _) => rows,
+            ReadHostStatus = static (_, _) => null, ReadNotices = static (_, _) => null, ReadInbox = (_, _) => rows, ReadConsents = static _ => [],
         };
         await using var app = await UiHostTestHost.StartAsync(builder => builder.Services.AddSingleton(model));
         var state = app.Service<IElectronState>();

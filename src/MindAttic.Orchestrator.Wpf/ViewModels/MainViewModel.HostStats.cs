@@ -153,27 +153,11 @@ public sealed partial class MainViewModel
 
     private volatile IReadOnlyList<MindAttic.Orchestrator.Sessions.RemoteConsent> consentsRead = [];
     private readonly HashSet<string> consentsToasted = new(StringComparer.Ordinal);
-    private MindAttic.Orchestrator.Sessions.GatewayClient? consentClient;
-    private DateTime consentsPolledUtc = DateTime.MinValue;
+    private readonly MindAttic.Orchestrator.Ui.Dashboard.Notices.ConsentPoll consentPoll = new();
 
-    /// <summary>The host's consent requests waiting on this member, when a look is due; the last ones read otherwise, and none on
-    /// any machine but a member's client. Never throws; bounded to a few seconds.</summary>
-    internal IReadOnlyList<MindAttic.Orchestrator.Sessions.RemoteConsent> ConsentsNow(MindAttic.Orchestrator.Settings.OrchestratorSettings? settings)
-    {
-        try
-        {
-            if (!MindAttic.Orchestrator.Setup.MachineTopology.Current.IsMemberClient) return [];
-            var every = TimeSpan.FromSeconds(Math.Max(1, settings?.HubConsentPollSeconds ?? MindAttic.Orchestrator.Settings.OrchestratorSettings.DefaultHubConsentPollSeconds));
-            if (DateTime.UtcNow - consentsPolledUtc < every) return consentsRead;
-            consentsPolledUtc = DateTime.UtcNow;
-            consentClient ??= MindAttic.Orchestrator.Setup.MachineSetup.HostClient();
-            if (consentClient is null) return [];
-            using var bounded = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-            return consentClient.ConsentsAsync(bounded.Token).GetAwaiter().GetResult() ?? [];
-        }
-        catch (Exception ex) when (ex is OperationCanceledException or System.IO.IOException or UnauthorizedAccessException or InvalidOperationException
-                                       or System.Text.Json.JsonException or System.Net.Http.HttpRequestException) { return []; }
-    }
+    /// <summary>The host's consent requests waiting on this member, when a look is due; Core's poll does it (M.ORCH-T4063).</summary>
+    internal IReadOnlyList<MindAttic.Orchestrator.Sessions.RemoteConsent> ConsentsNow(MindAttic.Orchestrator.Settings.OrchestratorSettings? settings) =>
+        consentPoll.Now(settings);
 
     /// <summary>The toast for a consent request: who asks to type into which CLI, and how to answer.</summary>
     internal static (string Title, string Body) ConsentToast(MindAttic.Orchestrator.Sessions.RemoteConsent c) =>
@@ -196,9 +180,8 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>Releases the host connection opened for consent polling (<see cref="ConsentsNow"/>), once at app
-    /// shutdown (M.ORCH-T2325): <see cref="consentClient"/> is a <see cref="MindAttic.Orchestrator.Sessions.GatewayClient"/>,
-    /// made once and reused for the dashboard's whole life, so it was never otherwise disposed.</summary>
-    internal void DisposeConsentClient() => consentClient?.Dispose();
+    /// shutdown (M.ORCH-T2325).</summary>
+    internal void DisposeConsentClient() => consentPoll.Dispose();
 
     private void SetHostStats(IReadOnlyList<DriveStat> drives, (double UsedPercent, double FreeGb)? ram, MemoryState? memoryNow = null, bool allocatePausedNow = false, DiskHold? diskHoldNow = null)
     {

@@ -42,7 +42,7 @@ public sealed class UiHostPlansActivityTests
         IReadOnlyList<PlanEntry> plans = [new PlanEntry("Cut-over", "MindAttic.Orchestrator", "Make Electron the default", null, Path.Combine(dir, "cut-over.md"), now)];
         await using var host = await UiHostTestHost.StartAsync(builder => builder.Services.AddSingleton(
             new DashboardModel(new ThreadPoolUiScheduler(), new JsonStore(Path.Combine(dir, "store")), new OrchestratorOptions { WorkspaceRoot = dir })
-                { ReadMesh = static _ => null, FollowStatus = static (_, _) => Task.CompletedTask, ReadTabs = static (_, _) => null, ReadHostStatus = static (_, _) => null, ReadNotices = static (_, _) => null, ReadInbox = static (_, _) => null, ReadLoginCards = _ => cards, ReadPlans = (_, _) => plans }));
+                { ReadMesh = static _ => null, FollowStatus = static (_, _) => Task.CompletedTask, ReadTabs = static (_, _) => null, ReadHostStatus = static (_, _) => null, ReadNotices = static (_, _) => null, ReadInbox = static (_, _) => null, ReadConsents = static _ => [], ReadLoginCards = _ => cards, ReadPlans = (_, _) => plans }));
         var state = host.Service<IElectronState>();
 
         var published = await UiHostLoginCardsTests.Published<PlansSlice>(state, OrchestratorStatePaths.Plans, s => s.Rows.Count == 1);

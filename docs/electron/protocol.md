@@ -198,7 +198,7 @@ moving each WPF-fed one into Core (all required by the cut-over, M.ORCH-T3766):
 | `prompts` | Core: `PromptsModel` follows the shared UI replica's queue rows | - |
 | `sessions` | Core: `SessionsModel`'s saving and loading flags, set only by quick save and load, which are host-run (2000 in UiHost), so idle there is right | - |
 | `waiting`, `notices` | Core: `DashboardModel.NoticesFeed` after each `LoginsFeed` pass: the CLIs asking the person, this machine's hosted ones by their badge (`TermActivity`) and every online peer's from `MeshFeed`'s last read, through `NoticesModel.Waiting.Update`, and the status bar's notices (`StatusNotices.Gather`: the snapshot's warnings, the host readout's disk hold and allocate pause, the mesh read's outage and schema lag, the shared UI's offline state, the stale checkouts and the waiting joins) through `NoticesModel.Shown`, capped at `MaxNotices`; WPF gathers its own the same way | M.ORCH-T4055 |
-| `notifications`, `inbox` | Core: `DashboardModel.InboxFeed`: after each `LoginsFeed` pass the owner inbox of its snapshot and plan (`OwnerInbox`) into `NoticesModel.Inbox`, and the shared toasts read through `NoticesModel.Live` on each pass, whenever a toast's shared row changes and when the next live one expires, the expired rows deleted; WPF still sets its own model. A member's PC doesn't yet list the host's consent requests in UiHost's inbox | M.ORCH-T4063 |
+| `notifications`, `inbox` | Core: `DashboardModel.InboxFeed`: after each `LoginsFeed` pass the owner inbox of its snapshot and plan (`OwnerInbox`), with the host's consent requests on a member's PC (`DashboardModel.Consents`, a `ConsentPoll` every `HubConsentPollSeconds` that WPF's `ConsentsNow` delegates to; `ReadConsents` stands in for it in tests), into `NoticesModel.Inbox`, and the shared toasts read through `NoticesModel.Live` on each pass, whenever a toast's shared row changes and when the next live one expires, the expired rows deleted; WPF still sets its own model | M.ORCH-T4056, M.ORCH-T4063 |
 | `presence` | WPF (`PresenceModel.Publish` with the shown and open tabs and the last input); Electron needs a command to report them | M.ORCH-T4057 |
 
 ## 5. UiHost methods
@@ -245,7 +245,7 @@ moving each WPF-fed one into Core (all required by the cut-over, M.ORCH-T3766):
   | `cmd.users.saveCredential` | `SaveCredentialCommand { email, password }` (never logged or handed back) | bool | a member's credential Save (UserCredential.Save) | Core (LoginCommands, M.ORCH-T4037) |
   | `cmd.users.deleteCredential` | `DeleteCredentialCommand { email }` | bool | a member's credential Delete (UserCredential.Delete) | Core (LoginCommands, M.ORCH-T4037) |
   | `cmd.orgs.limit` | `SetOrgLimitCommand { email, weeklyPercent?, fiveHourPercent?, reset }` (0 to 100) | bool | user settings' limits, Reset | Core |
-  | `cmd.orgs.switch` | `SwitchOrgCommand { orgId }` | bool | the org switcher | host |
+  | `cmd.orgs.switch` | `SwitchOrgCommand { orgId }` | bool | the org switcher | Core (LookCommands, M.ORCH-T4044) |
   | `cmd.billing.set` | `SetBillingCommand { mode }` (team or api) | bool | the billing switch | host |
   | `cmd.cli.new` | `NewCliCommand { login, repo, machine?, prompt?, provider?, model?, kind?, elevated? }` (repo: a roster repo or a folder's full path; kind terminal or, Claude only, chat) | bool | Dashboard menu > New CLI…, Ctrl+Shift+N (NewCliWindow's Start; Electron's NewCliDialog) | Core: a terminal CLI started headless here, its tab docking once its host registers or, with machine another mesh machine's node id, started by that machine's gateway paired here, whose Core applies its own guards (M.ORCH-T4038) (WPF opens its own tab instead; a chat answers false until ChatHost opens chats) |
   | `cmd.cli.providers` | none | `CliProvider[] { key, name, models }` (the Launcher's, its current model first) | the New CLI dialog's provider and model lists | Core |
@@ -258,7 +258,7 @@ moving each WPF-fed one into Core (all required by the cut-over, M.ORCH-T3766):
   | `cmd.project.open` | `OpenProjectCommand { login, repo?, kind }` (no repo: General Prompt) | bool | Projects menu > Open Project…, a login's + Add | host |
   | `cmd.projects.refresh` | `{ login? }` | bool | Git menu and a login's menu > Refresh projects | host |
   | `cmd.commit.start` | `{ all?, login? }` | `HostInstruction showCommitProjects` or `showCommitAll` (target: login) | Git menu, a login's menu and the toolbar > Commit and push projects…, Commit + push all dirty projects… | Core |
-  | `cmd.login.setColour` | `SetLoginColourCommand { login, colour? }` (#RRGGBB; none: its email's) | bool | a login's Change Color | host |
+  | `cmd.login.setColour` | `SetLoginColourCommand { login, colour? }` (#RRGGBB; none: its email's) | bool | a login's Change Color | Core (LookCommands, M.ORCH-T4044) |
   | `cmd.unattended.pauseAll` | `PauseAllCommand { lockLogins? }` | bool (anything changed) | the Unattended page's Pause all (Electron): the master /allocate switch off, with lockLogins every login locked by hand (never the API key) | Core |
   | `cmd.unattended.resumeAll` | none | bool | the Unattended page's Resume all: /allocate on, and the locks a pause all set lifted | Core |
   | `cmd.guard.reclaim` | none | bool | the memory guard panel's Reclaim now: the guard's reclaim pass at once, its note kept as an action | Core |

@@ -245,6 +245,16 @@ public sealed class DashboardModel : IUiSliceSource
     public Notices.InboxFeed InboxFeed => LazyInitializer.EnsureInitialized(ref inboxFeed,
         () => new(this, ReadInbox ?? Dashboard.Notices.InboxFeed.Reader(this)));
 
+    private Notices.ConsentPoll? consents;
+
+    /// <summary>The host's consent requests on this member's CLIs that the default <see cref="ReadInbox"/> lists (M.ORCH-T4063):
+    /// <see cref="Consents"/>' poll by default; a test hands in its fixture.</summary>
+    public Func<OrchestratorSettings, IReadOnlyList<RemoteConsent>>? ReadConsents { get; init; }
+
+    /// <summary>On a member's PC, the poll of the host's consent requests (M.ORCH-T4063), made on first use; UiHost disposes it
+    /// when it stops.</summary>
+    public Notices.ConsentPoll Consents => LazyInitializer.EnsureInitialized(ref consents, () => new());
+
     /// <summary>Every CLI's prompt queue (M.ORCH-T3685), published at the prompts slice, made on first use.</summary>
     public Prompts.PromptsModel Prompts => LazyInitializer.EnsureInitialized(ref prompts, () => new(MeshUi.Replica, Scheduler));
 
