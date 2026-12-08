@@ -1,18 +1,10 @@
-/** What the Welcome window reads on each Recheck (WelcomeWindow.Refresh); Core hands it over once it reads them (M.ORCH-T4058). */
-export interface WelcomeStatus {
-  /** The missing tools' names (SetupTools.Missing), empty when all are installed. */
-  readonly missingTools: readonly string[];
-  /** Whether Claude Code is among them: Sign in needs it. */
-  readonly claudeMissing: boolean;
-  readonly gitHubSignedIn: boolean;
-  /** The workspace root, and whether it holds anything yet (WorkspaceBootstrap.IsEmpty). */
-  readonly workspaceRoot: string;
-  readonly workspaceEmpty: boolean;
-  /** Whether any Claude account is signed in on this PC (AccountDirs.AnySignedIn). */
-  readonly claudeSignedIn: boolean;
-  /** The first repo's folder: the one made here, else a git repo already in the workspace; null when none. */
-  readonly firstRepo: string | null;
-}
+import type { EventOf, StateOf } from "@mindattic/electron-bridge/contract";
+import type contract from "@mindattic/orchestrator-contract";
+
+/** UiHost's `welcome` state: what the Welcome reads on each Recheck, what the last step said and whether one runs (Core's WelcomeModel). */
+export type WelcomeSlice = StateOf<typeof contract, "welcome">;
+/** The slice's status (WelcomeWindow.Refresh): the missing tools, the sign-ins, the workspace and the first repo. */
+export type WelcomeStatus = WelcomeSlice["status"];
 
 export type WelcomeStepId = "tools" | "claude" | "github" | "workspace" | "firstRepo";
 
@@ -26,8 +18,8 @@ export interface WelcomeStep {
   readonly enabled: boolean;
 }
 
-/** Why a step's button waits: Core doesn't run the Welcome steps for Electron yet. */
-export const WELCOME_TIP = "Runs in the WPF dashboard's Welcome window for now: Core doesn't run the setup steps yet (M.ORCH-T4058)";
+/** What a step says when its command answers false: another step holds the Welcome. */
+export const STEP_RUNNING = "Another step is still running.";
 
 /** The heading and intro (WelcomeWindow). */
 export const welcomeHeading = "Let's get you set up";
@@ -35,8 +27,12 @@ export const welcomeIntro =
   "Orchestrator runs your Claude CLIs on this PC: its memory and CPU do the work, while you drive them from here or, " +
   "over Tailscale and Remote Desktop, from your phone (see docs/TAILSCALE.md). Missing tools install on their own; the rest is one button each.";
 
-/** Whether a new user still has something to do: no workspace yet, or no Claude account signed in (WelcomeWindow.Needed). */
-export const welcomeNeeded = (status: WelcomeStatus): boolean => status.workspaceEmpty || !status.claudeSignedIn;
+/**
+ * Whether the Welcome is up: it opens at the first read of the slice that says a new user still has something to do, and stays
+ * until it is closed, so finishing the last step leaves Open the dashboard to click. `open` is undefined before that first read.
+ */
+export const welcomeOpens = (open: boolean | undefined, slice: WelcomeSlice | undefined): boolean | undefined =>
+  open ?? (slice ? slice.needed : undefined);
 
 /** The steps in the order a new user meets them (M.ORCH-T1558), each as WelcomeWindow.Refresh shows it; none runs while `busy`. */
 export function welcomeSteps(status: WelcomeStatus, busy: boolean): WelcomeStep[] {
@@ -107,13 +103,15 @@ export const isRepoName = (name: string): boolean => name.length > 0 && name.len
 /** The folder picker's title for Start an empty one. */
 export const workspacePickerTitle = "MindAttic Orchestrator: choose or create a folder to hold your repos";
 
-/** One event of a workspace build: a progress line, the clone's result, the apps question's apps, or a failure. */
-export type BuildEvent =
-  | { readonly kind: "line"; readonly text: string }
-  | { readonly kind: "cloned"; readonly cloned: number; readonly alreadyThere: number; readonly failed: readonly string[]; readonly retries: readonly string[] }
-  | { readonly kind: "askApps"; readonly apps: readonly string[] }
-  | { readonly kind: "appsDone"; readonly failed: readonly string[] }
-  | { readonly kind: "error"; readonly message: string };
+/** MindAttic's, or one already here…: the question (App.EnsureWorkspace) and each answer's folder picker. */
+export const workspaceChoiceTitle = "There's no MindAttic workspace on this machine yet.";
+export const workspaceChoiceBuild = "Build one: pick an empty folder and every repo is cloned into it from GitHub.";
+export const workspaceChoiceUse = "Or point at a workspace folder that's already here.";
+export const buildPickerTitle = "MindAttic Orchestrator: choose an empty folder for the workspace";
+export const usePickerTitle = "MindAttic Orchestrator: choose the folder that holds all your repos";
+
+/** One welcome.build event of a workspace build: a progress line, the clone's result, the apps question's apps, or a failure. */
+export type BuildEvent = EventOf<typeof contract, "welcome.build">;
 
 /** What the Build Workspace window shows: its log, whether it still works, the apps question, and the button. */
 export interface BuildState {
@@ -137,27 +135,44 @@ export const askAppsTitle = (apps: readonly string[]): string => `Also install t
 export function buildReduce(state: BuildState, event: BuildEvent): BuildState {
   switch (event.kind) {
     case "line":
-      return { ...state, lines: [...state.lines, event.text] };
+      return { ...state, lines: [...state.lines, event.text ?? ""] };
     case "cloned": {
+      const failed = event.failed ?? [];
+      const retries = event.retries ?? [];
       const lines = [
         "",
-        `Cloned ${String(event.cloned)}, ${String(event.alreadyThere)} already there, ${String(event.failed.length)} failed.`,
-        ...event.failed.map((f) => `  ${f}`),
-        ...(event.retries.length > 0 ? ["To retry one later:", ...event.retries.map((r) => `  ${r}`)] : []),
+        `Cloned ${String(event.cloned)}, ${String(event.alreadyThere)} already there, ${String(failed.length)} failed.`,
+        ...failed.map((f) => `  ${f}`),
+        ...(retries.length > 0 ? ["To retry one later:", ...retries.map((r) => `  ${r}`)] : []),
       ];
       return { ...state, lines: [...state.lines, ...lines], succeeded: true };
     }
-    case "askApps":
-      return event.apps.length > 0 ? { ...state, askApps: event.apps } : buildFinish(state);
-    case "appsDone":
+    case "askApps": {
+      const apps = event.apps ?? [];
+      return apps.length > 0 ? { ...state, askApps: apps } : buildFinish(state);
+    }
+    case "appsDone": {
+      const failed = event.failed ?? [];
       return buildFinish({
         ...state,
-        lines: [...state.lines, event.failed.length === 0 ? "All apps installed." : `${String(event.failed.length)} app(s) failed:`, ...event.failed.map((f) => `  ${f}`)],
+        lines: [...state.lines, failed.length === 0 ? "All apps installed." : `${String(failed.length)} app(s) failed:`, ...failed.map((f) => `  ${f}`)],
       });
+    }
     case "error":
-      return { ...state, lines: [...state.lines, "", event.message], working: false, askApps: null, button: "Close" };
+      return { ...state, lines: [...state.lines, "", event.message ?? ""], working: false, askApps: null, button: "Close" };
   }
 }
+
+/** A build that never started: the command answered false, so the window says why and closes. */
+export const buildRefused = (state: BuildState): BuildState =>
+  buildReduce(state, { kind: "error", cloned: 0, alreadyThere: 0, message: STEP_RUNNING });
+
+/**
+ * `state` once Core's build has ended (the slice's busy is off): a build that cloned and isn't asking is done, since Core
+ * asks about apps only when there are some. Before the clone's result it is left alone: the build may not have started.
+ */
+export const buildSettle = (state: BuildState, busy: boolean): BuildState =>
+  !busy && state.working && state.succeeded && !state.askApps ? buildFinish(state) : state;
 
 /** The apps question answered: yes keeps it working while they install, no finishes. */
 export const buildAnswer = (state: BuildState, yes: boolean): BuildState =>

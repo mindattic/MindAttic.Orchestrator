@@ -7,7 +7,7 @@ import { askAppsTitle, buildHeader, buildTitle, type BuildState } from "./welcom
  * WPF's BuildWorkspaceWindow on the kit: "Cloning into {folder}", a bar that runs until the build is done, the log (no
  * wrapping, kept scrolled to its end), the apps question as a modal over it (Esc or close answer no), and the button that
  * reads Working… until it's done, then Open the dashboard (or Close after a failure). `state` comes from buildReduce over
- * the build's events (Core sends them once it runs the build, M.ORCH-T4058).
+ * the build's welcome.build events (M.ORCH-T4294).
  */
 export function BuildWorkspaceDialog({
   folder,

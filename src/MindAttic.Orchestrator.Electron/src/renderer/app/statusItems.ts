@@ -2,6 +2,7 @@ import type { StatusItemContribution } from "@mindattic/electron-shell";
 import { CommitDialogsHost } from "../dialogs/CommitProjectsDialog";
 import { NewCliDialogHost } from "../dialogs/NewCliDialog";
 import { OpenProjectDialogHost } from "../dialogs/OpenProjectDialog";
+import { WelcomeHost } from "../dialogs/WelcomeHost";
 import { HostInfoStatus } from "../HostInfoStatus";
 import { KeymapHost } from "./keymap";
 import { MainMenuHost } from "./mainMenu";
@@ -44,4 +45,6 @@ export const statusItems: readonly StatusItemContribution[] = [
   { id: "keymap-host", order: 1009, component: KeymapHost },
   // The commit dialogs: render nothing until the Git menu's commit items or a project's Commit… open one (cmd.commit.start).
   { id: "commit-dialogs", order: 1010, component: CommitDialogsHost },
+  // The Welcome: renders nothing unless the welcome slice says a new user still has something to do (cmd.welcome.*, welcome.build).
+  { id: "welcome", order: 1012, component: WelcomeHost },
 ];

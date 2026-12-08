@@ -3,7 +3,6 @@ import { useState } from "react";
 import "./dialogs.css";
 import {
   isRepoName,
-  WELCOME_TIP,
   welcomeCloseLabel,
   welcomeHeading,
   welcomeIntro,
@@ -13,7 +12,7 @@ import {
   type WelcomeStepId,
 } from "./welcome";
 
-/** What each step's button does; a step without one shows disabled with why. Each resolves the note to show. */
+/** What each step's button does; a step without one shows disabled. Each resolves a note of its own to show, or "" for the slice's. */
 export interface WelcomeActions {
   readonly recheck?: () => void;
   readonly installTools?: () => Promise<string>;
@@ -28,12 +27,25 @@ export interface WelcomeActions {
 
 /**
  * WPF's WelcomeWindow on the kit: a new user's first run, its five steps as cards (a done or to-do light, what it means
- * now and the one button that does it), Recheck, and Open the dashboard or Skip for now. The steps run through `actions`;
- * until Core runs them (M.ORCH-T4058) each button shows disabled with why.
+ * now and the one button that does it), Recheck, and Open the dashboard or Skip for now. The steps run through `actions`,
+ * each only on the person's click; `stepRunning` and `stepNote` are the welcome slice's busy and note (M.ORCH-T4294).
  */
-export function WelcomeDialog({ status, actions = {}, onClose }: { readonly status: WelcomeStatus; readonly actions?: WelcomeActions; readonly onClose: () => void }) {
-  const [busy, setBusy] = useState(false);
+export function WelcomeDialog({
+  status,
+  stepRunning = false,
+  stepNote = "",
+  actions = {},
+  onClose,
+}: {
+  readonly status: WelcomeStatus;
+  readonly stepRunning?: boolean;
+  readonly stepNote?: string;
+  readonly actions?: WelcomeActions;
+  readonly onClose: () => void;
+}) {
+  const [running, setRunning] = useState(false);
   const [note, setNote] = useState("");
+  const busy = running || stepRunning;
   const [email, setEmail] = useState("");
   const [repoName, setRepoName] = useState("");
   const [repoDescription, setRepoDescription] = useState("");
@@ -41,14 +53,13 @@ export function WelcomeDialog({ status, actions = {}, onClose }: { readonly stat
 
   const run = async (work: (() => Promise<string>) | undefined) => {
     if (busy || !work) return;
-    setBusy(true);
+    setRunning(true);
     try {
       setNote(await work());
     } catch (error) {
       setNote(`That didn't finish: ${error instanceof Error ? error.message : String(error)}`);
     } finally {
-      setBusy(false);
-      actions.recheck?.();
+      setRunning(false);
     }
   };
 
@@ -81,7 +92,7 @@ export function WelcomeDialog({ status, actions = {}, onClose }: { readonly stat
       onClose={onClose}
       footer={
         <>
-          <Button disabled={!actions.recheck || busy} title={actions.recheck ? undefined : WELCOME_TIP} onClick={() => actions.recheck?.()}>
+          <Button disabled={!actions.recheck || busy} onClick={() => actions.recheck?.()}>
             Recheck
           </Button>
           <Button variant="primary" onClick={onClose}>
@@ -110,11 +121,11 @@ export function WelcomeDialog({ status, actions = {}, onClose }: { readonly stat
                       <Textbox aria-label="Your first repo's description (optional)" placeholder="Description (optional)" value={repoDescription} onValueChange={setRepoDescription} />
                     </>
                   ) : null}
-                  <Button variant="primary" disabled={!step.enabled || !work} title={work ? undefined : WELCOME_TIP} onClick={() => void run(work)}>
+                  <Button variant="primary" disabled={!step.enabled || !work} onClick={() => void run(work)}>
                     {step.action}
                   </Button>
                   {step.id === "workspace" ? (
-                    <Button disabled={busy || !actions.chooseWorkspace} title={actions.chooseWorkspace ? undefined : WELCOME_TIP} onClick={() => void run(actions.chooseWorkspace)}>
+                    <Button disabled={busy || !actions.chooseWorkspace} onClick={() => void run(actions.chooseWorkspace)}>
                       {"MindAttic's, or one already here…"}
                     </Button>
                   ) : null}
@@ -124,7 +135,7 @@ export function WelcomeDialog({ status, actions = {}, onClose }: { readonly stat
           );
         })}
         <p className="orch-welcome__muted" role="status">
-          {note}
+          {note || stepNote}
         </p>
       </div>
     </Modal>
