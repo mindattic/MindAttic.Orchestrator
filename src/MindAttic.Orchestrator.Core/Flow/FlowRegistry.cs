@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using MindAttic.Orchestrator.Settings;
 
 namespace MindAttic.Orchestrator.Flow;
 
@@ -11,6 +12,12 @@ public sealed class FlowRegistry(FlowOptions options, TimeProvider? clock = null
 {
     private readonly ConcurrentDictionary<FlowEdgeId, FlowCounter> counters = new();
     private readonly TimeProvider clock = clock ?? TimeProvider.System;
+
+    private static readonly Lazy<FlowRegistry> process = new(() =>
+        new(FlowOptions.From(new JsonStore().TryLoadSettings(out var settings) ? settings : new OrchestratorSettings())));
+
+    /// <summary>This process's registry, sampled as this machine's settings say.</summary>
+    public static FlowRegistry Process => process.Value;
 
     public FlowOptions Options { get; } = options;
 

@@ -1,6 +1,7 @@
 using System.Net.WebSockets;
 using System.Text;
 using MindAttic.Components.Electron.Host;
+using MindAttic.Orchestrator.Flow;
 using MindAttic.Orchestrator.Sessions;
 using MindAttic.Orchestrator.Term;
 
@@ -26,6 +27,9 @@ public static class TermSocket
 
     /// <summary>How long reaching the session's pipe may take, as <c>RelayConnection.ConnectPipeAsync</c>.</summary>
     public static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(5);
+
+    /// <summary>This node in a Flow id (docs/electron/flow.md section 1): its mesh NodeId, the machine's name outside a mesh.</summary>
+    private static readonly Lazy<string> node = new(() => HostInfoService.LocalNodeId() is { Length: > 0 } id ? id : Environment.MachineName);
 
     /// <summary>Maps <see cref="Path"/>; call after <c>MapElectronHost</c>, which turns WebSockets on.</summary>
     public static WebApplication MapTermSocket(this WebApplication app)
@@ -63,6 +67,7 @@ public static class TermSocket
         });
 
         TermAttachRequest? request;
+        var helloBytes = 0;
         using (var hello = CancellationTokenSource.CreateLinkedTokenSource(ct))
         {
             hello.CancelAfter(options.HelloTimeout);
@@ -71,6 +76,7 @@ public static class TermSocket
             {
                 var (type, count) = await ReceiveAsync(socket, buffer, hello.Token);
                 if (type == WebSocketMessageType.Close) return;
+                helloBytes = count;
                 request = type == WebSocketMessageType.Text ? TermAttachRequest.Parse(Encoding.UTF8.GetString(buffer, 0, count)) : null;
             }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
@@ -110,10 +116,23 @@ public static class TermSocket
             return;
         }
 
+        // One edge pair per attach (M.ORCH-T3928): the page's socket and the session's pipe, gone with the attach.
+        var flow = services.GetService<FlowRegistry>() ?? FlowRegistry.Process;
+        var attach = Guid.NewGuid().ToString("N")[..8];
+        var uiHost = $"p:{node.Value}:uihost";
+        var pageEdge = FlowEdgeId.Of("term", $"p:{node.Value}:renderer", uiHost, $"{request.SessionId}:{attach}");
+        var pipeEdge = FlowEdgeId.Of("term-pipe", uiHost, $"p:{node.Value}:term:{request.SessionId}", attach);
         await using (host)
         {
             log.Information("A terminal socket attached to session {Session:l}", TermProtocol.LogSafeId(request.SessionId));
-            await new TermAttach(socket, host).RunAsync(request.Cols, request.Rows, ct);
+            var page = flow.Counter(pageEdge);
+            page.Received(helloBytes);
+            try { await new TermAttach(socket, host, page, flow.Counter(pipeEdge)).RunAsync(request.Cols, request.Rows, ct); }
+            finally
+            {
+                flow.Remove(pageEdge);
+                flow.Remove(pipeEdge);
+            }
         }
     }
 

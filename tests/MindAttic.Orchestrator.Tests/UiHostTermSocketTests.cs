@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using MindAttic.Components.Electron.Host;
 using MindAttic.Components.Electron.Host.Testing;
+using MindAttic.Orchestrator.Flow;
 using MindAttic.Orchestrator.Sessions;
 using MindAttic.Orchestrator.Term;
 using MindAttic.Orchestrator.UiHost.Term;
@@ -21,6 +22,7 @@ namespace MindAttic.Orchestrator.Tests;
 public sealed class UiHostTermSocketTests
 {
     private readonly TempDirs temps = new();
+    private readonly FlowRegistry flow = new(FlowOptions.Default);
 
     [Test]
     public async Task Attach_replays_input_echoes_and_resize_is_forwarded()
@@ -88,6 +90,43 @@ public sealed class UiHostTermSocketTests
     }
 
     [Test]
+    public async Task Bytes_over_an_attach_show_on_its_term_and_term_pipe_edges()
+    {
+        var pipe = "mindattic-test-term-" + Guid.NewGuid().ToString("N");
+        await using var host = new NamedPipeServerStream(pipe, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        var waiting = host.WaitForConnectionAsync();
+        await using var app = await StartAsync(pipe);
+        using var socket = await AttachAsync(app, app.Token, cols: 80, rows: 24);
+        await waiting;
+        var hello = TermProtocol.Frame(TermFrameKind.Hello, (await TermProtocol.ReadFrameAsync(host)).Payload);
+
+        await socket.SendAsync("hi\r"u8.ToArray(), WebSocketMessageType.Binary, true, CancellationToken.None);
+        var (_, payload) = await TermProtocol.ReadFrameAsync(host);
+        var output = TermProtocol.Frame(TermFrameKind.Output, payload);
+        await host.WriteAsync(output);
+        Assert.That(await ReceiveBinaryAsync(socket), Is.EqualTo("hi\r"));
+
+        var page = flow.Counters.Single(c => c.Id.Value.StartsWith("term:", StringComparison.Ordinal)).Totals;
+        var toHost = flow.Counters.Single(c => c.Id.Value.StartsWith("term-pipe:", StringComparison.Ordinal));
+        Assert.Multiple(() =>
+        {
+            Assert.That((page.BytesSent, page.MessagesSent), Is.EqualTo((3L, 1L)));
+            Assert.That(page.MessagesReceived, Is.EqualTo(2));
+            Assert.That(page.BytesReceived, Is.GreaterThan(3));
+            Assert.That(toHost.Id.Value, Does.Contain(":term:fake-session:"));
+            Assert.That((toHost.Totals.BytesSent, toHost.Totals.MessagesSent), Is.EqualTo(((long)hello.Length + output.Length, 2L)));
+            Assert.That((toHost.Totals.BytesReceived, toHost.Totals.MessagesReceived), Is.EqualTo(((long)output.Length, 1L)));
+        });
+
+        host.Disconnect();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        await socket.ReceiveAsync(new byte[1024], timeout.Token);
+        await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, null, timeout.Token);
+        while (flow.Counters.Count > 0 && !timeout.IsCancellationRequested) await Task.Delay(20);
+        Assert.That(flow.Counters, Is.Empty);
+    }
+
+    [Test]
     public async Task A_wrong_token_is_refused_before_any_session_is_reached()
     {
         var reached = false;
@@ -128,7 +167,7 @@ public sealed class UiHostTermSocketTests
         StartAsync(pipe, (_, ct) => TermSendKeys.ConnectPipeAsync(pipe!, ct));
 
     private Task<ElectronTestHost> StartAsync(string? pipe, TermConnect connect) =>
-        UiHostTestHost.StartAsync(temps, builder => builder.Services.AddSingleton(connect), app => app.MapTermSocket());
+        UiHostTestHost.StartAsync(temps, builder => builder.Services.AddSingleton(connect).AddSingleton(flow), app => app.MapTermSocket());
 
     private static async Task<WebSocket> AttachAsync(ElectronTestHost app, string token, int cols, int rows)
     {

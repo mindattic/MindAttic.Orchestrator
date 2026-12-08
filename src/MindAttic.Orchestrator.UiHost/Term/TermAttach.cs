@@ -2,6 +2,7 @@ using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using MindAttic.Orchestrator.Flow;
 using MindAttic.Orchestrator.Term;
 
 namespace MindAttic.Orchestrator.UiHost.Term;
@@ -36,8 +37,10 @@ public sealed record TermAttachRequest(string Token, string SessionId, ushort Co
 /// carried to and from the page as WebSocket messages. Host to page: the Replay's data and re-asserted modes, then each Output,
 /// as binary; Size and the Replay's size as <c>{type:"resize",cols,rows[,owned]}</c>; Exit as <c>{type:"exit",code}</c>. Page
 /// to host: binary as Input, <c>{type:"resize",cols,rows}</c> as Resize. Nothing about the host's wire changes.
+/// <paramref name="page"/> counts each WebSocket message and <paramref name="pipe"/> each host frame, sent and received as the
+/// UiHost sees them (M.ORCH-T3928).
 /// </summary>
-internal sealed class TermAttach(WebSocket socket, Stream host)
+internal sealed class TermAttach(WebSocket socket, Stream host, FlowCounter? page = null, FlowCounter? pipe = null)
 {
     /// <summary>The most bytes one WebSocket message carries either way (architecture.md: <c>/term</c> frames 64 KB); a bigger
     /// output frame goes as several messages, a bigger message from the page closes the socket (1009).</summary>
@@ -54,7 +57,7 @@ internal sealed class TermAttach(WebSocket socket, Stream host)
     public async Task RunAsync(ushort cols, ushort rows, CancellationToken ct)
     {
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        await host.WriteAsync(TermProtocol.Frame(TermFrameKind.Hello, TermProtocol.Hello(TermProtocol.MultiViewer,
+        await WriteHostAsync(TermProtocol.Frame(TermFrameKind.Hello, TermProtocol.Hello(TermProtocol.MultiViewer,
             cols > 0 ? cols : DefaultCols, rows > 0 ? rows : DefaultRows, interactive: true, ViewerId, owner: true)), stop.Token).ConfigureAwait(false);
 
         var fromHost = HostToPageAsync(stop.Token);
@@ -78,6 +81,7 @@ internal sealed class TermAttach(WebSocket socket, Stream host)
             while (true)
             {
                 var (kind, payload) = await TermProtocol.ReadFrameAsync(host, ct).ConfigureAwait(false);
+                pipe?.Received(FrameHeaderBytes + payload.Length);
                 switch (kind)
                 {
                     case TermFrameKind.Replay when TermProtocol.ReadReplay(payload) is { } replay:
@@ -119,15 +123,16 @@ internal sealed class TermAttach(WebSocket socket, Stream host)
                 await socket.CloseOutputAsync(WebSocketCloseStatus.MessageTooBig, $"over {MaxMessageBytes} bytes", ct).ConfigureAwait(false);
                 return;
             }
+            if (type != WebSocketMessageType.Close) page?.Received(count);
             switch (type)
             {
                 case WebSocketMessageType.Close:
                     return;
                 case WebSocketMessageType.Binary when count > 0:
-                    await host.WriteAsync(TermProtocol.Frame(TermFrameKind.Input, buffer.AsSpan(0, count)), ct).ConfigureAwait(false);
+                    await WriteHostAsync(TermProtocol.Frame(TermFrameKind.Input, buffer.AsSpan(0, count)), ct).ConfigureAwait(false);
                     break;
                 case WebSocketMessageType.Text when Resize(Encoding.UTF8.GetString(buffer, 0, count)) is { } size:
-                    await host.WriteAsync(TermProtocol.Frame(TermFrameKind.Resize, TermProtocol.Size(size.Cols, size.Rows)), ct).ConfigureAwait(false);
+                    await WriteHostAsync(TermProtocol.Frame(TermFrameKind.Resize, TermProtocol.Size(size.Cols, size.Rows)), ct).ConfigureAwait(false);
                     break;
             }
         }
@@ -146,13 +151,27 @@ internal sealed class TermAttach(WebSocket socket, Stream host)
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException) { return null; }
     }
 
-    private Task SendTextAsync(JsonObject message, CancellationToken ct) =>
-        socket.SendAsync(Encoding.UTF8.GetBytes(message.ToJsonString()), WebSocketMessageType.Text, true, ct);
+    /// <summary>A host frame's kind byte and length before its payload (<see cref="TermProtocol.Frame"/>).</summary>
+    private const int FrameHeaderBytes = 5;
+
+    private ValueTask WriteHostAsync(byte[] frame, CancellationToken ct)
+    {
+        pipe?.Sent(frame.Length);
+        return host.WriteAsync(frame, ct);
+    }
+
+    private Task SendTextAsync(JsonObject message, CancellationToken ct) => SendAsync(Encoding.UTF8.GetBytes(message.ToJsonString()), WebSocketMessageType.Text, ct).AsTask();
+
+    private ValueTask SendAsync(ReadOnlyMemory<byte> bytes, WebSocketMessageType type, CancellationToken ct)
+    {
+        page?.Sent(bytes.Length);
+        return socket.SendAsync(bytes, type, true, ct);
+    }
 
     private async Task SendBinaryAsync(ReadOnlyMemory<byte> bytes, CancellationToken ct)
     {
         for (var at = 0; at < bytes.Length; at += MaxMessageBytes)
-            await socket.SendAsync(bytes.Slice(at, Math.Min(MaxMessageBytes, bytes.Length - at)), WebSocketMessageType.Binary, true, ct).ConfigureAwait(false);
+            await SendAsync(bytes.Slice(at, Math.Min(MaxMessageBytes, bytes.Length - at)), WebSocketMessageType.Binary, ct).ConfigureAwait(false);
     }
 
     private static async Task Quietly(Task task)
