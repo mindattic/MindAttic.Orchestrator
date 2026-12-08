@@ -81,6 +81,10 @@ export const openProjectCalls = (login: string, repos: readonly { readonly name:
 export const projectTip = (project: ProjectEntry): string =>
   project.notCloned ? `${project.path} (${NOT_CLONED_NOTE})` : project.path;
 
+/** A project row's right-click menu, as WPF's OnTreeRightClick: Commit… on a leaf whose repo is cloned here, nothing otherwise. */
+export const projectMenu = (project: ProjectEntry | undefined, leaf: boolean): readonly { id: "commit"; label: string }[] =>
+  leaf && project && !project.notCloned ? [{ id: "commit", label: "Commit…" }] : [];
+
 /** The window's hint (OpenProjectWindow), naming the login when known. */
 export const openProjectHint = (name?: string): string => `Tick what to open for ${name ?? "this login"}, then Add.`;
 

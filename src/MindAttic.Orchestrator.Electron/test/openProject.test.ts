@@ -15,6 +15,7 @@ import {
   openProjectCalls,
   openProjectNodes,
   pickedRepos,
+  projectMenu,
   projectTip,
 } from "../src/renderer/dialogs/openProject.ts";
 
@@ -94,6 +95,14 @@ void test("a project not cloned here says so in its tip", () => {
     projectTip({ name: "GTFO.EZ", path: "D:/Projects/MindAttic/GTFO.EZ", notCloned: true }),
     "D:/Projects/MindAttic/GTFO.EZ (not on this machine yet)",
   );
+});
+
+void test("a cloned project's leaf row has a Commit… entry, and no other row has a menu", () => {
+  const cloned = { name: "GTFO.EZ", path: "D:/Projects/MindAttic/GTFO.EZ", notCloned: false };
+  assert.deepEqual(projectMenu(cloned, true), [{ id: "commit", label: "Commit…" }]);
+  assert.deepEqual(projectMenu(cloned, false), []);
+  assert.deepEqual(projectMenu({ ...cloned, notCloned: true }, true), []);
+  assert.deepEqual(projectMenu(undefined, true), []);
 });
 
 void test("only a signed-in, unlocked login opens one", () => {

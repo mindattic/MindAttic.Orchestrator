@@ -293,11 +293,11 @@ Source paths are under `src/MindAttic.Orchestrator.Wpf/` unless they start with 
 | 24 | Notices window: full status messages, Copy all, approve/refuse joining machines | `NoticesWindow.cs` | M.ORCH-T3732 | | |
 | 25 | Users window: lock/unlock, delete with confirm | `UsersWindow.cs` | M.ORCH-T3745 | | |
 | 26 | New CLI window: machine, login, repo, opening prompt, peer refusal | `NewCliWindow.cs` | M.ORCH-T3741 | | |
-| 27 | Open Project window: ticked tree, filter, provider and model | `OpenProjectWindow.cs` | M.ORCH-T3742 | | |
+| 27 | Open Project window: ticked tree, filter, provider and model, a project's right-click Commit... | `OpenProjectWindow.cs` | M.ORCH-T3742, M.ORCH-T4222 | | |
 | 28 | Discover Projects window | `DiscoverProjectsWindow.cs` | M.ORCH-T3742 | | |
 | 29 | Build Workspace window: clone with log and progress | `BuildWorkspaceWindow.cs` | M.ORCH-T3743 | | |
 | 30 | Welcome window: tools, GitHub, workspace, Claude sign-in steps | `WelcomeWindow.cs` | M.ORCH-T3743 | | |
-| 31 | Commit project window | `CommitProjectWindow.cs` | M.ORCH-T3744 | | |
+| 31 | Commit project window | `CommitProjectWindow.cs` | M.ORCH-T3744, M.ORCH-T4222 | | |
 | 32 | Commit and push projects window, Pick changed | `CommitProjectsWindow.cs` | M.ORCH-T3744 | | |
 | 33 | Commit + push all window | `CommitAllWindow.cs` | M.ORCH-T3744 | | |
 | 34 | Team Wall window: paged grid of read-only terminals, offline gateways, pause when minimized | `TeamWallWindow.cs` | M.ORCH-T3738 | | |

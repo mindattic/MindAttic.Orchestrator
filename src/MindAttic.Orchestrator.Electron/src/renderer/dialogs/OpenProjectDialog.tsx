@@ -1,8 +1,9 @@
-import { Button, Modal, Textbox, TreeView, toast, treeFromPaths } from "@mindattic/electron-react";
+import { Button, ContextMenu, Modal, Textbox, TreeView, toast, treeFromPaths } from "@mindattic/electron-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import "./dialogs.css";
 import { parseRoute } from "../../shared/deeplink";
 import { host } from "../host";
+import { openCommitProjectDialog } from "./CommitProjectsDialog";
 import { DiscoverProjectsDialog } from "./DiscoverProjectsDialog";
 import { defaultLogin } from "./newCli";
 import {
@@ -16,6 +17,7 @@ import {
   openProjectHint,
   openProjectNodes,
   pickedRepos,
+  projectMenu,
   projectTip,
   NOTHING_TO_DISCOVER,
   REFRESH_TIP,
@@ -107,7 +109,8 @@ function shownLogin(): string {
 /**
  * WPF's OpenProjectWindow on the kit: a filter (3+ characters narrows by name), then a check-box tree of General Prompt, a
  * divider and the roster (the projects slice) grouped by "."; Add opens General Prompt and every ticked repo on this login through
- * cmd.project.open (Claude), and Refresh reads the roster again through cmd.projects.refresh (M.ORCH-T4053).
+ * cmd.project.open (Claude), and Refresh reads the roster again through cmd.projects.refresh (M.ORCH-T4053). A right click on a
+ * project cloned here offers Commit…, which shows Commit project for it without ticking it.
  */
 export function OpenProjectDialog({ email, onClose }: { readonly email: string; readonly onClose: () => void }) {
   const logins = host.useHostState("logins")?.logins ?? [];
@@ -186,9 +189,21 @@ export function OpenProjectDialog({ email, onClose }: { readonly email: string; 
           onCheckedChange={(keys) => { setChecked(new Set(keys)); }}
           expandedKeys={expanded ?? allGroups}
           onExpandedChange={setExpanded}
-          renderNode={(node) => (
-            <span title={node.key === generalPromptKey ? GENERAL_PROMPT_TIP : node.data ? projectTip(node.data) : undefined}>{node.label}</span>
-          )}
+          renderNode={(node) => {
+            const project = node.data;
+            const menu = projectMenu(project, !node.children?.length);
+            if (!project || menu.length === 0)
+              return <span title={node.key === generalPromptKey ? GENERAL_PROMPT_TIP : project ? projectTip(project) : undefined}>{node.label}</span>;
+            return (
+              <ContextMenu
+                label={project.name}
+                title={projectTip(project)}
+                items={menu.map((entry) => ({ ...entry, onSelect: () => { openCommitProjectDialog(project.name); } }))}
+              >
+                {node.label}
+              </ContextMenu>
+            );
+          }}
         />
         {shown.length === 0 ? <p className="orch-open-project__empty">{emptyText(repos.length, roster?.emptyReason, roster?.loaded ?? false)}</p> : null}
       </div>
