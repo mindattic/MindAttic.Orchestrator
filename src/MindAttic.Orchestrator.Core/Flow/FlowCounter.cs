@@ -39,6 +39,7 @@ public sealed class FlowCounter
     private FlowRate rate;
     private int next, filled;
     private bool reported;
+    private long roundTripTicks = -1;
 
     public FlowCounter(FlowEdgeId id, FlowOptions options, TimeProvider? clock = null)
     {
@@ -107,6 +108,13 @@ public sealed class FlowCounter
             return rate;
         }
     }
+
+    /// <summary>Takes the edge's round trip as its owner last measured it (M.ORCH-T4119): a peer HTTP connection's open, a
+    /// <see cref="Health.LinkProbe"/> reading. Off the data path.</summary>
+    public void ReportRoundTrip(TimeSpan roundTrip) => Volatile.Write(ref roundTripTicks, Math.Max(0, roundTrip.Ticks));
+
+    /// <summary>The last round trip reported; null when none has been.</summary>
+    public TimeSpan? RoundTrip => Volatile.Read(ref roundTripTicks) is >= 0 and var ticks ? new TimeSpan(ticks) : null;
 
     public FlowTotals Totals
     {

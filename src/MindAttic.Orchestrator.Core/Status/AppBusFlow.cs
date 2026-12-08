@@ -34,7 +34,7 @@ public static class AppBusFlow
     }
 
     /// <summary>This node in a Flow id: its mesh NodeId, the machine's name outside a mesh.</summary>
-    private static string LocalNode()
+    internal static string LocalNode()
     {
         try
         {

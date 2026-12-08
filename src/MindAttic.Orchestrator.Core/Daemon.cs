@@ -66,6 +66,9 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         {
             if (change.Key.StartsWith(Mesh.MeshUiKeys.Queue, StringComparison.Ordinal)) prompts.Poke();
         };
+        // Its HTTP calls to mesh peers, the Tailscale path, count per peer on Flow (M.ORCH-T4119); a daemon run without its
+        // status stream, a test's, counts nothing.
+        if (ServeStatus) Flow.MeshHttpFlow.Use();
         // The daemon's side of the app bus on Flow (M.ORCH-T4121): one counter, taken once, for the stream and the inbox.
         var busFlow = ServeStatus ? Status.AppBusFlow.Use(Status.AppBusFlow.Daemon) : null;
         using var status = ServeStatus ? new Status.StatusStreamServer { Files = WatchedUsage, ReadingsChanged = waiter.Poke, Flow = busFlow } : null;

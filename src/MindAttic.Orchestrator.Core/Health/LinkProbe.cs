@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO.Pipes;
 using System.Text;
+using MindAttic.Orchestrator.Flow;
 using MindAttic.Orchestrator.Settings;
 using MindAttic.Orchestrator.Status;
 using MindAttic.Orchestrator.Term;
@@ -81,6 +82,13 @@ public sealed class LinkProbe
     /// <summary>Whether a CLI process still runs.</summary>
     public Func<int, bool> CliAlive { get; init; } = pid => Term.TermSessions.HostStartOf(pid) is not null;
 
+    /// <summary>The Flow counter of each latency link, by its instance, taken once (M.ORCH-T4119): a reading is that edge's round
+    /// trip, as nothing else measures it. Null, or a link it doesn't name, feeds nothing.</summary>
+    public IReadOnlyDictionary<string, FlowCounter>? Flow { get; init; }
+
+    /// <summary>The <c>sql</c> edge the daemon on <paramref name="node"/> reads the ticket database over.</summary>
+    public static FlowEdgeId TicketDbEdge(string node) => FlowEdgeId.Of("sql", $"p:{node}:{AppBusFlow.Daemon}", "x:sql");
+
     /// <summary>The lines latency is graded against.</summary>
     public HealthThresholds Thresholds { get; init; } = HealthThresholds.Default;
 
@@ -94,9 +102,15 @@ public sealed class LinkProbe
     public Func<DateTimeOffset> Clock { get; init; } = () => DateTimeOffset.UtcNow;
 
     /// <summary>The probe wired to the daemon's own <paramref name="hub"/>: its presences, hosted sessions and CLI pids, and the
-    /// stream on <paramref name="pipeName"/> (the default pipe when null).</summary>
-    public static LinkProbe ForHub(AppBusHub hub, string? pipeName = null) => new()
+    /// stream on <paramref name="pipeName"/> (the default pipe when null). With <paramref name="flow"/> its latency readings are
+    /// the round trips of the daemon's bus edge and its <see cref="TicketDbEdge"/> there.</summary>
+    public static LinkProbe ForHub(AppBusHub hub, string? pipeName = null, FlowRegistry? flow = null) => new()
     {
+        Flow = flow is null ? null : new Dictionary<string, FlowCounter>
+        {
+            [DaemonLink] = flow.Counter(AppBusFlow.EdgeOf(AppBusFlow.LocalNode(), AppBusFlow.Daemon)),
+            ["daemon->tickets-db"] = flow.Counter(TicketDbEdge(AppBusFlow.LocalNode())),
+        },
         ReachDaemon = ct => ReachAsync(pipeName, TimeSpan.FromSeconds(5), ct),
         TicketDbLink = "daemon->tickets-db",
         Presences = hub.Presences,
@@ -125,6 +139,7 @@ public sealed class LinkProbe
         {
             var reach = await ReachDaemon(ct).ConfigureAwait(false);
             var at = Clock();
+            if (reach.Ms is { } reached) Flow?.GetValueOrDefault(DaemonLink)?.ReportRoundTrip(TimeSpan.FromMilliseconds(reached));
             results.Add(reach.Ms switch
             {
                 null => new HealthResult(LatencyCheck, DaemonLink, "component", null, "ms", HealthGrade.Unhealthy, at,
@@ -144,6 +159,7 @@ public sealed class LinkProbe
             {
                 var read = await readDb(ct).ConfigureAwait(false);
                 var readAt = Clock();
+                if (read.Ms is { } took) Flow?.GetValueOrDefault(TicketDbLink)?.ReportRoundTrip(TimeSpan.FromMilliseconds(took));
                 results.Add(read.Ms switch
                 {
                     null => new HealthResult(LatencyCheck, TicketDbLink, "datastore", null, "ms", HealthGrade.Unhealthy, readAt,

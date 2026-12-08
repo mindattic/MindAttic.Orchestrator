@@ -78,6 +78,7 @@ An edge has a source, a target, a kind and, for a mesh link, its channels. Ids a
 | `cli` | termhost > its CLI, one per hosted session | the CLI's own pipe (its ConPTY), counted by the host and reported the same way (`cli:p:<nodeId>:term:<sessionId>>p:<nodeId>:term:<sessionId>:cli`); a host that reports no totals has neither edge: unknown, not zero |
 | `bus` | daemon, gateway, uihost > the app bus | `Core/Status/AppBus.cs` |
 | `mesh` | gateway > a peer's gateway, one per peer | `IPeerLink`; its path is one of `PeerPaths` (`lan`, `direct`, `punched`, `overlay`, `relay`, `relay-ws`) |
+| `mesh` with sub `tailscale` | daemon or gateway > a peer's gateway by HTTP, one per peer | the Tailscale path, where no `IPeerLink` carries the traffic: `GatewayClient`'s calls with this machine's peer key (`MeshPoker`, the mirror probe, repo-pushed events), counted on the wire, TLS and headers included, by `Core/Flow/MeshHttpFlow.cs` as `mesh:<nodeId>><peer's remote name>:tailscale`; the time a connection took to open is the edge's round trip (`FlowCounter.RoundTrip`). Its WebSocket streams are not counted yet |
 | `mesh-channel` | inside a `mesh` edge, one per open channel | `ChannelKinds.All`: `rpc`, `ui-sync`, `roster`, `capacity`, `term-stream`, `chat-session`, `db-tunnel`, `file-transfer`, `deploy` |
 | `rendezvous` | gateway > rendezvous | `RendezvousClient`, `RelayClient` |
 | `sql` | uihost or daemon > sql | `SqlReplicaSync`, the tickets database (`LinkProbe`'s `probe->tickets-db`) |
@@ -96,7 +97,7 @@ The ticket's channel list (term-stream, chat-session, ui-sync, rpc, file-transfe
 | queue depth | messages or bytes | sender side | none (the kit Host caps each connection's send queue, architecture.md section 8, but does not report it) | every edge |
 | last activity | UTC time | either way | none | every edge |
 | errors | count since start and per minute | n/a | `RelayHub` drops; `ChannelRefusedException`; socket close codes | every edge |
-| round trip | ms | n/a | mesh: `PeerLink.Metrics.Rtt`; `LinkProbe` (`probe->daemon`, `probe->tickets-db`) | `/ui` and `/chat` ping, term pipes |
+| round trip | ms | n/a | mesh: `PeerLink.Metrics.Rtt`; a peer reached by HTTP: its connection's open; `LinkProbe` (`probe->daemon`, `probe->tickets-db`), whose readings go to `FlowCounter.RoundTrip` of the daemon's `bus` edge and its `sql` edge (`LinkProbe.TicketDbEdge`) when the probe is given a registry (`LinkProbe.ForHub`) | `/ui` and `/chat` ping, term pipes |
 | path | text | n/a | mesh: `PeerLinkMetrics.Path`, `Carrier` | none |
 
 Rates are computed by the sampler (section 4) from monotonically rising totals, never kept as rates in the counters.
