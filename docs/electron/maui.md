@@ -1,0 +1,117 @@
+# MAUI + Blazor Hybrid frontend
+
+`MindAttic.Orchestrator.Maui.exe` is the third Orchestrator frontend, beside Electron + React and the Tauri 2 shell. It is
+a .NET MAUI app that shows Blazor pages in a BlazorWebView. It is a second UI over the same backend, not a second backend
+(feature M.ORCH-T3927; owner direction 2026-12-07, M.ORCH-T3807).
+
+**State today: planned.** Neither `src/MindAttic.Orchestrator.Maui` nor `src/MindAttic.Orchestrator.Blazor` exists yet,
+and the kit it needs, `MindAttic.Components.Maui` (M.COMP-T503), is not built. This document says what the app is
+decided to be; each section marks what is built and what is planned. Nothing in it is a promise that a task has landed.
+
+## What it is
+
+| Part | Planned path | What it holds | Task |
+|---|---|---|---|
+| MAUI app | `src/MindAttic.Orchestrator.Maui` | the window, the BlazorWebView, finding and starting the hosts | M.ORCH-T4182, T4203 |
+| Blazor library | `src/MindAttic.Orchestrator.Blazor` | the pages (Razor class library), the typed client, the generated contract types | M.ORCH-T4182, T4185, T4204 |
+| Test project | `tests/MindAttic.Orchestrator.Blazor.Tests` | bUnit tests of the components | M.ORCH-T4183 |
+| Kit | `MindAttic.Components.Maui` (another repo) | every control a page uses | M.COMP-T503 |
+
+The library compiles the generated C# contract types and does not reference Core (M.ORCH-T4185). The app holds no
+dashboard logic: what a page shows is a contract slice, and what it does is a contract method. The slices and `cmd.*`
+methods are the ones Electron uses ([protocol.md](protocol.md)).
+
+## How it attaches to the backend
+
+The app does not start a backend of its own. It uses the same headless hosts as the other frontends
+([architecture.md](architecture.md) sections 2 to 5).
+
+```text
++------------ MindAttic.Orchestrator.Maui.exe -------------------------+
+| .NET host (MAUI)                                                     |
+|   window, tray, shortcuts                                            |
+|   finds or starts UiHost; the only holder of its token               |
+| BlazorWebView (Razor pages from the kit)                             |
+|   xterm.js for the terminal, through JS interop                      |
++----------------------------------------------------------------------+
+       :                                    :                           
+       : ws://127.0.0.1:<port>/ui           : ws://127.0.0.1:<port>/chat
+       : JSON-RPC 2.0 + token, /term binary : JSON-RPC 2.0 + token      
+       v                                    v                           
++------------------------------+     +---------------------------------+
+| UiHost (.NET)                |     | ChatHost (Node)                 |
+|   DashboardModel (Core)      |     |   Claude Agent SDK              |
+|   slices, patches, cmd.*     |     |   one query per chat            |
++------------------------------+     +---------------------------------+
+       :                                                                
+       : relay attach                                                   
+       v                                                                
++----------------------------------------------------------------------+
+| TermHost (ConPTY, one per                                            |
+| hosted CLI; outlives the UI)                                         |
++----------------------------------------------------------------------+
+```
+
+- **Same sockets, same hello.** The app connects to UiHost's `/ui` and `/term` and to ChatHost's `/chat` over loopback
+  WebSocket JSON-RPC 2.0, sending `session.hello` first with the protocol version and the token. The discovery files
+  (`uihost.json`, `chathost.json`) and the token files are those of architecture.md section 3.
+- **Start or reuse.** The planned behaviour (M.ORCH-T4203) is the one architecture.md section 4 gives Electron main:
+  read the discovery file, reuse a live UiHost, otherwise start it detached so it outlives the app, and reconnect when it
+  restarts. A second frontend or a second window is handled by the host's named mutex, as for Electron.
+- **The token stays in .NET.** The MAUI host reads the token file and sends it in `session.hello`. The token never enters
+  the web view: a Razor page reaches the host through the app's typed client, not through a socket or a token of its own.
+  This mirrors "the token stays in main" for Electron.
+- **No CLI runs in the app.** A CLI runs in TermHost (a terminal) or ChatHost (a Claude chat). The app attaches to its
+  stream and sends input. Closing the app stops no CLI and no turn, and no CLI depends on a UI thread (M.ORCH-T3807).
+- **Terminals.** The terminal page is xterm.js in the web view, fed through JS interop from UiHost's `/term` socket
+  (M.ORCH-T3927, vertical slice M.ORCH-T4139). The kit's terminal component is part of M.COMP-T503.
+- **Remote CLIs and the mesh** are reached through this node's UiHost and Gateway only, as for the other frontends
+  (architecture.md section 9). The app never talks to another node.
+
+## Side by side with Electron and WPF
+
+- Both `MindAttic.Orchestrator.Electron.exe` and `MindAttic.Orchestrator.Maui.exe` install side by side, each in its own
+  folder, and can run at the same time against the one installed UiHost and ChatHost (M.ORCH-T4191; both run against
+  one UiHost at once). A change in one shows in the other, because both read the same slices.
+- The WPF dashboard stays until it is retired and takes nothing new (M.ORCH-T3807, [wpf-freeze.md](wpf-freeze.md)).
+- `run.ps1` builds and checks the MAUI app and its library (M.ORCH-T4186); a mesh deploy ships it to every Windows node
+  (M.ORCH-T4193). Both are planned.
+
+## UI comes only from the MAUI kit
+
+Every control on a page is a Razor component from `MindAttic.Components.Maui` (M.COMP-T503). The app has no one-off
+controls of its own. When a page needs a control the kit lacks, that is a note for the MindAttic.Components window and a
+requires link, and the page waits. The list of what each page needs is [maui-parity.md](maui-parity.md) (M.ORCH-T4202).
+
+## Order of work
+
+1. The scaffold, contract types and test project (story M.ORCH-T4138; this document is one of its tasks).
+2. A vertical slice (story M.ORCH-T4139): connect to UiHost, the tabs slice, one live terminal, one Claude chat page,
+   the pacing and usage readout.
+3. A measured comparison with Electron in `docs/electron/shell-comparison.md`: installer size, cold start, idle and
+   12-CLI RAM and CPU, terminal throughput. That file is planned; it does not exist yet.
+4. The rest to parity: Code (M.ORCH-T4141), Tickets (T4142), Flow (T4143), settings and dialogs (T4144), windows, tray
+   and shortcuts (T4145), builds and install (T4146), and the whole working together (T4147).
+
+The stress test (M.ORCH-T3944) decides which frontends stay.
+
+## Limits
+
+- **No Linux desktop target.** .NET MAUI has no Linux desktop target, so the MAUI app does not run on Linux or on a
+  Raspberry Pi. Linux and Raspberry Pi are served by the Electron app and the Tauri app. The backend itself is
+  cross-platform ([cross-platform.md](cross-platform.md)); only this frontend is not.
+- **Targets.** The first build is Windows (M.ORCH-T4182). macOS through MAUI's Mac Catalyst target is not planned in any
+  task yet.
+- **Blocked on the kit.** No page can be built until the MAUI kit has the control it needs. M.COMP-T503 is open.
+- **A second UI codebase.** Pages are written again in Razor, not shared with the React renderer. Parity is checked
+  against the same list as Electron, row by row.
+- **Not resource intensive.** The hosts own the work. The app attaches to streams, polls nothing where a slice or an
+  event exists, and can close without stopping a CLI.
+- **Phone and web.** Phone access is still RDP into the node (architecture.md section 8). The web build and the Android
+  and iPad apps are parked.
+
+## Related
+
+[architecture.md](architecture.md) (processes, discovery, security), [protocol.md](protocol.md) (the wire),
+[frontends.md](frontends.md) (the Electron and Tauri shell layers; MAUI is outside it), [parity.md](parity.md) (the WPF
+checklist), [maui-parity.md](maui-parity.md) (the MAUI page list).
