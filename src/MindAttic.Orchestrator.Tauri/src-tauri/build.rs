@@ -1,3 +1,6 @@
+const NATIVE_COMMANDS: &[&str] = &["native_capabilities", "carry_out", "open_admin_shell", "window_handle", "capture_window"];
+
 fn main() {
-    tauri_build::build()
+    let manifest = tauri_build::AppManifest::new().commands(NATIVE_COMMANDS);
+    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest)).expect("the Tauri build script failed");
 }
