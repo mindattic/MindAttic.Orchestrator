@@ -386,29 +386,11 @@ public sealed partial class MainViewModel
 
     /// <summary>Nothing running on the login (M.ORCH-T629): none of its repos working and none of its agents working or with a
     /// subagent running.</summary>
-    internal static bool IsLoginIdle(Snapshot s) =>
-        s.Working == 0 && !s.Agents.Any(a => a.State == MindAttic.Orchestrator.Activity.AgentState.Working || a.Subagents.Count > 0);
+    internal static bool IsLoginIdle(Snapshot s) => Ui.Dashboard.Logins.LoginCardsFeed.IsLoginIdle(s);
 
-    /// <summary>The login's window while it's idle (M.ORCH-T629): a real running window keeps its actual climb, just marked
-    /// idle (M.ORCH-T787: a momentary idle read mustn't flatten a window that genuinely climbed); without one, the roster's
-    /// last reading of it, or the next 5 hours from now at 0% once it has reset or was never read.</summary>
-    internal static Utilization IdleUtilization(Snapshot s, AccountRow? row, double targetPercent, DateTime nowUtc)
-    {
-        var target = s.Utilization?.TargetPercent ?? targetPercent;
-        // A real window is already drawn (its own Actual readings): keep that climb rather than replacing it with a flat
-        // line at the current %, which would erase genuine history whenever "idle" is read for only a moment.
-        if (s.Utilization is { Ended: false, Idle: false } u && u.EndUtc > nowUtc) return u with { Idle = true };
-        if (s.Budget is { CurrentBlock: { } ublock, BlockPercentUnknown: true } && row?.FiveHourUsedAt(nowUtc) is null && ublock.EndUtc > nowUtc)
-            // No reading anywhere and nothing to compare to (M.ORCH-T1669): unknown, not a flat 0% line.
-            return new Utilization(ublock.StartUtc, ublock.EndUtc, nowUtc, target, [], 0, 0, 0, TimeSpan.Zero, Unknown: true);
-        if (s.Budget is { CurrentBlock: { } block } b && block.EndUtc > nowUtc)
-            // Peak/no-limit-yet prefers the roster's own reported % (more authoritative than our rough peak-relative
-            // guess) but the roster only ever holds the global ~/.claude sign-in, never a per-CLI AccountDir: without a
-            // row for this login (M.ORCH-T806), fall back to the block's own rough BlockPercent, not 0.
-            return UtilizationSeries.IdleWindow(block.EndUtc,
-                b.BlockLimitIsPeak || b.BlockLimit <= 0 ? row?.FiveHourUsedAt(nowUtc) ?? (b.BlockPercentUnknown ? 0 : b.BlockPercent) : b.BlockPercent, target, nowUtc);
-        return UtilizationSeries.IdleWindow(row?.FiveHourResetAt(nowUtc), row?.FiveHourUsedAt(nowUtc) ?? 0, target, nowUtc);
-    }
+    /// <summary>The login's window while it's idle (M.ORCH-T629), as Core works it out for the charts slice (M.ORCH-T4020).</summary>
+    internal static Utilization IdleUtilization(Snapshot s, AccountRow? row, double targetPercent, DateTime nowUtc) =>
+        Ui.Dashboard.Logins.LoginCardsFeed.IdleUtilization(s, row, targetPercent, nowUtc);
 
     /// <summary>On course to end under target with nothing left for any /allocate CLI to start: said under the graph, with the
     /// proposals waiting for your approval (M.ORCH-T529), as the daemon's one alert a window says it.</summary>

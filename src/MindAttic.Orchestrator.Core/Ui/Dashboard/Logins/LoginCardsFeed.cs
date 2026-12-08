@@ -1,0 +1,158 @@
+using MindAttic.Orchestrator.Activity;
+using MindAttic.Orchestrator.Budget;
+using MindAttic.Orchestrator.Sessions;
+using MindAttic.Orchestrator.Settings;
+using MindAttic.Orchestrator.Ui.Dashboard.Tabs;
+
+namespace MindAttic.Orchestrator.Ui.Dashboard.Logins;
+
+/// <summary>What one pass of the login cards reads (M.ORCH-T4020): the snapshot, every login's tab, the roster, the settings, each
+/// login's cutoffs and allowance past its weekly one, the locks, each per-CLI login's plan and the API key's tail.</summary>
+public sealed record LoginCardsRead(Snapshot Snapshot, IReadOnlyList<LoginTab> Tabs, IReadOnlyList<AccountRow> Rows,
+    OrchestratorSettings Settings, IReadOnlyList<UsageCutoff> Cutoffs, IReadOnlyList<WeeklyAllowance> Allowances,
+    IReadOnlyList<LoginLock> Locks, IReadOnlyDictionary<string, string> Plans, string? KeyTail);
+
+/// <summary>
+/// The login cards and charts worked out in Core (M.ORCH-T4020), so UiHost publishes the logins and charts slices with no WPF: each
+/// login's tab as <see cref="LoginScope.Tabs(Snapshot, AccountDirs, IEnumerable{Member}?, bool?, IReadOnlySet{string}?)"/> lists them,
+/// its own share of the snapshot, its roster row, its lock and its cutoffs, by the rules the WPF tab draws by. <see cref="DashboardModel"/>
+/// runs it every <see cref="OrchestratorSettings.DashboardPollSeconds"/> while it's started.
+/// </summary>
+public sealed class LoginCardsFeed(DashboardModel model, Func<DateTime, LoginCardsRead?> read) : IDisposable
+{
+    private Timer? timer;
+    private int disposed;
+
+    /// <summary>Runs a pass now and then every poll interval, each one scheduled when the last is done.</summary>
+    public void Start() => timer ??= new Timer(_ => Tick(), null, TimeSpan.Zero, Timeout.InfiniteTimeSpan);
+
+    /// <summary>One pass: reads, works out the cards and charts and puts them into the model. Never throws.</summary>
+    public void Tick()
+    {
+        try
+        {
+            var now = DateTime.UtcNow;
+            if (read(now) is { } r)
+            {
+                var options = model.Aggregator.Options;
+                var (cards, charts) = Build(r, options.WorkingWindow, options.WaitingWindow, now);
+                model.Logins.Update(cards, charts);
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            OrchestratorLog.For("Dashboard").Warning(ex, "The login cards couldn't be read");
+        }
+        if (Volatile.Read(ref disposed) == 0)
+            try { timer?.Change(Interval(), Timeout.InfiniteTimeSpan); }
+            catch (ObjectDisposedException) { }
+    }
+
+    private TimeSpan Interval() =>
+        OrchestratorSettings.SecondsSpan(model.Store.TryLoadSettings(out var s) ? s.DashboardPollSeconds : new OrchestratorSettings().DashboardPollSeconds, 1);
+
+    /// <summary>Stops the passes.</summary>
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref disposed, 1) == 1) return;
+        timer?.Dispose();
+    }
+
+    /// <summary>What <paramref name="model"/>'s stores hold now, as the WPF refresh reads it. Off the UI thread.</summary>
+    public static LoginCardsRead Read(DashboardModel model, DateTime nowUtc)
+    {
+        var aggregator = model.Aggregator;
+        var snapshot = aggregator.Refresh();
+        var dirs = new AccountDirs();
+        var settings = model.Store.TryLoadSettings(out var s) ? s : new OrchestratorSettings();
+        IReadOnlyList<Member> members = [];
+        try { members = MemberRoster.Load(aggregator.Db); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Data.Common.DbException) { }
+        string? keyTail = null;
+        try { keyTail = aggregator.BillingSwitch.KeyTail; }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { }
+        var tabs = LoginScope.Tabs(snapshot, dirs, members, keyTail is not null, MemberUntil.Lapsed(settings.MemberUntil, DateTime.Now));
+        IReadOnlyList<AccountRow> rows = [];
+        try { rows = AccountRoster.Load(aggregator.Db, snapshot.Account); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Data.Common.DbException) { }
+        var plans = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            foreach (var dir in dirs.All())
+                if (dir.SignedInPlan is { } plan) plans[dir.Email] = plan;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        return new(snapshot, tabs, rows, settings, UsageCutoffs.Load(model.Store), WeeklyAllowances.Active(model.Store, nowUtc),
+            LoginLocks.Load(model.Store), plans, keyTail);
+    }
+
+    /// <summary>Every tab's card and charts in <paramref name="read"/>, in its order, as of <paramref name="nowUtc"/>; each login's
+    /// share of the snapshot cut with the working and waiting windows.</summary>
+    public static (IReadOnlyList<LoginCard> Cards, IReadOnlyList<LoginChart> Charts) Build(LoginCardsRead read, TimeSpan workingWindow,
+        TimeSpan waitingWindow, DateTime nowUtc)
+    {
+        var all = read.Snapshot;
+        var current = all.Account == ClaudeAccount.ApiKey ? null : all.Account;
+        var cards = new List<LoginCard>(read.Tabs.Count);
+        var charts = new List<LoginChart>(read.Tabs.Count);
+        foreach (var tab in read.Tabs)
+        {
+            var email = tab.Email ?? all.GlobalEmail ?? "";
+            var scoped = LoginScope.For(all, tab.Email, workingWindow, waitingWindow);
+            var row = LoginCardsModel.RowFor(read.Rows, tab.Email, current);
+            var cutoffEmail = row?.Email ?? tab.Email;
+            var plan = row?.Plan ?? (cutoffEmail is { } pe && read.Plans.TryGetValue(pe, out var p) ? p : null);
+            var hasFiveHour = !tab.IsApiKey && plan != "Ultra";
+            var fiveHourUsed = SnapshotFiveHourOf(scoped.Budget, row?.FiveHourUsedAt(nowUtc));
+            var weekUsed = scoped.Budget?.WeeklyPercent ?? row?.WeekUsedAt(nowUtc);
+            var weeklyCutoff = WeeklyAllowances.For(read.Allowances, cutoffEmail, nowUtc) is not null
+                ? 100 : UsageCutoffs.WeeklyFor(read.Cutoffs, cutoffEmail, read.Settings.WeeklyStopPercent);
+            var fiveHourCutoff = UsageCutoffs.FiveHourFor(read.Cutoffs, cutoffEmail, (int)read.Settings.PaceTargetPercent);
+            var locked = !tab.IsApiKey && AccountDirs.Normalize(cutoffEmail) is { } lockEmail && LoginLocks.For(read.Locks, lockEmail) is not null;
+            var off = !tab.SignedIn || (tab.IsApiKey ? all.ApiSpend is { OutOfCredit: true }
+                : TabStatusRules.PastCutoffOf(weekUsed, weeklyCutoff, fiveHourUsed, fiveHourCutoff));
+            cards.Add(new(email, tab.IsApiKey ? ApiKeyTitleOf(tab.Title, read.KeyTail) : tab.Title, LoginLook.CleanColor(tab.Color), tab.SignedIn, locked, off,
+                new UsageWindow(fiveHourUsed, scoped.Budget?.CurrentBlock?.EndUtc ?? row?.FiveHourResetAt(nowUtc)),
+                new UsageWindow(weekUsed, scoped.Budget?.WeekResetUtc ?? row?.WeekResetAt(nowUtc)), plan, row?.Org));
+            var utilization = IsLoginIdle(scoped) ? IdleUtilization(scoped, row, read.Settings.PaceTargetPercent, nowUtc) : scoped.Utilization;
+            charts.Add(LoginCardsModel.Chart(email, utilization, tab.IsApiKey ? null : scoped.WeeklyUtilization, hasFiveHour, read.Cutoffs,
+                    fiveHourFallback: (int)read.Settings.PaceTargetPercent, weeklyFallback: read.Settings.WeeklyStopPercent)
+                with { FiveHourCutoffPercent = fiveHourCutoff, WeeklyCutoffPercent = weeklyCutoff });
+        }
+        return (cards, charts);
+    }
+
+    /// <summary>"API key (…4921)"; "API key (none)" with no key in the Vault; the bare title for a key too short to show part of.</summary>
+    public static string ApiKeyTitleOf(string title, string? tail) =>
+        tail is null ? $"{title} (none)" : tail.Length == 0 ? title : $"{title} (…{tail})";
+
+    /// <summary>A login's 5-hour % used: its own pace's block percent whenever one is running, else the roster's last reading.</summary>
+    public static double? SnapshotFiveHourOf(BudgetStatus? budget, double? rosterFiveHourUsed) =>
+        budget is { CurrentBlock: not null, BlockPercentUnknown: false } b ? b.BlockPercent : rosterFiveHourUsed;
+
+    /// <summary>Nothing running on the login (M.ORCH-T629): none of its repos working and none of its agents working or with a
+    /// subagent running.</summary>
+    public static bool IsLoginIdle(Snapshot s) =>
+        s.Working == 0 && !s.Agents.Any(a => a.State == AgentState.Working || a.Subagents.Count > 0);
+
+    /// <summary>The login's window while it's idle (M.ORCH-T629): a real running window keeps its actual climb, just marked
+    /// idle (M.ORCH-T787: a momentary idle read mustn't flatten a window that genuinely climbed); without one, the roster's
+    /// last reading of it, or the next 5 hours from now at 0% once it has reset or was never read.</summary>
+    public static Utilization IdleUtilization(Snapshot s, AccountRow? row, double targetPercent, DateTime nowUtc)
+    {
+        var target = s.Utilization?.TargetPercent ?? targetPercent;
+        // A real window is already drawn (its own Actual readings): keep that climb rather than replacing it with a flat
+        // line at the current %, which would erase genuine history whenever "idle" is read for only a moment.
+        if (s.Utilization is { Ended: false, Idle: false } u && u.EndUtc > nowUtc) return u with { Idle = true };
+        if (s.Budget is { CurrentBlock: { } ublock, BlockPercentUnknown: true } && row?.FiveHourUsedAt(nowUtc) is null && ublock.EndUtc > nowUtc)
+            // No reading anywhere and nothing to compare to (M.ORCH-T1669): unknown, not a flat 0% line.
+            return new Utilization(ublock.StartUtc, ublock.EndUtc, nowUtc, target, [], 0, 0, 0, TimeSpan.Zero, Unknown: true);
+        if (s.Budget is { CurrentBlock: { } block } b && block.EndUtc > nowUtc)
+            // Peak/no-limit-yet prefers the roster's own reported % (more authoritative than our rough peak-relative
+            // guess) but the roster only ever holds the global ~/.claude sign-in, never a per-CLI AccountDir: without a
+            // row for this login (M.ORCH-T806), fall back to the block's own rough BlockPercent, not 0.
+            return UtilizationSeries.IdleWindow(block.EndUtc,
+                b.BlockLimitIsPeak || b.BlockLimit <= 0 ? row?.FiveHourUsedAt(nowUtc) ?? (b.BlockPercentUnknown ? 0 : b.BlockPercent) : b.BlockPercent, target, nowUtc);
+        return UtilizationSeries.IdleWindow(row?.FiveHourResetAt(nowUtc), row?.FiveHourUsedAt(nowUtc) ?? 0, target, nowUtc);
+    }
+}

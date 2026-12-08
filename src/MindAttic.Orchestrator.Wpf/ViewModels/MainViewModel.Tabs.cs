@@ -45,8 +45,7 @@ public sealed partial class MainViewModel
     public string TabFaceTitle => tab.IsApiKey ? ApiKeyTitleOf(tab.Title, Root.lastApiKeyTail) : tab.Title;
 
     /// <summary>"API key (…4921)"; "API key (none)" with no key in the Vault; the bare title for a key too short to show part of.</summary>
-    internal static string ApiKeyTitleOf(string title, string? tail) =>
-        tail is null ? $"{title} (none)" : tail.Length == 0 ? title : $"{title} (…{tail})";
+    internal static string ApiKeyTitleOf(string title, string? tail) => Ui.Dashboard.Logins.LoginCardsFeed.ApiKeyTitleOf(title, tail);
 
     /// <summary>The API key's row's money (M.ORCH-T1816), where a Claude login's row has its usage bars: what it spent today
     /// and, with a starting credit set, that as a share of the credit, "$0.17 (3%)"; "" on every other row, with no key, or
@@ -389,9 +388,6 @@ public sealed partial class MainViewModel
         using var tail = Doing("");
         using (Doing("UpdateOrgPills")) UpdateOrgPills();
         Took("UpdateOrgPills");
-        // The logins and charts slices (M.ORCH-T4002), from every tab as just applied.
-        using (Doing("MirrorLoginCards")) MirrorLoginCards();
-        Took("MirrorLoginCards");
         // Each login's Agents panel (M.ORCH-T1747), from the agents its read found.
         using (Doing("ApplyAgents")) ApplyAgents();
         Took("ApplyAgents");

@@ -75,6 +75,17 @@ public sealed class DashboardModel : IUiSliceSource
     /// <summary>The login cards and their usage charts (M.ORCH-T3681), changed on the scheduler.</summary>
     public Logins.LoginCardsModel Logins { get; }
 
+    private Logins.LoginCardsFeed? loginsFeed;
+
+    /// <summary>What each pass of <see cref="LoginsFeed"/> reads (M.ORCH-T4020): this model's stores by default; a test hands in
+    /// its fixture, and null from it skips the pass.</summary>
+    public Func<DateTime, Logins.LoginCardsRead?>? ReadLoginCards { get; init; }
+
+    /// <summary>Works out <see cref="Logins"/> in Core every poll interval once started (M.ORCH-T4020), so a host with no WPF
+    /// publishes the logins and charts slices live; UiHost starts it, made on first use.</summary>
+    public Logins.LoginCardsFeed LoginsFeed => LazyInitializer.EnsureInitialized(ref loginsFeed,
+        () => new(this, ReadLoginCards ?? (now => Dashboard.Logins.LoginCardsFeed.Read(this, now))));
+
     /// <summary>The sidebar's machines > logins > CLIs tree (M.ORCH-T3683).</summary>
     public Sidebar.SidebarModel Sidebar { get; } = new();
 

@@ -469,7 +469,7 @@ public sealed partial class MainViewModel
     private double? SnapshotFiveHour => SnapshotFiveHourOf(Budget, OwnRow?.FiveHourUsedAt(DateTime.UtcNow));
 
     internal static double? SnapshotFiveHourOf(BudgetStatus? budget, double? rosterFiveHourUsed) =>
-        budget is { CurrentBlock: not null, BlockPercentUnknown: false } b ? b.BlockPercent : rosterFiveHourUsed;
+        Ui.Dashboard.Logins.LoginCardsFeed.SnapshotFiveHourOf(budget, rosterFiveHourUsed);
 
     /// <summary>On a per-CLI login's tab, who its folder is signed in to when that's another account's email; else null. The
     /// folder's own <c>.claude.json</c> email, cached per refresh off the UI thread (M.ORCH-T1956), so an account that isn't on
