@@ -227,6 +227,18 @@ public interface IOrchestratorMethods
     [HostMethod(OrchestratorMethodNames.CmdCommitStart)]
     Task<HostInstruction> CmdCommitStartAsync(CmdCommitStartParams parameters, CancellationToken cancellationToken);
 
+    /// <summary>Commit and push projects' list: each roster project on this machine with its changed-file count.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdCommitChanges)]
+    Task<IReadOnlyList<ProjectChanges>> CmdCommitChangesAsync(CmdCommitChangesParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Commits and pushes the picked projects under one message, each result a commitResult event as it lands; the totals.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdCommitRun)]
+    Task<CommitRunResult> CmdCommitRunAsync(CmdCommitRunParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Commit + push all dirty projects: each printed line a commitLine event.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdCommitAll)]
+    Task<long> CmdCommitAllAsync(CmdCommitAllParams parameters, CancellationToken cancellationToken);
+
     /// <summary>A login Change Color.</summary>
     [HostMethod(OrchestratorMethodNames.CmdLoginSetColour)]
     Task<bool> CmdLoginSetColourAsync(CmdLoginSetColourParams parameters, CancellationToken cancellationToken);

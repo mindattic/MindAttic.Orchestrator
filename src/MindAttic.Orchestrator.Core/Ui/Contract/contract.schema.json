@@ -1560,6 +1560,103 @@
         "description": "Something only the window process can do (open or reveal a file, open Tickets Desktop), carried out by Electron main."
       }
     },
+    "cmd.commit.changes": {
+      "description": "Commit and push projects' list: each roster project on this machine with its changed-file count.",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            },
+            "changed": {
+              "type": "integer",
+              "description": "Changed files; none: not a git checkout."
+            }
+          },
+          "required": [
+            "name",
+            "path"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "cmd.commit.run": {
+      "description": "Commits and pushes the picked projects under one message, each result a commitResult event as it lands; the totals.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "projects": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The picked projects' roster names."
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "projects",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "pushed": {
+            "type": "integer"
+          },
+          "nothingToDo": {
+            "type": "integer"
+          },
+          "failed": {
+            "type": "integer"
+          },
+          "error": {
+            "type": "string",
+            "description": "A failure of the run itself, contained and counted in failed."
+          }
+        },
+        "required": [
+          "pushed",
+          "nothingToDo",
+          "failed"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "cmd.commit.all": {
+      "description": "Commit + push all dirty projects: each printed line a commitLine event.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "None: the default message."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "integer",
+        "description": "The exit code: 0 when none failed, 1 when one did, -1 when the run could not start."
+      }
+    },
     "cmd.login.setColour": {
       "description": "A login Change Color.",
       "params": {
@@ -6045,6 +6142,47 @@
       },
       "required": [
         "name"
+      ],
+      "additionalProperties": false
+    },
+    "commitResult": {
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": "string"
+        },
+        "outcome": {
+          "type": "string",
+          "description": "Pushed, NothingToDo or Failed."
+        },
+        "detail": {
+          "type": "string",
+          "description": "What happened, naming the ticket the commit used or created."
+        },
+        "ticketId": {
+          "type": "string"
+        },
+        "ticketCreated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "project",
+        "outcome",
+        "detail",
+        "ticketCreated"
+      ],
+      "additionalProperties": false
+    },
+    "commitLine": {
+      "type": "object",
+      "properties": {
+        "line": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "line"
       ],
       "additionalProperties": false
     }

@@ -301,6 +301,27 @@ public sealed record CmdCommitStartParams(
     [property: JsonPropertyName("all"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? All = null,
     [property: JsonPropertyName("login"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Login = null);
 
+public sealed record CmdCommitChangesParams();
+
+public sealed record ProjectChanges(
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("path")] string Path,
+    [property: JsonPropertyName("changed"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? Changed = null);
+
+/// <param name="Projects">The picked projects' roster names.</param>
+public sealed record CmdCommitRunParams(
+    [property: JsonPropertyName("projects")] IReadOnlyList<string> Projects,
+    [property: JsonPropertyName("message")] string Message);
+
+public sealed record CommitRunResult(
+    [property: JsonPropertyName("pushed")] long Pushed,
+    [property: JsonPropertyName("nothingToDo")] long NothingToDo,
+    [property: JsonPropertyName("failed")] long Failed,
+    [property: JsonPropertyName("error"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Error = null);
+
+public sealed record CmdCommitAllParams(
+    [property: JsonPropertyName("message"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Message = null);
+
 public sealed record CmdLoginSetColourParams(
     [property: JsonPropertyName("login")] string Login,
     [property: JsonPropertyName("colour"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Colour = null);
@@ -1284,6 +1305,18 @@ public sealed record FocusTabEvent(
 public sealed record SoundEvent(
     [property: JsonPropertyName("name")] string Name);
 
+/// <param name="Outcome">Pushed, NothingToDo or Failed.</param>
+/// <param name="Detail">What happened, naming the ticket the commit used or created.</param>
+public sealed record CommitResultEvent(
+    [property: JsonPropertyName("project")] string Project,
+    [property: JsonPropertyName("outcome")] string Outcome,
+    [property: JsonPropertyName("detail")] string Detail,
+    [property: JsonPropertyName("ticketCreated")] bool TicketCreated,
+    [property: JsonPropertyName("ticketId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? TicketId = null);
+
+public sealed record CommitLineEvent(
+    [property: JsonPropertyName("line")] string Line);
+
 /// <summary>The wire name of each method.</summary>
 public static class OrchestratorMethodNames
 {
@@ -1340,6 +1373,9 @@ public static class OrchestratorMethodNames
     public const string CmdProjectsDiscover = "cmd.projects.discover";
     public const string CmdProjectsAdd = "cmd.projects.add";
     public const string CmdCommitStart = "cmd.commit.start";
+    public const string CmdCommitChanges = "cmd.commit.changes";
+    public const string CmdCommitRun = "cmd.commit.run";
+    public const string CmdCommitAll = "cmd.commit.all";
     public const string CmdLoginSetColour = "cmd.login.setColour";
     public const string CmdUnattendedPauseAll = "cmd.unattended.pauseAll";
     public const string CmdUnattendedResumeAll = "cmd.unattended.resumeAll";
@@ -1401,4 +1437,6 @@ public static class OrchestratorEventNames
     public const string Notify = "notify";
     public const string FocusTab = "focusTab";
     public const string Sound = "sound";
+    public const string CommitResult = "commitResult";
+    public const string CommitLine = "commitLine";
 }

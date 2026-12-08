@@ -289,6 +289,7 @@ public sealed class DashboardCommands
             p => p.Login is null ? [] : Email(p.Login));
         commands.Handle<StartCommitCommand, HostInstruction>(StartCommitCommand.Name, p =>
             p.All ? new(HostInstruction.ShowCommitAll, p.Login ?? "") : new(HostInstruction.ShowCommitProjects, ""));
+        CommitRuns.Add(commands, model);
         commands.Declare<SetLoginColourCommand, bool>(SetLoginColourCommand.Name, "a login's Change Color (LoginColorMenu)",
             p => [.. Email(p.Login), .. p.Colour is null || MindAttic.Orchestrator.Sessions.LoginLook.CleanColor(p.Colour) is not null ? [] : new[] { $"Not a colour: \"{p.Colour}\" (#RRGGBB)." }]);
         LookCommands.Add(commands, model);

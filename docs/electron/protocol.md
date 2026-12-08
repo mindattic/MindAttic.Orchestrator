@@ -278,6 +278,9 @@ moving each WPF-fed one into Core (all required by the cut-over, M.ORCH-T3766):
   | `cmd.projects.discover` | `DiscoverProjectsCommand {}` | `DiscoveredRepo[] { name, path }` | a login's menu > Discover projects… (DiscoverProjectsAsync) | Core (ProjectsModel, M.ORCH-T4054): the git repos under the workspace root not on the roster (ProjectDiscovery.FindUnregistered) |
   | `cmd.projects.add` | `AddProjectsCommand { paths }` | integer (added) | Discover Projects' Add (DiscoverProjectsWindow) | Core (ProjectsModel, M.ORCH-T4054): the picked folders discover lists now appended to the roster (ProjectDiscovery.Append), then the project list read again; any other folder skipped |
   | `cmd.commit.start` | `{ all?, login? }` | `HostInstruction showCommitProjects` or `showCommitAll` (target: login) | Git menu, a login's menu and the toolbar > Commit and push projects…, Commit + push all dirty projects… | Core |
+  | `cmd.commit.changes` | none | `ProjectChanges[] { name, path, changed? }` | Commit and push projects' list: each roster project on this machine with its changed-file count (none: not a git checkout) | Core (CommitRuns, M.ORCH-T4102): ProjectCommit.ChangedFiles, 6 at a time |
+  | `cmd.commit.run` | `{ projects, message }` (roster names; refused with none picked or a blank message) | `CommitRunResult { pushed, nothingToDo, failed, error? }` | Commit and push projects' Commit and push | Core (CommitRuns): ProjectCommit.CommitAndPushAll, each result an `event.commitResult { project, outcome, detail, ticketId?, ticketCreated }` as it lands (MindAttic.Tickets last, then the ticket database's sync) and logged; a failure of the run is contained in `error` |
+  | `cmd.commit.all` | `{ message? }` (none: "Commit working changes") | integer exit code (0, 1 when a project failed, -1 when it couldn't start) | Commit + push all dirty projects' Commit + push all | Core (CommitRuns.CommitAllAsync, which WPF's window runs too): each printed line an `event.commitLine { line }` |
   | `cmd.login.setColour` | `SetLoginColourCommand { login, colour? }` (#RRGGBB; none: its email's) | bool | a login's Change Color | Core (LookCommands, M.ORCH-T4044) |
   | `cmd.unattended.pauseAll` | `PauseAllCommand { lockLogins? }` | bool (anything changed) | the Unattended page's Pause all (Electron): the master /allocate switch off, with lockLogins every login locked by hand (never the API key) | Core |
   | `cmd.unattended.resumeAll` | none | bool | the Unattended page's Resume all: /allocate on, and the locks a pause all set lifted | Core |
@@ -297,7 +300,7 @@ moving each WPF-fed one into Core (all required by the cut-over, M.ORCH-T3766):
   `api` only when the person chose the API key for that chat, and in the result is `token`, `login` or `api`
   (M.ORCH-T3767).
 - `log.write { component, records: [{ at, level, message, props }] }`.
-- `event.*` notifications from UiHost: `event.toast`, `event.notify`, `event.focusTab`, `event.sound`.
+- `event.*` notifications from UiHost: `event.toast`, `event.notify`, `event.focusTab`, `event.sound`, and a commit run's `event.commitResult` and `event.commitLine` (M.ORCH-T4102).
 
 ## 6. `/term`
 

@@ -296,6 +296,32 @@ export default defineContract({
       hostInstruction,
       'Commit and push projects: showCommitProjects, or showCommitAll with all.',
     ),
+    'cmd.commit.changes': command(
+      none(),
+      t.array(
+        t
+          .object({ name: t.string(), path: t.string(), changed: t.optional(t.integer().describe('Changed files; none: not a git checkout.')) })
+          .named('ProjectChanges'),
+      ),
+      "Commit and push projects' list: each roster project on this machine with its changed-file count.",
+    ),
+    'cmd.commit.run': command(
+      t.object({ projects: t.array(t.string()).describe("The picked projects' roster names."), message: t.string() }),
+      t
+        .object({
+          pushed: t.integer(),
+          nothingToDo: t.integer(),
+          failed: t.integer(),
+          error: t.optional(t.string().describe('A failure of the run itself, contained and counted in failed.')),
+        })
+        .named('CommitRunResult'),
+      'Commits and pushes the picked projects under one message, each result a commitResult event as it lands; the totals.',
+    ),
+    'cmd.commit.all': command(
+      t.object({ message: t.optional(t.string().describe('None: the default message.')) }),
+      t.integer().describe('The exit code: 0 when none failed, 1 when one did, -1 when the run could not start.'),
+      'Commit + push all dirty projects: each printed line a commitLine event.',
+    ),
     'cmd.login.setColour': command(
       t.object({ login: t.string(), colour: t.optional(t.string().describe('#RRGGBB; none gives the email its own again.')) }),
       done,
@@ -1147,5 +1173,13 @@ export default defineContract({
     notify: t.object({ title: t.string(), text: t.string() }),
     focusTab: t.object({ tabId: t.string() }),
     sound: t.object({ name: t.string() }),
+    commitResult: t.object({
+      project: t.string(),
+      outcome: t.string().describe('Pushed, NothingToDo or Failed.'),
+      detail: t.string().describe('What happened, naming the ticket the commit used or created.'),
+      ticketId: t.optional(t.string()),
+      ticketCreated: t.boolean(),
+    }),
+    commitLine: t.object({ line: t.string() }),
   },
 });

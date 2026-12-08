@@ -148,6 +148,12 @@ internal sealed class OrchestratorMethods(DashboardModel model, IHostCallContext
 
     public Task<HostInstruction> CmdCommitStartAsync(CmdCommitStartParams parameters, CancellationToken cancellationToken) => RunAsync<HostInstruction>(OrchestratorMethodNames.CmdCommitStart, parameters, cancellationToken);
 
+    public Task<IReadOnlyList<ProjectChanges>> CmdCommitChangesAsync(CmdCommitChangesParams parameters, CancellationToken cancellationToken) => RunAsync<IReadOnlyList<ProjectChanges>>(OrchestratorMethodNames.CmdCommitChanges, parameters, cancellationToken);
+
+    public Task<CommitRunResult> CmdCommitRunAsync(CmdCommitRunParams parameters, CancellationToken cancellationToken) => RunAsync<CommitRunResult>(OrchestratorMethodNames.CmdCommitRun, parameters, cancellationToken);
+
+    public Task<long> CmdCommitAllAsync(CmdCommitAllParams parameters, CancellationToken cancellationToken) => RunAsync<long>(OrchestratorMethodNames.CmdCommitAll, parameters, cancellationToken);
+
     public Task<bool> CmdLoginSetColourAsync(CmdLoginSetColourParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdLoginSetColour, parameters, cancellationToken);
 
     public Task<bool> CmdUnattendedPauseAllAsync(CmdUnattendedPauseAllParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdUnattendedPauseAll, parameters, cancellationToken);
