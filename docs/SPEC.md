@@ -406,6 +406,149 @@ in `docs/MESH_ACCEPTANCE.md` (M.ORCH-T3399) shows every feature below working as
   dissertations are read, then Dissertation.LeaseFencedAgentMesh describes each feature and
   Dissertation.NestedHierarchyAbstraction the contracts, the concerns that moved and the epic's tree.
 
+### E24. Electron desktop UI — M.ORCH-T3575 — planned (1700)
+A second desktop UI, `MindAttic.Orchestrator.Electron.exe` (Electron and React over a headless .NET UiHost and a Node
+ChatHost running the Claude Agent SDK), with a Claude Code-style chat page per Claude CLI and an Electron counterpart for
+every WPF dashboard component. The WPF app becomes `MindAttic.Orchestrator.Wpf.exe` and keeps working beside it until
+parity is verified on both nodes. Generic plumbing comes from the shared kit `MindAttic.Components.Electron.*`; the
+Orchestrator owns ChatHost, the DashboardModel in Core, the mesh transport and the pages. Design:
+[electron/architecture.md](electron/architecture.md), [electron/protocol.md](electron/protocol.md). Nothing here is
+built yet.
+#### F24.1 WPF exe is MindAttic.Orchestrator.Wpf.exe — M.ORCH-T3576 — planned
+- **S24.1.1 WPF dashboard runs under its new name** — M.ORCH-T3577
+  Given a node upgraded from `MindAttic.Orchestrator.Desktop.exe`, when it is started, found, flushed or deployed, then
+  every path uses `MindAttic.Orchestrator.Wpf.exe`, old shortcuts and scheduled tasks are rewritten, and hosted CLIs
+  survive the upgrade.
+#### F24.2 Electron, UiHost and ChatHost foundations — M.ORCH-T3578 — planned
+- **S24.2.1 The Electron UI exists on paper** — M.ORCH-T3579
+  Given docs/electron, when an implementer starts a task, then the processes, lifetimes, protocol and parity scope are
+  written down and this epic is in the SPEC.
+- **S24.2.2 UiHost serves the dashboard over a local socket** — M.ORCH-T3580
+  Given UiHost running, when a client sends `session.hello` with the right token, then it answers JSON-RPC calls and
+  pushes state patches; a wrong token closes with 4401 and a wrong protocol version with 4426.
+- **S24.2.3 The Electron app starts and connects** — M.ORCH-T3581
+  Given no UiHost running, when the Electron app starts, then it starts UiHost, connects and shows live host info; a
+  second start reuses the running UiHost.
+- **S24.2.4 ChatHost runs beside the UI** — M.ORCH-T3582
+  Given the Electron app starting, when ChatHost is not running, then one ChatHost starts per machine, authenticates its
+  clients by token and runs as its own exe.
+#### F24.3 Claude chat engine (ChatHost) — M.ORCH-T3583 — planned
+- **S24.3.1 A chat runs on its login's own credentials** — M.ORCH-T3584
+  Given a chat started for a login, when Claude runs, then it has exactly the credentials, billing record and folder
+  rules a WPF-started Claude pane for that login gets, and never the Vault API key automatically.
+- **S24.3.2 Claude asks and the person answers** — M.ORCH-T3585
+  Given a running turn, when Claude asks for permission or asks a question, then the page shows it and the answer
+  reaches Claude; interrupt, mode, model and attachments work during a chat.
+- **S24.3.3 Chats survive restarts and replay** — M.ORCH-T3586
+  Given an open chat, when ChatHost or the machine restarts, then its history replays when the page opens and its next
+  message resumes the same Claude session.
+- **S24.3.4 Chats obey the Orchestrator's rules** — M.ORCH-T3587
+  Given a chat session, when it runs, then folder trust, hooks, the billing line, usage and pacing and session
+  registration behave exactly as for a WPF-started Claude CLI.
+#### F24.4 Claude chat page — M.ORCH-T3588 — planned
+- **S24.4.1 Open a chat and read Claude's answer** — M.ORCH-T3589
+  Given a Claude CLI, when the person opens its chat and sends a message, then the reply streams in as formatted text.
+- **S24.4.2 Tool use reads like Claude Code** — M.ORCH-T3590
+  Given Claude running a tool, when it runs and finishes, then a compact card shows it with its result, and edits show
+  as diffs.
+- **S24.4.3 Questions and permission asks are answered in the page** — M.ORCH-T3591
+  Given Claude needs a decision, when it asks, then a card in the transcript takes the answer and sends it back.
+- **S24.4.4 Compose like Claude Code** — M.ORCH-T3592
+  Given the composer, when the person types, then it takes multiline text, attachments, @-mentions and slash commands,
+  and can interrupt or queue against the running turn.
+- **S24.4.5 The chat page feels like Claude Code** — M.ORCH-T3593
+  Given a long transcript, when the person scrolls and Claude streams, then the page matches Claude Code desktop
+  visually and stays smooth.
+#### F24.5 Dashboard model in Core — M.ORCH-T3594 — planned
+- **S24.5.1 Dashboard state runs without WPF** — M.ORCH-T3595
+  Given UiHost, when it starts, then it hosts the same tabs, logins, presence and sidebar state the WPF app shows, and
+  WPF reads the same model with its tests green.
+- **S24.5.2 Dashboard panels' data runs without WPF** — M.ORCH-T3596
+  Given any UI, when it subscribes, then notices, queues, plans, activity, people and saves come from Core.
+#### F24.6 Electron shell and sidebar — M.ORCH-T3597 — planned
+- **S24.6.1 The main window looks like the dashboard** — M.ORCH-T3598
+  Given the Electron main window, when it opens, then the person sees the same layout, tree, login cards and other
+  nodes' sections as in WPF.
+- **S24.6.2 Tabs work like the dashboard's** — M.ORCH-T3599
+  Given the tab strips, when the person renames, closes, reorders or moves a tab between logins, then it behaves as in
+  WPF, and chats are tabs too.
+- **S24.6.3 Layouts for small screens** — M.ORCH-T3600
+  Given a narrow window or a phone over RDP, when it renders, then compact mode and the phone layout work as in WPF.
+#### F24.7 Terminal pages — M.ORCH-T3601 — planned
+- **S24.7.1 Terminal CLIs work in Electron** — M.ORCH-T3602
+  Given any TermHost CLI, when the person opens it in Electron, then they can type, paste, resize, copy, scroll and use
+  the mouse, with the WPF TerminalView's extras.
+#### F24.8 Dashboard panels in Electron — M.ORCH-T3603 — planned
+- **S24.8.1 The person hears about what needs them** — M.ORCH-T3604
+  Given a notice, toast, notification or inbox item, when it is raised, then Electron shows it.
+- **S24.8.2 Prompts can be queued and composed** — M.ORCH-T3605
+  Given the prompt queue, when the person composes or queues a prompt, then it works as in WPF.
+- **S24.8.3 Plans and agents are visible** — M.ORCH-T3606
+  Given plans, phases, assigned work and agents, when the person opens their panels, then Electron shows them.
+- **S24.8.4 Live views show the whole system** — M.ORCH-T3607
+  Given the team wall, live activity, host stats and usage charts, when they update, then Electron shows them live.
+#### F24.9 Windows and dialogs in Electron — M.ORCH-T3608 — planned
+- **S24.9.1 Starting work from Electron** — M.ORCH-T3609
+  Given Electron, when the person opens a CLI or a project or builds a workspace, then it works as in WPF.
+- **S24.9.2 Git from Electron** — M.ORCH-T3610
+  Given changes in a checkout, when the person commits and pushes from Electron, then the commit windows' flows work.
+- **S24.9.3 People and accounts from Electron** — M.ORCH-T3611
+  Given users, user settings, organizations and billing, when the person manages them from Electron, then the changes
+  apply as from WPF.
+- **S24.9.4 Settings, menus and About** — M.ORCH-T3612
+  Given Electron, when the person opens settings, the main menu, shells, About or the dashboard window, then each exists
+  and works.
+#### F24.10 Desktop integration — M.ORCH-T3613 — planned
+- **S24.10.1 Runs like a Windows app** — M.ORCH-T3614
+  Given Electron, when it is started twice, opened by an `orchestrator://` link or restarted, then one instance takes it,
+  the tray works, windows and the selected CLI are restored and shortcuts work.
+- **S24.10.2 Windows desktop features** — M.ORCH-T3615
+  Given the Electron window, when desktop pin, virtual desktops or timelapse capture are used, then they work as for
+  WPF.
+#### F24.11 MindAttic mesh transport — M.ORCH-T3616 — planned
+- **S24.11.1 Every node has its own identity** — M.ORCH-T3617
+  Given a new node, when it joins with a code approved on an existing node, then it proves itself with its own key and
+  mesh certificate, and a revoked node is refused by every peer.
+- **S24.11.2 Nodes find each other anywhere** — M.ORCH-T3618
+  Given two enrolled nodes, when they are on one LAN or apart, then they find each other by LAN discovery or the
+  MindAttic rendezvous, and fall back to the relay.
+- **S24.11.3 Peers connect securely and share channels** — M.ORCH-T3619
+  Given two nodes, when they connect, then one mutually authenticated encrypted link carries many independent channels.
+- **S24.11.4 UI state and streams sync peer to peer** — M.ORCH-T3620
+  Given the new transport, when UI state changes or a stream runs, then the mesh UI replica and live streams ride it
+  with the same semantics as today.
+- **S24.11.5 Tailscale is retired safely** — M.ORCH-T3621
+  Given the new transport beside Tailscale, when the soak and security review pass on both nodes and the owner signs
+  off, then it becomes the default and Tailscale is optional.
+#### F24.12 Mesh in Electron — M.ORCH-T3622 — planned
+- **S24.12.1 Every node's Electron shows the same state** — M.ORCH-T3623
+  Given Electron on two nodes, when shared state changes on one, then the other shows it, except the selected CLI.
+- **S24.12.2 Chats and terminals on other nodes** — M.ORCH-T3624
+  Given a chat or terminal CLI on another node, when the person opens or starts it from Electron, then it is visible
+  and drivable through the Gateway with the same ACL and sharing rules.
+#### F24.13 Build, release and install — M.ORCH-T3625 — planned
+- **S24.13.1 One command builds and checks everything** — M.ORCH-T3626
+  Given `run.ps1`, when it runs, then the Electron stack is built and checked beside the .NET build.
+- **S24.13.2 Electron installs beside WPF** — M.ORCH-T3627
+  Given a release, when it installs or mesh deploy ships it, then both UIs are installed with their shortcuts and the
+  same vN, and a busy ChatHost survives the update.
+- **S24.13.3 Automated checks guard the UI** — M.ORCH-T3628
+  Given `/test`, when it runs, then Playwright smoke tests launch the packaged app.
+#### F24.14 Production hardening — M.ORCH-T3629 — planned
+- **S24.14.1 Failures are visible and recovered** — M.ORCH-T3630
+  Given a crashed child or renderer, when it fails, then it is logged into MindAttic.Log, restarted with backoff and
+  a banner shows after repeated failures, with crash dumps kept.
+- **S24.14.2 Secure, fast and accessible** — M.ORCH-T3631
+  Given the app, when it is reviewed, then the security lockdown holds, performance budgets are met and accessibility
+  basics pass.
+#### F24.15 Parity and cut-over — M.ORCH-T3632 — planned
+- **S24.15.1 Electron is documented and verified** — M.ORCH-T3633
+  Given docs/electron/parity.md, when it is checked on SnowCrash and Omni, then every WPF item has a passing Electron
+  counterpart or a fix ticket.
+- **S24.15.2 Electron is the default UI** — M.ORCH-T3634
+  Given parity verified and the owner's sign-off, when a node starts, then Electron opens by default and WPF stays
+  launchable.
+
 ### Added by MAT-T477 (owner stories and cross-repo links)
 - **F M.ORCH-T2522 Job and ticket events travel over Relay** (epic M.ORCH-T2475, MS-109)
   - S M.ORCH-T2523 Events reach every app over Relay: requires Relay's client library (M.RLY-T87); related M.RLY-T88. Given Relay is running, when a ticket closes or a job changes state, then the event appears on the Relay bus and Tickets Desktop shows it without the named pipe.
@@ -469,6 +612,9 @@ Open tickets filed after the last spec pass, listed under their parent until the
 Also outside it: **E23, the standardized Orchestrator mesh** (M.ORCH-T3308, priority 1800, planned): ends at ready for
 cut-over and a runbook; the owner switches the mesh from Tailscale by hand.
 
+Also outside it: **E24, the Electron desktop UI** (M.ORCH-T3575, priority 1700, planned): ends with Electron as
+the default UI after a recorded parity check; WPF stays installed.
+
 Outside that sequence and ahead of it in the queue: **E22, the mesh as one synchronized app** (M.ORCH-T2912, priority
 1100, planned), the owner's top priority since 2026-12-04.
 
@@ -483,3 +629,4 @@ Outside that sequence and ahead of it in the queue: **E22, the mesh as one synch
 | 2026-11-30 | The Roadmap belongs to Tickets (the plan's owner): RoadmapPage, RoadmapViewModel, RoadmapTree, RoadmapSource and the six Roadmap settings removed; the Roadmap entry opens Tickets Desktop's roadmap | M.ORCH-T2525 |
 | 2026-12-04 | The product's core named: a team's CLIs on N PCs as one synchronized app (only the CLI selection per machine, presence, every deploy on every node); epic E22 M.ORCH-T2912 added with its eight features and acceptance | M.ORCH-T3003 |
 | 2026-12-06 | Standardized mesh epic E23 (M.ORCH-T3308) added with its eleven features and acceptance; section 6 lists the four contracts (node identity, repo pushed, CLI launch, overlay seam) | M.ORCH-T3313 |
+| 2026-12-07 | Electron desktop UI epic E24 (M.ORCH-T3575) added with its fifteen features and every story with acceptance, all unbuilt; design in docs/electron | M.ORCH-T3642 |

@@ -619,6 +619,7 @@ on the right model, across repos).
 - [docs/MESH.md](MESH.md): the mesh user guide: what it is, adding and removing a machine, the logins grid, outages, FAQ (M.ORCH-T2582).
 - [docs/MESH_OPERATIONS.md](MESH_OPERATIONS.md): the mesh operator runbook: the shared server, SQL logins, backups and restore, revoking a lost laptop, every mesh Vault setting (M.ORCH-T2582).
 - [docs/MESH_ARCHITECTURE.md](MESH_ARCHITECTURE.md): the mesh design record, decisions and what is built so far (M.ORCH-T2543).
+- [docs/electron/architecture.md](electron/architecture.md): the Electron desktop UI's processes (Electron main, renderer, UiHost, ChatHost, TermHost, Gateway, mesh transport), who starts whom, lifetimes, sockets, tokens, logs and parity scope; [protocol.md](electron/protocol.md) is its wire (M.ORCH-T3642).
 - [docs/ORCHESTRATION.md](ORCHESTRATION.md): how the measure, pace and steer loop works, and what happens when something fails.
 - [docs/USER_STORIES.md](USER_STORIES.md): every ticket, open and closed (a view generated from the ticket database).
 - [docs/FEATURES.md](FEATURES.md): the team gateway, broadcast, milestones, branches, named agents, mail, inbox, health probes, dock/undock/quickload-all and pace-watch: what each is for, its commands, defaults and limits (M.ORCH-T2150).
