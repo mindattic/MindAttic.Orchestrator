@@ -151,6 +151,14 @@ public interface IOrchestratorMethods
     [HostMethod(OrchestratorMethodNames.CmdOrgsLimit)]
     Task<bool> CmdOrgsLimitAsync(CmdOrgsLimitParams parameters, CancellationToken cancellationToken);
 
+    /// <summary>Lets a login past its weekly target until its weekly reset (/org allow), only ever by this explicit call; never the API key; false when its reset is unknown or the time is past.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdOrgsAllow)]
+    Task<bool> CmdOrgsAllowAsync(CmdOrgsAllowParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Takes the allowance back (/org disallow); false when it had none.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdOrgsDisallow)]
+    Task<bool> CmdOrgsDisallowAsync(CmdOrgsDisallowParams parameters, CancellationToken cancellationToken);
+
     /// <summary>The org switcher.</summary>
     [HostMethod(OrchestratorMethodNames.CmdOrgsSwitch)]
     Task<bool> CmdOrgsSwitchAsync(CmdOrgsSwitchParams parameters, CancellationToken cancellationToken);
@@ -263,9 +271,17 @@ public interface IOrchestratorMethods
     [HostMethod(OrchestratorMethodNames.CmdGuardHold)]
     Task<bool> CmdGuardHoldAsync(CmdGuardHoldParams parameters, CancellationToken cancellationToken);
 
+    /// <summary>The Dashboard window's Run audit: scans the workspace off the caller and publishes the audit slice; false while a run is going.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdAuditRun)]
+    Task<bool> CmdAuditRunAsync(CmdAuditRunParams parameters, CancellationToken cancellationToken);
+
     /// <summary>The sidebar's splitter: every mesh node's sidebar takes this width; true when it changed.</summary>
     [HostMethod(OrchestratorMethodNames.CmdLayoutSidebarWidth)]
     Task<bool> CmdLayoutSidebarWidthAsync(CmdLayoutSidebarWidthParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>The team wall: only these tabs are read for the wall slice from now on; true when the set changed.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdWallWatch)]
+    Task<bool> CmdWallWatchAsync(CmdWallWatchParams parameters, CancellationToken cancellationToken);
 
     /// <summary>A scalar Vault setting by name, value as text, inside its own range and choices.</summary>
     [HostMethod(OrchestratorMethodNames.CmdSettingsSet)]

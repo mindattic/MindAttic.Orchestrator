@@ -90,6 +90,19 @@ public sealed record SetOrgLimitCommand(string Email, double? WeeklyPercent, dou
     public const string Name = "cmd.orgs.limit";
 }
 
+/// <summary>Lets a member's login past its weekly target (<c>/org allow</c>, M.ORCH-T4091) until <paramref name="Until"/>, an
+/// ISO 8601 time, or its weekly reset when null. Only a person's own action sends it; never the API key.</summary>
+public sealed record AllowOrgCommand(string Email, string? Until = null)
+{
+    public const string Name = "cmd.orgs.allow";
+}
+
+/// <summary>Takes that allowance back (<c>/org disallow</c>).</summary>
+public sealed record DisallowOrgCommand(string Email)
+{
+    public const string Name = "cmd.orgs.disallow";
+}
+
 /// <summary>Shows another org: its person tabs and its own queue claims.</summary>
 public sealed record SwitchOrgCommand(string OrgId)
 {

@@ -681,24 +681,15 @@ public sealed partial class MainViewModel
     internal Task OpenGeneralPromptAsync(string kind) => StartSessionAsync("General", WorkspaceRoot, kind, AutoLogin, null);
 
     /// <summary>The message a blank "Commit + push all" uses for every project.</summary>
-    internal const string DefaultCommitAllMessage = "Commit working changes";
+    internal const string DefaultCommitAllMessage = Ui.Dashboard.CommitRuns.DefaultAllMessage;
 
     /// <summary>Commit + push every cloned project on the roster under one message (M.ORCH-T1590, M.ORCH-T3430), the project tree
-    /// root's right-click: the Orchestrator's own <see cref="ProjectCommit"/> per project (clean ones report nothing to do), each
+    /// root's right-click: Core's <see cref="Ui.Dashboard.CommitRuns.CommitAllAsync"/> over this tab's project tree, each
     /// result's line to <paramref name="line"/>; 0 when none failed, else 1.</summary>
     internal async Task<int> CommitAllProjectsAsync(string? message, Action<string> line)
     {
         if (ProjectTree is not { } tree) { line("The project list isn't loaded yet."); return -1; }
-        var projects = Leaves(tree).Where(p => !p.NotCloned).DistinctBy(p => p.Path, StringComparer.OrdinalIgnoreCase).ToList();
-        var failed = 0;
-        void Heard(ProjectCommitResult r)
-        {
-            if (r.Outcome == ProjectCommitOutcome.Failed) failed++;
-            line($"{r.Project.Name}: {r.DetailWithTicket}");
-        }
-        var text = string.IsNullOrWhiteSpace(message) ? DefaultCommitAllMessage : message.Trim();
-        await Task.Run(() => ProjectCommit.CommitAndPushAll(projects, text, Heard, null, WorkspaceRoot)).ConfigureAwait(false);
-        return failed == 0 ? 0 : 1;
+        return await Ui.Dashboard.CommitRuns.CommitAllAsync(Leaves(tree), message, line, WorkspaceRoot).ConfigureAwait(false);
     }
 
     private void Retitle(LoginTab next)

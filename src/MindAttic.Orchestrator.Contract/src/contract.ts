@@ -202,6 +202,15 @@ export default defineContract({
       done,
       'User settings limits, or Reset.',
     ),
+    'cmd.orgs.allow': command(
+      t.object({
+        email: t.string(),
+        until: t.optional(t.string().describe("ISO 8601 UTC time; none is the login's weekly reset.")),
+      }),
+      done,
+      'Lets a login past its weekly target until its weekly reset (/org allow), only ever by this explicit call; never the API key; false when its reset is unknown or the time is past.',
+    ),
+    'cmd.orgs.disallow': command(t.object({ email: t.string() }), done, 'Takes the allowance back (/org disallow); false when it had none.'),
     'cmd.orgs.switch': command(t.object({ orgId: t.string() }), done, 'The org switcher.'),
     'cmd.billing.set': command(t.object({ mode: t.enum(['team', 'api']).named('BillingMode') }), done, 'The billing switch; billing is only ever set by this explicit call.'),
     'cmd.mesh.startOnPeer': command(
@@ -351,10 +360,20 @@ export default defineContract({
       done,
       "The memory guard panel's Hold / Release new work: the master /allocate switch off or on; true when it changed.",
     ),
+    'cmd.audit.run': command(
+      none(),
+      done,
+      "The Dashboard window's Run audit: scans the workspace off the caller and publishes the audit slice; false while a run is going.",
+    ),
     'cmd.layout.sidebarWidth': command(
       t.object({ width: t.integer().describe('Pixels, 120 to 1600.') }),
       done,
       "The sidebar's splitter: every mesh node's sidebar takes this width; true when it changed.",
+    ),
+    'cmd.wall.watch': command(
+      t.object({ tabIds: t.array(t.string()).describe('The terminal tabs the wall shows now; none stops the feed.') }),
+      done,
+      'The team wall: only these tabs are read for the wall slice from now on; true when the set changed.',
     ),
     'cmd.settings.set': command(
       t.object({ setting: t.string(), value: t.optional(t.string()) }),
@@ -1046,6 +1065,63 @@ export default defineContract({
       })
       .describe("The window layout every mesh node shares (Core's LayoutModel, the shared UI state's sidebar/width row).")
       .named('LayoutSlice'),
+    wall: t
+      .object({
+        tiles: t.array(
+          t.object({
+            tabId: t.string(),
+            lines: t.array(t.string()).describe('The visible screen rows top to bottom, trailing blanks trimmed.'),
+            asking: t.boolean().describe('Its CLI is waiting on an answer.'),
+            at: t.string().describe('ISO 8601 UTC time its text or asking last changed.'),
+          }).named('WallTile'),
+        ),
+      })
+      .describe("The screen text of the terminal tabs cmd.wall.watch named, one tile each once read (Core's WallModel); a tile changes only when its screen did.")
+      .named('WallSlice'),
+    audit: t
+      .object({
+        ranUtc: t.nullable(t.string().describe('ISO 8601 UTC time; null when no audit has run.')),
+        tookMs: t.integer(),
+        reposScanned: t.integer(),
+        filesScanned: t.integer(),
+        running: t.boolean().describe('A run started by cmd.audit.run is going; the findings are the last run’s until it ends.'),
+        error: t.nullable(t.string().describe('Why the last run failed or couldn’t be saved; null when it did.')),
+        drift: t.array(
+          t.object({
+            file: t.string(),
+            repo: t.string(),
+            path: t.string(),
+            canonicalPath: t.string(),
+            canonicalCount: t.integer().describe('How many repos hold the most common copy.'),
+            total: t.integer(),
+            variants: t.integer(),
+            similarity: t.number().describe('0 to 1, against the most common copy.'),
+            custom: t.boolean().describe('So unlike the shared file that it is a different file, not a stale copy.'),
+          }).named('AuditDrift'),
+        ),
+        missing: t.array(
+          t.object({
+            file: t.string(),
+            repo: t.string(),
+            haveIt: t.integer(),
+            eligible: t.integer(),
+            examplePath: t.string(),
+          }).named('AuditMissing'),
+        ),
+        duplicates: t.array(
+          t.object({
+            files: t.array(t.object({ repo: t.string(), path: t.string(), lines: t.integer() }).named('AuditDuplicateFile')),
+            identical: t.boolean(),
+            similarity: t.number(),
+            sharedLines: t.integer(),
+            suggestedHome: t.string(),
+            widespread: t.boolean().describe('Held by so many files that it is likely shared boilerplate.'),
+            repoCount: t.integer(),
+          }).named('AuditDuplicate'),
+        ),
+      })
+      .describe("The last workspace audit: copies of shared agent files that drifted, shared files a repo lacks and the same code in more than one repo (Core's AuditRunModel, run again by cmd.audit.run).")
+      .named('AuditSlice'),
   },
   events: {
     toast: t.object({

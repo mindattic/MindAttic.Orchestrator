@@ -12,7 +12,6 @@ import {
 import {
   ghostText,
   LOGIN_REORDER_TIP,
-  TAB_MOVE_NODE_TIP,
   tabDropPlan,
   tabReorderPlan,
   treeDropPlan,
@@ -91,10 +90,11 @@ void test("a tab dropped on its own login or a locked one is rejected", () => {
   assert.equal(tabDropPlan("t1", "ann@x", undefined).kind, "rejected");
 });
 
-void test("a tab dropped on another machine's login moves it there, waiting on Core", () => {
+void test("a tab dropped on another machine's login moves it there, its own login's email included", () => {
   const plan = tabDropPlan("t1", "ann@x", { machine: peer, login: peerDee });
   assert.deepEqual(plan, { kind: "moveTabToNode", params: { tabId: "t1", toLogin: "dee@x", toNode: "peer" } });
-  assert.equal(waitingOn(plan), TAB_MOVE_NODE_TIP);
+  assert.equal(waitingOn(plan), undefined);
+  assert.deepEqual(tabDropPlan("t1", "dee@x", { machine: peer, login: peerDee }), plan);
 });
 
 void test("a CLI row dropped in the tree moves onto the login under the target row", () => {

@@ -1,0 +1,178 @@
+using System.Globalization;
+using System.IO.Pipes;
+using MindAttic.Orchestrator.Sessions;
+using MindAttic.Orchestrator.Term;
+using MindAttic.Orchestrator.Ui.Contract;
+
+namespace MindAttic.Orchestrator.Ui.Dashboard;
+
+/// <summary>Names the terminal tabs the team wall shows right now (M.ORCH-T4072); an empty list stops the feed.</summary>
+public sealed record WatchWallCommand(IReadOnlyList<string> TabIds)
+{
+    public const string Name = "cmd.wall.watch";
+}
+
+/// <summary>
+/// The team wall's terminal snapshots (M.ORCH-T4072): the visible screen text of the tabs a client watches, published at the wall
+/// slice as one tile per tab. It is cheap by design: only watched tabs are read, each through its TermHost's screen text request
+/// (<see cref="TermScreenText.RequestAsync"/>, a one-shot that never joins the host's viewers) at most
+/// <see cref="OrchestratorSettings.WallReadsPerSecond"/> times a second, a tab whose read is still out isn't asked again, a tile is
+/// replaced only when its text or asking state changed, and the changes of one burst are published together. With nothing
+/// watched no timer runs.
+/// </summary>
+public sealed class WallModel
+{
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<DashboardModel, WallModel> Owned = [];
+
+    private readonly object gate = new();
+    private readonly Dictionary<string, Watched> watched = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<string> order = [];
+    private readonly Func<string, CancellationToken, Task<TermScreenText?>> read;
+    private readonly Func<int> readsPerSecond;
+    private readonly CoalescedRun publish;
+    private readonly bool timed;
+    private TimeSpan interval;
+    private CancellationTokenSource? loop;
+
+    /// <summary>A wall publishing on <paramref name="scheduler"/>. <paramref name="read"/> reads one tab's screen (null when its
+    /// host has none to give); the default asks the tab's TermHost. <paramref name="readsPerSecond"/> is asked each time the
+    /// watched tabs change. With <paramref name="timed"/> false nothing ticks on its own: the caller drives
+    /// <see cref="TickAsync"/>.</summary>
+    public WallModel(IUiScheduler scheduler, Func<int> readsPerSecond, Func<string, CancellationToken, Task<TermScreenText?>>? read = null,
+        bool timed = true)
+    {
+        this.readsPerSecond = readsPerSecond;
+        this.read = read ?? ReadHostAsync;
+        this.timed = timed;
+        publish = new(scheduler.Post, Publish);
+    }
+
+    /// <summary><paramref name="model"/>'s one wall, reading at the rate its settings give; made on first use.</summary>
+    public static WallModel For(DashboardModel model) => Owned.GetValue(model, m =>
+        new(m.Scheduler, () => (m.Store.TryLoadSettings(out var s) ? s : new()).WallReadsPerSecond));
+
+    /// <summary>The wall slice.</summary>
+    public UiSliceValue<WallSlice> Source { get; } = new(OrchestratorStatePaths.Wall, new([]));
+
+    /// <summary>How this process names itself to a host it asks for its screen (the host logs it).</summary>
+    public static string ViewerId => TermProtocol.LogSafeId(TermProtocol.ViewerIdOn($"wall-{Environment.ProcessId}"));
+
+    /// <summary>The tabs being read, in the order they were given.</summary>
+    public IReadOnlyList<string> WatchedTabs
+    {
+        get { lock (gate) return [.. order]; }
+    }
+
+    /// <summary>Handles <see cref="WatchWallCommand"/> on <paramref name="commands"/>.</summary>
+    internal static void Add(DashboardCommands commands, DashboardModel model)
+    {
+        commands.Declare<WatchWallCommand, bool>(WatchWallCommand.Name, "the team wall's visible tiles (Electron)");
+        commands.Handle<WatchWallCommand, bool>(WatchWallCommand.Name, p => For(model).Watch(p.TabIds));
+    }
+
+    /// <summary>Makes <paramref name="tabIds"/> the watched tabs: a tab no longer named is dropped with its tile, a new one is
+    /// read at the next tick, and none at all stops the reading. Whether the set changed.</summary>
+    public bool Watch(IReadOnlyList<string> tabIds)
+    {
+        var ids = tabIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        lock (gate)
+        {
+            if (ids.SequenceEqual(order, StringComparer.OrdinalIgnoreCase)) return false;
+            foreach (var gone in order.Except(ids, StringComparer.OrdinalIgnoreCase).ToList()) watched.Remove(gone);
+            foreach (var id in ids) watched.TryAdd(id, new());
+            order.Clear();
+            order.AddRange(ids);
+            interval = TimeSpan.FromSeconds(1.0 / Math.Clamp(readsPerSecond(), 1, 20));
+            if (order.Count == 0)
+            {
+                loop?.Cancel();
+                loop = null;
+            }
+            else if (timed && loop is null)
+            {
+                loop = new();
+                _ = RunAsync(loop.Token);
+            }
+        }
+        publish.Request();
+        return true;
+    }
+
+    /// <summary>Reads every watched tab that is due at <paramref name="nowUtc"/>: one whose last read began at least a read
+    /// interval ago and has come back. Done when those reads are.</summary>
+    public Task TickAsync(DateTime nowUtc, CancellationToken ct = default)
+    {
+        List<Task> reads = [];
+        lock (gate)
+            foreach (var id in order)
+            {
+                var tab = watched[id];
+                if (tab.Reading || nowUtc - tab.LastRead < interval) continue;
+                tab.Reading = true;
+                tab.LastRead = nowUtc;
+                reads.Add(ReadAsync(id, tab, nowUtc, ct));
+            }
+        return Task.WhenAll(reads);
+    }
+
+    private async Task RunAsync(CancellationToken ct)
+    {
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                _ = TickAsync(DateTime.UtcNow, ct);
+                TimeSpan wait;
+                lock (gate) wait = interval;
+                await Task.Delay(wait, ct).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private async Task ReadAsync(string id, Watched tab, DateTime nowUtc, CancellationToken ct)
+    {
+        TermScreenText? screen = null;
+        try
+        {
+            screen = await read(id, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException or OperationCanceledException)
+        {
+        }
+        lock (gate)
+        {
+            tab.Reading = false;
+            if (screen is null || !watched.TryGetValue(id, out var current) || !ReferenceEquals(current, tab)) return;
+            if (tab.Tile is { } tile && tile.Asking == screen.Asking && tile.Lines.SequenceEqual(screen.Lines)) return;
+            tab.Tile = new(id, screen.Lines, screen.Asking, nowUtc.ToString("O", CultureInfo.InvariantCulture));
+        }
+        publish.Request();
+    }
+
+    private void Publish()
+    {
+        WallTile[] tiles;
+        lock (gate) tiles = [.. order.Select(id => watched[id].Tile).OfType<WallTile>()];
+        if (tiles.Length == 0 && Source.Value.Tiles.Count == 0) return;
+        Source.Set(new(tiles));
+    }
+
+    private static async Task<TermScreenText?> ReadHostAsync(string tabId, CancellationToken ct)
+    {
+        if (TermSessions.Get(tabId) is not { } record) return null;
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(TermSendKeys.Timeout);
+        await using var pipe = new NamedPipeClientStream(".", string.IsNullOrWhiteSpace(record.Pipe) ? TermProtocol.PipeName(record.Id) : record.Pipe,
+            PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        await pipe.ConnectAsync(limit.Token).ConfigureAwait(false);
+        return await TermScreenText.RequestAsync(pipe, ViewerId, limit.Token).ConfigureAwait(false);
+    }
+
+    private sealed class Watched
+    {
+        public DateTime LastRead;
+        public bool Reading;
+        public WallTile? Tile;
+    }
+}

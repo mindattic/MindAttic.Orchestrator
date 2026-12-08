@@ -1666,6 +1666,9 @@ public sealed record OrchestratorSettings
     /// <summary>Minutes of Flow rates each edge keeps in its history ring (M.ORCH-T3907).</summary>
     public int FlowHistoryMinutes { get; init; } = 15;
 
+    /// <summary>The most times a second the team wall reads one watched terminal tab's screen text (M.ORCH-T4072).</summary>
+    public int WallReadsPerSecond { get; init; } = 4;
+
     /// <summary>Growth per day (MB) in a machine-health figure such as the daemon's working set that <see cref="Health.LeakTrend"/> flags as a leak; 0 turns the test off.</summary>
     [MeshShared]
     public double LeakGrowthMbPerDay { get; init; } = 200;

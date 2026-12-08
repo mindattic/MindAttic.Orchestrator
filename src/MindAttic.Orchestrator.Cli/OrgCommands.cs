@@ -265,25 +265,7 @@ internal sealed class OrgAllowCommand : Command<OrgAllowCommand.Settings>
     /// <summary>The login's next weekly reset by Claude's meter: its own login's reading here, else the account roster's last
     /// (rolled on a week at a time), else the global login's when it's signed in as them; null when none was ever read.</summary>
     internal static DateTime? WeekReset(string email, DateTime nowUtc)
-    {
-        var resets = new List<DateTime>();
-        try
-        {
-            var dirs = LoginCommand.DirsOverride?.Invoke() ?? new AccountDirs();
-            if (ReportedUsage.LoadAnyAge(dirs.For(email).UsagePath)?.Week?.ResetUtc is { } own) resets.Add(own);
-            if (TicketPins.Same(LoginLook.GlobalEmail(dirs), email) && ReportedUsage.Load(nowUtc)?.Week?.ResetUtc is { } global) resets.Add(global);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { }
-        try
-        {
-            foreach (var row in AccountRoster.Load(MembersCommand.Db()).Where(r => TicketPins.Same(r.Email, email)))
-                if (row.WeekResetUtc is { } r) resets.Add(r);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Data.Common.DbException) { }
-        if (resets.Count == 0) return null;
-        // The latest reading's reset, rolled on by whole weeks once it has passed.
-        return new AccountRow { WeekResetUtc = resets.Max() }.WeekResetAt(nowUtc);
-    }
+        => WeeklyAllowances.WeekReset(MembersCommand.Db(), LoginCommand.DirsOverride?.Invoke() ?? new AccountDirs(), email, nowUtc);
 }
 
 /// <summary><c>orchestrator org disallow &lt;who&gt;</c> (M.ORCH-T694): takes back <c>org allow</c>, so that member's login stops

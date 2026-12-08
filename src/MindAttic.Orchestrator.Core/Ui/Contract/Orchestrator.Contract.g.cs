@@ -198,6 +198,13 @@ public sealed record CmdOrgsLimitParams(
     [property: JsonPropertyName("fiveHourPercent"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? FiveHourPercent = null,
     [property: JsonPropertyName("reset"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Reset = null);
 
+public sealed record CmdOrgsAllowParams(
+    [property: JsonPropertyName("email")] string Email,
+    [property: JsonPropertyName("until"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Until = null);
+
+public sealed record CmdOrgsDisallowParams(
+    [property: JsonPropertyName("email")] string Email);
+
 public sealed record CmdOrgsSwitchParams(
     [property: JsonPropertyName("orgId")] string OrgId);
 
@@ -352,9 +359,15 @@ public sealed record CmdGuardSetThresholdsParams(
 public sealed record CmdGuardHoldParams(
     [property: JsonPropertyName("hold")] bool Hold);
 
+public sealed record CmdAuditRunParams();
+
 /// <param name="Width">Pixels, 120 to 1600.</param>
 public sealed record CmdLayoutSidebarWidthParams(
     [property: JsonPropertyName("width")] long Width);
+
+/// <param name="TabIds">The terminal tabs the wall shows now; none stops the feed.</param>
+public sealed record CmdWallWatchParams(
+    [property: JsonPropertyName("tabIds")] IReadOnlyList<string> TabIds);
 
 public sealed record CmdSettingsSetParams(
     [property: JsonPropertyName("setting")] string Setting,
@@ -1184,6 +1197,68 @@ public sealed record ProjectsSlice(
 public sealed record LayoutSlice(
     [property: JsonPropertyName("sidebarWidth")] long? SidebarWidth);
 
+/// <param name="Lines">The visible screen rows top to bottom, trailing blanks trimmed.</param>
+/// <param name="Asking">Its CLI is waiting on an answer.</param>
+/// <param name="At">ISO 8601 UTC time its text or asking last changed.</param>
+public sealed record WallTile(
+    [property: JsonPropertyName("tabId")] string TabId,
+    [property: JsonPropertyName("lines")] IReadOnlyList<string> Lines,
+    [property: JsonPropertyName("asking")] bool Asking,
+    [property: JsonPropertyName("at")] string At);
+
+/// <summary>The screen text of the terminal tabs cmd.wall.watch named, one tile each once read (Core's WallModel); a tile changes only when its screen did.</summary>
+public sealed record WallSlice(
+    [property: JsonPropertyName("tiles")] IReadOnlyList<WallTile> Tiles);
+
+/// <param name="CanonicalCount">How many repos hold the most common copy.</param>
+/// <param name="Similarity">0 to 1, against the most common copy.</param>
+/// <param name="Custom">So unlike the shared file that it is a different file, not a stale copy.</param>
+public sealed record AuditDrift(
+    [property: JsonPropertyName("file")] string File,
+    [property: JsonPropertyName("repo")] string Repo,
+    [property: JsonPropertyName("path")] string Path,
+    [property: JsonPropertyName("canonicalPath")] string CanonicalPath,
+    [property: JsonPropertyName("canonicalCount")] long CanonicalCount,
+    [property: JsonPropertyName("total")] long Total,
+    [property: JsonPropertyName("variants")] long Variants,
+    [property: JsonPropertyName("similarity")] double Similarity,
+    [property: JsonPropertyName("custom")] bool Custom);
+
+public sealed record AuditMissing(
+    [property: JsonPropertyName("file")] string File,
+    [property: JsonPropertyName("repo")] string Repo,
+    [property: JsonPropertyName("haveIt")] long HaveIt,
+    [property: JsonPropertyName("eligible")] long Eligible,
+    [property: JsonPropertyName("examplePath")] string ExamplePath);
+
+public sealed record AuditDuplicateFile(
+    [property: JsonPropertyName("repo")] string Repo,
+    [property: JsonPropertyName("path")] string Path,
+    [property: JsonPropertyName("lines")] long Lines);
+
+/// <param name="Widespread">Held by so many files that it is likely shared boilerplate.</param>
+public sealed record AuditDuplicate(
+    [property: JsonPropertyName("files")] IReadOnlyList<AuditDuplicateFile> Files,
+    [property: JsonPropertyName("identical")] bool Identical,
+    [property: JsonPropertyName("similarity")] double Similarity,
+    [property: JsonPropertyName("sharedLines")] long SharedLines,
+    [property: JsonPropertyName("suggestedHome")] string SuggestedHome,
+    [property: JsonPropertyName("widespread")] bool Widespread,
+    [property: JsonPropertyName("repoCount")] long RepoCount);
+
+/// <summary>The last workspace audit: copies of shared agent files that drifted, shared files a repo lacks and the same code in more than one repo (Core's AuditRunModel, run again by cmd.audit.run).</summary>
+/// <param name="Running">A run started by cmd.audit.run is going; the findings are the last run’s until it ends.</param>
+public sealed record AuditSlice(
+    [property: JsonPropertyName("ranUtc")] string? RanUtc,
+    [property: JsonPropertyName("tookMs")] long TookMs,
+    [property: JsonPropertyName("reposScanned")] long ReposScanned,
+    [property: JsonPropertyName("filesScanned")] long FilesScanned,
+    [property: JsonPropertyName("running")] bool Running,
+    [property: JsonPropertyName("error")] string? Error,
+    [property: JsonPropertyName("drift")] IReadOnlyList<AuditDrift> Drift,
+    [property: JsonPropertyName("missing")] IReadOnlyList<AuditMissing> Missing,
+    [property: JsonPropertyName("duplicates")] IReadOnlyList<AuditDuplicate> Duplicates);
+
 /// <param name="Kind">working, waiting, tickets, quiet, over or other.</param>
 /// <param name="At">ISO 8601 UTC time.</param>
 public sealed record ToastEvent(
@@ -1245,6 +1320,8 @@ public static class OrchestratorMethodNames
     public const string CmdUsersSaveCredential = "cmd.users.saveCredential";
     public const string CmdUsersDeleteCredential = "cmd.users.deleteCredential";
     public const string CmdOrgsLimit = "cmd.orgs.limit";
+    public const string CmdOrgsAllow = "cmd.orgs.allow";
+    public const string CmdOrgsDisallow = "cmd.orgs.disallow";
     public const string CmdOrgsSwitch = "cmd.orgs.switch";
     public const string CmdBillingSet = "cmd.billing.set";
     public const string CmdMeshStartOnPeer = "cmd.mesh.startOnPeer";
@@ -1273,7 +1350,9 @@ public static class OrchestratorMethodNames
     public const string CmdGuardReclaim = "cmd.guard.reclaim";
     public const string CmdGuardSetThresholds = "cmd.guard.setThresholds";
     public const string CmdGuardHold = "cmd.guard.hold";
+    public const string CmdAuditRun = "cmd.audit.run";
     public const string CmdLayoutSidebarWidth = "cmd.layout.sidebarWidth";
+    public const string CmdWallWatch = "cmd.wall.watch";
     public const string CmdSettingsSet = "cmd.settings.set";
     public const string ChatLaunchEnv = "chat.launchEnv";
 }
@@ -1310,6 +1389,8 @@ public static class OrchestratorStatePaths
     public const string Broadcast = "broadcast";
     public const string Projects = "projects";
     public const string Layout = "layout";
+    public const string Wall = "wall";
+    public const string Audit = "audit";
 }
 
 /// <summary>Each event name, without the event. prefix (ElectronEvents.Publish takes it so).</summary>

@@ -18,14 +18,15 @@ function subscribe(listener: () => void) {
   };
 }
 
-/** The tabs whose move to another login hasn't landed yet; each shows a spinner until it does. */
+/** The tabs whose move to another login, here or on another machine, hasn't landed yet; each shows a spinner until it does. */
 export function useMovingTabs(): ReadonlySet<string> {
   return useSyncExternalStore(subscribe, () => moving);
 }
 
 /**
- * Runs a drop's plan: a reorder within one login's strip goes to cmd.tabs.reorder, a move to another login here to cmd.tab.move;
- * one still waiting on Core says why.
+ * Runs a drop's plan: a reorder within one login's strip goes to cmd.tabs.reorder, a move to another login to cmd.tab.move, with
+ * toNode when the login is another machine's (the CLI starts fresh there, then its tab here closes); one still waiting on Core
+ * says why.
  */
 export function useRunDrop(): (plan: DropPlan) => void {
   const move = host.useHostCall("cmd.tab.move");
@@ -42,13 +43,14 @@ export function useRunDrop(): (plan: DropPlan) => void {
       });
       return;
     }
-    if (plan.kind !== "moveTab") return;
+    if (plan.kind !== "moveTab" && plan.kind !== "moveTabToNode") return;
     const { tabId, toLogin } = plan.params;
+    const where = plan.kind === "moveTabToNode" ? `${toLogin} on ${plan.params.toNode}` : toLogin;
     setMoving(new Set([...moving, tabId]));
     void move
       .call(plan.params)
       .then((done) => {
-        if (!done) toast({ kind: "error", message: `Couldn't move the CLI to ${toLogin}.` });
+        if (!done) toast({ kind: "error", message: `Couldn't move the CLI to ${where}.` });
       })
       .finally(() => {
         setMoving(new Set([...moving].filter((id) => id !== tabId)));

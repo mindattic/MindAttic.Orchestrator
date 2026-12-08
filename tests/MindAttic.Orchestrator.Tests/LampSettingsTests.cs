@@ -155,6 +155,7 @@ public sealed class LampSettingsTests
         Case("healthSampleSeconds", s => s with { HealthSampleSeconds = 30 }, 30d, v => v.HealthSampleSeconds = 10, 10d, s => s.HealthSampleSeconds),
         Case("flowSampleMs", s => s with { FlowSampleMs = 500 }, 500, v => v.FlowSampleMs = 2000, 2000, s => s.FlowSampleMs),
         Case("flowHistoryMinutes", s => s with { FlowHistoryMinutes = 30 }, 30, v => v.FlowHistoryMinutes = 10, 10, s => s.FlowHistoryMinutes),
+        Case("wallReadsPerSecond", s => s with { WallReadsPerSecond = 2 }, 2, v => v.WallReadsPerSecond = 8, 8, s => s.WallReadsPerSecond),
         Case("leakGrowthMbPerDay", s => s with { LeakGrowthMbPerDay = 200 }, 200d, v => v.LeakGrowthMbPerDay = 300, 300d, s => s.LeakGrowthMbPerDay),
         Case("leakGrowthHandlesPerDay", s => s with { LeakGrowthHandlesPerDay = 5000 }, 5000d, v => v.LeakGrowthHandlesPerDay = 8000, 8000d, s => s.LeakGrowthHandlesPerDay),
         Case("pagefileCheckHours", s => s with { PagefileCheckHours = 24 }, 24d, v => v.PagefileCheckHours = 6, 6d, s => s.PagefileCheckHours),

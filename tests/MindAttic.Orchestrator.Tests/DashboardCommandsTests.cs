@@ -191,4 +191,20 @@ public sealed class DashboardCommandsTests
         Assert.That(limits.Problems.Single(), Does.Contain("0 to 100"));
         Assert.That(resetWithPercent.Problems.Single(), Does.Contain("no percentages"));
     }
+
+    [Test]
+    public async Task Allowing_past_the_weekly_target_takes_a_login_a_time_and_never_the_api_key()
+    {
+        var commands = NewModel().Commands;
+
+        var badEmail = await commands.InvokeAsync(AllowOrgCommand.Name, new AllowOrgCommand("nobody"));
+        var badTime = await commands.InvokeAsync(AllowOrgCommand.Name, new AllowOrgCommand("a@b.com", "Tuesday-ish"));
+        var apiKey = await commands.InvokeAsync(AllowOrgCommand.Name, new AllowOrgCommand(MindAttic.Orchestrator.Billing.ApiKeyPerson.Email));
+        var apiKeyBack = await commands.InvokeAsync(DisallowOrgCommand.Name, new DisallowOrgCommand(MindAttic.Orchestrator.Billing.ApiKeyPerson.Email));
+
+        Assert.That(badEmail.Problems.Single(), Does.Contain("Not an email"));
+        Assert.That(badTime.Problems.Single(), Does.Contain("Not an ISO 8601 time"));
+        Assert.That(apiKey.Problems.Single(), Does.Contain("never allowed or chosen"));
+        Assert.That(apiKeyBack.Problems.Single(), Does.Contain("never allowed or chosen"));
+    }
 }

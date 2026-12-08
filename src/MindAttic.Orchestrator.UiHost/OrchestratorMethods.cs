@@ -100,6 +100,10 @@ internal sealed class OrchestratorMethods(DashboardModel model, IHostCallContext
 
     public Task<bool> CmdOrgsLimitAsync(CmdOrgsLimitParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdOrgsLimit, parameters, cancellationToken);
 
+    public Task<bool> CmdOrgsAllowAsync(CmdOrgsAllowParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdOrgsAllow, parameters, cancellationToken);
+
+    public Task<bool> CmdOrgsDisallowAsync(CmdOrgsDisallowParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdOrgsDisallow, parameters, cancellationToken);
+
     public Task<bool> CmdOrgsSwitchAsync(CmdOrgsSwitchParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdOrgsSwitch, parameters, cancellationToken);
 
     public Task<bool> CmdBillingSetAsync(CmdBillingSetParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdBillingSet, parameters, cancellationToken);
@@ -156,7 +160,11 @@ internal sealed class OrchestratorMethods(DashboardModel model, IHostCallContext
 
     public Task<bool> CmdGuardHoldAsync(CmdGuardHoldParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdGuardHold, parameters, cancellationToken);
 
+    public Task<bool> CmdAuditRunAsync(CmdAuditRunParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdAuditRun, parameters, cancellationToken);
+
     public Task<bool> CmdLayoutSidebarWidthAsync(CmdLayoutSidebarWidthParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdLayoutSidebarWidth, parameters, cancellationToken);
+
+    public Task<bool> CmdWallWatchAsync(CmdWallWatchParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdWallWatch, parameters, cancellationToken);
 
 
     public Task<bool> CmdSettingsSetAsync(CmdSettingsSetParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdSettingsSet, parameters, cancellationToken);

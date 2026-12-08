@@ -1,4 +1,6 @@
 using System.Globalization;
+using MindAttic.Orchestrator.Scheduling;
+using MindAttic.Orchestrator.Sessions;
 using MindAttic.Orchestrator.Settings;
 
 namespace MindAttic.Orchestrator.Budget;
@@ -76,6 +78,29 @@ public static class WeeklyAllowances
 
     /// <summary>A local time as the report says it: "Tue 5:00 PM".</summary>
     public static string When(DateTime utc) => utc.ToLocalTime().ToString("ddd h:mm tt", CultureInfo.InvariantCulture);
+
+    /// <summary>The login's next weekly reset by Claude's meter: its own login's reading in <paramref name="dirs"/>, else the account
+    /// roster's last in <paramref name="db"/> (rolled on a week at a time), else the global login's when it's signed in as them; null
+    /// when none was ever read.</summary>
+    public static DateTime? WeekReset(OrchestratorDb db, AccountDirs dirs, string email, DateTime nowUtc)
+    {
+        var resets = new List<DateTime>();
+        try
+        {
+            if (ReportedUsage.LoadAnyAge(dirs.For(email).UsagePath)?.Week?.ResetUtc is { } own) resets.Add(own);
+            if (TicketPins.Same(LoginLook.GlobalEmail(dirs), email) && ReportedUsage.Load(nowUtc)?.Week?.ResetUtc is { } global) resets.Add(global);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { }
+        try
+        {
+            foreach (var row in AccountRoster.Load(db).Where(r => TicketPins.Same(r.Email, email)))
+                if (row.WeekResetUtc is { } r) resets.Add(r);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Data.Common.DbException) { }
+        if (resets.Count == 0) return null;
+        // The latest reading's reset, rolled on by whole weeks once it has passed.
+        return new AccountRow { WeekResetUtc = resets.Max() }.WeekResetAt(nowUtc);
+    }
 
     /// <summary>What <paramref name="store"/> keeps; empty when nothing is, or it can't be read now.</summary>
     public static WeeklyAllowanceBook Load(JsonStore? store)

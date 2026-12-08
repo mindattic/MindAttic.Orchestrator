@@ -1791,6 +1791,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 1440)]
     public int FlowHistoryMinutes { get; set; } = 15;
 
+    /// <summary>The most times a second the team wall reads one watched terminal tab's screen text (M.ORCH-T4072).</summary>
+    [Setting("Team wall reads per second", Group = "Dashboard", Order = 97,
+        Help = "The most times a second the team wall reads the screen of each terminal tab it is showing. Only the tabs on the wall are read, and a tile is sent again only when its text changed.")]
+    [SettingRange(1, 20)]
+    public int WallReadsPerSecond { get; set; } = 4;
+
     /// <summary>Growth per day (MB) in a health figure such as a working set that counts as a leak.</summary>
     [Setting("Flag a leak at (MB per day)", Group = "Alerts", Order = 63,
         Help = "Growth per day, in MB, of a machine-health figure such as the daemon's working set that is flagged as a leak (a least-squares slope over at least a day of samples). 0 turns the test off.")]
@@ -2931,6 +2937,7 @@ public sealed class OrchestratorVaultSettings
         HealthSampleSeconds = s.HealthSampleSeconds,
         FlowSampleMs = s.FlowSampleMs,
         FlowHistoryMinutes = s.FlowHistoryMinutes,
+        WallReadsPerSecond = s.WallReadsPerSecond,
         LeakGrowthMbPerDay = s.LeakGrowthMbPerDay,
         LeakGrowthHandlesPerDay = s.LeakGrowthHandlesPerDay,
         PagefileCheckHours = s.PagefileCheckHours,
@@ -3400,6 +3407,7 @@ public sealed class OrchestratorVaultSettings
         HealthSampleSeconds = HealthSampleSeconds,
         FlowSampleMs = Math.Clamp(FlowSampleMs, 100, 60000),
         FlowHistoryMinutes = Math.Clamp(FlowHistoryMinutes, 1, 1440),
+        WallReadsPerSecond = Math.Clamp(WallReadsPerSecond, 1, 20),
         LeakGrowthMbPerDay = LeakGrowthMbPerDay,
         LeakGrowthHandlesPerDay = LeakGrowthHandlesPerDay,
         PagefileCheckHours = PagefileCheckHours,

@@ -75,9 +75,13 @@ public sealed class DashboardWorkCommandsTests
 
         var same = await model.Commands.InvokeAsync(MoveTabCommand.Name, new MoveTabCommand("tab1", "A@B.com"));
         var other = await model.Commands.InvokeAsync(MoveTabCommand.Name, new MoveTabCommand("tab1", "c@d.com"));
+        var sameOnAPeer = await model.Commands.InvokeAsync(MoveTabCommand.Name, new MoveTabCommand("tab1", "a@b.com", "other-pc"));
+        var blankMachine = await model.Commands.InvokeAsync(MoveTabCommand.Name, new MoveTabCommand("tab1", "c@d.com", " "));
 
         Assert.That(same.Problems, Has.Some.Contains("already"));
         Assert.That(other.Ok, Is.True);
+        Assert.That(sameOnAPeer.Ok, Is.True);
+        Assert.That(blankMachine.Problems, Has.Some.Contains("machine is blank"));
     }
 
     [Test]

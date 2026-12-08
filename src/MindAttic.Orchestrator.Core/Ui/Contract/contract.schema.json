@@ -1066,6 +1066,46 @@
         "type": "boolean"
       }
     },
+    "cmd.orgs.allow": {
+      "description": "Lets a login past its weekly target until its weekly reset (/org allow), only ever by this explicit call; never the API key; false when its reset is unknown or the time is past.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "until": {
+            "type": "string",
+            "description": "ISO 8601 UTC time; none is the login's weekly reset."
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.orgs.disallow": {
+      "description": "Takes the allowance back (/org disallow); false when it had none.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
     "cmd.orgs.switch": {
       "description": "The org switcher.",
       "params": {
@@ -1757,6 +1797,18 @@
         "type": "boolean"
       }
     },
+    "cmd.audit.run": {
+      "description": "The Dashboard window's Run audit: scans the workspace off the caller and publishes the audit slice; false while a run is going.",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
     "cmd.layout.sidebarWidth": {
       "description": "The sidebar's splitter: every mesh node's sidebar takes this width; true when it changed.",
       "params": {
@@ -1769,6 +1821,28 @@
         },
         "required": [
           "width"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.wall.watch": {
+      "description": "The team wall: only these tabs are read for the wall slice from now on; true when the set changed.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "tabIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The terminal tabs the wall shows now; none stops the feed."
+          }
+        },
+        "required": [
+          "tabIds"
         ],
         "additionalProperties": false
       },
@@ -5644,6 +5718,243 @@
       ],
       "additionalProperties": false,
       "description": "The window layout every mesh node shares (Core's LayoutModel, the shared UI state's sidebar/width row)."
+    },
+    "wall": {
+      "type": "object",
+      "properties": {
+        "tiles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "tabId": {
+                "type": "string"
+              },
+              "lines": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The visible screen rows top to bottom, trailing blanks trimmed."
+              },
+              "asking": {
+                "type": "boolean",
+                "description": "Its CLI is waiting on an answer."
+              },
+              "at": {
+                "type": "string",
+                "description": "ISO 8601 UTC time its text or asking last changed."
+              }
+            },
+            "required": [
+              "tabId",
+              "lines",
+              "asking",
+              "at"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "tiles"
+      ],
+      "additionalProperties": false,
+      "description": "The screen text of the terminal tabs cmd.wall.watch named, one tile each once read (Core's WallModel); a tile changes only when its screen did."
+    },
+    "audit": {
+      "type": "object",
+      "properties": {
+        "ranUtc": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "ISO 8601 UTC time; null when no audit has run."
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tookMs": {
+          "type": "integer"
+        },
+        "reposScanned": {
+          "type": "integer"
+        },
+        "filesScanned": {
+          "type": "integer"
+        },
+        "running": {
+          "type": "boolean",
+          "description": "A run started by cmd.audit.run is going; the findings are the last run’s until it ends."
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "Why the last run failed or couldn’t be saved; null when it did."
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "drift": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "repo": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "canonicalPath": {
+                "type": "string"
+              },
+              "canonicalCount": {
+                "type": "integer",
+                "description": "How many repos hold the most common copy."
+              },
+              "total": {
+                "type": "integer"
+              },
+              "variants": {
+                "type": "integer"
+              },
+              "similarity": {
+                "type": "number",
+                "description": "0 to 1, against the most common copy."
+              },
+              "custom": {
+                "type": "boolean",
+                "description": "So unlike the shared file that it is a different file, not a stale copy."
+              }
+            },
+            "required": [
+              "file",
+              "repo",
+              "path",
+              "canonicalPath",
+              "canonicalCount",
+              "total",
+              "variants",
+              "similarity",
+              "custom"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "missing": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "repo": {
+                "type": "string"
+              },
+              "haveIt": {
+                "type": "integer"
+              },
+              "eligible": {
+                "type": "integer"
+              },
+              "examplePath": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "file",
+              "repo",
+              "haveIt",
+              "eligible",
+              "examplePath"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "duplicates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "files": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "repo": {
+                      "type": "string"
+                    },
+                    "path": {
+                      "type": "string"
+                    },
+                    "lines": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "repo",
+                    "path",
+                    "lines"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "identical": {
+                "type": "boolean"
+              },
+              "similarity": {
+                "type": "number"
+              },
+              "sharedLines": {
+                "type": "integer"
+              },
+              "suggestedHome": {
+                "type": "string"
+              },
+              "widespread": {
+                "type": "boolean",
+                "description": "Held by so many files that it is likely shared boilerplate."
+              },
+              "repoCount": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "files",
+              "identical",
+              "similarity",
+              "sharedLines",
+              "suggestedHome",
+              "widespread",
+              "repoCount"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "ranUtc",
+        "tookMs",
+        "reposScanned",
+        "filesScanned",
+        "running",
+        "error",
+        "drift",
+        "missing",
+        "duplicates"
+      ],
+      "additionalProperties": false,
+      "description": "The last workspace audit: copies of shared agent files that drifted, shared files a repo lacks and the same code in more than one repo (Core's AuditRunModel, run again by cmd.audit.run)."
     }
   },
   "events": {

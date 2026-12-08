@@ -32,6 +32,7 @@ internal sealed class DashboardModelService(DashboardModel model) : IHostedServi
         model.PresenceFeed.Start();
         watching = model.TicketTree.WatchAsync(stopping.Token);
         _ = ProjectsModel.For(model).RefreshAsync(stopping.Token);
+        _ = Task.Run(AuditRunModel.For(model).Load);
         following = model.FollowStatusAsync(stopping.Token);
         return Task.CompletedTask;
     }

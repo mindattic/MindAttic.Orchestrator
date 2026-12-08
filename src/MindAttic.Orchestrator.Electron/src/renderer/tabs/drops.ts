@@ -8,8 +8,6 @@ import {
 } from "../sidebar/sidebarNodes";
 import type { TabEntry } from "./tabStrip";
 
-/** Why a tab dropped on another machine's login doesn't move: cmd.tab.move takes no machine yet (M.ORCH-T4080). */
-export const TAB_MOVE_NODE_TIP = "Moving a CLI to another machine waits on Core (M.ORCH-T4080)";
 /** Why a login drag doesn't reorder the sidebar yet: no contract command writes the shared login order (M.ORCH-T4081). */
 export const LOGIN_REORDER_TIP = "Reordering logins waits on Core (M.ORCH-T4081)";
 
@@ -37,11 +35,9 @@ export type DropPlan =
 
 const REJECTED: DropPlan = { kind: "rejected" };
 
-/** The command a plan waits on, or undefined when it runs now (a tab reorder and a move to another login here do). */
+/** The command a plan waits on, or undefined when it runs now (a tab reorder and a move to another login, here or on another machine, do). */
 export function waitingOn(plan: DropPlan): string | undefined {
   switch (plan.kind) {
-    case "moveTabToNode":
-      return TAB_MOVE_NODE_TIP;
     case "reorderLogin":
       return LOGIN_REORDER_TIP;
     default:

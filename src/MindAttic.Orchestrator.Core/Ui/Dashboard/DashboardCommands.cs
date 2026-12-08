@@ -251,6 +251,10 @@ public sealed class DashboardCommands
         LoginCommands.Add(commands, model);
         commands.Declare<SetOrgLimitCommand, bool>(SetOrgLimitCommand.Name, "user settings' limits, Reset (SaveUserSettingsCommand, ResetLimitCommand)", OrgLimit);
         commands.Handle<SetOrgLimitCommand, bool>(SetOrgLimitCommand.Name, p => SetOrgLimit(model, p));
+        commands.Declare<AllowOrgCommand, bool>(AllowOrgCommand.Name, "/org allow (OrgAllowCommand)", OrgAllow);
+        commands.Handle<AllowOrgCommand, bool>(AllowOrgCommand.Name, p => AllowOrg(model, p, DateTime.UtcNow));
+        commands.Declare<DisallowOrgCommand, bool>(DisallowOrgCommand.Name, "/org disallow (OrgDisallowCommand)", p => Allowable(p.Email));
+        commands.Handle<DisallowOrgCommand, bool>(DisallowOrgCommand.Name, p => DisallowOrg(model, p, DateTime.UtcNow));
         commands.Declare<SwitchOrgCommand, bool>(SwitchOrgCommand.Name, "the org switcher (MainViewModel.Orgs)", p => Blank(p.OrgId, "org"));
         commands.Declare<SetBillingCommand, bool>(SetBillingCommand.Name, "the billing switch (MainViewModel.Billing)",
             p => BillingModes.Parse(p.Mode) is null ? [$"Not a billing mode: \"{p.Mode}\" (team or api, chosen by a person)."] : []);
@@ -292,7 +296,9 @@ public sealed class DashboardCommands
         DesktopCommands.Add(commands);
         TimelapseCommands.Add(commands, model);
         ProjectsModel.Add(commands, model);
+        AuditRunModel.Add(commands, model);
         LayoutModel.Add(commands, model);
+        WallModel.Add(commands, model);
         commands.Declare<SetSettingCommand, bool>(SetSettingCommand.Name, "the Orchestrator's settings (Vault; the dashboard's own switches)", SettingChange.Check);
         commands.Handle<SetSettingCommand, bool>(SetSettingCommand.Name, p => SettingChange.Apply(model.Store, p));
         Tickets.TicketTreeCommands.Add(commands, model.TicketTree);
@@ -311,14 +317,53 @@ public sealed class DashboardCommands
         email is { Length: > 2 } && email.IndexOf('@') is > 0 and var at && at < email.Length - 1 && !email.Any(char.IsWhiteSpace)
             ? [] : [$"Not an email: \"{email}\"."];
 
+    /// <summary>A login a person may allow past its weekly target: an email, and never the API key's (ORCH-LAW-1).</summary>
+    private static IEnumerable<string> Allowable(string? email) =>
+        [.. Email(email), .. ApiKeyPerson.Is(email) ? ["The API key is never allowed or chosen."] : Array.Empty<string>()];
+
+    private static IEnumerable<string> OrgAllow(AllowOrgCommand p) =>
+        [.. Allowable(p.Email), .. p.Until is null || Utc(p.Until) is not null ? [] : new[] { $"Not an ISO 8601 time: \"{p.Until}\"." }];
+
+    private static DateTime? Utc(string text) =>
+        DateTime.TryParse(text, System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var at) ? at : null;
+
+    private static string UserName(DashboardModel model, string email) =>
+        model.Users.Source.Value.Users.FirstOrDefault(u => string.Equals(u.Email, email, StringComparison.OrdinalIgnoreCase))?.Title ?? email;
+
+    private static int WeeklyTarget(DashboardModel model) =>
+        (model.Store.TryLoadSettings(out var s) ? s : new Settings.OrchestratorSettings()).WeeklyStopPercent;
+
+    /// <summary>Lets the login past its weekly target as <c>/org allow</c> does (M.ORCH-T4091): until its weekly reset, or until
+    /// the time given. False when no time is given and its reset isn't known, or the time is already past.</summary>
+    private static bool AllowOrg(DashboardModel model, AllowOrgCommand p, DateTime nowUtc)
+    {
+        var reset = Budget.WeeklyAllowances.WeekReset(model.Store.Db, new MindAttic.Orchestrator.Sessions.AccountDirs(), p.Email, nowUtc);
+        if ((p.Until is null ? reset : Utc(p.Until)) is not { } until || until <= nowUtc) return false;
+        Budget.WeeklyAllowances.Allow(model.Store, p.Email, UserName(model, p.Email), until, reset, WeeklyTarget(model), nowUtc);
+        Unattended.UnattendedModel.For(model).Tick();
+        return true;
+    }
+
+    /// <summary>Takes the login's allowance back as <c>/org disallow</c> does; false when it had none in force.</summary>
+    private static bool DisallowOrg(DashboardModel model, DisallowOrgCommand p, DateTime nowUtc)
+    {
+        var taken = Budget.WeeklyAllowances.Disallow(model.Store, p.Email, UserName(model, p.Email), WeeklyTarget(model), nowUtc) is not null;
+        Unattended.UnattendedModel.For(model).Tick();
+        return taken;
+    }
+
     private static IEnumerable<string> QueueItem(string? session, string? item) => [.. Blank(session, "CLI session"), .. Blank(item, "queued prompt")];
 
-    /// <summary>A move names a tab and a login; when the model's tabs know the tab, it isn't on that login already.</summary>
+    /// <summary>A move names a tab and a login, and a machine that isn't blank when it names one; when the model's tabs know the
+    /// tab, it isn't on that login already, unless the login is another machine's (M.ORCH-T4115).</summary>
     private static IEnumerable<string> MoveTab(DashboardModel model, MoveTabCommand p)
     {
         foreach (var problem in Blank(p.TabId, "tab")) yield return problem;
         foreach (var problem in Email(p.ToLogin)) yield return problem;
-        if (!string.IsNullOrWhiteSpace(p.TabId) && model.Tabs.LoginOf(p.TabId) is { } from && string.Equals(from, p.ToLogin, StringComparison.OrdinalIgnoreCase))
+        if (p.ToNode is not null) foreach (var problem in Blank(p.ToNode, "machine")) yield return problem;
+        if (!NewCli.IsPeer(model, p.ToNode) && !string.IsNullOrWhiteSpace(p.TabId) && model.Tabs.LoginOf(p.TabId) is { } from
+            && string.Equals(from, p.ToLogin, StringComparison.OrdinalIgnoreCase))
             yield return $"That CLI is on {p.ToLogin} already.";
     }
 
@@ -335,7 +380,7 @@ public sealed class DashboardCommands
     /// replaces this one there, so it also refreshes its tabs.</summary>
     private static bool SetOrgLimit(DashboardModel model, SetOrgLimitCommand p)
     {
-        var name = model.Users.Source.Value.Users.FirstOrDefault(u => string.Equals(u.Email, p.Email, StringComparison.OrdinalIgnoreCase))?.Title ?? p.Email;
+        var name = UserName(model, p.Email);
         static int? Percent(double? percent) => percent is { } v ? (int)Math.Round(v) : null;
         if (p.Reset) Budget.UsageCutoffs.Reset(model.Store, p.Email, name);
         else Budget.UsageCutoffs.Set(model.Store, p.Email, name, Percent(p.WeeklyPercent), Percent(p.FiveHourPercent));
