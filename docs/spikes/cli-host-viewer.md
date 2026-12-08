@@ -1164,6 +1164,22 @@ The results:
   arrived (the log said "1 withheld while paused"). Resume gave `Paused 00`, the clear and the title, then the next line.
 - **Vault and log.** The gateway log said it loaded 29 Vault-held values. It never held the token.
 
+## Screen text (M.ORCH-T4071, 2026-12-08)
+
+**Protocol 3.** `TermProtocol.Version` is 3 and `Supported` is `[1, 2, 3]`. TermHost's own version went to 3.0.0, so it installs
+beside the 2.0.0 hosts still running (`TermHostInstalls`). Attaching is unchanged from protocol 2; the dashboard's own senders
+that attach without reading the host's record (send-keys, the prompt queue's input, UiHost's `/term`, the mirror transport)
+open with `MultiViewer` (2), which every running host speaks.
+
+- A Hello at protocol 3 with `TermHelloFlags.ScreenText` (`4`) asks only for the screen (`TermScreenText.Hello`,
+  `TermScreenText.RequestAsync`). The host answers Hello, then **Screen** (`10`, host to viewer): `u8 asking | u16 cols |
+  u16 rows | UTF-8 rows joined by 
+`, the headless emulator's visible rows with trailing blanks trimmed and the blank rows
+  at the bottom left out, asking when the CLI's `TermActivity` badge says so. Then it closes the pipe. The request never
+  joins the viewers: no replay, no size, no keyboard.
+- A host with no emulator running answers only Hello. A protocol 2 host answers Hello with 2 and closes. Either way the
+  request reads no screen (null) and nothing breaks.
+
 ## Sources
 
 - Decompiled: `CI.Microsoft.Terminal.Wpf` 1.25.260303002 (`ITerminalConnection`, `TerminalControl`, `TerminalContainer`) and `EasyWindowsTerminalControl` 1.0.38 (`EasyTerminalControl`, `TermPTY`), from `%USERPROFILE%\.nuget\packages`.

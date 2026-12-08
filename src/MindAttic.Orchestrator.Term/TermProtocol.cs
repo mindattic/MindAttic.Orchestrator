@@ -44,6 +44,10 @@ public enum TermFrameKind : byte
     /// sends it, and only to remote viewers; a host never does. While paused no Output, Replay data or Title follows.</summary>
     Paused = 9,
 
+    /// <summary>The session's visible screen as text (protocol 3, M.ORCH-T4071, <see cref="TermScreenText"/>): the answer to a
+    /// <see cref="TermHelloFlags.ScreenText"/> Hello, sent after the host's Hello; the host then closes the pipe.</summary>
+    Screen = 10,
+
     // Both ways.
 
     /// <summary>u16 protocol | u16 cols | u16 rows, and from protocol 2 (viewer to host) u8 flags (<see cref="TermHelloFlags"/>)
@@ -84,10 +88,13 @@ public enum TermHelloFlags : byte
     /// in with the owner's or a mesh peer's token (the gateway sets or clears it, whatever the viewer sent). Between two such viewers
     /// the keyboard passes on the first keystroke, never dropping one.</summary>
     Owner = 2,
+    /// <summary>Protocol 3 (M.ORCH-T4071): the viewer only asks for the screen as text. The host answers Hello and a
+    /// <see cref="TermFrameKind.Screen"/> frame and closes, without attaching it, replaying or giving it the size.</summary>
+    ScreenText = 4,
 }
 
 /// <summary>A viewer's Hello. A protocol 1 Hello, which has no flags, is interactive with no id and not the owner's.</summary>
-public sealed record TermHello(ushort Protocol, ushort Cols, ushort Rows, bool Interactive, string ViewerId, bool Owner = false);
+public sealed record TermHello(ushort Protocol, ushort Cols, ushort Rows, bool Interactive, string ViewerId, bool Owner = false, bool ScreenText = false);
 
 /// <summary>The sticky terminal modes the host tracks from the CLI's output, as the bits of a Modes or Replay frame.</summary>
 [Flags]
@@ -150,7 +157,7 @@ public sealed record TermReplay(ushort Cols, ushort Rows, TermModes Modes, byte[
 public static class TermProtocol
 {
     /// <summary>The protocol this build speaks.</summary>
-    public const ushort Version = 2;
+    public const ushort Version = 3;
 
     /// <summary>
     /// Every protocol this build's viewer can speak (M.ORCH-T932). TermHost installs side by side and a running host keeps its
@@ -159,10 +166,15 @@ public static class TermProtocol
     /// <see cref="TermHostInstalls"/>), and add the new one when <see cref="Version"/> is bumped. A bump that changes frames
     /// a viewer reads needs the viewer to branch on the host's Hello protocol.
     /// </summary>
-    public static readonly IReadOnlyList<ushort> Supported = [1, 2];
+    public static readonly IReadOnlyList<ushort> Supported = [1, 2, 3];
 
     /// <summary>The lowest protocol that serves several viewers at once, with Size ownership, TakeSize and Typing (M.ORCH-T930).</summary>
     public const ushort MultiViewer = 2;
+
+    /// <summary>The lowest protocol that answers a <see cref="TermHelloFlags.ScreenText"/> request (M.ORCH-T4071). Attaching is
+    /// unchanged from <see cref="MultiViewer"/>, so a viewer that attaches without reading the host's record opens with that
+    /// one, which every running host speaks.</summary>
+    public const ushort ScreenTextVersion = 3;
 
     /// <summary>Two viewers' input this close together makes the host send each a <see cref="TermFrameKind.Typing"/> frame.</summary>
     public static readonly TimeSpan TypingWindow = TimeSpan.FromSeconds(2);
@@ -307,7 +319,8 @@ public static class TermProtocol
         var interactive = payload.Length < 7 || ((TermHelloFlags)payload[6] & TermHelloFlags.Interactive) != 0;
         var owner = payload.Length >= 7 && ((TermHelloFlags)payload[6] & TermHelloFlags.Owner) != 0;
         var id = payload.Length > 7 ? Encoding.UTF8.GetString(payload[7..]) : "";
-        return new TermHello(h.Protocol, h.Cols, h.Rows, interactive, id, owner);
+        var screenText = payload.Length >= 7 && ((TermHelloFlags)payload[6] & TermHelloFlags.ScreenText) != 0;
+        return new TermHello(h.Protocol, h.Cols, h.Rows, interactive, id, owner, screenText);
     }
 
     /// <summary>A Hello payload; null when it is too short to be one.</summary>

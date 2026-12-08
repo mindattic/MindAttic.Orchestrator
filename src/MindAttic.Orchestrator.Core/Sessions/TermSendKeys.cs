@@ -53,7 +53,7 @@ public static partial class TermSendKeys
 
         // 0x0: never takes the session's size, and its typing can't apply one (ViewerPolicy.Join/OwnerSize, M.ORCH-T2302).
         await stream.WriteAsync(TermProtocol.Frame(TermFrameKind.Hello,
-            TermProtocol.Hello(TermProtocol.Version, 0, 0, interactive: true, ViewerId)), connecting.Token).ConfigureAwait(false);
+            TermProtocol.Hello(TermProtocol.MultiViewer, 0, 0, interactive: true, ViewerId)), connecting.Token).ConfigureAwait(false);
 
         var bracketed = false;
         var live = false;

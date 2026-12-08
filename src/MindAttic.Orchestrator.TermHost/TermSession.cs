@@ -484,6 +484,11 @@ internal sealed class TermSession
                 await mine.Writer.ConfigureAwait(false);
                 return;
             }
+            if (h.ScreenText && agreed >= TermProtocol.ScreenTextVersion)
+            {
+                await AnswerScreenTextAsync(pipe, id, agreed.Value).ConfigureAwait(false);
+                return;
+            }
             bool owns;
             lock (gate) owns = policy.Join(mine.Id, h.Interactive, h.Cols, h.Rows, TermProtocol.MachineOf(h.ViewerId, Environment.MachineName), h.Owner);
             log.Write($"viewer {mine.Id} connected: protocol {agreed}, {(h.Interactive ? "interactive" : "read-only")}{(h.Owner ? ", the owner's" : "")}" +
@@ -582,6 +587,33 @@ internal sealed class TermSession
     /// <summary>The Size frame for viewer <paramref name="v"/>: with whether it owns the size for a protocol 2 viewer. Called under <see cref="gate"/>.</summary>
     private byte[] SizeFor(ViewerLink v) =>
         v.Protocol >= TermProtocol.MultiViewer ? TermProtocol.Size(cols, rows, policy.Owner == v.Id) : TermProtocol.Size(cols, rows);
+
+    /// <summary>Answers a screen text request (M.ORCH-T4071): the Hello, then the emulator's visible rows and whether the CLI is
+    /// asking (from <see cref="TermActivity"/>), then the pipe closes. The request never joins the viewers: no replay, no size,
+    /// no keyboard. With no emulator running only the Hello goes, so the viewer reads the close as no screen.</summary>
+    private async Task AnswerScreenTextAsync(NamedPipeServerStream pipe, long id, ushort protocol)
+    {
+        using var link = new ViewerLink(pipe, log) { Id = id, Protocol = protocol };
+        ushort c, r;
+        lock (gate) { c = cols; r = rows; }
+        var asking = TermActivity.Read(DateTime.UtcNow).TryGetValue(options.Id, out var badge) && badge.Activity == TermActivity.Asking;
+        TermScreenText? text;
+        lock (screenGate) text = ScreenText(screen, asking, ex => StopScreen(ex, "the emulator's screen text failed"));
+        link.Post(TermFrameKind.Hello, TermProtocol.Hello(protocol, c, r));
+        if (text is not null) link.Post(TermFrameKind.Screen, text.Payload());
+        link.Complete();
+        await link.Writer.ConfigureAwait(false);
+        log.Write($"viewer {id}: screen text {(text is null ? "not available (no emulator)" : $"{text.Lines.Count} row(s)")}");
+    }
+
+    /// <summary>What a screen text request gets from <paramref name="screen"/>: null when it isn't running or fails
+    /// (<paramref name="failed"/> is told).</summary>
+    internal static TermScreenText? ScreenText(HeadlessScreen? screen, bool asking, Action<Exception> failed)
+    {
+        if (screen is null) return null;
+        try { return new TermScreenText(asking, (ushort)screen.Cols, (ushort)screen.Rows, screen.VisibleLines()); }
+        catch (Exception ex) { failed(ex); return null; }
+    }
 
     /// <summary>Starts the headless emulator (M.ORCH-T929) at the session's size. When it can't start, the ring serves alone.</summary>
     private void StartScreen()

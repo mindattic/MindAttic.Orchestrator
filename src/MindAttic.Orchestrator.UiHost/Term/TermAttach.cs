@@ -54,7 +54,7 @@ internal sealed class TermAttach(WebSocket socket, Stream host)
     public async Task RunAsync(ushort cols, ushort rows, CancellationToken ct)
     {
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        await host.WriteAsync(TermProtocol.Frame(TermFrameKind.Hello, TermProtocol.Hello(TermProtocol.Version,
+        await host.WriteAsync(TermProtocol.Frame(TermFrameKind.Hello, TermProtocol.Hello(TermProtocol.MultiViewer,
             cols > 0 ? cols : DefaultCols, rows > 0 ? rows : DefaultRows, interactive: true, ViewerId, owner: true)), stop.Token).ConfigureAwait(false);
 
         var fromHost = HostToPageAsync(stop.Token);

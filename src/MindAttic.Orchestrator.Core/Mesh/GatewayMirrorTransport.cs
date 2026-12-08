@@ -85,7 +85,7 @@ public sealed class GatewayMirrorTransport : IMirrorTransport
         {
             // 0x0: never takes the session's size (ViewerPolicy.Join/OwnerSize, M.ORCH-T2302), as TermSendKeys does.
             await stream.WriteAsync(TermProtocol.Frame(TermFrameKind.Hello,
-                TermProtocol.Hello(TermProtocol.Version, 0, 0, interactive: true, viewerId)), ct).ConfigureAwait(false);
+                TermProtocol.Hello(TermProtocol.MultiViewer, 0, 0, interactive: true, viewerId)), ct).ConfigureAwait(false);
             var replay = "";
             while (true)
             {

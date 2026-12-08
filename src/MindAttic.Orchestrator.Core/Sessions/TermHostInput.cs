@@ -35,7 +35,7 @@ internal static class TermHostInput
         limit.CancelAfter(TermSendKeys.Timeout);
         await using var stream = await ConnectAsync(pipeName, limit.Token).ConfigureAwait(false);
         await stream.WriteAsync(TermProtocol.Frame(TermFrameKind.Hello,
-            TermProtocol.Hello(TermProtocol.Version, 0, 0, interactive: true, TermSendKeys.ViewerId)), limit.Token).ConfigureAwait(false);
+            TermProtocol.Hello(TermProtocol.MultiViewer, 0, 0, interactive: true, TermSendKeys.ViewerId)), limit.Token).ConfigureAwait(false);
         while (true)
         {
             var (kind, payload) = await TermProtocol.ReadFrameAsync(stream, limit.Token).ConfigureAwait(false);

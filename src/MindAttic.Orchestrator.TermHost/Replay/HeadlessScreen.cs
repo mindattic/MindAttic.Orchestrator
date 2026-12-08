@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Ghostty.Vt;
 using Ghostty.Vt.Enums;
 using Ghostty.Vt.Raw;
+using MindAttic.Orchestrator.Term;
 using MindAttic.Orchestrator.Term.Vt;
 
 namespace MindAttic.Orchestrator.TermHost.Replay;
@@ -108,6 +109,20 @@ internal sealed partial class HeadlessScreen : IDisposable
         var mode = on1049 ? 1049 : on1047 ? 1047 : 47;
         var enter = Encoding.ASCII.GetBytes($"\u001b[?{mode}h");
         return [.. primary, .. enter, .. "\u001b[H"u8, .. Without(alt, enter)];
+    }
+
+    /// <summary>The active screen's visible rows as plain text (M.ORCH-T4071), top to bottom, as <see cref="TermScreenText.Trim"/>
+    /// leaves them: no scrollback, no styles, each row on its own line.</summary>
+    public IReadOnlyList<string> VisibleLines()
+    {
+        using var formatter = terminal.CreateFormatter(FormatterFormat.PlainText, o =>
+        {
+            o.Unwrap = false;
+            o.Trim = true;
+        });
+        var rows = Encoding.UTF8.GetString(formatter.ToSpan()).ReplaceLineEndings("\n").Split('\n');
+        var top = OnAlternateScreen ? 0 : terminal.ScrollbackRows;
+        return TermScreenText.Trim(rows.Skip(top).Take(terminal.Rows));
     }
 
     /// <summary><paramref name="data"/> without the first occurrence of <paramref name="sequence"/>.</summary>
