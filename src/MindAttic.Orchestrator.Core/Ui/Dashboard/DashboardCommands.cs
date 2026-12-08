@@ -225,6 +225,7 @@ public sealed class DashboardCommands
         commands.Declare<RenameLoginCommand, bool>(RenameLoginCommand.Name, "user settings' name (SaveUserSettingsCommand)",
             p => [.. Email(p.Email), .. Blank(p.NewName, "new name")]);
         commands.Declare<SetOrgLimitCommand, bool>(SetOrgLimitCommand.Name, "user settings' limits, Reset (SaveUserSettingsCommand, ResetLimitCommand)", OrgLimit);
+        commands.Handle<SetOrgLimitCommand, bool>(SetOrgLimitCommand.Name, p => SetOrgLimit(model, p));
         commands.Declare<SwitchOrgCommand, bool>(SwitchOrgCommand.Name, "the org switcher (MainViewModel.Orgs)", p => Blank(p.OrgId, "org"));
         commands.Declare<SetBillingCommand, bool>(SetBillingCommand.Name, "the billing switch (MainViewModel.Billing)",
             p => BillingModes.Parse(p.Mode) is null ? [$"Not a billing mode: \"{p.Mode}\" (team or api, chosen by a person)."] : []);
@@ -283,6 +284,17 @@ public sealed class DashboardCommands
         if (!p.Reset && p.WeeklyPercent is null && p.FiveHourPercent is null) yield return "Give a weekly or 5-hour percentage, or reset.";
         if (p.WeeklyPercent is < 0 or > 100) yield return "The weekly percentage is 0 to 100.";
         if (p.FiveHourPercent is < 0 or > 100) yield return "The 5-hour percentage is 0 to 100.";
+    }
+
+    /// <summary>Stores the member's cutoffs as <c>/org limit</c> does, named by its Users row (M.ORCH-T3745); WPF's own handler
+    /// replaces this one there, so it also refreshes its tabs.</summary>
+    private static bool SetOrgLimit(DashboardModel model, SetOrgLimitCommand p)
+    {
+        var name = model.Users.Source.Value.Users.FirstOrDefault(u => string.Equals(u.Email, p.Email, StringComparison.OrdinalIgnoreCase))?.Title ?? p.Email;
+        static int? Percent(double? percent) => percent is { } v ? (int)Math.Round(v) : null;
+        if (p.Reset) Budget.UsageCutoffs.Reset(model.Store, p.Email, name);
+        else Budget.UsageCutoffs.Set(model.Store, p.Email, name, Percent(p.WeeklyPercent), Percent(p.FiveHourPercent));
+        return true;
     }
 
     private sealed class Entry(string name, Type @params, Type result, string origin, int order, Func<object, IReadOnlyList<string>> validate)

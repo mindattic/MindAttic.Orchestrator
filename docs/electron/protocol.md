@@ -203,7 +203,7 @@ Slices (filled in by M.ORCH-T3646 and the Core extraction tasks T3679 to T3690):
   | `cmd.users.signIn` | `SignInCommand { email? }` (none: sign in all) | bool | a login card's Sign in, Sign in all | host |
   | `cmd.users.signOut` | `SignOutCommand { email }` | bool | a login card's Log out (LogOutCommand) | host |
   | `cmd.users.rename` | `RenameLoginCommand { email, newName }` | bool | user settings' name (SaveUserSettingsCommand) | host |
-  | `cmd.orgs.limit` | `SetOrgLimitCommand { email, weeklyPercent?, fiveHourPercent?, reset }` (0 to 100) | bool | user settings' limits, Reset | host |
+  | `cmd.orgs.limit` | `SetOrgLimitCommand { email, weeklyPercent?, fiveHourPercent?, reset }` (0 to 100) | bool | user settings' limits, Reset | Core |
   | `cmd.orgs.switch` | `SwitchOrgCommand { orgId }` | bool | the org switcher | host |
   | `cmd.billing.set` | `SetBillingCommand { mode }` (team or api) | bool | the billing switch | host |
   | `cmd.cli.new` | `NewCliCommand { login, repo, machine?, prompt?, provider?, model?, kind?, elevated? }` (repo: a roster repo or a folder's full path; kind terminal or, Claude only, chat) | bool | Dashboard menu > New CLI…, Ctrl+Shift+N (NewCliWindow's Start; Electron's NewCliDialog) | Core: a terminal CLI started headless here, its tab docking once its host registers (WPF opens its own tab instead; a peer machine or a chat answers false) |

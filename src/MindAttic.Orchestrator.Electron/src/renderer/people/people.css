@@ -1,0 +1,51 @@
+/* Users, User Management and User Settings (M.ORCH-T3745): WPF's UsersWindow, LoginsModal and UserSettingsModal. */
+.orch-people {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ma-space-4);
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.orch-people__muted {
+  color: var(--ma-muted);
+}
+
+.orch-people__section {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--ma-muted);
+  margin-top: var(--ma-space-4);
+}
+
+.orch-people__row {
+  display: flex;
+  align-items: center;
+  gap: var(--ma-space-3);
+}
+
+.orch-people__who {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.orch-people__name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.orch-people__facts {
+  color: var(--ma-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.orch-people__error {
+  color: var(--ma-bad);
+}
