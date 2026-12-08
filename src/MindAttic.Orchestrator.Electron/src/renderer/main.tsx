@@ -1,13 +1,18 @@
 import "@mindattic/electron-react/styles.css";
 import "@mindattic/electron-shell/styles.css";
+import "./theme/orchestrator.css";
 import { createBridge } from "@mindattic/electron-react";
 import { defineApp, mountApp } from "@mindattic/electron-shell";
 import contract from "../../contract";
 import { HomePage } from "./pages/HomePage";
+import { VariantsPage } from "./pages/VariantsPage";
 
 const app = defineApp({
   name: "MindAttic Orchestrator",
-  pages: [{ id: "home", title: "Home", path: "/", component: HomePage }],
+  pages: [
+    { id: "home", title: "Home", path: "/", component: HomePage },
+    { id: "variants", title: "Variants", path: "/variants", component: VariantsPage },
+  ],
 });
 
 mountApp(app, "#root", { contract, bridge: createBridge({ role: "electron" }) });

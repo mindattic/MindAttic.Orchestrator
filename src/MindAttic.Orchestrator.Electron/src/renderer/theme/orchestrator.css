@@ -1,0 +1,107 @@
+/*
+ * The Orchestrator's theme layer over the kit's --ma-* tokens: only what the Orchestrator draws itself.
+ * Colours, type (Outfit), spacing, radii and motion are the kit's, so every kit theme recolours these too.
+ */
+:root {
+  /* Repo and agent states, as WPF's Palette.cs */
+  --orch-task-working: var(--ma-good);
+  --orch-task-waiting: var(--ma-warn);
+  --orch-task-tickets: var(--ma-link);
+  --orch-task-quiet: var(--ma-muted);
+  --orch-task-over: var(--ma-bad);
+  --orch-task-other: var(--ma-other);
+
+  /* Mesh node colours, as MeshNodeColours.Palette (3:1 or better on --ma-surface and --ma-chrome in Dark) */
+  --orch-node-1: #4fc3f7;
+  --orch-node-2: #ffb74d;
+  --orch-node-3: #81c784;
+  --orch-node-4: #f06292;
+  --orch-node-5: #ba68c8;
+  --orch-node-6: #fff176;
+  --orch-node-7: #4db6ac;
+  --orch-node-8: #e57373;
+  --orch-node-9: #7986cb;
+  --orch-node-10: #aed581;
+  --orch-node-11: #ff8a65;
+  --orch-node-12: #9575cd;
+}
+
+/* Tab-status badges: WPF's 18px MaTag, filled with the state's colour, its glyph in --ma-on-accent. */
+.ma-badge.orch-badge {
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 var(--ma-space-1);
+  border: 0;
+  background: var(--ma-badge-tone);
+  color: var(--ma-on-accent);
+}
+
+.ma-badge.orch-badge--busy,
+.ma-badge.orch-badge--goal {
+  --ma-badge-tone: var(--orch-task-working);
+}
+
+.ma-badge.orch-badge--asking {
+  --ma-badge-tone: var(--orch-task-waiting);
+}
+
+.ma-badge.orch-badge--idle {
+  --ma-badge-tone: var(--orch-task-quiet);
+}
+
+.ma-badge.orch-badge--locked {
+  --ma-badge-tone: var(--orch-task-over);
+}
+
+.orch-badge .orch-badge__spinner {
+  color: var(--ma-on-accent);
+}
+
+.orch-badge--goal .orch-badge__spinner .ma-spinner__ring {
+  border-right-color: currentColor;
+  border-bottom-color: transparent;
+  border-top-color: transparent;
+}
+
+/* The variants page */
+.orch-variants {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ma-space-9);
+  padding: var(--ma-space-9);
+  overflow: auto;
+}
+
+.orch-variants__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ma-space-4);
+}
+
+.orch-variants__title {
+  margin: 0;
+  font-size: var(--ma-text-heading);
+  font-weight: var(--ma-font-weight-semibold);
+}
+
+.orch-variants__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ma-space-6);
+}
+
+.orch-variants__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ma-space-3);
+  color: var(--ma-muted);
+  font-size: var(--ma-text-md);
+}
+
+.orch-variants__swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--ma-radius-sm);
+  background: var(--orch-swatch);
+}

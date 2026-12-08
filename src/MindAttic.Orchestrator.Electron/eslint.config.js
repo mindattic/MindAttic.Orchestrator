@@ -6,4 +6,8 @@ export default [
     files: ["src/main/**/*.ts", "src/preload/**/*.ts"],
     languageOptions: { parserOptions: { projectService: false, project: "./tsconfig.node.json" } },
   },
+  {
+    files: ["test/**/*.ts"],
+    languageOptions: { parserOptions: { projectService: false, project: "./tsconfig.test.json" } },
+  },
 ];
