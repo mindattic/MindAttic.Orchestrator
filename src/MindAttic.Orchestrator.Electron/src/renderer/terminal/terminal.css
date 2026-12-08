@@ -68,6 +68,12 @@
   background: var(--ma-chrome);
 }
 
+/* The kit's sparkline is an inline box 60px wide; here it's the strip's whole width (M.ORCH-T4319). */
+.orch-terminal-page__usage > .ma-chart {
+  display: flex;
+  width: 100%;
+}
+
 .orch-terminal-page__usage-caption {
   position: absolute;
   top: 2px;
