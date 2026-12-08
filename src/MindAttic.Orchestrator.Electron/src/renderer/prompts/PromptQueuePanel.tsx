@@ -1,6 +1,7 @@
 import { EmptyState, IconButton, ListView, Tooltip, type ListRowState } from "@mindattic/electron-react";
 import { useState, type KeyboardEvent } from "react";
 import { host } from "../host";
+import { PromptCompose } from "./PromptCompose";
 import { canChange, dropIndex, imageLabel, itemToolTip, queueTitle, stepIndex, type PromptQueue, type QueuedPrompt } from "./promptQueue";
 
 const glyph = { open: "", closed: "", up: "", down: "", send: "", remove: "" } as const;
@@ -91,12 +92,13 @@ export function PromptQueuePanel() {
   const prompts = host.useHostState("prompts");
   const tabs = host.useHostState("tabs");
   if (!prompts) return <EmptyState title="Prompt queue" description="Connecting to the backend..." />;
-  if (prompts.queues.length === 0) return <EmptyState title="Prompt queue" description="No CLI has a prompt queued." />;
   return (
     <div className="orch-queue-panel" data-testid="prompt-queue-panel">
+      {prompts.queues.length === 0 ? <EmptyState title="Prompt queue" description="No CLI has a prompt queued." /> : null}
       {prompts.queues.map((queue) => (
         <PromptQueueList key={queue.sessionId} queue={queue} title={queueTitle(queue.sessionId, tabs)} />
       ))}
+      <PromptCompose />
     </div>
   );
 }

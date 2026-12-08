@@ -74,3 +74,43 @@
   display: flex;
   flex: none;
 }
+
+/* The compose box (M.ORCH-T3735): WPF's PromptComposeBox under the queues, its CLIs, thumbnails and draft. */
+.orch-compose {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ma-space-3);
+  padding-top: var(--ma-space-4);
+  border-top: 1px solid var(--ma-border);
+}
+
+.orch-compose__targets,
+.orch-compose__images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ma-space-3) var(--ma-space-6);
+}
+
+.orch-compose__thumb {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border: 1px solid var(--ma-border);
+  border-radius: 4px;
+}
+
+.orch-compose__row {
+  display: flex;
+  gap: var(--ma-space-3);
+  align-items: flex-end;
+}
+
+.orch-compose__text {
+  flex: 1;
+}
+
+.orch-compose__note {
+  margin: 0;
+  color: var(--ma-muted);
+  font-size: var(--ma-text-sm);
+}
