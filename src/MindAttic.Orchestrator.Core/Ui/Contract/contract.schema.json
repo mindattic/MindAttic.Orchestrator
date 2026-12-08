@@ -1329,6 +1329,57 @@
         "type": "boolean"
       }
     },
+    "cmd.projects.discover": {
+      "description": "A login's Discover projects…: the git repos under the workspace root not on the roster yet.",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "path"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "cmd.projects.add": {
+      "description": "Discover Projects' Add: appends the picked repos to the roster, then reads the project list again; a folder discover doesn't list is skipped.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The picked repos' folders, as cmd.projects.discover listed them."
+          }
+        },
+        "required": [
+          "paths"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "integer",
+        "description": "How many were added."
+      }
+    },
     "cmd.commit.start": {
       "description": "Commit and push projects: showCommitProjects, or showCommitAll with all.",
       "params": {

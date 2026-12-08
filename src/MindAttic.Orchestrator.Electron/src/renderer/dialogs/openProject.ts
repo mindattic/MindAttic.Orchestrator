@@ -26,8 +26,11 @@ export const GENERAL_PROMPT_TIP = "A CLI at the workspace root, not in any one p
 /** What Refresh projects does (RefreshProjectListAsync). */
 export const REFRESH_TIP = "Read the project roster from GitHub again";
 
-/** Why Discover projects waits: no contract command lists or adds unregistered repos yet (M.ORCH-T4054). */
-export const DISCOVER_TIP = "Waits for Core to list and add unregistered repos (M.ORCH-T4054)";
+/** What Discover projects does (DiscoverProjectsAsync, M.ORCH-T4054). */
+export const DISCOVER_TIP = "Find git repos under the workspace root that aren't on the roster yet, and add the ones you pick";
+
+/** What Discover projects says when every repo is on the roster already. */
+export const NOTHING_TO_DISCOVER = "No git repos under the workspace root are missing from the roster.";
 
 /** A filter narrows the list from this many characters (OpenProjectWindow.FillProjects). */
 export const FILTER_MIN = 3;

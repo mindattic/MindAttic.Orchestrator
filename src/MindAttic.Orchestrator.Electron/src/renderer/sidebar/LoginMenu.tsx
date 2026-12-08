@@ -1,6 +1,6 @@
 import { IconButton, Menu, type MenuItem } from "@mindattic/electron-react";
 import { useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
-import { openOpenProjectDialog } from "../dialogs/OpenProjectDialog";
+import { openDiscoverProjects, openOpenProjectDialog } from "../dialogs/OpenProjectDialog";
 import { UserSettingsModal } from "../people/UserSettingsModal";
 import { host } from "../host";
 import { colourChoices, loginMenuEntries, type LoginCardEntry } from "./loginCards";
@@ -65,7 +65,9 @@ export function loginMenuItems(
           ? () => { openOpenProjectDialog(email); }
           : entry.id === "login.refreshProjects" && refreshProjects
             ? () => { refreshProjects(email); }
-            : undefined,
+            : entry.id === "login.discoverProjects"
+              ? openDiscoverProjects
+              : undefined,
   }));
 }
 

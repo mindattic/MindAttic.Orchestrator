@@ -5,7 +5,8 @@ using NUnit.Framework;
 namespace MindAttic.Orchestrator.Tests;
 
 /// <summary>The project roster in Core (M.ORCH-T4053): the projects slice from a roster read, the empty reason, a failed read keeping
-/// the last list, and where cmd.project.open opens (the General Prompt at the workspace root, a cloned roster repo's folder).</summary>
+/// the last list, and where cmd.project.open opens (the General Prompt at the workspace root, a cloned roster repo's folder); Discover
+/// Projects (M.ORCH-T4054) listing the unregistered repos and adding only the picked ones it lists.</summary>
 public sealed class ProjectsModelTests
 {
     private const string Root = @"D:\Projects\MindAttic";
@@ -49,5 +50,26 @@ public sealed class ProjectsModelTests
             Assert.That(model.Target(new OpenProjectCommand("a@example.com", "MindAttic.Tickets", "Claude"), Root), Is.Null);
             Assert.That(model.Target(new OpenProjectCommand("a@example.com", "Nope", "Claude"), Root), Is.Null);
         });
+    }
+
+    [Test]
+    public void Discover_lists_unregistered_repos_and_add_appends_only_picked_ones_it_lists()
+    {
+        var root = Directory.CreateTempSubdirectory("orch-discover-").FullName;
+        try
+        {
+            foreach (var name in new[] { "Known", "NewOne", "NewTwo" }) Directory.CreateDirectory(Path.Combine(root, name, ".git"));
+            Directory.CreateDirectory(Path.Combine(root, "NotGit"));
+            IReadOnlyList<RosterProject> Roster() => [new("Known", Path.Combine(root, "Known"), null)];
+            Assert.That(ProjectsModel.Discover(root, Roster).Select(r => r.Name), Is.EqualTo(new[] { "NewOne", "NewTwo" }));
+
+            IReadOnlyList<DiscoveredRepo>? appended = null;
+            var added = ProjectsModel.Add(root, [Path.Combine(root, "NewTwo") + @"", Path.Combine(root, "Known"), Path.Combine(root, "NotGit")], Roster,
+                r => { appended = r; return r.Count; });
+            Assert.That(added, Is.EqualTo(1));
+            Assert.That(appended!.Select(r => r.Name), Is.EqualTo(new[] { "NewTwo" }));
+            Assert.That(ProjectsModel.Add(root, [Path.Combine(root, "NotGit")], Roster, _ => throw new AssertionException("nothing to append")), Is.Zero);
+        }
+        finally { Directory.Delete(root, recursive: true); }
     }
 }

@@ -246,6 +246,16 @@ export default defineContract({
       'Projects menu > Open Project; no repo opens the General Prompt.',
     ),
     'cmd.projects.refresh': command(t.object({ login: t.optional(t.string()) }), done, 'Refresh projects.'),
+    'cmd.projects.discover': command(
+      none(),
+      t.array(t.object({ name: t.string(), path: t.string() }).named('DiscoveredRepo')),
+      "A login's Discover projects…: the git repos under the workspace root not on the roster yet.",
+    ),
+    'cmd.projects.add': command(
+      t.object({ paths: t.array(t.string()).describe("The picked repos' folders, as cmd.projects.discover listed them.") }),
+      t.integer().describe('How many were added.'),
+      "Discover Projects' Add: appends the picked repos to the roster, then reads the project list again; a folder discover doesn't list is skipped.",
+    ),
     'cmd.commit.start': command(
       t.object({ all: t.optional(t.boolean()), login: t.optional(t.string()) }),
       hostInstruction,

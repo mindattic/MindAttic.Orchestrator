@@ -264,6 +264,16 @@ public sealed record CmdProjectOpenParams(
 public sealed record CmdProjectsRefreshParams(
     [property: JsonPropertyName("login"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Login = null);
 
+public sealed record CmdProjectsDiscoverParams();
+
+public sealed record DiscoveredRepo(
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("path")] string Path);
+
+/// <param name="Paths">The picked repos' folders, as cmd.projects.discover listed them.</param>
+public sealed record CmdProjectsAddParams(
+    [property: JsonPropertyName("paths")] IReadOnlyList<string> Paths);
+
 public sealed record CmdCommitStartParams(
     [property: JsonPropertyName("all"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? All = null,
     [property: JsonPropertyName("login"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Login = null);
@@ -1222,6 +1232,8 @@ public static class OrchestratorMethodNames
     public const string CmdDaemonRestart = "cmd.daemon.restart";
     public const string CmdProjectOpen = "cmd.project.open";
     public const string CmdProjectsRefresh = "cmd.projects.refresh";
+    public const string CmdProjectsDiscover = "cmd.projects.discover";
+    public const string CmdProjectsAdd = "cmd.projects.add";
     public const string CmdCommitStart = "cmd.commit.start";
     public const string CmdLoginSetColour = "cmd.login.setColour";
     public const string CmdUnattendedPauseAll = "cmd.unattended.pauseAll";

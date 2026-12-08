@@ -6,7 +6,7 @@ import { discoverAddLabel, discoverHeader, type DiscoveredRepo } from "./openPro
 /**
  * WPF's DiscoverProjectsWindow on the kit: every git repo under the workspace root that isn't on the roster yet, each ticked
  * to start with; Add hands the ticked ones to `onAdd` and closes once it's done, and Cancel or Esc can't close it while it
- * runs. The login menu's Discover projects… opens it once Core lists and adds them (M.ORCH-T4054).
+ * runs. A login menu's Discover projects… opens it with what cmd.projects.discover lists, and Add sends cmd.projects.add (M.ORCH-T4054).
  */
 export function DiscoverProjectsDialog({
   repos,

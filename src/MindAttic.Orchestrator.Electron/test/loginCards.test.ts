@@ -69,7 +69,7 @@ void test("cards and charts are found by email, any case", () => {
 void test("the login menu is WPF's items; Open Project, User Settings and Change Color run here, and only signed in", () => {
   const entries = loginMenuEntries(card);
   assert.deepEqual(entries.map((e) => e.label), ["Open Project…", "Refresh projects", "Discover projects…", "User Settings…", "Change Color"]);
-  assert.deepEqual(entries.filter((e) => e.enabled).map((e) => e.id), ["login.openProject", "login.refreshProjects", "login.userSettings", "login.changeColor"]);
+  assert.deepEqual(entries.filter((e) => e.enabled).map((e) => e.id), ["login.openProject", "login.refreshProjects", "login.discoverProjects", "login.userSettings", "login.changeColor"]);
   assert.equal(loginMenuEntries({ signedIn: true, locked: true }).find((e) => e.id === "login.openProject")?.enabled, false);
   assert.ok(entries.filter((e) => !e.enabled).every((e) => e.toolTip));
   assert.equal(loginMenuEntries({ signedIn: false, locked: false }).some((e) => e.enabled), false);

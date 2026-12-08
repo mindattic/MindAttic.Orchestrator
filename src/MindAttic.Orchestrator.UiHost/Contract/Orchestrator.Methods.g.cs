@@ -199,6 +199,14 @@ public interface IOrchestratorMethods
     [HostMethod(OrchestratorMethodNames.CmdProjectsRefresh)]
     Task<bool> CmdProjectsRefreshAsync(CmdProjectsRefreshParams parameters, CancellationToken cancellationToken);
 
+    /// <summary>A login's Discover projects…: the git repos under the workspace root not on the roster yet.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdProjectsDiscover)]
+    Task<IReadOnlyList<DiscoveredRepo>> CmdProjectsDiscoverAsync(CmdProjectsDiscoverParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Discover Projects' Add: appends the picked repos to the roster, then reads the project list again; a folder discover doesn't list is skipped.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdProjectsAdd)]
+    Task<long> CmdProjectsAddAsync(CmdProjectsAddParams parameters, CancellationToken cancellationToken);
+
     /// <summary>Commit and push projects: showCommitProjects, or showCommitAll with all.</summary>
     [HostMethod(OrchestratorMethodNames.CmdCommitStart)]
     Task<HostInstruction> CmdCommitStartAsync(CmdCommitStartParams parameters, CancellationToken cancellationToken);

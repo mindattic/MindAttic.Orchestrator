@@ -89,7 +89,7 @@ export interface LoginMenuEntry {
  * WPF's login menu (ShowLoginMenu): Open Project, Refresh projects, Discover projects, User Settings and Change Color (Run
  * Launcher was retired in WPF, M.ORCH-T3429). Open Project opens its dialog, User Settings the modal (this login's name and
  * own cutoffs), Change Color its swatches (cmd.login.setColour, M.ORCH-T4044) and Refresh projects sends cmd.projects.refresh
- * (M.ORCH-T4053); Discover projects stays disabled until its Core command exists. Signed out, a login
+ * (M.ORCH-T4053), and Discover projects lists the unregistered repos to add (M.ORCH-T4054). Signed out, a login
  * keeps only what WPF keeps for it there, none of these, so each is disabled with why.
  */
 export function loginMenuEntries(card: Pick<LoginCardEntry, "signedIn" | "locked"> | undefined): LoginMenuEntry[] {
@@ -104,7 +104,7 @@ export function loginMenuEntries(card: Pick<LoginCardEntry, "signedIn" | "locked
       toolTip: !signedIn ? signedOut : locked ? "Locked: it can't open a CLI until it's unlocked again" : OPEN_PROJECT_TIP,
     },
     { id: "login.refreshProjects", label: "Refresh projects", enabled: signedIn, toolTip: signedIn ? REFRESH_TIP : signedOut },
-    { id: "login.discoverProjects", label: "Discover projects…", enabled: false, toolTip: DISCOVER_TIP },
+    { id: "login.discoverProjects", label: "Discover projects…", enabled: signedIn, toolTip: signedIn ? DISCOVER_TIP : signedOut },
     {
       id: "login.userSettings",
       label: "User Settings…",

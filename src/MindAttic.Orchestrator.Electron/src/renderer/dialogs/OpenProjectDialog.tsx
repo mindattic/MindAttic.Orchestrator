@@ -3,6 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import "./dialogs.css";
 import { parseRoute } from "../../shared/deeplink";
 import { host } from "../host";
+import { DiscoverProjectsDialog } from "./DiscoverProjectsDialog";
 import { defaultLogin } from "./newCli";
 import {
   emptyText,
@@ -16,7 +17,9 @@ import {
   openProjectNodes,
   pickedRepos,
   projectTip,
+  NOTHING_TO_DISCOVER,
   REFRESH_TIP,
+  type DiscoveredRepo,
 } from "./openProject";
 
 /** The login Open Project is open for: an email, "" for the login shown (or the first that can open one), undefined when shut. */
@@ -36,6 +39,15 @@ export const openOpenProjectDialog = (email?: string): void => {
   setOpenFor(email ?? "");
 };
 
+/** How many times a login menu's Discover projects… was chosen; the host lists the repos (cmd.projects.discover) on each. */
+let discoverAsked = 0;
+
+/** A login menu's Discover projects…: lists the git repos under the workspace root not on the roster, then shows them to add. */
+export const openDiscoverProjects = (): void => {
+  discoverAsked++;
+  for (const listener of listeners) listener();
+};
+
 /** How many times the Git menu's Refresh projects was chosen; the host sends cmd.projects.refresh on each. */
 let refreshAsked = 0;
 
@@ -51,6 +63,26 @@ export function OpenProjectDialogHost() {
   const email = useSyncExternalStore(subscribe, () => openFor);
   const asked = useSyncExternalStore(subscribe, () => refreshAsked);
   const refresh = host.useHostCall("cmd.projects.refresh");
+  const discoverWanted = useSyncExternalStore(subscribe, () => discoverAsked);
+  const discover = host.useHostCall("cmd.projects.discover");
+  const addProjects = host.useHostCall("cmd.projects.add");
+  const [discovered, setDiscovered] = useState<readonly DiscoveredRepo[] | undefined>(undefined);
+  useEffect(() => {
+    if (discoverWanted === 0) return;
+    void discover.call({}).then((repos) => {
+      if (!repos) return;
+      if (repos.length === 0) toast({ kind: "info", message: NOTHING_TO_DISCOVER });
+      else setDiscovered(repos);
+    });
+    // Only a new ask lists; the call's own state changing doesn't.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [discoverWanted]);
+  const add = async (picked: readonly DiscoveredRepo[]) => {
+    const added = await addProjects.call({ paths: picked.map((r) => r.path) });
+    if (added === undefined) return false;
+    toast({ kind: "success", message: `Added ${String(added)} project${added === 1 ? "" : "s"} to the roster.` });
+    return true;
+  };
   useEffect(() => {
     if (asked === 0) return;
     const shown = shownLogin();
@@ -58,7 +90,12 @@ export function OpenProjectDialogHost() {
     // Only a new ask sends; the call's own state changing doesn't.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asked]);
-  return email === undefined ? null : <OpenProjectDialog email={email} onClose={() => { setOpenFor(undefined); }} />;
+  return (
+    <>
+      {email === undefined ? null : <OpenProjectDialog email={email} onClose={() => { setOpenFor(undefined); }} />}
+      {discovered ? <DiscoverProjectsDialog repos={discovered} onAdd={add} onClose={() => { setDiscovered(undefined); }} /> : null}
+    </>
+  );
 }
 
 /** The login the shell shows: the login route's email, else "". */
