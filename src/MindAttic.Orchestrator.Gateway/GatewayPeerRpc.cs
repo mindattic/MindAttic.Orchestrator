@@ -14,6 +14,10 @@ internal static class GatewayPeerRpc
 {
     public const string HealthRoute = "/mesh/peers/{machine}/health";
 
+    /// <summary><c>POST</c>: <c>orchestrator mesh join</c> asks the machine to admit this one over its link (M.ORCH-T4243), with
+    /// <c>POST /mesh/join</c>'s body.</summary>
+    public const string JoinRoute = "/mesh/peers/{machine}/join";
+
     /// <summary>Each loopback route and the rpc method it asks of the machine it names: the health, and what
     /// <c>orchestrator mesh compare</c> reads of a peer (M.ORCH-T4242).</summary>
     public static readonly IReadOnlyList<(string Route, string Method)> Routes =
@@ -28,7 +32,7 @@ internal static class GatewayPeerRpc
     /// <see cref="PeerRpc.UiDump"/> and <see cref="PeerRpc.UiLive"/> as <c>GET /mesh/capture</c>, <c>/mesh/ui-dump</c> and
     /// <c>/mesh/ui-live</c> answer a peer's token (M.ORCH-T4242). <paramref name="log"/> takes each capture, naming the peer as
     /// <paramref name="roster"/> does.</summary>
-    public static void Register(ChannelRegistry channels, Func<RosterBody?>? roster = null, Action<string>? log = null) =>
+    public static void Register(ChannelRegistry channels, Func<RosterBody?>? roster = null, Action<string>? log = null, IMeshJoin? join = null) =>
         PeerRpc.Register(channels, new Dictionary<string, Func<string, JsonNode?, CancellationToken, Task<JsonNode?>>>
         {
             [PeerRpc.Health] = (_, _, _) => Task.FromResult(JsonSerializer.SerializeToNode(GatewayApp.Health())),
@@ -46,6 +50,7 @@ internal static class GatewayPeerRpc
                     try { File.Delete(file); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
                 }
             },
+            [PeerRpc.Join] = (nodeId, args, cancel) => JoinAsync(join ?? NoMeshJoin.Instance, roster?.Invoke(), nodeId, args, log, cancel),
             [PeerRpc.UiDump] = async (_, _, cancel) => TextAnswer(await TicketsRunner.RunUiDumpAsync(cancel).ConfigureAwait(false), channels.Options.MaxMessage),
             [PeerRpc.UiLive] = async (_, _, cancel) => TextAnswer(await TicketsRunner.RunUiReplicaAsync(cancel).ConfigureAwait(false), channels.Options.MaxMessage),
         });
@@ -86,24 +91,73 @@ internal static class GatewayPeerRpc
     }
 
     public static Func<string, string, CancellationToken, Task<(bool Known, JsonNode? Result)>> For(PeerConnectionManager? manager, Func<RosterBody?> roster) =>
-        async (machine, method, cancel) =>
+        (machine, method, cancel) => CallAsync(manager, roster, machine, method, null, cancel);
+
+    /// <summary><see cref="JoinRoute"/>'s caller (M.ORCH-T4243): the machine and the join's params to <see cref="PeerRpc.Join"/>'s
+    /// answer over that machine's link.</summary>
+    public static Func<string, JsonNode, CancellationToken, Task<(bool Known, JsonNode? Result)>> JoinFor(PeerConnectionManager manager)
+    {
+        var roster = new RosterStore(RosterStore.DefaultFile);
+        return JoinFor(manager, () => roster.Roster);
+    }
+
+    public static Func<string, JsonNode, CancellationToken, Task<(bool Known, JsonNode? Result)>> JoinFor(PeerConnectionManager? manager, Func<RosterBody?> roster) =>
+        (machine, args, cancel) => CallAsync(manager, roster, machine, PeerRpc.Join, args, cancel);
+
+    private static async Task<(bool Known, JsonNode? Result)> CallAsync(PeerConnectionManager? manager, Func<RosterBody?> roster, string machine, string method,
+        JsonNode? args, CancellationToken cancel)
+    {
+        var body = roster();
+        var now = DateTimeOffset.UtcNow;
+        if (body?.Members.FirstOrDefault(m => string.Equals(m.Machine, machine, StringComparison.OrdinalIgnoreCase) && !body.Refuses(m.NodeId, now)) is not { } member)
+            return (false, null);
+        if (manager?.Link(member.NodeId) is not { } link) throw new NoPeerLinkException(machine);
+        return (true, await PeerRpc.CallAsync(manager.Channels, link, method, args, cancel).ConfigureAwait(false));
+    }
+
+    /// <summary><see cref="PeerRpc.Join"/>'s answer to the peer whose link proved <paramref name="nodeId"/> (M.ORCH-T4243), as
+    /// <c>POST /mesh/join</c> admits: the link's node has to be the machine the params name on <paramref name="roster"/>, in place
+    /// of the Tailscale whois check, and <see cref="IMeshJoin.AdmitAsync"/> still checks the nonce. <c>{ peerKey }</c>, or
+    /// <c>{ error }</c> saying why not. Neither key is logged.</summary>
+    public static async Task<JsonNode?> JoinAsync(IMeshJoin join, RosterBody? roster, string nodeId, JsonNode? args, Action<string>? log, CancellationToken cancel)
+    {
+        MeshJoinRequest? request;
+        try { request = args.Deserialize<MeshJoinRequest>(); }
+        catch (JsonException) { request = null; }
+        if (GatewayMesh.Malformed(request) is { } bad) { log?.Invoke($"mesh join over a link from {nodeId} refused: {bad}"); return new JsonObject { ["error"] = bad }; }
+        string? why = null;
+        if (roster?.Member(nodeId) is not { } member || roster.Refuses(nodeId, DateTimeOffset.UtcNow) || !string.Equals(member.Machine, request!.Machine, StringComparison.OrdinalIgnoreCase))
+            why = $"the link it came over isn't {request!.Machine}'s on this machine's roster";
+        else
         {
-            var body = roster();
-            var now = DateTimeOffset.UtcNow;
-            if (body?.Members.FirstOrDefault(m => string.Equals(m.Machine, machine, StringComparison.OrdinalIgnoreCase) && !body.Refuses(m.NodeId, now)) is not { } member)
-                return (false, null);
-            if (manager?.Link(member.NodeId) is not { } link) throw new NoPeerLinkException(machine);
-            return (true, await PeerRpc.CallAsync(manager.Channels, link, method, null, cancel).ConfigureAwait(false));
-        };
+            var (exit, output) = await join.AdmitAsync(request.Machine!, request.Nonce!, request.PeerKeyForYou!, cancel).ConfigureAwait(false);
+            if (exit == 0 && GatewayMesh.MintedKey(output) is { } key)
+            {
+                log?.Invoke($"mesh peer {request.Machine} admitted over its link");
+                return new JsonObject { ["peerKey"] = key };
+            }
+            why = output.Trim() is { Length: > 0 } o ? o.Split('\n')[^1].Trim() : $"exit {exit}";
+        }
+        log?.Invoke($"mesh join of {request.Machine} over a link from {nodeId} refused: {why}");
+        return new JsonObject { ["error"] = why };
+    }
 
     /// <summary>Calls <paramref name="method"/> on <paramref name="machine"/> and answers its result. The caller has already
     /// checked who may.</summary>
-    public static async Task<IResult> ServeAsync(GatewayServices g, string machine, string method, CancellationToken cancel)
+    public static Task<IResult> ServeAsync(GatewayServices g, string machine, string method, CancellationToken cancel) =>
+        ServeAsync(g.PeerRpc is { } call ? () => call(machine, method, cancel) : null);
+
+    /// <summary>Asks <paramref name="machine"/> to admit this machine (M.ORCH-T4243) and answers its <c>{ peerKey }</c> or
+    /// <c>{ error }</c>. The caller has already checked who may.</summary>
+    public static Task<IResult> ServeJoinAsync(GatewayServices g, string machine, MeshJoinRequest request, CancellationToken cancel) =>
+        ServeAsync(g.PeerJoin is { } call && JsonSerializer.SerializeToNode(request) is { } args ? () => call(machine, args, cancel) : null);
+
+    private static async Task<IResult> ServeAsync(Func<Task<(bool Known, JsonNode? Result)>>? call)
     {
-        if (g.PeerRpc is not { } call) return Results.NotFound();
+        if (call is null) return Results.NotFound();
         try
         {
-            var (known, result) = await call(machine, method, cancel).ConfigureAwait(false);
+            var (known, result) = await call().ConfigureAwait(false);
             return known ? Results.Json(result) : Results.NotFound();
         }
         catch (Exception ex) when (ex is NoPeerLinkException or IOException or InvalidDataException)

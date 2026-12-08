@@ -98,6 +98,11 @@ internal sealed class GatewayServices
     /// whether the roster names the machine and the call's result. None by default, and then it answers 404.</summary>
     public Func<string, string, CancellationToken, Task<(bool Known, System.Text.Json.Nodes.JsonNode? Result)>>? PeerRpc { get; init; }
 
+    /// <summary>Asks a peer to admit this machine over its mesh link for <c>POST /mesh/peers/{machine}/join</c> (M.ORCH-T4243,
+    /// <see cref="GatewayPeerRpc.JoinFor(MindAttic.Orchestrator.Mesh.Transport.PeerConnectionManager)"/>): the machine and the join's
+    /// params, to whether the roster names the machine and its answer. None by default, and then it answers 404.</summary>
+    public Func<string, System.Text.Json.Nodes.JsonNode, CancellationToken, Task<(bool Known, System.Text.Json.Nodes.JsonNode? Result)>>? PeerJoin { get; init; }
+
     /// <summary>Hands a mesh peer's poke at <c>POST /mesh/poke</c> to this machine's dashboards (M.ORCH-T2693); none by default.</summary>
     public Action<MeshPokeEvent> MeshPoked { get; init; } = _ => { };
 
@@ -542,6 +547,25 @@ internal static class GatewayApp
                     return Results.StatusCode(StatusCodes.Status500InternalServerError);
                 }
             });
+
+        // orchestrator mesh join on this machine asks a peer to admit it over its mesh link (M.ORCH-T4243), under the same checks.
+        // The keys in the body and the answer are never logged.
+        app.MapPost(GatewayPeerRpc.JoinRoute, async (MeshJoinRequest? request, HttpContext http, string machine) =>
+        {
+            try
+            {
+                if (http.Connection.RemoteIpAddress is not { } address || !IPAddress.IsLoopback(address)) return Results.NotFound();
+                if (Authenticate(http, g) is not { } who) { AuditRefusal(g, "", RemoteOf(http), TokenRefusal(http)); return Results.Unauthorized(); }
+                if (!CanProbe(g, who) || who.Peer is not null) return Results.StatusCode(StatusCodes.Status403Forbidden);
+                if (GatewayMesh.Malformed(request) is not null) return Results.BadRequest();
+                return await GatewayPeerRpc.ServeJoinAsync(g, machine, request!, http.RequestAborted).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                g.Log.Error(ex, $"asking {TermProtocol.Sanitize(machine)} to admit this machine over its link failed; contained");
+                return Results.StatusCode(StatusCodes.Status500InternalServerError);
+            }
+        });
 
         app.MapPost("/mesh/remove", async (MeshRemoveRequest? request, HttpContext http) =>
         {

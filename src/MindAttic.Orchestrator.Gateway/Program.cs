@@ -164,12 +164,14 @@ try
         PeerStream = meshLinks is null ? null : GatewayPeerStream.For(meshLinks.Manager),
         // M.ORCH-T4084: orchestrator mesh handshake and doctor on this machine ask a peer's gateway health over that peer's link.
         PeerRpc = meshLinks is null ? null : GatewayPeerRpc.For(meshLinks.Manager),
+        // M.ORCH-T4243: orchestrator mesh join on this machine asks a peer to admit it over that peer's link.
+        PeerJoin = meshLinks is null ? null : GatewayPeerRpc.JoinFor(meshLinks.Manager),
     };
     // M.ORCH-T4084: enrolled peers call this node's rpc methods (its health) over their links.
     if (meshLinks is not null)
     {
         var rpcRoster = new MindAttic.Orchestrator.Mesh.Transport.RosterStore(MindAttic.Orchestrator.Mesh.Transport.RosterStore.DefaultFile);
-        GatewayPeerRpc.Register(meshLinks.Manager.Channels, () => rpcRoster.Roster, log.Write);
+        GatewayPeerRpc.Register(meshLinks.Manager.Channels, () => rpcRoster.Roster, log.Write, services.MeshJoin);
     }
     // M.ORCH-T3705: enrolled peers attach to this node's sessions over their links' term-stream channels, as the peer they proved.
     if (meshLinks is not null)

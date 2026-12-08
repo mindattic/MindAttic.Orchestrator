@@ -111,6 +111,32 @@ public static class MeshJoin
         return response.IsSuccessStatusCode ? (Field("peerKey"), null) : (null, $"{(int)response.StatusCode}: {Field("error") ?? response.ReasonPhrase}");
     };
 
+    /// <summary>A <see cref="JoinCall"/> over the peer's MindAttic link (M.ORCH-T4243): this machine's own gateway asks the peer's rpc
+    /// channel (<see cref="Sessions.GatewayClient.PeerJoinAsync"/>), within <paramref name="timeout"/>. The link's authenticated
+    /// node stands for the Tailscale whois check; the peer still checks the nonce.</summary>
+    public static JoinCall Link(TimeSpan timeout) => async (peer, machine, nonce, keyForPeer, ct) =>
+    {
+        if (Sessions.GatewayClient.LocalRemote() is not { } local) return (null, "this machine's gateway isn't running, so no mesh link carries it");
+        using var client = new Sessions.GatewayClient(local);
+        return await client.PeerJoinAsync(peer.Machine, machine, nonce, keyForPeer, timeout, ct).ConfigureAwait(false);
+    };
+
+    /// <summary>The <see cref="JoinCall"/> <paramref name="transport"/> (the <c>mesh.transport</c> setting) chooses, in
+    /// <see cref="Transport.PeerRpc.OverAsync"/>'s order: <paramref name="link"/> first when it includes the MindAttic transport,
+    /// <paramref name="tailscale"/> when it includes Tailscale too and the link didn't admit, only that under <c>tailscale</c>.</summary>
+    public static JoinCall Over(string? transport, JoinCall link, JoinCall tailscale) => async (peer, machine, nonce, keyForPeer, ct) =>
+    {
+        var (key, problem, _) = await Transport.PeerRpc.OverAsync<string>(transport,
+            () => link(peer, machine, nonce, keyForPeer, ct), () => Caught(tailscale, peer, machine, nonce, keyForPeer, ct)).ConfigureAwait(false);
+        return (key, problem);
+    };
+
+    private static async Task<(string? PeerKey, string? Problem)> Caught(JoinCall call, MeshMembers.Member peer, string machine, string nonce, string keyForPeer, CancellationToken ct)
+    {
+        try { return await call(peer, machine, nonce, keyForPeer, ct).ConfigureAwait(false); }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or System.Text.Json.JsonException) { return (null, ex.Message); }
+    }
+
     /// <summary>The T-SQL that drops <paramref name="machine"/>'s own SQL login, <c>mesh_&lt;machine&gt;</c>, and its users in the mesh and
     /// tickets databases (<c>orchestrator mesh remove</c>, M.ORCH-T2591), ending its open sessions first. Null for a name that isn't
     /// one (<see cref="GatewayRemotes.IsValidName"/>), so nothing else can reach the script.</summary>

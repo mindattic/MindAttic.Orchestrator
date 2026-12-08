@@ -270,6 +270,8 @@ internal sealed class MeshAdmitCommand : Command<MeshAdmitCommand.Settings>
 /// Refreshes this machine's gateway URL and pin on its own <c>mesh_members</c> row, writes a fresh join nonce there, then for each
 /// member with a gateway calls its <c>/mesh/join</c> (pinned with the pin from that member's own row) and keeps it as a peer remote
 /// with the key it answers. Members already kept as peers are left alone unless <c>--again</c>. setup-node.ps1 runs it last.
+/// When <c>mesh.transport</c> selects the MindAttic transport the call goes over the member's mesh link, through this machine's own
+/// gateway, and to its <c>/mesh/join</c> only when the setting selects Tailscale too and the link didn't admit (M.ORCH-T4243).
 /// Exit 1: not ready (no mesh, or no gateway on Tailscale); 2: a peer refused or didn't answer; 3: the shared database didn't answer.
 /// With a join code, <c>mesh join &lt;code&gt; --via &lt;host&gt;</c> joins with a code instead (M.ORCH-T3780, <see cref="MeshEnrol.Join"/>).
 /// </summary>
@@ -311,7 +313,8 @@ internal sealed class MeshJoinCommand : Command<MeshJoinCommand.Settings>
         try
         {
             members.Serve($"https://{ip}:{running.Port}", GatewayRemotes.NormalizePin(running.CertSha256));
-            results = MeshJoin.PairAsync(members, s.Gateway.Remotes, settings.Again, MeshJoin.Http(TimeSpan.FromSeconds(s.MeshJoinTimeoutSeconds)), Keep,
+            results = MeshJoin.PairAsync(members, s.Gateway.Remotes, settings.Again,
+                MeshJoin.Over(s.Gateway.MeshTransport, MeshJoin.Link(TimeSpan.FromSeconds(s.MeshJoinTimeoutSeconds)), MeshJoin.Http(TimeSpan.FromSeconds(s.MeshJoinTimeoutSeconds))), Keep,
                 null, CancellationToken.None).GetAwaiter().GetResult();
         }
         catch (SqlException ex)

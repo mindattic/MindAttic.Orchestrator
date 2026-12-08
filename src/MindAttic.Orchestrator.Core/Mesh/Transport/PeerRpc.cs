@@ -25,6 +25,10 @@ public static class PeerRpc
     /// saying why not.</summary>
     public const string Capture = "capture", UiDump = "ui-dump", UiLive = "ui-live";
 
+    /// <summary>What the peer's gateway answers at <c>POST /mesh/join</c> (M.ORCH-T4243), with that body as its params:
+    /// <c>{ peerKey }</c>, the key it minted for the caller, or <c>{ error }</c>. The link's own NodeId says who asks.</summary>
+    public const string Join = "join";
+
     /// <summary>A member reached as <paramref name="transport"/> (the <c>mesh.transport</c> setting) chooses, in
     /// <see cref="MeshDoctor.HealthOver"/>'s order: <paramref name="link"/> when the setting includes the MindAttic transport, then,
     /// when it includes Tailscale too and the link failed, <paramref name="tailscale"/>, whose failure then names the link's too.

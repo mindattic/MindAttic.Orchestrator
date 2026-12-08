@@ -818,6 +818,28 @@ public sealed class GatewayClient : IDisposable
         return json is null ? (null, error) : PeerText(json);
     }
 
+    /// <summary>Asks a mesh peer to admit this machine over its mesh link (M.ORCH-T4243): <c>POST /mesh/peers/{machine}/join</c> on
+    /// this machine's own gateway with <c>POST /mesh/join</c>'s body, the key the peer minted for this machine, or null and why not.
+    /// Never throws but on cancellation.</summary>
+    public async Task<(string? PeerKey, string? Problem)> PeerJoinAsync(string peer, string machine, string nonce, string keyForPeer, TimeSpan timeout, CancellationToken ct)
+    {
+        var (json, error) = await PeerCallAsync(peer, "join", timeout, ct, JsonSerializer.Serialize(new { machine, nonce, peerKeyForYou = keyForPeer })).ConfigureAwait(false);
+        return json is null ? (null, error) : PeerJoined(json);
+    }
+
+    /// <summary>The peer's rpc answer to a join: <c>{ peerKey }</c>, or its <c>{ error }</c>.</summary>
+    public static (string? PeerKey, string? Problem) PeerJoined(string answer)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(answer);
+            var root = doc.RootElement;
+            if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("peerKey", out var key) && key.ValueKind == JsonValueKind.String) return (key.GetString(), null);
+            return (null, PeerError(root) ?? "its answer over its mesh link held no peer key");
+        }
+        catch (JsonException) { return (null, "its answer over its mesh link wasn't JSON"); }
+    }
+
     /// <summary>The peer's rpc answer to a capture: <c>{ png, sidebar }</c>, or its <c>{ error }</c>.</summary>
     public static (byte[]? Png, Mesh.PixelRect? Sidebar, string? Error) PeerCapture(string answer)
     {
@@ -850,14 +872,15 @@ public sealed class GatewayClient : IDisposable
 
     /// <summary><c>GET /mesh/peers/{machine}/{call}</c> on this machine's own gateway: the peer's rpc answer as JSON, or null and why
     /// not. Never throws but on cancellation.</summary>
-    private async Task<(string? Json, string? Error)> PeerCallAsync(string machine, string call, TimeSpan timeout, CancellationToken ct)
+    private async Task<(string? Json, string? Error)> PeerCallAsync(string machine, string call, TimeSpan timeout, CancellationToken ct, string? body = null)
     {
         if (BaseUrl is null) return (null, $"its gateway URL ({Remote.Url}) isn't an https address");
         await MintIfDueAsync(ct).ConfigureAwait(false);
         if (token is null) return (null, "couldn't get a token from this machine's gateway: " + (mintProblem ?? "no owner key here"));
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, $"{BaseUrl}/mesh/peers/{Uri.EscapeDataString(machine)}/{call}");
+            using var request = new HttpRequestMessage(body is null ? HttpMethod.Get : HttpMethod.Post, $"{BaseUrl}/mesh/peers/{Uri.EscapeDataString(machine)}/{call}");
+            if (body is not null) request.Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             using var bounded = CancellationTokenSource.CreateLinkedTokenSource(ct);
             bounded.CancelAfter(timeout);

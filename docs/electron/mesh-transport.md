@@ -537,6 +537,26 @@ has a Path column per node (`here` for this machine) and `path` and `latencyMs` 
 reaches it. The path is how the peer is reached under the setting when the command ran, not a trace of the bytes a deploy
 or a pairing sent.
 
+`mesh compare`'s three reads of the peer go the same way as the health (M.ORCH-T4242). The rpc channel's `capture`,
+`ui-dump` and `ui-live` methods answer what the peer's `GET /mesh/capture`, `/mesh/ui-dump` and `/mesh/ui-live` answer a
+peer's token: `{ png, sidebar }` with the PNG as base64, or `{ json }` with the CLI's own output, or `{ error }` saying
+why not. An answer has to fit one channel message (`MeshChannelMessageKb`); a capture or dump that doesn't answers the
+error instead. This machine's gateway serves `GET /mesh/peers/{machine}/capture`, `/ui-dump` and `/ui-live` beside
+`/health`, under the same checks, and `GatewayClient.PeerCaptureAsync` and `PeerUiDumpAsync` ask them. `PeerRpc.OverAsync`
+chooses per read in `MeshDoctor.HealthOver`'s order: the link under `mindattic`, the link then the peer's Tailscale URL
+under `both`, only the URL under `tailscale`. The reads run one after another, since a link carries one rpc channel at a
+time. `mesh compare` prints `Read from <machine> over its mesh link.` (or each read's carrier when they differ) after
+the path line, and `Via` on `Peer` in `--json` lists them in order.
+
+`mesh join` without a code pairs the same way (M.ORCH-T4243). The rpc channel's `join` method takes `POST /mesh/join`'s
+body as its params and answers `{ peerKey }` or `{ error }`. The peer admits only when the link's authenticated NodeId is
+the roster member the params name, not refused, which stands for the Tailscale whois check; `orchestrator mesh admit`
+still checks and spends the nonce. This machine's gateway serves `POST /mesh/peers/{machine}/join` on loopback for the
+owner's own interact token, `GatewayClient.PeerJoinAsync` asks it, and `MeshJoin.Over` chooses between `MeshJoin.Link` and
+`MeshJoin.Http` in the same order. Over the link the two peer keys cross only the link and this machine's loopback, and
+neither end logs them. The command still needs this machine's gateway serving on its overlay address, and a member
+still needs a gateway URL on its `mesh_members` row, since the peer remote each side keeps records one.
+
 ## 13. Settings
 
 Every number here is a Vault setting (ORCH-LAW-5); defaults in brackets: `MeshNodeCertDays` (90),
