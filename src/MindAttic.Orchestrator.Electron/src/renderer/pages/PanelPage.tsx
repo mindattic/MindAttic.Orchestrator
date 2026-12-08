@@ -9,6 +9,7 @@ import { UserManagementModal } from "../people/UserManagementModal";
 import { UsersWindow } from "../people/UsersWindow";
 import { InboxModal } from "../notices/InboxModal";
 import { NotificationsModal } from "../notices/NotificationsModal";
+import { PacingPanel } from "../pacing/PacingPanel";
 import { PhasesView } from "../plans/PhasesView";
 import { PlansModal } from "../plans/PlansModal";
 import { PromptQueuePanel } from "../prompts/PromptQueuePanel";
@@ -34,6 +35,7 @@ const panelComponents: Partial<Record<PanelName, ComponentType>> = {
   users: UserManagementModal,
   people: UsersWindow,
   dashboard: DashboardWindow,
+  pacing: PacingPanel,
 };
 
 /** panel/{name}: one of the dashboard's panels. */

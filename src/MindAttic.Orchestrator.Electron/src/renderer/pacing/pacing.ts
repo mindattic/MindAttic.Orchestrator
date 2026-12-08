@@ -1,0 +1,43 @@
+import type { StateOf } from "@mindattic/electron-bridge/contract";
+import type contract from "@mindattic/orchestrator-contract";
+
+/** Core's unattended slice: each login's state, cutoffs, allowance and CLIs; the API key is never listed. */
+export type UnattendedSlice = StateOf<typeof contract, "unattended">;
+export type UnattendedLogin = UnattendedSlice["logins"][number];
+export type UnattendedCli = UnattendedLogin["clis"][number];
+
+/** Why a control is disabled: its command isn't in Core yet (M.ORCH-T4087). */
+export const pacingReasons = {
+  allow: "Allowing a login past its weekly target needs a command in Core (M.ORCH-T4087).",
+  allocate: "Turning /allocate on or off for one CLI or for others needs a command in Core (M.ORCH-T4087).",
+  pacingState: "Whether pacing is on isn't published yet (M.ORCH-T4087), so both are offered.",
+} as const;
+
+/** "42% of 98%", or "? of 98%" while the usage isn't known. */
+export function usageText(used: number | null, cutoffPercent: number): string {
+  return `${used === null ? "?" : `${String(Math.round(used))}%`} of ${String(cutoffPercent)}%`;
+}
+
+/** What the lock button does for a login: lock it unless it's locked now. */
+export function lockAction(login: Pick<UnattendedLogin, "state">): {
+  readonly label: string;
+  readonly locked: boolean;
+} {
+  return login.state === "locked" ? { label: "Unlock", locked: false } : { label: "Lock", locked: true };
+}
+
+/** The allowance line: past its weekly target until the reset, or held at its cutoff. */
+export function allowanceText(login: Pick<UnattendedLogin, "allowedPastWeek">): string {
+  return login.allowedPastWeek ? "Allowed past its weekly target until the reset" : "Stops at its weekly cutoff";
+}
+
+/** A CLI's /allocate as its row reads it: off, on for its own repo, or on for the repos it names. */
+export function allocateText(cli: Pick<UnattendedCli, "allocate" | "allocateRepos">): string {
+  if (!cli.allocate) return "/allocate off";
+  return cli.allocateRepos.length ? `/allocate on: ${cli.allocateRepos.join(", ")}` : "/allocate on";
+}
+
+/** The master switch's button: Pause all while /allocate is on, else Resume all. */
+export function masterAction(allocateOn: boolean): { readonly label: string; readonly pause: boolean } {
+  return allocateOn ? { label: "Pause all", pause: true } : { label: "Resume all", pause: false };
+}

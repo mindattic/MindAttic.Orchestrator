@@ -4,6 +4,7 @@ import { areaInfo } from "./areas";
 import { aboutInfo } from "./mainMenu";
 import { commands, menus } from "./menus";
 import { codePages, flowPages, ticketsPages } from "./pages";
+import { pacingSettings } from "../pacing/PacingPanel";
 import { dashboardSettings } from "./preferences";
 import { statusItems } from "./statusItems";
 
@@ -18,6 +19,6 @@ export const app = defineApp({
   commands,
   menus,
   statusItems,
-  settings: [dashboardSettings],
+  settings: [dashboardSettings, pacingSettings],
   about: aboutInfo,
 });

@@ -116,6 +116,7 @@ export const menus: readonly MenuContribution[] = [
   menu("orchestrator.settings", "Settings", 40, [
     pendingItem("orchestrator.settings.vault", "Vault", pendingReasons.vault),
     panelItem("users", "Users…"),
+    panelItem("pacing", "Pacing and allocation…"),
     pendingItem("orchestrator.project.settings", "Project settings", pendingReasons.projectSettings),
     separator,
     pendingItem("orchestrator.provider", "Provider", pendingReasons.projectSettings),
