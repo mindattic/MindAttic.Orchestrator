@@ -30,6 +30,17 @@ export function pasteNeedsConfirm(text: string, bracketed: boolean): boolean {
   return !bracketed && pastedLineCount(text) > 1;
 }
 
+/**
+ * What dropping files types into the CLI: each full path, in double quotes when it holds a space or a character a shell
+ * would read (as Windows Terminal drops them), separated by spaces. Paths the shell has no local file for are skipped.
+ */
+export function droppedPathsText(paths: readonly (string | undefined)[]): string {
+  return paths
+    .filter((path): path is string => !!path)
+    .map((path) => (/[\s"&|<>^();,'`$%!]/.test(path) ? `"${path.replace(/"/g, "")}"` : path))
+    .join(" ");
+}
+
 export interface KeyChord {
   readonly key: string;
   readonly ctrlKey: boolean;

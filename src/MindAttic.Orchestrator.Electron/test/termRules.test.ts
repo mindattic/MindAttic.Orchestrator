@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   copyChord,
+  droppedPathsText,
   isKeptChord,
   isShiftInsert,
   pastedLineCount,
@@ -38,6 +39,13 @@ void test("several lines ask first only while bracketed paste is off", () => {
   assert.equal(pasteNeedsConfirm("a\nb", false), true);
   assert.equal(pasteNeedsConfirm("a\r\nb", true), false);
   assert.equal(pastedLineCount("a\r\nb\rc\n"), 3);
+});
+
+void test("dropped files type their full paths, quoted when a shell would split or read them", () => {
+  assert.equal(droppedPathsText(["C:\\a\\b.txt"]), "C:\\a\\b.txt");
+  assert.equal(droppedPathsText(["C:\\My Files\\b.txt", "D:\\x&y.md"]), '"C:\\My Files\\b.txt" "D:\\x&y.md"');
+  assert.equal(droppedPathsText([undefined, "C:\\a", ""]), "C:\\a");
+  assert.equal(droppedPathsText([]), "");
 });
 
 void test("plain Ctrl+C copies and Ctrl+X cuts; other chords go to the CLI", () => {

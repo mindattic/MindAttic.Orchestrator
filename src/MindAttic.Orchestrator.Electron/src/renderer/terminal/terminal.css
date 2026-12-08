@@ -15,6 +15,16 @@
   background: var(--ma-chrome);
 }
 
+.orch-terminal-page__bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--ma-space-2);
+  padding: var(--ma-space-1) var(--ma-space-3);
+  background: var(--ma-chrome);
+}
+
 .orch-terminal-page__screen {
   flex: 1;
   min-height: 0;

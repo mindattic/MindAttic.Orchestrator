@@ -1,10 +1,12 @@
-import { Badge, Button, confirm, type BadgeKind } from "@mindattic/electron-react";
+import { Badge, Button, confirm, usePlatform, type BadgeKind } from "@mindattic/electron-react";
 import { Terminal, TerminalSession, type TerminalHandle, type TerminalSize } from "@mindattic/electron-react/rich";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { routePath } from "../../shared/deeplink";
 import { TermCloseCode, type TermHostText } from "../../shared/termWire";
 import { TermConnection, type TermState } from "./termConnection";
 import {
   copyChord,
+  droppedPathsText,
   isKeptChord,
   isShiftInsert,
   pastedLineCount,
@@ -25,6 +27,7 @@ export interface TerminalPageProps {
  * A TermHost CLI in xterm (M.ORCH-T3729), over UiHost's /term socket relayed by Main: the replay then live output,
  * typing, paste (bracketed when the CLI asks, confirmed when several lines would each press Enter), Ctrl+C and Ctrl+X
  * over a selection, the host's size while another viewer owns it, and attaching again whenever the socket drops.
+ * Dropped files type their paths, and the CLI can open in its own window attached to the same session (M.ORCH-T4040).
  */
 export function TerminalPage({ sessionId, title }: TerminalPageProps) {
   const terminal = useRef<TerminalHandle>(null);
@@ -33,6 +36,7 @@ export function TerminalPage({ sessionId, title }: TerminalPageProps) {
   const owned = useRef(true);
   const [state, setState] = useState<TermState>({ kind: "connecting", attempt: 0 });
   const session = useRef<TerminalSession | undefined>(undefined);
+  const shell = usePlatform();
 
   useEffect(() => {
     const size = terminal.current?.size;
@@ -135,13 +139,30 @@ export function TerminalPage({ sessionId, title }: TerminalPageProps) {
       event.stopPropagation();
       void paste(event.clipboardData?.getData("text/plain") ?? "");
     };
+    const onDragOver = (event: DragEvent) => {
+      if (!event.dataTransfer?.types.includes("Files")) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = shell.pathForFile ? "copy" : "none";
+    };
+    const onDrop = (event: DragEvent) => {
+      const files = event.dataTransfer?.files;
+      if (!files?.length) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (!shell.pathForFile) return;
+      void paste(droppedPathsText(Array.from(files, (file) => shell.pathForFile?.(file))));
+    };
     element.addEventListener("keydown", onKeyDown, true);
     element.addEventListener("paste", onPaste, true);
+    element.addEventListener("dragover", onDragOver, true);
+    element.addEventListener("drop", onDrop, true);
     return () => {
       element.removeEventListener("keydown", onKeyDown, true);
       element.removeEventListener("paste", onPaste, true);
+      element.removeEventListener("dragover", onDragOver, true);
+      element.removeEventListener("drop", onDrop, true);
     };
-  }, [paste]);
+  }, [paste, shell]);
 
   const status = describe(state);
   return (
@@ -159,6 +180,19 @@ export function TerminalPage({ sessionId, title }: TerminalPageProps) {
               Reconnect
             </Button>
           )}
+        </div>
+      )}
+      {shell.capabilities.secondaryWindows && (
+        <div className="orch-terminal-page__bar">
+          <Button
+            size="sm"
+            title="Open this CLI in its own window, attached to the same session"
+            onClick={() => {
+              void shell.openWindow?.(routePath({ kind: "cli", tabId: sessionId })).catch(() => undefined);
+            }}
+          >
+            Open in own window
+          </Button>
         </div>
       )}
       <div ref={frame} className="orch-terminal-page__screen">
