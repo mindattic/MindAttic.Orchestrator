@@ -46,6 +46,10 @@ internal sealed record HostOptions
     /// <summary>How long the keyboard holder must be idle before another viewer's keys take it (M.ORCH-T2558, <c>--input-handoff</c>
     /// seconds; the Vault's InputHandoffSeconds).</summary>
     public TimeSpan InputHandoff { get; init; } = TimeSpan.FromSeconds(TermProtocol.DefaultInputHandoffSeconds);
+
+    /// <summary>How often the host reports its flow totals while they move (M.ORCH-T4116, <c>--flow-sample</c> milliseconds; the
+    /// Vault's FlowSampleMs).</summary>
+    public TimeSpan FlowSample { get; init; } = TimeSpan.FromMilliseconds(TermProtocol.DefaultFlowSampleMs);
     public bool Launch { get; init; }
 
     /// <summary>No registry file and no term-session announcement (<c>--unlisted</c>).</summary>
@@ -80,6 +84,7 @@ internal sealed record HostOptions
         var env = new List<KeyValuePair<string, string?>>();
         var linger = DefaultLinger;
         var handoff = TimeSpan.FromSeconds(TermProtocol.DefaultInputHandoffSeconds);
+        var flowSample = TimeSpan.FromMilliseconds(TermProtocol.DefaultFlowSampleMs);
         bool launch = false, prepared = false, unlisted = false, isMenu = false;
         var command = new List<string>();
         for (var i = 0; i < args.Count; i++)
@@ -120,6 +125,10 @@ internal sealed record HostOptions
                     if (!int.TryParse(args[++i], out var handoffSeconds) || handoffSeconds < 0 || handoffSeconds > 3600) { error = $"--input-handoff wants seconds (0 to 3600), not '{args[i]}'."; return null; }
                     handoff = TimeSpan.FromSeconds(handoffSeconds);
                     break;
+                case "--flow-sample" when hasValue:
+                    if (!int.TryParse(args[++i], out var sampleMs) || sampleMs < 100 || sampleMs > 60000) { error = $"--flow-sample wants milliseconds (100 to 60000), not '{args[i]}'."; return null; }
+                    flowSample = TimeSpan.FromMilliseconds(sampleMs);
+                    break;
                 case "--linger" when hasValue:
                     if (!int.TryParse(args[++i], out var seconds) || seconds < 0) { error = $"--linger wants seconds, not '{args[i]}'."; return null; }
                     // Capped below a wait's own limit (int.MaxValue ms, about 24.8 days): past it the wait threw and the host left
@@ -138,7 +147,7 @@ internal sealed record HostOptions
         if ((peerSid is null) != (registry is null)) { error = "--peer-sid and --registry go together."; return null; }
         return new HostOptions
         {
-            Id = id ?? TermProtocol.NewSessionId(), Cwd = cwd, Env = env, Title = title, Login = login, Repo = repo, Linger = linger, InputHandoff = handoff, Launch = launch,
+            Id = id ?? TermProtocol.NewSessionId(), Cwd = cwd, Env = env, Title = title, Login = login, Repo = repo, Linger = linger, InputHandoff = handoff, FlowSample = flowSample, Launch = launch,
             EnvPrepared = prepared, Unlisted = unlisted, IsMenu = isMenu, Command = command, PeerSid = peerSid, RegistryDir = registry,
         };
     }
@@ -147,7 +156,7 @@ internal sealed record HostOptions
     /// and without <c>--env</c> (applied to the launching process's environment instead, which the host inherits).</summary>
     public IReadOnlyList<string> DetachedArguments()
     {
-        var args = new List<string> { "--id", Id, "--env-prepared", "--linger", ((int)Linger.TotalSeconds).ToString(), "--input-handoff", ((int)InputHandoff.TotalSeconds).ToString() };
+        var args = new List<string> { "--id", Id, "--env-prepared", "--linger", ((int)Linger.TotalSeconds).ToString(), "--input-handoff", ((int)InputHandoff.TotalSeconds).ToString(), "--flow-sample", ((int)FlowSample.TotalMilliseconds).ToString() };
         if (Cwd is not null) args.AddRange(["--cwd", Cwd]);
         if (Title is not null) args.AddRange(["--title", Title]);
         if (Login is not null) args.AddRange(["--login", Login]);

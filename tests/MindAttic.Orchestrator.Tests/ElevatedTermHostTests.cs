@@ -100,7 +100,10 @@ public sealed class ElevatedTermHostTests
         var seconds = args[at + 1];
         Assert.That(int.TryParse(seconds, out var value) && value is >= 0 and <= 3600, Is.True);
         Assert.That(at, Is.LessThan(args.IndexOf("--")), "a host option, not part of the CLI's command line");
-        var launch = TermLauncher.Arguments(Spec(), "elev123", ["--input-handoff", seconds]);
+        // And the Vault's --flow-sample (M.ORCH-T4116), the same way.
+        var sampleAt = args.IndexOf("--flow-sample");
+        Assert.That(sampleAt, Is.GreaterThan(0).And.LessThan(args.IndexOf("--")), "the flow report's interval is passed as a host option");
+        var launch = TermLauncher.Arguments(Spec(), "elev123", ["--input-handoff", seconds, "--flow-sample", args[sampleAt + 1]]);
         Assert.That(args, Is.EqualTo(launch), "the same arguments as an unelevated launch");
         Assert.That(args[0], Is.EqualTo("--launch"));
     }

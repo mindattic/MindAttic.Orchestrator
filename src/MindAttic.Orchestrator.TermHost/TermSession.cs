@@ -80,6 +80,9 @@ internal sealed class TermSession
     // M.ORCH-T925: the registry file and the term-session announcements.
     private Registration? registration;
 
+    // M.ORCH-T4116: what passes through this host. The data path only adds to it; the registration reports it on its own thread.
+    private readonly TermFlowMeter flow = new();
+
     // M.ORCH-T929: the headless emulator the exact replay is taken from; null when it couldn't start or has failed, and the
     // ring above serves alone. Fed, resized and snapshotted only under screenGate.
     private HeadlessScreen? screen;
@@ -116,7 +119,7 @@ internal sealed class TermSession
         if (options.Unlisted) log.Write("unlisted: no registry file, no term-session announcement");
         else
         {
-            try { registration = new Registration(options, commandLine, cols, rows, log); registration.Start(); }
+            try { registration = new Registration(options, commandLine, cols, rows, log, flow, ViewerCount); registration.Start(); }
             catch (Exception ex) { log.Error(ex, "registering the session failed; running unregistered"); registration = null; }
         }
 
@@ -308,6 +311,7 @@ internal sealed class TermSession
 
     private void OnOutput(ReadOnlySpan<byte> chunk)
     {
+        flow.CliOutput(chunk.Length);
         Volatile.Write(ref lastOutputTicks, Environment.TickCount64);
         lock (screenGate)
         {
@@ -472,7 +476,7 @@ internal sealed class TermSession
                 return;
             }
             var agreed = TermProtocol.Negotiate(h.Protocol);
-            mine = new ViewerLink(pipe, log) { Id = id, Protocol = agreed ?? TermProtocol.Version };
+            mine = new ViewerLink(pipe, log, flow) { Id = id, Protocol = agreed ?? TermProtocol.Version };
             mine.ExitDelivered += exitSeen.Set;
             if (agreed is null)
             {
@@ -593,7 +597,7 @@ internal sealed class TermSession
     /// no keyboard. With no emulator running only the Hello goes, so the viewer reads the close as no screen.</summary>
     private async Task AnswerScreenTextAsync(NamedPipeServerStream pipe, long id, ushort protocol)
     {
-        using var link = new ViewerLink(pipe, log) { Id = id, Protocol = protocol };
+        using var link = new ViewerLink(pipe, log, flow) { Id = id, Protocol = protocol };
         ushort c, r;
         lock (gate) { c = cols; r = rows; }
         var asking = TermActivity.Read(DateTime.UtcNow).TryGetValue(options.Id, out var badge) && badge.Activity == TermActivity.Asking;
@@ -649,6 +653,7 @@ internal sealed class TermSession
         while (!link.IsClosed)
         {
             var (kind, payload) = await TermProtocol.ReadFrameAsync(pipe).ConfigureAwait(false);
+            flow.ViewerReceived(5 + payload.Length);
             switch (kind)
             {
                 case TermFrameKind.Input:
@@ -850,16 +855,20 @@ internal sealed class TermSession
         lock (gate) { if (exited) return; }
         lock (inputGate)
         {
-            try { ptyIn!.Write(bytes); ptyIn.Flush(); }
+            try { ptyIn!.Write(bytes); ptyIn.Flush(); flow.CliInput(bytes.Length); }
             catch (Exception ex) when (ex is IOException or ObjectDisposedException) { }
         }
     }
+
+    /// <summary>The viewers attached now, for the registration's flow report (its own thread, never the data path).</summary>
+    private int ViewerCount() { lock (gate) return viewers.Count; }
 
     /// <summary>Removes <paramref name="link"/> from the viewers and closes it. Called under <see cref="gate"/>.</summary>
     private void Drop(ViewerLink link)
     {
         // Its reader ends on the closed pipe, and hands the size over if it owned it (ServeAsync).
         if (viewers.Remove(link)) log.Write($"viewer {link.Id} dropped");
+        link.Failed();
         link.Dispose();
     }
 }

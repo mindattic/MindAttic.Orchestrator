@@ -166,7 +166,7 @@ public static class TermLauncher
             // The host's own folder, never the CLI's: the launch holds no handle on a repo or worktree.
             WorkingDirectory = Path.GetDirectoryName(host) ?? AppContext.BaseDirectory,
         };
-        foreach (var arg in Arguments(spec, id, HandoffArguments())) psi.ArgumentList.Add(arg);
+        foreach (var arg in Arguments(spec, id, SettingsArguments())) psi.ArgumentList.Add(arg);
         foreach (var (key, value) in spec.Environment)
         {
             if (value is null) psi.Environment.Remove(key);
@@ -307,7 +307,7 @@ public static class TermLauncher
             Verb = "runas",
             WorkingDirectory = Path.GetDirectoryName(host) ?? AppContext.BaseDirectory,
         };
-        foreach (var arg in Arguments(spec, id, HandoffArguments())) psi.ArgumentList.Add(arg);
+        foreach (var arg in Arguments(spec, id, SettingsArguments())) psi.ArgumentList.Add(arg);
         return psi;
     }
 
@@ -316,14 +316,16 @@ public static class TermLauncher
     private static string? AgentOf(TermLaunchSpec spec) =>
         spec.Environment.TryGetValue(AgentIds.EnvVar, out var agent) ? AgentIds.Normalize(agent) : null;
 
-    /// <summary><c>--input-handoff</c> with the Vault's InputHandoffSeconds (M.ORCH-T2558), read as each host starts; none when the
-    /// settings can't be read, so the host keeps its default.</summary>
-    private static IEnumerable<string> HandoffArguments()
+    /// <summary><c>--input-handoff</c> with the Vault's InputHandoffSeconds (M.ORCH-T2558) and <c>--flow-sample</c> with its
+    /// FlowSampleMs (M.ORCH-T4116), read as each host starts; none when the settings can't be read, so the host keeps its defaults.</summary>
+    private static IEnumerable<string> SettingsArguments()
     {
-        int seconds;
-        try { seconds = new Settings.JsonStore().LoadSettings().InputHandoffSeconds; }
+        Settings.OrchestratorSettings settings;
+        try { settings = new Settings.JsonStore().LoadSettings(); }
         catch (Exception) { return []; }
-        return ["--input-handoff", Math.Clamp(seconds, 0, 3600).ToString(System.Globalization.CultureInfo.InvariantCulture)];
+        var invariant = System.Globalization.CultureInfo.InvariantCulture;
+        return ["--input-handoff", Math.Clamp(settings.InputHandoffSeconds, 0, 3600).ToString(invariant),
+                "--flow-sample", Math.Clamp(settings.FlowSampleMs, 100, 60000).ToString(invariant)];
     }
 
     /// <param name="hostOptions">More host options (e.g. <c>--input-handoff</c>), placed before the <c>--</c>: anything after it is the

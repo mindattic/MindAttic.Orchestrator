@@ -183,6 +183,10 @@ public static class TermProtocol
     /// Vault's InputHandoffSeconds sets it, through the host's <c>--input-handoff</c>.</summary>
     public const int DefaultInputHandoffSeconds = 2;
 
+    /// <summary>The default for how often a host reports its flow totals (M.ORCH-T4116); the Vault's FlowSampleMs sets it, through
+    /// the host's <c>--flow-sample</c>.</summary>
+    public const int DefaultFlowSampleMs = 1000;
+
     /// <summary>A Typing frame's payload (M.ORCH-T2558): whether the receiving viewer holds the keyboard, and the holder's machine.</summary>
     public static byte[] Holder(bool yours, string holder) => [yours ? (byte)1 : (byte)0, .. Encoding.UTF8.GetBytes(LogSafeId(holder))];
 

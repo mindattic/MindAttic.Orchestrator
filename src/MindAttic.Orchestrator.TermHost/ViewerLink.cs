@@ -18,11 +18,16 @@ internal sealed class ViewerLink : IDisposable
     private long backlog;
     private int inFlight;
     private int closed;
+    private int failed;
 
-    public ViewerLink(Stream pipe, HostLog log)
+    // The host's flow totals (M.ORCH-T4116); null for a link nothing counts.
+    private readonly TermFlowMeter? flow;
+
+    public ViewerLink(Stream pipe, HostLog log, TermFlowMeter? flow = null)
     {
         this.pipe = pipe;
         this.log = log;
+        this.flow = flow;
         Writer = Task.Run(WriteLoopAsync);
     }
 
@@ -62,6 +67,7 @@ internal sealed class ViewerLink : IDisposable
             // The frame that tipped it over is never queued, so it is counted out again (M.ORCH-T3201).
             Interlocked.Add(ref backlog, -frame.Length);
             log.Write($"viewer dropped: over {MaxBacklog / (1024 * 1024)} MB of output waiting");
+            Failed();
             Dispose();
             return false;
         }
@@ -72,6 +78,12 @@ internal sealed class ViewerLink : IDisposable
 
     /// <summary>Stops taking frames and closes the pipe once the queued ones are written.</summary>
     public void Complete() => queue.Writer.TryComplete();
+
+    /// <summary>Counts this link as failed or dropped in the host's flow totals, once however many places notice.</summary>
+    public void Failed()
+    {
+        if (Interlocked.Exchange(ref failed, 1) == 0) flow?.Failed();
+    }
 
     private async Task WriteLoopAsync()
     {
@@ -84,6 +96,7 @@ internal sealed class ViewerLink : IDisposable
                 await pipe.WriteAsync(frame).ConfigureAwait(false);
                 await pipe.FlushAsync().ConfigureAwait(false);
                 ReleaseInFlight();
+                flow?.ViewerSent(frame.Length);
                 if (frame[0] == (byte)TermFrameKind.Exit)
                 {
                     Volatile.Write(ref exitWritten, true);
@@ -91,8 +104,9 @@ internal sealed class ViewerLink : IDisposable
                 }
             }
         }
-        catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException or OperationCanceledException) { }
-        catch (Exception ex) { log.Error(ex, "viewer writer failed; contained"); }
+        // A write that failed on a link nobody had closed is the link failing; one cut short by its own close is not.
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException or OperationCanceledException) { if (!IsClosed) Failed(); }
+        catch (Exception ex) { Failed(); log.Error(ex, "viewer writer failed; contained"); }
         finally
         {
             // The frame whose write failed is never sent either.

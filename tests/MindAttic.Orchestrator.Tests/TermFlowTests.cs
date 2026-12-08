@@ -1,4 +1,6 @@
 using MindAttic.Orchestrator.Term;
+using MindAttic.Orchestrator.TermHost;
+using NUnit.Framework;
 
 namespace MindAttic.Orchestrator.Tests;
 
@@ -79,5 +81,38 @@ public class TermFlowTests
     {
         var sent = new TermSessionEvent(Record() with { Flow = new TermFlowCounts { CliOutBytes = 1 } }, TermSessionEvents.Flow);
         Assert.That(sent.ToRecord().Flow, Is.Null);
+    }
+
+    [Test]
+    public void The_host_takes_the_report_interval_as_an_argument_and_keeps_it_when_detaching()
+    {
+        var options = HostOptions.Parse(["--flow-sample", "250", "--", "cmd"], out var error);
+        Assert.That(error, Is.Null);
+        Assert.That(options!.FlowSample, Is.EqualTo(TimeSpan.FromMilliseconds(250)));
+        Assert.That(options.DetachedArguments(), Does.Contain("--flow-sample").And.Contain("250"));
+        Assert.That(HostOptions.Parse(["--flow-sample", "99"], out error), Is.Null);
+        Assert.That(HostOptions.Parse(["--flow-sample", "60001"], out error), Is.Null);
+        Assert.That(HostOptions.Parse([], out _)!.FlowSample, Is.EqualTo(TimeSpan.FromMilliseconds(TermProtocol.DefaultFlowSampleMs)));
+    }
+
+    [Test]
+    public void A_viewer_link_counts_each_frame_it_wrote_and_a_failure_once()
+    {
+        using var log = new HostLog("flow-test-" + Guid.NewGuid().ToString("N"));
+        var meter = new TermFlowMeter();
+        var link = new ViewerLink(new MemoryStream(), log, meter);
+        Assert.That(link.Post(TermFrameKind.Output, new byte[100]), Is.True);
+        Assert.That(link.Post(TermFrameKind.Output, new byte[20]), Is.True);
+        link.Complete();
+        Assert.That(link.Writer.Wait(TimeSpan.FromSeconds(10)), Is.True);
+
+        var counts = meter.Snapshot(0, DateTime.UtcNow);
+        Assert.That(counts.ViewerOutFrames, Is.EqualTo(2));
+        Assert.That(counts.ViewerOutBytes, Is.EqualTo(105 + 25), "the frames as written, headers included");
+        Assert.That(counts.Errors, Is.Zero, "a link that ended in order didn't fail");
+
+        link.Failed();
+        link.Failed();
+        Assert.That(meter.Snapshot(0, DateTime.UtcNow).Errors, Is.EqualTo(1));
     }
 }

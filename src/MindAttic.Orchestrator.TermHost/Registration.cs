@@ -8,7 +8,9 @@ namespace MindAttic.Orchestrator.TermHost;
 /// registry file before the CLI starts (so a launcher can wait for it) and announces <c>started</c>; <see cref="Update"/> is cheap
 /// and safe under the session's lock, because the file write and the announce of a change happen on a worker thread, coalesced
 /// to the latest record; <see cref="End"/> deletes the file and announces <c>ended</c>. Nothing here throws, and the bus never
-/// blocks the host: a send waits at most <see cref="TermBus.ConnectTimeoutMs"/>, off the CLI's path.
+/// blocks the host: a send waits at most <see cref="TermBus.ConnectTimeoutMs"/>, off the CLI's path. The worker also reports the
+/// host's flow totals (M.ORCH-T4116) every <see cref="HostOptions.FlowSample"/> while they move, as a <c>flow</c> message; the
+/// other announcements carry them too, the registry file never.
 /// </summary>
 internal sealed class Registration
 {
@@ -26,9 +28,18 @@ internal sealed class Registration
     private Thread? worker;
     private bool dirty, ended;
 
-    public Registration(HostOptions options, string commandLine, ushort cols, ushort rows, HostLog log)
+    // M.ORCH-T4116: the session's totals and its viewer count, read only here, and the totals last sent.
+    private readonly TermFlowMeter? flow;
+    private readonly Func<int>? viewers;
+    private readonly TimeSpan flowSample;
+    private TermFlowCounts? reported;
+
+    public Registration(HostOptions options, string commandLine, ushort cols, ushort rows, HostLog log, TermFlowMeter? flow = null, Func<int>? viewers = null)
     {
         this.log = log;
+        this.flow = flow;
+        this.viewers = viewers;
+        flowSample = options.FlowSample;
         directory = options.RegistryDir;
         announce = !options.IsMemberHost;
         DateTime hostStart;
@@ -94,24 +105,49 @@ internal sealed class Registration
 
     private void Follow()
     {
+        var reports = announce && flow is not null;
+        var nextReport = Environment.TickCount64 + (long)flowSample.TotalMilliseconds;
         while (true)
         {
-            wake.WaitOne();
+            if (reports) wake.WaitOne((int)Math.Max(0, nextReport - Environment.TickCount64));
+            else wake.WaitOne();
             TermSessionRecord record;
+            bool changed;
             lock (gate)
             {
                 if (ended) return;
-                if (!dirty) continue;
+                changed = dirty;
                 dirty = false;
                 record = current;
             }
             try
             {
-                if (!TermSessions.Write(record, directory)) log.Write("couldn't rewrite the registry file");
-                Announce(record, TermSessionEvents.Changed);
+                if (changed)
+                {
+                    if (!TermSessions.Write(record, directory)) log.Write("couldn't rewrite the registry file");
+                    Announce(record, TermSessionEvents.Changed);
+                }
+                if (reports && Environment.TickCount64 >= nextReport)
+                {
+                    nextReport = Environment.TickCount64 + (long)flowSample.TotalMilliseconds;
+                    ReportFlow(record);
+                }
             }
             catch (Exception ex) { log.Error(ex, "updating the registry failed; contained"); }
         }
+    }
+
+    /// <summary>The totals now; null when this host counts none.</summary>
+    private TermFlowCounts? Counts() => flow?.Snapshot(viewers?.Invoke() ?? 0, DateTime.UtcNow);
+
+    /// <summary>Sends the totals as a <c>flow</c> message when they moved since the last message that carried them. One try, no
+    /// retry: the next report replaces a missed one, and a retry's key would cancel a pending <c>started</c> or <c>changed</c>.</summary>
+    private void ReportFlow(TermSessionRecord record)
+    {
+        if (Counts() is not { } counts) return;
+        if (reported is { } last && counts with { AtUtc = last.AtUtc } == last) return;
+        reported = counts;
+        TermBus.TrySendLine(TermBus.Envelope(new TermSessionEvent(record with { Flow = counts }, TermSessionEvents.Flow), DateTime.UtcNow, Environment.ProcessId));
     }
 
     /// <summary>The Windows account this host runs under (<c>DOMAIN\user</c>), reported in its record (hub phase 2b); null when it can't
@@ -129,7 +165,12 @@ internal sealed class Registration
     private void Announce(TermSessionRecord record, string sessionEvent)
     {
         if (!announce) return;
-        try { TermBus.TrySend(new TermSessionEvent(record, sessionEvent)); }
+        try
+        {
+            var counts = Counts();
+            if (counts is not null) reported = counts;
+            TermBus.TrySend(new TermSessionEvent(record with { Flow = counts }, sessionEvent));
+        }
         catch (Exception ex) { log.Error(ex, "announcing on the status bus failed; contained"); }
     }
 }
