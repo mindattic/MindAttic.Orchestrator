@@ -37,8 +37,10 @@ ASP.NET Core and stays UI-neutral and WPF-safe; `--methods-out` is `src/MindAtti
 (`Orchestrator.Methods.g.cs`, the one file that uses the kit host). The package keeps no generated copy. UiHost binds the
 interface with `builder.AddContract<IOrchestratorMethods, OrchestratorMethods>()` and keeps `host.info` in the kit's state
 store (`HostInfoService`: the machine name, this node's mesh NodeId or empty when it isn't enrolled, `vN` from the
-build's version, Debug or Release, and uptime since the host started, refreshed every minute). Until M.ORCH-T3645 maps
-the `cmd.*` methods to DashboardCommands, each answers error 2000 (not implemented here yet) with `data: { method }`.
+build's version, Debug or Release, and uptime since the host started, refreshed every minute). Each `cmd.*` method runs
+the same-named command on UiHost's own `DashboardModel` (M.ORCH-T3645; started with the host on a `ThreadPoolUiScheduler`,
+stopped at exit), its params handed over as their JSON and its result read back as the contract's record; refusals and
+commands only WPF runs answer the 2000-range errors of section 3.
 
 ## 1. Envelope
 
@@ -86,6 +88,9 @@ Capabilities let an older Electron talk to a newer host and the reverse: a featu
 | 1003 | Conflict | the target changed since the client's `rev`; `data` carries the current value |
 | 1004 | Refused | a rule refused it (pace cutoff, lock, ACL); `message` is shown to the person as is |
 | 1005 | Busy | the target is mid-operation (a running turn, a deploy) |
+| 2000 | NotAvailableHere | a `cmd.*` command declared in Core that only the WPF host runs so far; `message` names it, `data: { method }` |
+| 2001 | CommandRefused | Core refused a `cmd.*` command (params of another shape, or its check found them wrong); `message` is Core's problems, `data: { method, problems }` |
+| 2002 | UnknownCommand | the contract names a `cmd.*` command Core doesn't declare; `data: { method }` |
 
 `message` is plain English for the person; `data` never carries a secret.
 
@@ -152,7 +157,8 @@ Slices (filled in by M.ORCH-T3646 and the Core extraction tasks T3679 to T3690):
   | `cmd.login.setColour` | `SetLoginColourCommand { login, colour? }` (#RRGGBB; none: its email's) | bool | a login's Change Color | host |
   | `cmd.settings.set` | `SetSettingCommand { setting, value? }` (a scalar Vault setting by name, value as text, inside its own range and choices; not the workspace root or alert recipient) | bool | the Orchestrator's settings | Core |
 
-  "host" commands are declared with their checks in Core and handled by whoever hosts the model (WPF today). A tab is named by its
+  "host" commands are declared with their checks in Core and handled by whoever hosts the model (WPF today); UiHost
+  answers them with error 2000 (NotAvailableHere) until each is handled without a window. A tab is named by its
   tabs-slice id and a login by its email (the global login's own). A `cmd.inbox.act` result's `release` and `start` are left to the host: it releases that claim, or
   starts that ticket once its refreshed plan says it is workable.
 - `chat.launchEnv { login, cwd }` (ChatHost only; refused for any other client): the environment and `claude.exe`

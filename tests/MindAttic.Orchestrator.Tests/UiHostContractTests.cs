@@ -7,19 +7,25 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using MindAttic.Components.Electron.Host;
+using MindAttic.Orchestrator.Settings;
 using MindAttic.Orchestrator.Ui.Contract;
+using MindAttic.Orchestrator.Ui.Dashboard;
 using MindAttic.Orchestrator.UiHost;
+using HostInstruction = MindAttic.Orchestrator.Ui.Contract.HostInstruction;
 using NUnit.Framework;
 
 namespace MindAttic.Orchestrator.Tests;
 
 /// <summary>
-/// The generated contract on UiHost (M.ORCH-T3789): <c>host.info</c> round-trips from the host's state store over <c>/ui</c> into
-/// the generated <see cref="HostInfo"/> record, and a contract command this host doesn't carry out yet answers the typed error.
+/// The generated contract on UiHost (M.ORCH-T3789, M.ORCH-T3645): <c>host.info</c> round-trips from the host's state store over
+/// <c>/ui</c> into the generated <see cref="HostInfo"/> record, a command Core runs round-trips into the generated record, a refusal
+/// answers the typed refusal and a command only the WPF host runs answers the typed not-available error.
 /// </summary>
 public sealed class UiHostContractTests
 {
     private const string Token = "FIXTURE_TOKEN_not_a_secret_0123456789abcdef";
+
+    private readonly TempDirs temps = new();
 
     [Test]
     public async Task Host_info_round_trips_over_ui_into_the_generated_record()
@@ -66,7 +72,42 @@ public sealed class UiHostContractTests
     }
 
     [Test]
-    public async Task A_command_not_carried_out_here_yet_answers_the_typed_error()
+    public async Task A_core_run_command_round_trips_over_ui_into_the_generated_record()
+    {
+        await using var app = await StartAsync();
+        using var socket = await ConnectAsync(app);
+
+        await SendAsync(socket, $$$"""{"jsonrpc":"2.0","id":3,"method":"{{{OrchestratorMethodNames.CmdTicketsOpen}}}","params":{"id":"m.orch-t3645"}}""");
+        var reply = await ReceiveAsync(socket, frame => (int?)frame["id"] == 3);
+        var instruction = reply["result"].Deserialize<HostInstruction>(HostJson.Options);
+
+        Assert.That(instruction, Is.EqualTo(new HostInstruction(HostInstructionKind.OpenTicket, "M.ORCH-T3645")), reply.ToJsonString());
+
+        await app.StopAsync();
+    }
+
+    [Test]
+    public async Task A_refused_command_answers_the_typed_refusal_with_cores_problems()
+    {
+        await using var app = await StartAsync();
+        using var socket = await ConnectAsync(app);
+
+        await SendAsync(socket, $$$"""{"jsonrpc":"2.0","id":3,"method":"{{{OrchestratorMethodNames.CmdTicketsOpen}}}","params":{"id":"not a ticket"}}""");
+        var reply = await ReceiveAsync(socket, frame => (int?)frame["id"] == 3);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((int?)reply["error"]?["code"], Is.EqualTo(OrchestratorMethods.RefusedCode), reply.ToJsonString());
+            Assert.That((string?)reply["error"]?["message"], Does.Contain("Not a ticket id"));
+            Assert.That((string?)reply["error"]?["data"]?["method"], Is.EqualTo(OrchestratorMethodNames.CmdTicketsOpen));
+            Assert.That(reply["error"]?["data"]?["problems"]?.AsArray().Count, Is.EqualTo(1));
+        });
+
+        await app.StopAsync();
+    }
+
+    [Test]
+    public async Task A_command_only_the_wpf_host_runs_answers_not_available_here()
     {
         await using var app = await StartAsync();
         using var socket = await ConnectAsync(app);
@@ -76,19 +117,25 @@ public sealed class UiHostContractTests
 
         Assert.Multiple(() =>
         {
-            Assert.That((int?)reply["error"]?["code"], Is.EqualTo(OrchestratorMethods.NotImplementedHereCode), reply.ToJsonString());
+            Assert.That((int?)reply["error"]?["code"], Is.EqualTo(OrchestratorMethods.NotAvailableHereCode), reply.ToJsonString());
+            Assert.That((string?)reply["error"]?["message"], Does.Contain(OrchestratorMethodNames.CmdPlansToggle));
             Assert.That((string?)reply["error"]?["data"]?["method"], Is.EqualTo(OrchestratorMethodNames.CmdPlansToggle));
         });
 
         await app.StopAsync();
     }
 
-    private static async Task<WebApplication> StartAsync()
+    [TearDown]
+    public void TearDown() => temps.DeleteAll();
+
+    private async Task<WebApplication> StartAsync()
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
         UiHostStartup.Configure(builder, new UiHostOptions(TimeSpan.FromMinutes(10)));
         builder.Services.AddSingleton(LaunchToken.FromValue(Token));
+        var dir = temps.New();
+        builder.Services.AddSingleton(new DashboardModel(new ThreadPoolUiScheduler(), new JsonStore(Path.Combine(dir, "store")), new OrchestratorOptions { WorkspaceRoot = dir }));
         var app = builder.Build();
         app.MapElectronHost();
         await app.StartAsync();

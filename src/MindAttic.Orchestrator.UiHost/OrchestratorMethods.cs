@@ -1,88 +1,117 @@
+using System.Text.Json;
 using MindAttic.Components.Electron.Host;
 using MindAttic.Orchestrator.Ui.Contract;
+using MindAttic.Orchestrator.Ui.Dashboard;
+using HostInstruction = MindAttic.Orchestrator.Ui.Contract.HostInstruction;
 
 namespace MindAttic.Orchestrator.UiHost;
 
 /// <summary>
-/// UiHost's <see cref="IOrchestratorMethods"/> (M.ORCH-T3789). Only <c>host.info</c> is served so far (by
-/// <see cref="HostInfoService"/>); every command answers <see cref="NotImplementedHereCode"/> until M.ORCH-T3645 maps them to
-/// DashboardCommands.
+/// UiHost's <see cref="IOrchestratorMethods"/> (M.ORCH-T3789, M.ORCH-T3645): each <c>cmd.*</c> method runs the same-named command
+/// on the hosted <see cref="DashboardModel.Commands"/>, its params handed over as their JSON and its result (a bool, a
+/// <see cref="HostInstruction"/> for Electron main to carry out, an <see cref="InboxActResult"/>) handed back as the contract's
+/// record. A command only the WPF host runs answers <see cref="NotAvailableHereCode"/>, a refusal <see cref="RefusedCode"/> with
+/// Core's problems, and a name Core doesn't declare <see cref="UnknownCommandCode"/> (protocol.md section 3).
 /// </summary>
-internal sealed class OrchestratorMethods : IOrchestratorMethods
+internal sealed class OrchestratorMethods(DashboardModel model) : IOrchestratorMethods
 {
-    /// <summary>The wire error a contract method this host doesn't carry out yet answers (apps use 2000 up).</summary>
-    public const int NotImplementedHereCode = 2000;
+    /// <summary>The command is declared in Core but only the WPF host runs it so far; <c>data: { method }</c>.</summary>
+    public const int NotAvailableHereCode = 2000;
 
-    public Task<HostInstruction> CmdTicketsOpenAsync(CmdTicketsOpenParams parameters, CancellationToken cancellationToken) => NotHere<HostInstruction>(OrchestratorMethodNames.CmdTicketsOpen);
+    /// <summary>Core refused the command (params of another shape, or its check found them wrong); the message is Core's problems
+    /// in plain English, <c>data: { method, problems }</c>.</summary>
+    public const int RefusedCode = 2001;
 
-    public Task<HostInstruction> CmdTicketsAppAsync(CmdTicketsAppParams parameters, CancellationToken cancellationToken) => NotHere<HostInstruction>(OrchestratorMethodNames.CmdTicketsApp);
+    /// <summary>The contract names a command Core doesn't declare; <c>data: { method }</c>.</summary>
+    public const int UnknownCommandCode = 2002;
 
-    public Task<HostInstruction> CmdRoadmapShowAsync(CmdRoadmapShowParams parameters, CancellationToken cancellationToken) => NotHere<HostInstruction>(OrchestratorMethodNames.CmdRoadmapShow);
+    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
 
-    public Task<bool> CmdPlansToggleAsync(CmdPlansToggleParams parameters, CancellationToken cancellationToken) => NotHere<bool>(OrchestratorMethodNames.CmdPlansToggle);
+    public Task<HostInstruction> CmdTicketsOpenAsync(CmdTicketsOpenParams parameters, CancellationToken cancellationToken) => RunAsync<HostInstruction>(OrchestratorMethodNames.CmdTicketsOpen, parameters, cancellationToken);
 
-    public Task<bool> CmdPlansCloseAsync(CmdPlansCloseParams parameters, CancellationToken cancellationToken) => NotHere<bool>(OrchestratorMethodNames.CmdPlansClose);
+    public Task<HostInstruction> CmdTicketsAppAsync(CmdTicketsAppParams parameters, CancellationToken cancellationToken) => RunAsync<HostInstruction>(OrchestratorMethodNames.CmdTicketsApp, parameters, cancellationToken);
 
-    public Task<HostInstruction> CmdPlansOpenAsync(CmdPlansOpenParams parameters, CancellationToken cancellationToken) => NotHere<HostInstruction>(OrchestratorMethodNames.CmdPlansOpen);
+    public Task<HostInstruction> CmdRoadmapShowAsync(CmdRoadmapShowParams parameters, CancellationToken cancellationToken) => RunAsync<HostInstruction>(OrchestratorMethodNames.CmdRoadmapShow, parameters, cancellationToken);
 
-    public Task<HostInstruction> CmdPlansRevealAsync(CmdPlansRevealParams parameters, CancellationToken cancellationToken) => NotHere<HostInstruction>(OrchestratorMethodNames.CmdPlansReveal);
+    public Task<bool> CmdPlansToggleAsync(CmdPlansToggleParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdPlansToggle, parameters, cancellationToken);
 
-    public Task<bool> CmdSidebarSetExpandedAsync(CmdSidebarSetExpandedParams parameters, CancellationToken cancellationToken) => NotHere<bool>(OrchestratorMethodNames.CmdSidebarSetExpanded);
+    public Task<bool> CmdPlansCloseAsync(CmdPlansCloseParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdPlansClose, parameters, cancellationToken);
 
-    public Task<bool> CmdPromptsReorderAsync(CmdPromptsReorderParams parameters, CancellationToken cancellationToken) => NotHere<bool>(OrchestratorMethodNames.CmdPromptsReorder);
+    public Task<HostInstruction> CmdPlansOpenAsync(CmdPlansOpenParams parameters, CancellationToken cancellationToken) => RunAsync<HostInstruction>(OrchestratorMethodNames.CmdPlansOpen, parameters, cancellationToken);
 
-    public Task<bool> CmdPromptsRemoveAsync(CmdPromptsRemoveParams parameters, CancellationToken cancellationToken) => NotHere<bool>(OrchestratorMethodNames.CmdPromptsRemove);
+    public Task<HostInstruction> CmdPlansRevealAsync(CmdPlansRevealParams parameters, CancellationToken cancellationToken) => RunAsync<HostInstruction>(OrchestratorMethodNames.CmdPlansReveal, parameters, cancellationToken);
 
-    public Task<bool> CmdPromptsDeliverNowAsync(CmdPromptsDeliverNowParams parameters, CancellationToken cancellationToken) => NotHere<bool>(OrchestratorMethodNames.CmdPromptsDeliverNow);
+    public Task<bool> CmdSidebarSetExpandedAsync(CmdSidebarSetExpandedParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdSidebarSetExpanded, parameters, cancellationToken);
 
-    public Task<bool> CmdNoticesDismissAsync(CmdNoticesDismissParams parameters, CancellationToken cancellationToken) => NotHere<bool>(OrchestratorMethodNames.CmdNoticesDismiss);
+    public Task<bool> CmdPromptsReorderAsync(CmdPromptsReorderParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdPromptsReorder, parameters, cancellationToken);
 
-    public Task<bool> CmdNotificationsMarkReadAsync(CmdNotificationsMarkReadParams parameters, CancellationToken cancellationToken) => NotHere<bool>(OrchestratorMethodNames.CmdNotificationsMarkRead);
+    public Task<bool> CmdPromptsRemoveAsync(CmdPromptsRemoveParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdPromptsRemove, parameters, cancellationToken);
 
-    public Task<InboxActResult> CmdInboxActAsync(CmdInboxActParams parameters, CancellationToken cancellationToken) => NotHere<InboxActResult>(OrchestratorMethodNames.CmdInboxAct);
+    public Task<bool> CmdPromptsDeliverNowAsync(CmdPromptsDeliverNowParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdPromptsDeliverNow, parameters, cancellationToken);
 
-    public Task<bool> CmdSessionsQuicksaveShownAsync(CmdSessionsQuicksaveShownParams parameters, CancellationToken cancellationToken) => NotHere<bool>(OrchestratorMethodNames.CmdSessionsQuicksaveShown);
+    public Task<bool> CmdNoticesDismissAsync(CmdNoticesDismissParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdNoticesDismiss, parameters, cancellationToken);
 
-    public Task<bool> CmdSessionsQuickSaveAllAsync(CmdSessionsQuickSaveAllParams parameters, CancellationToken cancellationToken) => NotHere<bool>(OrchestratorMethodNames.CmdSessionsQuickSaveAll);
+    public Task<bool> CmdNotificationsMarkReadAsync(CmdNotificationsMarkReadParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdNotificationsMarkRead, parameters, cancellationToken);
 
-    public Task<bool> CmdSessionsQuickLoadAllAsync(CmdSessionsQuickLoadAllParams parameters, CancellationToken cancellationToken) => NotHere<bool>(OrchestratorMethodNames.CmdSessionsQuickLoadAll);
+    public Task<InboxActResult> CmdInboxActAsync(CmdInboxActParams parameters, CancellationToken cancellationToken) => RunAsync<InboxActResult>(OrchestratorMethodNames.CmdInboxAct, parameters, cancellationToken);
 
-    public Task<HostInstruction> CmdReportUsageAsync(CmdReportUsageParams parameters, CancellationToken cancellationToken) => NotHere<HostInstruction>(OrchestratorMethodNames.CmdReportUsage);
+    public Task<bool> CmdSessionsQuicksaveShownAsync(CmdSessionsQuicksaveShownParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdSessionsQuicksaveShown, parameters, cancellationToken);
 
-    public Task<bool> CmdUsersAddLoginAsync(CmdUsersAddLoginParams parameters, CancellationToken cancellationToken) => NotHere<bool>(OrchestratorMethodNames.CmdUsersAddLogin);
+    public Task<bool> CmdSessionsQuickSaveAllAsync(CmdSessionsQuickSaveAllParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdSessionsQuickSaveAll, parameters, cancellationToken);
 
-    public Task<bool> CmdUsersSignInAsync(CmdUsersSignInParams parameters, CancellationToken cancellationToken) => NotHere<bool>(OrchestratorMethodNames.CmdUsersSignIn);
+    public Task<bool> CmdSessionsQuickLoadAllAsync(CmdSessionsQuickLoadAllParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdSessionsQuickLoadAll, parameters, cancellationToken);
 
-    public Task<bool> CmdUsersSignOutAsync(CmdUsersSignOutParams parameters, CancellationToken cancellationToken) => NotHere<bool>(OrchestratorMethodNames.CmdUsersSignOut);
+    public Task<HostInstruction> CmdReportUsageAsync(CmdReportUsageParams parameters, CancellationToken cancellationToken) => RunAsync<HostInstruction>(OrchestratorMethodNames.CmdReportUsage, parameters, cancellationToken);
 
-    public Task<bool> CmdUsersRenameAsync(CmdUsersRenameParams parameters, CancellationToken cancellationToken) => NotHere<bool>(OrchestratorMethodNames.CmdUsersRename);
+    public Task<bool> CmdUsersAddLoginAsync(CmdUsersAddLoginParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdUsersAddLogin, parameters, cancellationToken);
 
-    public Task<bool> CmdOrgsLimitAsync(CmdOrgsLimitParams parameters, CancellationToken cancellationToken) => NotHere<bool>(OrchestratorMethodNames.CmdOrgsLimit);
+    public Task<bool> CmdUsersSignInAsync(CmdUsersSignInParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdUsersSignIn, parameters, cancellationToken);
 
-    public Task<bool> CmdOrgsSwitchAsync(CmdOrgsSwitchParams parameters, CancellationToken cancellationToken) => NotHere<bool>(OrchestratorMethodNames.CmdOrgsSwitch);
+    public Task<bool> CmdUsersSignOutAsync(CmdUsersSignOutParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdUsersSignOut, parameters, cancellationToken);
 
-    public Task<bool> CmdBillingSetAsync(CmdBillingSetParams parameters, CancellationToken cancellationToken) => NotHere<bool>(OrchestratorMethodNames.CmdBillingSet);
+    public Task<bool> CmdUsersRenameAsync(CmdUsersRenameParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdUsersRename, parameters, cancellationToken);
 
-    public Task<bool> CmdCliNewAsync(CmdCliNewParams parameters, CancellationToken cancellationToken) => NotHere<bool>(OrchestratorMethodNames.CmdCliNew);
+    public Task<bool> CmdOrgsLimitAsync(CmdOrgsLimitParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdOrgsLimit, parameters, cancellationToken);
 
-    public Task<bool> CmdTabCloseAsync(CmdTabCloseParams parameters, CancellationToken cancellationToken) => NotHere<bool>(OrchestratorMethodNames.CmdTabClose);
+    public Task<bool> CmdOrgsSwitchAsync(CmdOrgsSwitchParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdOrgsSwitch, parameters, cancellationToken);
 
-    public Task<bool> CmdTabRenameAsync(CmdTabRenameParams parameters, CancellationToken cancellationToken) => NotHere<bool>(OrchestratorMethodNames.CmdTabRename);
+    public Task<bool> CmdBillingSetAsync(CmdBillingSetParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdBillingSet, parameters, cancellationToken);
 
-    public Task<bool> CmdTabMoveAsync(CmdTabMoveParams parameters, CancellationToken cancellationToken) => NotHere<bool>(OrchestratorMethodNames.CmdTabMove);
+    public Task<bool> CmdCliNewAsync(CmdCliNewParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdCliNew, parameters, cancellationToken);
 
-    public Task<bool> CmdDaemonRestartAsync(CmdDaemonRestartParams parameters, CancellationToken cancellationToken) => NotHere<bool>(OrchestratorMethodNames.CmdDaemonRestart);
+    public Task<bool> CmdTabCloseAsync(CmdTabCloseParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdTabClose, parameters, cancellationToken);
 
-    public Task<bool> CmdProjectOpenAsync(CmdProjectOpenParams parameters, CancellationToken cancellationToken) => NotHere<bool>(OrchestratorMethodNames.CmdProjectOpen);
+    public Task<bool> CmdTabRenameAsync(CmdTabRenameParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdTabRename, parameters, cancellationToken);
 
-    public Task<bool> CmdProjectsRefreshAsync(CmdProjectsRefreshParams parameters, CancellationToken cancellationToken) => NotHere<bool>(OrchestratorMethodNames.CmdProjectsRefresh);
+    public Task<bool> CmdTabMoveAsync(CmdTabMoveParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdTabMove, parameters, cancellationToken);
 
-    public Task<HostInstruction> CmdCommitStartAsync(CmdCommitStartParams parameters, CancellationToken cancellationToken) => NotHere<HostInstruction>(OrchestratorMethodNames.CmdCommitStart);
+    public Task<bool> CmdDaemonRestartAsync(CmdDaemonRestartParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdDaemonRestart, parameters, cancellationToken);
 
-    public Task<bool> CmdLoginSetColourAsync(CmdLoginSetColourParams parameters, CancellationToken cancellationToken) => NotHere<bool>(OrchestratorMethodNames.CmdLoginSetColour);
+    public Task<bool> CmdProjectOpenAsync(CmdProjectOpenParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdProjectOpen, parameters, cancellationToken);
 
-    public Task<bool> CmdSettingsSetAsync(CmdSettingsSetParams parameters, CancellationToken cancellationToken) => NotHere<bool>(OrchestratorMethodNames.CmdSettingsSet);
+    public Task<bool> CmdProjectsRefreshAsync(CmdProjectsRefreshParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdProjectsRefresh, parameters, cancellationToken);
 
-    private static Task<T> NotHere<T>(string method) =>
-        Task.FromException<T>(new HostMethodException(NotImplementedHereCode, $"{method} is not implemented here yet.", new { method }));
+    public Task<HostInstruction> CmdCommitStartAsync(CmdCommitStartParams parameters, CancellationToken cancellationToken) => RunAsync<HostInstruction>(OrchestratorMethodNames.CmdCommitStart, parameters, cancellationToken);
+
+    public Task<bool> CmdLoginSetColourAsync(CmdLoginSetColourParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdLoginSetColour, parameters, cancellationToken);
+
+    public Task<bool> CmdSettingsSetAsync(CmdSettingsSetParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdSettingsSet, parameters, cancellationToken);
+
+    /// <summary>Runs <paramref name="method"/> on the model's commands with <paramref name="parameters"/> as JSON (the contract's
+    /// names are the Core records' web-cased ones) and reads its result back as <typeparamref name="TResult"/>.</summary>
+    private async Task<TResult> RunAsync<TResult>(string method, object parameters, CancellationToken cancellationToken)
+    {
+        var commands = model.Commands;
+        if (commands.Find(method) is not { } command)
+            throw new HostMethodException(UnknownCommandCode, $"{method} isn't a dashboard command.", new { method });
+        if (!command.Handled)
+            throw new HostMethodException(NotAvailableHereCode, $"{method} is not available in UiHost yet.", new { method });
+
+        var outcome = await commands.InvokeAsync(method, JsonSerializer.SerializeToElement(parameters, parameters.GetType(), Web), cancellationToken).ConfigureAwait(false);
+        if (!outcome.Ok)
+            throw new HostMethodException(RefusedCode, string.Join(" ", outcome.Problems), new { method, problems = outcome.Problems });
+        if (outcome.Result is TResult same) return same;
+        return JsonSerializer.SerializeToElement(outcome.Result, Web).Deserialize<TResult>(Web)
+            ?? throw new InvalidOperationException($"{method} returned no {typeof(TResult).Name}.");
+    }
 }
