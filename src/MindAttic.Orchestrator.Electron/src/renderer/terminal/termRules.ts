@@ -80,5 +80,21 @@ export function isKeptChord(e: KeyChord): boolean {
 /** WPF's terminal font: Cascadia Code at 12 points. */
 export const TERMINAL_FONT_PX = 16;
 
+/** The smallest font a followed session is drawn in. */
+export const TERMINAL_MIN_FONT_PX = 6;
+
+/**
+ * The font at which a session `host` cells big fits a pane that fits `fitted` cells at `fontPx` (WPF's FitFontToPane,
+ * M.ORCH-T4320): whole pixels, never over the terminal's own font.
+ */
+export function followedFontPx(
+  fontPx: number,
+  fitted: { readonly cols: number; readonly rows: number },
+  host: { readonly cols: number; readonly rows: number },
+): number {
+  const scale = Math.min(fitted.cols / host.cols, fitted.rows / host.rows);
+  return Math.max(TERMINAL_MIN_FONT_PX, Math.min(TERMINAL_FONT_PX, Math.floor(fontPx * scale)));
+}
+
 /** Lines kept above the screen. */
 export const TERMINAL_SCROLLBACK = 10_000;

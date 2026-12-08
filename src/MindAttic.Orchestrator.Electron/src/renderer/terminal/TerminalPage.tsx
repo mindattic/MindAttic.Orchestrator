@@ -10,6 +10,7 @@ import { TermConnection, type TermState } from "./termConnection";
 import {
   copyChord,
   droppedPathsText,
+  followedFontPx,
   isKeptChord,
   isShiftInsert,
   pastedLineCount,
@@ -57,7 +58,18 @@ export function TerminalPage({ sessionId, title, login }: TerminalPageProps) {
   const terminal = useRef<TerminalHandle>(null);
   const frame = useRef<HTMLDivElement>(null);
   const connection = useRef<TermConnection | undefined>(undefined);
-  const owned = useRef(true);
+  /** The session's size while another viewer owns it: the terminal is drawn at it, in a font that fits the pane. */
+  const followed = useRef<TerminalSize | undefined>(undefined);
+  const [fontPx, setFontPx] = useState(TERMINAL_FONT_PX);
+  const font = useRef(TERMINAL_FONT_PX);
+  /** The smallest font found too big for the followed size in this pane, so a refit can't go back up to it. */
+  const tooBig = useRef(TERMINAL_FONT_PX + 1);
+  const refont = useCallback((fitted: TerminalSize, theirs: TerminalSize) => {
+    const next = Math.min(followedFontPx(font.current, fitted, theirs), tooBig.current - 1);
+    if (next < font.current) tooBig.current = font.current;
+    font.current = next;
+    setFontPx(next);
+  }, []);
   const [state, setState] = useState<TermState>({ kind: "connecting", attempt: 0 });
   const session = useRef<TerminalSession | undefined>(undefined);
   const shell = usePlatform();
@@ -76,13 +88,28 @@ export function TerminalPage({ sessionId, title, login }: TerminalPageProps) {
 
   useEffect(() => {
     const size = terminal.current?.size;
+    const follow = (cols: number, rows: number) => {
+      const theirs = { cols, rows };
+      const fitted = terminal.current?.size;
+      if (followed.current?.cols !== cols || followed.current.rows !== rows) tooBig.current = TERMINAL_FONT_PX + 1;
+      followed.current = theirs;
+      if (fitted && fitted.cols > 0) refont(fitted, theirs);
+      terminal.current?.xterm?.resize(cols, rows);
+    };
     const onHostText = (message: TermHostText) => {
-      if (message.type !== "resize" || message.owned === undefined) return;
-      owned.current = message.owned;
-      if (!message.owned) {
-        terminal.current?.xterm?.resize(message.cols, message.rows);
+      if (message.type !== "resize") return;
+      // A replay's size has no owner: it is another viewer's when it isn't the size this attach asked for (M.ORCH-T4320).
+      const others = message.owned === undefined ? message.cols !== live.size.cols || message.rows !== live.size.rows : !message.owned;
+      if (others) {
+        follow(message.cols, message.rows);
         return;
       }
+      followed.current = undefined;
+      font.current = TERMINAL_FONT_PX;
+      tooBig.current = TERMINAL_FONT_PX + 1;
+      setFontPx(TERMINAL_FONT_PX);
+      if (message.owned === undefined) return;
+      terminal.current?.fit();
       const own = terminal.current?.size;
       if (own && own.cols > 0) live.sendResize(own.cols, own.rows);
     };
@@ -98,7 +125,6 @@ export function TerminalPage({ sessionId, title, login }: TerminalPageProps) {
         output.output(text);
       },
       attached: () => {
-        owned.current = true;
         terminal.current?.reset();
         pinFocus();
       },
@@ -116,12 +142,13 @@ export function TerminalPage({ sessionId, title, login }: TerminalPageProps) {
       connection.current = undefined;
       session.current = undefined;
     };
-  }, [sessionId, pinFocus]);
+  }, [sessionId, pinFocus, refont]);
 
   useEffect(() => {
     const element = page.current;
     if (!element) return;
     const resized = new ResizeObserver(() => {
+      tooBig.current = TERMINAL_FONT_PX + 1;
       setChartHeight(chartHeightFor(element.clientHeight));
     });
     resized.observe(element);
@@ -148,8 +175,19 @@ export function TerminalPage({ sessionId, title, login }: TerminalPageProps) {
   }, [pinFocus]);
 
   const onSizeChange = useCallback((size: TerminalSize) => {
-    if (owned.current && size.cols > 0 && size.rows > 0) connection.current?.sendResize(size.cols, size.rows);
-  }, []);
+    if (size.cols <= 0 || size.rows <= 0) return;
+    const theirs = followed.current;
+    if (!theirs) {
+      connection.current?.sendResize(size.cols, size.rows);
+      return;
+    }
+    if (size.cols === theirs.cols && size.rows === theirs.rows) return;
+    // The pane was fitted again while another viewer owns the size: back to the session's, in the font that fits it.
+    refont(size, theirs);
+    queueMicrotask(() => {
+      if (followed.current === theirs) terminal.current?.xterm?.resize(theirs.cols, theirs.rows);
+    });
+  }, [refont]);
 
   const paste = useCallback(async (text: string) => {
     if (!text) return;
@@ -278,7 +316,7 @@ export function TerminalPage({ sessionId, title, login }: TerminalPageProps) {
           className="orch-terminal"
           handle={terminal}
           label={title}
-          fontSize={TERMINAL_FONT_PX}
+          fontSize={fontPx}
           scrollback={TERMINAL_SCROLLBACK}
           onInput={(data) => {
             session.current?.input(data);

@@ -66,6 +66,11 @@ export class TermConnection {
     return this.#stream !== undefined;
   }
 
+  /** The size the next attach asks for, and the last one asked. */
+  get size(): { readonly cols: number; readonly rows: number } {
+    return this.#size;
+  }
+
   /** Sends input; false when there's no session to take it right now. */
   sendInput(data: string): boolean {
     const stream = this.#stream;
