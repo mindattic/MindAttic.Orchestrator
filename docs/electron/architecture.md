@@ -221,6 +221,9 @@ Each node runs its own Electron, UiHost and ChatHost. UiHost publishes slices fr
 state except the selected CLI, which is per machine (M.ORCH-T3756). Remote chats and terminals are listed, started and
 driven through the Gateway (M.ORCH-T3757, T3758, T3759). Nothing in UiHost or ChatHost talks to another node directly.
 
+The Flow tab draws these processes, their sockets and pipes and each mesh link with its channels, with what each carries
+and its health: [flow.md](flow.md).
+
 ## 10. Parity scope
 
 **In scope:** every WPF window, panel, menu item, modal, tray action, shortcut and behaviour gets an Electron
