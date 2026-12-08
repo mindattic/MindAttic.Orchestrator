@@ -1596,6 +1596,440 @@
       ],
       "additionalProperties": false,
       "description": "Every saved plan newest first, whether the list is open and the Roadmap's done share (Core's PlansModel)."
+    },
+    "notices": {
+      "type": "object",
+      "properties": {
+        "notices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "isError": {
+                "type": "boolean"
+              },
+              "text": {
+                "type": "string"
+              },
+              "detail": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string",
+                "description": "What its dismissal is kept under; empty when it can't be dismissed."
+              }
+            },
+            "required": [
+              "isError",
+              "text",
+              "detail",
+              "id"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "countText": {
+          "type": "string"
+        },
+        "level": {
+          "type": "string",
+          "description": "error, warning or none."
+        },
+        "toolTip": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "notices",
+        "countText",
+        "level",
+        "toolTip"
+      ],
+      "additionalProperties": false,
+      "description": "Every red and orange status-bar message not dismissed, red first and capped (Core's NoticesModel)."
+    },
+    "notifications": {
+      "type": "object",
+      "properties": {
+        "toasts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "row": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "description": "working, waiting, tickets, quiet, over or other."
+                  },
+                  "at": {
+                    "type": "string",
+                    "description": "ISO 8601 UTC time."
+                  },
+                  "lifetime": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "description": "Seconds; null is the default."
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "repo": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "ticket": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "tab": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "peer": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "title",
+                  "text",
+                  "kind",
+                  "at",
+                  "lifetime",
+                  "repo",
+                  "ticket",
+                  "tab",
+                  "peer"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "id",
+              "row"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "badge": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "toasts",
+        "badge",
+        "title"
+      ],
+      "additionalProperties": false,
+      "description": "The shared toasts alive, newest first, with the menu bar's badge (Core's NoticesModel)."
+    },
+    "inbox": {
+      "type": "object",
+      "properties": {
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "rawKind": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "ticketId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "where": {
+                "type": "string"
+              },
+              "action": {
+                "type": "string"
+              },
+              "milestoneId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "milestoneItem": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "assignee": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "isTicket": {
+                "type": "boolean"
+              },
+              "accessibleName": {
+                "type": "string"
+              },
+              "canApprove": {
+                "type": "boolean"
+              },
+              "canClearWaiting": {
+                "type": "boolean"
+              },
+              "canRelease": {
+                "type": "boolean"
+              },
+              "canWorkNow": {
+                "type": "boolean"
+              },
+              "canDelegate": {
+                "type": "boolean"
+              },
+              "canAnswerAddition": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "key",
+              "rawKind",
+              "kind",
+              "id",
+              "title",
+              "ticketId",
+              "where",
+              "action",
+              "milestoneId",
+              "milestoneItem",
+              "assignee",
+              "isTicket",
+              "accessibleName",
+              "canApprove",
+              "canClearWaiting",
+              "canRelease",
+              "canWorkNow",
+              "canDelegate",
+              "canAnswerAddition"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "badge": {
+          "type": "string"
+        },
+        "toolTip": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "rows",
+        "badge",
+        "toolTip",
+        "title"
+      ],
+      "additionalProperties": false,
+      "description": "Everything waiting on the owner, most pressing kind first (Core's NoticesModel)."
+    },
+    "waiting": {
+      "type": "object",
+      "properties": {
+        "keys": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "text": {
+          "type": "string"
+        },
+        "toolTip": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "keys",
+        "text",
+        "toolTip"
+      ],
+      "additionalProperties": false,
+      "description": "The CLIs waiting on the person, oldest wait first (Core's NoticesModel)."
+    },
+    "prompts": {
+      "type": "object",
+      "properties": {
+        "queues": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "sessionId": {
+                "type": "string"
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "order": {
+                      "type": "string"
+                    },
+                    "by": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "string",
+                      "description": "ISO 8601 UTC time."
+                    },
+                    "state": {
+                      "type": "string",
+                      "description": "queued or sending."
+                    },
+                    "isSending": {
+                      "type": "boolean"
+                    },
+                    "node": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "images": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "sha256": {
+                            "type": "string"
+                          },
+                          "ext": {
+                            "type": "string"
+                          },
+                          "bytes": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "sha256",
+                          "ext",
+                          "bytes"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "text",
+                    "order",
+                    "by",
+                    "at",
+                    "state",
+                    "isSending",
+                    "node",
+                    "images"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "countText": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "sessionId",
+              "items",
+              "countText"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "queues"
+      ],
+      "additionalProperties": false,
+      "description": "Every CLI's queued prompts in delivery order, CLIs with none left out (Core's PromptsModel)."
     }
   },
   "events": {

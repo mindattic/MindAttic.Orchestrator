@@ -33,8 +33,11 @@ uptimeSeconds }`, the `dashboard` state path (`DashboardSlice { meshUiOffline }`
 state path (`TabsSlice`: every login's tabs in order and the moves in flight), `hostStats` (`HostStatsSlice`: this
 machine's drives and RAM, the memory guard's `MemoryState`, the disk floor's `DiskHold`, the /allocate switch, connected
 members and every mesh node's `NodeHostStats`), `sessions` (`SessionsSlice { saving, loading }`), `plans` (`PlansSlice`:
-every saved plan newest first, whether the list is open, its texts and the Roadmap's done share), and the four UiHost
-events.
+every saved plan newest first, whether the list is open, its texts and the Roadmap's done share), `notices`
+(`NoticesSlice`: the status-bar messages not dismissed, as `StatusNotice`), `notifications` (`NotificationsSlice`: the shared
+toasts alive, each a `ToastItem` of its id and `ToastRow`), `inbox` (`InboxSlice`: the `InboxRow`s waiting on the owner),
+`waiting` (`WaitingSlice`: the CLIs waiting on the person, oldest first), `prompts` (`PromptsSlice`: every CLI's
+`PromptQueueState` with its `QueuedPrompt`s), and the four UiHost events.
 
 Where the generator writes (M.ORCH-T3789): `--records-out` is `src/MindAttic.Orchestrator.Core/Ui/Contract`
 (`Orchestrator.Contract.g.cs` and `contract.schema.json`), so the records compile in Core, which needs nothing from
@@ -54,9 +57,10 @@ path, its current slice as a plain record whose JSON matches the path's contract
 start and then once per burst of `Changed`, gathered for `UiHostSliceCoalesceMs` (default 33, 0 to 1000; the kit store
 diffs and pushes but doesn't batch). So far: `DashboardModel` itself at `dashboard` (M.ORCH-T3771),
 `DashboardModel.Tabs` at `tabs`, and (M.ORCH-T3772) `DashboardModel.HostStats` at `hostStats`, `DashboardModel.Sessions`
-at `sessions` and `DashboardModel.Plans` at `plans` (the dashboard's one plans list, which WPF's root tab now shows).
-The remaining areas (logins and charts, presence, sidebar, notices, prompts, phases, work, live activity, people) are
-M.ORCH-T3772's child tasks.
+at `sessions` and `DashboardModel.Plans` at `plans` (the dashboard's one plans list, which WPF's root tab now shows),
+`DashboardModel.Notices`' four `UiSliceValue` sources at `notices`, `notifications`, `inbox` and `waiting` (each set as WPF
+works it out), and `DashboardModel.Prompts` at `prompts` (read from the shared replica's `queue/` rows). The remaining
+areas (logins and charts, presence, sidebar, phases, work, live activity, people) are M.ORCH-T3772's child tasks.
 
 ## 1. Envelope
 

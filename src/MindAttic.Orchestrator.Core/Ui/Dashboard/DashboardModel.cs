@@ -21,6 +21,7 @@ public sealed class DashboardModel : IUiSliceSource
     private Presence.LockSyncModel? locks;
     private DashboardCommands? commands;
     private Notices.NoticesModel? notices;
+    private Prompts.PromptsModel? prompts;
     private bool meshUiOffline;
     private int state;
     private Action? sliceChanged;
@@ -97,6 +98,9 @@ public sealed class DashboardModel : IUiSliceSource
 
     /// <summary>The notices, shared toasts, waiting CLIs and inbox rows (M.ORCH-T3684), made on first use; WPF delegates to this one.</summary>
     public Notices.NoticesModel Notices => LazyInitializer.EnsureInitialized(ref notices, () => new(MeshUi.Replica, MeshUi.Tick, Scheduler));
+
+    /// <summary>Every CLI's prompt queue (M.ORCH-T3685), published at the prompts slice, made on first use.</summary>
+    public Prompts.PromptsModel Prompts => LazyInitializer.EnsureInitialized(ref prompts, () => new(MeshUi.Replica, Scheduler));
 
     /// <summary>Every dashboard action as a named, typed command (M.ORCH-T3691), made on first use; the host handles the ones
     /// Core doesn't run.</summary>

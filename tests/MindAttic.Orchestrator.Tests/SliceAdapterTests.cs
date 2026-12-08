@@ -15,14 +15,20 @@ using MindAttic.Orchestrator.UiHost;
 using NUnit.Framework;
 using CoreLive = MindAttic.Orchestrator.Ui.Dashboard.Live;
 using CoreTabs = MindAttic.Orchestrator.Ui.Dashboard.Tabs;
+using CoreNotices = MindAttic.Orchestrator.Ui.Dashboard.Notices;
 using HostStatsSlice = MindAttic.Orchestrator.Ui.Contract.HostStatsSlice;
+using InboxSlice = MindAttic.Orchestrator.Ui.Contract.InboxSlice;
 using MemoryLevel = MindAttic.Orchestrator.Ui.Contract.MemoryLevel;
+using NoticesSlice = MindAttic.Orchestrator.Ui.Contract.NoticesSlice;
+using NotificationsSlice = MindAttic.Orchestrator.Ui.Contract.NotificationsSlice;
 using PlansSlice = MindAttic.Orchestrator.Ui.Contract.PlansSlice;
+using PromptsSlice = MindAttic.Orchestrator.Ui.Contract.PromptsSlice;
 using SessionsSlice = MindAttic.Orchestrator.Ui.Contract.SessionsSlice;
 using TabEntry = MindAttic.Orchestrator.Ui.Contract.TabEntry;
 using TabKind = MindAttic.Orchestrator.Ui.Contract.TabKind;
 using TabState = MindAttic.Orchestrator.Ui.Contract.TabState;
 using TabsSlice = MindAttic.Orchestrator.Ui.Contract.TabsSlice;
+using WaitingSlice = MindAttic.Orchestrator.Ui.Contract.WaitingSlice;
 
 namespace MindAttic.Orchestrator.Tests;
 
@@ -87,12 +93,19 @@ public sealed class SliceAdapterTests
             Assert.That(paths, Is.EquivalentTo(new[]
             {
                 OrchestratorStatePaths.Dashboard, OrchestratorStatePaths.Tabs, OrchestratorStatePaths.HostStats,
-                OrchestratorStatePaths.Sessions, OrchestratorStatePaths.Plans,
+                OrchestratorStatePaths.Sessions, OrchestratorStatePaths.Plans, OrchestratorStatePaths.Notices,
+                OrchestratorStatePaths.Notifications, OrchestratorStatePaths.Inbox, OrchestratorStatePaths.Waiting,
+                OrchestratorStatePaths.Prompts,
             }));
             foreach (var path in paths) Assert.That(state.Seq(path), Is.GreaterThanOrEqualTo(1), path);
             Assert.That(state.Get<HostStatsSlice>(OrchestratorStatePaths.HostStats)!.Drives, Is.Empty);
             Assert.That(state.Get<SessionsSlice>(OrchestratorStatePaths.Sessions), Is.EqualTo(new SessionsSlice(false, false)));
             Assert.That(state.Get<PlansSlice>(OrchestratorStatePaths.Plans)!.IsOpen, Is.False);
+            Assert.That(state.Get<NoticesSlice>(OrchestratorStatePaths.Notices)!.Level, Is.EqualTo("none"));
+            Assert.That(state.Get<NotificationsSlice>(OrchestratorStatePaths.Notifications)!.Toasts, Is.Empty);
+            Assert.That(state.Get<InboxSlice>(OrchestratorStatePaths.Inbox)!.Rows, Is.Empty);
+            Assert.That(state.Get<WaitingSlice>(OrchestratorStatePaths.Waiting)!.Keys, Is.Empty);
+            Assert.That(state.Get<PromptsSlice>(OrchestratorStatePaths.Prompts)!.Queues, Is.Empty);
         });
 
         await app.StopAsync();
@@ -109,6 +122,9 @@ public sealed class SliceAdapterTests
         model.HostStats.Apply([new CoreLive.DriveStat("C:\\", 120.5, 40)], (75, 8), memory, true, null, ["b@example.com"]);
         model.Sessions.TryBeginSave();
         model.Plans.Toggle();
+        model.Notices.Shown([new CoreNotices.StatusNotice(true, "Disk low", "C: 2 GB", "disk-hold")], 5);
+        model.Notices.Waiting.Update(["s1"], DateTime.UtcNow);
+        Mesh.PromptQueue.Add(model.MeshUi.Replica, "s1", "hello", "me");
         await Task.Delay(300);
 
         var host = state.Get<HostStatsSlice>(OrchestratorStatePaths.HostStats)!;
@@ -123,6 +139,9 @@ public sealed class SliceAdapterTests
             Assert.That(host.ConnectedMembers, Is.EqualTo(new[] { "b@example.com" }));
             Assert.That(state.Get<SessionsSlice>(OrchestratorStatePaths.Sessions), Is.EqualTo(new SessionsSlice(true, false)));
             Assert.That(state.Get<PlansSlice>(OrchestratorStatePaths.Plans)!.IsOpen, Is.True);
+            Assert.That(state.Get<NoticesSlice>(OrchestratorStatePaths.Notices)!.Notices.Single().Id, Is.EqualTo("disk-hold"));
+            Assert.That(state.Get<WaitingSlice>(OrchestratorStatePaths.Waiting)!.Keys, Is.EqualTo(new[] { "s1" }));
+            Assert.That(state.Get<PromptsSlice>(OrchestratorStatePaths.Prompts)!.Queues.Single().Items.Single().Text, Is.EqualTo("hello"));
         });
 
         await app.StopAsync();

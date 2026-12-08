@@ -272,6 +272,110 @@ export default defineContract({
       })
       .describe("Every saved plan newest first, whether the list is open and the Roadmap's done share (Core's PlansModel).")
       .named('PlansSlice'),
+    notices: t
+      .object({
+        notices: t.array(
+          t.object({
+            isError: t.boolean(),
+            text: t.string(),
+            detail: t.string(),
+            id: t.string().describe("What its dismissal is kept under; empty when it can't be dismissed."),
+          }).named('StatusNotice'),
+        ),
+        countText: t.string(),
+        level: t.string().describe('error, warning or none.'),
+        toolTip: t.string(),
+      })
+      .describe("Every red and orange status-bar message not dismissed, red first and capped (Core's NoticesModel).")
+      .named('NoticesSlice'),
+    notifications: t
+      .object({
+        toasts: t.array(
+          t.object({
+            id: t.string(),
+            row: t.object({
+              title: t.string(),
+              text: t.string(),
+              kind: t.string().describe('working, waiting, tickets, quiet, over or other.'),
+              at: t.string().describe('ISO 8601 UTC time.'),
+              lifetime: t.nullable(t.number().describe('Seconds; null is the default.')),
+              repo: t.nullable(t.string()),
+              ticket: t.nullable(t.string()),
+              tab: t.nullable(t.string()),
+              peer: t.nullable(t.string()),
+            }).named('ToastRow'),
+          }).named('ToastItem'),
+        ),
+        badge: t.string(),
+        title: t.string(),
+      })
+      .describe("The shared toasts alive, newest first, with the menu bar's badge (Core's NoticesModel).")
+      .named('NotificationsSlice'),
+    inbox: t
+      .object({
+        rows: t.array(
+          t.object({
+            key: t.string(),
+            rawKind: t.string(),
+            kind: t.string(),
+            id: t.string(),
+            title: t.string(),
+            ticketId: t.nullable(t.string()),
+            where: t.string(),
+            action: t.string(),
+            milestoneId: t.nullable(t.string()),
+            milestoneItem: t.nullable(t.string()),
+            assignee: t.nullable(t.string()),
+            isTicket: t.boolean(),
+            accessibleName: t.string(),
+            canApprove: t.boolean(),
+            canClearWaiting: t.boolean(),
+            canRelease: t.boolean(),
+            canWorkNow: t.boolean(),
+            canDelegate: t.boolean(),
+            canAnswerAddition: t.boolean(),
+          }).named('InboxRow'),
+        ),
+        badge: t.string(),
+        toolTip: t.string(),
+        title: t.string(),
+      })
+      .describe("Everything waiting on the owner, most pressing kind first (Core's NoticesModel).")
+      .named('InboxSlice'),
+    waiting: t
+      .object({
+        keys: t.array(t.string()),
+        text: t.string(),
+        toolTip: t.string(),
+      })
+      .describe("The CLIs waiting on the person, oldest wait first (Core's NoticesModel).")
+      .named('WaitingSlice'),
+    prompts: t
+      .object({
+        queues: t.array(
+          t.object({
+            sessionId: t.string(),
+            items: t.array(
+              t.object({
+                id: t.string(),
+                text: t.string(),
+                order: t.string(),
+                by: t.string(),
+                at: t.string().describe('ISO 8601 UTC time.'),
+                state: t.string().describe('queued or sending.'),
+                isSending: t.boolean(),
+                node: t.nullable(t.string()),
+                images: t.array(
+                  t.object({ sha256: t.string(), ext: t.string(), bytes: t.integer() }).named('QueuedImage'),
+                ),
+              }).named('QueuedPrompt'),
+            ),
+            countText: t.string(),
+          }).named('PromptQueueState'),
+        ),
+      })
+      .describe("Every CLI's queued prompts in delivery order, CLIs with none left out (Core's PromptsModel).")
+      .named('PromptsSlice'),
   },
   events: {
     toast: t.object({

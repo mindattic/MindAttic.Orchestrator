@@ -6,6 +6,9 @@ namespace MindAttic.Orchestrator.Ui.Dashboard.Prompts;
 /// "N queued" text its tab shows beside its badge.</summary>
 public sealed record PromptQueueState(string SessionId, IReadOnlyList<QueuedPrompt> Items, string CountText);
 
+/// <summary>The prompts slice: every CLI's queue with anything in it, by session id (M.ORCH-T3772).</summary>
+public sealed record PromptsSlice(IReadOnlyList<PromptQueueState> Queues);
+
 /// <summary>An image to queue with a prompt: its bytes, file extension and what to call it in a message.</summary>
 public sealed record ClipImage(byte[] Bytes, string Ext, string Name);
 

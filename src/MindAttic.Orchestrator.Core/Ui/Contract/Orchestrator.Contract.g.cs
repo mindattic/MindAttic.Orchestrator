@@ -376,6 +376,105 @@ public sealed record PlansSlice(
     [property: JsonPropertyName("roadmapFraction")] double? RoadmapFraction,
     [property: JsonPropertyName("roadmapLabel")] string RoadmapLabel);
 
+/// <param name="Id">What its dismissal is kept under; empty when it can't be dismissed.</param>
+public sealed record StatusNotice(
+    [property: JsonPropertyName("isError")] bool IsError,
+    [property: JsonPropertyName("text")] string Text,
+    [property: JsonPropertyName("detail")] string Detail,
+    [property: JsonPropertyName("id")] string Id);
+
+/// <summary>Every red and orange status-bar message not dismissed, red first and capped (Core's NoticesModel).</summary>
+/// <param name="Level">error, warning or none.</param>
+public sealed record NoticesSlice(
+    [property: JsonPropertyName("notices")] IReadOnlyList<StatusNotice> Notices,
+    [property: JsonPropertyName("countText")] string CountText,
+    [property: JsonPropertyName("level")] string Level,
+    [property: JsonPropertyName("toolTip")] string ToolTip);
+
+/// <param name="Kind">working, waiting, tickets, quiet, over or other.</param>
+/// <param name="At">ISO 8601 UTC time.</param>
+public sealed record ToastRow(
+    [property: JsonPropertyName("title")] string Title,
+    [property: JsonPropertyName("text")] string Text,
+    [property: JsonPropertyName("kind")] string Kind,
+    [property: JsonPropertyName("at")] string At,
+    [property: JsonPropertyName("lifetime")] double? Lifetime,
+    [property: JsonPropertyName("repo")] string? Repo,
+    [property: JsonPropertyName("ticket")] string? Ticket,
+    [property: JsonPropertyName("tab")] string? Tab,
+    [property: JsonPropertyName("peer")] string? Peer);
+
+public sealed record ToastItem(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("row")] ToastRow Row);
+
+/// <summary>The shared toasts alive, newest first, with the menu bar's badge (Core's NoticesModel).</summary>
+public sealed record NotificationsSlice(
+    [property: JsonPropertyName("toasts")] IReadOnlyList<ToastItem> Toasts,
+    [property: JsonPropertyName("badge")] string Badge,
+    [property: JsonPropertyName("title")] string Title);
+
+public sealed record InboxRow(
+    [property: JsonPropertyName("key")] string Key,
+    [property: JsonPropertyName("rawKind")] string RawKind,
+    [property: JsonPropertyName("kind")] string Kind,
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("title")] string Title,
+    [property: JsonPropertyName("ticketId")] string? TicketId,
+    [property: JsonPropertyName("where")] string Where,
+    [property: JsonPropertyName("action")] string Action,
+    [property: JsonPropertyName("milestoneId")] string? MilestoneId,
+    [property: JsonPropertyName("milestoneItem")] string? MilestoneItem,
+    [property: JsonPropertyName("assignee")] string? Assignee,
+    [property: JsonPropertyName("isTicket")] bool IsTicket,
+    [property: JsonPropertyName("accessibleName")] string AccessibleName,
+    [property: JsonPropertyName("canApprove")] bool CanApprove,
+    [property: JsonPropertyName("canClearWaiting")] bool CanClearWaiting,
+    [property: JsonPropertyName("canRelease")] bool CanRelease,
+    [property: JsonPropertyName("canWorkNow")] bool CanWorkNow,
+    [property: JsonPropertyName("canDelegate")] bool CanDelegate,
+    [property: JsonPropertyName("canAnswerAddition")] bool CanAnswerAddition);
+
+/// <summary>Everything waiting on the owner, most pressing kind first (Core's NoticesModel).</summary>
+public sealed record InboxSlice(
+    [property: JsonPropertyName("rows")] IReadOnlyList<InboxRow> Rows,
+    [property: JsonPropertyName("badge")] string Badge,
+    [property: JsonPropertyName("toolTip")] string ToolTip,
+    [property: JsonPropertyName("title")] string Title);
+
+/// <summary>The CLIs waiting on the person, oldest wait first (Core's NoticesModel).</summary>
+public sealed record WaitingSlice(
+    [property: JsonPropertyName("keys")] IReadOnlyList<string> Keys,
+    [property: JsonPropertyName("text")] string Text,
+    [property: JsonPropertyName("toolTip")] string ToolTip);
+
+public sealed record QueuedImage(
+    [property: JsonPropertyName("sha256")] string Sha256,
+    [property: JsonPropertyName("ext")] string Ext,
+    [property: JsonPropertyName("bytes")] long Bytes);
+
+/// <param name="At">ISO 8601 UTC time.</param>
+/// <param name="State">queued or sending.</param>
+public sealed record QueuedPrompt(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("text")] string Text,
+    [property: JsonPropertyName("order")] string Order,
+    [property: JsonPropertyName("by")] string By,
+    [property: JsonPropertyName("at")] string At,
+    [property: JsonPropertyName("state")] string State,
+    [property: JsonPropertyName("isSending")] bool IsSending,
+    [property: JsonPropertyName("node")] string? Node,
+    [property: JsonPropertyName("images")] IReadOnlyList<QueuedImage> Images);
+
+public sealed record PromptQueueState(
+    [property: JsonPropertyName("sessionId")] string SessionId,
+    [property: JsonPropertyName("items")] IReadOnlyList<QueuedPrompt> Items,
+    [property: JsonPropertyName("countText")] string CountText);
+
+/// <summary>Every CLI's queued prompts in delivery order, CLIs with none left out (Core's PromptsModel).</summary>
+public sealed record PromptsSlice(
+    [property: JsonPropertyName("queues")] IReadOnlyList<PromptQueueState> Queues);
+
 /// <param name="Kind">working, waiting, tickets, quiet, over or other.</param>
 /// <param name="At">ISO 8601 UTC time.</param>
 public sealed record ToastEvent(
@@ -450,6 +549,11 @@ public static class OrchestratorStatePaths
     public const string HostStats = "hostStats";
     public const string Sessions = "sessions";
     public const string Plans = "plans";
+    public const string Notices = "notices";
+    public const string Notifications = "notifications";
+    public const string Inbox = "inbox";
+    public const string Waiting = "waiting";
+    public const string Prompts = "prompts";
 }
 
 /// <summary>Each event name, without the event. prefix (ElectronEvents.Publish takes it so).</summary>
