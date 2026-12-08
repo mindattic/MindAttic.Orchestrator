@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using MindAttic.Orchestrator.Sessions;
+using MindAttic.Orchestrator.Ui.Dashboard.Work;
 
 namespace MindAttic.Orchestrator.Wpf.ViewModels;
 
@@ -7,30 +8,26 @@ namespace MindAttic.Orchestrator.Wpf.ViewModels;
 /// when it last said it's alive, as the <c>agents</c> table (<see cref="AgentBook"/>) held it at the last refresh.</summary>
 public sealed class AgentRowViewModel(Agent agent, DateTime nowUtc)
 {
+    private readonly AgentEntry entry = AgentRows.Of(agent, nowUtc);
+
     /// <summary>Its stable <c>agt-</c> id.</summary>
-    public string Id { get; } = agent.Id;
+    public string Id => entry.Id;
     /// <summary>The role it plays.</summary>
-    public string Role { get; } = agent.Role;
+    public string Role => entry.Role;
     /// <summary>Its state: running, idle, paused (a retired agent isn't listed).</summary>
-    public string State { get; } = agent.State;
+    public string State => entry.State;
     /// <summary>The unit (ticket) it's on now; empty when none.</summary>
-    public string Unit { get; } = agent.Unit ?? "";
+    public string Unit => entry.Unit;
     /// <summary>Its last heartbeat, "2m ago"; "no heartbeat" before its first.</summary>
-    public string Heartbeat { get; } = agent.HeartbeatUtc is { } h ? Formatting.Ago(h, nowUtc) : "no heartbeat";
+    public string Heartbeat => entry.Heartbeat;
     /// <summary>Whether it's running now.</summary>
-    public bool IsRunning { get; } = agent.State == AgentBook.Running;
+    public bool IsRunning => entry.IsRunning;
     /// <summary>What the row shows after its role: "running · M.ORCH-T12 · 2m ago".</summary>
-    public string Line { get; } = string.Join(" · ", new[] { agent.State, agent.Unit, agent.HeartbeatUtc is { } beat ? Formatting.Ago(beat, nowUtc) : "no heartbeat" }
-        .Where(p => !string.IsNullOrEmpty(p)));
+    public string Line => entry.Line;
     /// <summary>Its hover tip and accessible name: everything above plus its id and runtime.</summary>
-    public string Tip { get; } = string.Join(". ", new[]
-    {
-        $"Agent {agent.Id}", $"Role: {agent.Role}", $"State: {agent.State}", $"Runtime: {agent.Runtime}",
-        agent.Unit is { Length: > 0 } unit ? $"On {unit}" : "On no unit",
-        agent.HeartbeatUtc is { } last ? $"Last heartbeat {Formatting.Ago(last, nowUtc)}" : "No heartbeat yet",
-    });
+    public string Tip => entry.Tip;
     /// <summary>What names it across refreshes: everything it shows.</summary>
-    internal string Key { get; } = $"{agent.Id}|{agent.State}|{agent.Unit}|{agent.Role}|{agent.HeartbeatUtc:O}";
+    internal string Key => entry.Key;
 }
 
 /// <summary>
@@ -46,11 +43,7 @@ public sealed partial class MainViewModel
 
     /// <summary>Every agent not retired, off the UI thread; null when the table can't be read (not made yet, the database down).
     /// Never throws.</summary>
-    internal IReadOnlyList<Agent>? AgentsNow()
-    {
-        try { return [.. new AgentBook(aggregator.Db).All().Where(a => !a.Terminated)]; }
-        catch (Exception ex) when (ex is not OutOfMemoryException) { return null; }
-    }
+    internal IReadOnlyList<Agent>? AgentsNow() => AgentRows.Read(aggregator.Db);
 
     /// <summary>Gives each login's tab the agents read on it, by owner; a tab whose rows are unchanged is left alone.</summary>
     private void ApplyAgents()

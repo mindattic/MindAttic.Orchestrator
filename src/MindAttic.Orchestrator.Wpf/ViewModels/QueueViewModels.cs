@@ -2,6 +2,7 @@ using System.Windows.Input;
 using MindAttic.Components.Wpf.Mvvm;
 using MindAttic.Orchestrator.Scheduling;
 using MindAttic.Orchestrator.Settings;
+using MindAttic.Orchestrator.Ui.Dashboard.Work;
 
 namespace MindAttic.Orchestrator.Wpf.ViewModels;
 
@@ -46,7 +47,7 @@ public sealed class QueueRowViewModel : ObservableObject
     /// <summary>The ticket's date, as the tickets database gives it.</summary>
     public string Date => item.Ticket.Date;
     /// <summary>The queue priority with its sign ("+2", "-1"), empty at the default 0.</summary>
-    public string Priority => item.Priority == 0 ? "" : item.Priority.ToString("+#;-#");
+    public string Priority => AssignedWork.PriorityText(item.Priority);
     /// <summary>A CLI has claimed it.</summary>
     public bool IsAssigned => item.IsAssigned;
 
@@ -59,20 +60,7 @@ public sealed class QueueRowViewModel : ObservableObject
 
     /// <summary>The row's status line: the move holding it, what blocks it, who's working it, or why it's next or
     /// waiting.</summary>
-    public string Status => IsMoving ? MovingText : item switch
-    {
-        { BlockedBy.Count: > 0 } => $"Waits for {string.Join(", ", item.BlockedBy)}",
-        { IsStale: true } => $"Stale: quiet {Formatting.Ago(item.StaleSinceUtc, DateTime.UtcNow)}",
-        { TooBig: true } => $"Too big for what's left ({item.Estimate}): split it or wait for the reset",
-        { Assignment: { } a } => $"{a.Provider} since {Formatting.Ago(a.StartedUtc, DateTime.UtcNow)}{(OldWorktree(a) ? " · old worktree" : "")}" +
-            // Weekly-aware pacing sent it to another login (M.ORCH-T666): redelegated, or fell back to the fallback login.
-            (delegation is { Length: > 0 } d ? $" · {d}" : ""),
-        _ => (IsNext ? "Next up" : item.RepoBusy ? "Repo busy" : item.Old ? "Old: groom it?" : "") +
-             (item.Reserved > 0 ? $" · {Formatting.Tokens(item.Reserved)} reserved" : "") +
-             (item.Estimate is { } e ? $" · ~{Formatting.Tokens(e.Fresh)}" : "") +
-             // Assigned to a user (M.ORCH-T668): dispatched only on their login.
-             (item.Assignee is { } who ? $" · for {who}" : ""),
-    };
+    public string Status => RepoTiles.QueueStatus(item, IsMoving ? MovingText : null, proposal, delegation, DateTime.UtcNow);
 
     /// <summary>Opens a CLI on the shown tab's login to work it; off once it's claimed, starting, moving or not
     /// workable.</summary>
@@ -82,8 +70,7 @@ public sealed class QueueRowViewModel : ObservableObject
 
     /// <summary>Whether <paramref name="a"/> has a worktree of its own: only one made before M.ORCH-T1122, in a folder named after its
     /// ticket (&lt;root&gt;\&lt;repo&gt;\&lt;ticket&gt;); every ticket since is worked in its repo's own checkout on main.</summary>
-    internal static bool OldWorktree(Assignment a) =>
-        a.Worktree && System.IO.Path.GetFileName(System.IO.Path.TrimEndingDirectorySeparator(a.Directory)).Equals(a.TicketId, StringComparison.OrdinalIgnoreCase);
+    internal static bool OldWorktree(Assignment a) => RepoTiles.OldWorktree(a);
 
     /// <summary>Takes the ticket's latest queue item, rank, proposal and delegation note, and raises every
     /// property.</summary>

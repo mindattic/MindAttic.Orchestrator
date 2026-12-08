@@ -7,6 +7,7 @@ using MindAttic.Components.Wpf.Mvvm;
 using MindAttic.Orchestrator.Scheduling;
 using MindAttic.Orchestrator.Sessions;
 using MindAttic.Orchestrator.Tickets;
+using MindAttic.Orchestrator.Ui.Dashboard.Work;
 using MindAttic.Tickets.Data;
 using MindAttic.Tickets.Log;
 
@@ -43,8 +44,9 @@ public sealed class PersonOptionViewModel(string? email) : ObservableObject
         Name = nextName;
         Trailing = nextTrailing;
         OutOfRoom = why;
-        Status = !signedIn ? MaStatus.Bad : why is null ? MaStatus.Good : MaStatus.Warning;
-        StatusLabel = !signedIn ? "Not signed in here" : why is null ? "Has room" : "Out of room";
+        var room = AssignedWork.RoomOf(signedIn, why);
+        Status = room switch { PersonRoom.NotSignedIn => MaStatus.Bad, PersonRoom.HasRoom => MaStatus.Good, _ => MaStatus.Warning };
+        StatusLabel = AssignedWork.RoomLabel(room);
     }
 }
 
@@ -81,7 +83,7 @@ public sealed class UserTicketRowViewModel : ObservableObject
     /// <summary>The ticket's one-line title.</summary>
     public string Summary => item.Ticket.Summary;
     /// <summary>The queue priority with its sign ("+2", "-1"), empty at the default 0.</summary>
-    public string Priority => item.Priority == 0 ? "" : item.Priority.ToString("+#;-#");
+    public string Priority => AssignedWork.PriorityText(item.Priority);
 
     /// <summary>The sidebar card's accessible name (M.ORCH-T1439): "M.ORCH-T1439, MindAttic.Orchestrator: its title. Open in Tickets".</summary>
     public string OpenName => $"{Id}, {Repo}: {Summary}. Open in Tickets";
@@ -122,18 +124,7 @@ public sealed class UserTicketRowViewModel : ObservableObject
     public bool IsWaiting => waiting is not null;
 
     /// <summary>What's happening to it: being worked (and on which login), waiting for its user, or what the queue says.</summary>
-    public string Status => waiting ?? item switch
-    {
-        { Ticket.Status: TicketRules.WontDo } => "Won't do" + (closedUtc is { } w ? $", closed {Formatting.Ago(w, DateTime.UtcNow)}" : ""),
-        { Ticket.Status: TicketRules.Closed } => "Closed" + (closedUtc is { } c ? $" {Formatting.Ago(c, DateTime.UtcNow)}" : ""),
-        { Assignment: { } a, IsAssigned: true } => $"Being worked since {Formatting.Ago(a.StartedUtc, DateTime.UtcNow)}" +
-            (a.Account is { } on ? $" on {on}" : "") + (a.Model is { } model ? $" ({model})" : ""),
-        { BlockedBy.Count: > 0 } => $"Waits for {string.Join(", ", item.BlockedBy)}",
-        { MayWork: false } => "Waits for approval",
-        { TooBig: true } => $"Too big for what's left ({item.Estimate})",
-        { Assignee: { } who } => $"Dispatched only on {owner.NameOf(who)}'s login",
-        _ => item.Estimate is { } e ? $"~{Formatting.Tokens(e.Fresh)}" : "",
-    };
+    public string Status => AssignedWork.Status(item, waiting, closedUtc, owner.NameOf, DateTime.UtcNow);
 
     /// <summary>A closed row's refresh (M.ORCH-T849): its ticket and when it closed.</summary>
     public void Update(ClosedTicket next)
@@ -148,8 +139,7 @@ public sealed class UserTicketRowViewModel : ObservableObject
     {
         item = next;
         assignee = owner.OptionFor(next.Assignee);
-        waiting = next is { Assignee: { } who, IsAssigned: false } && owner.OptionFor(who).OutOfRoom is { } why
-            ? TicketPins.WaitingText(owner.NameOf(who), why) : null;
+        waiting = AssignedWork.Waiting(next, who => owner.OptionFor(who).OutOfRoom, owner.NameOf);
         Raise(string.Empty);
     }
 }
@@ -181,13 +171,13 @@ public sealed class QueueTabViewModel(QueueStatus status, string name) : Observa
     public string CountText => Tickets.Count.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>"Active: 3 tickets", the tab's accessible name.</summary>
-    public string AccessibleName => $"{Name}: {Tickets.Count} ticket{(Tickets.Count == 1 ? "" : "s")}";
+    public string AccessibleName => AssignedWork.TabAccessibleName(Name, Tickets.Count);
 
     /// <summary>It lists anything: the sidebar shows its cards, else "No active tickets" (M.ORCH-T1439).</summary>
     public bool HasTickets => Tickets.Count > 0;
 
     /// <summary>"No active tickets", the sidebar's one muted line for an empty group (M.ORCH-T1439).</summary>
-    public string EmptyText => $"No {Name.ToLowerInvariant()} tickets";
+    public string EmptyText => AssignedWork.EmptyText(Name);
 
     /// <summary>Raises the count, accessible name and emptiness after <see cref="Tickets"/> changed.</summary>
     public void RaiseCount()
@@ -248,11 +238,11 @@ public sealed partial class MainViewModel
     public bool HasNoAssigned => AssignedTickets.Count == 0;
 
     /// <summary>"ASSIGNED TO RYAN · 3": the heading over this tab's person's tickets.</summary>
-    public string AssignedHeader => $"ASSIGNED TO {LoginName.ToUpperInvariant()} · {AssignedTickets.Count}";
+    public string AssignedHeader => AssignedWork.AssignedHeader(LoginName, AssignedTickets.Count);
     /// <summary>"UNASSIGNED · 12": the heading over the unassigned queue.</summary>
-    public string UnassignedHeader => $"UNASSIGNED · {UnassignedTickets.Count}";
+    public string UnassignedHeader => AssignedWork.UnassignedHeader(UnassignedTickets.Count);
     /// <summary>What the view says when nothing is assigned to this tab's person: how to assign them a ticket.</summary>
-    public string NoAssignedText => $"Nothing is assigned to {LoginName}. Assign a ticket to them in Tickets Desktop (Assign in Tickets below): it's then dispatched only on their login.";
+    public string NoAssignedText => AssignedWork.NoAssignedText(LoginName);
 
     /// <summary>The option for <paramref name="email"/>: its person's, or one made for an assignee with no tab here (named by their
     /// email); "Unassigned" for null.</summary>
@@ -329,13 +319,7 @@ public sealed partial class MainViewModel
     public bool HasNoQueueTickets => QueueTickets.Count == 0;
 
     /// <summary>What an empty Queue tab says, worded for its status (active, pending, closed or won't do).</summary>
-    public string NoQueueTicketsText => SelectedQueueTab.Status switch
-    {
-        QueueStatus.Active => $"Nothing assigned to {LoginName} is being worked right now.",
-        QueueStatus.Pending => $"Nothing assigned to {LoginName} is waiting. Assign a ticket to them in Tickets Desktop (Assign in Tickets): it's then dispatched only on their login.",
-        QueueStatus.Closed => $"Nothing assigned to {LoginName} closed in the last {ClosedTicketSource.Window.TotalDays:0} days.",
-        _ => $"Nothing assigned to {LoginName} was closed as won't do in the last {ClosedTicketSource.Window.TotalDays:0} days.",
-    };
+    public string NoQueueTicketsText => AssignedWork.NoQueueTicketsText((QueueGroup)SelectedQueueTab.Status, LoginName);
 
     /// <summary>
     /// The one place the Queue's data loads (M.ORCH-T849): re-reads the recently closed tickets from the ticket database, then
@@ -398,13 +382,11 @@ public sealed partial class MainViewModel
     /// closed ticket's claim is long gone, so the pin is all there is to go by.</summary>
     private void SyncQueueTabs(IReadOnlyList<QueueItem> queue, IReadOnlyList<ClosedTicket> closed)
     {
-        var email = PersonEmail;
-        List<QueueItem> mine = [.. queue.Where(q => TicketPins.IsOwn(q, email))];
-        List<ClosedTicket> done = email is null ? [] : [.. closed.Where(c => TicketPins.Same(c.Assignee, email))];
-        SyncOpen(QueueTabs[0].Tickets, mine.Where(q => q.IsAssigned));
-        SyncOpen(QueueTabs[1].Tickets, mine.Where(q => !q.IsAssigned));
-        SyncClosed(QueueTabs[2].Tickets, done.Where(c => c.Ticket.Status == TicketRules.Closed));
-        SyncClosed(QueueTabs[3].Tickets, done.Where(c => c.Ticket.Status == TicketRules.WontDo));
+        var groups = AssignedWork.Group(queue, closed, PersonEmail);
+        SyncOpen(QueueTabs[0].Tickets, groups.Active);
+        SyncOpen(QueueTabs[1].Tickets, groups.Pending);
+        SyncClosed(QueueTabs[2].Tickets, groups.Closed);
+        SyncClosed(QueueTabs[3].Tickets, groups.WontDo);
         foreach (var tab in QueueTabs) tab.RaiseCount();
         Raise(nameof(HasOpenTickets));
         Raise(nameof(HasNoQueueTickets));
@@ -413,7 +395,7 @@ public sealed partial class MainViewModel
 
     /// <summary>A ticket id as a sync key (M.ORCH-T1450): trimmed and upper-cased, so the same ticket read in two different
     /// cases (or with stray whitespace) still dedupes to its one row, never a second one a case-sensitive key missed.</summary>
-    private static string Key(string id) => id.Trim().ToUpperInvariant();
+    private static string Key(string id) => AssignedWork.Key(id);
 
     private void SyncOpen(ObservableCollection<UserTicketRowViewModel> rows, IEnumerable<QueueItem> items) =>
         rows.SyncBy([.. items], q => Key(q.Id), r => Key(r.Id), q => { var r = new UserTicketRowViewModel(q, this); r.Update(q); return r; }, (r, q) => r.Update(q));
@@ -451,7 +433,7 @@ public sealed partial class MainViewModel
             }
             var row = accountRows.FirstOrDefault(r => TicketPins.Same(r.Email, email));
             var week = row?.WeekUsedAt(now);
-            option.Update(t.LoginName, week is { } w ? $"week {Math.Max(0, 100 - w):0}% left" : "",
+            option.Update(t.LoginName, AssignedWork.WeekLeft(week),
                 TicketPins.OutOfRoom(t.tab.SignedIn, row?.FiveHourUsedAt(now), week, settings.FiveHour, settings.Week), t.tab.SignedIn);
             wanted.Add(option);
             orgOf[option] = t.OrgId;
@@ -468,10 +450,10 @@ public sealed partial class MainViewModel
             var org = t.OrgId;
             t.orgPeople.ReorderTo([nobody, .. people.Where(p => p.Email is { } e && (orgOf.TryGetValue(p, out var o) ? o : orgs.OrgOfClaude(e)) == org)]);
             // Each tab's rows are its own, so their pickers offer the tab's org's people (M.ORCH-T754).
-            t.AssignedTickets.SyncBy([.. queue.Where(q => email is not null && TicketPins.Same(q.Assignee, email))], q => q.Id, r => r.Id,
+            t.AssignedTickets.SyncBy([.. AssignedWork.AssignedTo(queue, email)], q => q.Id, r => r.Id,
                 q => { var r = new UserTicketRowViewModel(q, t); r.Update(q); return r; }, (r, q) => r.Update(q));
             // Only the global login's tab lists the unassigned queue (M.ORCH-T842); a person's page shows just their own.
-            t.UnassignedTickets.SyncBy([.. queue.Where(q => t.IsGlobalTab && q.Assignee is null && !q.IsAssigned)], q => q.Id, r => r.Id,
+            t.UnassignedTickets.SyncBy([.. t.IsGlobalTab ? AssignedWork.Unassigned(queue) : Enumerable.Empty<QueueItem>()], q => q.Id, r => r.Id,
                 q => { var r = new UserTicketRowViewModel(q, t); r.Update(q); return r; }, (r, q) => r.Update(q));
             try { t.SyncQueueTabs(queue, closedTickets); }
             catch (Exception ex) { Trace.TraceWarning($"Queue tabs failed: {ex.Message}"); }

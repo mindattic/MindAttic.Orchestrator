@@ -3,6 +3,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using MindAttic.Components.Wpf.Mvvm;
 using MindAttic.Orchestrator.Sessions;
+using MindAttic.Orchestrator.Ui.Dashboard.Work;
 using MindAttic.Tickets.Log;
 
 namespace MindAttic.Orchestrator.Wpf.ViewModels;
@@ -34,49 +35,16 @@ public sealed class RepoTileViewModel(string name) : ObservableObject
     public Brush Accent => Palette.For(State, OpenTicketCount > 0);
 
     /// <summary>The card's state in words: "Working", "Needs you", "Has tickets" or "Quiet".</summary>
-    public string StateLabel => State switch
-    {
-        RepoState.Working => "Working",
-        RepoState.Waiting => "Needs you",
-        _ => OpenTicketCount > 0 ? "Has tickets" : "Quiet",
-    };
+    public string StateLabel => RepoTiles.StateLabel(State, OpenTicketCount);
 
     /// <summary>One line that says what you'd want to know before clicking.</summary>
-    public string Subtitle
-    {
-        get
-        {
-            if (status is null) return "";
-            var parts = new List<string>();
-            if (OpenTicketCount > 0) parts.Add(OpenTicketCount == 1 ? "1 open ticket" : $"{OpenTicketCount} open tickets");
-            if (status.Hosts.Count > 0)
-                parts.Add(string.Join(", ", status.Hosts.GroupBy(h => h.Provider).Select(g => g.Count() == 1 ? $"{g.Key} tab" : $"{g.Count()} {g.Key} tabs")));
-            if (status.LastActivityUtc is { } last) parts.Add(Formatting.Ago(last, nowUtc));
-            return parts.Count == 0 ? "No activity on record" : string.Join(" · ", parts);
-        }
-    }
+    public string Subtitle => RepoTiles.Subtitle(status, nowUtc);
 
     /// <summary>Today's tokens formatted ("1.2M"), empty at none.</summary>
     public string TokensText => TokensToday == 0 ? "" : Formatting.Tokens(TokensToday);
 
     /// <summary>The detail pane's headline: what this repo is doing and for how long.</summary>
-    public string Headline
-    {
-        get
-        {
-            var since = status?.LastActivityUtc is { } last ? Formatting.Span(nowUtc - last) : null;
-            return State switch
-            {
-                RepoState.Working => "An agent is working right now.",
-                RepoState.Waiting when since is not null && since != "now" => $"Waiting on you for {since}.",
-                RepoState.Waiting => "A session is open and waiting on you.",
-                // Under a minute Span says "now", which read "now ago" (M.ORCH-T463).
-                _ when since == "now" => "Quiet. Last agent activity just now.",
-                _ when since is not null => $"Quiet. Last agent activity {since} ago.",
-                _ => "No agent activity on record.",
-            };
-        }
-    }
+    public string Headline => RepoTiles.Headline(status, nowUtc);
 
     /// <summary>The card is the one selected: its detail shows.</summary>
     public bool IsSelected { get => isSelected; set => Set(ref isSelected, value); }
@@ -101,11 +69,7 @@ public sealed class RepoTileViewModel(string name) : ObservableObject
 
     /// <summary><paramref name="search"/> is blank, or found (any case) in the repo's name or an open ticket's id or
     /// summary.</summary>
-    public bool Matches(string search) =>
-        string.IsNullOrWhiteSpace(search) ||
-        Name.Contains(search, StringComparison.OrdinalIgnoreCase) ||
-        (status?.OpenTickets.Any(t => t.Id.Contains(search, StringComparison.OrdinalIgnoreCase) ||
-                                       t.Summary.Contains(search, StringComparison.OrdinalIgnoreCase)) ?? false);
+    public bool Matches(string search) => RepoTiles.Matches(Name, status, search);
 
     /// <summary>Takes the repo's latest status: syncs its hosts, sessions and tickets in place, then raises every
     /// property.</summary>
