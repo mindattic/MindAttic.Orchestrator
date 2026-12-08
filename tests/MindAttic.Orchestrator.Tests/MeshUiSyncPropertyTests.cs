@@ -7,8 +7,9 @@ namespace MindAttic.Orchestrator.Tests;
 /// <summary>M.ORCH-T3916: three nodes' MeshUiReplicas linked in a line (A-B, B-C) by PeerReplicaSync over in-memory WSS pairs, so
 /// rows and edits relay through B. A seeded run of store rows reaching one node, HLC peer edits made on any node, and links dropped
 /// and brought back leaves every node showing the same rows, and the same as one replica fed every store row through
-/// Apply(Batch) and every edit through Apply(PeerEdit), whatever order they arrived in. Ties: an equal revision keeps the held row
-/// (MeshPeerReplicaSyncTests), an equal HLC goes to the higher NodeId.</summary>
+/// Apply(Batch) and every edit through Apply(PeerEdit), whatever order they arrived in, without any CatchUp. Ties: an equal
+/// revision keeps the held row (MeshPeerReplicaSyncTests), an equal HLC goes to the higher NodeId. M.ORCH-T4007: a store row reaching B under a peer edit B
+/// shows still goes on to C at once.</summary>
 public sealed class MeshUiSyncPropertyTests
 {
     private const long Epoch = 7;
@@ -91,10 +92,40 @@ public sealed class MeshUiSyncPropertyTests
             {
                 if (DateTime.UtcNow > until)
                     Assert.Fail($"seed {seed}: the nodes didn't converge; differing keys {string.Join(", ", Keys.Where(k => nodes.Any(n => !Equals(n.Rows.GetValueOrDefault(k), shown.GetValueOrDefault(k)))))}");
-                foreach (var sync in syncs) ((IReplicaSync)sync).CatchUp();
                 await Task.Delay(100);
             }
             Assert.That(nodes.Select(n => n.Outbox.Count), Is.All.EqualTo(0), "with peer every edit left the outbox once stamped");
+        }
+        finally
+        {
+            foreach (var link in links) await link.DropAsync();
+            foreach (var sync in syncs) sync.Dispose();
+        }
+    }
+
+    [Test]
+    public async Task AStoreRowUnderAShownPeerEdit_GoesOnToTheNextNode()
+    {
+        var root = MeshChannelTests.Root();
+        var security = new[] { MeshChannelTests.Node(root), MeshChannelTests.Node(root), MeshChannelTests.Node(root) };
+        var nodes = new[] { Replica(), Replica(), Replica() };
+        var options = UiSyncOptions.Default with { Mode = ReplicaSyncChoice.Peer };
+        var syncs = new[] { new PeerReplicaSync(nodes[0], options, node: "a"), new PeerReplicaSync(nodes[1], options, node: "b"), new PeerReplicaSync(nodes[2], options, node: "c") };
+        var links = new[] { new Link(syncs[0], syncs[1], security[0], security[1]), new Link(syncs[1], syncs[2], security[1], security[2]) };
+        try
+        {
+            foreach (var link in links) await link.ConnectAsync();
+            await Task.Delay(300);
+            nodes[1].Apply(new PeerEdit(Keys[0], "\"edit\"", 5, "b", new Hlc(100, 0, "b"), Guid.NewGuid(), DateTime.UnixEpoch));
+            var row = new MeshUiState.Row(MeshUiState.OwnerScope, Keys[0], "\"store\"", false, 3, Guid.NewGuid(), "desk", null, DateTime.UnixEpoch);
+            nodes[1].Apply(row);
+            Assert.That(nodes[1].Value(Keys[0]), Is.EqualTo("\"edit\""), "the peer edit still shows on B");
+            var until = DateTime.UtcNow + Wait;
+            while (!nodes.All(n => n.Dump().Rows.Any(r => r.Key == row.Key && r.Rev == row.Rev)))
+            {
+                if (DateTime.UtcNow > until) Assert.Fail("the row didn't reach A and C without a CatchUp");
+                await Task.Delay(20);
+            }
         }
         finally
         {

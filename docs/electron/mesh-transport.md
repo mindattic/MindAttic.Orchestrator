@@ -366,7 +366,10 @@ edit the store hasn't passed unless another held one makes it moot (a base as hi
 highest HLC among them: an edit the store passes no longer hides a lower one made on a later revision. `MeshUiSyncPropertyTests`
 runs seeded store rows, HLC edits and dropped and restored links over three nodes in a line (A-B, B-C) and checks every node
 ends with the rows of one replica fed every store row through `Apply(Batch)` and every edit through `Apply(PeerEdit)`; an equal
-HLC goes to the higher NodeId and an equal revision keeps the held row.
+HLC goes to the higher NodeId and an equal revision keeps the held row. Every row the store numbered that a replica takes in
+raises `MeshUiReplica.Took`, shown or not, and `PeerReplicaSync` sends it on to the other links from that rather than from
+`Changed`, so a row reaching a node under a peer edit it shows still reaches the next node at once, not at the next range
+compare (M.ORCH-T4007); the property test converges without `CatchUp`.
 
 **Terminal and chat streams (M.ORCH-T3705).** `TermStreamChannel` and `ChatSessionChannel` (Core/Mesh/Transport/StreamChannels.cs)
 carry the session's or chat's id in the `channel.open` metadata (`session` and `mode` = `watch`; `chat`), and the handler answers

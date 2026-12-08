@@ -47,7 +47,7 @@ public sealed record UiSyncMessage(int V, string Type, string Scope, long Epoch,
 /// link opens the link's one ui-sync channel; on it each side sends a digest of every row it holds (key and revision), and answers
 /// the other's with the rows it holds at a higher revision or that the other lacks, so both catch up on (re)connect. After that
 /// each row the replica takes in from anywhere (the store's answer, a catch-up, another process's kept copy, another peer) is sent
-/// to every other link as it changes. Only rows the store has numbered travel, never a pending edit, and they merge with
+/// to every other link as it is taken, shown or not (M.ORCH-T4007). Only rows the store has numbered travel, never a pending edit, and they merge with
 /// <see cref="MeshUiReplica.Apply(MeshUiState.Row)"/>: a key keeps the higher revision and an equal one leaves the row held, so
 /// a row that arrives by both paths, or twice, changes nothing the second time. Rows and digests of another scope or restore
 /// epoch are ignored, since revisions of different epochs don't compare; when the replica's epoch changes, its ranges go again on every
@@ -93,6 +93,7 @@ public sealed class PeerReplicaSync : IReplicaSync, IDisposable
         clock = new(node ?? Environment.MachineName);
         announced = replica.Epoch;
         replica.Changed += OnChanged;
+        replica.Took += OnTook;
         replica.OfflineChanged += OnOfflineChanged;
     }
 
@@ -358,18 +359,20 @@ public sealed class PeerReplicaSync : IReplicaSync, IDisposable
     private static ValueTask SendAsync(PeerChannel channel, UiSyncMessage message, CancellationToken cancel) =>
         channel.SendAsync(JsonSerializer.SerializeToUtf8Bytes(message, Json), cancel);
 
-    /// <summary>A row the replica took in (not a pending edit) goes to every link but the one it came from.</summary>
     private void OnChanged(object? sender, MeshUiReplica.Change change)
     {
         CheckEpoch();
-        if (replica.Pending(change.Key) is not null)
-        {
-            StampPending();
-            return;
-        }
-        if (change.New is not { Rev: > 0 } row || replica.Peer(change.Key) is not null) return;
+        if (replica.Pending(change.Key) is not null) StampPending();
+    }
+
+    /// <summary>Every row the store numbered that the replica took in goes to every link but the one it came from, even one a peer or
+    /// pending edit stands over (M.ORCH-T4007); a row already held is not taken again, so none loops.</summary>
+    private void OnTook(object? sender, IReadOnlyList<MeshUiState.Row> rows)
+    {
+        CheckEpoch();
+        if (rows.Where(r => r.Rev > 0).ToList() is not { Count: > 0 } taken) return;
         var from = applyingFrom;
-        foreach (var channel in live.Keys.Where(c => c.PeerNodeId != from)) _ = TrySendRowsAsync(channel, [row]);
+        foreach (var channel in live.Keys.Where(c => c.PeerNodeId != from)) _ = TrySendRowsAsync(channel, taken);
     }
 
     private void OnOfflineChanged(object? sender, bool offline)
@@ -430,6 +433,7 @@ public sealed class PeerReplicaSync : IReplicaSync, IDisposable
     public void Dispose()
     {
         replica.Changed -= OnChanged;
+        replica.Took -= OnTook;
         replica.OfflineChanged -= OnOfflineChanged;
         stop.Cancel();
         stop.Dispose();

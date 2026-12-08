@@ -93,6 +93,7 @@ public sealed class MeshUiReplica
     private readonly JsonStore? store;
     private readonly Dictionary<string, (Guid OpId, DateTime At)> acked = new(StringComparer.Ordinal);
     private readonly List<LostEdit> lost = [];
+    private readonly List<MeshUiState.Row> took = [];
     private readonly Dictionary<string, MeshUiState.Row> rows = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<PeerEdit>> peer = new(StringComparer.Ordinal);
     private readonly List<Op> outbox = [];
@@ -106,6 +107,11 @@ public sealed class MeshUiReplica
 
     /// <summary>Raised once per key whose row changed, on the thread that applied it.</summary>
     public event EventHandler<Change>? Changed;
+
+    /// <summary>Raised with the rows the store numbered that this replica took in (pushed, caught up, kept by another process or the
+    /// store's answer to an edit), whether or not they changed what is shown (a peer or pending edit can stand over them), on the
+    /// thread that applied them, after <see cref="Changed"/> (M.ORCH-T4007).</summary>
+    public event EventHandler<IReadOnlyList<MeshUiState.Row>>? Took;
 
     /// <summary>Raised when a replayed edit is refused, on the thread that flushed it.</summary>
     public event EventHandler<Refusal>? NotApplied;
@@ -387,7 +393,7 @@ public sealed class MeshUiReplica
             if (result.Status == MeshUiState.Status.Conflict && result.Current is { } standing) refused = new(op, standing);
             outbox.RemoveAll(o => o.OpId == op.OpId);
             Drop(op.OpId);
-            if (result.Current is { } current && current.Scope == Scope && current.Key == op.Key) MeshUiState.Apply(rows, current);
+            if (result.Current is { } current && current.Scope == Scope && current.Key == op.Key && MeshUiState.Apply(rows, current)) took.Add(current);
             if (result.Status != MeshUiState.Status.Conflict && rows.GetValueOrDefault(op.Key) is { } stands && stands.OpId == op.OpId)
                 acked[op.Key] = (op.OpId, DateTime.UtcNow);
             var now = Shown(op.Key);
@@ -438,6 +444,7 @@ public sealed class MeshUiReplica
                     if (next.TryGetValue(key, out var now)) NoteLost(key, old, now);
                 if (caughtUp && batch.Epoch != epoch) ReplayAll();
                 if (batch.Epoch != epoch) peer.Clear();
+                took.AddRange(next.Values.Where(row => !Equals(rows.GetValueOrDefault(row.Key), row)));
                 rows.Clear();
                 foreach (var (key, row) in next) rows[key] = row;
                 (epoch, watermark) = (batch.Epoch, batch.To);
@@ -473,6 +480,7 @@ public sealed class MeshUiReplica
             var old = rows.GetValueOrDefault(row.Key);
             var shown = Shown(row.Key);
             if (!MeshUiState.Apply(rows, row)) continue;
+            took.Add(row);
             NoteLost(row.Key, old, row);
             before.TryAdd(row.Key, shown);
         }
@@ -514,13 +522,15 @@ public sealed class MeshUiReplica
         var changes = new List<Change>();
         lock (gate)
         {
-            var before = new Dictionary<string, MeshUiState.Row>(rows, StringComparer.Ordinal);
+            var held = new Dictionary<string, MeshUiState.Row>(rows, StringComparer.Ordinal);
+            var before = new Dictionary<string, MeshUiState.Row>(held, StringComparer.Ordinal);
             foreach (var op in outbox) before[op.Key] = PendingRow(op);
             try
             {
                 if (store.TryLoad<Saved>(StateName, out var saved) && saved.Scope == Scope) Absorb(saved);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or DbException) { }
+            took.AddRange(rows.Values.Where(row => !Equals(held.GetValueOrDefault(row.Key), row)));
             var keys = new HashSet<string>(before.Keys, StringComparer.Ordinal);
             keys.UnionWith(rows.Keys);
             keys.UnionWith(outbox.Select(o => o.Key));
@@ -609,13 +619,15 @@ public sealed class MeshUiReplica
     private void Raise(List<Change> changes)
     {
         foreach (var change in changes) Changed?.Invoke(this, change);
+        List<MeshUiState.Row> taken;
         List<LostEdit> losses;
         lock (gate)
         {
-            if (lost.Count == 0) return;
-            losses = [.. lost];
+            (taken, losses) = ([.. took], [.. lost]);
+            took.Clear();
             lost.Clear();
         }
+        if (taken.Count > 0) Took?.Invoke(this, taken);
         foreach (var loss in losses) Overwritten?.Invoke(this, loss);
     }
 }
