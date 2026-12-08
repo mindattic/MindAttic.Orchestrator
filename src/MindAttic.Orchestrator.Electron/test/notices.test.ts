@@ -65,7 +65,7 @@ void test("a waiting CLI's notification names its repo and its click opens that 
   assert.equal(notice.title, "MindAttic.Orchestrator is waiting on you");
   assert.equal(notice.body, "someone@example.com");
   const link = deepLinkUrl(notice.route);
-  assert.equal(link, "orchestrator://cli/term-7");
+  assert.equal(link, "orchestrator://code/cli/term-7");
   assert.deepEqual(parseRoute(link), { kind: "cli", tabId: "term-7" });
 });
 

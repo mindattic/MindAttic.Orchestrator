@@ -16,7 +16,7 @@ test.use({
 });
 
 test("the Users window lists each login and User Settings saves its cutoffs", async ({ window, fakeHost }) => {
-  await window.evaluate(() => (location.hash = "#/panel/people"));
+  await window.evaluate(() => (location.hash = "#/code/panel/people"));
   const list = window.getByRole("dialog", { name: "Users" });
   await expect(list.getByText("jo@example.com · signed in · 1 running CLI")).toBeVisible();
   await expect(list.getByRole("button", { name: "Delete jo@example.com" })).toBeDisabled();
@@ -34,7 +34,7 @@ test("the Users window lists each login and User Settings saves its cutoffs", as
 });
 
 test("User Management shows whether a credential is saved, never a password", async ({ window }) => {
-  await window.evaluate(() => (location.hash = "#/panel/users"));
+  await window.evaluate(() => (location.hash = "#/code/panel/users"));
   const modal = window.getByRole("dialog", { name: "User Management" });
   await expect(modal.getByText("Saved", { exact: true })).toBeVisible();
   await expect(modal.getByPlaceholder("Password")).toHaveCount(0);

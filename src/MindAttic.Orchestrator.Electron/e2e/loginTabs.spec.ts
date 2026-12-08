@@ -15,7 +15,7 @@ test.use({
 });
 
 test("the login's tabs show with their badges, the waiting one blinking", async ({ window }) => {
-  await window.evaluate(() => (location.hash = "#/login/someone%40example.com"));
+  await window.evaluate(() => (location.hash = "#/code/login/someone%40example.com"));
   const strip = window.getByRole("tablist", { name: "someone@example.com CLIs" });
   await expect(strip.getByRole("tab", { name: /Orchestrator/ })).toBeVisible();
   await expect(strip.locator(".orch-tab-label--blink")).toHaveText("Tickets");
@@ -24,14 +24,14 @@ test("the login's tabs show with their badges, the waiting one blinking", async 
 });
 
 test("a tab opens its CLI and shows who is watching it", async ({ window }) => {
-  await window.evaluate(() => (location.hash = "#/login/someone%40example.com"));
+  await window.evaluate(() => (location.hash = "#/code/login/someone%40example.com"));
   await window.getByRole("tab", { name: /Orchestrator/ }).click();
-  await expect(window).toHaveURL(/#\/cli\/tab-1$/);
+  await expect(window).toHaveURL(/#\/code\/cli\/tab-1$/);
   await expect(window.getByRole("status", { name: "Remote viewers" })).toContainText("Being watched on Laptop");
 });
 
 test("F2 renames the tab through cmd.tab.rename", async ({ window, fakeHost }) => {
-  await window.evaluate(() => (location.hash = "#/cli/tab-1"));
+  await window.evaluate(() => (location.hash = "#/code/cli/tab-1"));
   await window.getByRole("tab", { name: /Orchestrator/ }).press("F2");
   const field = window.getByRole("textbox", { name: "Name" });
   await field.fill("Renamed");
@@ -41,7 +41,7 @@ test("F2 renames the tab through cmd.tab.rename", async ({ window, fakeHost }) =
 });
 
 test("closing a tab asks first, then sends cmd.tab.close", async ({ window, fakeHost }) => {
-  await window.evaluate(() => (location.hash = "#/cli/tab-1"));
+  await window.evaluate(() => (location.hash = "#/code/cli/tab-1"));
   await window.getByRole("tab", { name: /Orchestrator/ }).press("Delete");
   await window.getByRole("button", { name: "Close", exact: true }).click();
   const call = await fakeHost.calls.waitFor("cmd.tab.close");

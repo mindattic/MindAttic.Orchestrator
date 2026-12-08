@@ -37,15 +37,15 @@ const hostStats = {
 test.use({ appPath: ".", appName: "MindAttic.Orchestrator", fakeHostOptions: { state: { activity, hostStats } } });
 
 test("live activity shows each ticket-less session and flags the overdue one", async ({ window }) => {
-  await window.evaluate(() => (location.hash = "#/panel/activity"));
+  await window.evaluate(() => (location.hash = "#/code/panel/activity"));
   await expect(window.getByTestId("live-activity-row")).toHaveCount(2);
   await expect(window.getByText(/No ticket after 20m/)).toBeVisible();
   await window.getByRole("button", { name: "Jump to the CLI on MindAttic.Tickets" }).click();
-  await expect(window).toHaveURL(/#\/cli\/s2$/);
+  await expect(window).toHaveURL(/#\/code\/cli\/s2$/);
 });
 
 test("host stats shows the drives, RAM and every node's charts", async ({ window, fakeHost }) => {
-  await window.evaluate(() => (location.hash = "#/panel/hostStats"));
+  await window.evaluate(() => (location.hash = "#/code/panel/hostStats"));
   await expect(window.getByText("16.45 GB (12%) free")).toBeVisible();
   await expect(window.getByText("25.6 GB (40%) Free")).toBeVisible();
   await expect(window.getByText("/allocate paused")).toBeVisible();

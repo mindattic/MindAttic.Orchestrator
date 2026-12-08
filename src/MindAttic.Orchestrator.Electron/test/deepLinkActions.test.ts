@@ -11,6 +11,21 @@ void test("page links open their route", () => {
   });
   assert.deepEqual(parseDeepLink("/cli/a1b2"), { kind: "route", route: { kind: "cli", tabId: "a1b2" } });
   assert.deepEqual(parseDeepLink("/panel/inbox"), { kind: "route", route: { kind: "panel", name: "inbox" } });
+  assert.deepEqual(parseDeepLink("orchestrator://code/cli/a1b2"), {
+    kind: "route",
+    route: { kind: "cli", tabId: "a1b2" },
+  });
+});
+
+void test("the Tickets and Flow areas open from their links (M.ORCH-T3869)", () => {
+  assert.deepEqual(parseDeepLink("orchestrator://tickets/m.orch-t3869"), {
+    kind: "route",
+    route: { kind: "tickets", id: "M.ORCH-T3869" },
+  });
+  assert.deepEqual(parseDeepLink("orchestrator://tickets"), { kind: "route", route: { kind: "tickets" } });
+  assert.deepEqual(parseDeepLink("orchestrator://flow"), { kind: "route", route: { kind: "flow" } });
+  assert.equal(parseDeepLink("/tickets/not-a-ticket"), undefined);
+  assert.equal(parseDeepLink("/flow/x"), undefined);
 });
 
 void test("ticket links take a ticket id, upper-cased", () => {
@@ -54,6 +69,8 @@ void test("unknown forms are refused", () => {
     "/settings",
     "/login",
     "/cli/a/b",
+    "/code",
+    "/code/nope/x",
     "https://x/cli/a",
     "javascript:alert(1)",
   ]) {

@@ -1,7 +1,8 @@
 /**
- * The Orchestrator's routes, one parser for the renderer's hash routes and Main's orchestrator:// deep links:
- * login/{email}, cli/{tabId} and panel/{name}. `orchestrator://cli/abc`, `#/cli/abc`, `/cli/abc` and `cli/abc` are the
- * same route.
+ * The Orchestrator's routes, one parser for the renderer's hash routes and Main's orchestrator:// deep links. The Code
+ * area's login/{email}, cli/{tabId} and panel/{name} sit under code/ (M.ORCH-T3869); the Tickets area is tickets or
+ * tickets/{id} and the Flow area flow. `orchestrator://code/cli/abc`, `#/code/cli/abc`, `/code/cli/abc` and
+ * `code/cli/abc` are the same route, and so is a link from before the areas, `orchestrator://cli/abc`.
  */
 
 export const DEEP_LINK_SCHEME = "orchestrator";
@@ -14,19 +15,40 @@ export function isElectronDefaultUi(value: string | undefined): boolean {
   return ["1", "true", "yes", "on"].includes((value ?? "").trim().toLowerCase());
 }
 
+/** The top-level areas (the Code, Tickets and Flow tabs), each the first segment of its routes. */
+export const areaIds = ["code", "tickets", "flow"] as const;
+
+export type AreaId = (typeof areaIds)[number];
+
 export type OrchestratorRoute =
   | { readonly kind: "login"; readonly email: string }
   | { readonly kind: "cli"; readonly tabId: string }
-  | { readonly kind: "panel"; readonly name: string };
+  | { readonly kind: "panel"; readonly name: string }
+  | { readonly kind: "tickets"; readonly id?: string }
+  | { readonly kind: "flow" };
+
+type CodeRoute = Extract<OrchestratorRoute, { kind: "login" | "cli" | "panel" }>;
 
 export type RouteKind = OrchestratorRoute["kind"];
 
-/** Each route's kit page pattern; its `:param` is the route's one value. */
-export const routePatterns: Readonly<Record<RouteKind, string>> = {
+/** Each Code route's kit page pattern, under the Code area's path; its `:param` is the route's one value. */
+export const routePatterns: Readonly<Record<CodeRoute["kind"], string>> = {
   login: "/login/:email",
   cli: "/cli/:tabId",
   panel: "/panel/:name",
 };
+
+/** The area a route opens. */
+export function areaOf(route: OrchestratorRoute): AreaId {
+  return route.kind === "tickets" || route.kind === "flow" ? route.kind : "code";
+}
+
+/** A ticket id as the tickets CLI files them (Core's TicketsDesktop.IsTicketId). */
+const TICKET_ID = /^[A-Z][A-Z0-9]*(\.[A-Z0-9]+)*-T\d+$/i;
+
+function isTicketId(id: string): boolean {
+  return id.length <= 64 && TICKET_ID.test(id);
+}
 
 function decode(segment: string): string | undefined {
   try {
@@ -47,6 +69,14 @@ export function parseRoute(text: string): OrchestratorRoute | undefined {
     .replace(/^\/+/, "")
     .replace(/\/+$/, "");
   const segments = rest.split("/");
+  const area = segments[0]?.toLowerCase();
+  if (area === "flow") return segments.length === 1 ? { kind: "flow" } : undefined;
+  if (area === "tickets") {
+    if (segments.length === 1) return { kind: "tickets" };
+    const id = segments.length === 2 ? decode(segments[1] ?? "") : undefined;
+    return id && isTicketId(id) ? { kind: "tickets", id: id.toUpperCase() } : undefined;
+  }
+  if (area === "code") segments.shift();
   if (segments.length !== 2) return undefined;
   const [kind = "", raw = ""] = segments;
   const value = decode(raw);
@@ -63,7 +93,7 @@ export function parseRoute(text: string): OrchestratorRoute | undefined {
   }
 }
 
-function routeValue(route: OrchestratorRoute): string {
+function routeValue(route: CodeRoute): string {
   switch (route.kind) {
     case "login":
       return route.email;
@@ -74,19 +104,26 @@ function routeValue(route: OrchestratorRoute): string {
   }
 }
 
-/** The route's path, e.g. "/cli/abc"; parseRoute reads it back. */
+/** The route's path, e.g. "/code/cli/abc" or "/tickets/M.ORCH-T1"; parseRoute reads it back. */
 export function routePath(route: OrchestratorRoute): string {
-  return `/${route.kind}/${encodeURIComponent(routeValue(route))}`;
+  switch (route.kind) {
+    case "flow":
+      return "/flow";
+    case "tickets":
+      return route.id ? `/tickets/${encodeURIComponent(route.id)}` : "/tickets";
+    default:
+      return `/code/${route.kind}/${encodeURIComponent(routeValue(route))}`;
+  }
 }
 
-/** The route as an orchestrator:// deep link, e.g. "orchestrator://cli/abc". */
+/** The route as an orchestrator:// deep link, e.g. "orchestrator://code/cli/abc". */
 export function deepLinkUrl(route: OrchestratorRoute): string {
   return `${DEEP_LINK_SCHEME}:/${routePath(route)}`;
 }
 
 /**
- * What an orchestrator:// link asks for (M.ORCH-T3750): a page (login, cli, panel), a ticket in Tickets Desktop, one
- * of the app's commands, or a file to open.
+ * What an orchestrator:// link asks for (M.ORCH-T3750): a page (an area's route), a ticket in Tickets Desktop, one of
+ * the app's commands, or a file to open.
  */
 export type DeepLinkAction =
   | { readonly kind: "route"; readonly route: OrchestratorRoute }
@@ -94,15 +131,14 @@ export type DeepLinkAction =
   | { readonly kind: "command"; readonly id: string }
   | { readonly kind: "openFile"; readonly path: string };
 
-/** A ticket id as the tickets CLI files them (Core's TicketsDesktop.IsTicketId). */
-const TICKET_ID = /^[A-Z][A-Z0-9]*(\.[A-Z0-9]+)*-T\d+$/i;
 const COMMAND_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 /** A whole Windows path: a drive or a UNC share. */
 const ABSOLUTE_PATH = /^(?:[A-Za-z]:[\\/]|\\\\[^\\/]+[\\/][^\\/]+)/;
 
 /**
- * The action a link's path and query name, or undefined for any other form: login/{email}, cli/{tabId},
- * panel/{name}, ticket/{id}, command/{id}, and open-file/{absolute path} or open-file?path={absolute path}. `text` is
+ * The action a link's path and query name, or undefined for any other form: a route (code/login/{email},
+ * code/cli/{tabId}, code/panel/{name}, each also without code/, tickets, tickets/{id} and flow), ticket/{id},
+ * command/{id}, and open-file/{absolute path} or open-file?path={absolute path}. `text` is
  * the link itself, a hash route or the path Main's deep-link router gives (its segments already decoded).
  */
 export function parseDeepLink(text: string, query: Readonly<Record<string, string>> = {}): DeepLinkAction | undefined {
@@ -123,6 +159,9 @@ export function parseDeepLink(text: string, query: Readonly<Record<string, strin
   const kind = (slash < 0 ? rest : rest.slice(0, slash)).toLowerCase();
   const value = slash < 0 ? "" : rest.slice(slash + 1);
   switch (kind) {
+    case "code":
+    case "tickets":
+    case "flow":
     case "login":
     case "cli":
     case "panel": {
@@ -131,7 +170,7 @@ export function parseDeepLink(text: string, query: Readonly<Record<string, strin
     }
     case "ticket": {
       const id = decode(value);
-      return id && id.length <= 64 && TICKET_ID.test(id) ? { kind: "ticket", id: id.toUpperCase() } : undefined;
+      return id && isTicketId(id) ? { kind: "ticket", id: id.toUpperCase() } : undefined;
     }
     case "command": {
       const id = decode(value);

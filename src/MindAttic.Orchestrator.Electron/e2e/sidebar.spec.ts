@@ -60,5 +60,5 @@ test("a chevron sends cmd.sidebar.setExpanded", async ({ window, fakeHost }) => 
 
 test("selecting a CLI opens its route", async ({ window }) => {
   await window.getByRole("treeitem", { name: "MindAttic.Orchestrator" }).click();
-  await expect(window).toHaveURL(/#\/cli\/tab-1$/);
+  await expect(window).toHaveURL(/#\/code\/cli\/tab-1$/);
 });

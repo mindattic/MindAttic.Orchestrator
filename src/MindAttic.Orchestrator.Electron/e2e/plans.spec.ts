@@ -56,7 +56,7 @@ test.use({
 });
 
 test("the Plans modal lists the plans and acts through cmd.plans.*", async ({ window, fakeHost }) => {
-  await window.evaluate(() => (location.hash = "#/panel/plans"));
+  await window.evaluate(() => (location.hash = "#/code/panel/plans"));
   await expect(window.getByTestId("plans-modal")).toBeVisible();
   await window.getByRole("button", { name: "Open the plan: Electron parity" }).click();
   expect((await fakeHost.calls.waitFor("cmd.plans.open")).params).toEqual({ path: "D:/plans/electron.md" });
@@ -68,7 +68,7 @@ test("the Plans modal lists the plans and acts through cmd.plans.*", async ({ wi
 });
 
 test("the phases view shows each repo's phase and the Roadmap entry opens the Roadmap", async ({ window, fakeHost }) => {
-  await window.evaluate(() => (location.hash = "#/panel/phases"));
+  await window.evaluate(() => (location.hash = "#/code/panel/phases"));
   await expect(window.getByText("Electron UI")).toBeVisible();
   await expect(window.getByText("3/5 checks · 12 open tasks")).toBeVisible();
   await expect(window.getByTestId("phase-epic")).toHaveCount(1);

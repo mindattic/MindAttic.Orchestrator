@@ -27,7 +27,7 @@ test.use({
 });
 
 test.beforeEach(async ({ window }) => {
-  await window.evaluate(() => (location.hash = "#/panel/prompts"));
+  await window.evaluate(() => (location.hash = "#/code/panel/prompts"));
   await expect(window.getByText("3 queued")).toBeVisible();
 });
 

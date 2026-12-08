@@ -24,18 +24,18 @@ test("the menu bar has the dashboard's menus", async ({ window }) => {
 });
 
 test("cli, login and panel routes show their pages", async ({ window }) => {
-  await window.evaluate(() => (location.hash = "#/cli/tab-1"));
+  await window.evaluate(() => (location.hash = "#/code/cli/tab-1"));
   await expect(window.getByRole("group", { name: "MindAttic.Orchestrator" })).toBeVisible();
-  await window.evaluate(() => (location.hash = "#/login/someone%40example.com"));
+  await window.evaluate(() => (location.hash = "#/code/login/someone%40example.com"));
   await expect(window.getByText("1 CLI", { exact: true })).toBeVisible();
-  await window.evaluate(() => (location.hash = "#/panel/inbox"));
+  await window.evaluate(() => (location.hash = "#/code/panel/inbox"));
   await expect(window.getByText("Inbox", { exact: true })).toBeVisible();
-  await window.evaluate(() => (location.hash = "#/panel/nope"));
+  await window.evaluate(() => (location.hash = "#/code/panel/nope"));
   await expect(window.getByText("No such panel")).toBeVisible();
 });
 
 test("Dashboard > Inbox opens the inbox panel", async ({ window }) => {
   await window.getByRole("menubar", { name: "Application menu" }).getByRole("menuitem", { name: "Dashboard", exact: true }).click();
   await window.getByRole("menuitem", { name: "Inbox", exact: true }).click();
-  await expect(window).toHaveURL(/#\/panel\/inbox$/);
+  await expect(window).toHaveURL(/#\/code\/panel\/inbox$/);
 });

@@ -1,7 +1,19 @@
 import { defineApp } from "@mindattic/electron-shell";
+import { CodeSidebar } from "../sidebar/CodeSidebar";
+import { areaInfo } from "./areas";
 import { commands, menus } from "./menus";
-import { pages } from "./pages";
+import { codePages, flowPages, ticketsPages } from "./pages";
 import { statusItems } from "./statusItems";
 
-/** The Orchestrator frame: the kit shell with the dashboard's pages, menus and status items. */
-export const app = defineApp({ name: "MindAttic Orchestrator", pages, commands, menus, statusItems });
+/** The Orchestrator frame: the kit shell with the Code, Tickets and Flow areas, the dashboard's menus and status items. */
+export const app = defineApp({
+  name: "MindAttic Orchestrator",
+  areas: [
+    { id: "code", ...areaInfo.code, sidebar: CodeSidebar, pages: codePages },
+    { id: "tickets", ...areaInfo.tickets, sidebar: false, pages: ticketsPages },
+    { id: "flow", ...areaInfo.flow, sidebar: false, pages: flowPages },
+  ],
+  commands,
+  menus,
+  statusItems,
+});

@@ -46,7 +46,7 @@ test("a toast's Open goes to the CLI that raised it", async ({ window, fakeHost 
     tab: "tab-1",
   });
   await window.getByRole("button", { name: "Open", exact: true }).click();
-  await expect(window).toHaveURL(/#\/cli\/tab-1$/);
+  await expect(window).toHaveURL(/#\/code\/cli\/tab-1$/);
   await fakeHost.calls.waitFor(
     "cmd.notifications.markRead",
     (c) => JSON.stringify(c.params) === JSON.stringify({ ids: ["t2"] }),
