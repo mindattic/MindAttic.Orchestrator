@@ -3,13 +3,30 @@
   "productName": "MindAttic Orchestrator",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "description": "MindAttic Orchestrator desktop UI on Tauri 2",
   "scripts": {
     "tauri": "tauri",
-    "dev": "tauri dev",
-    "build": "tauri build --no-bundle"
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "app:dev": "tauri dev",
+    "app:build": "tauri build --no-bundle"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "2.13.0"
+    "@mindattic/electron-bridge": "file:../MindAttic.Orchestrator.Electron/kit/mindattic-electron-bridge-1.0.0.tgz",
+    "@mindattic/electron-build": "file:../MindAttic.Orchestrator.Electron/kit/mindattic-electron-build-1.0.0.tgz",
+    "@mindattic/electron-main": "file:../MindAttic.Orchestrator.Electron/kit/mindattic-electron-main-1.0.0.tgz",
+    "@mindattic/electron-react": "file:../MindAttic.Orchestrator.Electron/kit/mindattic-electron-react-1.0.0.tgz",
+    "@mindattic/electron-shell": "file:../MindAttic.Orchestrator.Electron/kit/mindattic-electron-shell-1.0.0.tgz",
+    "@mindattic/electron-tokens": "file:../MindAttic.Orchestrator.Electron/kit/mindattic-electron-tokens-1.0.0.tgz",
+    "@mindattic/orchestrator-contract": "file:../MindAttic.Orchestrator.Contract",
+    "@tauri-apps/api": "2.13.0",
+    "@tauri-apps/cli": "2.13.0",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "7.0.2"
   }
 }

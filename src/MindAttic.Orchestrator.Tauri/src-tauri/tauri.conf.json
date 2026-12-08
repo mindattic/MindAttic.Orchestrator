@@ -5,7 +5,10 @@
   "version": "1.0.0",
   "identifier": "com.mindattic.orchestrator.tauri",
   "build": {
-    "frontendDist": ["../index.html"]
+    "frontendDist": "../dist",
+    "devUrl": "http://127.0.0.1:5174",
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build"
   },
   "app": {
     "windows": [
