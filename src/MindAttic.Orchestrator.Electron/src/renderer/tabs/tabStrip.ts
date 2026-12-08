@@ -1,5 +1,6 @@
 import type { StateOf } from "@mindattic/electron-bridge/contract";
 import type contract from "@mindattic/orchestrator-contract";
+import { colourChoices, type ColourChoice } from "../sidebar/loginCards";
 
 /** UiHost's `tabs` state: every login's tabs in order (Core's TabsModel). */
 export type TabsSlice = StateOf<typeof contract, "tabs">;
@@ -42,6 +43,21 @@ export function renameCall(tab: TabEntry, typed: string | null): { tabId: string
   if (typed === null) return undefined;
   const title = typed.trim();
   return title === tab.title ? undefined : { tabId: tab.id, title };
+}
+
+/** What a CLI tab's Change Color does (PaneColorMenu's tip). */
+export const TAB_COLOUR_TIP = "This CLI's own colour: its tab and its Task List rows";
+
+/** A CLI tab's Change Color submenu, as WPF's PaneColorMenu: each swatch, its own checked, then its login's colour again. */
+export function tabColourChoices(tab: Pick<TabEntry, "color">): ColourChoice[] {
+  return colourChoices(tab.color).map((choice) =>
+    choice.colour === null ? { ...choice, label: "Follow its login's colour" } : choice,
+  );
+}
+
+/** The cmd.tab.setColour call for a choice: the swatch, or no colour to follow the login again. */
+export function colourCall(tabId: string, colour: string | null): { tabId: string; colour?: string } {
+  return colour ? { tabId, colour } : { tabId };
 }
 
 /** The broadcast banner's line: who else has the CLI on screen, or undefined when nobody does. */

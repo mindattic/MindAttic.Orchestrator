@@ -75,7 +75,7 @@ in full. Electron ticket names are all `M.ORCH-T`; `none` means no ticket yet an
 | 50 | Git > Commit and push projects... | `MainWindow.MainMenu.cs`, cs `OpenCommitProjects` | M.ORCH-T3744 |
 | 51 | Git > Refresh projects | `MainWindow.MainMenu.cs` | M.ORCH-T3742 |
 | 52 | Git > Commit + push all dirty projects... | `MainWindow.MainMenu.cs`, cs `ToolbarCommitAllButton_Click`, `CommitAllProjects` | M.ORCH-T3744 |
-| 53 | Settings > Vault | `MainWindow.MainMenu.cs` | M.ORCH-T3748 |
+| 53 | Settings > Vault | `MainWindow.MainMenu.cs` | M.ORCH-T3748, M.ORCH-T4283 |
 | 54 | Settings > Users... (one UsersWindow at a time) | `MainWindow.MainMenu.cs` `OpenUsers` | M.ORCH-T3745 |
 | 55 | Settings > Project settings | `MainWindow.MainMenu.cs` | none |
 | 56 | Settings > Provider submenu (checked provider Add opens on) | `MainWindow.MainMenu.cs` `ProviderMenu` | none |
@@ -83,7 +83,7 @@ in full. Electron ticket names are all `M.ORCH-T`; `none` means no ticket yet an
 | 58 | Shells > Command Prompt (Admin), PowerShell (Admin) | `MainWindow.MainMenu.cs`, cs `OpenAdminShell` | M.ORCH-T3612 |
 | 59 | CLI tab and tree-row menu: Rename..., Undock, Dock sessions, Move to login (and "no other signed-in login") | cs `ShowTerminalMenuAsync`, `AddDockItems`, `OnTerminalTabContextMenu` | M.ORCH-T3597 |
 | 60 | CLI menu: Copy PID, Copy host PID | cs `AddCopyPidItems`, `CopyPid` | none |
-| 61 | CLI menu: Change Color | `MainWindow.ChangeColor.cs` `PaneColorMenu`, `ColorMenu` | M.ORCH-T3748 |
+| 61 | CLI menu: Change Color | `MainWindow.ChangeColor.cs` `PaneColorMenu`, `ColorMenu` | M.ORCH-T3748, M.ORCH-T4283 |
 | 62 | CLI menu: Pin to... (agents pinned to a target) | `MainWindow.PinTo.cs` `PinMenuAsync`, `ChangePinAsync` | none |
 | 63 | CLI menu: Share with remote viewers, Mask secrets, Pause broadcast, Share all my sessions | cs `AddBroadcastItems` | M.ORCH-T3601 |
 | 64 | Login menu: Login, Log out, Lock or Unlock | cs `ShowLoginMenu` | M.ORCH-T3745, M.ORCH-T3773 |
@@ -146,7 +146,7 @@ State of the keys checked by reading Electron's code against these rows (M.ORCH-
 | 92 | Desktop pin and virtual desktops | `DesktopPinPolicy` use in the window | M.ORCH-T3615, M.ORCH-T3754 |
 | 93 | Timelapse capture of the window | cs `CaptureRequested` | M.ORCH-T3755 |
 | 94 | UI stall detector armed by real input (`stalls`) | cs ctor | none |
-| 95 | Theme and font follow the Vault setting live | cs ctor `ThemeChoice.Follow` | M.ORCH-T3748 |
+| 95 | Theme and font follow the Vault setting live | cs ctor `ThemeChoice.Follow` | M.ORCH-T3748, M.ORCH-T4283 |
 | 96 | Presence (`StartPresence`), connected members chip | cs `Loaded` | M.ORCH-T3622 |
 | 97 | Automation peer that hides the window's own children from UI Automation | cs `QuietWindowPeer` | none |
 
@@ -287,7 +287,7 @@ Source paths are under `src/MindAttic.Orchestrator.Wpf/` unless they start with 
 | 18 | Opener: reveal in Explorer, open file, runnable files open in editor, diff in VS Code | `Opener.cs` | none | | |
 | 19 | Dashboard font Segoe UI or bundled Outfit, live swap | `FontChoice.cs` | M.ORCH-T3748 | | |
 | 20 | Light or dark theme, saved, live | `ThemeChoice.cs` | M.ORCH-T3748 | | |
-| 21 | Change Color on login and CLI tabs | `MainWindow.ChangeColor.cs` | M.ORCH-T3748 | | |
+| 21 | Change Color on login and CLI tabs | `MainWindow.ChangeColor.cs` | M.ORCH-T3748, M.ORCH-T4283 | | |
 | 22 | CLI windows: window mode opens a CLI in its own viewer window | `CliWindows.cs` | M.ORCH-T3730, M.ORCH-T3833 | | |
 | 23 | Dashboard window (repo tiles, queue, audit), single instance | `DashboardWindow.cs` | M.ORCH-T3749 | | |
 | 24 | Notices window: full status messages, Copy all, approve/refuse joining machines | `NoticesWindow.cs` | M.ORCH-T3732 | | |

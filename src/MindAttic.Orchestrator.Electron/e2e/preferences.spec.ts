@@ -8,6 +8,18 @@ test.use({
   fakeHostOptions: { methods: { "cmd.settings.set": () => true } },
 });
 
+test.describe("with the preferences slice (M.ORCH-T4283)", () => {
+  test.use({
+    fakeHostOptions: { state: { preferences: { theme: "Dark", font: "Outfit" } }, methods: { "cmd.settings.set": () => true } },
+  });
+
+  test("the font the settings hold is followed", async ({ window }) => {
+    await expect
+      .poll(() => window.evaluate(() => document.documentElement.style.getPropertyValue("--ma-font-family")))
+      .toContain("Outfit");
+  });
+});
+
 test("the font applies to the page and is sent to Core", async ({ window, fakeHost }) => {
   await window.evaluate(() => (location.hash = "#/settings"));
   await window.getByLabel("Font").selectOption("Outfit");

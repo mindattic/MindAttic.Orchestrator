@@ -24,6 +24,23 @@ export function themeSetting(choice: string): "Dark" | "Light" | undefined {
   return kind === "dark" ? "Dark" : kind === "light" ? "Light" : undefined;
 }
 
+/** This window's font choice for the font the settings hold (the preferences slice), on fontStack's rule. */
+export function fontChoice(font: string): FontChoice {
+  return font.trim().toLowerCase() === "outfit" ? "Outfit" : "Segoe UI";
+}
+
+/**
+ * The kit theme to switch to so this window follows the settings' `theme` (the preferences slice's Light or Dark), or
+ * undefined when `choice` already has that kind. System is kept at the `first` read, so opening the app overrides nothing;
+ * a later change of the setting is followed from System too.
+ */
+export function themeToFollow(theme: string, choice: string, first: boolean): "dark" | "light" | undefined {
+  const wanted = theme === "Light" ? "Light" : "Dark";
+  const now = themeSetting(choice);
+  if (now === wanted || (now === undefined && first)) return undefined;
+  return wanted === "Light" ? "light" : "dark";
+}
+
 /**
  * Settings > Dashboard: the font, kept on this machine and sent to Core (cmd.settings.set Font) so WPF and the other mesh
  * nodes take it as they take WPF's. The theme is the kit's Appearance section; its Dark or Light goes to Core the same way.

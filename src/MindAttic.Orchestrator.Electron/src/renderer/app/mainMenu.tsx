@@ -15,8 +15,6 @@ export const pendingReasons = {
   teamWall: "The team wall comes to Electron with M.ORCH-T3738.",
   quickLoadAll: "Quick Load All still runs in WPF's dashboard only (M.ORCH-T4082).",
   projectSettings: "Project settings, Provider and Model need commands in Core (M.ORCH-T4083).",
-  vault:
-    "Opening MindAttic Vault needs a command in Core (M.ORCH-T4086); the dashboard's own preferences are under Settings.",
 } as const;
 
 /** Dashboard > About's version line, as WPF's AboutText: "v884 (Release)", or undefined before host.info arrives. */
@@ -40,6 +38,7 @@ interface MenuCalls {
   readonly ticketsApp: () => Promise<boolean>;
   readonly restartDaemon: () => Promise<boolean>;
   readonly quickSaveAll: () => Promise<boolean>;
+  readonly vault: () => Promise<boolean>;
   readonly root: string | undefined;
 }
 
@@ -61,6 +60,19 @@ export const restartDaemon = (): Promise<boolean> => calls?.restartDaemon() ?? P
 
 /** Dashboard > Quick Save All: cmd.sessions.quickSaveAll, which Core runs and reports in a toast; false when one is running. */
 export const quickSaveAll = (): Promise<boolean> => calls?.quickSaveAll() ?? Promise.resolve(notConnected());
+
+/** Settings > Vault: cmd.settings.openVault, MindAttic.Vault.Desktop at the Orchestrator tab; says so when it didn't open. */
+export async function openVault(): Promise<boolean> {
+  if (!calls) return notConnected();
+  const opened = await calls.vault();
+  if (!opened)
+    toast({
+      kind: "warning",
+      title: "Vault didn't open",
+      message: "The settings live in MindAttic Vault, and MindAttic.Vault.Desktop isn't installed or couldn't be opened.",
+    });
+  return opened;
+}
 
 /** Shells > Command Prompt or PowerShell (Admin): Main starts it elevated in the workspace root. */
 export async function openAdminShell(exe: AdminShell): Promise<boolean> {
@@ -86,6 +98,7 @@ export function MainMenuHost() {
   const ticketsApp = host.useHostCall("cmd.tickets.app");
   const daemon = host.useHostCall("cmd.daemon.restart");
   const saveAll = host.useHostCall("cmd.sessions.quickSaveAll");
+  const vault = host.useHostCall("cmd.settings.openVault");
   const projects = host.useHostState("projects");
   const hostInfo = host.useHostState("host.info");
   useEffect(() => {
@@ -97,12 +110,13 @@ export function MainMenuHost() {
       ticketsApp: () => ticketsApp.call({}).then(carryOut),
       restartDaemon: () => daemon.call({}).then((ok) => ok === true),
       quickSaveAll: () => saveAll.call({}).then((ok) => ok === true),
+      vault: () => vault.call({}).then((ok) => ok === true),
       root: workspaceRootOf(projects?.projects.filter((p) => !p.notCloned).map((p) => p.path) ?? []),
     };
     calls = own;
     return () => {
       if (calls === own) calls = undefined;
     };
-  }, [roadmap, ticketsApp, daemon, saveAll, projects]);
+  }, [roadmap, ticketsApp, daemon, saveAll, vault, projects]);
   return null;
 }

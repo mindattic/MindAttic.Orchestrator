@@ -29,6 +29,8 @@ public static class TabActions
         commands.Handle<RestartTabCommand, bool>(RestartTabCommand.Name, (p, _) => RestartAsync(model.Tabs, p.TabId, restart: target => Restart(model, target)));
         commands.Handle<MoveTabCommand, bool>(MoveTabCommand.Name, (p, ct) =>
             NewCli.IsPeer(model, p.ToNode) ? MoveToNodeAsync(model, p, ct) : MoveHereAsync(model, p));
+        commands.Declare<SetTabColourCommand, bool>(SetTabColourCommand.Name, "a CLI tab's Change Color (PaneColorMenu)", PreferencesModel.TabColourProblems);
+        commands.Handle<SetTabColourCommand, bool>(SetTabColourCommand.Name, p => Recolor(model, p.TabId, p.Colour));
     }
 
     /// <summary>Moves tab <paramref name="p"/>'s CLI to another login on this machine without a window (M.ORCH-T4080), as

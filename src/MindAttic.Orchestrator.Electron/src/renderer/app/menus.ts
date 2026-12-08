@@ -20,7 +20,7 @@ import {
   zoomAvailable,
   zoomBy,
 } from "./keymap";
-import { openAdminShell, openTicketsApp, pendingReasons, quickSaveAll, restartDaemon, showRoadmap } from "./mainMenu";
+import { openAdminShell, openTicketsApp, openVault, pendingReasons, quickSaveAll, restartDaemon, showRoadmap } from "./mainMenu";
 import { openRoute, panels, type PanelName } from "./routes";
 
 /** The command that opens panel `name`. */
@@ -176,6 +176,7 @@ export const commands: readonly CommandContribution[] = [
   { id: "orchestrator.roadmap", title: "Roadmap", category: "Dashboard", run: () => void showRoadmap() },
   { id: "orchestrator.tickets.app", title: "Open Tickets", category: "Dashboard", run: () => void openTicketsApp() },
   { id: "orchestrator.daemon.restart", title: "Restart Daemon", category: "Dashboard", run: () => void restartDaemon() },
+  { id: "orchestrator.settings.vault", title: "Open MindAttic Vault", category: "Settings", run: () => void openVault() },
   {
     id: "orchestrator.shell.cmd",
     title: "Command Prompt (Admin)",
@@ -253,7 +254,7 @@ export const menus: readonly MenuContribution[] = [
     { id: "orchestrator.commit.all", label: "Commit + push all dirty projects…" },
   ]),
   menu("orchestrator.settings", "Settings", 40, [
-    pendingItem("orchestrator.settings.vault", "Vault", pendingReasons.vault),
+    { id: "orchestrator.settings.vault", label: "Vault", toolTip: "The Orchestrator's settings in MindAttic Vault" },
     panelItem("users", "Users…"),
     panelItem("orgs", "Organizations and billing…"),
     panelItem("pacing", "Pacing and allocation…"),

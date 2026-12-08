@@ -1,4 +1,4 @@
-import { confirm, Spinner, TabStrip, toast, type TabItem } from "@mindattic/electron-react";
+import { confirm, ContextMenu, Spinner, TabStrip, toast, type ContextMenuProps, type TabItem } from "@mindattic/electron-react";
 import type { PageProps } from "@mindattic/electron-shell";
 import type { ComponentType, DragEvent } from "react";
 import { openRoute } from "../app/routes";
@@ -6,7 +6,7 @@ import { host } from "../host";
 import { BroadcastBanner } from "./BroadcastBanner";
 import { ghostText, tabReorderPlan } from "./drops";
 import { tabBadgeOf } from "../theme/variants";
-import { loginOfTab, loginTabs, type LoginTabsEntry, type TabEntry } from "./tabStrip";
+import { colourCall, loginOfTab, loginTabs, tabColourChoices, TAB_COLOUR_TIP, type LoginTabsEntry, type TabEntry } from "./tabStrip";
 import { TabLabel } from "./TabLabel";
 import { setDragGhost, useMovingTabs, useRunDrop } from "./useDrops";
 
@@ -36,6 +36,7 @@ export function LoginTabs({
   readonly selectedTabId?: string;
 }) {
   const close = host.useHostCall("cmd.tab.close");
+  const setColour = host.useHostCall("cmd.tab.setColour");
   const moving = useMovingTabs();
   const runDrop = useRunDrop();
 
@@ -52,28 +53,57 @@ export function LoginTabs({
     if (done === undefined) failed(`Couldn't close ${tab.title}.`);
   };
 
+  const tabUnder = (target: EventTarget) => {
+    const key = target instanceof HTMLElement ? target.closest("[data-key]")?.getAttribute("data-key") : null;
+    return entry.tabs.find((item) => item.id === key);
+  };
+
   const onDragStart = (event: DragEvent<HTMLDivElement>) => {
-    const key =
-      event.target instanceof HTMLElement ? event.target.closest("[data-key]")?.getAttribute("data-key") : null;
-    const tab = entry.tabs.find((item) => item.id === key);
+    const tab = tabUnder(event.target);
     if (tab) setDragGhost(event.dataTransfer, ghostText(tab, entry.login));
+  };
+
+  const recolour = async (tab: TabEntry, colour: string | null) => {
+    const done = await setColour.call(colourCall(tab.id, colour));
+    if (done === undefined) failed(`Couldn't change ${tab.title}'s colour.`);
+  };
+
+  const tabMenu: ContextMenuProps["items"] = (event) => {
+    const tab = tabUnder(event.target);
+    if (!tab) return [];
+    return [
+      {
+        id: "tab.changeColor",
+        label: "Change Color",
+        toolTip: TAB_COLOUR_TIP,
+        submenu: tabColourChoices(tab).map((choice) => ({
+          id: `tab.colour.${choice.colour ?? "login"}`,
+          label: choice.label,
+          type: "checkbox" as const,
+          checked: choice.checked,
+          onSelect: () => void recolour(tab, choice.colour),
+        })),
+      },
+    ];
   };
 
   return (
     <div className="orch-login-tabs" onDragStart={onDragStart}>
-      <TabStrip
-        label={`${entry.login} CLIs`}
-        items={entry.tabs.map((tab) => tabItem(tab, moving.has(tab.id)))}
-        selectedKey={selectedTabId}
-        onSelectedKeyChange={(tabId) => {
-          openRoute({ kind: "cli", tabId });
-        }}
-        onClose={(tabId) => void askClose(tabId)}
-        allowReorder
-        onReorder={(keys, movedKey) => {
-          runDrop(tabReorderPlan(keys, movedKey));
-        }}
-      />
+      <ContextMenu label="CLI tab" items={tabMenu}>
+        <TabStrip
+          label={`${entry.login} CLIs`}
+          items={entry.tabs.map((tab) => tabItem(tab, moving.has(tab.id)))}
+          selectedKey={selectedTabId}
+          onSelectedKeyChange={(tabId) => {
+            openRoute({ kind: "cli", tabId });
+          }}
+          onClose={(tabId) => void askClose(tabId)}
+          allowReorder
+          onReorder={(keys, movedKey) => {
+            runDrop(tabReorderPlan(keys, movedKey));
+          }}
+        />
+      </ContextMenu>
       {selectedTabId && <BroadcastBanner tabId={selectedTabId} />}
     </div>
   );

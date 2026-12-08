@@ -8,6 +8,7 @@ void test("every disabled item's reason names what it waits on", () => {
   for (const reason of Object.values(pendingReasons)) assert.match(reason, /\.$/);
   assert.match(pendingReasons.quickLoadAll, /M\.ORCH-T4082/);
   assert.equal("quickSaveAll" in pendingReasons, false);
+  assert.equal("vault" in pendingReasons, false);
   assert.match(pendingReasons.projectSettings, /M\.ORCH-T4083/);
 });
 

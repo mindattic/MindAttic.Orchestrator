@@ -62,13 +62,11 @@ public sealed class PreferencesModel
         return Source.Value;
     }
 
-    /// <summary>Handles <see cref="OpenVaultCommand"/> and <see cref="SetTabColourCommand"/> on <paramref name="commands"/>.</summary>
+    /// <summary>Handles <see cref="OpenVaultCommand"/> on <paramref name="commands"/>.</summary>
     internal static void Add(DashboardCommands commands, DashboardModel model)
     {
         commands.Declare<OpenVaultCommand, bool>(OpenVaultCommand.Name, "the cog: Settings in MindAttic Vault (OpenSettingsCommand)");
         commands.Handle<OpenVaultCommand, bool>(OpenVaultCommand.Name, p => OpenVault(() => OrchestratorVaultSettings.OpenInVault(p.Setting)));
-        commands.Declare<SetTabColourCommand, bool>(SetTabColourCommand.Name, "a CLI tab's Change Color (PaneColorMenu)", TabColourProblems);
-        commands.Handle<SetTabColourCommand, bool>(SetTabColourCommand.Name, p => TabActions.Recolor(model, p.TabId, p.Colour));
     }
 
     /// <summary>Why <paramref name="p"/> can't colour a tab: no tab named, or a colour that isn't "#RRGGBB".</summary>

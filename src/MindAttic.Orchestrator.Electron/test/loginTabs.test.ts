@@ -1,7 +1,7 @@
 // A login's tab strip from the tabs slice (M.ORCH-T3725). Run only when the owner asks: npm test.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { blinkPhase, blinks, broadcastPaused, loginOfTab, loginTabs, pauseCall, renameCall, watchersLine, type TabEntry, type TabsSlice } from "../src/renderer/tabs/tabStrip.ts";
+import { blinkPhase, blinks, broadcastPaused, colourCall, tabColourChoices, loginOfTab, loginTabs, pauseCall, renameCall, watchersLine, type TabEntry, type TabsSlice } from "../src/renderer/tabs/tabStrip.ts";
 import { tabBadgeOf } from "../src/renderer/theme/variants.ts";
 
 const tab = (id: string, status: TabEntry["status"], over: Partial<TabEntry> = {}): TabEntry => ({
@@ -24,6 +24,19 @@ const slice: TabsSlice = {
   ],
   pendingMoves: [],
 };
+
+void test("a tab's Change Color offers every swatch, its own checked, then its login's colour (M.ORCH-T4283)", () => {
+  const own = tabColourChoices(tab("a", "idle", { color: "#1565c0" }));
+  assert.equal(own.length, 13);
+  assert.deepEqual(own.filter((c) => c.checked).map((c) => c.colour), ["#1565C0"]);
+  const follows = tabColourChoices(tab("a", "idle"));
+  assert.deepEqual(follows.filter((c) => c.checked), [{ label: "Follow its login's colour", colour: null, checked: true }]);
+});
+
+void test("a swatch is sent as its colour; following the login sends none", () => {
+  assert.deepEqual(colourCall("t1", "#1565C0"), { tabId: "t1", colour: "#1565C0" });
+  assert.deepEqual(colourCall("t1", null), { tabId: "t1" });
+});
 
 void test("each status draws its own badge; disabled draws none", () => {
   for (const status of ["busy", "goal", "asking", "idle", "locked"] as const) assert.equal(tabBadgeOf(tab("a", status).status), `tab-${status}`);
