@@ -10,7 +10,7 @@ export function CliPage({ params }: PageProps) {
   const login = tabs?.logins.find((entry) => entry.tabs.some((tab) => tab.id === tabId));
   const tab = login?.tabs.find((entry) => entry.id === tabId);
   if (!tabs) return <EmptyState title="MindAttic Orchestrator" description="Connecting to the backend..." />;
-  if (tab?.kind === "terminal") return <TerminalPage key={tab.id} sessionId={tab.id} title={tab.title} />;
+  if (tab?.kind === "terminal") return <TerminalPage key={tab.id} sessionId={tab.id} title={tab.title} login={login?.login ?? ""} />;
   return tab && login ? (
     <EmptyState title={tab.title} description={[login.login, tab.repo, tab.status].filter(Boolean).join(" · ")} />
   ) : (

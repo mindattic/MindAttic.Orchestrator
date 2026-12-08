@@ -3,6 +3,7 @@ import { Terminal, TerminalSession, type TerminalHandle, type TerminalSize } fro
 import { useCallback, useEffect, useRef, useState } from "react";
 import { routePath } from "../../shared/deeplink";
 import { TermCloseCode, type TermHostText } from "../../shared/termWire";
+import { dialogOpen, focusedKind, shouldPinFocus } from "./focus";
 import { TermConnection, type TermState } from "./termConnection";
 import {
   copyChord,
@@ -15,21 +16,31 @@ import {
   TERMINAL_FONT_PX,
   TERMINAL_SCROLLBACK,
 } from "./termRules";
+import { chartHeightFor } from "./usageChart";
+import { UsageStrip } from "./UsageStrip";
 import "./terminal.css";
 
 export interface TerminalPageProps {
   /** The TermHost session: the tab's id in the tabs slice. */
   readonly sessionId: string;
   readonly title: string;
+  /** The login the CLI runs on: its usage line shows over the terminal. */
+  readonly login: string;
 }
+
+/** Why Restart session waits. */
+const RESTART_TIP = "Restarting a session waits for the cmd.tab.restart command (M.ORCH-T4045)";
 
 /**
  * A TermHost CLI in xterm (M.ORCH-T3729), over UiHost's /term socket relayed by Main: the replay then live output,
  * typing, paste (bracketed when the CLI asks, confirmed when several lines would each press Enter), Ctrl+C and Ctrl+X
  * over a selection, the host's size while another viewer owns it, and attaching again whenever the socket drops.
  * Dropped files type their paths, and the CLI can open in its own window attached to the same session (M.ORCH-T4040).
+ * Its login's usage line sits over it, sized with the page, and it takes the keyboard back by WPF's rules (M.ORCH-T3730).
  */
-export function TerminalPage({ sessionId, title }: TerminalPageProps) {
+export function TerminalPage({ sessionId, title, login }: TerminalPageProps) {
+  const page = useRef<HTMLDivElement>(null);
+  const [chartHeight, setChartHeight] = useState(0);
   const terminal = useRef<TerminalHandle>(null);
   const frame = useRef<HTMLDivElement>(null);
   const connection = useRef<TermConnection | undefined>(undefined);
@@ -37,6 +48,18 @@ export function TerminalPage({ sessionId, title }: TerminalPageProps) {
   const [state, setState] = useState<TermState>({ kind: "connecting", attempt: 0 });
   const session = useRef<TerminalSession | undefined>(undefined);
   const shell = usePlatform();
+
+  const pinFocus = useCallback((onlyIfLost = false) => {
+    const screen = frame.current;
+    if (!screen) return;
+    const context = {
+      windowFocused: document.hasFocus(),
+      dialogOpen: dialogOpen(document),
+      terminalVisible: screen.offsetParent !== null && screen.clientHeight > 0,
+      focused: focusedKind(document.activeElement, screen),
+    };
+    if (shouldPinFocus(context, onlyIfLost)) terminal.current?.focus();
+  }, []);
 
   useEffect(() => {
     const size = terminal.current?.size;
@@ -64,6 +87,7 @@ export function TerminalPage({ sessionId, title }: TerminalPageProps) {
       attached: () => {
         owned.current = true;
         terminal.current?.reset();
+        pinFocus();
       },
       hostText: onHostText,
       state: (next) => {
@@ -79,7 +103,36 @@ export function TerminalPage({ sessionId, title }: TerminalPageProps) {
       connection.current = undefined;
       session.current = undefined;
     };
-  }, [sessionId]);
+  }, [sessionId, pinFocus]);
+
+  useEffect(() => {
+    const element = page.current;
+    if (!element) return;
+    const resized = new ResizeObserver(() => {
+      setChartHeight(chartHeightFor(element.clientHeight));
+    });
+    resized.observe(element);
+    const shown = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) pinFocus();
+    });
+    shown.observe(element);
+    const onWindowFocus = () => {
+      pinFocus();
+    };
+    const onFocusOut = () => {
+      setTimeout(() => {
+        pinFocus(true);
+      }, 0);
+    };
+    window.addEventListener("focus", onWindowFocus);
+    document.addEventListener("focusout", onFocusOut);
+    return () => {
+      resized.disconnect();
+      shown.disconnect();
+      window.removeEventListener("focus", onWindowFocus);
+      document.removeEventListener("focusout", onFocusOut);
+    };
+  }, [pinFocus]);
 
   const onSizeChange = useCallback((size: TerminalSize) => {
     if (owned.current && size.cols > 0 && size.rows > 0) connection.current?.sendResize(size.cols, size.rows);
@@ -166,7 +219,7 @@ export function TerminalPage({ sessionId, title }: TerminalPageProps) {
 
   const status = describe(state);
   return (
-    <div className="orch-terminal-page">
+    <div ref={page} className="orch-terminal-page">
       {status && (
         <div className="orch-terminal-page__status" role="status">
           <Badge kind={status.kind}>{status.text}</Badge>
@@ -182,8 +235,11 @@ export function TerminalPage({ sessionId, title }: TerminalPageProps) {
           )}
         </div>
       )}
-      {shell.capabilities.secondaryWindows && (
-        <div className="orch-terminal-page__bar">
+      <div className="orch-terminal-page__bar">
+        <Button size="sm" disabled title={RESTART_TIP}>
+          Restart session
+        </Button>
+        {shell.capabilities.secondaryWindows && (
           <Button
             size="sm"
             title="Open this CLI in its own window, attached to the same session"
@@ -193,8 +249,9 @@ export function TerminalPage({ sessionId, title }: TerminalPageProps) {
           >
             Open in own window
           </Button>
-        </div>
-      )}
+        )}
+      </div>
+      <UsageStrip login={login} height={chartHeight} />
       <div ref={frame} className="orch-terminal-page__screen">
         <Terminal
           className="orch-terminal"

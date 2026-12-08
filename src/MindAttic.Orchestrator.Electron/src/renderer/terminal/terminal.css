@@ -53,3 +53,16 @@
   --ma-term-bright-cyan: #61d6d6;
   --ma-term-bright-white: #f2f2f2;
 }
+
+/* WPF clipped its native terminal window to the scroll view (TerminalClip); here the page keeps xterm inside its frame. */
+.orch-terminal-page,
+.orch-terminal-page__screen {
+  overflow: hidden;
+  contain: paint;
+}
+
+.orch-terminal-page__usage {
+  flex: none;
+  padding: 0 var(--ma-space-3);
+  background: var(--ma-chrome);
+}
