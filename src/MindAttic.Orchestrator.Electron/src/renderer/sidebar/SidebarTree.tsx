@@ -3,8 +3,8 @@ import { useRoute } from "@mindattic/electron-shell";
 import { useMemo, useState } from "react";
 import { openRoute } from "../app/routes";
 import { host } from "../host";
+import { LoginCard } from "./LoginCard";
 import { LeafRow } from "./rows/LeafRow";
-import { LoginRow } from "./rows/LoginRow";
 import { MachineRow } from "./rows/MachineRow";
 import { expandedKeysOf, expansionChanges, localExpandedKeys, sidebarKeys, sidebarNodes, tabIdOfKey, type SidebarRow } from "./sidebarNodes";
 
@@ -15,7 +15,7 @@ function renderRow(node: TreeNode<SidebarRow>, _state: TreeRowState) {
     case "machine":
       return <MachineRow machine={row.machine} />;
     case "login":
-      return <LoginRow login={row.login} />;
+      return <LoginCard login={row.login} />;
     default:
       return <LeafRow row={row} />;
   }

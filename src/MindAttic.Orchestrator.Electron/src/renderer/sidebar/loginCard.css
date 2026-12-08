@@ -1,0 +1,54 @@
+.orch-login-card {
+  padding-right: var(--ma-space-1);
+}
+
+.orch-login-card__colour {
+  flex: none;
+  width: 4px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--orch-login-colour);
+}
+
+.orch-login-card__bars {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ma-space-2);
+  margin-left: auto;
+}
+
+.orch-usage-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ma-space-1);
+}
+
+.orch-usage-bar__label {
+  font-size: 10px;
+}
+
+.orch-usage-bar__bar {
+  width: 28px;
+}
+
+.orch-usage-bar__bar .ma-progress__track {
+  height: 5px;
+}
+
+.orch-login-card__more {
+  display: inline-flex;
+  flex: none;
+  margin-left: auto;
+}
+
+.orch-login-card__bars + .orch-login-card__more {
+  margin-left: 0;
+}
+
+.orch-org-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ma-space-1);
+  padding: var(--ma-space-1) var(--ma-space-2);
+}
