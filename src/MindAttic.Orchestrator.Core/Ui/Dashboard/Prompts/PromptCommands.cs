@@ -1,0 +1,54 @@
+using MindAttic.Orchestrator.Mesh;
+
+namespace MindAttic.Orchestrator.Ui.Dashboard.Prompts;
+
+/// <summary>
+/// The prompt queue's commands (M.ORCH-T3685), each a <see cref="PromptQueue"/> write to the shared UI replica, so they act the same
+/// from the WPF dashboard, UiHost or any mesh node: <see cref="Enqueue"/> (<c>cmd.prompts.enqueue</c>), <see cref="Reorder"/>,
+/// <see cref="Remove"/> and <see cref="DeliverNow"/>. An item already <see cref="PromptQueue.Sending"/> is never moved or removed.
+/// </summary>
+public static class PromptCommands
+{
+    /// <summary>Whether item <paramref name="itemId"/> may still be moved, edited or removed: it is in the queue and not yet sending.</summary>
+    public static bool CanChange(MeshUiReplica replica, string sessionId, string? itemId) =>
+        !string.IsNullOrEmpty(itemId) && PromptQueue.Get(replica, sessionId, itemId) is { IsSending: false };
+
+    /// <summary>Queues the command's text on each of its targets (blank and repeated targets skipped), with the images its text
+    /// names (<see cref="PromptComposeDraft.Finish"/>), each stored in that target's queue, as <paramref name="by"/>. Queues
+    /// nothing, and says why, when the text is blank, there is no target or an image is empty or over <paramref name="maxBytes"/>.</summary>
+    public static PromptEnqueueResult Enqueue(MeshUiReplica replica, PromptEnqueue command, string by, int maxBytes, string? cacheDir = null)
+    {
+        ArgumentNullException.ThrowIfNull(replica);
+        ArgumentNullException.ThrowIfNull(command);
+        var targets = (command.Targets ?? []).Where(t => !string.IsNullOrWhiteSpace(t)).Distinct(StringComparer.Ordinal).ToList();
+        var clips = command.Images ?? [];
+        var problems = new List<string>();
+        if (string.IsNullOrWhiteSpace(command.Text)) problems.Add("The prompt is blank.");
+        if (targets.Count == 0) problems.Add("No CLI to queue it on.");
+        foreach (var clip in clips)
+            if (PromptComposeDraft.Refusal(clip, maxBytes) is { } why) problems.Add(why);
+        if (problems.Count > 0) return new([], problems);
+
+        var queued = new List<QueuedPrompt>();
+        foreach (var target in targets)
+        {
+            var stored = clips.Select(c => PromptImages.Put(replica, target, c.Bytes, c.Ext, maxBytes, cacheDir)).ToList();
+            var (text, images) = PromptComposeDraft.Finish(command.Text, stored);
+            queued.Add(PromptQueue.Add(replica, target, text, by, images: images));
+        }
+        return new(queued, []);
+    }
+
+    /// <summary>Moves the item to the command's index among the others; false when it is sending or gone.</summary>
+    public static bool Reorder(MeshUiReplica replica, PromptReorder command) =>
+        CanChange(replica, command.SessionId, command.ItemId)
+        && PromptQueue.Move(replica, command.SessionId, command.ItemId, command.Index) is not null;
+
+    /// <summary>Takes the item out of its queue (<see cref="PromptQueue.Cancel"/>); false when it is sending or gone.</summary>
+    public static bool Remove(MeshUiReplica replica, PromptRemove command) =>
+        CanChange(replica, command.SessionId, command.ItemId) && PromptQueue.Cancel(replica, command.SessionId, command.ItemId);
+
+    /// <summary>Moves the item to the head of its queue, the next one delivered; false when it is sending or gone.</summary>
+    public static bool DeliverNow(MeshUiReplica replica, PromptDeliverNow command) =>
+        Reorder(replica, new PromptReorder(command.SessionId, command.ItemId, 0));
+}

@@ -1,13 +1,13 @@
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Runtime.InteropServices;
-using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using MindAttic.Components.Wpf.Mvvm;
 using MindAttic.Orchestrator.Mesh;
 using MindAttic.Orchestrator.Settings;
+using MindAttic.Orchestrator.Ui.Dashboard.Prompts;
 using MindAttic.Orchestrator.Wpf.ViewModels;
 
 namespace MindAttic.Orchestrator.Wpf;
@@ -18,16 +18,17 @@ namespace MindAttic.Orchestrator.Wpf;
 /// CLI. Enter queues it (<see cref="Submit"/>), Shift+Enter is a newline, Alt+V (or Ctrl+V when the clipboard holds an image and no
 /// text) attaches the clipboard's images (<see cref="ClipboardImages"/>): each is stored with <see cref="PromptImages.Put"/> and
 /// named in the text by an <c>[Image #k]</c> placeholder, shown as a thumbnail; one over <see cref="OrchestratorSettings.PromptImageMaxKB"/>
-/// is refused with <see cref="Message"/> saying so.
+/// is refused with <see cref="Message"/> saying so. The draft itself is Core's <see cref="PromptComposeDraft"/> (M.ORCH-T3685); this
+/// adds the thumbnails and change notifications.
 /// </summary>
-public sealed partial class PromptComposeBox : ObservableObject
+public sealed class PromptComposeBox : ObservableObject
 {
-    private readonly PromptQueueViewModel queue;
+    private readonly PromptComposeDraft draft;
 
     public PromptComposeBox(PromptQueueViewModel queue)
     {
         ArgumentNullException.ThrowIfNull(queue);
-        this.queue = queue;
+        draft = new PromptComposeDraft(queue.Model);
         Images.CollectionChanged += (_, _) => Raise(nameof(HasImages));
     }
 
@@ -41,13 +42,11 @@ public sealed partial class PromptComposeBox : ObservableObject
     /// <summary>Where attached images are cached; null is <see cref="PromptImages.CacheDirectory"/> (tests point it at a temp folder).</summary>
     internal static string? CacheDirectory { get; set; }
 
-    private string text = "";
-
     /// <summary>The draft.</summary>
     public string Text
     {
-        get => text;
-        set => Set(ref text, value ?? "");
+        get => draft.Text;
+        set { if (draft.Text == (value ?? "")) return; draft.Text = value ?? ""; Raise(); }
     }
 
     /// <summary>The images attached to the draft, <c>[Image #k]</c> being the k-th.</summary>
@@ -58,81 +57,45 @@ public sealed partial class PromptComposeBox : ObservableObject
     /// <summary>Always true: the box shows while a CLI with a queue is selected, and its binding falls back to collapsed when none is.</summary>
     public bool IsShown => true;
 
-    private string message = "";
-
     /// <summary>Why the last attach or queue didn't do all it was asked (an image over the cap, an unreadable clipboard); empty otherwise.</summary>
     public string Message
     {
-        get => message;
-        set => Set(ref message, value ?? "");
+        get => draft.Message;
+        set { if (draft.Message == (value ?? "")) return; draft.Message = value ?? ""; Raise(); }
     }
 
     /// <summary>"The image is N KB; queued images are held to M KB (PromptImageMaxKB)."</summary>
-    internal static string SizeCapMessage(string what, long bytes, int maxBytes) =>
-        $"{what} is {Math.Max(1, (bytes + 1023) / 1024)} KB; queued images are held to {maxBytes / 1024} KB (PromptImageMaxKB).";
+    internal static string SizeCapMessage(string what, long bytes, int maxBytes) => PromptComposeDraft.SizeCapMessage(what, bytes, maxBytes);
 
     /// <summary>Stores each of <paramref name="clips"/> as an image of this CLI's queue and adds it to <see cref="Images"/>; answers
     /// the placeholders to put in the text where the caret is (empty when none was taken). Problems, with
     /// <paramref name="problems"/> already found reading the clipboard, go to <see cref="Message"/>.</summary>
     public string Attach(IReadOnlyList<ClipImage> clips, IReadOnlyList<string> problems, int maxBytes)
     {
-        var tags = new List<string>();
-        var said = new List<string>(problems);
-        foreach (var clip in clips)
-        {
-            if (clip.Bytes.Length == 0) { said.Add($"{clip.Name} is empty."); continue; }
-            if (clip.Bytes.Length > maxBytes) { said.Add(SizeCapMessage(clip.Name, clip.Bytes.Length, maxBytes)); continue; }
-            try
-            {
-                var image = queue.PutImage(clip.Bytes, clip.Ext, maxBytes, CacheDirectory);
-                var number = Images.Count + 1;
-                Images.Add(new ComposeImage(image, number, Thumbnail(clip.Bytes)));
-                tags.Add(ComposeImage.Tag(number));
-            }
-            catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
-            {
-                said.Add($"{clip.Name} couldn't be attached: {ex.Message}");
-            }
-        }
-        Message = string.Join(" ", said);
-        return string.Join(" ", tags);
+        var before = draft.Message;
+        var added = draft.Attach(clips, problems, maxBytes, CacheDirectory);
+        foreach (var image in added) Images.Add(new ComposeImage(image.Image, image.Number, Thumbnail(image.Clip.Bytes)));
+        if (draft.Message != before) Raise(nameof(Message));
+        return string.Join(" ", added.Select(i => i.Label));
     }
 
     /// <summary>Queues the draft at the end of the CLI's queue with the images its text still names, renumbered in the order it
     /// names them, then clears the box. False (nothing queued) when the draft is blank.</summary>
     public bool Submit()
     {
-        var (prompt, images) = Finish(Text, [.. Images.Select(i => i.Image)]);
-        if (string.IsNullOrWhiteSpace(prompt)) return false;
-        queue.Add(prompt, By(), images);
-        Text = "";
+        var message = draft.Message;
+        if (draft.Submit(By()) is null) return false;
+        Raise(nameof(Text));
         Images.Clear();
-        Message = "";
+        if (message.Length > 0) Raise(nameof(Message));
         return true;
     }
 
     /// <summary><paramref name="text"/> with its newlines as <c>\n</c> and its <c>[Image #k]</c> placeholders renumbered in the order
     /// they first appear, and the images they name in that order: an image the text no longer names is left out, and a placeholder
     /// past <paramref name="images"/> stays as it is.</summary>
-    internal static (string Text, IReadOnlyList<QueuedImage> Images) Finish(string text, IReadOnlyList<QueuedImage> images)
-    {
-        var numbers = new Dictionary<int, int>();
-        var kept = new List<QueuedImage>();
-        var result = Placeholder().Replace(text.Replace("\r\n", "\n").Replace('\r', '\n'), m =>
-        {
-            if (!int.TryParse(m.Groups[1].Value, out var k) || k < 1 || k > images.Count) return m.Value;
-            if (!numbers.TryGetValue(k, out var n))
-            {
-                kept.Add(images[k - 1]);
-                numbers[k] = n = kept.Count;
-            }
-            return ComposeImage.Tag(n);
-        });
-        return (result, kept);
-    }
-
-    [GeneratedRegex(@"\[Image #(\d+)\]")]
-    private static partial Regex Placeholder();
+    internal static (string Text, IReadOnlyList<QueuedImage> Images) Finish(string text, IReadOnlyList<QueuedImage> images) =>
+        PromptComposeDraft.Finish(text, images);
 
     /// <summary>A small, frozen brush of <paramref name="bytes"/>'s picture for the thumbnail; null when WPF can't decode it.</summary>
     internal static Brush? Thumbnail(byte[] bytes)
@@ -160,7 +123,7 @@ public sealed partial class PromptComposeBox : ObservableObject
 /// <summary>One image attached to a <see cref="PromptComposeBox"/> draft: the stored image, its number in the draft and its thumbnail.</summary>
 public sealed record ComposeImage(QueuedImage Image, int Number, Brush? Thumbnail)
 {
-    internal static string Tag(int number) => $"[Image #{number}]";
+    internal static string Tag(int number) => PromptComposeDraft.Tag(number);
 
     /// <summary>"[Image #k]", as the draft's text names it.</summary>
     public string Label => Tag(Number);
@@ -168,9 +131,6 @@ public sealed record ComposeImage(QueuedImage Image, int Number, Brush? Thumbnai
     /// <summary>The label and its size, for the thumbnail's tooltip.</summary>
     public string ToolTip => $"{Label}, {Math.Max(1, (Image.Bytes + 1023) / 1024)} KB";
 }
-
-/// <summary>One image read off the clipboard: its bytes, file extension and what to call it in a message.</summary>
-public sealed record ClipImage(byte[] Bytes, string Ext, string Name);
 
 /// <summary>Reads images off the clipboard for the compose box (M.ORCH-T3335): its PNG data first (what a screenshot tool or a
 /// browser's copy puts there, transparency kept), then a file drop list's image files, then a bitmap encoded as PNG. The clipboard

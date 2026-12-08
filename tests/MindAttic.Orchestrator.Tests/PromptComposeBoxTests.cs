@@ -1,4 +1,5 @@
 using MindAttic.Orchestrator.Mesh;
+using MindAttic.Orchestrator.Ui.Dashboard.Prompts;
 using MindAttic.Orchestrator.Wpf;
 using MindAttic.Orchestrator.Wpf.ViewModels;
 using NUnit.Framework;
