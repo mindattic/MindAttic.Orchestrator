@@ -177,6 +177,20 @@ public sealed record CmdSettingsSetParams(
     [property: JsonPropertyName("setting")] string Setting,
     [property: JsonPropertyName("value"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Value = null);
 
+public sealed record ChatLaunchEnvParams(
+    [property: JsonPropertyName("cwd")] string Cwd,
+    [property: JsonPropertyName("login"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Login = null,
+    [property: JsonPropertyName("billing"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Billing = null);
+
+/// <param name="Env">Variables to set on top of the starting process environment; null removes one. Holds a credential: never log it.</param>
+/// <param name="Billing">token, login or api: what the claude.exe bills.</param>
+public sealed record ChatLaunch(
+    [property: JsonPropertyName("claudeExe")] string ClaudeExe,
+    [property: JsonPropertyName("cwd")] string Cwd,
+    [property: JsonPropertyName("env")] IReadOnlyDictionary<string, string?> Env,
+    [property: JsonPropertyName("billing")] string Billing,
+    [property: JsonPropertyName("settingSources")] IReadOnlyList<string> SettingSources);
+
 [JsonConverter(typeof(JsonStringEnumConverter<BuildKind>))]
 public enum BuildKind
 {
@@ -424,6 +438,7 @@ public static class OrchestratorMethodNames
     public const string CmdCommitStart = "cmd.commit.start";
     public const string CmdLoginSetColour = "cmd.login.setColour";
     public const string CmdSettingsSet = "cmd.settings.set";
+    public const string ChatLaunchEnv = "chat.launchEnv";
 }
 
 /// <summary>Each state path.</summary>

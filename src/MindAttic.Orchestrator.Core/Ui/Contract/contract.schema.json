@@ -871,6 +871,72 @@
       "result": {
         "type": "boolean"
       }
+    },
+    "chat.launchEnv": {
+      "description": "ChatHost only (any other role: 1006): claude.exe and its environment for a login, as a dashboard Claude pane gets them.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "login": {
+            "type": "string",
+            "description": "The login email; none is the global login."
+          },
+          "cwd": {
+            "type": "string"
+          },
+          "billing": {
+            "type": "string",
+            "description": "api only when the person chose the API key for this chat; anything else bills the login."
+          }
+        },
+        "required": [
+          "cwd"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "claudeExe": {
+            "type": "string"
+          },
+          "cwd": {
+            "type": "string"
+          },
+          "env": {
+            "type": "object",
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "Variables to set on top of the starting process environment; null removes one. Holds a credential: never log it."
+          },
+          "billing": {
+            "type": "string",
+            "description": "token, login or api: what the claude.exe bills."
+          },
+          "settingSources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "claudeExe",
+          "cwd",
+          "env",
+          "billing",
+          "settingSources"
+        ],
+        "additionalProperties": false
+      }
     }
   },
   "state": {

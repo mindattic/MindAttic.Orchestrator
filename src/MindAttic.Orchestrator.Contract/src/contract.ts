@@ -112,6 +112,23 @@ export default defineContract({
       done,
       'A scalar Vault setting by name, value as text, inside its own range and choices.',
     ),
+    'chat.launchEnv': command(
+      t.object({
+        login: t.optional(t.string().describe('The login email; none is the global login.')),
+        cwd: t.string(),
+        billing: t.optional(t.string().describe('api only when the person chose the API key for this chat; anything else bills the login.')),
+      }),
+      t
+        .object({
+          claudeExe: t.string(),
+          cwd: t.string(),
+          env: t.record(t.nullable(t.string())).describe('Variables to set on top of the starting process environment; null removes one. Holds a credential: never log it.'),
+          billing: t.string().describe('token, login or api: what the claude.exe bills.'),
+          settingSources: t.array(t.string()),
+        })
+        .named('ChatLaunch'),
+      'ChatHost only (any other role: 1006): claude.exe and its environment for a login, as a dashboard Claude pane gets them.',
+    ),
   },
   state: {
     'host.info': t.object({

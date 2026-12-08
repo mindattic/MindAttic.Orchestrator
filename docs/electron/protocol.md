@@ -184,8 +184,12 @@ Slices (filled in by M.ORCH-T3646 and the Core extraction tasks T3679 to T3690):
   answers them with error 2000 (NotAvailableHere) until each is handled without a window. A tab is named by its
   tabs-slice id and a login by its email (the global login's own). A `cmd.inbox.act` result's `release` and `start` are left to the host: it releases that claim, or
   starts that ticket once its refreshed plan says it is workable.
-- `chat.launchEnv { login, cwd }` (ChatHost only; refused for any other client): the environment and `claude.exe`
-  path for that login, built by Core's `ClaudeLaunchEnv`.
+- `chat.launchEnv { login?, cwd, billing? }` (ChatHost only; any other role is refused with 1006): `ChatLaunch
+  { claudeExe, cwd, env, billing, settingSources }`, what Core's `ClaudeLaunchEnv.For` builds for that login (none: the
+  global login) as for a dashboard Claude pane. `env` is the variables to set on top of ChatHost's own (null removes
+  one) and holds the login's token or the Vault key in plain text, so neither side logs it; `billing` in the params is
+  `api` only when the person chose the API key for that chat, and in the result is `token`, `login` or `api`
+  (M.ORCH-T3767).
 - `log.write { component, records: [{ at, level, message, props }] }`.
 - `event.*` notifications from UiHost: `event.toast`, `event.notify`, `event.focusTab`, `event.sound`.
 
