@@ -8,6 +8,7 @@ import { carryOutInstruction, HOST_INSTRUCTION_CHANNEL, type HostActions } from 
 import { TERM_PATH, TERM_STREAM, termFirstFrame } from "../shared/termWire";
 import { CAPTURE_WINDOW_CHANNEL, framePng } from "../shared/timelapse";
 import { WINDOW_HANDLE_CHANNEL, windowHandleText } from "../shared/windowHandle";
+import { installTray } from "./tray";
 
 // M.ORCH-T3650: UiHost is reused from its discovery file when its hello answers, else started detached; it outlives
 // this app (UiHost exits itself after UiHostIdleExitMinutes with no client), and the kit restarts it with backoff.
@@ -34,6 +35,8 @@ void createApp({
   streams: { [TERM_STREAM]: { path: TERM_PATH, firstFrame: termFirstFrame } },
 }).then((app) => {
   if (!app) return;
+  // M.ORCH-T3751: the tray with WPF's menu; closing or minimizing the window hides it there.
+  installTray(app);
   // M.ORCH-T4031: the HostInstruction a cmd.* returns, handed over by the renderer's carryOut.
   const actions: HostActions = {
     openPath: (path) => shell.openPath(path),
