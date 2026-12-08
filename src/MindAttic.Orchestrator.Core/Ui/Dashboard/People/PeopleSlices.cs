@@ -1,0 +1,75 @@
+using MindAttic.Orchestrator.Billing;
+using MindAttic.Orchestrator.Sessions;
+
+namespace MindAttic.Orchestrator.Ui.Dashboard.People;
+
+/// <summary>One login's row in Settings &gt; Users (M.ORCH-T2184): its email, its tab's title, whether it's signed in and locked, and
+/// the titles of its running project CLIs (a login can't be deleted while any run).</summary>
+public sealed record UserRow(string Email, string Title, bool SignedIn, bool Locked, IReadOnlyList<string> RunningClis);
+
+/// <summary>The users slice (M.ORCH-T3689): every login's row, and each roster member's stored email-account credential.</summary>
+public sealed record UsersSlice(IReadOnlyList<UserRow> Users, IReadOnlyList<UserCredentialRow> Credentials)
+{
+    public static UsersSlice Empty { get; } = new([], []);
+}
+
+/// <summary>One roster member's stored email-account credential (M.ORCH-T1898): the password shows plainly, as the modal shows it.</summary>
+public sealed record UserCredentialRow(string Email, string Name, string Password, bool HasCredential, string Message);
+
+/// <summary>The orgs slice (M.ORCH-T3689): every org's pill, the default first, and the org shown.</summary>
+public sealed record OrgsSlice(IReadOnlyList<OrgRow> Orgs, string SelectedId, bool HasOrgs)
+{
+    public static OrgsSlice Empty { get; } = new([], Organization.DefaultId, false);
+}
+
+/// <summary>The billing slice (M.ORCH-T3689): which billing destination every CLI uses, what the last switch did, and each open
+/// CLI's own billing line. Null mode until the daemon's first snapshot.</summary>
+public sealed record BillingSlice(string? Mode, bool IsOnApiKey, string Headline, string Detail, IReadOnlyList<string> Clis)
+{
+    public static BillingSlice Empty { get; } = new(null, false, "", "", []);
+}
+
+/// <summary>Adds a login to the roster: a member by email, with an optional display name.</summary>
+public sealed record AddLoginCommand(string Email, string? DisplayName)
+{
+    public const string Name = "cmd.users.addLogin";
+}
+
+/// <summary>Signs <paramref name="Email"/>'s per-CLI login in (its browser sign-in), or every roster member's with no login yet when
+/// <paramref name="Email"/> is null ("Sign in all", M.ORCH-T604).</summary>
+public sealed record SignInCommand(string? Email)
+{
+    public const string Name = "cmd.users.signIn";
+}
+
+/// <summary>Signs <paramref name="Email"/>'s per-CLI login out.</summary>
+public sealed record SignOutCommand(string Email)
+{
+    public const string Name = "cmd.users.signOut";
+}
+
+/// <summary>Renames a login: the display name its tab and rows show.</summary>
+public sealed record RenameLoginCommand(string Email, string NewName)
+{
+    public const string Name = "cmd.users.rename";
+}
+
+/// <summary>Sets a member's usage cutoffs (<c>/org limit</c>): the weekly and 5-hour percentages, a null one left as it is; both
+/// null with <paramref name="Reset"/> goes back to the defaults.</summary>
+public sealed record SetOrgLimitCommand(string Email, double? WeeklyPercent, double? FiveHourPercent, bool Reset = false)
+{
+    public const string Name = "cmd.orgs.limit";
+}
+
+/// <summary>Shows another org: its person tabs and its own queue claims.</summary>
+public sealed record SwitchOrgCommand(string OrgId)
+{
+    public const string Name = "cmd.orgs.switch";
+}
+
+/// <summary>Sets who every CLI bills (<see cref="BillingModes"/>): only ever by an explicit request, since the API key is
+/// for emergencies and nothing selects it on its own.</summary>
+public sealed record SetBillingCommand(string Mode)
+{
+    public const string Name = "cmd.billing.set";
+}

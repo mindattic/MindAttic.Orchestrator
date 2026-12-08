@@ -170,7 +170,7 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>Whether the Vault's API key bills every CLI right now.</summary>
-    public bool IsOnApiKey => billing?.Mode == BillingModes.Api;
+    public bool IsOnApiKey => billingModel.IsOnApiKey;
 
     private bool signingInAll;
     private RelayCommand? signInAllCommand;
@@ -191,8 +191,7 @@ public sealed partial class MainViewModel
         CommandManager.InvalidateRequerySuggested();
         void Say(string text)
         {
-            billingMessage = text;
-            billingMessageUtc = DateTime.UtcNow;
+            billingModel.Say(text, DateTime.UtcNow);
             Raise(nameof(BillingDetail));
         }
         Say("Signing every account in to its own login…");

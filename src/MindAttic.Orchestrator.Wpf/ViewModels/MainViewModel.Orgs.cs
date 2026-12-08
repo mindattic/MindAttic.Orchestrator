@@ -1,7 +1,7 @@
 using System.Collections.ObjectModel;
-using System.IO;
 using MindAttic.Components.Wpf.Mvvm;
 using MindAttic.Orchestrator.Sessions;
+using MindAttic.Orchestrator.Ui.Dashboard.People;
 
 namespace MindAttic.Orchestrator.Wpf.ViewModels;
 
@@ -9,29 +9,26 @@ namespace MindAttic.Orchestrator.Wpf.ViewModels;
 /// repos need you, so one waiting in another org is seen.</summary>
 public sealed class OrgViewModel(Organization org) : ObservableObject
 {
-    private Organization org = org;
-    private string summary = "";
-    private int waiting;
+    private OrgRow row = OrgRow.Of(org, "", 0);
 
     /// <summary>The org's id, as <c>orchestrator orgs</c> names it.</summary>
-    public string Id => org.Id;
+    public string Id => row.Id;
     /// <summary>The org's display name on its pill.</summary>
-    public string Name => org.Name;
+    public string Name => row.Name;
     /// <summary>Who's in it, as the switcher describes the org.</summary>
-    public string Summary => summary;
+    public string Summary => row.Summary;
     /// <summary>How many of its people's repos need you, empty at none (the pill shows no badge).</summary>
-    public string Badge => waiting > 0 ? waiting.ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
+    public string Badge => row.Badge;
     /// <summary>The pill's tooltip: its name, who's in it and how many need you.</summary>
-    public string Tip => $"{Name}: {summary}" + (waiting == 0 ? "" : $". {waiting} need{(waiting == 1 ? "s" : "")} you.");
+    public string Tip => row.Tip;
 
     /// <summary>Takes the org's latest record, summary and waiting count; raises every property only when one
     /// changed.</summary>
     public void Update(Organization next, string nextSummary, int nextWaiting)
     {
-        if (next == org && nextSummary == summary && nextWaiting == waiting) return;
-        org = next;
-        summary = nextSummary;
-        waiting = nextWaiting;
+        var nextRow = OrgRow.Of(next, nextSummary, nextWaiting);
+        if (nextRow == row) return;
+        row = nextRow;
         Raise(string.Empty);
     }
 }
@@ -46,11 +43,14 @@ public sealed class OrgViewModel(Organization org) : ObservableObject
 /// </summary>
 public sealed partial class MainViewModel
 {
-    private OrgDirectory orgs = OrgDirectory.Single;
+    private OrgsModel? orgsModel;
     private readonly ObservableCollection<OrgViewModel> orgItems = [];
     private readonly ObservableCollection<MainViewModel> orgTabs = [];
-    private string selectedOrgId = Organization.DefaultId;
-    private bool orgRestored;
+
+    /// <summary>The Core model of the orgs and the one shown (M.ORCH-T3689).</summary>
+    private OrgsModel OrgsState => orgsModel ??= new OrgsModel(store);
+    private OrgDirectory orgs => OrgsState.Directory;
+    private string selectedOrgId => OrgsState.SelectedId;
 
     /// <summary>Every org, the default one first; the same list in every tab.</summary>
     public ObservableCollection<OrgViewModel> Orgs => Root.orgItems;
@@ -85,16 +85,9 @@ public sealed partial class MainViewModel
     /// across restarts; the default org once the one shown is removed).</summary>
     private void ApplyOrgs(OrgDirectory next)
     {
-        var had = orgs.HasOrgs;
-        orgs = next;
-        if (!orgRestored)
-        {
-            orgRestored = true;
-            if (OrgSelection.Remembered(store) is { } saved) selectedOrgId = saved;
-        }
-        if (next.Find(selectedOrgId) is null) selectedOrgId = Organization.DefaultId;
+        var hasOrgsChanged = OrgsState.Apply(next);
         orgItems.SyncBy(next.Orgs, o => o.Id, v => v.Id, o => new OrgViewModel(o), (_, _) => { });
-        if (had != next.HasOrgs) foreach (var t in loginTabs) t.Raise(nameof(HasOrgs));
+        if (hasOrgsChanged) foreach (var t in loginTabs) t.Raise(nameof(HasOrgs));
     }
 
     /// <summary>Each org's pill: its people and logins, and how many of its tabs need you.</summary>
@@ -109,10 +102,7 @@ public sealed partial class MainViewModel
 
     private void SelectOrg(string id)
     {
-        if (id == selectedOrgId || orgs.Find(id) is null) return;
-        selectedOrgId = id;
-        try { OrgSelection.Remember(store, id); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        if (!OrgsState.Select(id)) return;
         SyncOrgTabs();
         // The org's own queue rows, kept current by every plan: handed to the window as they are, nothing planned again.
         Proposals.ReorderTo([.. Queue.Where(q => q.IsNext)]);

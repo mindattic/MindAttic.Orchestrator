@@ -1,76 +1,61 @@
 using System.Collections.ObjectModel;
-using System.IO;
 using System.Windows.Input;
 using MindAttic.Components.Wpf.Mvvm;
-using MindAttic.Orchestrator.Budget;
+using MindAttic.Orchestrator.Ui.Dashboard.People;
 
 namespace MindAttic.Orchestrator.Wpf.ViewModels;
 
 /// <summary>
 /// One roster member's row in the User Management modal (M.ORCH-T1898, renamed from Logins): their name and email, and their
-/// stored email-account credential (<see cref="RosterCredentialStore"/>), to view, add, edit or delete right on the row. The
+/// stored email-account credential (<see cref="UserCredential"/>, in Core since M.ORCH-T3689), to view, add, edit or delete right on the row. The
 /// password shows plainly, no reveal toggle - Ryan asked to review it directly, not hide it behind masking.
 /// </summary>
-public sealed class UserCredentialRowViewModel(string email, string name) : ObservableObject
+public sealed class UserCredentialRowViewModel(UserCredential credential) : ObservableObject
 {
-    private string password = "";
-    private bool hasCredential;
-    private string message = "";
     private ICommand? saveCommand, deleteCommand;
 
     /// <summary>The member's email: the credential store's own key.</summary>
-    public string Email { get; } = email;
+    public string Email => credential.Email;
 
     /// <summary>The member's display name (their tab's title).</summary>
-    public string Name { get; } = name;
+    public string Name => credential.Name;
 
     /// <summary>The password as typed or last loaded.</summary>
-    public string Password { get => password; set => Set(ref password, value ?? ""); }
-
-    /// <summary>Whether a credential is already saved for this member (Delete is disabled otherwise).</summary>
-    public bool HasCredential { get => hasCredential; private set => Set(ref hasCredential, value); }
-
-    /// <summary>What the last Save or Delete on this row did, or why it couldn't.</summary>
-    public string Message { get => message; private set => Set(ref message, value); }
-
-    /// <summary>Re-reads this row's stored credential (the modal's own open, and right after Save/Delete).</summary>
-    public void Load()
+    public string Password
     {
-        var creds = RosterCredentialStore.Default.Get(Email);
-        Password = creds?.Password ?? "";
-        HasCredential = creds is not null;
+        get => credential.Password;
+        set
+        {
+            if (credential.Password == (value ?? "")) return;
+            credential.Password = value ?? "";
+            Raise();
+        }
     }
 
+    /// <summary>Whether a credential is already saved for this member (Delete is disabled otherwise).</summary>
+    public bool HasCredential => credential.HasCredential;
+
+    /// <summary>What the last Save or Delete on this row did, or why it couldn't.</summary>
+    public string Message => credential.Message;
+
+    /// <summary>Re-reads this row's stored credential (the modal's own open, and right after Save/Delete).</summary>
+    public void Load() => Run(credential.Load);
+
     /// <summary>Saves (adds, or edits in place) this member's password.</summary>
-    public ICommand SaveCommand => saveCommand ??= new RelayCommand(() =>
-    {
-        try
-        {
-            RosterCredentialStore.Default.Set(Email, Password);
-            HasCredential = true;
-            Message = "Saved.";
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
-        {
-            Message = $"Couldn't save: {ex.Message}";
-        }
-    });
+    public ICommand SaveCommand => saveCommand ??= new RelayCommand(() => Run(credential.Save));
 
     /// <summary>Deletes this member's stored credential entirely (not just clears the field).</summary>
-    public ICommand DeleteCommand => deleteCommand ??= new RelayCommand(() =>
+    public ICommand DeleteCommand => deleteCommand ??= new RelayCommand(() => Run(credential.Delete), () => HasCredential);
+
+    /// <summary>Runs <paramref name="change"/> on the credential and raises whatever it changed.</summary>
+    private void Run(Action change)
     {
-        try
-        {
-            RosterCredentialStore.Default.Remove(Email);
-            Password = "";
-            HasCredential = false;
-            Message = "Deleted.";
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            Message = $"Couldn't delete: {ex.Message}";
-        }
-    }, () => HasCredential);
+        var (password, has, message) = (Password, HasCredential, Message);
+        change();
+        if (password != Password) Raise(nameof(Password));
+        if (has != HasCredential) Raise(nameof(HasCredential));
+        if (message != Message) Raise(nameof(Message));
+    }
 }
 
 /// <summary>The User Management modal's credential list (M.ORCH-T1898): one <see cref="UserCredentialRowViewModel"/> per
@@ -86,12 +71,8 @@ public sealed partial class MainViewModel
     /// member's stored credential, read fresh. Called when the modal opens, not kept live while it's shut.</summary>
     private void RebuildUserCredentials()
     {
-        var rows = Root.lastMembers
-            .OrderBy(m => m.Email, StringComparer.OrdinalIgnoreCase)
-            .Select(m => new UserCredentialRowViewModel(m.Email, MemberRoster.TitleOf(m, null)))
-            .ToList();
-        foreach (var row in rows) row.Load();
-        Root.userCredentials = new ObservableCollection<UserCredentialRowViewModel>(rows);
+        Root.userCredentials = new ObservableCollection<UserCredentialRowViewModel>(
+            UserCredential.ForRoster(Root.lastMembers).Select(c => new UserCredentialRowViewModel(c)));
         Raise(nameof(UserCredentials));
     }
 }
