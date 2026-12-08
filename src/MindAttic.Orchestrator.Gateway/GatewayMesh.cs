@@ -86,7 +86,7 @@ internal sealed class TailscaleMeshJoin(string dataDir) : IMeshJoin
 internal static class GatewayMesh
 {
     /// <summary><c>orchestrator mesh enrol</c>'s steps and exit codes (M.ORCH-T3780, Core's <c>EnrolWire</c>).</summary>
-    public const string EnrolSubmit = "submit", EnrolCollect = "collect";
+    public const string EnrolSubmit = "submit", EnrolCollect = "collect", EnrolRotate = "rotate";
     public const int EnrolOk = 0, EnrolRefused = 2, EnrolWaiting = 4;
 
     /// <summary>The most an enrol body may hold.</summary>

@@ -78,8 +78,8 @@ internal sealed class MeshApproveCommand : Command<MeshApproveCommand.Settings>
 }
 
 /// <summary>
-/// <c>orchestrator mesh enrol submit|collect --from &lt;address&gt; --chain &lt;hash&gt;</c> (M.ORCH-T3780): the gateway's
-/// <c>/mesh/enrol</c> runs it with the body on standard input; it prints one line of JSON and exits as <see cref="EnrolWire"/> says.
+/// <c>orchestrator mesh enrol submit|collect|rotate --from &lt;address&gt; --chain &lt;hash&gt;</c> (M.ORCH-T3780, rotate
+/// M.ORCH-T3791): the gateway's <c>/mesh/enrol</c> and <c>/mesh/rotate</c> run it with the body on standard input; it prints one line of JSON and exits as <see cref="EnrolWire"/> says.
 /// </summary>
 internal sealed class MeshEnrolCommand : Command<MeshEnrolCommand.Settings>
 {
@@ -102,11 +102,23 @@ internal sealed class MeshEnrolCommand : Command<MeshEnrolCommand.Settings>
         var enrolment = new Enrolment(Enrolment.DefaultFile);
         (int Exit, string Json) answer;
         if (settings.Step == "collect") answer = EnrolWire.Collect(body, enrolment, now, new RosterStore(RosterStore.DefaultFile).Signed);
+        else if (settings.Step == "rotate") answer = Rotate(body, now);
         else if (settings.Step == "submit" && settings.Chain.Length == 64 && settings.Chain.All(char.IsAsciiHexDigit))
             answer = EnrolWire.Submit(body, Convert.FromHexString(settings.Chain), settings.From, new JoinCodes(JoinCodes.DefaultFile), enrolment, now);
         else answer = (EnrolWire.Refused, """{"error":"bad enrol step"}""");
         Console.WriteLine(answer.Json);
         return answer.Exit;
+    }
+
+    /// <summary>A member's key rotation through this issuer (M.ORCH-T3791), the old key accepted for <c>MeshRotateGraceHours</c>.</summary>
+    private static (int, string) Rotate(string body, DateTimeOffset now)
+    {
+        using var issuer = MeshCa.LoadIssuer(MeshCa.IssuerKeyFile, MeshCa.IssuerCertFile);
+        if (issuer is null || !File.Exists(MeshCa.RootCertFile)) return (EnrolWire.Refused, """{"error":"this machine isn't a mesh issuer"}""");
+        using var root = System.Security.Cryptography.X509Certificates.X509CertificateLoader.LoadCertificateFromFile(MeshCa.RootCertFile);
+        var s = Ctx.Settings;
+        return EnrolWire.Rotate(body, issuer, root, new RosterStore(RosterStore.DefaultFile), TimeSpan.FromDays(s.MeshNodeCertDays),
+            TimeSpan.FromHours(s.MeshRotateGraceHours), Environment.UserName, now);
     }
 }
 
@@ -123,12 +135,7 @@ internal static class MeshEnrol
             AnsiConsole.MarkupLine("[red]Joining through the rendezvous isn't available yet: use --via <the issuer's host name or address>.[/]");
             return 1;
         }
-        if (!Uri.TryCreate(via.Contains("://", StringComparison.Ordinal) ? via : $"https://{via}", UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
-        {
-            AnsiConsole.MarkupLine("[red]--via takes the issuer's host name or address, optionally with :port.[/]");
-            return 1;
-        }
-        if (uri.IsDefaultPort) uri = new UriBuilder(uri) { Port = TermGateway.DefaultPort }.Uri;
+        if (Gateway(via) is not { } uri) return 1;
         using var key = NodeKeys.LoadOrCreate(NodeKeys.NodeKeyFile);
         using var client = new EnrolClient(uri, timeout);
         try
@@ -159,5 +166,17 @@ internal static class MeshEnrol
             AnsiConsole.MarkupLine($"[red]{Markup.Escape(uri.Host)} didn't answer: {Markup.Escape(ex.Message)}[/]");
             return 3;
         }
+    }
+
+    /// <summary>The issuer gateway <paramref name="via"/> names (a host name or address, optionally with :port); null, after saying
+    /// so, when it names none.</summary>
+    public static Uri? Gateway(string via)
+    {
+        if (!Uri.TryCreate(via.Contains("://", StringComparison.Ordinal) ? via : $"https://{via}", UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+        {
+            AnsiConsole.MarkupLine("[red]--via takes the issuer's host name or address, optionally with :port.[/]");
+            return null;
+        }
+        return uri.IsDefaultPort ? new UriBuilder(uri) { Port = TermGateway.DefaultPort }.Uri : uri;
     }
 }

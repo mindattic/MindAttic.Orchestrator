@@ -65,9 +65,9 @@ internal sealed class GatewayServices
     /// <summary>Admitting a new mesh machine at <c>POST /mesh/join</c> (M.ORCH-T2589); none by default.</summary>
     public IMeshJoin MeshJoin { get; init; } = NoMeshJoin.Instance;
 
-    /// <summary>Join-code enrolment at <c>POST /mesh/enrol</c> and <c>/mesh/enrol/collect</c> (M.ORCH-T3780): the step
-    /// (<c>submit</c> or <c>collect</c>), the caller's address and the body, to an exit code and output (<c>orchestrator mesh
-    /// enrol</c>'s). None by default, and then both answer 404.</summary>
+    /// <summary>Join-code enrolment at <c>POST /mesh/enrol</c> and <c>/mesh/enrol/collect</c> (M.ORCH-T3780), and key rotation at
+    /// <c>POST /mesh/rotate</c> (M.ORCH-T3791): the step (<c>submit</c>, <c>collect</c> or <c>rotate</c>), the caller's address and the body, to an exit code and output (<c>orchestrator mesh
+    /// enrol</c>'s). None by default, and then each answers 404.</summary>
     public Func<string, string, string, CancellationToken, Task<(int ExitCode, string Output)>>? MeshEnrol { get; init; }
 
     /// <summary>Hands a mesh peer's <c>GET /mesh/link</c> WebSocket to this node's link manager (M.ORCH-T3700,
@@ -215,6 +215,9 @@ internal sealed record TokenResponse(
 /// gateway's certificate check out, the join then waiting on a person's <c>orchestrator mesh approve</c>. <c>POST
 /// /mesh/enrol/collect</c>: <c>{ id, proof }</c>, signed with the joiner's key, answers 202 while it waits and 200 with the
 /// certificate, chain, root and peers once approved. Neither body is ever logged.</item>
+/// <item><c>POST /mesh/rotate</c>: <c>{ oldCertificate, csr, proof }</c> from a member rotating its key (M.ORCH-T3791), signed with
+/// its current key; throttled, capped and never logged like <c>/mesh/enrol</c>. An issuer answers 200 with the certificate on the
+/// new key, its chain and the roster recording the rotation, 403 when the old certificate isn't a valid, unrevoked member.</item>
 /// <item><c>GET /mesh/link</c>, a WebSocket from a mesh peer whose UDP is blocked (M.ORCH-T3700): no token; inside it the peer and
 /// this node run mutual TLS 1.3 with their mesh certificates, and the link stays up as long as the request. Throttled like
 /// <c>/mesh/join</c> (M.ORCH-T3787): an address whose peers fail the handshake five times in five minutes gets 429.</item>
@@ -429,6 +432,7 @@ internal static class GatewayApp
 
         app.MapPost("/mesh/enrol", (Delegate)((HttpContext http) => EnrolAsync(g, http, GatewayMesh.EnrolSubmit)));
         app.MapPost("/mesh/enrol/collect", (Delegate)((HttpContext http) => EnrolAsync(g, http, GatewayMesh.EnrolCollect)));
+        app.MapPost("/mesh/rotate", (Delegate)((HttpContext http) => EnrolAsync(g, http, GatewayMesh.EnrolRotate)));
         app.MapGet("/mesh/link", (Delegate)((HttpContext http) => MeshLinkAsync(http, g)));
 
         app.MapPost("/mesh/remove", async (MeshRemoveRequest? request, HttpContext http) =>

@@ -21,6 +21,10 @@ public sealed record EnrolCollectBody(string? Id, string? Proof);
 public sealed record EnrolCollectAnswer(string State, string? Certificate = null, IReadOnlyList<string>? Chain = null, string? Root = null,
     IReadOnlyList<string>? Peers = null, RevocationList? Roster = null);
 
+/// <summary><c>POST /mesh/rotate</c>'s answer (M.ORCH-T3791): the certificate on the new key and the issuer chain above it (base64
+/// DER), and the issuer's signed roster with the rotation recorded. The body is a <see cref="RotationRequest"/>.</summary>
+public sealed record EnrolRotateAnswer(string Certificate, IReadOnlyList<string> Chain, RevocationList Roster);
+
 /// <summary>
 /// Join-code enrolment over the gateway (M.ORCH-T3780, docs/electron/mesh-transport.md section 4). The issuer's gateway hands each
 /// body to <c>orchestrator mesh enrol</c>, which answers through <see cref="Submit"/> and <see cref="Collect"/>; the joiner's side is
@@ -106,6 +110,65 @@ public static class EnrolWire
         return grant.Roster is null ? "the issuer sent no roster" : roster.Offer(grant.Roster, grant.Root, now ?? DateTimeOffset.UtcNow);
     }
 
+    /// <summary>The issuer's answer to a rotate <paramref name="body"/> (M.ORCH-T3791): <see cref="KeyRotation.Approve"/> with
+    /// <paramref name="issuer"/> (carrying its key) against the roster in <paramref name="store"/>, the old certificate's chain
+    /// taken from this issuer and the roster's issuers; the next roster is signed and kept here, and <see cref="Ok"/> carries the
+    /// grant. <see cref="Refused"/> when the request doesn't check out or the roster isn't taken.</summary>
+    public static (int Exit, string Json) Rotate(string body, X509Certificate2 issuer, X509Certificate2 root, RosterStore store, TimeSpan lifetime,
+        TimeSpan grace, string by, DateTimeOffset now)
+    {
+        if (Read<RotationRequest>(body) is not { } request || Bytes(request.OldCertificate, 4096) is null || Bytes(request.Csr, MaxCsr) is null
+            || Bytes(request.Proof, 256) is null)
+            return Error("not a rotation request");
+        var roster = store.Roster ?? EnrolIssuer.FirstRoster(issuer, root, now);
+        var issuers = roster.Members.Where(m => m.Has(RosterMember.Issuer) && !roster.Refuses(m.NodeId, now))
+            .Select(m => X509CertificateLoader.LoadCertificate(Convert.FromBase64String(m.Certificate))).ToList();
+        try
+        {
+            var (grant, problem) = KeyRotation.Approve(request, issuer, [issuer, .. issuers], root, roster, lifetime, grace, by, now);
+            if (grant is null) return Error(problem ?? "refused");
+            using var cert = grant.Certificate;
+            var signed = RevocationList.Sign(grant.Roster, issuer);
+            if (store.Offer(signed, root, now) is { } refused) return Error("the roster wasn't taken: " + refused);
+            return (Ok, JsonSerializer.Serialize(new EnrolRotateAnswer(Der(cert), [Der(issuer)], signed), Json));
+        }
+        finally { foreach (var c in issuers) c.Dispose(); }
+    }
+
+    /// <summary>The certificate and chain in <paramref name="answer"/> once they prove a certificate for <paramref name="newKey"/>
+    /// under <paramref name="root"/>; null with why otherwise.</summary>
+    public static (X509Certificate2? Certificate, IReadOnlyList<X509Certificate2> Chain, string? Problem) CheckRotation(EnrolRotateAnswer answer, ECDsa newKey,
+        X509Certificate2 root, DateTimeOffset now)
+    {
+        X509Certificate2 cert;
+        List<X509Certificate2> chain;
+        try
+        {
+            cert = X509CertificateLoader.LoadCertificate(Convert.FromBase64String(answer.Certificate));
+            chain = [.. (answer.Chain ?? []).Select(c => X509CertificateLoader.LoadCertificate(Convert.FromBase64String(c)))];
+        }
+        catch (Exception ex) when (ex is FormatException or CryptographicException) { return (null, [], "the issuer's certificates weren't readable"); }
+        var check = new PeerValidator(root).Validate(cert, chain, NodeKeys.NodeId(newKey), now);
+        if (check.Ok) return (cert, chain, null);
+        cert.Dispose();
+        foreach (var c in chain) c.Dispose();
+        return (null, [], check.Reason);
+    }
+
+    /// <summary>Puts a rotated identity in place: <paramref name="newKey"/> (sealed with DPAPI) in <paramref name="keyFile"/>,
+    /// <paramref name="cert"/> in <paramref name="certFile"/> and <paramref name="chain"/> in <paramref name="chainFile"/>, the
+    /// certificate and key each written beside and moved over, so a failure leaves the old pair whole.</summary>
+    public static void KeepRotated(ECDsa newKey, X509Certificate2 cert, IEnumerable<X509Certificate2> chain, string keyFile, string certFile, string chainFile)
+    {
+        string keyNext = keyFile + ".next", certNext = certFile + ".next";
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(certFile))!);
+        NodeKeys.Save(newKey, keyNext);
+        File.WriteAllBytes(certNext, cert.Export(X509ContentType.Cert));
+        File.WriteAllText(chainFile, string.Concat(chain.Select(c => c.ExportCertificatePem() + "\n")));
+        File.Move(certNext, certFile, overwrite: true);
+        File.Move(keyNext, keyFile, overwrite: true);
+    }
+
     private static string Der(X509Certificate2 cert) => Convert.ToBase64String(cert.RawData);
 
     private static (int, string) Error(string why) => (Refused, JsonSerializer.Serialize(new { error = why }, Json));
@@ -186,6 +249,16 @@ public sealed class EnrolClient : IDisposable
         if (Read<EnrolCollectAnswer>(text) is not { State.Length: > 0 } answer) return (null, null, Problem(status, text));
         if (answer.State != PendingJoin.Approved) return (answer.State, null, null);
         return EnrolWire.Grant(answer) is { } grant ? (answer.State, grant, null) : (answer.State, null, "the issuer's certificates weren't readable");
+    }
+
+    /// <summary>Sends <paramref name="request"/>, signed by the node's current key, to the issuer's <c>/mesh/rotate</c>: its
+    /// answer, or why not (M.ORCH-T3791). The answer is checked by <see cref="EnrolWire.CheckRotation"/>
+    /// and its roster by the node's <see cref="RosterStore"/>, so the gateway's certificate needn't be trusted here.</summary>
+    public async Task<(EnrolRotateAnswer? Answer, string? Problem)> RotateAsync(RotationRequest request, CancellationToken ct)
+    {
+        var (status, text) = await PostAsync("/mesh/rotate", request, ct).ConfigureAwait(false);
+        if (status != 200) return (null, Problem(status, text));
+        return Read<EnrolRotateAnswer>(text) is { Certificate.Length: > 0, Roster: not null } answer ? (answer, null) : (null, "the issuer's answer wasn't readable");
     }
 
     private async Task<(int Status, string Text)> PostAsync<T>(string path, T body, CancellationToken ct)

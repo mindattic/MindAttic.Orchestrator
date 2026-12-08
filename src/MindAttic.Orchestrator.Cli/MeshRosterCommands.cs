@@ -63,12 +63,18 @@ internal sealed class MeshRevokeCommand : Command<MeshRevokeCommand.Settings>
 /// <summary>
 /// <c>orchestrator mesh rotate-key</c> (M.ORCH-T3696): makes this node a new key, has the issuer on this machine certify it under
 /// the same machine name on the strength of the old key's signature, and publishes a roster with the old key marked rotated and
-/// accepted for <c>MeshRotateGraceHours</c> more, so open links drain. No re-join. Asking an issuer on another machine is
-/// M.ORCH-T3782. Exit 1 when this node can't rotate here, 2 when the issuer refuses.
+/// accepted for <c>MeshRotateGraceHours</c> more, so open links drain. No re-join. A node that isn't an issuer, or one given
+/// <c>--via &lt;host&gt;</c>, asks an issuer's gateway at <c>POST /mesh/rotate</c> instead (M.ORCH-T3791; with no --via, an issuer
+/// the roster names). Exit 1 when this node can't rotate, 2 when the issuer refuses, 3 when it doesn't answer.
 /// </summary>
 internal sealed class MeshRotateKeyCommand : Command<MeshRotateKeyCommand.Settings>
 {
-    public sealed class Settings : CommandSettings { }
+    public sealed class Settings : CommandSettings
+    {
+        [CommandOption("--via <HOST>")]
+        [System.ComponentModel.Description("Ask the issuer at this host name or address (optionally with :port) instead of this machine's.")]
+        public string? Via { get; init; }
+    }
 
     public override int Execute(CommandContext context, Settings settings)
     {
@@ -78,8 +84,8 @@ internal sealed class MeshRotateKeyCommand : Command<MeshRotateKeyCommand.Settin
         {
             using var oldKey = NodeKeys.Load(NodeKeys.NodeKeyFile);
             if (oldKey is null || !File.Exists(EnrolWire.NodeCertFile)) { AnsiConsole.MarkupLine("[red]This machine has no mesh node key and certificate yet; join with orchestrator mesh join.[/]"); return 1; }
-            using var issuer = MeshCa.LoadIssuer(MeshCa.IssuerKeyFile, MeshCa.IssuerCertFile);
-            if (issuer is null) { AnsiConsole.MarkupLine("[red]This machine isn't a mesh issuer; rotating through another machine's issuer is M.ORCH-T3782.[/]"); return 1; }
+            using var issuer = string.IsNullOrWhiteSpace(settings.Via) ? MeshCa.LoadIssuer(MeshCa.IssuerKeyFile, MeshCa.IssuerCertFile) : null;
+            if (issuer is null) return Remote(settings.Via, oldKey, root, now);
             using var oldCert = X509CertificateLoader.LoadCertificateFromFile(EnrolWire.NodeCertFile);
             var chain = new X509Certificate2Collection();
             if (File.Exists(EnrolWire.ChainFile)) chain.ImportFromPemFile(EnrolWire.ChainFile);
@@ -93,15 +99,49 @@ internal sealed class MeshRotateKeyCommand : Command<MeshRotateKeyCommand.Settin
             if (grant is null) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(problem!)}[/]"); return 2; }
             if (MeshRosters.Publish(store, grant.Roster, issuer, root, now) is { } refused) { AnsiConsole.MarkupLine($"[red]The roster wasn't taken: {Markup.Escape(refused)}[/]"); return 2; }
 
-            string keyNext = NodeKeys.NodeKeyFile + ".next", certNext = EnrolWire.NodeCertFile + ".next";
-            NodeKeys.Save(newKey, keyNext);
-            File.WriteAllBytes(certNext, grant.Certificate.Export(X509ContentType.Cert));
-            File.WriteAllText(EnrolWire.ChainFile, issuer.ExportCertificatePem() + "\n");
-            File.Move(certNext, EnrolWire.NodeCertFile, overwrite: true);
-            File.Move(keyNext, NodeKeys.NodeKeyFile, overwrite: true);
-            var newId = NodeKeys.NodeId(grant.Certificate);
-            AnsiConsole.MarkupLine($"[green]Rotated[/] {Markup.Escape(Environment.MachineName)} from key {Markup.Escape(NodeKeys.NodeId(oldCert)[..8])} to {Markup.Escape(newId[..8])}, certified until {grant.Certificate.NotAfter:yyyy-MM-dd}; the old key is accepted for {s.MeshRotateGraceHours}h more (roster v{grant.Roster.Version}).");
+            EnrolWire.KeepRotated(newKey, grant.Certificate, [issuer], NodeKeys.NodeKeyFile, EnrolWire.NodeCertFile, EnrolWire.ChainFile);
+            Rotated(oldCert, grant.Certificate, grant.Roster.Version);
             return 0;
+        }
+    }
+
+    private static void Rotated(X509Certificate2 oldCert, X509Certificate2 newCert, long version) =>
+        AnsiConsole.MarkupLine($"[green]Rotated[/] {Markup.Escape(Environment.MachineName)} from key {Markup.Escape(NodeKeys.NodeId(oldCert)[..8])} to {Markup.Escape(NodeKeys.NodeId(newCert)[..8])}, certified until {newCert.NotAfter:yyyy-MM-dd}; the old key is accepted for {Ctx.Settings.MeshRotateGraceHours}h more (roster v{version}).");
+
+    /// <summary>Rotates through the issuer gateway <paramref name="via"/> names, or the first other issuer in the roster held.</summary>
+    private static int Remote(string? via, System.Security.Cryptography.ECDsa oldKey, X509Certificate2 root, DateTimeOffset now)
+    {
+        var store = new RosterStore(RosterStore.DefaultFile);
+        var roster = store.Roster;
+        via = string.IsNullOrWhiteSpace(via)
+            ? roster?.Members.FirstOrDefault(m => m.Has(RosterMember.Issuer) && !roster.Refuses(m.NodeId, now)
+                && !string.Equals(m.Machine, Environment.MachineName, StringComparison.OrdinalIgnoreCase))?.Machine
+            : via.Trim();
+        if (via is null) { AnsiConsole.MarkupLine("[red]This machine isn't a mesh issuer and its roster names no other; rotate with --via <an issuer's host>.[/]"); return 1; }
+        if (MeshEnrol.Gateway(via) is not { } uri) return 1;
+        using var oldCert = X509CertificateLoader.LoadCertificateFromFile(EnrolWire.NodeCertFile);
+        using var newKey = NodeKeys.Create();
+        using var client = new EnrolClient(uri, TimeSpan.FromSeconds(Ctx.Settings.MeshJoinTimeoutSeconds));
+        try
+        {
+            var (answer, problem) = client.RotateAsync(KeyRotation.Create(oldKey, oldCert, newKey), CancellationToken.None).GetAwaiter().GetResult();
+            if (answer is null) { AnsiConsole.MarkupLine($"[red]The rotation was refused: {Markup.Escape(problem ?? "")}[/]"); return 2; }
+            var (cert, chain, bad) = EnrolWire.CheckRotation(answer, newKey, root, now);
+            if (cert is null) { AnsiConsole.MarkupLine($"[red]The certificate the issuer sent doesn't check out: {Markup.Escape(bad ?? "")}[/]"); return 2; }
+            using (cert)
+            {
+                EnrolWire.KeepRotated(newKey, cert, chain, NodeKeys.NodeKeyFile, EnrolWire.NodeCertFile, EnrolWire.ChainFile);
+                foreach (var c in chain) c.Dispose();
+                if (store.Offer(answer.Roster, root, now) is { } rosterProblem)
+                    AnsiConsole.MarkupLine($"[yellow]The mesh roster wasn't kept: {Markup.Escape(rosterProblem)}; it arrives from a peer once linked.[/]");
+                Rotated(oldCert, cert, answer.Roster.Read()?.Version ?? 0);
+                return 0;
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            AnsiConsole.MarkupLine($"[red]{Markup.Escape(uri.Host)} didn't answer: {Markup.Escape(ex.Message)}[/]");
+            return 3;
         }
     }
 }

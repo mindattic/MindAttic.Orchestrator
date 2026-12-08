@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using System.Text.Json;
 using MindAttic.Orchestrator.Mesh.Transport;
 using NUnit.Framework;
 
@@ -140,5 +141,52 @@ public sealed class MeshRevocationTests
         var revoked = roster.Revoke(NodeKeys.NodeId(oldCert), "lost", "owner", NodeKeys.NodeId(issuer), Now).Roster!;
         Assert.That(KeyRotation.Approve(KeyRotation.Create(oldKey, oldCert, newKey), issuer, [issuer], root, revoked, Life, Grace, "owner", Now).Problem,
             Does.Contain("the node is revoked"));
+    }
+
+    [Test]
+    public void NonIssuer_RotatesThroughAnIssuer_AndKeepsItsIdentity()
+    {
+        var (oldKey, oldCert) = Node("LAPTOP");
+        var signed = RevocationList.Sign(First(oldCert), issuer);
+        Assert.That(store.Offer(signed, root, Now), Is.Null);
+        var mine = new RosterStore(Path.Combine(dir, "laptop-roster.json"));
+        Assert.That(mine.Offer(signed, root, Now), Is.Null);
+        using var newKey = NodeKeys.Create();
+
+        var body = JsonSerializer.Serialize(KeyRotation.Create(oldKey, oldCert, newKey), EnrolWire.Json);
+        var (exit, json) = EnrolWire.Rotate(body, issuer, root, store, Life, Grace, "owner", Now);
+        Assert.That(exit, Is.EqualTo(EnrolWire.Ok), json);
+        Assert.That(store.Roster!.Version, Is.EqualTo(2), "the issuer keeps the roster recording the rotation");
+
+        var answer = JsonSerializer.Deserialize<EnrolRotateAnswer>(json, EnrolWire.Json)!;
+        var (cert, chain, problem) = EnrolWire.CheckRotation(answer, newKey, root, Now);
+        Assert.That(problem, Is.Null);
+        string keyFile = Path.Combine(dir, "node.key.dpapi"), certFile = Path.Combine(dir, "node.cer"), chainFile = Path.Combine(dir, "chain.pem");
+        EnrolWire.KeepRotated(newKey, cert!, chain, keyFile, certFile, chainFile);
+        Assert.That(mine.Offer(answer.Roster, root, Now), Is.Null);
+
+        string oldId = NodeKeys.NodeId(oldCert), newId = NodeKeys.NodeId(newKey);
+        using (var kept = NodeKeys.Load(keyFile)) Assert.That(NodeKeys.NodeId(kept!), Is.EqualTo(newId));
+        using (var keptCert = X509CertificateLoader.LoadCertificateFromFile(certFile)) Assert.That(NodeKeys.NodeId(keptCert), Is.EqualTo(newId));
+        Assert.That(File.Exists(keyFile + ".next") || File.Exists(certFile + ".next"), Is.False);
+        Assert.That(KeyRotation.MachineOf(mine.Roster!, newId), Is.EqualTo("LAPTOP"));
+        Assert.That(KeyRotation.Current(mine.Roster!, oldId), Is.EqualTo(newId));
+        Assert.That(mine.Roster!.Refuses(oldId, Now + Grace - TimeSpan.FromMinutes(1)), Is.False, "the old key drains for the grace period");
+        Assert.That(mine.Roster!.Refuses(oldId, Now + Grace), Is.True);
+    }
+
+    [Test]
+    public void RemoteRotation_NotSignedByTheOldKey_IsRefused_AndTheRosterUnchanged()
+    {
+        var (_, oldCert) = Node("LAPTOP");
+        Assert.That(store.Offer(RevocationList.Sign(First(oldCert), issuer), root, Now), Is.Null);
+        using var newKey = NodeKeys.Create();
+        using var stranger = NodeKeys.Create();
+        var (exit, json) = EnrolWire.Rotate(JsonSerializer.Serialize(KeyRotation.Create(stranger, oldCert, newKey), EnrolWire.Json),
+            issuer, root, store, Life, Grace, "owner", Now);
+        Assert.That(exit, Is.EqualTo(EnrolWire.Refused));
+        Assert.That(json, Does.Contain("isn't signed by the current key"));
+        Assert.That(store.Roster!.Version, Is.EqualTo(1));
+        Assert.That(EnrolWire.Rotate("not json", issuer, root, store, Life, Grace, "owner", Now).Exit, Is.EqualTo(EnrolWire.Refused));
     }
 }

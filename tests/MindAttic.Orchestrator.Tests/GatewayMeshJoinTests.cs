@@ -178,6 +178,37 @@ public sealed partial class GatewayTests
     }
 
     [Test]
+    public async Task Rotate_hands_the_body_to_the_cli_rotate_step_and_refusals_are_403()
+    {
+        var calls = new List<(string Step, string Body)>();
+        await using var gateway = await TestGateway.StartAsync(meshEnrol: (step, _, body, _) =>
+        {
+            calls.Add((step, body));
+            return Task.FromResult(body.Contains("\"proof\":\"AAAA\"")
+                ? (GatewayMesh.EnrolOk, """{"certificate":"AA==","chain":[],"roster":{"body":"{}","signer":"","signature":""}}""")
+                : (GatewayMesh.EnrolRefused, """{"error":"the request isn't signed by the current key"}"""));
+        });
+        using var http = gateway.Server.CreateClient();
+        var rotated = await http.PostAsync("/mesh/rotate", Json("""{ "oldCertificate": "AA==", "csr": "AA==", "proof": "AAAA" }"""));
+        Assert.That(rotated.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(JsonDocument.Parse(await rotated.Content.ReadAsStringAsync()).RootElement.GetProperty("certificate").GetString(), Is.EqualTo("AA=="));
+        var refused = await http.PostAsync("/mesh/rotate", Json("""{"oldCertificate":"AA==","csr":"AA==","proof":"BBBB"}"""));
+        Assert.That(refused.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+        Assert.That(await refused.Content.ReadAsStringAsync(), Does.Contain("current key"));
+        Assert.That((await http.PostAsync("/mesh/rotate", Json(new string('x', GatewayMesh.MaxEnrolBody + 1)))).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(calls.Select(c => c.Step), Is.EqualTo(new[] { GatewayMesh.EnrolRotate, GatewayMesh.EnrolRotate }));
+        Assert.That(calls[0].Body, Does.Not.Contain('\n'), "the body goes to the CLI as one line");
+    }
+
+    [Test]
+    public async Task Rotate_is_404_on_a_gateway_that_does_no_enrolment()
+    {
+        await using var gateway = await TestGateway.StartAsync();
+        using var http = gateway.Server.CreateClient();
+        Assert.That((await http.PostAsync("/mesh/rotate", Json("{}"))).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+    }
+
+    [Test]
     public async Task Enrol_is_404_on_a_gateway_that_does_no_enrolment()
     {
         await using var gateway = await TestGateway.StartAsync();
