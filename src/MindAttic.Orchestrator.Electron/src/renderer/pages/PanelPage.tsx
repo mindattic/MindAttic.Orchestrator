@@ -5,6 +5,7 @@ import { panelTitle, type PanelName } from "../app/routes";
 import { DashboardWindow } from "../dashboard/DashboardWindow";
 import { HostStats } from "../live/HostStats";
 import { LiveActivity } from "../live/LiveActivity";
+import { OrganizationsDialog } from "../people/OrganizationsDialog";
 import { UserManagementModal } from "../people/UserManagementModal";
 import { UsersWindow } from "../people/UsersWindow";
 import { InboxModal } from "../notices/InboxModal";
@@ -34,6 +35,7 @@ const panelComponents: Partial<Record<PanelName, ComponentType>> = {
   hostStats: HostStats,
   users: UserManagementModal,
   people: UsersWindow,
+  orgs: OrganizationsDialog,
   dashboard: DashboardWindow,
   pacing: PacingPanel,
 };

@@ -15,6 +15,7 @@ export const panels = {
   hostStats: "Host stats",
   users: "User Management",
   people: "Users",
+  orgs: "Organizations and billing",
   dashboard: "Dashboard",
   pacing: "Pacing and allocation",
 } as const satisfies Readonly<Record<string, string>>;
