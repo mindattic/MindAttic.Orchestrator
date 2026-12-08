@@ -475,6 +475,51 @@ public sealed record PromptQueueState(
 public sealed record PromptsSlice(
     [property: JsonPropertyName("queues")] IReadOnlyList<PromptQueueState> Queues);
 
+/// <param name="Fraction">0 to 1.</param>
+public sealed record PhaseEpic(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("level")] string Level,
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("who")] string? Who,
+    [property: JsonPropertyName("fraction")] double Fraction);
+
+/// <param name="Fraction">0 to 1.</param>
+public sealed record PhaseRow(
+    [property: JsonPropertyName("repo")] string Repo,
+    [property: JsonPropertyName("milestoneId")] string? MilestoneId,
+    [property: JsonPropertyName("milestone")] string? Milestone,
+    [property: JsonPropertyName("checksPassed")] long ChecksPassed,
+    [property: JsonPropertyName("checksTotal")] long ChecksTotal,
+    [property: JsonPropertyName("fraction")] double Fraction,
+    [property: JsonPropertyName("openTasks")] long OpenTasks,
+    [property: JsonPropertyName("epics")] IReadOnlyList<PhaseEpic> Epics);
+
+/// <summary>Every repo's phase on the Roadmap with its epics; empty until the Roadmap is read (Core's PlansModel).</summary>
+/// <param name="Fraction">The Roadmap's done share, 0 to 1.</param>
+public sealed record PhasesSlice(
+    [property: JsonPropertyName("phases")] IReadOnlyList<PhaseRow> Phases,
+    [property: JsonPropertyName("fraction")] double Fraction);
+
+/// <param name="StartedUtc">ISO 8601 UTC time.</param>
+public sealed record LiveActivityRow(
+    [property: JsonPropertyName("sessionId")] string SessionId,
+    [property: JsonPropertyName("repo")] string Repo,
+    [property: JsonPropertyName("summary")] string Summary,
+    [property: JsonPropertyName("startedUtc")] string StartedUtc);
+
+/// <summary>Every running session with no ticket attributed (Core's LiveActivityModel).</summary>
+public sealed record LiveActivitySlice(
+    [property: JsonPropertyName("rows")] IReadOnlyList<LiveActivityRow> Rows);
+
+/// <summary>Who every CLI bills and what the last switch said (Core's BillingModel).</summary>
+public sealed record BillingSlice(
+    [property: JsonPropertyName("mode")] string? Mode,
+    [property: JsonPropertyName("isOnApiKey")] bool IsOnApiKey,
+    [property: JsonPropertyName("headline")] string Headline,
+    [property: JsonPropertyName("detail")] string Detail,
+    [property: JsonPropertyName("clis")] IReadOnlyList<string> Clis);
+
 /// <param name="Kind">working, waiting, tickets, quiet, over or other.</param>
 /// <param name="At">ISO 8601 UTC time.</param>
 public sealed record ToastEvent(
@@ -554,6 +599,9 @@ public static class OrchestratorStatePaths
     public const string Inbox = "inbox";
     public const string Waiting = "waiting";
     public const string Prompts = "prompts";
+    public const string Phases = "phases";
+    public const string Activity = "activity";
+    public const string Billing = "billing";
 }
 
 /// <summary>Each event name, without the event. prefix (ElectronEvents.Publish takes it so).</summary>

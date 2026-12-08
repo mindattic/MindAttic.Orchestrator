@@ -15,12 +15,15 @@ using MindAttic.Orchestrator.UiHost;
 using NUnit.Framework;
 using CoreLive = MindAttic.Orchestrator.Ui.Dashboard.Live;
 using CoreTabs = MindAttic.Orchestrator.Ui.Dashboard.Tabs;
+using BillingSlice = MindAttic.Orchestrator.Ui.Contract.BillingSlice;
 using CoreNotices = MindAttic.Orchestrator.Ui.Dashboard.Notices;
 using HostStatsSlice = MindAttic.Orchestrator.Ui.Contract.HostStatsSlice;
 using InboxSlice = MindAttic.Orchestrator.Ui.Contract.InboxSlice;
+using LiveActivitySlice = MindAttic.Orchestrator.Ui.Contract.LiveActivitySlice;
 using MemoryLevel = MindAttic.Orchestrator.Ui.Contract.MemoryLevel;
 using NoticesSlice = MindAttic.Orchestrator.Ui.Contract.NoticesSlice;
 using NotificationsSlice = MindAttic.Orchestrator.Ui.Contract.NotificationsSlice;
+using PhasesSlice = MindAttic.Orchestrator.Ui.Contract.PhasesSlice;
 using PlansSlice = MindAttic.Orchestrator.Ui.Contract.PlansSlice;
 using PromptsSlice = MindAttic.Orchestrator.Ui.Contract.PromptsSlice;
 using SessionsSlice = MindAttic.Orchestrator.Ui.Contract.SessionsSlice;
@@ -95,7 +98,8 @@ public sealed class SliceAdapterTests
                 OrchestratorStatePaths.Dashboard, OrchestratorStatePaths.Tabs, OrchestratorStatePaths.HostStats,
                 OrchestratorStatePaths.Sessions, OrchestratorStatePaths.Plans, OrchestratorStatePaths.Notices,
                 OrchestratorStatePaths.Notifications, OrchestratorStatePaths.Inbox, OrchestratorStatePaths.Waiting,
-                OrchestratorStatePaths.Prompts,
+                OrchestratorStatePaths.Prompts, OrchestratorStatePaths.Phases, OrchestratorStatePaths.Activity,
+                OrchestratorStatePaths.Billing,
             }));
             foreach (var path in paths) Assert.That(state.Seq(path), Is.GreaterThanOrEqualTo(1), path);
             Assert.That(state.Get<HostStatsSlice>(OrchestratorStatePaths.HostStats)!.Drives, Is.Empty);
@@ -106,6 +110,9 @@ public sealed class SliceAdapterTests
             Assert.That(state.Get<InboxSlice>(OrchestratorStatePaths.Inbox)!.Rows, Is.Empty);
             Assert.That(state.Get<WaitingSlice>(OrchestratorStatePaths.Waiting)!.Keys, Is.Empty);
             Assert.That(state.Get<PromptsSlice>(OrchestratorStatePaths.Prompts)!.Queues, Is.Empty);
+            Assert.That(state.Get<PhasesSlice>(OrchestratorStatePaths.Phases)!.Phases, Is.Empty);
+            Assert.That(state.Get<LiveActivitySlice>(OrchestratorStatePaths.Activity)!.Rows, Is.Empty);
+            Assert.That(state.Get<BillingSlice>(OrchestratorStatePaths.Billing)!.Mode, Is.Null);
         });
 
         await app.StopAsync();
@@ -125,6 +132,7 @@ public sealed class SliceAdapterTests
         model.Notices.Shown([new CoreNotices.StatusNotice(true, "Disk low", "C: 2 GB", "disk-hold")], 5);
         model.Notices.Waiting.Update(["s1"], DateTime.UtcNow);
         Mesh.PromptQueue.Add(model.MeshUi.Replica, "s1", "hello", "me");
+        model.Billing.Say("Switched", DateTime.UtcNow);
         await Task.Delay(300);
 
         var host = state.Get<HostStatsSlice>(OrchestratorStatePaths.HostStats)!;
@@ -142,6 +150,7 @@ public sealed class SliceAdapterTests
             Assert.That(state.Get<NoticesSlice>(OrchestratorStatePaths.Notices)!.Notices.Single().Id, Is.EqualTo("disk-hold"));
             Assert.That(state.Get<WaitingSlice>(OrchestratorStatePaths.Waiting)!.Keys, Is.EqualTo(new[] { "s1" }));
             Assert.That(state.Get<PromptsSlice>(OrchestratorStatePaths.Prompts)!.Queues.Single().Items.Single().Text, Is.EqualTo("hello"));
+            Assert.That(state.Get<BillingSlice>(OrchestratorStatePaths.Billing)!.Detail, Is.EqualTo("Switched"));
         });
 
         await app.StopAsync();

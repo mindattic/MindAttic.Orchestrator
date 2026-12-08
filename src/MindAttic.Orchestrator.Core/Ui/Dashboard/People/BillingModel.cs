@@ -7,7 +7,7 @@ namespace MindAttic.Orchestrator.Ui.Dashboard.People;
 /// the CLIs billing the other thing (M.ORCH-T628). It only shows the status the daemon published; nothing here picks a billing
 /// destination, so the API key is never chosen on its own.
 /// </summary>
-public sealed class BillingModel
+public sealed class BillingModel : IUiSliceSource
 {
     /// <summary>How long what the last switch did stays up, as a toast would.</summary>
     public static readonly TimeSpan MessageLife = TimeSpan.FromMinutes(2);
@@ -37,6 +37,7 @@ public sealed class BillingModel
     {
         Status = status;
         if (nowUtc - messageUtc > MessageLife) Message = "";
+        Changed?.Invoke();
     }
 
     /// <summary>Says what a switch or sign-in is doing, kept up for <see cref="MessageLife"/>.</summary>
@@ -44,10 +45,18 @@ public sealed class BillingModel
     {
         Message = text;
         messageUtc = nowUtc;
+        Changed?.Invoke();
     }
 
     /// <summary>The billing slice as it stands.</summary>
     public BillingSlice Slice(DateTime nowUtc) => new(Status?.Mode, IsOnApiKey, Headline, Detail, Clis(nowUtc));
+
+    /// <summary>Raised after <see cref="Apply"/> or <see cref="Say"/>, on the caller's thread.</summary>
+    public event Action? Changed;
+
+    string IUiSliceSource.StatePath => Contract.OrchestratorStatePaths.Billing;
+
+    object IUiSliceSource.Slice() => Slice(DateTime.UtcNow);
 
     /// <summary>The problem, and how many open CLIs bill the other thing and how many of those only you can restart.</summary>
     public static string DetailOf(BillingStatus? status)

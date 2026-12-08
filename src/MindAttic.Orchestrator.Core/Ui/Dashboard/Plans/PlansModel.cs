@@ -57,6 +57,9 @@ public sealed class PlansModel : IUiSliceSource
     /// <summary>The phases slice as it stands: empty until the Roadmap has been read.</summary>
     public PhasesSlice Phases => PhasesOf(roadmap);
 
+    /// <summary>The phases slice, a second source beside the plans one, set whenever the Roadmap is read (M.ORCH-T3772).</summary>
+    public UiSliceValue<PhasesSlice> PhasesSource { get; } = new(Contract.OrchestratorStatePaths.Phases, PhasesSlice.Empty);
+
     string IUiSliceSource.StatePath => Contract.OrchestratorStatePaths.Plans;
 
     object IUiSliceSource.Slice() => Slice;
@@ -95,6 +98,7 @@ public sealed class PlansModel : IUiSliceSource
     public void SetRoadmap(RoadmapTree tree)
     {
         roadmap = tree;
+        PhasesSource.Set(Phases);
         OnChanged();
     }
 

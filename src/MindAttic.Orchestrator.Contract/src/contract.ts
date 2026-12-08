@@ -376,6 +376,56 @@ export default defineContract({
       })
       .describe("Every CLI's queued prompts in delivery order, CLIs with none left out (Core's PromptsModel).")
       .named('PromptsSlice'),
+    phases: t
+      .object({
+        phases: t.array(
+          t.object({
+            repo: t.string(),
+            milestoneId: t.nullable(t.string()),
+            milestone: t.nullable(t.string()),
+            checksPassed: t.integer(),
+            checksTotal: t.integer(),
+            fraction: t.number().describe('0 to 1.'),
+            openTasks: t.integer(),
+            epics: t.array(
+              t.object({
+                id: t.string(),
+                name: t.string(),
+                level: t.string(),
+                status: t.string(),
+                who: t.nullable(t.string()),
+                fraction: t.number().describe('0 to 1.'),
+              }).named('PhaseEpic'),
+            ),
+          }).named('PhaseRow'),
+        ),
+        fraction: t.number().describe("The Roadmap's done share, 0 to 1."),
+      })
+      .describe("Every repo's phase on the Roadmap with its epics; empty until the Roadmap is read (Core's PlansModel).")
+      .named('PhasesSlice'),
+    activity: t
+      .object({
+        rows: t.array(
+          t.object({
+            sessionId: t.string(),
+            repo: t.string(),
+            summary: t.string(),
+            startedUtc: t.string().describe('ISO 8601 UTC time.'),
+          }).named('LiveActivityRow'),
+        ),
+      })
+      .describe("Every running session with no ticket attributed (Core's LiveActivityModel).")
+      .named('LiveActivitySlice'),
+    billing: t
+      .object({
+        mode: t.nullable(t.string().describe('team or api; null before the daemon publishes.')),
+        isOnApiKey: t.boolean(),
+        headline: t.string(),
+        detail: t.string(),
+        clis: t.array(t.string()),
+      })
+      .describe("Who every CLI bills and what the last switch said (Core's BillingModel).")
+      .named('BillingSlice'),
   },
   events: {
     toast: t.object({

@@ -23,7 +23,7 @@ public sealed record LiveActivitySlice(IReadOnlyList<LiveActivityRow> Rows)
 /// running (Working or HeldByPace) that still has no ticket, and once per session the ones that have run past
 /// <see cref="TicketlessFlagAfter"/> with none (M.ORCH-T1520), for a UI to call out.
 /// </summary>
-public sealed class LiveActivityModel
+public sealed class LiveActivityModel : IUiSliceSource
 {
     /// <summary>How long a live session may run with no ticket before it's flagged (M.ORCH-T1520): long enough that reading or
     /// exploring to find the right ticket isn't flagged, short enough that work done without one doesn't sit unnoticed.</summary>
@@ -34,6 +34,13 @@ public sealed class LiveActivityModel
 
     /// <summary>What the last <see cref="Sync"/> found.</summary>
     public LiveActivitySlice Current => current;
+
+    /// <summary>Raised after <see cref="Sync"/>, on the caller's thread.</summary>
+    public event Action? Changed;
+
+    string IUiSliceSource.StatePath => Contract.OrchestratorStatePaths.Activity;
+
+    object IUiSliceSource.Slice() => current;
 
     /// <summary>The sessions running with no ticket: Working or HeldByPace (one merely Waiting for you has already stopped).</summary>
     public static IReadOnlyList<AgentBoardRow> Untracked(IEnumerable<AgentBoardRow> agents) =>
@@ -58,6 +65,7 @@ public sealed class LiveActivityModel
         var untracked = Untracked(agents);
         var rows = untracked.Select(LiveActivityRow.From).ToList();
         current = new LiveActivitySlice(rows);
+        Changed?.Invoke();
         var overdue = rows.Where(r => r.IsOverdue(nowUtc) && flagged.Add(r.SessionId)).ToList();
         flagged.IntersectWith(rows.Select(r => r.SessionId));
         return overdue;

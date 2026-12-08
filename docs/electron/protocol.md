@@ -37,7 +37,9 @@ every saved plan newest first, whether the list is open, its texts and the Roadm
 (`NoticesSlice`: the status-bar messages not dismissed, as `StatusNotice`), `notifications` (`NotificationsSlice`: the shared
 toasts alive, each a `ToastItem` of its id and `ToastRow`), `inbox` (`InboxSlice`: the `InboxRow`s waiting on the owner),
 `waiting` (`WaitingSlice`: the CLIs waiting on the person, oldest first), `prompts` (`PromptsSlice`: every CLI's
-`PromptQueueState` with its `QueuedPrompt`s), and the four UiHost events.
+`PromptQueueState` with its `QueuedPrompt`s), `phases` (`PhasesSlice`: every repo's `PhaseRow` on the Roadmap with its
+`PhaseEpic`s), `activity` (`LiveActivitySlice`: the running sessions with no ticket, as `LiveActivityRow`), `billing`
+(`BillingSlice`: who every CLI bills and what the last switch said), and the four UiHost events.
 
 Where the generator writes (M.ORCH-T3789): `--records-out` is `src/MindAttic.Orchestrator.Core/Ui/Contract`
 (`Orchestrator.Contract.g.cs` and `contract.schema.json`), so the records compile in Core, which needs nothing from
@@ -59,8 +61,10 @@ diffs and pushes but doesn't batch). So far: `DashboardModel` itself at `dashboa
 `DashboardModel.Tabs` at `tabs`, and (M.ORCH-T3772) `DashboardModel.HostStats` at `hostStats`, `DashboardModel.Sessions`
 at `sessions` and `DashboardModel.Plans` at `plans` (the dashboard's one plans list, which WPF's root tab now shows),
 `DashboardModel.Notices`' four `UiSliceValue` sources at `notices`, `notifications`, `inbox` and `waiting` (each set as WPF
-works it out), and `DashboardModel.Prompts` at `prompts` (read from the shared replica's `queue/` rows). The remaining
-areas (logins and charts, presence, sidebar, phases, work, live activity, people) are M.ORCH-T3772's child tasks.
+works it out), `DashboardModel.Prompts` at `prompts` (read from the shared replica's `queue/` rows),
+`DashboardModel.Plans.PhasesSource` at `phases` (set when the Roadmap is read), and `DashboardModel.LiveActivity` at
+`activity` and `DashboardModel.Billing` at `billing` (WPF's global tab feeds both). The remaining areas (logins and
+charts, presence, sidebar, assigned work, agents, repos, users, orgs) are M.ORCH-T3772's child tasks.
 
 ## 1. Envelope
 

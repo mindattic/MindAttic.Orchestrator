@@ -62,8 +62,10 @@ public sealed partial class MainViewModel
     internal static readonly TimeSpan TicketlessFlagAfter = LiveActivityModel.TicketlessFlagAfter;
 
     /// <summary>This tab's ticket-less sessions in Core (M.ORCH-T3688), which also says each one past
-    /// <see cref="TicketlessFlagAfter"/> once, not on every refresh tick.</summary>
-    private readonly LiveActivityModel liveActivity = new();
+    /// <see cref="TicketlessFlagAfter"/> once, not on every refresh tick. The global tab's is the dashboard's, which UiHost
+    /// publishes (M.ORCH-T3772).</summary>
+    private LiveActivityModel liveActivity => IsGlobalTab ? dashboard.LiveActivity : ownLiveActivity ??= new();
+    private LiveActivityModel? ownLiveActivity;
 
     /// <summary>This tab's live, ticket-less activity (M.ORCH-T1519): one row per running session whose ticket attribution
     /// came back empty, shown beside the real ticket cards in the sidebar.</summary>

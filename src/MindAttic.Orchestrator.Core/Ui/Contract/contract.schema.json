@@ -2030,6 +2030,197 @@
       ],
       "additionalProperties": false,
       "description": "Every CLI's queued prompts in delivery order, CLIs with none left out (Core's PromptsModel)."
+    },
+    "phases": {
+      "type": "object",
+      "properties": {
+        "phases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "repo": {
+                "type": "string"
+              },
+              "milestoneId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "milestone": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "checksPassed": {
+                "type": "integer"
+              },
+              "checksTotal": {
+                "type": "integer"
+              },
+              "fraction": {
+                "type": "number",
+                "description": "0 to 1."
+              },
+              "openTasks": {
+                "type": "integer"
+              },
+              "epics": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "level": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "who": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "fraction": {
+                      "type": "number",
+                      "description": "0 to 1."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "level",
+                    "status",
+                    "who",
+                    "fraction"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "repo",
+              "milestoneId",
+              "milestone",
+              "checksPassed",
+              "checksTotal",
+              "fraction",
+              "openTasks",
+              "epics"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "fraction": {
+          "type": "number",
+          "description": "The Roadmap's done share, 0 to 1."
+        }
+      },
+      "required": [
+        "phases",
+        "fraction"
+      ],
+      "additionalProperties": false,
+      "description": "Every repo's phase on the Roadmap with its epics; empty until the Roadmap is read (Core's PlansModel)."
+    },
+    "activity": {
+      "type": "object",
+      "properties": {
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "sessionId": {
+                "type": "string"
+              },
+              "repo": {
+                "type": "string"
+              },
+              "summary": {
+                "type": "string"
+              },
+              "startedUtc": {
+                "type": "string",
+                "description": "ISO 8601 UTC time."
+              }
+            },
+            "required": [
+              "sessionId",
+              "repo",
+              "summary",
+              "startedUtc"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "rows"
+      ],
+      "additionalProperties": false,
+      "description": "Every running session with no ticket attributed (Core's LiveActivityModel)."
+    },
+    "billing": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "team or api; null before the daemon publishes."
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "isOnApiKey": {
+          "type": "boolean"
+        },
+        "headline": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "clis": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "mode",
+        "isOnApiKey",
+        "headline",
+        "detail",
+        "clis"
+      ],
+      "additionalProperties": false,
+      "description": "Who every CLI bills and what the last switch said (Core's BillingModel)."
     }
   },
   "events": {

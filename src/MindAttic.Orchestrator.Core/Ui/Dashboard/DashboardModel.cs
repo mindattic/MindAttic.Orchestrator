@@ -69,6 +69,12 @@ public sealed class DashboardModel : IUiSliceSource
     /// <summary>The host readout (M.ORCH-T3688): this machine's drives and RAM and every mesh node's RAM and CPU (M.ORCH-T3775).</summary>
     public Live.HostStatsModel HostStats { get; } = new();
 
+    /// <summary>The ticket-less running sessions (M.ORCH-T3688) as WPF's global tab syncs them.</summary>
+    public Live.LiveActivityModel LiveActivity { get; } = new();
+
+    /// <summary>Who every CLI bills (M.ORCH-T3689) as WPF's global tab applies it.</summary>
+    public People.BillingModel Billing { get; } = new();
+
     /// <summary>Whether <see cref="Start"/> has run and <see cref="Stop"/> hasn't.</summary>
     public bool IsRunning => Volatile.Read(ref state) == 1;
 

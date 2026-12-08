@@ -11,7 +11,9 @@ namespace MindAttic.Orchestrator.Wpf.ViewModels;
 /// </summary>
 public sealed partial class MainViewModel
 {
-    private readonly BillingModel billingModel = new();
+    /// <summary>This tab's billing; the global tab's is the dashboard's, which UiHost publishes (M.ORCH-T3772).</summary>
+    private BillingModel billingModel => IsGlobalTab ? dashboard.Billing : ownBillingModel ??= new();
+    private BillingModel? ownBillingModel;
 
     /// <summary>"Billing: Claude Team: pdftransferjr@mindattic.com (MindAttic)" or "Billing: API KEY: sk-ant-...WXYZ".</summary>
     public string BillingHeadline => billingModel.Headline;
