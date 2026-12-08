@@ -13,7 +13,9 @@ namespace MindAttic.Orchestrator.Ui.Dashboard.Tabs;
 /// its status and a locked login's tabs locked, as WPF's tab strip mirrors its panes; the other machines' CLIs opened here (<see cref="TabsModel.Peers"/>) follow them.
 /// UiHost runs one over its model. In a mesh each login's tabs are laid out by the shared order (<see cref="TabOrder.Arrange"/> over
 /// each tab's <c>tab/{gateway|id}/order</c> row of the shared UI state, M.ORCH-T4100), again whenever such a row changes, and a
-/// reorder here writes those rows (<see cref="ShareOrder"/>), so every node lists a login's tabs alike.
+/// reorder here writes those rows (<see cref="ShareOrder"/>), so every node lists a login's tabs alike. A tab's own colour is
+/// shared the same way (M.ORCH-T4103): its <c>tab/{gateway|id}/color</c> row (<see cref="SharedColors"/>) is laid over the
+/// tab's colour, a cleared row giving its login's again, and <see cref="ShareColor"/> writes it.
 /// </summary>
 public sealed class TabsFeed(DashboardModel model, Func<LoginCardsRead, DateTime, IReadOnlyList<LoginTabs>?> readTabs) : IDisposable
 {
@@ -25,7 +27,7 @@ public sealed class TabsFeed(DashboardModel model, Func<LoginCardsRead, DateTime
     public Func<string> HereGateway { get; set; } = () => Environment.MachineName;
 
     /// <summary>Mirrors the tabs after every login cards pass from now on, and lays them out again whenever a tab's shared order
-    /// row changes.</summary>
+    /// or colour row changes.</summary>
     public void Start()
     {
         if (Interlocked.Exchange(ref started, 1) == 1) return;
@@ -35,14 +37,14 @@ public sealed class TabsFeed(DashboardModel model, Func<LoginCardsRead, DateTime
 
     private void OnRowChanged(object? sender, MeshUiReplica.Change change)
     {
-        if (!TabOrder.IsSharedKey(change.Key)) return;
+        if (!TabOrder.IsSharedKey(change.Key) && !SharedColors.IsTabKey(change.Key)) return;
         try
         {
             lock (mirroring) model.Tabs.Mirror(Arranged(model.Tabs.Slice().Logins));
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            OrchestratorLog.For("Dashboard").Warning(ex, "A shared tab order couldn't be laid over the tabs");
+            OrchestratorLog.For("Dashboard").Warning(ex, "A tab's shared order or colour couldn't be laid over the tabs");
         }
     }
 
@@ -51,13 +53,17 @@ public sealed class TabsFeed(DashboardModel model, Func<LoginCardsRead, DateTime
     public string SessionKeyOf(TabEntry tab) => tab.Node is null ? TeamWall.KeyOf(HereGateway(), tab.Id) : tab.Id;
 
     /// <summary><paramref name="all"/> with each login's tabs laid out by the shared order (<see cref="TabOrder.Arrange"/>): the
-    /// tabs with an order row sort among themselves, the rest keep their slots. As given outside a mesh.</summary>
+    /// tabs with an order row sort among themselves, the rest keep their slots. A tab with a shared colour row is in that
+    /// colour, its login's (null) for a cleared row. As given outside a mesh.</summary>
     public IReadOnlyList<LoginTabs> Arranged(IReadOnlyList<LoginTabs> all)
     {
         if (model.MeshFeed.Last is null) return all;
         return [.. all.GroupBy(l => l.Login, StringComparer.OrdinalIgnoreCase)
-            .Select(g => new LoginTabs(g.Key, TabOrder.Arrange<TabEntry>([.. g.SelectMany(l => l.Tabs)], SessionKeyOf, SharedOrder)))];
+            .Select(g => new LoginTabs(g.Key, TabOrder.Arrange<TabEntry>([.. g.SelectMany(l => l.Tabs).Select(Coloured)], SessionKeyOf, SharedOrder)))];
     }
+
+    private TabEntry Coloured(TabEntry tab) =>
+        SharedColors.From(model.MeshUi.Replica.Get(SharedColors.TabKey(SessionKeyOf(tab)))) is (true, var hex) ? tab with { Color = hex } : tab;
 
     /// <summary>Tab <paramref name="tabId"/> was moved among its login's tabs here: its new place goes to the shared UI state
     /// (the rows <see cref="TabOrder.Moved"/> picks), so every node lays the tab out there. Nothing outside a mesh.</summary>
@@ -66,6 +72,15 @@ public sealed class TabsFeed(DashboardModel model, Func<LoginCardsRead, DateTime
         if (model.MeshFeed.Last is null || model.Tabs.Get(tabId) is not { } tab || model.Tabs.LoginOf(tabId) is not { } login) return;
         foreach (var (key, order) in TabOrder.Moved([.. model.Tabs.TabsFor(login).Select(SessionKeyOf)], SessionKeyOf(tab), SharedOrder))
             model.MeshUi.Replica.Edit(TabOrder.SharedKey(key), TabOrder.ValueOf(order));
+        model.MeshUi.Tick();
+    }
+
+    /// <summary>Tab <paramref name="tabId"/> was given a colour of its own here, or its login's again: that goes to the shared UI
+    /// state under its session key, so every node paints the tab alike. Nothing outside a mesh.</summary>
+    public void ShareColor(string tabId)
+    {
+        if (model.MeshFeed.Last is null || model.Tabs.Get(tabId) is not { } tab) return;
+        model.MeshUi.Replica.Edit(SharedColors.TabKey(SessionKeyOf(tab)), SharedColors.ValueOf(tab.Color));
         model.MeshUi.Tick();
     }
 

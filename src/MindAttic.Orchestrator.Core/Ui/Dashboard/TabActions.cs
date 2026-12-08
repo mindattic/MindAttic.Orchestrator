@@ -126,6 +126,17 @@ public static class TabActions
     public static bool Reorder(TabsModel tabs, string tabId, string? afterTabId = null, string? beforeTabId = null) =>
         tabs.LoginOf(tabId) is { } login && tabs.Move(tabId, login, afterTabId, beforeTabId);
 
+    /// <summary>Gives tab <paramref name="tabId"/> the colour <paramref name="colour"/> ("#RRGGBB") of its own, or its login's
+    /// again (null), as Change Color on a WPF CLI tab does (M.ORCH-T4103): the tabs slice holds it and in a mesh so does the shared
+    /// UI state (<see cref="TabsFeed.ShareColor"/>), so every node paints the tab alike. False when there's no such tab or the
+    /// colour is the one it has.</summary>
+    public static bool Recolor(DashboardModel model, string tabId, string? colour)
+    {
+        if (!model.Tabs.Recolor(tabId, LoginLook.CleanColor(colour))) return false;
+        model.TabsFeed.ShareColor(tabId);
+        return true;
+    }
+
     /// <summary>Restarts tab <paramref name="tabId"/>'s CLI on the same login, resuming the same session (M.ORCH-T4045), the way
     /// <c>orchestrator restart</c> and the gateway's restart do: its TermHost's pid names it, else the folder it runs in.
     /// <paramref name="session"/> finds the session (<see cref="TermSessions.Get(string, string?)"/> by default) and

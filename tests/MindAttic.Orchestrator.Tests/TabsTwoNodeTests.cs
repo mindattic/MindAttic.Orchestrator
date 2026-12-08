@@ -10,8 +10,8 @@ using NUnit.Framework;
 
 namespace MindAttic.Orchestrator.Tests;
 
-/// <summary>M.ORCH-T4100: two dashboard models, as two machines run them, over one shared store: a tab reordered on one is
-/// laid out the same in the other's tabs slice once its follower has read the store.</summary>
+/// <summary>M.ORCH-T4100, M.ORCH-T4103: two dashboard models, as two machines run them, over one shared store: a tab reordered
+/// or recoloured on one is laid out and painted the same in the other's tabs slice once its follower has read the store.</summary>
 [TestFixture]
 public sealed class TabsTwoNodeTests
 {
@@ -112,6 +112,47 @@ public sealed class TabsTwoNodeTests
         await Until(() => a.MeshUi.Replica.Outbox.Count == 0);
         b.MeshUi.Tick();
         await Until(() => Ids(b).SequenceEqual(["a-pc/t3", "a-pc/t2", "a-pc/t1"]));
+    }
+
+    /// <summary>M.ORCH-T4103: a tab's own colour is its shared row's on every node, and its login's again once that row is cleared.</summary>
+    [Test]
+    public async Task A_tab_colour_set_on_one_model_is_on_the_others_tab_once_its_follower_reads_the_store()
+    {
+        var now = DateTime.UtcNow;
+        var store = new SharedStore();
+        var cards = UiHostLoginCardsTests.Fixture(now);
+        var a = Model(store, "a-pc", now, Own("t1"), Own("t2"));
+        var b = Model(store, "b-pc", now, OfA("t1"), OfA("t2"));
+        using var aTabs = a.TabsFeed;
+        using var bTabs = b.TabsFeed;
+        a.MeshFeed.Tick();
+        b.MeshFeed.Tick();
+        aTabs.Start();
+        bTabs.Start();
+        aTabs.Pass(cards, now);
+        bTabs.Pass(cards, now);
+        await a.MeshUi.Pending;
+        await b.MeshUi.Pending;
+        string? OnB() => b.Tabs.Get("a-pc/t2")?.Color;
+
+        Assert.That(TabActions.Recolor(a, "t2", "#c62828"), Is.True);
+        Assert.That(TabActions.Recolor(a, "t2", "#C62828"), Is.False, "the colour it has");
+        Assert.That(TabActions.Recolor(a, "gone", "#c62828"), Is.False);
+        await Until(() => a.MeshUi.Replica.Outbox.Count == 0);
+        Assert.That(OnB(), Is.Null, "not before the follower reads");
+        b.MeshUi.Tick();
+        await Until(() => OnB() == "#C62828");
+        Assert.That(b.Tabs.Get("a-pc/t1")?.Color, Is.Null, "a tab with no shared row keeps its login's");
+
+        aTabs.Pass(cards, now);
+        bTabs.Pass(cards, now);
+        Assert.That(a.Tabs.Get("t2")?.Color, Is.EqualTo("#C62828"), "the next pass keeps the shared colour");
+        Assert.That(OnB(), Is.EqualTo("#C62828"));
+
+        Assert.That(TabActions.Recolor(a, "t2", null), Is.True);
+        await Until(() => a.MeshUi.Replica.Outbox.Count == 0);
+        b.MeshUi.Tick();
+        await Until(() => OnB() is null);
     }
 
     private static async Task Until(Func<bool> done)
