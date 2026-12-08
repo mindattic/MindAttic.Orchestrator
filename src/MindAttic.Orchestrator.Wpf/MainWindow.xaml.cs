@@ -657,8 +657,7 @@ public partial class MainWindow : Window
         }, DispatcherPriority.Background);
     }
 
-    // The Roadmap's done share beside the Dashboard menu's Roadmap item (M.ORCH-T3455); null until first read.
-    private double? roadmapFraction;
+    // The Roadmap's done share beside the Dashboard menu's Roadmap item (M.ORCH-T3455) is kept in Core's PlansModel (M.ORCH-T3686).
     private bool roadmapReading, roadmapReadAgain;
 
     /// <summary>Reads the Roadmap's done share off the UI thread (M.ORCH-T3455), with the settings' closed-epic days and
@@ -670,15 +669,11 @@ public partial class MainWindow : Window
         var ui = TaskScheduler.FromCurrentSynchronizationContext();
         var root = model.WorkspaceRoot;
         roadmapReading = true;
-        Task.Run(() =>
-        {
-            var settings = new MindAttic.Orchestrator.Settings.JsonStore().TryLoadSettings(out var loaded) ? loaded : new MindAttic.Orchestrator.Settings.OrchestratorSettings();
-            return new MindAttic.Tickets.Data.RoadmapSource().Read(root, settings.RoadmapClosedEpicDays, settings.RoadmapWorkingCredit, DateTime.UtcNow).Fraction;
-        }).ContinueWith(read =>
+        Task.Run(() => MindAttic.Orchestrator.Ui.Dashboard.Plans.PlansModel.ReadRoadmap(root)).ContinueWith(read =>
         {
             roadmapReading = false;
             if (read.Exception is { } ex) OrchestratorLog.For("Roadmap").Warning(ex.GetBaseException(), "Couldn't read the roadmap");
-            else roadmapFraction = read.Result;
+            else model.Plans.SetRoadmap(read.Result);
             if (roadmapReadAgain) { roadmapReadAgain = false; ReadRoadmapFraction(); }
         }, CancellationToken.None, TaskContinuationOptions.None, ui);
     }
