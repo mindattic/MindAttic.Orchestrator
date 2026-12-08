@@ -162,6 +162,8 @@ public sealed class GatewayClient : IDisposable
             PooledConnectionLifetime = TimeSpan.FromMinutes(5),
             SslOptions = new SslClientAuthenticationOptions { RemoteCertificateValidationCallback = (_, cert, _, errors) => Trusted(cert, errors) },
         };
+        // A mesh peer's calls counted on its Flow edge (M.ORCH-T4119), when this process counts them: the counter is taken here, once.
+        if (peerKey is not null && Flow.MeshHttpFlow.To(remote.Name) is { } flow) handler.ConnectCallback = Flow.MeshHttpFlow.Connect(flow);
         http = new HttpClient(handler) { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
         // Names this process on every call, so the gateway's stale-key notice says who presented a refused key (M.ORCH-T2857).
         http.DefaultRequestHeaders.UserAgent.TryParseAdd(ProcessAgent());
@@ -791,6 +793,35 @@ public sealed class GatewayClient : IDisposable
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return (null, "", $"it didn't answer within {timeout.TotalSeconds:0}s"); }
         catch (HttpRequestException ex) { return (null, "", "it can't be reached: " + Describe(ex)); }
+    }
+
+    /// <summary>A mesh peer's gateway health over its mesh link (M.ORCH-T4084): <c>GET /mesh/peers/{machine}/health</c> on this
+    /// machine's own gateway (<see cref="LocalRemote"/>), the JSON the peer's own <c>/health</c> answers, or null and why not. Never
+    /// throws but on cancellation.</summary>
+    public async Task<(string? Json, string? Error)> PeerHealthAsync(string machine, TimeSpan timeout, CancellationToken ct)
+    {
+        if (BaseUrl is null) return (null, $"its gateway URL ({Remote.Url}) isn't an https address");
+        await MintIfDueAsync(ct).ConfigureAwait(false);
+        if (token is null) return (null, "couldn't get a token from this machine's gateway: " + (mintProblem ?? "no owner key here"));
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"{BaseUrl}/mesh/peers/{Uri.EscapeDataString(machine)}/health");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using var bounded = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            bounded.CancelAfter(timeout);
+            using var response = await http.SendAsync(request, bounded.Token).ConfigureAwait(false);
+            var text = (await response.Content.ReadAsStringAsync(bounded.Token).ConfigureAwait(false)).Trim();
+            if (response.StatusCode == HttpStatusCode.OK) return (text, null);
+            return (null, (int)response.StatusCode switch
+            {
+                404 => $"this machine's gateway runs no mesh links, or its roster doesn't name {machine}",
+                401 or 403 => "this machine's gateway didn't accept its own owner key",
+                502 => text.Length > 0 ? text : $"no mesh link to {machine}",
+                _ => text.Length > 0 ? text : $"this machine's gateway answered {(int)response.StatusCode}",
+            });
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return (null, $"it didn't answer over its mesh link within {timeout.TotalSeconds:0}s"); }
+        catch (HttpRequestException ex) { return (null, "this machine's gateway can't be reached: " + Describe(ex)); }
     }
 
     /// <summary>This machine's own gateway as a remote, minting with its owner key (M.ORCH-T3798); null when it isn't running.</summary>

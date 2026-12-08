@@ -355,7 +355,19 @@ not from the hint.
 **Login colours in UiHost (M.ORCH-T4137).** In a mesh a login card's colour is the shared `login/{email}/color` row's when
 UiHost's replica holds one (a cleared row gives the email's own colour, `LoginLook.OwnColor`), laid over the login's local
 `tabColor` by `LoginCardsFeed`; the cards are worked out again as soon as such a row changes. UiHost doesn't write the peer's
-colour into the login folder, as WPF's `ApplySharedColorsAsync` does. Tab colours aren't shared by Core yet (M.ORCH-T4103).
+colour into the login folder, as WPF's `ApplySharedColorsAsync` does.
+
+**Tab colours in UiHost (M.ORCH-T4103).** In a mesh `TabsFeed` lays a tab's shared `tab/{gateway|id}/color` row over its
+colour in the tabs slice (a cleared row gives its login's again, a null colour), on every pass and again as soon as such a row
+changes. `TabActions.Recolor` sets a tab's own colour in `TabsModel` and writes that row (`TabsFeed.ShareColor`), as WPF's
+`RecolorCli` does. No command reaches it yet: the contract has none that sets a tab's colour.
+
+**Tab order in UiHost (M.ORCH-T4100).** In a mesh `TabsFeed` lays each login's tabs out by the shared `tab/{gateway|id}/order`
+rows (`TabOrder.Arrange`, the rule WPF's strip uses: tabs with a row sort among themselves, the rest keep the slot the order
+they started in gives them), on every pass and again as soon as such a row changes. `cmd.tabs.reorder` writes the rows
+`TabOrder.Moved` picks (one when the move fits between its neighbours' keys, else a fresh key for each of the login's tabs) and
+ticks the follower. A local session's key is `{machine name}/{id}` (`TabsFeed.HereGateway`, `Environment.MachineName` as in
+WPF); a peer machine's tab id is its key already. Outside a mesh nothing is read or written.
 
 **Edits without the store (M.ORCH-T3803).** `replica.sync` (`MeshUiReplicaSync`, Settings modal and the Gateway's
 `--mesh-ui-sync`) picks how rows travel: `sql` only through the shared database (the Gateway hosts no `PeerReplicaSync`),
@@ -498,6 +510,20 @@ its byte and message totals each way, errors, last activity and the bytes per se
 same counters per channel kind opened on it. The links count into the process's one `FlowRegistry`
 (`FlowRegistry.Process`, sampled as the machine's `FlowSampleMs` and `FlowHistoryMinutes` settings say), which the gateway
 hands to `MeshLinkHost.StartAsync`. Totals and rates only: no token and nothing of what a link carried is returned or logged.
+
+**A peer's gateway over its link (M.ORCH-T4084).** The gateway answers `GET /mesh/peers/{machine}/health` on loopback only
+and only for the owner's own interact token (never a peer's), as `GET /mesh/flow` checks. The machine is resolved to its
+NodeId through the roster's members that aren't refused, and `PeerRpc.CallAsync` opens the link's `rpc` channel, sends one
+JSON-RPC 2.0 `health` request and closes it; the peer's gateway (`GatewayPeerRpc.Register`) answers what its own
+`GET /health` does (`ok`, `version`, `protocol`, `dashboard`). A machine the roster doesn't name answers 404, no link, a
+peer from before the rpc channel or a failed call 502 with the reason. A link carries one rpc channel at a time, so a second
+call while one is open is refused and takes the other path. `MeshDoctor.HealthOver` is the chooser, in `PeerStreams`'
+order: the link first (`GatewayClient.PeerHealthAsync` on `GatewayClient.LocalRemote`) when `mesh.transport` includes the
+MindAttic transport, then the member's recorded URL when it includes Tailscale too and the link didn't answer; under
+`tailscale` only the recorded URL, as before. The answer names which carried it (`Health.Via`, "over its mesh link" in the
+detail), and one over the link needs no pin, since the link is mutual TLS. `orchestrator mesh doctor`'s `health <machine>`
+check and `orchestrator mesh handshake`'s gateway step (and its dashboard flag) go through it. Still on the recorded URL
+only: `mesh compare`'s capture, ui-dump and ui-live, and `mesh join`'s pairing without a code.
 
 `orchestrator mesh doctor` adds a `path <machine>` check per peer: ok over lan, direct, punched or tailscale, warn over
 a relay, fail when no selected transport reaches it, with `{ path, latencyMs, transport }` as its figures in `--json`.

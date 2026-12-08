@@ -49,6 +49,8 @@ try
 
     // This process's edge on the app bus (M.ORCH-T4121), taken once before anything sends.
     MindAttic.Orchestrator.Status.AppBusFlow.Use(MindAttic.Orchestrator.Status.AppBusFlow.Gateway);
+    // Its HTTP calls to mesh peers, the Tailscale path, count per peer too (M.ORCH-T4119).
+    MindAttic.Orchestrator.Flow.MeshHttpFlow.Use();
     var certificate = GatewayCertificates.Load(options);
     var pin = GatewayCertificates.Pin(certificate);
     // M.ORCH-T935: the Vault's secret values, held in memory only, so the masker hides them as literal strings on remote streams.
@@ -153,7 +155,11 @@ try
         MeshDeploy = meshLinks is null ? null : GatewayMeshDeploy.For(meshLinks.Manager, options.MeshDeploy),
         // M.ORCH-T3880: this machine's dashboard attaches to a peer's session over that peer's link.
         PeerStream = meshLinks is null ? null : GatewayPeerStream.For(meshLinks.Manager),
+        // M.ORCH-T4084: orchestrator mesh handshake and doctor on this machine ask a peer's gateway health over that peer's link.
+        PeerRpc = meshLinks is null ? null : GatewayPeerRpc.For(meshLinks.Manager),
     };
+    // M.ORCH-T4084: enrolled peers call this node's rpc methods (its health) over their links.
+    if (meshLinks is not null) GatewayPeerRpc.Register(meshLinks.Manager.Channels);
     // M.ORCH-T3705: enrolled peers attach to this node's sessions over their links' term-stream channels, as the peer they proved.
     if (meshLinks is not null)
     {

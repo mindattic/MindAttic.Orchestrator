@@ -41,7 +41,10 @@ public static partial class MeshDoctor
     }
 
     /// <summary>A gateway's <c>/health</c> answer: whether it answered ok, whether its certificate failed the pin, and what it said.</summary>
-    public sealed record Health(bool Ok, bool PinRefused, string Detail, bool? Dashboard = null);
+    public sealed record Health(bool Ok, bool PinRefused, string Detail, bool? Dashboard = null, string? Via = null);
+
+    /// <summary><see cref="Health.Via"/> of an answer the peer's MindAttic link carried; <see cref="MeshPaths.Tailscale"/> names the other.</summary>
+    public const string ViaLink = "link";
 
     /// <summary>One inbound allow rule of Windows Firewall with explicit TCP local ports.</summary>
     public sealed record FirewallRule(string Name, string DisplayName, bool Enabled, string LocalPorts, string Interfaces);
@@ -63,6 +66,8 @@ public static partial class MeshDoctor
         /// <summary><c>tailscale ping -c 1</c>'s output for a target.</summary>
         public Func<string, string?> Ping { get; init; } = TermTailscale.Ping;
         public Func<MeshMembers.Member, Health> Health { get; init; } = HttpHealth(TimeSpan.FromSeconds(10));
+        /// <summary>The member's gateway health over its MindAttic link, through this machine's own gateway (M.ORCH-T4084).</summary>
+        public Func<MeshMembers.Member, Health> LinkHealth { get; init; } = MeshDoctor.LinkHealth(TimeSpan.FromSeconds(10));
         /// <summary>Opens a connection and returns how long that took; throws when it can't.</summary>
         public Func<string, TimeSpan> Open { get; init; } = OpenTimed;
         /// <summary><c>tailscale ip -4 &lt;name&gt;</c>.</summary>
@@ -130,7 +135,7 @@ public static partial class MeshDoctor
             catch (Exception ex) when (ex is not OutOfMemoryException) { checks.Add(new("links", Verdict.Fail, "Couldn't read the gateway's links: " + OneLine(ex), "Check the gateway runs here (orchestrator gateway).")); }
         }
         foreach (var m in others) checks.Add(Guard($"path {m.Machine}", () => PathCheck(MeshPaths.For(transport, m.Machine, links, () => PongOf(m)), transport)));
-        foreach (var m in others) checks.Add(Guard($"health {m.Machine}", () => GatewayHealth(m, m.GatewayUrl is { Length: > 0 } ? p.Health(m) : null)));
+        foreach (var m in others) checks.Add(Guard($"health {m.Machine}", () => GatewayHealth(m, HealthOver(transport, m, p.LinkHealth, p.Health))));
 
         var slow = settings.MeshDoctorSlowConnectMilliseconds;
         checks.Add(Database("db mesh", config.ConnectionString, p.Open, slow));
@@ -209,6 +214,7 @@ public static partial class MeshDoctor
             return new(name, Verdict.Fail, "The gateway's certificate isn't the one pinned in mesh_members: " + health.Detail,
                 $"Run orchestrator mesh serve on {m.Machine} to record its current pin; if it didn't change on purpose, something else answers there.");
         if (!health.Ok) return new(name, Verdict.Fail, "The gateway didn't answer: " + health.Detail, $"Start the dashboard (or orchestrator daemon) on {m.Machine}.");
+        if (health.Via == ViaLink) return new(name, Verdict.Ok, health.Detail);
         return string.IsNullOrEmpty(m.GatewayPin)
             ? new(name, Verdict.Warn, health.Detail + "; no pin recorded, so only Windows' certificate checks applied.", $"Run orchestrator mesh serve on {m.Machine}.")
             : new(name, Verdict.Ok, health.Detail + " (pinned)");
@@ -350,23 +356,67 @@ public static partial class MeshDoctor
             var text = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
             var ms = watch.Elapsed.TotalMilliseconds;
             if (!response.IsSuccessStatusCode) return new(false, false, $"{(int)response.StatusCode} {response.ReasonPhrase}");
-            string? version = null, protocol = null;
-            bool? dashboard = null;
-            try
-            {
-                using var doc = JsonDocument.Parse(text);
-                if (doc.RootElement.TryGetProperty("version", out var v)) version = v.ToString();
-                if (doc.RootElement.TryGetProperty("protocol", out var pr)) protocol = pr.ToString();
-                if (doc.RootElement.TryGetProperty("dashboard", out var d) && d.ValueKind is JsonValueKind.True or JsonValueKind.False) dashboard = d.GetBoolean();
-            }
-            catch (JsonException) { }
-            return new(true, false, $"Answered in {ms:0} ms" + (version is null ? "" : $", version {version}") + (protocol is null ? "" : $", protocol {protocol}"), dashboard);
+            return Answered(text, ms, MeshPaths.Tailscale);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or UriFormatException or InvalidOperationException)
         {
             return new(false, refused, OneLine(ex));
         }
     };
+
+    /// <summary>A gateway's <c>/health</c> body as a <see cref="Health"/>: how long it took, over the link when
+    /// <paramref name="via"/> says so, and the version, protocol and dashboard flag it names.</summary>
+    public static Health Answered(string body, double ms, string via)
+    {
+        string? version = null, protocol = null;
+        bool? dashboard = null;
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            if (doc.RootElement.TryGetProperty("version", out var v)) version = v.ToString();
+            if (doc.RootElement.TryGetProperty("protocol", out var pr)) protocol = pr.ToString();
+            if (doc.RootElement.TryGetProperty("dashboard", out var d) && d.ValueKind is JsonValueKind.True or JsonValueKind.False) dashboard = d.GetBoolean();
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException) { }
+        return new(true, false, $"Answered in {ms:0} ms" + (via == ViaLink ? " over its mesh link" : "")
+            + (version is null ? "" : $", version {version}") + (protocol is null ? "" : $", protocol {protocol}"), dashboard, via);
+    }
+
+    /// <summary>The real <see cref="Probes.LinkHealth"/>: the member's <c>/health</c> over its MindAttic link, asked of this machine's
+    /// own gateway (<see cref="GatewayClient.PeerHealthAsync"/>), within <paramref name="timeout"/>.</summary>
+    public static Func<MeshMembers.Member, Health> LinkHealth(TimeSpan timeout) => member =>
+    {
+        if (GatewayClient.LocalRemote() is not { } local) return new(false, false, "this machine's gateway isn't running, so no mesh link carries it", Via: ViaLink);
+        using var client = new GatewayClient(local);
+        var watch = Stopwatch.StartNew();
+        var (json, error) = client.PeerHealthAsync(member.Machine, timeout, CancellationToken.None).GetAwaiter().GetResult();
+        return json is null ? new(false, false, error ?? "no answer over its mesh link", Via: ViaLink) : Answered(json, watch.Elapsed.TotalMilliseconds, ViaLink);
+    };
+
+    /// <summary>A member's gateway health as <paramref name="transport"/> (the <c>mesh.transport</c> setting) chooses, in
+    /// <see cref="PeerStreams"/>' order (M.ORCH-T4084): over its link when the setting includes the MindAttic transport, then, when
+    /// it includes Tailscale too and the link didn't answer, its recorded URL. The answer's <see cref="Health.Via"/> names which
+    /// carried it. Null when Tailscale alone is left and the member recorded no gateway.</summary>
+    public static Health? HealthOver(string? transport, MeshMembers.Member member, Func<MeshMembers.Member, Health> link, Func<MeshMembers.Member, Health> tailscale)
+    {
+        Health? failed = null;
+        foreach (var kind in Term.MeshTransportChoice.Kinds(transport))
+        {
+            if (kind == Term.MeshOverlayKind.MindAtticTransport)
+            {
+                var over = link(member);
+                if (over.Ok) return over;
+                failed = over;
+            }
+            else if (kind == Term.MeshOverlayKind.Tailscale && member.GatewayUrl is { Length: > 0 })
+            {
+                var over = tailscale(member);
+                if (over.Ok || failed is null) return over;
+                failed = over with { Detail = $"{over.Detail}; over its mesh link: {failed.Detail}" };
+            }
+        }
+        return failed;
+    }
 
     private static TimeSpan OpenTimed(string connection)
     {

@@ -23,6 +23,7 @@ public sealed class MeshPathsTests
         Members = _ => [new MeshMembers.Member("pc", 1, "1", null, null, DateTime.UtcNow, null), new MeshMembers.Member("rig", 1, "1", null, null, DateTime.UtcNow, null)],
         Ping = ping ?? (_ => TailscalePong),
         Health = _ => new(true, false, "Answered in 9 ms"),
+        LinkHealth = _ => new(true, false, "Answered in 9 ms over its mesh link", Via: ViaLink),
         Open = _ => TimeSpan.FromMilliseconds(40),
         TailscaleIp = _ => "100.64.0.7",
         Resolve = _ => ["100.64.0.7"],

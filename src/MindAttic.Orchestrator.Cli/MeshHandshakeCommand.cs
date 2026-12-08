@@ -53,6 +53,7 @@ internal sealed class MeshHandshakeCommand : Command<MeshHandshakeCommand.Settin
         var members = new MeshMembers(config, s.MeshConnectTimeoutSeconds);
         var builds = new MeshBuilds(config, s.MeshConnectTimeoutSeconds);
         var health = MeshDoctor.HttpHealth(TimeSpan.FromSeconds(10));
+        var linkHealth = MeshDoctor.LinkHealth(TimeSpan.FromSeconds(10));
         var timeout = TimeSpan.FromSeconds(settings.Timeout ?? s.MeshHandshakeTimeoutSeconds);
 
         IReadOnlyList<MeshHandshake.Step> Observe()
@@ -75,7 +76,7 @@ internal sealed class MeshHandshakeCommand : Command<MeshHandshakeCommand.Settin
             }
             catch (SqlException ex) { problem = MeshTls.Explain(ex, config.ConnectionString); }
             catch (MeshSchemaException ex) { problem = ex.Message; }
-            var gateway = member?.GatewayUrl is { Length: > 0 } ? health(member) : null;
+            var gateway = member is null ? null : MeshDoctor.HealthOver(s.Gateway.MeshTransport, member, linkHealth, health);
             var facts = new MeshHandshake.Facts(member?.LastSeen, dbNow, settings.Here ? Installer.DaemonRunning() : null, gateway,
                 MeshHandshake.DoctorChecksFor(MeshDoctor.Run(new MeshDoctor.Probes(), s), node, settings.Here), schema,
                 [.. rows.Where(r => string.Equals(r.Machine, node, StringComparison.OrdinalIgnoreCase))], problem,

@@ -93,6 +93,11 @@ internal sealed class GatewayServices
     /// whether only to watch; null when the roster names no such machine. None by default, and then it answers 404.</summary>
     public Func<string, string, bool, CancellationToken, Task<Stream?>>? PeerStream { get; init; }
 
+    /// <summary>Calls a method of a peer's rpc channel over its mesh link for <c>GET /mesh/peers/{machine}/health</c> (M.ORCH-T4084,
+    /// <see cref="GatewayPeerRpc.For(MindAttic.Orchestrator.Mesh.Transport.PeerConnectionManager)"/>): the machine and the method, to
+    /// whether the roster names the machine and the call's result. None by default, and then it answers 404.</summary>
+    public Func<string, string, CancellationToken, Task<(bool Known, System.Text.Json.Nodes.JsonNode? Result)>>? PeerRpc { get; init; }
+
     /// <summary>Hands a mesh peer's poke at <c>POST /mesh/poke</c> to this machine's dashboards (M.ORCH-T2693); none by default.</summary>
     public Action<MeshPokeEvent> MeshPoked { get; init; } = _ => { };
 
@@ -284,6 +289,9 @@ internal static class GatewayApp
 
     /// <summary>Whether this machine's dashboard runs in an interactive desktop session, for <c>/health</c> (M.ORCH-T2817): the mesh
     /// handshake fails a node whose dashboard is down or was started unseen in session 0 over SSH.</summary>
+    /// <summary>What <c>GET /health</c> answers, and the rpc channel's <c>health</c> to a mesh peer (M.ORCH-T4084).</summary>
+    internal static object Health() => new { ok = true, version = Version, protocol = TermGateway.MeshProtocol, dashboard = DashboardInteractive() };
+
     private static bool DashboardInteractive()
     {
         var any = false;
@@ -320,7 +328,7 @@ internal static class GatewayApp
 
     private static void Map(WebApplication app, GatewayServices g)
     {
-        app.MapGet("/health", () => Results.Json(new { ok = true, version = Version, protocol = TermGateway.MeshProtocol, dashboard = DashboardInteractive() }));
+        app.MapGet("/health", () => Results.Json(Health()));
 
         // The mesh install key's public half (M.ORCH-T2628; MeshInstallKey.PublicKeyPath in Core), for enable-mesh-install.ps1
         // on a new machine: public, so no token.
@@ -512,6 +520,24 @@ internal static class GatewayApp
             {
                 g.Log.Error(ex, $"streaming {TermProtocol.Sanitize(machine)}'s session {TermProtocol.Sanitize(id)} failed; contained");
                 if (!http.Response.HasStarted) http.Response.StatusCode = StatusCodes.Status500InternalServerError;
+            }
+        });
+
+        // orchestrator mesh handshake and doctor on this machine ask a peer's gateway health over its mesh link (M.ORCH-T4084):
+        // only from loopback, and only the owner's own interact token, never a peer's, as POST /mesh/deploy.
+        app.MapGet(GatewayPeerRpc.HealthRoute, async (HttpContext http, string machine) =>
+        {
+            try
+            {
+                if (http.Connection.RemoteIpAddress is not { } address || !IPAddress.IsLoopback(address)) return Results.NotFound();
+                if (Authenticate(http, g) is not { } who) { AuditRefusal(g, "", RemoteOf(http), TokenRefusal(http)); return Results.Unauthorized(); }
+                if (!CanProbe(g, who) || who.Peer is not null) return Results.StatusCode(StatusCodes.Status403Forbidden);
+                return await GatewayPeerRpc.ServeAsync(g, machine, MindAttic.Orchestrator.Mesh.Transport.PeerRpc.Health, http.RequestAborted).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                g.Log.Error(ex, $"asking {TermProtocol.Sanitize(machine)}'s health over its link failed; contained");
+                return Results.StatusCode(StatusCodes.Status500InternalServerError);
             }
         });
 
