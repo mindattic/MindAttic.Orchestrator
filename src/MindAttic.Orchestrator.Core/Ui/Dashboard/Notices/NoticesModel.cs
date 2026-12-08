@@ -31,6 +31,18 @@ public sealed class NoticesModel(MeshUiReplica replica, Action tick, IUiSchedule
         tick();
     }
 
+    /// <summary>Dismisses the notice <see cref="DismissNotice.Id"/> reading <see cref="DismissNotice.Text"/> (<c>cmd.notices.dismiss</c>).</summary>
+    public bool Dismiss(DismissNotice notice)
+    {
+        Dismiss(new StatusNotice(false, notice.Text, "", notice.Id));
+        return notice.Id.Length > 0;
+    }
+
+    /// <summary>The inbox rows shown now, most pressing kind first: what <c>cmd.inbox.act</c> acts on. Set by whoever reads the inbox.</summary>
+    public IReadOnlyList<InboxRow> Inbox { get => inbox; set => inbox = value ?? []; }
+
+    private volatile IReadOnlyList<InboxRow> inbox = [];
+
     /// <summary>Publishes toast <paramref name="id"/> as its shared row and raises <see cref="ToastRaised"/>; false (nothing done)
     /// when its row is already there.</summary>
     public bool Publish(string id, ToastRow row)

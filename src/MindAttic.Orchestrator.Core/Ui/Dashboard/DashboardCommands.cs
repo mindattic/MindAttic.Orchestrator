@@ -1,6 +1,7 @@
 using System.Text.Json;
 using MindAttic.Orchestrator.Billing;
 using MindAttic.Orchestrator.Tickets;
+using MindAttic.Orchestrator.Ui.Dashboard.Notices;
 using MindAttic.Orchestrator.Ui.Dashboard.People;
 using MindAttic.Orchestrator.Ui.Dashboard.Plans;
 using MindAttic.Orchestrator.Ui.Dashboard.Presence;
@@ -193,6 +194,17 @@ public sealed class DashboardCommands
         commands.Handle<PromptRemove, bool>("cmd.prompts.remove", p => PromptCommands.Remove(model.MeshUi.Replica, p));
         commands.Declare<PromptDeliverNow, bool>("cmd.prompts.deliverNow", "a queued prompt's send-next button (PromptQueueViewModel)", p => QueueItem(p.SessionId, p.ItemId));
         commands.Handle<PromptDeliverNow, bool>("cmd.prompts.deliverNow", p => PromptCommands.DeliverNow(model.MeshUi.Replica, p));
+
+        commands.Declare<DismissNotice, bool>(NoticesContract.Dismiss, "the notices window's Dismiss (NoticesWindow, DismissNotice)",
+            p => [.. Blank(p.Id, "notice"), .. Blank(p.Text, "notice's message")]);
+        commands.Handle<DismissNotice, bool>(NoticesContract.Dismiss, p => model.Notices.Dismiss(p));
+        commands.Declare<MarkNotificationsRead, bool>(NoticesContract.MarkRead, "a toast's dismiss or open, the notifications list (DismissToastCommand, OpenToastCommand)",
+            p => p.Ids is null || p.Ids.Count == 0 ? ["Name the toasts read."] : p.Ids.Any(string.IsNullOrWhiteSpace) ? ["A toast id is blank."] : []);
+        commands.Handle<MarkNotificationsRead, bool>(NoticesContract.MarkRead, p => model.Notices.MarkRead(p.Ids));
+        commands.Declare<InboxAct, InboxActed>(NoticesContract.InboxAct, "an inbox row's Approve, Clear, Release, Delegate, Work it now, Approve/Decline addition (ApproveInboxCommand ...)",
+            p => InboxCommands.Check(p, model.Notices.Inbox));
+        commands.Handle<InboxAct, InboxActed>(NoticesContract.InboxAct, p =>
+            InboxCommands.Row(model.Notices.Inbox, p.Id) is { } row ? InboxCommands.Act(p, row, model.Aggregator.Options.WorkspaceRoot) : new InboxActed("", false));
 
         commands.Declare<SessionsQuicksaveShownCommand, bool>(SessionsQuicksaveShownCommand.Name, "Dashboard menu > Quicksave this CLI (QuicksaveShownCommand)");
         commands.Declare<SessionsQuickSaveAllCommand, bool>(SessionsQuickSaveAllCommand.Name, "Dashboard menu and tray > Quick Save All (QuickSaveAllCommand)");

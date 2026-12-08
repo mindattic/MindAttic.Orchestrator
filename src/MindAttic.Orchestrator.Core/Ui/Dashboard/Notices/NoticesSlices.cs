@@ -47,8 +47,9 @@ public sealed record DismissNotice(string Id, string Text);
 /// <summary><c>cmd.notifications.markRead</c>: the toasts <paramref name="Ids"/> are read and go from every node.</summary>
 public sealed record MarkNotificationsRead(IReadOnlyList<string> Ids);
 
-/// <summary><c>cmd.inbox.act</c>: takes <paramref name="Action"/> (one of <see cref="InboxActions"/>) on the inbox row keyed <paramref name="Id"/>.</summary>
-public sealed record InboxAct(string Id, string Action);
+/// <summary><c>cmd.inbox.act</c>: takes <paramref name="Action"/> (one of <see cref="InboxActions"/>) on the inbox row keyed <paramref name="Id"/>;
+/// a delegation goes to <paramref name="Assignee"/> (null: back to nobody), a milestone addition is answered as <paramref name="By"/>.</summary>
+public sealed record InboxAct(string Id, string Action, string? Assignee = null, string? By = null);
 
 /// <summary>The names the notices area's slices, event and commands go by.</summary>
 public static class NoticesContract

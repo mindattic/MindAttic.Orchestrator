@@ -107,6 +107,7 @@ public sealed partial class MainViewModel
         if (same && isInboxOpen) return;
         inboxRows.Clear();
         foreach (var item in items) inboxRows.Add(new InboxRowViewModel(item, now, people));
+        NoticeModel.Inbox = [.. inboxRows.Select(r => r.Row)];
         if (same) return;
         foreach (var name in new[] { nameof(InboxCount), nameof(InboxBadge), nameof(HasInbox), nameof(InboxToolTip), nameof(InboxTitle) })
             RaiseOnEveryTab(name);
@@ -155,157 +156,62 @@ public sealed partial class MainViewModel
         catch (Exception ex) when (ex is System.Runtime.InteropServices.ExternalException or InvalidOperationException) { /* the clipboard is held: nothing copied */ }
     });
 
-    // ── Acting on a row directly (M.ORCH-T1732): each runs on whichever tab is on screen, like the Queue's own Start and
-    // Release, so a ticket assigned to a user still opens on that user's login. ──
+    // ── Acting on a row directly (M.ORCH-T1732): each runs cmd.inbox.act (M.ORCH-T3785) on whichever tab is on screen, like the
+    // Queue's own Start and Release, so a ticket assigned to a user still opens on that user's login. ──
 
     /// <summary>Approves the row's ticket.</summary>
-    public ICommand ApproveInboxCommand => Root.approveInboxCommand ??= new RelayCommand(p => { if (p is InboxRowViewModel row) Root.Shown.ApproveInbox(row); });
+    public ICommand ApproveInboxCommand => Root.approveInboxCommand ??= new RelayCommand(p => { if (p is InboxRowViewModel row) Root.Shown.ActInbox(row, InboxActions.Approve); });
     /// <summary>Clears the row's <c>waiting-on-owner</c> label.</summary>
-    public ICommand ClearWaitingInboxCommand => Root.clearWaitingInboxCommand ??= new RelayCommand(p => { if (p is InboxRowViewModel row) Root.Shown.ClearWaitingInbox(row); });
+    public ICommand ClearWaitingInboxCommand => Root.clearWaitingInboxCommand ??= new RelayCommand(p => { if (p is InboxRowViewModel row) Root.Shown.ActInbox(row, InboxActions.Clear); });
     /// <summary>Releases the row's stale or orphaned claim.</summary>
-    public ICommand ReleaseInboxCommand => Root.releaseInboxCommand ??= new RelayCommand(p => { if (p is InboxRowViewModel row) Root.Shown.ReleaseInbox(row); });
+    public ICommand ReleaseInboxCommand => Root.releaseInboxCommand ??= new RelayCommand(p => { if (p is InboxRowViewModel row) Root.Shown.ActInbox(row, InboxActions.Release); });
     /// <summary>Delegates the row's ticket to its picker's choice (or back to nobody).</summary>
-    public ICommand DelegateInboxCommand => Root.delegateInboxCommand ??= new RelayCommand(p => { if (p is InboxRowViewModel row) Root.Shown.DelegateInbox(row); });
+    public ICommand DelegateInboxCommand => Root.delegateInboxCommand ??= new RelayCommand(p => { if (p is InboxRowViewModel row) Root.Shown.ActInbox(row, InboxActions.Delegate); });
     /// <summary>Approves or clears the row, then starts it at once if it's workable.</summary>
-    public ICommand WorkInboxNowCommand => Root.workInboxNowCommand ??= new RelayCommand(p => { if (p is InboxRowViewModel row) Root.Shown.WorkInboxNow(row); });
+    public ICommand WorkInboxNowCommand => Root.workInboxNowCommand ??= new RelayCommand(p => { if (p is InboxRowViewModel row) Root.Shown.ActInbox(row, InboxActions.WorkNow); });
 
     /// <summary>Approves the row's waiting milestone addition.</summary>
-    public ICommand ApproveAdditionInboxCommand => Root.approveAdditionInboxCommand ??= new RelayCommand(p => { if (p is InboxRowViewModel row) Root.Shown.AnswerAdditionInbox(row, approve: true); });
+    public ICommand ApproveAdditionInboxCommand => Root.approveAdditionInboxCommand ??= new RelayCommand(p => { if (p is InboxRowViewModel row) Root.Shown.ActInbox(row, InboxActions.ApproveAddition); });
     /// <summary>Declines the row's waiting milestone addition.</summary>
-    public ICommand DeclineAdditionInboxCommand => Root.declineAdditionInboxCommand ??= new RelayCommand(p => { if (p is InboxRowViewModel row) Root.Shown.AnswerAdditionInbox(row, approve: false); });
+    public ICommand DeclineAdditionInboxCommand => Root.declineAdditionInboxCommand ??= new RelayCommand(p => { if (p is InboxRowViewModel row) Root.Shown.ActInbox(row, InboxActions.DeclineAddition); });
 
-    /// <summary>Approves or declines <paramref name="row"/>'s waiting milestone addition (M.ORCH-T1685,
-    /// <see cref="OwnerInboxActions.ApproveAddition"/>, <see cref="OwnerInboxActions.DeclineAddition"/>) as this tab's person
-    /// (<see cref="PersonEmail"/>), then refreshes: the row leaves the Inbox once nothing waits. A decline here gives no
-    /// reason; <c>orchestrator milestone decline --reason</c> records one. With no person known it says so and changes nothing.</summary>
-    public async void AnswerAdditionInbox(InboxRowViewModel row, bool approve)
+    /// <summary>Runs <paramref name="action"/> on <paramref name="row"/> as <c>cmd.inbox.act</c>: a delegation to its picker's choice,
+    /// a milestone addition answered as this tab's person (<see cref="PersonEmail"/>; a decline here gives no reason,
+    /// <c>orchestrator milestone decline --reason</c> records one).</summary>
+    private void ActInbox(InboxRowViewModel row, string action) =>
+        RunCommand(NoticesContract.InboxAct, new InboxAct(row.Key, action, row.Assignee?.Email, PersonEmail));
+
+    /// <summary>This window's <c>cmd.inbox.act</c>: Core's change to the ticket database (<see cref="InboxCommands.Act"/>), then what
+    /// only the dashboard can do. A release is the same <see cref="Release"/> the Queue's own button runs; any other change refreshes,
+    /// so the row leaves the Inbox once nothing waits, and work-it-now then starts the ticket through the same <see cref="Dispatch"/>
+    /// the Queue's Start runs if the refreshed plan says it's workable and nobody has it yet, else says why not. Refused while a
+    /// moving CLI holds the ticket, and a second click on a row whose action is still in flight does nothing (M.ORCH-T2325).</summary>
+    internal async Task<InboxActed> ActInboxAsync(InboxAct p)
     {
-        if (!row.CanAnswerAddition) return;
+        var none = new InboxActed("", false);
+        if (InboxCommands.Row(NoticeModel.Inbox, p.Id) is not { } row) return none;
+        if (p.Action == InboxActions.Release)
+        {
+            if (InboxCommands.Act(p, row, WorkspaceRoot).Release is { } id) Release(id);
+            return none;
+        }
+        if (p.Action is not (InboxActions.ApproveAddition or InboxActions.DeclineAddition) && Locked(row.Id)) return none;
         var acting = Root.actingInbox;
-        if (!acting.Add(row.Key)) return;
+        if (!acting.Add(row.Key)) return none;
         try
         {
-            var what = approve ? "Approve" : "Decline";
-            if (PersonEmail is not { } by)
+            var done = InboxCommands.Act(p, row, WorkspaceRoot);
+            if (done.Message.Length > 0) QueueMessage = done.Message;
+            if (!done.Changed) return done;
+            await RefreshAsync();
+            if (full is not null) Root.ApplyPlan(full);
+            if (done.Start is { } start)
             {
-                QueueMessage = $"{what} failed: nobody is signed in on this tab, so there is no one to record. Run the command below with --by instead.";
-                return;
+                var item = Plan?.Queue.FirstOrDefault(q => string.Equals(q.Id, start, StringComparison.OrdinalIgnoreCase));
+                if (InboxCommands.WhyNotStart(start, item) is { } why) QueueMessage = why;
+                else Dispatch(item!);
             }
-            try
-            {
-                if (approve) OwnerInboxActions.ApproveAddition(WorkspaceRoot, row.MilestoneId!, row.MilestoneItem!, by);
-                else OwnerInboxActions.DeclineAddition(WorkspaceRoot, row.MilestoneId!, row.MilestoneItem!, by);
-                QueueMessage = approve ? $"{row.MilestoneItem} is on {row.MilestoneId} now." : $"{row.MilestoneItem} is declined for {row.MilestoneId}.";
-                await RefreshAsync();
-                if (full is not null) Root.ApplyPlan(full);
-            }
-            catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException or InvalidDataException or System.Data.Common.DbException or KeyNotFoundException or InvalidOperationException)
-            {
-                QueueMessage = $"{what} failed: {ex.Message}";
-                OrchestratorLog.For("Dashboard").Error(ex, "Answering a milestone addition from the Inbox failed");
-            }
-        }
-        finally { acting.Remove(row.Key); }
-    }
-
-    /// <summary>Approves <paramref name="row"/>'s ticket (<see cref="OwnerInboxActions.Approve"/>), then refreshes: the row
-    /// leaves the Inbox once the plan no longer counts it as awaiting approval.</summary>
-    public async void ApproveInbox(InboxRowViewModel row)
-    {
-        if (!row.CanApprove || Locked(row.Id)) return;
-        var acting = Root.actingInbox;
-        if (!acting.Add(row.Key)) return;
-        try
-        {
-            OwnerInboxActions.Approve(WorkspaceRoot, row.Id);
-            QueueMessage = $"{row.Id} is approved.";
-            await RefreshAsync();
-            if (full is not null) Root.ApplyPlan(full);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Data.Common.DbException or KeyNotFoundException or InvalidOperationException)
-        {
-            QueueMessage = $"Approve failed: {ex.Message}";
-            OrchestratorLog.For("Dashboard").Error(ex, "Approve from the Inbox failed");
-        }
-        finally { acting.Remove(row.Key); }
-    }
-
-    /// <summary>Clears <paramref name="row"/>'s <c>waiting-on-owner</c> label (<see cref="OwnerInboxActions.ClearWaiting"/>),
-    /// then refreshes.</summary>
-    public async void ClearWaitingInbox(InboxRowViewModel row)
-    {
-        if (!row.CanClearWaiting || Locked(row.Id)) return;
-        var acting = Root.actingInbox;
-        if (!acting.Add(row.Key)) return;
-        try
-        {
-            OwnerInboxActions.ClearWaiting(WorkspaceRoot, row.Id);
-            QueueMessage = $"{row.Id} is cleared: it's handed out again like any other queued ticket.";
-            await RefreshAsync();
-            if (full is not null) Root.ApplyPlan(full);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Data.Common.DbException or KeyNotFoundException or InvalidOperationException)
-        {
-            QueueMessage = $"Clear failed: {ex.Message}";
-            OrchestratorLog.For("Dashboard").Error(ex, "Clear from the Inbox failed");
-        }
-        finally { acting.Remove(row.Key); }
-    }
-
-    /// <summary>Releases <paramref name="row"/>'s stale or orphaned claim: the same <see cref="Release"/> the Queue's own
-    /// button runs.</summary>
-    public void ReleaseInbox(InboxRowViewModel row)
-    {
-        if (row.CanRelease) Release(row.Id);
-    }
-
-    /// <summary>Delegates <paramref name="row"/>'s ticket to its picker's current choice, or back to nobody when it's
-    /// "Unassigned" (<see cref="OwnerInboxActions.Delegate"/>), then refreshes.</summary>
-    public async void DelegateInbox(InboxRowViewModel row)
-    {
-        if (!row.CanDelegate || Locked(row.Id)) return;
-        var acting = Root.actingInbox;
-        if (!acting.Add(row.Key)) return;
-        try
-        {
-            var change = OwnerInboxActions.Delegate(WorkspaceRoot, row.Id, row.Assignee?.Email);
-            QueueMessage = change.Text;
-            await RefreshAsync();
-            if (full is not null) Root.ApplyPlan(full);
-        }
-        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException or InvalidDataException or System.Data.Common.DbException or KeyNotFoundException or InvalidOperationException)
-        {
-            QueueMessage = $"Delegate failed: {ex.Message}";
-            OrchestratorLog.For("Dashboard").Error(ex, "Delegate from the Inbox failed");
-        }
-        finally { acting.Remove(row.Key); }
-    }
-
-    /// <summary>Approves (or clears) <paramref name="row"/>, refreshes, then starts it at once through the same
-    /// <see cref="Dispatch"/> the Queue's own Start button runs, if the refreshed plan says it's workable and nobody has it
-    /// yet; otherwise says why not instead of silently doing nothing.</summary>
-    public async void WorkInboxNow(InboxRowViewModel row)
-    {
-        if (!row.CanWorkNow || Locked(row.Id)) return;
-        var acting = Root.actingInbox;
-        if (!acting.Add(row.Key)) return;
-        try
-        {
-            QueueMessage = $"Starting {row.Id}…";
-            if (row.RawKind == OwnerInbox.Approval) OwnerInboxActions.Approve(WorkspaceRoot, row.Id);
-            else OwnerInboxActions.ClearWaiting(WorkspaceRoot, row.Id);
-            await RefreshAsync();
-            if (full is not null) Root.ApplyPlan(full);
-            var item = Plan?.Queue.FirstOrDefault(q => string.Equals(q.Id, row.Id, StringComparison.OrdinalIgnoreCase));
-            if (item is null) { QueueMessage = $"{row.Id} is ready, but isn't in the queue yet (it may still be blocked)."; return; }
-            if (item.IsAssigned) { QueueMessage = $"{row.Id} is already being worked."; return; }
-            if (!item.MayWork) { QueueMessage = $"{row.Id} still isn't workable."; return; }
-            Dispatch(item);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Data.Common.DbException or KeyNotFoundException or InvalidOperationException)
-        {
-            QueueMessage = $"Failed: {ex.Message}";
-            OrchestratorLog.For("Dashboard").Error(ex, "Work-it-now from the Inbox failed");
+            return done;
         }
         finally { acting.Remove(row.Key); }
     }

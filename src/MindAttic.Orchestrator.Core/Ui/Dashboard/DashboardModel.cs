@@ -20,6 +20,7 @@ public sealed class DashboardModel
     private Presence.ExpansionModel? expansion;
     private Presence.LockSyncModel? locks;
     private DashboardCommands? commands;
+    private Notices.NoticesModel? notices;
     private bool meshUiOffline;
     private int state;
 
@@ -86,6 +87,9 @@ public sealed class DashboardModel
 
     /// <summary>The shared lock rows' follower (M.ORCH-T3682), made on first use.</summary>
     public Presence.LockSyncModel Locks => LazyInitializer.EnsureInitialized(ref locks, () => new(MeshUi.Replica, Scheduler));
+
+    /// <summary>The notices, shared toasts, waiting CLIs and inbox rows (M.ORCH-T3684), made on first use; WPF delegates to this one.</summary>
+    public Notices.NoticesModel Notices => LazyInitializer.EnsureInitialized(ref notices, () => new(MeshUi.Replica, MeshUi.Tick, Scheduler));
 
     /// <summary>Every dashboard action as a named, typed command (M.ORCH-T3691), made on first use; the host handles the ones
     /// Core doesn't run.</summary>

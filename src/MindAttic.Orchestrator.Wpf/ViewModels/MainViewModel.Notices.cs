@@ -41,10 +41,9 @@ public sealed partial class MainViewModel
         }
     }
 
-    private NoticesModel? noticeModel;
-
-    /// <summary>The Core notices model this dashboard's notices, toasts and waiting CLIs delegate to (M.ORCH-T3684); one, on the global tab.</summary>
-    internal NoticesModel NoticeModel => Root.noticeModel ??= new NoticesModel(Root.MeshUi.Replica, Root.MeshUi.Tick, Root.Dashboard.Scheduler);
+    /// <summary>The Core notices model this dashboard's notices, toasts, waiting CLIs and inbox delegate to (M.ORCH-T3684): the
+    /// <see cref="Ui.Dashboard.DashboardModel"/>'s own, which its commands act on (M.ORCH-T3785).</summary>
+    internal NoticesModel NoticeModel => Root.Dashboard.Notices;
 
     /// <summary>The first <paramref name="max"/> of <paramref name="notices"/> (already red first); the rest are left out (M.ORCH-T3194).</summary>
     internal static List<StatusNotice> CapNotices(List<StatusNotice> notices, int max) => NoticeRules.Cap(notices, max);
@@ -154,7 +153,10 @@ public sealed partial class MainViewModel
         NoticeRules.Undismissed(notices, dismissedOf);
 
     /// <summary>Dismisses <paramref name="notice"/> on every node, until its message changes.</summary>
-    internal void DismissNotice(StatusNotice notice) => NoticeModel.Dismiss(notice);
+    internal void DismissNotice(StatusNotice notice)
+    {
+        if (notice.Id.Length > 0) RunCommand(NoticesContract.Dismiss, new DismissNotice(notice.Id, notice.Text));
+    }
 
     /// <summary>Whether <paramref name="key"/> is a notice's shared dismissal.</summary>
     internal static bool IsNoticeKey(string key) => NoticeRules.IsKey(key);

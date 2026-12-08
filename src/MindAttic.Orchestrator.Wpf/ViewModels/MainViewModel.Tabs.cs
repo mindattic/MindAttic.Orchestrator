@@ -6,6 +6,7 @@ using System.Windows.Media;
 using MindAttic.Components.Wpf.Mvvm;
 using MindAttic.Orchestrator.Billing;
 using MindAttic.Orchestrator.Sessions;
+using MindAttic.Orchestrator.Ui.Dashboard.Notices;
 
 namespace MindAttic.Orchestrator.Wpf.ViewModels;
 
@@ -769,7 +770,7 @@ public sealed partial class MainViewModel
     {
         foreach (var tab in Root.loginTabs) tab.Toasts.Remove(toast);
         Root.allToasts.Remove(toast);
-        UnpublishToast(toast);
+        RunCommand(NoticesContract.MarkRead, new MarkNotificationsRead([toast.Id]));
         RaiseNotificationCounts();
     }
 

@@ -22,6 +22,7 @@ public sealed partial class MainViewModel
             Root.commandsHandled = true;
             commands.Handle<Ui.Dashboard.Plans.TogglePlansCommand, bool>(Ui.Dashboard.Plans.TogglePlansCommand.Name, _ => Root.IsPlansOpen = !Root.IsPlansOpen);
             commands.Handle<Ui.Dashboard.Plans.ClosePlansCommand, bool>(Ui.Dashboard.Plans.ClosePlansCommand.Name, _ => Root.IsPlansOpen = false);
+            commands.Handle<Ui.Dashboard.Notices.InboxAct, Ui.Dashboard.Notices.InboxActed>(Ui.Dashboard.Notices.NoticesContract.InboxAct, (p, _) => Root.Shown.ActInboxAsync(p));
             return commands;
         }
     }
