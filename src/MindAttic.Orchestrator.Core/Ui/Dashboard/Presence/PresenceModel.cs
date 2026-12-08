@@ -8,7 +8,8 @@ namespace MindAttic.Orchestrator.Ui.Dashboard.Presence;
 /// (M.ORCH-T2961). <see cref="Publish"/> writes this machine's <c>presence/{machine}</c> row through the shared UI replica when what
 /// is on screen changed or the row is due for renewal, and clears it once it shows none or the person is idle; <see cref="End"/>
 /// deletes it on exit. The mesh config and settings it works from are read on the thread pool (<see cref="ReadAsync"/>,
-/// M.ORCH-T3557), so <see cref="Publish"/> and <see cref="Snapshot"/> touch only memory. Nothing outside a mesh.
+/// M.ORCH-T3557), so <see cref="Publish"/> and <see cref="Snapshot"/> touch only memory. Nothing outside a mesh. A host publishes
+/// the last snapshot through <see cref="Source"/> (M.ORCH-T3772).
 /// </summary>
 public sealed class PresenceModel(MeshUiFollower ui, JsonStore store)
 {
@@ -19,6 +20,9 @@ public sealed class PresenceModel(MeshUiFollower ui, JsonStore store)
     private int reading;
     private MeshPresence.Publisher? publisher;
     private Task write = Task.CompletedTask;
+
+    /// <summary>The presence slice as <see cref="Snapshot(PresenceMesh?, DateTime, Func{string, string})"/> last worked it out.</summary>
+    public UiSliceValue<PresenceSlice> Source { get; } = new(Contract.OrchestratorStatePaths.Presence, PresenceSlice.Empty);
 
     /// <summary>The settings of the last read; the defaults until one lands.</summary>
     public OrchestratorSettings Settings => read?.Settings ?? defaults;
@@ -78,11 +82,17 @@ public sealed class PresenceModel(MeshUiFollower ui, JsonStore store)
     /// memory, so it's safe on any thread.</summary>
     public PresenceSlice Snapshot(PresenceMesh? mesh, DateTime now, Func<string, string> nameOf)
     {
-        if (mesh is null) return PresenceSlice.Empty;
+        if (mesh is null)
+        {
+            Source.Set(PresenceSlice.Empty);
+            return PresenceSlice.Empty;
+        }
         var others = MeshPresence.Others(ui.Replica.Rows, mesh.Self, now, Settings.PresenceExpirySeconds, mesh.Members);
         var colours = MeshNodeColours.Assign(mesh.Members.Append(mesh.Self).Concat(mesh.Machines), mesh.NodeColours);
-        return new(MeshPresence.Viewers(others).ToDictionary(v => v.Key, v => (IReadOnlyList<PresenceMarkInfo>)[.. v.Value.Select(m =>
+        PresenceSlice slice = new(MeshPresence.Viewers(others).ToDictionary(v => v.Key, v => (IReadOnlyList<PresenceMarkInfo>)[.. v.Value.Select(m =>
             new PresenceMarkInfo(m, nameOf(m), colours.GetValueOrDefault(m)))], StringComparer.Ordinal));
+        Source.Set(slice);
+        return slice;
     }
 
     /// <summary>The presence slice with each node named as the sidebar names it (<see cref="Sidebar.SidebarRules.Name(string, string?, string, string?)"/>):

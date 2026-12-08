@@ -32,11 +32,13 @@ public sealed record RemoteMachine(string Machine, string Name, MeshPeers.Peer? 
 /// <summary>
 /// The sidebar's machines > logins > CLIs tree (M.ORCH-T3683): <see cref="Read"/> lays out every other machine from a mesh read,
 /// <see cref="Remote"/> and <see cref="Here"/> turn a machine into its slice section, and <see cref="Update"/> keeps the
-/// <see cref="Slice"/> (this node first), raising <see cref="Changed"/> when it shows something new. Publishing it is
-/// M.ORCH-T3772's.
+/// <see cref="Slice"/> (this node first), raising <see cref="Changed"/> when it shows something new. UiHost publishes it as the
+/// sidebar slice (M.ORCH-T3772).
 /// </summary>
-public sealed class SidebarModel
+public sealed class SidebarModel : IUiSliceSource
 {
+    private Action? sliceChanged;
+
     private string key = JsonSerializer.Serialize(SidebarSlice.Empty);
 
     /// <summary>The tree as last updated.</summary>
@@ -55,7 +57,18 @@ public sealed class SidebarModel
         key = next;
         Slice = slice;
         Changed?.Invoke(this, EventArgs.Empty);
+        sliceChanged?.Invoke();
         return true;
+    }
+
+    string IUiSliceSource.StatePath => Contract.OrchestratorStatePaths.Sidebar;
+
+    object IUiSliceSource.Slice() => Slice;
+
+    event Action? IUiSliceSource.Changed
+    {
+        add => sliceChanged += value;
+        remove => sliceChanged -= value;
     }
 
     /// <summary>Every mesh machine but this one, by name: the members and any machine with <c>mesh_logins</c> rows. A machine's

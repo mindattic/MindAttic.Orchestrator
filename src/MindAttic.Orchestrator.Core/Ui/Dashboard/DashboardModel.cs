@@ -73,6 +73,9 @@ public sealed class DashboardModel : IUiSliceSource
     /// <summary>The login cards and their usage charts (M.ORCH-T3681), changed on the scheduler.</summary>
     public Logins.LoginCardsModel Logins { get; }
 
+    /// <summary>The sidebar's machines > logins > CLIs tree (M.ORCH-T3683).</summary>
+    public Sidebar.SidebarModel Sidebar { get; } = new();
+
     /// <summary>The ticket-less running sessions (M.ORCH-T3688) as WPF's global tab syncs them.</summary>
     public Live.LiveActivityModel LiveActivity { get; } = new();
 

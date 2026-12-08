@@ -624,6 +624,70 @@ public sealed record LoginChart(
 public sealed record ChartsSlice(
     [property: JsonPropertyName("charts")] IReadOnlyList<LoginChart> Charts);
 
+public sealed record PresenceMarkInfo(
+    [property: JsonPropertyName("machine")] string Machine,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("colour")] string? Colour);
+
+/// <summary>Which other nodes have each CLI on screen; empty outside a mesh (Core's PresenceModel).</summary>
+/// <param name="Viewers">By CLI session id: every other node showing it.</param>
+public sealed record PresenceSlice(
+    [property: JsonPropertyName("viewers")] IReadOnlyDictionary<string, IReadOnlyList<PresenceMarkInfo>> Viewers);
+
+[JsonConverter(typeof(JsonStringEnumConverter<TabState2>))]
+public enum TabState2
+{
+    [JsonStringEnumMemberName("idle")] Idle,
+    [JsonStringEnumMemberName("busy")] Busy,
+    [JsonStringEnumMemberName("asking")] Asking,
+    [JsonStringEnumMemberName("goal")] Goal,
+    [JsonStringEnumMemberName("locked")] Locked,
+    [JsonStringEnumMemberName("disabled")] Disabled,
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<TabKind2>))]
+public enum TabKind2
+{
+    [JsonStringEnumMemberName("terminal")] Terminal,
+    [JsonStringEnumMemberName("chat")] Chat,
+}
+
+public sealed record SidebarCli(
+    [property: JsonPropertyName("tabId")] string TabId,
+    [property: JsonPropertyName("title")] string Title,
+    [property: JsonPropertyName("status")] TabState2? Status,
+    [property: JsonPropertyName("kind")] TabKind2 Kind);
+
+public sealed record SidebarLogin(
+    [property: JsonPropertyName("email")] string Email,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("signedInThere")] bool SignedInThere,
+    [property: JsonPropertyName("showBars")] bool ShowBars,
+    [property: JsonPropertyName("canAdd")] bool CanAdd,
+    [property: JsonPropertyName("addDimmed")] bool AddDimmed,
+    [property: JsonPropertyName("locked")] bool Locked,
+    [property: JsonPropertyName("off")] bool Off,
+    [property: JsonPropertyName("expanded")] bool Expanded,
+    [property: JsonPropertyName("clis")] IReadOnlyList<SidebarCli> Clis,
+    [property: JsonPropertyName("statusWord")] string StatusWord,
+    [property: JsonPropertyName("said")] string? Said);
+
+public sealed record SidebarMachine(
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("nodeId")] string NodeId,
+    [property: JsonPropertyName("isThis")] bool IsThis,
+    [property: JsonPropertyName("online")] bool Online,
+    [property: JsonPropertyName("logins")] IReadOnlyList<SidebarLogin> Logins,
+    [property: JsonPropertyName("problem")] string? Problem,
+    [property: JsonPropertyName("note")] string? Note,
+    [property: JsonPropertyName("colour")] string? Colour,
+    [property: JsonPropertyName("expanded")] bool Expanded,
+    [property: JsonPropertyName("mirror")] string? Mirror);
+
+/// <summary>The machines &gt; logins &gt; CLIs tree, this node first, with each node's expansion and each login's lock (Core's SidebarModel).</summary>
+public sealed record SidebarSlice(
+    [property: JsonPropertyName("machines")] IReadOnlyList<SidebarMachine> Machines);
+
 /// <param name="Kind">working, waiting, tickets, quiet, over or other.</param>
 /// <param name="At">ISO 8601 UTC time.</param>
 public sealed record ToastEvent(
@@ -708,6 +772,8 @@ public static class OrchestratorStatePaths
     public const string Billing = "billing";
     public const string Logins = "logins";
     public const string Charts = "charts";
+    public const string Presence = "presence";
+    public const string Sidebar = "sidebar";
 }
 
 /// <summary>Each event name, without the event. prefix (ElectronEvents.Publish takes it so).</summary>

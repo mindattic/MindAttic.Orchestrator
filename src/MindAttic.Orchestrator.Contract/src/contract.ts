@@ -503,6 +503,61 @@ export default defineContract({
       })
       .describe("Every login's usage charts with its own cutoffs (Core's LoginCardsModel).")
       .named('ChartsSlice'),
+    presence: t
+      .object({
+        viewers: t.record(
+          t.array(
+            t.object({
+              machine: t.string(),
+              name: t.string(),
+              colour: t.nullable(t.string().describe('#RRGGBB.')),
+            }).named('PresenceMarkInfo'),
+          ),
+        ).describe('By CLI session id: every other node showing it.'),
+      })
+      .describe("Which other nodes have each CLI on screen; empty outside a mesh (Core's PresenceModel).")
+      .named('PresenceSlice'),
+    sidebar: t
+      .object({
+        machines: t.array(
+          t.object({
+            name: t.string(),
+            nodeId: t.string(),
+            isThis: t.boolean(),
+            online: t.boolean(),
+            logins: t.array(
+              t.object({
+                email: t.string(),
+                name: t.string(),
+                signedInThere: t.boolean(),
+                showBars: t.boolean(),
+                canAdd: t.boolean(),
+                addDimmed: t.boolean(),
+                locked: t.boolean(),
+                off: t.boolean(),
+                expanded: t.boolean(),
+                clis: t.array(
+                  t.object({
+                    tabId: t.string(),
+                    title: t.string(),
+                    status: t.nullable(t.enum(['idle', 'busy', 'asking', 'goal', 'locked', 'disabled']).named('TabState')),
+                    kind: t.enum(['terminal', 'chat']).named('TabKind'),
+                  }).named('SidebarCli'),
+                ),
+                statusWord: t.string(),
+                said: t.nullable(t.string()),
+              }).named('SidebarLogin'),
+            ),
+            problem: t.nullable(t.string()),
+            note: t.nullable(t.string()),
+            colour: t.nullable(t.string()),
+            expanded: t.boolean(),
+            mirror: t.nullable(t.string()),
+          }).named('SidebarMachine'),
+        ),
+      })
+      .describe("The machines > logins > CLIs tree, this node first, with each node's expansion and each login's lock (Core's SidebarModel).")
+      .named('SidebarSlice'),
   },
   events: {
     toast: t.object({

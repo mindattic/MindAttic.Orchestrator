@@ -2875,6 +2875,246 @@
       ],
       "additionalProperties": false,
       "description": "Every login's usage charts with its own cutoffs (Core's LoginCardsModel)."
+    },
+    "presence": {
+      "type": "object",
+      "properties": {
+        "viewers": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "machine": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "colour": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "#RRGGBB."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "machine",
+                "name",
+                "colour"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "description": "By CLI session id: every other node showing it."
+        }
+      },
+      "required": [
+        "viewers"
+      ],
+      "additionalProperties": false,
+      "description": "Which other nodes have each CLI on screen; empty outside a mesh (Core's PresenceModel)."
+    },
+    "sidebar": {
+      "type": "object",
+      "properties": {
+        "machines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "nodeId": {
+                "type": "string"
+              },
+              "isThis": {
+                "type": "boolean"
+              },
+              "online": {
+                "type": "boolean"
+              },
+              "logins": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "email": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "signedInThere": {
+                      "type": "boolean"
+                    },
+                    "showBars": {
+                      "type": "boolean"
+                    },
+                    "canAdd": {
+                      "type": "boolean"
+                    },
+                    "addDimmed": {
+                      "type": "boolean"
+                    },
+                    "locked": {
+                      "type": "boolean"
+                    },
+                    "off": {
+                      "type": "boolean"
+                    },
+                    "expanded": {
+                      "type": "boolean"
+                    },
+                    "clis": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "tabId": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "idle",
+                                  "busy",
+                                  "asking",
+                                  "goal",
+                                  "locked",
+                                  "disabled"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "terminal",
+                              "chat"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "tabId",
+                          "title",
+                          "status",
+                          "kind"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "statusWord": {
+                      "type": "string"
+                    },
+                    "said": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "email",
+                    "name",
+                    "signedInThere",
+                    "showBars",
+                    "canAdd",
+                    "addDimmed",
+                    "locked",
+                    "off",
+                    "expanded",
+                    "clis",
+                    "statusWord",
+                    "said"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "problem": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "note": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "colour": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "expanded": {
+                "type": "boolean"
+              },
+              "mirror": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "nodeId",
+              "isThis",
+              "online",
+              "logins",
+              "problem",
+              "note",
+              "colour",
+              "expanded",
+              "mirror"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "machines"
+      ],
+      "additionalProperties": false,
+      "description": "The machines > logins > CLIs tree, this node first, with each node's expansion and each login's lock (Core's SidebarModel)."
     }
   },
   "events": {

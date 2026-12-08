@@ -19,6 +19,7 @@ using CoreLogins = MindAttic.Orchestrator.Ui.Dashboard.Logins;
 using CoreTabs = MindAttic.Orchestrator.Ui.Dashboard.Tabs;
 using BillingSlice = MindAttic.Orchestrator.Ui.Contract.BillingSlice;
 using CoreNotices = MindAttic.Orchestrator.Ui.Dashboard.Notices;
+using CoreSidebar = MindAttic.Orchestrator.Ui.Dashboard.Sidebar;
 using HostStatsSlice = MindAttic.Orchestrator.Ui.Contract.HostStatsSlice;
 using InboxSlice = MindAttic.Orchestrator.Ui.Contract.InboxSlice;
 using LiveActivitySlice = MindAttic.Orchestrator.Ui.Contract.LiveActivitySlice;
@@ -28,8 +29,10 @@ using NoticesSlice = MindAttic.Orchestrator.Ui.Contract.NoticesSlice;
 using NotificationsSlice = MindAttic.Orchestrator.Ui.Contract.NotificationsSlice;
 using PhasesSlice = MindAttic.Orchestrator.Ui.Contract.PhasesSlice;
 using PlansSlice = MindAttic.Orchestrator.Ui.Contract.PlansSlice;
+using PresenceSlice = MindAttic.Orchestrator.Ui.Contract.PresenceSlice;
 using PromptsSlice = MindAttic.Orchestrator.Ui.Contract.PromptsSlice;
 using SessionsSlice = MindAttic.Orchestrator.Ui.Contract.SessionsSlice;
+using SidebarSlice = MindAttic.Orchestrator.Ui.Contract.SidebarSlice;
 using TabEntry = MindAttic.Orchestrator.Ui.Contract.TabEntry;
 using TabKind = MindAttic.Orchestrator.Ui.Contract.TabKind;
 using TabState = MindAttic.Orchestrator.Ui.Contract.TabState;
@@ -104,6 +107,7 @@ public sealed class SliceAdapterTests
                 OrchestratorStatePaths.Notifications, OrchestratorStatePaths.Inbox, OrchestratorStatePaths.Waiting,
                 OrchestratorStatePaths.Prompts, OrchestratorStatePaths.Phases, OrchestratorStatePaths.Activity,
                 OrchestratorStatePaths.Billing, OrchestratorStatePaths.Logins, OrchestratorStatePaths.Charts,
+                OrchestratorStatePaths.Presence, OrchestratorStatePaths.Sidebar,
             }));
             foreach (var path in paths) Assert.That(state.Seq(path), Is.GreaterThanOrEqualTo(1), path);
             Assert.That(state.Get<HostStatsSlice>(OrchestratorStatePaths.HostStats)!.Drives, Is.Empty);
@@ -119,6 +123,8 @@ public sealed class SliceAdapterTests
             Assert.That(state.Get<BillingSlice>(OrchestratorStatePaths.Billing)!.Mode, Is.Null);
             Assert.That(state.Get<LoginsSlice>(OrchestratorStatePaths.Logins)!.Logins, Is.Empty);
             Assert.That(state.Get<ChartsSlice>(OrchestratorStatePaths.Charts)!.Charts, Is.Empty);
+            Assert.That(state.Get<PresenceSlice>(OrchestratorStatePaths.Presence)!.Viewers, Is.Empty);
+            Assert.That(state.Get<SidebarSlice>(OrchestratorStatePaths.Sidebar)!.Machines, Is.Empty);
         });
 
         await app.StopAsync();
@@ -141,6 +147,9 @@ public sealed class SliceAdapterTests
         model.Billing.Say("Switched", DateTime.UtcNow);
         model.Logins.Update([CoreLogins.LoginCardsModel.Card("a@example.com", "A", "#123456", null, DateTime.UtcNow, true, false, false, "Team")],
             [new CoreLogins.LoginChart("a@example.com", null, null, 98, 90)]);
+        model.Sidebar.Update(new CoreSidebar.SidebarMachine("Here", "n1", true, true,
+            [new("a@example.com", "A", true, true, true, false, false, false, true,
+                [new("t1", "Repo", CoreTabs.TabState.Busy, CoreTabs.TabKind.Terminal)])]), []);
         await Task.Delay(300);
 
         var host = state.Get<HostStatsSlice>(OrchestratorStatePaths.HostStats)!;
@@ -161,6 +170,8 @@ public sealed class SliceAdapterTests
             Assert.That(state.Get<BillingSlice>(OrchestratorStatePaths.Billing)!.Detail, Is.EqualTo("Switched"));
             Assert.That(state.Get<LoginsSlice>(OrchestratorStatePaths.Logins)!.Logins.Single().FiveHour.Band, Is.EqualTo(UsageBand.Low));
             Assert.That(state.Get<ChartsSlice>(OrchestratorStatePaths.Charts)!.Charts.Single().WeeklyCutoffPercent, Is.EqualTo(90));
+            Assert.That(state.Get<SidebarSlice>(OrchestratorStatePaths.Sidebar)!.Machines.Single().Logins.Single().Clis.Single().Status,
+                Is.EqualTo(TabState.Busy));
         });
 
         await app.StopAsync();
