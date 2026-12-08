@@ -13,13 +13,16 @@ using MindAttic.Orchestrator.Ui.Contract;
 using MindAttic.Orchestrator.Ui.Dashboard;
 using MindAttic.Orchestrator.UiHost;
 using NUnit.Framework;
+using ChartsSlice = MindAttic.Orchestrator.Ui.Contract.ChartsSlice;
 using CoreLive = MindAttic.Orchestrator.Ui.Dashboard.Live;
+using CoreLogins = MindAttic.Orchestrator.Ui.Dashboard.Logins;
 using CoreTabs = MindAttic.Orchestrator.Ui.Dashboard.Tabs;
 using BillingSlice = MindAttic.Orchestrator.Ui.Contract.BillingSlice;
 using CoreNotices = MindAttic.Orchestrator.Ui.Dashboard.Notices;
 using HostStatsSlice = MindAttic.Orchestrator.Ui.Contract.HostStatsSlice;
 using InboxSlice = MindAttic.Orchestrator.Ui.Contract.InboxSlice;
 using LiveActivitySlice = MindAttic.Orchestrator.Ui.Contract.LiveActivitySlice;
+using LoginsSlice = MindAttic.Orchestrator.Ui.Contract.LoginsSlice;
 using MemoryLevel = MindAttic.Orchestrator.Ui.Contract.MemoryLevel;
 using NoticesSlice = MindAttic.Orchestrator.Ui.Contract.NoticesSlice;
 using NotificationsSlice = MindAttic.Orchestrator.Ui.Contract.NotificationsSlice;
@@ -31,6 +34,7 @@ using TabEntry = MindAttic.Orchestrator.Ui.Contract.TabEntry;
 using TabKind = MindAttic.Orchestrator.Ui.Contract.TabKind;
 using TabState = MindAttic.Orchestrator.Ui.Contract.TabState;
 using TabsSlice = MindAttic.Orchestrator.Ui.Contract.TabsSlice;
+using UsageBand = MindAttic.Orchestrator.Ui.Contract.UsageBand;
 using WaitingSlice = MindAttic.Orchestrator.Ui.Contract.WaitingSlice;
 
 namespace MindAttic.Orchestrator.Tests;
@@ -99,7 +103,7 @@ public sealed class SliceAdapterTests
                 OrchestratorStatePaths.Sessions, OrchestratorStatePaths.Plans, OrchestratorStatePaths.Notices,
                 OrchestratorStatePaths.Notifications, OrchestratorStatePaths.Inbox, OrchestratorStatePaths.Waiting,
                 OrchestratorStatePaths.Prompts, OrchestratorStatePaths.Phases, OrchestratorStatePaths.Activity,
-                OrchestratorStatePaths.Billing,
+                OrchestratorStatePaths.Billing, OrchestratorStatePaths.Logins, OrchestratorStatePaths.Charts,
             }));
             foreach (var path in paths) Assert.That(state.Seq(path), Is.GreaterThanOrEqualTo(1), path);
             Assert.That(state.Get<HostStatsSlice>(OrchestratorStatePaths.HostStats)!.Drives, Is.Empty);
@@ -113,6 +117,8 @@ public sealed class SliceAdapterTests
             Assert.That(state.Get<PhasesSlice>(OrchestratorStatePaths.Phases)!.Phases, Is.Empty);
             Assert.That(state.Get<LiveActivitySlice>(OrchestratorStatePaths.Activity)!.Rows, Is.Empty);
             Assert.That(state.Get<BillingSlice>(OrchestratorStatePaths.Billing)!.Mode, Is.Null);
+            Assert.That(state.Get<LoginsSlice>(OrchestratorStatePaths.Logins)!.Logins, Is.Empty);
+            Assert.That(state.Get<ChartsSlice>(OrchestratorStatePaths.Charts)!.Charts, Is.Empty);
         });
 
         await app.StopAsync();
@@ -133,6 +139,8 @@ public sealed class SliceAdapterTests
         model.Notices.Waiting.Update(["s1"], DateTime.UtcNow);
         Mesh.PromptQueue.Add(model.MeshUi.Replica, "s1", "hello", "me");
         model.Billing.Say("Switched", DateTime.UtcNow);
+        model.Logins.Update([CoreLogins.LoginCardsModel.Card("a@example.com", "A", "#123456", null, DateTime.UtcNow, true, false, false, "Team")],
+            [new CoreLogins.LoginChart("a@example.com", null, null, 98, 90)]);
         await Task.Delay(300);
 
         var host = state.Get<HostStatsSlice>(OrchestratorStatePaths.HostStats)!;
@@ -151,6 +159,8 @@ public sealed class SliceAdapterTests
             Assert.That(state.Get<WaitingSlice>(OrchestratorStatePaths.Waiting)!.Keys, Is.EqualTo(new[] { "s1" }));
             Assert.That(state.Get<PromptsSlice>(OrchestratorStatePaths.Prompts)!.Queues.Single().Items.Single().Text, Is.EqualTo("hello"));
             Assert.That(state.Get<BillingSlice>(OrchestratorStatePaths.Billing)!.Detail, Is.EqualTo("Switched"));
+            Assert.That(state.Get<LoginsSlice>(OrchestratorStatePaths.Logins)!.Logins.Single().FiveHour.Band, Is.EqualTo(UsageBand.Low));
+            Assert.That(state.Get<ChartsSlice>(OrchestratorStatePaths.Charts)!.Charts.Single().WeeklyCutoffPercent, Is.EqualTo(90));
         });
 
         await app.StopAsync();

@@ -520,6 +520,110 @@ public sealed record BillingSlice(
     [property: JsonPropertyName("detail")] string Detail,
     [property: JsonPropertyName("clis")] IReadOnlyList<string> Clis);
 
+[JsonConverter(typeof(JsonStringEnumConverter<UsageBand>))]
+public enum UsageBand
+{
+    [JsonStringEnumMemberName("low")] Low,
+    [JsonStringEnumMemberName("mid")] Mid,
+    [JsonStringEnumMemberName("high")] High,
+}
+
+/// <param name="Bar">The bar's fill: the used percent, never below 0.</param>
+public sealed record UsageWindow(
+    [property: JsonPropertyName("used")] double? Used,
+    [property: JsonPropertyName("resetAt")] string? ResetAt,
+    [property: JsonPropertyName("bar")] double Bar,
+    [property: JsonPropertyName("band")] UsageBand Band);
+
+[JsonConverter(typeof(JsonStringEnumConverter<UsageBand2>))]
+public enum UsageBand2
+{
+    [JsonStringEnumMemberName("low")] Low,
+    [JsonStringEnumMemberName("mid")] Mid,
+    [JsonStringEnumMemberName("high")] High,
+}
+
+/// <param name="Bar">The bar's fill: the used percent, never below 0.</param>
+public sealed record UsageWindow2(
+    [property: JsonPropertyName("used")] double? Used,
+    [property: JsonPropertyName("resetAt")] string? ResetAt,
+    [property: JsonPropertyName("bar")] double Bar,
+    [property: JsonPropertyName("band")] UsageBand2 Band);
+
+public sealed record LoginCard(
+    [property: JsonPropertyName("email")] string Email,
+    [property: JsonPropertyName("displayName")] string DisplayName,
+    [property: JsonPropertyName("color")] string? Color,
+    [property: JsonPropertyName("signedIn")] bool SignedIn,
+    [property: JsonPropertyName("locked")] bool Locked,
+    [property: JsonPropertyName("off")] bool Off,
+    [property: JsonPropertyName("fiveHour")] UsageWindow FiveHour,
+    [property: JsonPropertyName("weekly")] UsageWindow2 Weekly,
+    [property: JsonPropertyName("billing")] string? Billing,
+    [property: JsonPropertyName("org")] string? Org);
+
+/// <summary>Every login's card: its 5-hour and weekly bars, lock and off state, billing and org (Core's LoginCardsModel).</summary>
+public sealed record LoginsSlice(
+    [property: JsonPropertyName("logins")] IReadOnlyList<LoginCard> Logins);
+
+[JsonConverter(typeof(JsonStringEnumConverter<ChartTone>))]
+public enum ChartTone
+{
+    [JsonStringEnumMemberName("accent")] Accent,
+    [JsonStringEnumMemberName("good")] Good,
+    [JsonStringEnumMemberName("warn")] Warn,
+    [JsonStringEnumMemberName("bad")] Bad,
+}
+
+/// <param name="AtUtc">ISO 8601 UTC time.</param>
+public sealed record ChartPoint(
+    [property: JsonPropertyName("atUtc")] string AtUtc,
+    [property: JsonPropertyName("percent")] double Percent,
+    [property: JsonPropertyName("tone")] ChartTone? Tone);
+
+/// <param name="AtUtc">ISO 8601 UTC time.</param>
+public sealed record ChartProjection(
+    [property: JsonPropertyName("atUtc")] string AtUtc,
+    [property: JsonPropertyName("percent")] double Percent,
+    [property: JsonPropertyName("tone")] ChartTone? Tone,
+    [property: JsonPropertyName("label")] string? Label);
+
+[JsonConverter(typeof(JsonStringEnumConverter<ChartDash>))]
+public enum ChartDash
+{
+    [JsonStringEnumMemberName("solid")] Solid,
+    [JsonStringEnumMemberName("dashed")] Dashed,
+    [JsonStringEnumMemberName("dotted")] Dotted,
+}
+
+public sealed record ChartReferenceLine(
+    [property: JsonPropertyName("path")] IReadOnlyList<ChartPoint> Path,
+    [property: JsonPropertyName("tone")] ChartTone? Tone,
+    [property: JsonPropertyName("dash")] ChartDash Dash,
+    [property: JsonPropertyName("thickness")] double Thickness,
+    [property: JsonPropertyName("label")] string? Label);
+
+/// <param name="StartUtc">ISO 8601 UTC time.</param>
+/// <param name="EndUtc">ISO 8601 UTC time.</param>
+public sealed record ChartSeries(
+    [property: JsonPropertyName("startUtc")] string StartUtc,
+    [property: JsonPropertyName("endUtc")] string EndUtc,
+    [property: JsonPropertyName("points")] IReadOnlyList<ChartPoint> Points,
+    [property: JsonPropertyName("endLabel")] string? EndLabel,
+    [property: JsonPropertyName("projection")] ChartProjection? Projection,
+    [property: JsonPropertyName("referenceLines")] IReadOnlyList<ChartReferenceLine>? ReferenceLines);
+
+public sealed record LoginChart(
+    [property: JsonPropertyName("email")] string Email,
+    [property: JsonPropertyName("fiveHour")] ChartSeries? FiveHour,
+    [property: JsonPropertyName("weekly")] ChartSeries? Weekly,
+    [property: JsonPropertyName("fiveHourCutoffPercent")] long FiveHourCutoffPercent,
+    [property: JsonPropertyName("weeklyCutoffPercent")] long WeeklyCutoffPercent);
+
+/// <summary>Every login's usage charts with its own cutoffs (Core's LoginCardsModel).</summary>
+public sealed record ChartsSlice(
+    [property: JsonPropertyName("charts")] IReadOnlyList<LoginChart> Charts);
+
 /// <param name="Kind">working, waiting, tickets, quiet, over or other.</param>
 /// <param name="At">ISO 8601 UTC time.</param>
 public sealed record ToastEvent(
@@ -602,6 +706,8 @@ public static class OrchestratorStatePaths
     public const string Phases = "phases";
     public const string Activity = "activity";
     public const string Billing = "billing";
+    public const string Logins = "logins";
+    public const string Charts = "charts";
 }
 
 /// <summary>Each event name, without the event. prefix (ElectronEvents.Publish takes it so).</summary>

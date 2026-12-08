@@ -23,6 +23,40 @@ function command<P extends ObjectSchema<Shape>, R extends Schema>(params: P, res
   return { params, result, description };
 }
 
+const chartTone = t.enum(['accent', 'good', 'warn', 'bad']).named('ChartTone');
+
+const chartPoint = t.object({
+  atUtc: t.string().describe('ISO 8601 UTC time.'),
+  percent: t.number(),
+  tone: t.nullable(chartTone),
+}).named('ChartPoint');
+
+const chartSeries = t.object({
+  startUtc: t.string().describe('ISO 8601 UTC time.'),
+  endUtc: t.string().describe('ISO 8601 UTC time.'),
+  points: t.array(chartPoint),
+  endLabel: t.nullable(t.string()),
+  projection: t.nullable(
+    t.object({
+      atUtc: t.string().describe('ISO 8601 UTC time.'),
+      percent: t.number(),
+      tone: t.nullable(chartTone),
+      label: t.nullable(t.string()),
+    }).named('ChartProjection'),
+  ),
+  referenceLines: t.nullable(
+    t.array(
+      t.object({
+        path: t.array(chartPoint),
+        tone: t.nullable(chartTone),
+        dash: t.enum(['solid', 'dashed', 'dotted']).named('ChartDash'),
+        thickness: t.number(),
+        label: t.nullable(t.string()),
+      }).named('ChartReferenceLine'),
+    ),
+  ),
+}).named('ChartSeries');
+
 export default defineContract({
   name: 'Orchestrator',
   namespace: 'MindAttic.Orchestrator.Ui.Contract',
@@ -426,6 +460,49 @@ export default defineContract({
       })
       .describe("Who every CLI bills and what the last switch said (Core's BillingModel).")
       .named('BillingSlice'),
+    logins: t
+      .object({
+        logins: t.array(
+          t.object({
+            email: t.string(),
+            displayName: t.string(),
+            color: t.nullable(t.string().describe('#RRGGBB.')),
+            signedIn: t.boolean(),
+            locked: t.boolean(),
+            off: t.boolean(),
+            fiveHour: t.object({
+              used: t.nullable(t.number().describe('Percent; null before any reading.')),
+              resetAt: t.nullable(t.string().describe('ISO 8601 UTC time.')),
+              bar: t.number().describe("The bar's fill: the used percent, never below 0."),
+              band: t.enum(['low', 'mid', 'high']).named('UsageBand'),
+            }).named('UsageWindow'),
+            weekly: t.object({
+              used: t.nullable(t.number().describe('Percent; null before any reading.')),
+              resetAt: t.nullable(t.string().describe('ISO 8601 UTC time.')),
+              bar: t.number().describe("The bar's fill: the used percent, never below 0."),
+              band: t.enum(['low', 'mid', 'high']).named('UsageBand'),
+            }).named('UsageWindow'),
+            billing: t.nullable(t.string()),
+            org: t.nullable(t.string()),
+          }).named('LoginCard'),
+        ),
+      })
+      .describe("Every login's card: its 5-hour and weekly bars, lock and off state, billing and org (Core's LoginCardsModel).")
+      .named('LoginsSlice'),
+    charts: t
+      .object({
+        charts: t.array(
+          t.object({
+            email: t.string(),
+            fiveHour: t.nullable(chartSeries),
+            weekly: t.nullable(chartSeries),
+            fiveHourCutoffPercent: t.integer(),
+            weeklyCutoffPercent: t.integer(),
+          }).named('LoginChart'),
+        ),
+      })
+      .describe("Every login's usage charts with its own cutoffs (Core's LoginCardsModel).")
+      .named('ChartsSlice'),
   },
   events: {
     toast: t.object({

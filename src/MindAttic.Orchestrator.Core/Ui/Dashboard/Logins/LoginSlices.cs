@@ -66,3 +66,9 @@ public sealed record LoginCard(string Email, string DisplayName, string? Color, 
 /// <summary>One login's charts in the charts slice, with the cutoffs the login stops at (98% of 5 hours and 90% of the week by
 /// default, each login's own when set): the 5-hour series (null for a solo Ultra login, which has none worth charting) and the weekly.</summary>
 public sealed record LoginChart(string Email, ChartSeries? FiveHour, ChartSeries? Weekly, int FiveHourCutoffPercent, int WeeklyCutoffPercent);
+
+/// <summary>The logins slice: every login's card (M.ORCH-T3772).</summary>
+public sealed record LoginsSlice(IReadOnlyList<LoginCard> Logins);
+
+/// <summary>The charts slice: every login's usage charts (M.ORCH-T3772).</summary>
+public sealed record ChartsSlice(IReadOnlyList<LoginChart> Charts);

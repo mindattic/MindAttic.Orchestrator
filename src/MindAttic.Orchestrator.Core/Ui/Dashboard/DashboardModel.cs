@@ -35,6 +35,7 @@ public sealed class DashboardModel : IUiSliceSource
         Lease = new DispatchLease(Store.Directory, db: Store.Db);
         Aggregator = new StatusAggregator(options ?? OrchestratorOptions.Load(), Store, new RateLimitStatusWriter { Db = Store.Db }, Lease);
         Control = new SessionControl(Aggregator.Options);
+        Logins = new(scheduler);
     }
 
     /// <summary>Where the model's reported changes run.</summary>
@@ -68,6 +69,9 @@ public sealed class DashboardModel : IUiSliceSource
 
     /// <summary>The host readout (M.ORCH-T3688): this machine's drives and RAM and every mesh node's RAM and CPU (M.ORCH-T3775).</summary>
     public Live.HostStatsModel HostStats { get; } = new();
+
+    /// <summary>The login cards and their usage charts (M.ORCH-T3681), changed on the scheduler.</summary>
+    public Logins.LoginCardsModel Logins { get; }
 
     /// <summary>The ticket-less running sessions (M.ORCH-T3688) as WPF's global tab syncs them.</summary>
     public Live.LiveActivityModel LiveActivity { get; } = new();

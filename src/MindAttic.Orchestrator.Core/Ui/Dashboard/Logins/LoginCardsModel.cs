@@ -5,7 +5,8 @@ namespace MindAttic.Orchestrator.Ui.Dashboard.Logins;
 /// <summary>
 /// The login cards and their usage charts, UI-neutral (M.ORCH-T3681): the logins slice (each login's 5-hour and weekly bars,
 /// reset times, lock/off state, billing and org) and the charts slice (each login's series with its cutoffs), held here and
-/// changed on the <see cref="IUiScheduler"/>, with the card and chart rules the WPF dashboard draws by.
+/// changed on the <see cref="IUiScheduler"/>, with the card and chart rules the WPF dashboard draws by. A host publishes them
+/// through <see cref="LoginsSource"/> and <see cref="ChartsSource"/> (M.ORCH-T3772).
 /// </summary>
 public sealed class LoginCardsModel(IUiScheduler scheduler)
 {
@@ -17,6 +18,12 @@ public sealed class LoginCardsModel(IUiScheduler scheduler)
 
     /// <summary>The charts slice.</summary>
     public IReadOnlyList<LoginChart> Charts => Volatile.Read(ref charts);
+
+    /// <summary>The logins slice as a host publishes it, set with each <see cref="Update"/> that changed it.</summary>
+    public UiSliceValue<LoginsSlice> LoginsSource { get; } = new(Contract.OrchestratorStatePaths.Logins, new([]));
+
+    /// <summary>The charts slice as a host publishes it, set with each <see cref="Update"/> that changed it.</summary>
+    public UiSliceValue<ChartsSlice> ChartsSource { get; } = new(Contract.OrchestratorStatePaths.Charts, new([]));
 
     /// <summary>Raised on the scheduler after <see cref="Update"/> changed either slice.</summary>
     public event EventHandler? Changed;
@@ -31,6 +38,8 @@ public sealed class LoginCardsModel(IUiScheduler scheduler)
             if (logins.SequenceEqual(nextLogins) && charts.SequenceEqual(nextCharts)) return;
             Volatile.Write(ref logins, nextLogins);
             Volatile.Write(ref charts, nextCharts);
+            LoginsSource.Set(new(nextLogins));
+            ChartsSource.Set(new(nextCharts));
             Changed?.Invoke(this, EventArgs.Empty);
         });
     }

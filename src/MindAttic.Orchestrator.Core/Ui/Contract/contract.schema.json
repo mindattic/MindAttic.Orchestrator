@@ -2221,6 +2221,660 @@
       ],
       "additionalProperties": false,
       "description": "Who every CLI bills and what the last switch said (Core's BillingModel)."
+    },
+    "logins": {
+      "type": "object",
+      "properties": {
+        "logins": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "email": {
+                "type": "string"
+              },
+              "displayName": {
+                "type": "string"
+              },
+              "color": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "#RRGGBB."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "signedIn": {
+                "type": "boolean"
+              },
+              "locked": {
+                "type": "boolean"
+              },
+              "off": {
+                "type": "boolean"
+              },
+              "fiveHour": {
+                "type": "object",
+                "properties": {
+                  "used": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "description": "Percent; null before any reading."
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "resetAt": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "description": "ISO 8601 UTC time."
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "bar": {
+                    "type": "number",
+                    "description": "The bar's fill: the used percent, never below 0."
+                  },
+                  "band": {
+                    "type": "string",
+                    "enum": [
+                      "low",
+                      "mid",
+                      "high"
+                    ]
+                  }
+                },
+                "required": [
+                  "used",
+                  "resetAt",
+                  "bar",
+                  "band"
+                ],
+                "additionalProperties": false
+              },
+              "weekly": {
+                "type": "object",
+                "properties": {
+                  "used": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "description": "Percent; null before any reading."
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "resetAt": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "description": "ISO 8601 UTC time."
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "bar": {
+                    "type": "number",
+                    "description": "The bar's fill: the used percent, never below 0."
+                  },
+                  "band": {
+                    "type": "string",
+                    "enum": [
+                      "low",
+                      "mid",
+                      "high"
+                    ]
+                  }
+                },
+                "required": [
+                  "used",
+                  "resetAt",
+                  "bar",
+                  "band"
+                ],
+                "additionalProperties": false
+              },
+              "billing": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "org": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "email",
+              "displayName",
+              "color",
+              "signedIn",
+              "locked",
+              "off",
+              "fiveHour",
+              "weekly",
+              "billing",
+              "org"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "logins"
+      ],
+      "additionalProperties": false,
+      "description": "Every login's card: its 5-hour and weekly bars, lock and off state, billing and org (Core's LoginCardsModel)."
+    },
+    "charts": {
+      "type": "object",
+      "properties": {
+        "charts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "email": {
+                "type": "string"
+              },
+              "fiveHour": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "startUtc": {
+                        "type": "string",
+                        "description": "ISO 8601 UTC time."
+                      },
+                      "endUtc": {
+                        "type": "string",
+                        "description": "ISO 8601 UTC time."
+                      },
+                      "points": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "atUtc": {
+                              "type": "string",
+                              "description": "ISO 8601 UTC time."
+                            },
+                            "percent": {
+                              "type": "number"
+                            },
+                            "tone": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "accent",
+                                    "good",
+                                    "warn",
+                                    "bad"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "atUtc",
+                            "percent",
+                            "tone"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "endLabel": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "projection": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "atUtc": {
+                                "type": "string",
+                                "description": "ISO 8601 UTC time."
+                              },
+                              "percent": {
+                                "type": "number"
+                              },
+                              "tone": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "accent",
+                                      "good",
+                                      "warn",
+                                      "bad"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "label": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "atUtc",
+                              "percent",
+                              "tone",
+                              "label"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "referenceLines": {
+                        "anyOf": [
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "path": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "atUtc": {
+                                        "type": "string",
+                                        "description": "ISO 8601 UTC time."
+                                      },
+                                      "percent": {
+                                        "type": "number"
+                                      },
+                                      "tone": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "enum": [
+                                              "accent",
+                                              "good",
+                                              "warn",
+                                              "bad"
+                                            ]
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "atUtc",
+                                      "percent",
+                                      "tone"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "tone": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "accent",
+                                        "good",
+                                        "warn",
+                                        "bad"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "dash": {
+                                  "type": "string",
+                                  "enum": [
+                                    "solid",
+                                    "dashed",
+                                    "dotted"
+                                  ]
+                                },
+                                "thickness": {
+                                  "type": "number"
+                                },
+                                "label": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "path",
+                                "tone",
+                                "dash",
+                                "thickness",
+                                "label"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "startUtc",
+                      "endUtc",
+                      "points",
+                      "endLabel",
+                      "projection",
+                      "referenceLines"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "weekly": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "startUtc": {
+                        "type": "string",
+                        "description": "ISO 8601 UTC time."
+                      },
+                      "endUtc": {
+                        "type": "string",
+                        "description": "ISO 8601 UTC time."
+                      },
+                      "points": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "atUtc": {
+                              "type": "string",
+                              "description": "ISO 8601 UTC time."
+                            },
+                            "percent": {
+                              "type": "number"
+                            },
+                            "tone": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "accent",
+                                    "good",
+                                    "warn",
+                                    "bad"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "atUtc",
+                            "percent",
+                            "tone"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "endLabel": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "projection": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "atUtc": {
+                                "type": "string",
+                                "description": "ISO 8601 UTC time."
+                              },
+                              "percent": {
+                                "type": "number"
+                              },
+                              "tone": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "accent",
+                                      "good",
+                                      "warn",
+                                      "bad"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "label": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "atUtc",
+                              "percent",
+                              "tone",
+                              "label"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "referenceLines": {
+                        "anyOf": [
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "path": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "atUtc": {
+                                        "type": "string",
+                                        "description": "ISO 8601 UTC time."
+                                      },
+                                      "percent": {
+                                        "type": "number"
+                                      },
+                                      "tone": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "enum": [
+                                              "accent",
+                                              "good",
+                                              "warn",
+                                              "bad"
+                                            ]
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "atUtc",
+                                      "percent",
+                                      "tone"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "tone": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "accent",
+                                        "good",
+                                        "warn",
+                                        "bad"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "dash": {
+                                  "type": "string",
+                                  "enum": [
+                                    "solid",
+                                    "dashed",
+                                    "dotted"
+                                  ]
+                                },
+                                "thickness": {
+                                  "type": "number"
+                                },
+                                "label": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "path",
+                                "tone",
+                                "dash",
+                                "thickness",
+                                "label"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "startUtc",
+                      "endUtc",
+                      "points",
+                      "endLabel",
+                      "projection",
+                      "referenceLines"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "fiveHourCutoffPercent": {
+                "type": "integer"
+              },
+              "weeklyCutoffPercent": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "email",
+              "fiveHour",
+              "weekly",
+              "fiveHourCutoffPercent",
+              "weeklyCutoffPercent"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "charts"
+      ],
+      "additionalProperties": false,
+      "description": "Every login's usage charts with its own cutoffs (Core's LoginCardsModel)."
     }
   },
   "events": {

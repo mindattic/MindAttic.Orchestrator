@@ -39,7 +39,9 @@ toasts alive, each a `ToastItem` of its id and `ToastRow`), `inbox` (`InboxSlice
 `waiting` (`WaitingSlice`: the CLIs waiting on the person, oldest first), `prompts` (`PromptsSlice`: every CLI's
 `PromptQueueState` with its `QueuedPrompt`s), `phases` (`PhasesSlice`: every repo's `PhaseRow` on the Roadmap with its
 `PhaseEpic`s), `activity` (`LiveActivitySlice`: the running sessions with no ticket, as `LiveActivityRow`), `billing`
-(`BillingSlice`: who every CLI bills and what the last switch said), and the four UiHost events.
+(`BillingSlice`: who every CLI bills and what the last switch said), `logins` (`LoginsSlice`: every `LoginCard` with its
+5-hour and weekly `UsageWindow`), `charts` (`ChartsSlice`: every `LoginChart`, its `ChartSeries` and cutoffs), and the four
+UiHost events.
 
 Where the generator writes (M.ORCH-T3789): `--records-out` is `src/MindAttic.Orchestrator.Core/Ui/Contract`
 (`Orchestrator.Contract.g.cs` and `contract.schema.json`), so the records compile in Core, which needs nothing from
@@ -63,8 +65,9 @@ at `sessions` and `DashboardModel.Plans` at `plans` (the dashboard's one plans l
 `DashboardModel.Notices`' four `UiSliceValue` sources at `notices`, `notifications`, `inbox` and `waiting` (each set as WPF
 works it out), `DashboardModel.Prompts` at `prompts` (read from the shared replica's `queue/` rows),
 `DashboardModel.Plans.PhasesSource` at `phases` (set when the Roadmap is read), and `DashboardModel.LiveActivity` at
-`activity` and `DashboardModel.Billing` at `billing` (WPF's global tab feeds both). The remaining areas (logins and
-charts, presence, sidebar, assigned work, agents, repos, users, orgs) are M.ORCH-T3772's child tasks.
+`activity` and `DashboardModel.Billing` at `billing` (WPF's global tab feeds both), and `DashboardModel.Logins`' two
+`UiSliceValue` sources at `logins` and `charts` (set by `LoginCardsModel.Update`, which WPF doesn't call yet). The
+remaining areas (presence, sidebar, assigned work, agents, repos, users, orgs) are M.ORCH-T3772's child tasks.
 
 ## 1. Envelope
 
