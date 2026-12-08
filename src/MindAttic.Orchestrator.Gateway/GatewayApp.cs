@@ -7,6 +7,10 @@ using MindAttic.Orchestrator.Term;
 
 namespace MindAttic.Orchestrator.Gateway;
 
+/// <summary>The mesh link endpoint's handler (it runs the inner mutual TLS and keeps the link while the request lives) and the
+/// WebSocket's keep-alive and idle timeout, from the link settings.</summary>
+internal sealed record MeshLinkEndpoint(Func<Stream, CancellationToken, Task> Accept, TimeSpan KeepAlive, TimeSpan IdleTimeout);
+
 /// <summary>Everything the endpoints use; the gateway's Program builds the real one, a test its own.</summary>
 internal sealed class GatewayServices
 {
@@ -64,6 +68,10 @@ internal sealed class GatewayServices
     /// (<c>submit</c> or <c>collect</c>), the caller's address and the body, to an exit code and output (<c>orchestrator mesh
     /// enrol</c>'s). None by default, and then both answer 404.</summary>
     public Func<string, string, string, CancellationToken, Task<(int ExitCode, string Output)>>? MeshEnrol { get; init; }
+
+    /// <summary>Hands a mesh peer's <c>GET /mesh/link</c> WebSocket to this node's link manager (M.ORCH-T3700,
+    /// <c>PeerConnectionManager.AcceptWssAsync</c>). None by default, and then it answers 404.</summary>
+    public MeshLinkEndpoint? MeshLink { get; init; }
 
     /// <summary>Hands a mesh peer's poke at <c>POST /mesh/poke</c> to this machine's dashboards (M.ORCH-T2693); none by default.</summary>
     public Action<MeshPokeEvent> MeshPoked { get; init; } = _ => { };
@@ -206,6 +214,8 @@ internal sealed record TokenResponse(
 /// gateway's certificate check out, the join then waiting on a person's <c>orchestrator mesh approve</c>. <c>POST
 /// /mesh/enrol/collect</c>: <c>{ id, proof }</c>, signed with the joiner's key, answers 202 while it waits and 200 with the
 /// certificate, chain, root and peers once approved. Neither body is ever logged.</item>
+/// <item><c>GET /mesh/link</c>, a WebSocket from a mesh peer whose UDP is blocked (M.ORCH-T3700): no token; inside it the peer and
+/// this node run mutual TLS 1.3 with their mesh certificates, and the link stays up as long as the request.</item>
 /// <item><c>POST /mesh/remove</c>: <c>{ machine }</c> with the owner's or a peer's token (M.ORCH-T2591): revokes that machine's peer
 /// key here and drops its peer remote; its tokens stop working on the next request.</item>
 /// <item><c>POST /mesh/poke</c>: <c>{ what }</c> (members, sessions or stats) with a peer's token (M.ORCH-T2693): something changed on
@@ -417,6 +427,7 @@ internal static class GatewayApp
 
         app.MapPost("/mesh/enrol", (Delegate)((HttpContext http) => EnrolAsync(g, http, GatewayMesh.EnrolSubmit)));
         app.MapPost("/mesh/enrol/collect", (Delegate)((HttpContext http) => EnrolAsync(g, http, GatewayMesh.EnrolCollect)));
+        app.MapGet("/mesh/link", (Delegate)((HttpContext http) => MeshLinkAsync(http, g)));
 
         app.MapPost("/mesh/remove", async (MeshRemoveRequest? request, HttpContext http) =>
         {
@@ -1110,6 +1121,18 @@ internal static class GatewayApp
 
     /// <summary><c>GET /mesh/ui/stream</c> (M.ORCH-T3030): only a peer's token, like <c>POST /mesh/poke</c>; refused again, and closed
     /// with 1008, once its token no longer validates or its peer key is revoked.</summary>
+    private static async Task MeshLinkAsync(HttpContext http, GatewayServices g)
+    {
+        if (g.MeshLink is not { } links) { http.Response.StatusCode = StatusCodes.Status404NotFound; return; }
+        if (!http.WebSockets.IsWebSocketRequest) { http.Response.StatusCode = StatusCodes.Status400BadRequest; return; }
+        var socket = await http.WebSockets.AcceptWebSocketAsync(new WebSocketAcceptContext
+        {
+            KeepAliveInterval = links.KeepAlive,
+            KeepAliveTimeout = links.IdleTimeout,
+        }).ConfigureAwait(false);
+        await links.Accept(WebSocketStream.Create(socket, WebSocketMessageType.Binary, ownsWebSocket: true), http.RequestAborted).ConfigureAwait(false);
+    }
+
     private static async Task UiStreamAsync(HttpContext http, GatewayServices g)
     {
         if (Authenticate(http, g) is not { } who)

@@ -217,7 +217,13 @@ On a network that blocks multicast, the rendezvous's LAN candidates do the same 
   doctor` and the dashboard (M.ORCH-T3707).
 - **One link per pair.** When both sides dial at once, the link dialled by the lower NodeId is kept and the other is
   closed after the handshake.
-- **Reconnect.** Jittered exponential backoff from 0.5 s to 30 s. Channels that can resume (ui-sync, term-stream,
+- **Links in code.** `IPeerLink` (open and accept streams, close, metrics: RTT, bytes, carrier, path) has two carriers:
+  `QuicPeerLink` (with `QuicPeerListener`) and `WssPeerLink`, whose streams are multiplexed over the inner TLS stream by
+  frames of stream id, type (open, data, fin) and length; credit flow control is the channel layer's (M.ORCH-T3702).
+  `PeerConnectionManager` adopts every link (a roster-refused peer is closed, the one-link-per-pair rule applies), keeps a
+  peer's link up with a dial function the caller supplies, and answers the Gateway's `/mesh/link`. Every handshake goes
+  through `PeerValidator` built with `RosterStore.Refuses`.
+- **Reconnect.** Jittered exponential backoff from `MeshLinkRetryMinMs` (500) to `MeshLinkRetryMaxSeconds` (30). Channels that can resume (ui-sync, term-stream,
   chat-session, file-transfer) resume from their last acknowledged position on the new link.
 
 **Downgrade.** There is nothing to negotiate down: TLS 1.3 only, one ALPN per major protocol version, and the carrier
@@ -317,7 +323,8 @@ NodeId on dial), replay, downgrade, join brute force, relay abuse, secrets in lo
 
 Every number here is a Vault setting (ORCH-LAW-5); defaults in brackets: `MeshNodeCertDays` (90),
 `MeshJoinCodeMinutes` (10), `MeshJoinCodeAttempts` (5), `MeshRotateGraceHours` (24), `MeshRendezvousPort` (7446),
-`MeshQuicPort` (7445), `MeshPunchTimeoutSeconds` (8), `MeshDirectRetrySeconds` (60), `MeshLanAnnounceSeconds` (5), `MeshLanDiscovery` (on),
+`MeshQuicPort` (7445), `MeshLinkIdleSeconds` (30), `MeshLinkKeepAliveSeconds` (10), `MeshLinkHandshakeSeconds` (10),
+`MeshLinkRetryMinMs` (500), `MeshLinkRetryMaxSeconds` (30), `MeshPunchTimeoutSeconds` (8), `MeshDirectRetrySeconds` (60), `MeshLanAnnounceSeconds` (5), `MeshLanDiscovery` (on),
 `MeshRelayMbpsPerNode` (20), `MeshRelayGbPerDay` (50), `MeshTransportMinProtocol` (1), plus `mesh.transport`
 (`tailscale`) and the rendezvous address.
 

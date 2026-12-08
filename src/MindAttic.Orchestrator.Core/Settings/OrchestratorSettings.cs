@@ -579,6 +579,30 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public int MeshLanAnnounceSeconds { get; init; } = 5;
 
+    /// <summary>UDP port of this node's QUIC peer links (M.ORCH-T3700).</summary>
+    [MeshShared]
+    public int MeshQuicPort { get; init; } = 7445;
+
+    /// <summary>Seconds without traffic before a mesh peer link is dropped and redialled (M.ORCH-T3700).</summary>
+    [MeshShared]
+    public int MeshLinkIdleSeconds { get; init; } = 30;
+
+    /// <summary>Seconds between keep-alives on an idle mesh peer link (M.ORCH-T3700).</summary>
+    [MeshShared]
+    public int MeshLinkKeepAliveSeconds { get; init; } = 10;
+
+    /// <summary>Seconds a mesh peer link's mutual-TLS handshake may take (M.ORCH-T3700).</summary>
+    [MeshShared]
+    public int MeshLinkHandshakeSeconds { get; init; } = 10;
+
+    /// <summary>Milliseconds before the first redial of a dropped mesh peer link; doubles per failure (M.ORCH-T3700).</summary>
+    [MeshShared]
+    public int MeshLinkRetryMinMs { get; init; } = 500;
+
+    /// <summary>Longest wait, in seconds, between redials of a mesh peer link (M.ORCH-T3700).</summary>
+    [MeshShared]
+    public int MeshLinkRetryMaxSeconds { get; init; } = 30;
+
     /// <summary>Seconds between the daemon's passes taking this machine's cross-machine mail (<c>mesh_mail</c>) into its local
     /// mailbox and sending read receipts back (M.ORCH-T2717).</summary>
     [MeshShared]

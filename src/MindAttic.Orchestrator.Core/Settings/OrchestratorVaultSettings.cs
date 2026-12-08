@@ -534,6 +534,42 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 3600)]
     public int MeshLanAnnounceSeconds { get; set; } = 5;
 
+    /// <summary>UDP port of this node's QUIC peer links (M.ORCH-T3700).</summary>
+    [Setting("Mesh link QUIC port", Group = "Scheduler", Order = 11,
+        Help = "The UDP port this machine's mesh links listen on and dial with QUIC. Where UDP is blocked the link goes through the Gateway's WebSocket instead.")]
+    [SettingRange(1024, 65535)]
+    public int MeshQuicPort { get; set; } = 7445;
+
+    /// <summary>Seconds without traffic before a mesh peer link is dropped and redialled (M.ORCH-T3700).</summary>
+    [Setting("Mesh link idle timeout (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds a link to another mesh machine may go without any traffic, keep-alives included, before it is dropped and dialled again.")]
+    [SettingRange(5, 600)]
+    public int MeshLinkIdleSeconds { get; set; } = 30;
+
+    /// <summary>Seconds between keep-alives on an idle mesh peer link (M.ORCH-T3700).</summary>
+    [Setting("Mesh link keep-alive (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds between keep-alives on a quiet link to another mesh machine, so it stays open through routers and is noticed quickly when it breaks.")]
+    [SettingRange(1, 300)]
+    public int MeshLinkKeepAliveSeconds { get; set; } = 10;
+
+    /// <summary>Seconds a mesh peer link's mutual-TLS handshake may take (M.ORCH-T3700).</summary>
+    [Setting("Mesh link handshake (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds a link to another mesh machine may take to connect and check both machines' mesh certificates before the attempt counts as failed.")]
+    [SettingRange(2, 120)]
+    public int MeshLinkHandshakeSeconds { get; set; } = 10;
+
+    /// <summary>Milliseconds before the first redial of a dropped mesh peer link; doubles per failure (M.ORCH-T3700).</summary>
+    [Setting("Mesh link first retry (ms)", Group = "Scheduler", Order = 11,
+        Help = "Milliseconds before a dropped or failed link to another mesh machine is dialled again. Each failure in a row doubles the wait, with some randomness, up to the longest retry.")]
+    [SettingRange(50, 60000)]
+    public int MeshLinkRetryMinMs { get; set; } = 500;
+
+    /// <summary>Longest wait, in seconds, between redials of a mesh peer link (M.ORCH-T3700).</summary>
+    [Setting("Mesh link longest retry (seconds)", Group = "Scheduler", Order = 11,
+        Help = "The longest wait, in seconds, between attempts to dial a mesh machine that keeps failing.")]
+    [SettingRange(1, 3600)]
+    public int MeshLinkRetryMaxSeconds { get; set; } = 30;
+
     /// <summary>Seconds between the daemon's cross-machine mail relay passes (M.ORCH-T2717).</summary>
     [Setting("Mesh mail relay (seconds)", Group = "Scheduler", Order = 11,
         Help = "Seconds between the daemon's passes over the shared mesh database's mail table: messages other machines sent to CLIs here are put in the local mailbox (each CLI takes its mail at its next prompt), and read receipts go back for the ones already taken.")]
@@ -2571,6 +2607,12 @@ public sealed class OrchestratorVaultSettings
         MeshResourcePublishSeconds = s.MeshResourcePublishSeconds,
         MeshLanDiscovery = s.MeshLanDiscovery,
         MeshLanAnnounceSeconds = s.MeshLanAnnounceSeconds,
+        MeshQuicPort = s.MeshQuicPort,
+        MeshLinkIdleSeconds = s.MeshLinkIdleSeconds,
+        MeshLinkKeepAliveSeconds = s.MeshLinkKeepAliveSeconds,
+        MeshLinkHandshakeSeconds = s.MeshLinkHandshakeSeconds,
+        MeshLinkRetryMinMs = s.MeshLinkRetryMinMs,
+        MeshLinkRetryMaxSeconds = s.MeshLinkRetryMaxSeconds,
         MeshMailRelaySeconds = s.MeshMailRelaySeconds,
         MeshMailWaitPollSeconds = s.MeshMailWaitPollSeconds,
         MeshMirrorStaleSeconds = s.MeshMirrorStaleSeconds,
@@ -3009,6 +3051,12 @@ public sealed class OrchestratorVaultSettings
         MeshResourcePublishSeconds = MeshResourcePublishSeconds,
         MeshLanDiscovery = MeshLanDiscovery,
         MeshLanAnnounceSeconds = MeshLanAnnounceSeconds,
+        MeshQuicPort = MeshQuicPort,
+        MeshLinkIdleSeconds = MeshLinkIdleSeconds,
+        MeshLinkKeepAliveSeconds = MeshLinkKeepAliveSeconds,
+        MeshLinkHandshakeSeconds = MeshLinkHandshakeSeconds,
+        MeshLinkRetryMinMs = MeshLinkRetryMinMs,
+        MeshLinkRetryMaxSeconds = MeshLinkRetryMaxSeconds,
         MeshMailRelaySeconds = MeshMailRelaySeconds,
         MeshMailWaitPollSeconds = MeshMailWaitPollSeconds,
         MeshMirrorStaleSeconds = MeshMirrorStaleSeconds,
