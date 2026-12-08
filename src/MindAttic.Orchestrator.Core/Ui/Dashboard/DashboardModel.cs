@@ -23,6 +23,8 @@ public sealed class DashboardModel : IUiSliceSource
     private Notices.NoticesModel? notices;
     private Prompts.PromptsModel? prompts;
     private bool meshUiOffline;
+    private Plans.RoadmapWatch? roadmap;
+    private readonly CancellationTokenSource stopping = new();
     private int state;
     private Action? sliceChanged;
 
@@ -68,6 +70,10 @@ public sealed class DashboardModel : IUiSliceSource
 
     /// <summary>The saved plans and the Roadmap's done share (M.ORCH-T3686), the whole dashboard's; WPF's root tab shows this one.</summary>
     public Plans.PlansModel Plans { get; } = new();
+
+    /// <summary>Reads the Roadmap into <see cref="Plans"/> while the model runs (M.ORCH-T4022), so the phases slice is live with
+    /// no WPF; poke it when a ticket changes.</summary>
+    public Plans.RoadmapWatch Roadmap => roadmap ??= new(Plans, Scheduler, Aggregator.Options.WorkspaceRoot);
 
     /// <summary>The host readout (M.ORCH-T3688): this machine's drives and RAM and every mesh node's RAM and CPU (M.ORCH-T3775).</summary>
     public Live.HostStatsModel HostStats { get; } = new();
@@ -158,13 +164,16 @@ public sealed class DashboardModel : IUiSliceSource
     /// <summary>Starts the model; a second call does nothing, and a stopped model can't start again.</summary>
     public void Start()
     {
-        if (Interlocked.CompareExchange(ref state, 1, 0) == 2) throw new InvalidOperationException("A stopped dashboard model can't start again.");
+        var was = Interlocked.CompareExchange(ref state, 1, 0);
+        if (was == 2) throw new InvalidOperationException("A stopped dashboard model can't start again.");
+        if (was == 0) _ = Roadmap.WatchAsync(stopping.Token);
     }
 
     /// <summary>Stops the model and gives up the dispatch lease if it holds it. Safe to call more than once.</summary>
     public void Stop()
     {
         if (Interlocked.Exchange(ref state, 2) == 2) return;
+        stopping.Cancel();
         Lease.Dispose();
     }
 

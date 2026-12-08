@@ -466,7 +466,6 @@ public partial class MainWindow : Window
             .On<Status.ShowWorkerRequest>(Status.AppBus.ShowWorker, (_, request) => OnShowWorker(request), Status.AppBus.Version)
             // A CLI's badge state changed (M.ORCH-T1997): its pane's badge follows at once, not at the next status read.
             .On<Status.AgentStateNotice>(Status.AppBus.AgentState, (_, notice) => OnAgentState(notice), Status.AppBus.Version);
-        ReadRoadmapFraction();
         // Hosted CLIs (M.ORCH-T926): one started elsewhere (the Launcher, M.LNCH-T82) gets a tab, one that ended is marked ended.
         // /launcher (M.ORCH-T1487) rides the same message: cycle that login's Launcher tabs, or open one.
         bus.On<Term.TermSessionEvent>(Term.TermBus.Kind, (_, session) =>
@@ -654,30 +653,9 @@ public partial class MainWindow : Window
             {
                 try { model.ReloadTicketQueues(); }
                 catch (Exception ex) when (ex is not OutOfMemoryException) { OrchestratorLog.For("TicketBus").Error(ex, "Reloading the Queue for {Ticket:l} failed", change.Id); }
-                ReadRoadmapFraction();
+                model.Dashboard.Roadmap.Poke();
             }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.FromCurrentSynchronizationContext());
         }, DispatcherPriority.Background);
-    }
-
-    // The Roadmap's done share beside the Dashboard menu's Roadmap item (M.ORCH-T3455) is kept in Core's PlansModel (M.ORCH-T3686).
-    private bool roadmapReading, roadmapReadAgain;
-
-    /// <summary>Reads the Roadmap's done share off the UI thread (M.ORCH-T3455), with the settings' closed-epic days and
-    /// working credit, as Tickets Desktop's Roadmap reads it; a read asked for while one runs follows it.</summary>
-    private void ReadRoadmapFraction()
-    {
-        if (roadmapReading) { roadmapReadAgain = true; return; }
-        if (SynchronizationContext.Current is null) return;
-        var ui = TaskScheduler.FromCurrentSynchronizationContext();
-        var root = model.WorkspaceRoot;
-        roadmapReading = true;
-        Task.Run(() => MindAttic.Orchestrator.Ui.Dashboard.Plans.PlansModel.ReadRoadmap(root)).ContinueWith(read =>
-        {
-            roadmapReading = false;
-            if (read.Exception is { } ex) OrchestratorLog.For("Roadmap").Warning(ex.GetBaseException(), "Couldn't read the roadmap");
-            else model.Plans.SetRoadmap(read.Result);
-            if (roadmapReadAgain) { roadmapReadAgain = false; ReadRoadmapFraction(); }
-        }, CancellationToken.None, TaskContinuationOptions.None, ui);
     }
 
     /// <summary>"Show who is working X" from Tickets Desktop (M.ORCH-T879), on the UI thread: the window comes forward (Tickets
