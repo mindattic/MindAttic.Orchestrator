@@ -22,7 +22,7 @@
   <ItemGroup>
     <ProjectReference Include="..\MindAttic.Orchestrator.Core\MindAttic.Orchestrator.Core.csproj" />
     <!-- The kit's .NET host (MindAttic.Components, epic M.COMP-T307), from C:\LocalNuGet (M.ORCH-T3794). -->
-    <PackageReference Include="MindAttic.Components.Electron.Host" Version="3.0.0" />
+    <PackageReference Include="MindAttic.Components.Electron.Host" Version="4.0.0" />
   </ItemGroup>
 
   <ItemGroup>
