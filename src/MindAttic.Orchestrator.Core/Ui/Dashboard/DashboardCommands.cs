@@ -279,6 +279,7 @@ public sealed class DashboardCommands
         commands.Declare<SetLoginColourCommand, bool>(SetLoginColourCommand.Name, "a login's Change Color (LoginColorMenu)",
             p => [.. Email(p.Login), .. p.Colour is null || MindAttic.Orchestrator.Sessions.LoginLook.CleanColor(p.Colour) is not null ? [] : new[] { $"Not a colour: \"{p.Colour}\" (#RRGGBB)." }]);
         LookCommands.Add(commands, model);
+        PeerCommands.Add(commands, model);
         commands.Declare<SetSettingCommand, bool>(SetSettingCommand.Name, "the Orchestrator's settings (Vault; the dashboard's own switches)", SettingChange.Check);
         commands.Handle<SetSettingCommand, bool>(SetSettingCommand.Name, p => SettingChange.Apply(model.Store, p));
         Tickets.TicketTreeCommands.Add(commands, model.TicketTree);

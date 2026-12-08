@@ -195,6 +195,21 @@ export default defineContract({
     ),
     'cmd.orgs.switch': command(t.object({ orgId: t.string() }), done, 'The org switcher.'),
     'cmd.billing.set': command(t.object({ mode: t.enum(['team', 'api']).named('BillingMode') }), done, 'The billing switch; billing is only ever set by this explicit call.'),
+    'cmd.mesh.startOnPeer': command(
+      t.object({
+        machine: t.string().describe("The mesh machine's name, as its gateway is paired here."),
+        login: t.string(),
+        repo: t.string(),
+        prompt: t.optional(t.string().describe('The opening prompt.')),
+      }),
+      done,
+      "Another mesh machine's + Add: starts a CLI there through its gateway; its answer stays under the login in the sidebar. True when started.",
+    ),
+    'cmd.mesh.stopOnPeer': command(
+      t.object({ gateway: t.string().describe("The machine's gateway name."), sessionId: t.string() }),
+      done,
+      "Another mesh machine's CLI Stop: ends it there through its gateway; its answer stays under the login in the sidebar. True when stopped.",
+    ),
     'cmd.cli.new': command(
       t.object({
         login: t.string(),

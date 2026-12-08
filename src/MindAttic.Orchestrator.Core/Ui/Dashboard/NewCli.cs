@@ -112,6 +112,7 @@ public static class NewCli
             }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException and not OperationCanceledException) { answer = new(1, ex.Message); }
+        PeerCommands.Say(model, p.Machine!, p.Login, false, p.Repo, answer);
         if (answer.ExitCode != 0)
         {
             log.Warning("New CLI: {Repo:l} on {Machine:l} not started: {Why:l}", p.Repo, p.Machine, answer.Output);

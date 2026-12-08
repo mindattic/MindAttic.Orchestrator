@@ -19,7 +19,10 @@ public sealed class NewCliTests
     private DashboardModel NewModel()
     {
         var dir = temps.New();
-        return new DashboardModel(new ThreadPoolUiScheduler(), new JsonStore(Path.Combine(dir, "store")), new OrchestratorOptions { WorkspaceRoot = dir });
+        return new DashboardModel(new ThreadPoolUiScheduler(), new JsonStore(Path.Combine(dir, "store")), new OrchestratorOptions { WorkspaceRoot = dir })
+        {
+            ReadMesh = static _ => null,
+        };
     }
 
     private static readonly IReadOnlyList<CliProviderChoice> Providers =
@@ -152,5 +155,7 @@ public sealed class NewCliTests
         Assert.That(ran, Is.EqualTo(new[] { "Repo a@b.com go", "Repo a@b.com " }));
         Assert.That(NewCli.IsPeer(model, "omni"), Is.True);
         Assert.That(NewCli.IsPeer(model, null), Is.False);
+        Assert.That(model.MeshFeed.Said[Ui.Dashboard.Sidebar.SidebarRules.SaidKey("Elsewhere", "a@b.com")], Does.Contain("no gateway to Elsewhere"),
+            "a peer start's answer stays under the login (M.ORCH-T4061)");
     }
 }

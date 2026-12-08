@@ -155,6 +155,14 @@ public interface IOrchestratorMethods
     [HostMethod(OrchestratorMethodNames.CmdBillingSet)]
     Task<bool> CmdBillingSetAsync(CmdBillingSetParams parameters, CancellationToken cancellationToken);
 
+    /// <summary>Another mesh machine's + Add: starts a CLI there through its gateway; its answer stays under the login in the sidebar. True when started.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdMeshStartOnPeer)]
+    Task<bool> CmdMeshStartOnPeerAsync(CmdMeshStartOnPeerParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Another mesh machine's CLI Stop: ends it there through its gateway; its answer stays under the login in the sidebar. True when stopped.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdMeshStopOnPeer)]
+    Task<bool> CmdMeshStopOnPeerAsync(CmdMeshStopOnPeerParams parameters, CancellationToken cancellationToken);
+
     /// <summary>Dashboard menu &gt; New CLI: started headless; its tab docks once its host registers.</summary>
     [HostMethod(OrchestratorMethodNames.CmdCliNew)]
     Task<bool> CmdCliNewAsync(CmdCliNewParams parameters, CancellationToken cancellationToken);

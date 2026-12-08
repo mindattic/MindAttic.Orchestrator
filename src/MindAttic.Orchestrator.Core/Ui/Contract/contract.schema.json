@@ -1059,6 +1059,60 @@
         "type": "boolean"
       }
     },
+    "cmd.mesh.startOnPeer": {
+      "description": "Another mesh machine's + Add: starts a CLI there through its gateway; its answer stays under the login in the sidebar. True when started.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "machine": {
+            "type": "string",
+            "description": "The mesh machine's name, as its gateway is paired here."
+          },
+          "login": {
+            "type": "string"
+          },
+          "repo": {
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string",
+            "description": "The opening prompt."
+          }
+        },
+        "required": [
+          "machine",
+          "login",
+          "repo"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.mesh.stopOnPeer": {
+      "description": "Another mesh machine's CLI Stop: ends it there through its gateway; its answer stays under the login in the sidebar. True when stopped.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "gateway": {
+            "type": "string",
+            "description": "The machine's gateway name."
+          },
+          "sessionId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "gateway",
+          "sessionId"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
     "cmd.cli.new": {
       "description": "Dashboard menu > New CLI: started headless; its tab docks once its host registers.",
       "params": {
