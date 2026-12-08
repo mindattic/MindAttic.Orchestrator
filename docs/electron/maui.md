@@ -4,13 +4,16 @@
 a .NET MAUI app that shows Blazor pages in a BlazorWebView. It is a second UI over the same backend, not a second backend
 (feature M.ORCH-T3927; owner direction 2026-12-07, M.ORCH-T3807).
 
-**State today: planned.** Neither `src/MindAttic.Orchestrator.Maui` nor `src/MindAttic.Orchestrator.Blazor` exists yet,
-and the kit it needs, `MindAttic.Components.Maui` (M.COMP-T503), is not built. This document says what the app is
-decided to be; each section marks what is built and what is planned. Nothing in it is a promise that a task has landed.
+**State today: a scaffold that connects.** `src/MindAttic.Orchestrator.Maui` and `src/MindAttic.Orchestrator.Blazor`
+exist and build (M.ORCH-T4182): one window hosting a BlazorWebView on a `Routes` component that renders nothing yet. The
+app finds or starts UiHost and keeps a connection to it (M.ORCH-T4203). There are no pages, no typed client, no contract
+types and no test project, and the kit the pages need, `MindAttic.Components.Maui` (M.COMP-T503), is not built. This
+document says what the app is decided to be; each section marks what is built and what is planned. Nothing in it is a
+promise that a task has landed.
 
 ## What it is
 
-| Part | Planned path | What it holds | Task |
+| Part | Path | What it holds | Task |
 |---|---|---|---|
 | MAUI app | `src/MindAttic.Orchestrator.Maui` | the window, the BlazorWebView, finding and starting the hosts | M.ORCH-T4182, T4203 |
 | Blazor library | `src/MindAttic.Orchestrator.Blazor` | the pages (Razor class library), the typed client, the generated contract types | M.ORCH-T4182, T4185, T4204 |
@@ -55,11 +58,25 @@ The app does not start a backend of its own. It uses the same headless hosts as 
 - **Same sockets, same hello.** The app connects to UiHost's `/ui` and `/term` and to ChatHost's `/chat` over loopback
   WebSocket JSON-RPC 2.0, sending `session.hello` first with the protocol version and the token. The discovery files
   (`uihost.json`, `chathost.json`) and the token files are those of architecture.md section 3.
-- **Start or reuse.** The planned behaviour (M.ORCH-T4203) is the one architecture.md section 4 gives Electron main:
-  read the discovery file, reuse a live UiHost, otherwise start it detached so it outlives the app, and reconnect when it
-  restarts. A second frontend or a second window is handled by the host's named mutex, as for Electron.
-- **The token stays in .NET.** The MAUI host reads the token file and sends it in `session.hello`. The token never enters
-  the web view: a Razor page reaches the host through the app's typed client, not through a socket or a token of its own.
+- **Start or reuse (built, M.ORCH-T4203).** `Hosting/HostConnection` does what architecture.md section 4 gives Electron
+  main: it reads `uihost.json` and `uihost.token`, checks the token against the file's hash, and reuses a live UiHost
+  when `session.hello` (role `maui`) answers. Otherwise it starts the exe detached with a fresh token in
+  `MINDATTIC_UIHOST_TOKEN`, so UiHost outlives the app. The exe is searched in Electron's order: `MINDATTIC_UIHOST_EXE`
+  alone when set, else beside the app, the installed `..\UiHost`, then UiHost's dev `bin` (this build's configuration
+  first). It checks UiHost's process and, when that is gone, finds or starts it again with backoff, stopping after too
+  many losses in a short time. A second frontend or a second window is handled by the host's named mutex, as for
+  Electron. Only UiHost is handled; ChatHost is planned.
+- **Its waits are settings.** `Hosting/BackendOptions` holds the hello timeout, the discovery wait and poll, the process
+  check, the backoff and the crash-loop limit, with the Electron kit's defaults. Each is overridden by an environment
+  variable `MINDATTIC_MAUI_<NAME>` (for example `MINDATTIC_MAUI_HELLOTIMEOUTMS`). They are not Vault settings: the app
+  does not reference Core, and Electron's are the kit's defaults too.
+- **Connection state for the pages.** `HostConnection` is a singleton service: `State` (Idle, Starting, Running,
+  Restarting, Down), `Endpoint`, `LastError` and a `StateChanged` event. No page reads it yet.
+- **Written here, meant for the kit.** The ticket wanted this from the MAUI kit's host client. The kit does not exist
+  (M.COMP-T503), so the code is in the app and moves to the kit when the kit has a host client.
+- **The token stays in .NET.** `HostConnection` reads the token file and sends it in `session.hello`. It is not logged,
+  not in the socket's address and not readable from the service. The token never enters the web view: a Razor page
+  reaches the host through the app's typed client (planned, M.ORCH-T4204), not through a socket or a token of its own.
   This mirrors "the token stays in main" for Electron.
 - **No CLI runs in the app.** A CLI runs in TermHost (a terminal) or ChatHost (a Claude chat). The app attaches to its
   stream and sends input. Closing the app stops no CLI and no turn, and no CLI depends on a UI thread (M.ORCH-T3807).
