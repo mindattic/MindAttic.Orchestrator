@@ -14,7 +14,7 @@ public sealed class DashboardHostCommandsTests
 {
     private static readonly string[] HostRun =
     [
-        SessionsQuicksaveShownCommand.Name, SessionsQuickSaveAllCommand.Name, SessionsQuickLoadAllCommand.Name,
+        SessionsQuickSaveAllCommand.Name, SessionsQuickLoadAllCommand.Name,
         SetBillingCommand.Name,
     ];
 

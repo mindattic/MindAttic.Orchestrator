@@ -25,7 +25,7 @@ namespace MindAttic.Orchestrator.Wpf.ViewModels;
 /// or one fails to start, the tab falls back to an in-process EasyTerminalControl over ConPTY, as before T926.</para>
 /// Its tab carries the login's initials badge and color, as its Windows Terminal tab would (M.ORCH-T616).
 /// </summary>
-public sealed class TerminalPaneViewModel : ObservableObject
+public sealed class TerminalPaneViewModel : ObservableObject, Ui.Dashboard.Sessions.IOpenCli
 {
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<FrameworkElement, TerminalPaneViewModel> ByControl = new();
     private bool isSelected, ended, hostEnded, killRequested, reconnecting, inputNotSent;
@@ -394,6 +394,33 @@ public sealed class TerminalPaneViewModel : ObservableObject
     /// <summary>The code of the /quicksave handoff the dashboard last saw this CLI write (M.ORCH-T1869): kept in the save
     /// state and the session-restore file, so a Quick Load types <c>/quickload</c> on it.</summary>
     public string? HandoffCode { get; internal set; }
+
+    string Ui.Dashboard.Sessions.IOpenCli.Directory => Request.Directory;
+
+    int? Ui.Dashboard.Sessions.IOpenCli.CliPid => StatusRow?.CliPid;
+
+    string? Ui.Dashboard.Sessions.IOpenCli.HandoffCode
+    {
+        get => HandoffCode;
+        set
+        {
+            HandoffCode = value;
+            SessionRestore.Changed();
+        }
+    }
+
+    /// <summary>Types on the dispatcher, where the pane's terminal lives, whichever thread Core's quick save runs on.</summary>
+    Task<bool> Ui.Dashboard.Sessions.IOpenCli.TypeAsync(string text) =>
+        Application.Current?.Dispatcher is { } dispatcher && !dispatcher.CheckAccess()
+            ? dispatcher.InvokeAsync(() => Type(text)).Task : Task.FromResult(Type(text));
+
+    /// <summary>Types <paramref name="text"/> as one paste and presses Enter; false when it couldn't be typed.</summary>
+    internal bool Type(string text)
+    {
+        if (!WriteInput(TerminalPaste.Payload(text, Bracketed))) return false;
+        WriteInput("\r");
+        return true;
+    }
 
     /// <summary>This pane is the one shown: setting it shows or hides its terminal (hidden, not collapsed, so it keeps its
     /// size) and pauses its renderer while hidden.</summary>

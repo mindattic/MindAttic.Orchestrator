@@ -16,7 +16,7 @@ public sealed partial class MainViewModel
 {
     private void HandleHostCommands(DashboardCommands commands)
     {
-        commands.Handle<SessionsQuicksaveShownCommand, bool>(SessionsQuicksaveShownCommand.Name, (p, _) => Shown.QuicksaveShownAsync(p.SessionId));
+        OpenClis.Use(dashboard, new PaneClis(this));
         commands.Handle<SessionsQuickSaveAllCommand, bool>(SessionsQuickSaveAllCommand.Name, async (_, _) =>
             (await QuickSaveAllAsync()).Note != SessionsModel.SaveRunning);
         commands.Handle<SessionsQuickLoadAllCommand, bool>(SessionsQuickLoadAllCommand.Name, async (_, _) =>

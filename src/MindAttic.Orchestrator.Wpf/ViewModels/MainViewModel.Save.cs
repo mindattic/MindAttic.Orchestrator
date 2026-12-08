@@ -21,10 +21,6 @@ namespace MindAttic.Orchestrator.Wpf.ViewModels;
 /// </summary>
 public sealed partial class MainViewModel
 {
-    /// <summary>How long one pane's forced <c>/quicksave</c> is given to land in its repo's handoff file before it's given
-    /// up on (not an error - just reported, and the rest of a Quick Save All run isn't held up by one stuck CLI).</summary>
-    private static readonly TimeSpan QuickAllTimeout = TimeSpan.FromSeconds(90);
-
     private static readonly TimeSpan QuickAllPoll = TimeSpan.FromSeconds(2);
 
     /// <summary>How long a reopened CLI is given to come up (its agent seen by the status read) before it's typed into anyway.</summary>
@@ -51,16 +47,16 @@ public sealed partial class MainViewModel
     /// menu tab, not an ended one, not an unlisted one.</summary>
     private List<TerminalPaneViewModel> OpenPanes() => AllTerminals.Panes.Where(p => !p.Ended && !p.Request.IsMenu && !p.Request.Unlisted).ToList();
 
-    /// <summary>Quicksaves the CLI of session <paramref name="sessionId"/>, or the shown one; false when there's no such open CLI.</summary>
-    private async Task<bool> QuicksaveShownAsync(string? sessionId)
+    /// <summary>This window's panes as Core's quick save and load see them (M.ORCH-T4110): the open real ones, the one on
+    /// screen, and a toast on the shown tab for what a run did.</summary>
+    private sealed class PaneClis(MainViewModel root) : IOpenClis
     {
-        var shown = sessionId is null ? AllTerminals.SelectedPane : AllTerminals.Panes.FirstOrDefault(p => p.SessionId == sessionId);
-        if (shown is not { Ended: false } pane) return false;
-        var code = await QuicksaveOneAsync(pane);
-        Toasts.Insert(0, code is { Length: > 0 }
-            ? new ToastViewModel("Quicksave", $"{pane.Name} saved ({code}).", Palette.Working, null)
-            : new ToastViewModel("Quicksave", $"{pane.Name} didn't quicksave in time (busy, hung, or not a quicksave-capable provider).", Palette.Working, null));
-        return true;
+        public IReadOnlyList<IOpenCli> Open => root.OpenPanes();
+
+        public IOpenCli? Shown => root.AllTerminals.SelectedPane;
+
+        public void Notify(string title, string text) =>
+            WpfUiScheduler.Instance.Post(() => root.Shown.Toasts.Insert(0, new ToastViewModel(title, text, Palette.Working, null)));
     }
 
     /// <summary>"Quick Save All" (right-click menu, confirmed first by <see cref="MainWindow"/>): the whole dashboard saved as
@@ -92,7 +88,7 @@ public sealed partial class MainViewModel
             // Stop spending: nothing new is claimed or started; subagents already working finish and land.
             var wound = Safe(() => CliMarks.WindDownEverywhere(cycler.Directory), 0);
 
-            var codes = await QuickAll.PerRepoAsync(panes, p => p.Request.Directory, QuicksaveOneAsync);
+            var codes = await QuickAll.PerRepoAsync(panes, p => p.Request.Directory, p => OpenCliQuicksave.QuicksaveOneAsync(p));
 
             // The package: every tab as the session-restore file has it (the same order as its panes), plus what was read above.
             // The same tabs, in the same order, as CaptureRestore keeps (parked ones too, M.ORCH-T2073).
@@ -222,39 +218,11 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>Types <paramref name="text"/> into <paramref name="pane"/> and presses Enter.</summary>
-    private static bool Type(TerminalPaneViewModel pane, string text)
-    {
-        if (!pane.WriteInput(TerminalPaste.Payload(text, pane.Bracketed))) return false;
-        pane.WriteInput("\r");
-        return true;
-    }
+    private static bool Type(TerminalPaneViewModel pane, string text) => pane.Type(text);
 
     private static T Safe<T>(Func<T> read, T fallback)
     {
         try { return read(); }
         catch (Exception ex) when (ex is not OutOfMemoryException) { return fallback; }
-    }
-
-    /// <summary>Types <c>/quicksave</c> into <paramref name="pane"/> and waits for its repo's handoff file to show a save
-    /// written after this moment, up to <see cref="QuickAllTimeout"/>; null (not an error - just reported) when it never
-    /// typed, or the CLI never took the turn in time (busy, hung, or not a quicksave-capable provider). The code is kept on
-    /// the pane (M.ORCH-T1869), so the autosave and the next save state carry it.</summary>
-    private async Task<string?> QuicksaveOneAsync(TerminalPaneViewModel pane)
-    {
-        var baselineUtc = DateTime.UtcNow;
-        if (!Type(pane, "/quicksave")) return null;
-        var path = QuicksaveCapture.SessionPath(pane.Request.Directory);
-        var deadlineUtc = baselineUtc + QuickAllTimeout;
-        while (DateTime.UtcNow < deadlineUtc)
-        {
-            await Task.Delay(QuickAllPoll);
-            if (QuicksaveCapture.TryReadCode(path, baselineUtc) is { Length: > 0 } code)
-            {
-                pane.HandoffCode = code;
-                SessionRestore.Changed();
-                return code;
-            }
-        }
-        return null;
     }
 }
