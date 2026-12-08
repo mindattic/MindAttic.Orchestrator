@@ -1,0 +1,97 @@
+import { toast } from "@mindattic/electron-react";
+import type { AboutInfo } from "@mindattic/electron-shell";
+import { useEffect } from "react";
+import { workspaceRootOf, type AdminShell } from "../../shared/adminShell";
+import { host } from "../host";
+import type { HostInfo } from "../hostInfo";
+import { carryOut } from "./hostInstruction";
+
+/**
+ * Why each menu item WPF's MainMenu has is disabled here: its action needs a page or a host-run command that hasn't
+ * come to Electron yet (each names the ticket that brings it).
+ */
+export const pendingReasons = {
+  teamWall: "The team wall comes to Electron with M.ORCH-T3738.",
+  quickSaveAll: "Quick Save All still runs in WPF's dashboard only (M.ORCH-T4082).",
+  quicksaveShown: "Quicksave shown CLI still runs in WPF's dashboard only (M.ORCH-T4082).",
+  quickLoadAll: "Quick Load All still runs in WPF's dashboard only (M.ORCH-T4082).",
+  restartDaemon: "Restart Daemon still runs in WPF's tray only (M.ORCH-T4082).",
+  projectSettings: "Project settings, Provider and Model need commands in Core (M.ORCH-T4083).",
+  commit: "Commit and push needs the commit dialogs in Electron.",
+} as const;
+
+/** Dashboard > About's version line, as WPF's AboutText: "v884 (Release)", or undefined before host.info arrives. */
+export function aboutVersion(info: Pick<HostInfo, "appVersion" | "build"> | undefined): string | undefined {
+  return info?.appVersion ? `${info.appVersion} (${info.build})` : undefined;
+}
+
+let info: HostInfo | undefined;
+
+/** The kit About page's facts: its version is read when the page shows, so it follows UiHost's host.info. */
+export const aboutInfo: AboutInfo = {
+  get version() {
+    return aboutVersion(info);
+  },
+  description: "Runs the work: every login's CLIs, their pacing and the queue.",
+  copyright: "© 2026 MindAttic",
+};
+
+interface MenuCalls {
+  readonly roadmap: () => Promise<boolean>;
+  readonly ticketsApp: () => Promise<boolean>;
+  readonly root: string | undefined;
+}
+
+let calls: MenuCalls | undefined;
+
+const notConnected = () => {
+  toast({ kind: "warning", title: "Not connected", message: "The dashboard isn't connected to UiHost yet." });
+  return false;
+};
+
+/** Dashboard > Roadmap: Core's openRoadmap, carried out by Main (Tickets Desktop's Roadmap). */
+export const showRoadmap = (): Promise<boolean> => calls?.roadmap() ?? Promise.resolve(notConnected());
+
+/** Dashboard > Open Tickets: Core's openTicketsApp, carried out by Main. */
+export const openTicketsApp = (): Promise<boolean> => calls?.ticketsApp() ?? Promise.resolve(notConnected());
+
+/** Shells > Command Prompt or PowerShell (Admin): Main starts it elevated in the workspace root. */
+export async function openAdminShell(exe: AdminShell): Promise<boolean> {
+  const root = calls?.root;
+  const bridge = typeof window === "undefined" ? undefined : window.orchestrator;
+  let error: string | null;
+  if (!root) error = "The workspace root isn't known until the project roster is read.";
+  else if (!bridge?.openAdminShell) error = "This window can't start a shell.";
+  else {
+    try {
+      error = await bridge.openAdminShell(exe, root);
+    } catch (thrown) {
+      error = thrown instanceof Error ? thrown.message : String(thrown);
+    }
+  }
+  if (error) toast({ kind: "warning", title: "Couldn't open the shell", message: error });
+  return !error;
+}
+
+/** Gives the menu's commands the host calls and slices they need; renders nothing (a status item, so it has the host). */
+export function MainMenuHost() {
+  const roadmap = host.useHostCall("cmd.roadmap.show");
+  const ticketsApp = host.useHostCall("cmd.tickets.app");
+  const projects = host.useHostState("projects");
+  const hostInfo = host.useHostState("host.info");
+  useEffect(() => {
+    info = hostInfo;
+  }, [hostInfo]);
+  useEffect(() => {
+    const own: MenuCalls = {
+      roadmap: () => roadmap.call({}).then(carryOut),
+      ticketsApp: () => ticketsApp.call({}).then(carryOut),
+      root: workspaceRootOf(projects?.projects.filter((p) => !p.notCloned).map((p) => p.path) ?? []),
+    };
+    calls = own;
+    return () => {
+      if (calls === own) calls = undefined;
+    };
+  }, [roadmap, ticketsApp, projects]);
+  return null;
+}

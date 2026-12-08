@@ -2,6 +2,7 @@ import type { StatusItemContribution } from "@mindattic/electron-shell";
 import { NewCliDialogHost } from "../dialogs/NewCliDialog";
 import { OpenProjectDialogHost } from "../dialogs/OpenProjectDialog";
 import { HostInfoStatus } from "../HostInfoStatus";
+import { MainMenuHost } from "./mainMenu";
 import { NoticesStatus } from "../notices/NoticesPanel";
 import { NoticeBadgesStatus } from "../notices/NotificationsModal";
 import { NotificationsStatus } from "../notices/NotificationsStatus";
@@ -29,4 +30,6 @@ export const statusItems: readonly StatusItemContribution[] = [
   { id: "timelapse-recorder", order: 1006, component: TimelapseRecorder },
   // Another mesh machine's "+ Add" (cmd.mesh.startOnPeer): renders nothing until a peer login's Add leaf opens it.
   { id: "peer-add-dialog", order: 1005, component: PeerAddDialogHost },
+  // The menu bar's Roadmap, Open Tickets and admin shells, and About's version (host.info); renders nothing.
+  { id: "main-menu-host", order: 1007, component: MainMenuHost },
 ];

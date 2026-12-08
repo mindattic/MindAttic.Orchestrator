@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { createApp, isTrustedSender } from "@mindattic/electron-main";
 import { ipcMain, shell } from "electron";
+import { ADMIN_SHELL_CHANNEL, adminShellCommand } from "../shared/adminShell";
 import { DEFAULT_UI_ENV, isElectronDefaultUi } from "../shared/deeplink";
 import { carryOutInstruction, HOST_INSTRUCTION_CHANNEL, type HostActions } from "../shared/hostInstruction";
 import { TERM_PATH, TERM_STREAM, termFirstFrame } from "../shared/termWire";
@@ -40,7 +41,8 @@ void createApp({
       shell.showItemInFolder(path);
     },
     start: (program, args) => {
-      if (!existsSync(program)) throw new Error(`Tickets Desktop not found at ${program} (run MindAttic.Tickets/run.ps1).`);
+      if (!existsSync(program))
+        throw new Error(`Tickets Desktop not found at ${program} (run MindAttic.Tickets/run.ps1).`);
       spawn(program, args, { detached: true, stdio: "ignore" }).unref();
     },
   };
@@ -60,5 +62,17 @@ void createApp({
     if (!isTrustedSender(event, app.origin)) throw new Error("This IPC call is not allowed from this frame.");
     const image = await app.mainWindow?.webContents.capturePage(undefined, { stayHidden: true });
     return framePng(image && !image.isEmpty() ? image.toPNG() : undefined) ?? null;
+  });
+  // M.ORCH-T3747: Shells > Command Prompt or PowerShell (Admin), elevated through UAC in the workspace root.
+  ipcMain.handle(ADMIN_SHELL_CHANNEL, (event, exe: unknown, root: unknown) => {
+    if (!isTrustedSender(event, app.origin)) throw new Error("This IPC call is not allowed from this frame.");
+    const command = adminShellCommand(exe, root);
+    if (!command) return "Only Command Prompt or PowerShell, in a whole folder path, can be started.";
+    spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", command], {
+      detached: true,
+      stdio: "ignore",
+      windowsHide: true,
+    }).unref();
+    return null;
   });
 });

@@ -1,5 +1,6 @@
 import "@mindattic/electron-bridge/preload";
 import { contextBridge, ipcRenderer } from "electron";
+import { ADMIN_SHELL_CHANNEL } from "../shared/adminShell";
 import { HOST_INSTRUCTION_CHANNEL } from "../shared/hostInstruction";
 import { CAPTURE_WINDOW_CHANNEL } from "../shared/timelapse";
 import { WINDOW_HANDLE_CHANNEL } from "../shared/windowHandle";
@@ -11,4 +12,7 @@ contextBridge.exposeInMainWorld("orchestrator", {
   windowHandle: (): Promise<string | null> => ipcRenderer.invoke(WINDOW_HANDLE_CHANNEL),
   // M.ORCH-T4068: Main's capture of the window for cmd.timelapse.frame.
   captureWindow: (): Promise<string | null> => ipcRenderer.invoke(CAPTURE_WINDOW_CHANNEL),
+  // M.ORCH-T3747: Shells > Command Prompt or PowerShell (Admin).
+  openAdminShell: (exe: string, root: string): Promise<string | null> =>
+    ipcRenderer.invoke(ADMIN_SHELL_CHANNEL, exe, root),
 });

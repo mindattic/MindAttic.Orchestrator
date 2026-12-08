@@ -1,6 +1,7 @@
 import { defineApp } from "@mindattic/electron-shell";
 import { CodeSidebar } from "../sidebar/CodeSidebar";
 import { areaInfo } from "./areas";
+import { aboutInfo } from "./mainMenu";
 import { commands, menus } from "./menus";
 import { codePages, flowPages, ticketsPages } from "./pages";
 import { statusItems } from "./statusItems";
@@ -16,4 +17,5 @@ export const app = defineApp({
   commands,
   menus,
   statusItems,
+  about: aboutInfo,
 });

@@ -11,6 +11,8 @@ export interface HostInstructionBridge {
   readonly windowHandle?: () => Promise<string | null>;
   /** Main's capture of the window as a PNG in base64 for cmd.timelapse.frame, or null (M.ORCH-T4068). */
   readonly captureWindow?: () => Promise<string | null>;
+  /** Main starts cmd.exe or powershell.exe elevated in `root` (M.ORCH-T3747); resolves why it couldn't, or null. */
+  readonly openAdminShell?: (exe: string, root: string) => Promise<string | null>;
 }
 
 declare global {

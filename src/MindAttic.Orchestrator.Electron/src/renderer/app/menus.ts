@@ -5,6 +5,7 @@ import { openDashboardWindow } from "../dashboard/dashboardTabs";
 import { openNewCliDialog } from "../dialogs/NewCliDialog";
 import { openOpenProjectDialog, refreshProjects } from "../dialogs/OpenProjectDialog";
 import { toggleCompact } from "../shell/PhoneLayout";
+import { openAdminShell, openTicketsApp, pendingReasons, showRoadmap } from "./mainMenu";
 import { openRoute, panels, type PanelName } from "./routes";
 
 /** The command that opens panel `name`. */
@@ -36,6 +37,20 @@ export const commands: readonly CommandContribution[] = [
     },
   },
   { id: "orchestrator.projects.refresh", title: "Refresh projects", category: "Git", run: refreshProjects },
+  { id: "orchestrator.roadmap", title: "Roadmap", category: "Dashboard", run: () => void showRoadmap() },
+  { id: "orchestrator.tickets.app", title: "Open Tickets", category: "Dashboard", run: () => void openTicketsApp() },
+  {
+    id: "orchestrator.shell.cmd",
+    title: "Command Prompt (Admin)",
+    category: "Shells",
+    run: () => void openAdminShell("cmd.exe"),
+  },
+  {
+    id: "orchestrator.shell.powershell",
+    title: "PowerShell (Admin)",
+    category: "Shells",
+    run: () => void openAdminShell("powershell.exe"),
+  },
   { id: "orchestrator.layout.compact", title: "Compact layout", category: "Dashboard", run: toggleCompact },
   {
     id: "orchestrator.dashboard.window",
@@ -56,8 +71,13 @@ const panelItem = (name: PanelName, label: string = panels[name]): MenuItemModel
   label,
 });
 
-/** An item whose action lands with its own ticket; shown disabled so the menu reads as WPF's. */
-const pendingItem = (id: string, label: string): MenuItemModel => ({ id, label, enabled: false });
+/** An item whose action lands with its own ticket; shown disabled, its reason as the tooltip, so the menu reads as WPF's. */
+const pendingItem = (id: string, label: string, toolTip?: string): MenuItemModel => ({
+  id,
+  label,
+  enabled: false,
+  ...(toolTip ? { toolTip } : {}),
+});
 
 const separator: MenuItemModel = { type: "separator" };
 
@@ -70,28 +90,41 @@ const menu = (id: string, label: string, order: number, submenu: readonly MenuIt
 /** WPF's menu bar (MainWindow.MainMenu.cs): Dashboard, Projects, Git, Settings, Shells. */
 export const menus: readonly MenuContribution[] = [
   menu("orchestrator.dashboard", "Dashboard", 10, [
-    { id: "orchestrator.newCli", label: "New CLI…" },
-    { id: "orchestrator.dashboard.window", label: "Dashboard window" },
+    { id: "orchestrator.newCli", label: "New CLI…", toolTip: "Start a CLI on any machine, login and repo" },
+    pendingItem("orchestrator.teamWall", "Team Wall", pendingReasons.teamWall),
     panelItem("inbox"),
     panelItem("notifications"),
     panelItem("plans"),
+    { id: "orchestrator.roadmap", label: "Roadmap" },
+    { id: "orchestrator.tickets.app", label: "Open Tickets" },
     panelItem("users"),
     { id: "shell.openSettings", label: "Settings" },
+    { id: "orchestrator.dashboard.window", label: "Dashboard window" },
+    separator,
+    pendingItem("orchestrator.sessions.quickSaveAll", "Quick Save All", pendingReasons.quickSaveAll),
+    pendingItem("orchestrator.sessions.quicksaveShown", "Quicksave shown CLI", pendingReasons.quicksaveShown),
+    pendingItem("orchestrator.sessions.quickLoadAll", "Quick Load All", pendingReasons.quickLoadAll),
     separator,
     { id: "shell.about", label: "About" },
   ]),
   menu("orchestrator.projects", "Projects", 20, [{ id: "orchestrator.project.open", label: "Open Project…" }]),
   menu("orchestrator.git", "Git", 30, [
-    pendingItem("orchestrator.commit.start", "Commit and push projects…"),
+    pendingItem("orchestrator.commit.start", "Commit and push projects…", pendingReasons.commit),
     { id: "orchestrator.projects.refresh", label: "Refresh projects" },
-    pendingItem("orchestrator.commit.all", "Commit + push all dirty projects…"),
+    pendingItem("orchestrator.commit.all", "Commit + push all dirty projects…", pendingReasons.commit),
   ]),
   menu("orchestrator.settings", "Settings", 40, [
     { id: "shell.openSettings", label: "Vault" },
     panelItem("users", "Users…"),
+    pendingItem("orchestrator.project.settings", "Project settings", pendingReasons.projectSettings),
+    separator,
+    pendingItem("orchestrator.provider", "Provider", pendingReasons.projectSettings),
+    pendingItem("orchestrator.model", "Model", pendingReasons.projectSettings),
   ]),
   menu("orchestrator.shells", "Shells", 50, [
-    pendingItem("orchestrator.shell.cmd", "Command Prompt (Admin)"),
-    pendingItem("orchestrator.shell.powershell", "PowerShell (Admin)"),
+    { id: "orchestrator.shell.cmd", label: "Command Prompt (Admin)" },
+    { id: "orchestrator.shell.powershell", label: "PowerShell (Admin)" },
+    separator,
+    pendingItem("orchestrator.daemon.restart", "Restart Daemon", pendingReasons.restartDaemon),
   ]),
 ];
