@@ -1,0 +1,102 @@
+import { EmptyState, IconButton, ListView, Tooltip, type ListRowState } from "@mindattic/electron-react";
+import { useState, type KeyboardEvent } from "react";
+import { host } from "../host";
+import { canChange, dropIndex, imageLabel, itemToolTip, queueTitle, stepIndex, type PromptQueue, type QueuedPrompt } from "./promptQueue";
+
+const glyph = { open: "", closed: "", up: "", down: "", send: "", remove: "" } as const;
+
+/** One CLI's queued prompts under a toggle header, as WPF's PromptQueuePanel: drag or Alt+Up/Down reorders, Delete removes. */
+export function PromptQueueList({ queue, title }: { readonly queue: PromptQueue; readonly title?: string }) {
+  const [open, setOpen] = useState(true);
+  const reorder = host.useHostCall("cmd.prompts.reorder");
+  const remove = host.useHostCall("cmd.prompts.remove");
+  const deliverNow = host.useHostCall("cmd.prompts.deliverNow");
+  const { sessionId, items } = queue;
+
+  const moveTo = (item: QueuedPrompt, index: number | undefined) => {
+    if (index !== undefined) void reorder.call({ sessionId, itemId: item.id, index });
+  };
+  const onRowKey = (item: QueuedPrompt) => (event: KeyboardEvent) => {
+    if (!canChange(item)) return;
+    if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+      event.preventDefault();
+      event.stopPropagation();
+      moveTo(item, stepIndex(items, item.id, event.key === "ArrowUp" ? -1 : 1));
+    } else if (event.key === "Delete") {
+      event.preventDefault();
+      void remove.call({ sessionId, itemId: item.id });
+    }
+  };
+
+  const renderItem = (item: QueuedPrompt, _state: ListRowState) => {
+    const locked = !canChange(item);
+    return (
+      <Tooltip content={itemToolTip(item)}>
+        <div className="orch-queue__item" data-sending={locked || undefined} data-testid="prompt-queue-item" onKeyDown={onRowKey(item)}>
+          <div className="orch-queue__main">
+            <span className="orch-queue__text">{item.text}</span>
+            {item.images.length > 0 && (
+              <span className="orch-queue__images" aria-label="Attached images">
+                {item.images.map((image) => (
+                  <span key={image.sha256} className="orch-queue__thumb" title={`${image.sha256.slice(0, 12)} · ${imageLabel(image)}`}>
+                    {imageLabel(image)}
+                  </span>
+                ))}
+              </span>
+            )}
+          </div>
+          <span className="orch-queue__by">{item.by}</span>
+          <span className="orch-queue__actions">
+            <IconButton icon={glyph.up} label="Move up" disabled={locked || stepIndex(items, item.id, -1) === undefined} onClick={() => { moveTo(item, stepIndex(items, item.id, -1)); }} />
+            <IconButton icon={glyph.down} label="Move down" disabled={locked || stepIndex(items, item.id, 1) === undefined} onClick={() => { moveTo(item, stepIndex(items, item.id, 1)); }} />
+            <IconButton icon={glyph.send} label="Send next" disabled={locked} onClick={() => void deliverNow.call({ sessionId, itemId: item.id })} />
+            <IconButton icon={glyph.remove} label="Remove" disabled={locked} onClick={() => void remove.call({ sessionId, itemId: item.id })} />
+          </span>
+        </div>
+      </Tooltip>
+    );
+  };
+
+  return (
+    <section className="orch-queue" aria-label={title ?? "Prompt queue"}>
+      <button type="button" className="orch-queue__header" aria-expanded={open} onClick={() => { setOpen(!open); }}
+        title={open ? "Hide the prompt queue" : "Show the prompt queue"}>
+        <span className="ma-icon" aria-hidden="true">{open ? glyph.open : glyph.closed}</span>
+        {title && <span className="orch-queue__title">{title}</span>}
+        <span className="orch-queue__count">{queue.countText}</span>
+      </button>
+      {open && (
+        <ListView
+          className="orch-queue__list"
+          label="Prompt queue"
+          items={items}
+          getKey={(item) => item.id}
+          getLabel={(item) => item.text}
+          renderItem={renderItem}
+          rowHeight={items.some((item) => item.images.length > 0) ? 52 : 32}
+          style={{ height: Math.min(items.length, 5) * (items.some((item) => item.images.length > 0) ? 52 : 32) + 4 }}
+          draggableRows
+          onItemsDrop={(drop) => {
+            const item = items.find((entry) => entry.id === drop.keys[0]);
+            if (item) moveTo(item, dropIndex(items, drop));
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+/** panel/prompts: every CLI's prompt queue (the prompts slice), each under its own toggle header. */
+export function PromptQueuePanel() {
+  const prompts = host.useHostState("prompts");
+  const tabs = host.useHostState("tabs");
+  if (!prompts) return <EmptyState title="Prompt queue" description="Connecting to the backend..." />;
+  if (prompts.queues.length === 0) return <EmptyState title="Prompt queue" description="No CLI has a prompt queued." />;
+  return (
+    <div className="orch-queue-panel" data-testid="prompt-queue-panel">
+      {prompts.queues.map((queue) => (
+        <PromptQueueList key={queue.sessionId} queue={queue} title={queueTitle(queue.sessionId, tabs)} />
+      ))}
+    </div>
+  );
+}

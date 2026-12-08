@@ -1,0 +1,76 @@
+/* The prompt queue panel (M.ORCH-T3734): WPF's PromptQueuePanel, a toggle header over pill rows. */
+.orch-queue-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ma-space-6);
+  padding: var(--ma-space-6);
+}
+
+.orch-queue__header {
+  display: flex;
+  align-items: center;
+  gap: var(--ma-space-3);
+  border: 0;
+  background: none;
+  color: inherit;
+  padding: var(--ma-space-1) 0;
+  cursor: pointer;
+}
+
+.orch-queue__title {
+  font-weight: 600;
+}
+
+.orch-queue__count,
+.orch-queue__by {
+  color: var(--ma-muted);
+  font-size: 11px;
+}
+
+.orch-queue__item {
+  display: flex;
+  align-items: center;
+  gap: var(--ma-space-4);
+  width: 100%;
+  min-width: 0;
+}
+
+.orch-queue__item[data-sending] .orch-queue__text {
+  color: var(--ma-muted);
+  font-style: italic;
+}
+
+.orch-queue__main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.orch-queue__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.orch-queue__images {
+  display: flex;
+  gap: var(--ma-space-2);
+}
+
+.orch-queue__thumb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 18px;
+  border: 1px solid var(--ma-field-border);
+  border-radius: var(--ma-space-2);
+  color: var(--ma-muted);
+  font-size: 10px;
+}
+
+.orch-queue__actions {
+  display: flex;
+  flex: none;
+}
