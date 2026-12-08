@@ -8,3 +8,26 @@ export type HostInfo = StateOf<typeof contract, "host.info">;
 export function describeHostInfo(info: HostInfo): string {
   return [info.appVersion, info.build, ...(info.nodeId ? [`node ${info.nodeId}`] : [])].join(" · ");
 }
+
+/** How the shell hosting the renderer shows in its window's title (M.ORCH-T4299). */
+export interface WindowTitleShell {
+  /** The shell's name in the title, e.g. "Electron". */
+  readonly platform: string;
+  /** Sets the window's title. Default: document.title, which Electron's window follows. */
+  readonly apply?: (title: string) => void;
+}
+
+let titleShell: WindowTitleShell | undefined;
+
+export function setWindowTitleShell(shell: WindowTitleShell | undefined): void {
+  titleShell = shell;
+}
+
+export function windowTitleShell(): WindowTitleShell | undefined {
+  return titleShell;
+}
+
+/** "MindAttic Orchestrator v884 (Electron)"; without the version before host.info arrives. */
+export function windowTitle(info: Pick<HostInfo, "appVersion"> | undefined, platform: string): string {
+  return ["MindAttic Orchestrator", ...(info ? [info.appVersion] : []), `(${platform})`].join(" ");
+}

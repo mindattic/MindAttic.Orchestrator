@@ -10,5 +10,6 @@ const native = electronNative();
 void mountOrchestrator({
   shell: platform(),
   ...(native && { native }),
+  title: { platform: "Electron" },
   bridge: createBridge({ role: "electron" }),
 });

@@ -2,6 +2,7 @@ import "@mindattic/electron-react/styles.css";
 import "@mindattic/electron-shell/styles.css";
 import "../../MindAttic.Orchestrator.Electron/src/renderer/theme/orchestrator.css";
 import { browserShell, createBridge } from "@mindattic/electron-react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { mountOrchestrator } from "../../MindAttic.Orchestrator.Electron/src/renderer/mount";
 import { setOrchestratorNative } from "../../MindAttic.Orchestrator.Electron/src/renderer/native";
 import { tauriNative } from "./tauriNative";
@@ -15,5 +16,7 @@ import { tauriTransport } from "./tauriTransport";
 void mountOrchestrator({
   shell: browserShell(),
   native: await tauriNative(setOrchestratorNative),
+  // M.ORCH-T4299: a Tauri window does not follow document.title.
+  title: { platform: "Tauri", apply: (title) => void getCurrentWindow().setTitle(title) },
   bridge: createBridge({ transport: tauriTransport(), role: "tauri" }),
 });

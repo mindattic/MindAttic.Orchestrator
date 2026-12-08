@@ -25,7 +25,7 @@ function build(vN, args) {
   // A merge replaces an array whole, so every window is passed with its title changed.
   const override = {
     version: `${vN.slice(1)}.0.0`,
-    app: { windows: conf.app.windows.map((window) => ({ ...window, title: `${window.title} ${vN}` })) },
+    app: { windows: conf.app.windows.map((window) => ({ ...window, title: `${window.title} ${vN} (Tauri)` })) },
   };
   mkdirSync(targetDir, { recursive: true });
   const overridePath = join(targetDir, "tauri.version.conf.json");

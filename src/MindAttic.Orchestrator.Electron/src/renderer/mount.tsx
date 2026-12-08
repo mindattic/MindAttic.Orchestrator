@@ -7,6 +7,7 @@ import {
   type Registry,
 } from "@mindattic/electron-shell";
 import contract from "@mindattic/orchestrator-contract";
+import { setWindowTitleShell, type WindowTitleShell } from "./hostInfo";
 import { setOrchestratorNative, type OrchestratorNative } from "./native";
 
 /** What the shell hosting the renderer gives it (M.ORCH-T4158). */
@@ -15,6 +16,8 @@ export interface OrchestratorMount {
   readonly shell: ShellApi;
   /** The shell's own native calls; left out, every native capability is off. */
   readonly native?: OrchestratorNative;
+  /** The shell's name in the window title and how it sets one; left out, the title stays the shell's own. */
+  readonly title?: WindowTitleShell;
   /** The Bridge to UiHost over the shell's transport. Default: the kit makes one following `shell`. */
   readonly bridge?: Bridge;
   /** The hello role of the Bridge the kit makes. Ignored with `bridge`. */
@@ -33,13 +36,14 @@ export interface OrchestratorParts {
 }
 
 async function loadOrchestrator(): Promise<OrchestratorParts> {
-  const [{ app }, { routeDeepLinks }, { BadgedMenu }, { beginSessionRestore, SessionRestore }, { PhonePickers }] =
+  const [{ app }, { routeDeepLinks }, { BadgedMenu }, { beginSessionRestore, SessionRestore }, { PhonePickers }, { WindowTitle }] =
     await Promise.all([
       import("./app/app"),
       import("./app/deepLinks"),
       import("./notices/BadgedMenu"),
       import("./SessionRestore"),
       import("./shell/PhoneLayout"),
+      import("./WindowTitle"),
     ]);
   return {
     app,
@@ -49,6 +53,7 @@ async function loadOrchestrator(): Promise<OrchestratorParts> {
         <>
           <PhonePickers />
           <SessionRestore />
+          <WindowTitle />
         </>
       ),
     },
@@ -60,12 +65,13 @@ async function loadOrchestrator(): Promise<OrchestratorParts> {
 
 /** Mounts the Orchestrator in whichever shell hosts it: Electron's entry and another shell's call this with their own. */
 export async function mountOrchestrator(
-  { shell, native, bridge, role, root = "#root" }: OrchestratorMount,
+  { shell, native, title, bridge, role, root = "#root" }: OrchestratorMount,
   load: () => Promise<OrchestratorParts> = loadOrchestrator,
   mount: typeof mountApp = mountApp,
 ): Promise<MountedApp> {
   setPlatform(shell);
   setOrchestratorNative(native);
+  setWindowTitleShell(title);
   const { app, frame, begin, routeDeepLinks } = await load();
   begin();
   const mounted = mount(app, root, {
