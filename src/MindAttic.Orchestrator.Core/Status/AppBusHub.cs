@@ -171,6 +171,11 @@ public sealed class AppBusHub(StatusStreamServer stream, TicketActivityFeed feed
     /// <summary>Called after a hosted CLI here started or ended (M.ORCH-T2693), off the hub's lock: the daemon pokes the mesh peers.</summary>
     public Action? TermSessionChanged { get; init; }
 
+    private readonly Flow.TermFlow? termFlow;
+
+    /// <summary>The Flow counters each hosted CLI's reported totals go into (M.ORCH-T4136); this process's unless one is given.</summary>
+    public Flow.TermFlow TermFlow { get => termFlow ?? Flow.TermFlow.Process; init => termFlow = value; }
+
     /// <summary>Called with each <c>mesh-ui</c> hint a peer's poke raised (M.ORCH-T3021): the daemon catches its replica up.</summary>
     public Action<Term.MeshPokeEvent>? MeshUiHinted { get; init; }
 
@@ -321,6 +326,7 @@ public sealed class AppBusHub(StatusStreamServer stream, TicketActivityFeed feed
             }
         }
         if (message.Event != Term.TermSessionEvents.Started) stream.Publish(envelope);
+        if (message.Flow is not null || message.Event == Term.TermSessionEvents.Ended) TermFlow.Take(message);
         if (message.Event is Term.TermSessionEvents.Started or Term.TermSessionEvents.Ended)
             try { TermSessionChanged?.Invoke(); }
             catch (Exception ex) when (ex is not OutOfMemoryException) { log.Warning(ex, "Couldn't pass on a hosted CLI's start or end"); }
@@ -345,6 +351,7 @@ public sealed class AppBusHub(StatusStreamServer stream, TicketActivityFeed feed
                     {
                         termKept.Remove(gone.Id);
                         stream.Forget(TermSessionKey(gone.Id));
+                        TermFlow.Forget(gone.Id);
                     }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)

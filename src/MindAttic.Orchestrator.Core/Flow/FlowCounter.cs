@@ -38,6 +38,7 @@ public sealed class FlowCounter
     private DateTimeOffset? baselineAt;
     private FlowRate rate;
     private int next, filled;
+    private bool reported;
 
     public FlowCounter(FlowEdgeId id, FlowOptions options, TimeProvider? clock = null)
     {
@@ -70,6 +71,43 @@ public sealed class FlowCounter
 
     private void Touch() => Volatile.Write(ref lastActivityTicks, clock.GetUtcNow().UtcTicks);
 
+    /// <summary>
+    /// Takes the totals another process counted for the edge and reported at <paramref name="at"/> (M.ORCH-T4136: a TermHost's):
+    /// they replace this counter's, never add to them. The rate is the difference from the report before over the time between
+    /// the two, on the reporter's clock. A total lower than the last one (the reporter restarted) or a report no later than
+    /// the last starts a new baseline and leaves the rate as it was. Off the data path. Returns the current rate.
+    /// </summary>
+    public FlowRate Report(long bytesSent, long bytesReceived, long messagesSent, long messagesReceived, long errors, DateTimeOffset at)
+    {
+        lock (sampling)
+        {
+            var was = Totals;
+            Interlocked.Exchange(ref this.bytesSent, bytesSent);
+            Interlocked.Exchange(ref this.bytesReceived, bytesReceived);
+            Interlocked.Exchange(ref this.messagesSent, messagesSent);
+            Interlocked.Exchange(ref this.messagesReceived, messagesReceived);
+            Interlocked.Exchange(ref this.errors, errors);
+            if (bytesSent != was.BytesSent || bytesReceived != was.BytesReceived || messagesSent != was.MessagesSent || messagesReceived != was.MessagesReceived)
+                Volatile.Write(ref lastActivityTicks, at.UtcTicks);
+
+            var totals = Totals;
+            var restarted = bytesSent < was.BytesSent || bytesReceived < was.BytesReceived || messagesSent < was.MessagesSent || messagesReceived < was.MessagesReceived;
+            if (reported && !restarted && baselineAt is { } since && at > since)
+            {
+                var seconds = (at - since).TotalSeconds;
+                Keep(new(at,
+                    (totals.BytesSent - baseline.BytesSent) / seconds,
+                    (totals.BytesReceived - baseline.BytesReceived) / seconds,
+                    (totals.MessagesSent - baseline.MessagesSent) / seconds,
+                    (totals.MessagesReceived - baseline.MessagesReceived) / seconds));
+            }
+            reported = true;
+            baseline = totals;
+            baselineAt = at;
+            return rate;
+        }
+    }
+
     public FlowTotals Totals
     {
         get
@@ -88,13 +126,22 @@ public sealed class FlowCounter
 
     /// <summary>
     /// Takes a sample: once a full window has passed since the last one, the rate over it is worked out from the totals and
-    /// added to the ring, the oldest falling off; sooner, nothing changes. Returns the current rate.
+    /// added to the ring, the oldest falling off; sooner, nothing changes. A counter fed by <see cref="Report"/> keeps the rate
+    /// its reports gave; its reporter is silent while nothing moves, so two windows without a report make the rate zero.
+    /// Returns the current rate.
     /// </summary>
     public FlowRate Sample()
     {
         lock (sampling)
         {
             var now = clock.GetUtcNow();
+            if (reported)
+            {
+                if (baselineAt is { } last && now - last >= window + window && rate with { At = default } != default)
+                    Keep(new(now, 0, 0, 0, 0));
+                return rate;
+            }
+
             var totals = Totals;
             if (baselineAt is not { } since || now < since)
             {
@@ -107,18 +154,23 @@ public sealed class FlowCounter
             if (elapsed < window) return rate;
 
             var seconds = elapsed.TotalSeconds;
-            rate = new(now,
+            Keep(new(now,
                 (totals.BytesSent - baseline.BytesSent) / seconds,
                 (totals.BytesReceived - baseline.BytesReceived) / seconds,
                 (totals.MessagesSent - baseline.MessagesSent) / seconds,
-                (totals.MessagesReceived - baseline.MessagesReceived) / seconds);
-            ring[next] = rate;
-            next = (next + 1) % ring.Length;
-            filled = Math.Min(filled + 1, ring.Length);
+                (totals.MessagesReceived - baseline.MessagesReceived) / seconds));
             baseline = totals;
             baselineAt = now;
             return rate;
         }
+    }
+
+    private void Keep(FlowRate taken)
+    {
+        rate = taken;
+        ring[next] = taken;
+        next = (next + 1) % ring.Length;
+        filled = Math.Min(filled + 1, ring.Length);
     }
 
     /// <summary>The rates kept, oldest first.</summary>

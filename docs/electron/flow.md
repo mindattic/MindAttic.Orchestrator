@@ -74,7 +74,8 @@ An edge has a source, a target, a kind and, for a mesh link, its channels. Ids a
 | `chat` | renderer > chathost | `/chat`, JSON-RPC 2.0 |
 | `log` | chathost or electron-main > uihost | `log.write` on `/ui` |
 | `term-pipe` | uihost > termhost, one per attached session | the TermHost relay (`UiHost/Term/TermAttach.cs`) |
-| `viewer` | a viewer (TermViewer, the WPF TerminalView, a peer's term-stream) > termhost | TermHost's viewer links |
+| `viewer` | a viewer (TermViewer, the WPF TerminalView, a peer's term-stream) > termhost | TermHost's viewer links; counted by the host for all its viewers together and reported on its `term-session` messages (`Core/Flow/TermFlow.cs`: `viewer:p:<nodeId>:viewers>p:<nodeId>:term:<sessionId>`) |
+| `cli` | termhost > its CLI, one per hosted session | the CLI's own pipe (its ConPTY), counted by the host and reported the same way (`cli:p:<nodeId>:term:<sessionId>>p:<nodeId>:term:<sessionId>:cli`); a host that reports no totals has neither edge: unknown, not zero |
 | `bus` | daemon, gateway, uihost > the app bus | `Core/Status/AppBus.cs` |
 | `mesh` | gateway > a peer's gateway, one per peer | `IPeerLink`; its path is one of `PeerPaths` (`lan`, `direct`, `punched`, `overlay`, `relay`, `relay-ws`) |
 | `mesh-channel` | inside a `mesh` edge, one per open channel | `ChannelKinds.All`: `rpc`, `ui-sync`, `roster`, `capacity`, `term-stream`, `chat-session`, `db-tunnel`, `file-transfer`, `deploy` |
