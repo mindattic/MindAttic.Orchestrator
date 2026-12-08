@@ -315,8 +315,9 @@ public static partial class TermSendKeys
     }
 
     /// <summary>Connects to a TermHost pipe (current user only), giving up after <paramref name="ct"/> cancels (mirrors
-    /// <c>RelayConnection.ConnectPipeAsync</c>, which the WPF dashboard's viewers use the same way).</summary>
-    private static async Task<Stream> ConnectPipeAsync(string pipeName, CancellationToken ct)
+    /// <c>RelayConnection.ConnectPipeAsync</c>, which the WPF dashboard's viewers use the same way; UiHost's <c>/term</c> attaches
+    /// with it too, M.ORCH-T3692).</summary>
+    public static async Task<Stream> ConnectPipeAsync(string pipeName, CancellationToken ct)
     {
         var pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
         try

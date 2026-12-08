@@ -1,6 +1,7 @@
 using MindAttic.Components.Electron.Host;
 using MindAttic.Orchestrator;
 using MindAttic.Orchestrator.UiHost;
+using MindAttic.Orchestrator.UiHost.Term;
 
 // MindAttic.Orchestrator.UiHost.exe (M.ORCH-T3643): the Electron dashboard's headless .NET host, one per machine and Windows
 // user. Electron main starts it detached or reuses it through the kit's discovery file; it exits 0 at once when another one
@@ -22,6 +23,7 @@ try
     var builder = UiHostStartup.Configure(WebApplication.CreateBuilder(args), UiHostOptions.Load());
     var app = builder.Build();
     app.MapElectronHost();
+    app.MapTermSocket();
     await app.RunAsync();
     return 0;
 }
