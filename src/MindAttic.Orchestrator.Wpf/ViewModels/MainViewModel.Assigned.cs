@@ -37,6 +37,9 @@ public sealed class PersonOptionViewModel(string? email) : ObservableObject
     /// <summary>Why they can't take their tickets now ("week at 97%"); null while they have room.</summary>
     public string? OutOfRoom { get => outOfRoom; private set => Set(ref outOfRoom, value); }
 
+    /// <summary>The person as the assigned slice publishes them (M.ORCH-T3772).</summary>
+    public PersonEntry Entry { get; private set; } = PersonEntry.Of(email, "Unassigned", "", null, true);
+
     /// <summary>Takes the person's latest name, trailing text and room (<paramref name="why"/> null while they have room)
     /// and sets the status light from them.</summary>
     public void Update(string nextName, string nextTrailing, string? why, bool signedIn)
@@ -44,7 +47,8 @@ public sealed class PersonOptionViewModel(string? email) : ObservableObject
         Name = nextName;
         Trailing = nextTrailing;
         OutOfRoom = why;
-        var room = AssignedWork.RoomOf(signedIn, why);
+        Entry = PersonEntry.Of(Email, nextName, nextTrailing, why, signedIn);
+        var room = Entry.Room;
         Status = room switch { PersonRoom.NotSignedIn => MaStatus.Bad, PersonRoom.HasRoom => MaStatus.Good, _ => MaStatus.Warning };
         StatusLabel = AssignedWork.RoomLabel(room);
     }
@@ -460,5 +464,7 @@ public sealed partial class MainViewModel
             foreach (var name in new[] { nameof(AssignedHeader), nameof(UnassignedHeader), nameof(NoAssignedText), nameof(HasNoAssigned), nameof(PersonEmail), nameof(ShowsUserTickets), nameof(ShowsUnassignedTickets) })
                 t.Raise(name);
         }
+        dashboard.Work.SetAssigned([.. people.Select(p => p.Entry)],
+            [.. loginTabs.Where(t => t.PersonEmail is not null).Select(t => (t.PersonEmail!, t.IsGlobalTab))], queue, closedTickets, FriendlyNameOf, now);
     }
 }

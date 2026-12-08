@@ -3115,6 +3115,748 @@
       ],
       "additionalProperties": false,
       "description": "The machines > logins > CLIs tree, this node first, with each node's expansion and each login's lock (Core's SidebarModel)."
+    },
+    "assigned": {
+      "type": "object",
+      "properties": {
+        "people": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Null for Unassigned."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "trailing": {
+                "type": "string"
+              },
+              "outOfRoom": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "room": {
+                "type": "string",
+                "enum": [
+                  "notSignedIn",
+                  "outOfRoom",
+                  "hasRoom"
+                ]
+              },
+              "roomLabel": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "email",
+              "name",
+              "trailing",
+              "outOfRoom",
+              "room",
+              "roomLabel"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "logins": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "login": {
+                "type": "string"
+              },
+              "assigned": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "repo": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string"
+                    },
+                    "summary": {
+                      "type": "string"
+                    },
+                    "priority": {
+                      "type": "string",
+                      "description": "Signed (\"+2\", \"-1\"), empty at 0."
+                    },
+                    "name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "sessionId": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "assignee": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "waiting": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "status": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "repo",
+                    "type",
+                    "summary",
+                    "priority",
+                    "name",
+                    "sessionId",
+                    "assignee",
+                    "waiting",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "unassigned": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "repo": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string"
+                    },
+                    "summary": {
+                      "type": "string"
+                    },
+                    "priority": {
+                      "type": "string",
+                      "description": "Signed (\"+2\", \"-1\"), empty at 0."
+                    },
+                    "name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "sessionId": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "assignee": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "waiting": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "status": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "repo",
+                    "type",
+                    "summary",
+                    "priority",
+                    "name",
+                    "sessionId",
+                    "assignee",
+                    "waiting",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "active": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "repo": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string"
+                    },
+                    "summary": {
+                      "type": "string"
+                    },
+                    "priority": {
+                      "type": "string",
+                      "description": "Signed (\"+2\", \"-1\"), empty at 0."
+                    },
+                    "name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "sessionId": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "assignee": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "waiting": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "status": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "repo",
+                    "type",
+                    "summary",
+                    "priority",
+                    "name",
+                    "sessionId",
+                    "assignee",
+                    "waiting",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "pending": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "repo": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string"
+                    },
+                    "summary": {
+                      "type": "string"
+                    },
+                    "priority": {
+                      "type": "string",
+                      "description": "Signed (\"+2\", \"-1\"), empty at 0."
+                    },
+                    "name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "sessionId": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "assignee": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "waiting": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "status": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "repo",
+                    "type",
+                    "summary",
+                    "priority",
+                    "name",
+                    "sessionId",
+                    "assignee",
+                    "waiting",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "closed": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "repo": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string"
+                    },
+                    "summary": {
+                      "type": "string"
+                    },
+                    "priority": {
+                      "type": "string",
+                      "description": "Signed (\"+2\", \"-1\"), empty at 0."
+                    },
+                    "name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "sessionId": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "assignee": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "waiting": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "status": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "repo",
+                    "type",
+                    "summary",
+                    "priority",
+                    "name",
+                    "sessionId",
+                    "assignee",
+                    "waiting",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "wontDo": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "repo": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string"
+                    },
+                    "summary": {
+                      "type": "string"
+                    },
+                    "priority": {
+                      "type": "string",
+                      "description": "Signed (\"+2\", \"-1\"), empty at 0."
+                    },
+                    "name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "sessionId": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "assignee": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "waiting": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "status": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "repo",
+                    "type",
+                    "summary",
+                    "priority",
+                    "name",
+                    "sessionId",
+                    "assignee",
+                    "waiting",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "login",
+              "assigned",
+              "unassigned",
+              "active",
+              "pending",
+              "closed",
+              "wontDo"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "people",
+        "logins"
+      ],
+      "additionalProperties": false,
+      "description": "The Assigned to picker's people and each login's assigned work and Queue tabs (Core's WorkModel)."
+    },
+    "agents": {
+      "type": "object",
+      "properties": {
+        "logins": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "login": {
+                "type": "string"
+              },
+              "agents": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string"
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "heartbeat": {
+                      "type": "string"
+                    },
+                    "isRunning": {
+                      "type": "boolean"
+                    },
+                    "line": {
+                      "type": "string"
+                    },
+                    "tip": {
+                      "type": "string"
+                    },
+                    "key": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "role",
+                    "state",
+                    "unit",
+                    "heartbeat",
+                    "isRunning",
+                    "line",
+                    "tip",
+                    "key"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "login",
+              "agents"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "logins"
+      ],
+      "additionalProperties": false,
+      "description": "Each login's agents not retired, running first, each group newest first (Core's WorkModel)."
+    },
+    "repos": {
+      "type": "object",
+      "properties": {
+        "repos": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "dormant",
+                  "waiting",
+                  "working"
+                ]
+              },
+              "openTickets": {
+                "type": "integer"
+              },
+              "tokensToday": {
+                "type": "integer"
+              },
+              "tokensText": {
+                "type": "string"
+              },
+              "stateLabel": {
+                "type": "string"
+              },
+              "subtitle": {
+                "type": "string"
+              },
+              "headline": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "path",
+              "state",
+              "openTickets",
+              "tokensToday",
+              "tokensText",
+              "stateLabel",
+              "subtitle",
+              "headline"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "queue": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "repo": {
+                "type": "string"
+              },
+              "rank": {
+                "type": "integer"
+              },
+              "isAssigned": {
+                "type": "boolean"
+              },
+              "isNext": {
+                "type": "boolean"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "repo",
+              "rank",
+              "isAssigned",
+              "isNext",
+              "reason",
+              "status"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "repos",
+        "queue"
+      ],
+      "additionalProperties": false,
+      "description": "Every repo's card and the cross-repo queue in rank order (Core's WorkModel)."
     }
   },
   "events": {

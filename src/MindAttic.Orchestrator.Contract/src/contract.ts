@@ -57,6 +57,19 @@ const chartSeries = t.object({
   ),
 }).named('ChartSeries');
 
+const workTicket = t.object({
+  id: t.string(),
+  repo: t.string(),
+  type: t.string(),
+  summary: t.string(),
+  priority: t.string().describe('Signed ("+2", "-1"), empty at 0.'),
+  name: t.nullable(t.string()),
+  sessionId: t.nullable(t.string()),
+  assignee: t.nullable(t.string()),
+  waiting: t.nullable(t.string()),
+  status: t.string(),
+}).named('WorkTicket');
+
 export default defineContract({
   name: 'Orchestrator',
   namespace: 'MindAttic.Orchestrator.Ui.Contract',
@@ -558,6 +571,84 @@ export default defineContract({
       })
       .describe("The machines > logins > CLIs tree, this node first, with each node's expansion and each login's lock (Core's SidebarModel).")
       .named('SidebarSlice'),
+    assigned: t
+      .object({
+        people: t.array(
+          t.object({
+            email: t.nullable(t.string().describe('Null for Unassigned.')),
+            name: t.string(),
+            trailing: t.string(),
+            outOfRoom: t.nullable(t.string()),
+            room: t.enum(['notSignedIn', 'outOfRoom', 'hasRoom']).named('PersonRoom'),
+            roomLabel: t.string(),
+          }).named('PersonEntry'),
+        ),
+        logins: t.array(
+          t.object({
+            login: t.string(),
+            assigned: t.array(workTicket),
+            unassigned: t.array(workTicket),
+            active: t.array(workTicket),
+            pending: t.array(workTicket),
+            closed: t.array(workTicket),
+            wontDo: t.array(workTicket),
+          }).named('LoginAssigned'),
+        ),
+      })
+      .describe("The Assigned to picker's people and each login's assigned work and Queue tabs (Core's WorkModel).")
+      .named('AssignedSlice'),
+    agents: t
+      .object({
+        logins: t.array(
+          t.object({
+            login: t.string(),
+            agents: t.array(
+              t.object({
+                id: t.string(),
+                role: t.string(),
+                state: t.string(),
+                unit: t.string(),
+                heartbeat: t.string(),
+                isRunning: t.boolean(),
+                line: t.string(),
+                tip: t.string(),
+                key: t.string(),
+              }).named('AgentEntry'),
+            ),
+          }).named('LoginAgents'),
+        ),
+      })
+      .describe("Each login's agents not retired, running first, each group newest first (Core's WorkModel).")
+      .named('AgentsSlice'),
+    repos: t
+      .object({
+        repos: t.array(
+          t.object({
+            name: t.string(),
+            path: t.string(),
+            state: t.enum(['dormant', 'waiting', 'working']).named('RepoState'),
+            openTickets: t.integer(),
+            tokensToday: t.integer(),
+            tokensText: t.string(),
+            stateLabel: t.string(),
+            subtitle: t.string(),
+            headline: t.string(),
+          }).named('RepoTileEntry'),
+        ),
+        queue: t.array(
+          t.object({
+            id: t.string(),
+            repo: t.string(),
+            rank: t.integer(),
+            isAssigned: t.boolean(),
+            isNext: t.boolean(),
+            reason: t.string(),
+            status: t.string(),
+          }).named('QueueRowEntry'),
+        ),
+      })
+      .describe("Every repo's card and the cross-repo queue in rank order (Core's WorkModel).")
+      .named('ReposSlice'),
   },
   events: {
     toast: t.object({

@@ -20,6 +20,12 @@ public sealed record AgentEntry(
 /// <summary>One login's agents, running first, each group newest first.</summary>
 public sealed record LoginAgents(string Login, IReadOnlyList<AgentEntry> Agents);
 
+/// <summary>The agents slice: each login with its agents.</summary>
+public sealed record AgentsSlice(IReadOnlyList<LoginAgents> Logins)
+{
+    public static AgentsSlice Empty { get; } = new([]);
+}
+
 /// <summary>
 /// The Agents panel's rows (M.ORCH-T3687, from the WPF login tree, M.ORCH-T1747): every agent the <c>agents</c> table
 /// (<see cref="AgentBook"/>) holds that isn't retired, spread over the logins by owner.

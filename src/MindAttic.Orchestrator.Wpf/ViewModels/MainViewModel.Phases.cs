@@ -839,6 +839,7 @@ public sealed partial class MainViewModel
                 q => { var row = new QueueRowViewModel(q, this); row.Update(q, ranks[q.Id], proposals.GetValueOrDefault(q.Id), delegations.GetValueOrDefault(q.Id)); return row; },
                 (row, q) => row.Update(q, ranks[q.Id], proposals.GetValueOrDefault(q.Id), delegations.GetValueOrDefault(q.Id)));
         foreach (var gone in queues.Keys.Where(k => orgs.Find(k) is null).ToList()) queues.Remove(gone);
+        dashboard.Work.SetRepos(next.Repos, plan, delegations, q => (PendingMoves.ForTicket(q.Id) ?? q.Moving)?.Text, DateTime.UtcNow);
         Proposals.ReorderTo([.. Queue.Where(q => q.IsNext)]);
         // Every person's Tickets view (M.ORCH-T668): theirs and the unassigned queue, from the same plan.
         ApplyUserTickets();

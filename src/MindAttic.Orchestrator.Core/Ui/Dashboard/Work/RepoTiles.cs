@@ -21,7 +21,10 @@ public sealed record RepoTileEntry(
 public sealed record QueueRowEntry(string Id, string Repo, int Rank, bool IsAssigned, bool IsNext, string Reason, string Status);
 
 /// <summary>The repos slice: every repo's card and the queue every tab shows.</summary>
-public sealed record ReposSlice(IReadOnlyList<RepoTileEntry> Repos, IReadOnlyList<QueueRowEntry> Queue);
+public sealed record ReposSlice(IReadOnlyList<RepoTileEntry> Repos, IReadOnlyList<QueueRowEntry> Queue)
+{
+    public static ReposSlice Empty { get; } = new([], []);
+}
 
 /// <summary>
 /// The Repos view's and queue's words (M.ORCH-T3687, from the WPF repo tiles and queue rows): pure, from a repo's status or a

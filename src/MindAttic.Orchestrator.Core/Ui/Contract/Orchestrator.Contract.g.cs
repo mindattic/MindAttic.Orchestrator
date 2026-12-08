@@ -688,6 +688,101 @@ public sealed record SidebarMachine(
 public sealed record SidebarSlice(
     [property: JsonPropertyName("machines")] IReadOnlyList<SidebarMachine> Machines);
 
+[JsonConverter(typeof(JsonStringEnumConverter<PersonRoom>))]
+public enum PersonRoom
+{
+    [JsonStringEnumMemberName("notSignedIn")] NotSignedIn,
+    [JsonStringEnumMemberName("outOfRoom")] OutOfRoom,
+    [JsonStringEnumMemberName("hasRoom")] HasRoom,
+}
+
+public sealed record PersonEntry(
+    [property: JsonPropertyName("email")] string? Email,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("trailing")] string Trailing,
+    [property: JsonPropertyName("outOfRoom")] string? OutOfRoom,
+    [property: JsonPropertyName("room")] PersonRoom Room,
+    [property: JsonPropertyName("roomLabel")] string RoomLabel);
+
+/// <param name="Priority">Signed ("+2", "-1"), empty at 0.</param>
+public sealed record WorkTicket(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("repo")] string Repo,
+    [property: JsonPropertyName("type")] string Type,
+    [property: JsonPropertyName("summary")] string Summary,
+    [property: JsonPropertyName("priority")] string Priority,
+    [property: JsonPropertyName("name")] string? Name,
+    [property: JsonPropertyName("sessionId")] string? SessionId,
+    [property: JsonPropertyName("assignee")] string? Assignee,
+    [property: JsonPropertyName("waiting")] string? Waiting,
+    [property: JsonPropertyName("status")] string Status);
+
+public sealed record LoginAssigned(
+    [property: JsonPropertyName("login")] string Login,
+    [property: JsonPropertyName("assigned")] IReadOnlyList<WorkTicket> Assigned,
+    [property: JsonPropertyName("unassigned")] IReadOnlyList<WorkTicket> Unassigned,
+    [property: JsonPropertyName("active")] IReadOnlyList<WorkTicket> Active,
+    [property: JsonPropertyName("pending")] IReadOnlyList<WorkTicket> Pending,
+    [property: JsonPropertyName("closed")] IReadOnlyList<WorkTicket> Closed,
+    [property: JsonPropertyName("wontDo")] IReadOnlyList<WorkTicket> WontDo);
+
+/// <summary>The Assigned to picker's people and each login's assigned work and Queue tabs (Core's WorkModel).</summary>
+public sealed record AssignedSlice(
+    [property: JsonPropertyName("people")] IReadOnlyList<PersonEntry> People,
+    [property: JsonPropertyName("logins")] IReadOnlyList<LoginAssigned> Logins);
+
+public sealed record AgentEntry(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("role")] string Role,
+    [property: JsonPropertyName("state")] string State,
+    [property: JsonPropertyName("unit")] string Unit,
+    [property: JsonPropertyName("heartbeat")] string Heartbeat,
+    [property: JsonPropertyName("isRunning")] bool IsRunning,
+    [property: JsonPropertyName("line")] string Line,
+    [property: JsonPropertyName("tip")] string Tip,
+    [property: JsonPropertyName("key")] string Key);
+
+public sealed record LoginAgents(
+    [property: JsonPropertyName("login")] string Login,
+    [property: JsonPropertyName("agents")] IReadOnlyList<AgentEntry> Agents);
+
+/// <summary>Each login's agents not retired, running first, each group newest first (Core's WorkModel).</summary>
+public sealed record AgentsSlice(
+    [property: JsonPropertyName("logins")] IReadOnlyList<LoginAgents> Logins);
+
+[JsonConverter(typeof(JsonStringEnumConverter<RepoState>))]
+public enum RepoState
+{
+    [JsonStringEnumMemberName("dormant")] Dormant,
+    [JsonStringEnumMemberName("waiting")] Waiting,
+    [JsonStringEnumMemberName("working")] Working,
+}
+
+public sealed record RepoTileEntry(
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("path")] string Path,
+    [property: JsonPropertyName("state")] RepoState State,
+    [property: JsonPropertyName("openTickets")] long OpenTickets,
+    [property: JsonPropertyName("tokensToday")] long TokensToday,
+    [property: JsonPropertyName("tokensText")] string TokensText,
+    [property: JsonPropertyName("stateLabel")] string StateLabel,
+    [property: JsonPropertyName("subtitle")] string Subtitle,
+    [property: JsonPropertyName("headline")] string Headline);
+
+public sealed record QueueRowEntry(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("repo")] string Repo,
+    [property: JsonPropertyName("rank")] long Rank,
+    [property: JsonPropertyName("isAssigned")] bool IsAssigned,
+    [property: JsonPropertyName("isNext")] bool IsNext,
+    [property: JsonPropertyName("reason")] string Reason,
+    [property: JsonPropertyName("status")] string Status);
+
+/// <summary>Every repo's card and the cross-repo queue in rank order (Core's WorkModel).</summary>
+public sealed record ReposSlice(
+    [property: JsonPropertyName("repos")] IReadOnlyList<RepoTileEntry> Repos,
+    [property: JsonPropertyName("queue")] IReadOnlyList<QueueRowEntry> Queue);
+
 /// <param name="Kind">working, waiting, tickets, quiet, over or other.</param>
 /// <param name="At">ISO 8601 UTC time.</param>
 public sealed record ToastEvent(
@@ -774,6 +869,9 @@ public static class OrchestratorStatePaths
     public const string Charts = "charts";
     public const string Presence = "presence";
     public const string Sidebar = "sidebar";
+    public const string Assigned = "assigned";
+    public const string Agents = "agents";
+    public const string Repos = "repos";
 }
 
 /// <summary>Each event name, without the event. prefix (ElectronEvents.Publish takes it so).</summary>

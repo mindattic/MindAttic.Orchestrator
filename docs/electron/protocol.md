@@ -42,7 +42,10 @@ toasts alive, each a `ToastItem` of its id and `ToastRow`), `inbox` (`InboxSlice
 (`BillingSlice`: who every CLI bills and what the last switch said), `logins` (`LoginsSlice`: every `LoginCard` with its
 5-hour and weekly `UsageWindow`), `charts` (`ChartsSlice`: every `LoginChart`, its `ChartSeries` and cutoffs), `presence` (`PresenceSlice`: by CLI
 session id, the other nodes' `PresenceMarkInfo`), `sidebar` (`SidebarSlice`: every `SidebarMachine` > `SidebarLogin` >
-`SidebarCli`, each node's expansion and each login's lock included), and the four UiHost events.
+`SidebarCli`, each node's expansion and each login's lock included), `assigned` (`AssignedSlice`: the Assigned to picker's
+`PersonEntry`s and each login's `LoginAssigned`, its `WorkTicket`s assigned, unassigned and on its Queue's four tabs),
+`agents` (`AgentsSlice`: each login's `LoginAgents`, an `AgentEntry` per agent not retired), `repos` (`ReposSlice`: every
+`RepoTileEntry` and the cross-repo queue's `QueueRowEntry`s in rank order), and the four UiHost events.
 
 Where the generator writes (M.ORCH-T3789): `--records-out` is `src/MindAttic.Orchestrator.Core/Ui/Contract`
 (`Orchestrator.Contract.g.cs` and `contract.schema.json`), so the records compile in Core, which needs nothing from
@@ -77,7 +80,9 @@ works it out), `DashboardModel.Prompts` at `prompts` (read from the shared repli
 `UiSliceValue` sources at `logins` and `charts` (set by `LoginCardsModel.Update`, which WPF doesn't call yet),
 `DashboardModel.Presence.Source` at `presence` (set by each `Snapshot` WPF takes) and `DashboardModel.Sidebar` at
 `sidebar` (set by `SidebarModel.Update`, which WPF doesn't call yet). Expansion and locks have no slice of their own: the
-sidebar carries them. The remaining areas (assigned work, agents, repos, users, orgs) are M.ORCH-T3772's child tasks.
+sidebar carries them. `DashboardModel.Work`'s three `UiSliceValue` sources publish at `assigned`, `agents` and `repos`
+(WPF's global tab sets them as it applies the people and tickets, the agents read and the plan). The remaining areas
+(users, orgs) are M.ORCH-T3772's child tasks.
 
 ## 1. Envelope
 

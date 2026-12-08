@@ -55,6 +55,8 @@ public sealed record LoginAssigned(
 /// <summary>The assigned slice: every person of the picker and each login's assigned work.</summary>
 public sealed record AssignedSlice(IReadOnlyList<PersonEntry> People, IReadOnlyList<LoginAssigned> Logins)
 {
+    public static AssignedSlice Empty { get; } = new([], []);
+
     /// <summary>The slice for <paramref name="logins"/> (the global login's flagged) from the plan's <paramref name="queue"/> and
     /// the recently <paramref name="closed"/> tickets, with <paramref name="people"/>' room and names.</summary>
     public static AssignedSlice Of(IReadOnlyList<PersonEntry> people, IEnumerable<(string Login, bool IsGlobal)> logins,

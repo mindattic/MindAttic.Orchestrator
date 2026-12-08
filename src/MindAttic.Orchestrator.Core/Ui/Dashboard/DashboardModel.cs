@@ -82,6 +82,9 @@ public sealed class DashboardModel : IUiSliceSource
     /// <summary>Who every CLI bills (M.ORCH-T3689) as WPF's global tab applies it.</summary>
     public People.BillingModel Billing { get; } = new();
 
+    /// <summary>The assigned work, agents, and repo cards and queue (M.ORCH-T3687) as WPF's global tab works them out.</summary>
+    public Work.WorkModel Work { get; } = new();
+
     /// <summary>Whether <see cref="Start"/> has run and <see cref="Stop"/> hasn't.</summary>
     public bool IsRunning => Volatile.Read(ref state) == 1;
 

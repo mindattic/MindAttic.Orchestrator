@@ -51,6 +51,7 @@ public sealed partial class MainViewModel
         if (!IsGlobalTab) { Root.ApplyAgents(); return; }
         if (agentsRead is not { } agents) return;
         var now = DateTime.UtcNow;
+        dashboard.Work.SetAgents(agents, loginTabs.Select(t => t.PersonEmail).OfType<string>(), now);
         var byOwner = agents.ToLookup(a => AccountDirs.Normalize(a.Owner) ?? "", StringComparer.OrdinalIgnoreCase);
         foreach (var t in loginTabs.ToList())
             t.ShowAgents([.. byOwner[t.PersonEmail ?? "\0"].OrderBy(a => StateOrder(a.State)).ThenByDescending(a => a.CreatedUtc)
