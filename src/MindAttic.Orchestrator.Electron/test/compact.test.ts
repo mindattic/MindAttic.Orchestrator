@@ -101,6 +101,7 @@ const stats: HostStatsSlice = {
   diskHold: null,
   connectedMembers: [],
   nodes: [],
+  daemonRunning: true,
 };
 
 void test("the phone status line says the notices, RAM, the first drive and the repo count, in that order (M.ORCH-T4124)", () => {

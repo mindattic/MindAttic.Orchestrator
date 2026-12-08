@@ -62,6 +62,7 @@ const stats: HostStatsSlice = {
   diskHold: { drive: { root: "D:\\", freeGb: 4.24 }, floorGb: 5, resumeGb: 10 },
   connectedMembers: [],
   nodes: [node],
+  daemonRunning: true,
 };
 
 void test("a run's length reads as Core's Formatting.Span", () => {

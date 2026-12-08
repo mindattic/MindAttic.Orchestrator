@@ -38,6 +38,7 @@ void test("the menu opens with a disabled Daemon line once the state is read, an
   assert.equal(labels(false)[0], "Daemon: down");
   assert.equal(labels(null)[0], "Show");
   const line = trayMenu(false)[0];
+  assert.ok(line);
   assert.equal(line.id, TRAY_DAEMON_LINE);
   assert.equal(line.enabled, false);
   assert.equal(trayAction(TRAY_DAEMON_LINE), undefined);
