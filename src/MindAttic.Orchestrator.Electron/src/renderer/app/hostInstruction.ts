@@ -9,6 +9,8 @@ export interface HostInstructionBridge {
   carryOut(instruction: HostInstruction): Promise<string | null>;
   /** Main's window handle in decimal for cmd.desktop.pin, or null (M.ORCH-T4066). */
   readonly windowHandle?: () => Promise<string | null>;
+  /** Main's capture of the window as a PNG in base64 for cmd.timelapse.frame, or null (M.ORCH-T4068). */
+  readonly captureWindow?: () => Promise<string | null>;
 }
 
 declare global {

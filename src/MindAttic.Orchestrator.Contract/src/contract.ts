@@ -282,6 +282,16 @@ export default defineContract({
       done,
       "Keeps this window on Desktop 1 as WPF's DesktopPinWatcher does; true when it was moved.",
     ),
+    'cmd.timelapse.due': command(
+      none(),
+      done,
+      "The dashboard timelapse's check: stitches each finished 5-hour window into its GIF, then true when this window should capture a frame now.",
+    ),
+    'cmd.timelapse.frame': command(
+      t.object({ png: t.string().describe("The window's capture as a PNG in base64.") }),
+      done,
+      "The dashboard timelapse's frame: saved in the frames folder under now's UTC time; true when saved.",
+    ),
     'cmd.broadcast.pause': command(
       t.object({
         sessionId: t.optional(t.string().describe("The CLI's session id; omit with all.")),

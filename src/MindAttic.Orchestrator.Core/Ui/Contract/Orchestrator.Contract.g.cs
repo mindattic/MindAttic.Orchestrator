@@ -298,6 +298,12 @@ public sealed record CmdDesktopPinParams(
     [property: JsonPropertyName("hwnd")] string Hwnd,
     [property: JsonPropertyName("mode")] DesktopPinMode Mode);
 
+public sealed record CmdTimelapseDueParams();
+
+/// <param name="Png">The window's capture as a PNG in base64.</param>
+public sealed record CmdTimelapseFrameParams(
+    [property: JsonPropertyName("png")] string Png);
+
 public sealed record CmdBroadcastPauseParams(
     [property: JsonPropertyName("paused")] bool Paused,
     [property: JsonPropertyName("sessionId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SessionId = null,
@@ -1209,6 +1215,8 @@ public static class OrchestratorMethodNames
     public const string CmdUnattendedResumeAll = "cmd.unattended.resumeAll";
     public const string CmdPresenceReport = "cmd.presence.report";
     public const string CmdDesktopPin = "cmd.desktop.pin";
+    public const string CmdTimelapseDue = "cmd.timelapse.due";
+    public const string CmdTimelapseFrame = "cmd.timelapse.frame";
     public const string CmdBroadcastPause = "cmd.broadcast.pause";
     public const string CmdGuardReclaim = "cmd.guard.reclaim";
     public const string CmdGuardSetThresholds = "cmd.guard.setThresholds";

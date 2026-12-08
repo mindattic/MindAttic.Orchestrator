@@ -223,6 +223,14 @@ public interface IOrchestratorMethods
     [HostMethod(OrchestratorMethodNames.CmdDesktopPin)]
     Task<bool> CmdDesktopPinAsync(CmdDesktopPinParams parameters, CancellationToken cancellationToken);
 
+    /// <summary>The dashboard timelapse's check: stitches each finished 5-hour window into its GIF, then true when this window should capture a frame now.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdTimelapseDue)]
+    Task<bool> CmdTimelapseDueAsync(CmdTimelapseDueParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>The dashboard timelapse's frame: saved in the frames folder under now's UTC time; true when saved.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdTimelapseFrame)]
+    Task<bool> CmdTimelapseFrameAsync(CmdTimelapseFrameParams parameters, CancellationToken cancellationToken);
+
     /// <summary>The CLI banner's Pause broadcast (Ctrl+Shift+B) and Pause all: what remote viewers see paused or resumed; resuming one while all are paused resumes all.</summary>
     [HostMethod(OrchestratorMethodNames.CmdBroadcastPause)]
     Task<bool> CmdBroadcastPauseAsync(CmdBroadcastPauseParams parameters, CancellationToken cancellationToken);

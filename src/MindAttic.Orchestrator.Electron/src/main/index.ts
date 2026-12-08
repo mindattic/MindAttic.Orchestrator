@@ -5,6 +5,7 @@ import { ipcMain, shell } from "electron";
 import { DEFAULT_UI_ENV, isElectronDefaultUi } from "../shared/deeplink";
 import { carryOutInstruction, HOST_INSTRUCTION_CHANNEL, type HostActions } from "../shared/hostInstruction";
 import { TERM_PATH, TERM_STREAM, termFirstFrame } from "../shared/termWire";
+import { CAPTURE_WINDOW_CHANNEL, framePng } from "../shared/timelapse";
 import { WINDOW_HANDLE_CHANNEL, windowHandleText } from "../shared/windowHandle";
 
 // M.ORCH-T3650: UiHost is reused from its discovery file when its hello answers, else started detached; it outlives
@@ -53,5 +54,11 @@ void createApp({
   ipcMain.handle(WINDOW_HANDLE_CHANNEL, (event) => {
     if (!isTrustedSender(event, app.origin)) throw new Error("This IPC call is not allowed from this frame.");
     return windowHandleText(app.mainWindow?.getNativeWindowHandle()) ?? null;
+  });
+  // M.ORCH-T4068: the timelapse frame, captured from the page so a minimised or covered window still captures and nothing flashes.
+  ipcMain.handle(CAPTURE_WINDOW_CHANNEL, async (event) => {
+    if (!isTrustedSender(event, app.origin)) throw new Error("This IPC call is not allowed from this frame.");
+    const image = await app.mainWindow?.webContents.capturePage(undefined, { stayHidden: true });
+    return framePng(image && !image.isEmpty() ? image.toPNG() : undefined) ?? null;
   });
 });

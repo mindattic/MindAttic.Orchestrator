@@ -1502,6 +1502,37 @@
         "type": "boolean"
       }
     },
+    "cmd.timelapse.due": {
+      "description": "The dashboard timelapse's check: stitches each finished 5-hour window into its GIF, then true when this window should capture a frame now.",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.timelapse.frame": {
+      "description": "The dashboard timelapse's frame: saved in the frames folder under now's UTC time; true when saved.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "png": {
+            "type": "string",
+            "description": "The window's capture as a PNG in base64."
+          }
+        },
+        "required": [
+          "png"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
     "cmd.broadcast.pause": {
       "description": "The CLI banner's Pause broadcast (Ctrl+Shift+B) and Pause all: what remote viewers see paused or resumed; resuming one while all are paused resumes all.",
       "params": {
