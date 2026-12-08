@@ -23,13 +23,23 @@ export function useMovingTabs(): ReadonlySet<string> {
   return useSyncExternalStore(subscribe, () => moving);
 }
 
-/** Runs a drop's plan: a move to another login here goes to cmd.tab.move; one still waiting on Core says why. */
+/**
+ * Runs a drop's plan: a reorder within one login's strip goes to cmd.tabs.reorder, a move to another login here to cmd.tab.move;
+ * one still waiting on Core says why.
+ */
 export function useRunDrop(): (plan: DropPlan) => void {
   const move = host.useHostCall("cmd.tab.move");
+  const reorder = host.useHostCall("cmd.tabs.reorder");
   return (plan) => {
     const reason = waitingOn(plan);
     if (reason) {
       toast({ kind: "info", message: reason });
+      return;
+    }
+    if (plan.kind === "reorderTab") {
+      void reorder.call(plan.params).then((done) => {
+        if (!done) toast({ kind: "error", message: "Couldn't reorder the CLI." });
+      });
       return;
     }
     if (plan.kind !== "moveTab") return;

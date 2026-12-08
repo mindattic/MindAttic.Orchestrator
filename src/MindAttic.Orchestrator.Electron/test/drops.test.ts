@@ -13,7 +13,6 @@ import {
   ghostText,
   LOGIN_REORDER_TIP,
   TAB_MOVE_NODE_TIP,
-  TAB_REORDER_TIP,
   tabDropPlan,
   tabReorderPlan,
   treeDropPlan,
@@ -115,7 +114,7 @@ void test("a CLI row dropped beside a CLI of its own login reorders it", () => {
   const key = sidebarKeys.cli(here, cli("t1"));
   const plan = treeDropPlan(nodes, drop(key, sidebarKeys.cli(here, cli("t2")), "after"));
   assert.deepEqual(plan, { kind: "reorderTab", params: { tabId: "t1", after: "t2" } });
-  assert.equal(waitingOn(plan), TAB_REORDER_TIP);
+  assert.equal(waitingOn(plan), undefined);
 });
 
 void test("a login reorders within its own machine only", () => {
