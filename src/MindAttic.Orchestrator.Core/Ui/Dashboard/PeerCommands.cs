@@ -18,6 +18,13 @@ public sealed record StopOnPeerCommand(string Gateway, string SessionId)
     public const string Name = "cmd.mesh.stopOnPeer";
 }
 
+/// <summary>Another mesh machine's CLI row: opens session <paramref name="SessionId"/> on gateway <paramref name="Gateway"/>'s
+/// machine as a tab here (M.ORCH-T4077).</summary>
+public sealed record OpenPeerTabCommand(string Gateway, string SessionId)
+{
+    public const string Name = "cmd.mesh.openPeerTab";
+}
+
 /// <summary>
 /// Starting and stopping CLIs on another mesh machine without WPF (M.ORCH-T4061), as WPF's MainViewModel.Mesh does: through that
 /// machine's gateway and this machine's peer key (<see cref="GatewayClient.StartOnPeerAsync"/>, <see cref="GatewayClient.StopOnPeerAsync"/>);
@@ -43,6 +50,43 @@ public static class PeerCommands
         commands.Declare<StopOnPeerCommand, bool>(StopOnPeerCommand.Name, "another machine's CLI Stop (MainViewModel.StopOnPeerAsync)",
             p => string.IsNullOrWhiteSpace(p.Gateway) || string.IsNullOrWhiteSpace(p.SessionId) ? ["Name the gateway and the session."] : []);
         commands.Handle<StopOnPeerCommand, bool>(StopOnPeerCommand.Name, (p, ct) => StopAsync(model, p, ct));
+        commands.Declare<OpenPeerTabCommand, bool>(OpenPeerTabCommand.Name, "another machine's CLI row (MainViewModel.OpenPeerTab)",
+            p => string.IsNullOrWhiteSpace(p.Gateway) || string.IsNullOrWhiteSpace(p.SessionId) ? ["Name the gateway and the session."] : []);
+        commands.Handle<OpenPeerTabCommand, bool>(OpenPeerTabCommand.Name, p => Open(model, p));
+    }
+
+    /// <summary>Opens <paramref name="p"/>'s CLI as a tab here (M.ORCH-T4077), as WPF's OpenPeerTab does: a tab with the id the
+    /// sidebar gives its row ("gateway/session"), named "Omni: Repo", under the login it runs on there, its
+    /// <see cref="Tabs.TabEntry.Node"/> the gateway. It stays in <see cref="Tabs.TabsModel.Peers"/> while that gateway lists the CLI.
+    /// False when the last mesh read (<paramref name="sources"/> in tests) doesn't list the session, or no gateway to its machine
+    /// is paired here, which the sidebar says under the login.</summary>
+    public static bool Open(DashboardModel model, OpenPeerTabCommand p, IReadOnlyList<WallSource>? sources = null)
+    {
+        var read = model.MeshFeed.Last;
+        var session = (sources ?? read?.Sources ?? [])
+            .Where(s => string.Equals(s.Gateway, p.Gateway, StringComparison.OrdinalIgnoreCase))
+            .SelectMany(s => s.Sessions).FirstOrDefault(s => string.Equals(s.Id, p.SessionId, StringComparison.Ordinal));
+        if (session is null)
+        {
+            OrchestratorLog.For("Dashboard").Warning("Open {Session:l} on {Machine:l} here: the last mesh read doesn't list it", p.SessionId, p.Gateway);
+            return false;
+        }
+        var machine = SidebarRules.Name(session.Gateway, read?.Machine, "",
+            read?.DisplayNames.TryGetValue(session.Gateway, out var display) == true ? display : null);
+        var request = SidebarRules.TabRequest(session, machine);
+        if (GatewayRemotes.Find(model.Store.LoadSettings().Gateway, session.Gateway) is null)
+        {
+            model.MeshFeed.Said[SidebarRules.SaidKey(session.Gateway, session.Login ?? "")] =
+                $"Couldn't open {session.Repo ?? session.Id} here: no gateway to {machine} is paired here.";
+            _ = Task.Run(model.MeshFeed.Tick);
+            return false;
+        }
+        var login = session.Login ?? "";
+        var tab = new Tabs.TabEntry(session.Key, Tabs.TabKind.Terminal, request.CustomName ?? session.Key, Tabs.TabState.Idle, null, "",
+            Node: session.Gateway, Repo: request.Repo);
+        model.Tabs.Peers.Open(login, tab);
+        model.Tabs.Put(login, tab);
+        return true;
     }
 
     /// <summary>Starts <paramref name="p"/>'s CLI on its machine; false when no gateway to it is paired here or the machine refused.

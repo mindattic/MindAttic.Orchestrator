@@ -15,6 +15,9 @@ public sealed class TabsModel(PendingMoveSet? moves = null) : IUiSliceSource
     /// <summary>The moves sent but not landed yet.</summary>
     public PendingMoveSet Moves { get; } = moves ?? new PendingMoveSet();
 
+    /// <summary>The other mesh machines' CLIs opened as tabs here.</summary>
+    public PeerTabSet Peers { get; } = new();
+
     /// <summary>Raised after any tab changes.</summary>
     public event Action? Changed;
 

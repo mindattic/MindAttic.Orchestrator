@@ -9,7 +9,8 @@ namespace MindAttic.Orchestrator.Ui.Dashboard.Tabs;
 /// The tabs slice worked out in Core (M.ORCH-T4046), so UiHost publishes it with no WPF: after each pass of
 /// <see cref="DashboardModel.LoginsFeed"/>, every CLI this machine hosts (<see cref="TermSessions.Enumerate()"/>) is mirrored into
 /// <see cref="DashboardModel.Tabs"/> under its login, in the order it started, with its badge (<see cref="TermActivity.Read"/>) as
-/// its status and a locked login's tabs locked, as WPF's tab strip mirrors its panes. UiHost runs one over its model.
+/// its status and a locked login's tabs locked, as WPF's tab strip mirrors its panes; the other machines' CLIs opened here (<see cref="TabsModel.Peers"/>) follow them.
+/// UiHost runs one over its model.
 /// </summary>
 public sealed class TabsFeed(DashboardModel model, Func<LoginCardsRead, DateTime, IReadOnlyList<LoginTabs>?> readTabs) : IDisposable
 {
@@ -27,7 +28,7 @@ public sealed class TabsFeed(DashboardModel model, Func<LoginCardsRead, DateTime
     {
         try
         {
-            if (readTabs(cards, nowUtc) is { } tabs) model.Tabs.Mirror(tabs);
+            if (readTabs(cards, nowUtc) is { } tabs) model.Tabs.Mirror([.. tabs, .. model.Tabs.Peers.Alive(model.MeshFeed.Last?.Sources)]);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
