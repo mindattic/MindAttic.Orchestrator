@@ -6,7 +6,7 @@ namespace MindAttic.Orchestrator.UiHost;
 /// <summary>Starts UiHost's one <see cref="DashboardModel"/> with the host and stops it (giving up the dispatch lease) at exit
 /// (M.ORCH-T3645); <see cref="SliceAdapter"/> publishes its slices (M.ORCH-T3771). While it runs, the ticket tree follows the
 /// ticket database (M.ORCH-T3872) and the login cards are worked out in Core (M.ORCH-T4020), the sidebar built from them
-/// (M.ORCH-T4021) and the work, users, orgs, plans and activity slices from the same
+/// (M.ORCH-T4021), with the other mesh machines from Core's mesh read (M.ORCH-T4030), and the work, users, orgs, plans and activity slices from the same
 /// reads (M.ORCH-T4024, M.ORCH-T4025, M.ORCH-T4026).</summary>
 internal sealed class DashboardModelService(DashboardModel model) : IHostedService
 {
@@ -18,6 +18,7 @@ internal sealed class DashboardModelService(DashboardModel model) : IHostedServi
     {
         model.Start();
         sidebar.Start();
+        model.MeshFeed.Start();
         model.WorkFeed.Start();
         model.PeopleFeed.Start();
         model.PlansActivityFeed.Start();
@@ -31,6 +32,7 @@ internal sealed class DashboardModelService(DashboardModel model) : IHostedServi
         await stopping.CancelAsync().ConfigureAwait(false);
         if (watching is not null) await watching.WaitAsync(cancellationToken).ConfigureAwait(false);
         model.LoginsFeed.Dispose();
+        model.MeshFeed.Dispose();
         model.WorkFeed.Dispose();
         model.PeopleFeed.Dispose();
         model.PlansActivityFeed.Dispose();

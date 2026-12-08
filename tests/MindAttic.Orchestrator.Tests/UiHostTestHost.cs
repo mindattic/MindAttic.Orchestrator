@@ -16,7 +16,7 @@ internal static class UiHostTestHost
     public static readonly UiHostOptions Options = new(TimeSpan.FromMinutes(10));
 
     /// <summary>The host with <paramref name="build"/>'s registrations after UiHost's own and <paramref name="map"/> after the kit's.
-    /// Its <see cref="DashboardModel"/> reads no login cards (M.ORCH-T4020), so no test builds a snapshot from this machine.</summary>
+    /// Its <see cref="DashboardModel"/> reads no login cards (M.ORCH-T4020) and no mesh (M.ORCH-T4030), so no test builds a snapshot from this machine.</summary>
     public static Task<ElectronTestHost> StartAsync(Action<WebApplicationBuilder>? build = null, Action<WebApplication>? map = null) =>
         ElectronTestHost.StartAsync(
             host => UiHostStartup.ConfigureHost(host, Options),
@@ -24,7 +24,7 @@ internal static class UiHostTestHost
             {
                 UiHostStartup.AddServices(builder, Options);
                 builder.Services.AddSingleton(services => new DashboardModel(new ThreadPoolUiScheduler(),
-                    services.GetRequiredService<JsonStore>(), services.GetRequiredService<OrchestratorOptions>()) { ReadLoginCards = static _ => null });
+                    services.GetRequiredService<JsonStore>(), services.GetRequiredService<OrchestratorOptions>()) { ReadLoginCards = static _ => null, ReadMesh = static _ => null });
                 build?.Invoke(builder);
             },
             map);
@@ -36,7 +36,7 @@ internal static class UiHostTestHost
         return StartAsync(builder =>
         {
             builder.Services.AddSingleton(new DashboardModel(new ThreadPoolUiScheduler(), new JsonStore(Path.Combine(dir, "store")), new OrchestratorOptions { WorkspaceRoot = dir })
-                { ReadLoginCards = static _ => null });
+                { ReadLoginCards = static _ => null, ReadMesh = static _ => null });
             build?.Invoke(builder);
         }, map);
     }

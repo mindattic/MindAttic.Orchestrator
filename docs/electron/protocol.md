@@ -189,7 +189,7 @@ moving each WPF-fed one into Core (all required by the cut-over, M.ORCH-T3766):
 | `dashboard` | Core: the shared UI replica's offline state | - |
 | `unattended`, `guard` | Core: `UnattendedModel` and `GuardModel` read on their own timers while UiHost listens | - |
 | `logins`, `charts` | Core: `DashboardModel.LoginsFeed` (`LoginCardsFeed`) every `DashboardPollSeconds`; WPF no longer feeds them | - |
-| `sidebar` | Core: `SidebarFeed` builds this machine's section from the cards and tabs; the other machines' sections still come from WPF's mesh read | M.ORCH-T4030 |
+| `sidebar` | Core: `SidebarFeed` builds this machine's section from the cards and tabs, and every other machine's from `DashboardModel.MeshFeed`'s mesh read every `MeshDashboardReadSeconds` (none outside a mesh); the same read gives `LoginsFeed` the other nodes' roster readings | M.ORCH-T4030 |
 | `assigned`, `agents`, `repos` | Core: `DashboardModel.WorkFeed` after each `LoginsFeed` pass, from its snapshot and logins plus the plan, the agents, the closed tickets and the names; WPF still sets its own model | M.ORCH-T4024 |
 | `users`, `orgs` | Core: `DashboardModel.PeopleFeed` after each `LoginsFeed` pass: every login's row from its tab, lock and CLI tabs, the roster's credential state every `UsersCredentialReadSeconds` (never a password), the orgs read and their pills; WPF still sets its own model | M.ORCH-T4025 |
 | `plans` rows, `activity` | Core: `DashboardModel.PlansActivityFeed` after each `LoginsFeed` pass: the saved plans of the workspace and the snapshot's repos, and the snapshot's agent board; WPF still sets its own model | M.ORCH-T4026 |

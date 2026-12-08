@@ -38,7 +38,7 @@ public sealed class UiHostWorkTests
             [], new Dictionary<string, string>());
         await using var host = await UiHostTestHost.StartAsync(builder => builder.Services.AddSingleton(
             new DashboardModel(new ThreadPoolUiScheduler(), new JsonStore(Path.Combine(dir, "store")), new OrchestratorOptions { WorkspaceRoot = dir })
-                { ReadLoginCards = _ => cards, ReadWork = (_, _) => work }));
+                { ReadMesh = static _ => null, ReadLoginCards = _ => cards, ReadWork = (_, _) => work }));
         var state = host.Service<IElectronState>();
 
         var assigned = await UiHostLoginCardsTests.Published<AssignedSlice>(state, OrchestratorStatePaths.Assigned, s => s.Logins.Count == 2);

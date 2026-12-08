@@ -5,6 +5,7 @@ using MindAttic.Orchestrator.Mesh;
 using MindAttic.Orchestrator.Settings;
 using MindAttic.Orchestrator.Ui.Dashboard;
 using Sessions = MindAttic.Orchestrator.Sessions;
+using MeshSidebarRead = MindAttic.Orchestrator.Ui.Dashboard.Sidebar.MeshDashboardRead;
 
 namespace MindAttic.Orchestrator.Wpf.ViewModels;
 
@@ -144,33 +145,17 @@ public sealed partial class MainViewModel
 
     private void ReadMesh(MeshConfig config, OrchestratorSettings settings)
     {
-        var timeoutSeconds = settings.MeshConnectTimeoutSeconds;
         try
         {
-            var logins = new MeshLogins(config, timeoutSeconds);
-            if (meshUsageOut is { Count: > 0 } usage) logins.PublishUsage(usage);
-            var rows = logins.Read();
-            var mesh = new MeshMembers(config, timeoutSeconds);
-            var members = mesh.List().Select(m => m with { LastSeen = DateTime.SpecifyKind(m.LastSeen, DateTimeKind.Utc) }).ToList();
-            var now = DateTime.SpecifyKind(mesh.DbNow(), DateTimeKind.Utc);
-            var peers = MeshPeers.Build(config.Machine, members, [], now, settings.MeshPeerStaleSeconds, 0, null).Peers;
-            var stats = new MeshStats(config, timeoutSeconds).Read();
-            var resources = new MeshResources(config, timeoutSeconds).Read();
-            // Each node's roster readings (M.ORCH-T2877): this machine's own local roster goes out (never a merged one), and every
-            // node's comes back for ReadAccounts, so a login's bars show the newest reading any node has.
-            var accounts = new MeshAccounts(config, timeoutSeconds);
             IReadOnlyList<AccountRow>? local = null;
             try { local = AccountRoster.Load(aggregator.Db); }
             catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or System.Data.Common.DbException and not Microsoft.Data.SqlClient.SqlException) { }
-            if (local is not null) accounts.Publish(local);
-            meshAccountsRead = [.. accounts.Read().Select(r => r.Reading)];
+            var read = MeshSidebarRead.Read(config, settings, local, meshUsageOut);
+            meshAccountsRead = read.Accounts;
             meshMachineRead = config.Machine;
-            meshGridRead = MeshLogins.Grid.From(rows, members.Select(m => m.Machine));
-            meshSidebarRead = new(rows, [.. members.Select(m => m.Machine)], peers, ReadPeerGateways(settings),
-                members.ToDictionary(m => m.Machine, m => m.DisplayName, StringComparer.OrdinalIgnoreCase), stats, settings.MeshPeerStaleSeconds,
-                MeshPeers.SelfLate(config.Machine, members, now, settings.MeshPeerStaleSeconds), DateTime.UtcNow, settings.MeshMirrorStaleSeconds,
-                settings.MeshMirrorPeerTabs, settings.MeshMirrorRetrySeconds, resources, settings.MeshNodeColours);
-            meshSchemaRead = MeshSchema.Behind(config.ConnectionString);
+            meshGridRead = MeshLogins.Grid.From(read.Rows, read.Members);
+            meshSidebarRead = read;
+            meshSchemaRead = read.SchemaBehind;
             Interlocked.Exchange(ref meshDownSinceTicks, 0);
         }
         catch (Exception ex) when (ex is Microsoft.Data.SqlClient.SqlException or InvalidOperationException)
@@ -182,12 +167,6 @@ public sealed partial class MainViewModel
     // ── The sidebar's per-machine Users groups (M.ORCH-T2613) ───────────────
     // The same background read also asks every peer gateway the Team Wall merges for its sessions, so the sidebar can list each other
     // machine's CLIs under its logins; opening one goes through the Team Wall's pop-out (the peer path, one keyboard holder).
-
-    private sealed record MeshSidebarRead(IReadOnlyList<MeshLogins.Row> Rows, IReadOnlyList<string> Members,
-        IReadOnlyList<MeshPeers.Peer> Peers, IReadOnlyList<Sessions.WallSource> Sources,
-        IReadOnlyDictionary<string, string?> DisplayNames, IReadOnlyList<MeshStats.Row> Stats, int StaleSeconds,
-        bool SelfLate, DateTime ReadUtc, int MirrorStaleSeconds, bool MirrorTabs, int MirrorRetrySeconds,
-        IReadOnlyList<MeshResources.Row> Resources, string NodeColours);
 
     private volatile MeshSidebarRead? meshSidebarRead;
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTime> startedHere = new();
@@ -215,30 +194,6 @@ public sealed partial class MainViewModel
     public System.Windows.Media.Brush? HereSwatch => MeshSidebar.Swatch(hereColour);
 
     public bool HasHereSwatch => hereColour is not null;
-
-    private static IReadOnlyList<Sessions.WallSource> ReadPeerGateways(OrchestratorSettings settings)
-    {
-        var remotes = settings.Gateway.Remotes.Where(r => GatewayRemotes.IsValidName(r.Name)).ToList();
-        if (remotes.Count == 0) return [];
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(Math.Max(1, settings.MeshConnectTimeoutSeconds)));
-        return Task.WhenAll(remotes.Select(r => ReadPeerGatewayAsync(r, cts.Token))).GetAwaiter().GetResult();
-    }
-
-    private static async Task<Sessions.WallSource> ReadPeerGatewayAsync(GatewayRemote remote, CancellationToken ct)
-    {
-        try
-        {
-            using var client = new Sessions.GatewayClient(remote);
-            var listing = await client.ListAsync(ct).ConfigureAwait(false);
-            return listing.Online
-                ? new(remote.Name, remote.Who, true, null, [.. listing.Sessions.Select(s => Sessions.TeamWall.FromRemote(remote, s))])
-                : new(remote.Name, remote.Who, false, listing.Problem, []);
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            return new(remote.Name, remote.Who, false, ex.Message.Split('\n')[0].Trim(), []);
-        }
-    }
 
     // ── Each signed-in login's usage and name, published for the other nodes (M.ORCH-T2814) ──
     // Taken from this dashboard's own tabs on the UI thread as each mesh read lands; the next read writes them onto this machine's

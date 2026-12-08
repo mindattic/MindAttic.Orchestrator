@@ -78,7 +78,7 @@ public sealed class LoginCardsFeed(DashboardModel model, Func<DateTime, LoginCar
         catch (Exception ex) when (ex is not OutOfMemoryException) { }
         var tabs = LoginScope.Tabs(snapshot, dirs, members, keyTail is not null, MemberUntil.Lapsed(settings.MemberUntil, DateTime.Now));
         IReadOnlyList<AccountRow> rows = [];
-        try { rows = AccountRoster.Load(aggregator.Db, snapshot.Account); }
+        try { rows = AccountRoster.Load(aggregator.Db, snapshot.Account, model.MeshFeed.Last?.Accounts); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Data.Common.DbException) { }
         var plans = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         try

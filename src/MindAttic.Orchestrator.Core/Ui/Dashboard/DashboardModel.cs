@@ -95,6 +95,21 @@ public sealed class DashboardModel : IUiSliceSource
     /// <summary>The sidebar's machines > logins > CLIs tree (M.ORCH-T3683).</summary>
     public Sidebar.SidebarModel Sidebar { get; } = new();
 
+    private Sidebar.MeshFeed? meshFeed;
+
+    /// <summary>What each read of <see cref="MeshFeed"/> reads (M.ORCH-T4030): the mesh this machine is configured for by default; a
+    /// test hands in its fixture, and null from it reads nothing.</summary>
+    public Func<DateTime, Sidebar.MeshDashboardRead?>? ReadMesh { get; init; }
+
+    /// <summary>Reads the mesh in Core every mesh read interval once started (M.ORCH-T4030), for the sidebar's other machines and
+    /// the login cards' other nodes' readings; UiHost starts it, made on first use.</summary>
+    public Sidebar.MeshFeed MeshFeed => LazyInitializer.EnsureInitialized(ref meshFeed,
+        () => new(this, ReadMesh ?? Dashboard.Sidebar.MeshFeed.Reader(this)));
+
+    /// <summary>The sidebar's shared expansion while the mesh is read from this machine's config; none for a host handed a fixture
+    /// read or outside a mesh, so it makes no shared UI replica.</summary>
+    public Mesh.MeshNodeExpansion? MeshExpansion => ReadMesh is null && MeshFeed.Last is not null ? Expansion.Nodes : null;
+
     /// <summary>The ticket-less running sessions (M.ORCH-T3688) as WPF's global tab syncs them.</summary>
     public Live.LiveActivityModel LiveActivity { get; } = new();
 
