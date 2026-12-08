@@ -301,6 +301,42 @@ export default defineContract({
       'Projects menu > Open Project; no repo opens the General Prompt.',
     ),
     'cmd.projects.refresh': command(t.object({ login: t.optional(t.string()) }), done, 'Refresh projects.'),
+    'cmd.providers.list': command(
+      none(),
+      t
+        .object({
+          default: t.string().describe('The key of the provider General Prompt and projects open on.'),
+          providers: t.array(
+            t
+              .object({
+                key: t.string(),
+                name: t.string(),
+                model: t.optional(t.string().describe('None: the CLI’s default.')),
+                models: t.array(t.string()).describe('The models to offer, its own first.'),
+              })
+              .named('ProviderChoice'),
+          ),
+        })
+        .named('ProviderChoices'),
+      'Settings > Provider and Model: the Launcher’s providers, each one’s model, and the default provider.',
+    ),
+    'cmd.providers.setModel': command(
+      t.object({ provider: t.string(), model: t.optional(t.string().describe('None: the CLI’s default.')) }),
+      done,
+      'Settings > Model: writes the model into the provider’s Launcher run command; false when it couldn’t.',
+    ),
+    'cmd.providers.setDefault': command(
+      t.object({ provider: t.string() }),
+      done,
+      'Settings > Provider: the provider General Prompt and projects open on; true when it changed.',
+    ),
+    'cmd.project.settings': command(
+      t.object({ tabId: t.string() }),
+      t
+        .object({ opened: t.boolean(), reason: t.optional(t.string().describe('Why it didn’t open.')) })
+        .named('ProjectSettingsAnswer'),
+      'Settings > Project settings: opens the Launcher’s settings file for a CLI tab’s project on its roster.',
+    ),
     'cmd.projects.discover': command(
       none(),
       t.array(t.object({ name: t.string(), path: t.string() }).named('DiscoveredRepo')),

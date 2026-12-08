@@ -227,6 +227,22 @@ public interface IOrchestratorMethods
     [HostMethod(OrchestratorMethodNames.CmdProjectsRefresh)]
     Task<bool> CmdProjectsRefreshAsync(CmdProjectsRefreshParams parameters, CancellationToken cancellationToken);
 
+    /// <summary>Settings &gt; Provider and Model: the Launcher’s providers, each one’s model, and the default provider.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdProvidersList)]
+    Task<ProviderChoices> CmdProvidersListAsync(CmdProvidersListParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Settings &gt; Model: writes the model into the provider’s Launcher run command; false when it couldn’t.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdProvidersSetModel)]
+    Task<bool> CmdProvidersSetModelAsync(CmdProvidersSetModelParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Settings &gt; Provider: the provider General Prompt and projects open on; true when it changed.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdProvidersSetDefault)]
+    Task<bool> CmdProvidersSetDefaultAsync(CmdProvidersSetDefaultParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Settings &gt; Project settings: opens the Launcher’s settings file for a CLI tab’s project on its roster.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdProjectSettings)]
+    Task<ProjectSettingsAnswer> CmdProjectSettingsAsync(CmdProjectSettingsParams parameters, CancellationToken cancellationToken);
+
     /// <summary>A login's Discover projects…: the git repos under the workspace root not on the roster yet.</summary>
     [HostMethod(OrchestratorMethodNames.CmdProjectsDiscover)]
     Task<IReadOnlyList<DiscoveredRepo>> CmdProjectsDiscoverAsync(CmdProjectsDiscoverParams parameters, CancellationToken cancellationToken);

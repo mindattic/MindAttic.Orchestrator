@@ -1527,6 +1527,131 @@
         "type": "boolean"
       }
     },
+    "cmd.providers.list": {
+      "description": "Settings > Provider and Model: the Launcher’s providers, each one’s model, and the default provider.",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "default": {
+            "type": "string",
+            "description": "The key of the provider General Prompt and projects open on."
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "model": {
+                  "type": "string",
+                  "description": "None: the CLI’s default."
+                },
+                "models": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The models to offer, its own first."
+                }
+              },
+              "required": [
+                "key",
+                "name",
+                "models"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "default",
+          "providers"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "cmd.providers.setModel": {
+      "description": "Settings > Model: writes the model into the provider’s Launcher run command; false when it couldn’t.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string",
+            "description": "None: the CLI’s default."
+          }
+        },
+        "required": [
+          "provider"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.providers.setDefault": {
+      "description": "Settings > Provider: the provider General Prompt and projects open on; true when it changed.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.project.settings": {
+      "description": "Settings > Project settings: opens the Launcher’s settings file for a CLI tab’s project on its roster.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "tabId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tabId"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "opened": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why it didn’t open."
+          }
+        },
+        "required": [
+          "opened"
+        ],
+        "additionalProperties": false
+      }
+    },
     "cmd.projects.discover": {
       "description": "A login's Discover projects…: the git repos under the workspace root not on the roster yet.",
       "params": {

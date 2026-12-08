@@ -180,6 +180,14 @@ internal sealed class OrchestratorMethods(DashboardModel model, IHostCallContext
 
     public Task<bool> CmdTabSetColourAsync(CmdTabSetColourParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdTabSetColour, parameters, cancellationToken);
 
+    public Task<ProviderChoices> CmdProvidersListAsync(CmdProvidersListParams parameters, CancellationToken cancellationToken) => RunAsync<ProviderChoices>(OrchestratorMethodNames.CmdProvidersList, parameters, cancellationToken);
+
+    public Task<bool> CmdProvidersSetModelAsync(CmdProvidersSetModelParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdProvidersSetModel, parameters, cancellationToken);
+
+    public Task<bool> CmdProvidersSetDefaultAsync(CmdProvidersSetDefaultParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdProvidersSetDefault, parameters, cancellationToken);
+
+    public Task<ProjectSettingsAnswer> CmdProjectSettingsAsync(CmdProjectSettingsParams parameters, CancellationToken cancellationToken) => RunAsync<ProjectSettingsAnswer>(OrchestratorMethodNames.CmdProjectSettings, parameters, cancellationToken);
+
     public Task<bool> CmdLayoutCompactAsync(CmdLayoutCompactParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdLayoutCompact, parameters, cancellationToken);
 
     public Task<bool> CmdWallWatchAsync(CmdWallWatchParams parameters, CancellationToken cancellationToken)

@@ -305,6 +305,34 @@ public sealed record CmdProjectOpenParams(
 public sealed record CmdProjectsRefreshParams(
     [property: JsonPropertyName("login"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Login = null);
 
+public sealed record CmdProvidersListParams();
+
+/// <param name="Models">The models to offer, its own first.</param>
+public sealed record ProviderChoice(
+    [property: JsonPropertyName("key")] string Key,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("models")] IReadOnlyList<string> Models,
+    [property: JsonPropertyName("model"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Model = null);
+
+/// <param name="Default">The key of the provider General Prompt and projects open on.</param>
+public sealed record ProviderChoices(
+    [property: JsonPropertyName("default")] string Default,
+    [property: JsonPropertyName("providers")] IReadOnlyList<ProviderChoice> Providers);
+
+public sealed record CmdProvidersSetModelParams(
+    [property: JsonPropertyName("provider")] string Provider,
+    [property: JsonPropertyName("model"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Model = null);
+
+public sealed record CmdProvidersSetDefaultParams(
+    [property: JsonPropertyName("provider")] string Provider);
+
+public sealed record CmdProjectSettingsParams(
+    [property: JsonPropertyName("tabId")] string TabId);
+
+public sealed record ProjectSettingsAnswer(
+    [property: JsonPropertyName("opened")] bool Opened,
+    [property: JsonPropertyName("reason"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Reason = null);
+
 public sealed record CmdProjectsDiscoverParams();
 
 public sealed record DiscoveredRepo(
@@ -1409,6 +1437,10 @@ public static class OrchestratorMethodNames
     public const string CmdDaemonRestart = "cmd.daemon.restart";
     public const string CmdProjectOpen = "cmd.project.open";
     public const string CmdProjectsRefresh = "cmd.projects.refresh";
+    public const string CmdProvidersList = "cmd.providers.list";
+    public const string CmdProvidersSetModel = "cmd.providers.setModel";
+    public const string CmdProvidersSetDefault = "cmd.providers.setDefault";
+    public const string CmdProjectSettings = "cmd.project.settings";
     public const string CmdProjectsDiscover = "cmd.projects.discover";
     public const string CmdProjectsAdd = "cmd.projects.add";
     public const string CmdCommitStart = "cmd.commit.start";
