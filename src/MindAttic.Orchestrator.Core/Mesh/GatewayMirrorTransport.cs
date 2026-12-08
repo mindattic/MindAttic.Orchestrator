@@ -17,13 +17,15 @@ public sealed class GatewayMirrorTransport : IMirrorTransport
     private readonly Func<string, CancellationToken, Task<Stream>> connect;
     private readonly Func<string, CancellationToken, Task> end;
 
-    public GatewayMirrorTransport(GatewayClient client) : this(
+    /// <summary>Over <paramref name="client"/>'s machine, its streams as <paramref name="transport"/> (the <c>mesh.transport</c> setting)
+    /// chooses (<see cref="PeerStreams"/>).</summary>
+    public GatewayMirrorTransport(GatewayClient client, string? transport = null) : this(
         async ct =>
         {
             var (session, error) = await client.StartMirrorProbeAsync(ct).ConfigureAwait(false);
             return session ?? throw new InvalidOperationException(error);
         },
-        (id, ct) => client.ConnectAsync(id, watch: false, ct),
+        (id, ct) => PeerStreams.For(client, transport)(id, false, ct),
         async (id, ct) =>
         {
             var (ok, why) = await client.EndMirrorProbeAsync(id, ct).ConfigureAwait(false);

@@ -39,7 +39,7 @@ internal sealed class MeshMirrorCheckCommand : AsyncCommand<MeshMirrorCheckComma
         if (MeshCompareCommand.ResolvePeer(s, settings.Node, "check") is not { } remote) return 1;
         using var client = new GatewayClient(remote, () => GatewayRemotes.Find(store.LoadSettings().Gateway, remote.Name), () => MeshJoin.NoteRefused(store, remote.Name));
         var timeout = TimeSpan.FromSeconds(s.MirrorCheckTimeoutSeconds);
-        var result = await MirrorCheck.RunAsync(new GatewayMirrorTransport(client), timeout, s.MirrorEchoMaxMs);
+        var result = await MirrorCheck.RunAsync(new GatewayMirrorTransport(client, s.Gateway.MeshTransport), timeout, s.MirrorEchoMaxMs);
         if (!settings.Both) return Report(remote.Name, result, settings.Json, Console.Out);
 
         // The node runs its own check with its own settings; allow every step its time, and the trip.

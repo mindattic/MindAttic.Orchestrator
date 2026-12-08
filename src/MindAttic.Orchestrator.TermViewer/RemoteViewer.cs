@@ -183,7 +183,8 @@ internal sealed class RemoteViewerWindow : Window
         host.Child = r;
         relay = r;
         var id = info.Id;
-        r.AttachLink($"{client.Remote.Name}/{id}", ct => client.ConnectAsync(id, watch: !interactive, ct), info.Protocol, () => listed, interactive,
+        var connect = Mesh.PeerStreams.For(client, new JsonStore().LoadSettings().Gateway.MeshTransport);
+        r.AttachLink($"{client.Remote.Name}/{id}", ct => connect(id, !interactive, ct), info.Protocol, () => listed, interactive,
             $"popout-{Environment.ProcessId}");
         r.Terminal.Focus();
     }

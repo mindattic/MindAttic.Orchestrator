@@ -316,6 +316,7 @@ public sealed partial class MainViewModel
             var id = session.Id;
             var key = session.Key;
             var watch = !session.CanInteract;
+            var connect = PeerStreams.For(client, settings.Gateway.MeshTransport);
             var gateway = session.Gateway;
             // An unreachable gateway keeps the tab reattaching (M.ORCH-T2873); one that answers without the CLI ends it.
             bool Alive()
@@ -328,7 +329,7 @@ public sealed partial class MainViewModel
                 var source = meshSidebarRead?.Sources.FirstOrDefault(s => string.Equals(s.Gateway, gateway, StringComparison.OrdinalIgnoreCase));
                 return MeshSidebar.KeepReattaching(source is not null, source?.Online == true, source?.Sessions.Any(x => x.Key == key) == true);
             }
-            return Root.AllTerminals.OpenRemote(session, MeshSidebar.TabRequest(session, machineName), ct => client.ConnectAsync(id, watch, ct),
+            return Root.AllTerminals.OpenRemote(session, MeshSidebar.TabRequest(session, machineName), ct => connect(id, watch, ct),
                 Alive, client, machineName, show, settings.MirrorPendingInputMaxBytes);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)

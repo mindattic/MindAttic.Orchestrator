@@ -147,7 +147,7 @@ internal sealed class SendKeysCommand : AsyncCommand<SendKeysCommand.Settings>
         if (remote is null) { AnsiConsole.MarkupLine($"[red]No mesh machine named {Markup.Escape(machine.Trim())} is known here: orchestrator mesh join pairs this machine with the mesh's members.[/]"); return 2; }
         if (remote.SealedPeerKey is null) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(remote.Name)} is a gateway remote here but not a paired mesh peer: run orchestrator mesh join (--again to pair anew).[/]"); return 2; }
         using var client = new GatewayClient(remote, () => GatewayRemotes.Find(store.LoadSettings().Gateway, remote.Name), () => MeshJoin.NoteRefused(store, remote.Name));
-        return Say(await SendKeysRemote.DeliverAsync(new SendKeysRemote.GatewayPeer(client), what, pick, text, CancellationToken.None, queue).ConfigureAwait(false));
+        return Say(await SendKeysRemote.DeliverAsync(new SendKeysRemote.GatewayPeer(client, store.LoadSettings().Gateway.MeshTransport), what, pick, text, CancellationToken.None, queue).ConfigureAwait(false));
     }
 }
 
@@ -165,12 +165,14 @@ internal static class SendKeysRemote
         Task<Stream> ConnectAsync(string sessionId, CancellationToken ct);
     }
 
-    /// <summary>A real gateway, opened with this machine's peer key; its streams are interactive.</summary>
-    internal sealed class GatewayPeer(GatewayClient client) : IPeer
+    /// <summary>A real gateway, opened with this machine's peer key; its streams are interactive, over the way
+    /// <paramref name="transport"/> (the <c>mesh.transport</c> setting) chooses (<see cref="PeerStreams"/>).</summary>
+    internal sealed class GatewayPeer(GatewayClient client, string? transport) : IPeer
     {
+        private readonly Func<string, bool, CancellationToken, Task<Stream>> connect = PeerStreams.For(client, transport);
         public string Name => client.Remote.Name;
         public Task<GatewayListing> ListAsync(CancellationToken ct) => client.ListAsync(ct);
-        public Task<Stream> ConnectAsync(string sessionId, CancellationToken ct) => client.ConnectAsync(sessionId, watch: false, ct);
+        public Task<Stream> ConnectAsync(string sessionId, CancellationToken ct) => connect(sessionId, false, ct);
     }
 
     /// <summary><c>machine\who\repo</c> (backslashes or slashes, three non-empty parts); null for any other target.</summary>

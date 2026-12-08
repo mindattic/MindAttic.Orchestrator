@@ -392,7 +392,11 @@ aren't refused, and `TermStreamChannel.ConnectAsync` opens that peer's term-stre
 fallback: a machine the roster doesn't name answers 404, no link (or a channel that can't be had) 502, the peer's ACL
 refusal 404. Then the socket is accepted and TermHost frames cross both ways between a `WebSocketFrameStream` on it and
 the channel, each as read (a Hello's flags, `ScreenText` among them, kept), except `RefreshToken` frames, which the link
-has no credential for and drops. The client side is M.ORCH-T3882.
+has no credential for and drops. The client side (M.ORCH-T3882) is `GatewayClient.ConnectPeerAsync` on this machine's own
+gateway (`GatewayClient.LocalRemote`), with no token refresher; `PeerStreams` tries it first when `mesh.transport` includes
+the MindAttic transport and falls back on any failure to the peer's own client over Tailscale (a link refusal is not
+final: the link attaches as the peer scope, while the caller's client may hold the owner key). The dashboard's peer tabs,
+the Team Wall, the TermViewer pop-out, `clis send-keys` to a peer and `mesh mirror-check` open their streams through it.
 
 **SQL (db-tunnel).** SQL Server on mindattic-01 then listens on loopback only. The node's connection string points at a
 local port the Gateway opens, which tunnels to it. SQL keeps its own logins and TLS; the tunnel adds mesh

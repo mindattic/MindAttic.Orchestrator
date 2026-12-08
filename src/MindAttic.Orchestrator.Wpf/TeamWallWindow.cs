@@ -191,8 +191,9 @@ internal sealed class TeamWallWindow : Window
         var gateway = session.Gateway;
         var id = session.Id;
         var watch = !session.CanInteract;
+        var transport = (settings ?? store.LoadSettings()).Gateway.MeshTransport;
         return ct => clients.TryGetValue(gateway, out var client)
-            ? client.ConnectAsync(id, watch, ct)
+            ? PeerStreams.For(client, transport)(id, watch, ct)
             : Task.FromException<Stream>(new InvalidOperationException($"Gateway {gateway} is no longer configured."));
     }
 

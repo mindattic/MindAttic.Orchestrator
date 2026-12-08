@@ -881,12 +881,24 @@ public sealed class GatewayClient : IDisposable
     /// <paramref name="watch"/>) with permessage-deflate, as a frame stream. Throws when it can't be opened (offline, refused, the
     /// session gone).
     /// </summary>
-    public async Task<Stream> ConnectAsync(string sessionId, bool watch, CancellationToken ct)
+    public Task<Stream> ConnectAsync(string sessionId, bool watch, CancellationToken ct) =>
+        OpenStreamAsync("/sessions/" + Uri.EscapeDataString(sessionId) + "/stream", watch, refreshes: true, ct);
+
+    /// <summary>
+    /// Opens mesh machine <paramref name="machine"/>'s session <paramref name="sessionId"/> over this machine's mesh link
+    /// (M.ORCH-T3882): a WebSocket to this gateway's <c>/mesh/peers/{machine}/sessions/{id}/stream</c>, so the client is
+    /// <see cref="LocalRemote"/>'s. No token refresher: the link carries no credential. Throws when it can't be opened (no link,
+    /// a machine the roster doesn't name, the peer refusing).
+    /// </summary>
+    public Task<Stream> ConnectPeerAsync(string machine, string sessionId, bool watch, CancellationToken ct) =>
+        OpenStreamAsync("/mesh/peers/" + Uri.EscapeDataString(machine) + "/sessions/" + Uri.EscapeDataString(sessionId) + "/stream", watch, refreshes: false, ct);
+
+    private async Task<Stream> OpenStreamAsync(string route, bool watch, bool refreshes, CancellationToken ct)
     {
         if (BaseUrl is null) throw new InvalidOperationException($"Gateway {Remote.Name}'s URL isn't an https address.");
         await MintIfDueAsync(ct).ConfigureAwait(false);
         if (token is null) throw new InvalidOperationException($"Gateway {Remote.Name} has no token this Windows user can open.");
-        var url = new Uri("wss" + BaseUrl["https".Length..] + "/sessions/" + Uri.EscapeDataString(sessionId) + "/stream" + (watch ? "?mode=watch" : ""));
+        var url = new Uri("wss" + BaseUrl["https".Length..] + route + (watch ? "?mode=watch" : ""));
         var socket = new ClientWebSocket();
         try
         {
@@ -905,7 +917,7 @@ public sealed class GatewayClient : IDisposable
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(ConnectTimeout);
             await socket.ConnectAsync(url, timeout.Token).ConfigureAwait(false);
-            return new WebSocketFrameStream(socket, latest is null && ownerKey is null && memberKey is null ? null : FreshToken, token);
+            return new WebSocketFrameStream(socket, !refreshes || latest is null && ownerKey is null && memberKey is null ? null : FreshToken, token);
         }
         catch
         {
