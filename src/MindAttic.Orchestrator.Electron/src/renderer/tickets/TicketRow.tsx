@@ -1,5 +1,13 @@
 import { Badge, ProgressBar } from "@mindattic/electron-react";
-import { isContainer, leafStateOf, type LeafState, type TicketRowData, type TicketTreeNode, type TicketTreeRepo } from "./ticketNodes";
+import { WorkingBadge } from "./WorkingBadge";
+import {
+  isContainer,
+  leafStateOf,
+  type LeafState,
+  type TicketRowData,
+  type TicketTreeNode,
+  type TicketTreeRepo,
+} from "./ticketNodes";
 
 const levelGlyphs: Readonly<Record<string, string>> = { epic: "E", feature: "F", story: "S", task: "T" };
 
@@ -31,10 +39,13 @@ function TicketLine({ node }: { readonly node: TicketTreeNode }) {
   const level = node.level ?? "";
   const state = isContainer(node) ? undefined : leafStateOf(node);
   const badge = state ? leafBadges[state] : undefined;
-  const who = node.working?.login ? ` by ${node.working.login}` : "";
   return (
     <span className="orch-ticket-row" data-level={level || undefined} data-status={node.status}>
-      <span className={`orch-ticket-row__level orch-ticket-row__level--${level || "none"}`} title={level || "no level"} aria-label={level || "no level"}>
+      <span
+        className={`orch-ticket-row__level orch-ticket-row__level--${level || "none"}`}
+        title={level || "no level"}
+        aria-label={level || "no level"}
+      >
         {levelGlyphs[level] ?? "?"}
       </span>
       <span className="orch-ticket-row__id">{node.id}</span>
@@ -46,8 +57,13 @@ function TicketLine({ node }: { readonly node: TicketTreeNode }) {
       </Badge>
       {isContainer(node) ? (
         <Progress done={node.leavesDone} of={node.leaves} label={`${node.id} progress`} />
+      ) : state === "working" && node.working ? (
+        <WorkingBadge worker={node.working} />
       ) : badge ? (
-        <Badge kind={badge.kind} title={state === "blocked" ? `Blocked by ${node.blockedBy.join(", ")}` : state === "working" ? `Being worked${who}` : "Open, approved and unblocked"}>
+        <Badge
+          kind={badge.kind}
+          title={state === "blocked" ? `Blocked by ${node.blockedBy.join(", ")}` : "Open, approved and unblocked"}
+        >
           {badge.text}
         </Badge>
       ) : null}

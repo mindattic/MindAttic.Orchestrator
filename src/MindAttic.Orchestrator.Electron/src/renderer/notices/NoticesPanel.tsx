@@ -3,6 +3,7 @@ import { useState } from "react";
 import { host } from "../host";
 import { canDismiss, noticesText, noticeTone } from "./toastBridge";
 import "./notices.css";
+import { TicketText } from "../shared/TicketLink";
 
 const WARNING = "\uE7BA";
 
@@ -35,8 +36,14 @@ export function NoticesPanel({ open, onClose }: NoticesPanelProps) {
         {notices.length === 0 ? <p className="orch-notices__none">No problems or warnings.</p> : null}
         {notices.map((notice) => (
           <div key={`${notice.id}|${notice.text}`} className="orch-notice">
-            <span className={`orch-notice__text orch-notice__text--${noticeTone(notice)}`}>{notice.text}</span>
-            {notice.detail ? <span className="orch-notice__detail">{notice.detail}</span> : null}
+            <span className={`orch-notice__text orch-notice__text--${noticeTone(notice)}`}>
+              <TicketText text={notice.text} />
+            </span>
+            {notice.detail ? (
+              <span className="orch-notice__detail">
+                <TicketText text={notice.detail} />
+              </span>
+            ) : null}
             {canDismiss(notice) ? (
               <Button
                 title="Hides this message on every machine in the mesh until it changes"

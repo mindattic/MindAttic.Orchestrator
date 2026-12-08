@@ -1,7 +1,7 @@
 import { Badge, EmptyState, Select, Tabs } from "@mindattic/electron-react";
 import { useState } from "react";
 import { host } from "../host";
-import { TicketLink } from "./TicketLink";
+import { TicketLink } from "../shared/TicketLink";
 import { listLabel, roomKind, shownLogin, ticketLine, ticketNote, workLists, workOf, type AssignedSlice, type WorkTicket } from "./work";
 import "./work.css";
 

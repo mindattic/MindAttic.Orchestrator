@@ -94,3 +94,32 @@
   flex: none;
   width: 80px;
 }
+
+/* A worked leaf: its CLI tab's title in its login's colour and its node; a click opens that CLI in Code (M.ORCH-T3923). */
+.orch-ticket-working {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  border: 1px solid var(--orch-login-colour);
+  border-radius: var(--ma-radius-sm);
+  background: transparent;
+  color: inherit;
+  font-size: var(--ma-text-sm);
+  cursor: pointer;
+}
+
+.orch-ticket-working:disabled {
+  cursor: default;
+}
+
+.orch-ticket-working__colour {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--orch-login-colour);
+}
+
+.orch-ticket-working__node {
+  color: var(--ma-muted);
+}

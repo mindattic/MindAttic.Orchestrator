@@ -2,7 +2,7 @@ import { Button, ListView, Modal, Select } from "@mindattic/electron-react";
 import { navigateTo } from "@mindattic/electron-shell";
 import { useState } from "react";
 import { host } from "../host";
-import { TicketLink } from "../work/TicketLink";
+import { TicketLink } from "../shared/TicketLink";
 import { actResultText, canDelegate, inboxButtons, type InboxAction, type InboxRow } from "./inbox";
 import "./notices.css";
 

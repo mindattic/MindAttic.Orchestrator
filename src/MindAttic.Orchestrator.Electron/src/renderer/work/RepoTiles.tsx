@@ -1,7 +1,7 @@
 import { Badge, Button, Card, EmptyState, Textbox } from "@mindattic/electron-react";
 import { useState } from "react";
 import { host } from "../host";
-import { TicketLink } from "./TicketLink";
+import { TicketLink } from "../shared/TicketLink";
 import { filterRepos, openText, queueInOrder, repoTone, type QueueRowEntry, type ReposSlice, type RepoTileEntry } from "./work";
 import "./work.css";
 

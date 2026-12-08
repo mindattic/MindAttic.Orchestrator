@@ -10,4 +10,4 @@ import { PhonePickers } from "./shell/PhoneLayout";
 
 const bridge = createBridge({ role: "electron" });
 mountApp(app, "#root", { contract, bridge, deepLinks: false, frame: { actions: <PhonePickers /> } });
-routeDeepLinks(app.registry, (id) => bridge.connection.call("cmd.tickets.open", { id }));
+routeDeepLinks(app.registry);
