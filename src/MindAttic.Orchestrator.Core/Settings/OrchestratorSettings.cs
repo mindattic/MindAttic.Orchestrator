@@ -421,6 +421,10 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public int MeshJoinCodeAttempts { get; init; } = 5;
 
+    /// <summary>Hours a node's old key stays valid after <c>orchestrator mesh rotate-key</c>, so open links drain (M.ORCH-T3696).</summary>
+    [MeshShared]
+    public int MeshRotateGraceHours { get; init; } = 24;
+
     /// <summary>How many previous Orchestrator builds run.ps1 keeps under <c>&lt;install&gt;\Previous</c> (M.ORCH-T2757).</summary>
     [MeshShared]
     public int KeepPreviousBuilds { get; init; } = 2;

@@ -326,6 +326,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 20)]
     public int MeshJoinCodeAttempts { get; set; } = 5;
 
+    /// <summary>Hours a node's old key stays valid after <c>orchestrator mesh rotate-key</c>, so open links drain (M.ORCH-T3696).</summary>
+    [Setting("Mesh key rotation grace (hours)", Group = "Scheduler", Order = 11,
+        Help = "Hours a machine's old mesh key is still accepted after it rotates to a new one, so links open on the old key can finish; after that the old key is refused like a revoked one.")]
+    [SettingRange(1, 168)]
+    public int MeshRotateGraceHours { get; set; } = 24;
+
     /// <summary>How many previous Orchestrator builds run.ps1 keeps under <c>&lt;install&gt;\Previous</c> (M.ORCH-T2757).</summary>
     [Setting("Keep previous builds", Group = "Scheduler", Order = 11,
         Help = "How many earlier Orchestrator builds (dashboard, daemon and CLI) a deploy keeps on disk under the install's Previous folder, newest first, so one can be put back by hand. Older ones are removed after a successful deploy.")]
@@ -2542,6 +2548,7 @@ public sealed class OrchestratorVaultSettings
         MeshNodeCertDays = s.MeshNodeCertDays,
         MeshJoinCodeMinutes = s.MeshJoinCodeMinutes,
         MeshJoinCodeAttempts = s.MeshJoinCodeAttempts,
+        MeshRotateGraceHours = s.MeshRotateGraceHours,
         KeepPreviousBuilds = s.KeepPreviousBuilds,
         MeshClaimRetries = s.MeshClaimRetries,
         MeshPeerStaleSeconds = s.MeshPeerStaleSeconds,
@@ -2980,6 +2987,7 @@ public sealed class OrchestratorVaultSettings
         MeshNodeCertDays = MeshNodeCertDays,
         MeshJoinCodeMinutes = MeshJoinCodeMinutes,
         MeshJoinCodeAttempts = MeshJoinCodeAttempts,
+        MeshRotateGraceHours = MeshRotateGraceHours,
         KeepPreviousBuilds = KeepPreviousBuilds,
         MeshPeerStaleSeconds = MeshPeerStaleSeconds,
         MeshPairCheckSeconds = MeshPairCheckSeconds,
