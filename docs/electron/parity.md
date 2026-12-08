@@ -38,7 +38,7 @@ in full. Electron ticket names are all `M.ORCH-T`; `none` means no ticket yet an
 | 23 | Compose box keys: Enter sends, Alt+V or Ctrl+V pastes a clipboard image, Esc/arrows/Tab/Ctrl+C pass through to the CLI | `MainWindow.PromptCompose.cs` `PromptComposeText_PreviewKeyDown`, `Passthrough` | M.ORCH-T3605, M.ORCH-T3753 |
 | 24 | `TerminalUsageChart` | xaml | M.ORCH-T3607 |
 | 25 | `StatusBar`: `HostStatus`, `ConnectedMembersChip`/`Text`, `NoticesButton`, `Announcer` (screen-reader live text) | xaml, cs `NoticesButton_Click`, `Announce` | M.ORCH-T3597, M.ORCH-T3604 |
-| 26 | `TouchBar` for phone: `PhoneStatus`, `SayRow` (`MicButton`, `SayBox`, `SayButton`), `TouchKeysPanel` | xaml, `MainWindow.Compact.cs` `TouchKey_Click`, `MicButton_Click`, `Say`, `Sequence` | M.ORCH-T3597 |
+| 26 | `TouchBar` for phone: `PhoneStatus`, `SayRow` (`MicButton`, `SayBox`, `SayButton`), `TouchKeysPanel` | xaml, `MainWindow.Compact.cs` `TouchKey_Click`, `MicButton_Click`, `Say`, `Sequence` | M.ORCH-T3597, M.ORCH-T4124 (`PhoneStatus`; Compact layout synced through `cmd.layout.compact`) |
 | 27 | `Loader` cover with `LoaderSpinner` | xaml | M.ORCH-T3597 |
 | 28 | Team Wall button and window | `MainWindow.TeamWall.cs` `TeamWallButton_Click`, `ActivityOf` | M.ORCH-T3607 |
 | 29 | Pop out (interactive, watch only) of a CLI into a viewer window | cs `AddPopOutItems` | M.ORCH-T3833, M.ORCH-T3866 |

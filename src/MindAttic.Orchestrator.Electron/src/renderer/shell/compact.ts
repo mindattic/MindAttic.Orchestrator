@@ -1,3 +1,5 @@
+import { driveFreeText, ramReadout, type HostStatsSlice } from "../live/live";
+import { noticeTone, type StatusNotice } from "../notices/toastBridge";
 import { pastePayload } from "../terminal/termRules";
 
 /** The phone layout's breakpoints in CSS pixels (MainWindow.CompactBelow, CompactPortraitBelow). */
@@ -65,4 +67,29 @@ export function sayInputs(text: string, bracketed: boolean): string[] {
  * (Code); the area tabs always, under them. */
 export function phoneBarRows(area: string | undefined): { readonly cli: boolean; readonly areas: boolean } {
   return { cli: area === undefined || area === "code", areas: true };
+}
+
+/** One readout of the phone layout's status line: its text, its tone and the tip behind it. */
+export interface PhoneStatusPart {
+  readonly text: string;
+  readonly tone: "muted" | "warn" | "bad";
+  readonly title?: string;
+}
+
+/** The phone layout's wrapped status line (MainWindow.xaml PhoneStatus), saying what the hidden status bar and readouts do:
+ * each notice in its tone, this machine's RAM in the memory guard's tone, the first drive's free space, then the repo count. */
+export function phoneStatus(
+  notices: readonly Pick<StatusNotice, "text" | "detail" | "isError">[],
+  stats: HostStatsSlice | undefined,
+  repoCount: number | undefined,
+): PhoneStatusPart[] {
+  const parts: PhoneStatusPart[] = notices.map((n) => ({ text: n.text, tone: noticeTone(n), ...(n.detail ? { title: n.detail } : {}) }));
+  if (stats) {
+    const ram = ramReadout(stats);
+    if (ram.text) parts.push({ text: `RAM ${ram.text}`, tone: ram.tone, ...(stats.memory?.why ? { title: stats.memory.why } : {}) });
+    const drive = stats.drives[0];
+    if (drive) parts.push({ text: driveFreeText(drive), tone: "muted" });
+  }
+  if (repoCount !== undefined) parts.push({ text: `${String(repoCount)} repos`, tone: "muted" });
+  return parts;
 }

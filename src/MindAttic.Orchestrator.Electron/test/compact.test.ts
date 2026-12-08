@@ -1,4 +1,4 @@
-// The phone layout's breakpoints, compact toggle, touch keys and say row (M.ORCH-T3728). Run only when the owner asks: npm test.
+// The phone layout's breakpoints, compact toggle, touch keys, say row (M.ORCH-T3728) and status line (M.ORCH-T4124). Run only when the owner asks: npm test.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -6,11 +6,13 @@ import {
   COMPACT_HYSTERESIS,
   phoneBarRows,
   phoneLayout,
+  phoneStatus,
   sayInputs,
   touchKeys,
   touchSequence,
   wantsCompact,
 } from "../src/renderer/shell/compact.ts";
+import type { HostStatsSlice } from "../src/renderer/live/live.ts";
 import { registerShownTerminal, shownTerminal } from "../src/renderer/shell/shownTerminal.ts";
 
 void test("the layout switches at WPF's breakpoints", () => {
@@ -68,4 +70,55 @@ void test("the bottom bar holds the CLI rows on Code only and the area tabs ever
   assert.deepEqual(phoneBarRows("tickets"), { cli: false, areas: true });
   assert.deepEqual(phoneBarRows("flow"), { cli: false, areas: true });
   assert.deepEqual(phoneBarRows(undefined), { cli: true, areas: true });
+});
+
+const stats: HostStatsSlice = {
+  drives: [
+    { root: "C:\\", freeGb: 16.454, usedPercent: 88 },
+    { root: "D:\\", freeGb: 200, usedPercent: 50 },
+  ],
+  ramUsedPercent: 95,
+  ramFreeGb: 3.2,
+  memory: {
+    level: "critical",
+    reading: { freeGb: 3.2, commitPercent: 90, commitCounted: true, simulated: false, usedPercent: 95, commitGb: 58, commitLimitGb: 64, handles: 1000 },
+    why: "3.2 GB free",
+    key: "critical",
+    lines: {
+      tightGb: 8,
+      criticalGb: 4,
+      emergencyGb: 2,
+      perSubagentGb: 1,
+      tightCommitPercent: 85,
+      criticalCommitPercent: 92,
+      emergencyCommitPercent: 97,
+      resumeMarginGb: 1,
+      resumeMarginCommit: 3,
+      startPercent: 80,
+    },
+  },
+  allocatePaused: false,
+  diskHold: null,
+  connectedMembers: [],
+  nodes: [],
+};
+
+void test("the phone status line says the notices, RAM, the first drive and the repo count, in that order (M.ORCH-T4124)", () => {
+  const notices = [
+    { text: "Allocate paused", detail: "Paused by the owner", isError: false },
+    { text: "Mesh down", detail: "", isError: true },
+  ];
+  assert.deepEqual(phoneStatus(notices, stats, 42), [
+    { text: "Allocate paused", tone: "warn", title: "Paused by the owner" },
+    { text: "Mesh down", tone: "bad" },
+    { text: "RAM 3.2 GB (5%) Free", tone: "bad", title: "3.2 GB free" },
+    { text: "16.45 GB (12%) free", tone: "muted" },
+    { text: "42 repos", tone: "muted" },
+  ]);
+});
+
+void test("the phone status line leaves out what no slice has said yet", () => {
+  assert.deepEqual(phoneStatus([], undefined, undefined), []);
+  assert.deepEqual(phoneStatus([], undefined, 0), [{ text: "0 repos", tone: "muted" }]);
+  assert.deepEqual(phoneStatus([], { ...stats, drives: [], ramUsedPercent: null, ramFreeGb: null }, undefined), []);
 });

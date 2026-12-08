@@ -2,12 +2,11 @@ import { Button, IconButton, Portal, Textbox } from "@mindattic/electron-react";
 import { useRoute } from "@mindattic/electron-shell";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { parseRoute } from "../../shared/deeplink";
-import { phoneBarRows, phoneLayout, sayInputs, touchKeys, touchSequence, wantsCompact } from "./compact";
+import { host } from "../host";
+import { phoneBarRows, phoneLayout, phoneStatus, sayInputs, touchKeys, touchSequence, wantsCompact } from "./compact";
 import { shownTerminal } from "./shownTerminal";
 import { TopTabs } from "./TopTabs";
 import "./phone.css";
-
-const COMPACT_KEY = "orchestrator.compact";
 
 const listeners = new Set<() => void>();
 const notify = () => {
@@ -18,27 +17,20 @@ const subscribe = (listener: () => void) => {
   return () => listeners.delete(listener);
 };
 
-function readCompact(): boolean {
-  try {
-    return localStorage.getItem(COMPACT_KEY) === "true";
-  } catch {
-    return false;
-  }
+/** The layout slice's compact and the call that sets it, as PhoneLayoutHost last saw them. */
+interface Compact {
+  readonly on: boolean;
+  readonly set: { readonly call: (params: { on: boolean }) => Promise<unknown> };
 }
 
-let compactOn = readCompact();
+let compact: Compact | undefined;
 let drawerOpen = false;
 
-/** Compact layout's command: the phone layout at any width, or back to the width's own layout. Kept on this machine until
- * the mesh UI state carries it (M.ORCH-T4060). */
+/** Compact layout's command: the phone layout at any width, or back to the width's own layout, on every mesh node
+ * (cmd.layout.compact, M.ORCH-T4060). Nothing until the host is mounted. */
 export function toggleCompact(): void {
-  compactOn = !compactOn;
-  try {
-    localStorage.setItem(COMPACT_KEY, String(compactOn));
-  } catch {
-    // Kept for this run only.
-  }
-  notify();
+  if (!compact) return;
+  void compact.set.call({ on: !compact.on }).catch(() => undefined);
 }
 
 const setDrawer = (open: boolean) => {
@@ -62,13 +54,22 @@ function sendToShown(data: readonly string[]): boolean {
  * WPF's phone layout (MainWindow.Compact) in Electron: below the breakpoints (or with Compact layout on) the root carries
  * data-orch-phone, which phone.css reads to drop the sidebar (a drawer the menu button opens), the status bar and their
  * readouts, and the touch bar takes the status bar's place: the say row (Send pastes the box into the CLI on screen and
- * presses Enter) and the keys a phone keyboard lacks. Widening the window puts the desktop layout back. Mounted once as a
+ * presses Enter), the keys a phone keyboard lacks and the status line. Compact layout is the layout slice's, so every mesh
+ * node shares it. Widening the window puts the desktop layout back. Mounted once as a
  * status item; the bar renders through a portal, so the hidden status bar doesn't hide it.
  */
 export function PhoneLayoutHost() {
-  const forced = useSyncExternalStore(subscribe, () => compactOn);
+  const forced = host.useHostState("layout")?.compact ?? false;
+  const setCompact = host.useHostCall("cmd.layout.compact");
   const [small, setSmall] = useState(() => wantsCompact(window.innerWidth, window.innerHeight, false));
   const phone = phoneLayout(small, forced);
+
+  useEffect(() => {
+    compact = { on: forced, set: setCompact };
+    return () => {
+      compact = undefined;
+    };
+  }, [forced, setCompact]);
 
   useEffect(() => {
     const onResize = () => {
@@ -122,8 +123,8 @@ export function PhonePickers() {
   );
 }
 
-/** The touch bar (TouchBar): the say row over the touch keys on the Code area, then the area tabs; its height kept in
- * --orch-touchbar-height for the page above. */
+/** The touch bar (TouchBar): the say row over the touch keys on the Code area, the status line, then the area tabs; its
+ * height kept in --orch-touchbar-height for the page above. */
 export function TouchBar() {
   const bar = useRef<HTMLDivElement>(null);
   const rows = phoneBarRows(useRoute().area?.id);
@@ -164,7 +165,26 @@ export function TouchBar() {
           ))}
         </div>
       ) : null}
+      <PhoneStatus />
       {rows.areas ? <TopTabs /> : null}
+    </div>
+  );
+}
+
+/** The phone layout's status line (PhoneStatus): the notices, this machine's RAM and first drive, and the repo count, wrapped. */
+export function PhoneStatus() {
+  const notices = host.useHostState("notices")?.notices ?? [];
+  const stats = host.useHostState("hostStats");
+  const repos = host.useHostState("repos");
+  const parts = phoneStatus(notices, stats, repos?.repos.length);
+  if (parts.length === 0) return null;
+  return (
+    <div className="orch-phonestatus" aria-live="polite" data-testid="phone-status">
+      {parts.map((part) => (
+        <span key={`${part.tone}|${part.text}`} className={`orch-phonestatus__part orch-phonestatus__part--${part.tone}`} title={part.title}>
+          {part.text}
+        </span>
+      ))}
     </div>
   );
 }

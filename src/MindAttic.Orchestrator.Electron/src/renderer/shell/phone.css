@@ -59,6 +59,27 @@
   min-height: 44px;
 }
 
+.orch-phonestatus {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 var(--ma-space-3);
+}
+
+.orch-phonestatus__part--muted {
+  color: var(--ma-muted);
+}
+
+.orch-phonestatus__part--warn {
+  color: var(--ma-warn);
+  font-weight: 600;
+}
+
+.orch-phonestatus__part--bad {
+  color: var(--ma-bad);
+  font-weight: 600;
+}
+
 .orch-sayrow {
   display: flex;
   align-items: center;
