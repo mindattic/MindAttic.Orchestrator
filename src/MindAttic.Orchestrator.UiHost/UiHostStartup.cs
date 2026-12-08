@@ -22,14 +22,23 @@ public static class UiHostStartup
     /// </summary>
     public static WebApplicationBuilder Configure(WebApplicationBuilder builder, UiHostOptions options)
     {
-        builder.AddElectronHost(host =>
-        {
-            host.AppName = UiHostOptions.AppName;
-            host.Path = UiHostOptions.SocketPath;
-            host.SingleInstance = true;
-            host.IdleExitAfter = options.IdleExit;
-            host.UseMindAtticLog = false;
-        });
+        builder.AddElectronHost(host => ConfigureHost(host, options));
+        return AddServices(builder, options);
+    }
+
+    /// <summary>The kit host's options as <see cref="Configure"/> sets them, for a test host that adds the kit host itself.</summary>
+    public static void ConfigureHost(ElectronHostOptions host, UiHostOptions options)
+    {
+        host.AppName = UiHostOptions.AppName;
+        host.Path = UiHostOptions.SocketPath;
+        host.SingleInstance = true;
+        host.IdleExitAfter = options.IdleExit;
+        host.UseMindAtticLog = false;
+    }
+
+    /// <summary>Everything <see cref="Configure"/> registers beside the kit host itself.</summary>
+    public static WebApplicationBuilder AddServices(WebApplicationBuilder builder, UiHostOptions options)
+    {
         builder.Logging.ClearProviders();
         builder.Logging.AddSerilog(dispose: false);
         builder.Services.AddSingleton(options);

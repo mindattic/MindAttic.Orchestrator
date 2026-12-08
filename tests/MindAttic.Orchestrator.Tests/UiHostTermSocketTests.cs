@@ -2,16 +2,12 @@ using System.IO.Pipes;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json.Nodes;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using MindAttic.Components.Electron.Host;
+using MindAttic.Components.Electron.Host.Testing;
 using MindAttic.Orchestrator.Sessions;
-using MindAttic.Orchestrator.Settings;
 using MindAttic.Orchestrator.Term;
-using MindAttic.Orchestrator.Ui.Dashboard;
-using MindAttic.Orchestrator.UiHost;
 using MindAttic.Orchestrator.UiHost.Term;
 using NUnit.Framework;
 
@@ -24,8 +20,6 @@ namespace MindAttic.Orchestrator.Tests;
 /// </summary>
 public sealed class UiHostTermSocketTests
 {
-    private const string Token = "FIXTURE_TOKEN_not_a_secret_0123456789abcdef";
-
     private readonly TempDirs temps = new();
 
     [Test]
@@ -35,7 +29,7 @@ public sealed class UiHostTermSocketTests
         await using var host = new NamedPipeServerStream(pipe, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
         var waiting = host.WaitForConnectionAsync();
         await using var app = await StartAsync(pipe);
-        using var socket = await AttachAsync(app, Token, cols: 100, rows: 40);
+        using var socket = await AttachAsync(app, app.Token, cols: 100, rows: 40);
         await waiting;
 
         var (kind, payload) = await TermProtocol.ReadFrameAsync(host);
@@ -91,8 +85,6 @@ public sealed class UiHostTermSocketTests
             Assert.That(closed.MessageType, Is.EqualTo(WebSocketMessageType.Close));
             Assert.That(socket.CloseStatus, Is.EqualTo(WebSocketCloseStatus.NormalClosure));
         });
-
-        await app.StopAsync();
     }
 
     [Test]
@@ -115,49 +107,32 @@ public sealed class UiHostTermSocketTests
             Assert.That((int?)socket.CloseStatus, Is.EqualTo(HostCloseCodes.Unauthorized));
             Assert.That(reached, Is.False);
         });
-
-        await app.StopAsync();
     }
 
     [Test]
     public async Task A_session_nobody_serves_closes_with_no_such_session()
     {
         await using var app = await StartAsync("mindattic-test-term-" + Guid.NewGuid().ToString("N"));
-        using var socket = await AttachAsync(app, Token, cols: 80, rows: 24);
+        using var socket = await AttachAsync(app, app.Token, cols: 80, rows: 24);
 
         var buffer = new byte[1024];
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         var closed = await socket.ReceiveAsync(buffer, timeout.Token);
         Assert.That((int?)socket.CloseStatus, Is.EqualTo(TermSocket.NoSessionCode), closed.MessageType.ToString());
-
-        await app.StopAsync();
     }
 
     [TearDown]
     public void TearDown() => temps.DeleteAll();
 
-    private Task<WebApplication> StartAsync(string? pipe) =>
+    private Task<ElectronTestHost> StartAsync(string? pipe) =>
         StartAsync(pipe, (_, ct) => TermSendKeys.ConnectPipeAsync(pipe!, ct));
 
-    private async Task<WebApplication> StartAsync(string? pipe, TermConnect connect)
-    {
-        var builder = WebApplication.CreateBuilder();
-        builder.WebHost.UseTestServer();
-        UiHostStartup.Configure(builder, new UiHostOptions(TimeSpan.FromMinutes(10)));
-        builder.Services.AddSingleton(LaunchToken.FromValue(Token));
-        builder.Services.AddSingleton(connect);
-        var dir = temps.New();
-        builder.Services.AddSingleton(new DashboardModel(new ThreadPoolUiScheduler(), new JsonStore(Path.Combine(dir, "store")), new OrchestratorOptions { WorkspaceRoot = dir }));
-        var app = builder.Build();
-        app.MapElectronHost();
-        app.MapTermSocket();
-        await app.StartAsync();
-        return app;
-    }
+    private Task<ElectronTestHost> StartAsync(string? pipe, TermConnect connect) =>
+        UiHostTestHost.StartAsync(temps, builder => builder.Services.AddSingleton(connect), app => app.MapTermSocket());
 
-    private static async Task<WebSocket> AttachAsync(WebApplication app, string token, int cols, int rows)
+    private static async Task<WebSocket> AttachAsync(ElectronTestHost app, string token, int cols, int rows)
     {
-        var socket = await app.GetTestServer().CreateWebSocketClient().ConnectAsync(new Uri("ws://localhost" + TermSocket.Path), CancellationToken.None);
+        var socket = await app.App.GetTestServer().CreateWebSocketClient().ConnectAsync(new Uri("ws://localhost" + TermSocket.Path), CancellationToken.None);
         await SendTextAsync(socket, new JsonObject { ["token"] = token, ["sessionId"] = "fake-session", ["cols"] = cols, ["rows"] = rows }.ToJsonString());
         return socket;
     }

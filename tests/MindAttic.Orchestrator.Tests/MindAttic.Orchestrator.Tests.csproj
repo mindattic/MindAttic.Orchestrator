@@ -38,7 +38,9 @@
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="10.0.13" />
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="10.0.15" />
+    <!-- UiHost on the kit's in-memory ElectronTestHost (M.ORCH-T3818). -->
+    <PackageReference Include="MindAttic.Components.Electron.Host.Testing" Version="1.0.0" />
   </ItemGroup>
 
 </Project>

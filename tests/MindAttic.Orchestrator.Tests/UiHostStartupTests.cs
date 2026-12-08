@@ -1,11 +1,5 @@
-using System.Net.WebSockets;
-using System.Text;
-using System.Text.Json.Nodes;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.TestHost;
-using Microsoft.Extensions.DependencyInjection;
 using MindAttic.Components.Electron.Host;
+using MindAttic.Components.Electron.Host.Testing;
 using MindAttic.Orchestrator.Settings;
 using MindAttic.Orchestrator.UiHost;
 using NUnit.Framework;
@@ -18,21 +12,13 @@ namespace MindAttic.Orchestrator.Tests;
 /// </summary>
 public sealed class UiHostStartupTests
 {
-    private const string Token = "FIXTURE_TOKEN_not_a_secret_0123456789abcdef";
-
     [Test]
     public async Task The_kit_host_is_wired_as_Orchestrators_and_answers_hello_on_ui()
     {
-        var builder = WebApplication.CreateBuilder();
-        builder.WebHost.UseTestServer();
-        UiHostStartup.Configure(builder, new UiHostOptions(TimeSpan.FromMinutes(10)));
-        builder.Services.AddSingleton(LaunchToken.FromValue(Token));
-        await using var app = builder.Build();
-        Assume.That(app.Services.GetRequiredService<IElectronHostInfo>().IsPrimary, Is.True, "a UiHost is already running on this machine");
-        app.MapElectronHost();
-        await app.StartAsync();
+        await using var host = await UiHostTestHost.StartAsync();
+        Assume.That(host.Service<IElectronHostInfo>().IsPrimary, Is.True, "a UiHost is already running on this machine");
 
-        var options = app.Services.GetRequiredService<ElectronHostOptions>();
+        var options = host.Options;
         Assert.Multiple(() =>
         {
             Assert.That(options.AppName, Is.EqualTo("Orchestrator"));
@@ -42,17 +28,11 @@ public sealed class UiHostStartupTests
             Assert.That(options.IdleExitAfter, Is.EqualTo(TimeSpan.FromMinutes(10)));
         });
 
-        using var socket = await app.GetTestServer().CreateWebSocketClient().ConnectAsync(new Uri("ws://localhost/ui"), CancellationToken.None);
-        var hello = $$$"""{"jsonrpc":"2.0","id":1,"method":"session.hello","params":{"token":"{{{Token}}}","protocolVersion":1,"client":"electron-bridge","clientVersion":"1.0.0","capabilities":["state"]}}""";
-        await socket.SendAsync(Encoding.UTF8.GetBytes(hello), WebSocketMessageType.Text, true, CancellationToken.None);
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        var buffer = new byte[64 * 1024];
-        var received = await socket.ReceiveAsync(buffer, timeout.Token);
-        Assert.That(received.MessageType, Is.EqualTo(WebSocketMessageType.Text));
-        var reply = JsonNode.Parse(buffer.AsSpan(0, received.Count))!.AsObject();
-        Assert.That(reply["result"], Is.Not.Null, reply.ToJsonString());
-
-        await app.StopAsync();
+        var (socket, hello) = await host.HelloAsync(CallerRoles.Electron);
+        using (socket)
+        {
+            Assert.That(hello, Is.Not.Null);
+        }
     }
 
     [Test]
