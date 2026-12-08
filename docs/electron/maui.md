@@ -7,8 +7,8 @@ a .NET MAUI app that shows Blazor pages in a BlazorWebView. It is a second UI ov
 **State today: a scaffold that connects.** `src/MindAttic.Orchestrator.Maui` and `src/MindAttic.Orchestrator.Blazor`
 exist and build (M.ORCH-T4182): one window hosting a BlazorWebView on a `Routes` component that renders nothing yet. The
 app finds or starts UiHost and keeps a connection to it (M.ORCH-T4203), and the library's client reads that connection
-into slices, calls and events (M.ORCH-T4204). There are no pages, no contract types in the library and no test project,
-and the kit the pages need, `MindAttic.Components.Maui` (M.COMP-T503), is not built. This
+into slices, calls and events (M.ORCH-T4204). `tests/MindAttic.Orchestrator.Blazor.Tests` builds with bUnit and one test
+that renders `Routes` (M.ORCH-T4183). There are no pages and no contract types in the library, and the kit the pages need, `MindAttic.Components.Maui` (M.COMP-T503), is not built. This
 document says what the app is decided to be; each section marks what is built and what is planned. Nothing in it is a
 promise that a task has landed.
 

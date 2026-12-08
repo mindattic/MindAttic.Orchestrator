@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <!--
+    M.ORCH-T4183: bUnit tests of the MAUI + Blazor Hybrid frontend's pages (docs/electron/maui.md). It references only the
+    Blazor library, on plain net10.0, with the test framework MindAttic.Orchestrator.Tests uses.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="NUnit" Version="4.2.2" />
+    <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
+    <PackageReference Include="bunit" Version="2.15.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\MindAttic.Orchestrator.Blazor\MindAttic.Orchestrator.Blazor.csproj" />
+  </ItemGroup>
+
+</Project>
