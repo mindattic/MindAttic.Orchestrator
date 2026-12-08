@@ -308,6 +308,7 @@ public sealed class DashboardCommands
         ProjectsModel.Add(commands, model);
         AuditRunModel.Add(commands, model);
         LayoutModel.Add(commands, model);
+        PreferencesModel.Add(commands, model);
         WallModel.Add(commands, model);
         commands.Declare<SetSettingCommand, bool>(SetSettingCommand.Name, "the Orchestrator's settings (Vault; the dashboard's own switches)", SettingChange.Check);
         commands.Handle<SetSettingCommand, bool>(SetSettingCommand.Name, p => SettingChange.Apply(model.Store, p));

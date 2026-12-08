@@ -439,6 +439,16 @@ export default defineContract({
       done,
       'A scalar Vault setting by name, value as text, inside its own range and choices.',
     ),
+    'cmd.settings.openVault': command(
+      t.object({ setting: t.optional(t.string().describe('A setting’s full name to scroll to.')) }),
+      done,
+      'The cog: MindAttic.Vault.Desktop at the Orchestrator tab; false when it isn’t installed and isn’t running.',
+    ),
+    'cmd.tab.setColour': command(
+      t.object({ tabId: t.string(), colour: t.optional(t.string().describe('#RRGGBB; none follows its login again.')) }),
+      done,
+      'A CLI tab Change Color; true when it changed.',
+    ),
     'chat.launchEnv': command(
       t.object({
         login: t.optional(t.string().describe('The login email; none is the global login.')),
@@ -1125,6 +1135,13 @@ export default defineContract({
       })
       .describe("The window layout every mesh node shares (Core's LayoutModel, the shared UI state's sidebar/width and sidebar/compact rows).")
       .named('LayoutSlice'),
+    preferences: t
+      .object({
+        theme: t.string().describe('Light or Dark.'),
+        font: t.string(),
+      })
+      .describe("The dashboard's theme and font as the settings hold them on this machine (Core's PreferencesModel).")
+      .named('PreferencesSlice'),
     wall: t
       .object({
         tiles: t.array(

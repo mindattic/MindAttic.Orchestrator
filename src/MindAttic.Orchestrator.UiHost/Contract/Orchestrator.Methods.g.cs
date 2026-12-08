@@ -315,6 +315,14 @@ public interface IOrchestratorMethods
     [HostMethod(OrchestratorMethodNames.CmdSettingsSet)]
     Task<bool> CmdSettingsSetAsync(CmdSettingsSetParams parameters, CancellationToken cancellationToken);
 
+    /// <summary>The cog: MindAttic.Vault.Desktop at the Orchestrator tab; false when it isn’t installed and isn’t running.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdSettingsOpenVault)]
+    Task<bool> CmdSettingsOpenVaultAsync(CmdSettingsOpenVaultParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>A CLI tab Change Color; true when it changed.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdTabSetColour)]
+    Task<bool> CmdTabSetColourAsync(CmdTabSetColourParams parameters, CancellationToken cancellationToken);
+
     /// <summary>ChatHost only (any other role: 1006): claude.exe and its environment for a login, as a dashboard Claude pane gets them.</summary>
     [HostMethod(OrchestratorMethodNames.ChatLaunchEnv)]
     Task<ChatLaunch> ChatLaunchEnvAsync(ChatLaunchEnvParams parameters, CancellationToken cancellationToken);

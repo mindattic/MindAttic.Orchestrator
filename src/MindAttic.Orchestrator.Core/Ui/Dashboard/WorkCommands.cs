@@ -112,6 +112,18 @@ public sealed record SetLoginColourCommand(string Login, string? Colour)
     public const string Name = "cmd.login.setColour";
 }
 
+/// <summary>Opens MindAttic.Vault.Desktop at the Orchestrator tab, scrolled to <paramref name="Setting"/> (its full name) when given.</summary>
+public sealed record OpenVaultCommand(string? Setting = null)
+{
+    public const string Name = "cmd.settings.openVault";
+}
+
+/// <summary>Gives CLI tab <paramref name="TabId"/> the colour <paramref name="Colour"/> ("#RRGGBB"), or its login's again (null).</summary>
+public sealed record SetTabColourCommand(string TabId, string? Colour)
+{
+    public const string Name = "cmd.tab.setColour";
+}
+
 /// <summary>Sets one of the Orchestrator's own settings, <paramref name="Setting"/> (its Vault property name), to
 /// <paramref name="Value"/> as text (blank or null clears one that can be empty), inside the setting's own range.</summary>
 public sealed record SetSettingCommand(string Setting, string? Value)

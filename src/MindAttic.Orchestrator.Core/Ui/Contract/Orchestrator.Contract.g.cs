@@ -416,6 +416,13 @@ public sealed record CmdSettingsSetParams(
     [property: JsonPropertyName("setting")] string Setting,
     [property: JsonPropertyName("value"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Value = null);
 
+public sealed record CmdSettingsOpenVaultParams(
+    [property: JsonPropertyName("setting"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Setting = null);
+
+public sealed record CmdTabSetColourParams(
+    [property: JsonPropertyName("tabId")] string TabId,
+    [property: JsonPropertyName("colour"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Colour = null);
+
 public sealed record ChatLaunchEnvParams(
     [property: JsonPropertyName("cwd")] string Cwd,
     [property: JsonPropertyName("login"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Login = null,
@@ -1242,6 +1249,12 @@ public sealed record LayoutSlice(
     [property: JsonPropertyName("sidebarWidth")] long? SidebarWidth,
     [property: JsonPropertyName("compact")] bool Compact);
 
+/// <summary>The dashboard's theme and font as the settings hold them on this machine (Core's PreferencesModel).</summary>
+/// <param name="Theme">Light or Dark.</param>
+public sealed record PreferencesSlice(
+    [property: JsonPropertyName("theme")] string Theme,
+    [property: JsonPropertyName("font")] string Font);
+
 /// <param name="Lines">The visible screen rows top to bottom, trailing blanks trimmed.</param>
 /// <param name="Asking">Its CLI is waiting on an answer.</param>
 /// <param name="At">ISO 8601 UTC time its text or asking last changed.</param>
@@ -1418,6 +1431,8 @@ public static class OrchestratorMethodNames
     public const string CmdLayoutCompact = "cmd.layout.compact";
     public const string CmdWallWatch = "cmd.wall.watch";
     public const string CmdSettingsSet = "cmd.settings.set";
+    public const string CmdSettingsOpenVault = "cmd.settings.openVault";
+    public const string CmdTabSetColour = "cmd.tab.setColour";
     public const string ChatLaunchEnv = "chat.launchEnv";
 }
 
@@ -1453,6 +1468,7 @@ public static class OrchestratorStatePaths
     public const string Broadcast = "broadcast";
     public const string Projects = "projects";
     public const string Layout = "layout";
+    public const string Preferences = "preferences";
     public const string Wall = "wall";
     public const string Audit = "audit";
 }

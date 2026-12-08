@@ -2071,6 +2071,45 @@
         "type": "boolean"
       }
     },
+    "cmd.settings.openVault": {
+      "description": "The cog: MindAttic.Vault.Desktop at the Orchestrator tab; false when it isn’t installed and isn’t running.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "setting": {
+            "type": "string",
+            "description": "A setting’s full name to scroll to."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.tab.setColour": {
+      "description": "A CLI tab Change Color; true when it changed.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "tabId": {
+            "type": "string"
+          },
+          "colour": {
+            "type": "string",
+            "description": "#RRGGBB; none follows its login again."
+          }
+        },
+        "required": [
+          "tabId"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
     "chat.launchEnv": {
       "description": "ChatHost only (any other role: 1006): claude.exe and its environment for a login, as a dashboard Claude pane gets them.",
       "params": {
@@ -5923,6 +5962,24 @@
       ],
       "additionalProperties": false,
       "description": "The window layout every mesh node shares (Core's LayoutModel, the shared UI state's sidebar/width and sidebar/compact rows)."
+    },
+    "preferences": {
+      "type": "object",
+      "properties": {
+        "theme": {
+          "type": "string",
+          "description": "Light or Dark."
+        },
+        "font": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "theme",
+        "font"
+      ],
+      "additionalProperties": false,
+      "description": "The dashboard's theme and font as the settings hold them on this machine (Core's PreferencesModel)."
     },
     "wall": {
       "type": "object",

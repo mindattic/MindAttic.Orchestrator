@@ -176,6 +176,10 @@ internal sealed class OrchestratorMethods(DashboardModel model, IHostCallContext
 
     public Task<bool> CmdLayoutSidebarWidthAsync(CmdLayoutSidebarWidthParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdLayoutSidebarWidth, parameters, cancellationToken);
 
+    public Task<bool> CmdSettingsOpenVaultAsync(CmdSettingsOpenVaultParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdSettingsOpenVault, parameters, cancellationToken);
+
+    public Task<bool> CmdTabSetColourAsync(CmdTabSetColourParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdTabSetColour, parameters, cancellationToken);
+
     public Task<bool> CmdLayoutCompactAsync(CmdLayoutCompactParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdLayoutCompact, parameters, cancellationToken);
 
     public Task<bool> CmdWallWatchAsync(CmdWallWatchParams parameters, CancellationToken cancellationToken)
