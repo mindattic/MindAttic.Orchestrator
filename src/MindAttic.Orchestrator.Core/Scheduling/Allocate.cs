@@ -662,14 +662,15 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
         IReadOnlyList<LoginRoom>? logins = null, Func<QueueItem, LoginRoom, string?>? redelegate = null, string? login = null,
         bool canFallBack = false, OrgRouting? orgs = null, MachineTopology? topology = null, Func<QueueItem, string?>? scratchFor = null,
         Func<string, string, IReadOnlyList<string>>? openPrerequisites = null, Func<QueueItem, string?>? meshClaim = null,
-        Func<QueueItem, bool>? meshPinnedElsewhere = null, Func<IReadOnlyList<Mesh.MeshResources.Row>>? meshPeers = null)
+        Func<QueueItem, bool>? meshPinnedElsewhere = null, Func<IReadOnlyList<Mesh.MeshResources.Row>>? meshPeers = null,
+        Func<IReadOnlyList<Mesh.NodeCapacity>>? meshCapacity = null)
     {
         // Org dispatch (M.ORCH-T753): an org's tickets go only to its own members' logins; with one org, nothing changes.
         orgs ??= OrgRouting.Load(store, settings);
         openPrerequisites ??= OpenPrerequisites;
         var (handed, why) = NextHere(plan, settings, store, repos, count, claim, nowUtc, mainlineOf, unthrottled, self,
             pilotRunning, stillOpen, cli, pilots, cliRunning, onSince, loginOf, login, orgs, topology ?? MachineTopology.Current, scratchFor,
-            openPrerequisites, meshClaim, meshPinnedElsewhere, meshPeers);
+            openPrerequisites, meshClaim, meshPinnedElsewhere, meshPeers, meshCapacity);
         // Weekly-aware pacing (M.ORCH-T666): what this CLI's login can't fit goes to a login that can, else the fallback login, so
         // no ticket waits on a full account. Only for a claim (a dry run hands nothing out), and never for a /pacing off CLI,
         // whose own room isn't held to.
@@ -792,7 +793,8 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
         int? cli, IReadOnlyDictionary<int, IReadOnlyList<string>>? pilots, Func<int, bool>? cliRunning,
         IReadOnlyDictionary<int, DateTime>? onSince, Func<int, string?>? loginOf, string? login, OrgRouting orgs, MachineTopology topology,
         Func<QueueItem, string?>? scratchFor, Func<string, string, IReadOnlyList<string>> openPrerequisites, Func<QueueItem, string?>? meshClaim,
-        Func<QueueItem, bool>? meshPinnedElsewhere = null, Func<IReadOnlyList<Mesh.MeshResources.Row>>? meshPeers = null)
+        Func<QueueItem, bool>? meshPinnedElsewhere = null, Func<IReadOnlyList<Mesh.MeshResources.Row>>? meshPeers = null,
+        Func<IReadOnlyList<Mesh.NodeCapacity>>? meshCapacity = null)
     {
         cliRunning ??= ContextCycler.IsClaude;
         stillOpen ??= StillOpen;
@@ -948,6 +950,14 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
             more = Math.Min(more, fair);
         }
 
+        // In a mesh (M.ORCH-T3775) each ready leaf is placed on the node with headroom within the login's share there: this one
+        // takes only those placed on it, and the others' /allocate take theirs, so one tree's leaves run on every node with room.
+        var placement = claim && count is null && meshCapacity?.Invoke() is { Count: > 0 } peerNodes
+            ? Mesh.LeafPlacement.Place(open.Select(q => new Mesh.LeafPlacement.Leaf(q.Id, q.BlockedBy)),
+                [new Mesh.NodeCapacity(Mesh.LeafPlacement.Here, Activity.MachineHealth.Ram()?.FreeGb, null, more,
+                    memory?.Level ?? Activity.MemoryLevel.Ok), .. peerNodes], Mesh.LeafPlacement.Limits.Of(settings))
+            : null;
+        var placedAway = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var handed = new List<Handout>();
         // Past one it can't have (another CLI claimed it first, or it closed since) to the next, until `more` are handed out.
         var claimedElsewhere = 0;
@@ -967,6 +977,11 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
         foreach (var item in open)
         {
             if (handed.Count >= more) break;
+            if (placement is not null && placement.GetValueOrDefault(item.Id) is var placedOn && placedOn != Mesh.LeafPlacement.Here)
+            {
+                if (placedOn is not null) placedAway.Add(placedOn);
+                continue;
+            }
             if (committed > 0 && RoomFor(item) is { } roomLeft && item.Estimate is { } cost && committed + cost.Fresh > roomLeft) continue;
             if (plan.OverRepoCap.Contains(item.Repo) ||
                 inRepo.GetValueOrDefault(item.Repo) >= OrchestratorSettings.ForRepo(settings.RepoMaxSessions, item.Repo, int.MaxValue))
@@ -1029,9 +1044,12 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
         return (handed, handed.Count > 0 ? null
             : capped.Count > 0 ? $"{string.Join(", ", capped)} {(capped.Count == 1 ? "is" : "are")} at the cap you set (settings --repo-sessions or --repo-cap); nothing else is ready"
             : meshWhy is not null ? meshWhy + "; nothing else is ready"
+            : placedAway.Count > 0 ? $"the ready tickets are placed on {string.Join(", ", placedAway.Order(StringComparer.OrdinalIgnoreCase))}, " +
+                "whose share and headroom have more room; nothing else is ready here"
             : claimedElsewhere > 0 ? "another CLI claimed them first; nothing else is ready"
             : closedSince > 0 ? "they were closed since the queue was read; nothing else is ready"
             : blockedSince > 0 ? "they now require other open tickets (linked since the queue was read); nothing else is ready"
+            : placement is not null ? "no node has RAM and CPU headroom for another ticket (settings: mesh placement free RAM floor and CPU ceiling); run it again in a few minutes"
             : "nothing else fits what's left before the reset (see orchestrator queue)");
     }
 

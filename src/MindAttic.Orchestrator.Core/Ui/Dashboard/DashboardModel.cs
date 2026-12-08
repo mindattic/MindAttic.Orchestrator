@@ -61,6 +61,9 @@ public sealed class DashboardModel
     /// <summary>Quick save and load and the session-restore marks (M.ORCH-T3690).</summary>
     public Sessions.SessionsModel Sessions { get; } = new();
 
+    /// <summary>The host readout (M.ORCH-T3688): this machine's drives and RAM and every mesh node's RAM and CPU (M.ORCH-T3775).</summary>
+    public Live.HostStatsModel HostStats { get; } = new();
+
     /// <summary>Whether <see cref="Start"/> has run and <see cref="Stop"/> hasn't.</summary>
     public bool IsRunning => Volatile.Read(ref state) == 1;
 

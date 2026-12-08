@@ -136,7 +136,10 @@ internal sealed class NextCommand : Command<NextCommand.Settings>
                 // M.ORCH-T2624: what's pinned to another machine or login isn't offered here.
                 meshPinnedElsewhere: MindAttic.Orchestrator.Mesh.MeshPins.ElsewhereFor(orchestratorSettings, login),
                 // M.ORCH-T3142: held here, the answer names the peers with room.
-                meshPeers: MindAttic.Orchestrator.Mesh.MeshResources.PeersFor(orchestratorSettings));
+                meshPeers: MindAttic.Orchestrator.Mesh.MeshResources.PeersFor(orchestratorSettings),
+                // M.ORCH-T3775: each ready leaf is placed on the mesh node with headroom within this login's share there.
+                meshCapacity: MindAttic.Orchestrator.Mesh.NodeCapacity.PeersFor(orchestratorSettings,
+                    snapshot.Accounts.FirstOrDefault(a => a.Email.Equals(login, StringComparison.OrdinalIgnoreCase))?.Cluster));
         }
         catch (IOException ex) when (ex.Message.Contains("stayed busy", StringComparison.Ordinal))
         {

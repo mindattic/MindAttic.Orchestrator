@@ -641,6 +641,18 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(5, 300)]
     public int MeshRendezvousRegisterSeconds { get; set; } = 25;
 
+    /// <summary>The RAM a mesh node must have free to be placed a ready leaf (M.ORCH-T3775).</summary>
+    [Setting("Mesh placement free RAM floor (GB)", Group = "Scheduler", Order = 11,
+        Help = "GB of RAM a mesh machine must have free for /allocate to place a ready ticket on it. A machine below it takes no new ticket until it has room again.")]
+    [SettingRange(0, 1024)]
+    public double MeshPlacementMinFreeRamGb { get; set; } = 4;
+
+    /// <summary>The CPU load past which a mesh node is placed no ready leaf (M.ORCH-T3775).</summary>
+    [Setting("Mesh placement CPU ceiling (%)", Group = "Scheduler", Order = 11,
+        Help = "CPU load above which a mesh machine is placed no new ticket by /allocate; the others with room take it.")]
+    [SettingRange(10, 100)]
+    public double MeshPlacementMaxCpuPercent { get; set; } = 90;
+
     /// <summary>Seconds between the daemon's cross-machine mail relay passes (M.ORCH-T2717).</summary>
     [Setting("Mesh mail relay (seconds)", Group = "Scheduler", Order = 11,
         Help = "Seconds between the daemon's passes over the shared mesh database's mail table: messages other machines sent to CLIs here are put in the local mailbox (each CLI takes its mail at its next prompt), and read receipts go back for the ones already taken.")]
@@ -2708,6 +2720,8 @@ public sealed class OrchestratorVaultSettings
         MeshRendezvous = s.MeshRendezvous,
         MeshRendezvousPort = s.MeshRendezvousPort,
         MeshRendezvousRegisterSeconds = s.MeshRendezvousRegisterSeconds,
+        MeshPlacementMinFreeRamGb = s.MeshPlacementMinFreeRamGb,
+        MeshPlacementMaxCpuPercent = s.MeshPlacementMaxCpuPercent,
         MeshMailRelaySeconds = s.MeshMailRelaySeconds,
         MeshMailWaitPollSeconds = s.MeshMailWaitPollSeconds,
         MeshMirrorStaleSeconds = s.MeshMirrorStaleSeconds,
@@ -3166,6 +3180,8 @@ public sealed class OrchestratorVaultSettings
         MeshRendezvous = MeshRendezvous ?? "",
         MeshRendezvousPort = MeshRendezvousPort,
         MeshRendezvousRegisterSeconds = MeshRendezvousRegisterSeconds,
+        MeshPlacementMinFreeRamGb = Math.Clamp(MeshPlacementMinFreeRamGb, 0, 1024),
+        MeshPlacementMaxCpuPercent = Math.Clamp(MeshPlacementMaxCpuPercent, 10, 100),
         MeshMailRelaySeconds = MeshMailRelaySeconds,
         MeshMailWaitPollSeconds = MeshMailWaitPollSeconds,
         MeshMirrorStaleSeconds = MeshMirrorStaleSeconds,

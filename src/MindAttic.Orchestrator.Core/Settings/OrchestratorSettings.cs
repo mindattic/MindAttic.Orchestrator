@@ -651,6 +651,12 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public int MeshRendezvousRegisterSeconds { get; init; } = 25;
 
+    /// <summary>GB of RAM a mesh node must have free to be placed a ready leaf (M.ORCH-T3775, <see cref="Mesh.LeafPlacement"/>).</summary>
+    public double MeshPlacementMinFreeRamGb { get; init; } = 4;
+
+    /// <summary>The CPU load above which a mesh node is placed no ready leaf (M.ORCH-T3775).</summary>
+    public double MeshPlacementMaxCpuPercent { get; init; } = 90;
+
     /// <summary>Seconds between the daemon's passes taking this machine's cross-machine mail (<c>mesh_mail</c>) into its local
     /// mailbox and sending read receipts back (M.ORCH-T2717).</summary>
     [MeshShared]

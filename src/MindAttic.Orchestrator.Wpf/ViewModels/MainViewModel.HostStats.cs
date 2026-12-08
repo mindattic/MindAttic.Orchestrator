@@ -63,7 +63,7 @@ public sealed partial class MainViewModel
 
     /// <summary>The host readout's figures and words (M.ORCH-T3688): this machine's drives, RAM, memory guard, disk hold, /allocate
     /// switch and connected members, and every mesh node's RAM and CPU.</summary>
-    private readonly HostStatsModel hostStats = new();
+    private HostStatsModel hostStats => dashboard.HostStats;
 
     /// <summary>Physical RAM free right now, Windows' own reading (M.ORCH-T2686): "31.3 GB (5%) Free". Empty before the
     /// first read, or when Windows can't say.</summary>
