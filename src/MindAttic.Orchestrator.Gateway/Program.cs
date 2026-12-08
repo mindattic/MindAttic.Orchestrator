@@ -82,6 +82,15 @@ try
         gossip.Applied += roster => _ = meshLinks.ApplyRosterAsync();
         gossip.Attach(meshLinks.Manager);
     }
+    // M.ORCH-T3802: the shared UI rows synced peer to peer over those links, from a replica on this machine's own kept copy (the
+    // orchestrator.db state row the dashboard, daemon and CLI keep): rows they take in reach the peers, and the peers' rows reach them.
+    MindAttic.Orchestrator.Mesh.Transport.PeerReplicaSync? uiSync = null;
+    if (meshLinks is not null)
+    {
+        uiSync = new MindAttic.Orchestrator.Mesh.Transport.PeerReplicaSync(
+            new MindAttic.Orchestrator.Mesh.MeshUiReplica(new MindAttic.Orchestrator.Settings.JsonStore()), options.MeshUiSync, log.Write);
+        uiSync.Attach(meshLinks.Manager);
+    }
     // M.ORCH-T3703: files from members land in the mesh inbox; builds from issuers are staged, checked and handed to node update.
     if (meshLinks is not null) GatewayDeployChannel.Register(meshLinks.Manager.Channels, options.DataDir, log.Write);
     var services = new GatewayServices
@@ -165,6 +174,7 @@ try
     var feeding = meshUiFeed.RunAsync(app.Lifetime.ApplicationStopping);
     await app.RunAsync().ConfigureAwait(false);
     await Task.WhenAny(feeding, Task.Delay(TimeSpan.FromSeconds(5))).ConfigureAwait(false);
+    uiSync?.Dispose();
     if (meshLinks is not null) await meshLinks.DisposeAsync().ConfigureAwait(false);
     watchers.Reset();
     watchers.Drain(TimeSpan.FromSeconds(1));

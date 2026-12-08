@@ -1,3 +1,4 @@
+using MindAttic.Orchestrator.Gateway;
 using MindAttic.Orchestrator.Mesh;
 using MindAttic.Orchestrator.Mesh.Transport;
 using MindAttic.Orchestrator.Settings;
@@ -9,7 +10,8 @@ namespace MindAttic.Orchestrator.Tests;
 /// up from each other's digest on connect, a row taken in later reaches the peer, a row delivered by both the peer and the shared
 /// database's path is applied once, an equal revision leaves the held row (the replica's rule), and another epoch's rows are ignored.
 /// M.ORCH-T3802: hosted as the Gateway hosts it (attached to two link managers, each replica on its node's kept copy), a row one
-/// node's dashboard keeps reaches the other's kept copy after both move to a new epoch one after the other.</summary>
+/// node's dashboard keeps reaches the other's kept copy after both move to a new epoch one after the other; the two settings reach
+/// the Gateway as --mesh-* arguments.</summary>
 public sealed class MeshPeerReplicaSyncTests
 {
     private readonly TempDirs temps = new();
@@ -162,5 +164,19 @@ public sealed class MeshPeerReplicaSyncTests
         new MeshUiReplica(storeTwo).Apply(new MeshUiState.Batch(5, 0, 0, []));
         await Until(() => new MeshUiReplica(storeTwo).Value(KeyA) == "\"hosted\"");
         Assert.That(hostedTwo.Epoch, Is.EqualTo(5));
+    }
+
+    [Test]
+    public void TheDaemonPassesUiSyncSettingsToTheGateway()
+    {
+        var sync = UiSyncOptions.From(new OrchestratorSettings { MeshUiPeerBatchRows = 64, MeshUiPeerSyncMs = 250 });
+        Assert.That(new GatewaySettings().Arguments(), Has.No.Member("--mesh-ui-peer-batch-rows"));
+        Assert.That(new GatewaySettings { MeshUiSync = UiSyncOptions.Default }.Arguments(), Has.No.Member("--mesh-ui-peer-sync-ms"));
+        var options = GatewayOptions.Parse(new GatewaySettings { MeshUiSync = sync }.Arguments(), out var error);
+        Assert.That(error, Is.Empty);
+        Assert.That(options!.MeshUiSync, Is.EqualTo(sync));
+        Assert.That(GatewayOptions.Parse([], out _)!.MeshUiSync, Is.EqualTo(UiSyncOptions.Default));
+        Assert.That(GatewayOptions.Parse(["serve", "--mesh-ui-peer-batch-rows", "0"], out _), Is.Null);
+        Assert.That(GatewayOptions.Parse(["serve", "--mesh-ui-peer-sync-ms", "often"], out _), Is.Null);
     }
 }

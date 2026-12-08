@@ -94,6 +94,11 @@ public sealed record GatewaySettings
     [System.Text.Json.Serialization.JsonIgnore]
     public Mesh.Transport.ChannelOptions? MeshChannels { get; init; }
 
+    /// <summary>How the link manager's peer UI sync batches and re-reads the kept replica (M.ORCH-T3802): the daemon sets it from
+    /// <see cref="Mesh.Transport.UiSyncOptions.From"/> on each tick; null, or the defaults, adds no arguments.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public Mesh.Transport.UiSyncOptions? MeshUiSync { get; init; }
+
     /// <summary>The gateway's arguments for these settings (never a secret): what it runs with, and how the daemon tells a change.</summary>
     public IReadOnlyList<string> Arguments()
     {
@@ -135,6 +140,9 @@ public sealed record GatewaySettings
             args.AddRange(["--mesh-channel-window-kb", N(c.Window / 1024), "--mesh-channel-message-kb", N(c.MaxMessage / 1024),
                 "--mesh-channel-open-seconds", N(c.OpenTimeout.TotalSeconds), "--mesh-channels-per-link", N(c.MaxPerLink)]);
         }
+        if (MeshUiSync is { } u && u != Mesh.Transport.UiSyncOptions.Default)
+            args.AddRange(["--mesh-ui-peer-batch-rows", u.BatchRows.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                "--mesh-ui-peer-sync-ms", ((long)u.SyncEvery.TotalMilliseconds).ToString(System.Globalization.CultureInfo.InvariantCulture)]);
         return args;
     }
 }

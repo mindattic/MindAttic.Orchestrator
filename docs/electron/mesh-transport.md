@@ -307,6 +307,17 @@ have one and by the clock otherwise, ties broken by NodeId; the outbox writes it
 `if-unchanged`, as section j already says. Anything that must happen at most once (claims) stays in the database with
 fencing.
 
+**UI sync on a live node (M.ORCH-T3802).** The Gateway hosts `PeerReplicaSync` (T3704) beside its link manager: it builds a
+`MeshUiReplica` on this machine's live `JsonStore`, whose `mesh-ui` state row in orchestrator.db is the kept copy the
+dashboard, daemon and CLI already share, and attaches it to `MeshLinkHost.Manager` once the node is enrolled. So the Gateway
+needs no store of its own and no route to the dashboard: rows those processes take in reach it on the next look at the kept
+copy (every `MeshUiPeerSyncMs`, 1000) and go to the peers, and the rows peers send are kept in that same row, where the other
+processes' replicas take them in. The daemon passes `MeshUiPeerBatchRows` (500) and `MeshUiPeerSyncMs` as the Gateway's
+`--mesh-ui-peer-batch-rows` and `--mesh-ui-peer-sync-ms`. When the replica's restore epoch changes after a link came up, its
+digest goes again on every live ui-sync channel marked `ask`, and the peer answers with the rows it lacks and its own
+digest, so two nodes that move to a new epoch one after the other (each ignoring the other's digest until it gets there)
+still catch up.
+
 **SQL (db-tunnel).** SQL Server on mindattic-01 then listens on loopback only. The node's connection string points at a
 local port the Gateway opens, which tunnels to it. SQL keeps its own logins and TLS; the tunnel adds mesh
 authentication in front, and removes the need to expose 1433 on any network.

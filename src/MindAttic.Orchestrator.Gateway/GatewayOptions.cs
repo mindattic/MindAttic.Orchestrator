@@ -40,6 +40,8 @@ internal sealed record GatewayOptions
           --mesh-channel-message-kb <n>   largest message a mesh channel carries, in KB, 64 to 65536 (default 2048)
           --mesh-channel-open-seconds <n> a mesh channel's open and its answer may take, 1 to 120 (default 10)
           --mesh-channels-per-link <n>    channels a peer may hold open on one link, 4 to 4096 (default 256)
+          --mesh-ui-peer-batch-rows <n>   most shared-UI rows one ui-sync message carries to a peer, 1 to 5000 (default 500)
+          --mesh-ui-peer-sync-ms <n>      how often the peer UI sync reads this machine's kept rows, 100 to 60000 (default 1000)
           Mesh links run only on a node enrolled in the mesh (orchestrator mesh join).
         With neither --cert-path nor --cert-thumbprint it serves a self-signed dev certificate: clients pin its SHA-256.
         """;
@@ -100,6 +102,13 @@ internal sealed record GatewayOptions
     /// <summary>The channel options these make.</summary>
     public MindAttic.Orchestrator.Mesh.Transport.ChannelOptions MeshChannels => new(MeshChannelWindowKb * 1024, MeshChannelMessageKb * 1024,
         TimeSpan.FromSeconds(MeshChannelOpenSeconds), MeshChannelsPerLink);
+
+    /// <summary>The peer UI sync's numbers (M.ORCH-T3802), the daemon's <c>MeshUiPeerBatchRows</c> and <c>MeshUiPeerSyncMs</c>.</summary>
+    public int MeshUiPeerBatchRows { get; init; } = 500;
+    public int MeshUiPeerSyncMs { get; init; } = 1000;
+
+    /// <summary>The ui-sync options these make.</summary>
+    public MindAttic.Orchestrator.Mesh.Transport.UiSyncOptions MeshUiSync => new(MeshUiPeerBatchRows, TimeSpan.FromMilliseconds(MeshUiPeerSyncMs));
 
     /// <summary>NAT traversal's numbers (M.ORCH-T3793), the daemon's <c>MeshRendezvous*</c>, <c>MeshLan*</c> and path settings;
     /// no rendezvous leaves peers dialled on the overlay.</summary>
@@ -209,6 +218,8 @@ internal sealed record GatewayOptions
                 case "--mesh-channel-message-kb" when int.TryParse(value, out var cm) && cm is >= 64 and <= 65536: o = o with { MeshChannelMessageKb = cm }; break;
                 case "--mesh-channel-open-seconds" when int.TryParse(value, out var co) && co is >= 1 and <= 120: o = o with { MeshChannelOpenSeconds = co }; break;
                 case "--mesh-channels-per-link" when int.TryParse(value, out var cp) && cp is >= 4 and <= 4096: o = o with { MeshChannelsPerLink = cp }; break;
+                case "--mesh-ui-peer-batch-rows" when int.TryParse(value, out var ub) && ub is >= 1 and <= 5000: o = o with { MeshUiPeerBatchRows = ub }; break;
+                case "--mesh-ui-peer-sync-ms" when int.TryParse(value, out var us) && us is >= 100 and <= 60000: o = o with { MeshUiPeerSyncMs = us }; break;
                 case "--mesh-rendezvous" when MindAttic.Orchestrator.Mesh.Transport.MeshTraversalOptions.RendezvousAddress(value, 7446) is not null: o = o with { MeshRendezvous = value.Trim() }; break;
                 case "--mesh-rendezvous-port" when int.TryParse(value, out var rp) && rp is >= 1 and <= 65535: o = o with { MeshRendezvousPort = rp }; break;
                 case "--mesh-rendezvous-register-seconds" when int.TryParse(value, out var rr) && rr is >= 5 and <= 300: o = o with { MeshRendezvousRegisterSeconds = rr }; break;
