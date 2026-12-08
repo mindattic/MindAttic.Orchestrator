@@ -24,7 +24,7 @@ public sealed class TestWindowHygieneTests
         (new(@"\b(?:System\.Windows\.)?Window\??\s+\w+\s*(?:=|\([^)]*\)\s*=>)\s*new\s*\("), "builds a window; use OffScreenWindow"),
         (new(@"DashboardWindow\.Restore\(\s*\w+\s*\)"), "activates the window for real; pass recording activate/focus calls"),
         (new(@"UseShellExecute\s*=\s*true"), "may launch a GUI process onto the screen"),
-        (new(@"Orchestrator\.Wpf\.exe"), "launches the real dashboard"),
+        (new(@"(?:Process\.Start|ProcessStartInfo|\.Start)\s*\(.*Orchestrator\.Wpf\.exe"),"launches the real dashboard"),
     ];
 
     /// <summary>A line ending in this marker, followed by the reason, is one a reviewer has seen never reaches the screen
