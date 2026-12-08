@@ -101,7 +101,7 @@ public sealed partial class MainViewModel
     /// toast for each replayed edit the store refused.</summary>
     private DashboardModel NewDashboard()
     {
-        var model = new DashboardModel(WpfUiScheduler.Instance);
+        var model = new DashboardModel(WpfUiScheduler.Instance) { Tabs = new(PendingMoves.Set) };
         model.MeshUiOfflineChanged += (_, _) => RaiseOnEveryTab(nameof(MeshUiOfflineText));
         // Not for a shared toast's own row (M.ORCH-T3118): two nodes clearing the same toast isn't a fight worth a toast of its own.
         model.MeshUiNotApplied += (_, refusal) => { if (ToastsOnFight(refusal.Op.Key)) Toasts.Insert(0, NotAppliedToast(refusal)); };

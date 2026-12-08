@@ -41,6 +41,7 @@ public sealed partial class MainViewModel
             AllTerminals.Panes.CollectionChanged += (_, _) => ScheduleWaiting();
             // Idle CLIs parked past ParkIdleCliMinutes (M.ORCH-T2074): off until the first refresh applies the setting.
             idleParker = new IdleParker(AllTerminals);
+            WatchTabsMirror();
         }
         else AllTerminals = root.AllTerminals;
         Terminals = new PersonTerminalsViewModel(AllTerminals);
@@ -99,6 +100,7 @@ public sealed partial class MainViewModel
             t.RaiseBusyCounts();
             t.Raise(nameof(ShowsGeneralPromptPlaceholder));
         }
+        MirrorTabs();
         ShowChosenPane();
     }
 

@@ -52,6 +52,10 @@ public sealed class DashboardModel
     /// <summary>The apps heard listening on the bus (M.ORCH-T879).</summary>
     public AppPresences Presences { get; } = new();
 
+    /// <summary>Every login's CLI tabs, their order and status, and the moves in flight (M.ORCH-T3680, fed by the WPF tab strip,
+    /// M.ORCH-T3778). A host sharing its moves with code outside the model hands its own <see cref="Tabs.PendingMoveSet"/> in.</summary>
+    public Tabs.TabsModel Tabs { get; init; } = new();
+
     /// <summary>Whether <see cref="Start"/> has run and <see cref="Stop"/> hasn't.</summary>
     public bool IsRunning => Volatile.Read(ref state) == 1;
 

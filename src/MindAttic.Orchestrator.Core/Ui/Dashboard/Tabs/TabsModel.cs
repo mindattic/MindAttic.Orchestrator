@@ -105,6 +105,41 @@ public sealed class TabsModel(PendingMoveSet? moves = null)
         return true;
     }
 
+    /// <summary>Makes the model hold exactly <paramref name="all"/> (M.ORCH-T3778): a host's tab strip as it is now, each login's
+    /// tabs in their order. A tab missing from it closes. A listed tab keeps its order key while that still sorts it after the tab
+    /// before it on the same login; otherwise it gets a key between that tab and the next one, so only tabs that moved change keys.
+    /// The order keys given are ignored, and a tab id listed twice counts once. Raises <see cref="Changed"/> once, only when
+    /// something changed; returns whether it did.</summary>
+    public bool Mirror(IEnumerable<LoginTabs> all)
+    {
+        lock (logins)
+        {
+            var next = new Dictionary<string, Dictionary<string, TabEntry>>(StringComparer.OrdinalIgnoreCase);
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (login, listed) in all)
+            {
+                var tabs = listed.Where(t => seen.Add(t.Id)).ToList();
+                if (tabs.Count == 0) continue;
+                if (!next.TryGetValue(login, out var into)) next[login] = into = new(StringComparer.OrdinalIgnoreCase);
+                string? KeptOrder(int i) => Find(tabs[i].Id) is { } at && string.Equals(at.Login, login, StringComparison.OrdinalIgnoreCase)
+                    && FractionalIndex.IsValid(at.Tab.Order) ? at.Tab.Order : null;
+                var prev = into.Count == 0 ? null : Sorted(into.Values)[^1].Order;
+                for (var i = 0; i < tabs.Count; i++)
+                {
+                    var order = KeptOrder(i) is { } kept && (prev is null || string.CompareOrdinal(kept, prev) > 0) ? kept
+                        : FractionalIndex.Between(prev, i + 1 < tabs.Count && KeptOrder(i + 1) is { } hi && (prev is null || string.CompareOrdinal(hi, prev) > 0) ? hi : null);
+                    into[tabs[i].Id] = tabs[i] with { Order = order };
+                    prev = order;
+                }
+            }
+            if (Same(logins, next)) return false;
+            logins.Clear();
+            foreach (var (login, tabs) in next) logins[login] = tabs;
+        }
+        Changed?.Invoke();
+        return true;
+    }
+
     /// <summary><paramref name="login"/>'s tabs in order.</summary>
     public IReadOnlyList<TabEntry> TabsFor(string login)
     {
@@ -151,6 +186,19 @@ public sealed class TabsModel(PendingMoveSet? moves = null)
     {
         was = Find(tabId);
         return was is { } w && logins[w.Login].Remove(w.Tab.Id);
+    }
+
+    private static bool Same(Dictionary<string, Dictionary<string, TabEntry>> a, Dictionary<string, Dictionary<string, TabEntry>> b)
+    {
+        var nonEmpty = a.Where(kv => kv.Value.Count > 0).ToList();
+        if (nonEmpty.Count != b.Count) return false;
+        foreach (var (login, tabs) in nonEmpty)
+        {
+            if (!b.TryGetValue(login, out var other) || other.Count != tabs.Count) return false;
+            foreach (var (id, tab) in tabs)
+                if (!other.TryGetValue(id, out var was) || was != tab) return false;
+        }
+        return true;
     }
 
     private static string? Last(Dictionary<string, TabEntry> tabs) => tabs.Count == 0 ? null : Sorted(tabs.Values)[^1].Order;
