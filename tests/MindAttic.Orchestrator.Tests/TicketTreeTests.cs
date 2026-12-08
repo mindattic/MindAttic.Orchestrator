@@ -116,4 +116,20 @@ public sealed class TicketTreeTests
         }
         finally { Directory.Delete(dir, true); }
     }
+
+    [Test]
+    public void Reveal_expands_a_tickets_repo_and_ancestors_so_the_slice_loads_it()
+    {
+        var model = Model(Data());
+        Assert.That(model.Current.Nodes.Any(n => n.Id == "A-T4"), Is.False);
+        var reveal = model.Reveal("Someone@Example.com", "a-t4");
+        Assert.Multiple(() =>
+        {
+            Assert.That(reveal?.Repo, Is.EqualTo("A"));
+            Assert.That(reveal?.Ancestors, Is.EqualTo(new[] { "A-T1", "A-T2" }));
+            Assert.That(model.Current.Nodes.Single(n => n.Id == "A-T4").ParentId, Is.EqualTo("A-T2"));
+            Assert.That(model.Current.Expanded["someone@example.com"], Is.EquivalentTo(new[] { "A", "A-T1", "A-T2" }));
+            Assert.That(model.Reveal(null, "A-T99"), Is.Null);
+        });
+    }
 }

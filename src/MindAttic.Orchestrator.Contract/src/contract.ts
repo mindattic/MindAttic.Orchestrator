@@ -98,6 +98,15 @@ export default defineContract({
       done,
       "The ticket tree's chevron; true when it was expanded.",
     ),
+    'cmd.tickets.reveal': command(
+      t.object({ id: t.string().describe('A ticket id.'), login: t.optional(t.string().describe('None: the global login.')) }),
+      t.nullable(
+        t
+          .object({ repo: t.string(), ancestors: t.array(t.string()).describe('Its parent chain, the root first.') })
+          .named('TicketReveal'),
+      ),
+      "tickets/{id} and find by ID: expands the ticket's repo and ancestors so the tree loads it; null when no such ticket.",
+    ),
     'cmd.plans.toggle': command(none(), done, 'The menu bar Plans button; true when the list is now open.'),
     'cmd.plans.close': command(none(), done, 'The Plans list close button or Esc.'),
     'cmd.plans.open': command(t.object({ path: t.string() }), hostInstruction, 'A plan row title: openFile.'),

@@ -12,6 +12,7 @@ import {
   expandedKeysOf,
   GLOBAL_LOGIN,
   noTicketFilter,
+  revealNote,
   revealPath,
   ticketKeyOf,
   ticketKeys,
@@ -38,11 +39,14 @@ function keepView(view: TicketView): void {
 /**
  * The Tickets area (tickets and tickets/{id}): the filters over the ticket hierarchy as a tree or a map, the choice kept
  * on this machine for the expansion's login (M.ORCH-T3917). tickets/{id} selects that
- * ticket and expands its repo and ancestors to reveal it, once the slice holds it.
+ * ticket and expands its repo and ancestors to reveal it; one the slice doesn't hold yet is revealed through cmd.tickets.reveal,
+ * which expands its path in Core so the slice loads it (M.ORCH-T4062).
  */
 export function TicketsArea({ params }: PageProps) {
   const slice = host.useHostState("ticketTree");
   const expand = host.useHostCall("cmd.tickets.expand");
+  const reveal = host.useHostCall("cmd.tickets.reveal");
+  const [found, setFound] = useState<ReadonlyMap<string, string | null>>(new Map());
   const [filter, setFilter] = useState<TicketFilter>(noTicketFilter);
   const [view, setView] = useState<TicketView>(readView);
   const asked = useRef(new Set<string>());
@@ -51,7 +55,15 @@ export function TicketsArea({ params }: PageProps) {
   useEffect(() => {
     if (!id) return;
     const path = revealPath(slice, id);
-    if (!path) return;
+    if (!path) {
+      const key = `reveal:${id.toUpperCase()}`;
+      if (!slice || asked.current.has(key)) return;
+      asked.current.add(key);
+      void reveal.call({ id }).then((answer) => {
+        if (answer !== undefined) setFound((was) => new Map([...was, [id.toUpperCase(), answer?.repo ?? null]]));
+      });
+      return;
+    }
     const open = expandedKeysOf(slice);
     path.forEach((step, index) => {
       const key = index === 0 ? ticketKeys.repo(step) : ticketKeys.ticket(step);
@@ -59,7 +71,7 @@ export function TicketsArea({ params }: PageProps) {
       asked.current.add(key);
       void expand.call({ id: step });
     });
-  }, [id, slice, expand]);
+  }, [id, slice, expand, reveal]);
 
   const selectedKey = id ? ticketKeyOf(slice, id) : undefined;
 
@@ -103,7 +115,9 @@ export function TicketsArea({ params }: PageProps) {
         ) : null}
       </div>
       {id && slice && !selectedKey ? (
-        <p className="orch-tickets__note">{id} isn&apos;t in the loaded tree yet: expand its repo to find it.</p>
+        <p className="orch-tickets__note">
+          {revealNote(id, found)}
+        </p>
       ) : null}
       {view.view === "map" ? (
         <TicketMap

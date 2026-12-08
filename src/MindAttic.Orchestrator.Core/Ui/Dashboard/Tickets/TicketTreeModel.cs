@@ -77,6 +77,30 @@ public sealed class TicketTreeModel(string? workspaceRoot = null, Func<string, s
     /// wasn't already.</summary>
     public bool Expand(string? login, string id) => Change(login, set => set.Add(id.Trim()));
 
+    /// <summary>Expands ticket <paramref name="id"/>'s repo and every ancestor for <paramref name="login"/> (M.ORCH-T4062), so the slice
+    /// loads it though nothing showed it yet; its repo and parent chain (root first), or null when the tickets hold no such id.</summary>
+    public Contract.TicketReveal? Reveal(string? login, string id)
+    {
+        string repo;
+        List<string> ancestors = [];
+        lock (gate)
+        {
+            var rows = data.Rows.GroupBy(r => r.Id, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+            if (!rows.TryGetValue(id.Trim(), out var row)) return null;
+            repo = row.Repo;
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { row.Id };
+            for (var parent = row.Parent; parent is not null && rows.TryGetValue(parent, out var up) && seen.Add(up.Id); parent = up.Parent)
+                ancestors.Insert(0, up.Id);
+        }
+        Change(login, set =>
+        {
+            var changed = set.Add(repo);
+            foreach (var ancestor in ancestors) changed |= set.Add(ancestor);
+            return changed;
+        });
+        return new(repo, ancestors);
+    }
+
     /// <summary>Collapses <paramref name="id"/> for <paramref name="login"/>; whether it was expanded.</summary>
     public bool Collapse(string? login, string id) => Change(login, set => set.Remove(id.Trim()));
 

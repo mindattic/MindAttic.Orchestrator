@@ -223,6 +223,53 @@
         "type": "boolean"
       }
     },
+    "cmd.tickets.reveal": {
+      "description": "tickets/{id} and find by ID: expands the ticket's repo and ancestors so the tree loads it; null when no such ticket.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "A ticket id."
+          },
+          "login": {
+            "type": "string",
+            "description": "None: the global login."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "repo": {
+                "type": "string"
+              },
+              "ancestors": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Its parent chain, the root first."
+              }
+            },
+            "required": [
+              "repo",
+              "ancestors"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
     "cmd.plans.toggle": {
       "description": "The menu bar Plans button; true when the list is now open.",
       "params": {

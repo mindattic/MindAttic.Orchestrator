@@ -35,6 +35,10 @@ public interface IOrchestratorMethods
     [HostMethod(OrchestratorMethodNames.CmdTicketsCollapse)]
     Task<bool> CmdTicketsCollapseAsync(CmdTicketsCollapseParams parameters, CancellationToken cancellationToken);
 
+    /// <summary>tickets/{id} and find by ID: expands the ticket's repo and ancestors so the tree loads it; null when no such ticket.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdTicketsReveal)]
+    Task<TicketReveal?> CmdTicketsRevealAsync(CmdTicketsRevealParams parameters, CancellationToken cancellationToken);
+
     /// <summary>The menu bar Plans button; true when the list is now open.</summary>
     [HostMethod(OrchestratorMethodNames.CmdPlansToggle)]
     Task<bool> CmdPlansToggleAsync(CmdPlansToggleParams parameters, CancellationToken cancellationToken);

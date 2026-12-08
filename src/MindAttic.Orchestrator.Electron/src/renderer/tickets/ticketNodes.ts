@@ -119,6 +119,15 @@ export function revealPath(slice: TicketTreeSlice | undefined, id: string): stri
   return [node.repo, ...path];
 }
 
+/** What tickets/{id} says while the tree doesn't show `id`, by what cmd.tickets.reveal answered (`found`, by upper-case id: its
+ * repo, or null for no such ticket; absent while it's asked). */
+export function revealNote(id: string, found: ReadonlyMap<string, string | null>): string {
+  const repo = found.get(id.toUpperCase());
+  if (repo === undefined) return `Finding ${id} in the tree…`;
+  if (repo === null) return `There's no ticket ${id}.`;
+  return `${id} is in ${repo}, under a finished branch the tree leaves out.`;
+}
+
 /** The key of ticket `id` as the slice spells it, when it is there. */
 export function ticketKeyOf(slice: TicketTreeSlice | undefined, id: string): string | undefined {
   const node = slice?.nodes.find((n) => n.id.toUpperCase() === id.toUpperCase());

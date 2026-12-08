@@ -221,6 +221,7 @@ moving each WPF-fed one into Core (all required by the cut-over, M.ORCH-T3766):
   | `cmd.roadmap.show` | none | `HostInstruction openRoadmap` | Dashboard menu > Roadmap (ShowRoadmapCommand) | Core |
   | `cmd.tickets.expand` | `ExpandTicketCommand { id, login? }` (a repo or a ticket; no login: the global login) | bool (newly expanded) | the ticket tree's chevron (Electron) | Core |
   | `cmd.tickets.collapse` | `CollapseTicketCommand { id, login? }` | bool (was expanded) | the ticket tree's chevron (Electron) | Core |
+  | `cmd.tickets.reveal` | `RevealTicketCommand { id, login? }` | `TicketReveal { repo, ancestors }` or null (no such ticket) | tickets/{id} and find by ID for a ticket the slice hasn't loaded (Electron) | Core (TicketTreeModel.Reveal, M.ORCH-T4062): its repo and every ancestor expanded for the login, so the slice loads it |
   | `cmd.plans.toggle` | none | bool (open) | the menu bar's Plans button (TogglePlansCommand) | host |
   | `cmd.plans.close` | none | bool | the Plans list's close button, Esc (ClosePlansCommand) | host |
   | `cmd.plans.open` | `OpenPlanCommand { path }` (full path) | `HostInstruction openFile` | a plan row's title (OpenPlanCommand) | Core |

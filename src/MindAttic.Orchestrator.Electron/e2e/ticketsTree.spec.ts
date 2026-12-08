@@ -38,7 +38,7 @@ const ticketTree = {
 test.use({
   appPath: ".",
   appName: "MindAttic.Orchestrator",
-  fakeHostOptions: { state: { ticketTree }, methods: { "cmd.tickets.expand": () => true, "cmd.tickets.collapse": () => true } },
+  fakeHostOptions: { state: { ticketTree }, methods: { "cmd.tickets.expand": () => true, "cmd.tickets.collapse": () => true, "cmd.tickets.reveal": () => null } },
 });
 
 test("rows show each level with its id, status and state", async ({ window }) => {
@@ -71,4 +71,11 @@ test("the level filter hides tickets of other levels", async ({ window }) => {
 test("tickets/{id} selects that ticket", async ({ window }) => {
   await window.evaluate(() => (location.hash = "#/tickets/A-T3"));
   await expect(window.getByRole("treeitem", { name: /A-T3/ })).toHaveAttribute("aria-selected", "true");
+});
+
+test("tickets/{id} not loaded asks Core to reveal it, and says when there's no such ticket", async ({ window, fakeHost }) => {
+  await window.evaluate(() => (location.hash = "#/tickets/Z-T99"));
+  const call = await fakeHost.calls.waitFor("cmd.tickets.reveal");
+  expect(call.params).toEqual({ id: "Z-T99" });
+  await expect(window.getByText("There's no ticket Z-T99.")).toBeVisible();
 });

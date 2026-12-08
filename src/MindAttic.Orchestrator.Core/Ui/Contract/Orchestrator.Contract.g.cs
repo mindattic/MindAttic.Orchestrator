@@ -51,6 +51,16 @@ public sealed record CmdTicketsCollapseParams(
     [property: JsonPropertyName("id")] string Id,
     [property: JsonPropertyName("login"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Login = null);
 
+/// <param name="Id">A ticket id.</param>
+public sealed record CmdTicketsRevealParams(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("login"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Login = null);
+
+/// <param name="Ancestors">Its parent chain, the root first.</param>
+public sealed record TicketReveal(
+    [property: JsonPropertyName("repo")] string Repo,
+    [property: JsonPropertyName("ancestors")] IReadOnlyList<string> Ancestors);
+
 public sealed record CmdPlansToggleParams();
 
 public sealed record CmdPlansCloseParams();
@@ -1191,6 +1201,7 @@ public static class OrchestratorMethodNames
     public const string CmdRoadmapShow = "cmd.roadmap.show";
     public const string CmdTicketsExpand = "cmd.tickets.expand";
     public const string CmdTicketsCollapse = "cmd.tickets.collapse";
+    public const string CmdTicketsReveal = "cmd.tickets.reveal";
     public const string CmdPlansToggle = "cmd.plans.toggle";
     public const string CmdPlansClose = "cmd.plans.close";
     public const string CmdPlansOpen = "cmd.plans.open";

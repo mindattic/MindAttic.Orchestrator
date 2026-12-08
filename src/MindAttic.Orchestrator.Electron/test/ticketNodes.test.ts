@@ -6,6 +6,7 @@ import {
   expansionChanges,
   leafStateOf,
   noTicketFilter,
+  revealNote,
   revealPath,
   ticketKeys,
   ticketNodes,
@@ -105,4 +106,10 @@ void test("a leaf is working, blocked or ready", () => {
   assert.equal(leafStateOf(node("X-T1", null, "task")), "ready");
   assert.equal(leafStateOf(node("X-T1", null, "task", { approval: "proposed" })), undefined);
   assert.equal(leafStateOf(node("X-T1", null, "task", { status: "closed" })), undefined);
+});
+
+void test("an unloaded ticket's note follows what cmd.tickets.reveal answered", () => {
+  assert.equal(revealNote("a-t9", new Map()), "Finding a-t9 in the tree…");
+  assert.equal(revealNote("a-t9", new Map([["A-T9", null]])), "There's no ticket a-t9.");
+  assert.equal(revealNote("a-t9", new Map([["A-T9", "Repo.A"]])), "a-t9 is in Repo.A, under a finished branch the tree leaves out.");
 });
