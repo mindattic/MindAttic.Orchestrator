@@ -83,6 +83,14 @@ public interface IOrchestratorMethods
     [HostMethod(OrchestratorMethodNames.CmdInboxAct)]
     Task<InboxActResult> CmdInboxActAsync(CmdInboxActParams parameters, CancellationToken cancellationToken);
 
+    /// <summary>A queue row's Start: opens a CLI on the ticket in its repo's own checkout on main; message says what happened.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdQueueStart)]
+    Task<QueueActResult> CmdQueueStartAsync(CmdQueueStartParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>A queue row's Release: hands a claimed ticket back to the queue.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdQueueRelease)]
+    Task<QueueActResult> CmdQueueReleaseAsync(CmdQueueReleaseParams parameters, CancellationToken cancellationToken);
+
     /// <summary>Dashboard menu &gt; Quicksave this CLI.</summary>
     [HostMethod(OrchestratorMethodNames.CmdSessionsQuicksaveShown)]
     Task<bool> CmdSessionsQuicksaveShownAsync(CmdSessionsQuicksaveShownParams parameters, CancellationToken cancellationToken);

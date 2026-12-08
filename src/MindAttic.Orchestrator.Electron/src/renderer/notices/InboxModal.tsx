@@ -78,12 +78,20 @@ export function InboxCard({ row, onAct }: { readonly row: InboxRow; readonly onA
 export function InboxModal() {
   const inbox = host.useHostState("inbox");
   const act = host.useHostCall("cmd.inbox.act");
+  const start = host.useHostCall("cmd.queue.start");
+  const release = host.useHostCall("cmd.queue.release");
   const [message, setMessage] = useState("");
   const rows = inbox?.rows ?? [];
   const onAct: Act = (row, action, assignee) => {
     void act.call({ id: row.id, action, ...(assignee ? { assignee } : {}) }).then(
-      (result) => {
-        setMessage(result ? actResultText(result) : "");
+      async (result) => {
+        if (!result) {
+          setMessage("");
+          return;
+        }
+        // What the act leaves to the queue: a claim to release, or the ticket to start once it's workable (M.ORCH-T4047).
+        const queued = result.release ? await release.call({ id: result.release }) : result.start ? await start.call({ id: result.start }) : undefined;
+        setMessage(actResultText(result, queued?.message));
       },
       (error: unknown) => {
         setMessage(error instanceof Error ? error.message : String(error));

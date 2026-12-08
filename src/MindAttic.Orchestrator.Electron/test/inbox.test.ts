@@ -46,10 +46,10 @@ void test("an addition answers Approve or Decline, and a non-ticket row has no t
   assert.deepEqual(inboxButtons(addition).map((b) => b.action), ["approveAddition", "declineAddition"]);
 });
 
-void test("an act's result says what the host would still do", () => {
-  assert.equal(actResultText({ message: "Approved.", changed: true } as never), "Approved.");
-  assert.match(actResultText({ message: "", release: "M.ORCH-T1" }), /Releasing M\.ORCH-T1/);
-  assert.match(actResultText({ message: "Approved.", start: "M.ORCH-T2" }), /^Approved\. Starting M\.ORCH-T2/);
+void test("an act's result says Core's line, then the queue's", () => {
+  assert.equal(actResultText({ message: "Approved." }), "Approved.");
+  assert.equal(actResultText({ message: "" }, "M.ORCH-T1 is back in the queue."), "M.ORCH-T1 is back in the queue.");
+  assert.equal(actResultText({ message: "Approved." }, "Started M.ORCH-T2 in A."), "Approved. Started M.ORCH-T2 in A.");
 });
 
 void test("opening a notification goes to its tab, else its ticket; mark-read covers dismiss and open", () => {

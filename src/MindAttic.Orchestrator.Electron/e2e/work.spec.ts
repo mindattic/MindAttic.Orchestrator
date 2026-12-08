@@ -17,7 +17,14 @@ const repos = {
   queue: [{ id: "M.ORCH-T1", repo: "MindAttic.Orchestrator", rank: 1, isAssigned: false, isNext: true, reason: "Highest priority", status: "open" }],
 };
 
-test.use({ appPath: ".", appName: "MindAttic.Orchestrator", fakeHostOptions: { state: { assigned, agents, repos } } });
+test.use({
+  appPath: ".",
+  appName: "MindAttic.Orchestrator",
+  fakeHostOptions: {
+    state: { assigned, agents, repos },
+    methods: { "cmd.queue.start": () => ({ ok: true, message: "Started M.ORCH-T1 in MindAttic.Orchestrator." }) },
+  },
+});
 
 test("Assigned work lists a login's tickets by tab", async ({ window }) => {
   await window.evaluate(() => (location.hash = "#/code/panel/assigned"));
@@ -35,4 +42,13 @@ test("Repos shows the tiles and the queue, an id opening Tickets", async ({ wind
   await expect(window.getByTestId("repo-tile")).toContainText("MindAttic.Orchestrator");
   await window.getByTestId("queue-row").getByRole("button", { name: "M.ORCH-T1" }).click();
   await expect(window).toHaveURL(/#\/tickets\/M\.ORCH-T1$/);
+});
+
+test("a queue row's Start sends cmd.queue.start and says what happened; Release waits for a claim", async ({ window, fakeHost }) => {
+  await window.evaluate(() => (location.hash = "#/code/panel/repos"));
+  const row = window.getByTestId("queue-row");
+  await expect(row.getByRole("button", { name: "Release" })).toBeDisabled();
+  await row.getByRole("button", { name: "Start" }).click();
+  expect((await fakeHost.calls.waitFor("cmd.queue.start")).params).toEqual({ id: "M.ORCH-T1" });
+  await expect(window.getByRole("status").filter({ hasText: "Started M.ORCH-T1" })).toBeVisible();
 });

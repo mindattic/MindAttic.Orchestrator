@@ -232,6 +232,8 @@ moving each WPF-fed one into Core (all required by the cut-over, M.ORCH-T3766):
   | `cmd.notices.dismiss` | `DismissNotice { id, text }` | bool (dismissed) | the notices window's Dismiss | Core |
   | `cmd.notifications.markRead` | `MarkNotificationsRead { ids }` (at least one) | bool (any deleted) | a toast's dismiss or open (DismissToastCommand, OpenToastCommand) | Core |
   | `cmd.inbox.act` | `InboxAct { id, action, assignee?, by? }` (a row shown; approve, clear, release, delegate, workNow, approveAddition, declineAddition, as the row allows) | `InboxActed { message, changed, release?, start? }` | an inbox row's Approve, Clear, Release, Delegate, Work it now, Approve/Decline addition | Core (WPF also refreshes, releases and starts) |
+  | `cmd.queue.start` | `StartQueueCommand { id, login? }` (none: its assignee's, else the login a new tab gets) | `QueueActed { ok, message }` | a queue row's Start (QueueRowViewModel.StartCommand) | Core (QueueCommands, M.ORCH-T4047): the ticket from the last login cards pass's plan (a fresh pass when that doesn't have it workable), opened through the Dispatcher in its repo's own checkout on main; refused for one not in the queue, already worked, unapproved, held by a moving CLI, the API key or a login not signed in |
+  | `cmd.queue.release` | `ReleaseQueueCommand { id }` | `QueueActed { ok, message }` | a queue row's Release (QueueRowViewModel.ReleaseCommand) | Core (QueueCommands, M.ORCH-T4047): drops the claim; refused for a ticket nobody claims or a moving CLI holds |
   | `cmd.sessions.quicksaveShown` | `{ sessionId? }` | bool | Dashboard menu > Quicksave this CLI (QuicksaveShownCommand) | host |
   | `cmd.sessions.quickSaveAll` | none | bool | Dashboard menu and tray > Quick Save All (QuickSaveAllCommand) | host |
   | `cmd.sessions.quickLoadAll` | none | bool | Dashboard menu and tray > Quick Load All (QuickLoadAllCommand) | host |
@@ -269,7 +271,7 @@ moving each WPF-fed one into Core (all required by the cut-over, M.ORCH-T3766):
   "host" commands are declared with their checks in Core and handled by whoever hosts the model (WPF today); UiHost
   answers them with error 2000 (NotAvailableHere) until each is handled without a window. A tab is named by its
   tabs-slice id and a login by its email (the global login's own). A `cmd.inbox.act` result's `release` and `start` are left to the host: it releases that claim, or
-  starts that ticket once its refreshed plan says it is workable.
+  starts that ticket once its refreshed plan says it is workable; Electron's Inbox sends `cmd.queue.release` or `cmd.queue.start` for them.
 - `chat.launchEnv { login?, cwd, billing? }` (ChatHost only; any other role is refused with 1006): `ChatLaunch
   { claudeExe, cwd, env, billing, settingSources }`, what Core's `ClaudeLaunchEnv.For` builds for that login (none: the
   global login) as for a dashboard Claude pane. `env` is the variables to set on top of ChatHost's own (null removes

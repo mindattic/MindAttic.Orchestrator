@@ -117,6 +117,18 @@ public sealed record InboxActResult(
     [property: JsonPropertyName("release"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Release = null,
     [property: JsonPropertyName("start"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Start = null);
 
+public sealed record CmdQueueStartParams(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("login"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Login = null);
+
+/// <summary>What a queue row's Start or Release did: whether it did, and the queue line saying so.</summary>
+public sealed record QueueActResult(
+    [property: JsonPropertyName("ok")] bool Ok,
+    [property: JsonPropertyName("message")] string Message);
+
+public sealed record CmdQueueReleaseParams(
+    [property: JsonPropertyName("id")] string Id);
+
 public sealed record CmdSessionsQuicksaveShownParams(
     [property: JsonPropertyName("sessionId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SessionId = null);
 
@@ -1113,6 +1125,8 @@ public static class OrchestratorMethodNames
     public const string CmdNoticesDismiss = "cmd.notices.dismiss";
     public const string CmdNotificationsMarkRead = "cmd.notifications.markRead";
     public const string CmdInboxAct = "cmd.inbox.act";
+    public const string CmdQueueStart = "cmd.queue.start";
+    public const string CmdQueueRelease = "cmd.queue.release";
     public const string CmdSessionsQuicksaveShown = "cmd.sessions.quicksaveShown";
     public const string CmdSessionsQuickSaveAll = "cmd.sessions.quickSaveAll";
     public const string CmdSessionsQuickLoadAll = "cmd.sessions.quickLoadAll";

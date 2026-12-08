@@ -221,6 +221,10 @@ public sealed class DashboardCommands
             p => InboxCommands.Check(p, model.Notices.Inbox));
         commands.Handle<InboxAct, InboxActed>(NoticesContract.InboxAct, p =>
             InboxCommands.Row(model.Notices.Inbox, p.Id) is { } row ? InboxCommands.Act(p, row, model.Aggregator.Options.WorkspaceRoot) : new InboxActed("", false));
+        commands.Declare<Work.StartQueueCommand, Work.QueueActed>(Work.StartQueueCommand.Name, "a queue row's Start (QueueRowViewModel.StartCommand)",
+            p => [.. Blank(p.Id, "ticket"), .. p.Login is null ? [] : Email(p.Login)]);
+        commands.Declare<Work.ReleaseQueueCommand, Work.QueueActed>(Work.ReleaseQueueCommand.Name, "a queue row's Release (QueueRowViewModel.ReleaseCommand)", p => Blank(p.Id, "ticket"));
+        Work.QueueCommands.Add(commands, model);
 
         commands.Declare<SessionsQuicksaveShownCommand, bool>(SessionsQuicksaveShownCommand.Name, "Dashboard menu > Quicksave this CLI (QuicksaveShownCommand)");
         commands.Declare<SessionsQuickSaveAllCommand, bool>(SessionsQuickSaveAllCommand.Name, "Dashboard menu and tray > Quick Save All (QuickSaveAllCommand)");

@@ -53,13 +53,9 @@ export const canDelegate = (row: InboxRow): boolean => row.isTicket && row.canDe
 /** A Dashboard menu label with its badge, as WPF's "Inbox (3)"; the bare label with none. */
 export const badgeLabel = (label: string, badge: string | undefined): string => (badge ? `${label} (${badge})` : label);
 
-/** What the Inbox says after an act: Core's message, then what the host would still have done (the Queue's Release or Start). */
-export function actResultText(result: { readonly message: string; readonly release?: string; readonly start?: string }): string {
-  const parts = result.message ? [result.message] : [];
-  if (result.release) parts.push(`Releasing ${result.release} waits on the Queue's Release (M.ORCH-T4047).`);
-  if (result.start) parts.push(`Starting ${result.start} waits on the Queue's Start (M.ORCH-T4047).`);
-  return parts.join(" ");
-}
+/** What the Inbox says after an act: Core's message, then the line of the Queue's Release or Start it led to, if any. */
+export const actResultText = (result: { readonly message: string }, queued?: string): string =>
+  [result.message, queued].filter(Boolean).join(" ");
 
 /** Where a notification's title goes, as WPF's OpenToast: its CLI's tab, else its ticket, else nowhere. */
 export function toastItemRoute(row: Pick<ToastItem["row"], "tab" | "ticket">): OrchestratorRoute | undefined {

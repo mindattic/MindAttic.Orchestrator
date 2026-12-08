@@ -66,6 +66,10 @@ internal sealed class OrchestratorMethods(DashboardModel model, IHostCallContext
 
     public Task<InboxActResult> CmdInboxActAsync(CmdInboxActParams parameters, CancellationToken cancellationToken) => RunAsync<InboxActResult>(OrchestratorMethodNames.CmdInboxAct, parameters, cancellationToken);
 
+    public Task<QueueActResult> CmdQueueStartAsync(CmdQueueStartParams parameters, CancellationToken cancellationToken) => RunAsync<QueueActResult>(OrchestratorMethodNames.CmdQueueStart, parameters, cancellationToken);
+
+    public Task<QueueActResult> CmdQueueReleaseAsync(CmdQueueReleaseParams parameters, CancellationToken cancellationToken) => RunAsync<QueueActResult>(OrchestratorMethodNames.CmdQueueRelease, parameters, cancellationToken);
+
     public Task<bool> CmdSessionsQuicksaveShownAsync(CmdSessionsQuicksaveShownParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdSessionsQuicksaveShown, parameters, cancellationToken);
 
     public Task<bool> CmdSessionsQuickSaveAllAsync(CmdSessionsQuickSaveAllParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdSessionsQuickSaveAll, parameters, cancellationToken);

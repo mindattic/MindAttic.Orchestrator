@@ -599,6 +599,74 @@
         "additionalProperties": false
       }
     },
+    "cmd.queue.start": {
+      "description": "A queue row's Start: opens a CLI on the ticket in its repo's own checkout on main; message says what happened.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "login": {
+            "type": "string",
+            "description": "The login it opens on; none: the ticket's assignee, else the one a new tab gets."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "message"
+        ],
+        "additionalProperties": false,
+        "description": "What a queue row's Start or Release did: whether it did, and the queue line saying so."
+      }
+    },
+    "cmd.queue.release": {
+      "description": "A queue row's Release: hands a claimed ticket back to the queue.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "message"
+        ],
+        "additionalProperties": false,
+        "description": "What a queue row's Start or Release did: whether it did, and the queue line saying so."
+      }
+    },
     "cmd.sessions.quicksaveShown": {
       "description": "Dashboard menu > Quicksave this CLI.",
       "params": {

@@ -25,6 +25,11 @@ const hostInstruction = t
 
 const done = t.boolean();
 
+const queueActed = t
+  .object({ ok: t.boolean(), message: t.string() })
+  .describe("What a queue row's Start or Release did: whether it did, and the queue line saying so.")
+  .named('QueueActResult');
+
 function command<P extends ObjectSchema<Shape>, R extends Schema>(params: P, result: R, description: string) {
   return { params, result, description };
 }
@@ -129,6 +134,16 @@ export default defineContract({
       }),
       t.object({ message: t.string(), changed: t.boolean(), release: t.optional(t.string()), start: t.optional(t.string()) }).named('InboxActResult'),
       'An inbox row button, as the row allows; release and start are left to the host.',
+    ),
+    'cmd.queue.start': command(
+      t.object({ id: t.string(), login: t.optional(t.string().describe("The login it opens on; none: the ticket's assignee, else the one a new tab gets.")) }),
+      queueActed,
+      "A queue row's Start: opens a CLI on the ticket in its repo's own checkout on main; message says what happened.",
+    ),
+    'cmd.queue.release': command(
+      t.object({ id: t.string() }),
+      queueActed,
+      "A queue row's Release: hands a claimed ticket back to the queue.",
     ),
     'cmd.sessions.quicksaveShown': command(t.object({ sessionId: t.optional(t.string()) }), done, 'Dashboard menu > Quicksave this CLI.'),
     'cmd.sessions.quickSaveAll': command(none(), done, 'Quick Save All.'),

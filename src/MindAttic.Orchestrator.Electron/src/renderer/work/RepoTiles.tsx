@@ -31,10 +31,10 @@ function RepoTile({ tile, selected, onSelect }: { readonly tile: RepoTileEntry; 
   );
 }
 
-/** Why a queue row's Start and Release wait: they have no command Electron can send yet. */
-const QUEUE_ACTIONS_TIP = "Runs in the WPF dashboard for now: it has no command Electron can send yet (M.ORCH-T4047)";
+/** A queue row's Start or Release: sent to Core (cmd.queue.start, cmd.queue.release), its line said above the rows. */
+type QueueAct = (action: "start" | "release", id: string) => void;
 
-function QueueRow({ row }: { readonly row: QueueRowEntry }) {
+function QueueRow({ row, busy, onAct }: { readonly row: QueueRowEntry; readonly busy: boolean; readonly onAct: QueueAct }) {
   return (
     <li className={row.isAssigned ? "orch-work__row orch-work__row--dim" : "orch-work__row"} title={row.reason || undefined} data-testid="queue-row">
       <span className="orch-work__rank">{row.rank}</span>
@@ -43,8 +43,12 @@ function QueueRow({ row }: { readonly row: QueueRowEntry }) {
       {row.isNext && <Badge kind="info">Next</Badge>}
       <span className="orch-work__line">{row.reason}</span>
       <span className="orch-work__note">{row.status}</span>
-      <Button disabled title={QUEUE_ACTIONS_TIP}>Start</Button>
-      <Button disabled title={QUEUE_ACTIONS_TIP}>Release</Button>
+      <Button disabled={row.isAssigned || busy} title="Open a CLI on it in its repo's own checkout on main" onClick={() => { onAct("start", row.id); }}>
+        Start
+      </Button>
+      <Button disabled={!row.isAssigned || busy} title="Hand its claim back to the queue" onClick={() => { onAct("release", row.id); }}>
+        Release
+      </Button>
     </li>
   );
 }
@@ -56,6 +60,20 @@ export function ReposView({ slice }: { readonly slice: ReposSlice }) {
   const tiles = filterRepos(slice.repos, search);
   const detail = slice.repos.find((repo) => repo.name === chosen);
   const queue = queueInOrder(slice.queue);
+  const start = host.useHostCall("cmd.queue.start");
+  const release = host.useHostCall("cmd.queue.release");
+  const [busy, setBusy] = useState<string | undefined>(undefined);
+  const [message, setMessage] = useState("");
+  const onAct: QueueAct = (action, id) => {
+    setBusy(id);
+    setMessage(action === "start" ? `Starting ${id}…` : "");
+    void (action === "start" ? start.call({ id }) : release.call({ id }))
+      .then(
+        (result) => { setMessage(result?.message ?? ""); },
+        (error: unknown) => { setMessage(error instanceof Error ? error.message : String(error)); },
+      )
+      .finally(() => { setBusy(undefined); });
+  };
   return (
     <div className="orch-work" data-testid="repos-view">
       <Textbox aria-label="Search repos" placeholder="Search repos" value={search} onChange={(event) => { setSearch(event.target.value); }} />
@@ -71,7 +89,12 @@ export function ReposView({ slice }: { readonly slice: ReposSlice }) {
       {detail && <p className="orch-repo-tile__headline">{detail.headline}</p>}
       <section className="orch-work__group" aria-label="Queue">
         <h3 className="orch-work__heading">Queue</h3>
-        {queue.length === 0 ? <p className="orch-work__empty">The queue is empty.</p> : <ul className="orch-work__list">{queue.map((row) => <QueueRow key={row.id} row={row} />)}</ul>}
+        {message && <p className="orch-work__note" role="status">{message}</p>}
+        {queue.length === 0 ? (
+          <p className="orch-work__empty">The queue is empty.</p>
+        ) : (
+          <ul className="orch-work__list">{queue.map((row) => <QueueRow key={row.id} row={row} busy={busy === row.id} onAct={onAct} />)}</ul>
+        )}
       </section>
     </div>
   );

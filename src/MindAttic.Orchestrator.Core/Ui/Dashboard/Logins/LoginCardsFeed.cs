@@ -32,6 +32,9 @@ public sealed class LoginCardsFeed(DashboardModel model, Func<DateTime, LoginCar
     /// snapshot (the work slices, M.ORCH-T4024) reads it once.</summary>
     public event Action<LoginCardsRead, DateTime>? Passed;
 
+    /// <summary>What the last pass read, null before the first.</summary>
+    public LoginCardsRead? Last => Volatile.Read(ref lastRead);
+
     /// <summary>Runs a pass now and then every poll interval, each one scheduled when the last is done.</summary>
     public void Start() => timer ??= new Timer(_ => Tick(), null, TimeSpan.Zero, Timeout.InfiniteTimeSpan);
 
