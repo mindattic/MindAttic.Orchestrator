@@ -1,4 +1,5 @@
 using MindAttic.Components.Electron.Host;
+using MindAttic.Orchestrator.Ui.Contract;
 using Serilog;
 
 namespace MindAttic.Orchestrator.UiHost;
@@ -20,7 +21,8 @@ public static class UiHostStartup
 
     /// <summary>
     /// The kit host as Orchestrator's: app name Orchestrator, path <c>/ui</c>, its <c>ILogger</c> output into OrchestratorLog
-    /// (the static Serilog logger <see cref="OrchestratorLog.Start"/> set) instead of the kit's own log database, and the idle exit.
+    /// (the static Serilog logger <see cref="OrchestratorLog.Start"/> set) instead of the kit's own log database, the idle exit,
+    /// the generated <see cref="IOrchestratorMethods"/> contract and the <c>host.info</c> state path.
     /// </summary>
     public static WebApplicationBuilder Configure(WebApplicationBuilder builder, UiHostOptions options)
     {
@@ -34,6 +36,8 @@ public static class UiHostStartup
         builder.Logging.AddSerilog(dispose: false);
         builder.Services.AddSingleton(options);
         builder.Services.AddHostedService<IdleExitService>();
+        builder.Services.AddHostedService<HostInfoService>();
+        builder.AddContract<IOrchestratorMethods, OrchestratorMethods>();
         return builder;
     }
 }

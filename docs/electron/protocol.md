@@ -21,7 +21,7 @@ the enums, and the `OrchestratorMethodNames`, `OrchestratorStatePaths` and `Orch
 `contract.schema.json`, the same contract as JSON Schema, and `Orchestrator.Methods.g.cs`, the `[HostMethod]` interface
 `IOrchestratorMethods` for the kit's `AddContract<TMethods, TImpl>()`. A shape used in more than one place is named with
 `.named(...)` (`HostInstruction`, `HostInstructionKind`, `InboxAction`, `InboxActResult`, `BillingMode`, `BuildKind`,
-`HostInfo`) so its C# type has that name; the rest are named after their method, state path or event. The flow for a change: edit `contract.ts`, run `npm run build` in that package, commit `contract.ts` with both
+`HostInfo`) so its C# type has that name; the rest are named after their method, state path or event. The flow for a change: edit `contract.ts`, run `npm run build` in that package, commit `contract.ts` with the
 generated files; never edit a generated file. Framing, hello, tokens, `state.snapshot`/`state.patch` and resume come
 from the kit; neither Core nor UiHost holds framing code.
 
@@ -31,9 +31,14 @@ method, slice and event is added to `contract.ts` by the task that implements it
 of section 5, the `host.info` state path `{ machine, nodeId, appVersion: "vN", build: "Debug" | "Release",
 uptimeSeconds }`, and the four UiHost events.
 
-Both generated C# files sit in the package's `generated/` folder for now. The records need nothing from ASP.NET Core, so
-they can compile in Core, which stays UI-neutral and WPF-safe; M.ORCH-T3789 points `--records-out` at `Core/Ui/Contract`
-and `--methods-out` at UiHost.
+Where the generator writes (M.ORCH-T3789): `--records-out` is `src/MindAttic.Orchestrator.Core/Ui/Contract`
+(`Orchestrator.Contract.g.cs` and `contract.schema.json`), so the records compile in Core, which needs nothing from
+ASP.NET Core and stays UI-neutral and WPF-safe; `--methods-out` is `src/MindAttic.Orchestrator.UiHost/Contract`
+(`Orchestrator.Methods.g.cs`, the one file that uses the kit host). The package keeps no generated copy. UiHost binds the
+interface with `builder.AddContract<IOrchestratorMethods, OrchestratorMethods>()` and keeps `host.info` in the kit's state
+store (`HostInfoService`: the machine name, this node's mesh NodeId or empty when it isn't enrolled, `vN` from the
+build's version, Debug or Release, and uptime since the host started, refreshed every minute). Until M.ORCH-T3645 maps
+the `cmd.*` methods to DashboardCommands, each answers error 2000 (not implemented here yet) with `data: { method }`.
 
 ## 1. Envelope
 
