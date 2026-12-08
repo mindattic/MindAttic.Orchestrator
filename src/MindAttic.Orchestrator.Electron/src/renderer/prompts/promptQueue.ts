@@ -41,14 +41,16 @@ export function stepIndex(items: readonly QueuedPrompt[], id: string, by: number
   return index < 0 || index >= items.length ? undefined : index;
 }
 
-/** The queue's selected item while it may still change: what Alt+Up, Alt+Down and Delete act on. */
+/** The queue's selected item while it may still change: what Alt+Up, Alt+Down, F2 and Delete act on. */
 export function chosenItem(items: readonly QueuedPrompt[], selected: string | undefined): QueuedPrompt | undefined {
   const item = items.find((entry) => entry.id === selected);
   return item && canChange(item) ? item : undefined;
 }
 
-/** Why the row menu's Edit is off: no command changes a queued prompt's text yet. */
-export const editMissing = "Editing a queued prompt needs its command in Core (M.ORCH-T4169).";
+/** The text an edit of `item` sends (cmd.prompts.edit), as WPF's PromptQueueModel.Edit: none when the draft is blank or unchanged. */
+export function editedText(item: QueuedPrompt, draft: string): string | undefined {
+  return draft.trim() === "" || draft === item.text ? undefined : draft;
+}
 
 export interface QueueMenuItem {
   readonly id: "edit" | "cancel";
@@ -62,7 +64,13 @@ export interface QueueMenuItem {
 export function queueMenu(item: QueuedPrompt): readonly QueueMenuItem[] {
   const changeable = canChange(item);
   return [
-    { id: "edit", label: "Edit", accelerator: "F2", enabled: false, toolTip: editMissing },
+    {
+      id: "edit",
+      label: "Edit",
+      accelerator: "F2",
+      enabled: changeable,
+      toolTip: changeable ? "Change this prompt's text before it's sent" : "Being sent now; it can no longer be changed",
+    },
     {
       id: "cancel",
       label: "Cancel",

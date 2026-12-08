@@ -111,10 +111,11 @@ State of the keys checked by reading Electron's code against these rows (M.ORCH-
 - Shortcuts help: the kit has no shortcuts overlay (M.COMP-T537). Until it does, Help > Keyboard shortcuts opens the kit's
   command palette (`shell.showCommands`, Ctrl+Shift+P), which lists each command with its accelerator.
 - Row 68, Esc: matches. `isKeptChord` does not keep Esc, so a focused terminal sends it to the CLI; elsewhere the kit's dialogs close on it.
-- Row 21, prompt queue: Alt+Up/Down and Delete are kit commands on the selected row while a queue's list has focus (`queueCommands.ts`,
+- Row 21, prompt queue: Alt+Up/Down, F2 and Delete are kit commands on the selected row while a queue's list has focus (`queueCommands.ts`,
   M.ORCH-T4175; the row's own key handler they replace never saw a key, the list holds the focus), and drag reorders. A right click
-  or the Menu key opens Edit and Cancel; Cancel matches. Edit is shown off, and F2 and double-click edit are missing: no command
-  changes a queued prompt's text (M.ORCH-T4169). F2 there does not reach Rename CLI tab, which applies on a CLI's page only.
+  or the Menu key opens Edit and Cancel; both match. F2, a double-click and the menu's Edit turn the row's text into a box: Enter
+  sends it (`cmd.prompts.edit`, M.ORCH-T4169), Esc or leaving the box drops it, as `EndQueueEdit`. Unlike WPF, focus isn't put back
+  on the row after an edit. F2 there does not reach Rename CLI tab, which applies on a CLI's page only.
 - Row 23, compose box: Enter, Shift+Enter, Alt+V and an image-only Ctrl+V match (`PromptCompose.tsx`). The passthrough is
   missing. WPF's rule (`ComposeKeys.Passthrough`): only while the draft has no text and no images, Enter, Esc, the arrows, Tab,
   Shift+Tab and Ctrl+C go to the selected terminal as win32-input-mode keys, and the box keeps a key that wasn't written. Electron

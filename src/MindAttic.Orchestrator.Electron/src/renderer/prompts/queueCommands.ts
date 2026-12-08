@@ -7,6 +7,7 @@ export interface QueueTarget {
   readonly selected: string | undefined;
   readonly moveTo: (item: QueuedPrompt, index: number | undefined) => void;
   readonly cancel: (item: QueuedPrompt) => void;
+  readonly edit: (item: QueuedPrompt) => void;
 }
 
 const shown = new Map<string, QueueTarget>();
@@ -19,9 +20,11 @@ export function showQueue(sessionId: string, target: QueueTarget): () => void {
   };
 }
 
-/** The focused queue and its selected item, when that item may still change. */
+/** The focused queue and its selected item, when that item may still change; none while a row's text is being edited. */
 const chosen = (): { readonly queue: QueueTarget; readonly item: QueuedPrompt } | undefined => {
-  const sessionId = document.activeElement?.closest("[data-queue]")?.getAttribute("data-queue");
+  const focused = document.activeElement;
+  if (focused instanceof HTMLInputElement) return undefined;
+  const sessionId = focused?.closest("[data-queue]")?.getAttribute("data-queue");
   const queue = sessionId ? shown.get(sessionId) : undefined;
   const item = queue && chosenItem(queue.items, queue.selected);
   return queue && item ? { queue, item } : undefined;
@@ -53,6 +56,18 @@ export const queueCommands: readonly CommandContribution[] = [
     scope: "page",
     when: rowChosen,
     run: step(1),
+  },
+  {
+    id: "orchestrator.queue.edit",
+    title: "Edit the queued prompt",
+    category: "Prompt queue",
+    accelerator: "F2",
+    scope: "page",
+    when: rowChosen,
+    run: () => {
+      const at = chosen();
+      if (at) at.queue.edit(at.item);
+    },
   },
   {
     id: "orchestrator.queue.cancel",

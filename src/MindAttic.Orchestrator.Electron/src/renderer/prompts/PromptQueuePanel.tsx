@@ -2,7 +2,7 @@ import { ContextMenu, EmptyState, IconButton, ListView, Tooltip, type ContextMen
 import { useEffect, useState } from "react";
 import { host } from "../host";
 import { PromptCompose } from "./PromptCompose";
-import { canChange, dropIndex, imageLabel, itemToolTip, queueMenu, queueTitle, stepIndex, type PromptQueue, type QueuedImage, type QueuedPrompt } from "./promptQueue";
+import { canChange, dropIndex, editedText, imageLabel, itemToolTip, queueMenu, queueTitle, stepIndex, type PromptQueue, type QueuedImage, type QueuedPrompt } from "./promptQueue";
 import { showQueue } from "./queueCommands";
 
 const glyph = { open: "", closed: "", up: "", down: "", send: "", remove: "" } as const;
@@ -25,7 +25,9 @@ export function QueuedThumb({ sessionId, image }: { readonly sessionId: string; 
 
 /**
  * One CLI's queued prompts under a toggle header, as WPF's PromptQueuePanel: drag reorders, the kit commands of queueCommands.ts
- * (Alt+Up/Down, Delete) act on the selected row, and a right click or the Menu key opens its Edit and Cancel menu.
+ * (Alt+Up/Down, F2, Delete) act on the selected row, and a right click or the Menu key opens its Edit and Cancel menu. F2, a
+ * double-click and the menu's Edit turn the row's text into a box: Enter sends it (cmd.prompts.edit), Esc or leaving the box
+ * drops it, as WPF's BeginQueueEdit and EndQueueEdit.
  */
 export function PromptQueueList({ queue, title }: { readonly queue: PromptQueue; readonly title?: string }) {
   const [open, setOpen] = useState(true);
@@ -33,21 +35,31 @@ export function PromptQueueList({ queue, title }: { readonly queue: PromptQueue;
   const reorder = host.useHostCall("cmd.prompts.reorder");
   const remove = host.useHostCall("cmd.prompts.remove");
   const deliverNow = host.useHostCall("cmd.prompts.deliverNow");
+  const editText = host.useHostCall("cmd.prompts.edit");
+  const [editing, setEditing] = useState<string | undefined>();
   const { sessionId, items } = queue;
 
   const moveTo = (item: QueuedPrompt, index: number | undefined) => {
     if (index !== undefined) void reorder.call({ sessionId, itemId: item.id, index });
   };
   const cancel = (item: QueuedPrompt) => void remove.call({ sessionId, itemId: item.id });
+  const edit = (item: QueuedPrompt) => {
+    if (canChange(item)) setEditing(item.id);
+  };
+  const endEdit = (item: QueuedPrompt, draft: string | undefined) => {
+    setEditing(undefined);
+    const text = draft === undefined ? undefined : editedText(item, draft);
+    if (text !== undefined) void editText.call({ sessionId, itemId: item.id, text });
+  };
   const selectedId = [...selected][0];
-  useEffect(() => showQueue(sessionId, { items, selected: selectedId, moveTo, cancel }));
+  useEffect(() => showQueue(sessionId, { items, selected: selectedId, moveTo, cancel, edit }));
   const rowMenu: ContextMenuProps["items"] = (event) => {
     const row = event.target instanceof Element ? event.target.closest("[data-queue-item]") : null;
     const id = row?.getAttribute("data-queue-item") ?? selectedId;
     const item = items.find((entry) => entry.id === id);
     if (!item) return [];
     setSelected(new Set([item.id]));
-    return queueMenu(item).map((entry) => (entry.id === "cancel" ? { ...entry, onSelect: () => { cancel(item); } } : entry));
+    return queueMenu(item).map((entry) => ({ ...entry, onSelect: () => { (entry.id === "cancel" ? cancel : edit)(item); } }));
   };
 
   const renderItem = (item: QueuedPrompt, _state: ListRowState) => {
@@ -56,7 +68,24 @@ export function PromptQueueList({ queue, title }: { readonly queue: PromptQueue;
       <Tooltip content={itemToolTip(item)}>
         <div className="orch-queue__item" data-sending={locked || undefined} data-testid="prompt-queue-item" data-queue-item={item.id}>
           <div className="orch-queue__main">
-            <span className="orch-queue__text">{item.text}</span>
+            {editing === item.id && !locked ? (
+              <input
+                className="orch-queue__edit"
+                aria-label="Queued prompt's text"
+                defaultValue={item.text}
+                autoFocus
+                onFocus={(event) => { event.currentTarget.select(); }}
+                onKeyDown={(event) => {
+                  event.stopPropagation();
+                  if (event.key === "Enter") endEdit(item, event.currentTarget.value);
+                  else if (event.key === "Escape") endEdit(item, undefined);
+                }}
+                onDoubleClick={(event) => { event.stopPropagation(); }}
+                onBlur={() => { endEdit(item, undefined); }}
+              />
+            ) : (
+              <span className="orch-queue__text">{item.text}</span>
+            )}
             {item.images.length > 0 && (
               <span className="orch-queue__images" aria-label="Attached images">
                 {item.images.map((image) => (
@@ -97,6 +126,7 @@ export function PromptQueueList({ queue, title }: { readonly queue: PromptQueue;
             getKey={(item) => item.id}
             getLabel={(item) => item.text}
             renderItem={renderItem}
+            onActivate={edit}
             rowHeight={items.some((item) => item.images.length > 0) ? 52 : 32}
             style={{ height: Math.min(items.length, 5) * (items.some((item) => item.images.length > 0) ? 52 : 32) + 4 }}
             draggableRows

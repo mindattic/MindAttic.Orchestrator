@@ -1,7 +1,7 @@
 // The prompt queue panel's reorder, step and image captions (M.ORCH-T3734), its keys' item and its row menu (M.ORCH-T4175). Run only when the owner asks: npm test.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { chosenItem, dropIndex, editMissing, imageLabel, queueMenu, queueTitle, stepIndex, type QueuedPrompt } from "../src/renderer/prompts/promptQueue.ts";
+import { chosenItem, dropIndex, editedText, imageLabel, queueMenu, queueTitle, stepIndex, type QueuedPrompt } from "../src/renderer/prompts/promptQueue.ts";
 
 const item = (id: string, isSending = false): QueuedPrompt => ({
   id,
@@ -64,8 +64,13 @@ void test("a row's menu is Edit (F2) and Cancel (Del), Cancel off while the item
   assert.equal(queueMenu(item("a", true))[1]?.enabled, false);
 });
 
-void test("Edit stays off, with its reason, until a command changes a queued prompt's text", () => {
-  const [edit] = queueMenu(item("b"));
-  assert.equal(edit?.enabled, false);
-  assert.equal(edit?.toolTip, editMissing);
+void test("Edit is on while the item may still change, and off while it is being sent", () => {
+  assert.equal(queueMenu(item("b"))[0]?.enabled, true);
+  assert.equal(queueMenu(item("a", true))[0]?.enabled, false);
+});
+
+void test("an edit sends the new text, and nothing when it is blank or unchanged", () => {
+  assert.equal(editedText(item("b"), "prompt b, reworded"), "prompt b, reworded");
+  assert.equal(editedText(item("b"), "prompt b"), undefined);
+  assert.equal(editedText(item("b"), "  "), undefined);
 });
