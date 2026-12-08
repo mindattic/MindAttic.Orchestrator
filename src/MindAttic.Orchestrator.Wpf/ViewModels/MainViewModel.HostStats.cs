@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Windows.Media;
 using MindAttic.Orchestrator.Activity;
+using MindAttic.Orchestrator.Ui.Dashboard.Live;
 
 namespace MindAttic.Orchestrator.Wpf.ViewModels;
 
@@ -60,94 +61,69 @@ public sealed partial class MainViewModel
         foreach (var row in rows) driveRows.Add(row);
     }
 
-    private double? ramUtilizationPercent;
-    private double? ramFreeGb;
+    /// <summary>The host readout's figures and words (M.ORCH-T3688): this machine's drives, RAM, memory guard, disk hold, /allocate
+    /// switch and connected members, and every mesh node's RAM and CPU.</summary>
+    private readonly HostStatsModel hostStats = new();
 
     /// <summary>Physical RAM free right now, Windows' own reading (M.ORCH-T2686): "31.3 GB (5%) Free". Empty before the
     /// first read, or when Windows can't say.</summary>
-    public string RamUtilizationText => ramUtilizationPercent is { } p && ramFreeGb is { } free ? RamFreeLine(free, 100 - p) : "";
+    public string RamUtilizationText => hostStats.RamUtilizationText;
 
-    /// <summary>A Resources RAM row's words, this machine's or another mesh machine's: free GB to one decimal and free percent
-    /// whole, "31.3 GB (5%) Free" (M.ORCH-T2686).</summary>
-    internal static string RamFreeLine(double freeGb, double freePercent) =>
-        $"{Math.Max(0, freeGb).ToString("0.0", CultureInfo.InvariantCulture)} GB ({Math.Clamp(freePercent, 0, 100).ToString("0", CultureInfo.InvariantCulture)}%) Free";
+    /// <summary>A Resources RAM row's words, this machine's or another mesh machine's (M.ORCH-T2686).</summary>
+    internal static string RamFreeLine(double freeGb, double freePercent) => HostStatsModel.RamFreeLine(freeGb, freePercent);
 
     /// <summary>RAM's own usage bar (M.ORCH-T1875, beside the menu bar's "RAM" label, upper left).</summary>
-    public double RamUsedPercent => Math.Max(0, ramUtilizationPercent ?? 0);
+    public double RamUsedPercent => hostStats.RamUsedPercent;
 
     /// <summary>That bar's colour: the same band <see cref="BandBrush"/> already gives the Sigma/Lambda bars.</summary>
-    public Brush RamUsedBrush => BandBrush(ramUtilizationPercent);
-
-    private MemoryState? memory;
+    public Brush RamUsedBrush => BandBrush(hostStats.Current.RamUsedPercent);
 
     /// <summary>The RAM readout while the memory guard (M.ORCH-T1498) is at ok, in the muted style; empty otherwise.</summary>
-    public string RamCalmText => memory is { Level: > MemoryLevel.Ok } ? "" : RamUtilizationText;
+    public string RamCalmText => hostStats.RamCalmText;
 
     /// <summary>The RAM readout and the guard's level while it holds new work (tight), shown in MaWarn; empty otherwise.</summary>
-    public string RamWarnText => memory is { Level: MemoryLevel.Tight } ?$"{RamUtilizationText} · holding new work".TrimStart(' ', '·') : "";
+    public string RamWarnText => hostStats.RamWarnText;
 
     /// <summary>The RAM readout and the guard's level while it sheds subagents or refuses tool calls, shown in MaBad; empty otherwise.</summary>
-    public string RamBadText => memory is { Level: >= MemoryLevel.Critical } m
-        ? $"{RamUtilizationText} · RAM {m.Key}".TrimStart(' ', '·') : "";
+    public string RamBadText => hostStats.RamBadText;
 
-    /// <summary>The sidebar's RAM row value while the guard holds new work, in MaWarn: the readout only (M.ORCH-T2703), its message
-    /// goes on the line under the last bar.</summary>
-    public string RamWarnValue => memory is { Level: MemoryLevel.Tight } ? RamUtilizationText : "";
+    /// <summary>The sidebar's RAM row value while the guard holds new work, in MaWarn (M.ORCH-T2703).</summary>
+    public string RamWarnValue => hostStats.RamWarnValue;
 
     /// <summary>The sidebar's RAM row value while the guard sheds work or refuses tool calls, in MaBad (M.ORCH-T2703).</summary>
-    public string RamBadValue => memory is { Level: >= MemoryLevel.Critical } ? RamUtilizationText : "";
+    public string RamBadValue => hostStats.RamBadValue;
 
     /// <summary>The sidebar's resource messages, on one line under the last bar (M.ORCH-T2703): the memory guard's warning, MaWarn.</summary>
-    public string ResourceWarnMessage => memory is { Level: MemoryLevel.Tight } ? "Holding new work" : "";
+    public string ResourceWarnMessage => hostStats.ResourceWarnMessage;
 
-    /// <summary>The same line's MaBad part: the memory guard past tight, then the disk floor's hold, joined with " · ".</summary>
-    public string ResourceBadMessage => string.Join(" · ", new[]
-    {
-        memory is { Level: >= MemoryLevel.Critical } m ? $"RAM {m.Key}" : "",
-        DiskHoldText,
-    }.Where(s => s.Length > 0));
+    /// <summary>The same line's MaBad part: the memory guard past tight, then the disk floor's hold.</summary>
+    public string ResourceBadMessage => hostStats.ResourceBadMessage;
 
     /// <summary>" · " between the line's two parts when both show, else nothing.</summary>
-    public string ResourceSeparator => ResourceWarnMessage.Length > 0 && ResourceBadMessage.Length > 0 ? " · " : "";
+    public string ResourceSeparator => hostStats.ResourceSeparator;
 
     /// <summary>Whether the resource-message line shows at all.</summary>
-    public bool HasResourceMessages => ResourceWarnMessage.Length > 0 || ResourceBadMessage.Length > 0;
+    public bool HasResourceMessages => hostStats.HasResourceMessages;
 
     /// <summary>That line's tooltip: the disk hold's when it's the disk holding, else the memory guard's.</summary>
-    public string ResourceMessagesToolTip => diskHold is not null && memory is not { Level: > MemoryLevel.Ok } ? DiskHoldToolTip : RamToolTip;
+    public string ResourceMessagesToolTip => hostStats.ResourceMessagesToolTip;
 
     /// <summary>What the RAM readout's tooltip says: the use, and what the memory guard is doing about it.</summary>
-    public string RamToolTip => memory switch
-    {
-        null => "Physical RAM in use on this machine.",
-        { Level: MemoryLevel.Ok } m => $"Physical RAM in use on this machine ({m.Reading.Describe()}). The memory guard holds new work under {m.Lines.TightGb:0.#} GB free.",
-        { Level: MemoryLevel.Tight } m => $"{m.Reading.Describe()}: no new subagents, CLIs or test runs start; running work finishes. New work resumes once it's {m.Lines.TightGb + m.Lines.ResumeMarginGb:0.#} GB free for a minute.",
-        { Level: MemoryLevel.Critical } m => $"{m.Reading.Describe()}: nothing new starts, and the newest /allocate subagent is stopped each minute (its ticket requeued) until it recovers.",
-        var m => $"{m.Reading.Describe()}: every agent's tool calls are refused so turns end, until memory recovers. Close what you can.",
-    };
+    public string RamToolTip => hostStats.RamToolTip;
 
-    private DiskHold? diskHold;
+    /// <summary>The menu bar's banner while the disk floor (M.ORCH-T1679/T1692) holds new work, in MaBad; empty otherwise.</summary>
+    public string DiskHoldText => hostStats.DiskHoldText;
 
-    /// <summary>The menu bar's banner while the disk floor (M.ORCH-T1679/T1692) holds new work, shown in MaBad beside the free-space
-    /// readout: which drive and how little is free. Empty while the disk has room or the floor is off.</summary>
-    public string DiskHoldText => DiskHoldLine(diskHold);
-
-    internal static string DiskHoldLine(DiskHold? hold) => hold is null ? ""
-        : $"Disk full · holding new work ({hold.Drive.Root} {hold.Drive.FreeGb.ToString("0.0", CultureInfo.InvariantCulture)} GB free)";
+    internal static string DiskHoldLine(DiskHold? hold) => HostStatsModel.DiskHoldLine(hold);
 
     /// <summary>What the banner's tooltip says: why nothing new starts and how much space lifts it.</summary>
-    public string DiskHoldToolTip => diskHold is { } h
-        ? $"{h.Why}: no new subagents, CLIs, tickets or test runs start until then. orchestrator disk-cleanup frees agent temp; the floor is the Disk floor setting in MindAttic Vault's Orchestrator page."
-        : "";
-
-    private bool allocatePaused;
+    public string DiskHoldToolTip => hostStats.DiskHoldToolTip;
 
     /// <summary>The menu bar's banner while allocation is paused globally (<c>orchestrator settings --allocate false</c>,
-    /// M.ORCH-T1491), shown in MaWarn beside the memory guard's readout: every CLI's /allocate stays recorded, but
-    /// orchestrator next hands none of them anything. Empty while it's on.</summary>
-    public string AllocatePausedText => AllocatePausedLine(allocatePaused);
+    /// M.ORCH-T1491), shown in MaWarn beside the memory guard's readout. Empty while it's on.</summary>
+    public string AllocatePausedText => hostStats.AllocatePausedText;
 
-    internal static string AllocatePausedLine(bool paused) => paused ? MindAttic.Orchestrator.Scheduling.Allocate.PausedGlobally : "";
+    internal static string AllocatePausedLine(bool paused) => HostStatsModel.AllocatePausedLine(paused);
 
     /// <summary>What the banner's tooltip says: why nothing is handed out, and how to resume it.</summary>
     public string AllocatePausedToolTip =>
@@ -159,7 +135,6 @@ public sealed partial class MainViewModel
     // the refresh, off the UI thread (ConnectedMembersNow), from the gateway's members-seen.json. Empty on every other machine.
 
     private volatile IReadOnlyList<string> connectedMembersRead = [];
-    private IReadOnlyList<string> connectedMembers = [];
 
     /// <summary>The members connected to this host now, by email; empty unless this machine is the host. Never throws.</summary>
     internal static IReadOnlyList<string> ConnectedMembersNow(MindAttic.Orchestrator.Settings.OrchestratorSettings? settings)
@@ -174,19 +149,12 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>The menu bar's chip on the host: "2 members connected"; empty when none is (or this isn't the host).</summary>
-    public string ConnectedMembersText => ConnectedMembersLine(connectedMembers);
+    public string ConnectedMembersText => hostStats.ConnectedMembersText;
 
-    internal static string ConnectedMembersLine(IReadOnlyList<string> members) => members.Count switch
-    {
-        0 => "",
-        1 => "1 member connected",
-        var n => $"{n} members connected",
-    };
+    internal static string ConnectedMembersLine(IReadOnlyList<string> members) => HostStatsModel.ConnectedMembersLine(members);
 
     /// <summary>Who they are, for the chip's tooltip.</summary>
-    public string ConnectedMembersToolTip => connectedMembers.Count == 0 ? ""
-        : $"Connected to this host from their own PCs: {string.Join(", ", connectedMembers)}. They watch their org's shared CLIs, read-only " +
-          "(orchestrator machine members lists every invited member; orchestrator machine revoke cuts one off).";
+    public string ConnectedMembersToolTip => hostStats.ConnectedMembersToolTip;
 
     // ── Consent toasts (hub phase 2, M.ORCH-T1641) ─────────────────────────
     // On a member's own PC connected to the host: every HubConsentPollSeconds (Vault), read with the rest of the refresh, off the
@@ -242,19 +210,15 @@ public sealed partial class MainViewModel
     /// made once and reused for the dashboard's whole life, so it was never otherwise disposed.</summary>
     internal void DisposeConsentClient() => consentClient?.Dispose();
 
-    private void SetHostStats(IReadOnlyList<(string Root, double FreeGb, double? UsedPercent)> drives, (double UsedPercent, double FreeGb)? ram, MemoryState? memoryNow = null, bool allocatePausedNow = false, DiskHold? diskHoldNow = null)
+    private void SetHostStats(IReadOnlyList<DriveStat> drives, (double UsedPercent, double FreeGb)? ram, MemoryState? memoryNow = null, bool allocatePausedNow = false, DiskHold? diskHoldNow = null)
     {
         ShowConsentToasts();
         ApplyMesh();
         ShowDrives([.. drives.Select(d => new DriveStatusViewModel(d.Root, d.FreeGb, d.UsedPercent))]);
-        ramUtilizationPercent = ram?.UsedPercent;
-        ramFreeGb = ram?.FreeGb;
-        memory = memoryNow;
-        allocatePaused = allocatePausedNow;
-        diskHold = diskHoldNow;
+        hostStats.Apply(drives, ram, memoryNow, allocatePausedNow, diskHoldNow, connectedMembersRead);
+        hostStats.SetNodes(meshSidebarRead?.Resources);
         Raise(nameof(DiskHoldText));
         Raise(nameof(DiskHoldToolTip));
-        connectedMembers = connectedMembersRead;
         Raise(nameof(ConnectedMembersText));
         Raise(nameof(ConnectedMembersToolTip));
         Raise(nameof(AllocatePausedText));

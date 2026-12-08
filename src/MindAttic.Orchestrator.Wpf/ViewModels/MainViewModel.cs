@@ -11,6 +11,7 @@ using MindAttic.Orchestrator.Sessions;
 using MindAttic.Orchestrator.Settings;
 using MindAttic.Orchestrator.Setup;
 using MindAttic.Orchestrator.Ui.Dashboard;
+using MindAttic.Orchestrator.Ui.Dashboard.Live;
 
 namespace MindAttic.Orchestrator.Wpf.ViewModels;
 
@@ -545,10 +546,8 @@ public sealed partial class MainViewModel : ObservableObject, IExpandableNode
                 // login's, reused from the same cheap stat calls the disk-space and memory alerts already read
                 // (M.ORCH-T471/M.ORCH-T1494). Each ready local drive, fixed or removable, found anew (M.ORCH-T2169, M.ORCH-T2687), not a fixed list, so one
                 // added or removed later just appears or disappears.
-                var driveReads = DiskWatch.LocalRoots()
-                    .Select(root => (Root: root, FreeGb: DiskWatch.Read([root]) is [{ } drive, ..] ? drive.FreeGb : 0, UsedPercent: DiskWatch.UsedPercent(root)))
-                    .ToList();
-                var ram = MachineHealth.Ram();
+                var driveReads = HostStatsModel.ReadDrives();
+                var ram = HostStatsModel.ReadRam();
                 // The master switch for /allocate (M.ORCH-T1491): only a setting that was read and is off shows the banner.
                 var settingsRead = store.TryLoadSettings(out var settingsNow);
                 var paused = settingsRead && !settingsNow.Allocate;

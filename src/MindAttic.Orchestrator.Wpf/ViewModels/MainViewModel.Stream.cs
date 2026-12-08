@@ -12,7 +12,7 @@ namespace MindAttic.Orchestrator.Wpf.ViewModels;
 public sealed partial class MainViewModel
 {
     /// <summary>Every login's latest pushed reading, by <see cref="MeterReading.Key"/>; kept on the global login's tab.</summary>
-    private readonly Dictionary<string, MeterReading> liveReadings = new(StringComparer.Ordinal);
+    private readonly Ui.Dashboard.Live.LiveReadings liveReadings = new();
 
     private bool streamConnected, streamBuilds;
 
@@ -115,12 +115,7 @@ public sealed partial class MainViewModel
         // themselves when the rest of it moved (ApplyFiguresAsync).
         var refresh = message.SnapshotTakenUtc is { } taken && (workspace is null || taken > workspace.TakenUtc)
             && (message.Kind == global::MindAttic.Orchestrator.Status.StatusMessage.Snapshot || !figuresSeen);
-        foreach (var r in message.Readings)
-        {
-            var was = liveReadings.GetValueOrDefault(r.Key);
-            if (was?.SignedIn is { } before && r.SignedIn is { } now && before != now) refresh = true;
-            liveReadings[r.Key] = MeterReading.Merge(was, r);
-        }
+        if (liveReadings.Apply(message.Readings)) refresh = true;
         if (message.Readings.Count > 0)
             foreach (var t in LoginTabs) t.RaiseLiveNumbers();
         return refresh;
@@ -134,9 +129,9 @@ public sealed partial class MainViewModel
         {
             if (tab.IsApiKey) return null;
             // The global tab also reads its person's per-CLI login (M.ORCH-T1879), where their CLIs actually run: the newer wins.
-            Root.liveReadings.TryGetValue(MeterReading.KeyOf(ScopeEmail), out var r);
+            var r = Root.liveReadings.Get(MeterReading.KeyOf(ScopeEmail));
             if (ScopeEmail is null && Root.full?.GlobalEmail is { Length: > 0 } global &&
-                Root.liveReadings.TryGetValue(MeterReading.KeyOf(global), out var own) && (r is null || own.ReadUtc > r.ReadUtc))
+                Root.liveReadings.Get(MeterReading.KeyOf(global)) is { } own && (r is null || own.ReadUtc > r.ReadUtc))
                 r = own;
             if (r is null) return null;
             return snapshot is null || r.ReadUtc > snapshot.TakenUtc ? r : null;
@@ -158,11 +153,8 @@ public sealed partial class MainViewModel
     /// snapshot's figure for the same window when that's higher (usage never falls within a window, so the higher is the truer).
     /// Full precision: only the tiles round it.
     /// </summary>
-    internal static double? LiveWindow(double? livePercent, DateTime? liveResetUtc, double? shown, DateTime? shownResetUtc, DateTime nowUtc)
-    {
-        if (livePercent is not { } p || liveResetUtc is not { } reset || reset <= nowUtc) return null;
-        return shown is { } s && MeterReading.SameWindow(shownResetUtc, reset) ? Math.Max(p, s) : p;
-    }
+    internal static double? LiveWindow(double? livePercent, DateTime? liveResetUtc, double? shown, DateTime? shownResetUtc, DateTime nowUtc) =>
+        Ui.Dashboard.Live.LiveReadings.Window(livePercent, liveResetUtc, shown, shownResetUtc, nowUtc);
 
     /// <summary>Raises every figure a pushed reading changes: the stat tiles and the tab strip.</summary>
     private void RaiseLiveNumbers()
