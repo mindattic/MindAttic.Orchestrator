@@ -65,7 +65,8 @@ public sealed record UiSyncMessage(int V, string Type, string Scope, long Epoch,
 /// sends it the digest of every key back once, and on an epoch change or <see cref="CatchUp"/> that digest asking for its own
 /// instead of ranges. With <c>peer</c> the store never answers them, so a
 /// stamped edit leaves the outbox and stands as the peer edit (M.ORCH-T3913). As an <see cref="IReplicaSync"/>, <see cref="Flush"/>
-/// stamps and <see cref="CatchUp"/> re-reads the kept copy and asks every live peer for its digest.
+/// stamps and <see cref="CatchUp"/> re-reads the kept copy and asks every live peer for its digest. Each message of a peer's that
+/// changes what the replica holds raises <see cref="Absorbed"/> (M.ORCH-T4209).
 /// </summary>
 public sealed class PeerReplicaSync : IReplicaSync, IDisposable
 {
@@ -104,6 +105,18 @@ public sealed class PeerReplicaSync : IReplicaSync, IDisposable
     public long RowsSent => Interlocked.Read(ref rowsSent);
 
     public long DigestKeysSent => Interlocked.Read(ref keysSent);
+
+    /// <summary>Raised when a peer's <c>rows</c> or <c>edits</c> message changed what the replica holds (M.ORCH-T4209), after its
+    /// kept copy has them, on the thread that applied them: the highest revision among the rows taken (null for edits, which
+    /// the store never numbered) and the replica's restore epoch. The gateway puts a <c>mesh-ui</c> hint on this machine's bus
+    /// for each, so the dashboards and the daemon read the kept copy at once instead of at their next timed pass.</summary>
+    public event Action<long?, long>? Absorbed;
+
+    private void RaiseAbsorbed(long? rev)
+    {
+        try { Absorbed?.Invoke(rev, replica.Epoch); }
+        catch (Exception e) when (e is not OutOfMemoryException) { log?.Invoke($"ui sync: hinting this machine of a peer's change failed: {e.Message}"); }
+    }
 
     /// <summary>Serves the ui-sync channel on <paramref name="channels"/>: each one a peer opens runs a session.</summary>
     public void Register(ChannelRegistry channels)
@@ -179,12 +192,15 @@ public sealed class PeerReplicaSync : IReplicaSync, IDisposable
                 }
                 else if (message.Type == "rows" && message.Rows is { Count: > 0 } rows)
                 {
+                    long? took = null;
                     applyingFrom = channel.PeerNodeId;
                     try
                     {
-                        foreach (var row in rows) replica.Apply(row);
+                        foreach (var row in rows)
+                            if (replica.Apply(row).Count > 0) took = Math.Max(took ?? 0, row.Rev);
                     }
                     finally { applyingFrom = null; }
+                    if (took is not null) RaiseAbsorbed(took);
                 }
                 else if (message.Type == "edits" && message.Edits is { Count: > 0 } edits)
                 {
@@ -194,7 +210,11 @@ public sealed class PeerReplicaSync : IReplicaSync, IDisposable
                         clock.Observe(edit.Hlc);
                         if (replica.Apply(edit)) taken.Add(edit);
                     }
-                    if (taken.Count > 0) Gossip(taken, channel.PeerNodeId);
+                    if (taken.Count > 0)
+                    {
+                        Gossip(taken, channel.PeerNodeId);
+                        RaiseAbsorbed(null);
+                    }
                 }
             }
         }

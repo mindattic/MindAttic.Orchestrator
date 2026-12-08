@@ -762,6 +762,14 @@ when DERP-relayed, never worse than the 30 s poll. Each applied row logs `now - 
 offset) and the path it came by (push, hint, poll); `mesh doctor` reports p50/p95 per peer (M.ORCH-T3022). Acceptance:
 set a key on node A, assert it on node B's replica within 1 s, and `orchestrator mesh compare` reads identical sidebars.
 
+**The hint for what arrives over ui-sync (M.ORCH-T4209).** Rows and edits a peer sends on the ui-sync channel land in the
+Gateway's replica and its kept copy with no `POST /mesh/poke`, and with `replica.sync = peer` nothing else pokes at all. So
+`PeerReplicaSync` raises `Absorbed` for each `rows` or `edits` message of a peer's that changed what the replica holds (the
+highest revision taken, none for edits, and the restore epoch), and the Gateway answers it as it answers a peer's `ui` poke:
+it has the UI stream's feed read at once and puts a `mesh-ui` hint on the daemon's inbox, which relays it to the dashboards
+and UiHost, whose `MeshUiFollower`s then read the kept copy without waiting for their timed pass. An edit made on this
+machine, or a message that changes nothing, raises none. The hint carries no key, value or credential.
+
 **Failure rules.** A node that can't reach the store keeps working on its replica and queues edits, with a "shared UI
 offline" badge. A peer gateway that is down misses pushes and catches up from the store on wake. A node on a build
 without schema 10 or protocol 2 ignores `mesh-ui` and keeps its UI state local; `mesh handshake` reports it. No HLC:

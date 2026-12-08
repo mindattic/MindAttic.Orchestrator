@@ -95,6 +95,13 @@ try
     {
         uiSync = new MindAttic.Orchestrator.Mesh.Transport.PeerReplicaSync(
             new MindAttic.Orchestrator.Mesh.MeshUiReplica(new MindAttic.Orchestrator.Settings.JsonStore()), options.MeshUiSync, log.Write);
+        // M.ORCH-T4209: a peer's rows or edits taken over ui-sync are in the kept copy now, so this machine's UI stream feed, daemon
+        // and dashboards are hinted as a peer's ui poke hints them, instead of reading them at their next timed pass.
+        uiSync.Absorbed += (rev, epoch) =>
+        {
+            meshUiFeed.Hint();
+            MeshPokeBus.TrySend(new MeshPokeEvent { What = MeshPokeBus.Ui, Rev = rev, Epoch = epoch });
+        };
         uiSync.Attach(meshLinks.Manager);
     }
     // M.ORCH-T3800: this node's capacity, as the daemon last measured it, published to its peers over those links.
