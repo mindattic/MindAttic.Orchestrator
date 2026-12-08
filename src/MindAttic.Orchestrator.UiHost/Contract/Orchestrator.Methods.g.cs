@@ -335,6 +335,42 @@ public interface IOrchestratorMethods
     [HostMethod(OrchestratorMethodNames.CmdSettingsSet)]
     Task<bool> CmdSettingsSetAsync(CmdSettingsSetParams parameters, CancellationToken cancellationToken);
 
+    /// <summary>The Welcome reads every step again; false when a step is already running.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdWelcomeRecheck)]
+    Task<bool> CmdWelcomeRecheckAsync(CmdWelcomeRecheckParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Installs the missing tools in a window the person watches; false when a step is already running.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdWelcomeToolsInstall)]
+    Task<bool> CmdWelcomeToolsInstallAsync(CmdWelcomeToolsInstallParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Signs GitHub in through gh; false when a step is already running.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdWelcomeGithubConnect)]
+    Task<bool> CmdWelcomeGithubConnectAsync(CmdWelcomeGithubConnectParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Signs a Claude account in; false when a step is already running.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdWelcomeClaudeSignIn)]
+    Task<bool> CmdWelcomeClaudeSignInAsync(CmdWelcomeClaudeSignInParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Makes an empty folder the workspace; false when a step is already running.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdWelcomeWorkspaceStartEmpty)]
+    Task<bool> CmdWelcomeWorkspaceStartEmptyAsync(CmdWelcomeWorkspaceStartEmptyParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Makes a folder that already holds repos the workspace; false when a step is already running.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdWelcomeWorkspaceUse)]
+    Task<bool> CmdWelcomeWorkspaceUseAsync(CmdWelcomeWorkspaceUseParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Creates the first repo on GitHub and clones it into the workspace; false when a step is already running.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdWelcomeRepoCreate)]
+    Task<bool> CmdWelcomeRepoCreateAsync(CmdWelcomeRepoCreateParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Starts building MindAttic's workspace in a folder, said as welcome.build events; false when a step is already running.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdWelcomeBuild)]
+    Task<bool> CmdWelcomeBuildAsync(CmdWelcomeBuildParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Answers the build's apps question; false when it isn't asking.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdWelcomeBuildAnswer)]
+    Task<bool> CmdWelcomeBuildAnswerAsync(CmdWelcomeBuildAnswerParams parameters, CancellationToken cancellationToken);
+
     /// <summary>The cog: MindAttic.Vault.Desktop at the Orchestrator tab; false when it isn’t installed and isn’t running.</summary>
     [HostMethod(OrchestratorMethodNames.CmdSettingsOpenVault)]
     Task<bool> CmdSettingsOpenVaultAsync(CmdSettingsOpenVaultParams parameters, CancellationToken cancellationToken);

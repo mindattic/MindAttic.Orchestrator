@@ -484,6 +484,23 @@ export default defineContract({
       done,
       'A scalar Vault setting by name, value as text, inside its own range and choices.',
     ),
+    'cmd.welcome.recheck': command(t.object({}), done, 'The Welcome reads every step again; false when a step is already running.'),
+    'cmd.welcome.tools.install': command(t.object({}), done, 'Installs the missing tools in a window the person watches; false when a step is already running.'),
+    'cmd.welcome.github.connect': command(t.object({}), done, 'Signs GitHub in through gh; false when a step is already running.'),
+    'cmd.welcome.claude.signIn': command(t.object({ email: t.string() }), done, 'Signs a Claude account in; false when a step is already running.'),
+    'cmd.welcome.workspace.startEmpty': command(t.object({ folder: t.string() }), done, 'Makes an empty folder the workspace; false when a step is already running.'),
+    'cmd.welcome.workspace.use': command(t.object({ folder: t.string() }), done, 'Makes a folder that already holds repos the workspace; false when a step is already running.'),
+    'cmd.welcome.repo.create': command(
+      t.object({ name: t.string(), isPrivate: t.boolean(), description: t.nullable(t.string()) }),
+      done,
+      'Creates the first repo on GitHub and clones it into the workspace; false when a step is already running.',
+    ),
+    'cmd.welcome.build': command(
+      t.object({ folder: t.string() }),
+      done,
+      "Starts building MindAttic's workspace in a folder, said as welcome.build events; false when a step is already running.",
+    ),
+    'cmd.welcome.build.answer': command(t.object({ yes: t.boolean() }), done, "Answers the build's apps question; false when it isn't asking."),
     'cmd.settings.openVault': command(
       t.object({ setting: t.optional(t.string().describe('A setting’s full name to scroll to.')) }),
       done,
@@ -1198,6 +1215,25 @@ export default defineContract({
       })
       .describe("The dashboard's theme and font as the settings hold them on this machine (Core's PreferencesModel).")
       .named('PreferencesSlice'),
+    welcome: t
+      .object({
+        status: t.object({
+          missingTools: t.array(t.string()).describe("The missing tools' names."),
+          claudeMissing: t.boolean(),
+          gitHubSignedIn: t.boolean(),
+          workspaceRoot: t.string(),
+          workspaceEmpty: t.boolean(),
+          claudeSignedIn: t.boolean(),
+          firstRepo: t.nullable(t.string().describe("The first repo's folder.")),
+          needed: t.boolean(),
+        }).named('WelcomeStatus'),
+        needed: t.boolean().describe('Whether a new user still has something to do: no workspace yet, or no Claude account signed in.'),
+        note: t.string().describe('What the last step said.'),
+        busy: t.boolean().describe('Whether a step or the build is running.'),
+        createdRepo: t.nullable(t.string().describe('The repo the Welcome created, to open a CLI in.')),
+      })
+      .describe("The Welcome's status, note and running step (Core's WelcomeModel).")
+      .named('WelcomeSlice'),
     wall: t
       .object({
         tiles: t.array(
@@ -1280,5 +1316,18 @@ export default defineContract({
       ticketCreated: t.boolean(),
     }),
     commitLine: t.object({ line: t.string() }),
+    'welcome.build': t
+      .object({
+        kind: t.enum(['line', 'cloned', 'askApps', 'appsDone', 'error']).named('WelcomeBuildKind'),
+        text: t.optional(t.string()),
+        cloned: t.integer(),
+        alreadyThere: t.integer(),
+        failed: t.optional(t.array(t.string())),
+        retries: t.optional(t.array(t.string()).describe('One git clone line per repo that failed.')),
+        apps: t.optional(t.array(t.string())),
+        message: t.optional(t.string()),
+      })
+      .describe("One thing the workspace build says (Core's WelcomeBuildEvent).")
+      .named('WelcomeBuildEvent'),
   },
 });

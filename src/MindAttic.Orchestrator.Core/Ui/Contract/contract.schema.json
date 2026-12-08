@@ -2230,6 +2230,165 @@
         "type": "boolean"
       }
     },
+    "cmd.welcome.recheck": {
+      "description": "The Welcome reads every step again; false when a step is already running.",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.welcome.tools.install": {
+      "description": "Installs the missing tools in a window the person watches; false when a step is already running.",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.welcome.github.connect": {
+      "description": "Signs GitHub in through gh; false when a step is already running.",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.welcome.claude.signIn": {
+      "description": "Signs a Claude account in; false when a step is already running.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.welcome.workspace.startEmpty": {
+      "description": "Makes an empty folder the workspace; false when a step is already running.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "folder": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "folder"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.welcome.workspace.use": {
+      "description": "Makes a folder that already holds repos the workspace; false when a step is already running.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "folder": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "folder"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.welcome.repo.create": {
+      "description": "Creates the first repo on GitHub and clones it into the workspace; false when a step is already running.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "isPrivate": {
+            "type": "boolean"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "isPrivate",
+          "description"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.welcome.build": {
+      "description": "Starts building MindAttic's workspace in a folder, said as welcome.build events; false when a step is already running.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "folder": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "folder"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.welcome.build.answer": {
+      "description": "Answers the build's apps question; false when it isn't asking.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "yes": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "yes"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
     "cmd.settings.openVault": {
       "description": "The cog: MindAttic.Vault.Desktop at the Orchestrator tab; false when it isn’t installed and isn’t running.",
       "params": {
@@ -6184,6 +6343,95 @@
       "additionalProperties": false,
       "description": "The dashboard's theme and font as the settings hold them on this machine (Core's PreferencesModel)."
     },
+    "welcome": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "object",
+          "properties": {
+            "missingTools": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The missing tools' names."
+            },
+            "claudeMissing": {
+              "type": "boolean"
+            },
+            "gitHubSignedIn": {
+              "type": "boolean"
+            },
+            "workspaceRoot": {
+              "type": "string"
+            },
+            "workspaceEmpty": {
+              "type": "boolean"
+            },
+            "claudeSignedIn": {
+              "type": "boolean"
+            },
+            "firstRepo": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "The first repo's folder."
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "needed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "missingTools",
+            "claudeMissing",
+            "gitHubSignedIn",
+            "workspaceRoot",
+            "workspaceEmpty",
+            "claudeSignedIn",
+            "firstRepo",
+            "needed"
+          ],
+          "additionalProperties": false
+        },
+        "needed": {
+          "type": "boolean",
+          "description": "Whether a new user still has something to do: no workspace yet, or no Claude account signed in."
+        },
+        "note": {
+          "type": "string",
+          "description": "What the last step said."
+        },
+        "busy": {
+          "type": "boolean",
+          "description": "Whether a step or the build is running."
+        },
+        "createdRepo": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "The repo the Welcome created, to open a CLI in."
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "status",
+        "needed",
+        "note",
+        "busy",
+        "createdRepo"
+      ],
+      "additionalProperties": false,
+      "description": "The Welcome's status, note and running step (Core's WelcomeModel)."
+    },
     "wall": {
       "type": "object",
       "properties": {
@@ -6549,6 +6797,59 @@
         "line"
       ],
       "additionalProperties": false
+    },
+    "welcome.build": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "line",
+            "cloned",
+            "askApps",
+            "appsDone",
+            "error"
+          ]
+        },
+        "text": {
+          "type": "string"
+        },
+        "cloned": {
+          "type": "integer"
+        },
+        "alreadyThere": {
+          "type": "integer"
+        },
+        "failed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "retries": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "One git clone line per repo that failed."
+        },
+        "apps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "cloned",
+        "alreadyThere"
+      ],
+      "additionalProperties": false,
+      "description": "One thing the workspace build says (Core's WelcomeBuildEvent)."
     }
   }
 }

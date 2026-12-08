@@ -309,6 +309,7 @@ public sealed class DashboardCommands
         AuditRunModel.Add(commands, model);
         LayoutModel.Add(commands, model);
         PreferencesModel.Add(commands, model);
+        WelcomeCommands.Add(commands, model);
         ProviderCommands.Add(commands, model);
         TermKeyCommands.Add(commands, model);
         WallModel.Add(commands, model);

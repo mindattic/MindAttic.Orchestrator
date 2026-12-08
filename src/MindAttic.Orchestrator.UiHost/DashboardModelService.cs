@@ -24,6 +24,7 @@ internal sealed class DashboardModelService(DashboardModel model, IElectronEvent
     {
         model.Start();
         CommitRuns.For(model).Published += events.Publish;
+        WelcomeCommands.For(model).Published += events.Publish;
         sidebar.Start();
         model.MeshFeed.Start();
         model.WorkFeed.Start();

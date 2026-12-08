@@ -457,6 +457,32 @@ public sealed record CmdSettingsSetParams(
     [property: JsonPropertyName("setting")] string Setting,
     [property: JsonPropertyName("value"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Value = null);
 
+public sealed record CmdWelcomeRecheckParams();
+
+public sealed record CmdWelcomeToolsInstallParams();
+
+public sealed record CmdWelcomeGithubConnectParams();
+
+public sealed record CmdWelcomeClaudeSignInParams(
+    [property: JsonPropertyName("email")] string Email);
+
+public sealed record CmdWelcomeWorkspaceStartEmptyParams(
+    [property: JsonPropertyName("folder")] string Folder);
+
+public sealed record CmdWelcomeWorkspaceUseParams(
+    [property: JsonPropertyName("folder")] string Folder);
+
+public sealed record CmdWelcomeRepoCreateParams(
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("isPrivate")] bool IsPrivate,
+    [property: JsonPropertyName("description")] string? Description);
+
+public sealed record CmdWelcomeBuildParams(
+    [property: JsonPropertyName("folder")] string Folder);
+
+public sealed record CmdWelcomeBuildAnswerParams(
+    [property: JsonPropertyName("yes")] bool Yes);
+
 public sealed record CmdSettingsOpenVaultParams(
     [property: JsonPropertyName("setting"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Setting = null);
 
@@ -1305,6 +1331,28 @@ public sealed record PreferencesSlice(
     [property: JsonPropertyName("theme")] string Theme,
     [property: JsonPropertyName("font")] string Font);
 
+/// <param name="MissingTools">The missing tools' names.</param>
+public sealed record WelcomeStatus(
+    [property: JsonPropertyName("missingTools")] IReadOnlyList<string> MissingTools,
+    [property: JsonPropertyName("claudeMissing")] bool ClaudeMissing,
+    [property: JsonPropertyName("gitHubSignedIn")] bool GitHubSignedIn,
+    [property: JsonPropertyName("workspaceRoot")] string WorkspaceRoot,
+    [property: JsonPropertyName("workspaceEmpty")] bool WorkspaceEmpty,
+    [property: JsonPropertyName("claudeSignedIn")] bool ClaudeSignedIn,
+    [property: JsonPropertyName("firstRepo")] string? FirstRepo,
+    [property: JsonPropertyName("needed")] bool Needed);
+
+/// <summary>The Welcome's status, note and running step (Core's WelcomeModel).</summary>
+/// <param name="Needed">Whether a new user still has something to do: no workspace yet, or no Claude account signed in.</param>
+/// <param name="Note">What the last step said.</param>
+/// <param name="Busy">Whether a step or the build is running.</param>
+public sealed record WelcomeSlice(
+    [property: JsonPropertyName("status")] WelcomeStatus Status,
+    [property: JsonPropertyName("needed")] bool Needed,
+    [property: JsonPropertyName("note")] string Note,
+    [property: JsonPropertyName("busy")] bool Busy,
+    [property: JsonPropertyName("createdRepo")] string? CreatedRepo);
+
 /// <param name="Lines">The visible screen rows top to bottom, trailing blanks trimmed.</param>
 /// <param name="Asking">Its CLI is waiting on an answer.</param>
 /// <param name="At">ISO 8601 UTC time its text or asking last changed.</param>
@@ -1403,6 +1451,27 @@ public sealed record CommitResultEvent(
 public sealed record CommitLineEvent(
     [property: JsonPropertyName("line")] string Line);
 
+[JsonConverter(typeof(JsonStringEnumConverter<WelcomeBuildKind>))]
+public enum WelcomeBuildKind
+{
+    [JsonStringEnumMemberName("line")] Line,
+    [JsonStringEnumMemberName("cloned")] Cloned,
+    [JsonStringEnumMemberName("askApps")] AskApps,
+    [JsonStringEnumMemberName("appsDone")] AppsDone,
+    [JsonStringEnumMemberName("error")] Error,
+}
+
+/// <summary>One thing the workspace build says (Core's WelcomeBuildEvent).</summary>
+public sealed record WelcomeBuildEvent(
+    [property: JsonPropertyName("kind")] WelcomeBuildKind Kind,
+    [property: JsonPropertyName("cloned")] long Cloned,
+    [property: JsonPropertyName("alreadyThere")] long AlreadyThere,
+    [property: JsonPropertyName("text"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Text = null,
+    [property: JsonPropertyName("failed"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Failed = null,
+    [property: JsonPropertyName("retries"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Retries = null,
+    [property: JsonPropertyName("apps"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Apps = null,
+    [property: JsonPropertyName("message"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Message = null);
+
 /// <summary>The wire name of each method.</summary>
 public static class OrchestratorMethodNames
 {
@@ -1486,6 +1555,15 @@ public static class OrchestratorMethodNames
     public const string CmdLayoutCompact = "cmd.layout.compact";
     public const string CmdWallWatch = "cmd.wall.watch";
     public const string CmdSettingsSet = "cmd.settings.set";
+    public const string CmdWelcomeRecheck = "cmd.welcome.recheck";
+    public const string CmdWelcomeToolsInstall = "cmd.welcome.tools.install";
+    public const string CmdWelcomeGithubConnect = "cmd.welcome.github.connect";
+    public const string CmdWelcomeClaudeSignIn = "cmd.welcome.claude.signIn";
+    public const string CmdWelcomeWorkspaceStartEmpty = "cmd.welcome.workspace.startEmpty";
+    public const string CmdWelcomeWorkspaceUse = "cmd.welcome.workspace.use";
+    public const string CmdWelcomeRepoCreate = "cmd.welcome.repo.create";
+    public const string CmdWelcomeBuild = "cmd.welcome.build";
+    public const string CmdWelcomeBuildAnswer = "cmd.welcome.build.answer";
     public const string CmdSettingsOpenVault = "cmd.settings.openVault";
     public const string CmdTabSetColour = "cmd.tab.setColour";
     public const string CmdTermKey = "cmd.term.key";
@@ -1525,6 +1603,7 @@ public static class OrchestratorStatePaths
     public const string Projects = "projects";
     public const string Layout = "layout";
     public const string Preferences = "preferences";
+    public const string Welcome = "welcome";
     public const string Wall = "wall";
     public const string Audit = "audit";
 }
@@ -1538,4 +1617,5 @@ public static class OrchestratorEventNames
     public const string Sound = "sound";
     public const string CommitResult = "commitResult";
     public const string CommitLine = "commitLine";
+    public const string WelcomeBuild = "welcome.build";
 }

@@ -178,6 +178,24 @@ internal sealed class OrchestratorMethods(DashboardModel model, IHostCallContext
 
     public Task<bool> CmdLayoutSidebarWidthAsync(CmdLayoutSidebarWidthParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdLayoutSidebarWidth, parameters, cancellationToken);
 
+    public Task<bool> CmdWelcomeRecheckAsync(CmdWelcomeRecheckParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdWelcomeRecheck, parameters, cancellationToken);
+
+    public Task<bool> CmdWelcomeToolsInstallAsync(CmdWelcomeToolsInstallParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdWelcomeToolsInstall, parameters, cancellationToken);
+
+    public Task<bool> CmdWelcomeGithubConnectAsync(CmdWelcomeGithubConnectParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdWelcomeGithubConnect, parameters, cancellationToken);
+
+    public Task<bool> CmdWelcomeClaudeSignInAsync(CmdWelcomeClaudeSignInParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdWelcomeClaudeSignIn, parameters, cancellationToken);
+
+    public Task<bool> CmdWelcomeWorkspaceStartEmptyAsync(CmdWelcomeWorkspaceStartEmptyParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdWelcomeWorkspaceStartEmpty, parameters, cancellationToken);
+
+    public Task<bool> CmdWelcomeWorkspaceUseAsync(CmdWelcomeWorkspaceUseParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdWelcomeWorkspaceUse, parameters, cancellationToken);
+
+    public Task<bool> CmdWelcomeRepoCreateAsync(CmdWelcomeRepoCreateParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdWelcomeRepoCreate, parameters, cancellationToken);
+
+    public Task<bool> CmdWelcomeBuildAsync(CmdWelcomeBuildParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdWelcomeBuild, parameters, cancellationToken);
+
+    public Task<bool> CmdWelcomeBuildAnswerAsync(CmdWelcomeBuildAnswerParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdWelcomeBuildAnswer, parameters, cancellationToken);
+
     public Task<bool> CmdSettingsOpenVaultAsync(CmdSettingsOpenVaultParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdSettingsOpenVault, parameters, cancellationToken);
 
     public Task<bool> CmdTabSetColourAsync(CmdTabSetColourParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdTabSetColour, parameters, cancellationToken);
