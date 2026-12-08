@@ -2,6 +2,12 @@
  * The Orchestrator's theme layer over the kit's --ma-* tokens: only what the Orchestrator draws itself.
  * Colours, type (Outfit), spacing, radii and motion are the kit's, so every kit theme recolours these too.
  */
+
+/* The kit's shell is 100vh tall and no kit sheet resets the page, so the browser's 8px body margin would overflow it. */
+body {
+  margin: 0;
+}
+
 :root {
   /* Repo and agent states, as WPF's Palette.cs */
   --orch-task-working: var(--ma-good);
