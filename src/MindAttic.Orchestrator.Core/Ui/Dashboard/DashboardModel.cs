@@ -36,6 +36,7 @@ public sealed class DashboardModel : IUiSliceSource
         Aggregator = new StatusAggregator(options ?? OrchestratorOptions.Load(), Store, new RateLimitStatusWriter { Db = Store.Db }, Lease);
         Control = new SessionControl(Aggregator.Options);
         Logins = new(scheduler);
+        Orgs = new(Store);
     }
 
     /// <summary>Where the model's reported changes run.</summary>
@@ -84,6 +85,12 @@ public sealed class DashboardModel : IUiSliceSource
 
     /// <summary>The assigned work, agents, and repo cards and queue (M.ORCH-T3687) as WPF's global tab works them out.</summary>
     public Work.WorkModel Work { get; } = new();
+
+    /// <summary>The orgs and the one shown (M.ORCH-T3689), WPF's root tab's.</summary>
+    public People.OrgsModel Orgs { get; }
+
+    /// <summary>Every login's Users row and each roster member's credential state (M.ORCH-T3689) as WPF's root tab sets them.</summary>
+    public People.UsersModel Users { get; } = new();
 
     /// <summary>Whether <see cref="Start"/> has run and <see cref="Stop"/> hasn't.</summary>
     public bool IsRunning => Volatile.Read(ref state) == 1;

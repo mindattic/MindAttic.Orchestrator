@@ -94,7 +94,7 @@ public sealed class PeopleModelsTests
 
         rows[0].Password = "hunter2";
         rows[0].Save();
-        Assert.That(rows[0].Row, Is.EqualTo(new UserCredentialRow("a@example.com", rows[0].Name, "hunter2", true, "Saved.")));
+        Assert.That(rows[0].Row, Is.EqualTo(new UserCredentialRow("a@example.com", rows[0].Name, true, "Saved.")));
 
         var again = UserCredential.ForRoster(members, store);
         Assert.That(again[0].Password, Is.EqualTo("hunter2"));
@@ -102,7 +102,7 @@ public sealed class PeopleModelsTests
         Assert.That(again[1].HasCredential, Is.False);
 
         again[0].Delete();
-        Assert.That(again[0].Row, Is.EqualTo(new UserCredentialRow("a@example.com", again[0].Name, "", false, "Deleted.")));
+        Assert.That(again[0].Row, Is.EqualTo(new UserCredentialRow("a@example.com", again[0].Name, false, "Deleted.")));
         Assert.That(store.Get("a@example.com"), Is.Null);
     }
 }

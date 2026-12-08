@@ -68,6 +68,8 @@ public static class UiHostStartup
         builder.Services.AddSingleton<IUiSliceSource>(services => services.GetRequiredService<DashboardModel>().Work.AssignedSource);
         builder.Services.AddSingleton<IUiSliceSource>(services => services.GetRequiredService<DashboardModel>().Work.AgentsSource);
         builder.Services.AddSingleton<IUiSliceSource>(services => services.GetRequiredService<DashboardModel>().Work.ReposSource);
+        builder.Services.AddSingleton<IUiSliceSource>(services => services.GetRequiredService<DashboardModel>().Users.Source);
+        builder.Services.AddSingleton<IUiSliceSource>(services => services.GetRequiredService<DashboardModel>().Orgs.Source);
         builder.Services.AddHostedService<SliceAdapter>();
         builder.AddContract<IOrchestratorMethods, OrchestratorMethods>();
         return builder;

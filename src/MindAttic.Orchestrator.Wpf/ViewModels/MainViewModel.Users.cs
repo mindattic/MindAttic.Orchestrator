@@ -1,4 +1,5 @@
 using MindAttic.Orchestrator.Sessions;
+using MindAttic.Orchestrator.Ui.Dashboard.People;
 
 namespace MindAttic.Orchestrator.Wpf.ViewModels;
 
@@ -20,4 +21,9 @@ public sealed partial class MainViewModel
             .Select(p => p.Title)
             .ToList();
     }
+
+    /// <summary>Sets the users slice's rows (M.ORCH-T3772): each login Settings &gt; Users lists, as it lists them.</summary>
+    private void PublishUsers() =>
+        dashboard.Users.SetUsers([.. loginTabs.Where(t => !t.IsApiKeyTab && t.UsersEmail is not null)
+            .Select(t => new UserRow(t.UsersEmail!, t.TabTitle, t.IsTabSignedIn, t.IsLoginLocked, t.RunningCliTitles()))]);
 }

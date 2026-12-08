@@ -649,6 +649,45 @@ export default defineContract({
       })
       .describe("Every repo's card and the cross-repo queue in rank order (Core's WorkModel).")
       .named('ReposSlice'),
+    users: t
+      .object({
+        users: t.array(
+          t.object({
+            email: t.string(),
+            title: t.string(),
+            signedIn: t.boolean(),
+            locked: t.boolean(),
+            runningClis: t.array(t.string()),
+          }).named('UserRow'),
+        ),
+        credentials: t.array(
+          t.object({
+            email: t.string(),
+            name: t.string(),
+            hasCredential: t.boolean(),
+            message: t.string(),
+          }).describe('Never the password.').named('UserCredentialRow'),
+        ),
+      })
+      .describe("Every login's Users row and each roster member's credential state, read when User Management opens (Core's UsersModel).")
+      .named('UsersSlice'),
+    orgs: t
+      .object({
+        orgs: t.array(
+          t.object({
+            id: t.string(),
+            name: t.string(),
+            summary: t.string(),
+            waiting: t.integer(),
+            badge: t.string().describe('The waiting count, empty at none.'),
+            tip: t.string(),
+          }).named('OrgRow'),
+        ),
+        selectedId: t.string(),
+        hasOrgs: t.boolean(),
+      })
+      .describe("Every org's pill, the default first, and the org shown (Core's OrgsModel).")
+      .named('OrgsSlice'),
   },
   events: {
     toast: t.object({

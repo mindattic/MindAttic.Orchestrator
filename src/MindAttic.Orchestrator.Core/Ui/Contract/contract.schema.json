@@ -3857,6 +3857,133 @@
       ],
       "additionalProperties": false,
       "description": "Every repo's card and the cross-repo queue in rank order (Core's WorkModel)."
+    },
+    "users": {
+      "type": "object",
+      "properties": {
+        "users": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "email": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "signedIn": {
+                "type": "boolean"
+              },
+              "locked": {
+                "type": "boolean"
+              },
+              "runningClis": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "email",
+              "title",
+              "signedIn",
+              "locked",
+              "runningClis"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "credentials": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "email": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "hasCredential": {
+                "type": "boolean"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "email",
+              "name",
+              "hasCredential",
+              "message"
+            ],
+            "additionalProperties": false,
+            "description": "Never the password."
+          }
+        }
+      },
+      "required": [
+        "users",
+        "credentials"
+      ],
+      "additionalProperties": false,
+      "description": "Every login's Users row and each roster member's credential state, read when User Management opens (Core's UsersModel)."
+    },
+    "orgs": {
+      "type": "object",
+      "properties": {
+        "orgs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "summary": {
+                "type": "string"
+              },
+              "waiting": {
+                "type": "integer"
+              },
+              "badge": {
+                "type": "string",
+                "description": "The waiting count, empty at none."
+              },
+              "tip": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "summary",
+              "waiting",
+              "badge",
+              "tip"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "selectedId": {
+          "type": "string"
+        },
+        "hasOrgs": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "orgs",
+        "selectedId",
+        "hasOrgs"
+      ],
+      "additionalProperties": false,
+      "description": "Every org's pill, the default first, and the org shown (Core's OrgsModel)."
     }
   },
   "events": {

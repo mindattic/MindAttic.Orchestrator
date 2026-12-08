@@ -13,8 +13,9 @@ public sealed record UsersSlice(IReadOnlyList<UserRow> Users, IReadOnlyList<User
     public static UsersSlice Empty { get; } = new([], []);
 }
 
-/// <summary>One roster member's stored email-account credential (M.ORCH-T1898): the password shows plainly, as the modal shows it.</summary>
-public sealed record UserCredentialRow(string Email, string Name, string Password, bool HasCredential, string Message);
+/// <summary>One roster member's stored email-account credential (M.ORCH-T1898) as the users slice publishes it: whether one is saved
+/// and what the last Save or Delete did. The password is never in it; only the modal holding the <see cref="UserCredential"/> shows it.</summary>
+public sealed record UserCredentialRow(string Email, string Name, bool HasCredential, string Message);
 
 /// <summary>The orgs slice (M.ORCH-T3689): every org's pill, the default first, and the org shown.</summary>
 public sealed record OrgsSlice(IReadOnlyList<OrgRow> Orgs, string SelectedId, bool HasOrgs)

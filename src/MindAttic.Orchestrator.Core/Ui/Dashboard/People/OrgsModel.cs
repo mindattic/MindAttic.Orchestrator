@@ -63,4 +63,10 @@ public sealed class OrgsModel(JsonStore store)
     /// <summary>The orgs slice, each pill's summary and waiting count from <paramref name="pill"/>.</summary>
     public OrgsSlice Slice(Func<Organization, (string Summary, int Waiting)> pill) =>
         new([.. Directory.Orgs.Select(o => { var (summary, waiting) = pill(o); return OrgRow.Of(o, summary, waiting); })], SelectedId, HasOrgs);
+
+    /// <summary>The orgs slice as last published (M.ORCH-T3772).</summary>
+    public UiSliceValue<OrgsSlice> Source { get; } = new(Contract.OrchestratorStatePaths.Orgs, OrgsSlice.Empty);
+
+    /// <summary>Publishes <see cref="Slice"/> with <paramref name="pill"/>'s pills.</summary>
+    public void Publish(Func<Organization, (string Summary, int Waiting)> pill) => Source.Set(Slice(pill));
 }

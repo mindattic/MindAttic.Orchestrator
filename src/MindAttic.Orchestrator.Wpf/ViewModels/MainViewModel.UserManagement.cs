@@ -10,7 +10,7 @@ namespace MindAttic.Orchestrator.Wpf.ViewModels;
 /// stored email-account credential (<see cref="UserCredential"/>, in Core since M.ORCH-T3689), to view, add, edit or delete right on the row. The
 /// password shows plainly, no reveal toggle - Ryan asked to review it directly, not hide it behind masking.
 /// </summary>
-public sealed class UserCredentialRowViewModel(UserCredential credential) : ObservableObject
+public sealed class UserCredentialRowViewModel(UserCredential credential, Action? changed = null) : ObservableObject
 {
     private ICommand? saveCommand, deleteCommand;
 
@@ -55,6 +55,7 @@ public sealed class UserCredentialRowViewModel(UserCredential credential) : Obse
         if (password != Password) Raise(nameof(Password));
         if (has != HasCredential) Raise(nameof(HasCredential));
         if (message != Message) Raise(nameof(Message));
+        changed?.Invoke();
     }
 }
 
@@ -71,8 +72,10 @@ public sealed partial class MainViewModel
     /// member's stored credential, read fresh. Called when the modal opens, not kept live while it's shut.</summary>
     private void RebuildUserCredentials()
     {
-        Root.userCredentials = new ObservableCollection<UserCredentialRowViewModel>(
-            UserCredential.ForRoster(Root.lastMembers).Select(c => new UserCredentialRowViewModel(c)));
+        var credentials = UserCredential.ForRoster(Root.lastMembers);
+        void Publish() => dashboard.Users.SetCredentials(credentials);
+        Root.userCredentials = new ObservableCollection<UserCredentialRowViewModel>(credentials.Select(c => new UserCredentialRowViewModel(c, Publish)));
+        Publish();
         Raise(nameof(UserCredentials));
     }
 }

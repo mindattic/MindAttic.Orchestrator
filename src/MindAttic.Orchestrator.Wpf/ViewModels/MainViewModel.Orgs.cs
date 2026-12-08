@@ -47,8 +47,11 @@ public sealed partial class MainViewModel
     private readonly ObservableCollection<OrgViewModel> orgItems = [];
     private readonly ObservableCollection<MainViewModel> orgTabs = [];
 
-    /// <summary>The Core model of the orgs and the one shown (M.ORCH-T3689).</summary>
-    private OrgsModel OrgsState => orgsModel ??= new OrgsModel(store);
+    private IReadOnlyDictionary<string, (string Summary, int Waiting)> orgPills = new Dictionary<string, (string, int)>();
+
+    /// <summary>The Core model of the orgs and the one shown (M.ORCH-T3689); the global tab's is the dashboard's, which UiHost
+    /// publishes (M.ORCH-T3772).</summary>
+    private OrgsModel OrgsState => IsGlobalTab ? dashboard.Orgs : orgsModel ??= new OrgsModel(store);
     private OrgDirectory orgs => OrgsState.Directory;
     private string selectedOrgId => OrgsState.SelectedId;
 
@@ -93,16 +96,24 @@ public sealed partial class MainViewModel
     /// <summary>Each org's pill: its people and logins, and how many of its tabs need you.</summary>
     private void UpdateOrgPills()
     {
+        var pills = new Dictionary<string, (string Summary, int Waiting)>();
         foreach (var o in orgItems)
         {
             var tabs = loginTabs.Where(t => t.IsPersonTab && orgs.InOrg(o.Id, t.tab)).ToList();
-            o.Update(orgs.Find(o.Id) ?? Organization.Default, OrgScope.Summary(orgs, o.Id, tabs.Count), tabs.Sum(t => t.WaitingCount));
+            var pill = pills[o.Id] = (OrgScope.Summary(orgs, o.Id, tabs.Count), tabs.Sum(t => t.WaitingCount));
+            o.Update(orgs.Find(o.Id) ?? Organization.Default, pill.Summary, pill.Waiting);
         }
+        orgPills = pills;
+        PublishOrgs();
     }
+
+    /// <summary>Sets the orgs slice from the pills as last worked out.</summary>
+    private void PublishOrgs() => OrgsState.Publish(o => orgPills.TryGetValue(o.Id, out var pill) ? pill : ("", 0));
 
     private void SelectOrg(string id)
     {
         if (!OrgsState.Select(id)) return;
+        PublishOrgs();
         SyncOrgTabs();
         // The org's own queue rows, kept current by every plan: handed to the window as they are, nothing planned again.
         Proposals.ReorderTo([.. Queue.Where(q => q.IsNext)]);

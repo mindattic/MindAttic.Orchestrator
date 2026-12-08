@@ -783,6 +783,40 @@ public sealed record ReposSlice(
     [property: JsonPropertyName("repos")] IReadOnlyList<RepoTileEntry> Repos,
     [property: JsonPropertyName("queue")] IReadOnlyList<QueueRowEntry> Queue);
 
+public sealed record UserRow(
+    [property: JsonPropertyName("email")] string Email,
+    [property: JsonPropertyName("title")] string Title,
+    [property: JsonPropertyName("signedIn")] bool SignedIn,
+    [property: JsonPropertyName("locked")] bool Locked,
+    [property: JsonPropertyName("runningClis")] IReadOnlyList<string> RunningClis);
+
+/// <summary>Never the password.</summary>
+public sealed record UserCredentialRow(
+    [property: JsonPropertyName("email")] string Email,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("hasCredential")] bool HasCredential,
+    [property: JsonPropertyName("message")] string Message);
+
+/// <summary>Every login's Users row and each roster member's credential state, read when User Management opens (Core's UsersModel).</summary>
+public sealed record UsersSlice(
+    [property: JsonPropertyName("users")] IReadOnlyList<UserRow> Users,
+    [property: JsonPropertyName("credentials")] IReadOnlyList<UserCredentialRow> Credentials);
+
+/// <param name="Badge">The waiting count, empty at none.</param>
+public sealed record OrgRow(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("summary")] string Summary,
+    [property: JsonPropertyName("waiting")] long Waiting,
+    [property: JsonPropertyName("badge")] string Badge,
+    [property: JsonPropertyName("tip")] string Tip);
+
+/// <summary>Every org's pill, the default first, and the org shown (Core's OrgsModel).</summary>
+public sealed record OrgsSlice(
+    [property: JsonPropertyName("orgs")] IReadOnlyList<OrgRow> Orgs,
+    [property: JsonPropertyName("selectedId")] string SelectedId,
+    [property: JsonPropertyName("hasOrgs")] bool HasOrgs);
+
 /// <param name="Kind">working, waiting, tickets, quiet, over or other.</param>
 /// <param name="At">ISO 8601 UTC time.</param>
 public sealed record ToastEvent(
@@ -872,6 +906,8 @@ public static class OrchestratorStatePaths
     public const string Assigned = "assigned";
     public const string Agents = "agents";
     public const string Repos = "repos";
+    public const string Users = "users";
+    public const string Orgs = "orgs";
 }
 
 /// <summary>Each event name, without the event. prefix (ElectronEvents.Publish takes it so).</summary>

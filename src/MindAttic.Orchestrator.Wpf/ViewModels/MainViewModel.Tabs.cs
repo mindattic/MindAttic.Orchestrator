@@ -398,6 +398,9 @@ public sealed partial class MainViewModel
         // A login's tab come or gone takes its terminals with it (to the global login's when gone), M.ORCH-T810.
         using (Doing("SyncTerminals")) SyncTerminals();
         Took("SyncTerminals");
+        // Settings > Users' rows as the users slice (M.ORCH-T3772), from every tab as just applied.
+        using (Doing("PublishUsers")) PublishUsers();
+        Took("PublishUsers");
         // The CLIs already open take their login's name and Prefix as they are now (M.ORCH-T1440): a rename in User Settings
         // (said on the bus as a roster change, M.ORCH-T1438) retitles their tabs at this pass, no reopen.
         using (Doing("RefreshLooksAsync")) _ = AllTerminals.RefreshLooksAsync();

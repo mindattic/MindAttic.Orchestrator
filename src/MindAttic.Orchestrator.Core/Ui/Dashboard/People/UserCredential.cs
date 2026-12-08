@@ -77,5 +77,5 @@ public sealed class UserCredential(string email, string name, RosterCredentialSt
     }
 
     /// <summary>This credential as its slice row.</summary>
-    public UserCredentialRow Row => new(Email, Name, Password, HasCredential, Message);
+    public UserCredentialRow Row => new(Email, Name, HasCredential, Message);
 }

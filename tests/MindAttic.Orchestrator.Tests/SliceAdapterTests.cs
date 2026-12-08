@@ -22,6 +22,7 @@ using CoreTabs = MindAttic.Orchestrator.Ui.Dashboard.Tabs;
 using CoreWork = MindAttic.Orchestrator.Ui.Dashboard.Work;
 using BillingSlice = MindAttic.Orchestrator.Ui.Contract.BillingSlice;
 using CoreNotices = MindAttic.Orchestrator.Ui.Dashboard.Notices;
+using CorePeople = MindAttic.Orchestrator.Ui.Dashboard.People;
 using CoreSidebar = MindAttic.Orchestrator.Ui.Dashboard.Sidebar;
 using HostStatsSlice = MindAttic.Orchestrator.Ui.Contract.HostStatsSlice;
 using InboxSlice = MindAttic.Orchestrator.Ui.Contract.InboxSlice;
@@ -30,6 +31,7 @@ using LoginsSlice = MindAttic.Orchestrator.Ui.Contract.LoginsSlice;
 using MemoryLevel = MindAttic.Orchestrator.Ui.Contract.MemoryLevel;
 using NoticesSlice = MindAttic.Orchestrator.Ui.Contract.NoticesSlice;
 using NotificationsSlice = MindAttic.Orchestrator.Ui.Contract.NotificationsSlice;
+using OrgsSlice = MindAttic.Orchestrator.Ui.Contract.OrgsSlice;
 using PhasesSlice = MindAttic.Orchestrator.Ui.Contract.PhasesSlice;
 using PlansSlice = MindAttic.Orchestrator.Ui.Contract.PlansSlice;
 using PersonRoom = MindAttic.Orchestrator.Ui.Contract.PersonRoom;
@@ -43,6 +45,7 @@ using TabKind = MindAttic.Orchestrator.Ui.Contract.TabKind;
 using TabState = MindAttic.Orchestrator.Ui.Contract.TabState;
 using TabsSlice = MindAttic.Orchestrator.Ui.Contract.TabsSlice;
 using UsageBand = MindAttic.Orchestrator.Ui.Contract.UsageBand;
+using UsersSlice = MindAttic.Orchestrator.Ui.Contract.UsersSlice;
 using WaitingSlice = MindAttic.Orchestrator.Ui.Contract.WaitingSlice;
 
 namespace MindAttic.Orchestrator.Tests;
@@ -113,7 +116,7 @@ public sealed class SliceAdapterTests
                 OrchestratorStatePaths.Prompts, OrchestratorStatePaths.Phases, OrchestratorStatePaths.Activity,
                 OrchestratorStatePaths.Billing, OrchestratorStatePaths.Logins, OrchestratorStatePaths.Charts,
                 OrchestratorStatePaths.Presence, OrchestratorStatePaths.Sidebar, OrchestratorStatePaths.Assigned,
-                OrchestratorStatePaths.Agents, OrchestratorStatePaths.Repos,
+                OrchestratorStatePaths.Agents, OrchestratorStatePaths.Repos, OrchestratorStatePaths.Users, OrchestratorStatePaths.Orgs,
             }));
             foreach (var path in paths) Assert.That(state.Seq(path), Is.GreaterThanOrEqualTo(1), path);
             Assert.That(state.Get<HostStatsSlice>(OrchestratorStatePaths.HostStats)!.Drives, Is.Empty);
@@ -134,6 +137,8 @@ public sealed class SliceAdapterTests
             Assert.That(state.Get<AssignedSlice>(OrchestratorStatePaths.Assigned)!.Logins, Is.Empty);
             Assert.That(state.Get<AgentsSlice>(OrchestratorStatePaths.Agents)!.Logins, Is.Empty);
             Assert.That(state.Get<ReposSlice>(OrchestratorStatePaths.Repos)!.Repos, Is.Empty);
+            Assert.That(state.Get<UsersSlice>(OrchestratorStatePaths.Users)!.Users, Is.Empty);
+            Assert.That(state.Get<OrgsSlice>(OrchestratorStatePaths.Orgs)!.HasOrgs, Is.False);
         });
 
         await app.StopAsync();
@@ -163,6 +168,13 @@ public sealed class SliceAdapterTests
         model.Work.SetAgents([], ["a@example.com"], DateTime.UtcNow);
         model.Work.ReposSource.Set(new CoreWork.ReposSlice(
             [new CoreWork.RepoTileEntry("Repo", "", RepoState.Working, 2, 0, "", "Working", "2 open tickets", "An agent is working right now.")], []));
+        model.Users.SetUsers([new CorePeople.UserRow("a@example.com", "A", true, false, ["Repo"])]);
+        var credential = new CorePeople.UserCredential("a@example.com", "A", new Budget.RosterCredentialStore(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))))
+        {
+            Password = "hunter2",
+        };
+        model.Users.SetCredentials([credential]);
+        model.Orgs.Publish(o => ("A, B", 2));
         await Task.Delay(300);
 
         var host = state.Get<HostStatsSlice>(OrchestratorStatePaths.HostStats)!;
@@ -190,6 +202,12 @@ public sealed class SliceAdapterTests
             Assert.That(person.RoomLabel, Is.EqualTo(CoreWork.AssignedWork.RoomLabel(CoreWork.PersonRoom.OutOfRoom)));
             Assert.That(state.Get<AgentsSlice>(OrchestratorStatePaths.Agents)!.Logins.Single().Login, Is.EqualTo("a@example.com"));
             Assert.That(state.Get<ReposSlice>(OrchestratorStatePaths.Repos)!.Repos.Single().State, Is.EqualTo(Ui.Contract.RepoState.Working));
+            var users = state.Get<UsersSlice>(OrchestratorStatePaths.Users)!;
+            Assert.That(users.Users.Single().RunningClis, Is.EqualTo(new[] { "Repo" }));
+            Assert.That(users.Credentials.Single().Email, Is.EqualTo("a@example.com"));
+            Assert.That(state.Get<JsonNode>(OrchestratorStatePaths.Users)!.ToJsonString(), Does.Not.Contain("hunter2"));
+            var org = state.Get<OrgsSlice>(OrchestratorStatePaths.Orgs)!.Orgs.Single();
+            Assert.That((org.Badge, org.Tip), Is.EqualTo(("2", org.Name + ": A, B. 2 need you.")));
         });
 
         await app.StopAsync();

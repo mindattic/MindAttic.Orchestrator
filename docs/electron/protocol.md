@@ -45,7 +45,9 @@ session id, the other nodes' `PresenceMarkInfo`), `sidebar` (`SidebarSlice`: eve
 `SidebarCli`, each node's expansion and each login's lock included), `assigned` (`AssignedSlice`: the Assigned to picker's
 `PersonEntry`s and each login's `LoginAssigned`, its `WorkTicket`s assigned, unassigned and on its Queue's four tabs),
 `agents` (`AgentsSlice`: each login's `LoginAgents`, an `AgentEntry` per agent not retired), `repos` (`ReposSlice`: every
-`RepoTileEntry` and the cross-repo queue's `QueueRowEntry`s in rank order), and the four UiHost events.
+`RepoTileEntry` and the cross-repo queue's `QueueRowEntry`s in rank order), `users` (`UsersSlice`: every login's `UserRow`
+and each roster member's `UserCredentialRow`, whether a credential is saved and what the last Save or Delete said, never
+the password), `orgs` (`OrgsSlice`: every `OrgRow` pill, the default first, and the org shown), and the four UiHost events.
 
 Where the generator writes (M.ORCH-T3789): `--records-out` is `src/MindAttic.Orchestrator.Core/Ui/Contract`
 (`Orchestrator.Contract.g.cs` and `contract.schema.json`), so the records compile in Core, which needs nothing from
@@ -81,8 +83,9 @@ works it out), `DashboardModel.Prompts` at `prompts` (read from the shared repli
 `DashboardModel.Presence.Source` at `presence` (set by each `Snapshot` WPF takes) and `DashboardModel.Sidebar` at
 `sidebar` (set by `SidebarModel.Update`, which WPF doesn't call yet). Expansion and locks have no slice of their own: the
 sidebar carries them. `DashboardModel.Work`'s three `UiSliceValue` sources publish at `assigned`, `agents` and `repos`
-(WPF's global tab sets them as it applies the people and tickets, the agents read and the plan). The remaining areas
-(users, orgs) are M.ORCH-T3772's child tasks.
+(WPF's global tab sets them as it applies the people and tickets, the agents read and the plan), `DashboardModel.Users.Source`
+at `users` (the rows set with each tabs apply, the credentials when User Management reads or changes them) and
+`DashboardModel.Orgs.Source` at `orgs` (the global tab's `OrgsModel`, published with each pill update and org switch).
 
 ## 1. Envelope
 
