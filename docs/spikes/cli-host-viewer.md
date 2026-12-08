@@ -1,6 +1,6 @@
 # Spike: CLIs that live outside the dashboard (M.ORCH-T922)
 
-**Question.** Can each CLI live in memory outside Orchestrator.Desktop, so that the dashboard only shows an exact copy of it
+**Question.** Can each CLI live in memory outside Orchestrator.Desktop (now `MindAttic.Orchestrator.Wpf.exe`, M.ORCH-T3638), so that the dashboard only shows an exact copy of it
 and sends keys back? The goal is that the dashboard can crash, restart or redeploy without killing any CLI. Later, the
 same copy could be shown to teammates as a "pixel perfect screenshare" of each person's real CLI.
 

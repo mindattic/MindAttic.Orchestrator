@@ -46,7 +46,7 @@ All read-only: `Get-Process`, `typeperf`, file timestamps, SQLite `mode=ro` read
 | Process | CPU over 60 s (of one core) | Working set | Private | Handles | Threads |
 |---|---|---|---|---|---|
 | `MindAttic.Orchestrator.Daemon` | 14.2% (a second 30 s sample: 6.7%) | 504-650 MB (+130 MB inside one minute) | 396-412 MB | 1,066-1,225 | 32-34 |
-| `MindAttic.Orchestrator.Desktop` | 0.3% | 551 MB | 464 MB | 1,235-1,247 | 24 |
+| `MindAttic.Orchestrator.Desktop` (now `MindAttic.Orchestrator.Wpf.exe`, M.ORCH-T3638) | 0.3% | 551 MB | 464 MB | 1,235-1,247 | 24 |
 | `MindAttic.Orchestrator.Gateway` | 0.0% | 96 MB | 47 MB | 849-869 | 39 |
 | TermHost | not running at measurement time | n/a | n/a | n/a | n/a |
 

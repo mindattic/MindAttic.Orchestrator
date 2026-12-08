@@ -36,7 +36,7 @@ architecture.
 | Terminal stream relay | Splices a viewer socket to a spoke socket; enforces grants; audits | Dials out per stream; **masks**, applies share, pause and consent |
 | Grants (`term_grants`) and audit (`term_audit`) | **Store of record** | Re-checks the hub's signed decision; buffers audit records in the outbox |
 | Git sync of `data/*.db` | Only the hub machine commits | Off while joined |
-| Dashboard (Orchestrator.Desktop) | Serves its data over the API | Runs it. In join mode it shows the whole org, with remote people read-only unless granted |
+| Dashboard (Orchestrator.Desktop, now `MindAttic.Orchestrator.Wpf.exe`, M.ORCH-T3638) | Serves its data over the API | Runs it. In join mode it shows the whole org, with remote people read-only unless granted |
 
 ## 3. Components
 

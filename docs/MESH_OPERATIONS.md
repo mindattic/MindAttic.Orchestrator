@@ -772,7 +772,7 @@ nothing is lost if a later step goes wrong:
 database itself is left exactly as it was; this is a safety net, not the move.
 
 **3. Stop what writes to it.** Stop the daemon (`Stop-Process -Name MindAttic.Orchestrator.Daemon`) and, if one is
-running, the dashboard (`MindAttic.Orchestrator.Desktop`), so nothing writes to the node's store while it moves. A hosted
+running, the dashboard (`MindAttic.Orchestrator.Wpf`), so nothing writes to the node's store while it moves. A hosted
 CLI's TermHost is unaffected and keeps running.
 
 **4. Bring the data back into the file, if it isn't there.** `orchestrator db migrate --mesh` always reads from

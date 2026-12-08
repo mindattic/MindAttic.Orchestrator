@@ -4,7 +4,7 @@ Status: research spike, plan and implementation plan, 2026-11-11. Nothing here i
 §9 and wait for approval.
 
 **The ask** (the owner, 2026-10-27): the Team Wall works, but every member is signed in on one computer. Let members
-connect their own accounts to MindAttic.Orchestrator.Desktop from their own machines and work their tickets where
+connect their own accounts to MindAttic.Orchestrator.Desktop (now `MindAttic.Orchestrator.Wpf.exe`, M.ORCH-T3638) from their own machines and work their tickets where
 everyone's CLIs are visible and shareable. Keep today's setup working exactly as it is. Grow toward a central hub
 ("wheel") with spokes.
 

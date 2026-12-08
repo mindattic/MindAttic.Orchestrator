@@ -1,6 +1,6 @@
 # The app bus (M.ORCH-T879)
 
-Orchestrator.Desktop (the dashboard) and Tickets.Desktop are separate apps that share one local message bus. The
+Orchestrator.Wpf (the dashboard, `MindAttic.Orchestrator.Wpf.exe`; `MindAttic.Orchestrator.Desktop.exe` before the Electron UI) and Tickets.Desktop are separate apps that share one local message bus. The
 Orchestrator daemon is the hub. The bus is the status bus of M.ORCH-T854 and M.ORCH-T872: two named pipes, each carrying
 one JSON envelope per line (NDJSON, UTF-8, no BOM). Both pipes accept only the current Windows user.
 
@@ -91,7 +91,7 @@ are missing, the dashboard uses its own claim on the ticket. The dashboard first
 session and shows it. Failing that, it selects the person whose login works the ticket. Either way it comes forward.
 If no one is working the ticket, its status line says so. Send this only while `orchestrator-desktop` is present and
 handles `show-worker`. Call `AllowSetForegroundWindow(<its pid>)` before sending. Fallback: start
-`MindAttic.Orchestrator.Desktop.exe`, which only brings the dashboard forward.
+`MindAttic.Orchestrator.Wpf.exe`, which only brings the dashboard forward.
 
 ### `show-preview` (v1): an agent asks MindAttic.Media.Viewer to show a preview set (M.ORCH-T2133)
 
@@ -244,7 +244,7 @@ In .NET, read it with `bus.On<ActivityPayload>(AppBus.Activity, handler, AppBus.
 
 ## Fallback viewers (M.ORCH-T960)
 
-When Orchestrator.Desktop is down, every hosted CLI appears in its own standalone window and keeps working. No new kind is
+When Orchestrator.Wpf is down, every hosted CLI appears in its own standalone window and keeps working. No new kind is
 needed: the daemon reads the registry, and the windows fold back on the dashboard's existing `app-present`.
 
 - **Dashboard down.** The daemon (one at a time, by the `Local\MindAttic.Orchestrator.FallbackViewers` mutex) looks once a

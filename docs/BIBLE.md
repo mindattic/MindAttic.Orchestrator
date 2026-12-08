@@ -44,7 +44,7 @@ spends each 5-hour usage window to just under its limit, never over.
 | Project | Role |
 |---|---|
 | `MindAttic.Orchestrator.Core` | budget and pacing, pace ledger, scheduling and allocate, sessions, activity, audit, health, installer, the hook scripts (`Setup/AgentGate.cs`) |
-| `MindAttic.Orchestrator.Wpf` | the dashboard (`MindAttic.Orchestrator.Desktop.exe`) |
+| `MindAttic.Orchestrator.Wpf` | the dashboard (`MindAttic.Orchestrator.Wpf.exe`, named `MindAttic.Orchestrator.Desktop.exe` before the Electron UI) |
 | `MindAttic.Orchestrator.Daemon` | the headless daemon: keeps budget, pace and hooks current |
 | `MindAttic.Orchestrator.Cli` | the `orchestrator` CLI (Spectre.Console) |
 | `MindAttic.Orchestrator.Term`, `.TermHost`, `.Term.Wpf`, `.TermViewer` | hosted CLIs on ConPTY that outlive the dashboard, and their viewers |
