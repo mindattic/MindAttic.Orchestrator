@@ -1,4 +1,5 @@
 using MindAttic.Orchestrator.Activity;
+using MindAttic.Orchestrator.Sessions;
 
 namespace MindAttic.Orchestrator.Ui.Dashboard.Sessions;
 
@@ -31,6 +32,12 @@ public interface IOpenCli
     /// its tabs does so when this is set.</summary>
     string? HandoffCode { get; set; }
 
+    /// <summary>What reopens it (M.ORCH-T4111), kept in a save state: its name and folder when the host knows no more.</summary>
+    PaneRequest Request => new(Name, Directory);
+
+    /// <summary>The login its CLI is on (its email); null for the global login, or when the host doesn't know.</summary>
+    string? Login => null;
+
     /// <summary>Types <paramref name="text"/> as one paste and presses Enter; false when it couldn't be typed.</summary>
     Task<bool> TypeAsync(string text);
 }
@@ -47,6 +54,10 @@ public interface IOpenClis
 
     /// <summary>Tells the person what a run did.</summary>
     void Notify(string title, string text);
+
+    /// <summary>Every tab now as a save state keeps it (M.ORCH-T4111): the open CLIs as the seam has them, unless the host keeps
+    /// more of its tabs (parked ones, each person's chosen one, who is on screen) and gives its own.</summary>
+    RestoreState Capture(string reason, bool clean) => OpenCliSaveAll.Capture(this, reason, clean);
 }
 
 /// <summary>Whose open CLIs a <see cref="DashboardModel"/>'s quick save and load work on (M.ORCH-T4110): the TermHost sessions

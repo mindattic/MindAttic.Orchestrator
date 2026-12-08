@@ -233,6 +233,7 @@ public sealed class DashboardCommands
         commands.Declare<SessionsQuicksaveShownCommand, bool>(SessionsQuicksaveShownCommand.Name, "Dashboard menu > Quicksave this CLI (QuicksaveShownCommand)");
         OpenCliQuicksave.Add(commands, model);
         commands.Declare<SessionsQuickSaveAllCommand, bool>(SessionsQuickSaveAllCommand.Name, "Dashboard menu and tray > Quick Save All (QuickSaveAllCommand)");
+        OpenCliSaveAll.Add(commands, model);
         commands.Declare<SessionsQuickLoadAllCommand, bool>(SessionsQuickLoadAllCommand.Name, "Dashboard menu and tray > Quick Load All (QuickLoadAllCommand)");
         commands.Declare<WriteUsageReportCommand, HostInstruction>(WriteUsageReportCommand.Name, "Dashboard menu > Usage report (UsageReportCommand)");
 

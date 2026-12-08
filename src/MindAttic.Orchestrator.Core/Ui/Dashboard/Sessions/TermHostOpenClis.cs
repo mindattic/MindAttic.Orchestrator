@@ -30,6 +30,8 @@ public sealed class TermHostOpenClis(DashboardModel model, Func<IReadOnlyList<Te
                 var cli = clis.GetOrAdd(tab.Id, id => new(this, id));
                 cli.Name = tab.Title;
                 cli.Directory = session.Cwd?.Trim() ?? "";
+                cli.Login = session.Login;
+                cli.Request = new(tab.Title, cli.Directory) { Repo = session.Repo, ConfigDir = session.ConfigDir, Email = session.Login };
                 open.Add(cli);
             }
             foreach (var gone in clis.Keys.Where(id => !running.ContainsKey(id)).ToList()) clis.TryRemove(gone, out _);
@@ -58,6 +60,10 @@ public sealed class TermHostOpenClis(DashboardModel model, Func<IReadOnlyList<Te
         public string Name { get; set; } = "";
 
         public string Directory { get; set; } = "";
+
+        public PaneRequest Request { get; set; } = new("", "");
+
+        public string? Login { get; set; }
 
         public string? SessionId => null;
 

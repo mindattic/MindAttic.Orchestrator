@@ -57,56 +57,22 @@ public sealed partial class MainViewModel
 
         public void Notify(string title, string text) =>
             WpfUiScheduler.Instance.Post(() => root.Shown.Toasts.Insert(0, new ToastViewModel(title, text, Palette.Working, null)));
+
+        public RestoreState Capture(string reason, bool clean)
+        {
+            var state = root.CaptureRestore(reason, clean);
+            SessionRestore.Changed();
+            return state;
+        }
     }
 
     /// <summary>"Quick Save All" (right-click menu, confirmed first by <see cref="MainWindow"/>): the whole dashboard saved as
     /// one package (M.ORCH-T1869). Every CLI's /allocate and /crossrepo is read, /allocate is turned off everywhere so no new
     /// work starts (running subagents finish and land), every open CLI is force-quicksaved (sequenced within a repo, whose
-    /// handoff is one slot, parallel across repos), and every tab is written to a save-state slot. Closes nothing.</summary>
-    internal async Task<QuickAllResult> QuickSaveAllAsync()
-    {
-        if (!IsGlobalTab) return await Root.QuickSaveAllAsync();
-        var sessions = dashboard.Sessions;
-        if (!sessions.TryBeginSave()) return new(TimeSpan.Zero, 0, 0, SessionsModel.SaveRunning);
-        var clock = Stopwatch.StartNew();
-        try
-        {
-            var panes = OpenPanes();
-            if (panes.Count == 0) return new(clock.Elapsed, 0, 0, "");
-
-            // What each CLI was doing, read before /allocate goes off, so a load puts it back.
-            var cycler = new ContextCycler();
-            var allocating = Safe(() => cycler.AllocateClis(), new Dictionary<int, IReadOnlyList<string>>());
-            var marks = new Dictionary<TerminalPaneViewModel, (IReadOnlyList<string>? Allocate, IReadOnlyList<string>? Crossrepo)>();
-            foreach (var pane in panes)
-                marks[pane] = pane.StatusRow?.CliPid is { } pid
-                    ? (allocating.TryGetValue(pid, out var repos) ? repos : null, Safe(() => cycler.CrossRepoOf(pid), null))
-                    : (null, null);
-
-            foreach (var (pane, m) in marks) sessions.Wind(pane, m.Allocate, m.Crossrepo);
-
-            // Stop spending: nothing new is claimed or started; subagents already working finish and land.
-            var wound = Safe(() => CliMarks.WindDownEverywhere(cycler.Directory), 0);
-
-            var codes = await QuickAll.PerRepoAsync(panes, p => p.Request.Directory, p => OpenCliQuicksave.QuicksaveOneAsync(p));
-
-            // The package: every tab as the session-restore file has it (the same order as its panes), plus what was read above.
-            // The same tabs, in the same order, as CaptureRestore keeps (parked ones too, M.ORCH-T2073).
-            var live = AllTerminals.Panes.Where(p => !p.Ended || p.Parked).ToList();
-            var state = CaptureRestore(SaveStateStore.SaveAllReason, clean: false);
-            var tabs = state.Tabs.Select((tab, i) => i < live.Count && marks.TryGetValue(live[i], out var m)
-                ? tab with { Allocate = m.Allocate, Crossrepo = m.Crossrepo } : tab).ToList();
-            var path = new SaveStateStore().Save(state with { Tabs = tabs });
-            SessionRestore.Changed();
-
-            var saved = codes.Count(c => c is { Length: > 0 });
-            var note = QuickAll.SaveNote(path is not null, tabs.Count, wound);
-            OrchestratorLog.For("SaveState").Information("Quick Save All: {Saved} of {Total} quicksaved, {Wound} wound down, {Tabs} tab(s) saved to {Path:l}",
-                saved, panes.Count, wound, tabs.Count, path ?? "(not written)");
-            return new(clock.Elapsed, saved, panes.Count, note);
-        }
-        finally { sessions.EndSave(); }
-    }
+    /// handoff is one slot, parallel across repos), and every tab is written to a save-state slot. Closes nothing. Core runs it
+    /// (<see cref="OpenCliSaveAll"/>, M.ORCH-T4111) over this window's panes.</summary>
+    internal Task<QuickAllResult> QuickSaveAllAsync() =>
+        IsGlobalTab ? OpenCliSaveAll.RunAsync(dashboard.Sessions, OpenClis.For(dashboard)) : Root.QuickSaveAllAsync();
 
     /// <summary>"Quick Load All" (right-click menu, confirmed first by <see cref="MainWindow"/>): the newer of the last save
     /// state and the session-restore autosave, restored (M.ORCH-T1869). Every saved tab not open now is reopened (its CLI with
