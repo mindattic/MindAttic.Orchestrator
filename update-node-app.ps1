@@ -9,6 +9,11 @@ a branch other than main, fetches origin, fast-forwards main to -Commit (never a
 origin/main or isn't ahead of what is checked out stops it), then runs the repo's run.ps1 -Redeploy with MINDATTIC_MESH_SYNC=1 so
 that deploy never fans out to the mesh again (M.ORCH-T2735).
 
+-Staged names a build the mesh deploy channel delivered and verified (<Gateway data>\mesh-deploy\<app>-<commit>, M.ORCH-T3703):
+a run.ps1 that takes -Staged installs it, checked against its manifest again, instead of building the commit (M.ORCH-T3799). The
+checkout is still fast-forwarded, and run.ps1's busy gate and everything after it are the same. A folder that isn't there, or an
+app whose run.ps1 has no -Staged, builds the commit as before.
+
 `orchestrator node update <node> --app <repo> --commit <sha>` copies this script to a node and runs it over SSH; with no node,
 or this machine's name, it runs it here. run.ps1 -Redeploy stops the Orchestrator's dashboard and daemon by their exact paths,
 never a powershell.exe, so this script outlives the Orchestrator updating itself.
@@ -25,6 +30,7 @@ Exit codes: 0 done; 1 bad arguments or no workspace; 2 no checkout of the app; 3
 param(
     [Parameter(Mandatory)][string]$App,
     [Parameter(Mandatory)][string]$Commit,
+    [string]$Staged,
     [string]$Log
 )
 
@@ -126,6 +132,11 @@ if (-not (Test-Path $run)) { Stop-Update 8 "$App has no run.ps1." }
 $runArgs = @('-Redeploy')
 # A run.ps1 that builds origin/main rather than its checkout (the Orchestrator's) builds exactly -Commit (M.ORCH-T2739).
 if ((Get-Command $run).Parameters.ContainsKey('Commit')) { $runArgs += @('-Commit', $sha) }
+if ($Staged) {
+    if (-not (Test-Path -LiteralPath $Staged -PathType Container)) { Say "  no staged build at $Staged; $App builds $Commit here" 'Yellow' }
+    elseif (-not (Get-Command $run).Parameters.ContainsKey('Staged')) { Say "  $App's run.ps1 takes no -Staged; it builds $Commit here" 'Yellow' }
+    else { $runArgs += @('-Staged', $Staged) }
+}
 Say "  $App run.ps1 $($runArgs -join ' ') (MINDATTIC_MESH_SYNC=1)"
 $env:MINDATTIC_MESH_SYNC = '1'
 Invoke-Logged { powershell -NoProfile -ExecutionPolicy Bypass -File $run @runArgs }

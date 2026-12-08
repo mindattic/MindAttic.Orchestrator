@@ -21,6 +21,11 @@ internal sealed class NodeUpdateCommand : Command<NodeUpdateCommand.Settings>
         [CommandOption("--commit <sha>")]
         public string Commit { get; init; } = "";
 
+        /// <summary>A verified build already on this machine (the deploy channel's staging folder, M.ORCH-T3799) to install
+        /// instead of building the commit.</summary>
+        [CommandOption("--staged <folder>")]
+        public string? Staged { get; init; }
+
         public override ValidationResult Validate() =>
             NodeUpdate.Validate(this) is { } error ? ValidationResult.Error(error) : ValidationResult.Success();
     }
@@ -35,7 +40,8 @@ internal sealed class NodeUpdateCommand : Command<NodeUpdateCommand.Settings>
         {
             var script = scripts.First(s => Path.GetFileName(s) == NodeUpdate.ScriptName);
             AnsiConsole.MarkupLine($"Running {NodeUpdate.ScriptName} here.");
-            return Report(NodeInstall.Run("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-App", settings.App, "-Commit", settings.Commit]), Environment.MachineName, settings.App);
+            string[] staged = settings.Staged is { } folder ? ["-Staged", folder] : [];
+            return Report(NodeInstall.Run("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-App", settings.App, "-Commit", settings.Commit, .. staged]), Environment.MachineName, settings.App);
         }
 
         var keyFile = MeshInstallKey.UnsealToTempFile();
@@ -78,6 +84,7 @@ internal static class NodeUpdate
         if (s.User is { } u && NodeInstall.ValidateUser(u) is { } badUser) return badUser;
         if (!CoreApps.Contains(s.App, StringComparer.Ordinal)) return $"--app '{s.App}' isn't a core app ({string.Join(", ", CoreApps)}).";
         if (!Sha.IsMatch(s.Commit)) return $"--commit '{s.Commit}' isn't a commit hash (7 to 40 hex digits).";
+        if (s.Staged is not null && !IsHere(s.Name, Environment.MachineName)) return "--staged names a folder on this machine; it doesn't go with a node's name.";
         return null;
     }
 

@@ -80,6 +80,13 @@
     How many earlier builds to keep under <Release folder>\MindAttic.Orchestrator\Previous. Defaults to the Vault setting
     keepPreviousBuilds (2 when it has none).
 
+.PARAMETER Staged
+    A build the mesh deploy channel delivered (<Gateway data>\mesh-deploy\<app>-<commit>, M.ORCH-T3703) is installed as it is
+    instead of building the commit here (M.ORCH-T3799). The folder is laid out as the install is: the dashboard and daemon exes
+    at the top, Cli\, TermHost\, Gateway\ and TermViewer\ each a published folder (one that isn't there is left as installed).
+    <folder>.manifest.json beside it (app, commit, version, files with path, size and sha256) is checked file by file first;
+    a file that doesn't match it, or that it doesn't name, installs nothing. The busy gate and everything after it are the same.
+
 .PARAMETER Republish
     The old launcher's spelling of -Redeploy (C:\Apps\MindAttic.Orchestrator\run.bat from before the shared menu).
 
@@ -106,6 +113,7 @@ param(
     [int]$BusyPollSeconds = 30,
     [switch]$FromHere,
     [ValidatePattern('^[0-9A-Fa-f]{7,40}$')][string]$Commit,
+    [string]$Staged,
     [switch]$LauncherOnly,
     [switch]$UiOnly,
     [ValidateRange(0, 20)][int]$KeepPreviousBuilds = 2,
@@ -118,6 +126,7 @@ $ErrorActionPreference = 'Stop'
 $Redeploy = [switch]($Redeploy -or $Republish)
 $RunRelease = [switch]($RunRelease -or $Launch)
 if ($Commit -and $FromHere) { throw '-Commit and -FromHere name different things to build; give one.' }
+if ($Staged -and $FromHere) { throw '-Staged installs a build already made and -FromHere builds this folder; give one.' }
 
 function Find-DeployLib {
     if ($env:MINDATTIC_DEPLOY_LIB -and (Test-Path -LiteralPath $env:MINDATTIC_DEPLOY_LIB)) { return $env:MINDATTIC_DEPLOY_LIB }
@@ -161,7 +170,7 @@ if (-not $PSBoundParameters.ContainsKey('KeepPreviousBuilds')) {
 }
 $deployTree   = Join-Path (Split-Path -Parent (Split-Path -Parent $mainCheckout)) "MindAttic.worktrees\$(Split-Path -Leaf $mainCheckout)\deploy"
 # What Redeploy builds: a clean worktree at origin/main (M.ORCH-T1067), or with -FromHere this folder as it is.
-$repo         = if ($FromHere) { $PSScriptRoot } else { $deployTree }
+$repo         = if ($FromHere -or $Staged) { $PSScriptRoot } else { $deployTree }
 $props        = Join-Path $repo 'Directory.Build.props'
 $coreDir      = Join-Path $repo 'src\MindAttic.Orchestrator.Core'
 $wpfDir       = Join-Path $repo 'src\MindAttic.Orchestrator.Wpf'
@@ -245,6 +254,39 @@ function Initialize-BuildTree {
         }
     }
     $script:treeReady = $true
+}
+
+# Checks -Staged's build against the manifest beside it before anything is installed (M.ORCH-T3799): the deploy channel verified
+# each file as it arrived (M.ORCH-T3703), and the folder may have changed since.
+function Test-StagedBuild {
+    if (-not (Test-Path -LiteralPath $Staged -PathType Container)) { throw "-Staged $Staged isn't a folder." }
+    $root = (Get-Item -LiteralPath $Staged).FullName.TrimEnd([char]92)
+    $manifestFile = "$root.manifest.json"
+    $manifest = try { Get-Content -LiteralPath $manifestFile -Raw -ErrorAction Stop | ConvertFrom-Json } catch { $null }
+    if (-not $manifest -or -not $manifest.files) { throw "-Staged $root has no manifest ($manifestFile); nothing was installed." }
+    if ($manifest.app -ne 'MindAttic.Orchestrator') { throw "$manifestFile is a build of '$($manifest.app)', not MindAttic.Orchestrator; nothing was installed." }
+    $built = "$($manifest.commit)"
+    if ($built -notmatch '^[0-9A-Fa-f]{7,40}$') { throw "$manifestFile names no commit; nothing was installed." }
+    if ($Commit -and -not ($built.StartsWith($Commit, [StringComparison]::OrdinalIgnoreCase) -or $Commit.StartsWith($built, [StringComparison]::OrdinalIgnoreCase))) {
+        throw "$manifestFile is a build of $built, not -Commit $Commit; nothing was installed."
+    }
+    $named = @{}
+    foreach ($file in $manifest.files) {
+        $relative = "$($file.path)" -replace '/', '\'
+        if (-not $relative -or [IO.Path]::IsPathRooted($relative) -or ($relative -split '\\') -contains '..') { throw "$manifestFile names '$($file.path)', which isn't a path under the build; nothing was installed." }
+        $path = Join-Path $root $relative
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "The staged build has no $relative, which its manifest names; nothing was installed." }
+        if ((Get-Item -LiteralPath $path).Length -ne [long]$file.size -or (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne "$($file.sha256)") {
+            throw "The staged build's $relative isn't the file its manifest names (size or SHA-256); nothing was installed."
+        }
+        $named[$relative] = $true
+    }
+    foreach ($found in Get-ChildItem -LiteralPath $root -Recurse -File -Force) {
+        $relative = $found.FullName.Substring($root.Length + 1)
+        if (-not $named.ContainsKey($relative)) { throw "The staged build holds $relative, which its manifest doesn't name; nothing was installed." }
+    }
+    if (-not $named.ContainsKey('MindAttic.Orchestrator.Wpf.exe')) { throw "The staged build has no MindAttic.Orchestrator.Wpf.exe; nothing was installed." }
+    Write-Host "Installing the staged build of $built (v$($manifest.version), $($named.Count) files checked against $manifestFile)" -ForegroundColor Cyan
 }
 
 function Test-Stale([string]$output, [string[]]$dirs) {
@@ -469,11 +511,14 @@ function Get-TreeHash([string]$dir) {
 function Publish-SideBySide([string]$Name, [string]$ProjectDir, [string]$ExeName, [string[]]$StaleDirs) {
     $root = Join-Path $appDir $Name
     $newest = Get-NewestInstalled $Name $ExeName
-    if (-not ($Force -or (-not $newest) -or (Test-Stale $newest $StaleDirs))) { return }
+    $from = if ($Staged) { Join-Path $Staged $Name } else { $null }
+    if ($from) { if (-not (Test-Path -LiteralPath (Join-Path $from $ExeName))) { return } }
+    elseif (-not ($Force -or (-not $newest) -or (Test-Stale $newest $StaleDirs))) { return }
     $stage = Join-Path $appDir "$Name.staging"
     if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
     Write-Host "Publishing $Name -> $root" -ForegroundColor Cyan
-    dotnet publish (Join-Path $ProjectDir "MindAttic.Orchestrator.$Name.csproj") --configuration Release --output $stage | Out-Host
+    if ($from) { Copy-Item -LiteralPath $from -Destination $stage -Recurse; $global:LASTEXITCODE = 0 }
+    else { dotnet publish (Join-Path $ProjectDir "MindAttic.Orchestrator.$Name.csproj") --configuration Release --output $stage | Out-Host }
     $stageExe = Join-Path $stage $ExeName
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path $stageExe)) { Write-Host "Publishing $Name FAILED." -ForegroundColor Red; $script:failed = $true }
     else {
@@ -687,7 +732,7 @@ function Remove-OldPreviousBuilds([int]$Keep = $KeepPreviousBuilds, [string]$Roo
 # dashboard run from there (Run Debug, or a Release copy that didn't hand over) passes the busy gate first, like an install.
 # -UiOnly's Release deploy carries the installed daemon exe, so --install's daemon copy changes nothing.
 function Invoke-PreBuild([string]$Config, [string]$Out) {
-    Initialize-BuildTree
+    if ($Staged) { Test-StagedBuild } else { Initialize-BuildTree }
     $target = $Out -replace '\.staging$', ''
     $running = @(Get-Process -ErrorAction SilentlyContinue |
         Where-Object { try { $_.Path -and $_.Path.StartsWith($target + '\', [StringComparison]::OrdinalIgnoreCase) } catch { $false } })
@@ -713,6 +758,8 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
     # resolves to deploy-lib's Invoke-AppRunStep -Repo (the main checkout, dirty with agents' edits) up the call stack (M.ORCH-T2920).
     Write-PublishSidecar -Repo $script:repo -Target $Out -Mode $(if ($Config -eq 'Release') { 'release' } else { 'dev' }) -Config $Config -Kind 'dotnet'
     Set-SidecarIdentity (Join-Path $Out '.publish.json') $script:repo
+    # A staged build's own sidecar names the commit and version it was built from, on the node that built it.
+    if ($Staged -and (Test-Path -LiteralPath (Join-Path $Staged '.publish.json'))) { Copy-Item -LiteralPath (Join-Path $Staged '.publish.json') -Destination $Out -Force }
     if ($Config -ne 'Release') { return }
     $artifact = Join-Path $Out 'MindAttic.Orchestrator.Wpf.exe'
     $daemonArtifact = Join-Path $Out 'MindAttic.Orchestrator.Daemon.exe'
@@ -723,6 +770,14 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
     # /allocate, review) holds its DLLs and must neither fail the deploy nor leave Cli\ half-installed (M.ORCH-T765).
     $script:cliStaged = $false
     if ($UiOnly) { Write-Host '-UiOnly: the CLI and the daemon exe are left as installed.' -ForegroundColor DarkGray }
+    elseif ($Staged) {
+        if (Test-Path -LiteralPath (Join-Path $Staged 'Cli\orchestrator.exe')) {
+            if (Test-Path $cliStage) { Remove-Item -Recurse -Force $cliStage }
+            Write-Host "Staging the delivered CLI -> $cliStage" -ForegroundColor Cyan
+            Copy-Item -LiteralPath (Join-Path $Staged 'Cli') -Destination $cliStage -Recurse
+            $script:cliStaged = $true
+        } else { Write-Host '-Staged: the build carries no CLI; the installed one is left as it is.' -ForegroundColor DarkGray }
+    }
     elseif (Test-Stale $cliExe @($cliDir, $coreDir, $termDir)) {
         if (Test-Path $cliStage) { Remove-Item -Recurse -Force $cliStage }
         Write-Host "Publishing the CLI -> $cliStage" -ForegroundColor Cyan
@@ -741,7 +796,7 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
     # the Gateway or the TermViewer either), so a refused deploy leaves the old build whole. The staged CLI answers when there is one.
     $installed = Find-Installed
     # -Commit names the exact build this node must run (mesh deploy, M.ORCH-T2909): an install that is newer on disk doesn't keep it out.
-    $step = Get-InstallStep $artifact $installed $true ([bool]$Force -or [bool]$Commit)
+    $step = Get-InstallStep $artifact $installed $true ([bool]$Force -or [bool]$Commit -or [bool]$Staged)
     # A daemon-only change (Program.cs, say) still installs: the dashboard exe is copied over unchanged and the daemon exe takes the new
     # build (M.ORCH-T1944). As is an install that has no daemon exe yet, or one that isn't this build.
     if ($step -eq 'current' -and -not $UiOnly -and (Test-Path $daemonArtifact)) {
@@ -857,10 +912,13 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
 # where --install looks for it (Installer.InstallDaemonCopy, M.ORCH-T1944). -UiOnly builds the dashboard alone.
 $projects = @(Join-Path $wpfDir 'MindAttic.Orchestrator.Wpf.csproj')
 if (-not $UiOnly) { $projects += Join-Path $daemonDir 'MindAttic.Orchestrator.Daemon.csproj' }
+# -Staged: nothing is built; the delivered dashboard and daemon exes are the Release build (its parts install from their folders).
+$plan = if ($Staged) { @{ Kind = 'outscript'; Param = 'Out'; Script = { param($Out) Get-ChildItem -LiteralPath $script:Staged -File | Copy-Item -Destination $Out -Force } } }
+        else { @{ Kind = 'dotnet'; Projects = $projects } }
 $Override = @{
     Exe       = 'MindAttic.Orchestrator.Wpf.exe'
     InstallFolder = $appDir   # the menu names the real install, not the Temp stage it installs from (M.ORCH-T2706)
-    Plan      = @{ Kind = 'dotnet'; Projects = $projects }
+    Plan      = $plan
     PreBuild  = { param($Config, $Out) Invoke-PreBuild $Config $Out }
     PostBuild = { param($Config, $Out) Invoke-PostBuild $Config $Out }
 }
