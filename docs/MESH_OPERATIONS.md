@@ -485,6 +485,15 @@ nodes at a time and prints one line per node: ok with the new commit, or failed 
 touched, and a deploy started by a mesh update (`MINDATTIC_MESH_SYNC=1`) never fans out again. The Orchestrator's
 `run.ps1 -Redeploy -Commit <sha>` builds exactly that commit of origin/main, so `node update` puts every node on the same one.
 
+`--transport auto|mesh|ssh` picks how the build gets to each node (M.ORCH-T3798). `ssh` is `node update` as above: the node
+builds the commit itself. `mesh` ships the build deployed here, the files of `<Release folder>\<repo>`, over the node's mesh
+link: the CLI asks this machine's Gateway (`POST /mesh/deploy`, answered only on loopback and only for the owner key's
+token), which finds the node's NodeId in the roster and sends the build's manifest and files on the link's deploy channel;
+the node checks them and installs them without building. A node with no link, or one that refuses the channel, fails under
+`mesh`. `auto`, the default, ships over the link when there is one and runs `node update` for a node without. Only the
+clean build deployed here can be shipped, so a `--commit` other than the deployed one goes over SSH under `auto` and is
+refused under `mesh`. Each node's line says which path it took: `ok over the mesh link` or `ok over SSH`.
+
 ## Rolling upgrade
 
 Two numbers move independently. The **mesh protocol** (`TermGateway.MeshProtocol`, on each member row) is what PCs say to

@@ -78,6 +78,11 @@ internal sealed class GatewayServices
     /// <see cref="MindAttic.Orchestrator.Mesh.MeshPaths.Of"/>). None by default, and then it answers 404.</summary>
     public Func<IReadOnlyList<MindAttic.Orchestrator.Mesh.MeshPaths.Link>>? MeshPaths { get; init; }
 
+    /// <summary>Ships a build on this machine to a peer over its mesh link at <c>POST /mesh/deploy</c> (M.ORCH-T3798,
+    /// <see cref="GatewayMeshDeploy.For(MindAttic.Orchestrator.Mesh.Transport.PeerConnectionManager, MindAttic.Orchestrator.Mesh.Transport.DeployOptions)"/>).
+    /// None by default, and then it answers 404.</summary>
+    public Func<MeshDeployRequest, CancellationToken, Task<MindAttic.Orchestrator.Mesh.Transport.DeployResult>>? MeshDeploy { get; init; }
+
     /// <summary>Hands a mesh peer's poke at <c>POST /mesh/poke</c> to this machine's dashboards (M.ORCH-T2693); none by default.</summary>
     public Action<MeshPokeEvent> MeshPoked { get; init; } = _ => { };
 
@@ -443,6 +448,28 @@ internal static class GatewayApp
             http.Connection.RemoteIpAddress is not { } address || !IPAddress.IsLoopback(address) || g.MeshPaths is not { } paths
                 ? Results.NotFound()
                 : Results.Json(paths()));
+
+        app.MapPost(GatewayMeshDeploy.Route, async (MeshDeployRequest? request, HttpContext http) =>
+        {
+            try
+            {
+                // orchestrator mesh deploy on this machine (M.ORCH-T3798): only from loopback, and only the owner's own interact
+                // token, never a peer's; it names a folder here to send.
+                if (http.Connection.RemoteIpAddress is not { } address || !IPAddress.IsLoopback(address)) return Results.NotFound();
+                if (Authenticate(http, g) is not { } who) { AuditRefusal(g, "", RemoteOf(http), TokenRefusal(http)); return Results.Unauthorized(); }
+                if (!CanProbe(g, who) || who.Peer is not null) return Results.StatusCode(StatusCodes.Status403Forbidden);
+                if (g.MeshDeploy is not { } deploy) return Results.NotFound();
+                if (GatewayMeshDeploy.Malformed(request) is { } bad) return Results.Text(bad, statusCode: StatusCodes.Status400BadRequest);
+                var result = await deploy(request!, http.RequestAborted).ConfigureAwait(false);
+                g.Log.Write($"mesh deploy of {request!.App} {request.Commit} to {request.Node}: {(result.Ok ? "applied" : result.Reason)}");
+                return Results.Json(new MeshDeployResponse(result.Ok, result.Exit, result.Reason, result.OverLink));
+            }
+            catch (Exception ex)
+            {
+                g.Log.Error(ex, "a mesh deploy failed; contained");
+                return Results.StatusCode(StatusCodes.Status500InternalServerError);
+            }
+        });
 
         app.MapPost("/mesh/remove", async (MeshRemoveRequest? request, HttpContext http) =>
         {

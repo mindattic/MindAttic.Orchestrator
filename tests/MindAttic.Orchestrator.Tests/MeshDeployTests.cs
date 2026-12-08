@@ -12,8 +12,8 @@ public sealed class MeshDeployTests
     private static MeshMembers.Member Member(string machine, int secondsAgo, string? display = null) =>
         new(machine, 1, null, null, null, Now.AddSeconds(-secondsAgo), null, display);
 
-    private static MeshDeployCommand.Settings Settings(string app = "MindAttic.Tickets", string commit = "", string? user = null) =>
-        new() { App = app, Commit = commit, User = user };
+    private static MeshDeployCommand.Settings Settings(string app = "MindAttic.Tickets", string commit = "", string? user = null, string? transport = null) =>
+        transport is null ? new() { App = app, Commit = commit, User = user } : new() { App = app, Commit = commit, User = user, Transport = transport };
 
     [Test]
     public void TargetsOnlineOthersAndSkipsOfflineOnes()
@@ -56,7 +56,7 @@ public sealed class MeshDeployTests
     {
         var r = MeshDeployPlan.Result("omni", "MindAttic.Tickets", "1a2b3c4d5e6f", 0, false, "", "x.log");
         Assert.That(r.Ok, Is.True);
-        Assert.That(r.Line, Is.EqualTo("omni: MindAttic.Tickets ok, now at 1a2b3c4d"));
+        Assert.That(r.Line, Is.EqualTo("omni: MindAttic.Tickets ok over SSH, now at 1a2b3c4d"));
     }
 
     [Test]
@@ -65,7 +65,7 @@ public sealed class MeshDeployTests
         const string log = "Running update-node-app.ps1 there; its log follows.\nupdate-node-app.ps1 stopped on omni (exit 6: the commit\nisn't on origin/main); its log there is ...";
         var r = MeshDeployPlan.Result("omni", "MindAttic.Tickets", "1a2b3c4d", 4, false, log, @"C:\t\x.log");
         Assert.That(r.Ok, Is.False);
-        Assert.That(r.Line, Is.EqualTo(@"omni: MindAttic.Tickets failed: exit 6, the commit isn't on origin/main; log C:\t\x.log"));
+        Assert.That(r.Line, Is.EqualTo(@"omni: MindAttic.Tickets failed over SSH: exit 6, the commit isn't on origin/main; log C:\t\x.log"));
     }
 
     [TestCase(1, "install key")]
@@ -107,5 +107,50 @@ public sealed class MeshDeployTests
             Assert.That(MeshDeployPlan.ReadSidecar(file), Is.EqualTo(("1a2b3c4d5e", false, (string?)null)));
         }
         finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    [Test]
+    public void TransportIsAutoMeshOrSshAndAutoByDefault()
+    {
+        Assert.That(Settings().Transport, Is.EqualTo(MeshDeployPlan.Auto));
+        foreach (var transport in new[] { "auto", "mesh", "ssh" })
+            Assert.That(MeshDeployPlan.Validate(Settings(transport: transport)), Is.Null, transport);
+        foreach (var transport in new[] { "", "quic", "SSH", "tailscale" })
+            Assert.That(MeshDeployPlan.Validate(Settings(transport: transport)), Does.Contain("--transport"), transport);
+    }
+
+    [Test]
+    public void ABuildShippedOverTheLinkSaysSoWhateverTheTransport()
+    {
+        foreach (var transport in new[] { MeshDeployPlan.Auto, MeshDeployPlan.Mesh })
+        {
+            var ok = MeshDeployPlan.LinkResult("omni", "MindAttic.Tickets", "1a2b3c4d5e6f", new(true, 0, null), null, transport);
+            Assert.That(ok, Is.EqualTo(new MeshDeployPlan.NodeResult(true, "omni: MindAttic.Tickets ok over the mesh link, now at 1a2b3c4d")));
+            var failed = MeshDeployPlan.LinkResult("omni", "MindAttic.Tickets", "1a2b3c4d", new(false, 6, "the update path stopped with exit 6"), null, transport);
+            Assert.That(failed, Is.EqualTo(new MeshDeployPlan.NodeResult(false, "omni: MindAttic.Tickets failed over the mesh link: the update path stopped with exit 6")));
+        }
+    }
+
+    [Test]
+    public void WithNoLinkAutoLeavesTheNodeToSshAndMeshFailsIt()
+    {
+        var noLink = new MindAttic.Orchestrator.Mesh.Transport.DeployResult(false, 0, "no link", OverLink: false);
+
+        Assert.That(MeshDeployPlan.LinkResult("omni", "MindAttic.Tickets", "1a2b3c4d", noLink, null, MeshDeployPlan.Auto), Is.Null);
+        Assert.That(MeshDeployPlan.LinkResult("omni", "MindAttic.Tickets", "1a2b3c4d", null, "this machine's gateway isn't running", MeshDeployPlan.Auto), Is.Null);
+
+        var failed = MeshDeployPlan.LinkResult("omni", "MindAttic.Tickets", "1a2b3c4d", noLink, null, MeshDeployPlan.Mesh);
+        Assert.That(failed, Is.EqualTo(new MeshDeployPlan.NodeResult(false, "omni: MindAttic.Tickets failed: no mesh link to it (--transport mesh)")));
+        var unreachable = MeshDeployPlan.LinkResult("omni", "MindAttic.Tickets", "1a2b3c4d", null, "this machine's gateway isn't running", MeshDeployPlan.Mesh);
+        Assert.That(unreachable!.Ok, Is.False);
+        Assert.That(unreachable.Line, Does.Contain("this machine's gateway isn't running"));
+    }
+
+    [Test]
+    public void OnlyTheDeployedCommitCountsAsTheSameWhenAbbreviated()
+    {
+        Assert.That(MeshDeployPlan.SameCommit("1a2b3c4d5e6f7a8b", "1A2B3C4D"), Is.True);
+        Assert.That(MeshDeployPlan.SameCommit("1a2b3c4d", "1a2b3c4d5e6f7a8b"), Is.True);
+        Assert.That(MeshDeployPlan.SameCommit("1a2b3c4d5e6f7a8b", "1a2b3c4e"), Is.False);
     }
 }

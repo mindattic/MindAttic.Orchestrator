@@ -144,6 +144,8 @@ try
         MeshPaths = meshLinks is null ? null : () => MindAttic.Orchestrator.Mesh.MeshPaths.Of(meshLinks.Manager.Links,
             MindAttic.Orchestrator.Term.MeshOverlayChoice.Of(MindAttic.Orchestrator.Term.MeshOverlayKind.MindAtticTransport)?.Peers()),
         MeshLink = meshLinks is null ? null : new MeshLinkEndpoint(meshLinks.AcceptWssAsync, options.MeshLinks.KeepAlive, options.MeshLinks.IdleTimeout),
+        // M.ORCH-T3798: orchestrator mesh deploy on this machine ships a build over a peer's link at POST /mesh/deploy.
+        MeshDeploy = meshLinks is null ? null : GatewayMeshDeploy.For(meshLinks.Manager, options.MeshDeploy),
     };
     // M.ORCH-T3705: enrolled peers attach to this node's sessions over their links' term-stream channels, as the peer they proved.
     if (meshLinks is not null)

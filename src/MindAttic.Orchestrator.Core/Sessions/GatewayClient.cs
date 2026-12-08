@@ -793,6 +793,57 @@ public sealed class GatewayClient : IDisposable
         catch (HttpRequestException ex) { return (null, "", "it can't be reached: " + Describe(ex)); }
     }
 
+    /// <summary>This machine's own gateway as a remote, minting with its owner key (M.ORCH-T3798); null when it isn't running.</summary>
+    public static GatewayRemote? LocalRemote()
+    {
+        if (Term.TermGateway.Running() is not { } running) return null;
+        var key = Term.TermGatewayTokens.Base64Url(Term.TermGatewayTokens.LoadOrCreateKey(Term.TermGateway.DefaultDirectory, Term.TermGatewayTokens.OwnerKeyFile));
+        return new GatewayRemote { Name = TeamWall.LocalGateway, Url = $"https://127.0.0.1:{running.Port}", CertSha256 = running.CertSha256, SealedOwnerKey = GatewayRemotes.Seal(key) };
+    }
+
+    /// <summary>
+    /// <c>POST /mesh/deploy</c> on this machine's own gateway (M.ORCH-T3798): ships the build in <paramref name="folder"/> to
+    /// <paramref name="node"/> over its mesh link. The result's <c>OverLink</c> is false when there is no link and nothing was
+    /// sent. An error instead when the gateway didn't run the route at all. Never throws.
+    /// </summary>
+    public async Task<(Mesh.Transport.DeployResult? Result, string? Error)> DeployAsync(string node, string app, string commit, int version, string folder, TimeSpan timeout, CancellationToken ct)
+    {
+        const string route = "/mesh/deploy";
+        if (BaseUrl is null) return (null, $"its gateway URL ({Remote.Url}) isn't an https address");
+        await MintIfDueAsync(ct).ConfigureAwait(false);
+        if (token is null) return (null, "couldn't get a token from this machine's gateway: " + (mintProblem ?? "no owner key here"));
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, BaseUrl + route) { Content = JsonContent.Create(new { node, app, commit, version, folder }) };
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using var bounded = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            bounded.CancelAfter(timeout);
+            using var response = await http.SendAsync(request, bounded.Token).ConfigureAwait(false);
+            var text = (await response.Content.ReadAsStringAsync(bounded.Token).ConfigureAwait(false)).Trim();
+            if (response.StatusCode == HttpStatusCode.OK)
+            {
+                try
+                {
+                    using var doc = JsonDocument.Parse(text);
+                    var root = doc.RootElement;
+                    if (root.TryGetProperty("ok", out var ok) && root.TryGetProperty("overLink", out var overLink))
+                        return (new(ok.GetBoolean(), root.TryGetProperty("exit", out var exit) && exit.TryGetInt32(out var code) ? code : 0,
+                            root.TryGetProperty("reason", out var reason) ? reason.GetString() : null, overLink.GetBoolean()), null);
+                }
+                catch (Exception ex) when (ex is JsonException or InvalidOperationException) { }
+                return (null, "this machine's gateway answered without a result");
+            }
+            return (null, (int)response.StatusCode switch
+            {
+                404 => $"this machine's gateway has no {route} (it is older than this CLI, or this node isn't enrolled in the mesh)",
+                401 or 403 => "this machine's gateway didn't accept its owner key",
+                _ => text.Length > 0 ? text : $"this machine's gateway answered {(int)response.StatusCode}",
+            });
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return (null, $"this machine's gateway didn't answer within {timeout.TotalMinutes:0} minutes"); }
+        catch (HttpRequestException ex) { return (null, "this machine's gateway can't be reached: " + Describe(ex)); }
+    }
+
     internal static string MirrorProbeProblem(int code, string body) => code switch
     {
         < 0 => body,

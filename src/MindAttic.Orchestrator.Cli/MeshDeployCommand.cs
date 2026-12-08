@@ -2,13 +2,17 @@ using System.Diagnostics;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using MindAttic.Orchestrator.Mesh;
+using MindAttic.Orchestrator.Sessions;
 using MindAttic.Orchestrator.Term;
 using Spectre.Console;
 using Spectre.Console.Cli;
 
-/// <summary><c>orchestrator mesh deploy --app &lt;repo&gt;[,&lt;repo&gt;...] [--commit &lt;sha&gt;]</c> (M.ORCH-T2739): brings every other
-/// online mesh member to this node's build of each app, running <c>node update</c> for the nodes in parallel, one line per node as each
-/// finishes. This node's own deploy is never touched; a node that fails is reported with its log.</summary>
+/// <summary><c>orchestrator mesh deploy --app &lt;repo&gt;[,&lt;repo&gt;...] [--commit &lt;sha&gt;] [--transport auto|mesh|ssh]</c>
+/// (M.ORCH-T2739): brings every other online mesh member to this node's build of each app, the nodes in parallel, one line per
+/// node as each finishes. <c>ssh</c> runs <c>node update</c>, which has the node build the commit; <c>mesh</c> ships this node's
+/// deployed build over the node's mesh link through this machine's gateway (<c>POST /mesh/deploy</c>, M.ORCH-T3798); <c>auto</c>
+/// ships it when there is a link and runs <c>node update</c> otherwise. This node's own deploy is never touched; a node that
+/// fails is reported with its log.</summary>
 internal sealed class MeshDeployCommand : Command<MeshDeployCommand.Settings>
 {
     public sealed class Settings : CommandSettings
@@ -21,6 +25,9 @@ internal sealed class MeshDeployCommand : Command<MeshDeployCommand.Settings>
 
         [CommandOption("--user <user>")]
         public string? User { get; init; }
+
+        [CommandOption("--transport <auto|mesh|ssh>")]
+        public string Transport { get; init; } = MeshDeployPlan.Auto;
 
         public override ValidationResult Validate() =>
             MeshDeployPlan.Validate(this) is { } error ? ValidationResult.Error(error) : ValidationResult.Success();
@@ -36,7 +43,8 @@ internal sealed class MeshDeployCommand : Command<MeshDeployCommand.Settings>
         if (MeshConfig.Load() is not { } config) { AnsiConsole.MarkupLine("[red]This machine isn't in a mesh.[/]"); return 1; }
 
         var setup = SetupConfig.Current;
-        var builds = new List<(string App, string Commit)>();
+        var overLink = settings.Transport != MeshDeployPlan.Ssh;
+        var builds = new List<(string App, string Commit, string? Folder)>();
         foreach (var app in MeshDeployPlan.Apps(settings.App))
         {
             var commit = settings.Commit.Length > 0 ? settings.Commit : null;
@@ -50,7 +58,12 @@ internal sealed class MeshDeployCommand : Command<MeshDeployCommand.Settings>
             }
             if (OnOrigin(Path.Combine(setup.Workspace, app), commit) is { } notOnOrigin)
             { AnsiConsole.MarkupLine($"[red]{Markup.Escape(notOnOrigin)}[/]"); return 1; }
-            builds.Add((app, commit));
+            // Only the build deployed here can go over a link: its folder holds that commit and no other.
+            var folder = overLink && MeshDeployPlan.ReadSidecar(Path.Combine(setup.AppDir(app), ".publish.json")) is (string deployed, false, _)
+                && MeshDeployPlan.SameCommit(deployed, commit) ? setup.AppDir(app) : null;
+            if (folder is null && settings.Transport == MeshDeployPlan.Mesh)
+            { AnsiConsole.MarkupLine($"[red]{Markup.Escape(app)} {Markup.Escape(MeshDeployPlan.Short(commit))} isn't the clean build deployed here, so it can't be shipped over the mesh links; deploy it here first, or use --transport auto or ssh.[/]"); return 1; }
+            builds.Add((app, commit, folder));
         }
 
         var options = Ctx.Store().LoadSettings();
@@ -65,16 +78,28 @@ internal sealed class MeshDeployCommand : Command<MeshDeployCommand.Settings>
         var timeout = TimeSpan.FromMinutes(Math.Max(1, options.MeshDeployTimeoutMinutes));
         AnsiConsole.MarkupLine($"Updating {plan.Targets.Count} node(s) to {Markup.Escape(string.Join(", ", builds.Select(b => $"{b.App} {MeshDeployPlan.Short(b.Commit)}")))}, {Math.Max(1, options.MeshDeployParallel)} at a time; logs in {Markup.Escape(logDir)}.");
 
+        var local = overLink ? GatewayClient.LocalRemote() : null;
+        using var gateway = local is null ? null : new GatewayClient(local);
         var failed = 0;
         var gate = new object();
         Parallel.ForEach(plan.Targets, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, options.MeshDeployParallel) }, node =>
         {
-            foreach (var (app, commit) in builds)
+            foreach (var (app, commit, folder) in builds)
             {
-                var log = Path.Combine(logDir, $"{app}-{node}-{DateTime.Now:yyyyMMdd-HHmmss}.log");
-                string[] args = ["node", "update", node, "--app", app, "--commit", commit, .. settings.User is { } u ? new[] { "--user", u } : []];
-                var (exit, timedOut) = RunLogged(exe, args, log, timeout);
-                var result = MeshDeployPlan.Result(node, app, commit, exit, timedOut, ReadLog(log), log);
+                MeshDeployPlan.NodeResult? result = null;
+                if (folder is not null)
+                {
+                    var (shipped, error) = gateway is null ? (null, "this machine's gateway isn't running")
+                        : gateway.DeployAsync(node, app, commit, 0, folder, timeout, CancellationToken.None).GetAwaiter().GetResult();
+                    result = MeshDeployPlan.LinkResult(node, app, commit, shipped, error, settings.Transport);
+                }
+                if (result is null)
+                {
+                    var log = Path.Combine(logDir, $"{app}-{node}-{DateTime.Now:yyyyMMdd-HHmmss}.log");
+                    string[] args = ["node", "update", node, "--app", app, "--commit", commit, .. settings.User is { } u ? new[] { "--user", u } : []];
+                    var (exit, timedOut) = RunLogged(exe, args, log, timeout);
+                    result = MeshDeployPlan.Result(node, app, commit, exit, timedOut, ReadLog(log), log);
+                }
                 lock (gate)
                 {
                     if (!result.Ok) failed++;
@@ -153,6 +178,9 @@ internal static class MeshDeployPlan
 {
     internal const string SyncVariable = "MINDATTIC_MESH_SYNC";
 
+    /// <summary><c>--transport</c>'s values: the mesh link when there is one and SSH otherwise, the mesh link only, SSH only.</summary>
+    internal const string Auto = "auto", Mesh = "mesh", Ssh = "ssh";
+
     internal sealed record Skip(string Node, string Reason);
 
     internal sealed record Plan(IReadOnlyList<string> Targets, IReadOnlyList<Skip> Skipped);
@@ -174,7 +202,22 @@ internal static class MeshDeployPlan
         if (s.Commit.Length > 0 && !Sha.IsMatch(s.Commit)) return $"--commit '{s.Commit}' isn't a commit hash (7 to 40 hex digits).";
         if (s.Commit.Length > 0 && apps.Count > 1) return "--commit names one app's commit; give one --app with it, or leave it out to use each app's deployed commit here.";
         if (s.User is { } u && NodeInstall.ValidateUser(u) is { } badUser) return badUser;
+        if (s.Transport is not (Auto or Mesh or Ssh)) return $"--transport '{s.Transport}' isn't {Auto}, {Mesh} or {Ssh}.";
         return null;
+    }
+
+    /// <summary>Whether two hashes name one commit, either of them possibly abbreviated.</summary>
+    internal static bool SameCommit(string a, string b) =>
+        a.StartsWith(b, StringComparison.OrdinalIgnoreCase) || b.StartsWith(a, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>One node's line from what this machine's gateway answered to shipping the build over the node's mesh link; null
+    /// when nothing was shipped and <paramref name="transport"/> lets <c>node update</c> over SSH take it instead.</summary>
+    internal static NodeResult? LinkResult(string node, string app, string commit, MindAttic.Orchestrator.Mesh.Transport.DeployResult? shipped, string? error, string transport)
+    {
+        if (shipped is { OverLink: true })
+            return shipped.Ok ? new(true, $"{node}: {app} ok over the mesh link, now at {Short(commit)}")
+                : new(false, $"{node}: {app} failed over the mesh link: {shipped.Reason ?? $"exit {shipped.Exit}"}");
+        return transport == Mesh ? new(false, $"{node}: {app} failed: {error ?? "no mesh link to it"} (--transport mesh)") : null;
     }
 
     /// <summary>Every member but <paramref name="self"/> whose heartbeat is within <paramref name="staleSeconds"/> of
@@ -225,8 +268,8 @@ internal static class MeshDeployPlan
     /// it ran past the timeout, and its log, whose "(exit N: step)" names the step update-node-app.ps1 stopped on.</summary>
     internal static NodeResult Result(string node, string app, string commit, int exit, bool timedOut, string log, string logPath)
     {
-        if (timedOut) return new(false, $"{node}: {app} failed: timed out (MeshDeployTimeoutMinutes); log {logPath}");
-        if (exit == 0) return new(true, $"{node}: {app} ok, now at {Short(commit)}");
+        if (timedOut) return new(false, $"{node}: {app} failed over SSH: timed out (MeshDeployTimeoutMinutes); log {logPath}");
+        if (exit == 0) return new(true, $"{node}: {app} ok over SSH, now at {Short(commit)}");
         var step = exit switch
         {
             1 => "no mesh install key here, or bad arguments",
@@ -236,6 +279,6 @@ internal static class MeshDeployPlan
             4 => "update-node-app.ps1 failed",
             _ => $"exit {exit}",
         };
-        return new(false, $"{node}: {app} failed: {step}; log {logPath}");
+        return new(false, $"{node}: {app} failed over SSH: {step}; log {logPath}");
     }
 }
