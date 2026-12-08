@@ -16,18 +16,12 @@
     <Version>1.0.0</Version>
     <OrchestratorVersionBase>e6f98479</OrchestratorVersionBase>
     <ApplicationIcon>..\..\assets\logo.ico</ApplicationIcon>
-    <!-- The workspace holding the sibling repos, as in MindAttic.Orchestrator.Cli.csproj (M.ORCH-T1313, M.ORCH-T1310). -->
-    <MindAtticRoot Condition="'$(MindAtticRoot)' == '' And Exists('$(MSBuildThisFileDirectory)..\..\..\MindAttic.Components')">$(MSBuildThisFileDirectory)..\..\..\</MindAtticRoot>
-    <_MindAtticWorktreesDir>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\..\..'))</_MindAtticWorktreesDir>
-    <MindAtticRoot Condition="'$(MindAtticRoot)' == '' And $(_MindAtticWorktreesDir.EndsWith('.worktrees'))">$(_MindAtticWorktreesDir.Substring(0, $([MSBuild]::Subtract($(_MindAtticWorktreesDir.Length), 10))))\</MindAtticRoot>
-    <MindAtticRoot Condition="'$(MindAtticRoot)' == ''">$(MSBuildThisFileDirectory)..\..\..\</MindAtticRoot>
-    <MindAtticDir>$([MSBuild]::EnsureTrailingSlash('$(MindAtticRoot)'))</MindAtticDir>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\MindAttic.Orchestrator.Core\MindAttic.Orchestrator.Core.csproj" />
-    <!-- The kit's .NET host (MindAttic.Components, epic M.COMP-T307); not on the package feed yet, so from the sibling repo. -->
-    <ProjectReference Include="$(MindAtticDir)MindAttic.Components\dotnet\src\MindAttic.Components.Electron.Host\MindAttic.Components.Electron.Host.csproj" />
+    <!-- The kit's .NET host (MindAttic.Components, epic M.COMP-T307), from C:\LocalNuGet (M.ORCH-T3794). -->
+    <PackageReference Include="MindAttic.Components.Electron.Host" Version="2.0.0" />
   </ItemGroup>
 
   <ItemGroup>
