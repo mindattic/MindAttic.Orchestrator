@@ -1,0 +1,149 @@
+---
+layer: design
+status: living
+ticket: M.ORCH-T3868
+---
+# Frontends and the shell boundary
+
+Epic M.ORCH-T3575, feature M.ORCH-T3823 (One UI for every frontend), story M.ORCH-T3831 (The renderer has no
+Electron-only code). Owner direction 2026-12-07 (M.ORCH-T3807).
+
+The Orchestrator's UI is split into three layers so the same pages can run in the Electron desktop app today and in a
+browser or a phone app later without a second copy. This document fixes the line between them: what each layer may
+use, the `ShellApi` every native need goes through, the capability flags pages read to hide what a shell lacks, and
+what the Electron kit in MindAttic.Components must add for a second shell.
+
+What is built today is the Electron desktop shell only. The browser and mobile columns below are the answers those
+shells will give; the browser build (M.ORCH-T3826), remote clients (M.ORCH-T3820) and the phone apps (M.ORCH-T3827)
+are parked ([architecture.md](architecture.md), Direction). They are written down now so the renderer is not built in
+a way that shuts them out. Anything marked **proposal** is not in the code.
+
+## 1. The three layers
+
+```text
++------------------------------ shell -------------------------------+
+| Electron desktop (built), browser (parked), mobile app (parked)    |
+| implements ShellApi and the connection; owns tokens and native     |
++--------------------------------------------------------------------+
+                                  :                                   
+                                  : ShellApi + Bridge client          
+                                  v                                   
++----------------------------- renderer -----------------------------+
+| a web bundle: React pages, kit controls, the Orchestrator contract |
+| web APIs only; nothing Electron, Node or OS-specific               |
++--------------------------------------------------------------------+
+                                  :                                   
+                                  : JSON-RPC 2.0 slices, cmd.*, chat.*
+                                  v                                   
++-------------------------- backend hosts ---------------------------+
+| UiHost /ui /term, ChatHost /chat, Gateway, TermHost, Daemon, Core  |
++--------------------------------------------------------------------+
+```
+
+(Drawn through the shared aligner, `MindAttic.Helpers.Ascii.Tool`.)
+
+**Backend hosts.** UiHost (`src/MindAttic.Orchestrator.UiHost`: `/ui` from `UiHostOptions.SocketPath`, `/term` from
+`TermSocket.Path`), ChatHost (`/chat`), the Gateway, TermHost and the Daemon over Core. They are the same for every
+shell ([architecture.md](architecture.md) sections 2 to 5). What a page may read and call is exactly the Orchestrator
+contract (`src/MindAttic.Orchestrator.Contract/src/contract.ts`, generated into `Core/Ui/Contract`); nothing else.
+
+**Renderer.** `src/MindAttic.Orchestrator.Electron/src/renderer`: a web bundle built by Vite. It reads state with the
+kit's host hooks typed by the contract (`host.ts`: `createHostHooks(contract)`), mounts the kit shell (`main.tsx`:
+`defineApp`, `mountApp`) and uses web APIs (`fetch`, `navigator.clipboard`, `localStorage`, DOM drag and drop). Every
+native need goes through `ShellApi` (section 2), every backend need through the Bridge client. It never imports
+`electron`, a Node module, or `window.mindattic` directly, and never builds a file path or a socket URL itself.
+
+**Shell.** The process that hosts the renderer and answers `ShellApi`:
+
+| Shell | Built | Hosts the renderer in | Connection to the hosts | Holds the token |
+|---|---|---|---|---|
+| Electron desktop | yes: `src/main/index.ts` (`createApp` from `@mindattic/electron-main`), `src/preload/index.ts` (the kit preload, `window.mindattic`) | a sandboxed `BrowserWindow` | Electron IPC to main, which relays to UiHost's loopback socket (kit `socketRelay`, renderer side `ipcTransport`) | main only (architecture.md section 3) |
+| Browser | parked (M.ORCH-T3826, T3820); **proposal** | a tab, served by the Gateway | a direct WebSocket to the Gateway, which relays to UiHost and ChatHost on that node | the Gateway; the page holds a short-lived session token (section 4) |
+| Mobile | parked (M.ORCH-T3827); design is M.ORCH-T3998; **proposal** | a native app's web view | the same direct WebSocket to the Gateway as the browser | the app's secure storage keeps the paired-device key, never a host token |
+
+The Tauri shell (M.ORCH-T3911) is a second desktop shell around the same renderer; it implements the same `ShellApi`
+with the desktop answers. MAUI + Blazor (M.ORCH-T3927) has its own pages and is outside this document.
+
+## 2. ShellApi
+
+**Proposal.** One object the renderer gets from the shell at start, typed in the renderer as an interface; each shell
+supplies its implementation. Today the only implementation would wrap the kit preload's `window.mindattic`
+(`bridge`, `window`, `dialog`, `app`, `desktop`; `@mindattic/electron-bridge/src/preload/api.ts`). Building the seam in
+the renderer is M.ORCH-T3901; the lint rule that refuses code reaching around it is M.ORCH-T3920.
+
+| Need | Desktop (Electron) | Browser | Mobile |
+|---|---|---|---|
+| Main window | the kit's `createApp` window; frameless controls through `window.mindattic.window` (`minimize`, `toggleMaximize`, `close`, `isMaximized`, `onMaximizedChange`) | the tab; window controls hidden | the app's single screen; window controls hidden |
+| Secondary windows (pop-out terminal, chat) | **kit gap K4**: main can create windows (`createWindow`) but the renderer has no call to open one | `window.open` of a route on the same origin; a blocked popup falls back to a route in the same tab | none: the route opens in the main screen (`secondaryWindows` off) |
+| Tray | `createApp({ menus: { trayMenu } })`, replaced at run time by `desktop.setMenus({ trayMenu, trayToolTip })`; clicks arrive as `desktop.onMenuCommand` with `source: "tray"` | none (`tray` off) | none (`tray` off) |
+| Notifications | **kit gap K5**: the kit's permission handler denies the web `Notification` permission and main has no notification call; until then the kit's in-page `NotificationCenter` and `Toast` | the web `Notification` API after the person allows it; in-page toast otherwise | the platform's local notification through the app; push is out of scope |
+| File open and save dialogs | `window.mindattic.dialog.openFile` and `saveFile`, returning local paths | `<input type="file">` for open (contents, no path) and a download for save | the platform picker through the app (contents, no path) |
+| Clipboard | `navigator.clipboard` (the kit already uses it in `CodeBlock` and `Terminal`); a read needs `clipboard-read` in `createApp({ permissions })` | `navigator.clipboard`, write on a user gesture; read asks the person | the web view's `navigator.clipboard` |
+| Deep links (`orchestrator://`) | `desktop.takeDeepLink` and `desktop.onDeepLink`, parsed by main (`createApp({ protocol: "orchestrator" })`, route table M.ORCH-T3750) | the same routes as URL paths on the Gateway's origin, read from `location` | the platform's app link opens the app on the route |
+| Open an external link | `<a target="_blank">` or `window.open`; main's navigation lock sends it to the default browser (`shell.openExternal` in the kit's `security/navigation.ts`) | `window.open(url, "_blank", "noopener")` | the system browser through the app |
+| File drag and drop | DOM drop events; the renderer gets `File` objects. **kit gap K6**: the sandboxed preload exposes no `webUtils.getPathForFile`, so a drop has no local path | DOM drop: contents, no path | none (`fileDrop` off) |
+| Secure storage | not in the renderer: secrets live in Vault and are read by .NET only (architecture.md section 8). The renderer keeps only non-secret per-window state in `localStorage` | the session token lives in memory; the sign-in is the Gateway's cookie | the paired-device key in the platform keystore, held by the app, never by the renderer |
+| Window state | saved and restored by main (`windows/windowState.ts`) | the browser's | the platform's |
+| Zoom | menu roles `zoomIn`, `zoomOut`, `resetZoom` in the app menu; **kit gap K7**: no renderer call to read or set the zoom factor | the browser's zoom; the page offers none | pinch zoom off; the page's own text-size setting |
+| Shortcuts | `createApp({ shortcuts })`, `desktop.shortcuts()`, `desktop.onShortcut`, `desktop.onShortcutFailures`; `global` and `local` scopes | in-page key handlers only (the kit's `useShortcut`); no `global` scope | none beyond a hardware keyboard's in-page keys |
+| Connection | `createBridge()` with the default `ipcTransport()` through main's relay to `/ui`; `/term` and `/chat` the same way once main relays them (createApp carries one backend today, see M.ORCH-T3649's commit) | **proposal**: `webSocketTransport(browserBridgeUrl())` with `browserSessionToken()` (both in the kit's Bridge) to the Gateway, which relays to the node's UiHost and ChatHost | the same as the browser, against the paired node's Gateway |
+| Host instructions (`HostInstruction` in the contract: `openFile`, `revealFile`, `openTicket`, `openTicketsApp`, `openRoadmap`, `showCommitProjects`, `showCommitAll`) | carried out by the shell: open or reveal a local file, open Tickets Desktop or an `orchestrator://` route | `openTicket` and the roadmap as routes or a Tickets web link; `openFile` and `revealFile` unavailable (`localFilePaths` off) | as the browser |
+
+**Rules for the table.**
+
+- A row the shell cannot answer is not a runtime error: its capability flag (section 3) is off and the page hides the
+  control. A page never calls a `ShellApi` member whose flag is off.
+- `ShellApi` carries native things only. Anything the backend can answer (a file's contents in a repo, a ticket, a
+  setting) is a contract method, so all shells get it for free.
+- No token, secret or socket URL crosses into the renderer in any shell.
+
+## 3. Capabilities
+
+**Proposal.** `ShellApi.capabilities`, a fixed record of booleans read once at start. Pages and contributions read it
+to hide what the shell lacks; none of them checks which shell it is in.
+
+| Flag | Desktop (Electron) | Browser | Mobile | Hides when off |
+|---|---|---|---|---|
+| `tray` | on | off | off | tray settings, "hide to tray" |
+| `desktopPin` | on | off | off | the pin toggle |
+| `virtualDesktops` | on (Windows only) | off | off | move-to-desktop and per-desktop layout items |
+| `timelapse` | on (screen capture is a local process) | off | off | the timelapse page and its controls |
+| `localFilePaths` | on | off | off | `openFile`, `revealFile`, paths in dialogs and drops, "open folder" items |
+| `secondaryWindows` | on once kit gap K4 is closed | on (popups) | off | pop-out buttons |
+| `globalShortcuts` | on | off | off | shortcut rows with `global` scope |
+| `nativeNotifications` | on once kit gap K5 is closed | on after the person allows it | on | the notification sound and "notify me" options fall back to toasts |
+| `fileDrop` | on | on (contents only) | off | drop targets |
+
+A flag is a fact about the shell, not a setting; the person does not change it. A shell that gains a feature turns its
+flag on, and nothing in the pages changes.
+
+## 4. What the kit must give
+
+The kit (`MindAttic.Components/docs/electron/ARCHITECTURE.md`, section 2) promises that "the React renderer talks only
+to the Bridge client, which has two transports: Electron IPC to the local socket (desktop) and a direct WebSocket from
+the browser (web)". Part of that exists. Nothing in MindAttic.Components is changed here; each gap is named for the
+kit's window under M.COMP-T484.
+
+| Gap | What is there | What is missing |
+|---|---|---|
+| K1. Browser session endpoint | Bridge client: `webSocketTransport`, `browserBridgeUrl` (`/bridge` on the page's origin), `browserSessionToken` (`POST /bridge/session` with the sign-in cookie, single-use token). Host: `ElectronHostOptions.AllowedOrigins` and an origin check in `HostSocketEndpoint` | the .NET Host serves no `/bridge/session` endpoint, so a browser cannot get a token; and a way for a gateway in front of the Host (the Orchestrator's Gateway) to issue it for a signed-in user |
+| K2. Web build preset | `@mindattic/electron-build`'s Vite presets for main, preload and renderer (renderer target `chrome130`, loaded from `dist/renderer` by main) | a web preset: a static bundle with a configurable base path, a browser target list, the CSP as response headers instead of main's, no preload, and an output the Gateway (or any ASP.NET host) can serve |
+| K3. Shell-neutral API | `window.mindattic` (`bridge`, `window`, `dialog`, `app`, `desktop`), Electron-only; the React kit's dialogs service and TitleBar call it directly | a `ShellApi` interface with capability flags (sections 2 and 3) in the kit, with the Electron implementation over the preload and a browser implementation over web APIs, so the kit's own controls stop reaching for `window.mindattic` and every app shares one seam |
+| K4. Secondary windows | `createWindow` in `@mindattic/electron-main` | a preload call to open a window on a route and to know which window a page is in |
+| K5. Notifications | the permission handler denies everything not listed | a main-process notification call through the preload (title, body, click routes to a deep link) |
+| K6. Dropped file paths | sandboxed preload, no Node in the renderer | `webUtils.getPathForFile` exposed through the preload, behind the `localFilePaths` capability |
+| K7. Zoom | menu roles only | get and set the zoom factor from the renderer, saved with the window state |
+| K8. More than one backend | `createApp({ backend })` supervises one backend; the renderer has one Bridge | a second supervised backend (ChatHost beside UiHost) and a Bridge per backend, so `/chat` reaches the renderer the same way `/ui` does (noted on M.ORCH-T3649) |
+
+Until K3 lands, M.ORCH-T3901 builds the Orchestrator's seam as one renderer module that wraps `window.mindattic`; the
+module is the only file allowed to touch it, and it is replaced by the kit's when the kit ships one.
+
+## 5. The rule for renderer tasks
+
+Paste into the Rules of every renderer task under this epic:
+
+```text
+- Renderer code is plain web code: no import of electron, node:* or a Node package, and no window.mindattic outside the ShellApi module.
+- Every native need goes through ShellApi (docs/electron/frontends.md section 2); hide a control whose capability flag is off.
+- Every backend need is a contract slice or method; no socket URL, token or local path is built in the renderer.
+```
