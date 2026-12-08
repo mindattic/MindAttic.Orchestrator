@@ -6,6 +6,7 @@ import {
   barValue,
   cardOf,
   chartOf,
+  colourChoices,
   countdown,
   loginMenuEntries,
   usageTip,
@@ -65,12 +66,21 @@ void test("cards and charts are found by email, any case", () => {
   assert.equal(chartOf([chart], "SOMEONE@example.com"), chart);
 });
 
-void test("the login menu is WPF's items; Open Project and User Settings run here, and only signed in", () => {
+void test("the login menu is WPF's items; Open Project, User Settings and Change Color run here, and only signed in", () => {
   const entries = loginMenuEntries(card);
   assert.deepEqual(entries.map((e) => e.label), ["Open Project…", "Refresh projects", "Discover projects…", "User Settings…", "Change Color"]);
-  assert.deepEqual(entries.filter((e) => e.enabled).map((e) => e.id), ["login.openProject", "login.userSettings"]);
+  assert.deepEqual(entries.filter((e) => e.enabled).map((e) => e.id), ["login.openProject", "login.userSettings", "login.changeColor"]);
   assert.equal(loginMenuEntries({ signedIn: true, locked: true }).find((e) => e.id === "login.openProject")?.enabled, false);
   assert.ok(entries.filter((e) => !e.enabled).every((e) => e.toolTip));
   assert.equal(loginMenuEntries({ signedIn: false, locked: false }).some((e) => e.enabled), false);
   assert.equal(loginMenuEntries(undefined).some((e) => e.enabled), false);
+});
+
+void test("Change Color offers every swatch, the one in force checked, then the login's own colour", () => {
+  const picked = colourChoices("#1565c0");
+  assert.equal(picked.length, 13);
+  assert.deepEqual(picked.filter((c) => c.checked).map((c) => c.colour), ["#1565C0"]);
+  assert.deepEqual(picked.at(-1), { label: "Their own colour", colour: null, checked: false });
+  assert.deepEqual(colourChoices("#123456").filter((c) => c.checked).map((c) => c.colour), [null]);
+  assert.deepEqual(colourChoices(null).filter((c) => c.checked).map((c) => c.colour), [null]);
 });

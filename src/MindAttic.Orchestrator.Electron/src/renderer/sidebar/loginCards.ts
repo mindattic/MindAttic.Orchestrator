@@ -54,8 +54,28 @@ export const chartOf = (charts: readonly LoginChart[] | undefined, email: string
 /** Open Project's tip (OpenProjectMenuItem); a locked login can't open one. */
 export const OPEN_PROJECT_TIP = "Open a CLI for a project from the tree, or the General Prompt";
 
-/** Why Change Color and the org switch wait: UiHost answers cmd.login.setColour and cmd.orgs.switch with 2000 until Core runs them. */
-export const WPF_ONLY_TIP = "Runs in the WPF dashboard for now: Core doesn't run it yet (M.ORCH-T4044)";
+/** Change Color's swatches, as Core's LoginLook.Swatches names them. */
+export const LOGIN_SWATCHES: readonly (readonly [name: string, hex: string])[] = [
+  ["Green", "#2E7D32"], ["Blue", "#1565C0"], ["Pink", "#AD1457"], ["Orange", "#EF6C00"], ["Purple", "#6A1B9A"], ["Teal", "#00838F"],
+  ["Red", "#C62828"], ["Olive", "#558B2F"], ["Amber", "#F9A825"], ["Indigo", "#283593"], ["Brown", "#5D4037"], ["Slate", "#455A64"],
+];
+
+/** One Change Color choice: a swatch, or the login's own colour again (null), checked while it's in force. */
+export interface ColourChoice {
+  readonly label: string;
+  readonly colour: string | null;
+  readonly checked: boolean;
+}
+
+/** WPF's Change Color submenu for a login coloured `current`: each swatch, the one in force checked, then its own colour. */
+export function colourChoices(current: string | null | undefined): ColourChoice[] {
+  const now = current?.toUpperCase();
+  const picked = LOGIN_SWATCHES.some(([, hex]) => hex === now);
+  return [
+    ...LOGIN_SWATCHES.map(([name, hex]) => ({ label: `${name} (${hex})`, colour: hex, checked: hex === now })),
+    { label: "Their own colour", colour: null, checked: !picked },
+  ];
+}
 
 /** One login menu entry: its id, label, whether it runs here and why not. */
 export interface LoginMenuEntry {
@@ -67,8 +87,9 @@ export interface LoginMenuEntry {
 
 /**
  * WPF's login menu (ShowLoginMenu): Open Project, Refresh projects, Discover projects, User Settings and Change Color (Run
- * Launcher was retired in WPF, M.ORCH-T3429). Open Project opens its dialog and User Settings the modal (this login's name and
- * own cutoffs); the rest stay disabled until their Core command exists. Signed out, a login
+ * Launcher was retired in WPF, M.ORCH-T3429). Open Project opens its dialog, User Settings the modal (this login's name and
+ * own cutoffs) and Change Color its swatches (cmd.login.setColour, M.ORCH-T4044); the rest stay disabled until their Core
+ * command exists. Signed out, a login
  * keeps only what WPF keeps for it there, none of these, so each is disabled with why.
  */
 export function loginMenuEntries(card: Pick<LoginCardEntry, "signedIn" | "locked"> | undefined): LoginMenuEntry[] {
@@ -90,6 +111,11 @@ export function loginMenuEntries(card: Pick<LoginCardEntry, "signedIn" | "locked
       enabled: signedIn,
       toolTip: signedIn ? "This login's name and its own 5-hour and weekly cutoffs" : signedOut,
     },
-    { id: "login.changeColor", label: "Change Color", enabled: false, toolTip: WPF_ONLY_TIP },
+    {
+      id: "login.changeColor",
+      label: "Change Color",
+      enabled: signedIn,
+      toolTip: signedIn ? "This login's colour: its tab, its CLIs' tabs (unless one has its own) and its Task List rows" : signedOut,
+    },
   ];
 }

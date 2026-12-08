@@ -15,7 +15,7 @@ public sealed class DashboardHostCommandsTests
     private static readonly string[] HostRun =
     [
         SessionsQuicksaveShownCommand.Name, SessionsQuickSaveAllCommand.Name, SessionsQuickLoadAllCommand.Name,
-        SetOrgLimitCommand.Name, SwitchOrgCommand.Name, SetBillingCommand.Name,
+        SetOrgLimitCommand.Name, SetBillingCommand.Name,
     ];
 
     private readonly TempDirs temps = new();

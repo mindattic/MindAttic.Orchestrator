@@ -65,23 +65,40 @@ const orgs = {
   hasOrgs: true,
 };
 
-test.use({ appPath: ".", appName: "MindAttic.Orchestrator", fakeHostOptions: { state: { sidebar, logins, charts, orgs } } });
+test.use({
+  appPath: ".",
+  appName: "MindAttic.Orchestrator",
+  fakeHostOptions: { state: { sidebar, logins, charts, orgs }, methods: { "cmd.login.setColour": () => true, "cmd.orgs.switch": () => true } },
+});
 
 test("a login card shows its weekly bar with its cutoff and countdown", async ({ window }) => {
   const weekly = window.getByRole("progressbar", { name: /^Weekly: 71% used, resets in 1d 23hr \d+m; cutoff 90%$/ });
   await expect(weekly).toHaveAttribute("aria-valuenow", "71");
 });
 
-test("the login menu has WPF's items, only User Settings enabled", async ({ window }) => {
+test("the login menu has WPF's items, User Settings and Change Color enabled", async ({ window }) => {
   await window.getByRole("button", { name: "More actions for Someone" }).click();
   const menu = window.getByRole("menu", { name: "Someone's login" });
   await expect(menu.getByRole("menuitem", { name: "User Settings…" })).toBeEnabled();
   await expect(menu.getByRole("menuitem", { name: "Open Project…" })).toBeDisabled();
-  await expect(menu.getByRole("menuitem", { name: "Change Color" })).toBeDisabled();
+  await expect(menu.getByRole("menuitem", { name: "Change Color" })).toBeEnabled();
+});
+
+test("Change Color offers the swatches, the login's own checked, and sends the one picked", async ({ window, fakeHost }) => {
+  await window.getByRole("button", { name: "More actions for Someone" }).click();
+  await window.getByRole("menu", { name: "Someone's login" }).getByRole("menuitem", { name: "Change Color" }).click();
+  await expect(window.getByRole("menuitemcheckbox", { name: "Green (#2E7D32)" })).toHaveAttribute("aria-checked", "true");
+  await window.getByRole("menuitemcheckbox", { name: "Blue (#1565C0)" }).click();
+  expect((await fakeHost.calls.waitFor("cmd.login.setColour")).params).toEqual({ login: email, colour: "#1565C0" });
 });
 
 test("the org strip shows every org, the shown one pressed", async ({ window }) => {
   const strip = window.getByRole("group", { name: "Organizations" });
   await expect(strip.getByRole("button", { name: "MindAttic" })).toHaveAttribute("aria-pressed", "true");
   await expect(strip.getByRole("button", { name: "Other org 2" })).toHaveAttribute("aria-pressed", "false");
+});
+
+test("pressing another org's pill switches to it", async ({ window, fakeHost }) => {
+  await window.getByRole("group", { name: "Organizations" }).getByRole("button", { name: "Other org 2" }).click();
+  expect((await fakeHost.calls.waitFor("cmd.orgs.switch")).params).toEqual({ orgId: "other" });
 });

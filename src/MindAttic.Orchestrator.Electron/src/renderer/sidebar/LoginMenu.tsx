@@ -2,7 +2,8 @@ import { IconButton, Menu, type MenuItem } from "@mindattic/electron-react";
 import { useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
 import { openOpenProjectDialog } from "../dialogs/OpenProjectDialog";
 import { UserSettingsModal } from "../people/UserSettingsModal";
-import { loginMenuEntries, type LoginCardEntry } from "./loginCards";
+import { host } from "../host";
+import { colourChoices, loginMenuEntries, type LoginCardEntry } from "./loginCards";
 
 let settingsFor: string | undefined;
 const listeners = new Set<() => void>();
@@ -26,10 +27,30 @@ export function UserSettingsHost() {
   return <UserSettingsModal email={email} onClose={() => { setSettingsFor(undefined); }} />;
 }
 
+/** Change Color's send: cmd.login.setColour for a login, null giving it its own colour again. */
+export function useSetLoginColour(): (email: string, colour: string | null) => void {
+  const set = host.useHostCall("cmd.login.setColour");
+  return (email, colour) => void set.call(colour ? { login: email, colour } : { login: email });
+}
+
 /** The login menu's items for `email`, each choosing what its WPF item does or saying why it can't yet. */
-export function loginMenuItems(email: string, card: Pick<LoginCardEntry, "signedIn" | "locked"> | undefined): MenuItem[] {
+export function loginMenuItems(
+  email: string,
+  card: (Pick<LoginCardEntry, "signedIn" | "locked"> & { readonly color?: string | null }) | undefined,
+  setColour: (email: string, colour: string | null) => void,
+): MenuItem[] {
   return loginMenuEntries(card).map((entry) => ({
     ...entry,
+    submenu:
+      entry.id === "login.changeColor" && entry.enabled
+        ? colourChoices(card?.color).map((choice) => ({
+            id: `login.colour.${choice.colour ?? "own"}`,
+            label: choice.label,
+            type: "checkbox" as const,
+            checked: choice.checked,
+            onSelect: () => { setColour(email, choice.colour); },
+          }))
+        : undefined,
     onSelect:
       entry.id === "login.userSettings"
         ? () => { openUserSettings(email); }
@@ -43,6 +64,7 @@ export function loginMenuItems(email: string, card: Pick<LoginCardEntry, "signed
 export function LoginMenu({ email, name, card }: { readonly email: string; readonly name: string; readonly card: LoginCardEntry | undefined }) {
   const anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  const setColour = useSetLoginColour();
   const stop = (event: MouseEvent) => { event.stopPropagation(); };
   return (
     <span className="orch-login-card__more" onClick={stop} onMouseDown={stop}>
@@ -53,7 +75,7 @@ export function LoginMenu({ email, name, card }: { readonly email: string; reado
         title="Open Project, Refresh and Discover projects, User Settings, Change Color"
         onClick={() => { setOpen((was) => !was); }}
       />
-      <Menu items={loginMenuItems(email, card)} anchor={anchor} open={open} onClose={() => { setOpen(false); }} label={`${name}'s login`} align="end" />
+      <Menu items={loginMenuItems(email, card, setColour)} anchor={anchor} open={open} onClose={() => { setOpen(false); }} label={`${name}'s login`} align="end" />
     </span>
   );
 }
