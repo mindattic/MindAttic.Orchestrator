@@ -78,6 +78,13 @@ public sealed record BackendOptions
     public string DiscoveryFolder { get; init; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MindAttic", AppName);
 
+    /// <summary>The app's log file (M.ORCH-T4329), beside the discovery file; <c>MINDATTIC_MAUI_LOGPATH</c> names another.</summary>
+    public string LogPath { get; init; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MindAttic", AppName, "maui.log");
+
+    /// <summary>A log file larger than this when the app starts is set aside as <c>.1</c> and a new one begun.</summary>
+    public int LogMaxBytes { get; init; } = 5_000_000;
+
     /// <summary>The defaults with each wait the environment overrides.</summary>
     public static BackendOptions FromEnvironment(Func<string, string?>? read = null)
     {
@@ -103,6 +110,8 @@ public sealed record BackendOptions
             CrashLoopWindowMs = Int(nameof(CrashLoopWindowMs), defaults.CrashLoopWindowMs, 1_000, 3_600_000),
             UiPatchBatchMs = Int(nameof(UiPatchBatchMs), defaults.UiPatchBatchMs, 0, 1_000),
             RequestTimeoutMs = Int(nameof(RequestTimeoutMs), defaults.RequestTimeoutMs, 100, 600_000),
+            LogPath = read("MINDATTIC_MAUI_LOGPATH") is { Length: > 0 } path ? path : defaults.LogPath,
+            LogMaxBytes = Int(nameof(LogMaxBytes), defaults.LogMaxBytes, 10_000, 1_000_000_000),
         };
     }
 

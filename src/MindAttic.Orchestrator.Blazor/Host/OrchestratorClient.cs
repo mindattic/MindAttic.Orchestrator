@@ -234,6 +234,7 @@ public sealed class OrchestratorClient : IAsyncDisposable
                 var value = parameters["value"];
                 parameters.Remove("value");
                 Slices.Snapshot(parameters["path"]!.GetValue<string>(), parameters["epoch"]!.GetValue<string>(), parameters["seq"]!.GetValue<long>(), value);
+                _logger.LogInformation("Slice {Path} received (seq {Seq}).", parameters["path"]!.GetValue<string>(), parameters["seq"]!.GetValue<long>());
                 break;
             case "state.patch":
                 Slices.Patch(parameters["path"]!.GetValue<string>(), parameters["seq"]!.GetValue<long>(), parameters["ops"] as JsonArray ?? []);
