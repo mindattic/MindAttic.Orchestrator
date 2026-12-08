@@ -238,4 +238,9 @@ export const menus: readonly MenuContribution[] = [
     separator,
     { id: "orchestrator.daemon.restart", label: "Restart Daemon" },
   ]),
+  {
+    id: "orchestrator.help.shortcuts",
+    parent: "shell.help",
+    item: { id: "shell.showCommands", label: "Keyboard shortcuts" },
+  },
 ];

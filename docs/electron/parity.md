@@ -106,6 +106,18 @@ in full. Electron ticket names are all `M.ORCH-T`; `none` means no ticket yet an
 | 76 | Ctrl+C and Ctrl+X copy or cut a selection, else go to the CLI | `TerminalCopy.cs` | M.ORCH-T3601, M.ORCH-T3753 |
 | 77 | Ctrl+Plus, Ctrl+Minus, Ctrl+0 zoom; Ctrl+mouse wheel | cs ctor `model.Zoom.Attach`, `MainWindow_PreviewMouseWheel` | M.ORCH-T3753 |
 
+State of the keys checked by reading Electron's code against these rows (M.ORCH-T4109; read, not run):
+
+- Shortcuts help: the kit has no shortcuts overlay (M.COMP-T537). Until it does, Help > Keyboard shortcuts opens the kit's
+  command palette (`shell.showCommands`, Ctrl+Shift+P), which lists each command with its accelerator.
+- Row 68, Esc: matches. `isKeptChord` does not keep Esc, so a focused terminal sends it to the CLI; elsewhere the kit's dialogs close on it.
+- Row 21, prompt queue: Alt+Up/Down and Delete match (`PromptQueuePanel.tsx`), and drag reorders. F2 edit, double-click edit and the
+  Edit and Cancel context menu are missing; F2 there now reaches Rename CLI tab.
+- Row 23, compose box: Enter, Shift+Enter, Alt+V and an image-only Ctrl+V match (`PromptCompose.tsx`). Esc, the arrows, Tab and Ctrl+C
+  are not passed through to the CLI.
+- Rows 75 and 76, terminal: match. Ctrl+V and Shift+Insert paste through `pastePayload` (bracketed when the CLI asks); Ctrl+C copies and
+  Ctrl+X cuts a selection, and both go to the CLI with none (`TerminalPage.tsx`, `termRules.ts`).
+
 ### Window and tray behaviours
 
 | # | Behaviour | Source | Electron ticket |
