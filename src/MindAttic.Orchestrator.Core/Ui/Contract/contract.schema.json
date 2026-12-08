@@ -1200,6 +1200,29 @@
         "type": "boolean"
       }
     },
+    "cmd.mesh.openPeerTab": {
+      "description": "Another mesh machine's CLI row: opens that CLI as a tab here, under the login it runs on there. True when opened; false when the last mesh read doesn't list it or no gateway to its machine is paired here.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "gateway": {
+            "type": "string",
+            "description": "The machine's gateway name."
+          },
+          "sessionId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "gateway",
+          "sessionId"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
     "cmd.cli.new": {
       "description": "Dashboard menu > New CLI: started headless; its tab docks once its host registers.",
       "params": {

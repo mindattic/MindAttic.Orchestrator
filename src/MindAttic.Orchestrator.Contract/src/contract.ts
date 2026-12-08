@@ -228,6 +228,11 @@ export default defineContract({
       done,
       "Another mesh machine's CLI Stop: ends it there through its gateway; its answer stays under the login in the sidebar. True when stopped.",
     ),
+    'cmd.mesh.openPeerTab': command(
+      t.object({ gateway: t.string().describe("The machine's gateway name."), sessionId: t.string() }),
+      done,
+      "Another mesh machine's CLI row: opens that CLI as a tab here, under the login it runs on there. True when opened; false when the last mesh read doesn't list it or no gateway to its machine is paired here.",
+    ),
     'cmd.cli.new': command(
       t.object({
         login: t.string(),

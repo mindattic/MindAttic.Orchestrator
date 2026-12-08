@@ -230,6 +230,11 @@ public sealed record CmdMeshStopOnPeerParams(
     [property: JsonPropertyName("gateway")] string Gateway,
     [property: JsonPropertyName("sessionId")] string SessionId);
 
+/// <param name="Gateway">The machine's gateway name.</param>
+public sealed record CmdMeshOpenPeerTabParams(
+    [property: JsonPropertyName("gateway")] string Gateway,
+    [property: JsonPropertyName("sessionId")] string SessionId);
+
 /// <summary>chat only for Claude; none is terminal.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<CliPageKind>))]
 public enum CliPageKind
@@ -1365,6 +1370,7 @@ public static class OrchestratorMethodNames
     public const string CmdBillingSet = "cmd.billing.set";
     public const string CmdMeshStartOnPeer = "cmd.mesh.startOnPeer";
     public const string CmdMeshStopOnPeer = "cmd.mesh.stopOnPeer";
+    public const string CmdMeshOpenPeerTab = "cmd.mesh.openPeerTab";
     public const string CmdCliNew = "cmd.cli.new";
     public const string CmdCliProviders = "cmd.cli.providers";
     public const string CmdTabClose = "cmd.tab.close";

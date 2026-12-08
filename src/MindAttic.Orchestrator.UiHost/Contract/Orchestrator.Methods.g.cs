@@ -175,6 +175,10 @@ public interface IOrchestratorMethods
     [HostMethod(OrchestratorMethodNames.CmdMeshStopOnPeer)]
     Task<bool> CmdMeshStopOnPeerAsync(CmdMeshStopOnPeerParams parameters, CancellationToken cancellationToken);
 
+    /// <summary>Another mesh machine's CLI row: opens that CLI as a tab here, under the login it runs on there. True when opened; false when the last mesh read doesn't list it or no gateway to its machine is paired here.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdMeshOpenPeerTab)]
+    Task<bool> CmdMeshOpenPeerTabAsync(CmdMeshOpenPeerTabParams parameters, CancellationToken cancellationToken);
+
     /// <summary>Dashboard menu &gt; New CLI: started headless; its tab docks once its host registers.</summary>
     [HostMethod(OrchestratorMethodNames.CmdCliNew)]
     Task<bool> CmdCliNewAsync(CmdCliNewParams parameters, CancellationToken cancellationToken);
