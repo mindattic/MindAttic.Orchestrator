@@ -2,6 +2,8 @@ using MindAttic.Orchestrator.Mesh;
 using MindAttic.Orchestrator.Mesh.Transport;
 using MindAttic.Orchestrator.Sessions;
 using MindAttic.Orchestrator.Settings;
+using MindAttic.Orchestrator.Status;
+using MindAttic.Orchestrator.Term;
 using MindAttic.Orchestrator.Ui.Dashboard;
 using MindAttic.Orchestrator.Ui.Dashboard.Logins;
 using MindAttic.Orchestrator.Ui.Dashboard.Presence;
@@ -138,6 +140,33 @@ public sealed class DashboardTwoNodeTests
         b.MeshUi.Tick();
 
         await Until(() => b.Presence.Source.Value.Viewers.TryGetValue("cli-1", out var marks) && marks.Single().Machine == "far-pc");
+    }
+
+    /// <summary>M.ORCH-T4154: with <c>replica.sync = peer</c> the model has no store to read; what the Gateway took from a peer is in
+    /// the kept row, and a <c>mesh-ui</c> hint takes that row in, whatever revision it names.</summary>
+    [Test]
+    public async Task With_peer_sync_a_hint_shows_the_edit_the_gateway_kept()
+    {
+        var mesh = TwoNodes(DateTime.UtcNow);
+        var dir = temps.New();
+        var b = new DashboardModel(new ThreadPoolUiScheduler(), new JsonStore(Path.Combine(dir, "store")), new OrchestratorOptions { WorkspaceRoot = dir })
+            { ReadMesh = _ => mesh, SyncMeshUi = static _ => null };
+        b.Store.SaveSettings(new OrchestratorSettings { MeshUiReplicaSync = ReplicaSyncChoice.Peer });
+        using var sidebar = new SidebarFeed(b);
+        b.MeshFeed.Tick();
+        sidebar.Start();
+        await b.MeshUi.Pending;
+        Assert.That(b.Sidebar.Slice.Machines.Single(m => m.IsThis).Expanded, Is.True, "open until a node says otherwise");
+
+        var gateway = new MeshUiReplica(b.Store);
+        Assert.That(gateway.Apply(new PeerEdit(MeshUiKeys.SidebarExpandNode("here-pc"), "false", 0, "a-pc", new Hlc(1, 0, "a-pc"), Guid.NewGuid(), DateTime.UtcNow)), Is.True);
+        Assert.That(b.Sidebar.Slice.Machines.Single(m => m.IsThis).Expanded, Is.True, "not before the hint");
+
+        var replica = b.MeshUi.Replica;
+        b.Bus.Dispatch(StatusEnvelope.Of(MeshPokeBus.UiKind,
+            new MeshPokeEvent { What = MeshPokeBus.Ui, From = "a-pc", Rev = replica.Watermark, Epoch = replica.Epoch }, MeshPokeBus.Version));
+
+        await Until(() => !b.Sidebar.Slice.Machines.Single(m => m.IsThis).Expanded);
     }
 
     private static MeshDashboardRead TwoNodes(DateTime now) =>

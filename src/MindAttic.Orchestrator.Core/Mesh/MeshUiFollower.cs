@@ -17,7 +17,9 @@ namespace MindAttic.Orchestrator.Mesh;
 /// <see cref="Streamed"/> applies by the max-revision rule and measures as <c>push</c>; a link that drops, or a batch that leaves a
 /// gap, asks for a catch-up, so the hints and the timed pass stay the fallback. The sends and reads go through
 /// <see cref="SqlReplicaSync"/>; with <c>replica.sync = peer</c> there is none and the follower leaves the store alone, the outbox
-/// going to the peers as HLC edits from the Gateway's <see cref="PeerReplicaSync"/> (M.ORCH-T3913).
+/// going to the peers as HLC edits from the Gateway's <see cref="PeerReplicaSync"/> (M.ORCH-T3913). What the Gateway takes from
+/// the peers it keeps in the replica's row, which this process holds its own copy of, so each pass without a store takes that
+/// row in (<see cref="MeshUiReplica.Sync"/>), and every hint asks for one: a peer's edit has no store revision to compare (M.ORCH-T4154).
 /// </summary>
 public sealed class MeshUiFollower
 {
@@ -58,10 +60,11 @@ public sealed class MeshUiFollower
     public static bool IsNews(long? rev, long? epoch, long replicaEpoch, long replicaWatermark) =>
         rev is not { } r || epoch != replicaEpoch || r > replicaWatermark;
 
-    /// <summary>A peer wrote revision <paramref name="rev"/> of epoch <paramref name="epoch"/>: catches up unless that's held already.</summary>
+    /// <summary>A peer wrote revision <paramref name="rev"/> of epoch <paramref name="epoch"/>: catches up unless that's held
+    /// already, and always with <c>replica.sync = peer</c>.</summary>
     public void Hinted(long? rev, long? epoch)
     {
-        if (IsNews(rev, epoch, replica.Epoch, replica.Watermark)) Request(hint: true);
+        if (IsNews(rev, epoch, replica.Epoch, replica.Watermark) || !SqlReplicaSync.UsesStore(settings())) Request(hint: true);
     }
 
     /// <summary>A row pushed by a peer: applied to the replica and, when it changed what is shown, measured as <c>push</c>.</summary>
@@ -109,14 +112,15 @@ public sealed class MeshUiFollower
                 var config = MeshConfig.Load();
                 var state = sync is null ? MeshUiState.For(current, config) : null;
                 streams?.Sync(state is null ? [] : MeshUiStreamClient.Peers(current), settings);
-                if ((sync is null ? SqlReplicaSync.For(replica, current, state) : sync(replica)) is { } store)
+                var store = sync is null ? SqlReplicaSync.For(replica, current, state) : sync(replica);
+                if (store is not null || !SqlReplicaSync.UsesStore(current))
                 {
                     var sent = replica.Outbox.Select(o => o.Key).ToList();
-                    if (sent.Count > 0 && store.Flush() > 0
+                    if (store is not null && sent.Count > 0 && store.Flush() > 0
                         && sent.Select(k => replica.Get(k)?.Rev ?? 0).Max() is var rev and >= 1)
                         MeshPoker.PokeUi(rev, replica.Epoch, settings);
                     var (epoch, watermark) = (replica.Epoch, replica.Watermark);
-                    var changes = store.CatchUp();
+                    var changes = store?.CatchUp() ?? replica.Sync();
                     self = config?.Machine ?? self;
                     if (latency is not null && watermark > 0 && replica.Epoch == epoch)
                         latency.Record(changes, hint ? MeshUiLatency.Hint : MeshUiLatency.Poll, self);
