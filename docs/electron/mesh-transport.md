@@ -250,6 +250,7 @@ kind and metadata; the receiver checks the peer is allowed that kind and either 
 | `rpc` | one per link, opened first | JSON-RPC 2.0: `hello` (protocol, build vN, roster version, capabilities), roster fetch, ping, health, `/mesh/join` and `/mesh/poke` equivalents, CLI start | every member | highest |
 | `ui-sync` | one per link | MeshUiReplica rows and batches exactly as MESH_ARCHITECTURE.md section j (`{scope, k, v, deleted, rev, by, byUser, at, op}`, `{epoch, from, to, rows}`), acks with watermark | every member | high |
 | `roster` | one per exchange | the roster `hello` each way, then the signed roster from the side holding the newer one (section 5), as 4-byte length-prefixed JSON of at most 4 MiB on the channel's stream | every member | high |
+| `capacity` | one per exchange | a node's capacity (free RAM, CPU load, free subagent slots, admission level, its age when sent, how often it is measured) each way, one channel message of JSON (`CapacityExchange`, T3800) | every member | high |
 | `term-stream` | one per watched or driven session | the bytes and control messages `/sessions/{id}/stream` carries today, with the keyboard-holder rules | peer scope: list, watch, interact (as today) | normal |
 | `chat-session` | one per remote chat | the `chat.*` subset the Gateway's `/chats` routes proxy to ChatHost | peer scope, same ACL and sharing as `/sessions` | normal |
 | `file-transfer` | one per file | 1 MiB chunks, SHA-256 per chunk and for the whole file, resume from the last verified chunk, written to a temp name and renamed | every member, into the receiving node's inbox folder only | low |
@@ -298,6 +299,16 @@ the roster names as issuers may open `deploy` (`DeployChannel.FromIssuers`). `Sh
 there is no link or the peer refuses the channel. The Gateway uses the settings' defaults until its `--mesh-*` arguments
 carry them, and `orchestrator mesh deploy` choosing the channel needs a route from the CLI to the Gateway's link manager
 (follow-ups).
+
+**Node capacity (M.ORCH-T3800).** The daemon writes each reading it takes for its `mesh_resources` row (every
+`MeshResourcePublishSeconds`, 30) to this machine's `CapacityBook` too (`capacity.json` in the node keys folder) before it
+publishes the row, so a node whose shared database is out of reach still has one to send. The Gateway's `CapacityExchange`
+serves the `capacity` channel and, on each link this node dialled, opens an exchange as the link comes up and again every
+interval the reading names: the opener sends its reading, the answerer keeps it and answers with its own, so one exchange
+refreshes both sides. Each peer's latest reading is kept with when it arrived (`peer-capacity.json`) and dropped when its
+link goes down. `NodeCapacity.PeersFor` (the placement `orchestrator next --claim` runs, T3775) takes a peer's link reading
+over its row while the reading's age (its age when sent plus the time since) is within `MeshPaceStaleSeconds` (120); with
+no MindAttic link (as under Tailscale) or a stale reading it falls back to the row.
 
 **UI state over peers (T3704).** Stage 1: rows keep their order from the shared database's `mesh_ui_rev`; ui-sync
 replaces the `/mesh/poke` hint and the `/mesh/ui/stream` WebSocket as the push path, and the 30 s read of the store stays

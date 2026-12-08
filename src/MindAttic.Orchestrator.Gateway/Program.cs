@@ -91,6 +91,9 @@ try
             new MindAttic.Orchestrator.Mesh.MeshUiReplica(new MindAttic.Orchestrator.Settings.JsonStore()), options.MeshUiSync, log.Write);
         uiSync.Attach(meshLinks.Manager);
     }
+    // M.ORCH-T3800: this node's capacity, as the daemon last measured it, published to its peers over those links.
+    using var capacity = new MindAttic.Orchestrator.Mesh.Transport.CapacityExchange(MindAttic.Orchestrator.Mesh.Transport.CapacityBook.Default, log.Write);
+    if (meshLinks is not null) capacity.Attach(meshLinks.Manager);
     // M.ORCH-T3703: files from members land in the mesh inbox; builds from issuers are staged, checked and handed to node update.
     if (meshLinks is not null) GatewayDeployChannel.Register(meshLinks.Manager.Channels, options.DataDir, log.Write);
     var services = new GatewayServices
