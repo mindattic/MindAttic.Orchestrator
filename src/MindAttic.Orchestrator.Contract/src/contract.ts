@@ -932,6 +932,7 @@ export default defineContract({
     unattended: t
       .object({
         allocateOn: t.boolean().describe('The master /allocate switch.'),
+        pacing: t.boolean().describe('Whether pacing is on (the Pacing setting).'),
         memory: t.nullable(t.enum(['ok', 'tight', 'critical', 'emergency']).named('MemoryLevel')),
         logins: t.array(
           t.object({

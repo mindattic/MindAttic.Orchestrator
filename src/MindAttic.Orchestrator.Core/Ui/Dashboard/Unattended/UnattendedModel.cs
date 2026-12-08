@@ -37,11 +37,11 @@ public sealed record UnattendedLogin(string Email, string Name, UnattendedState 
     double? FiveHourUsed, int FiveHourCutoffPercent, double? WeeklyUsed, int WeeklyCutoffPercent, bool AllowedPastWeek,
     IReadOnlyList<string> Working, IReadOnlyList<string> Queued, IReadOnlyList<UnattendedCli> Clis);
 
-/// <summary>The unattended slice (M.ORCH-T3876): the master /allocate switch, the memory guard's level (null before a reading),
-/// every login but the API key's, and the open CLIs no login is known for.</summary>
-public sealed record UnattendedSlice(bool AllocateOn, MemoryLevel? Memory, IReadOnlyList<UnattendedLogin> Logins, IReadOnlyList<UnattendedCli> Unplaced)
+/// <summary>The unattended slice (M.ORCH-T3876): the master /allocate switch, whether pacing is on (the Pacing setting), the memory
+/// guard's level (null before a reading), every login but the API key's, and the open CLIs no login is known for.</summary>
+public sealed record UnattendedSlice(bool AllocateOn, bool Pacing, MemoryLevel? Memory, IReadOnlyList<UnattendedLogin> Logins, IReadOnlyList<UnattendedCli> Unplaced)
 {
-    public static UnattendedSlice Empty { get; } = new(true, null, [], []);
+    public static UnattendedSlice Empty { get; } = new(true, true, null, [], []);
 }
 
 /// <summary>One login folder as the slice reads it: its email, its name and whether it's signed in.</summary>
@@ -131,7 +131,7 @@ public sealed class UnattendedModel(Func<DateTime, UnattendedRead?> read) : IUiS
     }
 
     private static bool Same(UnattendedSlice a, UnattendedSlice b) =>
-        a.AllocateOn == b.AllocateOn && a.Memory == b.Memory && a.Logins.Count == b.Logins.Count && a.Unplaced.Count == b.Unplaced.Count &&
+        a.AllocateOn == b.AllocateOn && a.Pacing == b.Pacing && a.Memory == b.Memory && a.Logins.Count == b.Logins.Count && a.Unplaced.Count == b.Unplaced.Count &&
         a.Logins.Zip(b.Logins).All(p => p.First with { Working = [], Queued = [], Clis = [] } == p.Second with { Working = [], Queued = [], Clis = [] } &&
             p.First.Working.SequenceEqual(p.Second.Working) && p.First.Queued.SequenceEqual(p.Second.Queued) && p.First.Clis.SequenceEqual(p.Second.Clis, CliSame)) &&
         a.Unplaced.SequenceEqual(b.Unplaced, CliSame);
@@ -171,7 +171,7 @@ public sealed class UnattendedModel(Func<DateTime, UnattendedRead?> read) : IUiS
             logins.Add(new(email, dir.Name, state, line, until, five, fiveHourCutoff, week, weeklyCutoff, allowed, working, queued, mine));
         }
         var known = logins.Select(l => l.Email).ToHashSet(StringComparer.Ordinal);
-        return new(r.Settings.Allocate, r.Memory?.Level, logins, [.. clis.Where(c => c.Login is null || !known.Contains(c.Login))]);
+        return new(r.Settings.Allocate, r.Settings.Pacing, r.Memory?.Level, logins, [.. clis.Where(c => c.Login is null || !known.Contains(c.Login))]);
     }
 
     /// <summary>The slice as <c>orchestrator unattended</c> prints it: the master switch and the memory guard, then a line per login
@@ -181,7 +181,7 @@ public sealed class UnattendedModel(Func<DateTime, UnattendedRead?> read) : IUiS
     {
         var lines = new List<string>
         {
-            $"/allocate: {(slice.AllocateOn ? "on" : "paused globally")} · memory guard: {slice.Memory?.ToString().ToLowerInvariant() ?? "no reading"}",
+            $"/allocate: {(slice.AllocateOn ? "on" : "paused globally")} · pacing: {(slice.Pacing ? "on" : "off")} · memory guard: {slice.Memory?.ToString().ToLowerInvariant() ?? "no reading"}",
         };
         foreach (var l in slice.Logins)
         {

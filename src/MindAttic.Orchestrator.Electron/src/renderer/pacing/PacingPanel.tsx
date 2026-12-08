@@ -1,4 +1,4 @@
-import { Badge, Button, EmptyState } from "@mindattic/electron-react";
+import { Badge, Button, EmptyState, Toggle } from "@mindattic/electron-react";
 import type { SettingsContribution } from "@mindattic/electron-shell";
 import { useState } from "react";
 import { host } from "../host";
@@ -72,7 +72,7 @@ function LoginRow({ login, onCutoffs }: { readonly login: UnattendedLogin; reado
 }
 
 /**
- * Pacing and allocation (M.ORCH-T3773), over Core's unattended slice: pacing on or off (cmd.settings.set Pacing), the
+ * Pacing and allocation (M.ORCH-T3773), over Core's unattended slice: pacing on or off (one switch, cmd.settings.set Pacing), the
  * master /allocate switch (cmd.unattended.pauseAll and resumeAll), and per login its cutoffs (User Settings, cmd.orgs.limit),
  * lock (cmd.users.lock), its allowance past the weekly target and each CLI's /allocate. Nothing here changes on its own:
  * each control sends only what the person sets, and the API key is never listed or chosen.
@@ -83,6 +83,7 @@ export function PacingPanel() {
   const resume = host.useHostCall("cmd.unattended.resumeAll");
   const setSetting = host.useHostCall("cmd.settings.set");
   const [editing, setEditing] = useState<string | undefined>(undefined);
+  const [pacingSet, setPacingSet] = useState<{ readonly on: boolean; readonly was: boolean } | undefined>(undefined);
   if (!unattended)
     return <EmptyState title="Pacing and allocation" description="Waiting for UiHost's unattended state." />;
   const master = masterAction(unattended.allocateOn);
@@ -107,20 +108,22 @@ export function PacingPanel() {
       <div className="orch-people__row">
         <div className="orch-people__who">
           <span className="orch-people__name">Pace to the reset</span>
-          <span className="orch-people__facts">{pacingReasons.pacingState}</span>
+          <span className="orch-people__facts">
+            <Badge kind={unattended.pacing ? "success" : "warn"}>{unattended.pacing ? "on" : "off"}</Badge>
+          </span>
         </div>
-        <Button
+        <Toggle
+          checked={pacingSet?.was === unattended.pacing ? pacingSet.on : unattended.pacing}
           disabled={setSetting.loading}
-          onClick={() => void setSetting.call({ setting: "Pacing", value: "true" })}
-        >
-          Pacing on
-        </Button>
-        <Button
-          disabled={setSetting.loading}
-          onClick={() => void setSetting.call({ setting: "Pacing", value: "false" })}
-        >
-          Pacing off
-        </Button>
+          onCheckedChange={(on) => {
+            setPacingSet({ on, was: unattended.pacing });
+            void setSetting.call({ setting: "Pacing", value: String(on) }).then((saved) => {
+              if (saved !== true) setPacingSet(undefined);
+            });
+          }}
+          aria-label="Pacing"
+          data-testid="pacing-switch"
+        />
       </div>
       {unattended.logins.map((login) => (
         <LoginRow

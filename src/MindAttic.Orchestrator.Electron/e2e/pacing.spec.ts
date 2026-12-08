@@ -5,6 +5,7 @@ import { expect, testWithFakeHost as test } from "@mindattic/electron-testing/pl
 const email = "someone@example.com";
 const unattended = {
   allocateOn: true,
+  pacing: true,
   memory: "ok",
   logins: [
     {
@@ -61,10 +62,12 @@ test("a login's cutoffs, allowance and CLIs show; Lock sends cmd.users.lock", as
   expect((await fakeHost.calls.waitFor("cmd.users.lock")).params).toEqual({ email, locked: true });
 });
 
-test("Pause all and Pacing off send only what was pressed", async ({ window, fakeHost }) => {
+test("Pause all and the pacing switch send only what was pressed", async ({ window, fakeHost }) => {
   await window.evaluate(() => (location.hash = "#/code/panel/pacing"));
   await window.getByRole("button", { name: "Pause all: the master /allocate switch" }).click();
   await fakeHost.calls.waitFor("cmd.unattended.pauseAll");
-  await window.getByRole("button", { name: "Pacing off", exact: true }).click();
+  const pacing = window.getByRole("switch", { name: "Pacing" });
+  await expect(pacing).toBeChecked();
+  await pacing.click();
   expect((await fakeHost.calls.waitFor("cmd.settings.set")).params).toEqual({ setting: "Pacing", value: "false" });
 });

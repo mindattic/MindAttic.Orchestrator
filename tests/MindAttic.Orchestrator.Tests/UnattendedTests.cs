@@ -102,6 +102,19 @@ public sealed class UnattendedTests
     }
 
     [Test]
+    public void Pacing_is_the_setting()
+    {
+        var on = Read();
+        var off = on with { Settings = on.Settings with { Pacing = false } };
+        Assert.Multiple(() =>
+        {
+            Assert.That(UnattendedModel.Of(on, Now).Pacing, Is.True);
+            Assert.That(UnattendedModel.Of(off, Now).Pacing, Is.False);
+            Assert.That(UnattendedModel.Lines(UnattendedModel.Of(off, Now))[0], Does.Contain("pacing: off"));
+        });
+    }
+
+    [Test]
     public void The_cli_prints_the_slice()
     {
         var slice = UnattendedModel.Of(Read(), Now);

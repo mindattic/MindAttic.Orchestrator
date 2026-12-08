@@ -1098,8 +1098,10 @@ public sealed record UnattendedCli2(
 
 /// <summary>Each login's unattended state with its cutoffs, work, queue and CLIs; the API key is never listed (Core's UnattendedModel).</summary>
 /// <param name="AllocateOn">The master /allocate switch.</param>
+/// <param name="Pacing">Whether pacing is on (the Pacing setting).</param>
 public sealed record UnattendedSlice(
     [property: JsonPropertyName("allocateOn")] bool AllocateOn,
+    [property: JsonPropertyName("pacing")] bool Pacing,
     [property: JsonPropertyName("memory")] MemoryLevel3? Memory,
     [property: JsonPropertyName("logins")] IReadOnlyList<UnattendedLogin> Logins,
     [property: JsonPropertyName("unplaced")] IReadOnlyList<UnattendedCli2> Unplaced);

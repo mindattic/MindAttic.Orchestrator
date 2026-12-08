@@ -5128,6 +5128,10 @@
           "type": "boolean",
           "description": "The master /allocate switch."
         },
+        "pacing": {
+          "type": "boolean",
+          "description": "Whether pacing is on (the Pacing setting)."
+        },
         "memory": {
           "anyOf": [
             {
@@ -5342,6 +5346,7 @@
       },
       "required": [
         "allocateOn",
+        "pacing",
         "memory",
         "logins",
         "unplaced"

@@ -10,7 +10,6 @@ export type UnattendedCli = UnattendedLogin["clis"][number];
 export const pacingReasons = {
   allow: "Allowing a login past its weekly target needs a command in Core (M.ORCH-T4087).",
   allocate: "Turning /allocate on or off for one CLI or for others needs a command in Core (M.ORCH-T4087).",
-  pacingState: "Whether pacing is on isn't published yet (M.ORCH-T4087), so both are offered.",
 } as const;
 
 /** "42% of 98%", or "? of 98%" while the usage isn't known. */
