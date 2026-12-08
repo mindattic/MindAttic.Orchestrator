@@ -448,7 +448,7 @@ public static class AgentGate
             line = None
             try:
                 v = rl_status().get("five_hour_stop_percent")
-                if isinstance(v, (int, float)) and not isinstance(v, bool) and 1 <= v <= 100:
+                if isinstance(v, (int, float)) and not isinstance(v, bool) and {{Budget.UsageCutoffs.MinFiveHourPercent}} <= v <= 100:
                     line = float(v)
             except Exception:
                 pass
@@ -2172,6 +2172,15 @@ public static class AgentGate
             except Exception:
                 return {}
 
+        def pace_seconds(s):
+            # The status's pace_delay_seconds held to 0..MAX_HOLD: a half-deployed daemon's wild or non-numeric value can't
+            # hold every tool call for hours (M.ORCH-T3561).
+            try:
+                v = float(s.get("pace_delay_seconds", 0))
+                return min(max(v, 0.0), MAX_HOLD) if v == v else 0
+            except Exception:
+                return 0
+
         def delay():
             # The pace's hold. While the daemon is stalled or down (its file stale), the last pace it wrote still holds
             # until the window it was worked out for resets (M.ORCH-T205: the daemon stalled for 4 minutes under heavy
@@ -2179,12 +2188,12 @@ public static class AgentGate
             try:
                 s = status()
                 if s:
-                    return float(s.get("pace_delay_seconds", 0))
+                    return pace_seconds(s)
                 s = rl_status()
                 if s.get("source") != "MindAttic.Orchestrator" or not s.get("window_reset") or before_switch(s.get("timestamp"), True):
                     return 0
                 until = datetime.fromisoformat(str(s["window_reset"]).replace("Z", "+00:00")).timestamp()
-                return float(s.get("pace_delay_seconds", 0)) if time.time() < until else 0
+                return pace_seconds(s) if time.time() < until else 0
             except Exception:
                 return 0
 
@@ -2698,6 +2707,8 @@ public static class AgentGate
                 if text not in crossed:
                     crossed.append(text)
             daemon = s.get("memory_level") if s and s.get("memory_level") in MEMORY_LEVELS else "ok"
+            if daemon == "emergency" and live == "ok":
+                daemon = "tight"  # a half-deployed daemon's emergency alone can't refuse every tool call: the live reading must agree
             return max(live, daemon, key=MEMORY_LEVELS.index), free, lines, crossed
         def free_text(free):
             return (format(free, ".1f") + " GB RAM free") if free is not None else "RAM low"
@@ -2725,10 +2736,10 @@ public static class AgentGate
                     return None
                 floor = {{MemoryDefault(s => s.DiskHoldGb)}}
                 roots = [(os.environ.get("SystemDrive") or "C:") + "\\"]
+                daemon_hold = None
                 if s:
-                    if s.get("disk_hold"):
-                        return str(s["disk_hold"])
                     floor = float(s["disk_lines"].get("floor_gb", floor))
+                    daemon_hold = str(s["disk_hold"]) if s.get("disk_hold") else None
                     if isinstance(s.get("disk_roots"), list) and s["disk_roots"]:
                         roots = [str(r) for r in s["disk_roots"]]
                 if floor <= 0:
@@ -2747,9 +2758,30 @@ public static class AgentGate
                 if not free:
                     return None
                 root, gb = min(free, key=lambda f: f[1])
+                if daemon_hold:
+                    # The daemon's hold counts only while the live reading is near its floor (its resume margin), so a
+                    # half-deployed daemon's hold can't freeze every CLI on a drive with room.
+                    return daemon_hold if gb < floor * 2 else None
                 if gb >= floor:
                     return None
                 return "disk is nearly full (" + root + " has " + format(gb, ".1f") + " GB free, under the " + format(floor, "g") + " GB floor)"
+            except Exception:
+                return None
+
+        def subagent_allowance(s):
+            # The status's subagent allowance, a whole number from 0; None (no limit) when it isn't one. An allowance of 0 holds
+            # every new subagent, so it counts only while a live check agrees (a stop, Claude's own report at the line, memory
+            # or disk held, or the status's cool-off), never on a half-deployed daemon's say-so alone (M.ORCH-T3561).
+            try:
+                v = s.get("subagent_allowance")
+                if v is None or isinstance(v, bool) or not isinstance(v, (int, float)) or v != v or v < 0:
+                    return None
+                if v >= 1:
+                    return v
+                if (s.get("stop") or s.get("cool_off_percent") is not None or claude_stop() is not None
+                        or memory_now(s)[0] != "ok" or disk_held(s)):
+                    return v
+                return None
             except Exception:
                 return None
 
@@ -3104,7 +3136,7 @@ public static class AgentGate
                 blind = TX is None and not has_lock
                 try:
                     s = status()
-                    allowed = s.get("subagent_allowance")
+                    allowed = subagent_allowance(s)
                     try:
                         busy = running(s) + slots() if allowed is not None else 0
                         go = allowed is None or (not blind and busy < allowed)
