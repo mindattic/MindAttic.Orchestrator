@@ -1,12 +1,12 @@
-import { confirm, prompt, Spinner, TabStrip, toast, type TabItem } from "@mindattic/electron-react";
+import { confirm, Spinner, TabStrip, toast, type TabItem } from "@mindattic/electron-react";
 import type { PageProps } from "@mindattic/electron-shell";
-import type { ComponentType, DragEvent, KeyboardEvent } from "react";
+import type { ComponentType, DragEvent } from "react";
 import { openRoute } from "../app/routes";
 import { host } from "../host";
 import { BroadcastBanner } from "./BroadcastBanner";
 import { ghostText, tabReorderPlan } from "./drops";
 import { tabBadgeOf } from "../theme/variants";
-import { loginOfTab, loginTabs, renameCall, type LoginTabsEntry, type TabEntry } from "./tabStrip";
+import { loginOfTab, loginTabs, type LoginTabsEntry, type TabEntry } from "./tabStrip";
 import { TabLabel } from "./TabLabel";
 import { setDragGhost, useMovingTabs, useRunDrop } from "./useDrops";
 
@@ -24,7 +24,8 @@ function tabItem(tab: TabEntry, moving: boolean): TabItem {
 }
 
 /**
- * One login's CLI tabs, as WPF's CLI tab bar: badges, task colours, blink while waiting, Rename (F2) and close through commands.
+ * One login's CLI tabs, as WPF's CLI tab bar: badges, task colours, blink while waiting and close through its command; Rename (F2)
+ * is the kit command orchestrator.cli.rename.
  * Tabs drag to reorder and onto another login in the sidebar to move the CLI, with a ghost naming the tab while it moves.
  */
 export function LoginTabs({
@@ -35,7 +36,6 @@ export function LoginTabs({
   readonly selectedTabId?: string;
 }) {
   const close = host.useHostCall("cmd.tab.close");
-  const rename = host.useHostCall("cmd.tab.rename");
   const moving = useMovingTabs();
   const runDrop = useRunDrop();
 
@@ -52,22 +52,6 @@ export function LoginTabs({
     if (done === undefined) failed(`Couldn't close ${tab.title}.`);
   };
 
-  const askRename = async (tabId: string) => {
-    const tab = entry.tabs.find((item) => item.id === tabId);
-    if (!tab) return;
-    const typed = await prompt({ title: "Rename tab", label: "Name", defaultValue: tab.title, confirmLabel: "Rename" });
-    const params = renameCall(tab, typed);
-    if (!params) return;
-    const done = await rename.call(params);
-    if (done === undefined) failed(`Couldn't rename ${tab.title}.`);
-  };
-
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== "F2" || !selectedTabId) return;
-    event.preventDefault();
-    void askRename(selectedTabId);
-  };
-
   const onDragStart = (event: DragEvent<HTMLDivElement>) => {
     const key =
       event.target instanceof HTMLElement ? event.target.closest("[data-key]")?.getAttribute("data-key") : null;
@@ -76,7 +60,7 @@ export function LoginTabs({
   };
 
   return (
-    <div className="orch-login-tabs" onKeyDown={onKeyDown} onDragStart={onDragStart}>
+    <div className="orch-login-tabs" onDragStart={onDragStart}>
       <TabStrip
         label={`${entry.login} CLIs`}
         items={entry.tabs.map((tab) => tabItem(tab, moving.has(tab.id)))}

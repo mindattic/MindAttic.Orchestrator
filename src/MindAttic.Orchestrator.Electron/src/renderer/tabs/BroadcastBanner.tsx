@@ -1,11 +1,10 @@
 import { Button, toast } from "@mindattic/electron-react";
-import { useEffect } from "react";
 import { host } from "../host";
 import { broadcastPaused, pauseCall, watchersLine } from "./tabStrip";
 
 /**
  * WPF's "Being watched" banner over the shown CLI: who else has it on screen (the presence slice), and Pause broadcast
- * (Ctrl+Shift+B, even while the terminal holds focus) and Pause all through cmd.broadcast.pause (M.ORCH-T4035). It shows
+ * (Ctrl+Shift+B is the kit command orchestrator.cli.broadcast) and Pause all through cmd.broadcast.pause (M.ORCH-T4035). It shows
  * while someone watches or the CLI's broadcast is paused.
  */
 export function BroadcastBanner({ tabId }: { readonly tabId: string }) {
@@ -19,19 +18,6 @@ export function BroadcastBanner({ tabId }: { readonly tabId: string }) {
   const send = async (params: Parameters<typeof pause.call>[0]) => {
     if ((await pause.call(params)) === undefined) toast({ kind: "error", message: "Couldn't change the broadcast." });
   };
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!event.ctrlKey || !event.shiftKey || event.altKey || event.key.toLowerCase() !== "b") return;
-      event.preventDefault();
-      event.stopPropagation();
-      void send(pauseCall(tabId, !paused));
-    };
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown, true);
-    };
-  });
 
   if (!line && !paused) return null;
   const text = [line, paused ? "Broadcast paused: remote viewers see nothing until you resume." : undefined]

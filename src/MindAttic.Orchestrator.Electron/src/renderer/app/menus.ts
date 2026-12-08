@@ -5,7 +5,7 @@ import { openDashboardWindow } from "../dashboard/dashboardTabs";
 import { openNewCliDialog } from "../dialogs/NewCliDialog";
 import { openOpenProjectDialog, refreshProjects } from "../dialogs/OpenProjectDialog";
 import { toggleCompact } from "../shell/PhoneLayout";
-import { jumpToWaiting, stepCli, stepLogin } from "./keymap";
+import { cliShown, jumpToWaiting, renameShownCli, stepCli, stepLogin, toggleBroadcast } from "./keymap";
 import { openAdminShell, openTicketsApp, pendingReasons, restartDaemon, showRoadmap } from "./mainMenu";
 import { openRoute, panels, type PanelName } from "./routes";
 
@@ -86,6 +86,22 @@ export const commands: readonly CommandContribution[] = [
     category: "Dashboard",
     accelerator: "Ctrl+J",
     run: jumpToWaiting,
+  },
+  {
+    id: "orchestrator.cli.rename",
+    title: "Rename CLI tab…",
+    category: "Dashboard",
+    accelerator: "F2",
+    when: cliShown,
+    run: renameShownCli,
+  },
+  {
+    id: "orchestrator.cli.broadcast",
+    title: "Pause or resume broadcast",
+    category: "Dashboard",
+    accelerator: "Ctrl+Shift+B",
+    when: cliShown,
+    run: toggleBroadcast,
   },
   { id: "orchestrator.roadmap", title: "Roadmap", category: "Dashboard", run: () => void showRoadmap() },
   { id: "orchestrator.tickets.app", title: "Open Tickets", category: "Dashboard", run: () => void openTicketsApp() },
