@@ -1,0 +1,7 @@
+@* M.ORCH-T4182: the app's root component. It renders nothing of its own until the kit shell arrives (M.COMP-T503). *@
+<Router AppAssembly="typeof(Routes).Assembly">
+    <Found Context="routeData">
+        <RouteView RouteData="routeData" />
+    </Found>
+    <NotFound></NotFound>
+</Router>

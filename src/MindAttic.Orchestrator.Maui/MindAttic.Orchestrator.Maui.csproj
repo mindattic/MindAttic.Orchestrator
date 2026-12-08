@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <!--
+    M.ORCH-T4182: the MAUI + Blazor Hybrid frontend (docs/electron/maui.md): one window hosting a BlazorWebView on the
+    pages of MindAttic.Orchestrator.Blazor. Windows only, unpackaged (WindowsPackageType None) so it installs as a flat
+    folder. It references no Core, Term or WPF project: it is a client of the hosts, not a host.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>MindAttic.Orchestrator.Maui</RootNamespace>
+    <AssemblyName>MindAttic.Orchestrator.Maui</AssemblyName>
+    <UseMaui>true</UseMaui>
+    <SingleProject>true</SingleProject>
+    <EnableDefaultCssItems>false</EnableDefaultCssItems>
+    <WindowsPackageType>None</WindowsPackageType>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <ApplicationTitle>MindAttic Orchestrator</ApplicationTitle>
+    <ApplicationId>com.mindattic.orchestrator.maui</ApplicationId>
+    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationIcon>..\..\assets\logo.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MindAttic.Orchestrator.Blazor\MindAttic.Orchestrator.Blazor.csproj" />
+    <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Maui" Version="$(MauiVersion)" />
+  </ItemGroup>
+
+</Project>

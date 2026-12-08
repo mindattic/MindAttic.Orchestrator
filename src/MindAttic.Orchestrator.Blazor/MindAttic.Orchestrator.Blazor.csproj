@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <!--
+    M.ORCH-T4182: the pages of the MAUI + Blazor Hybrid frontend (docs/electron/maui.md), as a Razor class library on plain
+    net10.0. No MAUI reference, so its components are tested with bUnit and another host could serve them; no reference to
+    Core, Term or a WPF project, since the app is a client of the hosts.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>MindAttic.Orchestrator.Blazor</RootNamespace>
+    <AssemblyName>MindAttic.Orchestrator.Blazor</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <SupportedPlatform Include="browser" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="10.0.0" />
+  </ItemGroup>
+
+</Project>
