@@ -1,4 +1,5 @@
 using System.Globalization;
+using MindAttic.Orchestrator.FrontendStress.Drive;
 
 namespace MindAttic.Orchestrator.FrontendStress.Verbs;
 
@@ -18,8 +19,10 @@ public sealed class PlanVerb : IVerb
         foreach (var frontend in options.Frontends)
         {
             var exe = StressOptions.ExePath(frontend);
-            output.WriteLine($"  {frontend.Name,-10} {exe}{(File.Exists(exe) ? "" : "  (not found)")}");
+            output.WriteLine($"  {frontend.Name,-10} {exe}{(File.Exists(exe) ? "" : "  (not installed: not measured)")}");
+            output.WriteLine($"  {"",-10} driven through {Frontends.Describe(frontend)}");
         }
+        output.WriteLine($"  {Frontends.Platform}; each is driven by key events and evaluated script only.");
         output.WriteLine();
 
         var runSeconds = options.SettleSeconds + options.MeasureSeconds;

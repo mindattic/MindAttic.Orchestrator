@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using MindAttic.Orchestrator.FrontendStress.Drive;
 
 namespace MindAttic.Orchestrator.FrontendStress;
 
@@ -7,6 +8,10 @@ public sealed class FrontendOptions
 {
     public string Name { get; set; } = "";
     public string Exe { get; set; } = "";
+
+    /// <summary>What it draws in, which says how it takes a debugging port: <see cref="Frontends.Electron"/> or
+    /// <see cref="Frontends.WebView2"/>.</summary>
+    public string Engine { get; set; } = Frontends.WebView2;
 
     /// <summary>The WebView2 user data folder of a frontend that draws in one; its WebView2 processes are found by it.</summary>
     public string UserDataFolder { get; set; } = "";
@@ -44,7 +49,7 @@ public sealed class StressOptions
 
     public List<FrontendOptions> Frontends { get; set; } =
     [
-        new() { Name = "electron", Exe = DefaultExe("Electron") },
+        new() { Name = "electron", Exe = DefaultExe("Electron"), Engine = Drive.Frontends.Electron },
         new() { Name = "tauri", Exe = DefaultExe("Tauri") },
         new() { Name = "maui", Exe = DefaultExe("Maui") },
     ];
@@ -78,6 +83,9 @@ public sealed class StressOptions
     public int Repeats { get; set; } = 3;
     public double SoakHours { get; set; } = 8;
     public ThresholdOptions Thresholds { get; set; } = new();
+
+    /// <summary>How long a started frontend has to open its debugging port, and each DevTools command to answer.</summary>
+    public double DriveTimeoutSeconds { get; set; } = 30;
     public string ResultsRoot { get; set; } = "";
 
     /// <summary>The settings file read, or null when the defaults stood alone.</summary>
@@ -117,6 +125,7 @@ public sealed class StressOptions
         ("--leak-mb-per-hour <n>", "memory growth that fails a run"),
         ("--echo-ms <n>", "input-to-echo p95 that fails a run"),
         ("--stall-ms <n>", "time without an answer that counts as a stall"),
+        ("--drive-timeout-seconds <n>", "seconds for a frontend's debugging port, and each command on it"),
         ("--results-root <dir>", @"where results\<utc>\<frontend>\ goes"),
     ];
 
@@ -204,6 +213,7 @@ public sealed class StressOptions
                 case "--leak-mb-per-hour": ok = Number(value, out var leak); if (ok) Thresholds.LeakMbPerHour = leak; break;
                 case "--echo-ms": ok = Number(value, out var echo); if (ok) Thresholds.EchoMs = echo; break;
                 case "--stall-ms": ok = Number(value, out var stall); if (ok) Thresholds.StallMs = stall; break;
+                case "--drive-timeout-seconds": ok = Number(value, out var drive); if (ok) DriveTimeoutSeconds = drive; break;
                 case "--results-root": ResultsRoot = value; break;
                 default:
                     var frontend = name.EndsWith("-exe", StringComparison.Ordinal)
@@ -223,6 +233,8 @@ public sealed class StressOptions
         error = "";
         if (Frontends.Count == 0) error = "no frontends";
         else if (Frontends.Any(f => f.Name.Length == 0 || f.Exe.Length == 0)) error = "every frontend needs a name and an exe";
+        else if (Frontends.Any(f => !Drive.Frontends.IsEngine(f.Engine))) error = $"a frontend's engine is {Drive.Frontends.Electron} or {Drive.Frontends.WebView2}";
+        else if (DriveTimeoutSeconds <= 0) error = "driveTimeoutSeconds must be above 0";
         else if (Hosts.Any(h => h.Name.Length == 0 || h.Image.Length == 0)) error = "every host needs a name and an image";
         else if (Scenarios.Count == 0) error = "no scenarios";
         else if (Scenarios.Any(s => s.Name.Length == 0)) error = "every scenario needs a name";
@@ -251,9 +263,14 @@ public sealed class StressOptions
     /// root unless a setting names another, never the repo.</summary>
     public string ResultsFolder(DateTime utc)
     {
-        var root = ResultsRoot.Length > 0 ? Environment.ExpandEnvironmentVariables(ResultsRoot) : Path.Combine(TempRoot(), "frontend-stress");
-        return Path.Combine(Path.GetFullPath(root), "results", utc.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture));
+        return Path.Combine(Root(), "results", utc.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture));
     }
+
+    /// <summary>Where each started frontend's throwaway profile folder goes, beside the results.</summary>
+    public string ProfilesFolder() => Path.Combine(Root(), "profiles");
+
+    string Root() => Path.GetFullPath(
+        ResultsRoot.Length > 0 ? Environment.ExpandEnvironmentVariables(ResultsRoot) : Path.Combine(TempRoot(), "frontend-stress"));
 
     static string TempRoot()
     {

@@ -2,12 +2,16 @@
   // Every count and threshold of the frontend stress harness (M.ORCH-T3944). Each has the same default in StressOptions.cs
   // and an option on the command line: frontend-stress plan --help lists them.
 
-  // The frontends compared, each attached to the same UiHost. %VAR% is expanded.
+  // The frontends compared, each attached to the same UiHost. %VAR% is expanded. engine says how one takes a debugging
+  // port: electron (its own Chromium, by switch) or webview2 (by WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS).
   "frontends": [
-    { "name": "electron", "exe": "%MINDATTIC_RELEASE%MindAttic.Orchestrator\\MindAttic.Orchestrator.Electron.exe" },
-    { "name": "tauri", "exe": "%MINDATTIC_RELEASE%MindAttic.Orchestrator\\MindAttic.Orchestrator.Tauri.exe" },
-    { "name": "maui", "exe": "%MINDATTIC_RELEASE%MindAttic.Orchestrator\\MindAttic.Orchestrator.Maui.exe" }
+    { "name": "electron", "engine": "electron", "exe": "%MINDATTIC_RELEASE%MindAttic.Orchestrator\\MindAttic.Orchestrator.Electron.exe" },
+    { "name": "tauri", "engine": "webview2", "exe": "%MINDATTIC_RELEASE%MindAttic.Orchestrator\\MindAttic.Orchestrator.Tauri.exe" },
+    { "name": "maui", "engine": "webview2", "exe": "%MINDATTIC_RELEASE%MindAttic.Orchestrator\\MindAttic.Orchestrator.Maui.exe" }
   ],
+
+  // A started frontend has this long to open its debugging port, and each DevTools command this long to answer.
+  "driveTimeoutSeconds": 30,
 
   // The hosts every frontend shares, by process image; they are sampled apart from the frontends. A host that runs under
   // another program's exe also names a part of its command line: { "name": "chathost", "image": "node.exe", "commandLine": "ChatHost" }.
