@@ -414,8 +414,8 @@ public sealed class MeshEmulatorDbTests
         command.CommandText = "SELECT name FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.mesh_logins');";
         var columns = new List<string>();
         using (var reader = command.ExecuteReader()) while (reader.Read()) columns.Add(reader.GetString(0));
-        // M.ORCH-T2814 deliberately added the display name and usage columns (schema v8); still never a token or key.
+        // M.ORCH-T2814 deliberately added the display name and usage columns (schema v8), M.ORCH-T3541 the status (v15); still never a token or key.
         Assert.That(columns, Is.EquivalentTo(new[] { "machine", "login", "signed_in", "published", "display_name", "weekly_pct", "five_hour_pct",
-            "weekly_resets_at", "five_hour_resets_at", "usage_at" }), "machine, login, a flag and usage: never a token or key");
+            "weekly_resets_at", "five_hour_resets_at", "usage_at", "status" }), "machine, login, a flag, usage and status: never a token or key");
     }
 }
