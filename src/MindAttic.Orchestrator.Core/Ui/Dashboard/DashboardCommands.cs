@@ -269,6 +269,12 @@ public sealed class DashboardCommands
         PresenceModel.Add(commands, model.Presence);
         commands.Declare<MoveTabCommand, bool>(MoveTabCommand.Name, "a CLI tab's Move to, dropping a tree CLI on a login (MoveToAccountAsync)", p => MoveTab(model, p));
         commands.Declare<RestartDaemonCommand, bool>(RestartDaemonCommand.Name, "tray > Restart Daemon (Tray.RestartDaemon)");
+        commands.Handle<RestartDaemonCommand, bool>(RestartDaemonCommand.Name, _ =>
+        {
+            var installer = new MindAttic.Orchestrator.Setup.Installer();
+            installer.EnsureDaemon(installer.InstalledExe);
+            return true;
+        });
         commands.Declare<OpenProjectCommand, bool>(OpenProjectCommand.Name, "Projects menu > Open Project…, a login's + Add (OpenProjectWindow)",
             p => [.. Email(p.Login), .. Blank(p.Kind, "provider"), .. p.Repo is null ? [] : Blank(p.Repo, "repo")]);
         commands.Declare<RefreshProjectsCommand, bool>(RefreshProjectsCommand.Name, "Git menu and a login's menu > Refresh projects (RefreshProjectListAsync)",

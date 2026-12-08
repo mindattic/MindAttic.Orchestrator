@@ -4,7 +4,6 @@ import { test } from "node:test";
 import {
   closeHides,
   dotBitmap,
-  RESTART_DAEMON_TIP,
   TRAY_DOT,
   TRAY_IDS,
   TRAY_TOOLTIP,
@@ -21,13 +20,7 @@ void test("the tray menu is WPF's: Show, New CLI, Restart Daemon, then Exit", ()
   );
   const restart = items.find((item) => item.id === TRAY_IDS.restartDaemon);
   assert.ok(restart);
-  assert.equal(restart.enabled, false);
-  assert.equal(restart.toolTip, RESTART_DAEMON_TIP);
-  assert.ok(
-    items
-      .filter((item) => item.id !== TRAY_IDS.restartDaemon && item.type !== "separator")
-      .every((item) => item.enabled !== false),
-  );
+  assert.ok(items.filter((item) => item.type !== "separator").every((item) => item.enabled !== false));
 });
 
 void test("the model carries the icon, the tooltip and the menu", () => {
@@ -41,7 +34,7 @@ void test("each item maps to its action; New CLI runs the renderer's own command
   assert.deepEqual(trayAction(TRAY_IDS.show), { kind: "show" });
   assert.deepEqual(trayAction(TRAY_IDS.newCli), { kind: "run", command: "orchestrator.newCli" });
   assert.deepEqual(trayAction(TRAY_IDS.exit), { kind: "exit" });
-  assert.equal(trayAction(TRAY_IDS.restartDaemon), undefined);
+  assert.deepEqual(trayAction(TRAY_IDS.restartDaemon), { kind: "run", command: "orchestrator.daemon.restart" });
   assert.equal(trayAction("something.else"), undefined);
 });
 

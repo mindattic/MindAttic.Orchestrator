@@ -34,11 +34,6 @@ public sealed class Tray : IDisposable
         this.installer = installer;
         this.exe = exe;
         commands = (window.DataContext as ViewModels.MainViewModel)?.Dashboard.Commands;
-        commands?.Handle<RestartDaemonCommand, bool>(RestartDaemonCommand.Name, _ =>
-        {
-            installer.EnsureDaemon(exe);
-            return true;
-        });
         icon = new Forms.NotifyIcon
         {
             Icon = HealthyIcon,

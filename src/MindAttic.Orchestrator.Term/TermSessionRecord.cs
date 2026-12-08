@@ -86,10 +86,6 @@ public record TermSessionRecord
     /// session the orchestrator didn't start as an agent, or from an older host.</summary>
     [JsonPropertyName("agent")] public string? AgentId { get; init; }
 
-    /// <summary>What has passed through the host so far (M.ORCH-T3930), in a message only, never the registry file. Null from an
-    /// older host: its flow is unknown.</summary>
-    [JsonPropertyName("flow")] public TermFlowCounts? Flow { get; init; }
-
     /// <summary>True once the session's process has exited.</summary>
     [JsonIgnore] public bool Exited => State == TermSessionStates.Exited;
 }
@@ -121,10 +117,6 @@ public static class TermSessionEvents
     /// <summary>The session's own window (TermViewer <c>--own</c>, M.ORCH-T3329) was activated by the person: said so the
     /// dashboard can select the CLI. Nothing else changes.</summary>
     public const string Activated = "activated";
-
-    /// <summary>Only <see cref="TermSessionRecord.Flow"/> is news (M.ORCH-T3930): the host's totals, sent while they move.
-    /// Nothing else about the session changed.</summary>
-    public const string Flow = "flow";
 }
 
 /// <summary>The <c>term-session</c> bus payload (<see cref="TermBus.Kind"/>, v1): the session's record as it stands, plus
@@ -138,8 +130,8 @@ public sealed record TermSessionEvent : TermSessionRecord
     public TermSessionEvent(TermSessionRecord session, string sessionEvent) : base(session) => Event = sessionEvent;
 
     /// <summary><see cref="TermSessionEvents.Started"/>, <see cref="TermSessionEvents.Changed"/>, <see cref="TermSessionEvents.Ended"/>,
-    /// <see cref="TermSessionEvents.Undock"/>, <see cref="TermSessionEvents.Launcher"/>, <see cref="TermSessionEvents.Focus"/>,
-    /// <see cref="TermSessionEvents.Activated"/> or <see cref="TermSessionEvents.Flow"/>.</summary>
+    /// <see cref="TermSessionEvents.Undock"/>, <see cref="TermSessionEvents.Launcher"/>, <see cref="TermSessionEvents.Focus"/> or
+    /// <see cref="TermSessionEvents.Activated"/>.</summary>
     [JsonPropertyName("event")] public string Event { get; init; } = "";
 
     /// <summary>The record alone, without the event.</summary>

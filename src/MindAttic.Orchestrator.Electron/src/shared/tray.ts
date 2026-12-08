@@ -8,9 +8,6 @@ export const TRAY_IDS = {
   exit: "orchestrator.tray.exit",
 } as const;
 
-/** Why Restart Daemon is disabled: cmd.daemon.restart runs only in WPF's host so far. */
-export const RESTART_DAEMON_TIP = "Restart Daemon still runs in WPF's tray only (M.ORCH-T4082).";
-
 export const TRAY_TOOLTIP = "MindAttic Orchestrator";
 
 /** WPF's tray menu (Tray.BuildMenu): Show (its Open Dashboard), New CLI, Restart Daemon, then Exit, the only way to quit. */
@@ -18,7 +15,7 @@ export function trayMenu(): MenuItemModel[] {
   return [
     { id: TRAY_IDS.show, label: "Show" },
     { id: TRAY_IDS.newCli, label: "New CLI…" },
-    { id: TRAY_IDS.restartDaemon, label: "Restart Daemon", enabled: false, toolTip: RESTART_DAEMON_TIP },
+    { id: TRAY_IDS.restartDaemon, label: "Restart Daemon" },
     { type: "separator" },
     { id: TRAY_IDS.exit, label: "Exit" },
   ];
@@ -39,6 +36,7 @@ export function trayAction(id: string): TrayAction {
     case TRAY_IDS.show:
       return { kind: "show" };
     case TRAY_IDS.newCli:
+    case TRAY_IDS.restartDaemon:
       return { kind: "run", command: id };
     case TRAY_IDS.exit:
       return { kind: "exit" };

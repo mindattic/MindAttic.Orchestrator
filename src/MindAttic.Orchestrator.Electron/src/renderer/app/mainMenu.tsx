@@ -15,7 +15,6 @@ export const pendingReasons = {
   quickSaveAll: "Quick Save All still runs in WPF's dashboard only (M.ORCH-T4082).",
   quicksaveShown: "Quicksave shown CLI still runs in WPF's dashboard only (M.ORCH-T4082).",
   quickLoadAll: "Quick Load All still runs in WPF's dashboard only (M.ORCH-T4082).",
-  restartDaemon: "Restart Daemon still runs in WPF's tray only (M.ORCH-T4082).",
   projectSettings: "Project settings, Provider and Model need commands in Core (M.ORCH-T4083).",
   commit: "Commit and push needs the commit dialogs in Electron.",
   vault:
@@ -41,6 +40,7 @@ export const aboutInfo: AboutInfo = {
 interface MenuCalls {
   readonly roadmap: () => Promise<boolean>;
   readonly ticketsApp: () => Promise<boolean>;
+  readonly restartDaemon: () => Promise<boolean>;
   readonly root: string | undefined;
 }
 
@@ -56,6 +56,9 @@ export const showRoadmap = (): Promise<boolean> => calls?.roadmap() ?? Promise.r
 
 /** Dashboard > Open Tickets: Core's openTicketsApp, carried out by Main. */
 export const openTicketsApp = (): Promise<boolean> => calls?.ticketsApp() ?? Promise.resolve(notConnected());
+
+/** Shells > Restart Daemon, and the tray's: cmd.daemon.restart, which Core carries out (starts the daemon when none runs). */
+export const restartDaemon = (): Promise<boolean> => calls?.restartDaemon() ?? Promise.resolve(notConnected());
 
 /** Shells > Command Prompt or PowerShell (Admin): Main starts it elevated in the workspace root. */
 export async function openAdminShell(exe: AdminShell): Promise<boolean> {
@@ -79,6 +82,7 @@ export async function openAdminShell(exe: AdminShell): Promise<boolean> {
 export function MainMenuHost() {
   const roadmap = host.useHostCall("cmd.roadmap.show");
   const ticketsApp = host.useHostCall("cmd.tickets.app");
+  const daemon = host.useHostCall("cmd.daemon.restart");
   const projects = host.useHostState("projects");
   const hostInfo = host.useHostState("host.info");
   useEffect(() => {
@@ -88,12 +92,13 @@ export function MainMenuHost() {
     const own: MenuCalls = {
       roadmap: () => roadmap.call({}).then(carryOut),
       ticketsApp: () => ticketsApp.call({}).then(carryOut),
+      restartDaemon: () => daemon.call({}).then((ok) => ok === true),
       root: workspaceRootOf(projects?.projects.filter((p) => !p.notCloned).map((p) => p.path) ?? []),
     };
     calls = own;
     return () => {
       if (calls === own) calls = undefined;
     };
-  }, [roadmap, ticketsApp, projects]);
+  }, [roadmap, ticketsApp, daemon, projects]);
   return null;
 }

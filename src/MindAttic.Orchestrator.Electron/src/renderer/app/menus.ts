@@ -5,7 +5,7 @@ import { openDashboardWindow } from "../dashboard/dashboardTabs";
 import { openNewCliDialog } from "../dialogs/NewCliDialog";
 import { openOpenProjectDialog, refreshProjects } from "../dialogs/OpenProjectDialog";
 import { toggleCompact } from "../shell/PhoneLayout";
-import { openAdminShell, openTicketsApp, pendingReasons, showRoadmap } from "./mainMenu";
+import { openAdminShell, openTicketsApp, pendingReasons, restartDaemon, showRoadmap } from "./mainMenu";
 import { openRoute, panels, type PanelName } from "./routes";
 
 /** The command that opens panel `name`. */
@@ -39,6 +39,7 @@ export const commands: readonly CommandContribution[] = [
   { id: "orchestrator.projects.refresh", title: "Refresh projects", category: "Git", run: refreshProjects },
   { id: "orchestrator.roadmap", title: "Roadmap", category: "Dashboard", run: () => void showRoadmap() },
   { id: "orchestrator.tickets.app", title: "Open Tickets", category: "Dashboard", run: () => void openTicketsApp() },
+  { id: "orchestrator.daemon.restart", title: "Restart Daemon", category: "Dashboard", run: () => void restartDaemon() },
   {
     id: "orchestrator.shell.cmd",
     title: "Command Prompt (Admin)",
@@ -127,6 +128,6 @@ export const menus: readonly MenuContribution[] = [
     { id: "orchestrator.shell.cmd", label: "Command Prompt (Admin)" },
     { id: "orchestrator.shell.powershell", label: "PowerShell (Admin)" },
     separator,
-    pendingItem("orchestrator.daemon.restart", "Restart Daemon", pendingReasons.restartDaemon),
+    { id: "orchestrator.daemon.restart", label: "Restart Daemon" },
   ]),
 ];
