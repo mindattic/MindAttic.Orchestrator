@@ -85,6 +85,11 @@ public sealed record GatewaySettings
     [System.Text.Json.Serialization.JsonIgnore]
     public Mesh.Transport.MeshTraversalOptions? MeshTraversal { get; init; }
 
+    /// <summary>The channel settings of the link manager's registry (M.ORCH-T3796): the daemon sets them from
+    /// <see cref="Mesh.Transport.ChannelOptions.From"/> on each tick; null, or the defaults, adds no arguments.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public Mesh.Transport.ChannelOptions? MeshChannels { get; init; }
+
     /// <summary>The gateway's arguments for these settings (never a secret): what it runs with, and how the daemon tells a change.</summary>
     public IReadOnlyList<string> Arguments()
     {
@@ -119,6 +124,12 @@ public sealed record GatewaySettings
                 "--mesh-lan-discovery", t.LanDiscovery ? "on" : "off", "--mesh-lan-announce-seconds", N(t.LanAnnounce.TotalSeconds),
                 "--mesh-punch-timeout-seconds", N(t.Paths.PunchTimeout.TotalSeconds), "--mesh-direct-retry-seconds", N(t.Paths.DirectRetry.TotalSeconds),
                 "--mesh-punch-port", N(t.Paths.PunchPort), "--mesh-punch-probe-ms", N(t.Paths.Probe.TotalMilliseconds)]);
+        }
+        if (MeshChannels is { } c && c != Mesh.Transport.ChannelOptions.Default)
+        {
+            static string N(double n) => ((long)n).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            args.AddRange(["--mesh-channel-window-kb", N(c.Window / 1024), "--mesh-channel-message-kb", N(c.MaxMessage / 1024),
+                "--mesh-channel-open-seconds", N(c.OpenTimeout.TotalSeconds), "--mesh-channels-per-link", N(c.MaxPerLink)]);
         }
         return args;
     }

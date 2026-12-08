@@ -121,7 +121,8 @@ public sealed class ChannelRegistry(ChannelOptions options)
     }
 
     /// <summary>Accepts the channels the link's peer opens and runs each one's handler, until the link closes or
-    /// <paramref name="cancel"/> fires. Handlers already running go on until their channels end.</summary>
+    /// <paramref name="cancel"/> fires, or at once on a link that takes no streams (its accept throws
+    /// <see cref="NotSupportedException"/>, M.ORCH-T3796). Handlers already running go on until their channels end.</summary>
     public async Task ServeAsync(IPeerLink link, CancellationToken cancel = default)
     {
         var state = new LinkState();
@@ -130,7 +131,7 @@ public sealed class ChannelRegistry(ChannelOptions options)
             Stream stream;
             try { stream = await link.AcceptStreamAsync(cancel); }
             catch (Exception e) when (e is OperationCanceledException or System.Threading.Channels.ChannelClosedException or ObjectDisposedException or IOException
-                or System.Net.Quic.QuicException) { return; }
+                or System.Net.Quic.QuicException or NotSupportedException) { return; }
             _ = AcceptOneAsync(link, stream, state, cancel);
         }
     }

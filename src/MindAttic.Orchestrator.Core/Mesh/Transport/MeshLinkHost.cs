@@ -51,12 +51,14 @@ public sealed class MeshLinkHost : IAsyncDisposable
     /// <summary>Starts this node's links from its enrolment files; null, saying nothing, when the node isn't enrolled. Which paths a
     /// peer is dialled on is <paramref name="dial"/>'s; without one, NAT traversal's (<see cref="MeshTraversal"/>, M.ORCH-T3793)
     /// when <paramref name="traversal"/> names a rendezvous, which also runs LAN discovery when it is on; otherwise the QUIC port at
-    /// the member's machine name on the overlay.</summary>
+    /// the member's machine name on the overlay. The manager's channel registry runs with <paramref name="channels"/> when given
+    /// (M.ORCH-T3796).</summary>
     public static async Task<MeshLinkHost?> StartAsync(PeerLinkOptions options, Action<string> log,
-        Func<RosterMember, CancellationToken, Task<IPeerLink>>? dial = null, string? rosterFile = null, MeshTraversalOptions? traversal = null)
+        Func<RosterMember, CancellationToken, Task<IPeerLink>>? dial = null, string? rosterFile = null, MeshTraversalOptions? traversal = null,
+        ChannelOptions? channels = null)
     {
         if (LoadSecurity(new RosterStore(rosterFile ?? RosterStore.DefaultFile)) is not var (security, store, enrolled)) return null;
-        var manager = new PeerConnectionManager(security, options, log);
+        var manager = new PeerConnectionManager(security, options, log, channels is null ? null : new ChannelRegistry(channels));
         MeshLinkHost? started = null;
         MeshTraversal? paths = null;
         if (dial is null && traversal is not null && !string.IsNullOrWhiteSpace(traversal.Rendezvous))

@@ -36,6 +36,10 @@ internal sealed record GatewayOptions
           --mesh-link-handshake-seconds <n>  a mesh link's handshake may take, 2 to 120 (default 10)
           --mesh-link-retry-min-ms <n>    first redial of a dropped mesh link, 50 to 60000 (default 500)
           --mesh-link-retry-max-seconds <n>  longest wait between redials, 1 to 3600 (default 30)
+          --mesh-channel-window-kb <n>    credit each mesh channel grants its sender, in KB, 16 to 16384 (default 256)
+          --mesh-channel-message-kb <n>   largest message a mesh channel carries, in KB, 64 to 65536 (default 2048)
+          --mesh-channel-open-seconds <n> a mesh channel's open and its answer may take, 1 to 120 (default 10)
+          --mesh-channels-per-link <n>    channels a peer may hold open on one link, 4 to 4096 (default 256)
           Mesh links run only on a node enrolled in the mesh (orchestrator mesh join).
         With neither --cert-path nor --cert-thumbprint it serves a self-signed dev certificate: clients pin its SHA-256.
         """;
@@ -85,7 +89,17 @@ internal sealed record GatewayOptions
     /// <summary>The link options these make.</summary>
     public MindAttic.Orchestrator.Mesh.Transport.PeerLinkOptions MeshLinks => new(MeshQuicPort, TimeSpan.FromSeconds(MeshLinkIdleSeconds),
         TimeSpan.FromSeconds(MeshLinkKeepAliveSeconds), TimeSpan.FromSeconds(MeshLinkHandshakeSeconds), TimeSpan.FromMilliseconds(MeshLinkRetryMinMs),
-        TimeSpan.FromSeconds(Math.Max(MeshLinkRetryMaxSeconds, MeshLinkRetryMinMs / 1000.0)));
+        TimeSpan.FromSeconds(Math.Max(MeshLinkRetryMaxSeconds, MeshLinkRetryMinMs / 1000.0))) { ChannelWindow = MeshChannels.Window };
+
+    /// <summary>The channel numbers of the link manager's registry (M.ORCH-T3796), the daemon's <c>MeshChannel*</c> settings.</summary>
+    public int MeshChannelWindowKb { get; init; } = 256;
+    public int MeshChannelMessageKb { get; init; } = 2048;
+    public int MeshChannelOpenSeconds { get; init; } = 10;
+    public int MeshChannelsPerLink { get; init; } = 256;
+
+    /// <summary>The channel options these make.</summary>
+    public MindAttic.Orchestrator.Mesh.Transport.ChannelOptions MeshChannels => new(MeshChannelWindowKb * 1024, MeshChannelMessageKb * 1024,
+        TimeSpan.FromSeconds(MeshChannelOpenSeconds), MeshChannelsPerLink);
 
     /// <summary>NAT traversal's numbers (M.ORCH-T3793), the daemon's <c>MeshRendezvous*</c>, <c>MeshLan*</c> and path settings;
     /// no rendezvous leaves peers dialled on the overlay.</summary>
@@ -191,6 +205,10 @@ internal sealed record GatewayOptions
                 case "--mesh-link-handshake-seconds" when int.TryParse(value, out var lh) && lh is >= 2 and <= 120: o = o with { MeshLinkHandshakeSeconds = lh }; break;
                 case "--mesh-link-retry-min-ms" when int.TryParse(value, out var rn) && rn is >= 50 and <= 60000: o = o with { MeshLinkRetryMinMs = rn }; break;
                 case "--mesh-link-retry-max-seconds" when int.TryParse(value, out var rx) && rx is >= 1 and <= 3600: o = o with { MeshLinkRetryMaxSeconds = rx }; break;
+                case "--mesh-channel-window-kb" when int.TryParse(value, out var cw) && cw is >= 16 and <= 16384: o = o with { MeshChannelWindowKb = cw }; break;
+                case "--mesh-channel-message-kb" when int.TryParse(value, out var cm) && cm is >= 64 and <= 65536: o = o with { MeshChannelMessageKb = cm }; break;
+                case "--mesh-channel-open-seconds" when int.TryParse(value, out var co) && co is >= 1 and <= 120: o = o with { MeshChannelOpenSeconds = co }; break;
+                case "--mesh-channels-per-link" when int.TryParse(value, out var cp) && cp is >= 4 and <= 4096: o = o with { MeshChannelsPerLink = cp }; break;
                 case "--mesh-rendezvous" when MindAttic.Orchestrator.Mesh.Transport.MeshTraversalOptions.RendezvousAddress(value, 7446) is not null: o = o with { MeshRendezvous = value.Trim() }; break;
                 case "--mesh-rendezvous-port" when int.TryParse(value, out var rp) && rp is >= 1 and <= 65535: o = o with { MeshRendezvousPort = rp }; break;
                 case "--mesh-rendezvous-register-seconds" when int.TryParse(value, out var rr) && rr is >= 5 and <= 300: o = o with { MeshRendezvousRegisterSeconds = rr }; break;
