@@ -42,6 +42,11 @@ internal sealed record GatewayOptions
           --mesh-channels-per-link <n>    channels a peer may hold open on one link, 4 to 4096 (default 256)
           --mesh-ui-peer-batch-rows <n>   most shared-UI rows one ui-sync message carries to a peer, 1 to 5000 (default 500)
           --mesh-ui-peer-sync-ms <n>      how often the peer UI sync reads this machine's kept rows, 100 to 60000 (default 1000)
+          --mesh-file-chunk-kb <n>        each chunk of a mesh file transfer, in KB, 16 to 1536 (default 1024)
+          --mesh-file-max-mb <n>          largest file a mesh file transfer brings here, in MB, 1 to 65536 (default 4096)
+          --mesh-file-stall-seconds <n>   a mesh file transfer waits on its next message, 5 to 3600 (default 60)
+          --mesh-deploy-max-mb <n>        largest build the deploy channel brings here, in MB, 16 to 65536 (default 4096)
+          --mesh-deploy-timeout-minutes <n>  a build's install here may take, 5 to 240 (default 30)
           Mesh links run only on a node enrolled in the mesh (orchestrator mesh join).
         With neither --cert-path nor --cert-thumbprint it serves a self-signed dev certificate: clients pin its SHA-256.
         """;
@@ -109,6 +114,18 @@ internal sealed record GatewayOptions
 
     /// <summary>The ui-sync options these make.</summary>
     public MindAttic.Orchestrator.Mesh.Transport.UiSyncOptions MeshUiSync => new(MeshUiPeerBatchRows, TimeSpan.FromMilliseconds(MeshUiPeerSyncMs));
+
+    /// <summary>The file-transfer and deploy channels' numbers (M.ORCH-T3814), the daemon's <c>MeshFile*</c>, <c>MeshDeployMaxMb</c>
+    /// and <c>MeshDeployTimeoutMinutes</c> settings.</summary>
+    public int MeshFileChunkKb { get; init; } = 1024;
+    public int MeshFileMaxMb { get; init; } = 4096;
+    public int MeshFileStallSeconds { get; init; } = 60;
+    public int MeshDeployMaxMb { get; init; } = 4096;
+    public int MeshDeployTimeoutMinutes { get; init; } = 30;
+
+    /// <summary>The deploy options these make.</summary>
+    public MindAttic.Orchestrator.Mesh.Transport.DeployOptions MeshDeploy => new(MeshDeployMaxMb * 1024L * 1024, TimeSpan.FromMinutes(MeshDeployTimeoutMinutes),
+        new(MeshFileChunkKb * 1024, MeshFileMaxMb * 1024L * 1024, TimeSpan.FromSeconds(MeshFileStallSeconds)));
 
     /// <summary>NAT traversal's numbers (M.ORCH-T3793), the daemon's <c>MeshRendezvous*</c>, <c>MeshLan*</c> and path settings;
     /// no rendezvous leaves peers dialled on the overlay.</summary>
@@ -219,6 +236,11 @@ internal sealed record GatewayOptions
                 case "--mesh-channel-open-seconds" when int.TryParse(value, out var co) && co is >= 1 and <= 120: o = o with { MeshChannelOpenSeconds = co }; break;
                 case "--mesh-channels-per-link" when int.TryParse(value, out var cp) && cp is >= 4 and <= 4096: o = o with { MeshChannelsPerLink = cp }; break;
                 case "--mesh-ui-peer-batch-rows" when int.TryParse(value, out var ub) && ub is >= 1 and <= 5000: o = o with { MeshUiPeerBatchRows = ub }; break;
+                case "--mesh-file-chunk-kb" when int.TryParse(value, out var fc) && fc is >= 16 and <= 1536: o = o with { MeshFileChunkKb = fc }; break;
+                case "--mesh-file-max-mb" when int.TryParse(value, out var fm) && fm is >= 1 and <= 65536: o = o with { MeshFileMaxMb = fm }; break;
+                case "--mesh-file-stall-seconds" when int.TryParse(value, out var fs) && fs is >= 5 and <= 3600: o = o with { MeshFileStallSeconds = fs }; break;
+                case "--mesh-deploy-max-mb" when int.TryParse(value, out var dm) && dm is >= 16 and <= 65536: o = o with { MeshDeployMaxMb = dm }; break;
+                case "--mesh-deploy-timeout-minutes" when int.TryParse(value, out var dt) && dt is >= 5 and <= 240: o = o with { MeshDeployTimeoutMinutes = dt }; break;
                 case "--mesh-ui-peer-sync-ms" when int.TryParse(value, out var us) && us is >= 100 and <= 60000: o = o with { MeshUiPeerSyncMs = us }; break;
                 case "--mesh-rendezvous" when MindAttic.Orchestrator.Mesh.Transport.MeshTraversalOptions.RendezvousAddress(value, 7446) is not null: o = o with { MeshRendezvous = value.Trim() }; break;
                 case "--mesh-rendezvous-port" when int.TryParse(value, out var rp) && rp is >= 1 and <= 65535: o = o with { MeshRendezvousPort = rp }; break;

@@ -99,6 +99,11 @@ public sealed record GatewaySettings
     [System.Text.Json.Serialization.JsonIgnore]
     public Mesh.Transport.UiSyncOptions? MeshUiSync { get; init; }
 
+    /// <summary>The file-transfer and deploy channels' numbers (M.ORCH-T3814): the daemon sets it from
+    /// <see cref="Mesh.Transport.DeployOptions.From"/> on each tick; null, or the defaults, adds no arguments.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public Mesh.Transport.DeployOptions? MeshDeploy { get; init; }
+
     /// <summary>The gateway's arguments for these settings (never a secret): what it runs with, and how the daemon tells a change.</summary>
     public IReadOnlyList<string> Arguments()
     {
@@ -143,6 +148,13 @@ public sealed record GatewaySettings
         if (MeshUiSync is { } u && u != Mesh.Transport.UiSyncOptions.Default)
             args.AddRange(["--mesh-ui-peer-batch-rows", u.BatchRows.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 "--mesh-ui-peer-sync-ms", ((long)u.SyncEvery.TotalMilliseconds).ToString(System.Globalization.CultureInfo.InvariantCulture)]);
+        if (MeshDeploy is { } d && d != Mesh.Transport.DeployOptions.Default)
+        {
+            static string N(double n) => ((long)n).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            args.AddRange(["--mesh-file-chunk-kb", N(d.Files.ChunkBytes / 1024), "--mesh-file-max-mb", N(d.Files.MaxFileBytes / (1024 * 1024)),
+                "--mesh-file-stall-seconds", N(d.Files.Stall.TotalSeconds), "--mesh-deploy-max-mb", N(d.MaxBuildBytes / (1024 * 1024)),
+                "--mesh-deploy-timeout-minutes", N(d.ApplyTimeout.TotalMinutes)]);
+        }
         return args;
     }
 }
