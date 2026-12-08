@@ -83,6 +83,11 @@ internal sealed class GatewayServices
     /// None by default, and then it answers 404.</summary>
     public Func<MeshDeployRequest, CancellationToken, Task<MindAttic.Orchestrator.Mesh.Transport.DeployResult>>? MeshDeploy { get; init; }
 
+    /// <summary>Opens a peer's session over its mesh link for <c>GET /mesh/peers/{machine}/sessions/{id}/stream</c> (M.ORCH-T3880,
+    /// <see cref="GatewayPeerStream.For(MindAttic.Orchestrator.Mesh.Transport.PeerConnectionManager)"/>): the machine, the session,
+    /// whether only to watch; null when the roster names no such machine. None by default, and then it answers 404.</summary>
+    public Func<string, string, bool, CancellationToken, Task<Stream?>>? PeerStream { get; init; }
+
     /// <summary>Hands a mesh peer's poke at <c>POST /mesh/poke</c> to this machine's dashboards (M.ORCH-T2693); none by default.</summary>
     public Action<MeshPokeEvent> MeshPoked { get; init; } = _ => { };
 
@@ -468,6 +473,30 @@ internal static class GatewayApp
             {
                 g.Log.Error(ex, "a mesh deploy failed; contained");
                 return Results.StatusCode(StatusCodes.Status500InternalServerError);
+            }
+        });
+
+        // This machine's dashboard attaches to a peer's session over the peer's mesh link (M.ORCH-T3880): only from loopback, and
+        // only the owner's own interact token, never a peer's, as POST /mesh/deploy.
+        app.Map(GatewayPeerStream.Route, async (HttpContext http, string machine, string id) =>
+        {
+            try
+            {
+                if (http.Connection.RemoteIpAddress is not { } address || !IPAddress.IsLoopback(address)) { http.Response.StatusCode = StatusCodes.Status404NotFound; return; }
+                if (Authenticate(http, g) is not { } who)
+                {
+                    AuditRefusal(g, id, RemoteOf(http), TokenRefusal(http));
+                    http.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                    return;
+                }
+                if (!CanProbe(g, who) || who.Peer is not null) { http.Response.StatusCode = StatusCodes.Status403Forbidden; return; }
+                var watch = string.Equals(http.Request.Query["mode"], "watch", StringComparison.OrdinalIgnoreCase);
+                await GatewayPeerStream.ServeAsync(http, g, machine, id, watch).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                g.Log.Error(ex, $"streaming {TermProtocol.Sanitize(machine)}'s session {TermProtocol.Sanitize(id)} failed; contained");
+                if (!http.Response.HasStarted) http.Response.StatusCode = StatusCodes.Status500InternalServerError;
             }
         });
 

@@ -146,6 +146,8 @@ try
         MeshLink = meshLinks is null ? null : new MeshLinkEndpoint(meshLinks.AcceptWssAsync, options.MeshLinks.KeepAlive, options.MeshLinks.IdleTimeout),
         // M.ORCH-T3798: orchestrator mesh deploy on this machine ships a build over a peer's link at POST /mesh/deploy.
         MeshDeploy = meshLinks is null ? null : GatewayMeshDeploy.For(meshLinks.Manager, options.MeshDeploy),
+        // M.ORCH-T3880: this machine's dashboard attaches to a peer's session over that peer's link.
+        PeerStream = meshLinks is null ? null : GatewayPeerStream.For(meshLinks.Manager),
     };
     // M.ORCH-T3705: enrolled peers attach to this node's sessions over their links' term-stream channels, as the peer they proved.
     if (meshLinks is not null)

@@ -385,6 +385,15 @@ and the stream ends when the roster refuses the node. `TermStreamChannel.Connect
 holds one and falls back to the Gateway over the overlay otherwise. A chat-session carries one JSON-RPC 2.0 object per channel
 message (the `chat.*` subset, notifications for what a chat streams); the chat relay that serves it is M.ORCH-T3711.
 
+**A peer's session from this machine (M.ORCH-T3880).** The Gateway serves `GET /mesh/peers/{machine}/sessions/{id}/stream`
+(`GatewayPeerStream`), a WebSocket on loopback only, with the owner's own interact token as `POST /mesh/deploy` takes
+(never a peer's); `?mode=watch` only watches. The machine is resolved to its NodeId through the roster's members that
+aren't refused, and `TermStreamChannel.ConnectAsync` opens that peer's term-stream before the upgrade, with no overlay
+fallback: a machine the roster doesn't name answers 404, no link (or a channel that can't be had) 502, the peer's ACL
+refusal 404. Then the socket is accepted and TermHost frames cross both ways between a `WebSocketFrameStream` on it and
+the channel, each as read (a Hello's flags, `ScreenText` among them, kept), except `RefreshToken` frames, which the link
+has no credential for and drops. The client side is M.ORCH-T3882.
+
 **SQL (db-tunnel).** SQL Server on mindattic-01 then listens on loopback only. The node's connection string points at a
 local port the Gateway opens, which tunnels to it. SQL keeps its own logins and TLS; the tunnel adds mesh
 authentication in front, and removes the need to expose 1433 on any network.
