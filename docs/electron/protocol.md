@@ -88,7 +88,7 @@ works it out), `DashboardModel.Prompts` at `prompts` (read from the shared repli
 `DashboardModel.Plans.PhasesSource` at `phases` (set when the Roadmap is read), and `DashboardModel.LiveActivity` at
 `activity` and `DashboardModel.Billing` at `billing` (WPF's global tab feeds both), and `DashboardModel.Logins`' two
 `UiSliceValue` sources at `logins` and `charts` (set by `LoginCardsModel.Update`, which WPF doesn't call yet),
-`DashboardModel.Presence.Source` at `presence` (set by each `Snapshot` WPF takes) and `DashboardModel.Sidebar` at
+`DashboardModel.Presence.Source` at `presence` (set by each `Snapshot` WPF takes, and in UiHost by `DashboardModel.PresenceFeed`, M.ORCH-T4074) and `DashboardModel.Sidebar` at
 `sidebar` (set by `SidebarModel.Update`, which WPF doesn't call yet). Expansion and locks have no slice of their own: the
 sidebar carries them. `DashboardModel.Work`'s three `UiSliceValue` sources publish at `assigned`, `agents` and `repos`
 (WPF's global tab sets them as it applies the people and tickets, the agents read and the plan), `DashboardModel.Users.Source`
@@ -199,7 +199,7 @@ moving each WPF-fed one into Core (all required by the cut-over, M.ORCH-T3766):
 | `sessions` | Core: `SessionsModel`'s saving and loading flags, set only by quick save and load, which are host-run (2000 in UiHost), so idle there is right | - |
 | `waiting`, `notices` | Core: `DashboardModel.NoticesFeed` after each `LoginsFeed` pass: the CLIs asking the person, this machine's hosted ones by their badge (`TermActivity`) and every online peer's from `MeshFeed`'s last read, through `NoticesModel.Waiting.Update`, and the status bar's notices (`StatusNotices.Gather`: the snapshot's warnings, the host readout's disk hold and allocate pause, the mesh read's outage and schema lag, the shared UI's offline state, the stale checkouts and the waiting joins) through `NoticesModel.Shown`, capped at `MaxNotices`; WPF gathers its own the same way | M.ORCH-T4055 |
 | `notifications`, `inbox` | Core: `DashboardModel.InboxFeed`: after each `LoginsFeed` pass the owner inbox of its snapshot and plan (`OwnerInbox`), with the host's consent requests on a member's PC (`DashboardModel.Consents`, a `ConsentPoll` every `HubConsentPollSeconds` that WPF's `ConsentsNow` delegates to; `ReadConsents` stands in for it in tests), into `NoticesModel.Inbox`, and the shared toasts read through `NoticesModel.Live` on each pass, whenever a toast's shared row changes and when the next live one expires, the expired rows deleted; WPF still sets its own model | M.ORCH-T4056, M.ORCH-T4063 |
-| `presence` | This window's row: Electron reports its shown and open tabs and last input through `cmd.presence.report`, which Core `PresenceModel.Publish`es as WPF's presence timer does; the slice of the other nodes' marks (`PresenceModel.Snapshot`) is still worked out only by WPF (M.ORCH-T4074) | M.ORCH-T4057 |
+| `presence` | This window's row: Electron reports its shown and open tabs and last input through `cmd.presence.report`, which Core `PresenceModel.Publish`es as WPF's presence timer does; the slice of the other nodes' marks is worked out in Core by `PresenceFeed` (`PresenceModel.Snapshot` over the shared replica's presence rows and `MeshFeed`'s last read, each node named as the sidebar names it), after every mesh read and presence row change, as WPF's ShowPresence does | M.ORCH-T4057, M.ORCH-T4074 |
 
 ## 5. UiHost methods
 

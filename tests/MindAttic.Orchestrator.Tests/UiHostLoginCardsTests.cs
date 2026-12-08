@@ -31,7 +31,7 @@ public sealed class UiHostLoginCardsTests
         var read = Fixture(now);
         await using var host = await UiHostTestHost.StartAsync(builder => builder.Services.AddSingleton(
             new DashboardModel(new ThreadPoolUiScheduler(), new JsonStore(Path.Combine(dir, "store")), new OrchestratorOptions { WorkspaceRoot = dir })
-                { ReadMesh = static _ => null, FollowStatus = static (_, _) => Task.CompletedTask, ReadTabs = static (_, _) => null, ReadHostStatus = static (_, _) => null, ReadNotices = static (_, _) => null, ReadInbox = static (_, _) => null, ReadConsents = static _ => [], ReadLoginCards = _ => read }));
+                { ReadMesh = static _ => null, FollowStatus = static (_, _) => Task.CompletedTask, ReadTabs = static (_, _) => null, ReadHostStatus = static (_, _) => null, ReadNotices = static (_, _) => null, ReadInbox = static (_, _) => null, ReadConsents = static _ => [], ReadPresence = static _ => null, ReadLoginCards = _ => read }));
         var state = host.Service<IElectronState>();
 
         var logins = await Published<LoginsSlice>(state, OrchestratorStatePaths.Logins, s => s.Logins.Count == 2);

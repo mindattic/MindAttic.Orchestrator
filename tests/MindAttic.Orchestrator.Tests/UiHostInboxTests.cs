@@ -55,7 +55,7 @@ public sealed class UiHostInboxTests
         var model = new DashboardModel(new ThreadPoolUiScheduler(), new JsonStore(Path.Combine(dir, "store")), new OrchestratorOptions { WorkspaceRoot = dir })
         {
             ReadMesh = static _ => null, FollowStatus = static (_, _) => Task.CompletedTask, ReadLoginCards = _ => cards, ReadTabs = static (_, _) => null,
-            ReadHostStatus = static (_, _) => null, ReadNotices = static (_, _) => null, ReadConsents = _ => consents,
+            ReadHostStatus = static (_, _) => null, ReadNotices = static (_, _) => null, ReadConsents = _ => consents, ReadPresence = static _ => null,
         };
         await using var app = await UiHostTestHost.StartAsync(builder => builder.Services.AddSingleton(model));
 
@@ -76,7 +76,7 @@ public sealed class UiHostInboxTests
         var model = new DashboardModel(new ThreadPoolUiScheduler(), new JsonStore(Path.Combine(dir, "store")), new OrchestratorOptions { WorkspaceRoot = dir })
         {
             ReadMesh = static _ => null, FollowStatus = static (_, _) => Task.CompletedTask, ReadLoginCards = _ => cards, ReadTabs = static (_, _) => null,
-            ReadHostStatus = static (_, _) => null, ReadNotices = static (_, _) => null, ReadInbox = (_, _) => rows, ReadConsents = static _ => [],
+            ReadHostStatus = static (_, _) => null, ReadNotices = static (_, _) => null, ReadInbox = (_, _) => rows, ReadConsents = static _ => [], ReadPresence = static _ => null,
         };
         await using var app = await UiHostTestHost.StartAsync(builder => builder.Services.AddSingleton(model));
         var state = app.Service<IElectronState>();

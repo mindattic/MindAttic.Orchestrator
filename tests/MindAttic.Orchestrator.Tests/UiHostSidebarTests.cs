@@ -28,7 +28,7 @@ public sealed class UiHostSidebarTests
         var read = UiHostLoginCardsTests.Fixture(DateTime.UtcNow);
         await using var host = await UiHostTestHost.StartAsync(builder => builder.Services.AddSingleton(
             new DashboardModel(new ThreadPoolUiScheduler(), new JsonStore(Path.Combine(dir, "store")), new OrchestratorOptions { WorkspaceRoot = dir })
-                { ReadMesh = static _ => null, FollowStatus = static (_, _) => Task.CompletedTask, ReadTabs = static (_, _) => null, ReadHostStatus = static (_, _) => null, ReadNotices = static (_, _) => null, ReadInbox = static (_, _) => null, ReadConsents = static _ => [], ReadLoginCards = _ => read }));
+                { ReadMesh = static _ => null, FollowStatus = static (_, _) => Task.CompletedTask, ReadTabs = static (_, _) => null, ReadHostStatus = static (_, _) => null, ReadNotices = static (_, _) => null, ReadInbox = static (_, _) => null, ReadConsents = static _ => [], ReadPresence = static _ => null, ReadLoginCards = _ => read }));
         var state = host.Service<IElectronState>();
 
         var sidebar = await UiHostLoginCardsTests.Published<SidebarSlice>(state, OrchestratorStatePaths.Sidebar,
@@ -55,7 +55,7 @@ public sealed class UiHostSidebarTests
             new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase) { ["far-pc"] = "FarBox" }, [], 120, false, now, 300, false, 60, [], "");
         await using var host = await UiHostTestHost.StartAsync(builder => builder.Services.AddSingleton(
             new DashboardModel(new ThreadPoolUiScheduler(), new JsonStore(Path.Combine(dir, "store")), new OrchestratorOptions { WorkspaceRoot = dir })
-                { ReadMesh = _ => mesh, FollowStatus = static (_, _) => Task.CompletedTask, ReadTabs = static (_, _) => null, ReadHostStatus = static (_, _) => null, ReadNotices = static (_, _) => null, ReadInbox = static (_, _) => null, ReadConsents = static _ => [], ReadLoginCards = _ => read }));
+                { ReadMesh = _ => mesh, FollowStatus = static (_, _) => Task.CompletedTask, ReadTabs = static (_, _) => null, ReadHostStatus = static (_, _) => null, ReadNotices = static (_, _) => null, ReadInbox = static (_, _) => null, ReadConsents = static _ => [], ReadPresence = static _ => null, ReadLoginCards = _ => read }));
         var state = host.Service<IElectronState>();
 
         var sidebar = await UiHostLoginCardsTests.Published<SidebarSlice>(state, OrchestratorStatePaths.Sidebar, s => s.Machines.Count == 2);

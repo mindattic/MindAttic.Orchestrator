@@ -7,7 +7,7 @@ namespace MindAttic.Orchestrator.UiHost;
 /// (M.ORCH-T3645); <see cref="SliceAdapter"/> publishes its slices (M.ORCH-T3771). While it runs, the ticket tree follows the
 /// ticket database (M.ORCH-T3872) and the login cards are worked out in Core (M.ORCH-T4020), the sidebar built from them
 /// (M.ORCH-T4021), with the other mesh machines from Core's mesh read (M.ORCH-T4030), and the work, users, orgs, plans and activity slices from the same
-/// reads (M.ORCH-T4024, M.ORCH-T4025, M.ORCH-T4026), as are the tabs, hostStats and billing slices (M.ORCH-T4046), the waiting and notices slices (M.ORCH-T4055) and the notifications and inbox slices (M.ORCH-T4056), the host's consent requests on a member's PC among them (M.ORCH-T4063); the status stream's pushed meter readings are laid over the login cards
+/// reads (M.ORCH-T4024, M.ORCH-T4025, M.ORCH-T4026), as are the tabs, hostStats and billing slices (M.ORCH-T4046), the waiting and notices slices (M.ORCH-T4055) and the notifications and inbox slices (M.ORCH-T4056), the host's consent requests on a member's PC among them (M.ORCH-T4063), and the presence slice's other nodes' marks (M.ORCH-T4074); the status stream's pushed meter readings are laid over the login cards
 /// (M.ORCH-T4051).</summary>
 internal sealed class DashboardModelService(DashboardModel model) : IHostedService
 {
@@ -29,6 +29,7 @@ internal sealed class DashboardModelService(DashboardModel model) : IHostedServi
         model.NoticesFeed.Start();
         model.InboxFeed.Start();
         model.LoginsFeed.Start();
+        model.PresenceFeed.Start();
         watching = model.TicketTree.WatchAsync(stopping.Token);
         following = model.FollowStatusAsync(stopping.Token);
         return Task.CompletedTask;
@@ -50,6 +51,7 @@ internal sealed class DashboardModelService(DashboardModel model) : IHostedServi
         model.HostStatusFeed.Dispose();
         model.NoticesFeed.Dispose();
         model.InboxFeed.Dispose();
+        model.PresenceFeed.Dispose();
         model.Consents.Dispose();
         sidebar.Dispose();
         model.Stop();

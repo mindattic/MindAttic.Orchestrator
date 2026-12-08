@@ -213,6 +213,17 @@ public sealed class DashboardModel : IUiSliceSource
     /// <summary>This dashboard's mesh presence and the other nodes' marks (M.ORCH-T3682), made on first use.</summary>
     public Presence.PresenceModel Presence => LazyInitializer.EnsureInitialized(ref presence, () => new(MeshUi, Store));
 
+    private Presence.PresenceFeed? presenceFeed;
+
+    /// <summary>What each pass of <see cref="PresenceFeed"/> reads (M.ORCH-T4074): the other nodes' marks from the shared UI replica
+    /// and the last mesh read by default; a test hands in its fixture, and null from it keeps the last slice.</summary>
+    public Func<DateTime, Presence.PresenceSlice?>? ReadPresence { get; init; }
+
+    /// <summary>Works out the presence slice in Core after each mesh read and presence row change once started (M.ORCH-T4074), so a
+    /// host with no WPF publishes the other nodes' marks live; UiHost starts it, made on first use.</summary>
+    public Presence.PresenceFeed PresenceFeed => LazyInitializer.EnsureInitialized(ref presenceFeed,
+        () => new(this, ReadPresence ?? Dashboard.Presence.PresenceFeed.Reader(this)));
+
     /// <summary>The sidebar's shared expanded nodes (M.ORCH-T3682), made on first use.</summary>
     public Presence.ExpansionModel Expansion => LazyInitializer.EnsureInitialized(ref expansion, () => new(MeshUi.Replica, Scheduler));
 

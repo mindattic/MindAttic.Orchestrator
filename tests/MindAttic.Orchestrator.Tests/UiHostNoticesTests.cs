@@ -78,7 +78,7 @@ public sealed class UiHostNoticesTests
             new DashboardModel(new ThreadPoolUiScheduler(), new JsonStore(Path.Combine(dir, "store")), new OrchestratorOptions { WorkspaceRoot = dir })
             {
                 ReadMesh = static _ => null, FollowStatus = static (_, _) => Task.CompletedTask, ReadLoginCards = _ => cards,
-                ReadTabs = static (_, _) => null, ReadHostStatus = static (_, _) => null, ReadNotices = (_, _) => read, ReadInbox = static (_, _) => null, ReadConsents = static _ => [],
+                ReadTabs = static (_, _) => null, ReadHostStatus = static (_, _) => null, ReadNotices = (_, _) => read, ReadInbox = static (_, _) => null, ReadConsents = static _ => [], ReadPresence = static _ => null,
             }));
         var state = app.Service<IElectronState>();
 
