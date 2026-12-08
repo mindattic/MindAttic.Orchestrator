@@ -407,10 +407,14 @@ in `docs/MESH_ACCEPTANCE.md` (M.ORCH-T3399) shows every feature below working as
   Dissertation.NestedHierarchyAbstraction the contracts, the concerns that moved and the epic's tree.
 
 ### E24. Electron desktop UI — M.ORCH-T3575 — planned (1700)
-A second desktop UI, `MindAttic.Orchestrator.Electron.exe` (Electron and React over a headless .NET UiHost and a Node
-ChatHost running the Claude Agent SDK), with a Claude Code-style chat page per Claude CLI and an Electron counterpart for
-every WPF dashboard component. The WPF app becomes `MindAttic.Orchestrator.Wpf.exe` and keeps working beside it until
-parity is verified on both nodes. Generic plumbing comes from the shared kit `MindAttic.Components.Electron.*`; the
+The replacement desktop UI, `MindAttic.Orchestrator.Electron.exe` (Electron and React over a headless .NET UiHost and a
+Node ChatHost running the Claude Agent SDK), with a Claude Code-style chat page per Claude CLI and an Electron
+counterpart for every WPF dashboard component. Owner direction 2026-12-07 (M.ORCH-T3807): one headless .NET backend and
+three frontends built against it and compared by a stress test (M.ORCH-T3944): Electron + React, a Tauri 2 shell around
+the same renderer (M.ORCH-T3911) and MAUI + Blazor Hybrid (M.ORCH-T3927). The product is a desktop app on Windows,
+macOS and Linux; the web app and remote browser and phone clients are parked (phone access stays RDP). WPF is frozen
+(M.ORCH-T3819): the app is renamed `MindAttic.Orchestrator.Wpf.exe` and runs only until parity is verified on both
+nodes and the owner signs off; then its projects are archived and removed from the build (M.ORCH-T3829). Generic plumbing comes from the shared kit `MindAttic.Components.Electron.*`; the
 Orchestrator owns ChatHost, the DashboardModel in Core, the mesh transport and the pages. Design:
 [electron/architecture.md](electron/architecture.md), [electron/protocol.md](electron/protocol.md). Nothing here is
 built yet.
@@ -529,9 +533,9 @@ built yet.
 #### F24.13 Build, release and install — M.ORCH-T3625 — planned
 - **S24.13.1 One command builds and checks everything** — M.ORCH-T3626
   Given `run.ps1`, when it runs, then the Electron stack is built and checked beside the .NET build.
-- **S24.13.2 Electron installs beside WPF** — M.ORCH-T3627
-  Given a release, when it installs or mesh deploy ships it, then both UIs are installed with their shortcuts and the
-  same vN, and a busy ChatHost survives the update.
+- **S24.13.2 Electron installs with its shortcuts** — M.ORCH-T3627
+  Given a release, when it installs or mesh deploy ships it, then Electron is installed with its shortcuts and the same
+  vN (the frozen WPF app too, only until it is retired), and a busy ChatHost survives the update.
 - **S24.13.3 Automated checks guard the UI** — M.ORCH-T3628
   Given `/test`, when it runs, then Playwright smoke tests launch the packaged app.
 #### F24.14 Production hardening — M.ORCH-T3629 — planned
@@ -546,8 +550,8 @@ built yet.
   Given docs/electron/parity.md, when it is checked on SnowCrash and Omni, then every WPF item has a passing Electron
   counterpart or a fix ticket.
 - **S24.15.2 Electron is the default UI** — M.ORCH-T3634
-  Given parity verified and the owner's sign-off, when a node starts, then Electron opens by default and WPF stays
-  launchable.
+  Given parity verified and the owner's sign-off, when a node starts, then Electron opens by default (or the
+  frontend the stress test picks, M.ORCH-T3944), and WPF is archived and removed from the build (M.ORCH-T3829).
 
 ### Added by MAT-T477 (owner stories and cross-repo links)
 - **F M.ORCH-T2522 Job and ticket events travel over Relay** (epic M.ORCH-T2475, MS-109)
@@ -613,7 +617,7 @@ Also outside it: **E23, the standardized Orchestrator mesh** (M.ORCH-T3308, prio
 cut-over and a runbook; the owner switches the mesh from Tailscale by hand.
 
 Also outside it: **E24, the Electron desktop UI** (M.ORCH-T3575, priority 1700, planned): ends with Electron as
-the default UI after a recorded parity check; WPF stays installed.
+the default UI after a recorded parity check; WPF is then archived and removed from the build (M.ORCH-T3829).
 
 Outside that sequence and ahead of it in the queue: **E22, the mesh as one synchronized app** (M.ORCH-T2912, priority
 1100, planned), the owner's top priority since 2026-12-04.
