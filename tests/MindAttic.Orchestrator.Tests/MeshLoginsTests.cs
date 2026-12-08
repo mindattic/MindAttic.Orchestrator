@@ -195,6 +195,7 @@ public sealed class MeshLoginsTests
         using var reader = command.ExecuteReader();
         while (reader.Read()) columns.Add(reader.GetString(0));
         Assert.That(columns, Is.EqualTo(new[] { "display_name", "five_hour_pct", "five_hour_resets_at", "login", "machine", "published", "signed_in",
-            "usage_at", "weekly_pct", "weekly_resets_at" }), "M.ORCH-T2814 added the usage columns on purpose; never a token or key");
+            "status", "usage_at", "weekly_pct", "weekly_resets_at" }),
+            "M.ORCH-T2814 added the usage columns and M.ORCH-T3541 the status on purpose; never a token or key");
     }
 }
