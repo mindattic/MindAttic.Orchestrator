@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using MindAttic.Orchestrator.Mesh;
+using MindAttic.Orchestrator.Ui.Dashboard.Notices;
 using MindAttic.Orchestrator.Wpf.ViewModels;
 
 namespace MindAttic.Orchestrator.Tests;

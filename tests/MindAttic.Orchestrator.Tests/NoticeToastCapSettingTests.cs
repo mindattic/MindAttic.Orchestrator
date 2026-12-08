@@ -1,4 +1,5 @@
 using MindAttic.Orchestrator.Settings;
+using MindAttic.Orchestrator.Ui.Dashboard.Notices;
 using MindAttic.Orchestrator.Wpf.ViewModels;
 using NUnit.Framework;
 

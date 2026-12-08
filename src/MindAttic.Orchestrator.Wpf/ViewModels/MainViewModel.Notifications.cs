@@ -1,5 +1,6 @@
 using System.Windows.Input;
 using MindAttic.Components.Wpf.Mvvm;
+using MindAttic.Orchestrator.Ui.Dashboard.Notices;
 
 namespace MindAttic.Orchestrator.Wpf.ViewModels;
 
@@ -33,7 +34,7 @@ public sealed partial class MainViewModel
     public string NotificationsBadge => BadgeOf(NotificationsCount);
 
     /// <summary>The list's title, with its count.</summary>
-    public string NotificationsTitle => NotificationsCount > 0 ? $"Notifications ({NotificationsCount})" : "Notifications";
+    public string NotificationsTitle => NoticeBadges.NotificationsTitle(NotificationsCount);
 
     /// <summary>Re-reads the badge and title on every tab after <see cref="AllToasts"/> changes.</summary>
     private void RaiseNotificationCounts()
@@ -49,29 +50,13 @@ public sealed partial class MainViewModel
     private void PublishToast(ToastViewModel toast)
     {
         if (toast.IsShared) return;
-        var replica = Root.MeshUi.Replica;
-        var key = SharedToasts.Key(toast.Id);
-        if (replica.Value(key) is not null) return;
-        replica.Edit(key, SharedToasts.ValueOf(SharedToasts.RowOf(toast)));
-        Root.MeshUi.Tick();
+        NoticeModel.Publish(toast.Id, SharedToasts.RowOf(toast));
     }
 
     /// <summary>Deletes <paramref name="toast"/>'s shared row, so it goes from every node; nothing when it has none.</summary>
     private void UnpublishToast(ToastViewModel toast) => UnpublishToasts([toast.Id]);
 
-    private void UnpublishToasts(IEnumerable<string> ids)
-    {
-        var replica = Root.MeshUi.Replica;
-        var any = false;
-        foreach (var id in ids)
-        {
-            var key = SharedToasts.Key(id);
-            if (replica.Value(key) is null) continue;
-            replica.Edit(key, null);
-            any = true;
-        }
-        if (any) Root.MeshUi.Tick();
-    }
+    private void UnpublishToasts(IEnumerable<string> ids) => NoticeModel.MarkRead(ids);
 
     /// <summary>Prunes <see cref="AllToasts"/> (<see cref="PruneToasts"/>) and deletes the shared rows of the toasts it dropped.</summary>
     private void PruneAllToasts()
@@ -105,10 +90,10 @@ public sealed partial class MainViewModel
     private void SyncSharedToasts()
     {
         var all = allToasts;
-        var replica = MeshUi.Replica;
-        var live = SharedToasts.Live(replica.Rows, DateTime.UtcNow, ToastLifetime, MaxToasts, out var expired);
+        var model = NoticeModel;
+        var live = model.Live(DateTime.UtcNow, ToastLifetime, MaxToasts, out var expired);
         var ids = live.Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
-        foreach (var gone in all.Where(t => !ids.Contains(t.Id) && (t.IsShared || replica.Get(SharedToasts.Key(t.Id)) is { Deleted: true } || expired.Contains(t.Id))).ToList())
+        foreach (var gone in all.Where(t => !ids.Contains(t.Id) && (t.IsShared || model.IsDeleted(t.Id) || expired.Contains(t.Id))).ToList())
         {
             foreach (var tab in loginTabs) tab.Toasts.Remove(gone);
             all.Remove(gone);

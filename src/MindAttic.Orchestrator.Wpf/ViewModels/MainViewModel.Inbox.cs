@@ -6,6 +6,7 @@ using MindAttic.Components.Wpf.Mvvm;
 using MindAttic.Orchestrator.Scheduling;
 using MindAttic.Orchestrator.Settings;
 using MindAttic.Orchestrator.Status;
+using MindAttic.Orchestrator.Ui.Dashboard.Notices;
 
 namespace MindAttic.Orchestrator.Wpf.ViewModels;
 
@@ -16,44 +17,47 @@ namespace MindAttic.Orchestrator.Wpf.ViewModels;
 /// waiting to join a milestone (M.ORCH-T1685) can be approved or declined; a milestone's growth is only told.</summary>
 public sealed class InboxRowViewModel(OwnerInboxItem item, DateTime nowUtc, IReadOnlyList<PersonOptionViewModel>? people = null)
 {
+    /// <summary>The row's data and which actions apply, from Core (M.ORCH-T3684).</summary>
+    internal InboxRow Row { get; } = InboxRow.Of(item, nowUtc);
+
     /// <summary>What names it across refreshes.</summary>
-    public string Key { get; } = item.Key;
+    public string Key => Row.Key;
     /// <summary>The raw kind (<see cref="OwnerInbox"/>'s constants), for what buttons apply; <see cref="Kind"/> is its label.</summary>
-    internal string RawKind { get; } = item.Kind;
+    internal string RawKind => Row.RawKind;
     /// <summary>Its kind, as a word: Approve, Waiting on you, Stale, Orphaned, Sign in, Consent.</summary>
-    public string Kind { get; } = OwnerInbox.KindLabel(item.Kind);
+    public string Kind => Row.Kind;
     /// <summary>Which one: a ticket id, a login's email, a consent request's id.</summary>
-    public string Id { get; } = item.Id;
+    public string Id => Row.Id;
     /// <summary>What it is.</summary>
-    public string Title { get; } = item.Title;
+    public string Title => Row.Title;
     /// <summary>The ticket it opens in Tickets Desktop; null when it isn't a ticket.</summary>
-    public string? TicketId { get; } = item.TicketId;
+    public string? TicketId => Row.TicketId;
     /// <summary>Whether it is a ticket (its id is a link).</summary>
-    public bool IsTicket => TicketId is not null;
+    public bool IsTicket => Row.IsTicket;
     /// <summary>Its repo and how long it has waited, "MindAttic.Orchestrator · 2d ago"; either part alone, or empty.</summary>
-    public string Where { get; } = string.Join(" · ", new[] { item.Repo, item.SinceUtc is { } since ? Formatting.Ago(since, nowUtc) : null }.Where(p => !string.IsNullOrEmpty(p)));
+    public string Where => Row.Where;
     /// <summary>The command that answers it.</summary>
-    public string Action { get; } = item.Action;
+    public string Action => Row.Action;
     /// <summary>What a screen reader says for the row.</summary>
-    public string AccessibleName { get; } = $"{OwnerInbox.KindLabel(item.Kind)}: {item.Id}. {item.Title}. {item.Action}";
+    public string AccessibleName => Row.AccessibleName;
 
     /// <summary>Whether "Approve" applies: an open ticket waiting for approval.</summary>
-    public bool CanApprove => RawKind == OwnerInbox.Approval;
+    public bool CanApprove => Row.CanApprove;
     /// <summary>Whether "Clear" applies: a ticket parked with the <c>waiting-on-owner</c> label.</summary>
-    public bool CanClearWaiting => RawKind == OwnerInbox.WaitingOnOwner;
+    public bool CanClearWaiting => Row.CanClearWaiting;
     /// <summary>Whether "Release" applies: a stale or orphaned claim, the same release the Queue's own button runs.</summary>
-    public bool CanRelease => RawKind is OwnerInbox.Orphaned or OwnerInbox.Stale;
+    public bool CanRelease => Row.CanRelease;
     /// <summary>Whether "Work it now" applies: approving or clearing it is also enough to try dispatching it at once.</summary>
-    public bool CanWorkNow => RawKind is OwnerInbox.Approval or OwnerInbox.WaitingOnOwner;
+    public bool CanWorkNow => Row.CanWorkNow;
     /// <summary>Whether it can be delegated to someone else, or back to nobody: any ticket item.</summary>
-    public bool CanDelegate => IsTicket;
+    public bool CanDelegate => Row.CanDelegate;
 
     /// <summary>The milestone a waiting addition would join (M.ORCH-T1685); null for any other row.</summary>
-    public string? MilestoneId { get; } = item.MilestoneId;
+    public string? MilestoneId => Row.MilestoneId;
     /// <summary>The ticket or epic waiting to join <see cref="MilestoneId"/>; null for any other row.</summary>
-    public string? MilestoneItem { get; } = item.MilestoneItem;
+    public string? MilestoneItem => Row.MilestoneItem;
     /// <summary>Whether "Approve" and "Decline" for a milestone addition apply: a ticket or epic waiting to join a milestone.</summary>
-    public bool CanAnswerAddition => RawKind == OwnerInbox.MilestoneAddition && MilestoneId is not null && MilestoneItem is not null;
+    public bool CanAnswerAddition => Row.CanAnswerAddition;
 
     /// <summary>The Delegate picker's choice: starts on whoever already has it (<see cref="OwnerInboxItem.Assignee"/>), else
     /// "Unassigned". The ComboBox sets it as the row is browsed; only the Delegate button commits it, so browsing the list
@@ -124,20 +128,15 @@ public sealed partial class MainViewModel
     /// <summary>The count on the Inbox button: empty with nothing waiting, "99+" past 99.</summary>
     public string InboxBadge => BadgeOf(InboxCount);
 
-    internal static string BadgeOf(int count) => count <= 0 ? "" : count > 99 ? "99+" : count.ToString(CultureInfo.InvariantCulture);
+    internal static string BadgeOf(int count) => NoticeBadges.Badge(count);
 
     /// <summary>The Inbox button's tooltip and accessible name.</summary>
     public string InboxToolTip => InboxLine(InboxCount);
 
-    internal static string InboxLine(int count) => count switch
-    {
-        <= 0 => "Inbox: nothing is waiting on you",
-        1 => "Inbox: 1 item is waiting on you",
-        _ => $"Inbox: {count} items are waiting on you",
-    };
+    internal static string InboxLine(int count) => NoticeBadges.InboxLine(count);
 
     /// <summary>The list's title, with its count.</summary>
-    public string InboxTitle => InboxCount > 0 ? $"Inbox ({InboxCount})" : "Inbox";
+    public string InboxTitle => NoticeBadges.InboxTitle(InboxCount);
 
     /// <summary>Whether the inbox list is open; the same on every tab.</summary>
     public bool IsInboxOpen { get => Root.isInboxOpen; set { Root.isInboxOpen = value; RaiseOnEveryTab(nameof(IsInboxOpen)); } }

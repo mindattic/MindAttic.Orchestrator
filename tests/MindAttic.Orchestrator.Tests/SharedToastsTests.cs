@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using MindAttic.Orchestrator.Mesh;
+using MindAttic.Orchestrator.Ui.Dashboard.Notices;
 using MindAttic.Orchestrator.Wpf.ViewModels;
 
 namespace MindAttic.Orchestrator.Tests;
@@ -12,13 +13,13 @@ public class SharedToastsTests
     private static readonly DateTime Now = new(2026, 12, 5, 12, 0, 0, DateTimeKind.Utc);
     private static readonly TimeSpan Default = TimeSpan.FromMinutes(2);
 
-    private static KeyValuePair<string, MeshUiState.Row> Stored(string id, SharedToasts.Row? row, bool deleted = false, string? key = null)
+    private static KeyValuePair<string, MeshUiState.Row> Stored(string id, ToastRow? row, bool deleted = false, string? key = null)
     {
         var k = key ?? SharedToasts.Key(id);
         return new(k, new MeshUiState.Row("owner", k, row is null ? null : SharedToasts.ValueOf(row), deleted, 1, Guid.NewGuid(), "node", null, Now));
     }
 
-    private static SharedToasts.Row At(int secondsAgo, double? lifetime = null) =>
+    private static ToastRow At(int secondsAgo, double? lifetime = null) =>
         new("Repo needs you", "Waiting.", "waiting", Now.AddSeconds(-secondsAgo), lifetime);
 
     [Test]
@@ -39,7 +40,7 @@ public class SharedToastsTests
     [Test]
     public void A_row_round_trips_with_its_named_fields()
     {
-        var row = new SharedToasts.Row("Looks stuck", "A session repeats.", "over", Now, 900, "Repo.A", "M.ORCH-T1", "Jordan");
+        var row = new ToastRow("Looks stuck", "A session repeats.", "over", Now, 900, "Repo.A", "M.ORCH-T1", "Jordan");
         var json = SharedToasts.ValueOf(row);
         Assert.Multiple(() =>
         {

@@ -1,5 +1,6 @@
 ﻿using System.Windows.Input;
 using MindAttic.Components.Wpf.Mvvm;
+using MindAttic.Orchestrator.Ui.Dashboard.Notices;
 using Sessions = MindAttic.Orchestrator.Sessions;
 
 namespace MindAttic.Orchestrator.Wpf.ViewModels;
@@ -14,25 +15,19 @@ public sealed partial class MainViewModel
     /// <summary>A CLI waiting on the person: its open tab, or a mesh peer's listed CLI with none here, and since when (UTC).</summary>
     internal sealed record WaitingCli(string Key, DateTime SinceUtc, TerminalPaneViewModel? Pane, Sessions.WallSession? Peer);
 
-    private readonly Dictionary<string, DateTime> waitingSince = new(StringComparer.Ordinal);
     private List<WaitingCli> waiting = [];
     private System.Windows.Threading.DispatcherTimer? waitingTimer, waitingWatch;
     private object? waitingRead;
     private ICommand? jumpToWaitingCommand;
 
     /// <summary>"N waiting": how many CLIs are blocked on the person here and on every mesh peer; empty while none is.</summary>
-    public string WaitingText => Root.waiting.Count is var n and > 0 ? $"{n} waiting" : "";
+    public string WaitingText => WaitingClis.Text(Root.waiting.Count);
 
     /// <summary>Whether the tab strip's "N waiting" shows.</summary>
     public bool ShowsWaiting => Root.waiting.Count > 0;
 
     /// <summary>Its accessible name and callout: what it does, and the shortcut.</summary>
-    public string WaitingToolTip => Root.waiting.Count switch
-    {
-        0 => "",
-        1 => "1 CLI is waiting on you: show it (Ctrl+J)",
-        var n => $"{n} CLIs are waiting on you: show the one waiting longest, then the next (Ctrl+J)",
-    };
+    public string WaitingToolTip => WaitingClis.ToolTip(Root.waiting.Count);
 
     /// <summary>Ctrl+J and the "N waiting" badge: the next CLI waiting on the person, longest wait first.</summary>
     public ICommand JumpToWaitingCommand => jumpToWaitingCommand ??= new RelayCommand(() => Root.JumpToWaiting());
@@ -84,8 +79,8 @@ public sealed partial class MainViewModel
                     if (tab is null || !(tab.ShowsPaneBusyBadge || tab.ShowsPaneGoalBadge || tab.ShowsPaneIdleBadge)) found.Add((session.Key, tab, session));
                 }
             }
-            foreach (var key in waitingSince.Keys.Where(k => found.All(f => f.Key != k)).ToList()) waitingSince.Remove(key);
-            var next = found.Select(f => new WaitingCli(f.Key, waitingSince.TryGetValue(f.Key, out var since) ? since : waitingSince[f.Key] = nowUtc, f.Pane, f.Peer))
+            var since = NoticeModel.Waiting.Update(found.Select(f => f.Key), nowUtc).ToDictionary(w => w.Key, w => w.SinceUtc, StringComparer.Ordinal);
+            var next = found.Select(f => new WaitingCli(f.Key, since[f.Key], f.Pane, f.Peer))
                 .OrderBy(w => w.SinceUtc).ThenBy(w => w.Key, StringComparer.Ordinal).ToList();
             var changed = next.Count != waiting.Count;
             waiting = next;
@@ -105,12 +100,7 @@ public sealed partial class MainViewModel
 
     /// <summary>Which of <paramref name="keys"/> (longest wait first) to show next: the one after <paramref name="shown"/> when it
     /// is one of them, wrapping to the first; otherwise the first. Null when none waits.</summary>
-    internal static int? NextWaitingIndex(IReadOnlyList<string> keys, string? shown)
-    {
-        if (keys.Count == 0) return null;
-        var at = shown is null ? -1 : keys.ToList().IndexOf(shown);
-        return at < 0 ? 0 : (at + 1) % keys.Count;
-    }
+    internal static int? NextWaitingIndex(IReadOnlyList<string> keys, string? shown) => WaitingClis.NextIndex(keys, shown);
 
     private void JumpToWaiting()
     {
