@@ -94,7 +94,7 @@ public sealed class MeshUiReplica
     private readonly Dictionary<string, (Guid OpId, DateTime At)> acked = new(StringComparer.Ordinal);
     private readonly List<LostEdit> lost = [];
     private readonly Dictionary<string, MeshUiState.Row> rows = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, PeerEdit> peer = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<PeerEdit>> peer = new(StringComparer.Ordinal);
     private readonly List<Op> outbox = [];
     private readonly HashSet<Guid> unsaved = [];
     private readonly HashSet<Guid> dropped = [];
@@ -155,7 +155,7 @@ public sealed class MeshUiReplica
             lock (gate)
             {
                 var shown = new Dictionary<string, MeshUiState.Row>(rows, StringComparer.Ordinal);
-                foreach (var edit in peer.Values.Where(Stands)) shown[edit.Key] = PeerRow(edit);
+                foreach (var key in peer.Keys) if (Winner(key) is { } edit) shown[key] = PeerRow(edit);
                 foreach (var op in outbox) shown[op.Key] = PendingRow(op);
                 return shown;
             }
@@ -179,13 +179,16 @@ public sealed class MeshUiReplica
     public string? Value(string key) => Get(key) is { Deleted: false } row ? row.Value : null;
 
     /// <summary>The peer's edit standing over the store's row for <paramref name="key"/>; null when none does.</summary>
-    public PeerEdit? Peer(string key) { lock (gate) return peer.TryGetValue(key, out var edit) && Stands(edit) ? edit : null; }
+    public PeerEdit? Peer(string key) { lock (gate) return Winner(key); }
 
-    /// <summary>A copy of every peer's edit standing over the store's rows.</summary>
-    public IReadOnlyList<PeerEdit> PeerEdits { get { lock (gate) return [.. peer.Values.Where(Stands)]; } }
+    /// <summary>A copy of every peer edit held that the store hasn't passed, the ones shown and the ones kept in case they come to
+    /// be (M.ORCH-T3916).</summary>
+    public IReadOnlyList<PeerEdit> PeerEdits { get { lock (gate) return [.. HeldEdits()]; } }
 
-    /// <summary>Takes in <paramref name="edit"/>, made without the store, when it beats the peer edit held for its key and the store
-    /// holds no revision above its base; answers whether it was taken. Announces the key when it now shows differently.</summary>
+    /// <summary>Takes in <paramref name="edit"/>, made without the store, unless the store holds a revision above its base or a held
+    /// edit makes it moot (one with a base as high and an HLC as high); answers whether it was taken. Per key the edit shown is the
+    /// one with the highest HLC among those the store hasn't passed, so a node shows the same whatever order the rows and edits came
+    /// in (M.ORCH-T3916). Announces the key when it now shows differently.</summary>
     public bool Apply(PeerEdit edit)
     {
         var changes = new List<Change>();
@@ -203,10 +206,22 @@ public sealed class MeshUiReplica
     private bool MergePeer(PeerEdit edit)
     {
         if (!MeshUiKeys.IsShared(edit.Key) || !Stands(edit)) return false;
-        if (peer.TryGetValue(edit.Key, out var held) && held.Hlc.CompareTo(edit.Hlc) >= 0) return false;
-        peer[edit.Key] = edit;
+        if (!peer.TryGetValue(edit.Key, out var held)) peer[edit.Key] = held = [];
+        held.RemoveAll(e => !Stands(e));
+        if (held.Exists(e => Covers(e, edit))) return false;
+        held.RemoveAll(e => Covers(edit, e));
+        held.Add(edit);
         return true;
     }
+
+    /// <summary>Whether <paramref name="a"/> makes <paramref name="b"/> moot: whenever the store leaves <paramref name="b"/> standing it
+    /// leaves <paramref name="a"/> too, and <paramref name="a"/>'s HLC is as high.</summary>
+    private static bool Covers(PeerEdit a, PeerEdit b) => a.BaseRev >= b.BaseRev && a.Hlc.CompareTo(b.Hlc) >= 0;
+
+    /// <summary>The edit shown for <paramref name="key"/>: the highest HLC among the held edits the store hasn't passed.</summary>
+    private PeerEdit? Winner(string key) => peer.TryGetValue(key, out var held) ? held.Where(Stands).MaxBy(e => e.Hlc) : null;
+
+    private IEnumerable<PeerEdit> HeldEdits() => peer.Values.SelectMany(h => h).Where(Stands);
 
     private bool Stands(PeerEdit edit) => edit.BaseRev >= (rows.GetValueOrDefault(edit.Key)?.Rev ?? 0);
 
@@ -482,7 +497,7 @@ public sealed class MeshUiReplica
 
     private MeshUiState.Row? Shown(string key) =>
         outbox.Find(o => o.Key == key) is { } op ? PendingRow(op)
-        : peer.TryGetValue(key, out var edit) && Stands(edit) ? PeerRow(edit)
+        : Winner(key) is { } edit ? PeerRow(edit)
         : rows.GetValueOrDefault(key);
 
     private MeshUiState.Row PeerRow(PeerEdit edit) => new(Scope, edit.Key, edit.Value, edit.Value is null, edit.BaseRev, edit.OpId, edit.Writer, null, edit.At);
@@ -537,12 +552,12 @@ public sealed class MeshUiReplica
                 (saved.Scope, saved.Epoch, saved.Watermark) = (Scope, epoch, watermark);
                 saved.Rows = [.. rows.Values.OrderBy(r => r.Rev)];
                 saved.Outbox = [.. outbox];
-                saved.Peer = [.. peer.Values.Where(Stands)];
+                saved.Peer = [.. HeldEdits()];
             });
         }
         catch (InvalidDataException)
         {
-            try { store.Save(StateName, new Saved { Scope = Scope, Epoch = epoch, Watermark = watermark, Rows = [.. rows.Values.OrderBy(r => r.Rev)], Outbox = [.. outbox], Peer = [.. peer.Values.Where(Stands)] }); }
+            try { store.Save(StateName, new Saved { Scope = Scope, Epoch = epoch, Watermark = watermark, Rows = [.. rows.Values.OrderBy(r => r.Rev)], Outbox = [.. outbox], Peer = [.. HeldEdits()] }); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DbException) { return; }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DbException) { return; }
