@@ -217,8 +217,8 @@ Slices (filled in by M.ORCH-T3646 and the Core extraction tasks T3679 to T3690):
   | `cmd.billing.set` | `SetBillingCommand { mode }` (team or api) | bool | the billing switch | host |
   | `cmd.cli.new` | `NewCliCommand { login, repo, machine?, prompt?, provider?, model?, kind?, elevated? }` (repo: a roster repo or a folder's full path; kind terminal or, Claude only, chat) | bool | Dashboard menu > New CLI…, Ctrl+Shift+N (NewCliWindow's Start; Electron's NewCliDialog) | Core: a terminal CLI started headless here, its tab docking once its host registers (WPF opens its own tab instead; a peer machine or a chat answers false) |
   | `cmd.cli.providers` | none | `CliProvider[] { key, name, models }` (the Launcher's, its current model first) | the New CLI dialog's provider and model lists | Core |
-  | `cmd.tab.close` | `CloseTabCommand { tabId }` | bool (closed) | a CLI tab's close button (asks first, as before) | host |
-  | `cmd.tab.rename` | `RenameTabCommand { tabId, title }` | bool | a CLI tab's Rename… | host |
+  | `cmd.tab.close` | `CloseTabCommand { tabId }` | bool (closed) | a CLI tab's close button (the page asks first): Core's `TabActions` ends its hosted session on this machine and drops the tab from the tabs slice; a peer machine's tab, or a host that won't end, answers false (M.ORCH-T4034) | Core |
+  | `cmd.tab.rename` | `RenameTabCommand { tabId, title }` | bool | a CLI tab's Rename…: the tabs slice's title (M.ORCH-T4034) | Core |
   | `cmd.tab.move` | `MoveTabCommand { tabId, toLogin }` (refused when the tabs slice has it on that login) | bool | a CLI tab's Move to, dropping a tree CLI on a login | host |
   | `cmd.daemon.restart` | none | bool | tray > Restart Daemon | host (the tray) |
   | `cmd.project.open` | `OpenProjectCommand { login, repo?, kind }` (no repo: General Prompt) | bool | Projects menu > Open Project…, a login's + Add | host |

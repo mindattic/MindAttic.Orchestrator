@@ -60,7 +60,7 @@ public sealed class DashboardWorkCommandsTests
     [Test]
     public async Task Host_commands_are_refused_until_the_host_handles_them()
     {
-        var outcome = await NewModel().Commands.InvokeAsync(CloseTabCommand.Name, new CloseTabCommand("tab1"));
+        var outcome = await NewModel().Commands.InvokeAsync(OpenProjectCommand.Name, new OpenProjectCommand("a@b.com", null, "claude"));
 
         Assert.That(outcome.Ok, Is.False);
         Assert.That(outcome.Problems.Single(), Does.Contain("isn't run by this host"));
