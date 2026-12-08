@@ -1,0 +1,87 @@
+/* The Plans modal and phases view (M.ORCH-T3736): WPF's plan cards, and each repo's Roadmap phase. */
+.orch-plans-modal,
+.orch-plans,
+.orch-phases {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ma-space-6);
+}
+
+.orch-phases {
+  padding: var(--ma-space-6);
+}
+
+.orch-roadmap {
+  display: flex;
+  align-items: center;
+  gap: var(--ma-space-6);
+}
+
+.orch-roadmap__bar {
+  flex: 1;
+}
+
+.orch-plan__title {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--ma-link);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.orch-plan__title:hover {
+  text-decoration: underline;
+}
+
+.orch-plan__where,
+.orch-plan__empty,
+.orch-phase__line,
+.orch-epic__id,
+.orch-epic__who {
+  color: var(--ma-muted);
+}
+
+.orch-plan__status strong {
+  color: var(--ma-warn);
+  margin-inline-end: var(--ma-space-4);
+}
+
+.orch-plan__where,
+.orch-plan__status,
+.orch-plan__summary,
+.orch-phase__line {
+  overflow-wrap: anywhere;
+  margin-top: var(--ma-space-2);
+}
+
+.orch-phase__pct {
+  font-weight: 600;
+}
+
+.orch-epics {
+  list-style: none;
+  margin: var(--ma-space-4) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ma-space-3);
+}
+
+.orch-epic {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto 120px 3em;
+  align-items: center;
+  gap: var(--ma-space-4);
+}
+
+.orch-epic__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.orch-epic__pct {
+  text-align: end;
+}
