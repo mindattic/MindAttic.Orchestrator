@@ -34,9 +34,23 @@ public sealed class PreferencesModel
     public static PreferencesModel For(DashboardModel model) => Owned.GetValue(model, m =>
     {
         var made = new PreferencesModel(m.Store, m.MeshUi.Replica);
-        made.timer = new Timer(_ => made.Tick(), null, made.Every, made.Every);
+        made.timer = Repeat(new WeakReference<PreferencesModel>(made), made.Every);
         return made;
     });
+
+    /// <summary>A timer ticking <paramref name="model"/> every <paramref name="every"/> for as long as it lives. The timer holds
+    /// it weakly and ends itself once the model is collected (M.ORCH-T4312): a callback holding the model kept it and its timer
+    /// forever, so every dashboard model ever made, one per test in a test run, went on reading the settings every few seconds.</summary>
+    private static Timer Repeat(WeakReference<PreferencesModel> model, TimeSpan every)
+    {
+        Timer? timer = null;
+        timer = new Timer(_ =>
+        {
+            if (model.TryGetTarget(out var live)) live.Tick();
+            else timer?.Dispose();
+        }, null, every, every);
+        return timer;
+    }
 
     /// <summary>How often <see cref="For"/>'s model reads the settings again.</summary>
     public TimeSpan Every { get; init; } = TimeSpan.FromSeconds(3);
