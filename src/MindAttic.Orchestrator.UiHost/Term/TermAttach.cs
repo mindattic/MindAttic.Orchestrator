@@ -38,7 +38,8 @@ public sealed record TermAttachRequest(string Token, string SessionId, ushort Co
 /// as binary; Size and the Replay's size as <c>{type:"resize",cols,rows[,owned]}</c>; Exit as <c>{type:"exit",code}</c>. Page
 /// to host: binary as Input, <c>{type:"resize",cols,rows}</c> as Resize. Nothing about the host's wire changes.
 /// <paramref name="page"/> counts each WebSocket message and <paramref name="pipe"/> each host frame, sent and received as the
-/// UiHost sees them (M.ORCH-T3928).
+/// UiHost sees them (M.ORCH-T3928). With <see cref="Reattach"/> (a peer machine's CLI, M.ORCH-T4211) a host stream that drops is
+/// opened again and greeted with a new Hello, as WPF's mirrored tab does, the keys typed meanwhile held and sent after it.
 /// </summary>
 internal sealed class TermAttach(WebSocket socket, Stream host, FlowCounter? page = null, FlowCounter? pipe = null)
 {
@@ -52,13 +53,31 @@ internal sealed class TermAttach(WebSocket socket, Stream host, FlowCounter? pag
     /// <summary>How the UiHost names itself in its Hello (the host logs it).</summary>
     public static string ViewerId => TermProtocol.LogSafeId(TermProtocol.ViewerIdOn($"uihost-{Environment.ProcessId}"));
 
+    /// <summary>Only watch: the Hello says neither interactive nor owner, so the host takes no keys or size from this page.</summary>
+    public bool Watch { get; set; }
+
+    /// <summary>Opens the host's stream again once it dropped, and says whether to only watch it now; null from it when the
+    /// session is gone, which ends the attach. Unset, a dropped stream ends the attach.</summary>
+    public Func<CancellationToken, Task<(Stream Host, bool Watch)?>>? Reattach { get; init; }
+
+    /// <summary>The most bytes typed while the host's stream is down that are held for the next attach (the
+    /// <c>MirrorPendingInputMaxBytes</c> setting); past it none of them is sent.</summary>
+    public int PendingInputMaxBytes { get; init; }
+
+    // Writes to the host and what is held while it is down, one at a time.
+    private readonly SemaphoreSlim hostGate = new(1, 1);
+    private readonly MemoryStream held = new();
+    private bool down, overflowed, exited;
+    private ushort cols = DefaultCols, rows = DefaultRows;
+
     /// <summary>Sends the Hello, then carries frames both ways until either side closes or <paramref name="ct"/> cancels; closes
     /// the socket with 1000 when the host's stream ends. Never throws for a side going away.</summary>
     public async Task RunAsync(ushort cols, ushort rows, CancellationToken ct)
     {
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        await WriteHostAsync(TermProtocol.Frame(TermFrameKind.Hello, TermProtocol.Hello(TermProtocol.MultiViewer,
-            cols > 0 ? cols : DefaultCols, rows > 0 ? rows : DefaultRows, interactive: true, ViewerId, owner: true)), stop.Token).ConfigureAwait(false);
+        if (cols > 0) this.cols = cols;
+        if (rows > 0) this.rows = rows;
+        await WriteHostAsync(Hello(), stop.Token).ConfigureAwait(false);
 
         var fromHost = HostToPageAsync(stop.Token);
         var fromPage = PageToHostAsync(stop.Token);
@@ -74,7 +93,43 @@ internal sealed class TermAttach(WebSocket socket, Stream host, FlowCounter? pag
     /// <summary>How long, once the host's stream ended and the socket's close was sent, the page's close is waited for.</summary>
     private static readonly TimeSpan CloseGrace = TimeSpan.FromSeconds(2);
 
+    private byte[] Hello() => TermProtocol.Frame(TermFrameKind.Hello,
+        TermProtocol.Hello(TermProtocol.MultiViewer, cols, rows, interactive: !Watch, ViewerId, owner: !Watch));
+
     private async Task HostToPageAsync(CancellationToken ct)
+    {
+        do await ReadHostAsync(ct).ConfigureAwait(false);
+        while (!exited && Reattach is not null && await ReattachedAsync(ct).ConfigureAwait(false));
+        if (socket.State == WebSocketState.Open)
+            await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "the session's host closed", ct).ConfigureAwait(false);
+    }
+
+    /// <summary>The host's stream dropped: opens it again, says Hello and sends the keys held meanwhile. False when the session
+    /// is gone. A stream that drops again before the Hello is through keeps what is held for the next one.</summary>
+    private async Task<bool> ReattachedAsync(CancellationToken ct)
+    {
+        await hostGate.WaitAsync(ct).ConfigureAwait(false);
+        down = true;
+        hostGate.Release();
+        if (await Reattach!(ct).ConfigureAwait(false) is not { } next) return false;
+        await hostGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            host = next.Host;
+            Watch = next.Watch;
+            await WriteHostAsync(Hello(), ct).ConfigureAwait(false);
+            if (held.Length > 0 && !Watch) await WriteHostAsync(TermProtocol.Frame(TermFrameKind.Input, held.ToArray()), ct).ConfigureAwait(false);
+            held.SetLength(0);
+            overflowed = false;
+            down = false;
+        }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException) { }
+        finally { hostGate.Release(); }
+        return true;
+    }
+
+    /// <summary>Carries the host's frames to the page until its stream ends.</summary>
+    private async Task ReadHostAsync(CancellationToken ct)
     {
         try
         {
@@ -98,16 +153,13 @@ internal sealed class TermAttach(WebSocket socket, Stream host, FlowCounter? pag
                         await SendTextAsync(resize, ct).ConfigureAwait(false);
                         break;
                     case TermFrameKind.Exit:
+                        exited = true;
                         await SendTextAsync(new JsonObject { ["type"] = "exit", ["code"] = TermProtocol.ReadExit(payload) }, ct).ConfigureAwait(false);
                         break;
                 }
             }
         }
-        catch (Exception ex) when (ex is EndOfStreamException or IOException or InvalidDataException or ObjectDisposedException)
-        {
-            if (socket.State == WebSocketState.Open)
-                await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "the session's host closed", ct).ConfigureAwait(false);
-        }
+        catch (Exception ex) when (ex is EndOfStreamException or IOException or InvalidDataException or ObjectDisposedException) { }
     }
 
     private async Task PageToHostAsync(CancellationToken ct)
@@ -129,13 +181,42 @@ internal sealed class TermAttach(WebSocket socket, Stream host, FlowCounter? pag
                 case WebSocketMessageType.Close:
                     return;
                 case WebSocketMessageType.Binary when count > 0:
-                    await WriteHostAsync(TermProtocol.Frame(TermFrameKind.Input, buffer.AsSpan(0, count)), ct).ConfigureAwait(false);
+                    await ToHostAsync(TermFrameKind.Input, buffer.AsMemory(0, count), ct).ConfigureAwait(false);
                     break;
                 case WebSocketMessageType.Text when Resize(Encoding.UTF8.GetString(buffer, 0, count)) is { } size:
-                    await WriteHostAsync(TermProtocol.Frame(TermFrameKind.Resize, TermProtocol.Size(size.Cols, size.Rows)), ct).ConfigureAwait(false);
+                    (cols, rows) = size;
+                    await ToHostAsync(TermFrameKind.Resize, TermProtocol.Size(size.Cols, size.Rows), ct).ConfigureAwait(false);
                     break;
             }
         }
+    }
+
+    /// <summary>Writes a page's frame to the host; while the host's stream is down (or on finding it so) keys are held for the
+    /// next attach, up to <see cref="PendingInputMaxBytes"/>, and a size waits for its Hello.</summary>
+    private async Task ToHostAsync(TermFrameKind kind, ReadOnlyMemory<byte> payload, CancellationToken ct)
+    {
+        await hostGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (!down)
+            {
+                try
+                {
+                    await WriteHostAsync(TermProtocol.Frame(kind, payload.Span), ct).ConfigureAwait(false);
+                    return;
+                }
+                catch (Exception ex) when (Reattach is not null && ex is IOException or ObjectDisposedException) { down = true; }
+            }
+            if (kind != TermFrameKind.Input || overflowed) return;
+            if (held.Length + payload.Length <= PendingInputMaxBytes) held.Write(payload.Span);
+            else
+            {
+                overflowed = true;
+                held.SetLength(0);
+                OrchestratorLog.For(UiHostOptions.Component).Information("Keys typed into a peer's terminal while its stream was down passed {Bytes} bytes; dropped", PendingInputMaxBytes);
+            }
+        }
+        finally { hostGate.Release(); }
     }
 
     /// <summary>The size in a page's <c>{type:"resize",cols,rows}</c>; null for any other text, or a size of 0.</summary>

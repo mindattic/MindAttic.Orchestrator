@@ -17,7 +17,8 @@ public delegate Task<Stream> TermConnect(string sessionId, CancellationToken ct)
 /// UiHost's <c>/term</c> WebSocket (M.ORCH-T3692, docs/electron/protocol.md section 6): the first text frame is a
 /// <see cref="TermAttachRequest"/>, checked against the same launch token <c>/ui</c>'s <c>session.hello</c> proves; then the
 /// socket is attached to the session through <see cref="TermAttach"/>: this machine's TermHost pipe, or, for a tab that is
-/// another mesh machine's CLI (M.ORCH-T4128), that machine's gateway (<see cref="PeerTabStream"/>). Refusals close with the kit's codes (4400 bad first
+/// another mesh machine's CLI (M.ORCH-T4128), that machine's gateway (<see cref="PeerTabStream"/>), attached again when its
+/// stream drops while the tab keeps attaching (M.ORCH-T4211). Refusals close with the kit's codes (4400 bad first
 /// frame, 4401 token, 4408 no first frame within the hello timeout) or 4404 when the session can't be reached.
 /// </summary>
 public static class TermSocket
@@ -106,16 +107,16 @@ public static class TermSocket
         }
 
         Stream host;
-        IDisposable? peer = null;
+        PeerTabStream.Opened? opened = null;
+        var model = services.GetService<DashboardModel>();
+        var peerConnect = services.GetService<Func<PeerTabStream.Target, CancellationToken, Task<PeerTabStream.Opened>>>();
         try
         {
             using var connecting = CancellationTokenSource.CreateLinkedTokenSource(ct);
             connecting.CancelAfter(ConnectTimeout);
             // Another mesh machine's CLI opened as a tab here streams through that machine's gateway (M.ORCH-T4128).
-            if (services.GetService<DashboardModel>() is { } model
-                && await PeerTabStream.ConnectAsync(model, request.SessionId, connecting.Token) is { } opened)
-                (host, peer) = (opened.Stream, opened.Owner);
-            else host = await connect(request.SessionId, connecting.Token);
+            if (model is not null) opened = await PeerTabStream.ConnectAsync(model, request.SessionId, connecting.Token, peerConnect);
+            host = opened?.Stream ?? await connect(request.SessionId, connecting.Token);
         }
         catch (Exception ex) when (ex is IOException or TimeoutException or OperationCanceledException or UnauthorizedAccessException)
         {
@@ -130,18 +131,38 @@ public static class TermSocket
         var uiHost = $"p:{node.Value}:uihost";
         var pageEdge = FlowEdgeId.Of("term", $"p:{node.Value}:renderer", uiHost, $"{request.SessionId}:{attach}");
         var pipeEdge = FlowEdgeId.Of("term-pipe", uiHost, $"p:{node.Value}:term:{request.SessionId}", attach);
-        using (peer)
-        await using (host)
+        var peer = opened?.Owner;
+        try
         {
             log.Information("A terminal socket attached to session {Session:l}", TermProtocol.LogSafeId(request.SessionId));
             var page = flow.Counter(pageEdge);
             page.Received(helloBytes);
-            try { await new TermAttach(socket, host, page, flow.Counter(pipeEdge)).RunAsync(request.Cols, request.Rows, ct); }
+            var attached = new TermAttach(socket, host, page, flow.Counter(pipeEdge))
+            {
+                Watch = opened?.Watch == true,
+                PendingInputMaxBytes = opened is null ? 0 : model!.Store.LoadSettings().MirrorPendingInputMaxBytes,
+                // A peer's stream that dropped is opened again while its tab keeps attaching; the one before is let go first.
+                Reattach = opened is null ? null : async c =>
+                {
+                    if (await PeerTabStream.ReattachAsync(model!, request.SessionId, ConnectTimeout, c, peerConnect) is not { } next) return null;
+                    await host.DisposeAsync();
+                    peer?.Dispose();
+                    (host, peer) = (next.Stream, next.Owner);
+                    log.Information("A terminal socket attached to session {Session:l} again", TermProtocol.LogSafeId(request.SessionId));
+                    return (next.Stream, next.Watch);
+                },
+            };
+            try { await attached.RunAsync(request.Cols, request.Rows, ct); }
             finally
             {
                 flow.Remove(pageEdge);
                 flow.Remove(pipeEdge);
             }
+        }
+        finally
+        {
+            await host.DisposeAsync();
+            peer?.Dispose();
         }
     }
 

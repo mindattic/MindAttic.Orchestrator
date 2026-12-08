@@ -1,6 +1,7 @@
 using MindAttic.Orchestrator.Mesh;
 using MindAttic.Orchestrator.Sessions;
 using MindAttic.Orchestrator.Settings;
+using MindAttic.Orchestrator.Ui.Dashboard.Sidebar;
 
 namespace MindAttic.Orchestrator.Ui.Dashboard.Tabs;
 
@@ -15,8 +16,8 @@ public static class PeerTabStream
     /// and the transport setting.</summary>
     public sealed record Target(GatewayRemote Remote, string SessionId, bool Watch, string? Transport);
 
-    /// <summary>An open stream and what must be let go once it closes.</summary>
-    public sealed record Opened(Stream Stream, IDisposable Owner);
+    /// <summary>An open stream, what must be let go once it closes, and whether it was opened to only watch.</summary>
+    public sealed record Opened(Stream Stream, IDisposable Owner, bool Watch = false);
 
     /// <summary>Tab <paramref name="tabId"/>'s target; null when it isn't a peer machine's tab (no such tab, or one of this
     /// machine's). Throws <see cref="IOException"/> when no gateway to its machine is paired here.</summary>
@@ -41,10 +42,44 @@ public static class PeerTabStream
         Func<Target, CancellationToken, Task<Opened>>? connect = null)
     {
         if (Of(model, tabId) is not { } target) return null;
-        try { return await (connect ?? ((t, c) => OverGatewayAsync(model, t, c)))(target, ct).ConfigureAwait(false); }
+        try { return await (connect ?? ((t, c) => OverGatewayAsync(model, t, c)))(target, ct).ConfigureAwait(false) with { Watch = target.Watch }; }
         catch (Exception ex) when (ex is not OutOfMemoryException and not OperationCanceledException and not IOException)
         {
             throw new IOException(ex.Message, ex);
+        }
+    }
+
+    /// <summary>Whether tab <paramref name="tabId"/> keeps attaching again after its stream dropped (M.ORCH-T4211): it is still a
+    /// peer machine's tab and its gateway in <paramref name="sources"/> still lists its CLI or can't be reached
+    /// (<see cref="SidebarRules.KeepReattaching"/>, as <see cref="PeerTabSet.Alive"/> keeps the tab).</summary>
+    public static bool Keeps(DashboardModel model, string tabId, IReadOnlyList<WallSource> sources)
+    {
+        if (model.Tabs.Get(tabId) is not { Node: { } gateway } tab) return false;
+        var source = sources.FirstOrDefault(s => string.Equals(s.Gateway, gateway, StringComparison.OrdinalIgnoreCase));
+        return SidebarRules.KeepReattaching(source is not null, source?.Online == true,
+            source?.Sessions.Any(x => string.Equals(x.Key, tab.Id, StringComparison.OrdinalIgnoreCase)) == true);
+    }
+
+    /// <summary>Opens tab <paramref name="tabId"/>'s stream again after it dropped: one try after each mesh read
+    /// (<see cref="MeshFeed.Passed"/>) while <see cref="Keeps"/> holds, each given <paramref name="timeout"/>. Null once the tab
+    /// no longer keeps attaching.</summary>
+    public static async Task<Opened?> ReattachAsync(DashboardModel model, string tabId, TimeSpan timeout, CancellationToken ct,
+        Func<Target, CancellationToken, Task<Opened>>? connect = null)
+    {
+        while (true)
+        {
+            var passed = new TaskCompletionSource<MeshDashboardRead>(TaskCreationOptions.RunContinuationsAsynchronously);
+            void Read(MeshDashboardRead read) => passed.TrySetResult(read);
+            model.MeshFeed.Passed += Read;
+            try
+            {
+                if (!Keeps(model, tabId, (await passed.Task.WaitAsync(ct).ConfigureAwait(false)).Sources)) return null;
+            }
+            finally { model.MeshFeed.Passed -= Read; }
+            using var trying = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            trying.CancelAfter(timeout);
+            try { return await ConnectAsync(model, tabId, trying.Token, connect).ConfigureAwait(false); }
+            catch (Exception ex) when (ex is IOException || (ex is OperationCanceledException && !ct.IsCancellationRequested)) { }
         }
     }
 
