@@ -24,6 +24,9 @@ void createApp({
   bridgeRole: "electron",
   // M.ORCH-T3729: the terminal page copies a selection and pastes with Shift+Insert.
   permissions: ["clipboard-read", "clipboard-sanitized-write"],
+  // M.ORCH-T4295: the kit makes its MenuHost, which takes the shell's setMenus, only when a model is given; the
+  // menus themselves come from the renderer and the tray is installTray's.
+  menus: {},
   backend: {
     appName: "MindAttic.Orchestrator",
     // M.ORCH-T4291: UiHost writes uihost.json under its own app name (UiHostOptions.AppName), not this one.
