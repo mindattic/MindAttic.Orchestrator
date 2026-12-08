@@ -2,6 +2,8 @@ import type { MenuItemModel } from "@mindattic/electron-bridge";
 import { platform } from "@mindattic/electron-react";
 import { navigateTo, type CommandContribution, type MenuContribution } from "@mindattic/electron-shell";
 import { openDashboardWindow } from "../dashboard/dashboardTabs";
+import { COMMIT_PROJECTS_TIP } from "../dialogs/commit";
+import { startCommit } from "../dialogs/CommitProjectsDialog";
 import { openNewCliDialog } from "../dialogs/NewCliDialog";
 import { openOpenProjectDialog, refreshProjects } from "../dialogs/OpenProjectDialog";
 import { toggleCompact } from "../shell/PhoneLayout";
@@ -54,6 +56,22 @@ export const commands: readonly CommandContribution[] = [
     category: "Git",
     accelerator: "F5",
     run: refreshProjects,
+  },
+  {
+    id: "orchestrator.commit.start",
+    title: "Commit and push projects…",
+    category: "Git",
+    run: () => {
+      startCommit();
+    },
+  },
+  {
+    id: "orchestrator.commit.all",
+    title: "Commit + push all dirty projects…",
+    category: "Git",
+    run: () => {
+      startCommit(true);
+    },
   },
   {
     id: "orchestrator.login.next",
@@ -218,9 +236,9 @@ export const menus: readonly MenuContribution[] = [
   ]),
   menu("orchestrator.projects", "Projects", 20, [{ id: "orchestrator.project.open", label: "Open Project…" }]),
   menu("orchestrator.git", "Git", 30, [
-    pendingItem("orchestrator.commit.start", "Commit and push projects…", pendingReasons.commit),
+    { id: "orchestrator.commit.start", label: "Commit and push projects…", toolTip: COMMIT_PROJECTS_TIP },
     { id: "orchestrator.projects.refresh", label: "Refresh projects" },
-    pendingItem("orchestrator.commit.all", "Commit + push all dirty projects…", pendingReasons.commit),
+    { id: "orchestrator.commit.all", label: "Commit + push all dirty projects…" },
   ]),
   menu("orchestrator.settings", "Settings", 40, [
     pendingItem("orchestrator.settings.vault", "Vault", pendingReasons.vault),
