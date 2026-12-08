@@ -145,8 +145,9 @@ number that only goes up. It is signed by an issuer (detached ECDSA signature ov
 A node accepts a roster only if the signer is a non-revoked issuer in the roster it already holds (or the root, for the
 first one) and the version is higher than its own.
 
-**Gossip.** Every link exchanges roster versions in its `hello` on the rpc channel; the side with the older one fetches
-the newer. The rendezvous keeps a copy and hands it out on registration. A revocation therefore reaches every online
+**Gossip.** Every link exchanges roster versions in a `hello` on a `roster` channel (section 9; `RosterGossip`, T3782 and
+T3795): the node that dialled the link opens one as the link comes up, both sides say the version they hold, and the side
+with the newer roster sends it. A node that keeps a newer roster opens an exchange on every link it holds. The rendezvous keeps a copy and hands it out on registration. A revocation therefore reaches every online
 node within seconds and an offline node on its first link.
 
 **Revoke.** `orchestrator mesh revoke <node>` on any issuer: new roster with the node revoked. Every peer closes its link
@@ -248,6 +249,7 @@ kind and metadata; the receiver checks the peer is allowed that kind and either 
 |---|---|---|---|---|
 | `rpc` | one per link, opened first | JSON-RPC 2.0: `hello` (protocol, build vN, roster version, capabilities), roster fetch, ping, health, `/mesh/join` and `/mesh/poke` equivalents, CLI start | every member | highest |
 | `ui-sync` | one per link | MeshUiReplica rows and batches exactly as MESH_ARCHITECTURE.md section j (`{scope, k, v, deleted, rev, by, byUser, at, op}`, `{epoch, from, to, rows}`), acks with watermark | every member | high |
+| `roster` | one per exchange | the roster `hello` each way, then the signed roster from the side holding the newer one (section 5), as 4-byte length-prefixed JSON of at most 4 MiB on the channel's stream | every member | high |
 | `term-stream` | one per watched or driven session | the bytes and control messages `/sessions/{id}/stream` carries today, with the keyboard-holder rules | peer scope: list, watch, interact (as today) | normal |
 | `chat-session` | one per remote chat | the `chat.*` subset the Gateway's `/chats` routes proxy to ChatHost | peer scope, same ACL and sharing as `/sessions` | normal |
 | `file-transfer` | one per file | 1 MiB chunks, SHA-256 per chunk and for the whole file, resume from the last verified chunk, written to a temp name and renamed | every member, into the receiving node's inbox folder only | low |
@@ -269,6 +271,16 @@ and the bytes, at most `MeshChannelMessageKb` (2048); a `PeerChannel` sends and 
 the accepter grants its own, the reader grants back what it consumed once that reaches half a window, and a peer that sends
 past its credit closes the link; one writer sends open and credit frames first, then data by the stream's priority. On QUIC
 each channel is its own stream with QUIC's own flow control (System.Net.Quic exposes no stream priority).
+
+**Channels on live links (M.ORCH-T3795).** `PeerConnectionManager` owns one `ChannelRegistry` (`Channels`) and starts its
+`ServeAsync` on every link it keeps as `Adopt` takes it, before `LinkUp` fires; a link closed by the one-link-per-pair rule
+is never served. That registry is the only thing that accepts a link's streams: a kind's handler is registered on
+`manager.Channels` and its channels are opened through `manager.Channels.OpenAsync`. Roster gossip is the first user:
+`RosterGossip.Attach` registers the `roster` handler, which reads the `hello` and calls `AnswerAsync`, and opens its
+exchanges through the registry. A peer that hasn't registered the handler yet refuses the channel; it opens its own
+exchange on every link it holds when it attaches, so the roster still crosses. The registry is built from the defaults of
+the channel settings with the link's credit window; handing it the node's own `MeshChannelMessageKb`,
+`MeshChannelOpenSeconds` and `MeshChannelsPerLink` through the Gateway's `--mesh-*` arguments is a follow-up.
 
 **UI state over peers (T3704).** Stage 1: rows keep their order from the shared database's `mesh_ui_rev`; ui-sync
 replaces the `/mesh/poke` hint and the `/mesh/ui/stream` WebSocket as the push path, and the 30 s read of the store stays

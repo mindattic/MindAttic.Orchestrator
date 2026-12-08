@@ -15,7 +15,7 @@ public sealed class MeshChannelTests
 {
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(20);
 
-    private static PeerLinkSecurity Node(X509Certificate2 root)
+    internal static PeerLinkSecurity Node(X509Certificate2 root)
     {
         using var key = NodeKeys.Create();
         var cert = NodeCertificate.Issue(root, new PublicKey(key), "NODE", MeshCa.MeshId(root), DateTimeOffset.UtcNow);
@@ -24,7 +24,7 @@ public sealed class MeshChannelTests
         return new PeerLinkSecurity(NodeKeys.NodeId(key), SslStreamCertificateContext.Create(usable, null, offline: true), new PeerValidator(root, _ => false), _ => false);
     }
 
-    private static X509Certificate2 Root()
+    internal static X509Certificate2 Root()
     {
         using var key = NodeKeys.Create();
         return MeshCa.CreateRoot(key, DateTimeOffset.UtcNow);
@@ -54,7 +54,7 @@ public sealed class MeshChannelTests
     }
 
     /// <summary>Two ends of a WebSocket-carrier link between two members of one mesh, over an in-memory carrier.</summary>
-    private static async Task<(WssPeerLink Dialled, WssPeerLink Accepted)> WssPair(PeerLinkOptions options)
+    internal static async Task<(WssPeerLink Dialled, WssPeerLink Accepted)> WssPair(PeerLinkOptions options)
     {
         var root = Root();
         var one = Node(root);

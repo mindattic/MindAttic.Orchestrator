@@ -6,9 +6,10 @@ namespace MindAttic.Orchestrator.Mesh.Transport;
 /// lower NodeId is kept and the other closed. <see cref="Keep"/> holds a peer's link up, redialling after a failure or a drop
 /// with jittered exponential backoff between <see cref="PeerLinkOptions.RetryMin"/> and <see cref="PeerLinkOptions.RetryMax"/>.
 /// Which candidates to dial and in what order is the caller's (NAT traversal, M.ORCH-T3701); what runs over a link is the
-/// channel layer's (M.ORCH-T3702).
+/// channel layer's (M.ORCH-T3702): every link kept is served by <see cref="Channels"/> from the moment it is adopted
+/// (M.ORCH-T3795), so that registry is the only thing accepting a link's streams.
 /// </summary>
-public sealed class PeerConnectionManager(PeerLinkSecurity self, PeerLinkOptions options, Action<string>? log = null) : IAsyncDisposable
+public sealed class PeerConnectionManager(PeerLinkSecurity self, PeerLinkOptions options, Action<string>? log = null, ChannelRegistry? channels = null) : IAsyncDisposable
 {
     private readonly Lock gate = new();
     private readonly Dictionary<string, IPeerLink> links = new(StringComparer.Ordinal);
@@ -16,6 +17,10 @@ public sealed class PeerConnectionManager(PeerLinkSecurity self, PeerLinkOptions
 
     public PeerLinkSecurity Self => self;
     public PeerLinkOptions Options => options;
+
+    /// <summary>The one registry serving every link this manager keeps: register a kind's handler on it, and open channels
+    /// through it.</summary>
+    public ChannelRegistry Channels { get; } = channels ?? new ChannelRegistry(ChannelOptions.Default with { Window = options.ChannelWindow });
 
     /// <summary>A link came up, or replaced the peer's earlier one.</summary>
     public event Action<IPeerLink>? LinkUp;
@@ -65,6 +70,7 @@ public sealed class PeerConnectionManager(PeerLinkSecurity self, PeerLinkOptions
         {
             log?.Invoke($"mesh link up to {Short(peer)} via {link.Metrics.Path} ({link.Metrics.Carrier})");
             _ = WatchAsync(link);
+            _ = Channels.ServeAsync(link);
             LinkUp?.Invoke(link);
         }
         return held;

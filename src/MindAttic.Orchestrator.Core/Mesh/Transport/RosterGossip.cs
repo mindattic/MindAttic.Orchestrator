@@ -10,11 +10,12 @@ public sealed record RosterMessage(int V, string Type, string? Channel = null, s
 
 /// <summary>
 /// Carries the signed roster across peer links (M.ORCH-T3782, docs/electron/mesh-transport.md section 5). Each exchange runs on its
-/// own link stream as length-prefixed JSON: the opener says <c>hello</c> with its roster version, the answerer says its own, and the
-/// side holding the newer roster sends it as a <c>list</c>, which the other keeps only when <see cref="RosterStore.Offer"/> accepts
-/// it. A dialled link opens an exchange as it comes up, and a newly kept roster is offered to every other link, so a revocation
-/// spreads hop by hop; links to nodes it refuses close at once. <see cref="AnswerAsync"/> is what a stream whose first message is
-/// a roster <c>hello</c> is handed to, by <see cref="ServeAsync"/> or by whatever else reads a link's streams.
+/// own <see cref="ChannelKinds.Roster"/> channel (M.ORCH-T3795) as length-prefixed JSON on the channel's stream: the opener says
+/// <c>hello</c> with its roster version, the answerer says its own, and the side holding the newer roster sends it as a
+/// <c>list</c>, which the other keeps only when <see cref="RosterStore.Offer"/> accepts it. A dialled link opens an exchange as it
+/// comes up, and a newly kept roster is offered to every other link, so a revocation spreads hop by hop; links to nodes it refuses
+/// close at once. The link's <see cref="ChannelRegistry"/> accepts the channel and hands it to the handler <see cref="Register"/>
+/// gave it, which reads the <c>hello</c> and calls <see cref="AnswerAsync"/>; the gossip never accepts a link's streams itself.
 /// </summary>
 public sealed class RosterGossip(RosterStore store, X509Certificate2 root, Action<string>? log = null)
 {
@@ -28,12 +29,17 @@ public sealed class RosterGossip(RosterStore store, X509Certificate2 root, Actio
     /// <summary>A newer roster was kept; the hook for anything that must act on it (closing refused links, the daemon's mesh).</summary>
     public event Action<RosterBody>? Applied;
 
-    /// <summary>Runs an exchange on a new stream of <paramref name="link"/>; true when this node kept a newer roster from it.</summary>
-    public async Task<bool> OpenAsync(IPeerLink link, CancellationToken cancel = default)
+    /// <summary>Runs an exchange on a roster channel opened to <paramref name="link"/>'s peer through <paramref name="channels"/>;
+    /// true when this node kept a newer roster from it.</summary>
+    public async Task<bool> OpenAsync(ChannelRegistry channels, IPeerLink link, CancellationToken cancel = default)
     {
-        await using var stream = await link.OpenStreamAsync(cancel);
-        return await ExchangeAsync(stream, cancel);
+        await using var channel = await channels.OpenAsync(link, ChannelKinds.Roster, cancel: cancel);
+        return await ExchangeAsync(channel.Stream, cancel);
     }
+
+    /// <summary>Serves the roster channel on <paramref name="channels"/>: each one a peer opens is read for its <c>hello</c> and
+    /// answered.</summary>
+    public void Register(ChannelRegistry channels) => channels.Register(ChannelKinds.Roster, AnswerChannelAsync);
 
     /// <summary>Runs an exchange as the opener on <paramref name="stream"/>; true when this node kept a newer roster from it.</summary>
     public async Task<bool> ExchangeAsync(Stream stream, CancellationToken cancel = default)
@@ -53,58 +59,39 @@ public sealed class RosterGossip(RosterStore store, X509Certificate2 root, Actio
     /// <summary>Whether <paramref name="message"/> opens a roster exchange this node speaks.</summary>
     public static bool IsHello(RosterMessage? message) => message is { V: Version, Type: "hello", Channel: Channel };
 
-    /// <summary>Gossips over every link <paramref name="manager"/> holds: a link this node dialled opens an exchange as it comes up
-    /// (and every link already up opens one now), every link's streams are answered (<see cref="ServeAsync"/>), and a newly kept
-    /// roster closes the links it refuses and is offered to every link.</summary>
+    /// <summary>Gossips over every link <paramref name="manager"/> holds, on its <see cref="PeerConnectionManager.Channels"/>: the
+    /// roster channel is served there (<see cref="Register"/>), a link this node dialled opens an exchange as it comes up (and
+    /// every link already up opens one now), and a newly kept roster closes the links it refuses and is offered to every link.</summary>
     public void Attach(PeerConnectionManager manager)
     {
-        foreach (var link in manager.Links)
-        {
-            _ = ServeAsync(link);
-            _ = TryOpenAsync(link);
-        }
+        Register(manager.Channels);
+        foreach (var link in manager.Links) _ = TryOpenAsync(manager.Channels, link);
         manager.LinkUp += link =>
         {
-            _ = ServeAsync(link);
-            if (link.DialledBy == manager.Self.NodeId) _ = TryOpenAsync(link);
+            if (link.DialledBy == manager.Self.NodeId) _ = TryOpenAsync(manager.Channels, link);
         };
         Applied += body =>
         {
             _ = manager.CloseRefusedAsync();
-            foreach (var link in manager.Links) _ = TryOpenAsync(link);
+            foreach (var link in manager.Links) _ = TryOpenAsync(manager.Channels, link);
         };
     }
 
-    /// <summary>Answers each roster exchange <paramref name="link"/>'s peer opens until the link closes; other streams are closed.</summary>
-    public async Task ServeAsync(IPeerLink link, CancellationToken cancel = default)
+    private async Task AnswerChannelAsync(PeerChannel channel, CancellationToken cancel)
     {
-        while (link.IsOpen && !cancel.IsCancellationRequested)
+        try
         {
-            Stream stream;
-            try { stream = await link.AcceptStreamAsync(cancel); }
-            catch (Exception) { return; }
-            _ = AnswerStreamAsync(stream, link.PeerNodeId, cancel);
+            if (await ReadAsync(channel.Stream, cancel) is { } hello && IsHello(hello)) await AnswerAsync(channel.Stream, hello, cancel);
+        }
+        catch (Exception e) when (e is IOException or JsonException or InvalidDataException or ObjectDisposedException)
+        {
+            log?.Invoke($"roster exchange with {Short(channel.PeerNodeId)} failed: {e.Message}");
         }
     }
 
-    private async Task AnswerStreamAsync(Stream stream, string peer, CancellationToken cancel)
+    private async Task TryOpenAsync(ChannelRegistry channels, IPeerLink link)
     {
-        await using (stream)
-        {
-            try
-            {
-                if (await ReadAsync(stream, cancel) is { } hello && IsHello(hello)) await AnswerAsync(stream, hello, cancel);
-            }
-            catch (Exception e) when (e is IOException or JsonException or InvalidDataException or ObjectDisposedException)
-            {
-                log?.Invoke($"roster exchange with {Short(peer)} failed: {e.Message}");
-            }
-        }
-    }
-
-    private async Task TryOpenAsync(IPeerLink link)
-    {
-        try { await OpenAsync(link); }
+        try { await OpenAsync(channels, link); }
         catch (Exception e) when (e is not OperationCanceledException) { log?.Invoke($"roster exchange with {Short(link.PeerNodeId)} failed: {e.Message}"); }
     }
 

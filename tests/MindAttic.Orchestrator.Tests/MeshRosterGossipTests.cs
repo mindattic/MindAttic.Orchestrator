@@ -8,7 +8,8 @@ using NUnit.Framework;
 namespace MindAttic.Orchestrator.Tests;
 
 /// <summary>M.ORCH-T3782: the joiner keeps the roster its grant carries, a link's hello hands the newer roster to the side holding
-/// the older one, and the rendezvous refuses a node its roster copy revokes.</summary>
+/// the older one, and the rendezvous refuses a node its roster copy revokes. M.ORCH-T3795: the exchange runs on a roster channel
+/// of the links' one ChannelRegistry, which is all that accepts a link's streams.</summary>
 public sealed class MeshRosterGossipTests
 {
     private static readonly DateTimeOffset Now = DateTimeOffset.UtcNow;
@@ -93,6 +94,63 @@ public sealed class MeshRosterGossipTests
             Assert.That(applied?.Version, Is.EqualTo(2));
             Assert.That(newer.Roster!.Version, Is.EqualTo(2));
         }
+    }
+
+    [Test]
+    public async Task AdoptedLink_IsServedByTheManagersRegistry_WhichAnswersARosterHello_WhicheverOpens()
+    {
+        var laptop = Node("LAPTOP");
+        var v1 = First(laptop);
+        var v2 = v1.Revoke(NodeKeys.NodeId(laptop), "lost", "owner", NodeKeys.NodeId(issuer), Now).Roster!;
+        var wait = TimeSpan.FromSeconds(20);
+
+        foreach (var olderOpens in new[] { true, false })
+        {
+            var older = Store($"served-older-{olderOpens}");
+            var newer = Store($"served-newer-{olderOpens}");
+            Assert.That(older.Offer(RevocationList.Sign(v1, issuer), root, Now), Is.Null);
+            Assert.That(newer.Offer(RevocationList.Sign(v2, issuer), root, Now), Is.Null);
+            var olderGossip = new RosterGossip(older, root);
+            var newerGossip = new RosterGossip(newer, root);
+            var applied = new TaskCompletionSource<RosterBody>(TaskCreationOptions.RunContinuationsAsynchronously);
+            olderGossip.Applied += body => applied.TrySetResult(body);
+
+            var linkRoot = MeshChannelTests.Root();
+            await using var olderManager = new PeerConnectionManager(MeshChannelTests.Node(linkRoot), PeerLinkOptions.Default);
+            await using var newerManager = new PeerConnectionManager(MeshChannelTests.Node(linkRoot), PeerLinkOptions.Default);
+            olderGossip.Attach(olderManager);
+            newerGossip.Attach(newerManager);
+            Assert.That(olderManager.Channels.Serves(ChannelKinds.Roster), Is.True);
+
+            var (dialled, accepted) = await MeshChannelTests.WssPair(PeerLinkOptions.Default);
+            Assert.That(olderManager.Adopt(dialled), Is.SameAs(dialled));
+            Assert.That(newerManager.Adopt(accepted), Is.SameAs(accepted));
+
+            var kept = olderOpens
+                ? await olderGossip.OpenAsync(olderManager.Channels, dialled).WaitAsync(wait)
+                : await newerGossip.OpenAsync(newerManager.Channels, accepted).WaitAsync(wait);
+
+            Assert.That(kept, Is.EqualTo(olderOpens), "only the older side keeps a roster");
+            Assert.That((await applied.Task.WaitAsync(wait)).Version, Is.EqualTo(2));
+            Assert.That(older.Roster!.Version, Is.EqualTo(2));
+            Assert.That(newer.Roster!.Version, Is.EqualTo(2));
+        }
+    }
+
+    [Test]
+    public async Task RosterChannel_IsRefused_OnALinkWhoseRegistryDoesNotServeIt()
+    {
+        var store = Store("unserved");
+        Assert.That(store.Offer(RevocationList.Sign(First(Node("LAPTOP")), issuer), root, Now), Is.Null);
+        var gossip = new RosterGossip(store, root);
+        await using var manager = new PeerConnectionManager(MeshChannelTests.Node(MeshChannelTests.Root()), PeerLinkOptions.Default);
+        var (dialled, accepted) = await MeshChannelTests.WssPair(PeerLinkOptions.Default);
+        await using var opening = dialled;
+        manager.Adopt(accepted);
+
+        var refused = Assert.ThrowsAsync<ChannelRefusedException>(async () =>
+            await gossip.OpenAsync(new ChannelRegistry(ChannelOptions.Default), dialled).WaitAsync(TimeSpan.FromSeconds(20)));
+        Assert.That(refused!.Reason, Does.Contain("doesn't serve roster"));
     }
 
     [Test]
