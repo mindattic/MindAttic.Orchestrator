@@ -16,6 +16,9 @@ namespace MindAttic.Orchestrator.Ui.Dashboard;
 public sealed class DashboardModel
 {
     private MeshUiFollower? meshUi;
+    private Presence.PresenceModel? presence;
+    private Presence.ExpansionModel? expansion;
+    private Presence.LockSyncModel? locks;
     private bool meshUiOffline;
     private int state;
 
@@ -66,6 +69,15 @@ public sealed class DashboardModel
 
     /// <summary>The shared UI state as this dashboard holds it, made on first use.</summary>
     public MeshUiFollower MeshUi => LazyInitializer.EnsureInitialized(ref meshUi, NewMeshUi);
+
+    /// <summary>This dashboard's mesh presence and the other nodes' marks (M.ORCH-T3682), made on first use.</summary>
+    public Presence.PresenceModel Presence => LazyInitializer.EnsureInitialized(ref presence, () => new(MeshUi, Store));
+
+    /// <summary>The sidebar's shared expanded nodes (M.ORCH-T3682), made on first use.</summary>
+    public Presence.ExpansionModel Expansion => LazyInitializer.EnsureInitialized(ref expansion, () => new(MeshUi.Replica, Scheduler));
+
+    /// <summary>The shared lock rows' follower (M.ORCH-T3682), made on first use.</summary>
+    public Presence.LockSyncModel Locks => LazyInitializer.EnsureInitialized(ref locks, () => new(MeshUi.Replica, Scheduler));
 
     /// <summary>Starts the model; a second call does nothing, and a stopped model can't start again.</summary>
     public void Start()

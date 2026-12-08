@@ -1,4 +1,5 @@
 using MindAttic.Orchestrator.Mesh;
+using MindAttic.Orchestrator.Ui.Dashboard.Presence;
 
 namespace MindAttic.Orchestrator.Wpf.ViewModels;
 
@@ -13,12 +14,22 @@ public sealed partial class MainViewModel
     /// <summary>Every sidebar node's expanded state (one, on the root).</summary>
     internal MeshNodeExpansion MeshExpansion => root?.MeshExpansion ?? LazyInitializer.EnsureInitialized(ref meshExpansion, () =>
     {
-        var expansion = new MeshNodeExpansion(MeshUi.Replica);
-        expansion.Changed += (_, node) => OnUiThread(() => ApplyExpansion(node.Machine, node.Login));
+        var expansion = dashboard.Expansion;
+        expansion.Changed += (_, node) => ApplyExpansion(node.Machine, node.Login);
         // A login moved on another node re-lays out the machine groups from the last read (M.ORCH-T2947).
-        expansion.LoginOrderChanged += (_, _) => OnUiThread(() => Root.ApplyMeshSidebar());
-        return expansion;
+        expansion.LoginOrderChanged += (_, _) => Root.ApplyMeshSidebar();
+        return expansion.Nodes;
     });
+
+    /// <summary>The dashboard's expansion model, once the root's handlers for its changes are wired.</summary>
+    private ExpansionModel SidebarExpansion
+    {
+        get
+        {
+            _ = MeshExpansion;
+            return dashboard.Expansion;
+        }
+    }
 
     /// <summary>This machine's name in the mesh's keys; null outside a mesh.</summary>
     private string? MeshMachineHere => Root.meshMachineRead ?? MeshConfig.Load()?.Machine;
@@ -41,14 +52,13 @@ public sealed partial class MainViewModel
     private void ShowSharedExpanded()
     {
         if (MeshLogin is not { Length: > 0 } email || MeshMachineHere is not { } here) return;
-        var open = MeshExpansion.Shared(here, email, Root.workspace?.GlobalEmail) ?? isExpanded;
-        ShowExpanded(open);
-        MeshExpansion.Set(here, email, open);
+        ShowExpanded(SidebarExpansion.ShowShared(here, email, Root.workspace?.GlobalEmail, isExpanded));
     }
 
     /// <summary>The person's own toggle of this login node: written to the shared UI state.</summary>
     private void ShareExpanded(bool open)
     {
-        if (MeshLogin is { Length: > 0 } email && MeshMachineHere is { } here) MeshExpansion.Set(here, email, open);
+        if (MeshLogin is { Length: > 0 } email && MeshMachineHere is { } here)
+            SidebarExpansion.SetExpanded(new(here, email, open));
     }
 }

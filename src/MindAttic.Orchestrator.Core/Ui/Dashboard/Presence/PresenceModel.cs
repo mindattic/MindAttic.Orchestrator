@@ -1,0 +1,105 @@
+using MindAttic.Orchestrator.Mesh;
+using MindAttic.Orchestrator.Settings;
+
+namespace MindAttic.Orchestrator.Ui.Dashboard.Presence;
+
+/// <summary>
+/// Which CLI this dashboard shows, published for the other nodes (M.ORCH-T2959), and the marks of the nodes that show ours
+/// (M.ORCH-T2961). <see cref="Publish"/> writes this machine's <c>presence/{machine}</c> row through the shared UI replica when what
+/// is on screen changed or the row is due for renewal, and clears it once it shows none or the person is idle; <see cref="End"/>
+/// deletes it on exit. The mesh config and settings it works from are read on the thread pool (<see cref="ReadAsync"/>,
+/// M.ORCH-T3557), so <see cref="Publish"/> and <see cref="Snapshot"/> touch only memory. Nothing outside a mesh.
+/// </summary>
+public sealed class PresenceModel(MeshUiFollower ui, JsonStore store)
+{
+    private sealed record PresenceRead(MeshConfig? Config, OrchestratorSettings Settings);
+
+    private static readonly OrchestratorSettings defaults = new();
+    private volatile PresenceRead? read;
+    private int reading;
+    private MeshPresence.Publisher? publisher;
+    private Task write = Task.CompletedTask;
+
+    /// <summary>The settings of the last read; the defaults until one lands.</summary>
+    public OrchestratorSettings Settings => read?.Settings ?? defaults;
+
+    /// <summary>Whether this dashboard has published its presence, so there is a row to clear.</summary>
+    public bool Publishing => publisher is not null;
+
+    /// <summary>Reads the mesh config and settings on the thread pool; one read at a time, the last one kept when a read fails.
+    /// Never throws.</summary>
+    public async Task ReadAsync()
+    {
+        if (Interlocked.Exchange(ref reading, 1) == 1) return;
+        try
+        {
+            read = await Task.Run(() => new PresenceRead(MeshConfig.Load(), store.TryLoadSettings(out var s) ? s : new OrchestratorSettings()));
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            OrchestratorLog.For("Dashboard").Error(ex, "Reading the settings for this dashboard's presence failed; contained");
+        }
+        finally
+        {
+            Interlocked.Exchange(ref reading, 0);
+        }
+    }
+
+    /// <summary>Publishes <paramref name="shown"/> on screen and <paramref name="open"/> open, or clears the row when idle since
+    /// <paramref name="lastInputUtc"/>, from the last read; the write runs on the thread pool, one after another in order. Does
+    /// nothing before the first read. Never throws.</summary>
+    public void Publish(string? shown, IReadOnlyList<string> open, DateTime lastInputUtc, DateTime now)
+    {
+        try
+        {
+            if (read is not { Config: { } config, Settings: var settings }) return;
+            var target = publisher ??= new(ui.Replica, config.Machine);
+            var idle = MeshPresence.Idle(lastInputUtc, now, settings.PresenceIdleMinutes);
+            write = write.ContinueWith(_ =>
+            {
+                try
+                {
+                    if (target.Publish(shown, open, idle, now, settings.PresenceExpirySeconds)) ui.Tick();
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    OrchestratorLog.For("Dashboard").Error(ex, "Publishing this dashboard's presence failed; contained");
+                }
+            }, TaskScheduler.Default);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            OrchestratorLog.For("Dashboard").Error(ex, "Publishing this dashboard's presence failed; contained");
+        }
+    }
+
+    /// <summary>The presence slice: for each CLI, every other live node in <paramref name="mesh"/> that has it on screen, named by
+    /// <paramref name="nameOf"/> and in its presence colour, from the replica's presence rows; empty outside a mesh. Reads only
+    /// memory, so it's safe on any thread.</summary>
+    public PresenceSlice Snapshot(PresenceMesh? mesh, DateTime now, Func<string, string> nameOf)
+    {
+        if (mesh is null) return PresenceSlice.Empty;
+        var others = MeshPresence.Others(ui.Replica.Rows, mesh.Self, now, Settings.PresenceExpirySeconds, mesh.Members);
+        var colours = MeshNodeColours.Assign(mesh.Members.Append(mesh.Self).Concat(mesh.Machines), mesh.NodeColours);
+        return new(MeshPresence.Viewers(others).ToDictionary(v => v.Key, v => (IReadOnlyList<PresenceMarkInfo>)[.. v.Value.Select(m =>
+            new PresenceMarkInfo(m, nameOf(m), colours.GetValueOrDefault(m)))], StringComparer.Ordinal));
+    }
+
+    /// <summary>The dashboard is exiting: its presence row is deleted from the shared store straight away (the replica's outbox
+    /// would only send it on the next start), within the mesh connect timeout. Never throws.</summary>
+    public void End()
+    {
+        if (publisher is not { } target) return;
+        try
+        {
+            write.Wait(TimeSpan.FromSeconds(Math.Max(1, Settings.MeshConnectTimeoutSeconds)));
+            if (!target.Clear()) return;
+            if (store.TryLoadSettings(out var settings) && store.Db.MeshShare is { } mesh && MeshUiState.For(settings, mesh) is { } state)
+                state.Delete(target.Key, ui.Replica.Pending(target.Key)?.OpId ?? Guid.NewGuid());
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            OrchestratorLog.For("Dashboard").Information("Couldn't clear this dashboard's presence on exit: {Message:l}", ex.Message);
+        }
+    }
+}
