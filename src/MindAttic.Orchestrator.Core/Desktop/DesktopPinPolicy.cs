@@ -1,6 +1,6 @@
 using System.IO;
 
-namespace MindAttic.Orchestrator.Wpf.Services;
+namespace MindAttic.Orchestrator.Desktop;
 
 /// <summary>
 /// Ported from MindAttic.Launcher's Services\DesktopPinPolicy.cs (M.ORCH-T2028).
@@ -9,7 +9,7 @@ namespace MindAttic.Orchestrator.Wpf.Services;
 /// Unity/Unreal apps, any .exe under the workspace root — and nothing else, ever), and whether a window that does
 /// should actually be moved right now.
 /// </summary>
-internal static class DesktopPinPolicy
+public static class DesktopPinPolicy
 {
     /// <summary>
     /// True only when <paramref name="imagePath"/> resolves to a file strictly under <paramref name="root"/> (a

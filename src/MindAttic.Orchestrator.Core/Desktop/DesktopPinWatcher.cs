@@ -3,12 +3,12 @@ using System.Runtime.InteropServices;
 using MindAttic.Vault.Settings;
 using Serilog;
 
-namespace MindAttic.Orchestrator.Wpf.Services;
+namespace MindAttic.Orchestrator.Desktop;
 
 /// <summary>
 /// M.ORCH-T2030, ported from the Launcher's own (M.LNCH-T111): keeps MindAttic windows off whatever virtual desktop
 /// (2+) the user is gaming on, and on Desktop 1 instead. Hosted by the always-running dashboard, started once in
-/// <see cref="App"/> alongside <see cref="Tray"/> and disposed on its exit; the Launcher's own copy retires under
+/// WPF's <c>App</c> alongside its <c>Tray</c> and disposed on its exit (in Core since M.ORCH-T4065, for UiHost to pin Electron's window too); the Launcher's own copy retires under
 /// M.LNCH-T140.
 ///
 /// <para><b>Detection:</b> <c>SetWinEventHook</c> on <c>EVENT_OBJECT_SHOW</c> and <c>EVENT_SYSTEM_FOREGROUND</c>, each with

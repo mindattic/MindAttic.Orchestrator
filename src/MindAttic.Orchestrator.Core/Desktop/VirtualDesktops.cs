@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace MindAttic.Orchestrator.Wpf.Services;
+namespace MindAttic.Orchestrator.Desktop;
 
 /// <summary>
 /// Ported from MindAttic.Launcher's Services\VirtualDesktops.cs (M.ORCH-T2028), for the Launcher's desktop pinning to
@@ -17,7 +17,7 @@ namespace MindAttic.Orchestrator.Wpf.Services;
 /// own interop (missing export, wrong calling convention, a build it doesn't recognize) degrades to "don't move the
 /// window" rather than a crash or a wrong move — see <c>DesktopPinWatcher</c>'s safety posture.</para>
 /// </summary>
-internal static class VirtualDesktops
+public static class VirtualDesktops
 {
     private const string DllName = "VirtualDesktopAccessor.dll";
 

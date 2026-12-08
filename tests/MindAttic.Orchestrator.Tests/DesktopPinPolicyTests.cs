@@ -1,4 +1,4 @@
-using MindAttic.Orchestrator.Wpf.Services;
+using MindAttic.Orchestrator.Desktop;
 using NUnit.Framework;
 
 namespace MindAttic.Orchestrator.Tests;

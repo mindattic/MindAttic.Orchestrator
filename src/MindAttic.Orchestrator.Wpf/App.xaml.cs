@@ -27,7 +27,7 @@ public partial class App : Application
     private SingleInstance? instance;
     private IDisposable? highContrast;
     private Tray? tray;
-    private Services.DesktopPinWatcher? desktopPin;
+    private MindAttic.Orchestrator.Desktop.DesktopPinWatcher? desktopPin;
     private Services.TimelapseCapture? timelapse;
 
     /// <summary>What --install exits with when it refused because a Claude CLI is still working (M.ORCH-T873); run.ps1 reads it.</summary>
@@ -252,7 +252,7 @@ public partial class App : Application
         // Vault's Global "Default to Desktop 1" is on; one hook for the dashboard's lifetime, released in OnExit.
         try
         {
-            desktopPin = new Services.DesktopPinWatcher(OrchestratorOptions.Load().WorkspaceRoot);
+            desktopPin = new MindAttic.Orchestrator.Desktop.DesktopPinWatcher(OrchestratorOptions.Load().WorkspaceRoot);
             desktopPin.Start();
         }
         catch (Exception ex) { log.Warning(ex, "DesktopPinWatcher didn't start; windows stay wherever they open"); }

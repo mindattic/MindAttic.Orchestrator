@@ -31,6 +31,20 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- M.ORCH-T2028, from the Launcher (M.LNCH-T111): Ciantic/VirtualDesktopAccessor (MIT,
+         https://github.com/Ciantic/VirtualDesktopAccessor), a vendored prebuilt x64 DLL behind Desktop\VirtualDesktops (in Core since M.ORCH-T4065, so it lands next to
+         every exe that references Core: WPF and UiHost).
+         It lives under Native\, but DllImport("VirtualDesktopAccessor.dll") needs it flat next to the exe (the Windows
+         loader's search path), hence the Link. -->
+    <Content Include="Native\VirtualDesktopAccessor.dll" Link="VirtualDesktopAccessor.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Native\VirtualDesktopAccessor.LICENSE.txt" Link="VirtualDesktopAccessor.LICENSE.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="MindAttic.Orchestrator.Tests" />
   </ItemGroup>
 

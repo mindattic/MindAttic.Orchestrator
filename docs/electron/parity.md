@@ -232,7 +232,7 @@ Most rules already live in Core's dashboard models (M.ORCH-T3679 to T3689, close
 | # | Behaviour | Kind | WPF source | Electron ticket |
 | --- | --- | --- | --- | --- |
 | 71 | Desktop pin: keep MindAttic windows on Desktop 1 (event hooks, scope policy) | service | `Services/DesktopPinWatcher.cs`, `Services/DesktopPinPolicy.cs` | M.ORCH-T3754 |
-| 72 | Virtual desktop access | service | `Services/VirtualDesktops.cs` | M.ORCH-T3754 |
+| 72 | Virtual desktop access | service | `Services/VirtualDesktops.cs` (in Core at `Desktop/VirtualDesktops.cs`, M.ORCH-T4065) | M.ORCH-T3754 |
 | 73 | Timelapse frame capture on a timer, frames kept across restarts | timer | `Services/TimelapseCapture.cs` | M.ORCH-T3755 |
 | 74 | Timelapse GIF stitching | service | `Services/TimelapseGif.cs` | M.ORCH-T3755 |
 | 75 | Render fault logging with GPU memory and commit charge | service | `Services/RenderFaults.cs` | none |
