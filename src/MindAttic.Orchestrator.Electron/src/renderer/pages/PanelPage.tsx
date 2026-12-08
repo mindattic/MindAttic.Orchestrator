@@ -9,6 +9,9 @@ import { UsersWindow } from "../people/UsersWindow";
 import { PhasesView } from "../plans/PhasesView";
 import { PlansModal } from "../plans/PlansModal";
 import { PromptQueuePanel } from "../prompts/PromptQueuePanel";
+import { AgentsPanel } from "../work/AgentsPanel";
+import { AssignedPanel } from "../work/AssignedPanel";
+import { RepoTiles } from "../work/RepoTiles";
 import "../live/live.css";
 import "../plans/plans.css";
 import "../prompts/prompts.css";
@@ -19,6 +22,9 @@ const panelComponents: Partial<Record<PanelName, ComponentType>> = {
   plans: PlansModal,
   phases: PhasesView,
   activity: LiveActivity,
+  assigned: AssignedPanel,
+  agents: AgentsPanel,
+  repos: RepoTiles,
   hostStats: HostStats,
   users: UserManagementModal,
   people: UsersWindow,

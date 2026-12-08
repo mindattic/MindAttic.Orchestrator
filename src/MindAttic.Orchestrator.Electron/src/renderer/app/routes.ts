@@ -10,6 +10,7 @@ export const panels = {
   prompts: "Prompt queue",
   assigned: "Assigned work",
   agents: "Agents",
+  repos: "Repos",
   activity: "Live activity",
   hostStats: "Host stats",
   users: "User Management",
