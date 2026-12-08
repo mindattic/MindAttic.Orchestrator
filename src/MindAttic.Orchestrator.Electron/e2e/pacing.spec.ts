@@ -57,7 +57,8 @@ test("a login's cutoffs, allowance and CLIs show; Lock sends cmd.users.lock", as
   await expect(window.getByText("/allocate on", { exact: false }).first()).toBeVisible();
   await expect(
     window.getByRole("button", { name: "Turn /allocate on or off for MindAttic.Orchestrator" }),
-  ).toBeDisabled();
+  ).toBeEnabled();
+  expect(fakeHost.calls.count("cmd.allocate.set")).toBe(0);
   await window.getByRole("button", { name: `Lock ${email}` }).click();
   expect((await fakeHost.calls.waitFor("cmd.users.lock")).params).toEqual({ email, locked: true });
 });

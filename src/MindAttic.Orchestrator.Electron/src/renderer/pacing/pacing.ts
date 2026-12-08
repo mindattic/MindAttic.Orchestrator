@@ -6,11 +6,6 @@ export type UnattendedSlice = StateOf<typeof contract, "unattended">;
 export type UnattendedLogin = UnattendedSlice["logins"][number];
 export type UnattendedCli = UnattendedLogin["clis"][number];
 
-/** Why a control is disabled: its command isn't in Core yet (M.ORCH-T4087). */
-export const pacingReasons = {
-  allocate: "Turning /allocate on or off for one CLI or for others needs a command in Core (M.ORCH-T4087).",
-} as const;
-
 /** "42% of 98%", or "? of 98%" while the usage isn't known. */
 export function usageText(used: number | null, cutoffPercent: number): string {
   return `${used === null ? "?" : `${String(Math.round(used))}%`} of ${String(cutoffPercent)}%`;
@@ -41,6 +36,17 @@ export function allowanceText(login: Pick<UnattendedLogin, "allowedPastWeek">): 
 export function allocateText(cli: Pick<UnattendedCli, "allocate" | "allocateRepos">): string {
   if (!cli.allocate) return "/allocate off";
   return cli.allocateRepos.length ? `/allocate on: ${cli.allocateRepos.join(", ")}` : "/allocate on";
+}
+
+/** What a CLI's /allocate button does: off while it's on, else on, as cmd.allocate.set's params for that CLI alone. */
+export function allocateAction(cli: Pick<UnattendedCli, "sessionId" | "allocate">): {
+  readonly label: string;
+  readonly params: { readonly sessionIds: string[]; readonly on: boolean };
+} {
+  return {
+    label: cli.allocate ? "/allocate off" : "/allocate on",
+    params: { sessionIds: [cli.sessionId], on: !cli.allocate },
+  };
 }
 
 /** The master switch's button: Pause all while /allocate is on, else Resume all. */

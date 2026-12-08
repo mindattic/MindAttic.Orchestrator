@@ -2,12 +2,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  allocateAction,
   allocateText,
   allowAction,
   allowanceText,
   lockAction,
   masterAction,
-  pacingReasons,
   usageText,
 } from "../src/renderer/pacing/pacing.ts";
 
@@ -40,6 +40,13 @@ void test("the master switch pauses while on and resumes while off", () => {
   assert.deepEqual(masterAction(false), { label: "Resume all", pause: false });
 });
 
-void test("each control still to come names the ticket that brings it", () => {
-  for (const reason of Object.values(pacingReasons)) assert.match(reason, /M\.ORCH-T4087/);
+void test("a CLI's /allocate button turns it off while on and on while off, for that CLI alone (M.ORCH-T4286)", () => {
+  assert.deepEqual(allocateAction({ sessionId: "s1", allocate: true }), {
+    label: "/allocate off",
+    params: { sessionIds: ["s1"], on: false },
+  });
+  assert.deepEqual(allocateAction({ sessionId: "s2", allocate: false }), {
+    label: "/allocate on",
+    params: { sessionIds: ["s2"], on: true },
+  });
 });

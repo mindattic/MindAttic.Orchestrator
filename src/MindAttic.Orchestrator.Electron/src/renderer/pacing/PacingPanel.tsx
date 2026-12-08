@@ -5,18 +5,20 @@ import { host } from "../host";
 import { UserSettingsModal } from "../people/UserSettingsModal";
 import "../people/people.css";
 import {
+  allocateAction,
   allocateText,
   allowAction,
   allowanceText,
   lockAction,
   masterAction,
-  pacingReasons,
   usageText,
   type UnattendedCli,
   type UnattendedLogin,
 } from "./pacing";
 
 function CliRow({ cli }: { readonly cli: UnattendedCli }) {
+  const set = host.useHostCall("cmd.allocate.set");
+  const action = allocateAction(cli);
   return (
     <div className="orch-people__row" data-testid="pacing-cli">
       <div className="orch-people__who">
@@ -26,8 +28,21 @@ function CliRow({ cli }: { readonly cli: UnattendedCli }) {
           {cli.idle ? " · idle" : ""}
         </span>
       </div>
-      <Button disabled title={pacingReasons.allocate} aria-label={`Turn /allocate on or off for ${cli.repo}`}>
-        {cli.allocate ? "/allocate off" : "/allocate on"}
+      <Button
+        disabled={set.loading}
+        onClick={() =>
+          void set.call(action.params).then((changed) => {
+            if (changed === 0)
+              toast({
+                kind: "warning",
+                title: "/allocate not changed",
+                message: `${cli.repo}'s CLI wasn't changed: it runs on another machine, or its repo isn't known.`,
+              });
+          })
+        }
+        aria-label={`Turn /allocate on or off for ${cli.repo}`}
+      >
+        {action.label}
       </Button>
     </div>
   );
@@ -89,7 +104,7 @@ function LoginRow({ login, onCutoffs }: { readonly login: UnattendedLogin; reado
 /**
  * Pacing and allocation (M.ORCH-T3773), over Core's unattended slice: pacing on or off (one switch, cmd.settings.set Pacing), the
  * master /allocate switch (cmd.unattended.pauseAll and resumeAll), and per login its cutoffs (User Settings, cmd.orgs.limit),
- * lock (cmd.users.lock), its allowance past the weekly target (cmd.orgs.allow and disallow) and each CLI's /allocate. Nothing here changes on its own:
+ * lock (cmd.users.lock), its allowance past the weekly target (cmd.orgs.allow and disallow) and each CLI's /allocate (cmd.allocate.set, this machine's CLIs). Nothing here changes on its own:
  * each control sends only what the person sets, and the API key is never listed or chosen.
  */
 export function PacingPanel() {
