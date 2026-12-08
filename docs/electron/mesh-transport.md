@@ -282,6 +282,23 @@ exchange on every link it holds when it attaches, so the roster still crosses. T
 the channel settings with the link's credit window; handing it the node's own `MeshChannelMessageKb`,
 `MeshChannelOpenSeconds` and `MeshChannelsPerLink` through the Gateway's `--mesh-*` arguments is a follow-up.
 
+**Files and builds (M.ORCH-T3703).** `FileTransfer` runs one file per `file-transfer` channel: the sender's `offer`
+(relative path, size, SHA-256, chunk size), the receiver's `resume` with the first chunk it lacks (or `refused`), then
+chunks of `MeshFileChunkKb` (1024, kept inside the channel's largest message), each its index, its SHA-256 and its bytes.
+The receiver checks every chunk before appending it to `.partial\<sha256>.part`, so a transfer cut off resumes from the
+last verified chunk, checks the whole file's SHA-256 and only then renames it into place (`done`); a failed chunk stops the
+transfer with the verified ones kept, a failed whole file is deleted. Files over `MeshFileMaxMb` (4096) and paths rooted or
+out of the receiver's folder are refused; a transfer waits `MeshFileStallSeconds` (60) for its next message. The Gateway
+(`GatewayDeployChannel`) keeps members' files in `mesh-inbox\<peer>`. `DeployChannel` sends a build's manifest (core app,
+commit, vN, every file's path, size and SHA-256; at most `MeshDeployMaxMb`, 4096), then each file as a `FileTransfer` on the
+same channel checked against the manifest, into `mesh-deploy\<app>-<commit>`; once all are verified the Gateway hands it to
+the node's existing update path (`orchestrator node update --app --commit` here: update-node-app.ps1 and run.ps1 -Redeploy
+with its busy gate and TermHost survival) and answers with its exit code within `MeshDeployTimeoutMinutes`. Only members
+the roster names as issuers may open `deploy` (`DeployChannel.FromIssuers`). `ShipOrFallbackAsync` takes today's path when
+there is no link or the peer refuses the channel. The Gateway uses the settings' defaults until its `--mesh-*` arguments
+carry them, and `orchestrator mesh deploy` choosing the channel needs a route from the CLI to the Gateway's link manager
+(follow-ups).
+
 **UI state over peers (T3704).** Stage 1: rows keep their order from the shared database's `mesh_ui_rev`; ui-sync
 replaces the `/mesh/poke` hint and the `/mesh/ui/stream` WebSocket as the push path, and the 30 s read of the store stays
 as the floor. Stage 2, so the database can become optional: a row written while the store is unreachable carries a

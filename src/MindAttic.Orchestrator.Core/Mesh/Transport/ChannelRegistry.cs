@@ -26,6 +26,9 @@ public sealed class PeerChannel : IAsyncDisposable
     public IReadOnlyDictionary<string, string> Meta { get; }
     public string PeerNodeId { get; }
 
+    /// <summary>The largest message the channel carries.</summary>
+    public int MaxMessage => maxMessage;
+
     /// <summary>The channel's stream, for a kind that carries raw bytes (db-tunnel) after the open and answer.</summary>
     public Stream Stream { get; }
 

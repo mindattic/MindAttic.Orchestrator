@@ -595,6 +595,22 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public int MeshChannelsPerLink { get; init; } = 256;
 
+    /// <summary>KB of each chunk a mesh file transfer sends, each SHA-256 checked (M.ORCH-T3703).</summary>
+    [MeshShared]
+    public int MeshFileChunkKb { get; init; } = 1024;
+
+    /// <summary>Largest file, in MB, this node takes over a mesh file transfer (M.ORCH-T3703).</summary>
+    [MeshShared]
+    public int MeshFileMaxMb { get; init; } = 4096;
+
+    /// <summary>Seconds a mesh file transfer waits for its next chunk or answer before it stops; it resumes later (M.ORCH-T3703).</summary>
+    [MeshShared]
+    public int MeshFileStallSeconds { get; init; } = 60;
+
+    /// <summary>Largest build, in MB, another mesh node may deploy to this one over the deploy channel (M.ORCH-T3703).</summary>
+    [MeshShared]
+    public int MeshDeployMaxMb { get; init; } = 4096;
+
     /// <summary>UDP port of this node's QUIC peer links (M.ORCH-T3700).</summary>
     [MeshShared]
     public int MeshQuicPort { get; init; } = 7445;

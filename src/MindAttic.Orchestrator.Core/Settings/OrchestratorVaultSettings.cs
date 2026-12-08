@@ -558,6 +558,30 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(4, 4096)]
     public int MeshChannelsPerLink { get; set; } = 256;
 
+    /// <summary>KB of each chunk a mesh file transfer sends, each SHA-256 checked (M.ORCH-T3703).</summary>
+    [Setting("Mesh file chunk (KB)", Group = "Scheduler", Order = 11,
+        Help = "The size of each piece a file or build is sent to another mesh machine in; each piece is checked on arrival, and a transfer cut off resumes from the last good one. Kept below the channel's largest message.")]
+    [SettingRange(16, 1536)]
+    public int MeshFileChunkKb { get; set; } = 1024;
+
+    /// <summary>Largest file, in MB, this node takes over a mesh file transfer (M.ORCH-T3703).</summary>
+    [Setting("Mesh file transfer largest file (MB)", Group = "Scheduler", Order = 11,
+        Help = "The largest single file another mesh machine may send this one; a bigger one is refused before any of it is sent.")]
+    [SettingRange(1, 65536)]
+    public int MeshFileMaxMb { get; set; } = 4096;
+
+    /// <summary>Seconds a mesh file transfer waits for its next chunk or answer before it stops; it resumes later (M.ORCH-T3703).</summary>
+    [Setting("Mesh file transfer stall (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds a file or build transfer to or from another mesh machine waits on its next piece before it stops; sending it again resumes where it stopped.")]
+    [SettingRange(5, 3600)]
+    public int MeshFileStallSeconds { get; set; } = 60;
+
+    /// <summary>Largest build, in MB, another mesh node may deploy to this one over the deploy channel (M.ORCH-T3703).</summary>
+    [Setting("Mesh deploy largest build (MB)", Group = "Scheduler", Order = 11,
+        Help = "The largest build (all its files together) an issuer machine may send this one over the mesh deploy channel; a bigger one is refused before any of it is sent.")]
+    [SettingRange(16, 65536)]
+    public int MeshDeployMaxMb { get; set; } = 4096;
+
     /// <summary>UDP port of this node's QUIC peer links (M.ORCH-T3700).</summary>
     [Setting("Mesh link QUIC port", Group = "Scheduler", Order = 11,
         Help = "The UDP port this machine's mesh links listen on and dial with QUIC. Where UDP is blocked the link goes through the Gateway's WebSocket instead.")]
@@ -2712,6 +2736,10 @@ public sealed class OrchestratorVaultSettings
         MeshChannelMessageKb = s.MeshChannelMessageKb,
         MeshChannelOpenSeconds = s.MeshChannelOpenSeconds,
         MeshChannelsPerLink = s.MeshChannelsPerLink,
+        MeshFileChunkKb = s.MeshFileChunkKb,
+        MeshFileMaxMb = s.MeshFileMaxMb,
+        MeshFileStallSeconds = s.MeshFileStallSeconds,
+        MeshDeployMaxMb = s.MeshDeployMaxMb,
         MeshQuicPort = s.MeshQuicPort,
         MeshLinkIdleSeconds = s.MeshLinkIdleSeconds,
         MeshLinkKeepAliveSeconds = s.MeshLinkKeepAliveSeconds,
@@ -3173,6 +3201,10 @@ public sealed class OrchestratorVaultSettings
         MeshChannelMessageKb = MeshChannelMessageKb,
         MeshChannelOpenSeconds = MeshChannelOpenSeconds,
         MeshChannelsPerLink = MeshChannelsPerLink,
+        MeshFileChunkKb = MeshFileChunkKb,
+        MeshFileMaxMb = MeshFileMaxMb,
+        MeshFileStallSeconds = MeshFileStallSeconds,
+        MeshDeployMaxMb = MeshDeployMaxMb,
         MeshQuicPort = MeshQuicPort,
         MeshLinkIdleSeconds = MeshLinkIdleSeconds,
         MeshLinkKeepAliveSeconds = MeshLinkKeepAliveSeconds,

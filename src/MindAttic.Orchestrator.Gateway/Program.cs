@@ -81,6 +81,8 @@ try
         gossip.Applied += roster => _ = meshLinks.ApplyRosterAsync();
         gossip.Attach(meshLinks.Manager);
     }
+    // M.ORCH-T3703: files from members land in the mesh inbox; builds from issuers are staged, checked and handed to node update.
+    if (meshLinks is not null) GatewayDeployChannel.Register(meshLinks.Manager.Channels, options.DataDir, log.Write);
     var services = new GatewayServices
     {
         Options = options,
