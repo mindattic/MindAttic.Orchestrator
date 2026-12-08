@@ -1,7 +1,12 @@
+mod backend;
 mod native;
 
 pub fn run() {
     tauri::Builder::default()
+        .setup(|app| {
+            backend::start(app.handle());
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             native::native_capabilities,
             native::carry_out,
