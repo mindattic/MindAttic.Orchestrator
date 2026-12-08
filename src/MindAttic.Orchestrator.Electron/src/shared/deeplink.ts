@@ -34,7 +34,10 @@ export function parseRoute(text: string): OrchestratorRoute | undefined {
   const scheme = `${DEEP_LINK_SCHEME}:`;
   if (rest.toLowerCase().startsWith(scheme)) rest = rest.slice(scheme.length);
   else if (rest.startsWith("#")) rest = rest.slice(1);
-  rest = rest.replace(/[?#].*$/s, "").replace(/^\/+/, "").replace(/\/+$/, "");
+  rest = rest
+    .replace(/[?#].*$/s, "")
+    .replace(/^\/+/, "")
+    .replace(/\/+$/, "");
   const segments = rest.split("/");
   if (segments.length !== 2) return undefined;
   const [kind = "", raw = ""] = segments;
@@ -71,4 +74,81 @@ export function routePath(route: OrchestratorRoute): string {
 /** The route as an orchestrator:// deep link, e.g. "orchestrator://cli/abc". */
 export function deepLinkUrl(route: OrchestratorRoute): string {
   return `${DEEP_LINK_SCHEME}:/${routePath(route)}`;
+}
+
+/**
+ * What an orchestrator:// link asks for (M.ORCH-T3750): a page (login, cli, panel), a ticket in Tickets Desktop, one
+ * of the app's commands, or a file to open.
+ */
+export type DeepLinkAction =
+  | { readonly kind: "route"; readonly route: OrchestratorRoute }
+  | { readonly kind: "ticket"; readonly id: string }
+  | { readonly kind: "command"; readonly id: string }
+  | { readonly kind: "openFile"; readonly path: string };
+
+/** A ticket id as the tickets CLI files them (Core's TicketsDesktop.IsTicketId). */
+const TICKET_ID = /^[A-Z][A-Z0-9]*(\.[A-Z0-9]+)*-T\d+$/i;
+const COMMAND_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+/** A whole Windows path: a drive or a UNC share. */
+const ABSOLUTE_PATH = /^(?:[A-Za-z]:[\\/]|\\\\[^\\/]+[\\/][^\\/]+)/;
+
+/**
+ * The action a link's path and query name, or undefined for any other form: login/{email}, cli/{tabId},
+ * panel/{name}, ticket/{id}, command/{id}, and open-file/{absolute path} or open-file?path={absolute path}. `text` is
+ * the link itself, a hash route or the path Main's deep-link router gives (its segments already decoded).
+ */
+export function parseDeepLink(text: string, query: Readonly<Record<string, string>> = {}): DeepLinkAction | undefined {
+  let rest = text.trim();
+  const scheme = `${DEEP_LINK_SCHEME}:`;
+  if (rest.toLowerCase().startsWith(scheme)) {
+    const url = safeUrl(rest);
+    if (!url) return undefined;
+    query = Object.fromEntries(url.searchParams);
+    rest = rest.slice(scheme.length);
+  }
+  rest = rest
+    .replace(/^#/, "")
+    .replace(/[?#].*$/s, "")
+    .replace(/^\/+/, "")
+    .replace(/\/+$/, "");
+  const slash = rest.indexOf("/");
+  const kind = (slash < 0 ? rest : rest.slice(0, slash)).toLowerCase();
+  const value = slash < 0 ? "" : rest.slice(slash + 1);
+  switch (kind) {
+    case "login":
+    case "cli":
+    case "panel": {
+      const route = parseRoute(`/${rest}`);
+      return route ? { kind: "route", route } : undefined;
+    }
+    case "ticket": {
+      const id = decode(value);
+      return id && id.length <= 64 && TICKET_ID.test(id) ? { kind: "ticket", id: id.toUpperCase() } : undefined;
+    }
+    case "command": {
+      const id = decode(value);
+      return id && COMMAND_ID.test(id) ? { kind: "command", id } : undefined;
+    }
+    case "open-file": {
+      const path = value ? decode(value) : query.path;
+      return path && path.length <= 1024 && ABSOLUTE_PATH.test(path) && !hasControl(path)
+        ? { kind: "openFile", path }
+        : undefined;
+    }
+    default:
+      return undefined;
+  }
+}
+
+function hasControl(text: string): boolean {
+  for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) < 32) return true;
+  return false;
+}
+
+function safeUrl(text: string): URL | undefined {
+  try {
+    return new URL(text);
+  } catch {
+    return undefined;
+  }
 }
