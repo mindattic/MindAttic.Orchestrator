@@ -18,3 +18,10 @@ the delegations to Core models that the dashboard-model feature makes (M.ORCH-T3
 `tools\check-wpf-freeze.ps1` enforces it: it fails when a commit after the freeze commit (its first line holds the hash) adds a new
 `.cs` or `.xaml` file under the three projects; changes to existing files pass. `run.ps1` runs it before it builds. Other repos' WPF
 apps are not covered.
+
+## The WPF shell is a fourth frontend (M.ORCH-T4333)
+
+The freeze above covers the old WPF app only. `src\MindAttic.Orchestrator.WpfShell` is a new, native WPF frontend built the same way as
+Electron, Tauri and MAUI: a thin shell that finds or starts UiHost, speaks its protocol, renders state slices, sends `cmd.*` commands and
+attaches terminals to TermHost, with its UI from the MindAttic.Components WPF kit. It holds no business logic, calls no Core, Daemon,
+Gateway or mesh code directly, and never references `MindAttic.Orchestrator.Wpf`. New WPF work goes there, not into the frozen three.
