@@ -7,6 +7,8 @@ export type LoginTabsEntry = TabsSlice["logins"][number];
 export type TabEntry = LoginTabsEntry["tabs"][number];
 export type PresenceSlice = StateOf<typeof contract, "presence">;
 export type PresenceMark = PresenceSlice["viewers"][string][number];
+/** UiHost's `broadcast` state: what remote viewers see of this machine's CLIs (Core's BroadcastPause). */
+export type BroadcastSlice = StateOf<typeof contract, "broadcast">;
 
 /**
  * A waiting tab's blink, on TabBlinker's rules: each blink dims the label for TabBlinker.Flash (140 ms), blinks are at least
@@ -47,4 +49,15 @@ export function watchersLine(viewers: readonly PresenceMark[] | undefined): stri
   if (!viewers || viewers.length === 0) return undefined;
   const names = viewers.map((viewer) => viewer.name || viewer.machine);
   return `Being watched on ${names.join(", ")}`;
+}
+
+/** Whether CLI `tabId`'s broadcast is paused, on its own or with every CLI's. */
+export function broadcastPaused(broadcast: BroadcastSlice | undefined, tabId: string): boolean {
+  if (!broadcast) return false;
+  return broadcast.pauseAll || broadcast.paused.includes(tabId.trim().toLowerCase());
+}
+
+/** The cmd.broadcast.pause call that pauses (or resumes) CLI `tabId`'s broadcast. */
+export function pauseCall(tabId: string, paused: boolean): { readonly sessionId: string; readonly paused: boolean } {
+  return { sessionId: tabId, paused };
 }

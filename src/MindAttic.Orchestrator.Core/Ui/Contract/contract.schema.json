@@ -981,6 +981,32 @@
         "type": "boolean"
       }
     },
+    "cmd.broadcast.pause": {
+      "description": "The CLI banner's Pause broadcast (Ctrl+Shift+B) and Pause all: what remote viewers see paused or resumed; resuming one while all are paused resumes all.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "description": "The CLI's session id; omit with all."
+          },
+          "all": {
+            "type": "boolean",
+            "description": "Every CLI on this machine."
+          },
+          "paused": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "paused"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
     "cmd.guard.reclaim": {
       "description": "The memory guard panel's Reclaim now: the guard's reclaim pass at once.",
       "params": {
@@ -4824,6 +4850,28 @@
       ],
       "additionalProperties": false,
       "description": "The memory guard: its level, reading, lines, what it holds back and its last actions in this process (Core's GuardModel)."
+    },
+    "broadcast": {
+      "type": "object",
+      "properties": {
+        "pauseAll": {
+          "type": "boolean",
+          "description": "Every CLI's broadcast is paused."
+        },
+        "paused": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Session ids paused on their own, lower case."
+        }
+      },
+      "required": [
+        "pauseAll",
+        "paused"
+      ],
+      "additionalProperties": false,
+      "description": "What remote viewers see of this machine's CLIs, paused or not (Core's BroadcastPause)."
     }
   },
   "events": {

@@ -209,6 +209,11 @@ public sealed record CmdUnattendedPauseAllParams(
 
 public sealed record CmdUnattendedResumeAllParams();
 
+public sealed record CmdBroadcastPauseParams(
+    [property: JsonPropertyName("paused")] bool Paused,
+    [property: JsonPropertyName("sessionId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SessionId = null,
+    [property: JsonPropertyName("all"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? All = null);
+
 public sealed record CmdGuardReclaimParams();
 
 public sealed record CmdGuardSetThresholdsParams(
@@ -1029,6 +1034,13 @@ public sealed record GuardSlice(
     [property: JsonPropertyName("heldByHand")] bool HeldByHand,
     [property: JsonPropertyName("actions")] IReadOnlyList<GuardAction> Actions);
 
+/// <summary>What remote viewers see of this machine's CLIs, paused or not (Core's BroadcastPause).</summary>
+/// <param name="PauseAll">Every CLI's broadcast is paused.</param>
+/// <param name="Paused">Session ids paused on their own, lower case.</param>
+public sealed record BroadcastSlice(
+    [property: JsonPropertyName("pauseAll")] bool PauseAll,
+    [property: JsonPropertyName("paused")] IReadOnlyList<string> Paused);
+
 /// <param name="Kind">working, waiting, tickets, quiet, over or other.</param>
 /// <param name="At">ISO 8601 UTC time.</param>
 public sealed record ToastEvent(
@@ -1095,6 +1107,7 @@ public static class OrchestratorMethodNames
     public const string CmdLoginSetColour = "cmd.login.setColour";
     public const string CmdUnattendedPauseAll = "cmd.unattended.pauseAll";
     public const string CmdUnattendedResumeAll = "cmd.unattended.resumeAll";
+    public const string CmdBroadcastPause = "cmd.broadcast.pause";
     public const string CmdGuardReclaim = "cmd.guard.reclaim";
     public const string CmdGuardSetThresholds = "cmd.guard.setThresholds";
     public const string CmdGuardHold = "cmd.guard.hold";
@@ -1131,6 +1144,7 @@ public static class OrchestratorStatePaths
     public const string TicketTree = "ticketTree";
     public const string Unattended = "unattended";
     public const string Guard = "guard";
+    public const string Broadcast = "broadcast";
 }
 
 /// <summary>Each event name, without the event. prefix (ElectronEvents.Publish takes it so).</summary>

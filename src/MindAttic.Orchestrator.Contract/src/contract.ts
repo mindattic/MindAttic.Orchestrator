@@ -186,6 +186,15 @@ export default defineContract({
       'The Unattended page Pause all: the master /allocate switch off; true when anything changed.',
     ),
     'cmd.unattended.resumeAll': command(none(), done, 'The Unattended page Resume all: /allocate on and the pause-all locks lifted.'),
+    'cmd.broadcast.pause': command(
+      t.object({
+        sessionId: t.optional(t.string().describe("The CLI's session id; omit with all.")),
+        all: t.optional(t.boolean().describe('Every CLI on this machine.')),
+        paused: t.boolean(),
+      }),
+      done,
+      "The CLI banner's Pause broadcast (Ctrl+Shift+B) and Pause all: what remote viewers see paused or resumed; resuming one while all are paused resumes all.",
+    ),
     'cmd.guard.reclaim': command(none(), done, "The memory guard panel's Reclaim now: the guard's reclaim pass at once."),
     'cmd.guard.setThresholds': command(
       t.object({
@@ -870,6 +879,13 @@ export default defineContract({
       })
       .describe("The memory guard: its level, reading, lines, what it holds back and its last actions in this process (Core's GuardModel).")
       .named('GuardSlice'),
+    broadcast: t
+      .object({
+        pauseAll: t.boolean().describe("Every CLI's broadcast is paused."),
+        paused: t.array(t.string()).describe('Session ids paused on their own, lower case.'),
+      })
+      .describe("What remote viewers see of this machine's CLIs, paused or not (Core's BroadcastPause).")
+      .named('BroadcastSlice'),
   },
   events: {
     toast: t.object({

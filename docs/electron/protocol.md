@@ -219,6 +219,7 @@ Slices (filled in by M.ORCH-T3646 and the Core extraction tasks T3679 to T3690):
   | `cmd.cli.providers` | none | `CliProvider[] { key, name, models }` (the Launcher's, its current model first) | the New CLI dialog's provider and model lists | Core |
   | `cmd.tab.close` | `CloseTabCommand { tabId }` | bool (closed) | a CLI tab's close button (the page asks first): Core's `TabActions` ends its hosted session on this machine and drops the tab from the tabs slice; a peer machine's tab, or a host that won't end, answers false (M.ORCH-T4034) | Core |
   | `cmd.tab.rename` | `RenameTabCommand { tabId, title }` | bool | a CLI tab's Rename…: the tabs slice's title (M.ORCH-T4034) | Core |
+  | `cmd.broadcast.pause` | `PauseBroadcastCommand { sessionId?, all?, paused }` | bool | the CLI banner's Pause broadcast (Ctrl+Shift+B) and Pause all: this machine's broadcast settings as WPF's banner changes them (resuming one while all are paused resumes all), the mesh poked, the `broadcast` slice (`BroadcastSlice`: pauseAll and the session ids paused on their own) published (M.ORCH-T4035) | Core |
   | `cmd.tab.move` | `MoveTabCommand { tabId, toLogin }` (refused when the tabs slice has it on that login) | bool | a CLI tab's Move to, dropping a tree CLI on a login | host |
   | `cmd.daemon.restart` | none | bool | tray > Restart Daemon | host (the tray) |
   | `cmd.project.open` | `OpenProjectCommand { login, repo?, kind }` (no repo: General Prompt) | bool | Projects menu > Open Project…, a login's + Add | host |

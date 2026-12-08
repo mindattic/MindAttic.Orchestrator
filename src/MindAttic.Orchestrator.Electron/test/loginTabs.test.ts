@@ -1,7 +1,7 @@
 // A login's tab strip from the tabs slice (M.ORCH-T3725). Run only when the owner asks: npm test.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { blinkPhase, blinks, loginOfTab, loginTabs, renameCall, watchersLine, type TabEntry, type TabsSlice } from "../src/renderer/tabs/tabStrip.ts";
+import { blinkPhase, blinks, broadcastPaused, loginOfTab, loginTabs, pauseCall, renameCall, watchersLine, type TabEntry, type TabsSlice } from "../src/renderer/tabs/tabStrip.ts";
 import { tabBadgeOf } from "../src/renderer/theme/variants.ts";
 
 const tab = (id: string, status: TabEntry["status"], over: Partial<TabEntry> = {}): TabEntry => ({
@@ -65,4 +65,13 @@ void test("the broadcast banner names who is watching", () => {
   assert.equal(watchersLine(undefined), undefined);
   assert.equal(watchersLine([]), undefined);
   assert.equal(watchersLine([{ machine: "pc2", name: "Laptop", colour: null }, { machine: "pc3", name: "", colour: null }]), "Being watched on Laptop, pc3");
+});
+
+void test("the banner's pause reads the broadcast slice and sends cmd.broadcast.pause (M.ORCH-T4035)", () => {
+  assert.equal(broadcastPaused(undefined, "abc"), false);
+  assert.equal(broadcastPaused({ pauseAll: false, paused: ["abc"] }, "ABC"), true);
+  assert.equal(broadcastPaused({ pauseAll: false, paused: ["abc"] }, "def"), false);
+  assert.equal(broadcastPaused({ pauseAll: true, paused: [] }, "def"), true);
+  assert.deepEqual(pauseCall("abc", true), { sessionId: "abc", paused: true });
+  assert.deepEqual(pauseCall("abc", false), { sessionId: "abc", paused: false });
 });
