@@ -9,8 +9,9 @@ exist and build (M.ORCH-T4182): one window hosting a BlazorWebView on a `Routes`
 app finds or starts UiHost and keeps a connection to it (M.ORCH-T4203), and the library's client reads that connection
 into slices, calls and events (M.ORCH-T4204). `tests/MindAttic.Orchestrator.Blazor.Tests` builds with bUnit and one test
 that renders `Routes` (M.ORCH-T4183), and holds the tests of the app's host finding, whose three `Hosting` files it
-compiles by link because no test project can reference the app (M.ORCH-T4287; written, not run). There are no pages and
-no contract types in the library, and the kit the pages need, `MindAttic.Components.Maui` (M.COMP-T503), is not built.
+compiles by link because no test project can reference the app (M.ORCH-T4287; written, not run). The library compiles
+the generated contract types by link (M.ORCH-T4185). There are no pages, and the kit the pages need,
+`MindAttic.Components.Maui` (M.COMP-T503), is not built.
 This document says what the app is decided to be; each section marks what is built and what is planned. Nothing in it is a
 promise that a task has landed.
 
@@ -84,8 +85,10 @@ The app does not start a backend of its own. It uses the same headless hosts as 
   (16). `state.snapshot` and `state.patch` (RFC 6902, applied in `SliceStore`) keep the value; a patch that skips a
   seq asks for a fresh snapshot. A host error is a `HostCallException` with the protocol's code; `Refused` (1004) carries
   the message to show as is, and a call not answered in `RequestTimeoutMs` (30 s) is cancelled. Both waits are
-  `BackendOptions` settings. The types are whatever record the caller names: the generated contract records reach the
-  library with M.ORCH-T4185.
+  `BackendOptions` settings. The types are the generated contract records (`MindAttic.Orchestrator.Ui.Contract`:
+  `TabsSlice`, `CmdTabCloseParams`, `OrchestratorStatePaths`, `OrchestratorMethodNames`), which the library's project
+  links from `src/MindAttic.Orchestrator.Core/Ui/Contract/Orchestrator.Contract.g.cs`, where the generator writes them;
+  `Host/ContractJson` holds the one JSON setting, the same as UiHost's (M.ORCH-T4185; its tests written, not run).
 - **A dropped socket.** When the client's read ends while UiHost's process lives, `HostConnection` goes to Restarting
   and finds the host again with the same backoff; calls in flight fail with HostUnavailable (1001). On the new socket
   the client sends `state.resume` with the epoch and each held slice's seq, and subscribes the rest afresh.

@@ -47,8 +47,8 @@ public sealed class HostCallException(int code, string message, JsonElement? dat
 /// </summary>
 public sealed class OrchestratorClient : IAsyncDisposable
 {
-    /// <summary>The protocol's JSON: camelCase; the contract's enums carry their own string converters.</summary>
-    public static JsonSerializerOptions Json { get; } = new(JsonSerializerDefaults.Web);
+    /// <summary>The protocol's JSON (<see cref="ContractJson"/>).</summary>
+    public static JsonSerializerOptions Json => ContractJson.Options;
 
     private readonly IHostLink _link;
     private readonly OrchestratorClientOptions _options;
