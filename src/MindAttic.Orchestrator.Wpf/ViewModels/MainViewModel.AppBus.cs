@@ -11,11 +11,8 @@ namespace MindAttic.Orchestrator.Wpf.ViewModels;
 /// </summary>
 public sealed partial class MainViewModel
 {
-    /// <summary>The apps heard listening on the bus; on the global login's tab.</summary>
-    private readonly AppPresences presences = new();
-
-    /// <summary>The apps heard listening on the bus.</summary>
-    internal AppPresences Presences => Root.presences;
+    /// <summary>The apps heard listening on the bus, on the dashboard model every tab shares.</summary>
+    internal AppPresences Presences => dashboard.Presences;
 
     /// <summary>
     /// Opens <paramref name="ticketId"/> in Tickets Desktop: over the bus when it's listening for <see cref="AppBus.OpenTicket"/>

@@ -1,4 +1,4 @@
-using MindAttic.Orchestrator.Wpf.ViewModels;
+using MindAttic.Orchestrator.Ui.Dashboard;
 using NUnit.Framework;
 
 namespace MindAttic.Orchestrator.Tests;

@@ -3,6 +3,7 @@ using MindAttic.Components.Wpf.Mvvm;
 using MindAttic.Orchestrator.Budget;
 using MindAttic.Orchestrator.Mesh;
 using MindAttic.Orchestrator.Settings;
+using MindAttic.Orchestrator.Ui.Dashboard;
 using Sessions = MindAttic.Orchestrator.Sessions;
 
 namespace MindAttic.Orchestrator.Wpf.ViewModels;
@@ -60,7 +61,7 @@ public sealed partial class MainViewModel
             {
                 MeshUi.Tick();
                 ReadMesh(config, settings);
-                System.Windows.Application.Current?.Dispatcher.BeginInvoke(new Action(ApplyMesh), System.Windows.Threading.DispatcherPriority.Background);
+                dashboard.Scheduler.PostIdle(ApplyMesh);
             });
             // A poke that came while this read ran (M.ORCH-T2693) may name a change it missed: one more read straight after.
             _ = meshReadTask.ContinueWith(_ =>
@@ -86,33 +87,27 @@ public sealed partial class MainViewModel
     private volatile bool meshReadAgain;
 
     // M.ORCH-T3021: the dashboard's copy of the shared UI state, caught up on each peer's mesh-ui hint and on every mesh read.
-    private MeshUiFollower? meshUi;
 
-    /// <summary>The shared UI state as this dashboard holds it (one, on the root).</summary>
-    internal MeshUiFollower MeshUi => root?.MeshUi ?? LazyInitializer.EnsureInitialized(ref meshUi, NewMeshUi);
-
-    private bool meshUiOffline;
+    /// <summary>The shared UI state as this dashboard holds it (one, on the dashboard model).</summary>
+    internal MeshUiFollower MeshUi => dashboard.MeshUi;
 
     /// <summary>The "shared UI offline" badge (M.ORCH-T3024) while the shared UI state's store can't be reached: edits keep working
     /// on this dashboard's replica and replay once it answers. Empty while it answers, and outside a mesh.</summary>
-    public string MeshUiOfflineText => MeshUiOfflineLine(Root.meshUiOffline);
+    public string MeshUiOfflineText => MeshUiOfflineLine(dashboard.MeshUiOffline);
 
     internal static string MeshUiOfflineLine(bool offline) => offline ? "Shared UI offline - edits queue here and replay once it's back" : "";
 
-    /// <summary>The root's follower, wired to the badge and to a "not applied" toast for each replayed edit the store refused.</summary>
-    private MeshUiFollower NewMeshUi()
+    /// <summary>The root's dashboard model on the WPF dispatcher, its shared UI state wired to the badge and to a "not applied"
+    /// toast for each replayed edit the store refused.</summary>
+    private DashboardModel NewDashboard()
     {
-        var replica = new MeshUiReplica(Store);
-        replica.OfflineChanged += (_, offline) => OnUiThread(() =>
-        {
-            if (meshUiOffline == offline) return;
-            meshUiOffline = offline;
-            RaiseOnEveryTab(nameof(MeshUiOfflineText));
-        });
+        var model = new DashboardModel(WpfUiScheduler.Instance);
+        model.MeshUiOfflineChanged += (_, _) => RaiseOnEveryTab(nameof(MeshUiOfflineText));
         // Not for a shared toast's own row (M.ORCH-T3118): two nodes clearing the same toast isn't a fight worth a toast of its own.
-        replica.NotApplied += (_, refusal) => { if (ToastsOnFight(refusal.Op.Key)) OnUiThread(() => Toasts.Insert(0, NotAppliedToast(refusal))); };
-        replica.Overwritten += (_, loss) => { if (ToastsOnFight(loss.Key)) OnUiThread(() => Toasts.Insert(0, LostEditToast(loss))); };
-        return new(replica, Store.LoadSettings, new MeshUiLatency(Store));
+        model.MeshUiNotApplied += (_, refusal) => { if (ToastsOnFight(refusal.Op.Key)) Toasts.Insert(0, NotAppliedToast(refusal)); };
+        model.MeshUiOverwritten += (_, loss) => { if (ToastsOnFight(loss.Key)) Toasts.Insert(0, LostEditToast(loss)); };
+        model.Start();
+        return model;
     }
 
     /// <summary>Whether losing <paramref name="key"/> to another machine is worth a toast: only a field a person set. Not a shared
@@ -129,11 +124,7 @@ public sealed partial class MainViewModel
     internal static ToastViewModel NotAppliedToast(MeshUiReplica.Refusal refusal) =>
         new($"{refusal.Op.Key} {refusal.Text}", "This edit was made while the shared UI state was out of reach; another machine changed the field meanwhile, so its newer value stands.", Palette.Waiting, null);
 
-    private static void OnUiThread(Action action)
-    {
-        if (System.Windows.Application.Current?.Dispatcher is { } dispatcher) dispatcher.BeginInvoke(action);
-        else action();
-    }
+    private static void OnUiThread(Action action) => WpfUiScheduler.Instance.Post(action);
 
     /// <summary>A peer wrote revision <paramref name="rev"/> of the shared UI state in epoch <paramref name="epoch"/>: catches up
     /// off the UI thread unless that's held already.</summary>

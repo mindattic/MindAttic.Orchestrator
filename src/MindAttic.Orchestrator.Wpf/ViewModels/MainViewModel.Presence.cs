@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Windows.Threading;
 using MindAttic.Orchestrator.Mesh;
 using MindAttic.Orchestrator.Settings;
+using MindAttic.Orchestrator.Ui.Dashboard;
 
 namespace MindAttic.Orchestrator.Wpf.ViewModels;
 

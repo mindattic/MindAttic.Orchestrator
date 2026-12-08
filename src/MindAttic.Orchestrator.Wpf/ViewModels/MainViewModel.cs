@@ -10,6 +10,7 @@ using MindAttic.Orchestrator.Scheduling;
 using MindAttic.Orchestrator.Sessions;
 using MindAttic.Orchestrator.Settings;
 using MindAttic.Orchestrator.Setup;
+using MindAttic.Orchestrator.Ui.Dashboard;
 
 namespace MindAttic.Orchestrator.Wpf.ViewModels;
 
@@ -104,6 +105,13 @@ public sealed partial class MainViewModel : ObservableObject, IExpandableNode
     /// the global login's tab itself (M.ORCH-T613).</summary>
     private readonly MainViewModel? root;
     private MainViewModel Root => root ?? this;
+
+    /// <summary>The UI-neutral model under every login's tab (M.ORCH-T3679): the store, lease, aggregator, session control, bus
+    /// presences and shared UI state, made by the global login's tab and shared by the rest.</summary>
+    private readonly DashboardModel dashboard;
+
+    /// <summary>The UI-neutral model every login's tab shares.</summary>
+    internal DashboardModel Dashboard => dashboard;
     private readonly JsonStore store;
 
     /// <summary>The settings store every login's tab shares (the window saves the theme switch to it, M.ORCH-T678).</summary>
@@ -145,10 +153,11 @@ public sealed partial class MainViewModel : ObservableObject, IExpandableNode
         this.root = root;
         this.tab = tab ?? new LoginTab(null, GlobalLogin, "The global login (~/.claude), its member's own seat", "");
         isLoading = root is null;
-        store = root?.store ?? new JsonStore();
-        lease = root?.lease ?? new DispatchLease(store.Directory, db: store.Db);
-        aggregator = root?.aggregator ?? new StatusAggregator(OrchestratorOptions.Load(), store, new RateLimitStatusWriter { Db = store.Db }, lease);
-        control = root?.control ?? new SessionControl(aggregator.Options);
+        dashboard = root?.dashboard ?? NewDashboard();
+        store = dashboard.Store;
+        lease = dashboard.Lease;
+        aggregator = dashboard.Aggregator;
+        control = dashboard.Control;
         Zoom = root?.Zoom ?? new();
         if (root is null) { loginTabs = [this]; orgTabs.Add(this); isExpanded = true; }
         Toasts.CollectionChanged += OnToastsChanged;

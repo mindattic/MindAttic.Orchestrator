@@ -1,4 +1,4 @@
-namespace MindAttic.Orchestrator.Wpf.ViewModels;
+namespace MindAttic.Orchestrator.Ui.Dashboard;
 
 /// <summary>Runs an action once for a burst of requests (M.ORCH-T3557): the first request posts it, and every later one before
 /// it starts is absorbed; a request made once it has started posts it again, so none is lost. Safe from any thread.</summary>

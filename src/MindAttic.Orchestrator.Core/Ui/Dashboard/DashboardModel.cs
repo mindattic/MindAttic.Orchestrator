@@ -1,0 +1,96 @@
+using MindAttic.Orchestrator.Budget;
+using MindAttic.Orchestrator.Mesh;
+using MindAttic.Orchestrator.Scheduling;
+using MindAttic.Orchestrator.Sessions;
+using MindAttic.Orchestrator.Settings;
+using MindAttic.Orchestrator.Status;
+
+namespace MindAttic.Orchestrator.Ui.Dashboard;
+
+/// <summary>
+/// The dashboard's root UI-neutral model (M.ORCH-T3679): the settings store, the dispatch lease, the status aggregator and session
+/// control every login's tab shares, the apps heard on the bus, and the shared UI state's follower, with every change it reports
+/// posted through its <see cref="IUiScheduler"/>. The WPF MainViewModel holds one on its global login's tab; UiHost hosts one on
+/// a <see cref="ThreadPoolUiScheduler"/>. It knows no transport: what it holds is published by whoever hosts it.
+/// </summary>
+public sealed class DashboardModel
+{
+    private MeshUiFollower? meshUi;
+    private bool meshUiOffline;
+    private int state;
+
+    /// <summary>A model posting to <paramref name="scheduler"/>, over <paramref name="store"/> (the default store when null) and
+    /// <paramref name="options"/> (loaded when null).</summary>
+    public DashboardModel(IUiScheduler scheduler, JsonStore? store = null, OrchestratorOptions? options = null)
+    {
+        Scheduler = scheduler ?? throw new ArgumentNullException(nameof(scheduler));
+        Store = store ?? new JsonStore();
+        Lease = new DispatchLease(Store.Directory, db: Store.Db);
+        Aggregator = new StatusAggregator(options ?? OrchestratorOptions.Load(), Store, new RateLimitStatusWriter { Db = Store.Db }, Lease);
+        Control = new SessionControl(Aggregator.Options);
+    }
+
+    /// <summary>Where the model's reported changes run.</summary>
+    public IUiScheduler Scheduler { get; }
+
+    /// <summary>The settings store every login's tab shares.</summary>
+    public JsonStore Store { get; }
+
+    /// <summary>The dispatch lease, shared with the headless daemon: whichever process holds it dispatches allocate and writes
+    /// rl-status.json (M.ORCH-T112).</summary>
+    public DispatchLease Lease { get; }
+
+    /// <summary>The one status aggregator the refresh reads through.</summary>
+    public StatusAggregator Aggregator { get; }
+
+    /// <summary>Starts, stops and opens sessions.</summary>
+    public SessionControl Control { get; }
+
+    /// <summary>The apps heard listening on the bus (M.ORCH-T879).</summary>
+    public AppPresences Presences { get; } = new();
+
+    /// <summary>Whether <see cref="Start"/> has run and <see cref="Stop"/> hasn't.</summary>
+    public bool IsRunning => Volatile.Read(ref state) == 1;
+
+    /// <summary>Whether the shared UI state's store can't be reached (M.ORCH-T3024); set on the scheduler.</summary>
+    public bool MeshUiOffline => meshUiOffline;
+
+    /// <summary>Raised on the scheduler when <see cref="MeshUiOffline"/> changes.</summary>
+    public event EventHandler? MeshUiOfflineChanged;
+
+    /// <summary>Raised on the scheduler for each replayed edit the shared store refused.</summary>
+    public event EventHandler<MeshUiReplica.Refusal>? MeshUiNotApplied;
+
+    /// <summary>Raised on the scheduler when another machine's later write overwrote an edit made here moments before (M.ORCH-T3026).</summary>
+    public event EventHandler<MeshUiReplica.LostEdit>? MeshUiOverwritten;
+
+    /// <summary>The shared UI state as this dashboard holds it, made on first use.</summary>
+    public MeshUiFollower MeshUi => LazyInitializer.EnsureInitialized(ref meshUi, NewMeshUi);
+
+    /// <summary>Starts the model; a second call does nothing, and a stopped model can't start again.</summary>
+    public void Start()
+    {
+        if (Interlocked.CompareExchange(ref state, 1, 0) == 2) throw new InvalidOperationException("A stopped dashboard model can't start again.");
+    }
+
+    /// <summary>Stops the model and gives up the dispatch lease if it holds it. Safe to call more than once.</summary>
+    public void Stop()
+    {
+        if (Interlocked.Exchange(ref state, 2) == 2) return;
+        Lease.Dispose();
+    }
+
+    private MeshUiFollower NewMeshUi()
+    {
+        var replica = new MeshUiReplica(Store);
+        replica.OfflineChanged += (_, offline) => Scheduler.Post(() =>
+        {
+            if (meshUiOffline == offline) return;
+            meshUiOffline = offline;
+            MeshUiOfflineChanged?.Invoke(this, EventArgs.Empty);
+        });
+        replica.NotApplied += (_, refusal) => Scheduler.Post(() => MeshUiNotApplied?.Invoke(this, refusal));
+        replica.Overwritten += (_, loss) => Scheduler.Post(() => MeshUiOverwritten?.Invoke(this, loss));
+        return new(replica, Store.LoadSettings, new MeshUiLatency(Store));
+    }
+}
