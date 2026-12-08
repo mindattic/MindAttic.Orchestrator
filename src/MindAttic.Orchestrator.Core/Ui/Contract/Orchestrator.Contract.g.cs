@@ -85,6 +85,22 @@ public sealed record CmdPromptsImageParams(
     [property: JsonPropertyName("sha256")] string Sha256,
     [property: JsonPropertyName("ext"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Ext = null);
 
+/// <summary>The k-th is named in the text by [Image #k].</summary>
+public sealed record ComposedImage(
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("mime")] string Mime,
+    [property: JsonPropertyName("dataBase64")] string DataBase64);
+
+public sealed record CmdPromptsQueueParams(
+    [property: JsonPropertyName("sessionIds")] IReadOnlyList<string> SessionIds,
+    [property: JsonPropertyName("text")] string Text,
+    [property: JsonPropertyName("images")] IReadOnlyList<ComposedImage> Images);
+
+/// <summary>The terminal CLIs it was queued on, or why it was queued on none.</summary>
+public sealed record PromptQueueResult(
+    [property: JsonPropertyName("queued")] IReadOnlyList<string> Queued,
+    [property: JsonPropertyName("problems")] IReadOnlyList<string> Problems);
+
 public sealed record CmdNoticesDismissParams(
     [property: JsonPropertyName("id")] string Id,
     [property: JsonPropertyName("text")] string Text);
@@ -1122,6 +1138,7 @@ public static class OrchestratorMethodNames
     public const string CmdPromptsRemove = "cmd.prompts.remove";
     public const string CmdPromptsDeliverNow = "cmd.prompts.deliverNow";
     public const string CmdPromptsImage = "cmd.prompts.image";
+    public const string CmdPromptsQueue = "cmd.prompts.queue";
     public const string CmdNoticesDismiss = "cmd.notices.dismiss";
     public const string CmdNotificationsMarkRead = "cmd.notifications.markRead";
     public const string CmdInboxAct = "cmd.inbox.act";

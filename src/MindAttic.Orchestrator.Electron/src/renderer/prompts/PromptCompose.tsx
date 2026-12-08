@@ -2,7 +2,18 @@ import { Button, Checkbox, TextArea } from "@mindattic/electron-react";
 import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { host } from "../host";
 import { newlyWaiting } from "../notices/toastBridge";
-import { composeTargets, imagePlaceholder, focusesBox, insertPlaceholders, queueCommandMissing, sendsOnKey } from "./compose";
+import {
+  base64Of,
+  canSend,
+  chatSendMissing,
+  composeTargets,
+  focusesBox,
+  imagePlaceholder,
+  insertPlaceholders,
+  sendResultText,
+  sendsOnKey,
+  splitTargets,
+} from "./compose";
 
 interface DraftImage {
   readonly blob: Blob;
@@ -33,6 +44,7 @@ export interface PromptComposeProps {
  * WPF's compose box (PromptComposeBox, MainWindow.PromptCompose.cs): the draft of the next prompt for one or more CLIs, terminal
  * and chat alike. Enter sends, Shift+Enter is a newline, Alt+V (or a paste holding images and no text) attaches the clipboard's
  * images as [Image #k] placeholders with thumbnails. A chosen CLI (any, with none chosen) that starts waiting focuses the box.
+ * Send queues the draft on the chosen terminal CLIs (cmd.prompts.queue, M.ORCH-T4050); chat CLIs wait on chat.send.
  */
 export function PromptCompose({ initialTargets = [] }: PromptComposeProps) {
   const tabs = host.useHostState("tabs");
@@ -40,6 +52,11 @@ export function PromptCompose({ initialTargets = [] }: PromptComposeProps) {
   const [text, setText] = useState("");
   const [images, setImages] = useState<readonly DraftImage[]>([]);
   const [targets, setTargets] = useState<ReadonlySet<string>>(() => new Set(initialTargets));
+  const [message, setMessage] = useState("");
+  const [sending, setSending] = useState(false);
+  const queue = host.useHostCall("cmd.prompts.queue");
+  const all = composeTargets(tabs);
+  const chosen = splitTargets(targets, all);
   const box = useRef<HTMLTextAreaElement>(null);
   const seen = useRef<ReadonlySet<string> | undefined>(undefined);
   const latestTargets = useRef(targets);
@@ -76,12 +93,38 @@ export function PromptCompose({ initialTargets = [] }: PromptComposeProps) {
     event.preventDefault();
     attach(files);
   };
+  const send = async () => {
+    if (sending || !canSend(text)) return;
+    if (chosen.terminals.length === 0) {
+      setMessage(chosen.chats.length > 0 ? chatSendMissing : "Choose a CLI to send it to.");
+      return;
+    }
+    setSending(true);
+    try {
+      const pasted = await Promise.all(
+        images.map(async (image, i) => ({ name: imagePlaceholder(i + 1), mime: image.blob.type || "image/png", dataBase64: await base64Of(image.blob) })),
+      );
+      const result = await queue.call({ sessionIds: chosen.terminals, text, images: pasted });
+      if (!result) return;
+      if (result.queued.length > 0) {
+        for (const image of images) URL.revokeObjectURL(image.url);
+        setImages([]);
+        setText("");
+      }
+      setMessage(sendResultText(result, chosen.chats.length));
+    } catch (error: unknown) {
+      setMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      setSending(false);
+    }
+  };
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.altKey && event.key.toLowerCase() === "v") {
       event.preventDefault();
       void clipboardImages().then(attach);
     } else if (sendsOnKey({ key: event.key, shiftKey: event.shiftKey, isComposing: event.nativeEvent.isComposing })) {
       event.preventDefault();
+      void send();
     }
   };
   const toggle = (id: string, on: boolean) => {
@@ -94,7 +137,7 @@ export function PromptCompose({ initialTargets = [] }: PromptComposeProps) {
   return (
     <section className="orch-compose" aria-label="Compose a prompt" data-testid="prompt-compose">
       <div className="orch-compose__targets" role="group" aria-label="Send to">
-        {composeTargets(tabs).map((target) => (
+        {all.map((target) => (
           <Checkbox key={target.id} checked={targets.has(target.id)} onCheckedChange={(on) => { toggle(target.id, on); }}>
             {target.label}
             {target.kind === "chat" ? " (chat)" : ""}
@@ -123,11 +166,18 @@ export function PromptCompose({ initialTargets = [] }: PromptComposeProps) {
           maxRows={8}
           rows={2}
         />
-        <Button variant="primary" disabled title={queueCommandMissing}>
+        <Button
+          variant="primary"
+          disabled={sending || !canSend(text) || targets.size === 0}
+          title="Queue it on the chosen CLIs"
+          onClick={() => { void send(); }}
+        >
           Send
         </Button>
       </div>
-      <p className="orch-compose__note" role="note">{queueCommandMissing}</p>
+      {(message || chosen.chats.length > 0) && (
+        <p className="orch-compose__note" role="status">{message || chatSendMissing}</p>
+      )}
     </section>
   );
 }

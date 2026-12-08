@@ -33,3 +33,16 @@ public sealed record PromptDeliverNow(string SessionId, string ItemId);
 /// <summary><c>cmd.prompts.image</c>: image <see cref="Sha256"/> of <see cref="SessionId"/>'s queue as a data URL, its type from
 /// <see cref="Ext"/> (M.ORCH-T4029).</summary>
 public sealed record PromptImageRequest(string SessionId, string Sha256, string? Ext = null);
+
+/// <summary>A pasted image of <see cref="PromptQueueCommand"/>: what to call it, its media type and its bytes in base64.</summary>
+public sealed record ComposedPromptImage(string Name, string Mime, string DataBase64);
+
+/// <summary><c>cmd.prompts.queue</c>: the compose box's Send, queuing <see cref="Text"/> with <see cref="Images"/> (the k-th named in
+/// the text by <c>[Image #k]</c>) at the end of each of <see cref="SessionIds"/>' queues (M.ORCH-T4050).</summary>
+public sealed record PromptQueueCommand(IReadOnlyList<string> SessionIds, string Text, IReadOnlyList<ComposedPromptImage> Images)
+{
+    public const string Name = "cmd.prompts.queue";
+}
+
+/// <summary>What <c>cmd.prompts.queue</c> did: the CLIs it queued on, or why it queued on none.</summary>
+public sealed record PromptQueued(IReadOnlyList<string> Queued, IReadOnlyList<string> Problems);

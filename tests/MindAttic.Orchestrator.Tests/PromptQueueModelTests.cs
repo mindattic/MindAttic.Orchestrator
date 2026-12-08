@@ -160,4 +160,28 @@ public sealed class PromptQueueModelTests
             Assert.That(PromptCommands.ImageDataUrl(replica, new("s1", image.Sha256), 4), Is.Null);
         });
     }
+
+    [Test]
+    public void The_compose_boxs_send_queues_its_pasted_images_on_each_cli_and_says_why_not()
+    {
+        var replica = new MeshUiReplica(null);
+        var cache = temp.New();
+        byte[] bytes = [1, 2, 3];
+        var pasted = new ComposedPromptImage("clip", "image/jpeg", Convert.ToBase64String(bytes));
+
+        var sent = PromptCommands.Queue(replica, new(["s1", "s2", "s1"], "look [Image #1]", [pasted]), "rig", 1024, cache);
+        var notBase64 = PromptCommands.Queue(replica, new(["s3"], "look [Image #1]", [pasted with { DataBase64 = "not base64!" }]), "rig", 1024, cache);
+        var big = PromptCommands.Queue(replica, new(["s3"], "look [Image #1]", [pasted with { DataBase64 = Convert.ToBase64String(new byte[2048]) }]), "rig", 1024, cache);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(sent, Is.EqualTo(new PromptQueued(["s1", "s2"], [])).Using<PromptQueued>((a, b) => a.Queued.SequenceEqual(b.Queued) && a.Problems.SequenceEqual(b.Problems)));
+            Assert.That(PromptQueue.Items(replica, "s2").Single().Images.Single(), Is.EqualTo(new QueuedImage(PromptImages.Sha256(bytes), "jpg", 3)));
+            Assert.That(notBase64.Queued, Is.Empty);
+            Assert.That(notBase64.Problems.Single(), Does.Contain("clip"));
+            Assert.That(big.Queued, Is.Empty);
+            Assert.That(big.Problems.Single(), Does.Contain("held to 1 KB"));
+            Assert.That(PromptQueue.Items(replica, "s3"), Is.Empty);
+        });
+    }
 }

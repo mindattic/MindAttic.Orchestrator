@@ -84,3 +84,34 @@ test.describe("with the image's bytes", () => {
     await expect(row(window, "second").getByRole("img", { name: "PNG · 34 KB" })).toHaveAttribute("src", pixel);
   });
 });
+
+test.describe("composing", () => {
+  const tabs = {
+    logins: [
+      {
+        login: "someone@example.com",
+        tabs: [
+          { id: "s1", kind: "terminal", repo: "MindAttic.Orchestrator", title: "Orchestrator" },
+          { id: "c1", kind: "chat", repo: null, title: "A chat" },
+        ],
+      },
+    ],
+  };
+  test.use({
+    fakeHostOptions: {
+      state: { prompts, tabs },
+      methods: { "cmd.prompts.queue": () => ({ queued: ["s1"], problems: [] }) },
+    },
+  });
+
+  test("Send queues the draft on the chosen terminal CLI (M.ORCH-T4050)", async ({ window, fakeHost }) => {
+    const compose = window.getByTestId("prompt-compose");
+    await compose.getByRole("checkbox", { name: "MindAttic.Orchestrator · someone@example.com" }).check();
+    await compose.getByRole("checkbox", { name: "A chat · someone@example.com (chat)" }).check();
+    await compose.getByRole("textbox", { name: "Prompt" }).fill("carry on");
+    await compose.getByRole("button", { name: "Send" }).click();
+    expect((await fakeHost.calls.waitFor("cmd.prompts.queue")).params).toEqual({ sessionIds: ["s1"], text: "carry on", images: [] });
+    await expect(compose.getByRole("status")).toContainText("Queued on 1 CLI.");
+    await expect(compose.getByRole("textbox", { name: "Prompt" })).toHaveValue("");
+  });
+});

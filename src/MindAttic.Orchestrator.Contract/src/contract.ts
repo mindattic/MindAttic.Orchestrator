@@ -119,6 +119,20 @@ export default defineContract({
       t.nullable(t.string()),
       "A queued image's thumbnail: a data URL of its bytes, or null when the queue doesn't hold it or it's over PromptImageMaxKB.",
     ),
+    'cmd.prompts.queue': command(
+      t.object({
+        sessionIds: t.array(t.string()),
+        text: t.string(),
+        images: t.array(
+          t.object({ name: t.string(), mime: t.string(), dataBase64: t.string() }).named('ComposedImage').describe('The k-th is named in the text by [Image #k].'),
+        ),
+      }),
+      t
+        .object({ queued: t.array(t.string()), problems: t.array(t.string()) })
+        .describe('The terminal CLIs it was queued on, or why it was queued on none.')
+        .named('PromptQueueResult'),
+      "The compose box's Send: queues the prompt with its pasted images at the end of each terminal CLI's queue.",
+    ),
     'cmd.notices.dismiss': command(t.object({ id: t.string(), text: t.string() }), done, 'The notices window Dismiss.'),
     'cmd.notifications.markRead': command(
       t.object({ ids: t.array(t.string()).describe('At least one.') }),

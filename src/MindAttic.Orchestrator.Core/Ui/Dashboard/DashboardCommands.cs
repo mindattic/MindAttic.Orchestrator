@@ -210,6 +210,10 @@ public sealed class DashboardCommands
             p => [.. Blank(p.SessionId, "CLI session"), .. Blank(p.Sha256, "image")]);
         commands.Handle<PromptImageRequest, string?>("cmd.prompts.image", p =>
             PromptCommands.ImageDataUrl(model.MeshUi.Replica, p, Mesh.PromptImages.MaxBytes(model.Store.TryLoadSettings(out var s) ? s : new())));
+        commands.Declare<PromptQueueCommand, PromptQueued>(PromptQueueCommand.Name, "the compose box's Send (PromptComposeBox)",
+            p => p.Images is null || p.Images.Any(i => i is null || string.IsNullOrWhiteSpace(i.DataBase64)) ? ["An image is empty."] : []);
+        commands.Handle<PromptQueueCommand, PromptQueued>(PromptQueueCommand.Name, p =>
+            PromptCommands.Queue(model.MeshUi.Replica, p, Environment.MachineName, Mesh.PromptImages.MaxBytes(model.Store.TryLoadSettings(out var s) ? s : new())));
 
         commands.Declare<DismissNotice, bool>(NoticesContract.Dismiss, "the notices window's Dismiss (NoticesWindow, DismissNotice)",
             p => [.. Blank(p.Id, "notice"), .. Blank(p.Text, "notice's message")]);

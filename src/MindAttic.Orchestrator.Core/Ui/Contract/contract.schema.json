@@ -499,6 +499,76 @@
         ]
       }
     },
+    "cmd.prompts.queue": {
+      "description": "The compose box's Send: queues the prompt with its pasted images at the end of each terminal CLI's queue.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "sessionIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "text": {
+            "type": "string"
+          },
+          "images": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "mime": {
+                  "type": "string"
+                },
+                "dataBase64": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "mime",
+                "dataBase64"
+              ],
+              "additionalProperties": false,
+              "description": "The k-th is named in the text by [Image #k]."
+            }
+          }
+        },
+        "required": [
+          "sessionIds",
+          "text",
+          "images"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "queued": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "queued",
+          "problems"
+        ],
+        "additionalProperties": false,
+        "description": "The terminal CLIs it was queued on, or why it was queued on none."
+      }
+    },
     "cmd.notices.dismiss": {
       "description": "The notices window Dismiss.",
       "params": {

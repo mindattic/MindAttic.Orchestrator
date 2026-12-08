@@ -71,6 +71,10 @@ public interface IOrchestratorMethods
     [HostMethod(OrchestratorMethodNames.CmdPromptsImage)]
     Task<string?> CmdPromptsImageAsync(CmdPromptsImageParams parameters, CancellationToken cancellationToken);
 
+    /// <summary>The compose box's Send: queues the prompt with its pasted images at the end of each terminal CLI's queue.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdPromptsQueue)]
+    Task<PromptQueueResult> CmdPromptsQueueAsync(CmdPromptsQueueParams parameters, CancellationToken cancellationToken);
+
     /// <summary>The notices window Dismiss.</summary>
     [HostMethod(OrchestratorMethodNames.CmdNoticesDismiss)]
     Task<bool> CmdNoticesDismissAsync(CmdNoticesDismissParams parameters, CancellationToken cancellationToken);

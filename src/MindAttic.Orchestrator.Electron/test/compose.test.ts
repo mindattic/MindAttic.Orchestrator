@@ -2,7 +2,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { TabsSlice } from "../src/renderer/notices/toastBridge.ts";
-import { canSend, composeTargets, focusesBox, insertPlaceholders, sendsOnKey } from "../src/renderer/prompts/compose.ts";
+import {
+  base64Of,
+  canSend,
+  chatSendMissing,
+  composeTargets,
+  focusesBox,
+  insertPlaceholders,
+  sendResultText,
+  sendsOnKey,
+  splitTargets,
+} from "../src/renderer/prompts/compose.ts";
 
 const tab = (id: string, kind: "terminal" | "chat", repo: string | null) => ({
   id, kind, title: id, status: "idle" as const, color: null, order: "a", node: null, provider: null, repo,
@@ -42,4 +52,17 @@ void test("Enter sends a non-blank draft and Shift+Enter is a newline", () => {
   assert.equal(sendsOnKey({ key: "Enter", shiftKey: false, isComposing: true }), false);
   assert.equal(canSend("  \n"), false);
   assert.equal(canSend("go"), true);
+});
+
+void test("Send queues on the chosen terminal CLIs and says what it did; chat CLIs wait on chat.send", async () => {
+  const all = [
+    { id: "term-1", label: "A · x", kind: "terminal" as const },
+    { id: "chat-1", label: "B · x", kind: "chat" as const },
+    { id: "term-2", label: "C · x", kind: "terminal" as const },
+  ];
+  assert.deepEqual(splitTargets(new Set(["term-2", "chat-1", "term-1"]), all), { terminals: ["term-1", "term-2"], chats: ["chat-1"] });
+  assert.equal(sendResultText({ queued: ["term-1"], problems: [] }, 0), "Queued on 1 CLI.");
+  assert.equal(sendResultText({ queued: ["term-1", "term-2"], problems: [] }, 1), `Queued on 2 CLIs. ${chatSendMissing}`);
+  assert.equal(sendResultText({ queued: [], problems: ["The prompt is blank."] }, 0), "The prompt is blank.");
+  assert.equal(await base64Of(new Blob([new Uint8Array([1, 2, 3])])), "AQID");
 });
