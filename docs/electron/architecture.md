@@ -7,13 +7,37 @@ ticket: M.ORCH-T3642
 
 Epic M.ORCH-T3575 (Electron desktop UI), feature M.ORCH-T3578, story M.ORCH-T3579. Owner-approved plan, 2026-12-07.
 
-MindAttic.Orchestrator gets a second desktop UI, `MindAttic.Orchestrator.Electron.exe`: Electron and React over a
-headless .NET UiHost and a Node ChatHost that runs Claude through the Claude Agent SDK. The WPF dashboard is renamed
-`MindAttic.Orchestrator.Wpf.exe` (M.ORCH-T3576) and keeps working beside it until parity is verified on both nodes
-(M.ORCH-T3632). This document says which processes exist, who starts whom, how long each lives, how they find and
-authenticate each other, what goes over each socket, where they log and what happens when one fails. The wire format is
-in [protocol.md](protocol.md); the mesh transport that replaces the Tailscale dependency is in
-[mesh-transport.md](mesh-transport.md).
+**Direction, owner 2026-12-07 (M.ORCH-T3807 and its notes; the latest note wins).**
+
+- **One backend, several frontends.** The backend is .NET and headless: UiHost, ChatHost, the Gateway, TermHost and
+  the Daemon over Core. It is not rewritten for any frontend. It also talks to SQL Server on a web server (tickets and
+  the UI replica store).
+- **A desktop app, not a web app.** The CLIs need direct terminal access, so the product is a desktop app on Windows,
+  macOS and Linux (M.ORCH-T3824). A Linux run of the core proves it is platform-agnostic (M.ORCH-T3934). The web build
+  (M.ORCH-T3826) and remote browser and phone clients (M.ORCH-T3820) are parked; the Android and iPad apps
+  (M.ORCH-T3827) need the remote-client path and wait with it.
+- **Three frontends, built against that one backend and compared:** Electron + React, `MindAttic.Orchestrator.Electron.exe`
+  (M.ORCH-T3575, T3581); a Tauri 2 shell around the same React renderer, with the .NET hosts as sidecars (M.ORCH-T3911);
+  and MAUI + Blazor Hybrid, `MindAttic.Orchestrator.Maui.exe` (M.ORCH-T3927). A stress test (M.ORCH-T3944) decides which
+  stays, or whether more than one does.
+- **UI only from the kits.** Each frontend's UI is built only from its platform's kit in MindAttic.Components: the
+  Electron kit, the Tauri kit (M.COMP-T502) and the MAUI kit (M.COMP-T503). No app-local one-off controls.
+- **CLIs are headless.** A CLI never runs inside a frontend process and never depends on a UI thread. It runs in its own
+  host (TermHost for terminals, ChatHost for Claude chats); a frontend attaches to its streams and sends input, and can
+  close without stopping anything (section 9).
+- **Three top-level tabs** (M.ORCH-T3828): Code, the existing dashboard; Tickets, the full tickets app with the nested
+  hierarchy visualised (M.ORCH-T3822); and Flow, a live health dashboard of data flow, open CLIs and pipes
+  (M.ORCH-T3821).
+- **WPF is frozen and retired, not kept** (M.ORCH-T3817, T3819). No new WPF development. The WPF dashboard, renamed
+  `MindAttic.Orchestrator.Wpf.exe` (M.ORCH-T3576), runs only until parity is verified on both nodes (M.ORCH-T3632) and
+  the owner signs off; then its projects leave the build (M.ORCH-T3829; history keeps the code). Section 10.
+- **Only the Orchestrator changes framework for now.** Other repos' apps stay as they are.
+
+The rest of this document describes the Electron frontend and the backend it shares with the other two: which
+processes exist, who starts whom, how long each lives, how they find and authenticate each other, what goes over each
+socket, where they log and what happens when one fails. The wire format is in [protocol.md](protocol.md); the mesh
+transport that replaces the Tailscale dependency is in [mesh-transport.md](mesh-transport.md). The design docs still to
+come are listed in section 12.
 
 ## 1. What comes from the kit and what the Orchestrator owns
 
@@ -88,8 +112,30 @@ The Orchestrator owns:
 | claude.exe | the login's own Claude Code | ChatHost through the SDK (`pathToClaudeCodeExecutable`) | one per open chat | the chat's; ended by `chat.close`, ChatHost exit, or an SDK error | stdio to ChatHost only |
 | TermHost, Daemon, Gateway | unchanged | as today | as today | as today; a redeploy never stops a TermHost (ORCH-LAW-8) | as today |
 
-The WPF dashboard and the Electron app can run at the same time on one machine. Both read the same DashboardModel state
-from Core services and the mesh replica, so a change in one shows in the other.
+**Frontends.** The diagram and table show the Electron frontend. The other two take the place of the top box and attach
+to the same UiHost and ChatHost sockets with the same hello; nothing below the top box changes.
+
+| Frontend | Exe | UI | Kit (MindAttic.Components) | Ticket |
+|---|---|---|---|---|
+| Electron + React | `MindAttic.Orchestrator.Electron.exe` | the React renderer | Electron kit | M.ORCH-T3575, T3581 |
+| Tauri 2 shell | (named by its feature) | the same React renderer; the .NET hosts run as sidecars | Tauri kit (M.COMP-T502) | M.ORCH-T3911 |
+| MAUI + Blazor Hybrid | `MindAttic.Orchestrator.Maui.exe` | Blazor pages, a second UI codebase, built slice by slice | MAUI kit (M.COMP-T503) | M.ORCH-T3927 |
+
+More than one frontend can run at the same time on one machine, and the WPF dashboard beside them until it is retired
+(section 10). All read the same DashboardModel state from Core services and the mesh replica, so a change in one shows
+in the others. The stress test (M.ORCH-T3944) decides which frontend stays.
+
+**Platforms** (M.ORCH-T3824). The backend and the desktop app run on Windows, macOS and Linux. What this document
+states in Windows terms is the Windows case of a per-platform seam, fixed by
+[cross-platform.md](cross-platform.md) (section 12):
+
+- "Windows user session" and "Windows user" read as the signed-in OS user.
+- `%LOCALAPPDATA%\MindAttic\Orchestrator\` is the per-user application data folder of the OS.
+- TermHost hosts a CLI on ConPTY on Windows and on a Unix pseudo-terminal elsewhere (M.ORCH-T3843).
+- User-only ACLs and DPAPI become user-only file modes, the Keychain and the Linux secret service (M.ORCH-T3844).
+- Named mutexes, logon autostart and the Daemon's and Gateway's scheduled tasks have launchd and systemd counterparts
+  (M.ORCH-T3847).
+- The core is proven on Linux by building and running it there, not by inference (M.ORCH-T3934).
 
 ## 3. Discovery and authentication
 
@@ -213,13 +259,27 @@ and mobile shells answer each, is [frontends.md](frontends.md).
 - Remote access is never through these sockets. A peer reaches chats and terminals on this machine only through the
   Gateway's `/sessions` and `/chats` routes with its peer key and the existing ACL and sharing rules (M.ORCH-T3711),
   over Tailscale today and the MindAttic transport later ([mesh-transport.md](mesh-transport.md)).
+- Phone access today is Tailscale and RDP into the person's own node, where the app shows its phone layout
+  (M.ORCH-T3597). That stays the documented way. Remote clients that are not mesh nodes, a browser or a phone app
+  reaching a node as a paired device (M.ORCH-T3820), and the web build they would load (M.ORCH-T3826) are parked: the
+  product is a desktop app because the CLIs need direct terminal access. If they are taken up again, their design is
+  [remote-clients.md](remote-clients.md) (section 12), and RDP stays documented until the web app's live check passes.
 
 ## 9. The mesh
 
-Each node runs its own Electron, UiHost and ChatHost. UiHost publishes slices from the mesh-replicated state
-(`MeshUiReplica`, MESH_ARCHITECTURE.md section j), so Electron UIs on every node, and WPF beside them, show the same
-state except the selected CLI, which is per machine (M.ORCH-T3756). Remote chats and terminals are listed, started and
-driven through the Gateway (M.ORCH-T3757, T3758, T3759). Nothing in UiHost or ChatHost talks to another node directly.
+Each node runs its own frontend, UiHost and ChatHost. UiHost publishes slices from the mesh-replicated state
+(`MeshUiReplica`, MESH_ARCHITECTURE.md section j), so the frontends on every node, and WPF until it is retired, show
+the same state except the selected CLI, which is per machine (M.ORCH-T3756). Remote chats and terminals are listed,
+started and driven through the Gateway (M.ORCH-T3757, T3758, T3759). Nothing in UiHost or ChatHost talks to another
+node directly.
+
+CLIs are headless and never hosted in a UI process (M.ORCH-T3807). Between machines the path is CLI, its host (TermHost
+or ChatHost), that node's Gateway, the MindAttic mesh, the other node's Gateway, its host, its CLI. A frontend attaches
+only to its own node and reaches remote CLIs through it, so the mesh keeps working with every frontend closed.
+
+Every frontend uses the same loopback WebSocket JSON-RPC of [protocol.md](protocol.md). The Tauri shell's Rust side is
+thin: it launches the .NET hosts as sidecars and connects to those sockets; there is no FFI and no gRPC, and no backend
+logic moves into Rust (M.ORCH-T3911).
 
 The Flow tab draws these processes, their sockets and pipes and each mesh link with its channels, with what each carries
 and its health: [flow.md](flow.md).
@@ -231,12 +291,24 @@ counterpart (features M.ORCH-T3597 to T3613), plus the Claude chat page, which W
 `docs/electron/parity.md` (M.ORCH-T3765), one row per WPF item with its Electron counterpart and pass or fail on
 SnowCrash and Omni.
 
-**Not in scope:** ticket screens (Tickets Desktop is the ticket UI), a web or phone app (phone access stays RDP into the
-node, which shows the phone layout), and any change to TermHost, the Daemon or pacing rules.
+**Also in scope since 2026-12-07** (M.ORCH-T3807), each under its own feature:
 
-**Cut-over:** Electron becomes the default (logon autostart, `orchestrator://` handler, primary shortcut, tray and
-dashboard hand-offs) only after the parity checklist passes on both nodes and the owner signs off (M.ORCH-T3766). WPF
-stays installed and launchable from its own shortcut.
+- Ticket screens: the Tickets tab holds the full tickets app (M.ORCH-T3822), beside Code and Flow (M.ORCH-T3821) as the
+  three top-level tabs (M.ORCH-T3828).
+- The other two frontends, Tauri 2 (M.ORCH-T3911) and MAUI + Blazor Hybrid (M.ORCH-T3927), held to the same parity
+  checklist and compared by the stress test (M.ORCH-T3944).
+- macOS and Linux (M.ORCH-T3824, T3934).
+
+**Parked:** the web app (M.ORCH-T3826), remote browser and phone clients (M.ORCH-T3820) and the Android and iPad apps
+(M.ORCH-T3827). The product is a desktop app; phone access stays RDP into the node, which shows the phone layout.
+
+**Not in scope:** a rewrite of the backend, and any change to pacing rules.
+
+**Cut-over and retirement:** a frontend becomes the default (logon autostart, `orchestrator://` handler, primary
+shortcut, tray and dashboard hand-offs) only after the parity checklist passes on both nodes and the owner signs off
+(M.ORCH-T3766); which frontend that is, or whether more than one stays, is the stress test's answer (M.ORCH-T3944).
+WPF is not kept after that: it is frozen now (M.ORCH-T3819), and once the default is in, its projects are archived and
+leave the build (M.ORCH-T3829, audited by M.ORCH-T3867). History keeps the code.
 
 ## 11. Settings
 
@@ -244,3 +316,15 @@ Every number above is a Vault setting (ORCH-LAW-5), shown in Settings and `orche
 `UiHostIdleExitMinutes` (10), `ChatHostIdleExitMinutes` (10), `BackendStartTimeoutSeconds` (15),
 `BackendRestartLimit` (5) and `BackendRestartWindowMinutes` (10), `UiPatchBatchMs` (16), `UiHelloTimeoutSeconds` (5).
 The values in brackets are defaults.
+
+## 12. Design docs
+
+| Doc | Says | Design task | State |
+|---|---|---|---|
+| [frontends.md](frontends.md) | the backend, renderer and shell layers and ShellApi | M.ORCH-T3868 | written |
+| [flow.md](flow.md) | the Flow graph, its metrics, health rules and slices | M.ORCH-T3874 | written |
+| [cross-platform.md](cross-platform.md) | every Windows-only use and the plan for the platform seams | M.ORCH-T3878, T3879, T3881, T3910 | audit of Core and hosts written; scripts and the plan to come |
+| tickets-tab.md | how the full tickets app runs inside the Orchestrator without a second copy | M.ORCH-T3870 | to come |
+| wpf-retirement.md | every reference to the WPF projects and the order they leave the build | M.ORCH-T3867 | to come |
+| remote-clients.md | how a browser or mobile app that is not a mesh node pairs with and reaches a node | M.ORCH-T3883 | parked with M.ORCH-T3820 |
+| mobile.md | the mobile shell, its device key, notifications and builds | M.ORCH-T3998 | parked with M.ORCH-T3827 |
