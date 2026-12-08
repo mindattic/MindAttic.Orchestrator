@@ -135,6 +135,20 @@ public sealed record CmdUsersRenameParams(
     [property: JsonPropertyName("email")] string Email,
     [property: JsonPropertyName("newName")] string NewName);
 
+public sealed record CmdUsersLockParams(
+    [property: JsonPropertyName("email")] string Email,
+    [property: JsonPropertyName("locked")] bool Locked);
+
+public sealed record CmdUsersDeleteParams(
+    [property: JsonPropertyName("email")] string Email);
+
+public sealed record CmdUsersSaveCredentialParams(
+    [property: JsonPropertyName("email")] string Email,
+    [property: JsonPropertyName("password")] string Password);
+
+public sealed record CmdUsersDeleteCredentialParams(
+    [property: JsonPropertyName("email")] string Email);
+
 public sealed record CmdOrgsLimitParams(
     [property: JsonPropertyName("email")] string Email,
     [property: JsonPropertyName("weeklyPercent"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? WeeklyPercent = null,
@@ -1098,6 +1112,10 @@ public static class OrchestratorMethodNames
     public const string CmdUsersSignIn = "cmd.users.signIn";
     public const string CmdUsersSignOut = "cmd.users.signOut";
     public const string CmdUsersRename = "cmd.users.rename";
+    public const string CmdUsersLock = "cmd.users.lock";
+    public const string CmdUsersDelete = "cmd.users.delete";
+    public const string CmdUsersSaveCredential = "cmd.users.saveCredential";
+    public const string CmdUsersDeleteCredential = "cmd.users.deleteCredential";
     public const string CmdOrgsLimit = "cmd.orgs.limit";
     public const string CmdOrgsSwitch = "cmd.orgs.switch";
     public const string CmdBillingSet = "cmd.billing.set";

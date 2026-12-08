@@ -133,6 +133,22 @@ export default defineContract({
     'cmd.users.signIn': command(t.object({ email: t.optional(t.string()) }), done, 'A login card Sign in; no email signs in all.'),
     'cmd.users.signOut': command(t.object({ email: t.string() }), done, 'A login card Log out.'),
     'cmd.users.rename': command(t.object({ email: t.string(), newName: t.string() }), done, 'User settings name.'),
+    'cmd.users.lock': command(
+      t.object({ email: t.string(), locked: t.boolean() }),
+      done,
+      'Users > Lock or Unlock: a locked login opens no CLI and takes no work. Never the API key.',
+    ),
+    'cmd.users.delete': command(
+      t.object({ email: t.string() }),
+      done,
+      "Users > Delete: a per-CLI login's folder moves to a dated backup and it leaves the roster; refused while it runs CLIs.",
+    ),
+    'cmd.users.saveCredential': command(
+      t.object({ email: t.string(), password: t.string() }),
+      done,
+      "User Management > a member's credential Save: kept in MindAttic Vault, never logged or handed back.",
+    ),
+    'cmd.users.deleteCredential': command(t.object({ email: t.string() }), done, "User Management > a member's credential Delete."),
     'cmd.orgs.limit': command(
       t.object({
         email: t.string(),

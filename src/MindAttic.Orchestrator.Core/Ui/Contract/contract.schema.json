@@ -740,6 +740,86 @@
         "type": "boolean"
       }
     },
+    "cmd.users.lock": {
+      "description": "Users > Lock or Unlock: a locked login opens no CLI and takes no work. Never the API key.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "locked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "email",
+          "locked"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.users.delete": {
+      "description": "Users > Delete: a per-CLI login's folder moves to a dated backup and it leaves the roster; refused while it runs CLIs.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.users.saveCredential": {
+      "description": "User Management > a member's credential Save: kept in MindAttic Vault, never logged or handed back.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.users.deleteCredential": {
+      "description": "User Management > a member's credential Delete.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
     "cmd.orgs.limit": {
       "description": "User settings limits, or Reset.",
       "params": {

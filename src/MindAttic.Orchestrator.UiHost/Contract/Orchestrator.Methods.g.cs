@@ -111,6 +111,22 @@ public interface IOrchestratorMethods
     [HostMethod(OrchestratorMethodNames.CmdUsersRename)]
     Task<bool> CmdUsersRenameAsync(CmdUsersRenameParams parameters, CancellationToken cancellationToken);
 
+    /// <summary>Users &gt; Lock or Unlock: a locked login opens no CLI and takes no work. Never the API key.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdUsersLock)]
+    Task<bool> CmdUsersLockAsync(CmdUsersLockParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Users &gt; Delete: a per-CLI login's folder moves to a dated backup and it leaves the roster; refused while it runs CLIs.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdUsersDelete)]
+    Task<bool> CmdUsersDeleteAsync(CmdUsersDeleteParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>User Management &gt; a member's credential Save: kept in MindAttic Vault, never logged or handed back.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdUsersSaveCredential)]
+    Task<bool> CmdUsersSaveCredentialAsync(CmdUsersSaveCredentialParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>User Management &gt; a member's credential Delete.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdUsersDeleteCredential)]
+    Task<bool> CmdUsersDeleteCredentialAsync(CmdUsersDeleteCredentialParams parameters, CancellationToken cancellationToken);
+
     /// <summary>User settings limits, or Reset.</summary>
     [HostMethod(OrchestratorMethodNames.CmdOrgsLimit)]
     Task<bool> CmdOrgsLimitAsync(CmdOrgsLimitParams parameters, CancellationToken cancellationToken);

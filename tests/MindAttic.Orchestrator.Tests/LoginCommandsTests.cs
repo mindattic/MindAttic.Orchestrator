@@ -85,4 +85,49 @@ public sealed class LoginCommandsTests
 
         Assert.That(logins.Add("someone@example.com", "Someone"), Is.False);
     }
+    [Test]
+    public void Lock_and_unlock_write_the_lock_book_never_for_the_api_key()
+    {
+        var (model, dirs) = NewModel();
+        var logins = new LoginCommands(model, () => dirs);
+
+        Assert.That(logins.Lock("jo@example.com", true), Is.True);
+        Assert.That(LoginLocks.IsLocked(LoginLocks.Load(model.Store), "jo@example.com"), Is.True);
+        Assert.That(logins.Lock("jo@example.com", false), Is.True);
+        Assert.That(LoginLocks.IsLocked(LoginLocks.Load(model.Store), "jo@example.com"), Is.False);
+        Assert.That(logins.Lock(ApiKeyPerson.Email, true), Is.False);
+    }
+
+    [Test]
+    public async Task Delete_is_refused_while_the_login_runs_clis_and_moves_its_folder_otherwise()
+    {
+        var (model, dirs) = NewModel();
+        model.Users.SetUsers([new UserRow("jo@example.com", "Jo", true, false, ["MindAttic.Orchestrator"])]);
+        var refused = await model.Commands.InvokeAsync(DeleteLoginCommand.Name, new DeleteLoginCommand("jo@example.com"));
+        Assert.That(refused.Ok, Is.False);
+        Assert.That(refused.Problems, Has.Some.Contains("close it first"));
+
+        model.Users.SetUsers([new UserRow("jo@example.com", "Jo", true, false, [])]);
+        var folder = dirs.For("jo@example.com").Directory;
+        Directory.CreateDirectory(folder);
+        Assert.That(new LoginCommands(model, () => dirs).Delete("jo@example.com"), Is.True);
+        Assert.That(Directory.Exists(folder), Is.False);
+        Assert.That(Directory.GetDirectories(Path.Combine(dirs.Root, ".deleted")), Has.Length.EqualTo(1));
+    }
+
+    [Test]
+    public void A_saved_credential_shows_as_saved_never_with_its_password()
+    {
+        var (model, dirs) = NewModel();
+        var store = new RosterCredentialStore(temps.New());
+        var logins = new LoginCommands(model, () => dirs) { CredentialStore = store };
+
+        Assert.That(logins.SaveCredential("jo@example.com", "s3cret"), Is.True);
+        var row = model.Users.Source.Value.Credentials.Single();
+        Assert.That((row.HasCredential, row.Message), Is.EqualTo((true, "Saved.")));
+        Assert.That(row.ToString(), Does.Not.Contain("s3cret"));
+        Assert.That(new SaveCredentialCommand("jo@example.com", "s3cret").ToString(), Does.Not.Contain("s3cret"));
+        Assert.That(logins.DeleteCredential("jo@example.com"), Is.True);
+        Assert.That(model.Users.Source.Value.Credentials.Single().HasCredential, Is.False);
+    }
 }

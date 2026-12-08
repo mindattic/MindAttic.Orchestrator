@@ -234,6 +234,10 @@ moving each WPF-fed one into Core (all required by the cut-over, M.ORCH-T3766):
   | `cmd.users.signIn` | `SignInCommand { email? }` (none: sign in all) | bool | a login card's Sign in, Sign in all | Core (LoginCommands, M.ORCH-T4036) |
   | `cmd.users.signOut` | `SignOutCommand { email }` | bool | a login card's Log out (LogOutCommand) | Core (LoginCommands, M.ORCH-T4036) |
   | `cmd.users.rename` | `RenameLoginCommand { email, newName }` | bool | user settings' name (SaveUserSettingsCommand) | Core (LoginCommands, M.ORCH-T4036) |
+  | `cmd.users.lock` | `LockLoginCommand { email, locked }` | bool | a login's Lock / Unlock (ToggleLockCommand) | Core (LoginCommands, M.ORCH-T4037) |
+  | `cmd.users.delete` | `DeleteLoginCommand { email }` (refused for the API key, the global login and a login running CLIs) | bool | Settings > Users > Delete (DeleteLoginCommand) | Core (LoginCommands, M.ORCH-T4037) |
+  | `cmd.users.saveCredential` | `SaveCredentialCommand { email, password }` (never logged or handed back) | bool | a member's credential Save (UserCredential.Save) | Core (LoginCommands, M.ORCH-T4037) |
+  | `cmd.users.deleteCredential` | `DeleteCredentialCommand { email }` | bool | a member's credential Delete (UserCredential.Delete) | Core (LoginCommands, M.ORCH-T4037) |
   | `cmd.orgs.limit` | `SetOrgLimitCommand { email, weeklyPercent?, fiveHourPercent?, reset }` (0 to 100) | bool | user settings' limits, Reset | Core |
   | `cmd.orgs.switch` | `SwitchOrgCommand { orgId }` | bool | the org switcher | host |
   | `cmd.billing.set` | `SetBillingCommand { mode }` (team or api) | bool | the billing switch | host |

@@ -72,6 +72,10 @@ export function credentialState(row: Pick<UserCredentialRow, "hasCredential" | "
   return [row.hasCredential ? "Saved" : "None saved", ...(row.message ? [row.message] : [])].join(" · ");
 }
 
-/** Why Lock, Delete and a credential's Save or Delete don't run here yet: they have no command (M.ORCH-T4037). */
-export const NO_COMMAND_TIP =
-  "Runs in the WPF dashboard for now: it has no command Electron can send yet (M.ORCH-T4037)";
+/** Delete's tooltip: why it's off while the login runs CLIs (Core refuses it then too), else what it does. */
+export function deleteLoginTip(user: Pick<UserRow, "runningClis">): string {
+  const running = user.runningClis.length;
+  return running > 0
+    ? `Close its ${running === 1 ? "running CLI" : `${String(running)} running CLIs`} first`
+    : "Removes this login for good; its folder moves to a backup";
+}

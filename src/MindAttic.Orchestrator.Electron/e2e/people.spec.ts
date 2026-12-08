@@ -19,6 +19,8 @@ test.use({
       "cmd.users.rename": () => true,
       "cmd.users.signOut": () => true,
       "cmd.users.addLogin": () => true,
+      "cmd.users.lock": () => true,
+      "cmd.users.saveCredential": () => true,
     },
   },
 });
@@ -70,4 +72,25 @@ test("Sign out, rename and Add login reach Core's login commands (M.ORCH-T4036)"
   await modal.getByRole("textbox").fill("new@example.com");
   await modal.getByRole("button", { name: "Add login" }).click();
   expect((await fakeHost.calls.waitFor("cmd.users.addLogin")).params).toEqual({ email: "new@example.com" });
+});
+
+test("Lock and a credential's Save reach Core, the password never shown back (M.ORCH-T4037)", async ({
+  window,
+  fakeHost,
+}) => {
+  await window.evaluate(() => (location.hash = "#/code/panel/people"));
+  const list = window.getByRole("dialog", { name: "Users" });
+  await list.getByRole("button", { name: "Lock jo@example.com" }).click();
+  expect((await fakeHost.calls.waitFor("cmd.users.lock")).params).toEqual({ email: "jo@example.com", locked: true });
+
+  await window.evaluate(() => (location.hash = "#/code/panel/users"));
+  const modal = window.getByRole("dialog", { name: "User Management" });
+  await modal.getByRole("button", { name: "Edit the credential for Jo" }).click();
+  await modal.getByLabel("Password for Jo").fill("s3cret");
+  await modal.getByRole("button", { name: "Save" }).click();
+  expect((await fakeHost.calls.waitFor("cmd.users.saveCredential")).params).toEqual({
+    email: "jo@example.com",
+    password: "s3cret",
+  });
+  await expect(modal.getByLabel("Password for Jo")).toHaveCount(0);
 });

@@ -229,6 +229,12 @@ public sealed class DashboardCommands
         commands.Declare<SignOutCommand, bool>(SignOutCommand.Name, "a login card's Log out (LogOutCommand)", p => Email(p.Email));
         commands.Declare<RenameLoginCommand, bool>(RenameLoginCommand.Name, "user settings' name (SaveUserSettingsCommand)",
             p => [.. Email(p.Email), .. Blank(p.NewName, "new name")]);
+        commands.Declare<LockLoginCommand, bool>(LockLoginCommand.Name, "a login's Lock / Unlock (ToggleLockCommand)", p => Email(p.Email));
+        commands.Declare<DeleteLoginCommand, bool>(DeleteLoginCommand.Name, "Settings > Users > Delete (DeleteLoginCommand)",
+            p => [.. Email(p.Email), .. LoginCommands.DeleteProblems(model, p.Email)]);
+        commands.Declare<SaveCredentialCommand, bool>(SaveCredentialCommand.Name, "a member's credential Save (UserCredential.Save)",
+            p => [.. Email(p.Email), .. string.IsNullOrEmpty(p.Password) ? ["The password is empty."] : Array.Empty<string>()]);
+        commands.Declare<DeleteCredentialCommand, bool>(DeleteCredentialCommand.Name, "a member's credential Delete (UserCredential.Delete)", p => Email(p.Email));
         LoginCommands.Add(commands, model);
         commands.Declare<SetOrgLimitCommand, bool>(SetOrgLimitCommand.Name, "user settings' limits, Reset (SaveUserSettingsCommand, ResetLimitCommand)", OrgLimit);
         commands.Handle<SetOrgLimitCommand, bool>(SetOrgLimitCommand.Name, p => SetOrgLimit(model, p));

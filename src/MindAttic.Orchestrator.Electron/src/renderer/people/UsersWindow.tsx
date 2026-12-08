@@ -1,21 +1,32 @@
-import { Button, Modal } from "@mindattic/electron-react";
+import { Button, confirm, Modal } from "@mindattic/electron-react";
 import { navigateTo } from "@mindattic/electron-shell";
 import { useState } from "react";
 import { host } from "../host";
-import { loginCount, NO_COMMAND_TIP, userFacts } from "./people";
+import { deleteLoginTip, loginCount, userFacts } from "./people";
 import { UserSettingsModal } from "./UserSettingsModal";
 import "./people.css";
 
 /**
  * Settings > Users (WPF's UsersWindow): every login from the users slice (never the API key) with its name, email, whether
  * it is signed in and locked and its running CLIs. Settings… opens User Settings; Sign in opens the login's browser sign-in
- * and Sign out signs it out, both run by Core (M.ORCH-T4036); Lock and Delete have no command yet (M.ORCH-T4037).
+ * and Sign out signs it out, both run by Core (M.ORCH-T4036); Lock or Unlock and Delete (after a confirm, only with no CLI
+ * running) run cmd.users.lock and cmd.users.delete (M.ORCH-T4037).
  */
 export function UsersWindow() {
   const users = host.useHostState("users")?.users ?? [];
   const [editing, setEditing] = useState<string | undefined>(undefined);
   const signIn = host.useHostCall("cmd.users.signIn");
   const signOut = host.useHostCall("cmd.users.signOut");
+  const lock = host.useHostCall("cmd.users.lock");
+  const remove = host.useHostCall("cmd.users.delete");
+  const deleteLogin = async (email: string, title: string) => {
+    const ok = await confirm({
+      title: "Delete login?",
+      message: `Delete ${title} (${email})? It leaves the member roster and its node leaves the tree. Its login folder isn't deleted: it moves to a dated backup under .claude-accounts\\.deleted, so it can be restored.`,
+      confirmLabel: "Delete",
+    });
+    if (ok) await remove.call({ email });
+  };
   const close = () => {
     navigateTo("/");
   };
@@ -49,10 +60,19 @@ export function UsersWindow() {
               >
                 {user.signedIn ? "Sign out" : "Sign in"}
               </Button>
-              <Button disabled title={NO_COMMAND_TIP} aria-label={`${user.locked ? "Unlock" : "Lock"} ${user.email}`}>
+              <Button
+                disabled={lock.loading}
+                onClick={() => void lock.call({ email: user.email, locked: !user.locked })}
+                aria-label={`${user.locked ? "Unlock" : "Lock"} ${user.email}`}
+              >
                 {user.locked ? "Unlock" : "Lock"}
               </Button>
-              <Button disabled title={NO_COMMAND_TIP} aria-label={`Delete ${user.email}`}>
+              <Button
+                disabled={remove.loading || user.runningClis.length > 0}
+                title={deleteLoginTip(user)}
+                onClick={() => void deleteLogin(user.email, user.title)}
+                aria-label={`Delete ${user.email}`}
+              >
                 Delete…
               </Button>
             </div>

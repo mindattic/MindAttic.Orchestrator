@@ -80,6 +80,14 @@ internal sealed class OrchestratorMethods(DashboardModel model, IHostCallContext
 
     public Task<bool> CmdUsersRenameAsync(CmdUsersRenameParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdUsersRename, parameters, cancellationToken);
 
+    public Task<bool> CmdUsersLockAsync(CmdUsersLockParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdUsersLock, parameters, cancellationToken);
+
+    public Task<bool> CmdUsersDeleteAsync(CmdUsersDeleteParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdUsersDelete, parameters, cancellationToken);
+
+    public Task<bool> CmdUsersSaveCredentialAsync(CmdUsersSaveCredentialParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdUsersSaveCredential, parameters, cancellationToken);
+
+    public Task<bool> CmdUsersDeleteCredentialAsync(CmdUsersDeleteCredentialParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdUsersDeleteCredential, parameters, cancellationToken);
+
     public Task<bool> CmdOrgsLimitAsync(CmdOrgsLimitParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdOrgsLimit, parameters, cancellationToken);
 
     public Task<bool> CmdOrgsSwitchAsync(CmdOrgsSwitchParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdOrgsSwitch, parameters, cancellationToken);

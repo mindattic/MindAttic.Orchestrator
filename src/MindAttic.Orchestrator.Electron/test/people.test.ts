@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   credentialState,
+  deleteLoginTip,
   emailProblem,
   limitParams,
   loginCount,
@@ -54,4 +55,10 @@ void test("a Users row says who, signed in or out, locked and running CLIs", () 
 void test("a credential row never shows a password, only whether one is saved", () => {
   assert.equal(credentialState({ hasCredential: true, message: "" }), "Saved");
   assert.equal(credentialState({ hasCredential: false, message: "Deleted." }), "None saved · Deleted.");
+});
+
+void test("Delete says to close the login's running CLIs first (M.ORCH-T4037)", () => {
+  assert.equal(deleteLoginTip({ runningClis: ["A"] }), "Close its running CLI first");
+  assert.equal(deleteLoginTip({ runningClis: ["A", "B"] }), "Close its 2 running CLIs first");
+  assert.match(deleteLoginTip(user), /backup/);
 });

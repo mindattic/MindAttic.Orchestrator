@@ -55,6 +55,34 @@ public sealed record RenameLoginCommand(string Email, string NewName)
     public const string Name = "cmd.users.rename";
 }
 
+/// <summary>Locks <paramref name="Email"/>'s login (<paramref name="Locked"/>), or unlocks it: a locked login opens no CLI and takes no
+/// dispatched or moved work (<see cref="Budget.LoginLocks"/>).</summary>
+public sealed record LockLoginCommand(string Email, bool Locked)
+{
+    public const string Name = "cmd.users.lock";
+}
+
+/// <summary>Deletes <paramref name="Email"/>'s per-CLI login for good: its folder moves to a dated backup and it leaves the roster.</summary>
+public sealed record DeleteLoginCommand(string Email)
+{
+    public const string Name = "cmd.users.delete";
+}
+
+/// <summary>Saves <paramref name="Email"/>'s email-account password in MindAttic Vault (<see cref="UserCredential"/>). Its text never
+/// names the password.</summary>
+public sealed record SaveCredentialCommand(string Email, string Password)
+{
+    public const string Name = "cmd.users.saveCredential";
+
+    public override string ToString() => $"{nameof(SaveCredentialCommand)} {{ Email = {Email} }}";
+}
+
+/// <summary>Deletes <paramref name="Email"/>'s stored email-account password.</summary>
+public sealed record DeleteCredentialCommand(string Email)
+{
+    public const string Name = "cmd.users.deleteCredential";
+}
+
 /// <summary>Sets a member's usage cutoffs (<c>/org limit</c>): the weekly and 5-hour percentages, a null one left as it is; both
 /// null with <paramref name="Reset"/> goes back to the defaults.</summary>
 public sealed record SetOrgLimitCommand(string Email, double? WeeklyPercent, double? FiveHourPercent, bool Reset = false)

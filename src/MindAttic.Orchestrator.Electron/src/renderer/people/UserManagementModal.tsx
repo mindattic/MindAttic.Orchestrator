@@ -4,14 +4,15 @@ import { useState } from "react";
 import { carryOut } from "../app/hostInstruction";
 import { openRoute } from "../app/routes";
 import { host } from "../host";
-import { credentialState, emailProblem, NO_COMMAND_TIP } from "./people";
+import { credentialState, emailProblem, type UserCredentialRow } from "./people";
 import "./people.css";
 
 /**
  * Dashboard > User Management (WPF's LoginsModal): Add login for an email, Sign in all and Report, then each roster member's
  * credential state. Add login and Sign in all open each login's browser sign-in from Core (M.ORCH-T4036), one sign-in at a
- * time; Report writes the usage report and opens it. A credential is only ever said to be saved or not: the password never reaches
- * this window, and editing it stays in WPF (M.ORCH-T4037).
+ * time; Report writes the usage report and opens it. A credential is only ever said to be saved or not: Edit… takes a new
+ * password and saves or deletes it (cmd.users.saveCredential, cmd.users.deleteCredential, M.ORCH-T4037), and no password ever
+ * comes back to this window.
  */
 export function UserManagementModal() {
   const credentials = host.useHostState("users")?.credentials ?? [];
@@ -81,18 +82,72 @@ export function UserManagementModal() {
           Whether each roster member&apos;s email account password is kept in MindAttic Vault.
         </p>
         {credentials.map((row) => (
-          <div key={row.email} className="orch-people__row">
-            <div className="orch-people__who">
-              <span className="orch-people__name">{row.name}</span>
-              <span className="orch-people__facts">{row.email}</span>
-            </div>
-            <span className="orch-people__muted">{credentialState(row)}</span>
-            <Button disabled title={NO_COMMAND_TIP} aria-label={`Edit the credential for ${row.name}`}>
-              Edit…
-            </Button>
-          </div>
+          <CredentialRow key={row.email} row={row} />
         ))}
       </div>
     </Modal>
+  );
+}
+
+/** One member's credential: saved or not, and Edit… opens a password box (empty, never the saved one) with Save and Delete. */
+function CredentialRow({ row }: { readonly row: UserCredentialRow }) {
+  const [editing, setEditing] = useState(false);
+  const [password, setPassword] = useState("");
+  const save = host.useHostCall("cmd.users.saveCredential");
+  const remove = host.useHostCall("cmd.users.deleteCredential");
+  const done = (ok: boolean | undefined) => {
+    if (!ok) return;
+    setPassword("");
+    setEditing(false);
+  };
+  return (
+    <div className="orch-people__row">
+      <div className="orch-people__who">
+        <span className="orch-people__name">{row.name}</span>
+        <span className="orch-people__facts">{row.email}</span>
+      </div>
+      <span className="orch-people__muted">{credentialState(row)}</span>
+      {editing ? (
+        <>
+          <Textbox
+            secret
+            value={password}
+            onValueChange={setPassword}
+            placeholder="Password"
+            aria-label={`Password for ${row.name}`}
+          />
+          <Button
+            variant="primary"
+            disabled={password === "" || save.loading}
+            onClick={() => void save.call({ email: row.email, password }).then(done)}
+          >
+            Save
+          </Button>
+          <Button
+            disabled={!row.hasCredential || remove.loading}
+            onClick={() => void remove.call({ email: row.email }).then(done)}
+          >
+            Delete
+          </Button>
+          <Button
+            onClick={() => {
+              setPassword("");
+              setEditing(false);
+            }}
+          >
+            Cancel
+          </Button>
+        </>
+      ) : (
+        <Button
+          aria-label={`Edit the credential for ${row.name}`}
+          onClick={() => {
+            setEditing(true);
+          }}
+        >
+          Edit…
+        </Button>
+      )}
+    </div>
   );
 }
