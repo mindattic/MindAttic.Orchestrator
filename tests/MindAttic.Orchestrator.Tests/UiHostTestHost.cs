@@ -24,7 +24,7 @@ internal static class UiHostTestHost
             {
                 UiHostStartup.AddServices(builder, Options);
                 builder.Services.AddSingleton(services => new DashboardModel(new ThreadPoolUiScheduler(),
-                    services.GetRequiredService<JsonStore>(), services.GetRequiredService<OrchestratorOptions>()) { ReadLoginCards = static _ => null, ReadMesh = static _ => null });
+                    services.GetRequiredService<JsonStore>(), services.GetRequiredService<OrchestratorOptions>()) { ReadLoginCards = static _ => null, ReadMesh = static _ => null, FollowStatus = static (_, _) => Task.CompletedTask });
                 build?.Invoke(builder);
             },
             map);
@@ -36,7 +36,7 @@ internal static class UiHostTestHost
         return StartAsync(builder =>
         {
             builder.Services.AddSingleton(new DashboardModel(new ThreadPoolUiScheduler(), new JsonStore(Path.Combine(dir, "store")), new OrchestratorOptions { WorkspaceRoot = dir })
-                { ReadLoginCards = static _ => null, ReadMesh = static _ => null });
+                { ReadLoginCards = static _ => null, ReadMesh = static _ => null, FollowStatus = static (_, _) => Task.CompletedTask });
             build?.Invoke(builder);
         }, map);
     }

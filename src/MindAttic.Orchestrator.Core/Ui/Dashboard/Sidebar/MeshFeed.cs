@@ -67,7 +67,9 @@ public sealed class MeshFeed(DashboardModel model, Func<DateTime, MeshDashboardR
     }
 
     /// <summary>The mesh as <paramref name="model"/>'s machine is configured for it, catching the shared UI state up first; null with
-    /// no mesh config, so a host outside a mesh reads no mesh database and makes no shared UI replica.</summary>
+    /// no mesh config, so a host outside a mesh reads no mesh database and makes no shared UI replica. While the WPF dashboard isn't
+    /// running it publishes this machine's logins' usage from the login cards first (M.ORCH-T4051), as WPF's own mesh read does when it
+    /// is, so the two never both publish.</summary>
     public static Func<DateTime, MeshDashboardRead?> Reader(DashboardModel model) => _ =>
     {
         if (MeshConfig.Load() is not { } config) return null;
@@ -76,6 +78,17 @@ public sealed class MeshFeed(DashboardModel model, Func<DateTime, MeshDashboardR
         IReadOnlyList<AccountRow>? local = null;
         try { local = AccountRoster.Load(model.Aggregator.Db); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Data.Common.DbException and not Microsoft.Data.SqlClient.SqlException) { }
-        return MeshDashboardRead.Read(config, settings, local);
+        return MeshDashboardRead.Read(config, settings, local, MindAttic.Orchestrator.Sessions.DashboardPresence.IsUp() ? null : UsageOf(model.Logins.Logins));
     };
+
+    /// <summary>Each login card with a login as the other nodes are told of it (M.ORCH-T2814): its name, its weekly and 5-hour figures
+    /// and their resets while signed in, its title and status alone while signed out, as WPF's tabs publish themselves.</summary>
+    public static IReadOnlyList<MeshLogins.LocalUsage> UsageOf(IEnumerable<Logins.LoginCard> cards) =>
+        [.. cards.Where(c => c.Email.Length > 0).Select(c =>
+        {
+            var status = MeshLogins.StatusOf(c.Locked, c.Off, c.SignedIn);
+            return c.SignedIn
+                ? new MeshLogins.LocalUsage(c.Email, c.DisplayName, c.Weekly.Used, c.FiveHour.Used, c.Weekly.ResetAt, c.FiveHour.ResetAt, status)
+                : new MeshLogins.LocalUsage(c.Email, c.DisplayName, null, null, null, null, status);
+        })];
 }

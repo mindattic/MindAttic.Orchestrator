@@ -114,6 +114,15 @@ public sealed class DashboardModel : IUiSliceSource
     public Logins.LoginCardsFeed LoginsFeed => LazyInitializer.EnsureInitialized(ref loginsFeed,
         () => new(this, ReadLoginCards ?? (now => Dashboard.Logins.LoginCardsFeed.Read(this, now))));
 
+    /// <summary>How <see cref="FollowStatusAsync"/> follows the daemon's status stream (M.ORCH-T4051): the status pipe by default; a test
+    /// hands in its own, and one that returns at once follows nothing.</summary>
+    public Func<Action<StatusMessage>, CancellationToken, Task>? FollowStatus { get; init; }
+
+    /// <summary>Follows the daemon's status stream until <paramref name="ct"/> is cancelled, laying each pushed meter reading over the
+    /// login cards (<see cref="Dashboard.Logins.LoginCardsFeed.ApplyStatus"/>); UiHost runs it while it hosts the model.</summary>
+    public Task FollowStatusAsync(CancellationToken ct) =>
+        (FollowStatus ?? (static (on, token) => StatusStreamClient.RunAsync(on, static _ => { }, token)))(LoginsFeed.ApplyStatus, ct);
+
     /// <summary>The sidebar's machines > logins > CLIs tree (M.ORCH-T3683).</summary>
     public Sidebar.SidebarModel Sidebar { get; } = new();
 

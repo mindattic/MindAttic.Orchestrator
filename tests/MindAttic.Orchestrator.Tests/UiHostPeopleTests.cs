@@ -31,7 +31,7 @@ public sealed class UiHostPeopleTests
         var people = new PeopleRead(OrgDirectory.Single, [new UserCredentialRow("bob@example.com", "Bob", true, "")]);
         await using var host = await UiHostTestHost.StartAsync(builder => builder.Services.AddSingleton(
             new DashboardModel(new ThreadPoolUiScheduler(), new JsonStore(Path.Combine(dir, "store")), new OrchestratorOptions { WorkspaceRoot = dir })
-                { ReadMesh = static _ => null, ReadTabs = static (_, _) => null, ReadHostStatus = static (_, _) => null, ReadLoginCards = _ => cards, ReadPeople = (_, _) => people }));
+                { ReadMesh = static _ => null, FollowStatus = static (_, _) => Task.CompletedTask, ReadTabs = static (_, _) => null, ReadHostStatus = static (_, _) => null, ReadLoginCards = _ => cards, ReadPeople = (_, _) => people }));
         var state = host.Service<IElectronState>();
 
         var users = await UiHostLoginCardsTests.Published<UsersSlice>(state, OrchestratorStatePaths.Users, s => s.Users.Count == 2 && s.Credentials.Count == 1);

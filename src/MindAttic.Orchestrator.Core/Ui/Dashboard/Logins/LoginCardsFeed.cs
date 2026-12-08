@@ -2,6 +2,8 @@ using MindAttic.Orchestrator.Activity;
 using MindAttic.Orchestrator.Budget;
 using MindAttic.Orchestrator.Sessions;
 using MindAttic.Orchestrator.Settings;
+using MindAttic.Orchestrator.Status;
+using MindAttic.Orchestrator.Ui.Dashboard.Live;
 using MindAttic.Orchestrator.Ui.Dashboard.Tabs;
 
 namespace MindAttic.Orchestrator.Ui.Dashboard.Logins;
@@ -22,6 +24,9 @@ public sealed class LoginCardsFeed(DashboardModel model, Func<DateTime, LoginCar
 {
     private Timer? timer;
     private int disposed;
+    private readonly object passing = new();
+    private readonly LiveReadings readings = new();
+    private LoginCardsRead? lastRead;
 
     /// <summary>Raised on the pass's thread after each pass with what it read and when, so what else is worked out from the same
     /// snapshot (the work slices, M.ORCH-T4024) reads it once.</summary>
@@ -38,9 +43,7 @@ public sealed class LoginCardsFeed(DashboardModel model, Func<DateTime, LoginCar
             var now = DateTime.UtcNow;
             if (read(now) is { } r)
             {
-                var options = model.Aggregator.Options;
-                var (cards, charts) = Build(r, options.WorkingWindow, options.WaitingWindow, now);
-                model.Logins.Update(cards, charts);
+                Update(r, now);
                 Passed?.Invoke(r, now);
             }
         }
@@ -51,6 +54,38 @@ public sealed class LoginCardsFeed(DashboardModel model, Func<DateTime, LoginCar
         if (Volatile.Read(ref disposed) == 0)
             try { timer?.Change(Interval(), Timeout.InfiniteTimeSpan); }
             catch (ObjectDisposedException) { }
+    }
+
+    /// <summary>Lays a status stream message's meter readings (M.ORCH-T4051) over the cards at once, as WPF's tabs take them: each
+    /// login's newest reading is kept and, while it's newer than the snapshot, its 5-hour and weekly figures show. Never throws.</summary>
+    public void ApplyStatus(StatusMessage message)
+    {
+        if (message.Readings.Count == 0) return;
+        try
+        {
+            LoginCardsRead? r;
+            lock (passing)
+            {
+                readings.Apply(message.Readings);
+                r = lastRead;
+            }
+            if (r is not null) Update(r, DateTime.UtcNow);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            OrchestratorLog.For("Dashboard").Warning(ex, "A pushed meter reading couldn't be laid over the login cards");
+        }
+    }
+
+    private void Update(LoginCardsRead r, DateTime nowUtc)
+    {
+        var options = model.Aggregator.Options;
+        lock (passing)
+        {
+            lastRead = r;
+            var (cards, charts) = Build(r, options.WorkingWindow, options.WaitingWindow, nowUtc, readings.Get);
+            model.Logins.Update(cards, charts);
+        }
     }
 
     private TimeSpan Interval() =>
@@ -92,9 +127,10 @@ public sealed class LoginCardsFeed(DashboardModel model, Func<DateTime, LoginCar
     }
 
     /// <summary>Every tab's card and charts in <paramref name="read"/>, in its order, as of <paramref name="nowUtc"/>; each login's
-    /// share of the snapshot cut with the working and waiting windows.</summary>
+    /// share of the snapshot cut with the working and waiting windows, and each login's pushed meter reading from <paramref name="live"/>
+    /// (by <see cref="MeterReading.Key"/>) laid over its 5-hour and weekly figures while it's newer than the snapshot.</summary>
     public static (IReadOnlyList<LoginCard> Cards, IReadOnlyList<LoginChart> Charts) Build(LoginCardsRead read, TimeSpan workingWindow,
-        TimeSpan waitingWindow, DateTime nowUtc)
+        TimeSpan waitingWindow, DateTime nowUtc, Func<string, MeterReading?>? live = null)
     {
         var all = read.Snapshot;
         var current = all.Account == ClaudeAccount.ApiKey ? null : all.Account;
@@ -110,6 +146,15 @@ public sealed class LoginCardsFeed(DashboardModel model, Func<DateTime, LoginCar
             var hasFiveHour = !tab.IsApiKey && plan != "Ultra";
             var fiveHourUsed = SnapshotFiveHourOf(scoped.Budget, row?.FiveHourUsedAt(nowUtc));
             var weekUsed = scoped.Budget?.WeeklyPercent ?? row?.WeekUsedAt(nowUtc);
+            var fiveHourReset = scoped.Budget?.CurrentBlock?.EndUtc ?? row?.FiveHourResetAt(nowUtc);
+            var weekReset = scoped.Budget?.WeekResetUtc ?? row?.WeekResetAt(nowUtc);
+            if (!tab.IsApiKey && LiveOf(live, tab.Email, all) is { } l)
+            {
+                if (LiveReadings.Window(l.FiveHourPercent, l.FiveHourResetUtc, fiveHourUsed, fiveHourReset, nowUtc) is { } liveFiveHour)
+                    (fiveHourUsed, fiveHourReset) = (liveFiveHour, l.FiveHourResetUtc);
+                if (LiveReadings.Window(l.WeekPercent, l.WeekResetUtc, weekUsed, weekReset, nowUtc) is { } liveWeek)
+                    (weekUsed, weekReset) = (liveWeek, l.WeekResetUtc);
+            }
             var weeklyCutoff = WeeklyAllowances.For(read.Allowances, cutoffEmail, nowUtc) is not null
                 ? 100 : UsageCutoffs.WeeklyFor(read.Cutoffs, cutoffEmail, read.Settings.WeeklyStopPercent);
             var fiveHourCutoff = UsageCutoffs.FiveHourFor(read.Cutoffs, cutoffEmail, (int)read.Settings.PaceTargetPercent);
@@ -117,14 +162,25 @@ public sealed class LoginCardsFeed(DashboardModel model, Func<DateTime, LoginCar
             var off = !tab.SignedIn || (tab.IsApiKey ? all.ApiSpend is { OutOfCredit: true }
                 : TabStatusRules.PastCutoffOf(weekUsed, weeklyCutoff, fiveHourUsed, fiveHourCutoff));
             cards.Add(new(email, tab.IsApiKey ? ApiKeyTitleOf(tab.Title, read.KeyTail) : tab.Title, LoginLook.CleanColor(tab.Color), tab.SignedIn, locked, off,
-                new UsageWindow(fiveHourUsed, scoped.Budget?.CurrentBlock?.EndUtc ?? row?.FiveHourResetAt(nowUtc)),
-                new UsageWindow(weekUsed, scoped.Budget?.WeekResetUtc ?? row?.WeekResetAt(nowUtc)), plan, row?.Org));
+                new UsageWindow(fiveHourUsed, fiveHourReset), new UsageWindow(weekUsed, weekReset), plan, row?.Org));
             var utilization = IsLoginIdle(scoped) ? IdleUtilization(scoped, row, read.Settings.PaceTargetPercent, nowUtc) : scoped.Utilization;
             charts.Add(LoginCardsModel.Chart(email, utilization, tab.IsApiKey ? null : scoped.WeeklyUtilization, hasFiveHour, read.Cutoffs,
                     fiveHourFallback: (int)read.Settings.PaceTargetPercent, weeklyFallback: read.Settings.WeeklyStopPercent)
                 with { FiveHourCutoffPercent = fiveHourCutoff, WeeklyCutoffPercent = weeklyCutoff });
         }
         return (cards, charts);
+    }
+
+    /// <summary><paramref name="email"/>'s pushed reading while it's newer than <paramref name="snapshot"/>; the global login's tab (no
+    /// email) also reads its person's per-CLI login, the newer winning, as WPF's tab does.</summary>
+    public static MeterReading? LiveOf(Func<string, MeterReading?>? live, string? email, Snapshot snapshot)
+    {
+        if (live is null) return null;
+        var r = live(MeterReading.KeyOf(email));
+        if (email is null && snapshot.GlobalEmail is { Length: > 0 } global && live(MeterReading.KeyOf(global)) is { } own
+            && (r is null || own.ReadUtc > r.ReadUtc))
+            r = own;
+        return r is not null && r.ReadUtc > snapshot.TakenUtc ? r : null;
     }
 
     /// <summary>"API key (…4921)"; "API key (none)" with no key in the Vault; the bare title for a key too short to show part of.</summary>

@@ -70,7 +70,7 @@ public sealed class UiHostTabsHostStatusTests
         var host = new CoreLive.HostStatusRead([new CoreLive.DriveStat("C:\\", 120, 40)], (55, 14), null, true, null, ["amy@example.com"]);
         await using var app = await UiHostTestHost.StartAsync(builder => builder.Services.AddSingleton(
             new DashboardModel(new ThreadPoolUiScheduler(), new JsonStore(Path.Combine(dir, "store")), new OrchestratorOptions { WorkspaceRoot = dir })
-                { ReadMesh = static _ => null, ReadLoginCards = _ => cards, ReadTabs = (_, _) => tabs, ReadHostStatus = (_, _) => host }));
+                { ReadMesh = static _ => null, FollowStatus = static (_, _) => Task.CompletedTask, ReadLoginCards = _ => cards, ReadTabs = (_, _) => tabs, ReadHostStatus = (_, _) => host }));
         var state = app.Service<IElectronState>();
 
         var tabsSlice = await UiHostLoginCardsTests.Published<TabsSlice>(state, OrchestratorStatePaths.Tabs, s => s.Logins.Count == 1);

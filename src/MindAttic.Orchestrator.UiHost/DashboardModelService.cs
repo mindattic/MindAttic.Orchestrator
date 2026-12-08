@@ -7,11 +7,13 @@ namespace MindAttic.Orchestrator.UiHost;
 /// (M.ORCH-T3645); <see cref="SliceAdapter"/> publishes its slices (M.ORCH-T3771). While it runs, the ticket tree follows the
 /// ticket database (M.ORCH-T3872) and the login cards are worked out in Core (M.ORCH-T4020), the sidebar built from them
 /// (M.ORCH-T4021), with the other mesh machines from Core's mesh read (M.ORCH-T4030), and the work, users, orgs, plans and activity slices from the same
-/// reads (M.ORCH-T4024, M.ORCH-T4025, M.ORCH-T4026), as are the tabs, hostStats and billing slices (M.ORCH-T4046).</summary>
+/// reads (M.ORCH-T4024, M.ORCH-T4025, M.ORCH-T4026), as are the tabs, hostStats and billing slices (M.ORCH-T4046); the status stream's pushed meter readings are laid over the login cards
+/// (M.ORCH-T4051).</summary>
 internal sealed class DashboardModelService(DashboardModel model) : IHostedService
 {
     private readonly CancellationTokenSource stopping = new();
     private Task? watching;
+    private Task? following;
     private readonly SidebarFeed sidebar = new(model);
 
     public Task StartAsync(CancellationToken cancellationToken)
@@ -26,6 +28,7 @@ internal sealed class DashboardModelService(DashboardModel model) : IHostedServi
         model.HostStatusFeed.Start();
         model.LoginsFeed.Start();
         watching = model.TicketTree.WatchAsync(stopping.Token);
+        following = model.FollowStatusAsync(stopping.Token);
         return Task.CompletedTask;
     }
 
@@ -33,6 +36,9 @@ internal sealed class DashboardModelService(DashboardModel model) : IHostedServi
     {
         await stopping.CancelAsync().ConfigureAwait(false);
         if (watching is not null) await watching.WaitAsync(cancellationToken).ConfigureAwait(false);
+        if (following is not null)
+            try { await following.WaitAsync(cancellationToken).ConfigureAwait(false); }
+            catch (OperationCanceledException) { }
         model.LoginsFeed.Dispose();
         model.MeshFeed.Dispose();
         model.WorkFeed.Dispose();
