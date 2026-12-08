@@ -7,7 +7,10 @@ a .NET MAUI app that shows Blazor pages in a BlazorWebView. It is a second UI ov
 **State today: a scaffold that connects.** `src/MindAttic.Orchestrator.Maui` and `src/MindAttic.Orchestrator.Blazor`
 exist and build (M.ORCH-T4182): one window hosting a BlazorWebView on a `Routes` component that renders nothing yet. The
 app finds or starts UiHost and keeps a connection to it (M.ORCH-T4203), and the library's client reads that connection
-into slices, calls and events (M.ORCH-T4204). `tests/MindAttic.Orchestrator.Blazor.Tests` builds with bUnit and one test
+into slices, calls and events (M.ORCH-T4204). The window title reads `MindAttic Orchestrator v{N} (MAUI)`, N from the
+connected UiHost's version (M.ORCH-T4299); before a UiHost answers it is `MindAttic Orchestrator (MAUI)`. The app writes
+a log file (M.ORCH-T4329). The root component renders nothing, so no page watches a slice and none is subscribed or
+received (M.ORCH-T4331, seen live at v1101: the page's `#app` root was empty). `tests/MindAttic.Orchestrator.Blazor.Tests` builds with bUnit and one test
 that renders `Routes` (M.ORCH-T4183), and holds the tests of the app's host finding, whose three `Hosting` files it
 compiles by link because no test project can reference the app (M.ORCH-T4287; written, not run). The library compiles
 the generated contract types by link (M.ORCH-T4185). There are no pages, and the kit the pages need,
@@ -19,7 +22,7 @@ promise that a task has landed.
 
 | Part | Path | What it holds | Task |
 |---|---|---|---|
-| MAUI app | `src/MindAttic.Orchestrator.Maui` | the window, the BlazorWebView, finding and starting the hosts | M.ORCH-T4182, T4203 |
+| MAUI app | `src/MindAttic.Orchestrator.Maui` | the window, the BlazorWebView, finding and starting the hosts, the window title, the log file | M.ORCH-T4182, T4203, T4299, T4329 |
 | Blazor library | `src/MindAttic.Orchestrator.Blazor` | the pages (Razor class library), the typed client, the generated contract types | M.ORCH-T4182, T4185, T4204 |
 | Test project | `tests/MindAttic.Orchestrator.Blazor.Tests` | bUnit tests of the components | M.ORCH-T4183 |
 | Kit | `MindAttic.Components.Maui` (another repo) | every control a page uses | M.COMP-T503 |
@@ -74,6 +77,12 @@ The app does not start a backend of its own. It uses the same headless hosts as 
   check, the backoff and the crash-loop limit, with the Electron kit's defaults. Each is overridden by an environment
   variable `MINDATTIC_MAUI_<NAME>` (for example `MINDATTIC_MAUI_HELLOTIMEOUTMS`). They are not Vault settings: the app
   does not reference Core, and Electron's are the kit's defaults too.
+- **A log file (built, M.ORCH-T4329).** `Hosting/FileLogProvider` is a minimal `ILoggerProvider` that appends one line per
+  entry to `BackendOptions.LogPath`, `%LOCALAPPDATA%\MindAttic\Orchestrator\maui.log` beside UiHost's discovery file
+  (`MINDATTIC_MAUI_LOGPATH` names another). A file larger than `LogMaxBytes` (5 MB, `MINDATTIC_MAUI_LOGMAXBYTES`) when the
+  app starts is set aside as `.1`. It is not Core's `MindAttic.Log` sink, because the app references no Core. The host
+  connection logs its steps, and the client logs each `state.snapshot` as `Slice {Path} received (seq {Seq})`, path and
+  seq only; the token is not written.
 - **Connection state for the pages.** `HostConnection` is a singleton service: `State` (Idle, Starting, Running,
   Restarting, Down), `Endpoint`, `LastError` and a `StateChanged` event. No page reads it yet.
 - **The pages' client (built, M.ORCH-T4204).** `MindAttic.Orchestrator.Blazor/Host` holds `OrchestratorClient` and

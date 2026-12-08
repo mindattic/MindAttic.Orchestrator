@@ -4,6 +4,29 @@ One row for each thing the WPF dashboard does, with the file it lives in and the
 ticket covers it yet). Owner direction 2026-12-07: WPF is frozen and Electron reaches parity (M.ORCH-T3807, M.ORCH-T3765, M.ORCH-T3832).
 The sections below are written by separate tickets; each adds only its own section.
 
+## State at v1101 (M.ORCH-T4332)
+
+Read from the live sweeps of 2026-12-08 and the commits since; no test suite has been run on this work, and the tests
+named below that were written with their commits are written, not run.
+
+- Electron: all 32 routes show content or a proper empty state with no console errors (M.ORCH-T4313, M.ORCH-T4321).
+  Tauri shows the same on the same renderer (M.ORCH-T4324). Not built: the Flow graph page, the Team Wall (rows 28, 40),
+  CLI tab and tree-row context menus beyond Change Color (row 59, M.ORCH-T3597) and the chat pages (the ChatHost chain).
+  Open: M.ORCH-T4317, the ticket route does not scroll the ticket into view (the kit tree has no scroll-to). The
+  frontends' own state is in [frontends.md](frontends.md), [maui.md](maui.md) and [maui-parity.md](maui-parity.md).
+- Window title, all three frontends: `MindAttic Orchestrator v{N} ({Platform})` (M.ORCH-T4299, row 82).
+- Moved into Core, so every frontend gets them: Quick Load All (M.ORCH-T4112, 9aefe3bf), restore all at UiHost's start
+  (M.ORCH-T4290, 980010a0), the Claude session id on the open-CLI seam so a saved tab reopens with `claude --resume`
+  (M.ORCH-T4292, f05ef2be), peer CLIs mirrored as tabs while `MeshMirrorPeerTabs` is on (M.ORCH-T4181, 6c592ae6), and
+  `cmd.allocate.set` reaching the other mesh machines' CLIs through `POST /mesh/allocate` (M.ORCH-T4293, eb753b41).
+  Not done: Electron's Quick Load All menu item stays disabled (M.ORCH-T4300), and each person's last tab is not
+  reselected at start (M.ORCH-T4302).
+- Daemon test runs: suite runs have a memory ceiling (`MainTestsMemoryCeilingGb`, default 16, 0 is off) and are the first
+  thing the memory guard ends (M.ORCH-T4312, bc10bbe0). The setting `MainTestsEnabled` (default true, mesh-shared;
+  `orchestrator settings --main-tests <ON>`) switches the Daemon's main-line suites, bisect and feature gate off
+  (M.ORCH-T4325, 44ad82f3). The owner has it off for now, until the three frontends reach their epic milestones; that
+  is a setting, not something the code holds.
+
 ## Main window (M.ORCH-T3863)
 
 Source paths are under `src/MindAttic.Orchestrator.Wpf/`. `xaml` = `MainWindow.xaml`, `cs` = `MainWindow.xaml.cs`; other partials are named
@@ -40,7 +63,7 @@ in full. Electron ticket names are all `M.ORCH-T`; `none` means no ticket yet an
 | 25 | `StatusBar`: `HostStatus`, `ConnectedMembersChip`/`Text`, `NoticesButton`, `Announcer` (screen-reader live text) | xaml, cs `NoticesButton_Click`, `Announce` | M.ORCH-T3597, M.ORCH-T3604 |
 | 26 | `TouchBar` for phone: `PhoneStatus`, `SayRow` (`MicButton`, `SayBox`, `SayButton`), `TouchKeysPanel` | xaml, `MainWindow.Compact.cs` `TouchKey_Click`, `MicButton_Click`, `Say`, `Sequence` | M.ORCH-T3597, M.ORCH-T4124 (`PhoneStatus`; Compact layout synced through `cmd.layout.compact`) |
 | 27 | `Loader` cover with `LoaderSpinner` | xaml | M.ORCH-T3597 |
-| 28 | Team Wall button and window | `MainWindow.TeamWall.cs` `TeamWallButton_Click`, `ActivityOf` | M.ORCH-T3607 |
+| 28 | Team Wall button and window | `MainWindow.TeamWall.cs` `TeamWallButton_Click`, `ActivityOf` | M.ORCH-T3607 (not built at v1101) |
 | 29 | Pop out (interactive, watch only) of a CLI into a viewer window | cs `AddPopOutItems` | M.ORCH-T3833, M.ORCH-T3866 |
 
 ### Modals in MainWindow.xaml
@@ -55,7 +78,7 @@ in full. Electron ticket names are all `M.ORCH-T`; `none` means no ticket yet an
 | 35 | `PlansModal` and Roadmap | xaml `PlansModal`, Dashboard menu Plans and Roadmap | M.ORCH-T3606 |
 | 36 | `NotificationsModal` | xaml `NotificationsModal` | M.ORCH-T3604 |
 | 37 | About message box (version, Debug or Release) | `MainWindow.MainMenu.cs` `ShowAbout`, `AboutText`, `VersionedTitle` | M.ORCH-T3612 |
-| 38 | Quick Save All and Quick Load All confirm and elapsed-time report | cs `RunQuickAllAsync` | none |
+| 38 | Quick Save All and Quick Load All confirm and elapsed-time report | cs `RunQuickAllAsync` | none for the confirm and elapsed-time report; Quick Load All is in Core and toasts what it did (M.ORCH-T4112), its Electron menu item stays disabled (M.ORCH-T4300) |
 
 ### Menus
 
@@ -69,7 +92,7 @@ in full. Electron ticket names are all `M.ORCH-T`; `none` means no ticket yet an
 | 44 | Dashboard > Open Tickets | `MainWindow.MainMenu.cs` `OpenTicketsAppCommand` | M.ORCH-T3905 |
 | 45 | Dashboard > User Management | `MainWindow.MainMenu.cs` | M.ORCH-T3745 |
 | 46 | Dashboard > Settings | `MainWindow.MainMenu.cs` | M.ORCH-T3748 |
-| 47 | Dashboard > Quick Save All, Quicksave shown CLI, Quick Load All | `MainWindow.MainMenu.cs` | M.ORCH-T4113 (Quicksave shown CLI), M.ORCH-T4082 |
+| 47 | Dashboard > Quick Save All, Quicksave shown CLI, Quick Load All | `MainWindow.MainMenu.cs` | M.ORCH-T4113 (Quicksave shown CLI), M.ORCH-T4082 (Quick Load All runs in Core, M.ORCH-T4112; the item is still disabled, M.ORCH-T4300) |
 | 48 | Dashboard > About | `MainWindow.MainMenu.cs` | M.ORCH-T3612 |
 | 49 | Projects > Open Project... | `MainWindow.MainMenu.cs`, cs `ShowOpenProjectWindow` | M.ORCH-T3742 |
 | 50 | Git > Commit and push projects... | `MainWindow.MainMenu.cs`, cs `OpenCommitProjects` | M.ORCH-T3744 |
@@ -81,7 +104,7 @@ in full. Electron ticket names are all `M.ORCH-T`; `none` means no ticket yet an
 | 56 | Settings > Provider submenu (checked provider Add opens on) | `MainWindow.MainMenu.cs` `ProviderMenu` | M.ORCH-T4284 |
 | 57 | Settings > Model submenu per provider, written to the Launcher command | `MainWindow.MainMenu.cs` `ModelMenu`, `ModelItem` | M.ORCH-T4284 |
 | 58 | Shells > Command Prompt (Admin), PowerShell (Admin) | `MainWindow.MainMenu.cs`, cs `OpenAdminShell` | M.ORCH-T3612 |
-| 59 | CLI tab and tree-row menu: Rename..., Undock, Dock sessions, Move to login (and "no other signed-in login") | cs `ShowTerminalMenuAsync`, `AddDockItems`, `OnTerminalTabContextMenu` | M.ORCH-T3597 |
+| 59 | CLI tab and tree-row menu: Rename..., Undock, Dock sessions, Move to login (and "no other signed-in login") | cs `ShowTerminalMenuAsync`, `AddDockItems`, `OnTerminalTabContextMenu` | M.ORCH-T3597 (not built at v1101 beyond Change Color, row 61) |
 | 60 | CLI menu: Copy PID, Copy host PID | cs `AddCopyPidItems`, `CopyPid` | none |
 | 61 | CLI menu: Change Color | `MainWindow.ChangeColor.cs` `PaneColorMenu`, `ColorMenu` | M.ORCH-T3748, M.ORCH-T4283 |
 | 62 | CLI menu: Pin to... (agents pinned to a target) | `MainWindow.PinTo.cs` `PinMenuAsync`, `ChangePinAsync` | none |
@@ -133,10 +156,10 @@ State of the keys checked by reading Electron's code against these rows (M.ORCH-
 | 79 | Tray menu: Daemon status label, Open Dashboard, Restart Daemon, Exit | `Tray.cs` | M.ORCH-T3613, M.ORCH-T4288 |
 | 80 | Minimize or close hides to the tray; Exit quits for real; an upgrade asks the dashboard to exit | `Tray.cs`, cs `OnClosing` | M.ORCH-T3613 |
 | 81 | Daemon restart error balloon | `Tray.cs` | M.ORCH-T3613 |
-| 82 | Window title `v{X}` | cs `VersionedTitle` | M.ORCH-T3597 |
+| 82 | Window title `v{X}` | cs `VersionedTitle` | M.ORCH-T3597, M.ORCH-T4299 (`MindAttic Orchestrator v{N} ({Platform})` in Electron, Tauri and MAUI) |
 | 83 | Single instance; second start hands its arguments over (`--quickload-all`, capture, replica, show worker, start repo) | cs `QuickLoadAllRequestedAsync`, `CaptureRequested`, `ReplicaRequested`, `StartRepoAsync`, `ShowAsync` | M.ORCH-T3750 |
 | 84 | Taskbar flash on a toast; toast announced to screen readers | cs `OnToastAdded`, `FlashWindowEx`, `Announce` | M.ORCH-T3604 |
-| 85 | Restore: reattach every CLI still in its own TermHost, reselect each person's last tab, restore all on start from a save state | cs `Loaded` handler, `HostTerminals`, `ListenForStatus` | M.ORCH-T3613 |
+| 85 | Restore: reattach every CLI still in its own TermHost, reselect each person's last tab, restore all on start from a save state | cs `Loaded` handler, `HostTerminals`, `ListenForStatus` | M.ORCH-T3613; restore all at start in Core (M.ORCH-T4290), saved tabs reopen with `claude --resume` (M.ORCH-T4292); last-tab reselect not done (M.ORCH-T4302) |
 | 86 | Term-session resync every 45s while the status stream is down | cs `TermResyncInterval` | M.ORCH-T3622 |
 | 87 | Status stream handlers: status, figures, pushed state, agent state, ticket change, show worker | cs `OnStatus`, `OnFigures`, `OnPushedState`, `OnAgentState`, `OnTicketChange`, `OnShowWorker` | M.ORCH-T3622, M.ORCH-T3756 |
 | 88 | Refresh timer: no 5-second refresh while hidden or minimized, catches up on show | cs `Retime`, `RefreshInterval`, `OnShownOrHidden` | none |
@@ -193,7 +216,7 @@ Most rules already live in Core's dashboard models (M.ORCH-T3679 to T3689, close
 | 26 | Prompt queue: move up, move down, cancel; compose and add with images | command | `PromptQueueViewModel.cs` | M.ORCH-T3605 |
 | 27 | Send a prompt to a repo's CLI from its tile | command | `RepoTileViewModel.cs` (`SendCommand`) | M.ORCH-T3749 |
 | 28 | Per-pane share, mask, pause; Pause all, Share all | command | TVM (`ToggleShareCommand`, `ToggleMaskCommand`, `TogglePauseCommand`, `PauseAllCommand`, `ShareAllCommand`) | none |
-| 29 | Mesh sidebar actions: pop out, add on a peer, stop on a peer, open here, sign in on a peer | command | MVM.Mesh, `MeshSidebar.cs` | M.ORCH-T3722, M.ORCH-T3622, M.ORCH-T4129 |
+| 29 | Mesh sidebar actions: pop out, add on a peer, stop on a peer, open here, sign in on a peer | command | MVM.Mesh, `MeshSidebar.cs` | M.ORCH-T3722, M.ORCH-T3622, M.ORCH-T4129; peer CLIs mirrored as tabs in Core (M.ORCH-T4181) |
 
 ### Timers, refreshes and background services
 
@@ -216,9 +239,9 @@ Most rules already live in Core's dashboard models (M.ORCH-T3679 to T3689, close
 | 44 | Shared toasts published and pruned across the mesh | logic | `SharedToasts.cs`, MVM (`PruneToasts`) | M.ORCH-T3604 |
 | 45 | Remote consent toasts from the consent client | logic | MVM.HostStats (`ShowConsentToasts`) | M.ORCH-T3604 |
 | 46 | Plans and phases read, phase fractions, roadmap | logic | MVM.Plans, MVM.Phases | M.ORCH-T3606, M.ORCH-T3900 |
-| 47 | Allocate tick each refresh and the allocate-paused line | service | MVM.Phases (`allocate.Tick`), MVM.HostStats | M.ORCH-T3773, M.ORCH-T3825, M.ORCH-T4286 |
+| 47 | Allocate tick each refresh and the allocate-paused line | service | MVM.Phases (`allocate.Tick`), MVM.HostStats | M.ORCH-T3773, M.ORCH-T3825, M.ORCH-T4286; `cmd.allocate.set` reaches the other mesh machines (M.ORCH-T4293) |
 | 48 | Disk and node admission gate before a session starts | logic | MVM (`StartSessionAsync`: `DiskGuard`, `NodeAdmission`) | M.ORCH-T3839, M.ORCH-T3877 |
-| 49 | Restore state captured on exit and reselected on start; restore-all on start | service | MVM.Restore, MVM.Save (`RestoreAllOnStartAsync`) | M.ORCH-T3613 |
+| 49 | Restore state captured on exit and reselected on start; restore-all on start | service | MVM.Restore, MVM.Save (`RestoreAllOnStartAsync`) | M.ORCH-T3613, M.ORCH-T4290 (restore all on start, in Core) |
 | 50 | Stop all timers on shutdown | logic | MVM.TimerShutdown | WPF-only |
 | 51 | Idle parking: park each CLI idle past ParkIdleCliMinutes, one-shot timer to the soonest due | timer | `IdleParker.cs` | none |
 | 52 | Launcher respawn: a new Launcher opens when a login's last CLI tab closes | logic | `LauncherRespawn.cs`, `AfterChange.cs` | none |
@@ -300,7 +323,7 @@ Source paths are under `src/MindAttic.Orchestrator.Wpf/` unless they start with 
 | 31 | Commit project window | `CommitProjectWindow.cs` | M.ORCH-T3744, M.ORCH-T4222 | | |
 | 32 | Commit and push projects window, Pick changed | `CommitProjectsWindow.cs` | M.ORCH-T3744 | | |
 | 33 | Commit + push all window | `CommitAllWindow.cs` | M.ORCH-T3744 | | |
-| 34 | Team Wall window: paged grid of read-only terminals, offline gateways, pause when minimized | `TeamWallWindow.cs` | M.ORCH-T3738 | | |
+| 34 | Team Wall window: paged grid of read-only terminals, offline gateways, pause when minimized | `TeamWallWindow.cs` | M.ORCH-T3738 (not built at v1101) | | |
 | 35 | Team Wall tile: font fit, click to type or open larger | `TeamWallTile.cs` | M.ORCH-T3738 | | |
 | 36 | Tray: hide on close, daemon state tooltip, Exit | `Tray.cs` | M.ORCH-T3751, M.ORCH-T4288 | | |
 | 37 | Term.Wpf: headless screen model, text view, frame (libghostty) | `Term.Wpf/TermScreen.cs`, `ScreenFrame.cs`, `TerminalTextView.cs`, `ScreenTerminal.cs`, `IScreenSink.cs` | M.ORCH-T3729 | | |

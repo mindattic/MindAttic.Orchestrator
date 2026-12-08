@@ -13,7 +13,7 @@ browser or a phone app later without a second copy. This document fixes the line
 use, the `ShellApi` every native need goes through, the capability flags pages read to hide what a shell lacks, and
 what the Electron kit in MindAttic.Components must add for a second shell.
 
-What is built today is the Electron desktop shell only. The browser and mobile columns below are the answers those
+What is built today is two desktop shells, Electron and Tauri, on the one renderer (MAUI has its own pages, [maui.md](maui.md)). The browser and mobile columns below are the answers those
 shells will give; the browser build (M.ORCH-T3826), remote clients (M.ORCH-T3820) and the phone apps (M.ORCH-T3827)
 are parked ([architecture.md](architecture.md), Direction). They are written down now so the renderer is not built in
 a way that shuts them out. Anything marked **proposal** is not in the code.
@@ -59,15 +59,39 @@ web APIs (`fetch`, `navigator.clipboard`, `localStorage`, DOM drag and drop). Ev
 | Shell | Built | Hosts the renderer in | Connection to the hosts | Holds the token |
 |---|---|---|---|---|
 | Electron desktop | yes: `src/main/index.ts` (`createApp` from `@mindattic/electron-main`), `src/preload/index.ts` (the kit preload, `window.mindattic`) | a sandboxed `BrowserWindow` | Electron IPC to main, which relays to UiHost's loopback socket (kit `socketRelay`, renderer side `ipcTransport`) | main only (architecture.md section 3) |
-| Tauri desktop | yes: `src/MindAttic.Orchestrator.Tauri` (`src/main.tsx` on the same renderer, `src-tauri/src/lib.rs`); the kit's `browserShell` stands in for its `ShellApi` until the Tauri kit ships one (M.COMP-T502) | the system webview (WebView2 on Windows) in a Tauri 2 window | Tauri commands and a channel to the Rust shell, which relays to UiHost's loopback socket (`src-tauri/src/relay.rs`, page side `src/tauriTransport.ts`, M.ORCH-T4168); `/term` is M.ORCH-T4170, `/chat` M.ORCH-T4178 | the Rust shell only: `src-tauri/src/backend.rs` reads it from the discovery folder or makes it when it starts UiHost (M.ORCH-T4167), and the relay adds it to `session.hello` |
+| Tauri desktop | yes: `src/MindAttic.Orchestrator.Tauri` (`src/main.tsx` on the same renderer, `src-tauri/src/lib.rs`); the kit's `browserShell` stands in for its `ShellApi` until the Tauri kit ships one (M.COMP-T502) | the system webview (WebView2 on Windows) in a Tauri 2 window | Tauri commands and a channel to the Rust shell, which relays to UiHost's loopback socket (`src-tauri/src/relay.rs`, page side `src/tauriTransport.ts`, M.ORCH-T4168); `/term` goes through it too (M.ORCH-T4170); `/chat` is M.ORCH-T4178, not built | the Rust shell only: `src-tauri/src/backend.rs` reads it from the discovery folder or makes it when it starts UiHost (M.ORCH-T4167), and the relay adds it to `session.hello` |
 | Browser | parked (M.ORCH-T3826, T3820); **proposal** | a tab, served by the Gateway | a direct WebSocket to the Gateway, which relays to UiHost and ChatHost on that node | the Gateway; the page holds a short-lived session token (section 4) |
 | Mobile | parked (M.ORCH-T3827); design is M.ORCH-T3998; **proposal** | a native app's web view | the same direct WebSocket to the Gateway as the browser | the app's secure storage keeps the paired-device key, never a host token |
 
-The Tauri shell (M.ORCH-T3911) is a second desktop shell around the same renderer; it implements the same `ShellApi`
-with the desktop answers (M.ORCH-T4132). Its Rust side is a thin shell: it finds or starts UiHost as a separate, detached
+The Tauri shell (M.ORCH-T3911) is a second desktop shell around the same renderer; its `ShellApi` is the kit's `browserShell` with the overrides below, and its native calls (M.ORCH-T4132)
+are Rust commands (`src-tauri/src/native.rs`). Its Rust side is a thin shell: it finds or starts UiHost as a separate, detached
 process and passes frames through; no FFI, no second transport, and it never stops a host. `npm run app:release`
 (`scripts/version.mjs build`, M.ORCH-T4166) builds it with `version.ps1`'s vN as the exe's version and in the window title and copies
 the one exe to `src-tauri/target/flat`: no installer, no bundled hosts, the system's webview. MAUI + Blazor (M.ORCH-T3927) has its own pages and is outside this document.
+
+**State at v1101 (live sweeps of 2026-12-08; no test suite was run on this work).**
+
+- Window title. All three frontends read `MindAttic Orchestrator v{N} ({Platform})`: N is the version UiHost reports,
+  each shell supplies its name (`Electron`, `Tauri`, `MAUI`). `mountOrchestrator` takes `title { platform, apply }`;
+  Tauri's `apply` is `getCurrentWindow().setTitle` (M.ORCH-T4299, 5418ec0f).
+- Electron. All 32 routes show content or a proper empty state with no console errors (M.ORCH-T4313, M.ORCH-T4321).
+  Fixed in those sweeps: the presence report flood (36eb2a40), command table ordering (13ab3568), the page scrollbar,
+  the sidebar scrollers, the login name width, the usage chart width, a terminal following a session another viewer
+  sizes (ab42647a), panel modals returning to the page they were opened over (8236cb22) and a right-click on a tab
+  selecting it (93c8b2b1). Not built: the Flow graph page (the Flow area shows "The flow graph isn't in this app yet."),
+  the Team Wall, CLI tab and tree-row context menus beyond Change Color (M.ORCH-T3597) and the chat pages (the ChatHost
+  chain). Open: M.ORCH-T4317, the ticket route does not scroll the ticket into view because the kit tree has no scroll-to.
+- Tauri. Same renderer; all 32 routes match Electron (M.ORCH-T4324). The page's CSP allows inline styles
+  (`style-src 'self' 'unsafe-inline'`, 66988360). The native interface is bound (1e39ff9b, `src/tauriNative.ts`): host
+  instructions, desktop pin, timelapse capture and the admin shell are reported on, on Windows. The shell has no tray,
+  so `trayDaemon` is left out. Secondary windows are reported off, because the Tauri webview refuses `window.open`
+  (7146e7e0): Dashboard window opens the dashboard in the window and a CLI page leaves out Open in own window. External
+  links go to the default browser through the Rust command `open_external`, which takes only an http or https address
+  with a host (a880ee16, M.ORCH-T4330). The shell lacks native application menus, zoom, native file dialogs,
+  dropped-file paths, a tray and in-page window controls; the native frame supplies the controls, so the window has two
+  title rows. These wait on the Tauri kit (M.COMP-T502). Open: M.ORCH-T4328, About shows "Electron Unknown" (kit).
+- MAUI. See [maui.md](maui.md): the window opens and connects, the root component renders nothing yet, and every page
+  waits on the MAUI kit (M.COMP-T503).
 
 ## 2. ShellApi
 
@@ -114,7 +138,7 @@ to hide what the shell lacks; none of them checks which shell it is in.
 | `virtualDesktops` | on (Windows only) | off | off | move-to-desktop and per-desktop layout items |
 | `timelapse` | on (screen capture is a local process) | off | off | the timelapse page and its controls |
 | `localFilePaths` | on | off | off | `openFile`, `revealFile`, paths in dialogs and drops, "open folder" items |
-| `secondaryWindows` | on once kit gap K4 is closed | on (popups) | off | pop-out buttons |
+| `secondaryWindows` | on once kit gap K4 is closed (Tauri reports off) | on (popups) | off | pop-out buttons |
 | `globalShortcuts` | on | off | off | shortcut rows with `global` scope |
 | `nativeNotifications` | on once kit gap K5 is closed | on after the person allows it | on | the notification sound and "notify me" options fall back to toasts |
 | `fileDrop` | on | on (contents only) | off | drop targets |

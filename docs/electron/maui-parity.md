@@ -7,9 +7,12 @@ Direction: owner 2026-12-07 (M.ORCH-T3807): three frontends on one .NET backend,
 compared. What the MAUI app is and is not: [maui.md](maui.md) (M.ORCH-T4196). The WPF to Electron list is
 [parity.md](parity.md).
 
-**State today: planned.** `src/MindAttic.Orchestrator.Maui`, `src/MindAttic.Orchestrator.Blazor` and the kit
-`MindAttic.Components.Maui` (M.COMP-T503) are not built. Every MAUI column below is a plan, read from the tickets of
-2026-12-08. M.COMP-T503 names these kit parts: layout shell, tabs, terminal view, chat view, charts, markdown, tree, and a
+**State today (v1101): no page is built.** `src/MindAttic.Orchestrator.Maui` and `src/MindAttic.Orchestrator.Blazor` are a
+scaffold: the window opens, finds or starts UiHost, sets its title from UiHost's version and writes
+`%LOCALAPPDATA%\MindAttic\Orchestrator\maui.log` (M.ORCH-T4329). The root component renders nothing, so no slice is
+subscribed or received (M.ORCH-T4331). Every page waits on the kit `MindAttic.Components.Maui` (M.COMP-T503), which is
+not built. Every MAUI column below is a plan, read from the tickets of 2026-12-08. No test suite has been run on this
+work. M.COMP-T503 names these kit parts: layout shell, tabs, terminal view, chat view, charts, markdown, tree, and a
 UiHost protocol client. It names no component by class, so the MAUI kit column gives the part, and the section
 [For the MindAttic.Components window](#for-the-mindatticcomponents-window) lists every control that no named part covers.
 
@@ -40,7 +43,7 @@ Flow M.ORCH-T4143, settings and dialogs M.ORCH-T4144, windows, tray and shortcut
 | 13 | dialogs: new CLI, open project, discover projects, commit project, commit projects, commit all, welcome, build workspace | `Modal`, `Button`, `Card`, `Checkbox`, `Combo`, `FormRow`, `Radio`, `RadioGroup`, `Select`, `Textbox`, `TextArea`, `ProgressBar`, `TreeView`, `TreeNode`, `Badge`, `openFile`, `toast` | tree, layout shell | `logins`, `projects`, `repos`, `sidebar`; `cmd.cli.new`, `cmd.cli.providers`, `cmd.commit.all`, `cmd.commit.changes`, `cmd.commit.run`, `cmd.commit.start`, `cmd.project.open`, `cmd.projects.add`, `cmd.projects.discover`, `cmd.projects.refresh` | no task yet (story M.ORCH-T4144) | | |
 | 14 | dashboard: dashboard window, audit panel | `Tabs`, `Badge`, `Button`, `EmptyState` | tabs | `assigned`, `audit`, `repos`; `cmd.audit.run` | no task yet (story M.ORCH-T4145, dashboard windows) | | |
 | 15 | tickets: Tickets area (tree, map, filters, working badge, ticket row) | `TreeView`, `TreeNode`, `Badge`, `Button`, `Checkbox`, `Radio`, `RadioGroup`, `Select`, `Textbox`, `ProgressBar`, `EmptyState`, `PageProps` | tree, layout shell | `ticketTree`, `logins`, `sidebar`; `cmd.tickets.collapse`, `cmd.tickets.expand`, `cmd.tickets.reveal` | M.ORCH-T4231 (tree), M.ORCH-T4232 (map, filters, working badge), M.ORCH-T4233 (detail pane) | | |
-| 16 | flow: Flow area | `EmptyState` only: Electron's Flow page is a placeholder until M.ORCH-T3967 lands | charts, layout shell | the flow slices of [flow.md](flow.md); none are read by the renderer yet | M.ORCH-T4234 (graph, strip), M.ORCH-T4235 (table, detail drawer) | | |
+| 16 | flow: Flow area | `EmptyState` only: Electron's Flow page says "The flow graph isn't in this app yet." until M.ORCH-T3967 lands (M.ORCH-T4327) | charts, layout shell | the flow slices of [flow.md](flow.md); none are read by the renderer yet | M.ORCH-T4234 (graph, strip), M.ORCH-T4235 (table, detail drawer) | | |
 | 17 | shell: top tabs, phone layout, presence reporter, timelapse recorder, desktop pinner, zoom, shown terminal | `AreaTabs`, `Button`, `IconButton`, `Portal`, `Textbox`, `useRoute` | layout shell, tabs | `hostStats`, `layout`, `notices`, `repos`, `tabs`; `cmd.desktop.pin`, `cmd.layout.compact`, `cmd.presence.report`, `cmd.timelapse.due`, `cmd.timelapse.frame` | M.ORCH-T4206 (area tabs); phone layout, presence, timelapse, desktop pin: no task yet (story M.ORCH-T4145) | | |
 | 18 | pages: home, login, CLI, panel, variants | `EmptyState`, `Badge`, `PageProps` | layout shell | `host.info`, `tabs` | M.ORCH-T4206 (routes); no task yet for the panel and variants pages | | |
 | 19 | shared and native: ticket links, host instructions, native bridge | none from the kit; `native/` is Electron's preload bridge (ShellApi, [frontends.md](frontends.md)) | none: the MAUI host answers ShellApi in .NET | `cmd.tickets.app` for ticket links | no task yet (story M.ORCH-T4145) | | |
