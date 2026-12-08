@@ -23,6 +23,7 @@ public sealed partial class MainViewModel
             commands.Handle<Ui.Dashboard.Plans.TogglePlansCommand, bool>(Ui.Dashboard.Plans.TogglePlansCommand.Name, _ => Root.IsPlansOpen = !Root.IsPlansOpen);
             commands.Handle<Ui.Dashboard.Plans.ClosePlansCommand, bool>(Ui.Dashboard.Plans.ClosePlansCommand.Name, _ => Root.IsPlansOpen = false);
             commands.Handle<Ui.Dashboard.Notices.InboxAct, Ui.Dashboard.Notices.InboxActed>(Ui.Dashboard.Notices.NoticesContract.InboxAct, (p, _) => Root.Shown.ActInboxAsync(p));
+            Root.HandleHostCommands(commands);
             return commands;
         }
     }
@@ -51,6 +52,7 @@ public sealed partial class MainViewModel
             case HostInstruction.RevealFile: PlansModel.Shell(instruction.Target, Opener.Reveal); break;
             case HostInstruction.OpenTicket: OpenInTickets(instruction.Target); break;
             case HostInstruction.OpenTicketsApp: OpenTicketsApp(); break;
+            case HostInstruction.OpenRoadmap: OpenRoadmap(); break;
             default: OrchestratorLog.For("Dashboard").Warning("No way to carry out {Kind:l} here", instruction.Kind); break;
         }
     }

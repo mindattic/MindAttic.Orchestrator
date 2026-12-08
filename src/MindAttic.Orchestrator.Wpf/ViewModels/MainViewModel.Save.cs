@@ -32,10 +32,10 @@ public sealed partial class MainViewModel
 
     private void InitSave()
     {
-        QuicksaveShownCommand = new RelayCommand(async () => await QuicksaveShownAsync(),
+        QuicksaveShownCommand = new RelayCommand(() => RunCommand(SessionsQuicksaveShownCommand.Name),
             () => AllTerminals.SelectedPane is { Ended: false, Request.IsMenu: false, Request.Unlisted: false });
-        QuickSaveAllCommand = new RelayCommand(async () => await QuickSaveAllAsync(), () => !(IsGlobalTab && dashboard.Sessions.IsSaving));
-        QuickLoadAllCommand = new RelayCommand(async () => await QuickLoadAllAsync(), () => !(IsGlobalTab && dashboard.Sessions.IsLoading));
+        QuickSaveAllCommand = new RelayCommand(() => RunCommand(SessionsQuickSaveAllCommand.Name), () => !(IsGlobalTab && dashboard.Sessions.IsSaving));
+        QuickLoadAllCommand = new RelayCommand(() => RunCommand(SessionsQuickLoadAllCommand.Name), () => !(IsGlobalTab && dashboard.Sessions.IsLoading));
     }
 
     /// <summary>Left-click: quicksaves the shown CLI alone.</summary>
@@ -51,13 +51,16 @@ public sealed partial class MainViewModel
     /// menu tab, not an ended one, not an unlisted one.</summary>
     private List<TerminalPaneViewModel> OpenPanes() => AllTerminals.Panes.Where(p => !p.Ended && !p.Request.IsMenu && !p.Request.Unlisted).ToList();
 
-    private async Task QuicksaveShownAsync()
+    /// <summary>Quicksaves the CLI of session <paramref name="sessionId"/>, or the shown one; false when there's no such open CLI.</summary>
+    private async Task<bool> QuicksaveShownAsync(string? sessionId)
     {
-        if (AllTerminals.SelectedPane is not { Ended: false } pane) return;
+        var shown = sessionId is null ? AllTerminals.SelectedPane : AllTerminals.Panes.FirstOrDefault(p => p.SessionId == sessionId);
+        if (shown is not { Ended: false } pane) return false;
         var code = await QuicksaveOneAsync(pane);
         Toasts.Insert(0, code is { Length: > 0 }
             ? new ToastViewModel("Quicksave", $"{pane.Name} saved ({code}).", Palette.Working, null)
             : new ToastViewModel("Quicksave", $"{pane.Name} didn't quicksave in time (busy, hung, or not a quicksave-capable provider).", Palette.Working, null));
+        return true;
     }
 
     /// <summary>"Quick Save All" (right-click menu, confirmed first by <see cref="MainWindow"/>): the whole dashboard saved as

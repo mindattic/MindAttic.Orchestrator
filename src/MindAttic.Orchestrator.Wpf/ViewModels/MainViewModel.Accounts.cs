@@ -177,7 +177,7 @@ public sealed partial class MainViewModel
 
     /// <summary>"Sign in all" (M.ORCH-T604): every account in the roster with no per-CLI login yet gets its own folder and its
     /// login, in turn, so every Claude Team seat stays signed in side by side and the global login is only the default.</summary>
-    public ICommand SignInAllCommand => signInAllCommand ??= new RelayCommand(async () => await SignInAllAsync(), () => !signingInAll);
+    public ICommand SignInAllCommand => signInAllCommand ??= new RelayCommand(() => RunCommand(Ui.Dashboard.People.SignInCommand.Name, new Ui.Dashboard.People.SignInCommand(null)), () => !signingInAll);
 
     /// <summary>Where the per-CLI logins' folders are; tests point it elsewhere (never the real ~/.claude-accounts).</summary>
     internal Func<AccountDirs> OwnLoginDirs { get; set; } = () => new AccountDirs();

@@ -63,7 +63,7 @@ public sealed partial class MainViewModel
     {
         get => Root.orgItems.FirstOrDefault(o => o.Id == Root.selectedOrgId);
         // Ctrl+click on the selected pill deselects it, writing null: it stays on the one it was.
-        set { if (value is not null) Root.SelectOrg(value.Id); }
+        set { if (value is not null) RunCommand(SwitchOrgCommand.Name, new SwitchOrgCommand(value.Id)); }
     }
 
     /// <summary>The shown org's person tabs, the ones the strip lists (with one org, every tab).</summary>

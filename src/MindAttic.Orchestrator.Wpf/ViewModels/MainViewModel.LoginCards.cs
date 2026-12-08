@@ -4,6 +4,7 @@ using MindAttic.Components.Wpf.Mvvm;
 using MindAttic.Orchestrator.Budget;
 using MindAttic.Orchestrator.Sessions;
 using MindAttic.Orchestrator.Settings;
+using MindAttic.Orchestrator.Ui.Dashboard.People;
 
 namespace MindAttic.Orchestrator.Wpf.ViewModels;
 
@@ -267,11 +268,17 @@ public sealed partial class MainViewModel
                 : $"\"{NewAccountEmail.Trim()}\" isn't an email address: a login of its own takes the account's whole email.";
             return;
         }
-        if (await SignInOwnAsync(email))
-        {
-            NewAccountEmail = "";
-            await RefreshAsync();
-        }
+        RunCommand(AddLoginCommand.Name, new AddLoginCommand(email, null));
+    }
+
+    /// <summary>Signs a new per-CLI login in for <paramref name="email"/>, then empties <see cref="NewAccountEmail"/>; true when it
+    /// signed in.</summary>
+    private async Task<bool> AddLoginAsync(string email)
+    {
+        if (!await SignInOwnAsync(email)) return false;
+        NewAccountEmail = "";
+        await RefreshAsync();
+        return true;
     }
 
     /// <summary>Runs <see cref="OwnLogins.SignIn"/> for <paramref name="email"/> off the UI thread (it waits on the browser login),
@@ -324,11 +331,21 @@ public sealed partial class MainViewModel
     public ICommand LoginCommand => loginCommand ??= new RelayCommand(async () =>
     {
         if (IsApiKeyTab) return;
+        if (LockEmail is { Length: > 0 } email) RunCommand(SignInCommand.Name, new SignInCommand(email));
+        else await LoginAsync();
+    }, () => !IsApiKeyTab && !IsSigningIn && (ScopeEmail is not null || Root.workspace?.GlobalEmail is { Length: > 0 } || !IsTabSignedIn));
+
+    /// <summary>Signs this tab's login in again (<see cref="LoginCommand"/>); true when it ran.</summary>
+    private async Task<bool> LoginAsync()
+    {
+        if (IsApiKeyTab) return false;
         if (ScopeEmail is { } email) { if (await SignInOwnAsync(email)) await RefreshAsync(); }
         else if (Root.workspace?.GlobalEmail is { Length: > 0 } global) await RenewGlobalLoginAsync(global);
         // Logged out (M.ORCH-T1821), the global login has no email left to name: a plain claude auth login picks it.
         else if (!IsTabSignedIn) { await RenewGlobalLoginAsync(null); await RefreshAsync(); }
-    }, () => !IsApiKeyTab && !IsSigningIn && (ScopeEmail is not null || Root.workspace?.GlobalEmail is { Length: > 0 } || !IsTabSignedIn));
+        else return false;
+        return true;
+    }
 
     /// <summary>Opens <paramref name="email"/>'s login again for the global login's tab: the same seam <see cref="AccountSwitch.Login"/>
     /// and <c>orchestrator login &lt;account&gt;</c> run, off the UI thread (it waits on the browser), with no roster row or
@@ -378,7 +395,14 @@ public sealed partial class MainViewModel
     /// </summary>
     public ICommand LogOutCommand => logOutCommand ??= new RelayCommand(() =>
     {
-        if (IsApiKeyTab || !IsTabSignedIn) return;
+        if (LockEmail is { Length: > 0 } email) RunCommand(SignOutCommand.Name, new SignOutCommand(email));
+        else LogOut();
+    }, () => !IsApiKeyTab && IsTabSignedIn);
+
+    /// <summary>Signs this tab's login out (<see cref="LogOutCommand"/>); true when it was signed out.</summary>
+    private bool LogOut()
+    {
+        if (IsApiKeyTab || !IsTabSignedIn) return false;
         string label;
         string? error;
         if (ScopeEmail is { } email)
@@ -398,7 +422,8 @@ public sealed partial class MainViewModel
         if (error is not null) Toasts.Insert(0, new ToastViewModel($"Couldn't sign {label} out", error, Palette.Over, null));
         NoteLocalChange();
         _ = RefreshAsync();
-    }, () => !IsApiKeyTab && IsTabSignedIn);
+        return error is null;
+    }
 
     // ── Lock / Unlock, from a login's right-click menu (M.ORCH-T2118) ──────
 

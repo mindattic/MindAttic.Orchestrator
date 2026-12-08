@@ -16,13 +16,16 @@ public sealed partial class MainViewModel
 
     /// <summary>Builds the usage report from the last refresh and writes it (<see cref="WriteUsageReport"/>), saying where in the
     /// Accounts view's message line.</summary>
-    public ICommand UsageReportCommand => usageReportCommand ??= new RelayCommand(async () =>
+    public ICommand UsageReportCommand => usageReportCommand ??= new RelayCommand(() => RunCommand(Ui.Dashboard.Sessions.WriteUsageReportCommand.Name), () => !reporting);
+
+    /// <summary>Writes the usage report and says where; the page's path, or null when it wasn't written.</summary>
+    private async Task<string?> WriteUsageReportAsync()
     {
-        if (reporting) return;
+        if (reporting) return null;
         if (Root.full is not { } snapshot)
         {
             AccountsMessage = "The usage report needs a first refresh: try again in a moment.";
-            return;
+            return null;
         }
         reporting = true;
         CommandManager.InvalidateRequerySuggested();
@@ -42,18 +45,19 @@ public sealed partial class MainViewModel
                 return WriteUsageReport(report, folder);
             });
             AccountsMessage = $"Usage report written to {path} (and its Markdown beside it).";
-            Opener.Open(path);
+            return path;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Data.Common.DbException or ArgumentException)
         {
             AccountsMessage = $"Couldn't write the usage report: {ex.Message}";
+            return null;
         }
         finally
         {
             reporting = false;
             CommandManager.InvalidateRequerySuggested();
         }
-    }, () => !reporting);
+    }
 
     /// <summary>Writes <paramref name="report"/> into <paramref name="folder"/> as an HTML page and a Markdown file of the same
     /// name (<see cref="UsageReport.FileName"/>); returns the page's path.</summary>
