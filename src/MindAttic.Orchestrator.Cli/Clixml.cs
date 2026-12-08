@@ -43,13 +43,14 @@ internal sealed class Clixml
         return output;
     }
 
-    /// <summary>Whatever is still open when the output ends, as it came, so a cut-off record set isn't lost.</summary>
+    /// <summary>Whatever is still open when the output ends, as it came, so a cut-off record set isn't lost. Read when it is
+    /// enumerated, so one chained after the lines (<see cref="Strip"/>) sees what they left open.</summary>
     public IEnumerable<string> Flush()
     {
-        if (_pending is null) return [];
+        if (_pending is null) yield break;
         var text = _pending.ToString().TrimEnd('\n');
         _pending = null;
-        return text.Split('\n');
+        foreach (var line in text.Split('\n')) yield return line;
     }
 
     /// <summary>Every plain line in <paramref name="text"/>, a whole output read at once.</summary>
