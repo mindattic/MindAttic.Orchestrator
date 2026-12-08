@@ -2,6 +2,7 @@ import type { MenuItemModel } from "@mindattic/electron-bridge";
 import type { CommandContribution, MenuContribution } from "@mindattic/electron-shell";
 import { openNewCliDialog } from "../dialogs/NewCliDialog";
 import { openOpenProjectDialog } from "../dialogs/OpenProjectDialog";
+import { toggleCompact } from "../shell/PhoneLayout";
 import { openRoute, panels, type PanelName } from "./routes";
 
 /** The command that opens panel `name`. */
@@ -19,6 +20,7 @@ export const commands: readonly CommandContribution[] = [
   })),
   { id: "orchestrator.newCli", title: "New CLI…", category: "Dashboard", accelerator: "CmdOrCtrl+Shift+N", run: openNewCliDialog },
   { id: "orchestrator.project.open", title: "Open Project…", category: "Projects", run: () => { openOpenProjectDialog(); } },
+  { id: "orchestrator.layout.compact", title: "Compact layout", category: "Dashboard", run: toggleCompact },
 ];
 
 const panelItem = (name: PanelName, label: string = panels[name]): MenuItemModel => ({ id: panelCommandId(name), label });

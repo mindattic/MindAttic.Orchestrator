@@ -5,6 +5,7 @@ import { HostInfoStatus } from "../HostInfoStatus";
 import { NoticesStatus } from "../notices/NoticesPanel";
 import { NoticeBadgesStatus } from "../notices/NotificationsModal";
 import { NotificationsStatus } from "../notices/NotificationsStatus";
+import { PhoneLayoutHost } from "../shell/PhoneLayout";
 
 export const statusItems: readonly StatusItemContribution[] = [
   { id: "notice-badges", align: "end", order: 5, component: NoticeBadgesStatus },
@@ -14,4 +15,6 @@ export const statusItems: readonly StatusItemContribution[] = [
   // The New CLI dialog: renders nothing until Dashboard > New CLI… opens it; mounted here so it has the host's context.
   { id: "new-cli-dialog", order: 1000, component: NewCliDialogHost },
   { id: "open-project-dialog", order: 1001, component: OpenProjectDialogHost },
+  // The phone layout below the breakpoints: renders its touch bar through a portal, since it hides the status bar.
+  { id: "phone-layout", order: 1002, component: PhoneLayoutHost },
 ];

@@ -2,6 +2,7 @@ import { Badge, Button, confirm, usePlatform, type BadgeKind } from "@mindattic/
 import { Terminal, TerminalSession, type TerminalHandle, type TerminalSize } from "@mindattic/electron-react/rich";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { routePath } from "../../shared/deeplink";
+import { registerShownTerminal } from "../shell/shownTerminal";
 import { TermCloseCode, type TermHostText } from "../../shared/termWire";
 import { dialogOpen, focusedKind, shouldPinFocus } from "./focus";
 import { TermConnection, type TermState } from "./termConnection";
@@ -152,6 +153,15 @@ export function TerminalPage({ sessionId, title, login }: TerminalPageProps) {
     session.current?.input(pastePayload(text, bracketed));
     terminal.current?.focus();
   }, []);
+
+  useEffect(
+    () =>
+      registerShownTerminal({
+        input: (data) => session.current?.input(data),
+        bracketed: () => terminal.current?.xterm?.modes.bracketedPasteMode ?? false,
+      }),
+    [],
+  );
 
   useEffect(() => {
     const element = frame.current;

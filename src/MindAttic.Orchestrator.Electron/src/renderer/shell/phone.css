@@ -1,0 +1,72 @@
+/* The phone layout (MainWindow.Compact): the root's data-orch-phone drops the sidebar and status bar, and the touch bar
+   takes the status bar's place under the page. */
+
+.orch-phone-pickers {
+  display: none;
+}
+
+:root[data-orch-phone] .orch-phone-pickers {
+  display: inline-flex;
+}
+
+:root[data-orch-phone] .ma-shell {
+  height: calc(100vh - var(--orch-touchbar-height, 0px));
+}
+
+:root[data-orch-phone] .ma-statusbar {
+  display: none;
+}
+
+:root[data-orch-phone] .ma-shell__body > .ma-sidebar,
+:root[data-orch-phone] .ma-shell__body .ma-sidebar {
+  display: none;
+}
+
+:root[data-orch-phone][data-orch-drawer] .ma-shell__body .ma-sidebar {
+  display: flex;
+  position: fixed;
+  top: 32px;
+  bottom: var(--orch-touchbar-height, 0px);
+  left: 0;
+  z-index: 50;
+  width: min(320px, 85vw);
+  box-shadow: var(--ma-shadow-lg, 0 8px 24px rgb(0 0 0 / 35%));
+}
+
+.orch-touchbar {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ma-space-1);
+  padding: var(--ma-space-1) var(--ma-space-2);
+  background: var(--ma-chrome, var(--ma-surface));
+  border-top: 1px solid var(--ma-border);
+}
+
+.orch-touchbar__keys {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--ma-space-1);
+}
+
+.orch-touchbar__key {
+  min-width: 48px;
+  min-height: 44px;
+}
+
+.orch-sayrow {
+  display: flex;
+  align-items: center;
+  gap: var(--ma-space-2);
+}
+
+.orch-sayrow__box {
+  flex: 1;
+  min-height: 44px;
+  font-size: 15px;
+}
