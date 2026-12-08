@@ -58,6 +58,8 @@ internal sealed class OrchestratorMethods(DashboardModel model, IHostCallContext
 
     public Task<bool> CmdPromptsDeliverNowAsync(CmdPromptsDeliverNowParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdPromptsDeliverNow, parameters, cancellationToken);
 
+    public Task<string?> CmdPromptsImageAsync(CmdPromptsImageParams parameters, CancellationToken cancellationToken) => RunAsync<string?>(OrchestratorMethodNames.CmdPromptsImage, parameters, cancellationToken, nullable: true);
+
     public Task<bool> CmdNoticesDismissAsync(CmdNoticesDismissParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdNoticesDismiss, parameters, cancellationToken);
 
     public Task<bool> CmdNotificationsMarkReadAsync(CmdNotificationsMarkReadParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdNotificationsMarkRead, parameters, cancellationToken);
@@ -131,8 +133,9 @@ internal sealed class OrchestratorMethods(DashboardModel model, IHostCallContext
     public Task<ChatLaunch> ChatLaunchEnvAsync(ChatLaunchEnvParams parameters, CancellationToken cancellationToken) => Task.FromResult(chatLaunch.LaunchEnv(parameters));
 
     /// <summary>Runs <paramref name="method"/> on the model's commands with <paramref name="parameters"/> as JSON (the contract's
-    /// names are the Core records' web-cased ones) and reads its result back as <typeparamref name="TResult"/>.</summary>
-    private async Task<TResult> RunAsync<TResult>(string method, object parameters, CancellationToken cancellationToken)
+    /// names are the Core records' web-cased ones) and reads its result back as <typeparamref name="TResult"/>; a null result only when
+    /// <paramref name="nullable"/>.</summary>
+    private async Task<TResult> RunAsync<TResult>(string method, object parameters, CancellationToken cancellationToken, bool nullable = false)
     {
         var commands = model.Commands;
         if (commands.Find(method) is not { } command)
@@ -144,6 +147,7 @@ internal sealed class OrchestratorMethods(DashboardModel model, IHostCallContext
         if (!outcome.Ok)
             throw new HostMethodException(RefusedCode, string.Join(" ", outcome.Problems), new { method, problems = outcome.Problems });
         if (outcome.Result is TResult same) return same;
+        if (nullable && outcome.Result is null) return default!;
         return JsonSerializer.SerializeToElement(outcome.Result, Web).Deserialize<TResult>(Web)
             ?? throw new InvalidOperationException($"{method} returned no {typeof(TResult).Name}.");
     }

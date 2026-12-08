@@ -144,4 +144,20 @@ public sealed class PromptQueueModelTests
         Assert.That(draft.Message, Is.Empty);
         Assert.That(model.Items.Single().Id, Is.EqualTo(queued.Id));
     }
+    [Test]
+    public void A_queued_image_comes_back_as_a_data_url_of_its_bytes()
+    {
+        var replica = new MeshUiReplica(null);
+        var bytes = new byte[] { 0x89, 0x50, 0x4E, 0x47, 1, 2, 3 };
+        var image = PromptImages.Put(replica, "s1", bytes, "png", 1024, temp.New());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(PromptCommands.ImageDataUrl(replica, new("s1", image.Sha256, "png"), 1024),
+                Is.EqualTo("data:image/png;base64," + Convert.ToBase64String(bytes)));
+            Assert.That(PromptCommands.ImageDataUrl(replica, new("s1", image.Sha256, ".JPG"), 1024), Does.StartWith("data:image/jpeg;base64,"));
+            Assert.That(PromptCommands.ImageDataUrl(replica, new("s2", image.Sha256), 1024), Is.Null);
+            Assert.That(PromptCommands.ImageDataUrl(replica, new("s1", image.Sha256), 4), Is.Null);
+        });
+    }
 }

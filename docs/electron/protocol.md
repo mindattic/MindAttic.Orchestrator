@@ -228,6 +228,7 @@ moving each WPF-fed one into Core (all required by the cut-over, M.ORCH-T3766):
   | `cmd.prompts.reorder` | `PromptReorder { sessionId, itemId, index >= 0 }` | bool (moved) | dragging a queued prompt | Core |
   | `cmd.prompts.remove` | `PromptRemove { sessionId, itemId }` | bool (removed) | a queued prompt's remove button | Core |
   | `cmd.prompts.deliverNow` | `PromptDeliverNow { sessionId, itemId }` | bool (moved) | a queued prompt's send-next button | Core |
+  | `cmd.prompts.image` | `PromptImageRequest { sessionId, sha256, ext? }` | string or null (a `data:` URL; null when the queue doesn't hold it or it's over PromptImageMaxKB) | a queued image's thumbnail (M.ORCH-T4029) | Core |
   | `cmd.notices.dismiss` | `DismissNotice { id, text }` | bool (dismissed) | the notices window's Dismiss | Core |
   | `cmd.notifications.markRead` | `MarkNotificationsRead { ids }` (at least one) | bool (any deleted) | a toast's dismiss or open (DismissToastCommand, OpenToastCommand) | Core |
   | `cmd.inbox.act` | `InboxAct { id, action, assignee?, by? }` (a row shown; approve, clear, release, delegate, workNow, approveAddition, declineAddition, as the row allows) | `InboxActed { message, changed, release?, start? }` | an inbox row's Approve, Clear, Release, Delegate, Work it now, Approve/Decline addition | Core (WPF also refreshes, releases and starts) |

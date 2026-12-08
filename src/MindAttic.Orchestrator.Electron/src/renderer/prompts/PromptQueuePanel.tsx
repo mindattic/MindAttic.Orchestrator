@@ -1,10 +1,26 @@
 import { EmptyState, IconButton, ListView, Tooltip, type ListRowState } from "@mindattic/electron-react";
-import { useState, type KeyboardEvent } from "react";
+import { useEffect, useState, type KeyboardEvent } from "react";
 import { host } from "../host";
 import { PromptCompose } from "./PromptCompose";
-import { canChange, dropIndex, imageLabel, itemToolTip, queueTitle, stepIndex, type PromptQueue, type QueuedPrompt } from "./promptQueue";
+import { canChange, dropIndex, imageLabel, itemToolTip, queueTitle, stepIndex, type PromptQueue, type QueuedImage, type QueuedPrompt } from "./promptQueue";
 
 const glyph = { open: "", closed: "", up: "", down: "", send: "", remove: "" } as const;
+
+/** A queued image as a thumbnail of its bytes (cmd.prompts.image, M.ORCH-T4029); its caption until they come, or when they can't. */
+export function QueuedThumb({ sessionId, image }: { readonly sessionId: string; readonly image: QueuedImage }) {
+  const read = host.useHostCall("cmd.prompts.image");
+  useEffect(() => {
+    void read.call({ sessionId, sha256: image.sha256, ext: image.ext });
+    // Once per image: a queued image's bytes never change under its hash.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionId, image.sha256]);
+  const label = imageLabel(image);
+  return (
+    <span className="orch-queue__thumb" data-picture={read.data ? true : undefined} title={`${image.sha256.slice(0, 12)} · ${label}`}>
+      {read.data ? <img src={read.data} alt={label} /> : label}
+    </span>
+  );
+}
 
 /** One CLI's queued prompts under a toggle header, as WPF's PromptQueuePanel: drag or Alt+Up/Down reorders, Delete removes. */
 export function PromptQueueList({ queue, title }: { readonly queue: PromptQueue; readonly title?: string }) {
@@ -39,9 +55,7 @@ export function PromptQueueList({ queue, title }: { readonly queue: PromptQueue;
             {item.images.length > 0 && (
               <span className="orch-queue__images" aria-label="Attached images">
                 {item.images.map((image) => (
-                  <span key={image.sha256} className="orch-queue__thumb" title={`${image.sha256.slice(0, 12)} · ${imageLabel(image)}`}>
-                    {imageLabel(image)}
-                  </span>
+                  <QueuedThumb key={image.sha256} sessionId={sessionId} image={image} />
                 ))}
               </span>
             )}

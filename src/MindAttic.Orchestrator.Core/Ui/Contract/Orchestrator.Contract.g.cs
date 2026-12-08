@@ -80,6 +80,11 @@ public sealed record CmdPromptsDeliverNowParams(
     [property: JsonPropertyName("sessionId")] string SessionId,
     [property: JsonPropertyName("itemId")] string ItemId);
 
+public sealed record CmdPromptsImageParams(
+    [property: JsonPropertyName("sessionId")] string SessionId,
+    [property: JsonPropertyName("sha256")] string Sha256,
+    [property: JsonPropertyName("ext"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Ext = null);
+
 public sealed record CmdNoticesDismissParams(
     [property: JsonPropertyName("id")] string Id,
     [property: JsonPropertyName("text")] string Text);
@@ -1101,6 +1106,7 @@ public static class OrchestratorMethodNames
     public const string CmdPromptsReorder = "cmd.prompts.reorder";
     public const string CmdPromptsRemove = "cmd.prompts.remove";
     public const string CmdPromptsDeliverNow = "cmd.prompts.deliverNow";
+    public const string CmdPromptsImage = "cmd.prompts.image";
     public const string CmdNoticesDismiss = "cmd.notices.dismiss";
     public const string CmdNotificationsMarkRead = "cmd.notifications.markRead";
     public const string CmdInboxAct = "cmd.inbox.act";

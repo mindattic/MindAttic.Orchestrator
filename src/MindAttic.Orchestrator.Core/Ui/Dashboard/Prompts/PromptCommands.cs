@@ -40,6 +40,22 @@ public static class PromptCommands
     }
 
     /// <summary>Moves the item to the command's index among the others; false when it is sending or gone.</summary>
+    /// <summary>Image <see cref="PromptImageRequest.Sha256"/> of the queue as a <c>data:</c> URL a page can draw; null when the queue
+    /// doesn't hold it or it's over <paramref name="maxBytes"/> (M.ORCH-T4029).</summary>
+    public static string? ImageDataUrl(MeshUiReplica replica, PromptImageRequest request, int maxBytes) =>
+        PromptImages.Bytes(replica, request.SessionId, request.Sha256) is { } bytes && bytes.Length <= maxBytes
+            ? $"data:{ImageType(request.Ext)};base64,{Convert.ToBase64String(bytes)}" : null;
+
+    /// <summary>The media type of an image with extension <paramref name="ext"/>.</summary>
+    internal static string ImageType(string? ext) => PromptImages.Extension(ext) switch
+    {
+        "jpg" or "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "bmp" => "image/bmp",
+        _ => "image/png",
+    };
+
     public static bool Reorder(MeshUiReplica replica, PromptReorder command) =>
         CanChange(replica, command.SessionId, command.ItemId)
         && PromptQueue.Move(replica, command.SessionId, command.ItemId, command.Index) is not null;

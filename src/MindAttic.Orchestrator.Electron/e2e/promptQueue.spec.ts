@@ -15,14 +15,26 @@ const item = (id: string, text: string, isSending = false) => ({
   images: id === "b" ? [{ sha256: "abc123", ext: ".png", bytes: 34_816 }] : [],
 });
 
-const prompts = { queues: [{ sessionId: "s1", items: [item("a", "first", true), item("b", "second"), item("c", "third")], countText: "3 queued" }] };
+const prompts = {
+  queues: [
+    {
+      sessionId: "s1",
+      items: [item("a", "first", true), item("b", "second"), item("c", "third")],
+      countText: "3 queued",
+    },
+  ],
+};
 
 test.use({
   appPath: ".",
   appName: "MindAttic.Orchestrator",
   fakeHostOptions: {
     state: { prompts },
-    methods: { "cmd.prompts.reorder": () => true, "cmd.prompts.remove": () => true, "cmd.prompts.deliverNow": () => true },
+    methods: {
+      "cmd.prompts.reorder": () => true,
+      "cmd.prompts.remove": () => true,
+      "cmd.prompts.deliverNow": () => true,
+    },
   },
 });
 
@@ -31,8 +43,7 @@ test.beforeEach(async ({ window }) => {
   await expect(window.getByText("3 queued")).toBeVisible();
 });
 
-const row = (window: Page, text: string) =>
-  window.getByTestId("prompt-queue-item").filter({ hasText: text });
+const row = (window: Page, text: string) => window.getByTestId("prompt-queue-item").filter({ hasText: text });
 
 test("Move up reorders through cmd.prompts.reorder", async ({ window, fakeHost }) => {
   await row(window, "third").getByRole("button", { name: "Move up" }).click();
@@ -52,4 +63,24 @@ test("a sending item can't change, an image shows its tile and the header hides 
   await expect(row(window, "second").getByText("PNG · 34 KB")).toBeVisible();
   await window.getByRole("button", { name: /3 queued/ }).click();
   await expect(window.getByTestId("prompt-queue-item")).toHaveCount(0);
+});
+
+test.describe("with the image's bytes", () => {
+  const pixel =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+  test.use({
+    fakeHostOptions: {
+      state: { prompts },
+      methods: { "cmd.prompts.image": () => pixel },
+    },
+  });
+
+  test("a queued image draws as its thumbnail (M.ORCH-T4029)", async ({ window, fakeHost }) => {
+    expect((await fakeHost.calls.waitFor("cmd.prompts.image")).params).toEqual({
+      sessionId: "s1",
+      sha256: "abc123",
+      ext: ".png",
+    });
+    await expect(row(window, "second").getByRole("img", { name: "PNG · 34 KB" })).toHaveAttribute("src", pixel);
+  });
 });

@@ -109,6 +109,11 @@ export default defineContract({
     ),
     'cmd.prompts.remove': command(t.object({ sessionId: t.string(), itemId: t.string() }), done, 'A queued prompt remove button.'),
     'cmd.prompts.deliverNow': command(t.object({ sessionId: t.string(), itemId: t.string() }), done, 'A queued prompt send-next button.'),
+    'cmd.prompts.image': command(
+      t.object({ sessionId: t.string(), sha256: t.string(), ext: t.optional(t.string()) }),
+      t.nullable(t.string()),
+      "A queued image's thumbnail: a data URL of its bytes, or null when the queue doesn't hold it or it's over PromptImageMaxKB.",
+    ),
     'cmd.notices.dismiss': command(t.object({ id: t.string(), text: t.string() }), done, 'The notices window Dismiss.'),
     'cmd.notifications.markRead': command(
       t.object({ ids: t.array(t.string()).describe('At least one.') }),

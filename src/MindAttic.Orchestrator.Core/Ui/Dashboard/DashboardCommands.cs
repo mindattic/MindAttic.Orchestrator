@@ -206,6 +206,10 @@ public sealed class DashboardCommands
         commands.Handle<PromptRemove, bool>("cmd.prompts.remove", p => PromptCommands.Remove(model.MeshUi.Replica, p));
         commands.Declare<PromptDeliverNow, bool>("cmd.prompts.deliverNow", "a queued prompt's send-next button (PromptQueueViewModel)", p => QueueItem(p.SessionId, p.ItemId));
         commands.Handle<PromptDeliverNow, bool>("cmd.prompts.deliverNow", p => PromptCommands.DeliverNow(model.MeshUi.Replica, p));
+        commands.Declare<PromptImageRequest, string?>("cmd.prompts.image", "a queued image's thumbnail (PromptQueueViewModel)",
+            p => [.. Blank(p.SessionId, "CLI session"), .. Blank(p.Sha256, "image")]);
+        commands.Handle<PromptImageRequest, string?>("cmd.prompts.image", p =>
+            PromptCommands.ImageDataUrl(model.MeshUi.Replica, p, Mesh.PromptImages.MaxBytes(model.Store.TryLoadSettings(out var s) ? s : new())));
 
         commands.Declare<DismissNotice, bool>(NoticesContract.Dismiss, "the notices window's Dismiss (NoticesWindow, DismissNotice)",
             p => [.. Blank(p.Id, "notice"), .. Blank(p.Text, "notice's message")]);

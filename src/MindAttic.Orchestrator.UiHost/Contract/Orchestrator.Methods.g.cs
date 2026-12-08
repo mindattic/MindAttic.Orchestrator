@@ -67,6 +67,10 @@ public interface IOrchestratorMethods
     [HostMethod(OrchestratorMethodNames.CmdPromptsDeliverNow)]
     Task<bool> CmdPromptsDeliverNowAsync(CmdPromptsDeliverNowParams parameters, CancellationToken cancellationToken);
 
+    /// <summary>A queued image's thumbnail: a data URL of its bytes, or null when the queue doesn't hold it or it's over PromptImageMaxKB.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdPromptsImage)]
+    Task<string?> CmdPromptsImageAsync(CmdPromptsImageParams parameters, CancellationToken cancellationToken);
+
     /// <summary>The notices window Dismiss.</summary>
     [HostMethod(OrchestratorMethodNames.CmdNoticesDismiss)]
     Task<bool> CmdNoticesDismissAsync(CmdNoticesDismissParams parameters, CancellationToken cancellationToken);

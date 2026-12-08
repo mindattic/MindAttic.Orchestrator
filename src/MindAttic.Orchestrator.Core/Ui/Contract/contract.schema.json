@@ -467,6 +467,38 @@
         "type": "boolean"
       }
     },
+    "cmd.prompts.image": {
+      "description": "A queued image's thumbnail: a data URL of its bytes, or null when the queue doesn't hold it or it's over PromptImageMaxKB.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "ext": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId",
+          "sha256"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
     "cmd.notices.dismiss": {
       "description": "The notices window Dismiss.",
       "params": {

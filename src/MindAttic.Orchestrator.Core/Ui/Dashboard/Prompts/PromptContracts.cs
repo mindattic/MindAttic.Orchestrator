@@ -29,3 +29,7 @@ public sealed record PromptRemove(string SessionId, string ItemId);
 /// <summary><c>cmd.prompts.deliverNow</c>: puts item <see cref="ItemId"/> at the head of <see cref="SessionId"/>'s queue, so it is
 /// the next one delivered once its CLI is idle.</summary>
 public sealed record PromptDeliverNow(string SessionId, string ItemId);
+
+/// <summary><c>cmd.prompts.image</c>: image <see cref="Sha256"/> of <see cref="SessionId"/>'s queue as a data URL, its type from
+/// <see cref="Ext"/> (M.ORCH-T4029).</summary>
+public sealed record PromptImageRequest(string SessionId, string Sha256, string? Ext = null);
