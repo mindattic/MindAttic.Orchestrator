@@ -2414,6 +2414,11 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(0, 1440)]
     public double ActivityEndedMinutes { get; set; } = OrchestratorSettings.DefaultActivityEndedMinutes;
 
+    /// <summary>Whether the daemon starts test runs of its own (main-line suites, their bisect, the feature gate's).</summary>
+    [Setting("Daemon test runs", Group = "Dashboard", Order = 92,
+        Help = "Whether the daemon starts test runs of its own: each repo's full suite after a landing on its main line, the bisect of a red one, and the feature gate's suite. Off: none starts, a bisect under way stops before its next step, a suite already running finishes, and finished runs are still reported; a gated feature whose tasks are done stays open until this is on again. orchestrator branches test, started by a person, runs either way.")]
+    public bool MainTestsEnabled { get; set; } = true;
+
     /// <summary>How many more times a main-line suite's build is tried when it fails copying a file another process held (MSB3027).</summary>
     [Setting("Main-line test build lock retries", Group = "Dashboard", Order = 92,
         Help = "How many more times a main-line suite's build is tried when it fails copying a file another process held (MSB3027). Before each try, leftover test processes running from that worktree are ended; nothing outside it is touched.")]
@@ -3146,6 +3151,7 @@ public sealed class OrchestratorVaultSettings
         ActivityCoalesceSeconds = s.ActivityCoalesceSeconds,
         ActivityRescanSeconds = s.ActivityRescanSeconds,
         ActivityEndedMinutes = s.ActivityEndedMinutes,
+        MainTestsEnabled = s.MainTestsEnabled,
         MainTestsLockRetries = s.MainTestsLockRetries,
         MainTestsLockRetrySeconds = s.MainTestsLockRetrySeconds,
         MainTestsTimeoutMinutes = s.MainTestsTimeoutMinutes,
@@ -3618,6 +3624,7 @@ public sealed class OrchestratorVaultSettings
         ActivityCoalesceSeconds = ActivityCoalesceSeconds,
         ActivityRescanSeconds = ActivityRescanSeconds,
         ActivityEndedMinutes = ActivityEndedMinutes,
+        MainTestsEnabled = MainTestsEnabled,
         MainTestsLockRetries = MainTestsLockRetries,
         MainTestsLockRetrySeconds = MainTestsLockRetrySeconds,
         MainTestsTimeoutMinutes = MainTestsTimeoutMinutes,

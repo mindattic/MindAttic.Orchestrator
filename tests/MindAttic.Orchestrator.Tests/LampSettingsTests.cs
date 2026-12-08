@@ -202,6 +202,7 @@ public sealed class LampSettingsTests
         Case("maxToasts", s => s with { MaxToasts = 4 }, 4, v => v.MaxToasts = 8, 8, s => s.MaxToasts),
         Case("maxNotices", s => s with { MaxNotices = 50 }, 50, v => v.MaxNotices = 25, 25, s => s.MaxNotices),
         // The rest of the sweep (M.ORCH-T1624)
+        Case("mainTestsEnabled", s => s with { MainTestsEnabled = true }, true, v => v.MainTestsEnabled = false, false, s => s.MainTestsEnabled),
         Case("mainTestsLockRetries", s => s with { MainTestsLockRetries = 2 }, 2d, v => v.MainTestsLockRetries = 4, 4d, s => s.MainTestsLockRetries),
         Case("mainTestsLockRetrySeconds", s => s with { MainTestsLockRetrySeconds = 30 }, 30d, v => v.MainTestsLockRetrySeconds = 10, 10d, s => s.MainTestsLockRetrySeconds),
         Case("mainTestsTimeoutMinutes", s => s with { MainTestsTimeoutMinutes = 90 }, 90d, v => v.MainTestsTimeoutMinutes = 45, 45d, s => s.MainTestsTimeoutMinutes),

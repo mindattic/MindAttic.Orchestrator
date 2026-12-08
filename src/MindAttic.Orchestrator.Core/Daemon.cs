@@ -157,7 +157,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         var mainTests = new MainlineTests(store)
         {
             MaxRunning = 1,
-            Held = () => MachineHeld() ?? (featureGate?.Running is { } gated ? $"the feature gate is running {gated}'s suite" : null),
+            Held = () => (mainTestsOff ? MainTestsOffReason : null) ?? MachineHeld() ?? (featureGate?.Running is { } gated ? $"the feature gate is running {gated}'s suite" : null),
             StartLock = suiteStartLock,
         };
         // The remote host's work-branch builds (M.ORCH-T1501), off unless RemoteBranchBuilds; one daemon builds them.
@@ -708,6 +708,13 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         return [new(null, ReportedUsage.DefaultPath, null), .. (watchedDirs ?? []).Select(d => new Status.StatusStreamServer.WatchedUsage(d.Email, d.UsagePath, d.SignedIn))];
     }
 
+    /// <summary>Why the main-line tests hold while <see cref="OrchestratorSettings.MainTestsEnabled"/> is off (M.ORCH-T4325).</summary>
+    private const string MainTestsOffReason = "main tests are off by setting (MainTestsEnabled)";
+
+    /// <summary>Whether that setting was off at the last tick: read by the suites' hold, which stops a bisect under way before its
+    /// next step, and said in the log once each time it changes.</summary>
+    private volatile bool mainTestsOff;
+
     /// <summary>
     /// Starts each repo's full suite on its main line once something landed there, and reports the runs that finished, failing
     /// tests filed as fix tickets (<see cref="MainlineTests"/>). Runs go on their own threads: the tick only reads refs. Finished
@@ -717,6 +724,13 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
     {
         try
         {
+            if (mainTestsOff != !s.MainTestsEnabled)
+            {
+                mainTestsOff = !s.MainTestsEnabled;
+                Say(LogEventLevel.Information, mainTestsOff
+                    ? "main tests: off by setting (MainTestsEnabled): no main-line suite, bisect or feature gate run starts; a run in flight finishes and finished runs are still reported"
+                    : "main tests: on again by setting (MainTestsEnabled); suites due start again");
+            }
             var repos = snapshot.Repos.Where(r => r.Path.Length > 0 && !r.Name.StartsWith('('))
                 .GroupBy(r => r.Name, StringComparer.OrdinalIgnoreCase).Select(g => (g.Key, g.First().Path));
             tests.LockRetries = (int)Math.Clamp(s.MainTestsLockRetries, 0, 10);
@@ -725,7 +739,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
             tests.Runner = MainlineTests.RunnerOf(s);
             tests.BisectMaxSteps = MainlineTests.BisectMaxStepsOf(s);
             tests.BisectTimeout = MainlineTests.BisectTimeoutOf(s);
-            foreach (var line in tests.Tick(repos, s.WorktreeRoot, () => MindAttic.Tickets.Data.TicketsDb.OpenIfMigrated(workspaceRoot), DateTime.UtcNow, lease.TryAcquire()))
+            foreach (var line in tests.Tick(repos, s.WorktreeRoot, () => MindAttic.Tickets.Data.TicketsDb.OpenIfMigrated(workspaceRoot), DateTime.UtcNow, s.MainTestsEnabled && lease.TryAcquire()))
                 Say(line.Warn ? LogEventLevel.Warning : LogEventLevel.Information, line.Text);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Data.Common.DbException)

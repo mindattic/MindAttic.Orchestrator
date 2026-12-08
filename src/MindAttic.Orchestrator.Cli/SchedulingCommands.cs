@@ -351,6 +351,10 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         [Description("true: while the burn won't last until the reset, running Claude agents wait before each tool call (up to --max-delay seconds).")]
         public bool? ThrottleAgents { get; init; }
 
+        [CommandOption("--main-tests <ON>")]
+        [Description("false: the daemon starts no test run of its own (main-line suites, their bisect, the feature gate's); a run in flight finishes and finished runs are still reported. orchestrator branches test runs either way.")]
+        public bool? MainTests { get; init; }
+
         [CommandOption("--max-delay <SECONDS>")]
         public int? MaxDelay { get; init; }
 
@@ -882,6 +886,7 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         s = s with
         {
             ThrottleAgents = settings.ThrottleAgents ?? s.ThrottleAgents,
+            MainTestsEnabled = settings.MainTests ?? s.MainTestsEnabled,
             MaxAgentDelaySeconds = settings.MaxDelay ?? s.MaxAgentDelaySeconds,
             MaxSubagents = settings.MaxSubagents ?? s.MaxSubagents,
         };
@@ -1020,7 +1025,7 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
             };
             if (HealthThresholds.Problem(s) is { } healthError) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(healthError)}[/]"); return 1; }
         }
-        var changed = settings.GroomDays is not null || settings.GitHubIntake is not null || settings.ThrottleAgents is not null || settings.MaxDelay is not null || settings.MaxSubagents is not null
+        var changed = settings.GroomDays is not null || settings.GitHubIntake is not null || settings.ThrottleAgents is not null || settings.MainTests is not null || settings.MaxDelay is not null || settings.MaxSubagents is not null
             || settings.DiskWarnGb is not null || settings.DiskCriticalGb is not null || settings.DiskCleanupGb is not null
             || settings.DiskHoldGb is not null || settings.DiskHoldResumeMarginGb is not null
             || settings.TempRetentionHours is not null || settings.TempRoot is not null || memoryChanged || admissionChanged || healthChanged || settings.HeavyProcesses is not null
@@ -1337,6 +1342,7 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
             $" · subagents: as many as the pace allows, at most {s.MaxSubagents}" +
             (s.AgentAbort ? $" · cool-off abort [green]on[/]: {s.AgentAbortAfterMinutes} min past the line before aborting subagents to bend it back under"
                 : " · cool-off abort off: the new-start cool-off only slows new subagents"));
+        if (!s.MainTestsEnabled) AnsiConsole.MarkupLine("  daemon test runs [yellow]off[/] (--main-tests true turns them on): no main-line suite, bisect or feature gate run starts");
         // Global default, app override (M.ORCH-T1328): say which one each resolved value came from.
         var global = store.LoadGlobal();
         var alertOverride = OrchestratorVaultSettings.AlertOverrideOf(s);

@@ -2186,6 +2186,12 @@ public sealed record OrchestratorSettings
     /// <summary>The default <see cref="MainTestsLockRetrySeconds"/>.</summary>
     public const double DefaultMainTestsLockRetrySeconds = 30;
 
+    /// <summary>Whether the daemon starts test runs of its own: the main-line suites, their bisect and the feature gate's
+    /// (M.ORCH-T4325). Off, none starts; a run in flight finishes and finished runs are still reported.
+    /// <c>orchestrator branches test</c>, started by a person, isn't the daemon's and runs either way.</summary>
+    [MeshShared]
+    public bool MainTestsEnabled { get; init; } = true;
+
     /// <summary>Minutes one suite may run before it's ended and counted as not completed: the main-line suites and
     /// <c>orchestrator branches test</c> (M.ORCH-T1662; was a fixed 90).</summary>
     [MeshShared]
