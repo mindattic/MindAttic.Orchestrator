@@ -5,7 +5,7 @@ import { serveTerminals } from "./termRelay";
 // this app (UiHost exits itself after UiHostIdleExitMinutes with no client), and the kit restarts it with backoff.
 // M.ORCH-T4019: the kit finds the exe: MINDATTIC_UIHOST_EXE alone when set, else the installed <app>/../UiHost, the
 // release's resources/backend, then (unpackaged only) UiHost's bin, Debug first under dev and Release first otherwise.
-const orchestrator = await createApp({
+void createApp({
   name: "orchestrator",
   title: "MindAttic Orchestrator",
   protocol: "orchestrator",
@@ -19,6 +19,6 @@ const orchestrator = await createApp({
     devPath: "../MindAttic.Orchestrator.UiHost/bin/{configuration}/net10.0-windows/MindAttic.Orchestrator.UiHost.exe",
     outlivesUi: true,
   },
+}).then((orchestrator) => {
+  if (orchestrator) serveTerminals({ origin: orchestrator.origin, backend: orchestrator.backend });
 });
-
-if (orchestrator) serveTerminals({ origin: orchestrator.origin, backend: orchestrator.backend });
