@@ -14,7 +14,7 @@ const tabs = {
   pendingMoves: [],
 };
 
-test.use({ appPath: ".", appName: "MindAttic.Orchestrator", fakeHostOptions: { state: { tabs } } });
+test.use({ appPath: ".", appName: "Orchestrator", fakeHostOptions: { state: { tabs } } });
 
 test("the menu bar has the dashboard's menus", async ({ window }) => {
   const bar = window.getByRole("menubar", { name: "Application menu" });

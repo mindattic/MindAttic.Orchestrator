@@ -14,7 +14,7 @@ const notices = {
 
 test.use({
   appPath: ".",
-  appName: "MindAttic.Orchestrator",
+  appName: "Orchestrator",
   fakeHostOptions: {
     state: { notices },
     methods: { "cmd.notices.dismiss": () => true, "cmd.notifications.markRead": () => true },

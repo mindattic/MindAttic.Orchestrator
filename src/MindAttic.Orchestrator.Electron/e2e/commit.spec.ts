@@ -13,7 +13,7 @@ const changes = [
 
 test.use({
   appPath: ".",
-  appName: "MindAttic.Orchestrator",
+  appName: "Orchestrator",
   fakeHostOptions: {
     state: { projects },
     methods: {

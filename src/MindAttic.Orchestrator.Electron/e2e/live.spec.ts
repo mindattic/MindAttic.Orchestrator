@@ -34,7 +34,7 @@ const hostStats = {
   nodes: [node("DESKTOP", "2026-12-08T00:00:00Z", 60, 20), node("LAPTOP", "2026-12-08T00:00:00Z", 40, 10)],
 };
 
-test.use({ appPath: ".", appName: "MindAttic.Orchestrator", fakeHostOptions: { state: { activity, hostStats } } });
+test.use({ appPath: ".", appName: "Orchestrator", fakeHostOptions: { state: { activity, hostStats } } });
 
 test("live activity shows each ticket-less session and flags the overdue one", async ({ window }) => {
   await window.evaluate(() => (location.hash = "#/code/panel/activity"));

@@ -4,7 +4,7 @@ import { expect, testWithFakeHost as test } from "@mindattic/electron-testing/pl
 
 test.use({
   appPath: ".",
-  appName: "MindAttic.Orchestrator",
+  appName: "Orchestrator",
   fakeHostOptions: {
     state: { "host.info": { machine: "DESKTOP", nodeId: "", appVersion: "v884", build: "Release", uptimeSeconds: 5 } },
     methods: {

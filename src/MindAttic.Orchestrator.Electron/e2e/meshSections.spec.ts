@@ -70,7 +70,7 @@ const repos = { repos: [tile("MindAttic.Web")], queue: [] };
 
 test.use({
   appPath: ".",
-  appName: "MindAttic.Orchestrator",
+  appName: "Orchestrator",
   fakeHostOptions: {
     state: { sidebar, presence, repos },
     methods: { "cmd.mesh.stopOnPeer": () => true, "cmd.mesh.startOnPeer": () => true },

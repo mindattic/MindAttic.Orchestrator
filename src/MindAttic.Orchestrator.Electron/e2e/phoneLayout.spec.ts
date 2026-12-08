@@ -2,7 +2,7 @@
 // npm run test:e2e, after npx mindattic-electron build.
 import { expect, testWithFakeHost as test } from "@mindattic/electron-testing/playwright";
 
-test.use({ appPath: ".", appName: "MindAttic.Orchestrator" });
+test.use({ appPath: ".", appName: "Orchestrator" });
 
 test("a phone-narrow window swaps the status bar for the touch bar and back", async ({ window }) => {
   await window.setViewportSize({ width: 1200, height: 800 });

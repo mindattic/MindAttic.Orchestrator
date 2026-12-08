@@ -19,7 +19,7 @@ const repos = {
 
 test.use({
   appPath: ".",
-  appName: "MindAttic.Orchestrator",
+  appName: "Orchestrator",
   fakeHostOptions: {
     state: { assigned, agents, repos },
     methods: { "cmd.queue.start": () => ({ ok: true, message: "Started M.ORCH-T1 in MindAttic.Orchestrator." }) },

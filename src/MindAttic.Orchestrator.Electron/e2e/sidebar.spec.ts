@@ -36,7 +36,7 @@ const sidebar = {
   ],
 };
 
-test.use({ appPath: ".", appName: "MindAttic.Orchestrator", fakeHostOptions: { state: { sidebar } } });
+test.use({ appPath: ".", appName: "Orchestrator", fakeHostOptions: { state: { sidebar } } });
 
 test("the tree shows machines, logins and CLIs", async ({ window }) => {
   const tree = window.getByRole("tree", { name: "Machines, logins and CLIs" });

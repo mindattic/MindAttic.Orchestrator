@@ -14,7 +14,7 @@ const tabs = {
   pendingMoves: [],
 };
 
-test.use({ appPath: ".", appName: "MindAttic.Orchestrator", fakeHostOptions: { state: { tabs } } });
+test.use({ appPath: ".", appName: "Orchestrator", fakeHostOptions: { state: { tabs } } });
 
 test("the three top tabs show, Code first and selected", async ({ window }) => {
   const strip = window.getByRole("tablist", { name: "Areas" });

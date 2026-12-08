@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { createApp, isTrustedSender } from "@mindattic/electron-main";
+import { createApp, discoveryFolder, isTrustedSender } from "@mindattic/electron-main";
 import { ipcMain, shell } from "electron";
 import { ADMIN_SHELL_CHANNEL, adminShellCommand } from "../shared/adminShell";
 import { DEFAULT_UI_ENV, isElectronDefaultUi } from "../shared/deeplink";
@@ -26,6 +26,8 @@ void createApp({
   permissions: ["clipboard-read", "clipboard-sanitized-write"],
   backend: {
     appName: "MindAttic.Orchestrator",
+    // M.ORCH-T4291: UiHost writes uihost.json under its own app name (UiHostOptions.AppName), not this one.
+    discoveryFolder: discoveryFolder("Orchestrator"),
     exeEnv: "MINDATTIC_UIHOST_EXE",
     installFolder: "UiHost",
     devPath: "../MindAttic.Orchestrator.UiHost/bin/{configuration}/net10.0-windows/MindAttic.Orchestrator.UiHost.exe",

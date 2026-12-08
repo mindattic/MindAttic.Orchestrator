@@ -37,7 +37,7 @@ const ticketTree = {
 
 test.use({
   appPath: ".",
-  appName: "MindAttic.Orchestrator",
+  appName: "Orchestrator",
   fakeHostOptions: { state: { ticketTree }, methods: { "cmd.tickets.expand": () => true, "cmd.tickets.collapse": () => true, "cmd.tickets.reveal": () => null } },
 });
 

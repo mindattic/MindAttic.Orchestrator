@@ -5,7 +5,7 @@ import type { HostInfo } from "../src/renderer/hostInfo.ts";
 
 const info: HostInfo = { machine: "DESKTOP", nodeId: "", appVersion: "v884", build: "Release", uptimeSeconds: 60 };
 
-test.use({ appPath: ".", appName: "MindAttic.Orchestrator", fakeHostOptions: { state: { "host.info": info } } });
+test.use({ appPath: ".", appName: "Orchestrator", fakeHostOptions: { state: { "host.info": info } } });
 
 test("the home page and status bar show host.info", async ({ window }) => {
   await expect(window.getByText("DESKTOP")).toBeVisible();

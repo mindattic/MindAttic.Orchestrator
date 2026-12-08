@@ -59,7 +59,7 @@ const ticketTree = {
   expanded: { "": ["Repo.A"] },
 };
 
-test.use({ appPath: ".", appName: "MindAttic.Orchestrator", fakeHostOptions: { state: { sidebar, ticketTree } } });
+test.use({ appPath: ".", appName: "Orchestrator", fakeHostOptions: { state: { sidebar, ticketTree } } });
 
 test("a worked leaf shows its CLI and node, and a click opens that CLI in Code", async ({ window }) => {
   await window.evaluate(() => (location.hash = "#/tickets"));

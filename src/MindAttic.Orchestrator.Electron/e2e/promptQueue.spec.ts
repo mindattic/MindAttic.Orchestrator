@@ -27,7 +27,7 @@ const prompts = {
 
 test.use({
   appPath: ".",
-  appName: "MindAttic.Orchestrator",
+  appName: "Orchestrator",
   fakeHostOptions: {
     state: { prompts },
     methods: {

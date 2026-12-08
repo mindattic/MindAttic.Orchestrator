@@ -30,7 +30,7 @@ const providers = [
 
 test.use({
   appPath: ".",
-  appName: "MindAttic.Orchestrator",
+  appName: "Orchestrator",
   fakeHostOptions: { state: { logins, repos }, methods: { "cmd.cli.providers": () => providers, "cmd.cli.new": () => true } },
 });
 
