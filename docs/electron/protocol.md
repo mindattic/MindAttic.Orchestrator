@@ -5,10 +5,35 @@ ticket: M.ORCH-T3642
 ---
 # Electron UI protocol
 
-Skeleton written with [architecture.md](architecture.md) (M.ORCH-T3642). M.ORCH-T3644 fills in the records in
-`Core/Ui/Protocol` and the generated `contract.ts`; this page is then kept in step with them in the same commit. The
-envelope, hello, auth and snapshot/patch rules are the kit's (`@mindattic/electron-bridge`,
-`MindAttic.Components.Electron.Host`); the method and slice names below are the Orchestrator's.
+Skeleton written with [architecture.md](architecture.md) (M.ORCH-T3642). The envelope, hello, auth and snapshot/patch
+rules are the kit's (`@mindattic/electron-bridge`, `MindAttic.Components.Electron.Host`); the method and slice names below
+are the Orchestrator's.
+
+## 0. The contract
+
+One schema-first file declares the Orchestrator's methods, state paths and events (M.ORCH-T3644):
+`src/MindAttic.Orchestrator.Contract/src/contract.ts` (package `@mindattic/orchestrator-contract`), written with the kit's
+`t` schema builder and `defineContract`. Nothing else declares the wire shapes: Electron and ChatHost import it and call
+UiHost through the kit's `createTypedClient`, and `npm run build` there runs the kit's `mindattic-contract` generator
+with `--records-out` and `--methods-out`. It writes `Orchestrator.Contract.g.cs` (namespace
+`MindAttic.Orchestrator.Ui.Contract`, needing only System.Text.Json: a record per params, result, state and event shape,
+the enums, and the `OrchestratorMethodNames`, `OrchestratorStatePaths` and `OrchestratorEventNames` constants),
+`contract.schema.json`, the same contract as JSON Schema, and `Orchestrator.Methods.g.cs`, the `[HostMethod]` interface
+`IOrchestratorMethods` for the kit's `AddContract<TMethods, TImpl>()`. A shape used in more than one place is named with
+`.named(...)` (`HostInstruction`, `HostInstructionKind`, `InboxAction`, `InboxActResult`, `BillingMode`, `BuildKind`,
+`HostInfo`) so its C# type has that name; the rest are named after their method, state path or event. The flow for a change: edit `contract.ts`, run `npm run build` in that package, commit `contract.ts` with both
+generated files; never edit a generated file. Framing, hello, tokens, `state.snapshot`/`state.patch` and resume come
+from the kit; neither Core nor UiHost holds framing code.
+
+Naming: dashboard actions are `cmd.<area>.<verb>` (section 5), ChatHost methods `chat.*` (section 7), state paths the
+dashboard's slices (section 4), events named without the `event.` prefix (`toast`, `notify`, `focusTab`, `sound`). Each
+method, slice and event is added to `contract.ts` by the task that implements it. Declared so far: every `cmd.*` method
+of section 5, the `host.info` state path `{ machine, nodeId, appVersion: "vN", build: "Debug" | "Release",
+uptimeSeconds }`, and the four UiHost events.
+
+Both generated C# files sit in the package's `generated/` folder for now. The records need nothing from ASP.NET Core, so
+they can compile in Core, which stays UI-neutral and WPF-safe; M.ORCH-T3789 points `--records-out` at `Core/Ui/Contract`
+and `--methods-out` at UiHost.
 
 ## 1. Envelope
 

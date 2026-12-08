@@ -1,0 +1,999 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mindattic:contract:Orchestrator",
+  "title": "Orchestrator contract",
+  "methods": {
+    "cmd.tickets.open": {
+      "description": "Any ticket link: openTicket.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "openFile",
+              "revealFile",
+              "openTicket",
+              "openTicketsApp",
+              "openRoadmap",
+              "showCommitProjects",
+              "showCommitAll"
+            ]
+          },
+          "target": {
+            "type": "string",
+            "description": "A path, a ticket id, a login or empty, by kind."
+          }
+        },
+        "required": [
+          "kind",
+          "target"
+        ],
+        "additionalProperties": false,
+        "description": "Something only the window process can do (open or reveal a file, open Tickets Desktop), carried out by Electron main."
+      }
+    },
+    "cmd.tickets.app": {
+      "description": "The Tickets button: openTicketsApp.",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "openFile",
+              "revealFile",
+              "openTicket",
+              "openTicketsApp",
+              "openRoadmap",
+              "showCommitProjects",
+              "showCommitAll"
+            ]
+          },
+          "target": {
+            "type": "string",
+            "description": "A path, a ticket id, a login or empty, by kind."
+          }
+        },
+        "required": [
+          "kind",
+          "target"
+        ],
+        "additionalProperties": false,
+        "description": "Something only the window process can do (open or reveal a file, open Tickets Desktop), carried out by Electron main."
+      }
+    },
+    "cmd.roadmap.show": {
+      "description": "Dashboard menu > Roadmap: openRoadmap.",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "openFile",
+              "revealFile",
+              "openTicket",
+              "openTicketsApp",
+              "openRoadmap",
+              "showCommitProjects",
+              "showCommitAll"
+            ]
+          },
+          "target": {
+            "type": "string",
+            "description": "A path, a ticket id, a login or empty, by kind."
+          }
+        },
+        "required": [
+          "kind",
+          "target"
+        ],
+        "additionalProperties": false,
+        "description": "Something only the window process can do (open or reveal a file, open Tickets Desktop), carried out by Electron main."
+      }
+    },
+    "cmd.plans.toggle": {
+      "description": "The menu bar Plans button; true when the list is now open.",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.plans.close": {
+      "description": "The Plans list close button or Esc.",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.plans.open": {
+      "description": "A plan row title: openFile.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "openFile",
+              "revealFile",
+              "openTicket",
+              "openTicketsApp",
+              "openRoadmap",
+              "showCommitProjects",
+              "showCommitAll"
+            ]
+          },
+          "target": {
+            "type": "string",
+            "description": "A path, a ticket id, a login or empty, by kind."
+          }
+        },
+        "required": [
+          "kind",
+          "target"
+        ],
+        "additionalProperties": false,
+        "description": "Something only the window process can do (open or reveal a file, open Tickets Desktop), carried out by Electron main."
+      }
+    },
+    "cmd.plans.reveal": {
+      "description": "A plan row folder button: revealFile.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "openFile",
+              "revealFile",
+              "openTicket",
+              "openTicketsApp",
+              "openRoadmap",
+              "showCommitProjects",
+              "showCommitAll"
+            ]
+          },
+          "target": {
+            "type": "string",
+            "description": "A path, a ticket id, a login or empty, by kind."
+          }
+        },
+        "required": [
+          "kind",
+          "target"
+        ],
+        "additionalProperties": false,
+        "description": "Something only the window process can do (open or reveal a file, open Tickets Desktop), carried out by Electron main."
+      }
+    },
+    "cmd.sidebar.setExpanded": {
+      "description": "A sidebar node chevron.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "machine": {
+            "type": "string"
+          },
+          "login": {
+            "type": "string"
+          },
+          "expanded": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "machine",
+          "expanded"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.prompts.reorder": {
+      "description": "Dragging a queued prompt; true when it moved.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          },
+          "itemId": {
+            "type": "string"
+          },
+          "index": {
+            "type": "integer",
+            "description": "0 or more."
+          }
+        },
+        "required": [
+          "sessionId",
+          "itemId",
+          "index"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.prompts.remove": {
+      "description": "A queued prompt remove button.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          },
+          "itemId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId",
+          "itemId"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.prompts.deliverNow": {
+      "description": "A queued prompt send-next button.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          },
+          "itemId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId",
+          "itemId"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.notices.dismiss": {
+      "description": "The notices window Dismiss.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.notifications.markRead": {
+      "description": "A toast dismiss or open; true when any was deleted.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "At least one."
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.inbox.act": {
+      "description": "An inbox row button, as the row allows; release and start are left to the host.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "approve",
+              "clear",
+              "release",
+              "delegate",
+              "workNow",
+              "approveAddition",
+              "declineAddition"
+            ]
+          },
+          "assignee": {
+            "type": "string"
+          },
+          "by": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "action"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "release": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "changed"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "cmd.sessions.quicksaveShown": {
+      "description": "Dashboard menu > Quicksave this CLI.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.sessions.quickSaveAll": {
+      "description": "Quick Save All.",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.sessions.quickLoadAll": {
+      "description": "Quick Load All.",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.report.usage": {
+      "description": "Dashboard menu > Usage report: openFile.",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "openFile",
+              "revealFile",
+              "openTicket",
+              "openTicketsApp",
+              "openRoadmap",
+              "showCommitProjects",
+              "showCommitAll"
+            ]
+          },
+          "target": {
+            "type": "string",
+            "description": "A path, a ticket id, a login or empty, by kind."
+          }
+        },
+        "required": [
+          "kind",
+          "target"
+        ],
+        "additionalProperties": false,
+        "description": "Something only the window process can do (open or reveal a file, open Tickets Desktop), carried out by Electron main."
+      }
+    },
+    "cmd.users.addLogin": {
+      "description": "Users > Add login.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.users.signIn": {
+      "description": "A login card Sign in; no email signs in all.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.users.signOut": {
+      "description": "A login card Log out.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.users.rename": {
+      "description": "User settings name.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "newName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "newName"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.orgs.limit": {
+      "description": "User settings limits, or Reset.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "weeklyPercent": {
+            "type": "number",
+            "description": "0 to 100."
+          },
+          "fiveHourPercent": {
+            "type": "number",
+            "description": "0 to 100."
+          },
+          "reset": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.orgs.switch": {
+      "description": "The org switcher.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "orgId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "orgId"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.billing.set": {
+      "description": "The billing switch; billing is only ever set by this explicit call.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "team",
+              "api"
+            ]
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.cli.new": {
+      "description": "Dashboard menu > New CLI.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "login": {
+            "type": "string"
+          },
+          "repo": {
+            "type": "string"
+          },
+          "machine": {
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "login",
+          "repo"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.tab.close": {
+      "description": "A CLI tab close button; true when closed.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "tabId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tabId"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.tab.rename": {
+      "description": "A CLI tab Rename.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "tabId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tabId",
+          "title"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.tab.move": {
+      "description": "A CLI tab Move to, or a drop on a login.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "tabId": {
+            "type": "string"
+          },
+          "toLogin": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tabId",
+          "toLogin"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.daemon.restart": {
+      "description": "Tray > Restart Daemon.",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.project.open": {
+      "description": "Projects menu > Open Project; no repo opens the General Prompt.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "login": {
+            "type": "string"
+          },
+          "repo": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "login",
+          "kind"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.projects.refresh": {
+      "description": "Refresh projects.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "login": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.commit.start": {
+      "description": "Commit and push projects: showCommitProjects, or showCommitAll with all.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "all": {
+            "type": "boolean"
+          },
+          "login": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "openFile",
+              "revealFile",
+              "openTicket",
+              "openTicketsApp",
+              "openRoadmap",
+              "showCommitProjects",
+              "showCommitAll"
+            ]
+          },
+          "target": {
+            "type": "string",
+            "description": "A path, a ticket id, a login or empty, by kind."
+          }
+        },
+        "required": [
+          "kind",
+          "target"
+        ],
+        "additionalProperties": false,
+        "description": "Something only the window process can do (open or reveal a file, open Tickets Desktop), carried out by Electron main."
+      }
+    },
+    "cmd.login.setColour": {
+      "description": "A login Change Color.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "login": {
+            "type": "string"
+          },
+          "colour": {
+            "type": "string",
+            "description": "#RRGGBB; none gives the email its own again."
+          }
+        },
+        "required": [
+          "login"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.settings.set": {
+      "description": "A scalar Vault setting by name, value as text, inside its own range and choices.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "setting": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "setting"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    }
+  },
+  "state": {
+    "host.info": {
+      "type": "object",
+      "properties": {
+        "machine": {
+          "type": "string"
+        },
+        "nodeId": {
+          "type": "string"
+        },
+        "appVersion": {
+          "type": "string",
+          "description": "vN, the whole-number Orchestrator version."
+        },
+        "build": {
+          "type": "string",
+          "enum": [
+            "Debug",
+            "Release"
+          ]
+        },
+        "uptimeSeconds": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "machine",
+        "nodeId",
+        "appVersion",
+        "build",
+        "uptimeSeconds"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "events": {
+    "toast": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "description": "working, waiting, tickets, quiet, over or other."
+        },
+        "at": {
+          "type": "string",
+          "description": "ISO 8601 UTC time."
+        },
+        "lifetime": {
+          "type": "number",
+          "description": "Seconds; none is the default."
+        },
+        "repo": {
+          "type": "string"
+        },
+        "ticket": {
+          "type": "string"
+        },
+        "tab": {
+          "type": "string"
+        },
+        "peer": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "text",
+        "kind",
+        "at"
+      ],
+      "additionalProperties": false
+    },
+    "notify": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "focusTab": {
+      "type": "object",
+      "properties": {
+        "tabId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "tabId"
+      ],
+      "additionalProperties": false
+    },
+    "sound": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

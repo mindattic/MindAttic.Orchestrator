@@ -1,0 +1,141 @@
+import { defineContract, t, type ObjectSchema, type Schema, type Shape } from '@mindattic/electron-bridge/contract';
+
+// The Orchestrator UI contract (M.ORCH-T3644, docs/electron/protocol.md). Naming: dashboard actions are `cmd.<area>.<verb>`
+// (declared in Core's DashboardCommands), chat methods `chat.*` (ChatHost, M.ORCH-T3654), state paths are the dashboard's
+// slices (`host.info`, then `tabs`, `logins`, `sidebar`, ... each added by the task that publishes it, M.ORCH-T3646) and
+// events go without the `event.` prefix. Framing, hello, tokens, snapshot/patch and resume are the kit's, not declared here.
+
+/** No params: each command gets its own empty record. */
+const none = () => t.object({});
+
+const hostInstruction = t
+  .object({
+    kind: t.enum(['openFile', 'revealFile', 'openTicket', 'openTicketsApp', 'openRoadmap', 'showCommitProjects', 'showCommitAll']).named('HostInstructionKind'),
+    target: t.string().describe('A path, a ticket id, a login or empty, by kind.'),
+  })
+  .describe('Something only the window process can do (open or reveal a file, open Tickets Desktop), carried out by Electron main.')
+  .named('HostInstruction');
+
+const done = t.boolean();
+
+function command<P extends ObjectSchema<Shape>, R extends Schema>(params: P, result: R, description: string) {
+  return { params, result, description };
+}
+
+export default defineContract({
+  name: 'Orchestrator',
+  namespace: 'MindAttic.Orchestrator.Ui.Contract',
+  methods: {
+    'cmd.tickets.open': command(t.object({ id: t.string() }), hostInstruction, 'Any ticket link: openTicket.'),
+    'cmd.tickets.app': command(none(), hostInstruction, 'The Tickets button: openTicketsApp.'),
+    'cmd.roadmap.show': command(none(), hostInstruction, 'Dashboard menu > Roadmap: openRoadmap.'),
+    'cmd.plans.toggle': command(none(), done, 'The menu bar Plans button; true when the list is now open.'),
+    'cmd.plans.close': command(none(), done, 'The Plans list close button or Esc.'),
+    'cmd.plans.open': command(t.object({ path: t.string() }), hostInstruction, 'A plan row title: openFile.'),
+    'cmd.plans.reveal': command(t.object({ path: t.string() }), hostInstruction, 'A plan row folder button: revealFile.'),
+    'cmd.sidebar.setExpanded': command(
+      t.object({ machine: t.string(), login: t.optional(t.string()), expanded: t.boolean() }),
+      done,
+      'A sidebar node chevron.',
+    ),
+    'cmd.prompts.reorder': command(
+      t.object({ sessionId: t.string(), itemId: t.string(), index: t.integer().describe('0 or more.') }),
+      done,
+      'Dragging a queued prompt; true when it moved.',
+    ),
+    'cmd.prompts.remove': command(t.object({ sessionId: t.string(), itemId: t.string() }), done, 'A queued prompt remove button.'),
+    'cmd.prompts.deliverNow': command(t.object({ sessionId: t.string(), itemId: t.string() }), done, 'A queued prompt send-next button.'),
+    'cmd.notices.dismiss': command(t.object({ id: t.string(), text: t.string() }), done, 'The notices window Dismiss.'),
+    'cmd.notifications.markRead': command(
+      t.object({ ids: t.array(t.string()).describe('At least one.') }),
+      done,
+      'A toast dismiss or open; true when any was deleted.',
+    ),
+    'cmd.inbox.act': command(
+      t.object({
+        id: t.string(),
+        action: t.enum(['approve', 'clear', 'release', 'delegate', 'workNow', 'approveAddition', 'declineAddition']).named('InboxAction'),
+        assignee: t.optional(t.string()),
+        by: t.optional(t.string()),
+      }),
+      t.object({ message: t.string(), changed: t.boolean(), release: t.optional(t.string()), start: t.optional(t.string()) }).named('InboxActResult'),
+      'An inbox row button, as the row allows; release and start are left to the host.',
+    ),
+    'cmd.sessions.quicksaveShown': command(t.object({ sessionId: t.optional(t.string()) }), done, 'Dashboard menu > Quicksave this CLI.'),
+    'cmd.sessions.quickSaveAll': command(none(), done, 'Quick Save All.'),
+    'cmd.sessions.quickLoadAll': command(none(), done, 'Quick Load All.'),
+    'cmd.report.usage': command(none(), hostInstruction, 'Dashboard menu > Usage report: openFile.'),
+    'cmd.users.addLogin': command(t.object({ email: t.string(), displayName: t.optional(t.string()) }), done, 'Users > Add login.'),
+    'cmd.users.signIn': command(t.object({ email: t.optional(t.string()) }), done, 'A login card Sign in; no email signs in all.'),
+    'cmd.users.signOut': command(t.object({ email: t.string() }), done, 'A login card Log out.'),
+    'cmd.users.rename': command(t.object({ email: t.string(), newName: t.string() }), done, 'User settings name.'),
+    'cmd.orgs.limit': command(
+      t.object({
+        email: t.string(),
+        weeklyPercent: t.optional(t.number().describe('0 to 100.')),
+        fiveHourPercent: t.optional(t.number().describe('0 to 100.')),
+        reset: t.optional(t.boolean()),
+      }),
+      done,
+      'User settings limits, or Reset.',
+    ),
+    'cmd.orgs.switch': command(t.object({ orgId: t.string() }), done, 'The org switcher.'),
+    'cmd.billing.set': command(t.object({ mode: t.enum(['team', 'api']).named('BillingMode') }), done, 'The billing switch; billing is only ever set by this explicit call.'),
+    'cmd.cli.new': command(
+      t.object({ login: t.string(), repo: t.string(), machine: t.optional(t.string()), prompt: t.optional(t.string()) }),
+      done,
+      'Dashboard menu > New CLI.',
+    ),
+    'cmd.tab.close': command(t.object({ tabId: t.string() }), done, 'A CLI tab close button; true when closed.'),
+    'cmd.tab.rename': command(t.object({ tabId: t.string(), title: t.string() }), done, 'A CLI tab Rename.'),
+    'cmd.tab.move': command(t.object({ tabId: t.string(), toLogin: t.string() }), done, 'A CLI tab Move to, or a drop on a login.'),
+    'cmd.daemon.restart': command(none(), done, 'Tray > Restart Daemon.'),
+    'cmd.project.open': command(
+      t.object({ login: t.string(), repo: t.optional(t.string()), kind: t.string() }),
+      done,
+      'Projects menu > Open Project; no repo opens the General Prompt.',
+    ),
+    'cmd.projects.refresh': command(t.object({ login: t.optional(t.string()) }), done, 'Refresh projects.'),
+    'cmd.commit.start': command(
+      t.object({ all: t.optional(t.boolean()), login: t.optional(t.string()) }),
+      hostInstruction,
+      'Commit and push projects: showCommitProjects, or showCommitAll with all.',
+    ),
+    'cmd.login.setColour': command(
+      t.object({ login: t.string(), colour: t.optional(t.string().describe('#RRGGBB; none gives the email its own again.')) }),
+      done,
+      'A login Change Color.',
+    ),
+    'cmd.settings.set': command(
+      t.object({ setting: t.string(), value: t.optional(t.string()) }),
+      done,
+      'A scalar Vault setting by name, value as text, inside its own range and choices.',
+    ),
+  },
+  state: {
+    'host.info': t.object({
+      machine: t.string(),
+      nodeId: t.string(),
+      appVersion: t.string().describe('vN, the whole-number Orchestrator version.'),
+      build: t.enum(['Debug', 'Release']).named('BuildKind'),
+      uptimeSeconds: t.integer(),
+    }).named('HostInfo'),
+  },
+  events: {
+    toast: t.object({
+      id: t.string(),
+      title: t.string(),
+      text: t.string(),
+      kind: t.string().describe('working, waiting, tickets, quiet, over or other.'),
+      at: t.string().describe('ISO 8601 UTC time.'),
+      lifetime: t.optional(t.number().describe('Seconds; none is the default.')),
+      repo: t.optional(t.string()),
+      ticket: t.optional(t.string()),
+      tab: t.optional(t.string()),
+      peer: t.optional(t.string()),
+    }),
+    notify: t.object({ title: t.string(), text: t.string() }),
+    focusTab: t.object({ tabId: t.string() }),
+    sound: t.object({ name: t.string() }),
+  },
+});

@@ -1,0 +1,7 @@
+{
+  "extends": "@mindattic/electron-build/tsconfig/base",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": ["src", "eslint.config.js"]
+}
