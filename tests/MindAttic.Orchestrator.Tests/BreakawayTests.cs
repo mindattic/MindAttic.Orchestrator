@@ -115,10 +115,10 @@ public sealed class BreakawayTests
     public void The_daemon_s_start_info_is_one_the_breakaway_start_takes()
     {
         // Installer.StartDaemon hands this to Breakaway.Start: it must stay a plain start (no shell, no redirected streams).
-        var psi = Installer.DaemonStartInfo(@"C:\Apps\MindAttic\MindAttic.Orchestrator.Desktop.exe");
+        var psi = Installer.DaemonStartInfo(@"C:\Apps\MindAttic\MindAttic.Orchestrator.Wpf.exe");
         Assert.That(psi.UseShellExecute, Is.False);
         Assert.That(psi.RedirectStandardOutput || psi.RedirectStandardError || psi.RedirectStandardInput, Is.False);
-        Assert.That(Breakaway.CommandLine(psi), Is.EqualTo($@"C:\Apps\MindAttic\MindAttic.Orchestrator.Desktop.exe {Installer.DaemonArg}"));
+        Assert.That(Breakaway.CommandLine(psi), Is.EqualTo($@"C:\Apps\MindAttic\MindAttic.Orchestrator.Wpf.exe {Installer.DaemonArg}"));
     }
 
     // ---- orchestrator spawn ----

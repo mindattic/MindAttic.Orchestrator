@@ -27,7 +27,7 @@ public static class FontChoice
 
     // Pack URI with the assembly named, so it resolves whatever the entry assembly is; Segoe UI behind it for any glyph Outfit lacks.
     private static readonly Lazy<FontFamily> OutfitFamily = new(() =>
-        new FontFamily(new Uri("pack://application:,,,/MindAttic.Orchestrator.Desktop;component/Fonts/"), "./#Outfit, " + OrchestratorSettings.DefaultFont));
+        new FontFamily(new Uri("pack://application:,,,/" + Term.AppExes.Wpf + ";component/Fonts/"), "./#Outfit, " + OrchestratorSettings.DefaultFont));
 
     private static bool registered;
 

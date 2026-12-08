@@ -6,7 +6,7 @@ using Serilog.Events;
 namespace MindAttic.Orchestrator.Sessions;
 
 /// <summary>
-/// Whether Orchestrator.Desktop (the dashboard) is running (M.ORCH-T960): it holds its single-instance mutex and its show event
+/// Whether Orchestrator.Wpf (the dashboard) is running (M.ORCH-T960): it holds its single-instance mutex and its show event
 /// for its whole life (<see cref="SingleInstance"/>), and a crashed or closed one holds neither. Both are asked for, because a
 /// later launch briefly opens the mutex too while it hands over; only the owner creates the show event. Never throws.
 /// </summary>
@@ -47,7 +47,7 @@ public static class DashboardPresence
     public static bool InInteractiveSession()
     {
         var sessions = new List<int>();
-        foreach (var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Installer.ExeName)))
+        foreach (var p in AppExes.WpfNames.SelectMany(Process.GetProcessesByName))
             using (p)
                 try { sessions.Add(p.SessionId); }
                 catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
@@ -289,7 +289,7 @@ public sealed class FallbackViewers
         {
             using var me = Process.GetCurrentProcess();
             var session = me.SessionId;
-            foreach (var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Installer.ExeName)))
+            foreach (var p in AppExes.WpfNames.SelectMany(Process.GetProcessesByName))
             {
                 // The dashboard's mutex is Local\: only this session's copy is the one DashboardUp sees.
                 try { if (p.SessionId == session && !p.HasExited) { dashboards.Add(p); continue; } }

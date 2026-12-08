@@ -65,7 +65,8 @@ public static partial class ProcessTree
     /// <summary>A Claude CLI, or an Orchestrator process that hosts one (M.ORCH-T1671): <see cref="MemoryReclaim"/> never kills
     /// anything under one of these past a working-set trim, since the machine's own automation lives there.</summary>
     private static readonly string[] ProtectedRootNames =
-        ["claude.exe", "MindAttic.Launcher.exe", "MindAttic.Orchestrator.TermHost.exe", "MindAttic.Orchestrator.Desktop.exe"];
+        ["claude.exe", "MindAttic.Launcher.exe", "MindAttic.Orchestrator.TermHost.exe",
+         Term.AppExes.Wpf + ".exe", Term.AppExes.LegacyWpf + ".exe"];
 
     /// <summary>Whether <paramref name="exe"/> is one of <see cref="ProtectedRootNames"/>, or that name once the updater
     /// renames it (<c>claude.exe.old.N</c>), the same way <see cref="ClaudeAncestor(int, IReadOnlyDictionary{int, (int, string)})"/>

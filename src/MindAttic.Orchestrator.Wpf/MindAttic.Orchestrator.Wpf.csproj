@@ -5,7 +5,7 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <RootNamespace>MindAttic.Orchestrator.Wpf</RootNamespace>
-    <AssemblyName>MindAttic.Orchestrator.Desktop</AssemblyName>
+    <AssemblyName>MindAttic.Orchestrator.Wpf</AssemblyName>
     <!-- HOUSE-LAW-1: whole-number versions only. M.ORCH-T1888: the major goes up by one with every commit that touches
          src\ (data-sync and docs commits don't), counted from OrchestratorVersionBase (v1) by OrchestratorVersionFromGit
          below; this is only the fallback when git can't be asked. The window title shows it: "MindAttic Orchestrator vN". -->

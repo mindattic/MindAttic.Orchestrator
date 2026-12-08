@@ -79,7 +79,7 @@ internal sealed class MemoryCommand : Command<MemoryCommand.Settings>
     private static string? Kind(Proc p) => p.Name switch
     {
         _ when Standalone.TryGetValue(p.Name, out var hub) => hub,
-        "MindAttic.Orchestrator.Desktop" => HasWindow(p.Pid) ? "Dashboard" : "Daemon",
+        AppExes.Wpf or AppExes.LegacyWpf => HasWindow(p.Pid) ? "Dashboard" : "Daemon",
         "MindAttic.Orchestrator.TermHost" => "TermHost (not in the registry)",
         "claude" => "Claude CLI (own terminal)",
         _ when p.Name.StartsWith("MindAttic.", StringComparison.OrdinalIgnoreCase) => "App",

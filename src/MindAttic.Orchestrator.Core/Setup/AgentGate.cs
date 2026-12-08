@@ -1023,7 +1023,7 @@ public static class AgentGate
 
     /// <summary>The deployed dashboard in the setup's Release folder (MAT-T552), escaped for a plain Python string.</summary>
     private static string DashboardExePython =>
-        PythonString(Term.SetupConfig.Current.ReleaseExe("MindAttic.Orchestrator", "MindAttic.Orchestrator.Desktop.exe"));
+        PythonString(Term.SetupConfig.Current.ReleaseExe("MindAttic.Orchestrator", Installer.ExeName));
 
     /// <summary>The deployed orchestrator CLI in the setup's Release folder, escaped for a plain Python string.</summary>
     private static string OrchestratorCliPython => PythonString(Term.SetupConfig.Current.OrchestratorCli);

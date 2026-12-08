@@ -14,7 +14,7 @@ namespace MindAttic.Orchestrator.Setup;
 public sealed class Installer
 {
     /// <summary>File name of the installed dashboard executable.</summary>
-    public const string ExeName = "MindAttic.Orchestrator.Desktop.exe";
+    public const string ExeName = Term.AppExes.Wpf + ".exe";
     /// <summary>The exe's name before M.ORCH-T844: an install still holding it is upgraded in place (its copy stopped, then removed).</summary>
     public const string LegacyExeName = "MindAttic.Orchestrator.exe";
     /// <summary>The logon task this exe registered before WatchDog took the daemon over (M.ORCH-T475). Never registered

@@ -70,7 +70,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         status?.Start();
         // Its inbox (M.ORCH-T872): a hook that ended a turn, or a writer of a usage file, says so the moment it does, rather than
         // the daemon noticing the file; any other kind written there is relayed to every subscriber.
-        // The app bus (M.ORCH-T879): ticket changes, Orchestrator.Desktop's and Tickets.Desktop's presence and their requests of
+        // The app bus (M.ORCH-T879): ticket changes, Orchestrator.Wpf's and Tickets.Desktop's presence and their requests of
         // each other go through the hub, every ticket change read from the database's change feed too, so a ticket filed,
         // approved or closed anywhere reaches every app (and this daemon's next plan) within seconds.
         var hub = status is null ? null : new Status.AppBusHub(status, new Tickets.TicketActivityFeed())

@@ -243,7 +243,7 @@ internal static class GatewayApp
     private static bool DashboardInteractive()
     {
         var any = false;
-        foreach (var p in System.Diagnostics.Process.GetProcessesByName("MindAttic.Orchestrator.Desktop"))
+        foreach (var p in AppExes.WpfNames.SelectMany(System.Diagnostics.Process.GetProcessesByName))
             using (p)
                 try { any |= p.SessionId > 0; }
                 catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }

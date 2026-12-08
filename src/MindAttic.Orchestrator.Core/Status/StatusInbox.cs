@@ -9,7 +9,7 @@ namespace MindAttic.Orchestrator.Status;
 /// only) that writers connect to, write one envelope a line, and leave, so what they did reaches the daemon the moment they
 /// did it rather than at its next look at their files. A kind with a handler (<see cref="On"/>) is acted on here; any other is
 /// handed to <see cref="Relay"/> (the status stream's <see cref="StatusStreamServer.Publish"/>), so an app can publish a kind of
-/// its own to every subscriber (M.ORCH-T879: Tickets.Desktop's and Orchestrator.Desktop's links to each other). Several
+/// its own to every subscriber (M.ORCH-T879: Tickets.Desktop's and Orchestrator.Wpf's links to each other). Several
 /// instances listen at once so a burst of hooks rarely finds them all busy; a writer that does is told so at once and goes on
 /// without (<see cref="TrySend"/>). Nothing here throws into its caller.
 /// </summary>

@@ -30,17 +30,17 @@ public sealed class ExtractionPrunerTests
     {
         // A dashboard a deploy just restarted has unpacked its native libraries but loads them only at its first window
         // (M.ORCH-T3442): deleting them then crashed it with DllNotFoundException.
-        var old = Build("MindAttic.Orchestrator.Desktop", "old", 100, hoursAgo: 48);
-        var fresh = Build("MindAttic.Orchestrator.Desktop", "fresh", 10, hoursAgo: 0.1);
-        var newest = Build("MindAttic.Orchestrator.Desktop", "newest", 10, hoursAgo: 0.05);
+        var old = Build("MindAttic.Orchestrator.Wpf", "old", 100, hoursAgo: 48);
+        var fresh = Build("MindAttic.Orchestrator.Wpf", "fresh", 10, hoursAgo: 0.1);
+        var newest = Build("MindAttic.Orchestrator.Wpf", "newest", 10, hoursAgo: 0.05);
 
-        Assert.That(ExtractionPruner.Prune(root, "MindAttic.Orchestrator.Desktop"), Is.EqualTo((1, 100L)));
+        Assert.That(ExtractionPruner.Prune(root, "MindAttic.Orchestrator.Wpf"), Is.EqualTo((1, 100L)));
         Assert.That(Directory.Exists(old), Is.False);
         Assert.That(Directory.Exists(fresh) && Directory.Exists(newest), Is.True);
 
         // Hours later the newest is still kept (it is the installed build); the other has passed its grace.
-        Assert.That(ExtractionPruner.Prune(root, "MindAttic.Orchestrator.Desktop", DateTime.UtcNow.AddHours(2)), Is.EqualTo((1, 10L)));
-        Assert.That(Directory.GetDirectories(Path.Combine(root, "MindAttic.Orchestrator.Desktop")), Is.EqualTo(new[] { newest }));
+        Assert.That(ExtractionPruner.Prune(root, "MindAttic.Orchestrator.Wpf", DateTime.UtcNow.AddHours(2)), Is.EqualTo((1, 10L)));
+        Assert.That(Directory.GetDirectories(Path.Combine(root, "MindAttic.Orchestrator.Wpf")), Is.EqualTo(new[] { newest }));
     }
 
     [Test]

@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace MindAttic.Orchestrator.Status;
 
 /// <summary>
-/// The app bus (M.ORCH-T879): the message kinds Orchestrator.Desktop and Tickets.Desktop share over the daemon's status bus, beside
+/// The app bus (M.ORCH-T879): the message kinds Orchestrator.Wpf and Tickets.Desktop share over the daemon's status bus, beside
 /// the status kinds of M.ORCH-T854/T872. Every message is one envelope line (<c>{"kind":..,"v":1,"at":..,"pid":..,"payload":{..}}</c>):
 /// a writer writes it to the daemon's inbox pipe (<see cref="StatusStream.InboxPipeName"/>), the daemon relays it to every subscriber of
 /// the status stream (<see cref="StatusStream.PipeName"/>), and each subscriber acts on the kinds it reads and skips the rest. The
@@ -72,7 +72,7 @@ public static class AppBus
     /// <summary>The version of each of these kinds' payloads.</summary>
     public const int Version = 1;
 
-    /// <summary>The Orchestrator's dashboard (MindAttic.Orchestrator.Desktop).</summary>
+    /// <summary>The Orchestrator's dashboard (MindAttic.Orchestrator.Wpf).</summary>
     public const string OrchestratorDesktop = "orchestrator-desktop";
 
     /// <summary>MindAttic.Tickets.Desktop.</summary>
