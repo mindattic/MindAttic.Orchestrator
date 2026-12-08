@@ -174,7 +174,8 @@ try
     if (meshLinks is not null)
     {
         var rpcRoster = new MindAttic.Orchestrator.Mesh.Transport.RosterStore(MindAttic.Orchestrator.Mesh.Transport.RosterStore.DefaultFile);
-        GatewayPeerRpc.Register(meshLinks.Manager.Channels, () => rpcRoster.Roster, log.Write, services.MeshJoin);
+        GatewayPeerRpc.Register(meshLinks.Manager.Channels, () => rpcRoster.Roster, log.Write, services.MeshJoin, services.Throttle,
+            (from, why) => GatewayApp.AuditRefusal(services, "", from, why));
     }
     // M.ORCH-T3705: enrolled peers attach to this node's sessions over their links' term-stream channels, as the peer they proved.
     if (meshLinks is not null)

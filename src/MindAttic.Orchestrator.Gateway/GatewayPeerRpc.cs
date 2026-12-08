@@ -31,8 +31,9 @@ internal static class GatewayPeerRpc
     /// <summary>Serves this node's rpc methods to its peers: <see cref="PeerRpc.Health"/>, and <see cref="PeerRpc.Capture"/>,
     /// <see cref="PeerRpc.UiDump"/> and <see cref="PeerRpc.UiLive"/> as <c>GET /mesh/capture</c>, <c>/mesh/ui-dump</c> and
     /// <c>/mesh/ui-live</c> answer a peer's token (M.ORCH-T4242). <paramref name="log"/> takes each capture, naming the peer as
-    /// <paramref name="roster"/> does.</summary>
-    public static void Register(ChannelRegistry channels, Func<RosterBody?>? roster = null, Action<string>? log = null, IMeshJoin? join = null) =>
+    /// <paramref name="roster"/> does. <paramref name="throttle"/> and <paramref name="refused"/> are <see cref="JoinAsync"/>'s.</summary>
+    public static void Register(ChannelRegistry channels, Func<RosterBody?>? roster = null, Action<string>? log = null, IMeshJoin? join = null,
+        LoginThrottle? throttle = null, Action<string, string>? refused = null) =>
         PeerRpc.Register(channels, new Dictionary<string, Func<string, JsonNode?, CancellationToken, Task<JsonNode?>>>
         {
             [PeerRpc.Health] = (_, _, _) => Task.FromResult(JsonSerializer.SerializeToNode(GatewayApp.Health())),
@@ -50,7 +51,7 @@ internal static class GatewayPeerRpc
                     try { File.Delete(file); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
                 }
             },
-            [PeerRpc.Join] = (nodeId, args, cancel) => JoinAsync(join ?? NoMeshJoin.Instance, roster?.Invoke(), nodeId, args, log, cancel),
+            [PeerRpc.Join] = (nodeId, args, cancel) => JoinAsync(join ?? NoMeshJoin.Instance, roster?.Invoke(), nodeId, args, log, cancel, throttle, refused),
             [PeerRpc.UiDump] = async (_, _, cancel) => TextAnswer(await TicketsRunner.RunUiDumpAsync(cancel).ConfigureAwait(false), channels.Options.MaxMessage),
             [PeerRpc.UiLive] = async (_, _, cancel) => TextAnswer(await TicketsRunner.RunUiReplicaAsync(cancel).ConfigureAwait(false), channels.Options.MaxMessage),
         });
@@ -118,9 +119,16 @@ internal static class GatewayPeerRpc
     /// <summary><see cref="PeerRpc.Join"/>'s answer to the peer whose link proved <paramref name="nodeId"/> (M.ORCH-T4243), as
     /// <c>POST /mesh/join</c> admits: the link's node has to be the machine the params name on <paramref name="roster"/>, in place
     /// of the Tailscale whois check, and <see cref="IMeshJoin.AdmitAsync"/> still checks the nonce. <c>{ peerKey }</c>, or
-    /// <c>{ error }</c> saying why not. Neither key is logged.</summary>
-    public static async Task<JsonNode?> JoinAsync(IMeshJoin join, RosterBody? roster, string nodeId, JsonNode? args, Action<string>? log, CancellationToken cancel)
+    /// <c>{ error }</c> saying why not. Neither key is logged. Throttled as <c>POST /mesh/join</c> is (M.ORCH-T4285), by
+    /// <paramref name="throttle"/> counting the link's node (<see cref="LinkId"/>) where the route counts the address: a join
+    /// that isn't admitted counts against it, and a node at the limit is answered <see cref="Throttled"/> with nothing checked.
+    /// <paramref name="refused"/> takes each refusal the route audits, as that id and the reason.</summary>
+    public static async Task<JsonNode?> JoinAsync(IMeshJoin join, RosterBody? roster, string nodeId, JsonNode? args, Action<string>? log, CancellationToken cancel,
+        LoginThrottle? throttle = null, Action<string, string>? refused = null)
     {
+        var from = LinkId(nodeId);
+        var attempt = default(LoginThrottle.Attempt);
+        if (throttle is not null && !throttle.TryBegin(from, out attempt)) return new JsonObject { ["error"] = Throttled };
         MeshJoinRequest? request;
         try { request = args.Deserialize<MeshJoinRequest>(); }
         catch (JsonException) { request = null; }
@@ -133,14 +141,22 @@ internal static class GatewayPeerRpc
             var (exit, output) = await join.AdmitAsync(request.Machine!, request.Nonce!, request.PeerKeyForYou!, cancel).ConfigureAwait(false);
             if (exit == 0 && GatewayMesh.MintedKey(output) is { } key)
             {
+                throttle?.Succeeded(from, attempt);
                 log?.Invoke($"mesh peer {request.Machine} admitted over its link");
                 return new JsonObject { ["peerKey"] = key };
             }
             why = output.Trim() is { Length: > 0 } o ? o.Split('\n')[^1].Trim() : $"exit {exit}";
         }
         log?.Invoke($"mesh join of {request.Machine} over a link from {nodeId} refused: {why}");
+        refused?.Invoke(from, "mesh join: " + why);
         return new JsonObject { ["error"] = why };
     }
+
+    /// <summary>What a join over a link answers a node <see cref="LoginThrottle"/> has blocked, where the route answers 429.</summary>
+    public const string Throttled = "too many joins over this link were refused; try again later";
+
+    /// <summary>A link's node as <see cref="LoginThrottle"/> counts it and the audit's remote names it, where a request has an address.</summary>
+    public static string LinkId(string nodeId) => "link:" + nodeId;
 
     /// <summary>Calls <paramref name="method"/> on <paramref name="machine"/> and answers its result. The caller has already
     /// checked who may.</summary>

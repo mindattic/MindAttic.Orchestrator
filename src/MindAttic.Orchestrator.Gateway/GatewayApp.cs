@@ -1671,7 +1671,7 @@ internal static class GatewayApp
         }
     }
 
-    private static void AuditRefusal(GatewayServices g, string session, string remote, string why)
+    internal static void AuditRefusal(GatewayServices g, string session, string remote, string why)
     {
         if (!g.Refusals.TryTake(out var skipped)) return;
         g.Audit.Write(Record(g, TermGatewayAudit.Refused, "?", session, "none", remote,
