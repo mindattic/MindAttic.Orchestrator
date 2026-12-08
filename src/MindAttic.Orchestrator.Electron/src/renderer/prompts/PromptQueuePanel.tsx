@@ -1,8 +1,9 @@
-import { EmptyState, IconButton, ListView, Tooltip, type ListRowState } from "@mindattic/electron-react";
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { ContextMenu, EmptyState, IconButton, ListView, Tooltip, type ContextMenuProps, type ListRowState } from "@mindattic/electron-react";
+import { useEffect, useState } from "react";
 import { host } from "../host";
 import { PromptCompose } from "./PromptCompose";
-import { canChange, dropIndex, imageLabel, itemToolTip, queueTitle, stepIndex, type PromptQueue, type QueuedImage, type QueuedPrompt } from "./promptQueue";
+import { canChange, dropIndex, imageLabel, itemToolTip, queueMenu, queueTitle, stepIndex, type PromptQueue, type QueuedImage, type QueuedPrompt } from "./promptQueue";
+import { showQueue } from "./queueCommands";
 
 const glyph = { open: "", closed: "", up: "", down: "", send: "", remove: "" } as const;
 
@@ -22,9 +23,13 @@ export function QueuedThumb({ sessionId, image }: { readonly sessionId: string; 
   );
 }
 
-/** One CLI's queued prompts under a toggle header, as WPF's PromptQueuePanel: drag or Alt+Up/Down reorders, Delete removes. */
+/**
+ * One CLI's queued prompts under a toggle header, as WPF's PromptQueuePanel: drag reorders, the kit commands of queueCommands.ts
+ * (Alt+Up/Down, Delete) act on the selected row, and a right click or the Menu key opens its Edit and Cancel menu.
+ */
 export function PromptQueueList({ queue, title }: { readonly queue: PromptQueue; readonly title?: string }) {
   const [open, setOpen] = useState(true);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
   const reorder = host.useHostCall("cmd.prompts.reorder");
   const remove = host.useHostCall("cmd.prompts.remove");
   const deliverNow = host.useHostCall("cmd.prompts.deliverNow");
@@ -33,23 +38,23 @@ export function PromptQueueList({ queue, title }: { readonly queue: PromptQueue;
   const moveTo = (item: QueuedPrompt, index: number | undefined) => {
     if (index !== undefined) void reorder.call({ sessionId, itemId: item.id, index });
   };
-  const onRowKey = (item: QueuedPrompt) => (event: KeyboardEvent) => {
-    if (!canChange(item)) return;
-    if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
-      event.preventDefault();
-      event.stopPropagation();
-      moveTo(item, stepIndex(items, item.id, event.key === "ArrowUp" ? -1 : 1));
-    } else if (event.key === "Delete") {
-      event.preventDefault();
-      void remove.call({ sessionId, itemId: item.id });
-    }
+  const cancel = (item: QueuedPrompt) => void remove.call({ sessionId, itemId: item.id });
+  const selectedId = [...selected][0];
+  useEffect(() => showQueue(sessionId, { items, selected: selectedId, moveTo, cancel }));
+  const rowMenu: ContextMenuProps["items"] = (event) => {
+    const row = event.target instanceof Element ? event.target.closest("[data-queue-item]") : null;
+    const id = row?.getAttribute("data-queue-item") ?? selectedId;
+    const item = items.find((entry) => entry.id === id);
+    if (!item) return [];
+    setSelected(new Set([item.id]));
+    return queueMenu(item).map((entry) => (entry.id === "cancel" ? { ...entry, onSelect: () => { cancel(item); } } : entry));
   };
 
   const renderItem = (item: QueuedPrompt, _state: ListRowState) => {
     const locked = !canChange(item);
     return (
       <Tooltip content={itemToolTip(item)}>
-        <div className="orch-queue__item" data-sending={locked || undefined} data-testid="prompt-queue-item" onKeyDown={onRowKey(item)}>
+        <div className="orch-queue__item" data-sending={locked || undefined} data-testid="prompt-queue-item" data-queue-item={item.id}>
           <div className="orch-queue__main">
             <span className="orch-queue__text">{item.text}</span>
             {item.images.length > 0 && (
@@ -65,7 +70,7 @@ export function PromptQueueList({ queue, title }: { readonly queue: PromptQueue;
             <IconButton icon={glyph.up} label="Move up" disabled={locked || stepIndex(items, item.id, -1) === undefined} onClick={() => { moveTo(item, stepIndex(items, item.id, -1)); }} />
             <IconButton icon={glyph.down} label="Move down" disabled={locked || stepIndex(items, item.id, 1) === undefined} onClick={() => { moveTo(item, stepIndex(items, item.id, 1)); }} />
             <IconButton icon={glyph.send} label="Send next" disabled={locked} onClick={() => void deliverNow.call({ sessionId, itemId: item.id })} />
-            <IconButton icon={glyph.remove} label="Remove" disabled={locked} onClick={() => void remove.call({ sessionId, itemId: item.id })} />
+            <IconButton icon={glyph.remove} label="Remove" disabled={locked} onClick={() => { cancel(item); }} />
           </span>
         </div>
       </Tooltip>
@@ -81,21 +86,26 @@ export function PromptQueueList({ queue, title }: { readonly queue: PromptQueue;
         <span className="orch-queue__count">{queue.countText}</span>
       </button>
       {open && (
-        <ListView
-          className="orch-queue__list"
-          label="Prompt queue"
-          items={items}
-          getKey={(item) => item.id}
-          getLabel={(item) => item.text}
-          renderItem={renderItem}
-          rowHeight={items.some((item) => item.images.length > 0) ? 52 : 32}
-          style={{ height: Math.min(items.length, 5) * (items.some((item) => item.images.length > 0) ? 52 : 32) + 4 }}
-          draggableRows
-          onItemsDrop={(drop) => {
-            const item = items.find((entry) => entry.id === drop.keys[0]);
-            if (item) moveTo(item, dropIndex(items, drop));
-          }}
-        />
+        <ContextMenu label="Queued prompt" items={rowMenu}>
+          <ListView
+            className="orch-queue__list"
+            label="Prompt queue"
+            data-queue={sessionId}
+            selectedKeys={selected}
+            onSelectionChange={setSelected}
+            items={items}
+            getKey={(item) => item.id}
+            getLabel={(item) => item.text}
+            renderItem={renderItem}
+            rowHeight={items.some((item) => item.images.length > 0) ? 52 : 32}
+            style={{ height: Math.min(items.length, 5) * (items.some((item) => item.images.length > 0) ? 52 : 32) + 4 }}
+            draggableRows
+            onItemsDrop={(drop) => {
+              const item = items.find((entry) => entry.id === drop.keys[0]);
+              if (item) moveTo(item, dropIndex(items, drop));
+            }}
+          />
+        </ContextMenu>
       )}
     </section>
   );

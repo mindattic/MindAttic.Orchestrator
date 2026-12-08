@@ -1,7 +1,7 @@
-// The prompt queue panel's reorder, step and image captions (M.ORCH-T3734). Run only when the owner asks: npm test.
+// The prompt queue panel's reorder, step and image captions (M.ORCH-T3734), its keys' item and its row menu (M.ORCH-T4175). Run only when the owner asks: npm test.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dropIndex, imageLabel, queueTitle, stepIndex, type QueuedPrompt } from "../src/renderer/prompts/promptQueue.ts";
+import { chosenItem, dropIndex, editMissing, imageLabel, queueMenu, queueTitle, stepIndex, type QueuedPrompt } from "../src/renderer/prompts/promptQueue.ts";
 
 const item = (id: string, isSending = false): QueuedPrompt => ({
   id,
@@ -48,4 +48,24 @@ void test("a queue is titled by its CLI tab, else its session id", () => {
   };
   assert.equal(queueTitle("s1", tabs), "Repo · me@example.com");
   assert.equal(queueTitle("s2", tabs), "s2");
+});
+
+void test("the keys act on the selected item, and on none while it is being sent or nothing is selected", () => {
+  assert.equal(chosenItem(items, "c")?.id, "c");
+  assert.equal(chosenItem(items, "a"), undefined);
+  assert.equal(chosenItem(items, undefined), undefined);
+  assert.equal(chosenItem(items, "gone"), undefined);
+});
+
+void test("a row's menu is Edit (F2) and Cancel (Del), Cancel off while the item is being sent", () => {
+  const [edit, cancel] = queueMenu(item("b"));
+  assert.deepEqual([edit?.label, edit?.accelerator, cancel?.label, cancel?.accelerator], ["Edit", "F2", "Cancel", "Delete"]);
+  assert.equal(cancel?.enabled, true);
+  assert.equal(queueMenu(item("a", true))[1]?.enabled, false);
+});
+
+void test("Edit stays off, with its reason, until a command changes a queued prompt's text", () => {
+  const [edit] = queueMenu(item("b"));
+  assert.equal(edit?.enabled, false);
+  assert.equal(edit?.toolTip, editMissing);
 });

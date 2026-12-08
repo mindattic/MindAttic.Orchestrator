@@ -33,7 +33,7 @@ in full. Electron ticket names are all `M.ORCH-T`; `none` means no ticket yet an
 | 18 | `BroadcastBanner` with pause, pause-all and text | xaml `Broadcast*` | M.ORCH-T3601 |
 | 19 | `AgentsBody` and `TerminalFrame`, `TerminalPanesHost` (hosted CLI view, clipping, focus pinning) | xaml, cs `PinTerminalFocus`, `KeepsFocus`; `TerminalClip`, `TerminalKeyboard`, `TerminalMouse` | M.ORCH-T3601, M.ORCH-T3602 |
 | 20 | `PromptQueuePanel` (header toggle, list, item text, by-whom, inline edit) | xaml `PromptQueue*`, `MainWindow.PromptQueue.cs` | M.ORCH-T3605 |
-| 21 | Prompt queue: Alt+Up/Down reorder, F2 edit, Delete cancel, drag reorder, double-click edit, context menu Edit and Cancel | `MainWindow.PromptQueue.cs` `PromptQueueList_*`, `BeginQueueEdit`, `EndQueueEdit` | M.ORCH-T3605, M.ORCH-T3753 |
+| 21 | Prompt queue: Alt+Up/Down reorder, F2 edit, Delete cancel, drag reorder, double-click edit, context menu Edit and Cancel | `MainWindow.PromptQueue.cs` `PromptQueueList_*`, `BeginQueueEdit`, `EndQueueEdit` | M.ORCH-T3605, M.ORCH-T3753, M.ORCH-T4159, M.ORCH-T4169 |
 | 22 | `PromptCompose` box (text, pasted images, message line) | xaml `PromptCompose*`, `MainWindow.PromptCompose.cs` | M.ORCH-T3605 |
 | 23 | Compose box keys: Enter sends, Alt+V or Ctrl+V pastes a clipboard image, Esc/arrows/Tab/Ctrl+C pass through to the CLI | `MainWindow.PromptCompose.cs` `PromptComposeText_PreviewKeyDown`, `Passthrough` | M.ORCH-T3605, M.ORCH-T3753 |
 | 24 | `TerminalUsageChart` | xaml | M.ORCH-T3607 |
@@ -111,8 +111,10 @@ State of the keys checked by reading Electron's code against these rows (M.ORCH-
 - Shortcuts help: the kit has no shortcuts overlay (M.COMP-T537). Until it does, Help > Keyboard shortcuts opens the kit's
   command palette (`shell.showCommands`, Ctrl+Shift+P), which lists each command with its accelerator.
 - Row 68, Esc: matches. `isKeptChord` does not keep Esc, so a focused terminal sends it to the CLI; elsewhere the kit's dialogs close on it.
-- Row 21, prompt queue: Alt+Up/Down and Delete match (`PromptQueuePanel.tsx`), and drag reorders. F2 edit, double-click edit and the
-  Edit and Cancel context menu are missing; F2 there now reaches Rename CLI tab.
+- Row 21, prompt queue: Alt+Up/Down and Delete are kit commands on the selected row while a queue's list has focus (`queueCommands.ts`,
+  M.ORCH-T4175; the row's own key handler they replace never saw a key, the list holds the focus), and drag reorders. A right click
+  or the Menu key opens Edit and Cancel; Cancel matches. Edit is shown off, and F2 and double-click edit are missing: no command
+  changes a queued prompt's text (M.ORCH-T4169). F2 there does not reach Rename CLI tab, which applies on a CLI's page only.
 - Row 23, compose box: Enter, Shift+Enter, Alt+V and an image-only Ctrl+V match (`PromptCompose.tsx`). Esc, the arrows, Tab and Ctrl+C
   are not passed through to the CLI.
 - Rows 75 and 76, terminal: match. Ctrl+V and Shift+Insert paste through `pastePayload` (bracketed when the CLI asks); Ctrl+C copies and

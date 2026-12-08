@@ -5,6 +5,7 @@ import { aboutInfo } from "./mainMenu";
 import { commands, menus } from "./menus";
 import { codePages, flowPages, ticketsPages } from "./pages";
 import { pacingSettings } from "../pacing/PacingPanel";
+import { queueCommands } from "../prompts/queueCommands";
 import { dashboardSettings } from "./preferences";
 import { statusItems } from "./statusItems";
 
@@ -16,7 +17,7 @@ export const app = defineApp({
     { id: "tickets", ...areaInfo.tickets, sidebar: false, pages: ticketsPages },
     { id: "flow", ...areaInfo.flow, sidebar: false, pages: flowPages },
   ],
-  commands,
+  commands: [...commands, ...queueCommands],
   menus,
   statusItems,
   settings: [dashboardSettings, pacingSettings],

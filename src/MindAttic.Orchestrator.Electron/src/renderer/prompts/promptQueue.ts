@@ -41,6 +41,38 @@ export function stepIndex(items: readonly QueuedPrompt[], id: string, by: number
   return index < 0 || index >= items.length ? undefined : index;
 }
 
+/** The queue's selected item while it may still change: what Alt+Up, Alt+Down and Delete act on. */
+export function chosenItem(items: readonly QueuedPrompt[], selected: string | undefined): QueuedPrompt | undefined {
+  const item = items.find((entry) => entry.id === selected);
+  return item && canChange(item) ? item : undefined;
+}
+
+/** Why the row menu's Edit is off: no command changes a queued prompt's text yet. */
+export const editMissing = "Editing a queued prompt needs its command in Core (M.ORCH-T4169).";
+
+export interface QueueMenuItem {
+  readonly id: "edit" | "cancel";
+  readonly label: string;
+  readonly accelerator: string;
+  readonly enabled: boolean;
+  readonly toolTip: string;
+}
+
+/** A queued prompt's context menu, as WPF's PromptQueueList_ContextMenuOpening: Edit (F2) and Cancel (Del). */
+export function queueMenu(item: QueuedPrompt): readonly QueueMenuItem[] {
+  const changeable = canChange(item);
+  return [
+    { id: "edit", label: "Edit", accelerator: "F2", enabled: false, toolTip: editMissing },
+    {
+      id: "cancel",
+      label: "Cancel",
+      accelerator: "Delete",
+      enabled: changeable,
+      toolTip: changeable ? "Take this prompt out of the queue before it's sent" : "Being sent now; it can no longer be cancelled",
+    },
+  ];
+}
+
 /** "PNG · 34 KB": an attached image's caption under its thumbnail. */
 export function imageLabel(image: QueuedImage): string {
   const kb = Math.max(1, Math.round(image.bytes / 1024));
