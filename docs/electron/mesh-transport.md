@@ -1,0 +1,298 @@
+---
+layer: design
+status: living
+ticket: M.ORCH-T3693
+---
+# MindAttic mesh transport: design and threat model
+
+Epic M.ORCH-T3575, feature M.ORCH-T3616 (MindAttic mesh transport), story M.ORCH-T3617. Owner-approved plan,
+2026-12-07. The wire contract is [contracts/MESH_TRANSPORT.md](../contracts/MESH_TRANSPORT.md). Every transport task
+(M.ORCH-T3694 to T3710, T3705, T3760) cites the section of this page it builds.
+
+## 1. What it is and why
+
+Today every node-to-node path rides Tailscale: the Gateway's peer routes (`/sessions`, `/mesh/join`, `/mesh/poke`,
+`/mesh/ui/stream`) on the 100.x address, SQL to the shared database on mindattic-01, admission by `tailscale whois`,
+setup through `tailscale ssh`, invites through `tailscale file cp` (MESH_ARCHITECTURE.md section b, MESH_OPERATIONS.md).
+A node that can't sign in to Tailscale, or a Tailscale outage or policy change, takes the mesh down.
+
+The MindAttic mesh transport gives Orchestrator processes their own authenticated, encrypted links between nodes,
+with no third-party service or sign-in:
+
+- every node has its own key pair and a certificate from the mesh's own CA (section 3);
+- a node joins with a one-time code approved by a person on an existing node (section 4);
+- nodes find each other on the LAN (section 7) or through a small MindAttic rendezvous service, which also relays when
+  no direct path works and sees only ciphertext (section 6);
+- each pair of nodes keeps one link, QUIC with mutual TLS 1.3, or mutual TLS 1.3 inside a WebSocket where UDP is blocked
+  (section 8), carrying typed channels (section 9).
+
+It is an application-level transport, not a VPN: it moves the Orchestrator's own traffic and nothing else. It runs
+beside Tailscale until the soak and the security review pass and the owner signs off (section 12).
+
+**Nothing in this design is home-made cryptography.** Key pairs, certificates, TLS 1.3, QUIC, HKDF and HMAC-SHA256 come
+from .NET and Windows (CNG, SChannel, MsQuic). What MindAttic designs is who holds which key, what a certificate says,
+and the rules for accepting a peer.
+
+## 2. Components
+
+| Component | Where it runs | What it does |
+|---|---|---|
+| Node identity | every node, in Core (`Mesh/Transport/NodeIdentity`) | the node's key pair, certificate, issuer cert if it is an issuer, roster |
+| Link manager | the Gateway process on every node | discovers, dials, accepts and keeps one link per peer; hosts the channel registry |
+| Channel handlers | the Gateway (term-stream, chat-session, file-transfer, deploy), the Daemon and dashboard model (ui-sync, rpc) | the same handlers the HTTP routes use today, given the peer's NodeId as identity |
+| Rendezvous and relay | `MindAttic.Orchestrator.Rendezvous`, a new small ASP.NET Core service, hosted on mindattic-01 (or Azure) | presence, candidate exchange, reflexive address, punch coordination, relay, roster mirror, join-code mailbox |
+| LAN announcer | the link manager | signed multicast announcements and listening |
+| `orchestrator mesh` commands | the CLI | join, approve, revoke, rotate-key, doctor, path report |
+
+The Gateway owns the link manager because it already owns peer traffic, survives dashboard restarts, and holds the peer
+ACL. Other local processes reach a peer through the Gateway's existing local API, unchanged.
+
+## 3. Identities and the mesh CA (M.ORCH-T3694)
+
+**Keys.** Each node makes one ECDSA P-256 key pair at enrolment (P-256 because SChannel and MsQuic support it for TLS 1.3
+client and server auth; Ed25519 certificates are not supported there). The private key is a non-exportable CNG key:
+in the TPM (Microsoft Platform Crypto Provider) when the machine has one, otherwise the Microsoft Software Key Storage
+Provider, user scope, readable only by the Windows user that runs the Orchestrator. Where a non-exportable CNG key can't
+be used, the fallback is a PKCS#8 file sealed with DPAPI, `CurrentUser` scope, in
+`%LOCALAPPDATA%\MindAttic\Orchestrator\mesh\node.key.dpapi`, ACL'd to that user. The key never leaves the machine,
+never goes into a log, a backup, the shared database or the mesh.
+
+**NodeId.** The lowercase base32 of the first 20 bytes of SHA-256 over the public key's SubjectPublicKeyInfo (32
+characters). A NodeId names a key, not a machine; the machine name is an attribute in the roster.
+
+**The CA, three levels.**
+
+| Certificate | Key held by | Lifetime | Signs |
+|---|---|---|---|
+| Mesh root | offline: a passphrase-encrypted PKCS#8 export (AES-256, PBKDF2-SHA256, 600,000 rounds) the owner keeps off the machines, plus a DPAPI-sealed copy on the first node until the owner moves it off | 10 years | issuer certificates and the first roster |
+| Issuer | each node the owner makes an issuer (SnowCrash first, then any other owner node), same storage as a node key | 1 year, renewed by the root | node certificates, rosters, revocations, join approvals |
+| Node | each node | `MeshNodeCertDays` (90) | nothing |
+
+There is no authority machine: any issuer can enrol, renew and revoke, so the mesh keeps working with any one node off.
+Losing an issuer node is handled by revoking its issuer certificate from another issuer.
+
+**Node certificate profile.** Subject `CN=<machine>`, SAN URI `mindattic-mesh://<meshId>/node/<NodeId>`, EKU server and
+client auth, key usage digital signature, basic constraints CA false, serial 16 random bytes. `meshId` is the first 16
+hex characters of SHA-256 over the root's SubjectPublicKeyInfo, so two meshes never accept each other's nodes.
+
+**Renewal.** A node asks any issuer over an existing link for a new certificate on the same key when two thirds of its
+lifetime has passed. A node off longer than its certificate's life re-joins with a code. The key itself does not
+expire.
+
+**Validation, every link.** Chain built with `X509ChainTrustMode.CustomRootTrust` to the mesh root only (the Windows
+trust store is never consulted), no online revocation check (the roster is the revocation source), the leaf's NodeId
+recomputed from its key and equal to its SAN, NodeId present in the current roster and not revoked, issuer not revoked,
+and when dialling, the NodeId equal to the one the dialler meant to reach.
+
+## 4. Joining with a code (M.ORCH-T3695)
+
+1. On an issuer node the person runs `orchestrator mesh invite` (or the dashboard's Add a PC). It makes a join code:
+   12 characters of Crockford base32 (60 bits from the CSPRNG) shown as `XXXX-XXXX-XXXX`, plus a 6-character handle
+   the rendezvous uses to route. Valid `MeshJoinCodeMinutes` (10), one use, burned after `MeshJoinCodeAttempts` (5)
+   failed tries.
+2. On the new machine the person runs `orchestrator mesh join <code>` (setup-node.ps1 asks for it). The node makes its
+   key pair and a CSR.
+3. The joiner reaches the issuer: on the LAN by announcement, else through the rendezvous mailbox by handle. The
+   channel is TLS 1.3 with server auth only, because the joiner does not yet know the root.
+4. Binding, both ways: `k = HKDF-SHA256(code secret, salt = handle, info = "mindattic-mesh join v1")`. The joiner sends
+   its CSR and `HMAC(k, "joiner" || SHA-256(CSR) || SHA-256(issuer's chain as presented))`. The issuer checks it, which
+   proves the joiner holds the code and saw the same chain (no one in the middle), and answers with
+   `HMAC(k, "issuer" || same hashes)`, which proves to the joiner that this chain belongs to whoever made the code.
+5. Approval: the issuer node shows a prompt (dashboard and `orchestrator mesh approve`) naming the joiner's machine name,
+   Windows user, OS, source address and the first 8 characters of its NodeId. Nothing is issued until a person
+   approves. A prompt not answered in the code's lifetime is refused.
+6. On approval the issuer signs the node certificate, adds the node to the roster, and sends back certificate, issuer
+   chain, root certificate and the signed roster. Peers learn of the new member from roster gossip (section 5).
+
+The code is never logged, never stored after use, and only its hash is held while it is live. The rendezvous mailbox
+holds handle and ciphertext only; it limits each source address to 10 join attempts an hour across all handles.
+
+## 5. Roster, revocation and rotation (M.ORCH-T3696)
+
+**Roster.** One JSON document listing every member (NodeId, machine name, roles: `node`, `issuer`, `rendezvous`,
+certificate serial, added at, added by) and every revoked NodeId or issuer (with reason and time), with a version
+number that only goes up. It is signed by an issuer (detached ECDSA signature over the canonical JSON, RFC 8785).
+A node accepts a roster only if the signer is a non-revoked issuer in the roster it already holds (or the root, for the
+first one) and the version is higher than its own.
+
+**Gossip.** Every link exchanges roster versions in its `hello` on the rpc channel; the side with the older one fetches
+the newer. The rendezvous keeps a copy and hands it out on registration. A revocation therefore reaches every online
+node within seconds and an offline node on its first link.
+
+**Revoke.** `orchestrator mesh revoke <node>` on any issuer: new roster with the node revoked. Every peer closes its link
+to that NodeId at once and refuses it from then on; the rendezvous drops its registration and relay allocations. An
+issuer can revoke another issuer but not itself. Revoking with the root (offline key) overrides any issuer, which is
+how the owner recovers if an issuer is stolen and starts revoking others.
+
+**Rotate.** `orchestrator mesh rotate-key` makes a new key pair, asks an issuer over the existing link for a
+certificate for it (the request is signed with the old key, which proves continuity), and the issuer publishes a roster
+with the new NodeId added and the old one marked `rotated`, valid for `MeshRotateGraceHours` (24) so open links drain,
+then revoked. The machine name stays the same; no re-join.
+
+Revoking a lost laptop becomes: `orchestrator mesh revoke <laptop>` on any issuer, plus dropping its SQL login as
+today. No Tailscale console step.
+
+## 6. Rendezvous and relay (M.ORCH-T3697, T3698)
+
+**Decision: its own small service, not the MindAttic.Mesh coordinator.** The overlay's coordinator (M.ORCH-T3368) is
+still a pending build-or-adopt decision (docs/research/MESH_OVERLAY_DECISION.md, NetBird recommended) and would be
+third-party server code with its own release cycle. The transport's needs are small and specific. So
+`MindAttic.Orchestrator.Rendezvous` is its own process, which may run on the same box (mindattic-01) on its own
+ports, and holds a mesh certificate with the `rendezvous` role. Either can be removed without the other.
+
+**Register.** Each node keeps a mutual-TLS QUIC connection (ALPN `mindattic-rdv/1`) to the rendezvous, UDP
+`MeshRendezvousPort` (7446), with a WSS fallback on TCP 443. It registers its candidates: LAN addresses and port, any
+overlay address (Tailscale or MindAttic.Mesh while they exist), and the public address and port the rendezvous observed
+(the reflexive address, the STUN idea without STUN's protocol). Registration refreshes every 25 s, which also keeps NAT
+mappings open. The rendezvous checks the roster on every registration and lookup.
+
+**Lookup and punch.** A node that wants a peer asks the rendezvous, which sends both sides each other's candidates and a
+shared start time; both then start QUIC handshakes at every candidate at once (section 8 for the order).
+
+**Relay.** If no direct path is up within `MeshPunchTimeoutSeconds` (8), both sides ask the rendezvous for a relay
+allocation with the same session id. The relay forwards UDP datagrams between the two (QUIC carrier), or splices two
+WebSockets on 443 (WebSocket carrier). The end-to-end mutual TLS handshake runs through it, so the relay sees only
+ciphertext, packet sizes and timing. Quotas per node: `MeshRelayMbpsPerNode` (20) and `MeshRelayGbPerDay` (50),
+metrics per node (bytes, sessions, drops) in the service's log. The link manager keeps trying a direct path every
+`MeshDirectRetrySeconds` (60) and moves off the relay when one comes up.
+
+**What the rendezvous knows.** Which nodes are online, their addresses, who connects to whom and when, and relayed byte
+counts. Not the content of any channel, any secret or any key. If it is down, nodes on one LAN and nodes with a link
+already up keep working; new remote links wait, then fall back to Tailscale while it is still configured.
+
+## 7. LAN discovery (M.ORCH-T3699)
+
+Every `MeshLanAnnounceSeconds` (10) and on network change, the link manager multicasts to `239.255.77.77:7447` (and the
+IPv6 link-local equivalent `ff02::7747`) an announcement: `meshTag` (8 random bytes fixed per mesh, in the roster),
+NodeId, addresses, QUIC port, unix time, and an ECDSA signature over those fields with the node key. A receiver ignores
+other `meshTag`s, checks the NodeId is a member, verifies the signature with that member's certificate (cached from
+earlier links or fetched from the roster's certificate list), and drops announcements more than 120 s old or not newer
+than the last seen from that NodeId. A valid announcement is only a hint: the link is still authenticated by mutual TLS.
+On a network that blocks multicast, the rendezvous's LAN candidates do the same job.
+
+## 8. Peer links (M.ORCH-T3700, T3701)
+
+**Decision: QUIC first, WebSocket second, same security in both.**
+
+- **QUIC carrier.** `System.Net.Quic` over MsQuic, UDP `MeshQuicPort` (7445), TLS 1.3 only, ALPN `mindattic-mesh/1`,
+  client and server certificates both required and validated as in section 3. 0-RTT is off (no replayable early
+  data). Idle timeout 30 s, keep-alive 10 s, connection migration on so a laptop changing networks keeps its link.
+- **WebSocket carrier.** For networks that block UDP: a WebSocket to the peer's Gateway on 7443 at `/mesh/link`, or a
+  WebSocket spliced by the relay. Inside it, `SslStream` runs TLS 1.3 with the same mesh certificates both ways and the
+  same ALPN, and the mux framing (contract section 5) carries the channels. The outer TLS of the Gateway or relay is
+  only a carrier; it is not what authenticates the peer.
+- **Path order.** The link manager tries candidates in this order and keeps the first that completes: LAN, direct
+  public, punched, overlay address (Tailscale or MindAttic.Mesh, while present), relay over QUIC, relay over WebSocket.
+  It reports the path (`lan`, `direct`, `punched`, `overlay`, `relay`, `relay-ws`) and the RTT to `orchestrator mesh
+  doctor` and the dashboard (M.ORCH-T3707).
+- **One link per pair.** When both sides dial at once, the link dialled by the lower NodeId is kept and the other is
+  closed after the handshake.
+- **Reconnect.** Jittered exponential backoff from 0.5 s to 30 s. Channels that can resume (ui-sync, term-stream,
+  chat-session, file-transfer) resume from their last acknowledged position on the new link.
+
+**Downgrade.** There is nothing to negotiate down: TLS 1.3 only, one ALPN per major protocol version, and the carrier
+choice changes only the path, never the authentication or the cipher suites (TLS 1.3's own downgrade sentinel covers
+the version). An attacker who blocks UDP forces the WebSocket carrier or the relay, which costs speed, not security. A
+peer whose `hello` reports a protocol version below `MeshTransportMinProtocol` is refused with a message naming both
+versions, as `MeshCompat` does today.
+
+## 9. Channels (M.ORCH-T3702 to T3705, T3711)
+
+A channel is one QUIC stream (or one mux stream on the WebSocket carrier). Its first frame is `channel.open` with the
+kind and metadata; the receiver checks the peer is allowed that kind and either accepts or closes with a reason.
+
+| Kind | Streams | Carries | Allowed for | Priority |
+|---|---|---|---|---|
+| `rpc` | one per link, opened first | JSON-RPC 2.0: `hello` (protocol, build vN, roster version, capabilities), roster fetch, ping, health, `/mesh/join` and `/mesh/poke` equivalents, CLI start | every member | highest |
+| `ui-sync` | one per link | MeshUiReplica rows and batches exactly as MESH_ARCHITECTURE.md section j (`{scope, k, v, deleted, rev, by, byUser, at, op}`, `{epoch, from, to, rows}`), acks with watermark | every member | high |
+| `term-stream` | one per watched or driven session | the bytes and control messages `/sessions/{id}/stream` carries today, with the keyboard-holder rules | peer scope: list, watch, interact (as today) | normal |
+| `chat-session` | one per remote chat | the `chat.*` subset the Gateway's `/chats` routes proxy to ChatHost | peer scope, same ACL and sharing as `/sessions` | normal |
+| `file-transfer` | one per file | 1 MiB chunks, SHA-256 per chunk and for the whole file, resume from the last verified chunk, written to a temp name and renamed | every member, into the receiving node's inbox folder only | low |
+| `deploy` | one per deploy | a build manifest (files, sizes, hashes, vN) then its files over file-transfer chunks; applied only through `run.ps1` and its busy gate | issuer nodes only | low |
+| `db-tunnel` | one per SQL connection | TCP bytes to SQL Server's loopback port on mindattic-01 | the rendezvous node only accepts it; every member may open it | normal |
+
+Every handler is the existing Gateway or Core logic with the authenticated NodeId (and its machine name from the roster)
+in place of the peer token, so the ACL and sharing rules do not fork. Flow control is per stream (QUIC's own, or the mux's
+credit window of 256 KB), so a big file never stalls a keystroke. Non-idempotent rpc calls carry a request id that the
+receiver remembers for 10 minutes, so a retried call after a reconnect runs once.
+
+**UI state over peers (T3704).** Stage 1: rows keep their order from the shared database's `mesh_ui_rev`; ui-sync
+replaces the `/mesh/poke` hint and the `/mesh/ui/stream` WebSocket as the push path, and the 30 s read of the store stays
+as the floor. Stage 2, so the database can become optional: a row written while the store is unreachable carries a
+hybrid logical clock `(wallMs, counter, NodeId)`; merge stays last-writer-wins per key, ordered by `rev` when both rows
+have one and by the clock otherwise, ties broken by NodeId; the outbox writes it to the store when it is back with
+`if-unchanged`, as section j already says. Anything that must happen at most once (claims) stays in the database with
+fencing.
+
+**SQL (db-tunnel).** SQL Server on mindattic-01 then listens on loopback only. The node's connection string points at a
+local port the Gateway opens, which tunnels to it. SQL keeps its own logins and TLS; the tunnel adds mesh
+authentication in front, and removes the need to expose 1433 on any network.
+
+## 10. Relation to MindAttic.Mesh and IMeshOverlay (M.ORCH-T3706)
+
+- **Different layers.** MindAttic.Mesh (M.ORCH-T3363) is an IP overlay: a VPN that gives each node an address in
+  `198.19.128.0/20` and a name under `mesh.internal`, for any program (RDP from the phone included). The transport is
+  links between Orchestrator processes and needs no overlay. If an overlay is up, its address is just one more
+  candidate, still under mesh mutual TLS.
+- **The seam.** `IMeshOverlay` (docs/contracts/OVERLAY.md) gains a third kind, `MindAtticTransport`. Its `Peers()` come
+  from the roster joined with link state (`Online` = a link is up), `ResolveAsync(name)` returns the peer's NodeId
+  endpoint, `Health` is `Up` when the rendezvous registration or at least one link is up, `Degraded` when only relayed
+  links are up, `Down` otherwise, and `SelfAddresses` is empty and `IsOverlayAddress` always false, because a transport
+  connection is not an IP address: the Gateway learns it came over the transport from the channel itself, with the
+  NodeId already authenticated. A new `IMeshTransport` (open a channel to a NodeId, accept channels by kind) is what the
+  Gateway and Core call to reach a peer.
+- **The setting.** `mesh.transport` = `tailscale` (default until cut-over), `mindattic` or `both`. With `both`, peer
+  traffic tries the transport first and falls back to the Tailscale URL in `mesh_members`; each request logs which one
+  it used.
+
+## 11. Threat model
+
+Assets: the Claude CLIs a peer can drive (they hold commit rights), the shared database, node keys, issuer keys and the
+root key, chat and terminal content, deployed builds. Adversaries: someone on the same LAN or Wi-Fi; someone on the
+internet path or the ISP; whoever controls the rendezvous box; a thief with a lost laptop; malware running as another
+Windows user on a node. Out of scope: malware running as the Orchestrator's own Windows user (it can already drive the
+CLIs directly) and a compromised owner who approves a join.
+
+| Component | Spoofing | Tampering | Repudiation | Information disclosure | Denial of service | Elevation of privilege |
+|---|---|---|---|---|---|---|
+| Node key store | another user reading the key: non-exportable CNG or DPAPI `CurrentUser`, user-only ACL | swapped key file: NodeId is the key's hash, peers notice the change | n/a | key never logged, backed up or sent | deleted key: node re-joins | admin on the node can take the key: revoke the node |
+| Join | guessing a code: 60 bits, 5 tries, 10 minutes, rate limit at the rendezvous; MITM: two-way HMAC binding over the chain | CSR altered in flight: its hash is in the HMAC | approvals logged with approver, machine, NodeId | code shown only on the issuer's screen, never logged | code flooding: per-source limit, codes expire | joining without a person: every join needs an approval prompt |
+| Roster and revocation | forged roster: signature by a non-revoked issuer, version must rise | rollback to an older roster: versions only go up | every roster records who signed and why | lists machine names and NodeIds only | a stolen issuer revoking everyone: root override, owner recovers | an issuer can mint nodes: issuers are owner nodes only; revoke a lost one |
+| Rendezvous | fake rendezvous: needs a mesh cert with the `rendezvous` role | altered candidates: worst case a failed or relayed link, mTLS still decides | registration and relay logs per NodeId | sees who talks to whom, addresses, sizes and timing; no content | down: LAN and existing links keep working, Tailscale fallback while configured | none: it can't open channels it isn't a party to |
+| Relay | n/a (end-to-end mTLS through it) | dropped or altered packets: TLS detects, link reconnects | byte counts per node | ciphertext only | quotas per node; one node can't starve others | none |
+| LAN discovery | fake announcement: signed by a member key, 120 s window, monotonic per NodeId | n/a | n/a | reveals that a mesh node is on this LAN and its addresses | announcement flood: rate limit per source, ignore non-members | none: only a hint, link still mTLS |
+| Peer link | impersonating a peer: mutual TLS 1.3 to the mesh root, NodeId in roster, expected NodeId | TLS record integrity | link open and close logged with NodeId and path | TLS 1.3 encryption; 0-RTT off | UDP blocked: WebSocket carrier; reconnect backoff | old protocol peer: `MeshTransportMinProtocol` |
+| Channels | n/a (identity from the link) | replayed rpc: request ids remembered 10 minutes; ui-sync idempotent by `op_id` | the Gateway's existing session and interact logs, now with NodeId | channel access by kind and ACL; file-transfer writes only to the inbox | per-stream flow control and priorities | deploy only from issuer nodes and only through the busy gate; db-tunnel only to the rendezvous node |
+| Logs | n/a | n/a | n/a | no keys, codes, tokens or channel payloads logged; NodeIds and machine names are | log growth capped by LogPruner | n/a |
+
+**Security review (M.ORCH-T3709)** checks each row: key storage, certificate validation (including the expected
+NodeId on dial), replay, downgrade, join brute force, relay abuse, secrets in logs. Each finding is fixed or filed.
+
+## 12. Migration off Tailscale (M.ORCH-T3706 to T3710)
+
+1. **Install, off.** The transport ships with `mesh.transport = tailscale`. Nodes make keys, the first node creates the
+   root and becomes an issuer, others join with codes. Links come up and are measured but carry nothing.
+2. **Side by side.** `both` on SnowCrash and Omni: peer traffic prefers the transport, Tailscale is the fallback.
+   `orchestrator mesh doctor` shows each peer's path on both.
+3. **Soak and review.** 24 hours on both nodes (M.ORCH-T3708): replica convergence, stream latency, reconnects across
+   sleep and network changes, relay fallback with UDP blocked. Then the security review (T3709).
+4. **Owner sign-off, then default.** `mindattic` becomes the default (T3710). setup-node and setup-host stop requiring
+   Tailscale: join codes replace whois and the nonce, the deploy and file-transfer channels replace `tailscale ssh` and
+   `tailscale file cp` for setup and invites, and db-tunnel replaces SQL over the tailnet. Tailscale stays an optional
+   path and is what the phone's RDP uses until the overlay decision covers it.
+5. **Rollback, per node.** Set `mesh.transport` back to `tailscale`; nothing else changes, because Tailscale config,
+   peer keys and `mesh_members` URLs stay in place until the owner removes them by hand.
+
+## 13. Settings
+
+Every number here is a Vault setting (ORCH-LAW-5); defaults in brackets: `MeshNodeCertDays` (90),
+`MeshJoinCodeMinutes` (10), `MeshJoinCodeAttempts` (5), `MeshRotateGraceHours` (24), `MeshRendezvousPort` (7446),
+`MeshQuicPort` (7445), `MeshPunchTimeoutSeconds` (8), `MeshDirectRetrySeconds` (60), `MeshLanAnnounceSeconds` (10),
+`MeshRelayMbpsPerNode` (20), `MeshRelayGbPerDay` (50), `MeshTransportMinProtocol` (1), plus `mesh.transport`
+(`tailscale`) and the rendezvous address.
+
+## 14. Open questions for the owner
+
+- Whether the overlay (MindAttic.Mesh, M.ORCH-T3363) is still wanted once this transport carries all Orchestrator
+  traffic; it would then serve RDP and non-Orchestrator traffic only.
+- Where the root key's offline copy lives (a USB key in a drawer, or the owner's password manager as an attachment).

@@ -7,6 +7,12 @@ pairing, revocation, cluster-wide pacing, version skew, lost-peer display and th
 so far" for exactly what, and what each still lacks). Milestone 2, the placement scorer (M.ORCH-T2573 to M.ORCH-T2576), is
 not built: each machine still claims from the shared database through its own /allocate.
 
+Everything below rides Tailscale today. Its planned replacement, MindAttic's own mesh transport (node keys and a mesh
+CA, join codes, a rendezvous and relay, QUIC peer links with typed channels), is designed in
+[electron/mesh-transport.md](electron/mesh-transport.md) with its wire in
+[contracts/MESH_TRANSPORT.md](contracts/MESH_TRANSPORT.md) (M.ORCH-T3693); it runs beside Tailscale until the owner
+signs off the cut-over.
+
 ## Summary: every decision on one screen
 
 1. **Every machine is a full Orchestrator.** Each runs its own daemon, CLIs, gateway and dashboard, and can always work
