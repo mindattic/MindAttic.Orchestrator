@@ -17,6 +17,7 @@ public sealed class InstallerTests
         _daemonStarts.Clear();
         Installer.EndLegacyTask = () => _taskEnds++;
         Installer.StartDaemonHook = _daemonStarts.Add;
+        LegacyExeMigration.Find = () => ([], []);
     }
 
     [TearDown]
@@ -24,6 +25,7 @@ public sealed class InstallerTests
     {
         Installer.EndLegacyTask = Installer.DefaultEndLegacyTask;
         Installer.StartDaemonHook = Installer.DefaultStartDaemon;
+        LegacyExeMigration.Find = LegacyExeMigration.DefaultFind;
     }
 
     [Test]
@@ -268,6 +270,31 @@ public sealed class InstallerTests
             Assert.That(File.ReadAllText(installer.InstalledDaemonExe), Is.EqualTo("daemon v2"), "the new build took the name");
             var aside = Directory.GetFiles(installer.InstallDir, Installer.DaemonExeName + ".*.old");
             Assert.That(aside.Select(File.ReadAllText), Is.All.EqualTo("daemon v1"), "only the old build was moved aside");
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [Test]
+    public void An_install_removes_the_old_wpf_exe_files_once_the_new_exe_is_in_and_leaves_the_TermHost_folder()
+    {
+        // M.ORCH-T3636: an install over a MindAttic.Orchestrator.Desktop.exe install moves it to the Wpf name.
+        var root = Path.Combine(Path.GetTempPath(), "orch-legacy-wpf-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var installer = new Installer(Path.Combine(root, "Apps"));
+            var publish = Path.Combine(root, "publish");
+            var termHost = Path.Combine(installer.InstallDir, "TermHost", "1.0.0");
+            Directory.CreateDirectory(termHost);
+            Directory.CreateDirectory(publish);
+            File.WriteAllText(Path.Combine(termHost, "MindAttic.Orchestrator.TermHost.exe"), "termhost");
+            foreach (var name in LegacyExeMigration.OldFileNames) File.WriteAllText(Path.Combine(installer.InstallDir, name), "old");
+            File.WriteAllText(Path.Combine(publish, Installer.ExeName), "wpf v2");
+
+            installer.Install(Path.Combine(publish, Installer.ExeName), force: true);
+
+            Assert.That(File.ReadAllText(installer.InstalledExe), Is.EqualTo("wpf v2"));
+            Assert.That(LegacyExeMigration.OldFileNames.Where(n => File.Exists(Path.Combine(installer.InstallDir, n))), Is.Empty);
+            Assert.That(File.Exists(Path.Combine(termHost, "MindAttic.Orchestrator.TermHost.exe")), Is.True, "a TermHost is never touched");
         }
         finally { Directory.Delete(root, recursive: true); }
     }

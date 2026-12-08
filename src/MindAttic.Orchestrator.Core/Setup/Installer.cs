@@ -172,8 +172,9 @@ public sealed class Installer
         }
         InstallLegacyCopy(runningExe);
         InstallDaemonCopy(runningExe);
-        foreach (var aside in SafeFiles(InstallDir, ExeName + ".*.old"))
+        foreach (var aside in SafeFiles(InstallDir, ExeName + ".*.old").Concat(SafeFiles(InstallDir, LegacyExeMigration.OldExeName + ".*.old")))
             try { File.Delete(aside); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        if (LegacyExeMigration.Run(InstallDir) is { } migrated) OrchestratorLog.For("Installer").Information("Install: {Did:l}", migrated);
         CleanupTermHosts();
         CleanupGateways();
         CleanupTermViewers();
@@ -330,22 +331,26 @@ public sealed class Installer
 
     private string LegacyExe => Path.Combine(InstallDir, LegacyExeName);
 
+    /// <summary>The WPF dashboard exe before M.ORCH-T3635, which <see cref="LegacyExeMigration"/> moves the install off.</summary>
+    private string LegacyWpfExe => Path.Combine(InstallDir, LegacyExeMigration.OldExeName);
+
     /// <summary>An old build <see cref="CopyOverInstalled"/> or <see cref="InstallDaemonCopy"/> moved aside: <c>{InstalledExe}.{pid}.{stamp}.old</c>
     /// (or the same for <see cref="InstalledDaemonExe"/>) in the install folder.</summary>
     private bool IsMovedAside(string path) =>
         SamePath(Path.GetDirectoryName(path) ?? "", InstallDir) &&
         (Path.GetFileName(path).StartsWith(ExeName + ".", StringComparison.OrdinalIgnoreCase) ||
-         Path.GetFileName(path).StartsWith(DaemonExeName + ".", StringComparison.OrdinalIgnoreCase)) &&
+         Path.GetFileName(path).StartsWith(DaemonExeName + ".", StringComparison.OrdinalIgnoreCase) ||
+         Path.GetFileName(path).StartsWith(LegacyExeMigration.OldExeName + ".", StringComparison.OrdinalIgnoreCase)) &&
         path.EndsWith(".old", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Stops the installed dashboard and daemon, by their exact exe paths: the dashboard exe, its old-named copy and the headless
-    /// daemon exe (M.ORCH-T1944). Never a TermHost (M.ORCH-T932): it is a different exe name under <c>TermHost\&lt;version&gt;\</c>, each
+    /// <summary>Stops the installed dashboard and daemon, by their exact exe paths: the dashboard exe, its old-named copy, the dashboard
+    /// under its name before M.ORCH-T3635 (so its files can go, M.ORCH-T3636) and the headless daemon exe (M.ORCH-T1944). Never a TermHost (M.ORCH-T932): it is a different exe name under <c>TermHost\&lt;version&gt;\</c>, each
     /// running CLI keeps its host across an upgrade, and the path check below leaves anything under that folder alone.</summary>
     public void StopInstalledCopies()
     {
         EndLegacyTask();
-        var installed = new[] { InstalledExe, LegacyExe, InstalledDaemonExe };
-        foreach (var p in new[] { ExeName, LegacyExeName, DaemonExeName }.SelectMany(n => Process.GetProcessesByName(Path.GetFileNameWithoutExtension(n))))
+        var installed = new[] { InstalledExe, LegacyExe, LegacyWpfExe, InstalledDaemonExe };
+        foreach (var p in new[] { ExeName, LegacyExeName, LegacyExeMigration.OldExeName, DaemonExeName }.SelectMany(n => Process.GetProcessesByName(Path.GetFileNameWithoutExtension(n))))
         {
             try
             {
