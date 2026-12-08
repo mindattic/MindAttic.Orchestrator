@@ -1,0 +1,40 @@
+{
+  // Every count and threshold of the frontend stress harness (M.ORCH-T3944). Each has the same default in StressOptions.cs
+  // and an option on the command line: frontend-stress plan --help lists them.
+
+  // The frontends compared, each attached to the same UiHost. %VAR% is expanded.
+  "frontends": [
+    { "name": "electron", "exe": "%MINDATTIC_RELEASE%MindAttic.Orchestrator\\MindAttic.Orchestrator.Electron.exe" },
+    { "name": "tauri", "exe": "%MINDATTIC_RELEASE%MindAttic.Orchestrator\\MindAttic.Orchestrator.Tauri.exe" },
+    { "name": "maui", "exe": "%MINDATTIC_RELEASE%MindAttic.Orchestrator\\MindAttic.Orchestrator.Maui.exe" }
+  ],
+
+  // Fake CLIs streaming at once, one run per count.
+  "cliCounts": [ 4, 16, 32 ],
+  "bytesPerSecondPerCli": 16384,
+
+  // A scenario may name its own cliCounts and bytesPerSecondPerCli; one that doesn't takes the ones above.
+  "scenarios": [
+    { "name": "idle", "cliCounts": [ 0 ], "bytesPerSecondPerCli": 0 },
+    { "name": "stream" }
+  ],
+
+  // One run: load starts, settleSeconds pass unmeasured, then measureSeconds are sampled every sampleSeconds.
+  "settleSeconds": 30,
+  "measureSeconds": 120,
+  "sampleSeconds": 1,
+  "repeats": 3,
+  "soakHours": 8,
+
+  // A run fails past any of these: memory growing faster than leakMbPerHour, input-to-echo p95 over echoMs, or the
+  // frontend going stallMs without answering.
+  "thresholds": {
+    "leakMbPerHour": 20,
+    "echoMs": 50,
+    "stallMs": 250
+  },
+
+  // Results go in <resultsRoot>\results\<utc>\<frontend>\. Empty: the workspace temp root (%MINDATTIC_TEMP%Temp, else
+  // this process's temp folder) \frontend-stress.
+  "resultsRoot": ""
+}

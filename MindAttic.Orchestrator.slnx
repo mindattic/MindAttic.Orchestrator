@@ -10,5 +10,6 @@
   <Project Path="src/MindAttic.Orchestrator.TermViewer/MindAttic.Orchestrator.TermViewer.csproj" />
   <Project Path="src/MindAttic.Orchestrator.Rendezvous/MindAttic.Orchestrator.Rendezvous.csproj" />
   <Project Path="src/MindAttic.Orchestrator.UiHost/MindAttic.Orchestrator.UiHost.csproj" />
+  <Project Path="tools/frontend-stress/MindAttic.Orchestrator.FrontendStress.csproj" />
   <Project Path="tests/MindAttic.Orchestrator.Tests/MindAttic.Orchestrator.Tests.csproj" />
 </Solution>
