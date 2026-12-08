@@ -13,7 +13,6 @@ import { carryOut } from "./hostInstruction";
 export const pendingReasons = {
   teamWall: "The team wall comes to Electron with M.ORCH-T3738.",
   quickSaveAll: "Quick Save All still runs in WPF's dashboard only (M.ORCH-T4082).",
-  quicksaveShown: "Quicksave shown CLI still runs in WPF's dashboard only (M.ORCH-T4082).",
   quickLoadAll: "Quick Load All still runs in WPF's dashboard only (M.ORCH-T4082).",
   projectSettings: "Project settings, Provider and Model need commands in Core (M.ORCH-T4083).",
   commit: "Commit and push needs the commit dialogs in Electron.",

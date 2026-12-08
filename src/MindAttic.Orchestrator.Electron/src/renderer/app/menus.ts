@@ -8,6 +8,7 @@ import { toggleCompact } from "../shell/PhoneLayout";
 import {
   cliShown,
   jumpToWaiting,
+  quicksaveShownCli,
   renameShownCli,
   resetZoom,
   stepCli,
@@ -114,6 +115,13 @@ export const commands: readonly CommandContribution[] = [
     run: toggleBroadcast,
   },
   {
+    id: "orchestrator.sessions.quicksaveShown",
+    title: "Quicksave shown CLI",
+    category: "Dashboard",
+    enabled: cliShown,
+    run: quicksaveShownCli,
+  },
+  {
     id: "orchestrator.zoom.in",
     title: "Zoom in",
     category: "View",
@@ -203,7 +211,7 @@ export const menus: readonly MenuContribution[] = [
     { id: "orchestrator.dashboard.window", label: "Dashboard window" },
     separator,
     pendingItem("orchestrator.sessions.quickSaveAll", "Quick Save All", pendingReasons.quickSaveAll),
-    pendingItem("orchestrator.sessions.quicksaveShown", "Quicksave shown CLI", pendingReasons.quicksaveShown),
+    { id: "orchestrator.sessions.quicksaveShown", label: "Quicksave shown CLI" },
     pendingItem("orchestrator.sessions.quickLoadAll", "Quick Load All", pendingReasons.quickLoadAll),
     separator,
     { id: "shell.about", label: "About" },

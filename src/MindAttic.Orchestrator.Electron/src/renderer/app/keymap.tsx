@@ -14,6 +14,7 @@ interface KeymapState {
   readonly broadcast: BroadcastSlice | undefined;
   readonly rename: (params: { tabId: string; title: string }) => Promise<unknown>;
   readonly pause: (params: ReturnType<typeof pauseCall>) => Promise<unknown>;
+  readonly quicksave: (params: { sessionId: string }) => Promise<unknown>;
 }
 
 let state: KeymapState | undefined;
@@ -67,6 +68,14 @@ export const toggleBroadcast = async (): Promise<void> => {
   if (done === undefined) toast({ kind: "error", message: "Couldn't change the broadcast." });
 };
 
+/** Dashboard > Quicksave shown CLI: Core saves the shown CLI's handoff and says how it went in a shared notification. */
+export const quicksaveShownCli = async (): Promise<void> => {
+  const sessionId = shownTabId();
+  if (!sessionId) return;
+  const done = await state?.quicksave({ sessionId });
+  if (done === undefined) toast({ kind: "error", message: "Couldn't quicksave the shown CLI." });
+};
+
 /** Whether the shell can zoom this window (the ShellApi's zoom capability): when the zoom keys apply. */
 export const zoomAvailable = (): boolean => platform().capabilities.zoom;
 
@@ -88,6 +97,7 @@ export function KeymapHost() {
   const broadcast = host.useHostState("broadcast");
   const rename = host.useHostCall("cmd.tab.rename");
   const pause = host.useHostCall("cmd.broadcast.pause");
+  const quicksave = host.useHostCall("cmd.sessions.quicksaveShown");
   useEffect(() => {
     const own: KeymapState = {
       tabs,
@@ -95,11 +105,12 @@ export function KeymapHost() {
       broadcast,
       rename: (params) => rename.call(params),
       pause: (params) => pause.call(params),
+      quicksave: (params) => quicksave.call(params),
     };
     state = own;
     return () => {
       if (state === own) state = undefined;
     };
-  }, [tabs, waiting, broadcast, rename, pause]);
+  }, [tabs, waiting, broadcast, rename, pause, quicksave]);
   return null;
 }

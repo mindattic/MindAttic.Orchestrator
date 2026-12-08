@@ -69,7 +69,7 @@ in full. Electron ticket names are all `M.ORCH-T`; `none` means no ticket yet an
 | 44 | Dashboard > Open Tickets | `MainWindow.MainMenu.cs` `OpenTicketsAppCommand` | M.ORCH-T3905 |
 | 45 | Dashboard > User Management | `MainWindow.MainMenu.cs` | M.ORCH-T3745 |
 | 46 | Dashboard > Settings | `MainWindow.MainMenu.cs` | M.ORCH-T3748 |
-| 47 | Dashboard > Quick Save All, Quicksave shown CLI, Quick Load All | `MainWindow.MainMenu.cs` | none |
+| 47 | Dashboard > Quick Save All, Quicksave shown CLI, Quick Load All | `MainWindow.MainMenu.cs` | M.ORCH-T4113 (Quicksave shown CLI), M.ORCH-T4082 |
 | 48 | Dashboard > About | `MainWindow.MainMenu.cs` | M.ORCH-T3612 |
 | 49 | Projects > Open Project... | `MainWindow.MainMenu.cs`, cs `ShowOpenProjectWindow` | M.ORCH-T3742 |
 | 50 | Git > Commit and push projects... | `MainWindow.MainMenu.cs`, cs `OpenCommitProjects` | M.ORCH-T3744 |
