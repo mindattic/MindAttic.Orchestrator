@@ -1,0 +1,6 @@
+{
+  "main": "dist/chathost.cjs",
+  "output": "dist/chathost.blob",
+  "disableExperimentalSEAWarning": true,
+  "useCodeCache": false
+}
