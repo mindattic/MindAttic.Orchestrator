@@ -567,6 +567,14 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public int MeshResourcePublishSeconds { get; init; } = 30;
 
+    /// <summary>Whether this node announces itself to, and listens for, mesh nodes on its local network (M.ORCH-T3699).</summary>
+    [MeshShared]
+    public bool MeshLanDiscovery { get; init; } = true;
+
+    /// <summary>Seconds between this node's signed LAN announcements (M.ORCH-T3699).</summary>
+    [MeshShared]
+    public int MeshLanAnnounceSeconds { get; init; } = 5;
+
     /// <summary>Seconds between the daemon's passes taking this machine's cross-machine mail (<c>mesh_mail</c>) into its local
     /// mailbox and sending read receipts back (M.ORCH-T2717).</summary>
     [MeshShared]

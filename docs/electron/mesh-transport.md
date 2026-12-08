@@ -162,9 +162,9 @@ already up keep working; new remote links wait, then fall back to Tailscale whil
 
 ## 7. LAN discovery (M.ORCH-T3699)
 
-Every `MeshLanAnnounceSeconds` (10) and on network change, the link manager multicasts to `239.255.77.77:7447` (and the
-IPv6 link-local equivalent `ff02::7747`) an announcement: `meshTag` (8 random bytes fixed per mesh, in the roster),
-NodeId, addresses, QUIC port, unix time, and an ECDSA signature over those fields with the node key. A receiver ignores
+Every `MeshLanAnnounceSeconds` (5) and on network change, the link manager multicasts to `239.255.77.77:7447` (and the
+IPv6 link-local equivalent `ff02::7747`) an announcement: `meshTag` (the 8 bytes of the mesh id),
+NodeId, the SHA-256 of its certificate (which the dialled peer must present at TLS), addresses, QUIC port, unix time, and an ECDSA signature over those fields with the node key. A receiver ignores
 other `meshTag`s, checks the NodeId is a member, verifies the signature with that member's certificate (cached from
 earlier links or fetched from the roster's certificate list), and drops announcements more than 120 s old or not newer
 than the last seen from that NodeId. A valid announcement is only a hint: the link is still authenticated by mutual TLS.
@@ -287,7 +287,7 @@ NodeId on dial), replay, downgrade, join brute force, relay abuse, secrets in lo
 
 Every number here is a Vault setting (ORCH-LAW-5); defaults in brackets: `MeshNodeCertDays` (90),
 `MeshJoinCodeMinutes` (10), `MeshJoinCodeAttempts` (5), `MeshRotateGraceHours` (24), `MeshRendezvousPort` (7446),
-`MeshQuicPort` (7445), `MeshPunchTimeoutSeconds` (8), `MeshDirectRetrySeconds` (60), `MeshLanAnnounceSeconds` (10),
+`MeshQuicPort` (7445), `MeshPunchTimeoutSeconds` (8), `MeshDirectRetrySeconds` (60), `MeshLanAnnounceSeconds` (5), `MeshLanDiscovery` (on),
 `MeshRelayMbpsPerNode` (20), `MeshRelayGbPerDay` (50), `MeshTransportMinProtocol` (1), plus `mesh.transport`
 (`tailscale`) and the rendezvous address.
 

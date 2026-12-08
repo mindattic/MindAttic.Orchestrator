@@ -517,6 +517,17 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(5, 3600)]
     public int MeshResourcePublishSeconds { get; set; } = 30;
 
+    /// <summary>Whether this node announces itself to, and listens for, mesh nodes on its local network (M.ORCH-T3699).</summary>
+    [Setting("Find mesh nodes on the LAN", Group = "Scheduler", Order = 11,
+        Help = "This machine announces itself on its local network with a signed multicast message and listens for the other mesh machines' announcements, so machines on the same network link directly without the rendezvous. An announcement is only a hint: every link is still checked by its mesh certificate. Off sends and listens to nothing.")]
+    public bool MeshLanDiscovery { get; set; } = true;
+
+    /// <summary>Seconds between this node's signed LAN announcements (M.ORCH-T3699).</summary>
+    [Setting("LAN announcement (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds between this machine's signed announcements on its local network, when finding mesh nodes on the LAN is on.")]
+    [SettingRange(1, 3600)]
+    public int MeshLanAnnounceSeconds { get; set; } = 5;
+
     /// <summary>Seconds between the daemon's cross-machine mail relay passes (M.ORCH-T2717).</summary>
     [Setting("Mesh mail relay (seconds)", Group = "Scheduler", Order = 11,
         Help = "Seconds between the daemon's passes over the shared mesh database's mail table: messages other machines sent to CLIs here are put in the local mailbox (each CLI takes its mail at its next prompt), and read receipts go back for the ones already taken.")]
@@ -2551,6 +2562,8 @@ public sealed class OrchestratorVaultSettings
         MeshAgentPublishSeconds = s.MeshAgentPublishSeconds,
         MeshBuildReportSeconds = s.MeshBuildReportSeconds,
         MeshResourcePublishSeconds = s.MeshResourcePublishSeconds,
+        MeshLanDiscovery = s.MeshLanDiscovery,
+        MeshLanAnnounceSeconds = s.MeshLanAnnounceSeconds,
         MeshMailRelaySeconds = s.MeshMailRelaySeconds,
         MeshMailWaitPollSeconds = s.MeshMailWaitPollSeconds,
         MeshMirrorStaleSeconds = s.MeshMirrorStaleSeconds,
@@ -2986,6 +2999,8 @@ public sealed class OrchestratorVaultSettings
         MeshAgentPublishSeconds = MeshAgentPublishSeconds,
         MeshBuildReportSeconds = MeshBuildReportSeconds,
         MeshResourcePublishSeconds = MeshResourcePublishSeconds,
+        MeshLanDiscovery = MeshLanDiscovery,
+        MeshLanAnnounceSeconds = MeshLanAnnounceSeconds,
         MeshMailRelaySeconds = MeshMailRelaySeconds,
         MeshMailWaitPollSeconds = MeshMailWaitPollSeconds,
         MeshMirrorStaleSeconds = MeshMirrorStaleSeconds,
