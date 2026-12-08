@@ -26,9 +26,15 @@ function Get-AppProcesses([string]$Name) {
     @(Get-CimInstance Win32_Process -Filter "Name='$Name.exe'" -ErrorAction SilentlyContinue)
 }
 
-# Whether a dashboard (MindAttic.Orchestrator.Desktop, or an old install's MindAttic.Orchestrator) runs in a desktop session.
+# The dashboard's running processes under any of its names: MindAttic.Orchestrator.Wpf, MindAttic.Orchestrator.Desktop on a node
+# not yet migrated (M.ORCH-T3635), or an old install's MindAttic.Orchestrator.
+function Get-DashboardProcesses {
+    @(@(Get-AppProcesses 'MindAttic.Orchestrator.Wpf') + @(Get-AppProcesses 'MindAttic.Orchestrator.Desktop') + @(Get-AppProcesses 'MindAttic.Orchestrator'))
+}
+
+# Whether a dashboard runs in a desktop session.
 function Test-DashboardUp {
-    @(@(Get-AppProcesses 'MindAttic.Orchestrator.Desktop') + @(Get-AppProcesses 'MindAttic.Orchestrator') | Where-Object { $_.SessionId -gt 0 }).Count -gt 0
+    @(Get-DashboardProcesses | Where-Object { $_.SessionId -gt 0 }).Count -gt 0
 }
 
 # Waits up to $Seconds for a dashboard to run in a desktop session (an installer that restarts it takes a moment).
@@ -86,8 +92,8 @@ function Remove-AtLogonStarts {
 # Stops what an earlier remote run left in session 0: the dashboard, the daemon (first, so it doesn't restart its gateway), the
 # gateway, TermViewers and test hosts. Never a TermHost: a CLI may be running in it.
 function Stop-SessionZeroLeftovers {
-    foreach ($name in 'MindAttic.Orchestrator.Daemon', 'MindAttic.Orchestrator.Desktop', 'MindAttic.Orchestrator', 'MindAttic.Orchestrator.Gateway',
-            'MindAttic.Orchestrator.TermViewer', 'testhost') {
+    foreach ($name in 'MindAttic.Orchestrator.Daemon', 'MindAttic.Orchestrator.Wpf', 'MindAttic.Orchestrator.Desktop', 'MindAttic.Orchestrator',
+            'MindAttic.Orchestrator.Gateway', 'MindAttic.Orchestrator.TermViewer', 'testhost') {
         foreach ($p in @(Get-AppProcesses $name | Where-Object { $_.SessionId -eq 0 -and $_.ProcessId -ne $PID })) {
             try { Stop-Process -Id $p.ProcessId -Force -ErrorAction Stop; Write-Host "Stopped $name ($($p.ProcessId)) left in session 0." -ForegroundColor Cyan }
             catch { Write-Host "Couldn't stop $name ($($p.ProcessId)) in session 0: $($_.Exception.Message)" -ForegroundColor Yellow }
@@ -101,13 +107,13 @@ function Repair-InteractiveApps([string]$InstallDir, [int]$GatewayWaitSeconds = 
     Write-Host 'Running in session 0 (over SSH): starting the Orchestrator in the signed-in user''s desktop session (M.ORCH-T2817)...' -ForegroundColor Cyan
     Stop-SessionZeroLeftovers
     Remove-AtLogonStarts
-    $dashboardExe = Join-Path $InstallDir 'MindAttic.Orchestrator.Desktop.exe'
+    $dashboardExe = Join-Path $InstallDir 'MindAttic.Orchestrator.Wpf.exe'
     $daemonExe = Join-Path $InstallDir 'MindAttic.Orchestrator.Daemon.exe'
     if (-not (Test-Path -LiteralPath $daemonExe)) { $daemonExe = $dashboardExe }
     if (-not (Get-AppProcesses 'MindAttic.Orchestrator.Daemon' | Where-Object { $_.SessionId -gt 0 }) -and (Test-Path -LiteralPath $daemonExe)) {
         $null = Start-Interactive $daemonExe '--daemon'
     }
-    if (-not (Get-AppProcesses 'MindAttic.Orchestrator.Desktop' | Where-Object { $_.SessionId -gt 0 }) -and (Test-Path -LiteralPath $dashboardExe)) {
+    if (-not (Test-DashboardUp) -and (Test-Path -LiteralPath $dashboardExe)) {
         $null = Start-Interactive $dashboardExe
     }
     if ($null -eq (Get-InteractiveUserSession)) { return }
@@ -126,7 +132,7 @@ function Repair-InteractiveApps([string]$InstallDir, [int]$GatewayWaitSeconds = 
     }
     $daemons = @(Get-AppProcesses 'MindAttic.Orchestrator.Daemon')
     $gateways = @(Get-AppProcesses 'MindAttic.Orchestrator.Gateway')
-    $dashboards = @(Get-AppProcesses 'MindAttic.Orchestrator.Desktop' | Where-Object { $_.SessionId -gt 0 })
+    $dashboards = @(Get-DashboardProcesses | Where-Object { $_.SessionId -gt 0 })
     $color = if ($daemons.Count -eq 1 -and $gateways.Count -eq 1 -and $dashboards.Count -ge 1) { 'Green' } else { 'Yellow' }
     Write-Host ("Now running: {0} daemon(s), {1} gateway(s), {2} dashboard(s) in a desktop session (sessions {3})." -f $daemons.Count, $gateways.Count, $dashboards.Count,
         ((@($daemons) + @($gateways) + @($dashboards) | ForEach-Object { $_.SessionId } | Sort-Object -Unique) -join ', ')) -ForegroundColor $color

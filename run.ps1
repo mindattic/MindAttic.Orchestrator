@@ -10,14 +10,14 @@
     Like every app, the Orchestrator has one deployed copy, its Release build in <Release folder>\MindAttic.Orchestrator
     (R:\Apps on the rig, MAT-T550, M.ORCH-T2669):
       1) Release  builds the dashboard and its headless daemon Release (self-contained single files,
-                  MindAttic.Orchestrator.Desktop.exe and MindAttic.Orchestrator.Daemon.exe) into a stage in the Temp
+                  MindAttic.Orchestrator.Wpf.exe and MindAttic.Orchestrator.Daemon.exe) into a stage in the Temp
                   folder, <Temp folder>\MindAttic\Stage\MindAttic.Orchestrator, then installs them to <Release folder>\
                   MindAttic.Orchestrator as a double-click would (below); the menu names that install folder
       2) Run      opens the installed build
       3) Quit
     12 is Release, then Run (MAT-T564). -RunDebug, not on the menu, builds Debug and runs it from the repo's bin folder.
 
-    The app installs itself: MindAttic.Orchestrator.Desktop.exe is one self-contained file that installs to
+    The app installs itself: MindAttic.Orchestrator.Wpf.exe is one self-contained file that installs to
     <Release folder>\MindAttic.Orchestrator (or per-user Programs), registers its logon daemon, makes Start menu and desktop shortcuts
     (to the run.bat launcher there) and opens. The Release PostBuild does what the old run.ps1 did after publishing:
       - publishes the orchestrator CLI to <install>\Cli.staging and swaps it into Cli\ file by file
@@ -25,7 +25,7 @@
         build no longer has, so Cli\ ends up the new build alone (M.ORCH-T2744);
       - publishes TermHost, Gateway and TermViewer side by side, each into its own <part>\<version>\ folder; nothing stops a
         TermHost, so every hosted CLI survives (M.ORCH-T932, M.ORCH-T1944);
-      - runs `MindAttic.Orchestrator.Desktop.exe --install` from the Release folder: it stops the running dashboard and daemon
+      - runs `MindAttic.Orchestrator.Wpf.exe --install` from the Release folder: it stops the running dashboard and daemon
         by their exact paths and the daemon restarts from the new build;
       - writes the MindAttic Vault settings manifest (--write-settings-manifest, M.ORCH-T1308);
       - moves a machine off the old install, C:\Apps\MindAttic.Orchestrator (M.ORCH-T2669): before installing it stops the
@@ -380,8 +380,11 @@ function Get-NewestInstalled([string]$Name, [string]$ExeName) {
 }
 
 function Find-Installed {
-    # The pre-M.ORCH-T844 name last: an install still holding only that is upgraded by the --install below.
-    @((Join-Path $appDir 'MindAttic.Orchestrator.Desktop.exe'),
+    # The older names after: MindAttic.Orchestrator.Desktop (before M.ORCH-T3635), then the pre-M.ORCH-T844 one; an install still
+    # holding only one of those is upgraded by the --install below.
+    @((Join-Path $appDir 'MindAttic.Orchestrator.Wpf.exe'),
+      (Join-Path $env:LOCALAPPDATA 'Programs\MindAttic.Orchestrator\MindAttic.Orchestrator.Wpf.exe'),
+      (Join-Path $appDir 'MindAttic.Orchestrator.Desktop.exe'),
       (Join-Path $env:LOCALAPPDATA 'Programs\MindAttic.Orchestrator\MindAttic.Orchestrator.Desktop.exe'),
       (Join-Path $appDir 'MindAttic.Orchestrator.exe'),
       (Join-Path $env:LOCALAPPDATA 'Programs\MindAttic.Orchestrator\MindAttic.Orchestrator.exe')) |
@@ -518,10 +521,11 @@ function Install-StagedCli {
 # whether a dashboard was stopped, so it can be started again from the new install.
 function Stop-OldInstall {
     if (-not (Test-Path -LiteralPath $oldAppDir) -or (Test-SamePath $oldAppDir $appDir)) { return $false }
-    # The old folder's dashboard runs as MindAttic.Orchestrator.Desktop or, started from an older shortcut, MindAttic.Orchestrator.
-    $dashboard = @(Get-Process -Name 'MindAttic.Orchestrator.Desktop', 'MindAttic.Orchestrator' -ErrorAction SilentlyContinue |
+    # The old folder's dashboard runs as MindAttic.Orchestrator.Wpf, MindAttic.Orchestrator.Desktop or, started from an older
+    # shortcut, MindAttic.Orchestrator.
+    $dashboard = @(Get-Process -Name 'MindAttic.Orchestrator.Wpf', 'MindAttic.Orchestrator.Desktop', 'MindAttic.Orchestrator' -ErrorAction SilentlyContinue |
         Where-Object { $_.Path -and $_.Path.StartsWith("$oldAppDir\", [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0
-    foreach ($name in 'MindAttic.Orchestrator.Desktop', 'MindAttic.Orchestrator', 'MindAttic.Orchestrator.Daemon', 'MindAttic.Orchestrator.Gateway') {
+    foreach ($name in 'MindAttic.Orchestrator.Wpf', 'MindAttic.Orchestrator.Desktop', 'MindAttic.Orchestrator', 'MindAttic.Orchestrator.Daemon', 'MindAttic.Orchestrator.Gateway') {
         Stop-From $name "$oldAppDir\"
     }
     Write-Host "Stopped the dashboard, daemon and gateway running from the old $oldAppDir (TermHosts there keep running)." -ForegroundColor Cyan
@@ -614,11 +618,12 @@ function Write-VersionShortcut([string]$exe) {
 #
 # To bring one back by hand: close the dashboard and wait until no CLI is working, then
 #   robocopy "<install>\Previous\<kept>\Cli" "<install>\Cli" /MIR
-#   & "<install>\Previous\<kept>\MindAttic.Orchestrator.Desktop.exe" --install --force
+#   & "<install>\Previous\<kept>\MindAttic.Orchestrator.Wpf.exe" --install --force   (MindAttic.Orchestrator.Desktop.exe in a build kept before M.ORCH-T3635)
 # which installs that dashboard and the daemon beside it as a double-click would, and restarts the daemon from it. Shared
 # databases are never rolled back; their schema changes are expand-then-contract, so an older build still runs against them.
 function Save-PreviousBuild([string]$Root = $previousRoot, [string]$From = $appDir) {
-    $desktop = Join-Path $From 'MindAttic.Orchestrator.Desktop.exe'
+    $desktop = Join-Path $From 'MindAttic.Orchestrator.Wpf.exe'
+    if (-not (Test-Path -LiteralPath $desktop)) { $desktop = Join-Path $From 'MindAttic.Orchestrator.Desktop.exe' }
     $cli = Join-Path $From 'Cli\orchestrator.exe'
     $stamps = @(@($desktop, $cli) | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { (Get-Item -LiteralPath $_).LastWriteTimeUtc.Ticks })
     if (-not $stamps.Count) { return }
@@ -709,7 +714,7 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
     Write-PublishSidecar -Repo $script:repo -Target $Out -Mode $(if ($Config -eq 'Release') { 'release' } else { 'dev' }) -Config $Config -Kind 'dotnet'
     Set-SidecarIdentity (Join-Path $Out '.publish.json') $script:repo
     if ($Config -ne 'Release') { return }
-    $artifact = Join-Path $Out 'MindAttic.Orchestrator.Desktop.exe'
+    $artifact = Join-Path $Out 'MindAttic.Orchestrator.Wpf.exe'
     $daemonArtifact = Join-Path $Out 'MindAttic.Orchestrator.Daemon.exe'
 
     # ── The CLI ─────────────────────────────────────────────────────────────
@@ -853,7 +858,7 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
 $projects = @(Join-Path $wpfDir 'MindAttic.Orchestrator.Wpf.csproj')
 if (-not $UiOnly) { $projects += Join-Path $daemonDir 'MindAttic.Orchestrator.Daemon.csproj' }
 $Override = @{
-    Exe       = 'MindAttic.Orchestrator.Desktop.exe'
+    Exe       = 'MindAttic.Orchestrator.Wpf.exe'
     InstallFolder = $appDir   # the menu names the real install, not the Temp stage it installs from (M.ORCH-T2706)
     Plan      = @{ Kind = 'dotnet'; Projects = $projects }
     PreBuild  = { param($Config, $Out) Invoke-PreBuild $Config $Out }

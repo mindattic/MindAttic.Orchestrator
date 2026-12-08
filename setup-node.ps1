@@ -933,7 +933,7 @@ function Ensure-Gateway {
 
 function Ensure-Dashboard {
     Step 'Dashboard and daemon'
-    if (Get-Process -Name 'MindAttic.Orchestrator.Desktop' -ErrorAction SilentlyContinue) { Done 'Dashboard: running.'; return }
+    if (Get-Process -Name 'MindAttic.Orchestrator.Wpf', 'MindAttic.Orchestrator.Desktop' -ErrorAction SilentlyContinue) { Done 'Dashboard: running.'; return }
     if ($NonInteractive) {
         # Over SSH a process started here has no desktop and ends with the session: start it in this user's signed-in session.
         $task = 'MindAttic Orchestrator dashboard (node install)'
@@ -962,7 +962,7 @@ Ensure-Tailscale
 Resolve-SetupFolders -ChooseFolders:$ChooseFolders
 # The Orchestrator installs into the Release folder, like every app (M.ORCH-T2669).
 $OrchestratorCli = Join-Path $ReleaseFolder 'MindAttic.Orchestrator\Cli\orchestrator.exe'
-$OrchestratorExe = Join-Path $ReleaseFolder 'MindAttic.Orchestrator\MindAttic.Orchestrator.Desktop.exe'
+$OrchestratorExe = Join-Path $ReleaseFolder 'MindAttic.Orchestrator\MindAttic.Orchestrator.Wpf.exe'
 Resolve-SetupSource
 Invoke-AdminPart
 Mount-MappedDrives

@@ -95,7 +95,7 @@ else {
         $changed = Get-Git @('diff', '--name-only', 'HEAD', $sha, '--', $path)
         if (-not $changed) { continue }
         if ($path -eq $LiveDatabase) {
-            $holders = @(Get-Process -Name 'MindAttic.Orchestrator.Daemon', 'MindAttic.Orchestrator.Desktop' -ErrorAction SilentlyContinue)
+            $holders = @(Get-Process -Name 'MindAttic.Orchestrator.Daemon', 'MindAttic.Orchestrator.Wpf', 'MindAttic.Orchestrator.Desktop' -ErrorAction SilentlyContinue)
             foreach ($p in $holders) { try { Stop-Process -Id $p.Id -Force -ErrorAction Stop; [void]$p.WaitForExit(5000) } catch { } }
             if ($holders.Count -gt 0) { $stoppedForLive = $true; Say "  stopped the daemon and dashboard ($($holders.Count)), which hold $path open" }
             $live = Join-Path $checkout $path

@@ -62,7 +62,7 @@ $orchestratorVersion = (& (Join-Path $PSScriptRoot 'version.ps1') -Ref $commit).
 Write-Host "Version v$orchestratorVersion" -ForegroundColor Cyan
 Invoke-Publish 'MindAttic.Orchestrator.Wpf' $app @('--runtime', 'win-x64', '--self-contained', 'true', '/p:PublishSingleFile=true', "-p:OrchestratorVersion=$orchestratorVersion.0.0",
     '/p:IncludeNativeLibrariesForSelfExtract=true', '/p:EnableCompressionInSingleFile=true', '/p:DebugType=None')
-Get-ChildItem $app -File | Where-Object Name -ne 'MindAttic.Orchestrator.Desktop.exe' | Remove-Item -Force
+Get-ChildItem $app -File | Where-Object Name -ne 'MindAttic.Orchestrator.Wpf.exe' | Remove-Item -Force
 # The headless daemon exe beside the dashboard exe, where the installer looks for it (Installer.InstallDaemonCopy, M.ORCH-T1944, M.ORCH-T2005).
 $daemonStage = Join-Path $out 'daemon'
 if (Test-Path $daemonStage) { Remove-Item -Recurse -Force $daemonStage }
@@ -114,7 +114,7 @@ try { New-Item -ItemType Directory -Force $Release | Out-Null; $probe = Join-Pat
 catch { $Release = Join-Path $env:LOCALAPPDATA 'Programs'; Write-Host "The Release folder isn't writable: installing under $Release." -ForegroundColor Yellow }
 $Release = $Release.TrimEnd('\')
 $orchestrator = Join-Path $Release 'MindAttic.Orchestrator'
-Get-Process 'MindAttic.Orchestrator.Desktop', 'MindAttic.Orchestrator', 'MindAttic.Orchestrator.Daemon' -ErrorAction SilentlyContinue |
+Get-Process 'MindAttic.Orchestrator.Wpf', 'MindAttic.Orchestrator.Desktop', 'MindAttic.Orchestrator', 'MindAttic.Orchestrator.Daemon' -ErrorAction SilentlyContinue |
     Where-Object { $_.Path -like "$orchestrator\*" } | Stop-Process -Force
 Write-Host "Installing MindAttic.Orchestrator into $orchestrator" -ForegroundColor Cyan
 robocopy (Join-Path $here 'MindAttic.Orchestrator') $orchestrator /E /R:2 /W:2 /NFL /NDL /NJH /NJS /NP | Out-Null
@@ -136,7 +136,7 @@ if ($DryRun) { Write-Host "Dry run: installed into $Release; PATH and the dashbo
 $env:MINDATTIC_RELEASE = "$Release\"
 $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
 if (($userPath -split ';') -notcontains $bin) { [Environment]::SetEnvironmentVariable('Path', ($bin + ';' + $userPath).TrimEnd(';'), 'User') }
-Start-Process (Join-Path $orchestrator 'MindAttic.Orchestrator.Desktop.exe')
+Start-Process (Join-Path $orchestrator 'MindAttic.Orchestrator.Wpf.exe')
 Write-Host 'Done: the dashboard is opening on its Welcome window.' -ForegroundColor Green
 '@ | Set-Content -Encoding UTF8 (Join-Path $stage 'install.ps1')
 "@powershell -NoProfile -ExecutionPolicy Bypass -File `"%~dp0install.ps1`"`r`n@pause" |

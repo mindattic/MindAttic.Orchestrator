@@ -551,7 +551,7 @@ if (Test-Admin) {
 Resolve-SetupFolders -ChooseFolders:$ChooseFolders
 # The Orchestrator installs into the Release folder, like every app (M.ORCH-T2669).
 $OrchestratorCli = Join-Path $ReleaseFolder 'MindAttic.Orchestrator\Cli\orchestrator.exe'
-$OrchestratorExe = Join-Path $ReleaseFolder 'MindAttic.Orchestrator\MindAttic.Orchestrator.Desktop.exe'
+$OrchestratorExe = Join-Path $ReleaseFolder 'MindAttic.Orchestrator\MindAttic.Orchestrator.Wpf.exe'
 
 # Any restart from here on (setup's own, or yours) carries on at the next sign-in, until setup is done.
 Set-ResumeAtSignIn
