@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { TIMELAPSE_CHECK_MS } from "../../shared/timelapse";
 import { host } from "../host";
+import { orchestratorNative } from "../native";
 
 /**
  * WPF's TimelapseCapture for Electron's own window (M.ORCH-T4068): every TIMELAPSE_CHECK_MS it asks cmd.timelapse.due (which also
@@ -17,7 +18,7 @@ export function TimelapseRecorder() {
   }, [due, frame]);
 
   useEffect(() => {
-    const capture = window.orchestrator?.captureWindow;
+    const capture = orchestratorNative()?.captureWindow;
     if (!capture) return undefined;
     let busy = false;
     const tick = async () => {

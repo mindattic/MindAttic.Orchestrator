@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { host } from "../host";
+import { orchestratorNative } from "../native";
 
 /**
  * WPF's DesktopPinWatcher for Electron's own window (M.ORCH-T4066): hands Main's window handle to cmd.desktop.pin in the setting
@@ -15,7 +16,7 @@ export function DesktopPinner() {
   }, [pin]);
 
   useEffect(() => {
-    const read = window.orchestrator?.windowHandle;
+    const read = orchestratorNative()?.windowHandle;
     if (!read) return undefined;
     const send = () => {
       void read()
