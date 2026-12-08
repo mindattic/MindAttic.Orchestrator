@@ -33,6 +33,13 @@ internal sealed record MeshPokeRequest(
     [property: JsonPropertyName("rev")] long? Rev = null,
     [property: JsonPropertyName("epoch")] long? Epoch = null);
 
+/// <summary><c>POST /mesh/allocate</c>'s body (M.ORCH-T4293): /allocate on or off in this machine's CLIs, those of the sessions
+/// named, with target <c>others</c> every one but those, with <c>all</c> every one.</summary>
+internal sealed record MeshAllocateRequest(
+    [property: JsonPropertyName("sessionIds")] IReadOnlyList<string>? SessionIds,
+    [property: JsonPropertyName("target")] string? Target = null,
+    [property: JsonPropertyName("on")] bool? On = null);
+
 /// <summary><c>POST /mesh/join</c>'s answer: the peer key this machine minted for the joiner.</summary>
 internal sealed record MeshJoinResponse([property: JsonPropertyName("peerKey")] string PeerKey);
 

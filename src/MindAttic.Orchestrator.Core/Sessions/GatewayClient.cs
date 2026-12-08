@@ -490,6 +490,32 @@ public sealed class GatewayClient : IDisposable
         };
     }
 
+    /// <summary>Where a mesh peer's gateway takes <see cref="SetAllocateOnPeerAsync"/>.</summary>
+    public const string AllocateRoute = "/mesh/allocate";
+
+    /// <summary>Turns /allocate <paramref name="on"/> or off in this mesh peer's CLIs (M.ORCH-T4293), through its peer key: those of
+    /// <paramref name="sessionIds"/>, with <paramref name="target"/> "others" every CLI of its but those, with "all" every one.
+    /// How many it changed; null and why when it didn't take it. Never throws but on cancellation.</summary>
+    public async Task<(int? Changed, string Why)> SetAllocateOnPeerAsync(IReadOnlyList<string>? sessionIds, string? target, bool on, CancellationToken ct)
+    {
+        var (code, body) = await SendRawAsync(HttpMethod.Post, AllocateRoute, new { sessionIds = sessionIds ?? [], target, on }, ct).ConfigureAwait(false);
+        if (code != 200)
+            return (null, code switch
+            {
+                404 => "its Orchestrator is older than this one (no " + AllocateRoute + ")",
+                403 => "it takes that from a mesh peer only",
+                < 0 => body,
+                _ => $"it answered {code}",
+            });
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            return doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("changed", out var n) &&
+                n.ValueKind == JsonValueKind.Number && n.TryGetInt32(out var changed) ? (changed, "") : (null, "its answer names no count");
+        }
+        catch (JsonException ex) { return (null, "its answer isn't JSON: " + ex.Message); }
+    }
+
     /// <summary>Hands this mesh peer a repo-pushed event (M.ORCH-T3355, docs/contracts/REPO_PUSHED.md): <paramref name="eventJson"/>,
     /// the contract's JSON object, posted as it is to <c>POST /mesh/repo-pushed</c>. Whether it took it, and why not. Never throws
     /// but on cancellation.</summary>

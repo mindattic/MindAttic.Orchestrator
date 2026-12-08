@@ -37,18 +37,91 @@ public static class UnattendedCommands
 
     /// <summary>Declares and handles pause all and resume all on <paramref name="commands"/> over <paramref name="store"/> and
     /// <paramref name="model"/>'s logins; each answers whether anything changed.</summary>
-    public static void Add(DashboardCommands commands, JsonStore store, UnattendedModel model)
+    public static void Add(DashboardCommands commands, JsonStore store, UnattendedModel model, Func<Sidebar.MeshDashboardRead?>? mesh = null)
     {
         commands.Declare<PauseAllCommand, bool>(PauseAllCommand.Name, "the Unattended page's Pause all (Electron)");
         commands.Handle<PauseAllCommand, bool>(PauseAllCommand.Name, p => PauseAll(store, model.Tick(), p.LockLogins, DateTime.UtcNow));
         commands.Declare<ResumeAllCommand, bool>(ResumeAllCommand.Name, "the Unattended page's Resume all (Electron)");
         commands.Handle<ResumeAllCommand, bool>(ResumeAllCommand.Name, _ => ResumeAll(store, DateTime.UtcNow));
         commands.Declare<SetAllocateCommand, int>(SetAllocateCommand.Name, "a CLI's /allocate switch, and all or the others (/allocate -target)", AllocateProblems);
-        commands.Handle<SetAllocateCommand, int>(SetAllocateCommand.Name, (p, ct) => Task.Run(() =>
+        commands.Handle<SetAllocateCommand, int>(SetAllocateCommand.Name, (p, ct) => Task.Run(async () =>
         {
             var marks = new MindAttic.Orchestrator.Sessions.ContextCycler().Directory;
-            return SetAllocate(Pick(model.Tick(), p), p.On, (pid, repos) => MindAttic.Orchestrator.Sessions.CliMarks.SetAllocate(marks, pid, repos));
+            var slice = model.Tick();
+            var here = SetAllocate(Pick(slice, p), p.On, (pid, repos) => MindAttic.Orchestrator.Sessions.CliMarks.SetAllocate(marks, pid, repos));
+            return here + await OnPeersAsync(store, mesh?.Invoke(), ForPeers(slice, p), ct).ConfigureAwait(false);
         }, ct));
+    }
+
+    /// <summary>A gateway to another mesh machine that turns /allocate on or off in its CLIs: how many it changed, null and why
+    /// when it didn't take it.</summary>
+    public interface IAllocateGateway : IDisposable
+    {
+        Task<(int? Changed, string Why)> SetAsync(SetAllocateCommand p, CancellationToken ct);
+    }
+
+    /// <summary>What of <paramref name="p"/> the other mesh machines are asked (M.ORCH-T4293): others and all as they are, since
+    /// each covers every node's CLIs; sessions named, those not among <paramref name="slice"/>'s CLIs, which run on another
+    /// machine if anywhere. Null when every named session is one of this machine's.</summary>
+    public static SetAllocateCommand? ForPeers(UnattendedSlice slice, SetAllocateCommand p)
+    {
+        if (p.Target is not null) return p;
+        var here = slice.Logins.SelectMany(l => l.Clis).Concat(slice.Unplaced).Select(c => c.SessionId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var elsewhere = (p.SessionIds ?? []).Where(id => !here.Contains(id)).ToList();
+        return elsewhere.Count == 0 ? null : p with { SessionIds = elsewhere };
+    }
+
+    /// <summary>Sends <paramref name="p"/> to every other member of <paramref name="mesh"/> a gateway is paired with here, all at
+    /// once within the mesh's connect timeout, each through its gateway and this machine's peer key
+    /// (<see cref="MindAttic.Orchestrator.Sessions.GatewayClient.SetAllocateOnPeerAsync"/>); how many CLIs they changed between
+    /// them. A machine that doesn't take it counts none, with why logged. Nothing is sent outside a mesh or with no
+    /// <paramref name="p"/>. <paramref name="gateway"/> stands in for the gateway's client in tests.</summary>
+    public static async Task<int> OnPeersAsync(JsonStore store, Sidebar.MeshDashboardRead? mesh, SetAllocateCommand? p, CancellationToken ct,
+        Func<GatewayRemote, IAllocateGateway>? gateway = null)
+    {
+        if (p is null || mesh is null) return 0;
+        var settings = store.TryLoadSettings(out var s) ? s : new OrchestratorSettings();
+        var remotes = mesh.Members.Where(m => !string.Equals(m, mesh.Machine, StringComparison.OrdinalIgnoreCase))
+            .Select(m => GatewayRemotes.Find(settings.Gateway, m)).OfType<GatewayRemote>().ToList();
+        if (remotes.Count == 0) return 0;
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        cts.CancelAfter(TimeSpan.FromSeconds(Math.Max(1, settings.MeshConnectTimeoutSeconds)));
+        var log = OrchestratorLog.For("Unattended");
+        var changed = await Task.WhenAll(remotes.Select(async remote =>
+        {
+            (int? Changed, string Why) answer;
+            try
+            {
+                using var client = (gateway ?? (r => new PeerGateway(r)))(remote);
+                answer = await client.SetAsync(p, cts.Token).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { answer = (null, ex.Message); }
+            if (answer.Changed is { } n) log.Information("/allocate {Switch:l} on {Machine:l}: {Changed} changed", p.On ? "on" : "off", remote.Name, n);
+            else log.Warning("/allocate {Switch:l} on {Machine:l} not set: {Why:l}", p.On ? "on" : "off", remote.Name, answer.Why);
+            return answer.Changed ?? 0;
+        })).ConfigureAwait(false);
+        return changed.Sum();
+    }
+
+    /// <summary>Applies <paramref name="p"/> to the CLIs this machine's roster lists
+    /// (<see cref="MindAttic.Orchestrator.Sessions.CliRoster"/>), as the command does to its slice's: what this machine's gateway
+    /// answers a mesh peer's <see cref="MindAttic.Orchestrator.Sessions.GatewayClient.AllocateRoute"/> with. How many changed.</summary>
+    public static int SetAllocateHere(SetAllocateCommand p)
+    {
+        var clis = MindAttic.Orchestrator.Sessions.CliRoster.Read(MindAttic.Orchestrator.Sessions.CliMarks.Db())?.Clis ?? [];
+        var marks = new MindAttic.Orchestrator.Sessions.ContextCycler().Directory;
+        var slice = UnattendedSlice.Empty with { Unplaced = [.. clis.Select(c => new UnattendedCli(c.SessionId, c.Pid, c.Repo, null, c.Allocate, c.AllocateRepos, c.Idle))] };
+        return SetAllocate(Pick(slice, p), p.On, (pid, repos) => MindAttic.Orchestrator.Sessions.CliMarks.SetAllocate(marks, pid, repos));
+    }
+
+    private sealed class PeerGateway(GatewayRemote remote) : IAllocateGateway
+    {
+        private readonly MindAttic.Orchestrator.Sessions.GatewayClient client = new(remote);
+
+        public Task<(int? Changed, string Why)> SetAsync(SetAllocateCommand p, CancellationToken ct) =>
+            client.SetAllocateOnPeerAsync(p.SessionIds, p.Target, p.On, ct);
+
+        public void Dispose() => client.Dispose();
     }
 
     /// <summary>Turns the master /allocate switch off and, with <paramref name="lockLogins"/>, locks each of

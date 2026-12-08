@@ -112,6 +112,9 @@ public static class TermGatewayAudit
     /// <summary>A hosted session's tab name or colour set through the gateway (M.ORCH-T2795).</summary>
     public const string Tab = "tab";
 
+    /// <summary>/allocate turned on or off in this machine's CLIs by a mesh peer, through the gateway (M.ORCH-T4293).</summary>
+    public const string Allocate = "allocate";
+
     /// <summary>The ACL snapshot's and the audit spool's file names, in the gateway's folder.</summary>
     public const string AclFile = "acl.json", SpoolFile = "audit.jsonl";
     private const string DrainingSuffix = ".draining";

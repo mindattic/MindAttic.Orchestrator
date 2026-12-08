@@ -606,6 +606,30 @@ internal static class GatewayApp
             }
         });
 
+        app.MapPost(MindAttic.Orchestrator.Sessions.GatewayClient.AllocateRoute, (MeshAllocateRequest? request, HttpContext http) =>
+        {
+            try
+            {
+                if (Authenticate(http, g) is not { } who) { AuditRefusal(g, "", RemoteOf(http), TokenRefusal(http)); return Results.Unauthorized(); }
+                // A person's click on another of the owner's mesh machines turns /allocate on or off in this one's CLIs (M.ORCH-T4293): only a peer's token.
+                if (PeerOf(who) is not { } peer) return Results.StatusCode(StatusCodes.Status403Forbidden);
+                if (request?.On is not { } on) return Results.BadRequest();
+                var command = new MindAttic.Orchestrator.Ui.Dashboard.Unattended.SetAllocateCommand(request.SessionIds, request.Target, on);
+                if (MindAttic.Orchestrator.Ui.Dashboard.Unattended.UnattendedCommands.AllocateProblems(command).Any()) return Results.BadRequest();
+                var changed = MindAttic.Orchestrator.Ui.Dashboard.Unattended.UnattendedCommands.SetAllocateHere(command);
+                var from = RemoteOf(http);
+                var what = $"/allocate {(on ? "on" : "off")} in {command.Target ?? $"{command.SessionIds!.Count} named"}: {changed} changed";
+                g.Log.Write($"{what} for {who.Subject} peer {peer} from {from}");
+                g.Audit.Write(Record(g, TermGatewayAudit.Allocate, who.Subject, "", GatewayScopes.Interact, from, detail: $"peer {peer}: {what}"));
+                return Results.Json(new { changed });
+            }
+            catch (Exception ex)
+            {
+                g.Log.Error(ex, "setting /allocate for a peer failed; contained");
+                return Results.StatusCode(StatusCodes.Status500InternalServerError);
+            }
+        });
+
         app.MapPost(MeshRepoPushWire.Route, (System.Text.Json.JsonElement? body, HttpContext http) =>
         {
             try
