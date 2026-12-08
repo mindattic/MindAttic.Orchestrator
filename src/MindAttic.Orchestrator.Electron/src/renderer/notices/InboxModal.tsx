@@ -1,6 +1,6 @@
 import { Button, ListView, Modal, Select } from "@mindattic/electron-react";
-import { navigateTo } from "@mindattic/electron-shell";
 import { useState } from "react";
+import { closePanel } from "../app/routes";
 import { host } from "../host";
 import { TicketLink } from "../shared/TicketLink";
 import { actResultText, canDelegate, inboxButtons, type InboxAction, type InboxRow } from "./inbox";
@@ -99,7 +99,7 @@ export function InboxModal() {
     );
   };
   const onClose = () => {
-    navigateTo("/");
+    closePanel();
   };
   return (
     <Modal

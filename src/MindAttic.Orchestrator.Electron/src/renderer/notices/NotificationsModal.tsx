@@ -1,6 +1,5 @@
 import { Button, ListView, Modal, StatusBarItem } from "@mindattic/electron-react";
-import { navigateTo } from "@mindattic/electron-shell";
-import { openRoute } from "../app/routes";
+import { closePanel, openRoute } from "../app/routes";
 import { host } from "../host";
 import { badgeLabel, toastItemRoute, toastLight, type ToastItem } from "./inbox";
 import "./notices.css";
@@ -32,7 +31,7 @@ export function NotificationsModal() {
   const toasts = slice?.toasts ?? [];
   const read: Read = (item) => void markRead.call({ ids: [item.id] });
   const onClose = () => {
-    navigateTo("/");
+    closePanel();
   };
   const onOpen: Read = (item) => {
     read(item);

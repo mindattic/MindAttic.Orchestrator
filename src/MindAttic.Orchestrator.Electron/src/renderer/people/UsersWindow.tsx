@@ -1,6 +1,6 @@
 import { Button, confirm, Modal } from "@mindattic/electron-react";
-import { navigateTo } from "@mindattic/electron-shell";
 import { useState } from "react";
+import { closePanel } from "../app/routes";
 import { host } from "../host";
 import { deleteLoginTip, loginCount, userFacts } from "./people";
 import { UserSettingsModal } from "./UserSettingsModal";
@@ -28,7 +28,7 @@ export function UsersWindow() {
     if (ok) await remove.call({ email });
   };
   const close = () => {
-    navigateTo("/");
+    closePanel();
   };
   return (
     <>

@@ -1,5 +1,5 @@
 import { Badge, Button, Modal } from "@mindattic/electron-react";
-import { navigateTo } from "@mindattic/electron-shell";
+import { closePanel } from "../app/routes";
 import { host } from "../host";
 import { BillingPicker } from "./BillingPicker";
 import { orgFacts, switchParams } from "./orgsBilling";
@@ -14,7 +14,7 @@ export function OrganizationsDialog() {
   const orgs = host.useHostState("orgs");
   const switchOrg = host.useHostCall("cmd.orgs.switch");
   const close = () => {
-    navigateTo("/");
+    closePanel();
   };
   return (
     <Modal

@@ -1,6 +1,6 @@
 import { Button, Card, EmptyState, Modal, ProgressBar } from "@mindattic/electron-react";
-import { navigateTo } from "@mindattic/electron-shell";
 import { carryOut } from "../app/hostInstruction";
+import { closePanel } from "../app/routes";
 import { host } from "../host";
 import { doneTone, roadmapLabel, type PlanRow, type PlansSlice } from "./plans";
 
@@ -74,7 +74,7 @@ export function PlansModal() {
   const close = host.useHostCall("cmd.plans.close");
   const onClose = () => {
     if (plans?.isOpen) void close.call({});
-    navigateTo("/");
+    closePanel();
   };
   return (
     <Modal

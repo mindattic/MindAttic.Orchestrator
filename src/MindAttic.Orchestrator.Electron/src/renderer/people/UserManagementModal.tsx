@@ -1,8 +1,7 @@
 import { Button, FormRow, Modal, Textbox } from "@mindattic/electron-react";
-import { navigateTo } from "@mindattic/electron-shell";
 import { useState } from "react";
 import { carryOut } from "../app/hostInstruction";
-import { openRoute } from "../app/routes";
+import { closePanel, openRoute } from "../app/routes";
 import { host } from "../host";
 import { credentialState, emailProblem, type UserCredentialRow } from "./people";
 import "./people.css";
@@ -23,7 +22,7 @@ export function UserManagementModal() {
   const report = host.useHostCall("cmd.report.usage");
   const signingIn = addLogin.loading || signIn.loading;
   const close = () => {
-    navigateTo("/");
+    closePanel();
   };
   const footer = (
     <>
