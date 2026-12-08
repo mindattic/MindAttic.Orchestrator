@@ -256,7 +256,15 @@ export default defineContract({
       done,
       'A terminal page Restart session: its CLI restarts on the same login and resumes the same session; true when asked.',
     ),
-    'cmd.tab.move': command(t.object({ tabId: t.string(), toLogin: t.string() }), done, 'A CLI tab Move to, or a drop on a login.'),
+    'cmd.tab.move': command(
+      t.object({
+        tabId: t.string(),
+        toLogin: t.string(),
+        toNode: t.optional(t.string().describe("The sidebar machine's nodeId when the login is another machine's; none: this one.")),
+      }),
+      done,
+      'A CLI tab Move to, or a drop on a login; on another machine the CLI starts fresh there, then its tab here closes.',
+    ),
     'cmd.tabs.reorder': command(
       t.object({
         tabId: t.string(),

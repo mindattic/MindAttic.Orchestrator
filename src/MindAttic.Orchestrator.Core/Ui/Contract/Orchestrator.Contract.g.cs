@@ -269,7 +269,8 @@ public sealed record CmdTabRestartParams(
 
 public sealed record CmdTabMoveParams(
     [property: JsonPropertyName("tabId")] string TabId,
-    [property: JsonPropertyName("toLogin")] string ToLogin);
+    [property: JsonPropertyName("toLogin")] string ToLogin,
+    [property: JsonPropertyName("toNode"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ToNode = null);
 
 public sealed record CmdTabsReorderParams(
     [property: JsonPropertyName("tabId")] string TabId,

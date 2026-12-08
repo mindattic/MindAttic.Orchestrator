@@ -1342,7 +1342,7 @@
       }
     },
     "cmd.tab.move": {
-      "description": "A CLI tab Move to, or a drop on a login.",
+      "description": "A CLI tab Move to, or a drop on a login; on another machine the CLI starts fresh there, then its tab here closes.",
       "params": {
         "type": "object",
         "properties": {
@@ -1351,6 +1351,10 @@
           },
           "toLogin": {
             "type": "string"
+          },
+          "toNode": {
+            "type": "string",
+            "description": "The sidebar machine's nodeId when the login is another machine's; none: this one."
           }
         },
         "required": [

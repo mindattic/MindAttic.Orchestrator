@@ -195,7 +195,7 @@ public interface IOrchestratorMethods
     [HostMethod(OrchestratorMethodNames.CmdTabRestart)]
     Task<bool> CmdTabRestartAsync(CmdTabRestartParams parameters, CancellationToken cancellationToken);
 
-    /// <summary>A CLI tab Move to, or a drop on a login.</summary>
+    /// <summary>A CLI tab Move to, or a drop on a login; on another machine the CLI starts fresh there, then its tab here closes.</summary>
     [HostMethod(OrchestratorMethodNames.CmdTabMove)]
     Task<bool> CmdTabMoveAsync(CmdTabMoveParams parameters, CancellationToken cancellationToken);
 
