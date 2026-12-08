@@ -6,6 +6,7 @@ import { COMMIT_PROJECTS_TIP } from "../dialogs/commit";
 import { startCommit } from "../dialogs/CommitProjectsDialog";
 import { openNewCliDialog } from "../dialogs/NewCliDialog";
 import { openOpenProjectDialog, refreshProjects } from "../dialogs/OpenProjectDialog";
+import { nativeCapabilities } from "../native";
 import { toggleCompact } from "../shell/PhoneLayout";
 import {
   cliShown,
@@ -24,6 +25,9 @@ import { openRoute, panels, type PanelName } from "./routes";
 
 /** The command that opens panel `name`. */
 export const panelCommandId = (name: PanelName) => `orchestrator.panel.${name}`;
+
+/** Whether the shell this runs in can start an elevated shell; the Shells menu's (Admin) items show only then. */
+const adminShell = (): boolean => nativeCapabilities().adminShell;
 
 /** One command per panel: the palette lists them and the menus run them. */
 export const commands: readonly CommandContribution[] = [
@@ -176,12 +180,14 @@ export const commands: readonly CommandContribution[] = [
     id: "orchestrator.shell.cmd",
     title: "Command Prompt (Admin)",
     category: "Shells",
+    when: adminShell,
     run: () => void openAdminShell("cmd.exe"),
   },
   {
     id: "orchestrator.shell.powershell",
     title: "PowerShell (Admin)",
     category: "Shells",
+    when: adminShell,
     run: () => void openAdminShell("powershell.exe"),
   },
   { id: "orchestrator.layout.compact", title: "Compact layout", category: "Dashboard", run: toggleCompact },
@@ -257,9 +263,13 @@ export const menus: readonly MenuContribution[] = [
     pendingItem("orchestrator.model", "Model", pendingReasons.projectSettings),
   ]),
   menu("orchestrator.shells", "Shells", 50, [
-    { id: "orchestrator.shell.cmd", label: "Command Prompt (Admin)" },
-    { id: "orchestrator.shell.powershell", label: "PowerShell (Admin)" },
-    separator,
+    ...(adminShell()
+      ? [
+          { id: "orchestrator.shell.cmd", label: "Command Prompt (Admin)" },
+          { id: "orchestrator.shell.powershell", label: "PowerShell (Admin)" },
+          separator,
+        ]
+      : []),
     { id: "orchestrator.daemon.restart", label: "Restart Daemon" },
   ]),
   {

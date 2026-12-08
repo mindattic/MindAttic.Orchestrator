@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { workspaceRootOf, type AdminShell } from "../../shared/adminShell";
 import { host } from "../host";
 import type { HostInfo } from "../hostInfo";
+import { orchestratorNative } from "../native";
 import { carryOut } from "./hostInstruction";
 
 /**
@@ -64,13 +65,13 @@ export const quickSaveAll = (): Promise<boolean> => calls?.quickSaveAll() ?? Pro
 /** Shells > Command Prompt or PowerShell (Admin): Main starts it elevated in the workspace root. */
 export async function openAdminShell(exe: AdminShell): Promise<boolean> {
   const root = calls?.root;
-  const bridge = typeof window === "undefined" ? undefined : window.orchestrator;
+  const open = orchestratorNative()?.openAdminShell;
   let error: string | null;
   if (!root) error = "The workspace root isn't known until the project roster is read.";
-  else if (!bridge?.openAdminShell) error = "This window can't start a shell.";
+  else if (!open) error = "This window can't start a shell.";
   else {
     try {
-      error = await bridge.openAdminShell(exe, root);
+      error = await open(exe, root);
     } catch (thrown) {
       error = thrown instanceof Error ? thrown.message : String(thrown);
     }
