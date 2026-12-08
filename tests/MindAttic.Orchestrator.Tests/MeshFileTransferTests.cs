@@ -1,3 +1,5 @@
+using System.Text.Json;
+using MindAttic.Orchestrator.Gateway;
 using MindAttic.Orchestrator.Mesh.Transport;
 using NUnit.Framework;
 
@@ -241,6 +243,38 @@ public sealed class MeshFileTransferTests
         Assert.That(got.Version, Is.EqualTo(42));
         foreach (var file in manifest.Files)
             Assert.That(FileTransfer.Hash(Path.Combine(stagedIn, file.Path)), Is.EqualTo(file.Sha256), file.Path);
+    }
+
+    [Test]
+    public async Task Deploy_TheGatewaysApply_InstallsTheStagedBuildWithoutRebuilding()
+    {
+        var (dialled, accepted) = await MeshChannelTests.WssPair(PeerLinkOptions.Default);
+        await using var a = dialled;
+        await using var b = accepted;
+        var staging = Path.Combine(dir, "staging");
+        var ran = new TaskCompletionSource<string[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var server = new ChannelRegistry(ChannelOptions.Default);
+        var roster = Roster(accepted.PeerNodeId, RosterMember.Node, RosterMember.Issuer);
+        DeployChannel.Register(server, DeployChannel.FromIssuers(() => roster), staging, Deploy, (m, folder, cancel) =>
+            GatewayDeployChannel.InstallStagedAsync(m, folder, (args, _) =>
+            {
+                ran.TrySetResult(args);
+                return Task.FromResult(0);
+            }, _ => { }, cancel));
+        _ = server.ServeAsync(accepted);
+        var (source, manifest) = Build();
+
+        var result = await DeployChannel.ShipOrFallbackAsync(new ChannelRegistry(ChannelOptions.Default), dialled, source, manifest, Deploy,
+            _ => throw new AssertionException("a served deploy channel doesn't fall back")).WaitAsync(Wait);
+
+        Assert.That(result.Ok, Is.True, result.Reason);
+        var folder = Path.GetFullPath(Path.Combine(staging, $"{manifest.App}-{manifest.Commit}"));
+        Assert.That(await ran.Task.WaitAsync(Wait),
+            Is.EqualTo(new[] { "node", "update", "--app", manifest.App, "--commit", manifest.Commit, "--staged", folder }));
+        var written = JsonSerializer.Deserialize<DeployManifest>(File.ReadAllBytes(folder + ".manifest.json"), ChannelFraming.Json)!;
+        Assert.That(written.Commit, Is.EqualTo(manifest.Commit));
+        Assert.That(written.Files.Select(f => (f.Path, f.Sha256)), Is.EqualTo(manifest.Files.Select(f => (f.Path, f.Sha256))));
+        Assert.That(Directory.Exists(Path.Combine(folder, FileTransfer.PartialFolder)), Is.False, "run.ps1 -Staged refuses anything the manifest doesn't name");
     }
 
     [Test]
