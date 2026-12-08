@@ -1,0 +1,9 @@
+{
+  "extends": "@mindattic/electron-build/tsconfig/renderer",
+  "compilerOptions": {
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "types": ["node"]
+  },
+  "include": ["test", "../MindAttic.Orchestrator.Electron/src/renderer/env.d.ts"]
+}
