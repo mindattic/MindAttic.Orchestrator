@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.json",
     "lint": "eslint .",
     "test": "node --test test/*.test.ts",
+    "test:e2e": "playwright test -c e2e",
     "format": "prettier --write .",
     "gen:contract": "npm --prefix ../MindAttic.Orchestrator.Contract run build"
   },
@@ -21,8 +22,10 @@
     "@mindattic/electron-main": "file:kit/mindattic-electron-main-1.0.0.tgz",
     "@mindattic/electron-react": "file:kit/mindattic-electron-react-1.0.0.tgz",
     "@mindattic/electron-shell": "file:kit/mindattic-electron-shell-1.0.0.tgz",
+    "@mindattic/electron-testing": "file:kit/mindattic-electron-testing-1.0.0.tgz",
     "@mindattic/electron-tokens": "file:kit/mindattic-electron-tokens-1.0.0.tgz",
     "@mindattic/orchestrator-contract": "file:../MindAttic.Orchestrator.Contract",
+    "@playwright/test": "1.65.1",
     "@types/node": "24.19.4",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",

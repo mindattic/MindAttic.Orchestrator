@@ -7,7 +7,7 @@ export default [
     languageOptions: { parserOptions: { projectService: false, project: "./tsconfig.node.json" } },
   },
   {
-    files: ["test/**/*.ts"],
+    files: ["test/**/*.ts", "e2e/**/*.ts"],
     languageOptions: { parserOptions: { projectService: false, project: "./tsconfig.test.json" } },
   },
 ];
