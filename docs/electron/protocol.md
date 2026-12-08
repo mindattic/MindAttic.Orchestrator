@@ -52,7 +52,9 @@ the password), `orgs` (`OrgsSlice`: every `OrgRow` pill, the default first, and 
 with its parent, level, status, approval, priority, estimate, blocked flag, leaf roll-up and `TicketWorker`), `unattended`
 (`UnattendedSlice`: the master /allocate switch, the memory guard's level, every `UnattendedLogin` but the API key's in its
 `UnattendedState` with its line, until when, its usage against its own cutoffs, its working and queued tickets and its
-`UnattendedCli`s, and the CLIs no login is known for), and the four
+`UnattendedCli`s, and the CLIs no login is known for), `guard` (`GuardSlice`: whether the memory guard is on, its
+`MemoryLevel`, the `MemoryReading` it judged and why, dormant or not, its `MemoryLines`, how many more subagents fit, what
+it holds back, whether new work is held by hand and its last `GuardAction`s), and the four
 UiHost events.
 
 Where the generator writes (M.ORCH-T3789): `--records-out` is `src/MindAttic.Orchestrator.Core/Ui/Contract`
@@ -97,6 +99,8 @@ at `users` (the rows set with each tabs apply, the credentials when User Managem
 children of what some login expanded with `cmd.tickets.expand` are in it). `DashboardModel.Unattended` publishes at `unattended`
 (M.ORCH-T3876: read from the store's settings, cutoffs, allowances and locks, the account roster, the CLI roster, the
 shared memory guard and the ticket cache every 15 s while UiHost listens; `orchestrator unattended` prints the same).
+`GuardModel` publishes at `guard` (M.ORCH-T3877: `MemoryGuard.Shared`'s judgment every 5 s while UiHost listens; its last
+actions are the ones this process took or saw, the guard's last reclaim included, not the daemon's sheds).
 
 ## 1. Envelope
 
@@ -223,6 +227,9 @@ Slices (filled in by M.ORCH-T3646 and the Core extraction tasks T3679 to T3690):
   | `cmd.login.setColour` | `SetLoginColourCommand { login, colour? }` (#RRGGBB; none: its email's) | bool | a login's Change Color | host |
   | `cmd.unattended.pauseAll` | `PauseAllCommand { lockLogins? }` | bool (anything changed) | the Unattended page's Pause all (Electron): the master /allocate switch off, with lockLogins every login locked by hand (never the API key) | Core |
   | `cmd.unattended.resumeAll` | none | bool | the Unattended page's Resume all: /allocate on, and the locks a pause all set lifted | Core |
+  | `cmd.guard.reclaim` | none | bool | the memory guard panel's Reclaim now: the guard's reclaim pass at once, its note kept as an action | Core |
+  | `cmd.guard.setThresholds` | `GuardThresholdsCommand { startPercent?, tightGb?, criticalGb?, emergencyGb?, perSubagentGb?, tightCommitPercent?, criticalCommitPercent?, emergencyCommitPercent?, resumeMarginGb?, resumeMarginCommit? }` | bool | the panel's lines: each given one written to its MemoryGuard* setting as the Settings modal and CLI write it; refused when none is given or one is outside its range | Core |
+  | `cmd.guard.hold` | `GuardHoldCommand { hold }` | bool (it changed) | the panel's Hold / Release new work: the master /allocate switch off or on | Core |
   | `cmd.settings.set` | `SetSettingCommand { setting, value? }` (a scalar Vault setting by name, value as text, inside its own range and choices; not the workspace root or alert recipient) | bool | the Orchestrator's settings | Core |
 
   "host" commands are declared with their checks in Core and handled by whoever hosts the model (WPF today); UiHost

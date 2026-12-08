@@ -72,6 +72,7 @@ public static class UiHostStartup
         builder.Services.AddSingleton<IUiSliceSource>(services => services.GetRequiredService<DashboardModel>().Orgs.Source);
         builder.Services.AddSingleton<IUiSliceSource>(services => services.GetRequiredService<DashboardModel>().TicketTree);
         builder.Services.AddSingleton<IUiSliceSource>(services => MindAttic.Orchestrator.Ui.Dashboard.Unattended.UnattendedModel.For(services.GetRequiredService<DashboardModel>()));
+        builder.Services.AddSingleton<IUiSliceSource>(services => MindAttic.Orchestrator.Ui.Dashboard.Guard.GuardModel.For(services.GetRequiredService<DashboardModel>()));
         builder.Services.AddHostedService<SliceAdapter>();
         builder.AddContract<IOrchestratorMethods, OrchestratorMethods>();
         return builder;

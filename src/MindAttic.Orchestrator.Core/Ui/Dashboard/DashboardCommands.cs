@@ -254,6 +254,7 @@ public sealed class DashboardCommands
         commands.Handle<SetSettingCommand, bool>(SetSettingCommand.Name, p => SettingChange.Apply(model.Store, p));
         Tickets.TicketTreeCommands.Add(commands, model.TicketTree);
         Unattended.UnattendedCommands.Add(commands, model.Store, Unattended.UnattendedModel.For(model));
+        Guard.GuardCommands.Add(commands, Guard.GuardModel.For(model));
         return commands;
     }
 

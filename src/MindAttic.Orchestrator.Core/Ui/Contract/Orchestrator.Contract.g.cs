@@ -209,6 +209,24 @@ public sealed record CmdUnattendedPauseAllParams(
 
 public sealed record CmdUnattendedResumeAllParams();
 
+public sealed record CmdGuardReclaimParams();
+
+public sealed record CmdGuardSetThresholdsParams(
+    [property: JsonPropertyName("startPercent"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? StartPercent = null,
+    [property: JsonPropertyName("tightGb"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? TightGb = null,
+    [property: JsonPropertyName("criticalGb"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? CriticalGb = null,
+    [property: JsonPropertyName("emergencyGb"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? EmergencyGb = null,
+    [property: JsonPropertyName("perSubagentGb"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? PerSubagentGb = null,
+    [property: JsonPropertyName("tightCommitPercent"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? TightCommitPercent = null,
+    [property: JsonPropertyName("criticalCommitPercent"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? CriticalCommitPercent = null,
+    [property: JsonPropertyName("emergencyCommitPercent"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? EmergencyCommitPercent = null,
+    [property: JsonPropertyName("resumeMarginGb"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? ResumeMarginGb = null,
+    [property: JsonPropertyName("resumeMarginCommit"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? ResumeMarginCommit = null);
+
+/// <param name="Hold">True holds new work, false releases it.</param>
+public sealed record CmdGuardHoldParams(
+    [property: JsonPropertyName("hold")] bool Hold);
+
 public sealed record CmdSettingsSetParams(
     [property: JsonPropertyName("setting")] string Setting,
     [property: JsonPropertyName("value"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Value = null);
@@ -957,6 +975,60 @@ public sealed record UnattendedSlice(
     [property: JsonPropertyName("logins")] IReadOnlyList<UnattendedLogin> Logins,
     [property: JsonPropertyName("unplaced")] IReadOnlyList<UnattendedCli2> Unplaced);
 
+[JsonConverter(typeof(JsonStringEnumConverter<MemoryLevel4>))]
+public enum MemoryLevel4
+{
+    [JsonStringEnumMemberName("ok")] Ok,
+    [JsonStringEnumMemberName("tight")] Tight,
+    [JsonStringEnumMemberName("critical")] Critical,
+    [JsonStringEnumMemberName("emergency")] Emergency,
+}
+
+public sealed record MemoryReading2(
+    [property: JsonPropertyName("freeGb")] double FreeGb,
+    [property: JsonPropertyName("commitPercent")] double CommitPercent,
+    [property: JsonPropertyName("commitCounted")] bool CommitCounted,
+    [property: JsonPropertyName("simulated")] bool Simulated,
+    [property: JsonPropertyName("usedPercent")] double UsedPercent,
+    [property: JsonPropertyName("commitGb")] double CommitGb,
+    [property: JsonPropertyName("commitLimitGb")] double CommitLimitGb,
+    [property: JsonPropertyName("handles")] long Handles);
+
+public sealed record MemoryLines2(
+    [property: JsonPropertyName("tightGb")] double TightGb,
+    [property: JsonPropertyName("criticalGb")] double CriticalGb,
+    [property: JsonPropertyName("emergencyGb")] double EmergencyGb,
+    [property: JsonPropertyName("perSubagentGb")] double PerSubagentGb,
+    [property: JsonPropertyName("tightCommitPercent")] double TightCommitPercent,
+    [property: JsonPropertyName("criticalCommitPercent")] double CriticalCommitPercent,
+    [property: JsonPropertyName("emergencyCommitPercent")] double EmergencyCommitPercent,
+    [property: JsonPropertyName("resumeMarginGb")] double ResumeMarginGb,
+    [property: JsonPropertyName("resumeMarginCommit")] double ResumeMarginCommit,
+    [property: JsonPropertyName("startPercent")] double StartPercent);
+
+/// <param name="AtUtc">ISO 8601 UTC.</param>
+/// <param name="Kind">reclaim, thresholds, hold, release or shed.</param>
+public sealed record GuardAction(
+    [property: JsonPropertyName("atUtc")] string AtUtc,
+    [property: JsonPropertyName("kind")] string Kind,
+    [property: JsonPropertyName("text")] string Text,
+    [property: JsonPropertyName("ticketId")] string? TicketId);
+
+/// <summary>The memory guard: its level, reading, lines, what it holds back and its last actions in this process (Core's GuardModel).</summary>
+/// <param name="Dormant">RAM in use is under the start line: no level, no cap.</param>
+/// <param name="HeldByHand">The master /allocate switch is off.</param>
+public sealed record GuardSlice(
+    [property: JsonPropertyName("enabled")] bool Enabled,
+    [property: JsonPropertyName("level")] MemoryLevel4? Level,
+    [property: JsonPropertyName("reading")] MemoryReading2? Reading,
+    [property: JsonPropertyName("why")] string Why,
+    [property: JsonPropertyName("dormant")] bool Dormant,
+    [property: JsonPropertyName("lines")] MemoryLines2 Lines,
+    [property: JsonPropertyName("fits")] long? Fits,
+    [property: JsonPropertyName("held")] IReadOnlyList<string> Held,
+    [property: JsonPropertyName("heldByHand")] bool HeldByHand,
+    [property: JsonPropertyName("actions")] IReadOnlyList<GuardAction> Actions);
+
 /// <param name="Kind">working, waiting, tickets, quiet, over or other.</param>
 /// <param name="At">ISO 8601 UTC time.</param>
 public sealed record ToastEvent(
@@ -1023,6 +1095,9 @@ public static class OrchestratorMethodNames
     public const string CmdLoginSetColour = "cmd.login.setColour";
     public const string CmdUnattendedPauseAll = "cmd.unattended.pauseAll";
     public const string CmdUnattendedResumeAll = "cmd.unattended.resumeAll";
+    public const string CmdGuardReclaim = "cmd.guard.reclaim";
+    public const string CmdGuardSetThresholds = "cmd.guard.setThresholds";
+    public const string CmdGuardHold = "cmd.guard.hold";
     public const string CmdSettingsSet = "cmd.settings.set";
     public const string ChatLaunchEnv = "chat.launchEnv";
 }
@@ -1055,6 +1130,7 @@ public static class OrchestratorStatePaths
     public const string Orgs = "orgs";
     public const string TicketTree = "ticketTree";
     public const string Unattended = "unattended";
+    public const string Guard = "guard";
 }
 
 /// <summary>Each event name, without the event. prefix (ElectronEvents.Publish takes it so).</summary>

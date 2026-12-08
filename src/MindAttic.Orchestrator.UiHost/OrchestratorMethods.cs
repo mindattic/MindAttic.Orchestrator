@@ -110,6 +110,12 @@ internal sealed class OrchestratorMethods(DashboardModel model, IHostCallContext
 
     public Task<bool> CmdUnattendedResumeAllAsync(CmdUnattendedResumeAllParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdUnattendedResumeAll, parameters, cancellationToken);
 
+    public Task<bool> CmdGuardReclaimAsync(CmdGuardReclaimParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdGuardReclaim, parameters, cancellationToken);
+
+    public Task<bool> CmdGuardSetThresholdsAsync(CmdGuardSetThresholdsParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdGuardSetThresholds, parameters, cancellationToken);
+
+    public Task<bool> CmdGuardHoldAsync(CmdGuardHoldParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdGuardHold, parameters, cancellationToken);
+
     public Task<bool> CmdSettingsSetAsync(CmdSettingsSetParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdSettingsSet, parameters, cancellationToken);
 
     public Task<ChatLaunch> ChatLaunchEnvAsync(ChatLaunchEnvParams parameters, CancellationToken cancellationToken) => Task.FromResult(chatLaunch.LaunchEnv(parameters));

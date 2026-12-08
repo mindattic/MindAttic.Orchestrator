@@ -186,6 +186,28 @@ export default defineContract({
       'The Unattended page Pause all: the master /allocate switch off; true when anything changed.',
     ),
     'cmd.unattended.resumeAll': command(none(), done, 'The Unattended page Resume all: /allocate on and the pause-all locks lifted.'),
+    'cmd.guard.reclaim': command(none(), done, "The memory guard panel's Reclaim now: the guard's reclaim pass at once."),
+    'cmd.guard.setThresholds': command(
+      t.object({
+        startPercent: t.optional(t.number()),
+        tightGb: t.optional(t.number()),
+        criticalGb: t.optional(t.number()),
+        emergencyGb: t.optional(t.number()),
+        perSubagentGb: t.optional(t.number()),
+        tightCommitPercent: t.optional(t.number()),
+        criticalCommitPercent: t.optional(t.number()),
+        emergencyCommitPercent: t.optional(t.number()),
+        resumeMarginGb: t.optional(t.number()),
+        resumeMarginCommit: t.optional(t.number()),
+      }),
+      done,
+      "The memory guard panel's lines: each given one written to its MemoryGuard* setting inside its range; refused when none is given or one is out of range.",
+    ),
+    'cmd.guard.hold': command(
+      t.object({ hold: t.boolean().describe('True holds new work, false releases it.') }),
+      done,
+      "The memory guard panel's Hold / Release new work: the master /allocate switch off or on; true when it changed.",
+    ),
     'cmd.settings.set': command(
       t.object({ setting: t.string(), value: t.optional(t.string()) }),
       done,
@@ -804,6 +826,50 @@ export default defineContract({
       })
       .describe("Each login's unattended state with its cutoffs, work, queue and CLIs; the API key is never listed (Core's UnattendedModel).")
       .named('UnattendedSlice'),
+    guard: t
+      .object({
+        enabled: t.boolean(),
+        level: t.nullable(t.enum(['ok', 'tight', 'critical', 'emergency']).named('MemoryLevel')),
+        reading: t.nullable(
+          t.object({
+            freeGb: t.number(),
+            commitPercent: t.number(),
+            commitCounted: t.boolean(),
+            simulated: t.boolean(),
+            usedPercent: t.number(),
+            commitGb: t.number(),
+            commitLimitGb: t.number(),
+            handles: t.integer(),
+          }).named('MemoryReading'),
+        ),
+        why: t.string(),
+        dormant: t.boolean().describe('RAM in use is under the start line: no level, no cap.'),
+        lines: t.object({
+          tightGb: t.number(),
+          criticalGb: t.number(),
+          emergencyGb: t.number(),
+          perSubagentGb: t.number(),
+          tightCommitPercent: t.number(),
+          criticalCommitPercent: t.number(),
+          emergencyCommitPercent: t.number(),
+          resumeMarginGb: t.number(),
+          resumeMarginCommit: t.number(),
+          startPercent: t.number(),
+        }).named('MemoryLines'),
+        fits: t.nullable(t.integer().describe('How many more subagents fit; null with no reading.')),
+        held: t.array(t.string()),
+        heldByHand: t.boolean().describe('The master /allocate switch is off.'),
+        actions: t.array(
+          t.object({
+            atUtc: t.string().describe('ISO 8601 UTC.'),
+            kind: t.string().describe('reclaim, thresholds, hold, release or shed.'),
+            text: t.string(),
+            ticketId: t.nullable(t.string()),
+          }).named('GuardAction'),
+        ),
+      })
+      .describe("The memory guard: its level, reading, lines, what it holds back and its last actions in this process (Core's GuardModel).")
+      .named('GuardSlice'),
   },
   events: {
     toast: t.object({

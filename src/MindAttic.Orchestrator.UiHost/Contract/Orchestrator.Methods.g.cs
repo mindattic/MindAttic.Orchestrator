@@ -171,6 +171,18 @@ public interface IOrchestratorMethods
     [HostMethod(OrchestratorMethodNames.CmdUnattendedResumeAll)]
     Task<bool> CmdUnattendedResumeAllAsync(CmdUnattendedResumeAllParams parameters, CancellationToken cancellationToken);
 
+    /// <summary>The memory guard panel's Reclaim now: the guard's reclaim pass at once.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdGuardReclaim)]
+    Task<bool> CmdGuardReclaimAsync(CmdGuardReclaimParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>The memory guard panel's lines: each given one written to its MemoryGuard* setting inside its range; refused when none is given or one is out of range.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdGuardSetThresholds)]
+    Task<bool> CmdGuardSetThresholdsAsync(CmdGuardSetThresholdsParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>The memory guard panel's Hold / Release new work: the master /allocate switch off or on; true when it changed.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdGuardHold)]
+    Task<bool> CmdGuardHoldAsync(CmdGuardHoldParams parameters, CancellationToken cancellationToken);
+
     /// <summary>A scalar Vault setting by name, value as text, inside its own range and choices.</summary>
     [HostMethod(OrchestratorMethodNames.CmdSettingsSet)]
     Task<bool> CmdSettingsSetAsync(CmdSettingsSetParams parameters, CancellationToken cancellationToken);

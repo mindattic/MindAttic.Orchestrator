@@ -981,6 +981,80 @@
         "type": "boolean"
       }
     },
+    "cmd.guard.reclaim": {
+      "description": "The memory guard panel's Reclaim now: the guard's reclaim pass at once.",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.guard.setThresholds": {
+      "description": "The memory guard panel's lines: each given one written to its MemoryGuard* setting inside its range; refused when none is given or one is out of range.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "startPercent": {
+            "type": "number"
+          },
+          "tightGb": {
+            "type": "number"
+          },
+          "criticalGb": {
+            "type": "number"
+          },
+          "emergencyGb": {
+            "type": "number"
+          },
+          "perSubagentGb": {
+            "type": "number"
+          },
+          "tightCommitPercent": {
+            "type": "number"
+          },
+          "criticalCommitPercent": {
+            "type": "number"
+          },
+          "emergencyCommitPercent": {
+            "type": "number"
+          },
+          "resumeMarginGb": {
+            "type": "number"
+          },
+          "resumeMarginCommit": {
+            "type": "number"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.guard.hold": {
+      "description": "The memory guard panel's Hold / Release new work: the master /allocate switch off or on; true when it changed.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "hold": {
+            "type": "boolean",
+            "description": "True holds new work, false releases it."
+          }
+        },
+        "required": [
+          "hold"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
     "cmd.settings.set": {
       "description": "A scalar Vault setting by name, value as text, inside its own range and choices.",
       "params": {
@@ -4553,6 +4627,203 @@
       ],
       "additionalProperties": false,
       "description": "Each login's unattended state with its cutoffs, work, queue and CLIs; the API key is never listed (Core's UnattendedModel)."
+    },
+    "guard": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "level": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "ok",
+                "tight",
+                "critical",
+                "emergency"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reading": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "freeGb": {
+                  "type": "number"
+                },
+                "commitPercent": {
+                  "type": "number"
+                },
+                "commitCounted": {
+                  "type": "boolean"
+                },
+                "simulated": {
+                  "type": "boolean"
+                },
+                "usedPercent": {
+                  "type": "number"
+                },
+                "commitGb": {
+                  "type": "number"
+                },
+                "commitLimitGb": {
+                  "type": "number"
+                },
+                "handles": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "freeGb",
+                "commitPercent",
+                "commitCounted",
+                "simulated",
+                "usedPercent",
+                "commitGb",
+                "commitLimitGb",
+                "handles"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "why": {
+          "type": "string"
+        },
+        "dormant": {
+          "type": "boolean",
+          "description": "RAM in use is under the start line: no level, no cap."
+        },
+        "lines": {
+          "type": "object",
+          "properties": {
+            "tightGb": {
+              "type": "number"
+            },
+            "criticalGb": {
+              "type": "number"
+            },
+            "emergencyGb": {
+              "type": "number"
+            },
+            "perSubagentGb": {
+              "type": "number"
+            },
+            "tightCommitPercent": {
+              "type": "number"
+            },
+            "criticalCommitPercent": {
+              "type": "number"
+            },
+            "emergencyCommitPercent": {
+              "type": "number"
+            },
+            "resumeMarginGb": {
+              "type": "number"
+            },
+            "resumeMarginCommit": {
+              "type": "number"
+            },
+            "startPercent": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "tightGb",
+            "criticalGb",
+            "emergencyGb",
+            "perSubagentGb",
+            "tightCommitPercent",
+            "criticalCommitPercent",
+            "emergencyCommitPercent",
+            "resumeMarginGb",
+            "resumeMarginCommit",
+            "startPercent"
+          ],
+          "additionalProperties": false
+        },
+        "fits": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "description": "How many more subagents fit; null with no reading."
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "held": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "heldByHand": {
+          "type": "boolean",
+          "description": "The master /allocate switch is off."
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "atUtc": {
+                "type": "string",
+                "description": "ISO 8601 UTC."
+              },
+              "kind": {
+                "type": "string",
+                "description": "reclaim, thresholds, hold, release or shed."
+              },
+              "text": {
+                "type": "string"
+              },
+              "ticketId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "atUtc",
+              "kind",
+              "text",
+              "ticketId"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "enabled",
+        "level",
+        "reading",
+        "why",
+        "dormant",
+        "lines",
+        "fits",
+        "held",
+        "heldByHand",
+        "actions"
+      ],
+      "additionalProperties": false,
+      "description": "The memory guard: its level, reading, lines, what it holds back and its last actions in this process (Core's GuardModel)."
     }
   },
   "events": {
