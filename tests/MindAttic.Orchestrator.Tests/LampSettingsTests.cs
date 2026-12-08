@@ -418,6 +418,7 @@ public sealed class LampSettingsTests
         Case("meshBackupKeepDays", s => s with { MeshBackupKeepDays = 30 }, 30, v => v.MeshBackupKeepDays = 7, 7, s => s.MeshBackupKeepDays),
         Case("meshBackupSshTimeoutSeconds", s => s with { MeshBackupSshTimeoutSeconds = 600 }, 600, v => v.MeshBackupSshTimeoutSeconds = 90, 90, s => s.MeshBackupSshTimeoutSeconds),
         Case("meshDashboardReadSeconds", s => s with { MeshDashboardReadSeconds = 45 }, 45, v => v.MeshDashboardReadSeconds = 10, 10, s => s.MeshDashboardReadSeconds),
+        Case("usersCredentialReadSeconds", s => s with { UsersCredentialReadSeconds = 120 }, 120, v => v.UsersCredentialReadSeconds = 30, 30, s => s.UsersCredentialReadSeconds),
         Case("meshAgentPublishSeconds", s => s with { MeshAgentPublishSeconds = 60 }, 60, v => v.MeshAgentPublishSeconds = 15, 15, s => s.MeshAgentPublishSeconds),
         Case("meshBuildReportSeconds", s => s with { MeshBuildReportSeconds = 120 }, 120, v => v.MeshBuildReportSeconds = 30, 30, s => s.MeshBuildReportSeconds),
         Case("meshResourcePublishSeconds", s => s with { MeshResourcePublishSeconds = 60 }, 60, v => v.MeshResourcePublishSeconds = 15, 15, s => s.MeshResourcePublishSeconds),

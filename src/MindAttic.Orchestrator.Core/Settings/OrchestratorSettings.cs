@@ -559,6 +559,10 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public int MeshDashboardReadSeconds { get; init; } = 30;
 
+    /// <summary>Seconds between the dashboard's reads of each roster member's stored email-account credential state for the users
+    /// slice (M.ORCH-T4025); never the password.</summary>
+    public int UsersCredentialReadSeconds { get; init; } = 60;
+
     /// <summary>Seconds between the daemon's publishes of this machine's live CLIs to the shared <c>mesh_agents</c> directory (M.ORCH-T2716).</summary>
     [MeshShared]
     public int MeshAgentPublishSeconds { get; init; } = 30;

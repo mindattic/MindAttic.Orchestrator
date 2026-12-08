@@ -121,6 +121,17 @@ public sealed class DashboardModel : IUiSliceSource
     /// <summary>Every login's Users row and each roster member's credential state (M.ORCH-T3689) as WPF's root tab sets them.</summary>
     public People.UsersModel Users { get; } = new();
 
+    private People.PeopleFeed? peopleFeed;
+
+    /// <summary>What <see cref="PeopleFeed"/> reads beside each login cards pass (M.ORCH-T4025): this model's stores by default; a
+    /// test hands in its fixture, and null from it skips the pass.</summary>
+    public Func<Logins.LoginCardsRead, DateTime, People.PeopleRead?>? ReadPeople { get; init; }
+
+    /// <summary>Works out <see cref="Users"/> and <see cref="Orgs"/> in Core after each pass of <see cref="LoginsFeed"/> once started
+    /// (M.ORCH-T4025), so a host with no WPF publishes the users and orgs slices live; UiHost starts it, made on first use.</summary>
+    public People.PeopleFeed PeopleFeed => LazyInitializer.EnsureInitialized(ref peopleFeed,
+        () => new(this, ReadPeople ?? Dashboard.People.PeopleFeed.Reader(this)));
+
     /// <summary>Each repo's ticket hierarchy as each login has it expanded (M.ORCH-T3872), read from the ticket database.</summary>
     public Tickets.TicketTreeModel TicketTree { get; }
 

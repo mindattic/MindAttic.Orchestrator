@@ -505,6 +505,13 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(5, 3600)]
     public int MeshDashboardReadSeconds { get; set; } = 30;
 
+    /// <summary>Seconds between the dashboard's reads of each roster member's stored email-account credential state for the users
+    /// slice (M.ORCH-T4025); never the password.</summary>
+    [Setting("Users credential read (seconds)", Group = "Dashboard", Order = 94,
+        Help = "Seconds between the dashboard's reads of whether each roster member has an email-account credential saved, for Settings > Users in the Electron dashboard. Only whether one is saved is read into the dashboard, never the password.")]
+    [SettingRange(5, 3600)]
+    public int UsersCredentialReadSeconds { get; set; } = 60;
+
     /// <summary>Seconds between the daemon's publishes of this machine's live CLIs to the shared <c>mesh_agents</c> directory (M.ORCH-T2716).</summary>
     [Setting("Mesh agent directory publish (seconds)", Group = "Scheduler", Order = 11,
         Help = "Seconds between the daemon's publishes of this machine's running CLIs (agent id, session, folder, login) to the shared mesh database's agent directory, which other machines use to address mail and work to them. Rows of CLIs that ended are removed on the same pass.")]
@@ -2745,6 +2752,7 @@ public sealed class OrchestratorVaultSettings
         OrchestratorSqlRetries = s.OrchestratorSqlRetries,
         MeshNodeColours = s.MeshNodeColours,
         MeshDashboardReadSeconds = s.MeshDashboardReadSeconds,
+        UsersCredentialReadSeconds = s.UsersCredentialReadSeconds,
         MeshAgentPublishSeconds = s.MeshAgentPublishSeconds,
         MeshBuildReportSeconds = s.MeshBuildReportSeconds,
         MeshResourcePublishSeconds = s.MeshResourcePublishSeconds,
@@ -3213,6 +3221,7 @@ public sealed class OrchestratorVaultSettings
         OrchestratorSqlRetries = OrchestratorSqlRetries,
         MeshNodeColours = MeshNodeColours ?? "",
         MeshDashboardReadSeconds = MeshDashboardReadSeconds,
+        UsersCredentialReadSeconds = Math.Clamp(UsersCredentialReadSeconds, 5, 3600),
         MeshAgentPublishSeconds = MeshAgentPublishSeconds,
         MeshBuildReportSeconds = MeshBuildReportSeconds,
         MeshResourcePublishSeconds = MeshResourcePublishSeconds,

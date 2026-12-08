@@ -14,6 +14,9 @@ public sealed class UsersModel
     public void SetUsers(IReadOnlyList<UserRow> users) => Source.Set(Source.Value with { Users = users });
 
     /// <summary>Sets each roster member's credential state, the rows kept.</summary>
-    public void SetCredentials(IEnumerable<UserCredential> credentials) =>
-        Source.Set(Source.Value with { Credentials = [.. credentials.Select(c => c.Row)] });
+    public void SetCredentials(IEnumerable<UserCredential> credentials) => SetCredentials(credentials.Select(c => c.Row));
+
+    /// <summary>Sets each roster member's credential state from its slice rows, the rows kept.</summary>
+    public void SetCredentials(IEnumerable<UserCredentialRow> credentials) =>
+        Source.Set(Source.Value with { Credentials = [.. credentials] });
 }
