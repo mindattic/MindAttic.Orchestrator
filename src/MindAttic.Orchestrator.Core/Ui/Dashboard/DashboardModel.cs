@@ -233,6 +233,18 @@ public sealed class DashboardModel : IUiSliceSource
     public Notices.NoticesFeed NoticesFeed => LazyInitializer.EnsureInitialized(ref noticesFeed,
         () => new(this, ReadNotices ?? Dashboard.Notices.NoticesFeed.Reader(this)));
 
+    private Notices.InboxFeed? inboxFeed;
+
+    /// <summary>The inbox rows <see cref="InboxFeed"/> reads beside each login cards pass (M.ORCH-T4056): the owner inbox of the pass's
+    /// snapshot and plan by default; a test hands in its fixture, and null from it keeps the last rows.</summary>
+    public Func<Logins.LoginCardsRead, DateTime, IReadOnlyList<Notices.InboxRow>?>? ReadInbox { get; init; }
+
+    /// <summary>Works out the inbox rows after each pass of <see cref="LoginsFeed"/> and reads the shared toasts as they change and
+    /// expire, in <see cref="Notices"/>, once started (M.ORCH-T4056), so a host with no WPF publishes the notifications and inbox
+    /// slices live; UiHost starts it.</summary>
+    public Notices.InboxFeed InboxFeed => LazyInitializer.EnsureInitialized(ref inboxFeed,
+        () => new(this, ReadInbox ?? Dashboard.Notices.InboxFeed.Reader(this)));
+
     /// <summary>Every CLI's prompt queue (M.ORCH-T3685), published at the prompts slice, made on first use.</summary>
     public Prompts.PromptsModel Prompts => LazyInitializer.EnsureInitialized(ref prompts, () => new(MeshUi.Replica, Scheduler));
 

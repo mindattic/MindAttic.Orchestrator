@@ -37,7 +37,7 @@ public sealed class UiHostLiveReadingsTests
         await using var host = await UiHostTestHost.StartAsync(builder => builder.Services.AddSingleton(
             new DashboardModel(new ThreadPoolUiScheduler(), new JsonStore(Path.Combine(dir, "store")), new OrchestratorOptions { WorkspaceRoot = dir })
             {
-                ReadMesh = static _ => null, ReadTabs = static (_, _) => null, ReadHostStatus = static (_, _) => null, ReadNotices = static (_, _) => null, ReadLoginCards = _ => read,
+                ReadMesh = static _ => null, ReadTabs = static (_, _) => null, ReadHostStatus = static (_, _) => null, ReadNotices = static (_, _) => null, ReadInbox = static (_, _) => null, ReadLoginCards = _ => read,
                 FollowStatus = (on, _) => { on(message); return Task.CompletedTask; },
             }));
         var state = host.Service<IElectronState>();

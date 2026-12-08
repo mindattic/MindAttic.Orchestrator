@@ -25,6 +25,9 @@ public sealed record ToastRow(
 /// </summary>
 public static class SharedToastRows
 {
+    /// <summary>How long a toast with no lifetime of its own stays up.</summary>
+    public static readonly TimeSpan DefaultLifetime = TimeSpan.FromMinutes(2);
+
     /// <summary>The prefix of every shared toast's key under <see cref="MeshUiKeys.Banner"/>.</summary>
     public const string Prefix = "toast-";
 

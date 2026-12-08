@@ -198,7 +198,7 @@ moving each WPF-fed one into Core (all required by the cut-over, M.ORCH-T3766):
 | `prompts` | Core: `PromptsModel` follows the shared UI replica's queue rows | - |
 | `sessions` | Core: `SessionsModel`'s saving and loading flags, set only by quick save and load, which are host-run (2000 in UiHost), so idle there is right | - |
 | `waiting`, `notices` | Core: `DashboardModel.NoticesFeed` after each `LoginsFeed` pass: the CLIs asking the person, this machine's hosted ones by their badge (`TermActivity`) and every online peer's from `MeshFeed`'s last read, through `NoticesModel.Waiting.Update`, and the status bar's notices (`StatusNotices.Gather`: the snapshot's warnings, the host readout's disk hold and allocate pause, the mesh read's outage and schema lag, the shared UI's offline state, the stale checkouts and the waiting joins) through `NoticesModel.Shown`, capped at `MaxNotices`; WPF gathers its own the same way | M.ORCH-T4055 |
-| `notifications`, `inbox` | WPF (`NoticesModel.Live` from the toasts' read, `NoticesModel.Inbox` from the inbox read) | M.ORCH-T4056 |
+| `notifications`, `inbox` | Core: `DashboardModel.InboxFeed`: after each `LoginsFeed` pass the owner inbox of its snapshot and plan (`OwnerInbox`) into `NoticesModel.Inbox`, and the shared toasts read through `NoticesModel.Live` on each pass, whenever a toast's shared row changes and when the next live one expires, the expired rows deleted; WPF still sets its own model. A member's PC doesn't yet list the host's consent requests in UiHost's inbox | M.ORCH-T4063 |
 | `presence` | WPF (`PresenceModel.Publish` with the shown and open tabs and the last input); Electron needs a command to report them | M.ORCH-T4057 |
 
 ## 5. UiHost methods

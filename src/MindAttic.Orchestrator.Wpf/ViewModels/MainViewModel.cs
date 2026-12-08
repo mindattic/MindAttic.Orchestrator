@@ -100,7 +100,7 @@ public sealed class ToastViewModel(string title, string body, Brush accent, Repo
 
 public sealed partial class MainViewModel : ObservableObject, IExpandableNode
 {
-    private static readonly TimeSpan ToastLifetime = TimeSpan.FromMinutes(2);
+    private static readonly TimeSpan ToastLifetime = Ui.Dashboard.Notices.SharedToastRows.DefaultLifetime;
 
     /// <summary>The global login's tab, which owns the one shared refresh, the lease, allocate and every login's tab; null on
     /// the global login's tab itself (M.ORCH-T613).</summary>
