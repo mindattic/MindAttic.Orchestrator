@@ -1,4 +1,5 @@
 using MindAttic.Orchestrator.Budget;
+using MindAttic.Orchestrator.Mesh;
 using MindAttic.Orchestrator.Sessions;
 using MindAttic.Orchestrator.Term;
 using MindAttic.Orchestrator.Ui.Dashboard.Logins;
@@ -10,25 +11,73 @@ namespace MindAttic.Orchestrator.Ui.Dashboard.Tabs;
 /// <see cref="DashboardModel.LoginsFeed"/>, every CLI this machine hosts (<see cref="TermSessions.Enumerate()"/>) is mirrored into
 /// <see cref="DashboardModel.Tabs"/> under its login, in the order it started, with its badge (<see cref="TermActivity.Read"/>) as
 /// its status and a locked login's tabs locked, as WPF's tab strip mirrors its panes; the other machines' CLIs opened here (<see cref="TabsModel.Peers"/>) follow them.
-/// UiHost runs one over its model.
+/// UiHost runs one over its model. In a mesh each login's tabs are laid out by the shared order (<see cref="TabOrder.Arrange"/> over
+/// each tab's <c>tab/{gateway|id}/order</c> row of the shared UI state, M.ORCH-T4100), again whenever such a row changes, and a
+/// reorder here writes those rows (<see cref="ShareOrder"/>), so every node lists a login's tabs alike.
 /// </summary>
 public sealed class TabsFeed(DashboardModel model, Func<LoginCardsRead, DateTime, IReadOnlyList<LoginTabs>?> readTabs) : IDisposable
 {
+    private readonly object mirroring = new();
     private int started;
 
-    /// <summary>Mirrors the tabs after every login cards pass from now on.</summary>
+    /// <summary>The gateway name the mesh knows this machine's sessions by (<see cref="TeamWall.KeyOf"/>), as WPF's tab strip
+    /// names them.</summary>
+    public Func<string> HereGateway { get; set; } = () => Environment.MachineName;
+
+    /// <summary>Mirrors the tabs after every login cards pass from now on, and lays them out again whenever a tab's shared order
+    /// row changes.</summary>
     public void Start()
     {
         if (Interlocked.Exchange(ref started, 1) == 1) return;
         model.LoginsFeed.Passed += Pass;
+        model.MeshUi.Replica.Changed += OnRowChanged;
     }
+
+    private void OnRowChanged(object? sender, MeshUiReplica.Change change)
+    {
+        if (!TabOrder.IsSharedKey(change.Key)) return;
+        try
+        {
+            lock (mirroring) model.Tabs.Mirror(Arranged(model.Tabs.Slice().Logins));
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            OrchestratorLog.For("Dashboard").Warning(ex, "A shared tab order couldn't be laid over the tabs");
+        }
+    }
+
+    /// <summary>The session key (<c>gateway/id</c>) the mesh knows <paramref name="tab"/> by: its id for another machine's CLI,
+    /// which is one already.</summary>
+    public string SessionKeyOf(TabEntry tab) => tab.Node is null ? TeamWall.KeyOf(HereGateway(), tab.Id) : tab.Id;
+
+    /// <summary><paramref name="all"/> with each login's tabs laid out by the shared order (<see cref="TabOrder.Arrange"/>): the
+    /// tabs with an order row sort among themselves, the rest keep their slots. As given outside a mesh.</summary>
+    public IReadOnlyList<LoginTabs> Arranged(IReadOnlyList<LoginTabs> all)
+    {
+        if (model.MeshFeed.Last is null) return all;
+        return [.. all.GroupBy(l => l.Login, StringComparer.OrdinalIgnoreCase)
+            .Select(g => new LoginTabs(g.Key, TabOrder.Arrange<TabEntry>([.. g.SelectMany(l => l.Tabs)], SessionKeyOf, SharedOrder)))];
+    }
+
+    /// <summary>Tab <paramref name="tabId"/> was moved among its login's tabs here: its new place goes to the shared UI state
+    /// (the rows <see cref="TabOrder.Moved"/> picks), so every node lays the tab out there. Nothing outside a mesh.</summary>
+    public void ShareOrder(string tabId)
+    {
+        if (model.MeshFeed.Last is null || model.Tabs.Get(tabId) is not { } tab || model.Tabs.LoginOf(tabId) is not { } login) return;
+        foreach (var (key, order) in TabOrder.Moved([.. model.Tabs.TabsFor(login).Select(SessionKeyOf)], SessionKeyOf(tab), SharedOrder))
+            model.MeshUi.Replica.Edit(TabOrder.SharedKey(key), TabOrder.ValueOf(order));
+        model.MeshUi.Tick();
+    }
+
+    private string? SharedOrder(string sessionKey) => TabOrder.OrderFrom(model.MeshUi.Replica.Value(TabOrder.SharedKey(sessionKey)));
 
     /// <summary>One pass over <paramref name="cards"/>. Never throws; tabs that couldn't be read keep the last strip.</summary>
     public void Pass(LoginCardsRead cards, DateTime nowUtc)
     {
         try
         {
-            if (readTabs(cards, nowUtc) is { } tabs) model.Tabs.Mirror([.. tabs, .. model.Tabs.Peers.Alive(model.MeshFeed.Last?.Sources)]);
+            if (readTabs(cards, nowUtc) is not { } tabs) return;
+            lock (mirroring) model.Tabs.Mirror(Arranged([.. tabs, .. model.Tabs.Peers.Alive(model.MeshFeed.Last?.Sources)]));
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -41,6 +90,7 @@ public sealed class TabsFeed(DashboardModel model, Func<LoginCardsRead, DateTime
     {
         if (Interlocked.Exchange(ref started, 2) != 1) return;
         model.LoginsFeed.Passed -= Pass;
+        model.MeshUi.Replica.Changed -= OnRowChanged;
     }
 
     /// <summary>This machine's hosted CLIs and their badges as of the pass.</summary>

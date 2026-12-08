@@ -8,7 +8,7 @@ namespace MindAttic.Orchestrator.Ui.Dashboard;
 /// <summary>
 /// A CLI tab's close, rename and reorder without a window (M.ORCH-T4034): close ends the tab's hosted session on this machine
 /// (<see cref="TermHostKill"/>, as the WPF tab's X does) and drops it from <see cref="TabsModel"/>; rename sets its title there
-/// and reorder its place among its login's tabs.
+/// and reorder its place among its login's tabs, which in a mesh goes to the shared UI state too (<see cref="TabsFeed.ShareOrder"/>).
 /// The tabs slice publishes either. The page asks before a close, so this closes at once; the WPF host handles both commands
 /// with its own panes instead, and closing a peer machine's tab only stops showing it here.
 /// </summary>
@@ -19,7 +19,12 @@ public static class TabActions
     {
         commands.Handle<CloseTabCommand, bool>(CloseTabCommand.Name, (p, ct) => Task.Run(() => Close(model.Tabs, p.TabId), ct));
         commands.Handle<RenameTabCommand, bool>(RenameTabCommand.Name, p => model.Tabs.Rename(p.TabId, p.Title.Trim()));
-        commands.Handle<ReorderTabCommand, bool>(ReorderTabCommand.Name, p => Reorder(model.Tabs, p.TabId, p.After, p.Before));
+        commands.Handle<ReorderTabCommand, bool>(ReorderTabCommand.Name, p =>
+        {
+            if (!Reorder(model.Tabs, p.TabId, p.After, p.Before)) return false;
+            model.TabsFeed.ShareOrder(p.TabId);
+            return true;
+        });
         commands.Handle<RestartTabCommand, bool>(RestartTabCommand.Name, (p, _) => RestartAsync(model.Tabs, p.TabId, restart: target => Restart(model, target)));
         commands.Handle<MoveTabCommand, bool>(MoveTabCommand.Name, (p, ct) =>
             NewCli.IsPeer(model, p.ToNode) ? MoveToNodeAsync(model, p, ct) : MoveHereAsync(model, p));
