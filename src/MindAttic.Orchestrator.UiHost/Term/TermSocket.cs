@@ -4,6 +4,8 @@ using MindAttic.Components.Electron.Host;
 using MindAttic.Orchestrator.Flow;
 using MindAttic.Orchestrator.Sessions;
 using MindAttic.Orchestrator.Term;
+using MindAttic.Orchestrator.Ui.Dashboard;
+using MindAttic.Orchestrator.Ui.Dashboard.Tabs;
 
 namespace MindAttic.Orchestrator.UiHost.Term;
 
@@ -14,7 +16,8 @@ public delegate Task<Stream> TermConnect(string sessionId, CancellationToken ct)
 /// <summary>
 /// UiHost's <c>/term</c> WebSocket (M.ORCH-T3692, docs/electron/protocol.md section 6): the first text frame is a
 /// <see cref="TermAttachRequest"/>, checked against the same launch token <c>/ui</c>'s <c>session.hello</c> proves; then the
-/// socket is attached to the session through <see cref="TermAttach"/>. Refusals close with the kit's codes (4400 bad first
+/// socket is attached to the session through <see cref="TermAttach"/>: this machine's TermHost pipe, or, for a tab that is
+/// another mesh machine's CLI (M.ORCH-T4128), that machine's gateway (<see cref="PeerTabStream"/>). Refusals close with the kit's codes (4400 bad first
 /// frame, 4401 token, 4408 no first frame within the hello timeout) or 4404 when the session can't be reached.
 /// </summary>
 public static class TermSocket
@@ -103,11 +106,16 @@ public static class TermSocket
         }
 
         Stream host;
+        IDisposable? peer = null;
         try
         {
             using var connecting = CancellationTokenSource.CreateLinkedTokenSource(ct);
             connecting.CancelAfter(ConnectTimeout);
-            host = await connect(request.SessionId, connecting.Token);
+            // Another mesh machine's CLI opened as a tab here streams through that machine's gateway (M.ORCH-T4128).
+            if (services.GetService<DashboardModel>() is { } model
+                && await PeerTabStream.ConnectAsync(model, request.SessionId, connecting.Token) is { } opened)
+                (host, peer) = (opened.Stream, opened.Owner);
+            else host = await connect(request.SessionId, connecting.Token);
         }
         catch (Exception ex) when (ex is IOException or TimeoutException or OperationCanceledException or UnauthorizedAccessException)
         {
@@ -122,6 +130,7 @@ public static class TermSocket
         var uiHost = $"p:{node.Value}:uihost";
         var pageEdge = FlowEdgeId.Of("term", $"p:{node.Value}:renderer", uiHost, $"{request.SessionId}:{attach}");
         var pipeEdge = FlowEdgeId.Of("term-pipe", uiHost, $"p:{node.Value}:term:{request.SessionId}", attach);
+        using (peer)
         await using (host)
         {
             log.Information("A terminal socket attached to session {Session:l}", TermProtocol.LogSafeId(request.SessionId));
