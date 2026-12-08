@@ -19,6 +19,7 @@ public sealed class TermHostOpenClis(DashboardModel model, Func<IReadOnlyList<Te
     Func<string, string, Task<bool>>? type = null, Func<PaneRequest, string>? start = null) : IOpenClis
 {
     private readonly ConcurrentDictionary<string, Cli> clis = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, (string Id, DateTime AtUtc)> reopened = new(StringComparer.OrdinalIgnoreCase);
 
     public IReadOnlyList<IOpenCli> Open
     {
@@ -51,6 +52,31 @@ public sealed class TermHostOpenClis(DashboardModel model, Func<IReadOnlyList<Te
     public void Notify(string title, string text) =>
         model.Notices.Publish(Guid.NewGuid().ToString("N"), new ToastRow(title, text, "working", DateTime.UtcNow));
 
+    /// <summary>The running TermHost session <paramref name="tab"/> was saved on, else the one it was reopened in here, read
+    /// from the sessions themselves so it holds before the tabs slice has them (M.ORCH-T4290). One just reopened counts while it
+    /// comes up (<see cref="OpenCliLoadAll.ReadyTimeout"/>), so it is never opened twice.</summary>
+    public IOpenCli? OpenOf(RestoreTab tab)
+    {
+        var running = Running();
+        if (tab.HostId is { Length: > 0 } host && running.TryGetValue(host, out var session)) return Known(host, session, tab.Request.Title);
+        if (KeyOf(tab) is not { } key || !reopened.TryGetValue(key, out var was)) return null;
+        if (running.TryGetValue(was.Id, out var again)) return Known(was.Id, again, tab.Request.Title);
+        if (DateTime.UtcNow - was.AtUtc < OpenCliLoadAll.ReadyTimeout) return clis.GetOrAdd(was.Id, id => new(this, id) { Name = tab.Request.Title, Directory = tab.Request.Directory });
+        reopened.TryRemove(key, out _);
+        return null;
+    }
+
+    private Cli Known(string id, TermSessionRecord session, string title)
+    {
+        var cli = clis.GetOrAdd(id, key => new(this, key));
+        if (cli.Name.Length == 0) cli.Name = title;
+        if (cli.Directory.Length == 0) cli.Directory = session.Cwd?.Trim() ?? "";
+        cli.Login ??= session.Login;
+        return cli;
+    }
+
+    private static string? KeyOf(RestoreTab tab) => tab.HostId is { Length: > 0 } host ? host : tab.SessionId is { Length: > 0 } session ? session : null;
+
     public (IOpenCli? Cli, string Line) Reopen(RestoreTab tab)
     {
         var request = tab.Request;
@@ -67,6 +93,7 @@ public sealed class TermHostOpenClis(DashboardModel model, Func<IReadOnlyList<Te
             cli.Login = request.Email;
             cli.Request = request;
             cli.HandoffCode = tab.HandoffCode;
+            if (KeyOf(tab) is { } key) reopened[key] = (id, DateTime.UtcNow);
             return (cli, $"{request.Title} in {request.Directory}: reopened{(SessionRestoreStore.Resumes(tab) ? " on its session" : "")}");
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)

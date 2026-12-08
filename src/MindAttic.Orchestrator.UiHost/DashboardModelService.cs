@@ -41,10 +41,11 @@ internal sealed class DashboardModelService(DashboardModel model, IElectronEvent
         _ = Task.Run(AuditRunModel.For(model).Load);
         following = model.FollowStatusAsync(stopping.Token);
         if (options.RestoreSessions)
-            _ = Task.Run(() =>
+            _ = Task.Run(async () =>
             {
                 restore.Begin();
                 restore.Track();
+                await restore.RestoreAllAsync().ConfigureAwait(false);
             });
         return Task.CompletedTask;
     }

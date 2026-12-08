@@ -21,6 +21,7 @@ public sealed class StartRestore(DashboardModel model, SessionRestoreStore? stor
 
     private readonly SessionRestoreStore store = store ?? new();
     private readonly object gate = new();
+    private readonly HashSet<string> reopened = new(StringComparer.OrdinalIgnoreCase);
     private RestoreState? last;
     private bool owned, tracking, frozen;
     private int pending;
@@ -55,7 +56,8 @@ public sealed class StartRestore(DashboardModel model, SessionRestoreStore? stor
             var lines = new List<string>();
             foreach (var tab in SessionRestoreStore.ToReopen(unhosted).Tabs)
             {
-                var (_, line) = clis.Reopen(tab);
+                var (cli, line) = clis.Reopen(tab);
+                if (cli?.TermId is { Length: > 0 } id) reopened.Add(id);
                 Log.Information("Restore: {Line:l}", line);
                 lines.Add(line);
             }
@@ -65,6 +67,33 @@ public sealed class StartRestore(DashboardModel model, SessionRestoreStore? stor
         {
             Log.Error(ex, "Restoring the last session's tabs failed; contained");
             return [];
+        }
+    }
+
+    /// <summary>After <see cref="Begin"/> (M.ORCH-T4290, as WPF's RestoreAllOnStartAsync, M.ORCH-T2069): when the newer of the
+    /// last save state and the last run's autosave was saved after the state last restored, Quick Load All runs on its own
+    /// (<see cref="OpenCliLoadAll"/>). A saved tab's CLI that still runs and wasn't reopened by this start outlived the last run,
+    /// so it gets only its /crossrepo and /allocate back; one reopened gets <c>/quickload</c> on its handoff, else a "carry on".
+    /// Null when there was nothing newer, another dashboard owns the file, or it failed (contained).</summary>
+    public async Task<QuickAllResult?> RestoreAllAsync(SaveStateStore? saves = null, TimeSpan? ready = null, TimeSpan? poll = null)
+    {
+        if (!owned) return null;
+        try
+        {
+            saves ??= new();
+            var clis = OpenClis.For(model);
+            var state = SaveStateStore.Pick(saves.Latest(), clis.Previous);
+            if (state is null || !SaveStateStore.IsNewer(state, saves.LastLoadedUtc())) return null;
+            var alive = state.Tabs.Select(clis.OpenOf).OfType<IOpenCli>().Where(c => c.TermId is not { } id || !reopened.Contains(id)).ToHashSet();
+            var result = await OpenCliLoadAll.RunAsync(model.Sessions, clis, alive, saves, ready, poll).ConfigureAwait(false);
+            OrchestratorLog.For("SaveState").Information("Restore all on start: {Acted} of {Total} CLI(s) resumed in {Seconds:0.0}s. {Note:l}",
+                result.Acted, result.Total, result.Elapsed.TotalSeconds, result.Note);
+            return result;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Log.Error(ex, "Restore all on start failed; contained");
+            return null;
         }
     }
 
