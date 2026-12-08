@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Windows.Input;
 using MindAttic.Components.Wpf.Mvvm;
 using MindAttic.Orchestrator.Activity;
@@ -21,11 +20,6 @@ namespace MindAttic.Orchestrator.Wpf.ViewModels;
 /// </summary>
 public sealed partial class MainViewModel
 {
-    private static readonly TimeSpan QuickAllPoll = TimeSpan.FromSeconds(2);
-
-    /// <summary>How long a reopened CLI is given to come up (its agent seen by the status read) before it's typed into anyway.</summary>
-    private static readonly TimeSpan ReopenReadyTimeout = TimeSpan.FromSeconds(60);
-
     private void InitSave()
     {
         QuicksaveShownCommand = new RelayCommand(() => RunCommand(SessionsQuicksaveShownCommand.Name),
@@ -64,6 +58,24 @@ public sealed partial class MainViewModel
             SessionRestore.Changed();
             return state;
         }
+
+        public RestoreState? Previous => SessionRestore.Previous;
+
+        public IOpenCli? OpenOf(RestoreTab tab) => root.OpenPaneOf(tab);
+
+        public IOpenCli? ResumeParked(RestoreTab tab) =>
+            root.ParkedPaneOf(tab) is { } stub && root.AllTerminals.Resume(stub) is null ? stub : null;
+
+        public (IOpenCli? Cli, string Line) Reopen(RestoreTab tab)
+        {
+            var (pane, line) = root.ReopenTab(tab);
+            return (pane, line);
+        }
+
+        public void Show(IOpenCli cli)
+        {
+            if (cli is TerminalPaneViewModel pane) root.ShowPane(pane);
+        }
     }
 
     /// <summary>"Quick Save All" (right-click menu, confirmed first by <see cref="MainWindow"/>): the whole dashboard saved as
@@ -77,46 +89,16 @@ public sealed partial class MainViewModel
     /// <summary>"Quick Load All" (right-click menu, confirmed first by <see cref="MainWindow"/>): the newer of the last save
     /// state and the session-restore autosave, restored (M.ORCH-T1869). Every saved tab not open now is reopened (its CLI with
     /// <c>claude --resume</c> on its login), then each CLI gets <c>/quickload</c> on its handoff (else a "carry on"), then its
-    /// /crossrepo and /allocate as they were; the tab that was on screen is shown again.
+    /// /crossrepo and /allocate as they were; the tab that was on screen is shown again. Core runs it
+    /// (<see cref="OpenCliLoadAll"/>, M.ORCH-T4112) over this window's panes.
     /// <para>On start (M.ORCH-T2069) it runs on its own with <paramref name="alive"/>, the CLIs whose TermHost outlived the last
     /// run and were reattached: they never lost their place, so each gets only its /crossrepo and /allocate back (what Quick
     /// Save All turned off), never a /quickload over the work it's still doing; the tab on screen is left as reselected.</para></summary>
     internal async Task<QuickAllResult> QuickLoadAllAsync(IReadOnlySet<TerminalPaneViewModel>? alive = null)
     {
         if (!IsGlobalTab) return await Root.QuickLoadAllAsync(alive);
-        var sessions = dashboard.Sessions;
-        if (!sessions.TryBeginLoad()) return new(TimeSpan.Zero, 0, 0, SessionsModel.LoadRunning);
-        var clock = Stopwatch.StartNew();
-        try
-        {
-            var state = SaveStateStore.Pick(new SaveStateStore().Latest(), SessionRestore.Previous);
-            if (state is null) return new(clock.Elapsed, 0, 0, "There's no save state yet: Quick Save All makes one.");
-            new SaveStateStore().MarkLoaded(state);
-            var auto = alive is not null;
-
-            var plan = QuickLoadPlan<TerminalPaneViewModel>.Build(state, alive, OpenPaneOf, tab =>
-            {
-                // A parked stub of it (M.ORCH-T2073) resumes in its own tab rather than a second tab opening beside it.
-                if (ParkedPaneOf(tab) is not { } stub || AllTerminals.Resume(stub) is not null) return null;
-                OrchestratorLog.For("SaveState").Information("Quick Load All: {Title:l}: resumed its parked tab", stub.Title);
-                return stub;
-            }, tab =>
-            {
-                var (opened, line) = ReopenTab(tab);
-                OrchestratorLog.For("SaveState").Information("Quick Load All: {Line:l}", line);
-                return opened;
-            });
-            if (plan.Shown is { } shown && !auto) ShowPane(shown);
-
-            var targets = plan.Targets;
-            var sent = await QuickAll.PerRepoAsync(targets, t => t.Tab.Request.Directory, t => ResumeOneAsync(t.Pane, t.Tab, t.Reopened, t.Alive));
-            var note = QuickAll.LoadNote(state, plan);
-            var resumed = QuickAll.ResumedLines(plan, sent, p => p.Name);
-            return new(clock.Elapsed, sent.Count(s => s), targets.Count, note) { Resumed = resumed };
-        }
-        finally { sessions.EndLoad(); }
+        return await OpenCliLoadAll.RunAsync(dashboard.Sessions, OpenClis.For(dashboard), alive is null ? null : new HashSet<IOpenCli>(alive));
     }
-
     /// <summary>On start (M.ORCH-T2069, M.ORCH-T1803 part 2): when the newer of the last save state and the last run's
     /// autosave was saved after the state last restored, Quick Load All runs on its own - no prompt, nothing closed: every CLI
     /// reopened gets <c>/quickload</c> on its handoff (else a "carry on"), and every one its /crossrepo and /allocate back.
@@ -142,49 +124,6 @@ public sealed partial class MainViewModel
     private TerminalPaneViewModel? ParkedPaneOf(RestoreTab tab) => tab.SessionId is { Length: > 0 } session
         ? AllTerminals.Panes.FirstOrDefault(p => p.Parked && string.Equals(p.ParkedSession, session, StringComparison.OrdinalIgnoreCase))
         : null;
-
-    /// <summary>One CLI back where it was: (once a reopened one is up) its handoff loaded, then /crossrepo and /allocate as
-    /// saved, each typed as its own prompt (Claude queues one typed while it's busy). True once the first was typed.
-    /// <paramref name="alive"/> (a CLI that outlived the last run, M.ORCH-T2069): no resume prompt, only the two modes.</summary>
-    private async Task<bool> ResumeOneAsync(TerminalPaneViewModel pane, RestoreTab tab, bool reopened, bool alive = false)
-    {
-        try
-        {
-            if (reopened)
-            {
-                var deadline = DateTime.UtcNow + ReopenReadyTimeout;
-                while (pane.StatusRow is null && !pane.Ended && DateTime.UtcNow < deadline) await Task.Delay(QuickAllPoll);
-                await Task.Delay(QuickAllPoll);
-            }
-            if (pane.Ended) return false;
-            if (alive)
-            {
-                var typed = false;
-                foreach (var command in QuickAll.ModeCommands(tab))
-                {
-                    if (typed) await Task.Delay(QuickAllPoll);
-                    typed |= Type(pane, command);
-                }
-                return typed;
-            }
-            if (!Type(pane, SaveStateStore.ResumePrompt(tab))) return false;
-            foreach (var command in QuickAll.ModeCommands(tab))
-            {
-                await Task.Delay(QuickAllPoll);
-                Type(pane, command);
-            }
-            await Task.Delay(QuickAllPoll);
-            return true;
-        }
-        catch (Exception ex)
-        {
-            OrchestratorLog.For("SaveState").Error(ex, "Resuming {Title:l} failed; contained", tab.Request.Title);
-            return false;
-        }
-    }
-
-    /// <summary>Types <paramref name="text"/> into <paramref name="pane"/> and presses Enter.</summary>
-    private static bool Type(TerminalPaneViewModel pane, string text) => pane.Type(text);
 
     private static T Safe<T>(Func<T> read, T fallback)
     {

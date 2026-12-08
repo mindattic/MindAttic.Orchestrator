@@ -17,8 +17,6 @@ public sealed partial class MainViewModel
     private void HandleHostCommands(DashboardCommands commands)
     {
         OpenClis.Use(dashboard, new PaneClis(this));
-        commands.Handle<SessionsQuickLoadAllCommand, bool>(SessionsQuickLoadAllCommand.Name, async (_, _) =>
-            (await QuickLoadAllAsync()).Note != SessionsModel.LoadRunning);
         commands.Handle<WriteUsageReportCommand, HostInstruction?>(WriteUsageReportCommand.Name, async (_, _) =>
             await Shown.WriteUsageReportAsync() is { } path ? new HostInstruction(HostInstruction.OpenFile, path) : null);
 

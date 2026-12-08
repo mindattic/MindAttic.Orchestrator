@@ -399,6 +399,8 @@ public sealed class TerminalPaneViewModel : ObservableObject, Ui.Dashboard.Sessi
 
     int? Ui.Dashboard.Sessions.IOpenCli.CliPid => StatusRow?.CliPid;
 
+    bool Ui.Dashboard.Sessions.IOpenCli.Ready => StatusRow is not null;
+
     string? Ui.Dashboard.Sessions.IOpenCli.HandoffCode
     {
         get => HandoffCode;

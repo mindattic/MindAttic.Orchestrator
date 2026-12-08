@@ -243,6 +243,7 @@ public sealed class DashboardCommands
         commands.Declare<SessionsQuickSaveAllCommand, bool>(SessionsQuickSaveAllCommand.Name, "Dashboard menu and tray > Quick Save All (QuickSaveAllCommand)");
         OpenCliSaveAll.Add(commands, model);
         commands.Declare<SessionsQuickLoadAllCommand, bool>(SessionsQuickLoadAllCommand.Name, "Dashboard menu and tray > Quick Load All (QuickLoadAllCommand)");
+        OpenCliLoadAll.Add(commands, model);
         commands.Declare<WriteUsageReportCommand, HostInstruction>(WriteUsageReportCommand.Name, "Dashboard menu > Usage report (UsageReportCommand)");
 
         commands.Declare<AddLoginCommand, bool>(AddLoginCommand.Name, "Users > Add login (AddAccountCommand)", p => Email(p.Email));

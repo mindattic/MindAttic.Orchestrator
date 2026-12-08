@@ -45,6 +45,9 @@ public sealed class TermHostOpenClis(DashboardModel model, Func<IReadOnlyList<Te
 
     public IOpenCli? Shown => null;
 
+    /// <summary>The last run's autosave, set by <see cref="StartRestore.Begin"/> when it read one.</summary>
+    public RestoreState? Previous { get; set; }
+
     public void Notify(string title, string text) =>
         model.Notices.Publish(Guid.NewGuid().ToString("N"), new ToastRow(title, text, "working", DateTime.UtcNow));
 

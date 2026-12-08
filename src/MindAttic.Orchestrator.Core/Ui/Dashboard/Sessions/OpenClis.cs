@@ -38,6 +38,9 @@ public interface IOpenCli
     /// <summary>The login its CLI is on (its email); null for the global login, or when the host doesn't know.</summary>
     string? Login => null;
 
+    /// <summary>Whether a CLI just reopened is up and can be typed into (M.ORCH-T4112): the status read has seen it.</summary>
+    bool Ready => CliPid is not null;
+
     /// <summary>Types <paramref name="text"/> as one paste and presses Enter; false when it couldn't be typed.</summary>
     Task<bool> TypeAsync(string text);
 }
@@ -62,6 +65,21 @@ public interface IOpenClis
     /// <summary>Reopens one saved tab (M.ORCH-T4085, <see cref="SessionRestoreStore.ReopenRequest"/>): its CLI, or null when
     /// none was opened, and a line for the log. Never throws. A host that reopens no tabs through the seam opens none.</summary>
     (IOpenCli? Cli, string Line) Reopen(RestoreTab tab) => (null, $"{tab.Request.Title}: not reopened (this host reopens no tabs here)");
+
+    /// <summary>The last run's autosave as the host read it at start (M.ORCH-T4112), which Quick Load All restores when it is
+    /// newer than the last save state; null when the host read none.</summary>
+    RestoreState? Previous => null;
+
+    /// <summary>The CLI that is <paramref name="tab"/>, still running: the same TermHost session, else the same Claude session.
+    /// A host looks among every tab it has, not only <see cref="Open"/>.</summary>
+    IOpenCli? OpenOf(RestoreTab tab) => Open.FirstOrDefault(c => OpenCliSaveAll.Is(tab, c));
+
+    /// <summary>Resumes <paramref name="tab"/>'s parked tab in place (M.ORCH-T2073) and gives it; null when the host has none
+    /// parked on it, or it didn't resume.</summary>
+    IOpenCli? ResumeParked(RestoreTab tab) => null;
+
+    /// <summary>Puts <paramref name="cli"/> on screen; nothing in a host with no screen.</summary>
+    void Show(IOpenCli cli) { }
 }
 
 /// <summary>Whose open CLIs a <see cref="DashboardModel"/>'s quick save and load work on (M.ORCH-T4110): the TermHost sessions

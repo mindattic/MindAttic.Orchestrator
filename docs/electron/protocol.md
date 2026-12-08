@@ -246,7 +246,7 @@ moving each WPF-fed one into Core (all required by the cut-over, M.ORCH-T3766):
   | `cmd.queue.release` | `ReleaseQueueCommand { id }` | `QueueActed { ok, message }` | a queue row's Release (QueueRowViewModel.ReleaseCommand) | Core (QueueCommands, M.ORCH-T4047): drops the claim; refused for a ticket nobody claims or a moving CLI holds |
   | `cmd.sessions.quicksaveShown` | `{ sessionId? }` | bool | Dashboard menu > Quicksave this CLI (QuicksaveShownCommand) | host |
   | `cmd.sessions.quickSaveAll` | none | bool | Dashboard menu and tray > Quick Save All (QuickSaveAllCommand) | Core: `OpenCliSaveAll` over the host's open CLIs (`OpenClis.For`); false when one is already running |
-  | `cmd.sessions.quickLoadAll` | none | bool | Dashboard menu and tray > Quick Load All (QuickLoadAllCommand) | host |
+  | `cmd.sessions.quickLoadAll` | none | bool | Dashboard menu and tray > Quick Load All (QuickLoadAllCommand) | Core: `OpenCliLoadAll` (M.ORCH-T4112) restores the newer of the last save state and the last run's autosave over the host's open CLIs (`OpenClis.For`): a tab not open is reopened through the seam (`IOpenClis.Reopen`), then each CLI gets `/quickload` on its handoff, else a "carry on", then its /crossrepo and /allocate; false when one is already running |
   | `cmd.report.usage` | none | `HostInstruction openFile` | Dashboard menu > Usage report (UsageReportCommand) | Core (LoginCommands, M.ORCH-T4036) |
   | `cmd.users.addLogin` | `AddLoginCommand { email, displayName? }` | bool | Users > Add login (AddAccountCommand) | Core (LoginCommands, M.ORCH-T4036) |
   | `cmd.users.signIn` | `SignInCommand { email? }` (none: sign in all) | bool | a login card's Sign in, Sign in all | Core (LoginCommands, M.ORCH-T4036) |

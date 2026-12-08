@@ -44,6 +44,7 @@ public sealed class StartRestore(DashboardModel model, SessionRestoreStore? stor
             }
             owned = true;
             Previous = current;
+            if (OpenClis.For(model) is TermHostOpenClis own) own.Previous = current;
             var rotated = store.Rotate();
             if (Previous is not { } previous) return [];
             Log.Information("Last run's session-restore file ({Reason:l}, {Clean:l}, {Count} tab(s), saved {Saved:u}) kept as {Path:l}",
