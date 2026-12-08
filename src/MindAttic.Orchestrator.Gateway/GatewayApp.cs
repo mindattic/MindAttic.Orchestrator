@@ -524,22 +524,24 @@ internal static class GatewayApp
         });
 
         // orchestrator mesh handshake and doctor on this machine ask a peer's gateway health over its mesh link (M.ORCH-T4084):
-        // only from loopback, and only the owner's own interact token, never a peer's, as POST /mesh/deploy.
-        app.MapGet(GatewayPeerRpc.HealthRoute, async (HttpContext http, string machine) =>
-        {
-            try
+        // only from loopback, and only the owner's own interact token, never a peer's, as POST /mesh/deploy. mesh compare asks its
+        // capture, ui-dump and ui-live the same way (M.ORCH-T4242).
+        foreach (var (route, method) in GatewayPeerRpc.Routes)
+            app.MapGet(route, async (HttpContext http, string machine) =>
             {
-                if (http.Connection.RemoteIpAddress is not { } address || !IPAddress.IsLoopback(address)) return Results.NotFound();
-                if (Authenticate(http, g) is not { } who) { AuditRefusal(g, "", RemoteOf(http), TokenRefusal(http)); return Results.Unauthorized(); }
-                if (!CanProbe(g, who) || who.Peer is not null) return Results.StatusCode(StatusCodes.Status403Forbidden);
-                return await GatewayPeerRpc.ServeAsync(g, machine, MindAttic.Orchestrator.Mesh.Transport.PeerRpc.Health, http.RequestAborted).ConfigureAwait(false);
-            }
-            catch (Exception ex)
-            {
-                g.Log.Error(ex, $"asking {TermProtocol.Sanitize(machine)}'s health over its link failed; contained");
-                return Results.StatusCode(StatusCodes.Status500InternalServerError);
-            }
-        });
+                try
+                {
+                    if (http.Connection.RemoteIpAddress is not { } address || !IPAddress.IsLoopback(address)) return Results.NotFound();
+                    if (Authenticate(http, g) is not { } who) { AuditRefusal(g, "", RemoteOf(http), TokenRefusal(http)); return Results.Unauthorized(); }
+                    if (!CanProbe(g, who) || who.Peer is not null) return Results.StatusCode(StatusCodes.Status403Forbidden);
+                    return await GatewayPeerRpc.ServeAsync(g, machine, method, http.RequestAborted).ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    g.Log.Error(ex, $"asking {TermProtocol.Sanitize(machine)}'s {method} over its link failed; contained");
+                    return Results.StatusCode(StatusCodes.Status500InternalServerError);
+                }
+            });
 
         app.MapPost("/mesh/remove", async (MeshRemoveRequest? request, HttpContext http) =>
         {

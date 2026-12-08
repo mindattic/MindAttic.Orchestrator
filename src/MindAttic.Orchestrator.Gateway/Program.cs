@@ -159,7 +159,11 @@ try
         PeerRpc = meshLinks is null ? null : GatewayPeerRpc.For(meshLinks.Manager),
     };
     // M.ORCH-T4084: enrolled peers call this node's rpc methods (its health) over their links.
-    if (meshLinks is not null) GatewayPeerRpc.Register(meshLinks.Manager.Channels);
+    if (meshLinks is not null)
+    {
+        var rpcRoster = new MindAttic.Orchestrator.Mesh.Transport.RosterStore(MindAttic.Orchestrator.Mesh.Transport.RosterStore.DefaultFile);
+        GatewayPeerRpc.Register(meshLinks.Manager.Channels, () => rpcRoster.Roster, log.Write);
+    }
     // M.ORCH-T3705: enrolled peers attach to this node's sessions over their links' term-stream channels, as the peer they proved.
     if (meshLinks is not null)
     {

@@ -20,6 +20,37 @@ public static class PeerRpc
     /// <summary>What the peer's gateway answers at <c>GET /health</c>.</summary>
     public const string Health = "health";
 
+    /// <summary>What the peer's gateway answers a mesh peer at <c>GET /mesh/capture</c>, <c>/mesh/ui-dump</c> and
+    /// <c>/mesh/ui-live</c> (M.ORCH-T4242): <c>{ png, sidebar }</c> (the PNG as base64) or <c>{ json }</c>, or <c>{ error }</c>
+    /// saying why not.</summary>
+    public const string Capture = "capture", UiDump = "ui-dump", UiLive = "ui-live";
+
+    /// <summary>A member reached as <paramref name="transport"/> (the <c>mesh.transport</c> setting) chooses, in
+    /// <see cref="MeshDoctor.HealthOver"/>'s order: <paramref name="link"/> when the setting includes the MindAttic transport, then,
+    /// when it includes Tailscale too and the link failed, <paramref name="tailscale"/>, whose failure then names the link's too.
+    /// <c>Via</c> is <see cref="MeshDoctor.ViaLink"/> or <see cref="MeshPaths.Tailscale"/>, whichever answered last.</summary>
+    public static async Task<(T? Answer, string? Error, string Via)> OverAsync<T>(string? transport,
+        Func<Task<(T? Answer, string? Error)>> link, Func<Task<(T? Answer, string? Error)>> tailscale) where T : class
+    {
+        string? failed = null;
+        foreach (var kind in Term.MeshTransportChoice.Kinds(transport))
+        {
+            if (kind == Term.MeshOverlayKind.MindAtticTransport)
+            {
+                var (answer, error) = await link().ConfigureAwait(false);
+                if (answer is not null) return (answer, null, MeshDoctor.ViaLink);
+                failed = error ?? "no answer over its mesh link";
+            }
+            else if (kind == Term.MeshOverlayKind.Tailscale)
+            {
+                var (answer, error) = await tailscale().ConfigureAwait(false);
+                if (answer is not null || failed is null) return (answer, error, MeshPaths.Tailscale);
+                return (null, $"{error}; over its mesh link: {failed}", MeshPaths.Tailscale);
+            }
+        }
+        return (null, failed, MeshDoctor.ViaLink);
+    }
+
     public const int InvalidRequest = -32600, MethodNotFound = -32601, InternalError = -32603;
 
     /// <summary>Serves the rpc channel on <paramref name="registry"/>: each of <paramref name="methods"/> takes the calling peer's

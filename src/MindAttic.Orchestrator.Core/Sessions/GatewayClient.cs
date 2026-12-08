@@ -798,14 +798,66 @@ public sealed class GatewayClient : IDisposable
     /// <summary>A mesh peer's gateway health over its mesh link (M.ORCH-T4084): <c>GET /mesh/peers/{machine}/health</c> on this
     /// machine's own gateway (<see cref="LocalRemote"/>), the JSON the peer's own <c>/health</c> answers, or null and why not. Never
     /// throws but on cancellation.</summary>
-    public async Task<(string? Json, string? Error)> PeerHealthAsync(string machine, TimeSpan timeout, CancellationToken ct)
+    public Task<(string? Json, string? Error)> PeerHealthAsync(string machine, TimeSpan timeout, CancellationToken ct) =>
+        PeerCallAsync(machine, "health", timeout, ct);
+
+    /// <summary>A mesh peer's dashboard as it looks now, over its mesh link (M.ORCH-T4242): <c>GET /mesh/peers/{machine}/capture</c> on
+    /// this machine's own gateway, as <see cref="CaptureAsync"/> answers on the peer's.</summary>
+    public async Task<(byte[]? Png, Mesh.PixelRect? Sidebar, string? Error)> PeerCaptureAsync(string machine, TimeSpan timeout, CancellationToken ct)
+    {
+        var (json, error) = await PeerCallAsync(machine, "capture", timeout, ct).ConfigureAwait(false);
+        return json is null ? (null, null, error) : PeerCapture(json);
+    }
+
+    /// <summary>A mesh peer's shared UI state, or with <paramref name="live"/> its running dashboard's replica, over its mesh link
+    /// (M.ORCH-T4242): <c>GET /mesh/peers/{machine}/ui-dump</c> or <c>/ui-live</c> on this machine's own gateway, as
+    /// <see cref="UiDumpAsync"/> answers on the peer's.</summary>
+    public async Task<(string? Json, string? Error)> PeerUiDumpAsync(string machine, TimeSpan timeout, CancellationToken ct, bool live = false)
+    {
+        var (json, error) = await PeerCallAsync(machine, live ? "ui-live" : "ui-dump", timeout, ct).ConfigureAwait(false);
+        return json is null ? (null, error) : PeerText(json);
+    }
+
+    /// <summary>The peer's rpc answer to a capture: <c>{ png, sidebar }</c>, or its <c>{ error }</c>.</summary>
+    public static (byte[]? Png, Mesh.PixelRect? Sidebar, string? Error) PeerCapture(string answer)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(answer);
+            var root = doc.RootElement;
+            if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("png", out var png) && png.ValueKind == JsonValueKind.String)
+                return (png.GetBytesFromBase64(), root.TryGetProperty("sidebar", out var s) && s.ValueKind == JsonValueKind.String ? Mesh.PixelRect.TryParse(s.GetString()) : null, null);
+            return (null, null, PeerError(root) ?? "its answer over its mesh link held no capture");
+        }
+        catch (Exception ex) when (ex is JsonException or FormatException) { return (null, null, "its answer over its mesh link wasn't a capture"); }
+    }
+
+    /// <summary>The peer's rpc answer to a ui dump: <c>{ json }</c>, or its <c>{ error }</c>.</summary>
+    public static (string? Json, string? Error) PeerText(string answer)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(answer);
+            var root = doc.RootElement;
+            if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("json", out var json) && json.ValueKind == JsonValueKind.String) return (json.GetString(), null);
+            return (null, PeerError(root) ?? "its answer over its mesh link held no UI state");
+        }
+        catch (JsonException) { return (null, "its answer over its mesh link wasn't JSON"); }
+    }
+
+    private static string? PeerError(JsonElement root) =>
+        root.ValueKind == JsonValueKind.Object && root.TryGetProperty("error", out var e) && e.ValueKind == JsonValueKind.String ? e.GetString() : null;
+
+    /// <summary><c>GET /mesh/peers/{machine}/{call}</c> on this machine's own gateway: the peer's rpc answer as JSON, or null and why
+    /// not. Never throws but on cancellation.</summary>
+    private async Task<(string? Json, string? Error)> PeerCallAsync(string machine, string call, TimeSpan timeout, CancellationToken ct)
     {
         if (BaseUrl is null) return (null, $"its gateway URL ({Remote.Url}) isn't an https address");
         await MintIfDueAsync(ct).ConfigureAwait(false);
         if (token is null) return (null, "couldn't get a token from this machine's gateway: " + (mintProblem ?? "no owner key here"));
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, $"{BaseUrl}/mesh/peers/{Uri.EscapeDataString(machine)}/health");
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"{BaseUrl}/mesh/peers/{Uri.EscapeDataString(machine)}/{call}");
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             using var bounded = CancellationTokenSource.CreateLinkedTokenSource(ct);
             bounded.CancelAfter(timeout);

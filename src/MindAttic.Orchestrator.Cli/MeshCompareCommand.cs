@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using MindAttic.Orchestrator.Mesh;
+using MindAttic.Orchestrator.Mesh.Transport;
 using MindAttic.Orchestrator.Sessions;
 using MindAttic.Orchestrator.Settings;
 using MindAttic.Orchestrator.Setup;
@@ -81,7 +82,9 @@ internal sealed class MeshReplicaCommand : AsyncCommand<MeshReplicaCommand.Setti
 /// value, revision or deleted flag differs (<c>--json</c> prints it all as JSON). Unless <c>--no-live</c>, it also reads each node's
 /// running dashboard's own replica (M.ORCH-T3042: <c>orchestrator mesh replica</c> here, the peer's <c>GET /mesh/ui-live</c>) and
 /// diffs each against its node's catch-up (another epoch, a missed or stale row, an edit still pending) and the two against each
-/// other, so a dashboard that missed a row shows. With no node named, the one paired peer. Exit 1 when the states differ; 2 naming a node that couldn't be captured or whose state couldn't be read, and why.
+/// other, so a dashboard that missed a row shows. The peer's three reads go over its mesh link when <c>mesh.transport</c> selects the
+/// MindAttic transport, asked of this machine's own gateway, and over Tailscale when it selects that too and the link didn't answer
+/// (M.ORCH-T4242); a line names which carried them. With no node named, the one paired peer. Exit 1 when the states differ; 2 naming a node that couldn't be captured or whose state couldn't be read, and why.
 /// </summary>
 internal sealed class MeshCompareCommand : AsyncCommand<MeshCompareCommand.Settings>
 {
@@ -144,12 +147,36 @@ internal sealed class MeshCompareCommand : AsyncCommand<MeshCompareCommand.Setti
         (byte[]? Png, PixelRect? Sidebar, string? Error) peer;
         (string? Json, string? Error) peerDumpText;
         (string? Json, string? Error) peerLiveText = default;
+        var via = new List<string>();
         // The peer's gateway runs mesh capture there, which waits up to that machine's own timeout; allow for the trip as well.
+        // Each read goes over the peer's mesh link when mesh.transport selects it (M.ORCH-T4242), one after another: a link
+        // carries one rpc channel at a time.
+        var wait = timeout + TimeSpan.FromSeconds(30);
+        var transport = s.Gateway.MeshTransport;
+        var gateway = MeshPaths.UsesTransport(transport) ? GatewayClient.LocalRemote() : null;
+        using (var own = gateway is null ? null : new GatewayClient(gateway))
         using (var client = new GatewayClient(remote, () => GatewayRemotes.Find(store.LoadSettings().Gateway, remote.Name), () => MeshJoin.NoteRefused(store, remote.Name)))
         {
-            peer = await client.CaptureAsync(timeout + TimeSpan.FromSeconds(30), CancellationToken.None);
-            peerDumpText = await client.UiDumpAsync(timeout + TimeSpan.FromSeconds(30), CancellationToken.None);
-            if (localLive is not null) peerLiveText = await client.UiDumpAsync(timeout + TimeSpan.FromSeconds(30), CancellationToken.None, live: true);
+            const string down = "this machine's gateway isn't running, so no mesh link carries it";
+            var none = Task.FromResult<(string? Json, string? Error)>((null, down));
+            var shot = await PeerRpc.OverAsync(transport,
+                async () => own is null ? (null, down) : Shot(await own.PeerCaptureAsync(remote.Name, wait, CancellationToken.None)),
+                async () => Shot(await client.CaptureAsync(wait, CancellationToken.None)));
+            peer = (shot.Answer?.Item1, shot.Answer?.Item2, shot.Error);
+            via.Add(shot.Via);
+            var state = await PeerRpc.OverAsync(transport,
+                () => own is null ? none : own.PeerUiDumpAsync(remote.Name, wait, CancellationToken.None),
+                () => client.UiDumpAsync(wait, CancellationToken.None));
+            peerDumpText = (state.Answer, state.Error);
+            via.Add(state.Via);
+            if (localLive is not null)
+            {
+                var live = await PeerRpc.OverAsync(transport,
+                    () => own is null ? none : own.PeerUiDumpAsync(remote.Name, wait, CancellationToken.None, live: true),
+                    () => client.UiDumpAsync(wait, CancellationToken.None, live: true));
+                peerLiveText = (live.Answer, live.Error);
+                via.Add(live.Via);
+            }
         }
         var path = MeshPaths.Reader(s)(remote.Name);
         var mine = await local;
@@ -215,7 +242,7 @@ internal sealed class MeshCompareCommand : AsyncCommand<MeshCompareCommand.Setti
             Console.Out.WriteLine(JsonSerializer.Serialize(new
             {
                 Here = new { Machine = here, Png = herePath, mineDump.Scope, mineDump.Epoch, mineDump.Watermark, Keys = mineDump.Rows.Count },
-                Peer = new { Machine = remote.Name, Png = peerPath, peerDump.Scope, peerDump.Epoch, peerDump.Watermark, Keys = peerDump.Rows.Count, path.Path, path.LatencyMs },
+                Peer = new { Machine = remote.Name, Png = peerPath, peerDump.Scope, peerDump.Epoch, peerDump.Watermark, Keys = peerDump.Rows.Count, path.Path, path.LatencyMs, Via = via },
                 Compare = comparePath,
                 Region = mine.Sidebar is not null && peer.Sidebar is not null ? "sidebar" : "window",
                 MeanPixelDifference = score,
@@ -234,6 +261,7 @@ internal sealed class MeshCompareCommand : AsyncCommand<MeshCompareCommand.Setti
         Console.Out.WriteLine(peerPath);
         Console.Out.WriteLine(comparePath);
         Console.Out.WriteLine(PathLine(path));
+        Console.Out.WriteLine(ViaLine(remote.Name, via));
         Console.Out.WriteLine(score is { } d ? $"Mean pixel difference, {region}: {d:0.00} (0 identical, 100 opposite)." : $"Mean pixel difference, {region}: none (the regions share no pixels).");
         if (differences.Count == 0) Console.Out.WriteLine($"Shared UI state: identical ({mineDump.Rows.Count} keys, watermark {mineDump.Watermark}).");
         else Print("Shared UI state", differences, here, remote.Name);
@@ -248,6 +276,20 @@ internal sealed class MeshCompareCommand : AsyncCommand<MeshCompareCommand.Setti
 
     /// <summary>The peer's line naming the path it is reached over and its latency (M.ORCH-T3892).</summary>
     internal static string PathLine(MeshPaths.PeerPath path) => $"Path to {path.Machine}: {path.Label}.";
+
+    /// <summary>The peer's line naming what carried its capture, shared UI state and (unless <c>--no-live</c>) replica, in that order
+    /// (M.ORCH-T4242): its mesh link or Tailscale.</summary>
+    internal static string ViaLine(string machine, IReadOnlyList<string> via)
+    {
+        string[] what = ["capture", "shared UI state", "dashboard replica"];
+        static string Name(string v) => v == MeshDoctor.ViaLink ? "its mesh link" : "Tailscale";
+        return via.Distinct().Count() == 1
+            ? $"Read from {machine} over {Name(via[0])}."
+            : $"Read from {machine}: {string.Join(", ", via.Select((v, i) => $"{what[i]} over {Name(v)}"))}.";
+    }
+
+    private static (Tuple<byte[], PixelRect?>? Answer, string? Error) Shot((byte[]? Png, PixelRect? Sidebar, string? Error) capture) =>
+        (capture.Png is null ? null : Tuple.Create(capture.Png, capture.Sidebar), capture.Error);
 
     private static void Print(string what, IReadOnlyList<StateDifference> differences, string left, string right)
     {
