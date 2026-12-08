@@ -2,8 +2,8 @@
 
 `MindAttic.Orchestrator.Rendezvous` is the mesh's rendezvous (design: [mesh-transport.md](mesh-transport.md) section 6). It
 is its own small process, not the MindAttic.Mesh coordinator: the coordinator is still a build-or-adopt decision, and either
-can be removed without the other. Relay (M.ORCH-T3698), the roster mirror (M.ORCH-T3696) and the join-code mailbox
-(M.ORCH-T3695) are later tickets; this one is presence, lookup, punch signalling and the observed-address echo.
+can be removed without the other. It serves presence, lookup, punch signalling, the observed-address echo and the relay
+(M.ORCH-T3698); the roster mirror (M.ORCH-T3696) and the join-code mailbox (M.ORCH-T3695) are later tickets.
 
 ## What it serves
 
@@ -17,6 +17,14 @@ and mesh come from the certificate, never the request body, and every answer is 
 | `GET /peers` | | every live registration in the caller's mesh but its own |
 | `POST /punch` | `{peerNodeId}` | the signal for the caller (session id, the peer's candidates, NAT hint, shared `startAt`); the peer gets the matching signal. 404 when the peer isn't registered. |
 | `GET /signals?waitSeconds=n` | | punch signals waiting for the caller, held open up to `--signal-wait-seconds` until one arrives |
+| `GET /relay/{session}?peer=<NodeId>` (WebSocket) | | the relay (M.ORCH-T3698): paired with the peer's mirror-image request in the same mesh within `--relay-pair-seconds` (15), then binary frames are copied both ways until either side closes. A third node naming the session spoils it for both. |
+
+**Relay.** `RelayHub` (Core) pairs the two sides; `RelayClient.SecureAsync` then runs the nodes' own mutual TLS 1.3 (ALPN
+`mindattic-mesh/1`, lower NodeId as client) through it, so the relay carries only ciphertext and never parses or logs it.
+Bytes are charged to the node that sent them: `--relay-mbps` (20) is a one-second token bucket per node across its sessions,
+`--relay-gb-per-day` (50) cuts the node's sessions off for the rest of the UTC day, and `--relay-sessions` (8) caps its live or
+waiting sessions. Every `--relay-metrics-seconds` (60) the log gets each changed node's bytes in and out, sessions, active
+sessions and drops (refused, unpaired, busy or over quota), by NodeId.
 
 **Observed-address echo, UDP `--echo-port`.** A node sends a 128-byte `ReflexiveEcho.Request` (magic and a 16-byte nonce,
 zero padded). The answer is the source address and port, the nonce and the time, signed with the rendezvous certificate's

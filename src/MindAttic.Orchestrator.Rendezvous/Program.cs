@@ -4,6 +4,7 @@ using System.Security.Cryptography.X509Certificates;
 using Microsoft.AspNetCore.Server.Kestrel.Https;
 using MindAttic.Orchestrator.Mesh.Transport;
 using MindAttic.Orchestrator.Rendezvous;
+using MindAttic.Orchestrator.Rendezvous.Relay;
 
 // The mesh rendezvous (M.ORCH-T3697): see RendezvousOptions.Usage, docs/electron/mesh-transport.md section 6 and
 // docs/electron/rendezvous-runbook.md.
@@ -26,12 +27,14 @@ using var echoKey = serverCert.GetECDsaPrivateKey() ?? throw new InvalidOperatio
 
 var registry = new RendezvousRegistry(TimeSpan.FromSeconds(options.PresenceSeconds));
 if (options.Snapshot is not null) registry.Load(options.Snapshot);
+var relay = new RelayHub(new RelayLimits(options.RelayMbps, options.RelayGbPerDay, options.RelaySessions, TimeSpan.FromSeconds(options.RelayPairSeconds)));
 
 var builder = WebApplication.CreateBuilder();
 builder.Host.UseWindowsService(s => s.ServiceName = "MindAttic.Orchestrator.Rendezvous");
 builder.Services.AddSingleton(registry);
 builder.Services.AddHostedService(sp => new ReflexiveEchoService(options.Bind, options.EchoPort, echoKey, sp.GetRequiredService<ILogger<ReflexiveEchoService>>()));
 if (options.Snapshot is not null) builder.Services.AddHostedService(_ => new RendezvousSnapshotService(registry, options.Snapshot));
+builder.Services.AddHostedService(sp => new RelayMetricsService(relay, TimeSpan.FromSeconds(options.RelayMetricsSeconds), sp.GetRequiredService<ILogger<RelayMetricsService>>()));
 builder.WebHost.ConfigureKestrel(kestrel => kestrel.Listen(IPAddress.Parse(options.Bind), options.Port, listen => listen.UseHttps(https =>
 {
     https.ServerCertificate = serverCert;
@@ -42,6 +45,7 @@ builder.WebHost.ConfigureKestrel(kestrel => kestrel.Listen(IPAddress.Parse(optio
 })));
 
 var app = builder.Build();
+app.UseWebSockets();
 var log = app.Logger;
 var punchLead = TimeSpan.FromMilliseconds(options.PunchLeadMs);
 
@@ -77,6 +81,8 @@ app.MapGet("/signals", async (HttpContext http, int? waitSeconds) =>
     var wait = TimeSpan.FromSeconds(Math.Clamp(waitSeconds ?? options.SignalWaitSeconds, 0, options.SignalWaitSeconds));
     return Results.Ok(await registry.TakeSignals(caller.MeshId, caller.NodeId, wait, http.RequestAborted));
 });
+
+app.MapRelay(relay, Caller);
 
 log.LogInformation("rendezvous serving {Meshes} mesh(es) on {Bind}:{Port}, echo on UDP {EchoPort}", gate.MeshIds.Count, options.Bind, options.Port, options.EchoPort);
 await app.RunAsync();
