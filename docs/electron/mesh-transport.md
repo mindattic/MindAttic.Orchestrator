@@ -215,6 +215,13 @@ On a network that blocks multicast, the rendezvous's LAN candidates do the same 
   public, punched, overlay address (Tailscale or MindAttic.Mesh, while present), relay over QUIC, relay over WebSocket.
   It reports the path (`lan`, `direct`, `punched`, `overlay`, `relay`, `relay-ws`) and the RTT to `orchestrator mesh
   doctor` and the dashboard (M.ORCH-T3707).
+- **Hole punching (M.ORCH-T3701).** Every direct candidate is dialled at once and the first to complete is kept (ties by the
+  order above); the relay is dialled only after `MeshPunchTimeoutSeconds`. System.Net.Quic can't take over an existing
+  socket, so the punch is a hand-over: probes go out from a plain UDP socket on `MeshPunchPort` (7448, the port whose
+  public address the node registers through the echo) every `MeshPunchProbeMs` (200), the socket closes once the peer is
+  heard, and QUIC binds the same port while the NAT mapping is still open: the lower NodeId dials from it, the other accepts
+  one connection on it. One punch runs at a time; a second peer needing one meanwhile takes the relay until the direct retry.
+  Code: `Candidates`, `HolePunch`/`PunchPort`, `PathSelector` and `RendezvousClient` in Core/Mesh/Transport.
 - **One link per pair.** When both sides dial at once, the link dialled by the lower NodeId is kept and the other is
   closed after the handshake.
 - **Links in code.** `IPeerLink` (open and accept streams, close, metrics: RTT, bytes, carrier, path) has two carriers:
@@ -324,7 +331,7 @@ NodeId on dial), replay, downgrade, join brute force, relay abuse, secrets in lo
 Every number here is a Vault setting (ORCH-LAW-5); defaults in brackets: `MeshNodeCertDays` (90),
 `MeshJoinCodeMinutes` (10), `MeshJoinCodeAttempts` (5), `MeshRotateGraceHours` (24), `MeshRendezvousPort` (7446),
 `MeshQuicPort` (7445), `MeshLinkIdleSeconds` (30), `MeshLinkKeepAliveSeconds` (10), `MeshLinkHandshakeSeconds` (10),
-`MeshLinkRetryMinMs` (500), `MeshLinkRetryMaxSeconds` (30), `MeshPunchTimeoutSeconds` (8), `MeshDirectRetrySeconds` (60), `MeshLanAnnounceSeconds` (5), `MeshLanDiscovery` (on),
+`MeshLinkRetryMinMs` (500), `MeshLinkRetryMaxSeconds` (30), `MeshPunchTimeoutSeconds` (8), `MeshDirectRetrySeconds` (60), `MeshPunchPort` (7448), `MeshPunchProbeMs` (200), `MeshLanAnnounceSeconds` (5), `MeshLanDiscovery` (on),
 `MeshRelayMbpsPerNode` (20), `MeshRelayGbPerDay` (50), `MeshTransportMinProtocol` (1), plus `mesh.transport`
 (`tailscale`) and the rendezvous address.
 

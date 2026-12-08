@@ -603,6 +603,22 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public int MeshLinkRetryMaxSeconds { get; init; } = 30;
 
+    /// <summary>Seconds the direct and punched paths to a mesh peer get before the link falls back to the relay (M.ORCH-T3701).</summary>
+    [MeshShared]
+    public int MeshPunchTimeoutSeconds { get; init; } = 8;
+
+    /// <summary>Seconds between tries of a direct path while a mesh peer link rides the relay (M.ORCH-T3701).</summary>
+    [MeshShared]
+    public int MeshDirectRetrySeconds { get; init; } = 60;
+
+    /// <summary>UDP port this node hole-punches from and registers its public address for (M.ORCH-T3701).</summary>
+    [MeshShared]
+    public int MeshPunchPort { get; init; } = 7448;
+
+    /// <summary>Milliseconds between hole-punch probes to each of a peer's addresses (M.ORCH-T3701).</summary>
+    [MeshShared]
+    public int MeshPunchProbeMs { get; init; } = 200;
+
     /// <summary>Seconds between the daemon's passes taking this machine's cross-machine mail (<c>mesh_mail</c>) into its local
     /// mailbox and sending read receipts back (M.ORCH-T2717).</summary>
     [MeshShared]

@@ -29,8 +29,9 @@ public sealed class QuicPeerLink : PeerLink
     public static bool IsSupported => QuicConnection.IsSupported && QuicListener.IsSupported;
 
     /// <summary>Dials <paramref name="peerNodeId"/> at <paramref name="endPoint"/> over <paramref name="path"/>; the peer must prove
-    /// it is that node.</summary>
-    public static async Task<QuicPeerLink> DialAsync(IPEndPoint endPoint, string peerNodeId, string path, PeerLinkSecurity self, PeerLinkOptions options, CancellationToken cancel = default)
+    /// it is that node. <paramref name="local"/> is the local port to dial from (a punched one, <see cref="HolePunch"/>).</summary>
+    public static async Task<QuicPeerLink> DialAsync(IPEndPoint endPoint, string peerNodeId, string path, PeerLinkSecurity self, PeerLinkOptions options, CancellationToken cancel = default,
+        IPEndPoint? local = null)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         timeout.CancelAfter(options.Handshake);
@@ -38,6 +39,7 @@ public sealed class QuicPeerLink : PeerLink
         var connection = await QuicConnection.ConnectAsync(new QuicClientConnectionOptions
         {
             RemoteEndPoint = endPoint,
+            LocalEndPoint = local,
             DefaultStreamErrorCode = StreamAbortedCode,
             DefaultCloseErrorCode = ClosedCode,
             IdleTimeout = options.IdleTimeout,

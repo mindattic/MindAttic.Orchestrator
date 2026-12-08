@@ -570,6 +570,30 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 3600)]
     public int MeshLinkRetryMaxSeconds { get; set; } = 30;
 
+    /// <summary>Seconds the direct and punched paths to a mesh peer get before the link falls back to the relay (M.ORCH-T3701).</summary>
+    [Setting("Mesh hole-punch timeout (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds a new link to another mesh machine tries its local, public and hole-punched addresses before it goes through the rendezvous's relay instead.")]
+    [SettingRange(1, 120)]
+    public int MeshPunchTimeoutSeconds { get; set; } = 8;
+
+    /// <summary>Seconds between tries of a direct path while a mesh peer link rides the relay (M.ORCH-T3701).</summary>
+    [Setting("Mesh direct retry (seconds)", Group = "Scheduler", Order = 11,
+        Help = "While a link to another mesh machine goes through the relay, seconds between tries of a direct path; the link moves off the relay when one comes up.")]
+    [SettingRange(5, 3600)]
+    public int MeshDirectRetrySeconds { get; set; } = 60;
+
+    /// <summary>UDP port this node hole-punches from and registers its public address for (M.ORCH-T3701).</summary>
+    [Setting("Mesh hole-punch port", Group = "Scheduler", Order = 11,
+        Help = "The UDP port this machine punches through its router from, and whose public address it tells the rendezvous, so mesh machines behind other routers can reach it directly.")]
+    [SettingRange(1024, 65535)]
+    public int MeshPunchPort { get; set; } = 7448;
+
+    /// <summary>Milliseconds between hole-punch probes to each of a peer's addresses (M.ORCH-T3701).</summary>
+    [Setting("Mesh hole-punch probe (ms)", Group = "Scheduler", Order = 11,
+        Help = "Milliseconds between the small packets sent to each of another mesh machine's addresses while punching through the routers between them.")]
+    [SettingRange(20, 5000)]
+    public int MeshPunchProbeMs { get; set; } = 200;
+
     /// <summary>Seconds between the daemon's cross-machine mail relay passes (M.ORCH-T2717).</summary>
     [Setting("Mesh mail relay (seconds)", Group = "Scheduler", Order = 11,
         Help = "Seconds between the daemon's passes over the shared mesh database's mail table: messages other machines sent to CLIs here are put in the local mailbox (each CLI takes its mail at its next prompt), and read receipts go back for the ones already taken.")]
@@ -2613,6 +2637,10 @@ public sealed class OrchestratorVaultSettings
         MeshLinkHandshakeSeconds = s.MeshLinkHandshakeSeconds,
         MeshLinkRetryMinMs = s.MeshLinkRetryMinMs,
         MeshLinkRetryMaxSeconds = s.MeshLinkRetryMaxSeconds,
+        MeshPunchTimeoutSeconds = s.MeshPunchTimeoutSeconds,
+        MeshDirectRetrySeconds = s.MeshDirectRetrySeconds,
+        MeshPunchPort = s.MeshPunchPort,
+        MeshPunchProbeMs = s.MeshPunchProbeMs,
         MeshMailRelaySeconds = s.MeshMailRelaySeconds,
         MeshMailWaitPollSeconds = s.MeshMailWaitPollSeconds,
         MeshMirrorStaleSeconds = s.MeshMirrorStaleSeconds,
@@ -3057,6 +3085,10 @@ public sealed class OrchestratorVaultSettings
         MeshLinkHandshakeSeconds = MeshLinkHandshakeSeconds,
         MeshLinkRetryMinMs = MeshLinkRetryMinMs,
         MeshLinkRetryMaxSeconds = MeshLinkRetryMaxSeconds,
+        MeshPunchTimeoutSeconds = MeshPunchTimeoutSeconds,
+        MeshDirectRetrySeconds = MeshDirectRetrySeconds,
+        MeshPunchPort = MeshPunchPort,
+        MeshPunchProbeMs = MeshPunchProbeMs,
         MeshMailRelaySeconds = MeshMailRelaySeconds,
         MeshMailWaitPollSeconds = MeshMailWaitPollSeconds,
         MeshMirrorStaleSeconds = MeshMirrorStaleSeconds,
