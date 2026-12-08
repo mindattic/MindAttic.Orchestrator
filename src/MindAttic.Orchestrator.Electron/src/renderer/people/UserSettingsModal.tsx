@@ -12,8 +12,8 @@ export interface UserSettingsModalProps {
 
 /**
  * WPF's User Settings modal: the account's email (its ID, never edited), its name, and its own 5-hour and weekly cutoffs as
- * /org limit sets them. Defaults fills in the default cutoffs; Save sends cmd.orgs.limit. The name is shown but renamed only
- * in WPF until cmd.users.rename runs in UiHost (M.ORCH-T4036).
+ * /org limit sets them. Defaults fills in the default cutoffs; Save renames the login when its name changed (cmd.users.rename,
+ * run by Core, M.ORCH-T4036) and sends cmd.orgs.limit.
  */
 export function UserSettingsModal({ email, onClose }: UserSettingsModalProps) {
   return email ? <UserSettingsForm key={email} email={email} onClose={onClose} /> : null;
@@ -24,16 +24,20 @@ function UserSettingsForm({ email, onClose }: { readonly email: string; readonly
   const chart = host.useHostState("charts")?.charts.find((c) => c.email.toLowerCase() === email.toLowerCase());
   const [fiveHour, setFiveHour] = useState(chart ? String(chart.fiveHourCutoffPercent) : "");
   const [weekly, setWeekly] = useState(chart ? String(chart.weeklyCutoffPercent) : "");
+  const [name, setName] = useState(user?.title ?? "");
   const [problem, setProblem] = useState<string | undefined>(undefined);
   const limit = host.useHostCall("cmd.orgs.limit");
+  const rename = host.useHostCall("cmd.users.rename");
 
   const save = async () => {
     const { params, problem: issue } = limitParams(email, weekly, fiveHour);
     setProblem(issue);
     if (!params) return;
+    const newName = name.trim();
+    if (newName !== "" && newName !== user?.title && !(await rename.call({ email, newName }))) return;
     if ((await limit.call(params)) !== undefined) onClose();
   };
-  const error = problem ?? limit.error?.message;
+  const error = problem ?? rename.error?.message ?? limit.error?.message;
   const footer = (
     <>
       <Button
@@ -46,7 +50,7 @@ function UserSettingsForm({ email, onClose }: { readonly email: string; readonly
         Defaults
       </Button>
       <Button onClick={onClose}>Cancel</Button>
-      <Button variant="primary" busy={limit.loading} onClick={() => void save()}>
+      <Button variant="primary" busy={limit.loading || rename.loading} onClick={() => void save()}>
         Save
       </Button>
     </>
@@ -57,13 +61,8 @@ function UserSettingsForm({ email, onClose }: { readonly email: string; readonly
         <FormRow label="Email" layout="vertical" hint="The account's ID: it can't be changed">
           <Textbox value={email} readOnly />
         </FormRow>
-        <FormRow
-          label="Name"
-          layout="vertical"
-          hint="What the Orchestrator calls this login, on its tab. Renamed in the WPF dashboard for now (M.ORCH-T4036)."
-          disabled
-        >
-          <Textbox value={user?.title ?? ""} readOnly disabled />
+        <FormRow label="Name" layout="vertical" hint="What the Orchestrator calls this login, on its tab.">
+          <Textbox value={name} onValueChange={setName} aria-label="Name" />
         </FormRow>
         <FormRow label="5-hour cutoff (% of the 5-hour window)" layout="vertical">
           <Textbox value={fiveHour} onValueChange={setFiveHour} aria-label="5-hour cutoff percent" />

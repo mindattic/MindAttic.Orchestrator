@@ -229,6 +229,7 @@ public sealed class DashboardCommands
         commands.Declare<SignOutCommand, bool>(SignOutCommand.Name, "a login card's Log out (LogOutCommand)", p => Email(p.Email));
         commands.Declare<RenameLoginCommand, bool>(RenameLoginCommand.Name, "user settings' name (SaveUserSettingsCommand)",
             p => [.. Email(p.Email), .. Blank(p.NewName, "new name")]);
+        LoginCommands.Add(commands, model);
         commands.Declare<SetOrgLimitCommand, bool>(SetOrgLimitCommand.Name, "user settings' limits, Reset (SaveUserSettingsCommand, ResetLimitCommand)", OrgLimit);
         commands.Handle<SetOrgLimitCommand, bool>(SetOrgLimitCommand.Name, p => SetOrgLimit(model, p));
         commands.Declare<SwitchOrgCommand, bool>(SwitchOrgCommand.Name, "the org switcher (MainViewModel.Orgs)", p => Blank(p.OrgId, "org"));

@@ -2,18 +2,20 @@ import { Button, Modal } from "@mindattic/electron-react";
 import { navigateTo } from "@mindattic/electron-shell";
 import { useState } from "react";
 import { host } from "../host";
-import { loginCount, NO_COMMAND_TIP, userFacts, WPF_ONLY_TIP } from "./people";
+import { loginCount, NO_COMMAND_TIP, userFacts } from "./people";
 import { UserSettingsModal } from "./UserSettingsModal";
 import "./people.css";
 
 /**
  * Settings > Users (WPF's UsersWindow): every login from the users slice (never the API key) with its name, email, whether
- * it is signed in and locked and its running CLIs. Settings… opens User Settings; Sign in and Sign out open the login's
- * browser sign-in, which runs in WPF until M.ORCH-T4036, and Lock and Delete have no command yet (M.ORCH-T4037).
+ * it is signed in and locked and its running CLIs. Settings… opens User Settings; Sign in opens the login's browser sign-in
+ * and Sign out signs it out, both run by Core (M.ORCH-T4036); Lock and Delete have no command yet (M.ORCH-T4037).
  */
 export function UsersWindow() {
   const users = host.useHostState("users")?.users ?? [];
   const [editing, setEditing] = useState<string | undefined>(undefined);
+  const signIn = host.useHostCall("cmd.users.signIn");
+  const signOut = host.useHostCall("cmd.users.signOut");
   const close = () => {
     navigateTo("/");
   };
@@ -41,8 +43,8 @@ export function UsersWindow() {
                 Settings…
               </Button>
               <Button
-                disabled
-                title={WPF_ONLY_TIP}
+                disabled={signIn.loading || signOut.loading}
+                onClick={() => void (user.signedIn ? signOut : signIn).call({ email: user.email })}
                 aria-label={`${user.signedIn ? "Sign out" : "Sign in"} ${user.email}`}
               >
                 {user.signedIn ? "Sign out" : "Sign in"}

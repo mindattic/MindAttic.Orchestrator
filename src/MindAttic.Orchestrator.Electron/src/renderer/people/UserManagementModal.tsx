@@ -1,21 +1,26 @@
 import { Button, FormRow, Modal, Textbox } from "@mindattic/electron-react";
 import { navigateTo } from "@mindattic/electron-shell";
 import { useState } from "react";
+import { carryOut } from "../app/hostInstruction";
 import { openRoute } from "../app/routes";
 import { host } from "../host";
-import { credentialState, emailProblem, NO_COMMAND_TIP, WPF_ONLY_TIP } from "./people";
+import { credentialState, emailProblem, NO_COMMAND_TIP } from "./people";
 import "./people.css";
 
 /**
  * Dashboard > User Management (WPF's LoginsModal): Add login for an email, Sign in all and Report, then each roster member's
- * credential state. The sign-in commands open a browser and run in WPF until M.ORCH-T4036, so their buttons are disabled
- * here (Add login still checks the email). A credential is only ever said to be saved or not: the password never reaches
+ * credential state. Add login and Sign in all open each login's browser sign-in from Core (M.ORCH-T4036), one sign-in at a
+ * time; Report writes the usage report and opens it. A credential is only ever said to be saved or not: the password never reaches
  * this window, and editing it stays in WPF (M.ORCH-T4037).
  */
 export function UserManagementModal() {
   const credentials = host.useHostState("users")?.credentials ?? [];
   const [email, setEmail] = useState("");
   const problem = email.trim() === "" ? undefined : emailProblem(email.trim());
+  const addLogin = host.useHostCall("cmd.users.addLogin");
+  const signIn = host.useHostCall("cmd.users.signIn");
+  const report = host.useHostCall("cmd.report.usage");
+  const signingIn = addLogin.loading || signIn.loading;
   const close = () => {
     navigateTo("/");
   };
@@ -45,13 +50,29 @@ export function UserManagementModal() {
           <Textbox type="email" value={email} onValueChange={setEmail} placeholder="name@company.com" />
         </FormRow>
         <div className="orch-people__row">
-          <Button disabled title={WPF_ONLY_TIP}>
+          <Button
+            disabled={signingIn || email.trim() === "" || problem !== undefined}
+            title="Opens the login's own sign-in in a private browser window"
+            onClick={() => {
+              void addLogin.call({ email: email.trim() }).then((ok) => {
+                if (ok) setEmail("");
+              });
+            }}
+          >
             Add login
           </Button>
-          <Button disabled title={WPF_ONLY_TIP}>
+          <Button
+            disabled={signingIn}
+            title="Signs every roster account in to its own login, one browser sign-in at a time"
+            onClick={() => void signIn.call({})}
+          >
             Sign in all
           </Button>
-          <Button disabled title="Writes the usage report; runs in the WPF dashboard for now (M.ORCH-T4036)">
+          <Button
+            disabled={report.loading}
+            title="Writes the usage report and opens it"
+            onClick={() => void report.call({}).then(carryOut)}
+          >
             Report
           </Button>
         </div>

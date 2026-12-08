@@ -229,11 +229,11 @@ moving each WPF-fed one into Core (all required by the cut-over, M.ORCH-T3766):
   | `cmd.sessions.quicksaveShown` | `{ sessionId? }` | bool | Dashboard menu > Quicksave this CLI (QuicksaveShownCommand) | host |
   | `cmd.sessions.quickSaveAll` | none | bool | Dashboard menu and tray > Quick Save All (QuickSaveAllCommand) | host |
   | `cmd.sessions.quickLoadAll` | none | bool | Dashboard menu and tray > Quick Load All (QuickLoadAllCommand) | host |
-  | `cmd.report.usage` | none | `HostInstruction openFile` | Dashboard menu > Usage report (UsageReportCommand) | host |
-  | `cmd.users.addLogin` | `AddLoginCommand { email, displayName? }` | bool | Users > Add login (AddAccountCommand) | host |
-  | `cmd.users.signIn` | `SignInCommand { email? }` (none: sign in all) | bool | a login card's Sign in, Sign in all | host |
-  | `cmd.users.signOut` | `SignOutCommand { email }` | bool | a login card's Log out (LogOutCommand) | host |
-  | `cmd.users.rename` | `RenameLoginCommand { email, newName }` | bool | user settings' name (SaveUserSettingsCommand) | host |
+  | `cmd.report.usage` | none | `HostInstruction openFile` | Dashboard menu > Usage report (UsageReportCommand) | Core (LoginCommands, M.ORCH-T4036) |
+  | `cmd.users.addLogin` | `AddLoginCommand { email, displayName? }` | bool | Users > Add login (AddAccountCommand) | Core (LoginCommands, M.ORCH-T4036) |
+  | `cmd.users.signIn` | `SignInCommand { email? }` (none: sign in all) | bool | a login card's Sign in, Sign in all | Core (LoginCommands, M.ORCH-T4036) |
+  | `cmd.users.signOut` | `SignOutCommand { email }` | bool | a login card's Log out (LogOutCommand) | Core (LoginCommands, M.ORCH-T4036) |
+  | `cmd.users.rename` | `RenameLoginCommand { email, newName }` | bool | user settings' name (SaveUserSettingsCommand) | Core (LoginCommands, M.ORCH-T4036) |
   | `cmd.orgs.limit` | `SetOrgLimitCommand { email, weeklyPercent?, fiveHourPercent?, reset }` (0 to 100) | bool | user settings' limits, Reset | Core |
   | `cmd.orgs.switch` | `SwitchOrgCommand { orgId }` | bool | the org switcher | host |
   | `cmd.billing.set` | `SetBillingCommand { mode }` (team or api) | bool | the billing switch | host |

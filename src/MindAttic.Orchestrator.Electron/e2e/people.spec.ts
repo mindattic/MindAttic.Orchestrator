@@ -12,7 +12,15 @@ const users = {
 test.use({
   appPath: ".",
   appName: "MindAttic.Orchestrator",
-  fakeHostOptions: { state: { users }, methods: { "cmd.orgs.limit": () => true } },
+  fakeHostOptions: {
+    state: { users },
+    methods: {
+      "cmd.orgs.limit": () => true,
+      "cmd.users.rename": () => true,
+      "cmd.users.signOut": () => true,
+      "cmd.users.addLogin": () => true,
+    },
+  },
 });
 
 test("the Users window lists each login and User Settings saves its cutoffs", async ({ window, fakeHost }) => {
@@ -41,4 +49,25 @@ test("User Management shows whether a credential is saved, never a password", as
   await modal.getByRole("textbox").fill("not-an-email");
   await expect(modal.getByText('Not an email: "not-an-email".')).toBeVisible();
   await expect(modal.getByRole("button", { name: "Add login" })).toBeDisabled();
+});
+
+test("Sign out, rename and Add login reach Core's login commands (M.ORCH-T4036)", async ({ window, fakeHost }) => {
+  await window.evaluate(() => (location.hash = "#/code/panel/people"));
+  const list = window.getByRole("dialog", { name: "Users" });
+  await list.getByRole("button", { name: "Sign out jo@example.com" }).click();
+  expect((await fakeHost.calls.waitFor("cmd.users.signOut")).params).toEqual({ email: "jo@example.com" });
+  await list.getByRole("button", { name: "Settings for jo@example.com" }).click();
+  const settings = window.getByRole("dialog", { name: "User Settings" });
+  await settings.getByLabel("Name").fill("Joanna");
+  await settings.getByRole("button", { name: "Save" }).click();
+  expect((await fakeHost.calls.waitFor("cmd.users.rename")).params).toEqual({
+    email: "jo@example.com",
+    newName: "Joanna",
+  });
+
+  await window.evaluate(() => (location.hash = "#/code/panel/users"));
+  const modal = window.getByRole("dialog", { name: "User Management" });
+  await modal.getByRole("textbox").fill("new@example.com");
+  await modal.getByRole("button", { name: "Add login" }).click();
+  expect((await fakeHost.calls.waitFor("cmd.users.addLogin")).params).toEqual({ email: "new@example.com" });
 });

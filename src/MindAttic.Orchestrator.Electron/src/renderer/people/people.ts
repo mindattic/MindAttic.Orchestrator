@@ -10,13 +10,6 @@ export type OrgLimitParams = ParamsOf<typeof contract, "cmd.orgs.limit">;
 export const DEFAULT_FIVE_HOUR_PERCENT = 98;
 export const DEFAULT_WEEKLY_PERCENT = 90;
 
-/**
- * Says why the login commands' Add login, Sign in and Sign out don't run here yet: they open the login's browser sign-in
- * (and its terminal), which only the WPF dashboard's host does (code 2000 in UiHost).
- */
-export const WPF_ONLY_TIP =
-  "Runs in the WPF dashboard for now: it opens the login's sign-in in a browser (M.ORCH-T4036)";
-
 /** Core's check for an email (DashboardCommands.Email): something@something, no spaces; undefined when it is one. */
 export function emailProblem(email: string): string | undefined {
   const at = email.indexOf("@");
