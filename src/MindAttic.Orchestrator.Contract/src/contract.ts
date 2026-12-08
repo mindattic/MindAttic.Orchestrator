@@ -494,6 +494,16 @@ export default defineContract({
       done,
       'A CLI tab Change Color; true when it changed.',
     ),
+    'cmd.term.key': command(
+      t.object({
+        sessionId: t.string().describe('A CLI tab this machine hosts.'),
+        key: t.string().describe('Enter, Escape, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Tab or c, as KeyboardEvent.key names it.'),
+        shift: t.optional(t.boolean().describe('With Tab only.')),
+        ctrl: t.optional(t.boolean().describe('With c only: Ctrl+C.')),
+      }),
+      done,
+      'The compose box with an empty draft: writes the key into that CLI’s terminal as a win32-input-mode keystroke; true when it was written.',
+    ),
     'chat.launchEnv': command(
       t.object({
         login: t.optional(t.string().describe('The login email; none is the global login.')),

@@ -2269,6 +2269,38 @@
         "type": "boolean"
       }
     },
+    "cmd.term.key": {
+      "description": "The compose box with an empty draft: writes the key into that CLI’s terminal as a win32-input-mode keystroke; true when it was written.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "description": "A CLI tab this machine hosts."
+          },
+          "key": {
+            "type": "string",
+            "description": "Enter, Escape, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Tab or c, as KeyboardEvent.key names it."
+          },
+          "shift": {
+            "type": "boolean",
+            "description": "With Tab only."
+          },
+          "ctrl": {
+            "type": "boolean",
+            "description": "With c only: Ctrl+C."
+          }
+        },
+        "required": [
+          "sessionId",
+          "key"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
     "chat.launchEnv": {
       "description": "ChatHost only (any other role: 1006): claude.exe and its environment for a login, as a dashboard Claude pane gets them.",
       "params": {

@@ -124,6 +124,13 @@ public sealed record SetTabColourCommand(string TabId, string? Colour)
     public const string Name = "cmd.tab.setColour";
 }
 
+/// <summary>Writes <paramref name="Key"/> (Enter, Escape, an arrow, Tab or c, with <paramref name="Shift"/> or
+/// <paramref name="Ctrl"/> held) into CLI <paramref name="SessionId"/>'s terminal as the keystroke itself.</summary>
+public sealed record TermKeyCommand(string SessionId, string Key, bool Shift = false, bool Ctrl = false)
+{
+    public const string Name = "cmd.term.key";
+}
+
 /// <summary>Sets one of the Orchestrator's own settings, <paramref name="Setting"/> (its Vault property name), to
 /// <paramref name="Value"/> as text (blank or null clears one that can be empty), inside the setting's own range.</summary>
 public sealed record SetSettingCommand(string Setting, string? Value)

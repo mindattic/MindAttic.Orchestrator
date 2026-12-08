@@ -51,19 +51,13 @@ public partial class MainWindow
     }
 }
 
-/// <summary>The keys the compose box hands straight to its CLI while the draft is empty (M.ORCH-T3463): Enter, Esc, the arrows,
-/// Tab, Shift+Tab and Ctrl+C (never letters or digits, so a prompt can start with "yes" or "3"), as the win32-input-mode events the renderer itself produces
-/// (<see cref="RelayInput"/>), so a TUI's permission prompt or question takes them as if typed in the terminal.</summary>
+/// <summary>The compose box's passthrough keys (M.ORCH-T3463) for WPF's key names: the rule and the win32-input-mode sequences
+/// are Core's <see cref="MindAttic.Orchestrator.Sessions.ComposeKeys"/> (M.ORCH-T4188).</summary>
 internal static class ComposeKeys
 {
     /// <summary>What to send the CLI for <paramref name="key"/> with <paramref name="modifiers"/>; null when the box keeps the key.</summary>
-    public static string? Passthrough(Key key, ModifierKeys modifiers) => (key, modifiers) switch
-    {
-        (Key.Enter, ModifierKeys.None) => RelayInput.TypedKey(key, '\r', modifiers),
-        (Key.Escape, ModifierKeys.None) => RelayInput.TypedKey(key, '\u001b', modifiers),
-        (Key.Up or Key.Down or Key.Left or Key.Right, ModifierKeys.None) => RelayInput.NavigationKey(key, false),
-        (Key.Tab, ModifierKeys.None or ModifierKeys.Shift) => RelayInput.TypedKey(key, '\t', modifiers),
-        (Key.C, ModifierKeys.Control) => RelayInput.TypedKey(key, '\u0003', modifiers),
-        _ => null,
-    };
+    public static string? Passthrough(Key key, ModifierKeys modifiers) =>
+        modifiers is ModifierKeys.None or ModifierKeys.Shift or ModifierKeys.Control
+            ? MindAttic.Orchestrator.Sessions.ComposeKeys.Passthrough(key.ToString(), modifiers == ModifierKeys.Shift, modifiers == ModifierKeys.Control)
+            : null;
 }

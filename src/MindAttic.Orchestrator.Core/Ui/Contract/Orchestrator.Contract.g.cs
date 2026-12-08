@@ -464,6 +464,14 @@ public sealed record CmdTabSetColourParams(
     [property: JsonPropertyName("tabId")] string TabId,
     [property: JsonPropertyName("colour"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Colour = null);
 
+/// <param name="SessionId">A CLI tab this machine hosts.</param>
+/// <param name="Key">Enter, Escape, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Tab or c, as KeyboardEvent.key names it.</param>
+public sealed record CmdTermKeyParams(
+    [property: JsonPropertyName("sessionId")] string SessionId,
+    [property: JsonPropertyName("key")] string Key,
+    [property: JsonPropertyName("shift"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Shift = null,
+    [property: JsonPropertyName("ctrl"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Ctrl = null);
+
 public sealed record ChatLaunchEnvParams(
     [property: JsonPropertyName("cwd")] string Cwd,
     [property: JsonPropertyName("login"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Login = null,
@@ -1479,6 +1487,7 @@ public static class OrchestratorMethodNames
     public const string CmdSettingsSet = "cmd.settings.set";
     public const string CmdSettingsOpenVault = "cmd.settings.openVault";
     public const string CmdTabSetColour = "cmd.tab.setColour";
+    public const string CmdTermKey = "cmd.term.key";
     public const string ChatLaunchEnv = "chat.launchEnv";
 }
 

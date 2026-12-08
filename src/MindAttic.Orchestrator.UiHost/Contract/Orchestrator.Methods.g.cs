@@ -343,6 +343,10 @@ public interface IOrchestratorMethods
     [HostMethod(OrchestratorMethodNames.CmdTabSetColour)]
     Task<bool> CmdTabSetColourAsync(CmdTabSetColourParams parameters, CancellationToken cancellationToken);
 
+    /// <summary>The compose box with an empty draft: writes the key into that CLI’s terminal as a win32-input-mode keystroke; true when it was written.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdTermKey)]
+    Task<bool> CmdTermKeyAsync(CmdTermKeyParams parameters, CancellationToken cancellationToken);
+
     /// <summary>ChatHost only (any other role: 1006): claude.exe and its environment for a login, as a dashboard Claude pane gets them.</summary>
     [HostMethod(OrchestratorMethodNames.ChatLaunchEnv)]
     Task<ChatLaunch> ChatLaunchEnvAsync(ChatLaunchEnvParams parameters, CancellationToken cancellationToken);
