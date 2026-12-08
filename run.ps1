@@ -733,6 +733,10 @@ function Remove-OldPreviousBuilds([int]$Keep = $KeepPreviousBuilds, [string]$Roo
 # -UiOnly's Release deploy carries the installed daemon exe, so --install's daemon copy changes nothing.
 function Invoke-PreBuild([string]$Config, [string]$Out) {
     if ($Staged) { Test-StagedBuild } else { Initialize-BuildTree }
+    if (-not $Staged) {  # the WPF freeze (AGENTS.md, M.ORCH-T3862): no new .cs or .xaml in the three WPF projects
+        & (Join-Path $PSScriptRoot 'tools\check-wpf-freeze.ps1') -Repo $script:repo
+        if ($LASTEXITCODE -ne 0) { throw 'The WPF freeze check failed.' }
+    }
     $target = $Out -replace '\.staging$', ''
     $running = @(Get-Process -ErrorAction SilentlyContinue |
         Where-Object { try { $_.Path -and $_.Path.StartsWith($target + '\', [StringComparison]::OrdinalIgnoreCase) } catch { $false } })
