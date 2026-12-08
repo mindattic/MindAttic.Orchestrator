@@ -14,6 +14,9 @@ public sealed class ProcessTreeTests
     [TestCase("MindAttic.Orchestrator.TermHost.exe")]
     [TestCase("MindAttic.Orchestrator.Wpf.exe")]
     [TestCase("MindAttic.Orchestrator.Desktop.exe")]
+    [TestCase("MindAttic.Orchestrator.Electron.exe")]
+    [TestCase("MindAttic.Orchestrator.UiHost.exe")]
+    [TestCase("MindAttic.Orchestrator.ChatHost.exe")]
     [TestCase("CLAUDE.EXE")]
     public void A_protected_root_name_is_recognised(string exe) => Assert.That(ProcessTree.IsProtectedRootName(exe), Is.True);
 
