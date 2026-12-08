@@ -10,9 +10,11 @@ public sealed record JoinRequest(string Machine, string User, string Os, string 
 
 /// <summary>A join waiting on a person: <see cref="Id"/> is the first 8 characters of the joiner's NodeId, which the prompt shows
 /// beside its machine, Windows user, OS and address. <see cref="State"/> is pending, approved or refused; an approved one carries
-/// the certificate issued (public, base64 DER) until the joiner collects it.</summary>
+/// what the joiner collects (<see cref="Enrolment.Collect"/>): the certificate issued, the issuer chain and root (public, base64
+/// DER) and the peers.</summary>
 public sealed record PendingJoin(string Id, string NodeId, string Machine, string User, string Os, string Source, string Csr,
-    DateTimeOffset Expires, string State = PendingJoin.Pending, string? Certificate = null, string? Approver = null)
+    DateTimeOffset Expires, string State = PendingJoin.Pending, string? Certificate = null, string? Approver = null,
+    IReadOnlyList<string>? Chain = null, string? Root = null, IReadOnlyList<string>? Peers = null)
 {
     public const string Pending = "pending", Approved = "approved", Refused = "refused";
 
@@ -116,9 +118,33 @@ public sealed class Enrolment(string file)
         }
         var csr = CertificateRequest.LoadSigningRequest(Convert.FromBase64String(join.Csr), HashAlgorithmName.SHA256);
         var cert = NodeCertificate.Issue(issuer, csr.PublicKey, join.Machine, MeshCa.MeshId(root), now, lifetime);
-        joins[index] = join with { State = PendingJoin.Approved, Certificate = Convert.ToBase64String(cert.RawData), Approver = approver };
+        joins[index] = join with
+        {
+            State = PendingJoin.Approved, Certificate = Convert.ToBase64String(cert.RawData), Approver = approver,
+            Chain = [.. chain.Select(c => Convert.ToBase64String(c.RawData))], Root = Convert.ToBase64String(root.RawData), Peers = [.. peers],
+        };
         return (new JoinGrant(cert, chain, root, peers), null);
     });
+
+    /// <summary>The joiner's proof, when it collects its grant, that it holds the key its request was for.</summary>
+    public static byte[] CollectProof(ECDsa key, string id) => key.SignData(CollectMessage(id), HashAlgorithmName.SHA256);
+
+    private static byte[] CollectMessage(string id) => Encoding.UTF8.GetBytes("mindattic-mesh collect v1\n" + id);
+
+    /// <summary>The joiner asking after join <paramref name="id"/> with <paramref name="proof"/> (<see cref="CollectProof"/>): its
+    /// state and, once approved, the grant. A join past its code's lifetime still unanswered reads as refused. Null when there is
+    /// no such join or the proof isn't from the key it asked for, which are told apart from nothing.</summary>
+    public (string State, JoinGrant? Grant)? Collect(string id, byte[] proof, DateTimeOffset now)
+    {
+        if (Find(id) is not { } join || join.Id != id && join.NodeId != id) return null;
+        byte[] csrBytes = Convert.FromBase64String(join.Csr);
+        using (var key = CertificateRequest.LoadSigningRequest(csrBytes, HashAlgorithmName.SHA256).PublicKey.GetECDsaPublicKey())
+            if (key is null || !key.VerifyData(CollectMessage(id), proof, HashAlgorithmName.SHA256)) return null;
+        if (join.State == PendingJoin.Pending) return (join.Expires > now ? PendingJoin.Pending : PendingJoin.Refused, null);
+        if (join.State != PendingJoin.Approved || join.Certificate is null || join.Root is null) return (join.State, null);
+        static X509Certificate2 Load(string der) => X509CertificateLoader.LoadCertificate(Convert.FromBase64String(der));
+        return (join.State, new JoinGrant(Load(join.Certificate), [.. (join.Chain ?? []).Select(Load)], Load(join.Root), join.Peers ?? []));
+    }
 
     /// <summary>A person's no.</summary>
     public bool Refuse(string id, string approver) => Update(joins =>

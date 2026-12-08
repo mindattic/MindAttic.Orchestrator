@@ -137,4 +137,51 @@ public sealed partial class GatewayTests
         using var http = gateway.Server.CreateClient();
         Assert.That((await http.PostAsync("/mesh/join", Json(JoinBody))).StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
     }
+
+    [Test]
+    public async Task Enrol_hands_the_body_to_the_cli_and_answers_its_json()
+    {
+        var calls = new List<(string Step, string From, string Body)>();
+        await using var gateway = await TestGateway.StartAsync(meshEnrol: (step, from, body, _) =>
+        {
+            calls.Add((step, from, body));
+            return Task.FromResult(step == GatewayMesh.EnrolSubmit
+                ? (GatewayMesh.EnrolOk, """{"id":"abcdefgh","issuerMac":"AA==","expires":"2026-12-07T12:15:00+00:00"}""")
+                : (GatewayMesh.EnrolWaiting, "noise\n{\"state\":\"pending\"}"));
+        });
+        using var http = gateway.Server.CreateClient();
+        var submitted = await http.PostAsync("/mesh/enrol", Json("""{ "code": "x", "machine": "NEW-PC" }"""));
+        Assert.That(submitted.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(JsonDocument.Parse(await submitted.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetString(), Is.EqualTo("abcdefgh"));
+        var collected = await http.PostAsync("/mesh/enrol/collect", Json("""{"id":"abcdefgh","proof":"AA=="}"""));
+        Assert.That(collected.StatusCode, Is.EqualTo(HttpStatusCode.Accepted));
+        Assert.That(await collected.Content.ReadAsStringAsync(), Is.EqualTo("""{"state":"pending"}"""));
+        Assert.That(calls.Select(c => c.Step), Is.EqualTo(new[] { GatewayMesh.EnrolSubmit, GatewayMesh.EnrolCollect }));
+        Assert.That(calls[0].Body, Does.Not.Contain('\n'), "the body goes to the CLI as one line");
+    }
+
+    [Test]
+    public async Task Enrol_refusals_are_403_and_malformed_bodies_never_reach_the_cli()
+    {
+        var called = 0;
+        await using var gateway = await TestGateway.StartAsync(meshEnrol: (_, _, _, _) =>
+        {
+            called++;
+            return Task.FromResult((GatewayMesh.EnrolRefused, """{"error":"the join code isn't valid"}"""));
+        });
+        using var http = gateway.Server.CreateClient();
+        Assert.That((await http.PostAsync("/mesh/enrol", Json("not json"))).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(called, Is.Zero);
+        var refused = await http.PostAsync("/mesh/enrol", Json("""{"code":"x"}"""));
+        Assert.That(refused.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+        Assert.That(await refused.Content.ReadAsStringAsync(), Does.Contain("isn't valid"));
+    }
+
+    [Test]
+    public async Task Enrol_is_404_on_a_gateway_that_does_no_enrolment()
+    {
+        await using var gateway = await TestGateway.StartAsync();
+        using var http = gateway.Server.CreateClient();
+        Assert.That((await http.PostAsync("/mesh/enrol", Json("{}"))).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+    }
 }

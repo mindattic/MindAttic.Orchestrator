@@ -144,6 +144,14 @@ internal static class TicketsRunner
         return await RunExeAsync(exe, "orchestrator", ["mesh", "admit", machine, "--nonce", nonce], null, ct, peerKeyForYou).ConfigureAwait(false);
     }
 
+    /// <summary>Runs <c>orchestrator mesh enrol &lt;step&gt; --from &lt;address&gt; --chain &lt;hash&gt;</c> here (M.ORCH-T3780), the body on
+    /// its standard input so the join code never shows on a command line.</summary>
+    public static async Task<(int ExitCode, string Output)> RunMeshEnrolAsync(string step, string from, string chainHash, string body, CancellationToken ct)
+    {
+        if (OrchestratorExe() is not { } exe) return (127, "The orchestrator CLI isn't installed here (MindAttic.Orchestrator's run.ps1 installs it).");
+        return await RunExeAsync(exe, "orchestrator", ["mesh", "enrol", step, "--from", from, "--chain", chainHash], null, ct, body).ConfigureAwait(false);
+    }
+
     /// <summary>Runs <c>orchestrator mesh db receive --from &lt;machine&gt;</c> here (M.ORCH-T2718), the credential's JSON on its standard
     /// input so the password never shows on a command line.</summary>
     public static async Task<(int ExitCode, string Output)> RunMeshDbReceiveAsync(string machine, string credentialJson, CancellationToken ct)

@@ -1,0 +1,213 @@
+using System.Net.Security;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Text;
+using System.Text.Json;
+
+namespace MindAttic.Orchestrator.Mesh.Transport;
+
+/// <summary><c>POST /mesh/enrol</c>'s body (M.ORCH-T3780): the join code, who the joiner is, its certificate request and its
+/// <see cref="Enrolment.JoinerMac"/>, both base64.</summary>
+public sealed record EnrolSubmitBody(string? Code, string? Machine, string? User, string? Os, string? Csr, string? Mac);
+
+/// <summary><c>POST /mesh/enrol</c>'s answer: the pending join's id, the issuer's MAC (base64) and when the prompt lapses.</summary>
+public sealed record EnrolSubmitAnswer(string Id, string IssuerMac, DateTimeOffset Expires);
+
+/// <summary><c>POST /mesh/enrol/collect</c>'s body: the join id and <see cref="Enrolment.CollectProof"/> (base64).</summary>
+public sealed record EnrolCollectBody(string? Id, string? Proof);
+
+/// <summary><c>POST /mesh/enrol/collect</c>'s answer: the join's state and, once approved, the certificate, the issuer chain and
+/// root (base64 DER) and the peers.</summary>
+public sealed record EnrolCollectAnswer(string State, string? Certificate = null, IReadOnlyList<string>? Chain = null, string? Root = null,
+    IReadOnlyList<string>? Peers = null);
+
+/// <summary>
+/// Join-code enrolment over the gateway (M.ORCH-T3780, docs/electron/mesh-transport.md section 4). The issuer's gateway hands each
+/// body to <c>orchestrator mesh enrol</c>, which answers through <see cref="Submit"/> and <see cref="Collect"/>; the joiner's side is
+/// <see cref="EnrolClient"/>. The chain bound into the MACs is the gateway's TLS certificate as presented, so both sides hash the
+/// leaf alone. The code is never logged, printed or kept; answers and problems never carry it.
+/// </summary>
+public static class EnrolWire
+{
+    /// <summary>Exit codes <c>orchestrator mesh enrol</c> answers with, which the gateway turns into HTTP statuses.</summary>
+    public const int Ok = 0, Refused = 2, Waiting = 4;
+
+    /// <summary>The JSON the wire uses: camelCase, one line.</summary>
+    public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    /// <summary>The joiner's certificate once collected.</summary>
+    public static string NodeCertFile => Path.Combine(NodeKeys.Dir, "node.cer");
+
+    /// <summary>The issuer chain above the joiner's certificate, issuer first, as PEM.</summary>
+    public static string ChainFile => Path.Combine(NodeKeys.Dir, "chain.pem");
+
+    /// <summary>The peers the joiner was given.</summary>
+    public static string PeersFile => Path.Combine(NodeKeys.Dir, "peers.json");
+
+    private const int MaxCsr = 4096;
+
+    /// <summary>The issuer's answer to a submit <paramref name="body"/> from <paramref name="from"/>, <paramref name="chainHash"/>
+    /// being this node's presented chain: the exit code and one line of JSON (the answer, or <c>{ error }</c>).</summary>
+    public static (int Exit, string Json) Submit(string body, byte[] chainHash, string from, JoinCodes codes, Enrolment enrolment, DateTimeOffset now)
+    {
+        if (Read<EnrolSubmitBody>(body) is not { } submit) return Error("not an enrol request");
+        if (!Name(submit.Machine, 64) || !Name(submit.User, 128) || !Name(submit.Os, 128)) return Error("bad machine, user or OS");
+        if (Bytes(submit.Csr, MaxCsr) is not { } csr || Bytes(submit.Mac, 64) is not { Length: 32 } mac) return Error("bad certificate request or MAC");
+        var request = new JoinRequest(submit.Machine!, submit.User!, submit.Os!, from, csr, mac);
+        var (join, issuerMac, problem) = enrolment.Submit(codes, submit.Code ?? "", request, chainHash, now);
+        if (join is null || issuerMac is null) return Error(problem ?? "refused");
+        return (Ok, JsonSerializer.Serialize(new EnrolSubmitAnswer(join.Id, Convert.ToBase64String(issuerMac), join.Expires), Json));
+    }
+
+    /// <summary>The issuer's answer to a collect <paramref name="body"/>: <see cref="Ok"/> with the grant once approved,
+    /// <see cref="Waiting"/> while a person hasn't answered, <see cref="Refused"/> otherwise.</summary>
+    public static (int Exit, string Json) Collect(string body, Enrolment enrolment, DateTimeOffset now)
+    {
+        if (Read<EnrolCollectBody>(body) is not { Id: { Length: >= 8 and <= 64 } id } collect || Bytes(collect.Proof, 256) is not { } proof)
+            return Error("not a collect request");
+        if (enrolment.Collect(id, proof, now) is not var (state, grant)) return Error("no such join");
+        if (grant is null)
+            return (state == PendingJoin.Pending ? Waiting : Refused, JsonSerializer.Serialize(new EnrolCollectAnswer(state), Json));
+        return (Ok, JsonSerializer.Serialize(new EnrolCollectAnswer(state, Der(grant.Certificate), [.. grant.Chain.Select(Der)], Der(grant.Root),
+            grant.Peers), Json));
+    }
+
+    /// <summary>The grant in <paramref name="answer"/>; null when it carries none or a part isn't a certificate.</summary>
+    public static JoinGrant? Grant(EnrolCollectAnswer answer)
+    {
+        if (answer.Certificate is null || answer.Root is null) return null;
+        try
+        {
+            static X509Certificate2 Load(string der) => X509CertificateLoader.LoadCertificate(Convert.FromBase64String(der));
+            return new JoinGrant(Load(answer.Certificate), [.. (answer.Chain ?? []).Select(Load)], Load(answer.Root), answer.Peers ?? []);
+        }
+        catch (Exception ex) when (ex is FormatException or CryptographicException) { return null; }
+    }
+
+    /// <summary>Why <paramref name="grant"/> isn't a certificate for <paramref name="key"/> that the mesh's root accepts, or null.</summary>
+    public static string? Check(JoinGrant grant, ECDsa key, DateTimeOffset now)
+    {
+        var nodeId = NodeKeys.NodeId(key);
+        var check = new PeerValidator(grant.Root).Validate(grant.Certificate, grant.Chain, nodeId, now);
+        return check.Ok ? null : check.Reason;
+    }
+
+    /// <summary>Keeps <paramref name="grant"/> on the joiner: its certificate, the chain, the root and the peers (all public).</summary>
+    public static void Keep(JoinGrant grant, string certFile, string chainFile, string rootFile, string peersFile)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(certFile))!);
+        File.WriteAllBytes(certFile, grant.Certificate.Export(X509ContentType.Cert));
+        File.WriteAllText(chainFile, string.Concat(grant.Chain.Select(c => c.ExportCertificatePem() + "\n")));
+        File.WriteAllBytes(rootFile, grant.Root.Export(X509ContentType.Cert));
+        File.WriteAllText(peersFile, JsonSerializer.Serialize(grant.Peers, Json));
+    }
+
+    private static string Der(X509Certificate2 cert) => Convert.ToBase64String(cert.RawData);
+
+    private static (int, string) Error(string why) => (Refused, JsonSerializer.Serialize(new { error = why }, Json));
+
+    private static T? Read<T>(string body) where T : class
+    {
+        try { return JsonSerializer.Deserialize<T>(body, Json); }
+        catch (JsonException) { return null; }
+    }
+
+    private static bool Name(string? text, int max) => text is { Length: > 0 } t && t.Length <= max && !t.Any(char.IsControl);
+
+    private static byte[]? Bytes(string? base64, int max)
+    {
+        if (base64 is not { Length: > 0 } b || b.Length > max * 4 / 3 + 4) return null;
+        try { return Convert.FromBase64String(b); }
+        catch (FormatException) { return null; }
+    }
+}
+
+/// <summary>
+/// The joiner's side of <see cref="EnrolWire"/>: reaches the issuer's gateway at <paramref name="issuer"/> over TLS with server auth
+/// only (it doesn't know the root yet), remembers the certificate the gateway presented, and refuses to go on if it changes
+/// between calls.
+/// </summary>
+public sealed class EnrolClient : IDisposable
+{
+    private readonly HttpClient http;
+    private byte[]? presented;
+    private bool changed;
+
+    public EnrolClient(Uri issuer, TimeSpan timeout)
+    {
+        var handler = new SocketsHttpHandler
+        {
+            ConnectTimeout = timeout,
+            SslOptions = new SslClientAuthenticationOptions { RemoteCertificateValidationCallback = (_, cert, _, _) => Seen(cert) },
+        };
+        http = new HttpClient(handler) { BaseAddress = issuer, Timeout = timeout };
+    }
+
+    private bool Seen(X509Certificate? cert)
+    {
+        if (cert is null) return false;
+        var raw = cert.GetRawCertData();
+        if (presented is null) presented = raw;
+        else if (!presented.AsSpan().SequenceEqual(raw)) changed = true;
+        return !changed;
+    }
+
+    /// <summary>Sends <paramref name="code"/> with a request for <paramref name="key"/>, and checks the issuer's MAC: the answer, or
+    /// why not. The code goes only to the issuer, inside TLS.</summary>
+    public async Task<(EnrolSubmitAnswer? Answer, string? Problem)> SubmitAsync(string code, ECDsa key, string machine, string user, string os, CancellationToken ct)
+    {
+        using (await http.GetAsync("/health", ct).ConfigureAwait(false)) { }
+        if (presented is null) return (null, "the issuer presented no certificate");
+        var chainHash = SHA256.HashData(presented);
+        var csr = Enrolment.CreateRequest(key, machine);
+        var body = new EnrolSubmitBody(code, machine, user, os, Convert.ToBase64String(csr), Convert.ToBase64String(Enrolment.JoinerMac(code, csr, chainHash)));
+        var (status, text) = await PostAsync("/mesh/enrol", body, ct).ConfigureAwait(false);
+        if (changed) return (null, "the issuer's certificate changed during the join; someone may be in the middle");
+        if (status != 200) return (null, Problem(status, text));
+        var answer = Read<EnrolSubmitAnswer>(text);
+        if (answer is null) return (null, "the issuer's answer wasn't readable");
+        byte[] issuerMac;
+        try { issuerMac = Convert.FromBase64String(answer.IssuerMac); }
+        catch (FormatException) { return (null, "the issuer's answer wasn't readable"); }
+        return Enrolment.IssuerIsGenuine(code, csr, chainHash, issuerMac)
+            ? (answer, null)
+            : (null, "the issuer couldn't prove it made this code; someone may be in the middle");
+    }
+
+    /// <summary>Asks after join <paramref name="id"/>: its state and, once approved, the grant; or why not.</summary>
+    public async Task<(string? State, JoinGrant? Grant, string? Problem)> CollectAsync(string id, ECDsa key, CancellationToken ct)
+    {
+        var (status, text) = await PostAsync("/mesh/enrol/collect", new EnrolCollectBody(id, Convert.ToBase64String(Enrolment.CollectProof(key, id))), ct).ConfigureAwait(false);
+        if (changed) return (null, null, "the issuer's certificate changed during the join; someone may be in the middle");
+        if (Read<EnrolCollectAnswer>(text) is not { State.Length: > 0 } answer) return (null, null, Problem(status, text));
+        if (answer.State != PendingJoin.Approved) return (answer.State, null, null);
+        return EnrolWire.Grant(answer) is { } grant ? (answer.State, grant, null) : (answer.State, null, "the issuer's certificates weren't readable");
+    }
+
+    private async Task<(int Status, string Text)> PostAsync<T>(string path, T body, CancellationToken ct)
+    {
+        using var content = new StringContent(JsonSerializer.Serialize(body, EnrolWire.Json), Encoding.UTF8, "application/json");
+        using var response = await http.PostAsync(path, content, ct).ConfigureAwait(false);
+        return ((int)response.StatusCode, await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false));
+    }
+
+    private static T? Read<T>(string text) where T : class
+    {
+        try { return string.IsNullOrWhiteSpace(text) ? null : JsonSerializer.Deserialize<T>(text, EnrolWire.Json); }
+        catch (JsonException) { return null; }
+    }
+
+    private static string Problem(int status, string text)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(text);
+            if (doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("error", out var e) && e.ValueKind == JsonValueKind.String)
+                return $"{status}: {e.GetString()}";
+        }
+        catch (JsonException) { }
+        return $"the issuer answered {status}";
+    }
+
+    public void Dispose() => http.Dispose();
+}

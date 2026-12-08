@@ -60,6 +60,11 @@ internal sealed class GatewayServices
     /// <summary>Admitting a new mesh machine at <c>POST /mesh/join</c> (M.ORCH-T2589); none by default.</summary>
     public IMeshJoin MeshJoin { get; init; } = NoMeshJoin.Instance;
 
+    /// <summary>Join-code enrolment at <c>POST /mesh/enrol</c> and <c>/mesh/enrol/collect</c> (M.ORCH-T3780): the step
+    /// (<c>submit</c> or <c>collect</c>), the caller's address and the body, to an exit code and output (<c>orchestrator mesh
+    /// enrol</c>'s). None by default, and then both answer 404.</summary>
+    public Func<string, string, string, CancellationToken, Task<(int ExitCode, string Output)>>? MeshEnrol { get; init; }
+
     /// <summary>Hands a mesh peer's poke at <c>POST /mesh/poke</c> to this machine's dashboards (M.ORCH-T2693); none by default.</summary>
     public Action<MeshPokeEvent> MeshPoked { get; init; } = _ => { };
 
@@ -196,6 +201,11 @@ internal sealed record TokenResponse(
 /// <item><c>POST /mesh/join</c>: <c>{ machine, nonce, peerKeyForYou }</c> from a new mesh machine (M.ORCH-T2589), unauthenticated
 /// but throttled like <c>/auth/token</c>: admitted only when Tailscale whois puts the caller under this machine's own Tailscale user
 /// and the nonce is the one on its <c>mesh_members</c> row; <c>{ peerKey }</c> back, the key minted for it.</item>
+/// <item><c>POST /mesh/enrol</c>: <c>{ code, machine, user, os, csr, mac }</c> from a machine joining with a code (M.ORCH-T3780),
+/// unauthenticated but throttled like <c>/mesh/join</c>; <c>{ id, issuerMac, expires }</c> back once the code and the MAC over this
+/// gateway's certificate check out, the join then waiting on a person's <c>orchestrator mesh approve</c>. <c>POST
+/// /mesh/enrol/collect</c>: <c>{ id, proof }</c>, signed with the joiner's key, answers 202 while it waits and 200 with the
+/// certificate, chain, root and peers once approved. Neither body is ever logged.</item>
 /// <item><c>POST /mesh/remove</c>: <c>{ machine }</c> with the owner's or a peer's token (M.ORCH-T2591): revokes that machine's peer
 /// key here and drops its peer remote; its tokens stop working on the next request.</item>
 /// <item><c>POST /mesh/poke</c>: <c>{ what }</c> (members, sessions or stats) with a peer's token (M.ORCH-T2693): something changed on
@@ -404,6 +414,9 @@ internal static class GatewayApp
                 return Results.StatusCode(StatusCodes.Status500InternalServerError);
             }
         });
+
+        app.MapPost("/mesh/enrol", (Delegate)((HttpContext http) => EnrolAsync(g, http, GatewayMesh.EnrolSubmit)));
+        app.MapPost("/mesh/enrol/collect", (Delegate)((HttpContext http) => EnrolAsync(g, http, GatewayMesh.EnrolCollect)));
 
         app.MapPost("/mesh/remove", async (MeshRemoveRequest? request, HttpContext http) =>
         {
@@ -1409,6 +1422,44 @@ internal static class GatewayApp
 
     /// <summary>A refusal of an unauthenticated request in the audit (M.ORCH-T988), within <see cref="GatewayServices.Refusals"/>:
     /// who it was can't be known, so the viewer is "?"; never the token, the key or a header.</summary>
+    /// <summary>One join-code enrolment step (M.ORCH-T3780), its body handed to <see cref="GatewayServices.MeshEnrol"/> and never logged.</summary>
+    private static async Task<IResult> EnrolAsync(GatewayServices g, HttpContext http, string step)
+    {
+        try
+        {
+            if (g.MeshEnrol is not { } enrol) return Results.NotFound();
+            var from = http.Connection.RemoteIpAddress ?? IPAddress.None;
+            if (!g.Throttle.TryBegin(from, out var attempt)) return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+            if (await GatewayMesh.ReadEnrolBodyAsync(http.Request, http.RequestAborted).ConfigureAwait(false) is not { } body)
+            {
+                g.Log.Write($"mesh enrol {step} from {from} refused: malformed body");
+                return Results.BadRequest();
+            }
+            var address = from.IsIPv4MappedToIPv6 ? from.MapToIPv4() : from;
+            var (exit, output) = await enrol(step, address.ToString(), body, http.RequestAborted).ConfigureAwait(false);
+            var answer = GatewayMesh.LastJson(output);
+            if (exit == GatewayMesh.EnrolOk || exit == GatewayMesh.EnrolWaiting && step == GatewayMesh.EnrolCollect) g.Throttle.Succeeded(from, attempt);
+            if (exit == GatewayMesh.EnrolOk) g.Log.Write($"mesh enrol {step} from {from} answered");
+            else if (exit != GatewayMesh.EnrolWaiting)
+            {
+                g.Log.Write($"mesh enrol {step} from {from} refused (exit {exit})");
+                AuditRefusal(g, "", from.ToString(), $"mesh enrol {step} refused");
+            }
+            return exit switch
+            {
+                GatewayMesh.EnrolOk when answer is not null => Results.Text(answer, "application/json", statusCode: StatusCodes.Status200OK),
+                GatewayMesh.EnrolWaiting when answer is not null => Results.Text(answer, "application/json", statusCode: StatusCodes.Status202Accepted),
+                GatewayMesh.EnrolRefused => Results.Text(answer ?? """{"error":"refused"}""", "application/json", statusCode: StatusCodes.Status403Forbidden),
+                _ => Results.StatusCode(StatusCodes.Status503ServiceUnavailable),
+            };
+        }
+        catch (Exception ex)
+        {
+            g.Log.Error(ex, $"a mesh enrol {step} failed; contained");
+            return Results.StatusCode(StatusCodes.Status500InternalServerError);
+        }
+    }
+
     private static void AuditRefusal(GatewayServices g, string session, string remote, string why)
     {
         if (!g.Refusals.TryTake(out var skipped)) return;

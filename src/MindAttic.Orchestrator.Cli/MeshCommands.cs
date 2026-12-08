@@ -271,11 +271,20 @@ internal sealed class MeshAdmitCommand : Command<MeshAdmitCommand.Settings>
 /// member with a gateway calls its <c>/mesh/join</c> (pinned with the pin from that member's own row) and keeps it as a peer remote
 /// with the key it answers. Members already kept as peers are left alone unless <c>--again</c>. setup-node.ps1 runs it last.
 /// Exit 1: not ready (no mesh, or no gateway on Tailscale); 2: a peer refused or didn't answer; 3: the shared database didn't answer.
+/// With a join code, <c>mesh join &lt;code&gt; --via &lt;host&gt;</c> joins with a code instead (M.ORCH-T3780, <see cref="MeshEnrol.Join"/>).
 /// </summary>
 internal sealed class MeshJoinCommand : Command<MeshJoinCommand.Settings>
 {
     public sealed class Settings : CommandSettings
     {
+        [CommandArgument(0, "[CODE]")]
+        [System.ComponentModel.Description("A join code from orchestrator mesh invite on an issuer node: join with it instead of pairing over Tailscale.")]
+        public string? Code { get; init; }
+
+        [CommandOption("--via <HOST>")]
+        [System.ComponentModel.Description("With a code: the issuer's host name or address (its gateway), optionally with :port.")]
+        public string? Via { get; init; }
+
         [CommandOption("--again")]
         [System.ComponentModel.Description("Pair anew with members already kept as peers here (each gets a new key).")]
         public bool Again { get; init; }
@@ -283,6 +292,11 @@ internal sealed class MeshJoinCommand : Command<MeshJoinCommand.Settings>
 
     public override int Execute(CommandContext context, Settings settings)
     {
+        if (!string.IsNullOrWhiteSpace(settings.Code))
+        {
+            if (string.IsNullOrWhiteSpace(settings.Via)) { AnsiConsole.MarkupLine("[red]A join code needs --via <the issuer's host name or address>.[/]"); return 1; }
+            return MeshEnrol.Join(settings.Code, settings.Via, TimeSpan.FromSeconds(Ctx.Settings.MeshJoinTimeoutSeconds));
+        }
         if (MeshConfig.Load() is not { } config) { AnsiConsole.MarkupLine($"[red]This machine isn't in a mesh: no {Markup.Escape(MeshConfig.FilePath)} (setup-node.ps1 makes it).[/]"); return 1; }
         var ip = MeshOverlays.Current.SelfIpv4();
         if (ip is null || TermGateway.Running() is not { } running || !MeshServeCommand.Serves(running.Bind, ip))

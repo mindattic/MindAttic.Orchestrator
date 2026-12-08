@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using MindAttic.Orchestrator.Term;
 
@@ -84,6 +85,34 @@ internal sealed class TailscaleMeshJoin(string dataDir) : IMeshJoin
 /// <summary>The checks <c>/mesh/join</c> makes before it admits anyone.</summary>
 internal static class GatewayMesh
 {
+    /// <summary><c>orchestrator mesh enrol</c>'s steps and exit codes (M.ORCH-T3780, Core's <c>EnrolWire</c>).</summary>
+    public const string EnrolSubmit = "submit", EnrolCollect = "collect";
+    public const int EnrolOk = 0, EnrolRefused = 2, EnrolWaiting = 4;
+
+    /// <summary>The most an enrol body may hold.</summary>
+    public const int MaxEnrolBody = 16 * 1024;
+
+    /// <summary>An enrol body as one line of JSON (it goes to <c>orchestrator mesh enrol</c> on its standard input), or null when it
+    /// is too long or isn't a JSON object.</summary>
+    public static async Task<string?> ReadEnrolBodyAsync(HttpRequest request, CancellationToken ct)
+    {
+        if (request.ContentLength > MaxEnrolBody) return null;
+        var buffer = new byte[MaxEnrolBody + 1];
+        var read = 0;
+        while (read < buffer.Length && await request.Body.ReadAsync(buffer.AsMemory(read), ct).ConfigureAwait(false) is var n and > 0) read += n;
+        if (read > MaxEnrolBody) return null;
+        try
+        {
+            using var doc = JsonDocument.Parse(buffer.AsMemory(0, read));
+            return doc.RootElement.ValueKind == JsonValueKind.Object ? JsonSerializer.Serialize(doc.RootElement) : null;
+        }
+        catch (JsonException) { return null; }
+    }
+
+    /// <summary>The last line of <paramref name="output"/> that is a JSON object, or null.</summary>
+    public static string? LastJson(string output) =>
+        output.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).LastOrDefault(l => l.StartsWith('{') && l.EndsWith('}'));
+
     /// <summary>Why <paramref name="request"/> isn't even a join request, or null.</summary>
     public static string? Malformed(MeshJoinRequest? request)
     {

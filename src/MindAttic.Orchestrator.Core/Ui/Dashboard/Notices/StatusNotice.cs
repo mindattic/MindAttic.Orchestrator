@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using MindAttic.Orchestrator.Mesh;
+using MindAttic.Orchestrator.Mesh.Transport;
 
 namespace MindAttic.Orchestrator.Ui.Dashboard.Notices;
 
@@ -32,6 +33,14 @@ public static class StatusNotices
         string.Join(Environment.NewLine, stale.Select(s =>
             $"{s.Repo} {s.Branch} -> {s.Sha[..Math.Min(12, s.Sha.Length)]} (since {s.SinceUtc.ToLocalTime():MMM d HH:mm}): {s.Why}")) +
         Environment.NewLine + "Nothing was stashed, reset or merged. Commit or drop the local work, then pull; the next turn's pre-turn pull fast-forwards it once it can.";
+
+    /// <summary>The orange notice for machines waiting to join the mesh on this node's code (M.ORCH-T3780): each one's machine,
+    /// user, OS, address and key, and how to answer; null when none wait.</summary>
+    public static StatusNotice? PendingJoins(IReadOnlyList<PendingJoin> waiting) => waiting.Count == 0 ? null : new(false,
+        waiting.Count == 1 ? "1 machine is waiting to join the mesh" : $"{waiting.Count.ToString(CultureInfo.InvariantCulture)} machines are waiting to join the mesh",
+        string.Join(Environment.NewLine, waiting.Select(j => $"{j.Describe()}, until {j.Expires.ToLocalTime():HH:mm}")) + Environment.NewLine +
+        "Check each is yours, then run orchestrator mesh approve <key> (or --refuse). Nothing joins until you do.",
+        "mesh-joins");
 
     /// <summary>How many messages the icon counts, or empty when none.</summary>
     public static string CountText(IReadOnlyCollection<StatusNotice> notices) =>

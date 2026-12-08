@@ -89,6 +89,8 @@ try
         PeerKeys = new PeerKeysFile(options.DataDir),
         // M.ORCH-T2589: a new mesh machine pairs at POST /mesh/join (Tailscale whois, then orchestrator mesh admit).
         MeshJoin = new TailscaleMeshJoin(options.DataDir),
+        // M.ORCH-T3780: join-code enrolment at POST /mesh/enrol, bound to the certificate this gateway presents.
+        MeshEnrol = (step, from, body, ct) => TicketsRunner.RunMeshEnrolAsync(step, from, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(certificate.RawData)), body, ct),
         // M.ORCH-T2693: a peer's poke goes on the daemon's inbox, which relays it to the dashboards.
         // M.ORCH-T3044: a ui poke also has the UI stream's feed read at once.
         MeshPoked = poke =>

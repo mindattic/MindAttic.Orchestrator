@@ -24,7 +24,37 @@ public static class MeshCa
     /// <summary>The root certificate (public half) every node trusts.</summary>
     public static string RootCertFile => Path.Combine(NodeKeys.Dir, "root.cer");
 
-    /// <summary>Founds a mesh on this machine: a new root key sealed with DPAPI machine scope in <paramref name="keyFile"/> and its
+    /// <summary>This node's issuer key, sealed for the current Windows user like the node key (M.ORCH-T3780).</summary>
+    public static string IssuerKeyFile => Path.Combine(NodeKeys.Dir, "issuer.key.dpapi");
+
+    /// <summary>This node's issuer certificate (public half).</summary>
+    public static string IssuerCertFile => Path.Combine(NodeKeys.Dir, "issuer.cer");
+
+    /// <summary>Keeps <paramref name="issuer"/> as this node's issuer: its <paramref name="key"/> sealed in <paramref name="keyFile"/>
+    /// with DPAPI, the certificate in <paramref name="certFile"/>.</summary>
+    public static void SaveIssuer(X509Certificate2 issuer, ECDsa key, string keyFile, string certFile)
+    {
+        NodeKeys.Save(key, keyFile);
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(certFile))!);
+        File.WriteAllBytes(certFile, issuer.Export(X509ContentType.Cert));
+    }
+
+    /// <summary>This node's issuer certificate joined to its key; null when it isn't an issuer.</summary>
+    public static X509Certificate2? LoadIssuer(string keyFile, string certFile) => LoadWithKey(keyFile, certFile, DataProtectionScope.CurrentUser);
+
+    /// <summary>The root certificate joined to its key on the founding node; null anywhere else.</summary>
+    public static X509Certificate2? LoadRoot(string keyFile, string certFile) => LoadWithKey(keyFile, certFile, DataProtectionScope.LocalMachine);
+
+    private static X509Certificate2? LoadWithKey(string keyFile, string certFile, DataProtectionScope scope)
+    {
+        if (!File.Exists(certFile)) return null;
+        var key = NodeKeys.Load(keyFile, scope);
+        if (key is null) return null;
+        using var cert = X509CertificateLoader.LoadCertificateFromFile(certFile);
+        return cert.CopyWithPrivateKey(key);
+    }
+
+    /// <summary>Founds a mesh on this machine:a new root key sealed with DPAPI machine scope in <paramref name="keyFile"/> and its
     /// self-signed root certificate written to <paramref name="certFile"/>. Returns the root certificate with its private key.</summary>
     public static X509Certificate2 Found(string keyFile, string certFile, DateTimeOffset now)
     {
