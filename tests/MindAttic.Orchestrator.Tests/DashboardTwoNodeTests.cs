@@ -1,14 +1,16 @@
 using MindAttic.Orchestrator.Mesh;
 using MindAttic.Orchestrator.Mesh.Transport;
+using MindAttic.Orchestrator.Sessions;
 using MindAttic.Orchestrator.Settings;
 using MindAttic.Orchestrator.Ui.Dashboard;
+using MindAttic.Orchestrator.Ui.Dashboard.Logins;
 using MindAttic.Orchestrator.Ui.Dashboard.Presence;
 using MindAttic.Orchestrator.Ui.Dashboard.Sidebar;
 using NUnit.Framework;
 
 namespace MindAttic.Orchestrator.Tests;
 
-/// <summary>M.ORCH-T4092: two dashboard models, as two machines run them, over one shared store: what one writes to the shared UI
+/// <summary>M.ORCH-T4092, M.ORCH-T4137: two dashboard models, as two machines run them, over one shared store: what one writes to the shared UI
 /// state shows in the other's slices once its follower has read the store.</summary>
 [TestFixture]
 public sealed class DashboardTwoNodeTests
@@ -52,18 +54,18 @@ public sealed class DashboardTwoNodeTests
         }
     }
 
-    private DashboardModel Model(SharedStore store, string machine, MeshDashboardRead mesh)
+    private DashboardModel Model(SharedStore store, string machine, MeshDashboardRead mesh, LoginCardsRead? cards = null)
     {
         var dir = temps.New();
         return new DashboardModel(new ThreadPoolUiScheduler(), new JsonStore(Path.Combine(dir, "store")), new OrchestratorOptions { WorkspaceRoot = dir })
-            { ReadMesh = _ => mesh, SyncMeshUi = replica => store.For(replica, machine) };
+            { ReadMesh = _ => mesh, ReadLoginCards = _ => cards, SyncMeshUi = replica => store.For(replica, machine) };
     }
 
     [Test]
     public async Task A_node_collapsed_on_one_model_is_collapsed_in_the_others_sidebar_once_its_follower_reads_the_store()
     {
         var now = DateTime.UtcNow;
-        var mesh = new MeshDashboardRead("here-pc", [], ["here-pc", "far-pc"], [], [], new Dictionary<string, string?>(), [], 120, false, now, 300, false, 60, [], "");
+        var mesh = TwoNodes(now);
         var store = new SharedStore();
         var (a, b) = (Model(store, "a-pc", mesh), Model(store, "b-pc", mesh));
         using var sidebar = new SidebarFeed(b);
@@ -82,6 +84,64 @@ public sealed class DashboardTwoNodeTests
 
         await Until(() => !b.Sidebar.Slice.Machines.Single(m => m.IsThis).Expanded);
     }
+
+    /// <summary>M.ORCH-T4137: a login's colour is its shared row's on every node, and its own again once that row is cleared.</summary>
+    [Test]
+    public async Task A_login_colour_set_on_one_model_is_on_the_others_login_card_once_its_follower_reads_the_store()
+    {
+        var now = DateTime.UtcNow;
+        var store = new SharedStore();
+        var cards = UiHostLoginCardsTests.Fixture(now);
+        var (a, b) = (Model(store, "a-pc", TwoNodes(now), cards), Model(store, "b-pc", TwoNodes(now), cards));
+        using var logins = b.LoginsFeed;
+        a.MeshFeed.Tick();
+        b.MeshFeed.Tick();
+        logins.Start();
+        await a.MeshUi.Pending;
+        await b.MeshUi.Pending;
+        string? Bob() => b.Logins.Logins.FirstOrDefault(c => c.Email == "bob@example.com")?.Color;
+        await Until(() => Bob() == "#445566");
+
+        a.MeshUi.Replica.Edit(SharedColors.LoginKey("bob@example.com"), SharedColors.ValueOf("#c62828"));
+        a.MeshUi.Tick();
+        await Until(() => a.MeshUi.Replica.Outbox.Count == 0);
+        Assert.That(Bob(), Is.EqualTo("#445566"), "not before the follower reads");
+        b.MeshUi.Tick();
+        await Until(() => Bob() == "#C62828");
+        Assert.That(b.Logins.Logins.Single(c => c.Email == "ann@example.com").Color, Is.EqualTo("#112233"), "a login with no shared row keeps its own");
+
+        a.MeshUi.Replica.Edit(SharedColors.LoginKey("bob@example.com"), SharedColors.ValueOf(null));
+        a.MeshUi.Tick();
+        await Until(() => a.MeshUi.Replica.Outbox.Count == 0);
+        b.MeshUi.Tick();
+        await Until(() => Bob() == LoginLook.OwnColor("bob@example.com"));
+    }
+
+    /// <summary>M.ORCH-T4137: what another node has on screen marks that CLI in this model's presence slice.</summary>
+    [Test]
+    public async Task A_presence_row_written_on_one_model_marks_the_cli_in_the_others_presence_slice_once_its_follower_reads_the_store()
+    {
+        var now = DateTime.UtcNow;
+        var store = new SharedStore();
+        var (a, b) = (Model(store, "a-pc", TwoNodes(now)), Model(store, "b-pc", TwoNodes(now)));
+        using var presence = b.PresenceFeed;
+        a.MeshFeed.Tick();
+        b.MeshFeed.Tick();
+        presence.Start();
+        await a.MeshUi.Pending;
+        await b.MeshUi.Pending;
+
+        Assert.That(new MeshPresence.Publisher(a.MeshUi.Replica, "far-pc").Publish("cli-1", ["cli-1"], false, DateTime.UtcNow, 120), Is.True);
+        a.MeshUi.Tick();
+        await Until(() => a.MeshUi.Replica.Outbox.Count == 0);
+        Assert.That(b.Presence.Source.Value.Viewers, Is.Empty, "not before the follower reads");
+        b.MeshUi.Tick();
+
+        await Until(() => b.Presence.Source.Value.Viewers.TryGetValue("cli-1", out var marks) && marks.Single().Machine == "far-pc");
+    }
+
+    private static MeshDashboardRead TwoNodes(DateTime now) =>
+        new("here-pc", [], ["here-pc", "far-pc"], [], [], new Dictionary<string, string?>(), [], 120, false, now, 300, false, 60, [], "");
 
     private static async Task Until(Func<bool> done)
     {

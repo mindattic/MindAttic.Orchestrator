@@ -75,7 +75,7 @@ public sealed record LoginLook(string Window, string Initials, string TabColor)
         // A user CLI's name (M.ORCH-T1257): the name it was given, else the email's part before the @, else, with neither
         // known, its initials badge rather than the literal word "claude".
         var name = alias ?? local ?? badge;
-        var tab = CleanColor(color) ?? Palette[Hash(email ?? folder) % Palette.Length];
+        var tab = CleanColor(color) ?? OwnColor(email ?? folder);
         return new LoginLook(WindowName(name), badge, tab) { Alias = name };
 
         // "Amy Reed" -> "AR"; one word ("Jordan") gives its own first two letters instead.
@@ -159,6 +159,10 @@ public sealed record LoginLook(string Window, string Initials, string TabColor)
         ("Teal", "#00838F"), ("Red", "#C62828"), ("Olive", "#558B2F"), ("Amber", "#F9A825"), ("Indigo", "#283593"),
         ("Brown", "#5D4037"), ("Slate", "#455A64"),
     ];
+
+    /// <summary>The colour a login has with none picked: one of the palette, by its <paramref name="email"/> (its folder when
+    /// the email isn't known).</summary>
+    public static string OwnColor(string email) => Palette[Hash(email) % Palette.Length];
 
     /// <summary><paramref name="color"/> as "#RRGGBB" upper-cased; null when it isn't one.</summary>
     public static string? CleanColor(string? color) =>

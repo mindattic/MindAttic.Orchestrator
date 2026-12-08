@@ -1,5 +1,6 @@
 using MindAttic.Orchestrator.Activity;
 using MindAttic.Orchestrator.Budget;
+using MindAttic.Orchestrator.Mesh;
 using MindAttic.Orchestrator.Sessions;
 using MindAttic.Orchestrator.Settings;
 using MindAttic.Orchestrator.Status;
@@ -18,7 +19,8 @@ public sealed record LoginCardsRead(Snapshot Snapshot, IReadOnlyList<LoginTab> T
 /// The login cards and charts worked out in Core (M.ORCH-T4020), so UiHost publishes the logins and charts slices with no WPF: each
 /// login's tab as <see cref="LoginScope.Tabs(Snapshot, AccountDirs, IEnumerable{Member}?, bool?, IReadOnlySet{string}?)"/> lists them,
 /// its own share of the snapshot, its roster row, its lock and its cutoffs, by the rules the WPF tab draws by. <see cref="DashboardModel"/>
-/// runs it every <see cref="OrchestratorSettings.DashboardPollSeconds"/> while it's started.
+/// runs it every <see cref="OrchestratorSettings.DashboardPollSeconds"/> while it's started. In a mesh a login's colour is the one the
+/// shared UI state holds for it (<see cref="SharedColors"/>, M.ORCH-T4137), and the cards are worked out again when that row changes.
 /// </summary>
 public sealed class LoginCardsFeed(DashboardModel model, Func<DateTime, LoginCardsRead?> read) : IDisposable
 {
@@ -35,8 +37,27 @@ public sealed class LoginCardsFeed(DashboardModel model, Func<DateTime, LoginCar
     /// <summary>What the last pass read, null before the first.</summary>
     public LoginCardsRead? Last => Volatile.Read(ref lastRead);
 
-    /// <summary>Runs a pass now and then every poll interval, each one scheduled when the last is done.</summary>
-    public void Start() => timer ??= new Timer(_ => Tick(), null, TimeSpan.Zero, Timeout.InfiniteTimeSpan);
+    /// <summary>Runs a pass now and then every poll interval, each one scheduled when the last is done, and works the cards out
+    /// again whenever a login's colour row of the shared UI replica changes.</summary>
+    public void Start()
+    {
+        if (timer is not null) return;
+        model.MeshUi.Replica.Changed += OnRowChanged;
+        timer = new Timer(_ => Tick(), null, TimeSpan.Zero, Timeout.InfiniteTimeSpan);
+    }
+
+    private void OnRowChanged(object? sender, MeshUiReplica.Change change)
+    {
+        if (SharedColors.LoginOf(change.Key) is null) return;
+        try
+        {
+            if (Last is { } r) Update(r, DateTime.UtcNow);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            OrchestratorLog.For("Dashboard").Warning(ex, "A shared login colour couldn't be laid over the login cards");
+        }
+    }
 
     /// <summary>One pass: reads, works out the cards and charts and puts them into the model. Never throws.</summary>
     public void Tick()
@@ -86,10 +107,12 @@ public sealed class LoginCardsFeed(DashboardModel model, Func<DateTime, LoginCar
         lock (passing)
         {
             lastRead = r;
-            var (cards, charts) = Build(r, options.WorkingWindow, options.WaitingWindow, nowUtc, readings.Get);
+            var (cards, charts) = Build(r, options.WorkingWindow, options.WaitingWindow, nowUtc, readings.Get, model.MeshFeed.Last is null ? null : Shared);
             model.Logins.Update(cards, charts);
         }
     }
+
+    private (bool Shared, string? Hex) Shared(string email) => SharedColors.From(model.MeshUi.Replica.Get(SharedColors.LoginKey(email)));
 
     private TimeSpan Interval() =>
         OrchestratorSettings.SecondsSpan(model.Store.TryLoadSettings(out var s) ? s.DashboardPollSeconds : new OrchestratorSettings().DashboardPollSeconds, 1);
@@ -97,8 +120,9 @@ public sealed class LoginCardsFeed(DashboardModel model, Func<DateTime, LoginCar
     /// <summary>Stops the passes.</summary>
     public void Dispose()
     {
-        if (Interlocked.Exchange(ref disposed, 1) == 1) return;
-        timer?.Dispose();
+        if (Interlocked.Exchange(ref disposed, 1) == 1 || timer is null) return;
+        model.MeshUi.Replica.Changed -= OnRowChanged;
+        timer.Dispose();
     }
 
     /// <summary>What <paramref name="model"/>'s stores hold now, as the WPF refresh reads it. Off the UI thread.</summary>
@@ -131,9 +155,11 @@ public sealed class LoginCardsFeed(DashboardModel model, Func<DateTime, LoginCar
 
     /// <summary>Every tab's card and charts in <paramref name="read"/>, in its order, as of <paramref name="nowUtc"/>; each login's
     /// share of the snapshot cut with the working and waiting windows, and each login's pushed meter reading from <paramref name="live"/>
-    /// (by <see cref="MeterReading.Key"/>) laid over its 5-hour and weekly figures while it's newer than the snapshot.</summary>
+    /// (by <see cref="MeterReading.Key"/>) laid over its 5-hour and weekly figures while it's newer than the snapshot. A login's
+    /// colour is the one <paramref name="shared"/> holds for its email when it holds a row (the email's own colour for a cleared
+    /// one), else its tab's.</summary>
     public static (IReadOnlyList<LoginCard> Cards, IReadOnlyList<LoginChart> Charts) Build(LoginCardsRead read, TimeSpan workingWindow,
-        TimeSpan waitingWindow, DateTime nowUtc, Func<string, MeterReading?>? live = null)
+        TimeSpan waitingWindow, DateTime nowUtc, Func<string, MeterReading?>? live = null, Func<string, (bool Shared, string? Hex)>? shared = null)
     {
         var all = read.Snapshot;
         var current = all.Account == ClaudeAccount.ApiKey ? null : all.Account;
@@ -164,7 +190,9 @@ public sealed class LoginCardsFeed(DashboardModel model, Func<DateTime, LoginCar
             var locked = !tab.IsApiKey && AccountDirs.Normalize(cutoffEmail) is { } lockEmail && LoginLocks.For(read.Locks, lockEmail) is not null;
             var off = !tab.SignedIn || (tab.IsApiKey ? all.ApiSpend is { OutOfCredit: true }
                 : TabStatusRules.PastCutoffOf(weekUsed, weeklyCutoff, fiveHourUsed, fiveHourCutoff));
-            cards.Add(new(email, tab.IsApiKey ? ApiKeyTitleOf(tab.Title, read.KeyTail) : tab.Title, LoginLook.CleanColor(tab.Color), tab.SignedIn, locked, off,
+            var colour = !tab.IsApiKey && email.Length > 0 && shared?.Invoke(email) is (true, var hex)
+                ? hex ?? LoginLook.OwnColor(email) : LoginLook.CleanColor(tab.Color);
+            cards.Add(new(email, tab.IsApiKey ? ApiKeyTitleOf(tab.Title, read.KeyTail) : tab.Title, colour, tab.SignedIn, locked, off,
                 new UsageWindow(fiveHourUsed, fiveHourReset), new UsageWindow(weekUsed, weekReset), plan, row?.Org));
             var utilization = IsLoginIdle(scoped) ? IdleUtilization(scoped, row, read.Settings.PaceTargetPercent, nowUtc) : scoped.Utilization;
             charts.Add(LoginCardsModel.Chart(email, utilization, tab.IsApiKey ? null : scoped.WeeklyUtilization, hasFiveHour, read.Cutoffs,

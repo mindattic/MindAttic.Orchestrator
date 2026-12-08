@@ -352,6 +352,11 @@ writes that row; no follower calls `MeshUiReplica.Sync()` on a timer. So with `r
 leave the store alone, UiHost and WPF show a peer's row from a `/mesh/ui/stream` batch or after their replica's next write,
 not from the hint.
 
+**Login colours in UiHost (M.ORCH-T4137).** In a mesh a login card's colour is the shared `login/{email}/color` row's when
+UiHost's replica holds one (a cleared row gives the email's own colour, `LoginLook.OwnColor`), laid over the login's local
+`tabColor` by `LoginCardsFeed`; the cards are worked out again as soon as such a row changes. UiHost doesn't write the peer's
+colour into the login folder, as WPF's `ApplySharedColorsAsync` does. Tab colours aren't shared by Core yet (M.ORCH-T4103).
+
 **Edits without the store (M.ORCH-T3803).** `replica.sync` (`MeshUiReplicaSync`, Settings modal and the Gateway's
 `--mesh-ui-sync`) picks how rows travel: `sql` only through the shared database (the Gateway hosts no `PeerReplicaSync`),
 `both` (the default, what ran before) through the database and over links, and `peer` the same with every edit going to
