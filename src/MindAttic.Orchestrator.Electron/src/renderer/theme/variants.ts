@@ -65,3 +65,8 @@ const tabStatusBadges: Readonly<Record<TabStatus, BadgeVariantSpec>> = {
 };
 
 for (const status of tabStatusNames) registerBadgeVariant(tabStatusKind(status), tabStatusBadges[status]);
+
+/** The badge a tab state draws: its own for busy, goal, asking, idle and locked; none for disabled or unknown. */
+export function tabStatusOf(state: string | null | undefined): TabStatus | undefined {
+  return (tabStatusNames as readonly string[]).includes(state ?? "") ? (state as TabStatus) : undefined;
+}

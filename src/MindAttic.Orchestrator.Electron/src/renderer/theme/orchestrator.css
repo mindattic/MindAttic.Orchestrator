@@ -109,3 +109,107 @@
   border-radius: var(--ma-radius-sm);
   background: var(--orch-swatch);
 }
+
+/* The sidebar tree (M.ORCH-T3722): it fills the Sidebar's footer slot below the page links. */
+.ma-sidebar__footer:has(> .orch-sidebar-tree) {
+  display: flex;
+  flex: 4;
+  min-height: 0;
+  padding: 0;
+}
+
+.orch-sidebar-tree {
+  flex: 1;
+  background: var(--ma-chrome);
+}
+
+.orch-sidebar-row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--ma-space-2);
+  min-width: 0;
+  height: 100%;
+}
+
+.orch-sidebar-row__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.orch-sidebar-row__muted {
+  color: var(--ma-muted);
+  font-size: var(--ma-text-sm);
+}
+
+.orch-sidebar-row__note {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.orch-sidebar-row--dim {
+  opacity: 0.55;
+}
+
+.orch-sidebar-row--heading {
+  color: var(--ma-muted);
+  font-size: var(--ma-text-sm);
+  font-weight: var(--ma-font-weight-semibold);
+}
+
+.orch-sidebar-machine__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--orch-machine-colour);
+}
+
+.orch-sidebar-machine__name,
+.orch-sidebar-login__name {
+  font-weight: var(--ma-font-weight-semibold);
+}
+
+.orch-sidebar-leaf__icon {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  width: 20px;
+}
+
+.orch-sidebar-leaf__glyph {
+  color: var(--ma-muted);
+  font-size: var(--ma-text-sm);
+}
+
+/* The spine: a tee for every child but the last, whose "L" stops at its own branch (WPF's LoginTreeChildRow). */
+.orch-elbow {
+  position: relative;
+  flex: none;
+  align-self: stretch;
+  width: 10px;
+}
+
+.orch-elbow::before,
+.orch-elbow::after {
+  position: absolute;
+  left: 0;
+  content: "";
+  background: var(--ma-muted);
+}
+
+.orch-elbow::before {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+
+.orch-elbow--last::before {
+  bottom: 50%;
+}
+
+.orch-elbow::after {
+  top: 50%;
+  width: 100%;
+  height: 1px;
+}
