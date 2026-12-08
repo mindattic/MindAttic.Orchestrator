@@ -19,6 +19,7 @@ public sealed class DashboardModel
     private Presence.PresenceModel? presence;
     private Presence.ExpansionModel? expansion;
     private Presence.LockSyncModel? locks;
+    private DashboardCommands? commands;
     private bool meshUiOffline;
     private int state;
 
@@ -85,6 +86,10 @@ public sealed class DashboardModel
 
     /// <summary>The shared lock rows' follower (M.ORCH-T3682), made on first use.</summary>
     public Presence.LockSyncModel Locks => LazyInitializer.EnsureInitialized(ref locks, () => new(MeshUi.Replica, Scheduler));
+
+    /// <summary>Every dashboard action as a named, typed command (M.ORCH-T3691), made on first use; the host handles the ones
+    /// Core doesn't run.</summary>
+    public DashboardCommands Commands => LazyInitializer.EnsureInitialized(ref commands, () => DashboardCommands.For(this));
 
     /// <summary>Starts the model; a second call does nothing, and a stopped model can't start again.</summary>
     public void Start()

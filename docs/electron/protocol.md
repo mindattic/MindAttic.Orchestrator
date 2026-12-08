@@ -76,10 +76,42 @@ Slices (filled in by M.ORCH-T3646 and the Core extraction tasks T3679 to T3690):
 
 ## 5. UiHost methods
 
-- `cmd.*`: one method per dashboard action (M.ORCH-T3691), e.g. `cmd.cli.new`, `cmd.tab.close`, `cmd.tab.rename`,
-  `cmd.tab.move`, `cmd.save.quick`, `cmd.load.quick`, `cmd.daemon.restart`, `cmd.tickets.open`, `cmd.project.open`,
-  `cmd.commit.start`, `cmd.login.signIn`, `cmd.login.setColour`, `cmd.settings.set`. Each takes ids, never display
-  text, and returns the changed rev or a typed error.
+- `cmd.*`: one method per dashboard action (M.ORCH-T3691), declared in Core's `DashboardCommands` (on
+  `DashboardModel.Commands`) with its params record, result record and params check; the WPF dashboard calls the same
+  names through `MainViewModel.RunCommand`. Params arrive as the record's JSON (web casing); a command that takes none
+  accepts null. Each takes ids, never display text. A refusal (unknown name, params of another shape, a failed check,
+  or a command the host doesn't run) returns its problems, never a guess. A command needing the window's own process
+  (open or reveal a file, open Tickets Desktop) returns a `HostInstruction { kind, target }` that Electron main or WPF
+  carries out; UiHost never opens a window. Billing is only ever set by a person's explicit `cmd.billing.set`.
+
+  | Method | Params | Result | WPF origin | Run by |
+  |---|---|---|---|---|
+  | `cmd.tickets.open` | `OpenTicketCommand { id }` | `HostInstruction openTicket` | any ticket link (OpenInTicketsCommand) | Core |
+  | `cmd.tickets.app` | none | `HostInstruction openTicketsApp` | the Tickets button (OpenTicketsAppCommand) | Core |
+  | `cmd.roadmap.show` | none | `HostInstruction openRoadmap` | Dashboard menu > Roadmap (ShowRoadmapCommand) | Core |
+  | `cmd.plans.toggle` | none | bool (open) | the menu bar's Plans button (TogglePlansCommand) | host |
+  | `cmd.plans.close` | none | bool | the Plans list's close button, Esc (ClosePlansCommand) | host |
+  | `cmd.plans.open` | `OpenPlanCommand { path }` (full path) | `HostInstruction openFile` | a plan row's title (OpenPlanCommand) | Core |
+  | `cmd.plans.reveal` | `RevealPlanCommand { path }` (full path) | `HostInstruction revealFile` | a plan row's folder button (RevealPlanCommand) | Core |
+  | `cmd.sidebar.setExpanded` | `SetExpandedCommand { machine, login?, expanded }` | bool | a sidebar node's chevron | Core |
+  | `cmd.prompts.reorder` | `PromptReorder { sessionId, itemId, index >= 0 }` | bool (moved) | dragging a queued prompt | Core |
+  | `cmd.prompts.remove` | `PromptRemove { sessionId, itemId }` | bool (removed) | a queued prompt's remove button | Core |
+  | `cmd.prompts.deliverNow` | `PromptDeliverNow { sessionId, itemId }` | bool (moved) | a queued prompt's send-next button | Core |
+  | `cmd.sessions.quicksaveShown` | `{ sessionId? }` | bool | Dashboard menu > Quicksave this CLI (QuicksaveShownCommand) | host |
+  | `cmd.sessions.quickSaveAll` | none | bool | Dashboard menu and tray > Quick Save All (QuickSaveAllCommand) | host |
+  | `cmd.sessions.quickLoadAll` | none | bool | Dashboard menu and tray > Quick Load All (QuickLoadAllCommand) | host |
+  | `cmd.report.usage` | none | `HostInstruction openFile` | Dashboard menu > Usage report (UsageReportCommand) | host |
+  | `cmd.users.addLogin` | `AddLoginCommand { email, displayName? }` | bool | Users > Add login (AddAccountCommand) | host |
+  | `cmd.users.signIn` | `SignInCommand { email? }` (none: sign in all) | bool | a login card's Sign in, Sign in all | host |
+  | `cmd.users.signOut` | `SignOutCommand { email }` | bool | a login card's Log out (LogOutCommand) | host |
+  | `cmd.users.rename` | `RenameLoginCommand { email, newName }` | bool | user settings' name (SaveUserSettingsCommand) | host |
+  | `cmd.orgs.limit` | `SetOrgLimitCommand { email, weeklyPercent?, fiveHourPercent?, reset }` (0 to 100) | bool | user settings' limits, Reset | host |
+  | `cmd.orgs.switch` | `SwitchOrgCommand { orgId }` | bool | the org switcher | host |
+  | `cmd.billing.set` | `SetBillingCommand { mode }` (team or api) | bool | the billing switch | host |
+
+  "host" commands are declared with their checks in Core and handled by whoever hosts the model (WPF today). Still to be
+  declared: new CLI, close, rename and move tab, restart daemon, open project, refresh projects, commit flows, change
+  colour, settings, and the notices, notifications and inbox actions.
 - `chat.launchEnv { login, cwd }` (ChatHost only; refused for any other client): the environment and `claude.exe`
   path for that login, built by Core's `ClaudeLaunchEnv`.
 - `log.write { component, records: [{ at, level, message, props }] }`.

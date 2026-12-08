@@ -1,0 +1,246 @@
+using System.Text.Json;
+using MindAttic.Orchestrator.Billing;
+using MindAttic.Orchestrator.Tickets;
+using MindAttic.Orchestrator.Ui.Dashboard.People;
+using MindAttic.Orchestrator.Ui.Dashboard.Plans;
+using MindAttic.Orchestrator.Ui.Dashboard.Presence;
+using MindAttic.Orchestrator.Ui.Dashboard.Prompts;
+using MindAttic.Orchestrator.Ui.Dashboard.Sessions;
+
+namespace MindAttic.Orchestrator.Ui.Dashboard;
+
+/// <summary>Something only the window's own process can do, handed back by a command instead of done by it (M.ORCH-T3691): UiHost
+/// never opens a window, so Electron main (or the WPF view model) carries it out. <see cref="Target"/> is a path, a ticket id or
+/// empty, by <see cref="Kind"/>.</summary>
+public sealed record HostInstruction(string Kind, string Target)
+{
+    /// <summary>Open the file at <see cref="Target"/> in whatever program opens it.</summary>
+    public const string OpenFile = "openFile";
+
+    /// <summary>Show the file at <see cref="Target"/> selected in Explorer.</summary>
+    public const string RevealFile = "revealFile";
+
+    /// <summary>Open ticket <see cref="Target"/> in Tickets Desktop (over the app bus when it listens).</summary>
+    public const string OpenTicket = "openTicket";
+
+    /// <summary>Open Tickets Desktop, or bring it forward.</summary>
+    public const string OpenTicketsApp = "openTicketsApp";
+
+    /// <summary>Open the Roadmap in Tickets Desktop where it was left.</summary>
+    public const string OpenRoadmap = "openRoadmap";
+}
+
+/// <summary>Opens ticket <paramref name="Id"/> in Tickets Desktop (any ticket link in the window).</summary>
+public sealed record OpenTicketCommand(string Id)
+{
+    public const string Name = "cmd.tickets.open";
+}
+
+/// <summary>The upper-right Tickets button: opens Tickets Desktop, or brings it forward.</summary>
+public sealed record OpenTicketsAppCommand
+{
+    public const string Name = "cmd.tickets.app";
+}
+
+/// <summary>The Dashboard menu's Roadmap item.</summary>
+public sealed record ShowRoadmapCommand
+{
+    public const string Name = "cmd.roadmap.show";
+}
+
+/// <summary>One named command: its params and result types, where the WPF dashboard invokes it, and whether this host runs it.</summary>
+public sealed record DashboardCommand(string Name, Type Params, Type Result, string Origin, bool Handled);
+
+/// <summary>What invoking a command came to: its result, or why it was refused (never both).</summary>
+public sealed record CommandOutcome(string Name, object? Result, IReadOnlyList<string> Problems)
+{
+    /// <summary>Whether it ran.</summary>
+    public bool Ok => Problems.Count == 0;
+
+    /// <summary>The result as <typeparamref name="T"/>, or default when it was refused or is something else.</summary>
+    public T? ResultAs<T>() => Result is T result ? result : default;
+
+    internal static CommandOutcome Refused(string name, params string[] problems) => new(name, null, problems);
+}
+
+/// <summary>
+/// Every dashboard action as a named, typed command (M.ORCH-T3691): each is declared once with its params record, result record,
+/// where WPF invokes it and how its params are checked, and handled where the work lives, so the WPF menus, buttons and tray and a
+/// later UiHost's JSON-RPC router (<c>cmd.*</c> methods) call the same thing by the same name. Params arrive typed or as JSON (web
+/// casing); a command declared but not handled here is refused with why, never guessed at.
+/// </summary>
+public sealed class DashboardCommands
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    private readonly Dictionary<string, Entry> entries = new(StringComparer.Ordinal);
+    private readonly Lock gate = new();
+
+    /// <summary>Every declared command in declaration order.</summary>
+    public IReadOnlyList<DashboardCommand> All
+    {
+        get
+        {
+            lock (gate) return [.. entries.Values.OrderBy(e => e.Order).Select(e => new DashboardCommand(e.Name, e.Params, e.Result, e.Origin, e.Handler is not null))];
+        }
+    }
+
+    /// <summary>The declared command named <paramref name="name"/>, or null.</summary>
+    public DashboardCommand? Find(string name) => All.FirstOrDefault(c => c.Name == name);
+
+    /// <summary>Declares <paramref name="name"/> (<c>cmd.area.verb</c>, once) with its params and result types, where WPF invokes it
+    /// and <paramref name="validate"/>'s problems with a given params record.</summary>
+    public void Declare<TParams, TResult>(string name, string origin, Func<TParams, IEnumerable<string>>? validate = null)
+    {
+        if (string.IsNullOrWhiteSpace(name) || !name.StartsWith("cmd.", StringComparison.Ordinal) || name.Any(char.IsWhiteSpace))
+            throw new ArgumentException($"A command's name is cmd.area.verb, not \"{name}\".", nameof(name));
+        lock (gate)
+        {
+            if (entries.ContainsKey(name)) throw new ArgumentException($"{name} is already declared.", nameof(name));
+            entries[name] = new(name, typeof(TParams), typeof(TResult), origin, entries.Count,
+                p => validate is null ? [] : [.. validate((TParams)p)]);
+        }
+    }
+
+    /// <summary>Runs <paramref name="handler"/> for <paramref name="name"/>, replacing any handler it had; its types must be the
+    /// declared ones.</summary>
+    public void Handle<TParams, TResult>(string name, Func<TParams, CancellationToken, Task<TResult>> handler)
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        lock (gate)
+        {
+            if (!entries.TryGetValue(name, out var entry)) throw new ArgumentException($"{name} isn't declared.", nameof(name));
+            if (entry.Params != typeof(TParams) || entry.Result != typeof(TResult))
+                throw new ArgumentException($"{name} takes {entry.Params.Name} and returns {entry.Result.Name}.", nameof(name));
+            entry.Handler = async (p, ct) => await handler((TParams)p, ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Runs <paramref name="handler"/>, done at once, for <paramref name="name"/>.</summary>
+    public void Handle<TParams, TResult>(string name, Func<TParams, TResult> handler)
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        Handle<TParams, TResult>(name, (p, _) => Task.FromResult(handler(p)));
+    }
+
+    /// <summary>Invokes <paramref name="name"/> with <paramref name="parameters"/> (its params record, a <see cref="JsonElement"/>
+    /// of it, or null for a command that takes none). Refuses, saying why, an unknown name, params of another shape, params its
+    /// check finds wrong and a command this host doesn't run; a handler's own failure is the caller's to see.</summary>
+    public async Task<CommandOutcome> InvokeAsync(string name, object? parameters = null, CancellationToken cancellationToken = default)
+    {
+        Entry? entry;
+        lock (gate) entries.TryGetValue(name ?? "", out entry);
+        if (entry is null) return CommandOutcome.Refused(name ?? "", $"There is no command {name}.");
+        if (Bind(entry, parameters) is not { } bound) return CommandOutcome.Refused(name!, $"{name} takes {entry.Params.Name}.");
+        var problems = entry.Validate(bound);
+        if (problems.Count > 0) return CommandOutcome.Refused(name!, [.. problems]);
+        if (entry.Handler is not { } handler) return CommandOutcome.Refused(name!, $"{name} isn't run by this host.");
+        return new(name!, await handler(bound, cancellationToken).ConfigureAwait(false), []);
+    }
+
+    private static object? Bind(Entry entry, object? parameters)
+    {
+        if (parameters is JsonElement json)
+        {
+            if (json.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined) parameters = null;
+            else
+            {
+                try { return json.Deserialize(entry.Params, Json); }
+                catch (JsonException) { return null; }
+                catch (NotSupportedException) { return null; }
+            }
+        }
+        if (parameters is null)
+            return entry.Params.GetConstructor(Type.EmptyTypes) is not null ? Activator.CreateInstance(entry.Params) : null;
+        return entry.Params.IsInstanceOfType(parameters) ? parameters : null;
+    }
+
+    /// <summary>The dashboard's commands over <paramref name="model"/>: every action declared, with the ones Core can run (the
+    /// sidebar's expanded nodes, the prompt queue, and the shell and Tickets Desktop instructions) handled; the rest are handled by
+    /// whoever hosts the model.</summary>
+    public static DashboardCommands For(DashboardModel model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        var commands = new DashboardCommands();
+
+        commands.Declare<OpenTicketCommand, HostInstruction>(OpenTicketCommand.Name, "any ticket link (OpenInTicketsCommand)",
+            p => TicketsDesktop.IsTicketId(p.Id) ? [] : [$"Not a ticket id: {p.Id}"]);
+        commands.Handle<OpenTicketCommand, HostInstruction>(OpenTicketCommand.Name, p => new(HostInstruction.OpenTicket, p.Id.ToUpperInvariant()));
+        commands.Declare<OpenTicketsAppCommand, HostInstruction>(OpenTicketsAppCommand.Name, "the Tickets button (OpenTicketsAppCommand)");
+        commands.Handle<OpenTicketsAppCommand, HostInstruction>(OpenTicketsAppCommand.Name, _ => new(HostInstruction.OpenTicketsApp, ""));
+        commands.Declare<ShowRoadmapCommand, HostInstruction>(ShowRoadmapCommand.Name, "Dashboard menu > Roadmap (ShowRoadmapCommand)");
+        commands.Handle<ShowRoadmapCommand, HostInstruction>(ShowRoadmapCommand.Name, _ => new(HostInstruction.OpenRoadmap, ""));
+
+        commands.Declare<TogglePlansCommand, bool>(TogglePlansCommand.Name, "the menu bar's Plans button (TogglePlansCommand)");
+        commands.Declare<ClosePlansCommand, bool>(ClosePlansCommand.Name, "the Plans list's close button, Esc (ClosePlansCommand)");
+        commands.Declare<OpenPlanCommand, HostInstruction>(OpenPlanCommand.Name, "a plan row's title (OpenPlanCommand)", p => FullPath(p.Path));
+        commands.Handle<OpenPlanCommand, HostInstruction>(OpenPlanCommand.Name, p => new(HostInstruction.OpenFile, p.Path));
+        commands.Declare<RevealPlanCommand, HostInstruction>(RevealPlanCommand.Name, "a plan row's folder button (RevealPlanCommand)", p => FullPath(p.Path));
+        commands.Handle<RevealPlanCommand, HostInstruction>(RevealPlanCommand.Name, p => new(HostInstruction.RevealFile, p.Path));
+
+        commands.Declare<SetExpandedCommand, bool>(SetExpandedCommand.Name, "a sidebar node's chevron (MainViewModel.Expansion)",
+            p => p.Login is null ? Blank(p.Machine, "machine") : [.. Blank(p.Machine, "machine"), .. Blank(p.Login, "login")]);
+        commands.Handle<SetExpandedCommand, bool>(SetExpandedCommand.Name, p =>
+        {
+            model.Expansion.SetExpanded(p);
+            return true;
+        });
+
+        commands.Declare<PromptReorder, bool>("cmd.prompts.reorder", "dragging a queued prompt (PromptQueueViewModel)",
+            p => p.Index < 0 ? [.. QueueItem(p.SessionId, p.ItemId), "The index can't be below 0."] : QueueItem(p.SessionId, p.ItemId));
+        commands.Handle<PromptReorder, bool>("cmd.prompts.reorder", p => PromptCommands.Reorder(model.MeshUi.Replica, p));
+        commands.Declare<PromptRemove, bool>("cmd.prompts.remove", "a queued prompt's remove button (PromptQueueViewModel)", p => QueueItem(p.SessionId, p.ItemId));
+        commands.Handle<PromptRemove, bool>("cmd.prompts.remove", p => PromptCommands.Remove(model.MeshUi.Replica, p));
+        commands.Declare<PromptDeliverNow, bool>("cmd.prompts.deliverNow", "a queued prompt's send-next button (PromptQueueViewModel)", p => QueueItem(p.SessionId, p.ItemId));
+        commands.Handle<PromptDeliverNow, bool>("cmd.prompts.deliverNow", p => PromptCommands.DeliverNow(model.MeshUi.Replica, p));
+
+        commands.Declare<SessionsQuicksaveShownCommand, bool>(SessionsQuicksaveShownCommand.Name, "Dashboard menu > Quicksave this CLI (QuicksaveShownCommand)");
+        commands.Declare<SessionsQuickSaveAllCommand, bool>(SessionsQuickSaveAllCommand.Name, "Dashboard menu and tray > Quick Save All (QuickSaveAllCommand)");
+        commands.Declare<SessionsQuickLoadAllCommand, bool>(SessionsQuickLoadAllCommand.Name, "Dashboard menu and tray > Quick Load All (QuickLoadAllCommand)");
+        commands.Declare<WriteUsageReportCommand, HostInstruction>(WriteUsageReportCommand.Name, "Dashboard menu > Usage report (UsageReportCommand)");
+
+        commands.Declare<AddLoginCommand, bool>(AddLoginCommand.Name, "Users > Add login (AddAccountCommand)", p => Email(p.Email));
+        commands.Declare<SignInCommand, bool>(SignInCommand.Name, "a login card's Sign in, Sign in all (LoginCommand, SignInAllCommand)",
+            p => p.Email is null ? [] : Email(p.Email));
+        commands.Declare<SignOutCommand, bool>(SignOutCommand.Name, "a login card's Log out (LogOutCommand)", p => Email(p.Email));
+        commands.Declare<RenameLoginCommand, bool>(RenameLoginCommand.Name, "user settings' name (SaveUserSettingsCommand)",
+            p => [.. Email(p.Email), .. Blank(p.NewName, "new name")]);
+        commands.Declare<SetOrgLimitCommand, bool>(SetOrgLimitCommand.Name, "user settings' limits, Reset (SaveUserSettingsCommand, ResetLimitCommand)", OrgLimit);
+        commands.Declare<SwitchOrgCommand, bool>(SwitchOrgCommand.Name, "the org switcher (MainViewModel.Orgs)", p => Blank(p.OrgId, "org"));
+        commands.Declare<SetBillingCommand, bool>(SetBillingCommand.Name, "the billing switch (MainViewModel.Billing)",
+            p => BillingModes.Parse(p.Mode) is null ? [$"Not a billing mode: \"{p.Mode}\" (team or api, chosen by a person)."] : []);
+        return commands;
+    }
+
+    private static IEnumerable<string> Blank(string? value, string what) =>
+        string.IsNullOrWhiteSpace(value) ? [$"The {what} is blank."] : [];
+
+    private static IEnumerable<string> FullPath(string? path) =>
+        string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path) ? [$"Not a full path: \"{path}\"."] : [];
+
+    private static IEnumerable<string> Email(string? email) =>
+        email is { Length: > 2 } && email.IndexOf('@') is > 0 and var at && at < email.Length - 1 && !email.Any(char.IsWhiteSpace)
+            ? [] : [$"Not an email: \"{email}\"."];
+
+    private static IEnumerable<string> QueueItem(string? session, string? item) => [.. Blank(session, "CLI session"), .. Blank(item, "queued prompt")];
+
+    private static IEnumerable<string> OrgLimit(SetOrgLimitCommand p)
+    {
+        foreach (var problem in Email(p.Email)) yield return problem;
+        if (p.Reset && (p.WeeklyPercent is not null || p.FiveHourPercent is not null)) yield return "A reset takes no percentages.";
+        if (!p.Reset && p.WeeklyPercent is null && p.FiveHourPercent is null) yield return "Give a weekly or 5-hour percentage, or reset.";
+        if (p.WeeklyPercent is < 0 or > 100) yield return "The weekly percentage is 0 to 100.";
+        if (p.FiveHourPercent is < 0 or > 100) yield return "The 5-hour percentage is 0 to 100.";
+    }
+
+    private sealed class Entry(string name, Type @params, Type result, string origin, int order, Func<object, IReadOnlyList<string>> validate)
+    {
+        public string Name { get; } = name;
+        public Type Params { get; } = @params;
+        public Type Result { get; } = result;
+        public string Origin { get; } = origin;
+        public int Order { get; } = order;
+        public Func<object, IReadOnlyList<string>> Validate { get; } = validate;
+        public Func<object, CancellationToken, Task<object?>>? Handler { get; set; }
+    }
+}

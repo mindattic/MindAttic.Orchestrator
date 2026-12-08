@@ -97,14 +97,14 @@ public sealed partial class MainViewModel
     public bool IsPlansOpen { get => Root.plansModel.IsOpen; set { Root.plansModel.IsOpen = value; RaiseOnEveryTab(nameof(IsPlansOpen)); } }
 
     /// <summary>The menu bar's Plans button: opens the list, or closes it.</summary>
-    public ICommand TogglePlansCommand => Root.togglePlansCommand ??= new RelayCommand(() => Root.IsPlansOpen = !Root.IsPlansOpen);
+    public ICommand TogglePlansCommand => Root.togglePlansCommand ??= new RelayCommand(() => Root.RunCommand(Ui.Dashboard.Plans.TogglePlansCommand.Name));
 
     /// <summary>Closes the list (its close button, Esc, the backdrop).</summary>
-    public ICommand ClosePlansCommand => Root.closePlansCommand ??= new RelayCommand(() => Root.IsPlansOpen = false);
+    public ICommand ClosePlansCommand => Root.closePlansCommand ??= new RelayCommand(() => Root.RunCommand(Ui.Dashboard.Plans.ClosePlansCommand.Name));
 
     /// <summary>Opens a row's file in whatever program opens markdown (its title).</summary>
-    public ICommand OpenPlanCommand => Root.openPlanCommand ??= new RelayCommand(p => { if (p is PlanRowViewModel row) PlansModel.Shell(row.Path, Opener.Open); });
+    public ICommand OpenPlanCommand => Root.openPlanCommand ??= new RelayCommand(p => { if (p is PlanRowViewModel row) Root.RunCommand(Ui.Dashboard.Plans.OpenPlanCommand.Name, new Ui.Dashboard.Plans.OpenPlanCommand(row.Path)); });
 
     /// <summary>Shows a row's file selected in Explorer.</summary>
-    public ICommand RevealPlanCommand => Root.revealPlanCommand ??= new RelayCommand(p => { if (p is PlanRowViewModel row) PlansModel.Shell(row.Path, Opener.Reveal); });
+    public ICommand RevealPlanCommand => Root.revealPlanCommand ??= new RelayCommand(p => { if (p is PlanRowViewModel row) Root.RunCommand(Ui.Dashboard.Plans.RevealPlanCommand.Name, new Ui.Dashboard.Plans.RevealPlanCommand(row.Path)); });
 }
