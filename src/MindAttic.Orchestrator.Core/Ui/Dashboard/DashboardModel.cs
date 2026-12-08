@@ -13,7 +13,7 @@ namespace MindAttic.Orchestrator.Ui.Dashboard;
 /// posted through its <see cref="IUiScheduler"/>. The WPF MainViewModel holds one on its global login's tab; UiHost hosts one on
 /// a <see cref="ThreadPoolUiScheduler"/>. It knows no transport: what it holds is published by whoever hosts it.
 /// </summary>
-public sealed class DashboardModel
+public sealed class DashboardModel : IUiSliceSource
 {
     private MeshUiFollower? meshUi;
     private Presence.PresenceModel? presence;
@@ -23,6 +23,7 @@ public sealed class DashboardModel
     private Notices.NoticesModel? notices;
     private bool meshUiOffline;
     private int state;
+    private Action? sliceChanged;
 
     /// <summary>A model posting to <paramref name="scheduler"/>, over <paramref name="store"/> (the default store when null) and
     /// <paramref name="options"/> (loaded when null).</summary>
@@ -98,6 +99,17 @@ public sealed class DashboardModel
     /// Core doesn't run.</summary>
     public DashboardCommands Commands => LazyInitializer.EnsureInitialized(ref commands, () => DashboardCommands.For(this));
 
+    string IUiSliceSource.StatePath => Contract.OrchestratorStatePaths.Dashboard;
+
+    object IUiSliceSource.Slice() => new Contract.DashboardSlice(meshUiOffline);
+
+    /// <summary>The model's own state changed (<see cref="MeshUiOffline"/>).</summary>
+    event Action? IUiSliceSource.Changed
+    {
+        add => sliceChanged += value;
+        remove => sliceChanged -= value;
+    }
+
     /// <summary>Starts the model; a second call does nothing, and a stopped model can't start again.</summary>
     public void Start()
     {
@@ -119,6 +131,7 @@ public sealed class DashboardModel
             if (meshUiOffline == offline) return;
             meshUiOffline = offline;
             MeshUiOfflineChanged?.Invoke(this, EventArgs.Empty);
+            sliceChanged?.Invoke();
         });
         replica.NotApplied += (_, refusal) => Scheduler.Post(() => MeshUiNotApplied?.Invoke(this, refusal));
         replica.Overwritten += (_, loss) => Scheduler.Post(() => MeshUiOverwritten?.Invoke(this, loss));

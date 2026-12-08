@@ -192,6 +192,11 @@ public sealed record HostInfo(
     [property: JsonPropertyName("build")] BuildKind Build,
     [property: JsonPropertyName("uptimeSeconds")] long UptimeSeconds);
 
+/// <summary>The dashboard model's own state (Core's DashboardModel).</summary>
+/// <param name="MeshUiOffline">True while the shared UI state's store can't be reached.</param>
+public sealed record DashboardSlice(
+    [property: JsonPropertyName("meshUiOffline")] bool MeshUiOffline);
+
 [JsonConverter(typeof(JsonStringEnumConverter<TabKind>))]
 public enum TabKind
 {
@@ -309,6 +314,7 @@ public static class OrchestratorMethodNames
 public static class OrchestratorStatePaths
 {
     public const string HostInfo = "host.info";
+    public const string Dashboard = "dashboard";
     public const string Tabs = "tabs";
 }
 

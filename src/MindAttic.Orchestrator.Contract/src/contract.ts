@@ -121,6 +121,12 @@ export default defineContract({
       build: t.enum(['Debug', 'Release']).named('BuildKind'),
       uptimeSeconds: t.integer(),
     }).named('HostInfo'),
+    dashboard: t
+      .object({
+        meshUiOffline: t.boolean().describe("True while the shared UI state's store can't be reached."),
+      })
+      .describe("The dashboard model's own state (Core's DashboardModel).")
+      .named('DashboardSlice'),
     tabs: t
       .object({
         logins: t.array(

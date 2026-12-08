@@ -1,4 +1,5 @@
 using MindAttic.Orchestrator.Settings;
+using MindAttic.Orchestrator.Ui;
 using MindAttic.Orchestrator.Ui.Dashboard;
 using NUnit.Framework;
 
@@ -58,6 +59,15 @@ public sealed class DashboardModelTests
 
         Assert.That(model.MeshUi, Is.SameAs(model.MeshUi));
         Assert.That(model.MeshUiOffline, Is.False);
+    }
+
+    [Test]
+    public void The_model_is_the_dashboard_slice_source()
+    {
+        IUiSliceSource source = NewModel(new RecordingScheduler());
+
+        Assert.That(source.StatePath, Is.EqualTo(Ui.Contract.OrchestratorStatePaths.Dashboard));
+        Assert.That(source.Slice(), Is.EqualTo(new Ui.Contract.DashboardSlice(MeshUiOffline: false)));
     }
 
     [Test]

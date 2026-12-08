@@ -907,6 +907,20 @@
       ],
       "additionalProperties": false
     },
+    "dashboard": {
+      "type": "object",
+      "properties": {
+        "meshUiOffline": {
+          "type": "boolean",
+          "description": "True while the shared UI state's store can't be reached."
+        }
+      },
+      "required": [
+        "meshUiOffline"
+      ],
+      "additionalProperties": false,
+      "description": "The dashboard model's own state (Core's DashboardModel)."
+    },
     "tabs": {
       "type": "object",
       "properties": {

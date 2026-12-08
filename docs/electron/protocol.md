@@ -29,8 +29,8 @@ Naming: dashboard actions are `cmd.<area>.<verb>` (section 5), ChatHost methods 
 dashboard's slices (section 4), events named without the `event.` prefix (`toast`, `notify`, `focusTab`, `sound`). Each
 method, slice and event is added to `contract.ts` by the task that implements it. Declared so far: every `cmd.*` method
 of section 5, the `host.info` state path `{ machine, nodeId, appVersion: "vN", build: "Debug" | "Release",
-uptimeSeconds }`, the `tabs` state path (`TabsSlice`: every login's tabs in order and the moves in flight), and the
-four UiHost events.
+uptimeSeconds }`, the `dashboard` state path (`DashboardSlice { meshUiOffline }`: the model's own state), the `tabs`
+state path (`TabsSlice`: every login's tabs in order and the moves in flight), and the four UiHost events.
 
 Where the generator writes (M.ORCH-T3789): `--records-out` is `src/MindAttic.Orchestrator.Core/Ui/Contract`
 (`Orchestrator.Contract.g.cs` and `contract.schema.json`), so the records compile in Core, which needs nothing from
@@ -47,7 +47,8 @@ Slices (M.ORCH-T3646): a Core area model implements `IUiSliceSource` (`Core/Ui/I
 path, its current slice as a plain record whose JSON matches the path's contract type, and `Changed`). UiHost's
 `SliceAdapter` publishes every source registered as `IUiSliceSource` into the kit's state store at its path, once at
 start and then once per burst of `Changed`, gathered for `UiHostSliceCoalesceMs` (default 33, 0 to 1000; the kit store
-diffs and pushes but doesn't batch). So far: `DashboardModel.Tabs` at `tabs`; the other areas are M.ORCH-T3772.
+diffs and pushes but doesn't batch). So far: `DashboardModel` itself at `dashboard` (M.ORCH-T3771) and
+`DashboardModel.Tabs` at `tabs`; the other areas are M.ORCH-T3772.
 
 ## 1. Envelope
 
