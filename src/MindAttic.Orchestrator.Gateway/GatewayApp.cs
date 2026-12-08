@@ -8,8 +8,9 @@ using MindAttic.Orchestrator.Term;
 namespace MindAttic.Orchestrator.Gateway;
 
 /// <summary>The mesh link endpoint's handler (it runs the inner mutual TLS and keeps the link while the request lives) and the
-/// WebSocket's keep-alive and idle timeout, from the link settings.</summary>
-internal sealed record MeshLinkEndpoint(Func<Stream, CancellationToken, Task> Accept, TimeSpan KeepAlive, TimeSpan IdleTimeout);
+/// WebSocket's keep-alive and idle timeout, from the link settings.
+/// <c>Accept</c> runs its second argument once the peer proved a mesh certificate, which takes back the throttle's count.</summary>
+internal sealed record MeshLinkEndpoint(Func<Stream, Action, CancellationToken, Task> Accept, TimeSpan KeepAlive, TimeSpan IdleTimeout);
 
 /// <summary>Everything the endpoints use; the gateway's Program builds the real one, a test its own.</summary>
 internal sealed class GatewayServices
@@ -215,7 +216,8 @@ internal sealed record TokenResponse(
 /// /mesh/enrol/collect</c>: <c>{ id, proof }</c>, signed with the joiner's key, answers 202 while it waits and 200 with the
 /// certificate, chain, root and peers once approved. Neither body is ever logged.</item>
 /// <item><c>GET /mesh/link</c>, a WebSocket from a mesh peer whose UDP is blocked (M.ORCH-T3700): no token; inside it the peer and
-/// this node run mutual TLS 1.3 with their mesh certificates, and the link stays up as long as the request.</item>
+/// this node run mutual TLS 1.3 with their mesh certificates, and the link stays up as long as the request. Throttled like
+/// <c>/mesh/join</c> (M.ORCH-T3787): an address whose peers fail the handshake five times in five minutes gets 429.</item>
 /// <item><c>POST /mesh/remove</c>: <c>{ machine }</c> with the owner's or a peer's token (M.ORCH-T2591): revokes that machine's peer
 /// key here and drops its peer remote; its tokens stop working on the next request.</item>
 /// <item><c>POST /mesh/poke</c>: <c>{ what }</c> (members, sessions or stats) with a peer's token (M.ORCH-T2693): something changed on
@@ -1125,12 +1127,15 @@ internal static class GatewayApp
     {
         if (g.MeshLink is not { } links) { http.Response.StatusCode = StatusCodes.Status404NotFound; return; }
         if (!http.WebSockets.IsWebSocketRequest) { http.Response.StatusCode = StatusCodes.Status400BadRequest; return; }
+        var from = http.Connection.RemoteIpAddress ?? IPAddress.None;
+        if (!g.Throttle.TryBegin(from, out var attempt)) { http.Response.StatusCode = StatusCodes.Status429TooManyRequests; return; }
         var socket = await http.WebSockets.AcceptWebSocketAsync(new WebSocketAcceptContext
         {
             KeepAliveInterval = links.KeepAlive,
             KeepAliveTimeout = links.IdleTimeout,
         }).ConfigureAwait(false);
-        await links.Accept(WebSocketStream.Create(socket, WebSocketMessageType.Binary, ownsWebSocket: true), http.RequestAborted).ConfigureAwait(false);
+        await links.Accept(WebSocketStream.Create(socket, WebSocketMessageType.Binary, ownsWebSocket: true), () => g.Throttle.Succeeded(from, attempt),
+            http.RequestAborted).ConfigureAwait(false);
     }
 
     private static async Task UiStreamAsync(HttpContext http, GatewayServices g)

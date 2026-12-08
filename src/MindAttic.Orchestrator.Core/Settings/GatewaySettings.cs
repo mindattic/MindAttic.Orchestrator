@@ -75,6 +75,11 @@ public sealed record GatewaySettings
     /// with DPAPI for this Windows user (<see cref="GatewayRemote.SealedToken"/>), so this list still holds no plain secret.</summary>
     public List<GatewayRemote> Remotes { get; init; } = [];
 
+    /// <summary>The mesh link settings the gateway's link manager runs with (M.ORCH-T3787): the daemon sets them from
+    /// <see cref="Mesh.Transport.PeerLinkOptions.From"/> on each tick; null, or the defaults, adds no arguments.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public Mesh.Transport.PeerLinkOptions? MeshLinks { get; init; }
+
     /// <summary>The gateway's arguments for these settings (never a secret): what it runs with, and how the daemon tells a change.</summary>
     public IReadOnlyList<string> Arguments()
     {
@@ -94,6 +99,13 @@ public sealed record GatewaySettings
             args.AddRange(["--ui-stream-timeout-seconds", Math.Clamp(UiStreamTimeoutSeconds, 1, MaxUiStreamTimeoutSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture)]);
         if (UiFollowPollMs != DefaultUiFollowPollMs)
             args.AddRange(["--ui-follow-poll-ms", Math.Clamp(UiFollowPollMs, MinUiFollowPollMs, MaxUiFollowPollMs).ToString(System.Globalization.CultureInfo.InvariantCulture)]);
+        if (MeshLinks is { } l && l != Mesh.Transport.PeerLinkOptions.Default)
+        {
+            static string N(double n) => ((long)n).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            args.AddRange(["--mesh-quic-port", N(l.QuicPort), "--mesh-link-idle-seconds", N(l.IdleTimeout.TotalSeconds),
+                "--mesh-link-keepalive-seconds", N(l.KeepAlive.TotalSeconds), "--mesh-link-handshake-seconds", N(l.Handshake.TotalSeconds),
+                "--mesh-link-retry-min-ms", N(l.RetryMin.TotalMilliseconds), "--mesh-link-retry-max-seconds", N(l.RetryMax.TotalSeconds)]);
+        }
         return args;
     }
 }

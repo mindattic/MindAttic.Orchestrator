@@ -30,6 +30,13 @@ internal sealed record GatewayOptions
           --ui-stream-ping-seconds <n>    how often GET /mesh/ui/stream pings its peer, 1 to 300 (default 15)
           --ui-stream-timeout-seconds <n> how long a ping may go unanswered before the stream is dropped, 1 to 600 (default 30)
           --ui-follow-poll-ms <n>         how often the UI stream's feed reads newer rows, 100 to 60000 (default 1000)
+          --mesh-quic-port <n>            UDP port of this node's mesh peer links, 1024 to 65535 (default 7445)
+          --mesh-link-idle-seconds <n>    a quiet mesh link is dropped after, 5 to 600 (default 30)
+          --mesh-link-keepalive-seconds <n>  keep-alive on a quiet mesh link, 1 to 300 (default 10)
+          --mesh-link-handshake-seconds <n>  a mesh link's handshake may take, 2 to 120 (default 10)
+          --mesh-link-retry-min-ms <n>    first redial of a dropped mesh link, 50 to 60000 (default 500)
+          --mesh-link-retry-max-seconds <n>  longest wait between redials, 1 to 3600 (default 30)
+          Mesh links run only on a node enrolled in the mesh (orchestrator mesh join).
         With neither --cert-path nor --cert-thumbprint it serves a self-signed dev certificate: clients pin its SHA-256.
         """;
 
@@ -66,6 +73,19 @@ internal sealed record GatewayOptions
 
     /// <summary>How often <c>orchestrator ui follow</c>, which feeds <see cref="MeshUiMirror"/>, reads the newer rows, in milliseconds.</summary>
     public int UiFollowPollMs { get; init; } = DefaultUiFollowPollMs;
+
+    /// <summary>The mesh link manager's numbers (M.ORCH-T3787), the daemon's <c>MeshQuicPort</c> and <c>MeshLink*</c> settings.</summary>
+    public int MeshQuicPort { get; init; } = 7445;
+    public int MeshLinkIdleSeconds { get; init; } = 30;
+    public int MeshLinkKeepAliveSeconds { get; init; } = 10;
+    public int MeshLinkHandshakeSeconds { get; init; } = 10;
+    public int MeshLinkRetryMinMs { get; init; } = 500;
+    public int MeshLinkRetryMaxSeconds { get; init; } = 30;
+
+    /// <summary>The link options these make.</summary>
+    public MindAttic.Orchestrator.Mesh.Transport.PeerLinkOptions MeshLinks => new(MeshQuicPort, TimeSpan.FromSeconds(MeshLinkIdleSeconds),
+        TimeSpan.FromSeconds(MeshLinkKeepAliveSeconds), TimeSpan.FromSeconds(MeshLinkHandshakeSeconds), TimeSpan.FromMilliseconds(MeshLinkRetryMinMs),
+        TimeSpan.FromSeconds(Math.Max(MeshLinkRetryMaxSeconds, MeshLinkRetryMinMs / 1000.0)));
 
     // token's own.
     public string Scope { get; init; } = GatewayScopes.Interact;
@@ -147,6 +167,12 @@ internal sealed record GatewayOptions
                 case "--ui-stream-ping-seconds" when int.TryParse(value, out var ps) && ps is >= 1 and <= MaxUiStreamPingSeconds: o = o with { UiStreamPingSeconds = ps }; break;
                 case "--ui-stream-timeout-seconds" when int.TryParse(value, out var ts) && ts is >= 1 and <= MaxUiStreamTimeoutSeconds: o = o with { UiStreamTimeoutSeconds = ts }; break;
                 case "--ui-follow-poll-ms" when int.TryParse(value, out var fp) && fp is >= MinUiFollowPollMs and <= MaxUiFollowPollMs: o = o with { UiFollowPollMs = fp }; break;
+                case "--mesh-quic-port" when int.TryParse(value, out var qp) && qp is >= 1024 and <= 65535: o = o with { MeshQuicPort = qp }; break;
+                case "--mesh-link-idle-seconds" when int.TryParse(value, out var li) && li is >= 5 and <= 600: o = o with { MeshLinkIdleSeconds = li }; break;
+                case "--mesh-link-keepalive-seconds" when int.TryParse(value, out var lk) && lk is >= 1 and <= 300: o = o with { MeshLinkKeepAliveSeconds = lk }; break;
+                case "--mesh-link-handshake-seconds" when int.TryParse(value, out var lh) && lh is >= 2 and <= 120: o = o with { MeshLinkHandshakeSeconds = lh }; break;
+                case "--mesh-link-retry-min-ms" when int.TryParse(value, out var rn) && rn is >= 50 and <= 60000: o = o with { MeshLinkRetryMinMs = rn }; break;
+                case "--mesh-link-retry-max-seconds" when int.TryParse(value, out var rx) && rx is >= 1 and <= 3600: o = o with { MeshLinkRetryMaxSeconds = rx }; break;
                 case "--scope" when GatewayScopes.IsValid(value): o = o with { Scope = value.ToLowerInvariant() }; break;
                 case "--minutes" when int.TryParse(value, out var m) && m is >= 1 and <= MaxTokenMinutes: o = o with { Minutes = m }; break;
                 default: error = $"Bad option or value: {name} {value}"; return null;

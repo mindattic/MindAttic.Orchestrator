@@ -1,0 +1,140 @@
+using System.Net;
+using System.Net.Security;
+using System.Security.Cryptography.X509Certificates;
+
+namespace MindAttic.Orchestrator.Mesh.Transport;
+
+/// <summary>
+/// The link manager as a live node runs it (M.ORCH-T3787, docs/electron/mesh-transport.md sections 2 and 8): the Gateway starts it
+/// with <see cref="StartAsync"/>, which does nothing on a node not enrolled in the mesh (no node key, certificate or root), so a
+/// Tailscale-only node behaves as before. Enrolled, it proves this node's certificate and chain, refuses what the roster revokes,
+/// listens for QUIC on <see cref="PeerLinkOptions.QuicPort"/>, answers the Gateway's <c>/mesh/link</c> (<see cref="AcceptWssAsync"/>)
+/// and keeps a link to every roster member. A newer roster is applied by <see cref="ApplyRosterAsync"/>, which roster gossip
+/// (M.ORCH-T3782) calls once it keeps one; until then the roster file is checked every <see cref="PeerLinkOptions.KeepAlive"/>.
+/// </summary>
+public sealed class MeshLinkHost : IAsyncDisposable
+{
+    private readonly PeerConnectionManager manager;
+    private readonly RosterStore roster;
+    private readonly Func<RosterMember, CancellationToken, Task<IPeerLink>> dial;
+    private readonly Action<string> log;
+    private readonly CancellationTokenSource stop = new();
+    private readonly SemaphoreSlim applying = new(1, 1);
+    private readonly HashSet<string> kept = new(StringComparer.Ordinal);
+    private QuicPeerListener? listener;
+    private long appliedVersion = -1;
+
+    private MeshLinkHost(PeerConnectionManager manager, RosterStore roster, Func<RosterMember, CancellationToken, Task<IPeerLink>>? dial, Action<string> log)
+    {
+        this.manager = manager;
+        this.roster = roster;
+        this.log = log;
+        this.dial = dial ?? DialAsync;
+    }
+
+    public PeerConnectionManager Manager => manager;
+
+    /// <summary>Starts this node's links from its enrolment files; null, saying nothing, when the node isn't enrolled. Which paths a
+    /// peer is dialled on is <paramref name="dial"/>'s (NAT traversal, M.ORCH-T3701); by default the QUIC port at the member's
+    /// machine name on the overlay.</summary>
+    public static async Task<MeshLinkHost?> StartAsync(PeerLinkOptions options, Action<string> log,
+        Func<RosterMember, CancellationToken, Task<IPeerLink>>? dial = null, string? rosterFile = null)
+    {
+        if (LoadSecurity(new RosterStore(rosterFile ?? RosterStore.DefaultFile)) is not var (security, store)) return null;
+        var host = new MeshLinkHost(new PeerConnectionManager(security, options, log), store, dial, log);
+        if (QuicPeerLink.IsSupported)
+        {
+            try
+            {
+                host.listener = await QuicPeerListener.ListenAsync(new IPEndPoint(IPAddress.IPv6Any, options.QuicPort), security, options).ConfigureAwait(false);
+                _ = host.manager.ServeQuicAsync(host.listener, host.stop.Token);
+            }
+            catch (Exception e) { log($"mesh links: no QUIC listener on UDP {options.QuicPort} ({e.Message}); peers reach this node at /mesh/link"); }
+        }
+        else log("mesh links: QUIC isn't available here; peers reach this node at /mesh/link");
+        log($"mesh links up as node {security.NodeId[..8]}");
+        await host.ApplyRosterAsync().ConfigureAwait(false);
+        _ = host.WatchRosterAsync(options.KeepAlive);
+        return host;
+    }
+
+    /// <summary>Answers a peer's <c>/mesh/link</c> WebSocket; <paramref name="authenticated"/> runs once the peer proved a mesh
+    /// certificate.</summary>
+    public Task AcceptWssAsync(Stream carrier, Action? authenticated, CancellationToken cancel) => manager.AcceptWssAsync(carrier, cancel, authenticated);
+
+    /// <summary>Applies the roster held now when it is newer than the one applied: keeps a link to each accepted member, forgets
+    /// those gone or refused, and closes every link the roster now refuses.</summary>
+    public async Task ApplyRosterAsync()
+    {
+        await applying.WaitAsync(stop.Token).ConfigureAwait(false);
+        try
+        {
+            if (roster.Roster is not { } body || body.Version <= appliedVersion) return;
+            appliedVersion = body.Version;
+            var now = DateTimeOffset.UtcNow;
+            var wanted = body.Members.Where(m => m.Has(RosterMember.Node) && m.NodeId != manager.Self.NodeId && !body.Refuses(m.NodeId, now))
+                .ToDictionary(m => m.NodeId, StringComparer.Ordinal);
+            foreach (var gone in kept.Where(id => !wanted.ContainsKey(id)).ToList())
+            {
+                kept.Remove(gone);
+                await manager.ForgetAsync(gone, "no longer in the roster").ConfigureAwait(false);
+            }
+            foreach (var member in wanted.Values.Where(m => kept.Add(m.NodeId)))
+                manager.Keep(member.NodeId, cancel => dial(member, cancel));
+            await manager.CloseRefusedAsync().ConfigureAwait(false);
+            log($"mesh links: roster v{body.Version}, keeping {kept.Count} peer link(s)");
+        }
+        finally { applying.Release(); }
+    }
+
+    private async Task WatchRosterAsync(TimeSpan every)
+    {
+        while (!stop.IsCancellationRequested)
+        {
+            try
+            {
+                await Task.Delay(every, stop.Token).ConfigureAwait(false);
+                await ApplyRosterAsync().ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested) { return; }
+            catch (Exception e) { log($"mesh links: applying the roster failed: {e.Message}"); }
+        }
+    }
+
+    private async Task<IPeerLink> DialAsync(RosterMember member, CancellationToken cancel)
+    {
+        var addresses = await Dns.GetHostAddressesAsync(member.Machine, cancel).ConfigureAwait(false);
+        if (addresses.Length == 0) throw new IOException($"{member.Machine} has no address");
+        return await QuicPeerLink.DialAsync(new IPEndPoint(addresses[0], manager.Options.QuicPort), member.NodeId, PeerPaths.Overlay,
+            manager.Self, manager.Options, cancel).ConfigureAwait(false);
+    }
+
+    /// <summary>This node's link security from its enrolment files, or null when any is missing or unreadable. The private key
+    /// stays in memory and is never logged.</summary>
+    private static (PeerLinkSecurity, RosterStore)? LoadSecurity(RosterStore store)
+    {
+        if (!File.Exists(NodeKeys.NodeKeyFile) || !File.Exists(EnrolWire.NodeCertFile) || !File.Exists(MeshCa.RootCertFile)) return null;
+        try
+        {
+            using var key = NodeKeys.Load(NodeKeys.NodeKeyFile);
+            if (key is null) return null;
+            using var cert = X509CertificateLoader.LoadCertificateFromFile(EnrolWire.NodeCertFile);
+            if (NodeKeys.NodeId(cert) != NodeKeys.NodeId(key)) return null;
+            using var withKey = NodeCertificate.WithKey(cert, key);
+            var usable = X509CertificateLoader.LoadPkcs12(withKey.Export(X509ContentType.Pkcs12), null, X509KeyStorageFlags.EphemeralKeySet);
+            var chain = new X509Certificate2Collection();
+            if (File.Exists(EnrolWire.ChainFile)) chain.ImportFromPemFile(EnrolWire.ChainFile);
+            var root = X509CertificateLoader.LoadCertificateFromFile(MeshCa.RootCertFile);
+            return (PeerLinkSecurity.For(root, SslStreamCertificateContext.Create(usable, chain, offline: true), store), store);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException) { return null; }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await stop.CancelAsync().ConfigureAwait(false);
+        if (listener is not null) await listener.DisposeAsync().ConfigureAwait(false);
+        await manager.DisposeAsync().ConfigureAwait(false);
+        stop.Dispose();
+    }
+}

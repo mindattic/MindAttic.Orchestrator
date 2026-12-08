@@ -8,6 +8,9 @@
     remote viewers.
     M.ORCH-T935: it reads the MindAttic Vault itself (the package alone, not Core's stack) once at start, so its masker can hide
     the owner's secret values on remote streams; the values stay in its memory.
+    M.ORCH-T3787: it runs the mesh link manager (docs/electron/mesh-transport.md section 2), so it references Core for its
+    Mesh.Transport types only (node identity, roster, links); the link settings still come on the command line, and nothing it
+    calls loads Core's Vault, SQL or Serilog stack.
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -20,7 +23,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MindAttic.Orchestrator.Term\MindAttic.Orchestrator.Term.csproj" />
-    <PackageReference Include="MindAttic.Vault" Version="7.0.0" />
+    <ProjectReference Include="..\MindAttic.Orchestrator.Core\MindAttic.Orchestrator.Core.csproj" />
+    <PackageReference Include="MindAttic.Vault" Version="9.0.0" />
   </ItemGroup>
 
   <ItemGroup>

@@ -68,6 +68,8 @@ try
     // M.ORCH-T3044: GET /mesh/ui/stream's rows, from orchestrator ui follow, restarted after an exit.
     var meshUi = new MeshUiMirror();
     var meshUiFeed = new MeshUiFeed(meshUi, MeshUiFeed.Follow(options.UiFollowPollMs, log.Write), log.Write);
+    // M.ORCH-T3787: the mesh link manager, only on a node enrolled in the mesh; elsewhere null, and GET /mesh/link answers 404.
+    var meshLinks = await MindAttic.Orchestrator.Mesh.Transport.MeshLinkHost.StartAsync(options.MeshLinks, log.Write).ConfigureAwait(false);
     var services = new GatewayServices
     {
         Options = options,
@@ -112,6 +114,7 @@ try
         Launcher = new OrchestratorLauncher(members),
         SessionAccounts = new MemberAwareAccounts(HostUserAccounts.Instance, memberHosts),
         MirrorProbes = mirrorProbes,
+        MeshLink = meshLinks is null ? null : new MeshLinkEndpoint(meshLinks.AcceptWssAsync, options.MeshLinks.KeepAlive, options.MeshLinks.IdleTimeout),
     };
 
     var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = [], ContentRootPath = AppContext.BaseDirectory });
@@ -142,6 +145,7 @@ try
     var feeding = meshUiFeed.RunAsync(app.Lifetime.ApplicationStopping);
     await app.RunAsync().ConfigureAwait(false);
     await Task.WhenAny(feeding, Task.Delay(TimeSpan.FromSeconds(5))).ConfigureAwait(false);
+    if (meshLinks is not null) await meshLinks.DisposeAsync().ConfigureAwait(false);
     watchers.Reset();
     watchers.Drain(TimeSpan.FromSeconds(1));
     // A reset whose first send missed is retried off this thread: wait for it (bounded) before exiting (M.ORCH-T1017).

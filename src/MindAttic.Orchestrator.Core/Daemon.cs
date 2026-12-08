@@ -196,7 +196,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         // next one, so `mesh serve` timed out with nothing listening. Only settings that read; its own trouble contained.
         void GatewayBeside()
         {
-            try { if (store.TryLoadSettings(out var side)) gateway.Tick(side.Gateway, DateTime.UtcNow); }
+            try { if (store.TryLoadSettings(out var side)) gateway.Tick(side.Gateway with { MeshLinks = Mesh.Transport.PeerLinkOptions.From(side) }, DateTime.UtcNow); }
             catch (Exception ex) { Say(LogEventLevel.Warning, $"team gateway: {ex.Message}"); }
         }
         var beside = StartOffTickRefresh(refresher, () => { RefreshNow(); GatewayBeside(); }, cancel);
@@ -312,7 +312,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                 }
                 // The team gateway (M.ORCH-T933), off unless turned on: started, restarted or stopped to match the settings. Its
                 // trouble is contained here: it only ever costs remote viewers, never a tick or a TermHost.
-                try { gateway.Tick(s.Gateway, DateTime.UtcNow); }
+                try { gateway.Tick(s.Gateway with { MeshLinks = Mesh.Transport.PeerLinkOptions.From(s) }, DateTime.UtcNow); }
                 catch (Exception ex) { Say(LogEventLevel.Warning, $"team gateway: {ex.Message}"); }
                 // Its viewing ACL (M.ORCH-T934): the members, orgs and grants it decides from, as a snapshot it reads, and its
                 // spooled audit records into orchestrator.db's term_audit (also after it's turned off, so none is left behind).

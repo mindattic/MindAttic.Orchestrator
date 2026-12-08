@@ -114,13 +114,14 @@ public sealed class PeerConnectionManager(PeerLinkSecurity self, PeerLinkOptions
     }
 
     /// <summary>Answers a peer that dialled this node's <c>/mesh/link</c> over <paramref name="carrier"/>, keeping the link until it
-    /// closes (the Gateway's request lives that long).</summary>
-    public async Task AcceptWssAsync(Stream carrier, CancellationToken cancel)
+    /// closes (the Gateway's request lives that long). <paramref name="authenticated"/> runs once the peer proved a mesh certificate.</summary>
+    public async Task AcceptWssAsync(Stream carrier, CancellationToken cancel, Action? authenticated = null)
     {
         WssPeerLink link;
         try
         {
             link = await WssPeerLink.AcceptAsync(carrier, PeerPaths.Direct, self, options, cancel);
+            authenticated?.Invoke();
             if (!ReferenceEquals(Adopt(link), link)) return;
         }
         catch (Exception e) when (e is not OperationCanceledException)
