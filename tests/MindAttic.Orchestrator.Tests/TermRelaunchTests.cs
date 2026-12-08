@@ -155,7 +155,8 @@ public sealed class TermRelaunchTests
         var spec = calls.Started.Single();
         Assert.That(spec.Environment["ANTHROPIC_API_KEY"], Is.EqualTo("test-key"));
         Assert.That(spec.CommandLine, Does.Not.Contain("test-key"));
-        Assert.That(Script(spec), Does.Not.Contain("ANTHROPIC_API_KEY"));
+        Assert.That(Script(spec), Does.Not.Match(@"Remove-Item[^;]*ANTHROPIC_API_KEY").And.Not.Contain("$env:ANTHROPIC_API_KEY =").And.Not.Contain("test-key"),
+            "the script only reads the key, for the billing record (M.ORCH-T3553)");
     }
 
     // ── 3. A billing switch inherited across reasons ─────────────
