@@ -85,6 +85,10 @@ public static class HolePunch
             var probe = Datagram(sessionId, answer: false);
             while (!heard.Task.IsCompleted)
             {
+                // The loop's own end at the timeout (M.ORCH-T4312): past it the delay below is already cancelled and WhenAny
+                // returns at once without throwing, so with no target, or a socket whose send doesn't look at the token, this
+                // never ended and never waited.
+                stop.Token.ThrowIfCancellationRequested();
                 foreach (var target in targets)
                     try { await socket.SendAsync(probe, target, stop.Token); }
                     catch (SocketException) { }
