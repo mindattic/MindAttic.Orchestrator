@@ -1,0 +1,108 @@
+/* The hierarchy map (M.ORCH-T3917): nested boxes on the surface, each tinted by its status, the selected one outlined. */
+.orch-tickets__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ma-space-3);
+}
+
+.orch-ticket-map {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  gap: var(--ma-space-1);
+}
+
+.orch-ticket-map__trail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ma-space-1);
+}
+
+.orch-ticket-map__frame {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.orch-ticket-map__svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.orch-ticket-map__box {
+  --orch-map-tone: var(--ma-muted);
+  cursor: pointer;
+}
+
+.orch-ticket-map__box rect {
+  fill: color-mix(in srgb, var(--orch-map-tone) 18%, var(--ma-surface));
+  stroke: color-mix(in srgb, var(--orch-map-tone) 60%, var(--ma-border));
+  stroke-width: 1;
+}
+
+.orch-ticket-map__box:hover > rect {
+  fill: color-mix(in srgb, var(--orch-map-tone) 30%, var(--ma-surface));
+}
+
+.orch-ticket-map__box:focus-visible {
+  outline: none;
+}
+
+.orch-ticket-map__box:focus-visible > rect,
+.orch-ticket-map__box[data-selected] > rect {
+  stroke: var(--ma-accent);
+  stroke-width: 2;
+}
+
+.orch-ticket-map__box[data-tone="repo"] {
+  --orch-map-tone: var(--ma-border);
+}
+
+.orch-ticket-map__box[data-tone="working"] {
+  --orch-map-tone: var(--ma-accent);
+}
+
+.orch-ticket-map__box[data-tone="ready"] {
+  --orch-map-tone: var(--ma-good);
+}
+
+.orch-ticket-map__box[data-tone="blocked"] {
+  --orch-map-tone: var(--ma-bad);
+}
+
+.orch-ticket-map__box[data-tone="open"] {
+  --orch-map-tone: var(--ma-warn);
+}
+
+.orch-ticket-map__box[data-tone="closed"] {
+  --orch-map-tone: var(--ma-muted);
+}
+
+.orch-ticket-map__label {
+  display: block;
+  overflow: hidden;
+  color: var(--ma-text);
+  font-size: var(--ma-text-xs);
+  line-height: 16px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.orch-ticket-map__box[data-tone="closed"] .orch-ticket-map__label {
+  color: var(--ma-muted);
+}
+
+.orch-ticket-map__arrow {
+  stroke: var(--ma-accent);
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.orch-ticket-map__arrowhead {
+  fill: var(--ma-accent);
+}

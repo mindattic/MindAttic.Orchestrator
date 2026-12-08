@@ -1,21 +1,50 @@
+import { Radio, RadioGroup, Select } from "@mindattic/electron-react";
 import type { PageProps } from "@mindattic/electron-shell";
 import { useEffect, useRef, useState } from "react";
 import { parseRoute } from "../../shared/deeplink";
 import { openRoute } from "../app/routes";
 import { host } from "../host";
 import { TicketFilters } from "./TicketFilters";
+import { TicketMap } from "./TicketMap";
 import { TicketTree } from "./TicketTree";
-import { expandedKeysOf, noTicketFilter, revealPath, ticketKeyOf, ticketKeys, type TicketFilter } from "./ticketNodes";
+import { parseTicketView, ticketViewKey, type MapSize, type TicketView } from "./mapLayout";
+import {
+  expandedKeysOf,
+  GLOBAL_LOGIN,
+  noTicketFilter,
+  revealPath,
+  ticketKeyOf,
+  ticketKeys,
+  type TicketFilter,
+} from "./ticketNodes";
 import "./tickets.css";
 
+function readView(): TicketView {
+  try {
+    return parseTicketView(localStorage.getItem(ticketViewKey(GLOBAL_LOGIN)));
+  } catch {
+    return parseTicketView(null);
+  }
+}
+
+function keepView(view: TicketView): void {
+  try {
+    localStorage.setItem(ticketViewKey(GLOBAL_LOGIN), JSON.stringify(view));
+  } catch {
+    // Kept for this run only.
+  }
+}
+
 /**
- * The Tickets area (tickets and tickets/{id}): the filters over the ticket hierarchy tree. tickets/{id} selects that
+ * The Tickets area (tickets and tickets/{id}): the filters over the ticket hierarchy as a tree or a map, the choice kept
+ * on this machine for the expansion's login (M.ORCH-T3917). tickets/{id} selects that
  * ticket and expands its repo and ancestors to reveal it, once the slice holds it.
  */
 export function TicketsArea({ params }: PageProps) {
   const slice = host.useHostState("ticketTree");
   const expand = host.useHostCall("cmd.tickets.expand");
   const [filter, setFilter] = useState<TicketFilter>(noTicketFilter);
+  const [view, setView] = useState<TicketView>(readView);
   const asked = useRef(new Set<string>());
   const id = params.id;
 
@@ -39,11 +68,63 @@ export function TicketsArea({ params }: PageProps) {
     if (route?.kind === "tickets" && route.id) openRoute(route);
   };
 
+  const changeView = (next: TicketView) => {
+    setView(next);
+    keepView(next);
+  };
+
   return (
     <div className="orch-tickets">
-      <TicketFilters slice={slice} filter={filter} onChange={setFilter} onFind={onFind} />
-      {id && slice && !selectedKey ? <p className="orch-tickets__note">{id} isn&apos;t in the loaded tree yet: expand its repo to find it.</p> : null}
-      <TicketTree slice={slice} filter={filter} selectedKey={selectedKey} onOpen={(ticket) => { openRoute({ kind: "tickets", id: ticket }); }} />
+      <div className="orch-tickets__bar">
+        <TicketFilters slice={slice} filter={filter} onChange={setFilter} onFind={onFind} />
+        <RadioGroup
+          aria-label="Tickets view"
+          orientation="horizontal"
+          value={view.view}
+          onValueChange={(next) => {
+            changeView({ ...view, view: next === "map" ? "map" : "tree" });
+          }}
+        >
+          <Radio value="tree">Tree</Radio>
+          <Radio value="map">Map</Radio>
+        </RadioGroup>
+        {view.view === "map" ? (
+          <Select
+            aria-label="Map size by"
+            options={[
+              { value: "leaves", label: "Sized by leaves" },
+              { value: "estimate", label: "Sized by estimate" },
+            ]}
+            value={view.size}
+            onValueChange={(size) => {
+              changeView({ ...view, size: size as MapSize });
+            }}
+          />
+        ) : null}
+      </div>
+      {id && slice && !selectedKey ? (
+        <p className="orch-tickets__note">{id} isn&apos;t in the loaded tree yet: expand its repo to find it.</p>
+      ) : null}
+      {view.view === "map" ? (
+        <TicketMap
+          slice={slice}
+          filter={filter}
+          size={view.size}
+          selectedKey={selectedKey}
+          onOpen={(ticket) => {
+            openRoute({ kind: "tickets", id: ticket });
+          }}
+        />
+      ) : (
+        <TicketTree
+          slice={slice}
+          filter={filter}
+          selectedKey={selectedKey}
+          onOpen={(ticket) => {
+            openRoute({ kind: "tickets", id: ticket });
+          }}
+        />
+      )}
     </div>
   );
 }
