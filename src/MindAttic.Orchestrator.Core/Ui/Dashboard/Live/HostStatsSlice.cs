@@ -29,9 +29,10 @@ public sealed record NodeHostStats(string Machine, DateTime MeasuredUtc, int Age
 
 /// <summary>The hostStats slice (M.ORCH-T3688): this machine's drives and RAM, the memory guard's state, the disk floor's hold, the
 /// global /allocate switch, the members connected to this host, and every mesh node's RAM and CPU (<see cref="Nodes"/>, by machine;
-/// empty outside a mesh).</summary>
+/// empty outside a mesh). <see cref="DaemonRunning"/> is whether this machine's daemon holds its mutex (M.ORCH-T4088); null until a
+/// host reads it.</summary>
 public sealed record HostStatsSlice(IReadOnlyList<DriveStat> Drives, double? RamUsedPercent, double? RamFreeGb, MemoryState? Memory,
-    bool AllocatePaused, DiskHold? DiskHold, IReadOnlyList<string> ConnectedMembers, IReadOnlyList<NodeHostStats> Nodes)
+    bool AllocatePaused, DiskHold? DiskHold, IReadOnlyList<string> ConnectedMembers, IReadOnlyList<NodeHostStats> Nodes, bool? DaemonRunning = null)
 {
     public static HostStatsSlice Empty { get; } = new([], null, null, null, false, null, [], []);
 }

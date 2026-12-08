@@ -634,8 +634,9 @@ export default defineContract({
             ramTotalGb: t.number(),
           }).named('NodeHostStats'),
         ),
+        daemonRunning: t.nullable(t.boolean().describe("Whether this machine's daemon is running (its mutex is held), read with each pass; null until a host reads it.")),
       })
-      .describe("This machine's drives and RAM, the memory guard, the disk hold, the /allocate switch, connected members and every mesh node's RAM and CPU (Core's HostStatsModel).")
+      .describe("This machine's drives and RAM, the memory guard, the disk hold, the /allocate switch, connected members, every mesh node's RAM and CPU and whether the daemon is running (Core's HostStatsModel).")
       .named('HostStatsSlice'),
     sessions: t
       .object({ saving: t.boolean(), loading: t.boolean() })

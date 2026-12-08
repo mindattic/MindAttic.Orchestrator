@@ -2909,6 +2909,17 @@
             ],
             "additionalProperties": false
           }
+        },
+        "daemonRunning": {
+          "anyOf": [
+            {
+              "type": "boolean",
+              "description": "Whether this machine's daemon is running (its mutex is held), read with each pass; null until a host reads it."
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -2919,10 +2930,11 @@
         "allocatePaused",
         "diskHold",
         "connectedMembers",
-        "nodes"
+        "nodes",
+        "daemonRunning"
       ],
       "additionalProperties": false,
-      "description": "This machine's drives and RAM, the memory guard, the disk hold, the /allocate switch, connected members and every mesh node's RAM and CPU (Core's HostStatsModel)."
+      "description": "This machine's drives and RAM, the memory guard, the disk hold, the /allocate switch, connected members, every mesh node's RAM and CPU and whether the daemon is running (Core's HostStatsModel)."
     },
     "sessions": {
       "type": "object",

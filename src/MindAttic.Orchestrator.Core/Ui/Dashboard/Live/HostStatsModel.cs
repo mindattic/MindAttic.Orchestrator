@@ -45,13 +45,15 @@ public sealed class HostStatsModel : IUiSliceSource
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { return []; }
     }
 
-    /// <summary>Takes this machine's latest readings; the nodes stay as they were.</summary>
+    /// <summary>Takes this machine's latest readings; the nodes stay as they were, and so does the daemon's state when
+    /// <paramref name="daemonRunning"/> is null.</summary>
     public HostStatsSlice Apply(IReadOnlyList<DriveStat> drives, (double UsedPercent, double FreeGb)? ram, MemoryState? memory,
-        bool allocatePaused, DiskHold? diskHold, IReadOnlyList<string> connectedMembers) =>
+        bool allocatePaused, DiskHold? diskHold, IReadOnlyList<string> connectedMembers, bool? daemonRunning = null) =>
         Set(current with
         {
             Drives = drives, RamUsedPercent = ram?.UsedPercent, RamFreeGb = ram?.FreeGb, Memory = memory,
             AllocatePaused = allocatePaused, DiskHold = diskHold, ConnectedMembers = connectedMembers,
+            DaemonRunning = daemonRunning ?? current.DaemonRunning,
         });
 
     /// <summary>Takes every mesh node's latest <c>mesh_resources</c> row, by machine; none (outside a mesh) clears them.</summary>

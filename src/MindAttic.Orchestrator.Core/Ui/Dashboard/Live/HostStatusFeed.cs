@@ -4,9 +4,10 @@ using MindAttic.Orchestrator.Ui.Dashboard.Logins;
 namespace MindAttic.Orchestrator.Ui.Dashboard.Live;
 
 /// <summary>What one pass of <see cref="HostStatusFeed"/> reads of this machine (M.ORCH-T4046): its drives and RAM, the memory guard's
-/// level and the disk floor's hold, whether allocate is paused, and on the host the members connected to it.</summary>
+/// level and the disk floor's hold, whether allocate is paused, on the host the members connected to it, and whether the daemon is
+/// running (M.ORCH-T4088; null when the pass didn't look).</summary>
 public sealed record HostStatusRead(IReadOnlyList<DriveStat> Drives, (double UsedPercent, double FreeGb)? Ram, MemoryState? Memory,
-    bool AllocatePaused, DiskHold? DiskHold, IReadOnlyList<string> ConnectedMembers);
+    bool AllocatePaused, DiskHold? DiskHold, IReadOnlyList<string> ConnectedMembers, bool? DaemonRunning = null);
 
 /// <summary>
 /// The hostStats and billing slices worked out in Core (M.ORCH-T4046), so UiHost publishes them with no WPF: after each pass of
@@ -32,7 +33,7 @@ public sealed class HostStatusFeed(DashboardModel model, Func<LoginCardsRead, Da
         {
             model.Billing.Apply(cards.Snapshot.Billing, nowUtc);
             if (readHost(cards, nowUtc) is not { } host) return;
-            model.HostStats.Apply(host.Drives, host.Ram, host.Memory, host.AllocatePaused, host.DiskHold, host.ConnectedMembers);
+            model.HostStats.Apply(host.Drives, host.Ram, host.Memory, host.AllocatePaused, host.DiskHold, host.ConnectedMembers, host.DaemonRunning);
             model.HostStats.SetNodes(model.MeshFeed.Last?.Resources);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -49,8 +50,9 @@ public sealed class HostStatusFeed(DashboardModel model, Func<LoginCardsRead, Da
     }
 
     /// <summary>This machine's readings now, as WPF's refresh reads them: the daemon's memory level and disk hold as the snapshot's
-    /// pace carries them, else this process's own.</summary>
+    /// pace carries them, else this process's own, and whether the daemon holds its mutex (<see cref="Setup.Installer.DaemonRunning"/>).</summary>
     public static Func<LoginCardsRead, DateTime, HostStatusRead?> Reader() =>
         (cards, _) => new(HostStatsModel.ReadDrives(), HostStatsModel.ReadRam(), cards.Snapshot.Pace?.Memory ?? MemoryGuard.Shared.Last,
-            !cards.Settings.Allocate, cards.Snapshot.Pace?.Disk ?? DiskGuard.Shared.Last, HostStatsModel.ReadConnectedMembers(cards.Settings));
+            !cards.Settings.Allocate, cards.Snapshot.Pace?.Disk ?? DiskGuard.Shared.Last, HostStatsModel.ReadConnectedMembers(cards.Settings),
+            Setup.Installer.DaemonRunning());
 }

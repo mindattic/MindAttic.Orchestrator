@@ -635,7 +635,7 @@ public sealed record NodeHostStats(
     [property: JsonPropertyName("ramFreeGb")] double RamFreeGb,
     [property: JsonPropertyName("ramTotalGb")] double RamTotalGb);
 
-/// <summary>This machine's drives and RAM, the memory guard, the disk hold, the /allocate switch, connected members and every mesh node's RAM and CPU (Core's HostStatsModel).</summary>
+/// <summary>This machine's drives and RAM, the memory guard, the disk hold, the /allocate switch, connected members, every mesh node's RAM and CPU and whether the daemon is running (Core's HostStatsModel).</summary>
 public sealed record HostStatsSlice(
     [property: JsonPropertyName("drives")] IReadOnlyList<DriveStat> Drives,
     [property: JsonPropertyName("ramUsedPercent")] double? RamUsedPercent,
@@ -644,7 +644,8 @@ public sealed record HostStatsSlice(
     [property: JsonPropertyName("allocatePaused")] bool AllocatePaused,
     [property: JsonPropertyName("diskHold")] DiskHold? DiskHold,
     [property: JsonPropertyName("connectedMembers")] IReadOnlyList<string> ConnectedMembers,
-    [property: JsonPropertyName("nodes")] IReadOnlyList<NodeHostStats> Nodes);
+    [property: JsonPropertyName("nodes")] IReadOnlyList<NodeHostStats> Nodes,
+    [property: JsonPropertyName("daemonRunning")] bool? DaemonRunning);
 
 /// <summary>Whether a Quick Save All or a Quick Load All is running (Core's SessionsModel).</summary>
 public sealed record SessionsSlice(
