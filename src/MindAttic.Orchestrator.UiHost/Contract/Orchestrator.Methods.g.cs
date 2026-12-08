@@ -207,6 +207,10 @@ public interface IOrchestratorMethods
     [HostMethod(OrchestratorMethodNames.CmdTabsReorder)]
     Task<bool> CmdTabsReorderAsync(CmdTabsReorderParams parameters, CancellationToken cancellationToken);
 
+    /// <summary>A sidebar login dragged among its machine's logins: its new place in the mesh's shared login order. False outside a mesh.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdLoginsReorder)]
+    Task<bool> CmdLoginsReorderAsync(CmdLoginsReorderParams parameters, CancellationToken cancellationToken);
+
     /// <summary>Tray &gt; Restart Daemon.</summary>
     [HostMethod(OrchestratorMethodNames.CmdDaemonRestart)]
     Task<bool> CmdDaemonRestartAsync(CmdDaemonRestartParams parameters, CancellationToken cancellationToken);

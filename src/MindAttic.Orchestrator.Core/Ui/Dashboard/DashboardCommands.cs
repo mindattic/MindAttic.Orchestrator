@@ -198,6 +198,11 @@ public sealed class DashboardCommands
             model.Expansion.SetExpanded(p);
             return true;
         });
+        commands.Declare<ReorderLoginsCommand, bool>(ReorderLoginsCommand.Name, "dragging a login among its machine's logins (LoginReorderDrag)",
+            p => [.. Blank(p.Login, "login"), .. p.Machine is null ? [] : Blank(p.Machine, "machine"),
+                .. p.Before is null ? [] : Blank(p.Before, "login before"), .. p.After is null ? [] : Blank(p.After, "login after")]);
+        commands.Handle<ReorderLoginsCommand, bool>(ReorderLoginsCommand.Name, p =>
+            Sidebar.SidebarRules.Reorder(model.Sidebar.Slice, p, model.MeshExpansion, MindAttic.Orchestrator.Sessions.LoginLook.GlobalEmail(new MindAttic.Orchestrator.Sessions.AccountDirs())));
 
         commands.Declare<PromptReorder, bool>("cmd.prompts.reorder", "dragging a queued prompt (PromptQueueViewModel)",
             p => p.Index < 0 ? [.. QueueItem(p.SessionId, p.ItemId), "The index can't be below 0."] : QueueItem(p.SessionId, p.ItemId));

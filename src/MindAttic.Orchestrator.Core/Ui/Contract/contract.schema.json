@@ -1416,6 +1416,37 @@
         "type": "boolean"
       }
     },
+    "cmd.logins.reorder": {
+      "description": "A sidebar login dragged among its machine's logins: its new place in the mesh's shared login order. False outside a mesh.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "machine": {
+            "type": "string",
+            "description": "The sidebar node id of the machine whose logins these are; none: this machine."
+          },
+          "login": {
+            "type": "string",
+            "description": "The login's email."
+          },
+          "before": {
+            "type": "string",
+            "description": "The login of the same machine it lands before."
+          },
+          "after": {
+            "type": "string",
+            "description": "The login of the same machine it lands after; wins over before. Neither: last."
+          }
+        },
+        "required": [
+          "login"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
     "cmd.daemon.restart": {
       "description": "Tray > Restart Daemon.",
       "params": {

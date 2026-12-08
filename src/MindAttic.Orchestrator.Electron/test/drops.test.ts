@@ -11,11 +11,9 @@ import {
 } from "../src/renderer/sidebar/sidebarNodes.ts";
 import {
   ghostText,
-  LOGIN_REORDER_TIP,
   tabDropPlan,
   tabReorderPlan,
   treeDropPlan,
-  waitingOn,
 } from "../src/renderer/tabs/drops.ts";
 import type { TabEntry } from "../src/renderer/tabs/tabStrip.ts";
 
@@ -81,7 +79,6 @@ void test("a tab dropped on another login here moves the CLI there", () => {
     kind: "moveTab",
     params: { tabId: "t1", toLogin: "bob@x" },
   });
-  assert.equal(waitingOn(tabDropPlan("t1", "ann@x", { machine: here, login: bob })), undefined);
 });
 
 void test("a tab dropped on its own login or a locked one is rejected", () => {
@@ -93,7 +90,6 @@ void test("a tab dropped on its own login or a locked one is rejected", () => {
 void test("a tab dropped on another machine's login moves it there, its own login's email included", () => {
   const plan = tabDropPlan("t1", "ann@x", { machine: peer, login: peerDee });
   assert.deepEqual(plan, { kind: "moveTabToNode", params: { tabId: "t1", toLogin: "dee@x", toNode: "peer" } });
-  assert.equal(waitingOn(plan), undefined);
   assert.deepEqual(tabDropPlan("t1", "dee@x", { machine: peer, login: peerDee }), plan);
 });
 
@@ -114,14 +110,12 @@ void test("a CLI row dropped beside a CLI of its own login reorders it", () => {
   const key = sidebarKeys.cli(here, cli("t1"));
   const plan = treeDropPlan(nodes, drop(key, sidebarKeys.cli(here, cli("t2")), "after"));
   assert.deepEqual(plan, { kind: "reorderTab", params: { tabId: "t1", after: "t2" } });
-  assert.equal(waitingOn(plan), undefined);
 });
 
 void test("a login reorders within its own machine only", () => {
   const key = sidebarKeys.login(here, bob);
   const plan = treeDropPlan(nodes, drop(key, sidebarKeys.login(here, ann), "before"));
   assert.deepEqual(plan, { kind: "reorderLogin", params: { nodeId: "here", login: "bob@x", before: "ann@x" } });
-  assert.equal(waitingOn(plan), LOGIN_REORDER_TIP);
   assert.deepEqual(treeDropPlan(nodes, drop(key, sidebarKeys.login(here, cal), "after")).kind, "reorderLogin");
   assert.equal(treeDropPlan(nodes, drop(key, sidebarKeys.login(peer, peerDee), "before")).kind, "rejected");
   assert.equal(treeDropPlan(nodes, drop(key, sidebarKeys.cli(here, cli("t1")), "before")).kind, "rejected");

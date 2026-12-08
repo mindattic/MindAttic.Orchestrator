@@ -138,6 +138,8 @@ internal sealed class OrchestratorMethods(DashboardModel model, IHostCallContext
 
     public Task<bool> CmdTabsReorderAsync(CmdTabsReorderParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdTabsReorder, parameters, cancellationToken);
 
+    public Task<bool> CmdLoginsReorderAsync(CmdLoginsReorderParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdLoginsReorder, parameters, cancellationToken);
+
     public Task<bool> CmdDaemonRestartAsync(CmdDaemonRestartParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdDaemonRestart, parameters, cancellationToken);
 
     public Task<bool> CmdProjectOpenAsync(CmdProjectOpenParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdProjectOpen, parameters, cancellationToken);

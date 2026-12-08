@@ -279,6 +279,16 @@ export default defineContract({
       done,
       "A CLI tab dragged along its login's strip: its new place among that login's tabs.",
     ),
+    'cmd.logins.reorder': command(
+      t.object({
+        machine: t.optional(t.string().describe("The sidebar node id of the machine whose logins these are; none: this machine.")),
+        login: t.string().describe("The login's email."),
+        before: t.optional(t.string().describe('The login of the same machine it lands before.')),
+        after: t.optional(t.string().describe('The login of the same machine it lands after; wins over before. Neither: last.')),
+      }),
+      done,
+      "A sidebar login dragged among its machine's logins: its new place in the mesh's shared login order. False outside a mesh.",
+    ),
     'cmd.daemon.restart': command(none(), done, 'Tray > Restart Daemon.'),
     'cmd.project.open': command(
       t.object({ login: t.string(), repo: t.optional(t.string()), kind: t.string() }),

@@ -8,9 +8,6 @@ import {
 } from "../sidebar/sidebarNodes";
 import type { TabEntry } from "./tabStrip";
 
-/** Why a login drag doesn't reorder the sidebar yet: no contract command writes the shared login order (M.ORCH-T4081). */
-export const LOGIN_REORDER_TIP = "Reordering logins waits on Core (M.ORCH-T4081)";
-
 /** What a drop does, on the rules of WPF's MaTabControl reorder, LoginDragDrop and LoginReorderDrag. */
 export type DropPlan =
   | { readonly kind: "moveTab"; readonly params: { readonly tabId: string; readonly toLogin: string } }
@@ -34,16 +31,6 @@ export type DropPlan =
   | { readonly kind: "rejected" };
 
 const REJECTED: DropPlan = { kind: "rejected" };
-
-/** The command a plan waits on, or undefined when it runs now (a tab reorder and a move to another login, here or on another machine, do). */
-export function waitingOn(plan: DropPlan): string | undefined {
-  switch (plan.kind) {
-    case "reorderLogin":
-      return LOGIN_REORDER_TIP;
-    default:
-      return undefined;
-  }
-}
 
 /** The neighbours a key lands between in `keys` (the new order): the one after it and the one before it. */
 function neighbours(keys: readonly string[], moved: string): { before?: string; after?: string } {

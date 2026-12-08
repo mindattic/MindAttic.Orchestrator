@@ -1,7 +1,7 @@
 import { TAB_DRAG_TYPE, toast } from "@mindattic/electron-react";
 import { useSyncExternalStore, type DragEvent } from "react";
 import { host } from "../host";
-import { waitingOn, type DropPlan } from "./drops";
+import type { DropPlan } from "./drops";
 
 let moving: ReadonlySet<string> = new Set();
 const listeners = new Set<() => void>();
@@ -25,16 +25,19 @@ export function useMovingTabs(): ReadonlySet<string> {
 
 /**
  * Runs a drop's plan: a reorder within one login's strip goes to cmd.tabs.reorder, a move to another login to cmd.tab.move, with
- * toNode when the login is another machine's (the CLI starts fresh there, then its tab here closes); one still waiting on Core
- * says why.
+ * toNode when the login is another machine's (the CLI starts fresh there, then its tab here closes), a login dragged among its
+ * machine's logins to cmd.logins.reorder.
  */
 export function useRunDrop(): (plan: DropPlan) => void {
   const move = host.useHostCall("cmd.tab.move");
   const reorder = host.useHostCall("cmd.tabs.reorder");
+  const reorderLogin = host.useHostCall("cmd.logins.reorder");
   return (plan) => {
-    const reason = waitingOn(plan);
-    if (reason) {
-      toast({ kind: "info", message: reason });
+    if (plan.kind === "reorderLogin") {
+      const { nodeId, ...place } = plan.params;
+      void reorderLogin.call({ machine: nodeId, ...place }).then((done) => {
+        if (!done) toast({ kind: "error", message: "Couldn't reorder the login." });
+      });
       return;
     }
     if (plan.kind === "reorderTab") {
