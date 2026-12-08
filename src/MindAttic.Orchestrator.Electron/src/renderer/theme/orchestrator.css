@@ -116,12 +116,11 @@ body {
   background: var(--orch-swatch);
 }
 
-/* The sidebar tree (M.ORCH-T3722): it fills the Sidebar's footer slot below the page links. */
-.ma-sidebar__footer:has(> .orch-sidebar-tree) {
+/* The sidebar tree (M.ORCH-T3722): it fills the Sidebar's content below the page links and the org strip, and scrolls itself. */
+.ma-sidebar__content:has(> .orch-sidebar-tree) {
   display: flex;
-  flex: 4;
-  min-height: 0;
-  padding: 0;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .orch-sidebar-tree {
