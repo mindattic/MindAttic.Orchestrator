@@ -134,3 +134,110 @@ in full. Electron ticket names are all `M.ORCH-T`; `none` means no ticket yet an
 ## Totals for the Main window section
 
 97 rows; 10 have no Electron ticket yet (rows 38, 47, 55, 56, 57, 60, 62, 88, 94 and 97).
+
+## View models and services (M.ORCH-T3861)
+
+Source paths are under `src/MindAttic.Orchestrator.Wpf/`; `MVM.x` is `ViewModels/MainViewModel.x.cs` and `TVM` is `ViewModels/TerminalsViewModel.cs`. Kind is
+command (an `ICommand` or host command), timer (a timer or timed refresh), service (a background watcher or loop) or logic (a rule or
+action the view model runs). `none` means no ticket yet and one has to be filed; `WPF-only` means the behaviour is a WPF workaround that Electron does not need.
+Most rules already live in Core's dashboard models (M.ORCH-T3679 to T3689, closed); the Electron ticket is the one that shows or runs it there.
+
+### Commands
+
+| # | Behaviour | Kind | WPF source | Electron ticket |
+| --- | --- | --- | --- | --- |
+| 1 | Select a repo tile, Refresh, Clear search, Use ticket text in the prompt | command | `MainViewModel.cs` (`SelectCommand`, `RefreshCommand`, `ClearSearchCommand`, `UseTicketCommand`) | M.ORCH-T3749 |
+| 2 | Start a session in the selected repo, Open its folder | command | `MainViewModel.cs` (`StartCommand`, `StartSessionAsync`, `OpenFolderCommand`) | M.ORCH-T3609 |
+| 3 | Dismiss and open a toast (opens the CLI or repo it names) | command | `MainViewModel.cs` (`DismissToastCommand`, `OpenToastCommand`), MVM.Terminal | M.ORCH-T3604 |
+| 4 | Open in Tickets, Open Tickets app, Show roadmap | command | `MainViewModel.cs`, MVM.AppBus (`OpenInTickets`, `StartTickets`) | M.ORCH-T3905, M.ORCH-T3835 |
+| 5 | Show worker for a ticket (`ShowWorker`) and Show target (`ShowAsync`) | command | MVM.AppBus, MVM.Show | M.ORCH-T3750 |
+| 6 | Toggle the logins panel, Settings, Project settings | command | MVM.Phases (`ToggleLoginsCommand`, `OpenSettingsCommand`, `OpenProjectSettingsCommand`) | M.ORCH-T3748 |
+| 7 | Inbox toggle, close, copy action | command | MVM.Inbox | M.ORCH-T3604 |
+| 8 | Inbox row actions: approve, clear waiting, release, delegate, work now, approve and decline an addition | command | MVM.Inbox (`ActInboxAsync`) | M.ORCH-T3604, M.ORCH-T3899 |
+| 9 | Notifications bell toggle and close | command | MVM.Notifications | M.ORCH-T3604 |
+| 10 | Plans toggle, close, open plan, reveal plan | command | MVM.Plans, MVM.Commands | M.ORCH-T3606 |
+| 11 | Dispatch, release and finish an assigned ticket; show its details; remove its worktree | command | MVM.Phases (`Dispatch`, `Release`, `Finish`, `ShowDetails`), `QueueViewModels.cs` | M.ORCH-T3606 |
+| 12 | Jump to the next waiting CLI | command | MVM.Waiting (`JumpToWaitingCommand`) | M.ORCH-T3753 |
+| 13 | Next and previous tab; select a tree child | command | MVM.Tabs, TVM (`NextCommand`, `PreviousCommand`) | M.ORCH-T3753, M.ORCH-T3722 |
+| 14 | Sign in a tab; Sign in all; Add login; Login and Log out of a login | command | MVM.Tabs (`SignInTabCommand`), MVM.Accounts, MVM.LoginCards, MVM.HostCommands | M.ORCH-T3745 |
+| 15 | User settings: open, save, cancel, reset limit | command | MVM.LoginCards | M.ORCH-T3745, M.ORCH-T3773 |
+| 16 | Lock and unlock a login | command | MVM.LoginCards (`ToggleLockCommand`) | M.ORCH-T3773 |
+| 17 | Delete a login (move its folder to a backup, remove its roster row) | command | MVM.LoginCards (`DeleteLoginCommand`) | M.ORCH-T3745 |
+| 18 | User management: save and delete a credential | command | MVM.UserManagement | M.ORCH-T3745 |
+| 19 | Rename a login; set a login's colour | command | MVM.HostCommands, MVM.WorkCommands, MVM.TaskColors | M.ORCH-T3748 |
+| 20 | Switch organization; set the org limit; set the billing destination | command | MVM.HostCommands, MVM.Orgs, MVM.Billing | M.ORCH-T3746, M.ORCH-T3773 |
+| 21 | New CLI, Open project, Refresh projects | command | MVM.WorkCommands, `NewCliViewModel.cs` | M.ORCH-T3609, M.ORCH-T3742 |
+| 22 | Close, rename and move a tab | command | MVM.WorkCommands, TVM (`CloseCommand`, `Rename`) | M.ORCH-T3725 |
+| 23 | Move a CLI to another account (targets, move, pending-move lock) | command | MVM.Move, `PendingMoves.cs` | M.ORCH-T3725, M.ORCH-T3691 |
+| 24 | Quicksave the shown CLI; Quick save all; Quick load all; Usage report | command | MVM.Save, MVM.HostCommands, MVM.Report | M.ORCH-T3891, M.ORCH-T3612 |
+| 25 | Commit all dirty projects | command | MVM.Tabs (`CommitAllProjectsAsync`) | M.ORCH-T3744 |
+| 26 | Prompt queue: move up, move down, cancel; compose and add with images | command | `PromptQueueViewModel.cs` | M.ORCH-T3605 |
+| 27 | Send a prompt to a repo's CLI from its tile | command | `RepoTileViewModel.cs` (`SendCommand`) | M.ORCH-T3749 |
+| 28 | Per-pane share, mask, pause; Pause all, Share all | command | TVM (`ToggleShareCommand`, `ToggleMaskCommand`, `TogglePauseCommand`, `PauseAllCommand`, `ShareAllCommand`) | none |
+| 29 | Mesh sidebar actions: pop out, add on a peer, stop on a peer, open here, sign in on a peer | command | MVM.Mesh, `MeshSidebar.cs` | M.ORCH-T3722, M.ORCH-T3622 |
+
+### Timers, refreshes and background services
+
+| # | Behaviour | Kind | WPF source | Electron ticket |
+| --- | --- | --- | --- | --- |
+| 30 | The dashboard refresh pass (snapshot read off the UI thread, scoped per login, queued when one is running) and its apply in slices | timer | MVM (`RefreshPassAsync`, `ApplyAsync`), `UiSlices.cs` | M.ORCH-T3771, M.ORCH-T3772 |
+| 31 | Pushed state and figures from the stream, live five-hour and weekly numbers | service | MVM.Stream, MVM.State | M.ORCH-T3720, M.ORCH-T3900 |
+| 32 | Live-dialed intervals read from the Vault setting at each refresh | logic | `DashboardTimings.cs` | none |
+| 33 | Mesh dashboard read every MeshDashboardReadSeconds (logins, members, stats, resources, accounts) | timer | MVM.Mesh (`meshTimer`, `MeshTick`) | M.ORCH-T3756 |
+| 34 | Mesh UI replica follow: shared colours, tab order, expand state, hints, lost-edit and not-applied toasts | service | MVM.Mesh, MVM.TaskColors, MVM.Terminals, MVM.Expansion | M.ORCH-T3623, M.ORCH-T3756 |
+| 35 | Presence mark published every 5 s and read for the sidebar | timer | MVM.Presence (`presenceTimer`), MVM.PresenceSidebar | M.ORCH-T3873 |
+| 36 | Shared lock follow | service | MVM.LockSync | M.ORCH-T3873 |
+| 37 | Waiting-CLI scan every 300 ms and its 1 s watch; tab flag and notice | timer | MVM.Waiting (`waitingTimer`, `waitingWatch`) | M.ORCH-T3725, M.ORCH-T3604 |
+| 38 | Tab clock: last-updated and stale-usage lines and token counts, once a minute | timer | MVM.TabStatus (`clockTimer`, `CountTabTokens`) | M.ORCH-T3681, M.ORCH-T3921 |
+| 39 | Tab status: light, activity, thinking word, counts, locked and disabled words, usage text | logic | MVM.TabStatus | M.ORCH-T3725, M.ORCH-T3681 |
+| 40 | Tabs mirror: the tab list written for other readers | service | MVM.TabsMirror | M.ORCH-T3778 |
+| 41 | Accounts, billing, orgs, agents, live activity, host stats and drives applied from each snapshot | logic | MVM.Accounts, MVM.Billing, MVM.Orgs, MVM.Agents, MVM.LiveActivity, MVM.HostStats | M.ORCH-T3739, M.ORCH-T3900 |
+| 42 | Assigned tickets, closed tickets, user queues and friendly ticket names | logic | MVM.Assigned | M.ORCH-T3606, M.ORCH-T3900 |
+| 43 | Notices: stale checkouts, machines waiting to join, cap, dismiss, mesh lines | logic | MVM.Notices | M.ORCH-T3604, M.ORCH-T3899 |
+| 44 | Shared toasts published and pruned across the mesh | logic | `SharedToasts.cs`, MVM (`PruneToasts`) | M.ORCH-T3604 |
+| 45 | Remote consent toasts from the consent client | logic | MVM.HostStats (`ShowConsentToasts`) | M.ORCH-T3604 |
+| 46 | Plans and phases read, phase fractions, roadmap | logic | MVM.Plans, MVM.Phases | M.ORCH-T3606, M.ORCH-T3900 |
+| 47 | Allocate tick each refresh and the allocate-paused line | service | MVM.Phases (`allocate.Tick`), MVM.HostStats | M.ORCH-T3773, M.ORCH-T3825 |
+| 48 | Disk and node admission gate before a session starts | logic | MVM (`StartSessionAsync`: `DiskGuard`, `NodeAdmission`) | M.ORCH-T3839, M.ORCH-T3877 |
+| 49 | Restore state captured on exit and reselected on start; restore-all on start | service | MVM.Restore, MVM.Save (`RestoreAllOnStartAsync`) | M.ORCH-T3613 |
+| 50 | Stop all timers on shutdown | logic | MVM.TimerShutdown | WPF-only |
+| 51 | Idle parking: park each CLI idle past ParkIdleCliMinutes, one-shot timer to the soonest due | timer | `IdleParker.cs` | none |
+| 52 | Launcher respawn: a new Launcher opens when a login's last CLI tab closes | logic | `LauncherRespawn.cs`, `AfterChange.cs` | none |
+| 53 | UI-thread scheduler and after-notification posting | service | `WpfUiScheduler.cs`, `AfterChange.cs` | WPF-only (M.ORCH-T3762 covers budgets) |
+| 54 | Repo tile and host row updates and per-second ticks | timer | `RepoTileViewModel.cs` (`Tick`, `Update`) | M.ORCH-T3749 |
+| 55 | Agent and state colours, accessible palette | logic | `Palette.cs` | M.ORCH-T3648 |
+| 56 | Esc closes the topmost panel; value converters | logic | `WindowCommands.cs` | M.ORCH-T3753 |
+
+### Terminal view model (TerminalsViewModel.cs)
+
+| # | Behaviour | Kind | WPF source | Electron ticket |
+| --- | --- | --- | --- | --- |
+| 57 | Open a pane (local, hosted, mirrored), Undock, Close asked, Kill | logic | TVM (`Open`, `Undock`, `CloseAsked`, `Kill`) | M.ORCH-T3601, M.ORCH-T3692 |
+| 58 | Reattach and resync to TermHost sessions at start; orphan watch | service | TVM (`ReattachAsync`, `ResyncAsync`, `WatchForOrphan`) | M.ORCH-T3692 |
+| 59 | Session events and watcher events from TermHost | service | TVM (`OnTermSession`, `OnWatchers`) | M.ORCH-T3692 |
+| 60 | Typing window and not-sent timers | timer | TVM (`typingTimer`, `notSentTimer`) | M.ORCH-T3602 |
+| 61 | Presume-busy timer after input | timer | TVM (`presumeTimer`, `Presume`) | none |
+| 62 | Prune ended tabs after EndedTabMinutes | timer | TVM (`PruneEnded`) | none |
+| 63 | Publish timer for pane state at 300 ms | timer | TVM (`publishTimer`) | M.ORCH-T3720 |
+| 64 | Agent status, remote activity and pushed state applied to a pane | logic | TVM (`ApplyAgentStatus`, `ApplyRemoteActivity`, `ApplyPushedState`) | M.ORCH-T3725, M.ORCH-T3727 |
+| 65 | Rename, auto-name, recolour, order and login look | logic | TVM (`Rename`, `ConsiderAutoName`, `Recolor`, `SetOrder`, `ApplyLook`) | M.ORCH-T3725 |
+| 66 | Park and unpark a pane | logic | TVM (`MarkParked`, `Unpark`) | none |
+| 67 | Working sets per pane | logic | TVM (`ApplyWorkingSets`) | none |
+| 68 | Broadcast state read and applied to panes | logic | TVM (`ReadBroadcast`, `SetBroadcast`) | none |
+| 69 | Prompt queue sync per session | logic | TVM (`SyncQueues`, `QueueOf`) | M.ORCH-T3605 |
+| 70 | Input, selection, bracketed paste and host mode follow | logic | TVM (`WriteInput`, `ReadSelection`, `SetLocalBracketed`, `FollowHostMode`) | M.ORCH-T3601, M.ORCH-T3602 |
+
+### Services
+
+| # | Behaviour | Kind | WPF source | Electron ticket |
+| --- | --- | --- | --- | --- |
+| 71 | Desktop pin: keep MindAttic windows on Desktop 1 (event hooks, scope policy) | service | `Services/DesktopPinWatcher.cs`, `Services/DesktopPinPolicy.cs` | M.ORCH-T3754 |
+| 72 | Virtual desktop access | service | `Services/VirtualDesktops.cs` | M.ORCH-T3754 |
+| 73 | Timelapse frame capture on a timer, frames kept across restarts | timer | `Services/TimelapseCapture.cs` | M.ORCH-T3755 |
+| 74 | Timelapse GIF stitching | service | `Services/TimelapseGif.cs` | M.ORCH-T3755 |
+| 75 | Render fault logging with GPU memory and commit charge | service | `Services/RenderFaults.cs` | none |
+| 76 | Restart into session restore after the render thread fails | service | `Services/RenderRestart.cs` | M.ORCH-T3717 |
+
+### Totals for the view models and services section
+
+76 rows. Rows with no Electron ticket yet: 10 (rows 28, 32, 51, 52, 61, 62, 66, 67, 68, 75); a ticket for each is for M.ORCH-T3832 to file.
