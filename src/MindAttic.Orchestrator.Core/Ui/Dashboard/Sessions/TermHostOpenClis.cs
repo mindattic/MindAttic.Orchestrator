@@ -13,10 +13,12 @@ namespace MindAttic.Orchestrator.Ui.Dashboard.Sessions;
 /// <c>orchestrator send</c> does). No CLI is on screen here, so a page names the one it shows; what a run did is a shared toast.
 /// <paramref name="sessions"/> lists the TermHost sessions (<see cref="TermSessions.Enumerate()"/> by default) and
 /// <paramref name="type"/> types text and Enter into the session an id names; <paramref name="start"/> starts a request's CLI in a
-/// new TermHost and gives its session id (<see cref="TermLauncher"/> by default).
+/// new TermHost and gives its session id (<see cref="TermLauncher"/> by default); <paramref name="badges"/> reads each session's
+/// badge (<see cref="TermActivity.Read"/> by default), which says its CLI's pid and the Claude session it is in (M.ORCH-T4292).
 /// </summary>
 public sealed class TermHostOpenClis(DashboardModel model, Func<IReadOnlyList<TermSessionRecord>>? sessions = null,
-    Func<string, string, Task<bool>>? type = null, Func<PaneRequest, string>? start = null) : IOpenClis
+    Func<string, string, Task<bool>>? type = null, Func<PaneRequest, string>? start = null,
+    Func<IReadOnlyDictionary<string, TermActivityEntry>>? badges = null) : IOpenClis
 {
     private readonly ConcurrentDictionary<string, Cli> clis = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, (string Id, DateTime AtUtc)> reopened = new(StringComparer.OrdinalIgnoreCase);
@@ -59,6 +61,8 @@ public sealed class TermHostOpenClis(DashboardModel model, Func<IReadOnlyList<Te
     {
         var running = Running();
         if (tab.HostId is { Length: > 0 } host && running.TryGetValue(host, out var session)) return Known(host, session, tab.Request.Title);
+        if (tab.SessionId is { Length: > 0 } claude && Badges().FirstOrDefault(b => string.Equals(b.Value.SessionId, claude, StringComparison.OrdinalIgnoreCase)) is { Key: { } term }
+            && running.TryGetValue(term, out var same)) return Known(term, same, tab.Request.Title);
         if (KeyOf(tab) is not { } key || !reopened.TryGetValue(key, out var was)) return null;
         if (running.TryGetValue(was.Id, out var again)) return Known(was.Id, again, tab.Request.Title);
         if (DateTime.UtcNow - was.AtUtc < OpenCliLoadAll.ReadyTimeout) return clis.GetOrAdd(was.Id, id => new(this, id) { Name = tab.Request.Title, Directory = tab.Request.Directory });
@@ -132,6 +136,8 @@ public sealed class TermHostOpenClis(DashboardModel model, Func<IReadOnlyList<Te
         return running;
     }
 
+    private IReadOnlyDictionary<string, TermActivityEntry> Badges() => badges is not null ? badges() : TermActivity.Read(DateTime.UtcNow);
+
     private Task<bool> TypeAsync(string id, string text) =>
         type is not null ? type(id, text) : TermHostInput.SendAsync(TermProtocol.PipeName(id), text, submit: true, CancellationToken.None);
 
@@ -145,11 +151,11 @@ public sealed class TermHostOpenClis(DashboardModel model, Func<IReadOnlyList<Te
 
         public string? Login { get; set; }
 
-        public string? SessionId => null;
+        public string? SessionId => owner.Badges().TryGetValue(id, out var entry) ? entry.SessionId : null;
 
         public string? TermId => id;
 
-        public int? CliPid => TermActivity.Read(DateTime.UtcNow).TryGetValue(id, out var entry) ? entry.CliPid : null;
+        public int? CliPid => owner.Badges().TryGetValue(id, out var entry) ? entry.CliPid : null;
 
         public bool Ended => !owner.Running().ContainsKey(id);
 

@@ -14,6 +14,8 @@ public sealed record TermActivityEntry(
 {
     [JsonPropertyName("agent"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Agent { get; init; }
     [JsonPropertyName("cliPid"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? CliPid { get; init; }
+    /// <summary>The Claude session its CLI is in now (M.ORCH-T4292), which a restore resumes it on; null when not known.</summary>
+    [JsonPropertyName("sessionId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? SessionId { get; init; }
     [JsonPropertyName("model"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Model { get; init; }
     [JsonPropertyName("ticket"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Ticket { get; init; }
     [JsonPropertyName("contextPercent"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public double? ContextPercent { get; init; }
@@ -24,7 +26,7 @@ public sealed record TermActivityEntry(
     [JsonPropertyName("askingText"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? AskingText { get; init; }
 
     /// <summary>What a change to this badge is judged by: every field, so a new model or ticket is published too.</summary>
-    public string ChangeKey => $"{Activity}/{Subagents}/{Agent}/{CliPid}/{Model}/{Ticket}/{ContextPercent:0}/{PacedUntilUtc:O}/{AskingText}";
+    public string ChangeKey => $"{Activity}/{Subagents}/{Agent}/{CliPid}/{SessionId}/{Model}/{Ticket}/{ContextPercent:0}/{PacedUntilUtc:O}/{AskingText}";
 }
 
 /// <summary>
