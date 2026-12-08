@@ -349,6 +349,13 @@ CLIs directly) and a compromised owner who approves a join.
 | Logs | n/a | n/a | n/a | no keys, codes, tokens or channel payloads logged; NodeIds and machine names are | log growth capped by LogPruner | n/a |
 
 **Security review (M.ORCH-T3709)** checks each row: key storage, certificate validation (including the expected
+- **As built (M.ORCH-T3706).** The setting is `GatewaySettings.MeshTransport` (Settings modal, Vault Gateway group;
+  `orchestrator gateway --transport tailscale|mindattic|both`), read through `Term.MeshTransportChoice`. The overlay is
+  `Mesh/Transport/TransportOverlay` (kind `MindAtticTransport`), which `MeshLinkHost` registers with
+  `MeshOverlayChoice.Register` when it starts the links. Its peers are named by machine with the NodeId as `DnsName`;
+  `ResolveAsync` answers null, since a transport peer has no IP address. `MeshPeers.Routes(transport, machine)` gives
+  the ways to reach a machine in the order to try them: the transport before Tailscale under `both`, and an online route
+  before an offline one.
 NodeId on dial), replay, downgrade, join brute force, relay abuse, secrets in logs. Each finding is fixed or filed.
 
 ## 12. Migration off Tailscale (M.ORCH-T3706 to T3710)

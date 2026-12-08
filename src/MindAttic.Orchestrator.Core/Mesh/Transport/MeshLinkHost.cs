@@ -59,6 +59,7 @@ public sealed class MeshLinkHost : IAsyncDisposable
     {
         if (LoadSecurity(new RosterStore(rosterFile ?? RosterStore.DefaultFile)) is not var (security, store, enrolled)) return null;
         var manager = new PeerConnectionManager(security, options, log, channels is null ? null : new ChannelRegistry(channels));
+        Term.MeshOverlayChoice.Register(TransportOverlay.For(manager, store));
         MeshLinkHost? started = null;
         MeshTraversal? paths = null;
         if (dial is null && traversal is not null && !string.IsNullOrWhiteSpace(traversal.Rendezvous))

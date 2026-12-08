@@ -18,6 +18,10 @@ public sealed record GatewaySettings
     /// <c>both</c> (<see cref="Term.MeshOverlayChoice"/>). <c>orchestrator mesh serve</c> binds the gateway on each one's address.</summary>
     public string MeshOverlay { get; init; } = Term.MeshOverlayChoice.Default;
 
+    /// <summary>How this node reaches its peers, the <c>mesh.transport</c> setting (M.ORCH-T3706): <c>tailscale</c> (the default),
+    /// <c>mindattic</c> or <c>both</c> (<see cref="Term.MeshTransportChoice"/>).</summary>
+    public string MeshTransport { get; init; } = Term.MeshTransportChoice.Default;
+
     /// <summary>The addresses in <see cref="Bind"/>, trimmed, without blanks.</summary>
     public static IReadOnlyList<string> BindList(string? bind) =>
         (bind ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);

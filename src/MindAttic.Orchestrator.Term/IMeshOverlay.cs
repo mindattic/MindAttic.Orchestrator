@@ -65,6 +65,10 @@ public enum MeshOverlayKind
 
     /// <summary>MindAttic.Mesh, the self-hosted overlay that replaces Tailscale (M.ORCH-T3363).</summary>
     MindAtticMesh,
+
+    /// <summary>The MindAttic mesh transport (docs/electron/mesh-transport.md section 10, M.ORCH-T3706): mutual-TLS links between
+    /// Orchestrator processes, peers named by NodeId; it has no IP addresses of its own.</summary>
+    MindAtticTransport,
 }
 
 /// <summary>Another node on the overlay.</summary>

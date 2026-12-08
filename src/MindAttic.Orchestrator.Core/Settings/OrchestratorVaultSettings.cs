@@ -3684,6 +3684,12 @@ public sealed class OrchestratorGatewayVaultSettings
     [SettingChoices(Term.MeshOverlayChoice.Tailscale, Term.MeshOverlayChoice.MindAtticMesh, Term.MeshOverlayChoice.Both)]
     public string MeshOverlay { get; set; } = Term.MeshOverlayChoice.Default;
 
+    /// <summary>How this node reaches its peers, <c>mesh.transport</c> (M.ORCH-T3706); per node, like the rest of these.</summary>
+    [Setting("Mesh transport", Group = "Gateway", Order = 2,
+        Help = "How this machine reaches the other machines of the mesh: tailscale (the default), mindattic (the MindAttic mesh transport), or both, which tries the MindAttic transport first and falls back to Tailscale.")]
+    [SettingChoices(Term.MeshTransportChoice.Tailscale, Term.MeshTransportChoice.MindAttic, Term.MeshTransportChoice.Both)]
+    public string MeshTransport { get; set; } = Term.MeshTransportChoice.Default;
+
     /// <summary>The TCP port the gateway listens on.</summary>
     [Setting("Port", Group = "Gateway", Order = 3)]
     [SettingRange(1, 65535)]
@@ -3749,6 +3755,7 @@ public sealed class OrchestratorGatewayVaultSettings
         Enabled = g.Enabled,
         Bind = g.Bind,
         MeshOverlay = Term.MeshOverlayChoice.Normalize(g.MeshOverlay) ?? Term.MeshOverlayChoice.Default,
+        MeshTransport = Term.MeshTransportChoice.Normalize(g.MeshTransport) ?? Term.MeshTransportChoice.Default,
         Port = g.Port,
         CertPath = g.CertPath,
         CertThumbprint = g.CertThumbprint,
@@ -3768,6 +3775,7 @@ public sealed class OrchestratorGatewayVaultSettings
         Enabled = Enabled,
         Bind = string.IsNullOrWhiteSpace(Bind) ? g.Bind : Bind,
         MeshOverlay = Term.MeshOverlayChoice.Normalize(MeshOverlay) ?? g.MeshOverlay,
+        MeshTransport = Term.MeshTransportChoice.Normalize(MeshTransport) ?? g.MeshTransport,
         Port = Port,
         CertPath = string.IsNullOrWhiteSpace(CertPath) ? null : CertPath,
         CertThumbprint = string.IsNullOrWhiteSpace(CertThumbprint) ? null : CertThumbprint,

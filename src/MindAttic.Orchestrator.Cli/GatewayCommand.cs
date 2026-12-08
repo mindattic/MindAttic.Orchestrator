@@ -24,6 +24,10 @@ internal sealed class GatewayCommand : Command<GatewayCommand.Settings>
         [Description("Which mesh overlay this machine runs on: tailscale (default), mindattic-mesh, or both; orchestrator mesh serve binds on each one's address.")]
         public string? Overlay { get; init; }
 
+        [CommandOption("--transport <TRANSPORT>")]
+        [Description("How this machine reaches its mesh peers (mesh.transport): tailscale (default), mindattic, or both (the MindAttic transport first, Tailscale as the fallback).")]
+        public string? Transport { get; init; }
+
         [CommandOption("--port <PORT>")]
         public int? Port { get; init; }
 
@@ -73,6 +77,12 @@ internal sealed class GatewayCommand : Command<GatewayCommand.Settings>
             { AnsiConsole.MarkupLine($"[red]--overlay is one of {string.Join(", ", MeshOverlayChoice.Names)}.[/]"); return 1; }
             g = g with { MeshOverlay = chosen };
         }
+        if (settings.Transport is { } transport)
+        {
+            if (MeshTransportChoice.Normalize(transport) is not { } chosen || transport.Trim().Length == 0)
+            { AnsiConsole.MarkupLine($"[red]--transport is one of {string.Join(", ", MeshTransportChoice.Names)}.[/]"); return 1; }
+            g = g with { MeshTransport = chosen };
+        }
         if (settings.Port is { } port)
         {
             if (port is < 1 or > 65535) { AnsiConsole.MarkupLine("[red]--port is 1 to 65535.[/]"); return 1; }
@@ -100,6 +110,7 @@ internal sealed class GatewayCommand : Command<GatewayCommand.Settings>
         AnsiConsole.MarkupLine($"Team gateway: {(g.Enabled ? "[green]on[/]" : "[grey]off[/]")} · {Markup.Escape(string.Join(", ", GatewaySettings.BindList(g.Bind).Select(b => $"https://{b}:{g.Port}")))} · owner {Markup.Escape(g.Owner ?? Environment.UserName)} · tokens {g.TokenMinutes} min");
         AnsiConsole.MarkupLine($"Mesh overlay: {Markup.Escape(MeshOverlayChoice.Normalize(g.MeshOverlay) ?? g.MeshOverlay)}" +
                                (settings.Overlay is not null && g.Enabled ? " [grey](orchestrator mesh serve rebinds the gateway on its addresses)[/]" : ""));
+        AnsiConsole.MarkupLine($"Mesh transport: {Markup.Escape(MeshTransportChoice.Normalize(g.MeshTransport) ?? g.MeshTransport)}");
         AnsiConsole.MarkupLine("Certificate: " + Markup.Escape(
             !string.IsNullOrWhiteSpace(g.CertThumbprint) ? $"thumbprint {g.CertThumbprint}"
             : !string.IsNullOrWhiteSpace(g.CertPath) ? g.CertPath

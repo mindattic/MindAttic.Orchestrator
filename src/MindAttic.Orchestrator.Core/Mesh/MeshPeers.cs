@@ -80,6 +80,24 @@ public static class MeshPeers
         return new(peers, orphans, nowUtc);
     }
 
+    /// <summary>One way to reach a peer: the overlay it goes over and the peer as that overlay knows it.</summary>
+    public sealed record Route(Term.MeshOverlayKind Via, Term.MeshOverlayPeer Peer);
+
+    /// <summary>The ways to reach <paramref name="machine"/> under the <c>mesh.transport</c> setting <paramref name="transport"/>
+    /// (M.ORCH-T3706, <see cref="Term.MeshTransportChoice"/>), in the order to try them: each selected overlay this build has
+    /// (<paramref name="overlayOf"/>, <see cref="Term.MeshOverlayChoice.Of"/> by default) that knows a peer by that machine, short or
+    /// host name; with <c>both</c> the transport comes before Tailscale, and an online route before an offline one.</summary>
+    public static IReadOnlyList<Route> Routes(string? transport, string machine, Func<Term.MeshOverlayKind, Term.IMeshOverlay?>? overlayOf = null) =>
+        [.. Term.MeshTransportChoice.Kinds(transport)
+            .Select(kind => (overlayOf ?? Term.MeshOverlayChoice.Of)(kind))
+            .OfType<Term.IMeshOverlay>()
+            .SelectMany(o => o.Peers()
+                .Where(p => string.Equals(p.Name, machine, StringComparison.OrdinalIgnoreCase)
+                            || string.Equals(p.HostName, machine, StringComparison.OrdinalIgnoreCase))
+                .Take(1)
+                .Select(p => new Route(o.Kind, p)))
+            .OrderBy(r => r.Peer.Online ? 0 : 1)];
+
     /// <summary>Reads the mesh for a dashboard; null when this machine isn't in a mesh. Throws <see cref="SqlException"/> when the
     /// shared database can't be reached.</summary>
     public static Snapshot? Read(OrchestratorSettings settings, MeshConfig? config = null)

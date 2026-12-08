@@ -66,16 +66,23 @@ public static class MeshOverlayChoice
     /// <summary>Whether <paramref name="ip"/> lies in the range of any overlay <paramref name="choice"/> selects.</summary>
     public static bool IsOverlayAddress(string? choice, IPAddress ip) => Kinds(choice).Any(k => InRange(k, ip));
 
-    private static IMeshOverlay? mindAtticMesh;
+    private static IMeshOverlay? mindAtticMesh, mindAtticTransport;
 
-    /// <summary>Registers the MindAttic.Mesh implementation (M.ORCH-T3390); until then that overlay has none here.</summary>
+    /// <summary>Registers the MindAttic.Mesh implementation (M.ORCH-T3390) or the MindAttic transport's (M.ORCH-T3706); until then
+    /// that one has none here.</summary>
     public static void Register(IMeshOverlay overlay)
     {
         if (overlay.Kind == MeshOverlayKind.MindAtticMesh) mindAtticMesh = overlay;
+        else if (overlay.Kind == MeshOverlayKind.MindAtticTransport) mindAtticTransport = overlay;
     }
 
     /// <summary>The implementation of <paramref name="kind"/>; null when this build has none for it.</summary>
-    public static IMeshOverlay? Of(MeshOverlayKind kind) => kind == MeshOverlayKind.Tailscale ? TermTailscale.Overlay : mindAtticMesh;
+    public static IMeshOverlay? Of(MeshOverlayKind kind) => kind switch
+    {
+        MeshOverlayKind.Tailscale => TermTailscale.Overlay,
+        MeshOverlayKind.MindAtticMesh => mindAtticMesh,
+        _ => mindAtticTransport,
+    };
 
     /// <summary>The overlays <paramref name="choice"/> selects that this build has an implementation of, Tailscale first.</summary>
     public static IReadOnlyList<IMeshOverlay> Selected(string? choice) => [.. Kinds(choice).Select(Of).OfType<IMeshOverlay>()];
@@ -84,4 +91,44 @@ public static class MeshOverlayChoice
     /// binds.</summary>
     public static IReadOnlyList<string> SelfAddresses(string? choice) =>
         [.. Selected(choice).Select(o => o.SelfIpv4()).OfType<string>().Distinct(StringComparer.Ordinal)];
+}
+
+/// <summary>
+/// How this node reaches its peers (M.ORCH-T3706, docs/electron/mesh-transport.md sections 10 and 12): the per-node
+/// <c>mesh.transport</c> setting, <see cref="Tailscale"/> (the default until the cut-over), <see cref="MindAttic"/> (the MindAttic
+/// mesh transport, <see cref="MeshOverlayKind.MindAtticTransport"/>) or <see cref="Both"/>, which tries the transport first and
+/// falls back to Tailscale.
+/// </summary>
+public static class MeshTransportChoice
+{
+    /// <summary>The setting's values, as stored and as the CLI and the Settings modal take them.</summary>
+    public const string Tailscale = "tailscale", MindAttic = "mindattic", Both = "both";
+
+    /// <summary>Tailscale until the owner signs off on the cut-over (M.ORCH-T3710).</summary>
+    public const string Default = Tailscale;
+
+    /// <summary>Every value, in the order the Settings modal lists them.</summary>
+    public static IReadOnlyList<string> Names { get; } = [Tailscale, MindAttic, Both];
+
+    /// <summary>The value <paramref name="value"/> names (blank is <see cref="Default"/>); null when it names none.</summary>
+    public static string? Normalize(string? value) => value?.Trim().ToLowerInvariant() switch
+    {
+        null or "" => Default,
+        "tailscale" or "ts" => Tailscale,
+        "mindattic" or "mindattic-transport" or "transport" => MindAttic,
+        "both" => Both,
+        _ => null,
+    };
+
+    /// <summary>The ways <paramref name="choice"/> reaches a peer, in the order to try them; an unknown value is the default.</summary>
+    public static IReadOnlyList<MeshOverlayKind> Kinds(string? choice) => (Normalize(choice) ?? Default) switch
+    {
+        MindAttic => [MeshOverlayKind.MindAtticTransport],
+        Both => [MeshOverlayKind.MindAtticTransport, MeshOverlayKind.Tailscale],
+        _ => [MeshOverlayKind.Tailscale],
+    };
+
+    /// <summary>The overlays <paramref name="choice"/> selects that this build has an implementation of, in the order to try them.</summary>
+    public static IReadOnlyList<IMeshOverlay> Selected(string? choice) =>
+        [.. Kinds(choice).Select(MeshOverlayChoice.Of).OfType<IMeshOverlay>()];
 }
