@@ -2,6 +2,7 @@ import { EmptyState } from "@mindattic/electron-react";
 import type { PageProps } from "@mindattic/electron-shell";
 import type { ComponentType } from "react";
 import { panelTitle, type PanelName } from "../app/routes";
+import { DashboardWindow } from "../dashboard/DashboardWindow";
 import { HostStats } from "../live/HostStats";
 import { LiveActivity } from "../live/LiveActivity";
 import { UserManagementModal } from "../people/UserManagementModal";
@@ -32,6 +33,7 @@ const panelComponents: Partial<Record<PanelName, ComponentType>> = {
   hostStats: HostStats,
   users: UserManagementModal,
   people: UsersWindow,
+  dashboard: DashboardWindow,
 };
 
 /** panel/{name}: one of the dashboard's panels. */
@@ -40,5 +42,9 @@ export function PanelPage({ params }: PageProps) {
   const title = panelTitle(name);
   const Panel = title ? panelComponents[name as PanelName] : undefined;
   if (Panel) return <Panel />;
-  return title ? <EmptyState title={title} /> : <EmptyState title="No such panel" description={`No panel is named ${name}.`} />;
+  return title ? (
+    <EmptyState title={title} />
+  ) : (
+    <EmptyState title="No such panel" description={`No panel is named ${name}.`} />
+  );
 }
