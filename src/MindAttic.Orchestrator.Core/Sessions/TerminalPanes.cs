@@ -104,7 +104,7 @@ public sealed record PaneRequest(string Title, string Directory)
     /// <summary>This direct claude.exe pane bills the Vault key (M.ORCH-T3431): restarted onto it (<see cref="BillsApiKey"/>), or
     /// opened on the API key's person, whose every CLI does, a reopened one included.</summary>
     [JsonIgnore]
-    public bool UsesApiKey => DirectClaude && (BillsApiKey || Billing.ApiKeyPerson.Is(Login));
+    public bool UsesApiKey => DirectClaude && ClaudeLaunchEnv.BillsApiKey(Login, BillsApiKey ? ClaudeLaunchEnv.Api : null);
 
     /// <summary><see cref="Command"/> is a non-Claude provider's own exe (Codex, Gemini or Kimi, M.ORCH-T3322,
     /// <see cref="ProviderCommands"/>), not a Launcher <c>host</c> command: its key reaches it on the TermHost's environment
@@ -216,14 +216,8 @@ public sealed record PaneRequest(string Title, string Directory)
     /// <c>CLAUDE_CONFIG_DIR</c>, and the long-lived token (<see cref="LoginTokens.TabEnv"/>) a Launcher tab would have set. Then
     /// <see cref="BillingVariable"/> says which of them it started on (M.ORCH-T3553): <c>api</c> with the Vault key on its
     /// environment, <c>token</c> with the login's token, else <c>login</c>, so the context gate can name it though Claude Code
-    /// hides those credentials from hooks. Empty otherwise.</summary>
-    internal string DirectClaudeSetup() => !DirectClaude ? "" :
-        (ConfigDir is { Length: > 0 } dir ? $"$env:{AccountDirs.EnvVar} = {AccountDirs.Ps(dir)}; " : "") +
-        (UsesApiKey
-            ? $"Remove-Item Env:{LoginTokens.EnvVar},Env:ANTHROPIC_AUTH_TOKEN -ErrorAction SilentlyContinue; " +
-              $"$env:{BillingVariable} = $(if ($env:ANTHROPIC_API_KEY) {{ 'api' }} else {{ 'login' }}); "
-            : LoginTokens.Default.TabEnv(ConfigDir, DateTime.UtcNow) +
-              $"$env:{BillingVariable} = $(if ($env:{LoginTokens.EnvVar}) {{ 'token' }} else {{ 'login' }}); ");
+    /// hides those credentials from hooks. Empty otherwise. The rules are <see cref="ClaudeLaunchEnv"/>'s, which a chat shares (M.ORCH-T3652).</summary>
+    internal string DirectClaudeSetup() => !DirectClaude ? "" : ClaudeLaunchEnv.Default.PaneSetup(ConfigDir, UsesApiKey);
 
     /// <summary>The variable a pane on the API key's person carries (M.ORCH-T906): <c>api</c>, so a process in it can tell it bills
     /// API credits. The key itself is never set here: MindAttic.Launcher reads it from the Vault at each CLI's launch.</summary>
