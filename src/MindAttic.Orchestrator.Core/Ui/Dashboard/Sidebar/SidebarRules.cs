@@ -133,6 +133,32 @@ public static class SidebarRules
             expansion.SetLoginOrder(machine, login, order);
     }
 
+    /// <summary>Runs <see cref="ReorderLoginsCommand"/> over the tree as <paramref name="slice"/> shows it (M.ORCH-T4081): the login
+    /// takes its place among its machine's logins (after <c>After</c>, else before <c>Before</c>, else last) and <see cref="MoveLogin"/>
+    /// shares it. False outside a mesh (<paramref name="expansion"/> null), for a machine or login the tree doesn't show, and for a
+    /// neighbour that isn't another login of that machine. <paramref name="globalEmail"/> is this machine's global login.</summary>
+    public static bool Reorder(SidebarSlice slice, ReorderLoginsCommand p, MeshNodeExpansion? expansion, string? globalEmail = null)
+    {
+        if (expansion is null) return false;
+        var machine = slice.Machines.FirstOrDefault(m => p.Machine is null ? m.IsThis : m.NodeId.Equals(p.Machine, StringComparison.OrdinalIgnoreCase));
+        if (machine is null) return false;
+        var logins = machine.Logins.Select(l => l.Email).ToList();
+        var from = logins.FindIndex(l => l.Equals(p.Login, StringComparison.OrdinalIgnoreCase));
+        if (from < 0) return false;
+        var moved = logins[from];
+        logins.RemoveAt(from);
+        var at = logins.Count;
+        if ((p.After ?? p.Before) is { } neighbour)
+        {
+            var index = logins.FindIndex(l => l.Equals(neighbour, StringComparison.OrdinalIgnoreCase));
+            if (index < 0) return false;
+            at = p.After is null ? index : index + 1;
+        }
+        logins.Insert(at, moved);
+        MoveLogin(machine.NodeId, logins, moved, expansion, machine.IsThis ? globalEmail : null);
+        return true;
+    }
+
     /// <summary>How a login's CLIs are listed under it (M.ORCH-T2913): the mesh-wide tab rule (<see cref="TabOrder"/>), so every
     /// repo family's CLIs (Dissertation.*, REA.*, GTFO.*) sit together, each family by start time, the same on every node.</summary>
     public static readonly IComparer<WallSession> CliOrder = Comparer<WallSession>.Create((a, b) =>

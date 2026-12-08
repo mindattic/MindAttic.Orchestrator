@@ -66,6 +66,14 @@ public sealed record ReorderTabCommand(string TabId, string? Before = null, stri
     public const string Name = "cmd.tabs.reorder";
 }
 
+/// <summary>Moves login <paramref name="Login"/> (an email) within the sidebar logins of machine <paramref name="Machine"/> (a
+/// sidebar node id; null: this machine) to sit after login <paramref name="After"/>, else before login <paramref name="Before"/>;
+/// neither: last. Writes the mesh's shared login order (M.ORCH-T4081).</summary>
+public sealed record ReorderLoginsCommand(string Login, string? Machine = null, string? Before = null, string? After = null)
+{
+    public const string Name = "cmd.logins.reorder";
+}
+
 /// <summary>The tray's Restart Daemon: starts the daemon again when it's down.</summary>
 public sealed record RestartDaemonCommand
 {

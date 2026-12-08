@@ -128,13 +128,12 @@ public sealed class SidebarModel : IUiSliceSource
             machine.Problem, machine.Note, machine.Colour, expansion?.IsNodeExpanded(machine.Machine) ?? true, mirror);
 
     /// <summary>This machine's own section: each login of its tab strip (<paramref name="tabs"/>, in order) and then any other card,
-    /// with its tabs and its card's sign-in, lock and off state; the API key's login never draws bars.</summary>
+    /// laid out by the order people moved them into (<see cref="SidebarRules.ArrangeLogins"/>, M.ORCH-T4081), with its tabs and its card's sign-in, lock and off state; the API key's login never draws bars.</summary>
     public static SidebarMachine Here(string machine, string name, string? colour, TabsSlice tabs, IReadOnlyList<LoginCard> cards,
         MeshNodeExpansion? expansion = null)
     {
-        var logins = tabs.Logins.Select(t => t.Login)
-            .Concat(cards.Select(c => c.Email))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
+        var logins = SidebarRules.ArrangeLogins(machine,
+                [.. tabs.Logins.Select(t => t.Login).Concat(cards.Select(c => c.Email)).Distinct(StringComparer.OrdinalIgnoreCase)], expansion)
             .Select(email =>
             {
                 var card = cards.FirstOrDefault(c => c.Email.Equals(email, StringComparison.OrdinalIgnoreCase));
