@@ -35,7 +35,7 @@ in full. Electron ticket names are all `M.ORCH-T`; `none` means no ticket yet an
 | 20 | `PromptQueuePanel` (header toggle, list, item text, by-whom, inline edit) | xaml `PromptQueue*`, `MainWindow.PromptQueue.cs` | M.ORCH-T3605 |
 | 21 | Prompt queue: Alt+Up/Down reorder, F2 edit, Delete cancel, drag reorder, double-click edit, context menu Edit and Cancel | `MainWindow.PromptQueue.cs` `PromptQueueList_*`, `BeginQueueEdit`, `EndQueueEdit` | M.ORCH-T3605, M.ORCH-T3753, M.ORCH-T4159, M.ORCH-T4169 |
 | 22 | `PromptCompose` box (text, pasted images, message line) | xaml `PromptCompose*`, `MainWindow.PromptCompose.cs` | M.ORCH-T3605 |
-| 23 | Compose box keys: Enter sends, Alt+V or Ctrl+V pastes a clipboard image, Esc/arrows/Tab/Ctrl+C pass through to the CLI | `MainWindow.PromptCompose.cs` `PromptComposeText_PreviewKeyDown`, `Passthrough` | M.ORCH-T3605, M.ORCH-T3753 |
+| 23 | Compose box keys: Enter sends, Alt+V or Ctrl+V pastes a clipboard image, Esc/arrows/Tab/Ctrl+C pass through to the CLI | `MainWindow.PromptCompose.cs` `PromptComposeText_PreviewKeyDown`, `Passthrough` | M.ORCH-T3605, M.ORCH-T3753, M.ORCH-T4188, M.ORCH-T4189 |
 | 24 | `TerminalUsageChart` | xaml | M.ORCH-T3607 |
 | 25 | `StatusBar`: `HostStatus`, `ConnectedMembersChip`/`Text`, `NoticesButton`, `Announcer` (screen-reader live text) | xaml, cs `NoticesButton_Click`, `Announce` | M.ORCH-T3597, M.ORCH-T3604 |
 | 26 | `TouchBar` for phone: `PhoneStatus`, `SayRow` (`MicButton`, `SayBox`, `SayButton`), `TouchKeysPanel` | xaml, `MainWindow.Compact.cs` `TouchKey_Click`, `MicButton_Click`, `Say`, `Sequence` | M.ORCH-T3597, M.ORCH-T4124 (`PhoneStatus`; Compact layout synced through `cmd.layout.compact`) |
@@ -115,8 +115,12 @@ State of the keys checked by reading Electron's code against these rows (M.ORCH-
   M.ORCH-T4175; the row's own key handler they replace never saw a key, the list holds the focus), and drag reorders. A right click
   or the Menu key opens Edit and Cancel; Cancel matches. Edit is shown off, and F2 and double-click edit are missing: no command
   changes a queued prompt's text (M.ORCH-T4169). F2 there does not reach Rename CLI tab, which applies on a CLI's page only.
-- Row 23, compose box: Enter, Shift+Enter, Alt+V and an image-only Ctrl+V match (`PromptCompose.tsx`). Esc, the arrows, Tab and Ctrl+C
-  are not passed through to the CLI.
+- Row 23, compose box: Enter, Shift+Enter, Alt+V and an image-only Ctrl+V match (`PromptCompose.tsx`). The passthrough is
+  missing. WPF's rule (`ComposeKeys.Passthrough`): only while the draft has no text and no images, Enter, Esc, the arrows, Tab,
+  Shift+Tab and Ctrl+C go to the selected terminal as win32-input-mode keys, and the box keeps a key that wasn't written. Electron
+  lacks two things for it: a command that writes a key to a CLI, since the compose box's page holds no terminal stream
+  (M.ORCH-T4188), and kit commands for keys without Ctrl, Alt or Meta inside a text field (M.COMP-T538). The box's side follows them
+  (M.ORCH-T4189).
 - Rows 75 and 76, terminal: match. Ctrl+V and Shift+Insert paste through `pastePayload` (bracketed when the CLI asks); Ctrl+C copies and
   Ctrl+X cuts a selection, and both go to the CLI with none (`TerminalPage.tsx`, `termRules.ts`).
 
