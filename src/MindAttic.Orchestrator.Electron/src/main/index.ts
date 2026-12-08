@@ -1,4 +1,5 @@
 import { createApp } from "@mindattic/electron-main";
+import { DEFAULT_UI_ENV, isElectronDefaultUi } from "../shared/deeplink";
 import { TERM_PATH, TERM_STREAM, termFirstFrame } from "../shared/termWire";
 
 // M.ORCH-T3650: UiHost is reused from its discovery file when its hello answers, else started detached; it outlives
@@ -9,6 +10,9 @@ void createApp({
   name: "orchestrator",
   title: "MindAttic Orchestrator",
   protocol: "orchestrator",
+  // M.ORCH-T4033: links always route, but launching one opens this app only while it is the default UI (off by default,
+  // so WPF keeps them until the cut-over sets the variable).
+  registerProtocol: () => isElectronDefaultUi(process.env[DEFAULT_UI_ENV]),
   bridgeRole: "electron",
   // M.ORCH-T3729: the terminal page copies a selection and pastes with Shift+Insert.
   permissions: ["clipboard-read", "clipboard-sanitized-write"],

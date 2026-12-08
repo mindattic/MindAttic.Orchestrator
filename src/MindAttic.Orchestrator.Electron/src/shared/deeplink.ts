@@ -6,6 +6,14 @@
 
 export const DEEP_LINK_SCHEME = "orchestrator";
 
+/** The setting that makes this app the OS handler for orchestrator:// links: set only while Electron is the default UI. */
+export const DEFAULT_UI_ENV = "MINDATTIC_ORCHESTRATOR_ELECTRON_DEFAULT_UI";
+
+/** Whether `value` (DEFAULT_UI_ENV's) turns OS registration on: 1, true, yes or on, any case; off when unset or else. */
+export function isElectronDefaultUi(value: string | undefined): boolean {
+  return ["1", "true", "yes", "on"].includes((value ?? "").trim().toLowerCase());
+}
+
 export type OrchestratorRoute =
   | { readonly kind: "login"; readonly email: string }
   | { readonly kind: "cli"; readonly tabId: string }

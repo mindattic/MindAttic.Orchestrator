@@ -1,7 +1,7 @@
 // The route parser shared by hash routes and orchestrator:// links (M.ORCH-T3721). Run only when the owner asks: npm test.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { deepLinkUrl, parseRoute, routePath, type OrchestratorRoute } from "../src/shared/deeplink.ts";
+import { deepLinkUrl, isElectronDefaultUi, parseRoute, routePath, type OrchestratorRoute } from "../src/shared/deeplink.ts";
 
 const routes: OrchestratorRoute[] = [
   { kind: "login", email: "someone@example.com" },
@@ -39,4 +39,9 @@ void test("anything else names no route", () => {
   for (const text of ["", "/", "/cli", "/cli/", "/cli/a/b", "/tab/a", "/login/%E0%A4%A", "other://cli/a"]) {
     assert.equal(parseRoute(text), undefined, text);
   }
+});
+
+void test("OS registration of orchestrator:// is off unless Electron is the default UI (M.ORCH-T4033)", () => {
+  for (const value of ["1", "true", "YES", " on "]) assert.equal(isElectronDefaultUi(value), true, value);
+  for (const value of [undefined, "", "0", "false", "off", "electron"]) assert.equal(isElectronDefaultUi(value), false);
 });
