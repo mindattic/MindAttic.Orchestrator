@@ -1929,6 +1929,24 @@
         "type": "boolean"
       }
     },
+    "cmd.layout.compact": {
+      "description": "Dashboard > Compact layout: every mesh node's window takes the phone layout at any width, or leaves it; true when it changed.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
     "cmd.wall.watch": {
       "description": "The team wall: only these tabs are read for the wall slice from now on; true when the set changed.",
       "params": {
@@ -5812,13 +5830,18 @@
               "type": "null"
             }
           ]
+        },
+        "compact": {
+          "type": "boolean",
+          "description": "Compact layout, the phone layout at any width; false until a node turns it on."
         }
       },
       "required": [
-        "sidebarWidth"
+        "sidebarWidth",
+        "compact"
       ],
       "additionalProperties": false,
-      "description": "The window layout every mesh node shares (Core's LayoutModel, the shared UI state's sidebar/width row)."
+      "description": "The window layout every mesh node shares (Core's LayoutModel, the shared UI state's sidebar/width and sidebar/compact rows)."
     },
     "wall": {
       "type": "object",

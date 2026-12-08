@@ -291,6 +291,10 @@ public interface IOrchestratorMethods
     [HostMethod(OrchestratorMethodNames.CmdLayoutSidebarWidth)]
     Task<bool> CmdLayoutSidebarWidthAsync(CmdLayoutSidebarWidthParams parameters, CancellationToken cancellationToken);
 
+    /// <summary>Dashboard &gt; Compact layout: every mesh node's window takes the phone layout at any width, or leaves it; true when it changed.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdLayoutCompact)]
+    Task<bool> CmdLayoutCompactAsync(CmdLayoutCompactParams parameters, CancellationToken cancellationToken);
+
     /// <summary>The team wall: only these tabs are read for the wall slice from now on; true when the set changed.</summary>
     [HostMethod(OrchestratorMethodNames.CmdWallWatch)]
     Task<bool> CmdWallWatchAsync(CmdWallWatchParams parameters, CancellationToken cancellationToken);

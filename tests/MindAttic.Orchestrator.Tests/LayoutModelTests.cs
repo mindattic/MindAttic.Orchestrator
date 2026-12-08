@@ -20,6 +20,20 @@ public sealed class LayoutModelTests
     }
 
     [Test]
+    public void Compact_layout_is_off_until_turned_on_and_keeps_the_width()
+    {
+        var layout = new LayoutModel(null);
+        layout.SetSidebarWidth(320);
+        Assert.That(layout.Source.Value.Compact, Is.False);
+        Assert.That(layout.SetCompact(true), Is.True);
+        Assert.That(layout.Source.Value.Compact, Is.True);
+        Assert.That(layout.Source.Value.SidebarWidth, Is.EqualTo(320));
+        Assert.That(layout.SetCompact(true), Is.False);
+        Assert.That(layout.SetCompact(false), Is.True);
+        Assert.That(layout.Source.Value.Compact, Is.False);
+    }
+
+    [Test]
     public void The_command_refuses_a_width_out_of_range()
     {
         Assert.That(LayoutModel.Problems(new SetSidebarWidthCommand(40)), Is.Not.Empty);

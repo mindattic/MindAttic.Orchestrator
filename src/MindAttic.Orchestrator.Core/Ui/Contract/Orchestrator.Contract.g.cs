@@ -387,6 +387,9 @@ public sealed record CmdAuditRunParams();
 public sealed record CmdLayoutSidebarWidthParams(
     [property: JsonPropertyName("width")] long Width);
 
+public sealed record CmdLayoutCompactParams(
+    [property: JsonPropertyName("on")] bool On);
+
 /// <param name="TabIds">The terminal tabs the wall shows now; none stops the feed.</param>
 public sealed record CmdWallWatchParams(
     [property: JsonPropertyName("tabIds")] IReadOnlyList<string> TabIds);
@@ -1215,9 +1218,11 @@ public sealed record ProjectsSlice(
     [property: JsonPropertyName("loaded")] bool Loaded,
     [property: JsonPropertyName("emptyReason")] string? EmptyReason);
 
-/// <summary>The window layout every mesh node shares (Core's LayoutModel, the shared UI state's sidebar/width row).</summary>
+/// <summary>The window layout every mesh node shares (Core's LayoutModel, the shared UI state's sidebar/width and sidebar/compact rows).</summary>
+/// <param name="Compact">Compact layout, the phone layout at any width; false until a node turns it on.</param>
 public sealed record LayoutSlice(
-    [property: JsonPropertyName("sidebarWidth")] long? SidebarWidth);
+    [property: JsonPropertyName("sidebarWidth")] long? SidebarWidth,
+    [property: JsonPropertyName("compact")] bool Compact);
 
 /// <param name="Lines">The visible screen rows top to bottom, trailing blanks trimmed.</param>
 /// <param name="Asking">Its CLI is waiting on an answer.</param>
@@ -1389,6 +1394,7 @@ public static class OrchestratorMethodNames
     public const string CmdGuardHold = "cmd.guard.hold";
     public const string CmdAuditRun = "cmd.audit.run";
     public const string CmdLayoutSidebarWidth = "cmd.layout.sidebarWidth";
+    public const string CmdLayoutCompact = "cmd.layout.compact";
     public const string CmdWallWatch = "cmd.wall.watch";
     public const string CmdSettingsSet = "cmd.settings.set";
     public const string ChatLaunchEnv = "chat.launchEnv";

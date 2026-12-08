@@ -404,6 +404,11 @@ export default defineContract({
       done,
       "The sidebar's splitter: every mesh node's sidebar takes this width; true when it changed.",
     ),
+    'cmd.layout.compact': command(
+      t.object({ on: t.boolean() }),
+      done,
+      "Dashboard > Compact layout: every mesh node's window takes the phone layout at any width, or leaves it; true when it changed.",
+    ),
     'cmd.wall.watch': command(
       t.object({ tabIds: t.array(t.string()).describe('The terminal tabs the wall shows now; none stops the feed.') }),
       done,
@@ -1096,8 +1101,9 @@ export default defineContract({
     layout: t
       .object({
         sidebarWidth: t.nullable(t.integer().describe('Pixels; null until a node sets one.')),
+        compact: t.boolean().describe('Compact layout, the phone layout at any width; false until a node turns it on.'),
       })
-      .describe("The window layout every mesh node shares (Core's LayoutModel, the shared UI state's sidebar/width row).")
+      .describe("The window layout every mesh node shares (Core's LayoutModel, the shared UI state's sidebar/width and sidebar/compact rows).")
       .named('LayoutSlice'),
     wall: t
       .object({
