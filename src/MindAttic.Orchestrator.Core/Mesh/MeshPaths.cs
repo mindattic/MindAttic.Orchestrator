@@ -25,7 +25,24 @@ public static class MeshPaths
     {
         /// <summary>"relay in 42 ms", "tailscale in 7 ms", or "unreachable".</summary>
         public string Label => Path is null ? "unreachable" : LatencyMs is { } ms ? $"{Path} in {ms:0} ms" : Path;
+
+        /// <summary>"over relay in 42 ms", or "unreachable": what a mesh command adds to a peer's line (M.ORCH-T3892).</summary>
+        public string Over => Path is null ? Label : "over " + Label;
     }
+
+    /// <summary>Each peer's path for a mesh command (M.ORCH-T3892): machine to <see cref="For"/>, with the gateway's
+    /// <paramref name="links"/> read once, and only when <paramref name="transport"/> selects the MindAttic transport, and
+    /// <paramref name="ping"/> asked per machine only when Tailscale is reached.</summary>
+    public static Func<string, PeerPath> Reader(string? transport, Func<IReadOnlyList<Link>?> links, Func<string, MeshDoctor.Pong?> ping)
+    {
+        var read = new Lazy<IReadOnlyList<Link>?>(() => UsesTransport(transport) ? links() : null);
+        return machine => For(transport, machine, read.Value, () => ping(machine));
+    }
+
+    /// <summary>The real <see cref="Reader(string?, Func{IReadOnlyList{Link}?}, Func{string, MeshDoctor.Pong?})"/>: this machine's
+    /// gateway's links and <c>tailscale ping</c>, under its <c>mesh.transport</c> setting.</summary>
+    public static Func<string, PeerPath> Reader(Settings.OrchestratorSettings settings) =>
+        Reader(settings.Gateway.MeshTransport, () => Fetch(settings.Gateway.Port, TimeSpan.FromSeconds(5)), machine => MeshDoctor.ParsePing(Term.TermTailscale.Ping(machine)));
 
     /// <summary>A link's <see cref="PeerLinkMetrics.Path"/> as reported: a WebSocket relay is a relay, and a link over the overlay
     /// network's address is Tailscale.</summary>

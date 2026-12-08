@@ -26,12 +26,14 @@ internal sealed class MeshVersionsCommand : Command<MeshVersionsCommand.Settings
         catch (MeshSchemaException ex) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(ex.Message)}[/]"); return 3; }
 
         var behind = MeshBuilds.Behind(rows).ToHashSet();
+        var paths = Paths(rows.Select(r => r.Machine), config.Machine, MeshPaths.Reader(Ctx.Settings));
         if (settings.Json)
         {
             Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(rows.Select(r => new
             {
                 machine = r.Machine, app = r.App, commit = r.Commit, label = r.VersionLabel, dirty = r.Dirty,
                 publishedAt = r.PublishedUtc, reportedAt = r.ReportedUtc, behind = behind.Contains(r),
+                path = paths.GetValueOrDefault(r.Machine)?.Path, latencyMs = paths.GetValueOrDefault(r.Machine)?.LatencyMs,
             }), new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
             return 0;
         }
@@ -43,11 +45,11 @@ internal sealed class MeshVersionsCommand : Command<MeshVersionsCommand.Settings
             return 0;
         }
         var apps = MeshBuildReport.CoreApps.Concat(rows.Select(r => r.App)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        var table = new Table().Border(TableBorder.Rounded).AddColumn("Node");
+        var table = new Table().Border(TableBorder.Rounded).AddColumn("Node").AddColumn("Path");
         foreach (var app in apps) table.AddColumn(Markup.Escape(app.Replace("MindAttic.", "")));
         foreach (var machine in rows.Select(r => r.Machine).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase))
         {
-            var cells = new List<string> { Markup.Escape(machine) };
+            var cells = new List<string> { Markup.Escape(machine), PathCell(paths.GetValueOrDefault(machine)) };
             foreach (var app in apps)
             {
                 var row = rows.FirstOrDefault(r => string.Equals(r.Machine, machine, StringComparison.OrdinalIgnoreCase) && string.Equals(r.App, app, StringComparison.OrdinalIgnoreCase));
@@ -59,6 +61,15 @@ internal sealed class MeshVersionsCommand : Command<MeshVersionsCommand.Settings
         if (behind.Count > 0) AnsiConsole.MarkupLine($"[yellow]{behind.Count} build(s) behind their app's newest clean publish.[/]");
         return 0;
     }
+
+    /// <summary>How each node but <paramref name="self"/> is reached under <c>mesh.transport</c> (M.ORCH-T3892), by machine.</summary>
+    internal static Dictionary<string, MeshPaths.PeerPath> Paths(IEnumerable<string> machines, string self, Func<string, MeshPaths.PeerPath> reader) =>
+        machines.Distinct(StringComparer.OrdinalIgnoreCase).Where(m => !string.Equals(m, self, StringComparison.OrdinalIgnoreCase))
+            .ToDictionary(m => m, reader, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>A node's Path cell: "relay in 42 ms", "unreachable", or "here" for this machine, which has no path.</summary>
+    internal static string PathCell(MeshPaths.PeerPath? path) =>
+        path is null ? "[grey]here[/]" : path.Path is null ? $"[red]{Markup.Escape(path.Label)}[/]" : Markup.Escape(path.Label);
 
     private static string Cell(MeshBuilds.Row row, bool isBehind)
     {

@@ -151,6 +151,7 @@ internal sealed class MeshCompareCommand : AsyncCommand<MeshCompareCommand.Setti
             peerDumpText = await client.UiDumpAsync(timeout + TimeSpan.FromSeconds(30), CancellationToken.None);
             if (localLive is not null) peerLiveText = await client.UiDumpAsync(timeout + TimeSpan.FromSeconds(30), CancellationToken.None, live: true);
         }
+        var path = MeshPaths.Reader(s)(remote.Name);
         var mine = await local;
         var mineDump = await localDump;
         if (mine.Png is null) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(here)} couldn't be captured:[/] {Markup.Escape(mine.Error ?? "")}."); return 2; }
@@ -214,7 +215,7 @@ internal sealed class MeshCompareCommand : AsyncCommand<MeshCompareCommand.Setti
             Console.Out.WriteLine(JsonSerializer.Serialize(new
             {
                 Here = new { Machine = here, Png = herePath, mineDump.Scope, mineDump.Epoch, mineDump.Watermark, Keys = mineDump.Rows.Count },
-                Peer = new { Machine = remote.Name, Png = peerPath, peerDump.Scope, peerDump.Epoch, peerDump.Watermark, Keys = peerDump.Rows.Count },
+                Peer = new { Machine = remote.Name, Png = peerPath, peerDump.Scope, peerDump.Epoch, peerDump.Watermark, Keys = peerDump.Rows.Count, path.Path, path.LatencyMs },
                 Compare = comparePath,
                 Region = mine.Sidebar is not null && peer.Sidebar is not null ? "sidebar" : "window",
                 MeanPixelDifference = score,
@@ -232,6 +233,7 @@ internal sealed class MeshCompareCommand : AsyncCommand<MeshCompareCommand.Setti
         Console.Out.WriteLine(herePath);
         Console.Out.WriteLine(peerPath);
         Console.Out.WriteLine(comparePath);
+        Console.Out.WriteLine(PathLine(path));
         Console.Out.WriteLine(score is { } d ? $"Mean pixel difference, {region}: {d:0.00} (0 identical, 100 opposite)." : $"Mean pixel difference, {region}: none (the regions share no pixels).");
         if (differences.Count == 0) Console.Out.WriteLine($"Shared UI state: identical ({mineDump.Rows.Count} keys, watermark {mineDump.Watermark}).");
         else Print("Shared UI state", differences, here, remote.Name);
@@ -243,6 +245,9 @@ internal sealed class MeshCompareCommand : AsyncCommand<MeshCompareCommand.Setti
         }
         return identical ? 0 : 1;
     }
+
+    /// <summary>The peer's line naming the path it is reached over and its latency (M.ORCH-T3892).</summary>
+    internal static string PathLine(MeshPaths.PeerPath path) => $"Path to {path.Machine}: {path.Label}.";
 
     private static void Print(string what, IReadOnlyList<StateDifference> differences, string left, string right)
     {

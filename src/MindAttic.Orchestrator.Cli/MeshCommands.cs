@@ -325,11 +325,16 @@ internal sealed class MeshJoinCommand : Command<MeshJoinCommand.Settings>
             AnsiConsole.MarkupLine("[grey]Nothing to pair: every member with a gateway is a peer here already (--again pairs them anew).[/]");
             return 0;
         }
-        foreach (var r in results)
-            AnsiConsole.MarkupLine(r.Ok ? $"[green]Paired[/] with {Markup.Escape(r.Machine)}." : $"[yellow]{Markup.Escape(r.Machine)} refused or didn't answer:[/] {Markup.Escape(r.Problem ?? "")}");
+        var paths = MeshPaths.Reader(s);
+        foreach (var r in results) AnsiConsole.MarkupLine(PairedLine(r, paths(r.Machine)));
         PokeMesh(config.Machine);
         return results.All(r => r.Ok) ? 0 : 2;
     }
+
+    /// <summary>One member's pairing result, naming the path it is reached over and its latency (M.ORCH-T3892).</summary>
+    internal static string PairedLine(MeshJoin.Paired r, MeshPaths.PeerPath path) => r.Ok
+        ? $"[green]Paired[/] with {Markup.Escape(r.Machine)} ({Markup.Escape(path.Over)})."
+        : $"[yellow]{Markup.Escape(r.Machine)} refused or didn't answer ({Markup.Escape(path.Over)}):[/] {Markup.Escape(r.Problem ?? "")}";
 
     /// <summary>This machine joined or left a peer (M.ORCH-T2693): its own dashboard and every paired peer's read the mesh at once,
     /// rather than at their next timed read.</summary>

@@ -80,10 +80,12 @@ internal sealed class MeshDeployCommand : Command<MeshDeployCommand.Settings>
 
         var local = overLink ? GatewayClient.LocalRemote() : null;
         using var gateway = local is null ? null : new GatewayClient(local);
+        var paths = MeshPaths.Reader(options);
         var failed = 0;
         var gate = new object();
         Parallel.ForEach(plan.Targets, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, options.MeshDeployParallel) }, node =>
         {
+            var path = paths(node);
             foreach (var (app, commit, folder) in builds)
             {
                 MeshDeployPlan.NodeResult? result = null;
@@ -100,6 +102,7 @@ internal sealed class MeshDeployCommand : Command<MeshDeployCommand.Settings>
                     var (exit, timedOut) = RunLogged(exe, args, log, timeout);
                     result = MeshDeployPlan.Result(node, app, commit, exit, timedOut, ReadLog(log), log);
                 }
+                result = MeshDeployPlan.WithPath(result, path);
                 lock (gate)
                 {
                     if (!result.Ok) failed++;
@@ -209,6 +212,9 @@ internal static class MeshDeployPlan
     /// <summary>Whether two hashes name one commit, either of them possibly abbreviated.</summary>
     internal static bool SameCommit(string a, string b) =>
         a.StartsWith(b, StringComparison.OrdinalIgnoreCase) || b.StartsWith(a, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary><paramref name="result"/> with the path its node is reached over and its latency on its line (M.ORCH-T3892).</summary>
+    internal static NodeResult WithPath(NodeResult result, MindAttic.Orchestrator.Mesh.MeshPaths.PeerPath path) => result with { Line = $"{result.Line} ({path.Over})" };
 
     /// <summary>One node's line from what this machine's gateway answered to shipping the build over the node's mesh link; null
     /// when nothing was shipped and <paramref name="transport"/> lets <c>node update</c> over SSH take it instead.</summary>

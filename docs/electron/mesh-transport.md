@@ -529,8 +529,13 @@ only: `mesh compare`'s capture, ui-dump and ui-live, and `mesh join`'s pairing w
 a relay, fail when no selected transport reaches it, with `{ path, latencyMs, transport }` as its figures in `--json`.
 The Tailscale-only checks (tailscale, ping, dns, firewall) run only when the setting selects Tailscale, and the gateway
 is asked only when it selects the transport. `orchestrator mesh handshake` takes the path check through its doctor step.
-Still to do (M.ORCH-T3707's child task): the path in `compare`, `versions`, `join` and `deploy` (whose `--transport`
-is M.ORCH-T3798).
+The other commands name it too (M.ORCH-T3892), through `MeshPaths.Reader`, which reads the gateway's links once (only when
+the setting selects the transport) and pings a peer only when Tailscale is reached: `mesh compare` prints `Path to
+<machine>: relay in 42 ms.` after its three files and adds `Path` and `LatencyMs` to `Peer` in `--json`; `mesh versions`
+has a Path column per node (`here` for this machine) and `path` and `latencyMs` on each `--json` row; `mesh join` and
+`mesh deploy` end each member's or node's line with `(over relay in 42 ms)`, or `(unreachable)` when no selected transport
+reaches it. The path is how the peer is reached under the setting when the command ran, not a trace of the bytes a deploy
+or a pairing sent.
 
 ## 13. Settings
 
