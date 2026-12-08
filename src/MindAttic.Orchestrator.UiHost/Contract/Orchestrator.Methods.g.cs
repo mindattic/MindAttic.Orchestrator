@@ -259,6 +259,10 @@ public interface IOrchestratorMethods
     [HostMethod(OrchestratorMethodNames.CmdGuardHold)]
     Task<bool> CmdGuardHoldAsync(CmdGuardHoldParams parameters, CancellationToken cancellationToken);
 
+    /// <summary>The sidebar's splitter: every mesh node's sidebar takes this width; true when it changed.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdLayoutSidebarWidth)]
+    Task<bool> CmdLayoutSidebarWidthAsync(CmdLayoutSidebarWidthParams parameters, CancellationToken cancellationToken);
+
     /// <summary>A scalar Vault setting by name, value as text, inside its own range and choices.</summary>
     [HostMethod(OrchestratorMethodNames.CmdSettingsSet)]
     Task<bool> CmdSettingsSetAsync(CmdSettingsSetParams parameters, CancellationToken cancellationToken);

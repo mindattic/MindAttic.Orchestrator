@@ -1731,6 +1731,25 @@
         "type": "boolean"
       }
     },
+    "cmd.layout.sidebarWidth": {
+      "description": "The sidebar's splitter: every mesh node's sidebar takes this width; true when it changed.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "width": {
+            "type": "integer",
+            "description": "Pixels, 120 to 1600."
+          }
+        },
+        "required": [
+          "width"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
     "cmd.settings.set": {
       "description": "A scalar Vault setting by name, value as text, inside its own range and choices.",
       "params": {
@@ -5573,6 +5592,27 @@
       ],
       "additionalProperties": false,
       "description": "The project roster the Open Project picker lists, by name (Core's ProjectsModel, read again by cmd.projects.refresh)."
+    },
+    "layout": {
+      "type": "object",
+      "properties": {
+        "sidebarWidth": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "description": "Pixels; null until a node sets one."
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "sidebarWidth"
+      ],
+      "additionalProperties": false,
+      "description": "The window layout every mesh node shares (Core's LayoutModel, the shared UI state's sidebar/width row)."
     }
   },
   "events": {

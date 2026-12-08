@@ -347,6 +347,10 @@ public sealed record CmdGuardSetThresholdsParams(
 public sealed record CmdGuardHoldParams(
     [property: JsonPropertyName("hold")] bool Hold);
 
+/// <param name="Width">Pixels, 120 to 1600.</param>
+public sealed record CmdLayoutSidebarWidthParams(
+    [property: JsonPropertyName("width")] long Width);
+
 public sealed record CmdSettingsSetParams(
     [property: JsonPropertyName("setting")] string Setting,
     [property: JsonPropertyName("value"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Value = null);
@@ -1169,6 +1173,10 @@ public sealed record ProjectsSlice(
     [property: JsonPropertyName("loaded")] bool Loaded,
     [property: JsonPropertyName("emptyReason")] string? EmptyReason);
 
+/// <summary>The window layout every mesh node shares (Core's LayoutModel, the shared UI state's sidebar/width row).</summary>
+public sealed record LayoutSlice(
+    [property: JsonPropertyName("sidebarWidth")] long? SidebarWidth);
+
 /// <param name="Kind">working, waiting, tickets, quiet, over or other.</param>
 /// <param name="At">ISO 8601 UTC time.</param>
 public sealed record ToastEvent(
@@ -1257,6 +1265,7 @@ public static class OrchestratorMethodNames
     public const string CmdGuardReclaim = "cmd.guard.reclaim";
     public const string CmdGuardSetThresholds = "cmd.guard.setThresholds";
     public const string CmdGuardHold = "cmd.guard.hold";
+    public const string CmdLayoutSidebarWidth = "cmd.layout.sidebarWidth";
     public const string CmdSettingsSet = "cmd.settings.set";
     public const string ChatLaunchEnv = "chat.launchEnv";
 }
@@ -1292,6 +1301,7 @@ public static class OrchestratorStatePaths
     public const string Guard = "guard";
     public const string Broadcast = "broadcast";
     public const string Projects = "projects";
+    public const string Layout = "layout";
 }
 
 /// <summary>Each event name, without the event. prefix (ElectronEvents.Publish takes it so).</summary>

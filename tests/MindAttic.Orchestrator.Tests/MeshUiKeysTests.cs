@@ -36,6 +36,7 @@ public sealed class MeshUiKeysTests
         MeshUiKeys.QueueItem("4f2a", "9c1e"),
         MeshUiKeys.QueueImageKey("4f2a", "ab12cd"),
         MeshUiKeys.SidebarLoginOrder("rig", "ryan@example.com"),
+        MeshUiKeys.SidebarWidth,
     ];
 
     [Test]
@@ -60,6 +61,7 @@ public sealed class MeshUiKeysTests
     [TestCase("sidebar/expand/rig|a|b")]
     [TestCase("sidebar/expand-node/rig|a")]
     [TestCase("sidebar/panel/users/width")]
+    [TestCase("sidebar/width/rig")]
     [TestCase("login/a@b/limit")]
     [TestCase("group/g1/members")]
     [TestCase("setting/")]

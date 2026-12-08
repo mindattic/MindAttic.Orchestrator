@@ -6,7 +6,8 @@ namespace MindAttic.Orchestrator.Mesh;
 /// <list type="bullet">
 /// <item><c>sidebar/expand/{machine}|{login}</c>, <c>sidebar/expand-node/{machine}</c>, <c>sidebar/panel/{panel}/collapsed|order</c>,
 /// <c>sidebar/login-order/{machine}|{login}</c>
-/// (where a login sits in its machine's group, M.ORCH-T2947); the retired <c>sidebar/family/</c> keys (M.ORCH-T3352) are refused like any unknown key</item>
+/// (where a login sits in its machine's group, M.ORCH-T2947), <c>sidebar/width</c> (the sidebar's width in pixels, one for every node,
+/// M.ORCH-T4064); the retired <c>sidebar/family/</c> keys (M.ORCH-T3352) are refused like any unknown key</item>
 /// <item><c>login/{email}/lock|unlocked-week|color</c></item>
 /// <item><c>tab/{sessionId}/name|color|tabcolor|alias|order</c></item>
 /// <item><c>group/{groupId}/name|color|order|collapsed</c>, <c>group/{groupId}/members/{x}</c></item>
@@ -61,6 +62,8 @@ public static class MeshUiKeys
     public static string SidebarPanel(string panel, string field) => $"{Sidebar}panel/{panel}/{field}";
     /// <summary>Where a login sits among its machine's logins in the sidebar (M.ORCH-T2947): a fractional order key.</summary>
     public static string SidebarLoginOrder(string machine, string login) => $"{Sidebar}login-order/{machine}|{login}";
+    /// <summary>The sidebar's width in pixels, the same on every node (M.ORCH-T4064).</summary>
+    public const string SidebarWidth = Sidebar + "width";
     public static string LoginLock(string email) => $"{Login}{email}/lock";
     public static string LoginUnlockedWeek(string email) => $"{Login}{email}/unlocked-week";
     public static string LoginColor(string email) => $"{Login}{email}/color";
@@ -95,6 +98,7 @@ public static class MeshUiKeys
                 [_, "expand-node", var machine] => !machine.Contains('|'),
                 [_, "panel", _, var field] => PanelFields.Contains(field),
                 [_, "login-order", var pair] => pair.Split('|') is [var machine, var login] && Part(machine) && Part(login),
+                [_, "width"] => true,
                 _ => false,
             },
             "login" => p is [_, _, var field] && LoginFields.Contains(field),

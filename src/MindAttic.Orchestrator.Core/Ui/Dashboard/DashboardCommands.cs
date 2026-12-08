@@ -283,6 +283,7 @@ public sealed class DashboardCommands
         DesktopCommands.Add(commands);
         TimelapseCommands.Add(commands, model);
         ProjectsModel.Add(commands, model);
+        LayoutModel.Add(commands, model);
         commands.Declare<SetSettingCommand, bool>(SetSettingCommand.Name, "the Orchestrator's settings (Vault; the dashboard's own switches)", SettingChange.Check);
         commands.Handle<SetSettingCommand, bool>(SetSettingCommand.Name, p => SettingChange.Apply(model.Store, p));
         Tickets.TicketTreeCommands.Add(commands, model.TicketTree);

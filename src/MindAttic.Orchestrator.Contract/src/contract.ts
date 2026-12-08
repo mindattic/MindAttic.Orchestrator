@@ -342,6 +342,11 @@ export default defineContract({
       done,
       "The memory guard panel's Hold / Release new work: the master /allocate switch off or on; true when it changed.",
     ),
+    'cmd.layout.sidebarWidth': command(
+      t.object({ width: t.integer().describe('Pixels, 120 to 1600.') }),
+      done,
+      "The sidebar's splitter: every mesh node's sidebar takes this width; true when it changed.",
+    ),
     'cmd.settings.set': command(
       t.object({ setting: t.string(), value: t.optional(t.string()) }),
       done,
@@ -1025,6 +1030,12 @@ export default defineContract({
       })
       .describe("The project roster the Open Project picker lists, by name (Core's ProjectsModel, read again by cmd.projects.refresh).")
       .named('ProjectsSlice'),
+    layout: t
+      .object({
+        sidebarWidth: t.nullable(t.integer().describe('Pixels; null until a node sets one.')),
+      })
+      .describe("The window layout every mesh node shares (Core's LayoutModel, the shared UI state's sidebar/width row).")
+      .named('LayoutSlice'),
   },
   events: {
     toast: t.object({
