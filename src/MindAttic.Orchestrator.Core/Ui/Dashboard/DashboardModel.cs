@@ -114,14 +114,28 @@ public sealed class DashboardModel : IUiSliceSource
     public Logins.LoginCardsFeed LoginsFeed => LazyInitializer.EnsureInitialized(ref loginsFeed,
         () => new(this, ReadLoginCards ?? (now => Dashboard.Logins.LoginCardsFeed.Read(this, now))));
 
-    /// <summary>How <see cref="FollowStatusAsync"/> follows the daemon's status stream (M.ORCH-T4051): the status pipe by default; a test
-    /// hands in its own, and one that returns at once follows nothing.</summary>
+    /// <summary>How <see cref="FollowStatusAsync"/> follows the daemon's status stream (M.ORCH-T4051): the status pipe by default, every
+    /// kind going to <see cref="Bus"/>; a test hands in its own, which gets the meter readings only, and one that returns at once
+    /// follows nothing.</summary>
     public Func<Action<StatusMessage>, CancellationToken, Task>? FollowStatus { get; init; }
 
-    /// <summary>Follows the daemon's status stream until <paramref name="ct"/> is cancelled, laying each pushed meter reading over the
-    /// login cards (<see cref="Dashboard.Logins.LoginCardsFeed.ApplyStatus"/>); UiHost runs it while it hosts the model.</summary>
+    private StatusBus? bus;
+
+    /// <summary>What the model does with each kind of the daemon's stream: a status message's meter readings are laid over the login
+    /// cards (<see cref="Dashboard.Logins.LoginCardsFeed.ApplyStatus"/>, M.ORCH-T4051), and a peer's <c>mesh-ui</c> hint catches
+    /// <see cref="MeshUi"/>'s replica up at once rather than at <see cref="MeshFeed"/>'s next read (M.ORCH-T4097), as WPF's window does.</summary>
+    public StatusBus Bus => LazyInitializer.EnsureInitialized(ref bus, () =>
+    {
+        var made = new StatusBus();
+        foreach (var kind in (string[])[StatusMessage.State, StatusMessage.Usage, StatusMessage.Snapshot, StatusMessage.Heartbeat])
+            made.On<StatusMessage>(kind, (e, m) => LoginsFeed.ApplyStatus(StatusMessage.From(e, m)), StatusMessage.Version);
+        return made.On<Term.MeshPokeEvent>(Term.MeshPokeBus.UiKind, (_, hint) => MeshUi.Hinted(hint.Rev, hint.Epoch), Term.MeshPokeBus.Version);
+    });
+
+    /// <summary>Follows the daemon's status stream until <paramref name="ct"/> is cancelled, handing each message to <see cref="Bus"/>;
+    /// UiHost runs it while it hosts the model.</summary>
     public Task FollowStatusAsync(CancellationToken ct) =>
-        (FollowStatus ?? (static (on, token) => StatusStreamClient.RunAsync(on, static _ => { }, token)))(LoginsFeed.ApplyStatus, ct);
+        FollowStatus is { } follow ? follow(LoginsFeed.ApplyStatus, ct) : StatusStreamClient.RunAsync(Bus.Dispatch, static _ => { }, ct);
 
     /// <summary>The sidebar's machines > logins > CLIs tree (M.ORCH-T3683).</summary>
     public Sidebar.SidebarModel Sidebar { get; } = new();

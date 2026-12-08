@@ -339,6 +339,19 @@ digest goes again on every live ui-sync channel marked `ask`, and the peer answe
 digest, so two nodes that move to a new epoch one after the other (each ignoring the other's digest until it gets there)
 still catch up.
 
+**Which process runs what (M.ORCH-T4097).** The ui-sync channel and `PeerReplicaSync` run only in the Gateway; UiHost, the WPF
+dashboard and the daemon open no mesh link. Each of those three keeps its own `MeshUiReplica` under a `MeshUiFollower`
+(UiHost's is `DashboardModel.MeshUi`), which reads the shared database through `SqlReplicaSync` and, in the same process,
+keeps a `MeshUiStreamClient` WebSocket to every paired peer's `/mesh/ui/stream`. A peer's `ui` poke arrives at this machine's
+Gateway (`POST /mesh/poke`), goes to the daemon's inbox as a `mesh-ui` message and out again on the daemon's status stream to
+every subscriber. UiHost follows that stream (`DashboardModel.FollowStatusAsync`) and hands the `mesh-ui` kind to
+`MeshUi.Hinted(rev, epoch)` through `DashboardModel.Bus`, as WPF's window does, so a hint naming a revision above the
+watermark (or another epoch) reads the store at once; the read every `MeshDashboardReadSeconds` (`MeshFeed`) stays as the
+floor. Rows the Gateway took over ui-sync are in the kept `mesh-ui` row, which a follower's replica absorbs only as it next
+writes that row; no follower calls `MeshUiReplica.Sync()` on a timer. So with `replica.sync = peer`, where the followers
+leave the store alone, UiHost and WPF show a peer's row from a `/mesh/ui/stream` batch or after their replica's next write,
+not from the hint.
+
 **Edits without the store (M.ORCH-T3803).** `replica.sync` (`MeshUiReplicaSync`, Settings modal and the Gateway's
 `--mesh-ui-sync`) picks how rows travel: `sql` only through the shared database (the Gateway hosts no `PeerReplicaSync`),
 `both` (the default, what ran before) through the database and over links, and `peer` the same with every edit going to
