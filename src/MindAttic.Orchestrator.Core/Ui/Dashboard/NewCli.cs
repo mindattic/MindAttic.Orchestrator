@@ -3,14 +3,16 @@ using MindAttic.Orchestrator.Billing;
 using MindAttic.Orchestrator.Budget;
 using MindAttic.Orchestrator.Scheduling;
 using MindAttic.Orchestrator.Sessions;
+using MindAttic.Orchestrator.Settings;
 
 namespace MindAttic.Orchestrator.Ui.Dashboard;
 
 /// <summary>
 /// The New CLI dialog's start without a window (M.ORCH-T3741): <see cref="NewCliCommand"/> checked against the Launcher's
 /// providers, and a terminal CLI started headless on this machine the way a dispatched ticket's is (its <c>.pane</c> sidecar
-/// first, then its TermHost), so any dashboard docks it under its login once the host registers. The WPF host handles the same
-/// command with its own embedded tab instead; a peer machine's start and a chat page are its host's for now.
+/// first, then its TermHost), so any dashboard docks it under its login once the host registers. Another mesh machine's start goes
+/// to that machine's gateway (M.ORCH-T4038), whose own Core starts it with its own guards and lists it in its sidebar section. The
+/// WPF host handles the same command with its own embedded tab instead; a chat page waits for ChatHost to open chats.
 /// </summary>
 public static class NewCli
 {
@@ -38,7 +40,8 @@ public static class NewCli
     /// <summary>Handles <see cref="NewCliCommand"/> and <see cref="CliProvidersCommand"/> on <paramref name="commands"/>.</summary>
     internal static void Add(DashboardCommands commands, DashboardModel model)
     {
-        commands.Handle<NewCliCommand, bool>(NewCliCommand.Name, (p, ct) => Task.Run(() => Start(model, p), ct));
+        commands.Handle<NewCliCommand, bool>(NewCliCommand.Name, (p, ct) =>
+            IsPeer(model, p.Machine) ? StartOnPeerAsync(model, p, ct) : Task.Run(() => Start(model, p with { Machine = null }), ct));
         commands.Handle<CliProvidersCommand, IReadOnlyList<CliProviderChoice>>(CliProvidersCommand.Name, _ => Providers());
     }
 
@@ -51,7 +54,7 @@ public static class NewCli
             log.Warning("New CLI: {Repo:l} on {Login:l} not started: {Why:l}", p.Repo, p.Login, why);
             return false;
         }
-        if (p.Machine is not null) return No($"a start on {p.Machine} goes through its gateway, which only the WPF host runs yet");
+        if (p.Machine is not null) return No($"{p.Machine} is another machine, whose gateway starts it");
         if (p.Kind == Chat) return No("a chat page opens through ChatHost, which doesn't open chats yet");
         if (Directory(p.Repo) is not { } target) return No($"{p.Repo} is neither a roster repo nor a folder");
         if (!ApiKeyPerson.Is(p.Login) && AccountDirs.Normalize(p.Login) is { } email && LoginLocks.IsLocked(LoginLocks.Load(model.Store), email))
@@ -78,6 +81,60 @@ public static class NewCli
         }
         log.Information("New CLI: started {Provider:l} in {Repo:l} on {Login:l}", provider, target.Title, p.Login);
         return true;
+    }
+
+    /// <summary>Whether <paramref name="machine"/> names another mesh machine than this one (the sidebar's node ids).</summary>
+    internal static bool IsPeer(DashboardModel model, string? machine) =>
+        machine is not null && !model.Sidebar.Slice.Machines.Any(m => m.IsThis && string.Equals(m.NodeId, machine, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Starts <paramref name="p"/>'s CLI on mesh machine <see cref="NewCliCommand.Machine"/> through its gateway paired here,
+    /// as WPF's StartOnPeerAsync does (<paramref name="client"/> makes the gateway's client; <see cref="GatewayClient"/> by default);
+    /// that machine's Core checks its own lock, RAM, disk and pacing guards. False, with why logged, when no gateway to it is
+    /// paired here, it's a chat, or the peer didn't start it.</summary>
+    public static async Task<bool> StartOnPeerAsync(DashboardModel model, NewCliCommand p, CancellationToken ct,
+        Func<GatewayRemote, IGatewayStarter>? client = null)
+    {
+        var log = OrchestratorLog.For("Dashboard");
+        if (p.Kind == Chat)
+        {
+            log.Warning("New CLI: {Repo:l} on {Machine:l} not started: a chat page opens through ChatHost, which doesn't open chats yet", p.Repo, p.Machine);
+            return false;
+        }
+        PeerStart answer;
+        try
+        {
+            if (GatewayRemotes.Find(model.Store.LoadSettings().Gateway, p.Machine!) is not { } remote)
+                answer = new(1, $"no gateway to {p.Machine} is paired here");
+            else
+            {
+                using var starter = (client ?? (r => new GatewayStarter(model, r)))(remote);
+                answer = await starter.StartAsync(p.Repo, p.Login, string.IsNullOrWhiteSpace(p.Prompt) ? null : p.Prompt, ct).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException and not OperationCanceledException) { answer = new(1, ex.Message); }
+        if (answer.ExitCode != 0)
+        {
+            log.Warning("New CLI: {Repo:l} on {Machine:l} not started: {Why:l}", p.Repo, p.Machine, answer.Output);
+            return false;
+        }
+        log.Information("New CLI: started {Repo:l} on {Login:l} on {Machine:l}", p.Repo, p.Login, p.Machine);
+        return true;
+    }
+
+    /// <summary>A gateway that starts a CLI on its machine.</summary>
+    public interface IGatewayStarter : IDisposable
+    {
+        Task<PeerStart> StartAsync(string repo, string login, string? prompt, CancellationToken ct);
+    }
+
+    private sealed class GatewayStarter(DashboardModel model, GatewayRemote remote) : IGatewayStarter
+    {
+        private readonly GatewayClient client = new(remote, () => GatewayRemotes.Find(model.Store.LoadSettings().Gateway, remote.Name),
+            () => Mesh.MeshJoin.NoteRefused(model.Store, remote.Name));
+
+        public Task<PeerStart> StartAsync(string repo, string login, string? prompt, CancellationToken ct) => client.StartOnPeerAsync(repo, login, prompt, ct);
+
+        public void Dispose() => client.Dispose();
     }
 
     /// <summary>Where <paramref name="repo"/> runs: an existing folder's full path as itself, else the roster repo of that name.</summary>

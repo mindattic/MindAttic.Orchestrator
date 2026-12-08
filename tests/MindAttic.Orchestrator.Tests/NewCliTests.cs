@@ -123,4 +123,34 @@ public sealed class NewCliTests
             Assert.That(NewCli.Start(model, new NewCliCommand("a@b.com", "Repo") { Kind = NewCli.Chat }), Is.False);
         });
     }
+    private sealed class FakeStarter(List<string> ran, PeerStart answer) : NewCli.IGatewayStarter
+    {
+        public Task<PeerStart> StartAsync(string repo, string login, string? prompt, CancellationToken ct)
+        {
+            ran.Add($"{repo} {login} {prompt}");
+            return Task.FromResult(answer);
+        }
+
+        public void Dispose() { }
+    }
+
+    [Test]
+    public async Task Another_machine_starts_it_through_its_gateway_paired_here()
+    {
+        var model = NewModel();
+        model.Store.SaveSettings(new OrchestratorSettings { Gateway = new GatewaySettings { Remotes = [new GatewayRemote { Name = "Omni", Url = "https://omni:7443" }] } });
+        var ran = new List<string>();
+
+        var started = await NewCli.StartOnPeerAsync(model, new NewCliCommand("a@b.com", "Repo", Machine: "omni", Prompt: "go"), CancellationToken.None,
+            _ => new FakeStarter(ran, new PeerStart(0, "started", "s1")));
+        var refused = await NewCli.StartOnPeerAsync(model, new NewCliCommand("a@b.com", "Repo", Machine: "omni"), CancellationToken.None,
+            _ => new FakeStarter(ran, new PeerStart(1, "a@b.com is locked")));
+        var unpaired = await NewCli.StartOnPeerAsync(model, new NewCliCommand("a@b.com", "Repo", Machine: "Elsewhere"), CancellationToken.None,
+            _ => new FakeStarter(ran, new PeerStart(0, "")));
+
+        Assert.That((started, refused, unpaired), Is.EqualTo((true, false, false)));
+        Assert.That(ran, Is.EqualTo(new[] { "Repo a@b.com go", "Repo a@b.com " }));
+        Assert.That(NewCli.IsPeer(model, "omni"), Is.True);
+        Assert.That(NewCli.IsPeer(model, null), Is.False);
+    }
 }

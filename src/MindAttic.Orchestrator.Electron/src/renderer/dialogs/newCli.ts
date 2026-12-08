@@ -6,6 +6,8 @@ export type RepoTile = StateOf<typeof contract, "repos">["repos"][number];
 export type CliProvider = ResultOf<typeof contract, "cmd.cli.providers">[number];
 export type NewCliParams = ParamsOf<typeof contract, "cmd.cli.new">;
 export type CliPageKind = NonNullable<NewCliParams["kind"]>;
+export type MeshMachine = StateOf<typeof contract, "sidebar">["machines"][number];
+export type PeerLogin = MeshMachine["logins"][number];
 
 /** The API key's person (Core's ApiKeyPerson.Email): offered, never picked for anyone. */
 export const apiKeyEmail = "api-key@mindattic.vault";
@@ -25,6 +27,37 @@ export interface NewCliForm {
   readonly repo: string;
   readonly kind: CliPageKind;
   readonly elevated: boolean;
+  /** Another mesh machine's node id to start it on (its gateway starts it, M.ORCH-T4038); absent for this machine. */
+  readonly machine?: string;
+}
+
+/** The other mesh machines a CLI can start on: the sidebar's online ones that aren't this machine. */
+export const peerMachines = (machines: readonly MeshMachine[]): MeshMachine[] =>
+  machines.filter((m) => !m.isThis && m.online);
+
+/** Why a peer's login can't start a CLI there, or undefined when it can. */
+export function peerLoginProblem(login: PeerLogin, machine: MeshMachine): string | undefined {
+  if (!login.signedInThere) return `${login.name} isn't signed in on ${machine.name}.`;
+  if (login.locked) return `${login.name} is locked.`;
+  return undefined;
+}
+
+/** The login a peer starts on: `preferred` when it can start one there, else its first person who can. Never the API key. */
+export function defaultPeerLogin(machine: MeshMachine, preferred?: string): string {
+  const usable = machine.logins.filter((l) => !isApiKey(l.email) && peerLoginProblem(l, machine) === undefined);
+  const wanted = preferred ? usable.find((l) => l.email.toLowerCase() === preferred.toLowerCase()) : undefined;
+  return (wanted ?? usable[0])?.email ?? "";
+}
+
+/** Why Start can't run on peer `machine` with these picks, else undefined: the peer's own Core checks its guards again. */
+export function peerFormProblem(form: NewCliForm, machine: MeshMachine): string | undefined {
+  const login = machine.logins.find((l) => l.email === form.login);
+  if (!login) return `Pick a login signed in on ${machine.name}.`;
+  const why = peerLoginProblem(login, machine);
+  if (why) return why;
+  if (form.kind === "chat") return "A chat opens on this machine only.";
+  if (!form.repo.trim()) return "Pick a repo, or type a folder's full path.";
+  return undefined;
 }
 
 /** Why a login can't start a CLI, or undefined when it can (NewCliViewModel.From's Why). */
@@ -59,10 +92,15 @@ export interface NewCliPicks {
   readonly repo: string;
   readonly kind: CliPageKind;
   readonly elevated: boolean;
+  readonly machine?: string;
 }
 
 /** The form for `picks`: the default login, Claude (else the first provider), the provider's first model, and terminal for one that can't open as a chat. */
-export function resolveForm(picks: NewCliPicks, logins: readonly LoginCard[], providers: readonly CliProvider[]): NewCliForm {
+export function resolveForm(
+  picks: NewCliPicks,
+  logins: readonly LoginCard[],
+  providers: readonly CliProvider[],
+): NewCliForm {
   const provider = picks.provider ?? (providers.some((p) => p.key === claude) ? claude : (providers[0]?.key ?? claude));
   return {
     login: picks.login ?? defaultLogin(logins),
@@ -71,6 +109,7 @@ export function resolveForm(picks: NewCliPicks, logins: readonly LoginCard[], pr
     repo: picks.repo,
     kind: supportsChat(provider) ? picks.kind : "terminal",
     elevated: picks.elevated,
+    ...(picks.machine ? { machine: picks.machine } : {}),
   };
 }
 
@@ -89,9 +128,14 @@ export function formProblem(form: NewCliForm, logins: readonly LoginCard[]): str
 
 /** cmd.cli.new's params for the form: only what differs from the defaults is sent. */
 export function newCliParams(form: NewCliForm): NewCliParams {
-  const params: { -readonly [K in keyof NewCliParams]: NewCliParams[K] } = { login: form.login, repo: form.repo.trim(), provider: form.provider };
+  const params: { -readonly [K in keyof NewCliParams]: NewCliParams[K] } = {
+    login: form.login,
+    repo: form.repo.trim(),
+    provider: form.provider,
+  };
   if (form.model) params.model = form.model;
   if (form.kind !== "terminal") params.kind = form.kind;
   if (form.elevated) params.elevated = true;
+  if (form.machine) params.machine = form.machine;
   return params;
 }

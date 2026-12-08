@@ -3,12 +3,16 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import "./dialogs.css";
 import { host } from "../host";
 import {
+  defaultPeerLogin,
   formProblem,
   isApiKey,
   loginChoices,
   loginProblem,
   modelsFor,
   newCliParams,
+  peerFormProblem,
+  peerLoginProblem,
+  peerMachines,
   resolveForm,
   supportsChat,
   type CliPageKind,
@@ -43,11 +47,13 @@ const noPicks: NewCliPicks = { repo: "", kind: "terminal", elevated: false };
 /**
  * WPF's NewCliWindow on the kit: a login (never the API key unless picked), a provider and its model from the Launcher's
  * list, a repo or a folder's full path, chat or terminal for Claude, and elevation; Start runs cmd.cli.new, which starts
- * the CLI headless, and its tab docks once its host registers.
+ * the CLI headless, and its tab docks once its host registers. Another online mesh machine can be picked: its gateway starts
+ * the CLI there, on a login signed in there, and it shows in that machine's sidebar section (M.ORCH-T4038).
  */
 export function NewCliDialog({ onClose }: { readonly onClose: () => void }) {
   const logins = loginChoices(host.useHostState("logins")?.logins ?? []);
   const repos = host.useHostState("repos")?.repos ?? [];
+  const peers = peerMachines(host.useHostState("sidebar")?.machines ?? []);
   const providersCall = host.useHostCall("cmd.cli.providers");
   const start = host.useHostCall("cmd.cli.new");
   const providers = providersCall.data ?? [];
@@ -60,12 +66,35 @@ export function NewCliDialog({ onClose }: { readonly onClose: () => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const problem = formProblem(form, logins);
+  const peer = form.machine ? peers.find((m) => m.nodeId === form.machine) : undefined;
+  const problem = form.machine
+    ? peer
+      ? peerFormProblem(form, peer)
+      : "That machine isn't online."
+    : formProblem(form, logins);
+  const loginOptions = peer
+    ? peer.logins.map((l) => ({
+        value: l.email,
+        label: l.name === l.email ? l.email : `${l.name} (${l.email})`,
+        disabled: peerLoginProblem(l, peer) !== undefined,
+        description: peerLoginProblem(l, peer),
+      }))
+    : logins.map((l) => ({
+        value: l.email,
+        label: l.displayName === l.email ? l.email : `${l.displayName} (${l.email})`,
+        disabled: loginProblem(l) !== undefined,
+        description: loginProblem(l),
+      }));
   const submit = async () => {
     if (problem || start.loading) return;
     const started = await start.call(newCliParams(form));
     if (started) {
-      toast({ kind: "success", message: `Starting ${form.provider} in ${form.repo.trim()}; its tab opens once it's up.` });
+      toast({
+        kind: "success",
+        message: peer
+          ? `Starting ${form.repo.trim()} on ${peer.name}; it shows under ${peer.name} once it's up.`
+          : `Starting ${form.provider} in ${form.repo.trim()}; its tab opens once it's up.`,
+      });
       onClose();
     } else if (started === false) {
       toast({ kind: "warning", message: `${form.repo.trim()} didn't start; the log says why.` });
@@ -92,14 +121,27 @@ export function NewCliDialog({ onClose }: { readonly onClose: () => void }) {
       }
     >
       <form className="orch-newcli" data-testid="new-cli-dialog" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+        {peers.length > 0 && (
+          <FormRow label="Machine" hint={peer ? "Its gateway starts the CLI there." : undefined}>
+            <Select
+              options={[{ value: "", label: "This machine" }, ...peers.map((m) => ({ value: m.nodeId, label: m.name }))]}
+              value={form.machine ?? ""}
+              onValueChange={(nodeId) => {
+                const machine = peers.find((m) => m.nodeId === nodeId);
+                setPicks((p) => ({
+                  ...p,
+                  machine: machine?.nodeId,
+                  login: machine ? defaultPeerLogin(machine, p.login) : undefined,
+                  kind: machine ? "terminal" : p.kind,
+                  elevated: machine ? false : p.elevated,
+                }));
+              }}
+            />
+          </FormRow>
+        )}
         <FormRow label="Login" hint={isApiKey(form.login) ? "Bills the API key's credits." : undefined}>
           <Select
-            options={logins.map((l) => ({
-              value: l.email,
-              label: l.displayName === l.email ? l.email : `${l.displayName} (${l.email})`,
-              disabled: loginProblem(l) !== undefined,
-              description: loginProblem(l),
-            }))}
+            options={loginOptions}
             value={form.login || null}
             placeholder="No login signed in"
             onValueChange={(login) => { setPicks((p) => ({ ...p, login })); }}
@@ -136,13 +178,13 @@ export function NewCliDialog({ onClose }: { readonly onClose: () => void }) {
             onValueChange={(kind) => { setPicks((p) => ({ ...p, kind: kind as CliPageKind })); }}
           >
             <Radio value="terminal">Terminal</Radio>
-            <Radio value="chat" disabled={!supportsChat(form.provider)}>
+            <Radio value="chat" disabled={!supportsChat(form.provider) || peer !== undefined}>
               Chat
             </Radio>
           </RadioGroup>
         </FormRow>
         <FormRow label="Elevation">
-          <Checkbox checked={form.elevated} onCheckedChange={(elevated) => { setPicks((p) => ({ ...p, elevated })); }}>
+          <Checkbox checked={form.elevated} disabled={peer !== undefined} onCheckedChange={(elevated) => { setPicks((p) => ({ ...p, elevated })); }}>
             Run as administrator
           </Checkbox>
         </FormRow>
