@@ -43,3 +43,32 @@ export function focusedKind(element: Element | null, screen: Element): FocusedKi
 export function dialogOpen(document: Document): boolean {
   return document.querySelector('dialog[open], [role="dialog"][aria-modal="true"], [role="alertdialog"]') !== null;
 }
+
+/**
+ * Whether a menu or another of the kit's popovers is open. It holds the keyboard as a dialog does, wherever focus is
+ * (M.ORCH-T4323): Escape typed into the terminal never reaches the popover to close it.
+ */
+export function popupOpen(document: Document): boolean {
+  return document.querySelector('.ma-popover, [role="menu"]') !== null;
+}
+
+/**
+ * Hands the keyboard to a popover that opened while the terminal had it: a menu's first item, else nowhere. The kit's
+ * menu can't take it itself from a terminal that kept focus through the press that opened it.
+ */
+export function yieldToPopup(document: Document, screen: Element): void {
+  const active = document.activeElement;
+  if (!(active instanceof HTMLElement) || !screen.contains(active)) return;
+  const popup = document.querySelector(".ma-popover");
+  if (!popup) return;
+  popup.querySelector<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"])')?.focus();
+  if (document.activeElement === active) active.blur();
+}
+
+/**
+ * Keeps a right press on a tab from selecting it: the kit's tab strip selects whichever tab takes focus, and any mouse
+ * button's press focuses one. With the press's default prevented the tab's context menu still opens.
+ */
+export function keepTabOnRightPress(event: MouseEvent): void {
+  if (event.button === 2 && event.target instanceof Element && event.target.closest('[role="tab"]')) event.preventDefault();
+}

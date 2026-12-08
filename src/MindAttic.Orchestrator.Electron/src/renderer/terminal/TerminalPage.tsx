@@ -5,7 +5,7 @@ import { routePath } from "../../shared/deeplink";
 import { host } from "../host";
 import { registerShownTerminal } from "../shell/shownTerminal";
 import { TermCloseCode, type TermHostText } from "../../shared/termWire";
-import { dialogOpen, focusedKind, shouldPinFocus } from "./focus";
+import { dialogOpen, focusedKind, popupOpen, shouldPinFocus, yieldToPopup } from "./focus";
 import { TermConnection, type TermState } from "./termConnection";
 import {
   copyChord,
@@ -79,7 +79,7 @@ export function TerminalPage({ sessionId, title, login }: TerminalPageProps) {
     if (!screen) return;
     const context = {
       windowFocused: document.hasFocus(),
-      dialogOpen: dialogOpen(document),
+      dialogOpen: dialogOpen(document) || popupOpen(document),
       terminalVisible: screen.offsetParent !== null && screen.clientHeight > 0,
       focused: focusedKind(document.activeElement, screen),
     };
@@ -164,11 +164,17 @@ export function TerminalPage({ sessionId, title, login }: TerminalPageProps) {
         pinFocus(true);
       }, 0);
     };
+    // The kit's popovers are portalled into the body.
+    const popups = new MutationObserver(() => {
+      if (frame.current) yieldToPopup(document, frame.current);
+    });
+    popups.observe(document.body, { childList: true });
     window.addEventListener("focus", onWindowFocus);
     document.addEventListener("focusout", onFocusOut);
     return () => {
       resized.disconnect();
       shown.disconnect();
+      popups.disconnect();
       window.removeEventListener("focus", onWindowFocus);
       document.removeEventListener("focusout", onFocusOut);
     };

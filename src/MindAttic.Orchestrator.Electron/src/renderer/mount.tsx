@@ -36,15 +36,23 @@ export interface OrchestratorParts {
 }
 
 async function loadOrchestrator(): Promise<OrchestratorParts> {
-  const [{ app }, { routeDeepLinks }, { BadgedMenu }, { beginSessionRestore, SessionRestore }, { PhonePickers }, { WindowTitle }] =
-    await Promise.all([
-      import("./app/app"),
-      import("./app/deepLinks"),
-      import("./notices/BadgedMenu"),
-      import("./SessionRestore"),
-      import("./shell/PhoneLayout"),
-      import("./WindowTitle"),
-    ]);
+  const [
+    { app },
+    { routeDeepLinks },
+    { BadgedMenu },
+    { beginSessionRestore, SessionRestore },
+    { PhonePickers },
+    { keepTabOnRightPress },
+    { WindowTitle },
+  ] = await Promise.all([
+    import("./app/app"),
+    import("./app/deepLinks"),
+    import("./notices/BadgedMenu"),
+    import("./SessionRestore"),
+    import("./shell/PhoneLayout"),
+    import("./terminal/focus"),
+    import("./WindowTitle"),
+  ]);
   return {
     app,
     frame: {
@@ -58,7 +66,11 @@ async function loadOrchestrator(): Promise<OrchestratorParts> {
       ),
     },
     // M.ORCH-T3752: the page this machine last showed comes back first; a start link, routed after it, wins.
-    begin: beginSessionRestore,
+    begin: () => {
+      beginSessionRestore();
+      // In the capture phase, ahead of the kit's tab strips (the area tabs and each login's CLI tabs).
+      document.addEventListener("mousedown", keepTabOnRightPress, true);
+    },
     routeDeepLinks,
   };
 }
