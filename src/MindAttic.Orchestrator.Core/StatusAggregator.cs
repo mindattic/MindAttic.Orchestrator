@@ -460,6 +460,8 @@ public sealed class StatusAggregator(OrchestratorOptions options, JsonStore? sto
                 Accounts.ObserveGlobal(globalEmail, probe, subscriptionSessions.Count, events, now);
         }
         var reportedLimit = ReportedLimitFrom(reported, events, now, signIn, settings);
+        // A 5-hour window only where Claude's newest reading shows one (M.ORCH-T4556); an API key has none either.
+        var noFiveHour = signIn is { IsApiKey: true } || !AccountPacer.HasFiveHourWindow(SignIn?.Profile?.Plan, reported);
         List<UsageSample> mine = signIn is null ? samples ?? [] : [.. (samples ?? []).Where(s => signIn.Contains(s.AtUtc))];
         reported = ReportedLimit.Highest(mine, reported, now);
         reported = KeepWindow(reported, now);
@@ -483,7 +485,6 @@ public sealed class StatusAggregator(OrchestratorOptions options, JsonStore? sto
         var active = subscriptionSessions.Count(s => s.Events.Count > 0 && s.Events[^1].AtUtc >= recentFrom);
         DateTime? marksSeenThrough = null;
         // A global login with no 5-hour window (Ultra, owner 2026-12-08) is paced on its week alone, as AccountPacer paces an own one (M.ORCH-T4543).
-        var noFiveHour = signIn is not { IsApiKey: true } && AccountPacer.HasNoFiveHourWindow(SignIn?.Profile?.Plan);
         var paceBudget = noFiveHour ? Pacer.WithoutFiveHour(budget) : budget;
         var pace = Pacer.Compute(paceBudget, active, typicalPerSession, paceSettings, now,
             rateLimitFile?.AgentDelay(now) ?? 0, rateLimitFile is null ? 0 : contextCycler.Subagents(out marksSeenThrough));
@@ -494,7 +495,8 @@ public sealed class StatusAggregator(OrchestratorOptions options, JsonStore? sto
                 .Where(x => x.Cli is not null).GroupBy(x => x.Cli!.Value).ToDictionary(g => g.Key, g => g.Count()),
         };
         if (allowedWhy is not null) pace = pace with { Note = $"{pace.Note} {allowedWhy}" };
-        var utilization = UtilizationSeries.Build(mine, budget, paceSettings.PaceTargetPercent, now, settings.PaceExponent, settings.UtilizationMinSpacingSeconds);
+        // No 5-hour window: no 5-hour trend, so no cool-off, abort, alert or chart reads one (M.ORCH-T4556).
+        var utilization = noFiveHour ? null : UtilizationSeries.Build(mine, budget, paceSettings.PaceTargetPercent, now, settings.PaceExponent, settings.UtilizationMinSpacingSeconds);
         // The weekly chart (M.ORCH-T1403), for the global login the same way each per-CLI login gets its own (AccountPacer.Pace).
         var weeklyUtilization = WeeklyUtilizationSeries.Build(mine, budget, paceSettings.WeeklyStopPercent, now);
         // On course to end under its target: the allowance shown to the CLIs (and held to by the pace gate) says to start more (M.ORCH-T529).
@@ -528,7 +530,7 @@ public sealed class StatusAggregator(OrchestratorOptions options, JsonStore? sto
         // Under the disk floor even after a self-cleanup, nothing new starts either (M.ORCH-T1679): the pace carries why.
         pace = Pacer.HoldForDisk(pace, Activity.DiskGuard.Shared.Observe(settings, now), settings);
         var writing = rateLimitFile is not null && (statusLease is null || statusLease.IsHeld || statusLease.TryAcquire());
-        if (writing) rateLimitFile!.Write(budget, pace, settings);
+        if (writing) rateLimitFile!.Write(budget, pace, settings, noFiveHour);
         // Each per-CLI login's own budget and pace (M.ORCH-T559), written for its CLIs' hooks by the process writing the global one.
         IReadOnlyList<AccountPace> accountPaces = [];
         try { accountPaces = Accounts.Tick(claudeSessions, ownLogin, settings, now, startOfTodayUtc, writing && rateLimitFile?.Path == new RateLimitStatusWriter().Path); }

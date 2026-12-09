@@ -504,9 +504,16 @@ public sealed class RateLimitStatusWriter(string? path = null)
 
     /// <summary>With a <paramref name="pace"/>, also tells running agents whether to conserve: rl-check.py
     /// prints <c>pace_note</c> into every prompt while the pace isn't open. <paramref name="settings"/> are the lines the memory
-    /// guard judged by, published for the hooks' own live check of commit charge and handles (M.ORCH-T3157).</summary>
-    public void Write(BudgetStatus status, Pace? pace = null, OrchestratorSettings? settings = null)
+    /// guard judged by, published for the hooks' own live check of commit charge and handles (M.ORCH-T3157). A login with
+    /// <paramref name="noFiveHourWindow"/> gets no 5-hour figure, reset, cutoff or stop at all, and says so for the hooks
+    /// (M.ORCH-T4556): nothing reading the file can hold, stop or warn it on a 5-hour window.</summary>
+    public void Write(BudgetStatus status, Pace? pace = null, OrchestratorSettings? settings = null, bool noFiveHourWindow = false)
     {
+        if (noFiveHourWindow)
+        {
+            status = Pacer.WithoutFiveHour(status);
+            if (pace is { Stop: true } && pace.Governing != "weekly") pace = pace with { Stop = false, Governing = null, ResetUtc = null };
+        }
         // The file means "this much of a limit is used". With no budget there's no limit to report,
         // so withdraw a file this writer produced rather than leave stale numbers behind. A stop still has to reach the
         // pace gate (a weekly wall, say, with no 5-hour limit known): then the file carries the stop and no numbers.
@@ -545,12 +552,18 @@ public sealed class RateLimitStatusWriter(string? path = null)
             body.Remove("tokens_remaining");
             body.Remove("basis");
         }
+        if (noFiveHourWindow)
+        {
+            foreach (var field in new[] { "percent_used", "percent_text", "reset_time", "tokens_remaining", "basis" }) body.Remove(field);
+            if (pace?.ResetUtc is { } weekReset) body["reset_time"] = Clock(weekReset);
+            body["no_five_hour_window"] = true;
+        }
         if (status.WeeklyPercent is { } wp) body["weekly_percent"] = Math.Round(wp, 1);
         // The account's weekly stop line (M.ORCH-T609): the hooks read it live, so a changed weekly reserve applies at the next
         // write without reinstalling them.
         body["weekly_stop_percent"] = status.WeeklyStopPercent;
         // And the login's 5-hour cutoff, which the hooks' own stop holds while the daemon is down (bughunt 2026-10-27).
-        body["five_hour_stop_percent"] = status.FiveHourStopPercent;
+        if (!noFiveHourWindow) body["five_hour_stop_percent"] = status.FiveHourStopPercent;
         // The percent the stop is judged by, with the lead for the subagents in flight (M.ORCH-T2009): the gate logs it and
         // holds exempt calls at the cutoff by it, not by percent_used (Claude's last whole number).
         if (status.StopBlockPercent is not null && !status.BlockLimitIsPeak)
@@ -659,7 +672,7 @@ public sealed class RateLimitStatusWriter(string? path = null)
         if (average >= 0.5) body["pace_delay_avg"] = Math.Round(average, 1);
         // While this file is stale (a stalled or dead daemon) the gate keeps holding at its last pace until this reset,
         // rather than letting every call through unheld (M.ORCH-T205).
-        if ((pace?.ResetUtc ?? status.CurrentBlock?.EndUtc) is { } windowReset)
+        if ((pace?.ResetUtc ?? (noFiveHourWindow ? null : status.CurrentBlock?.EndUtc)) is { } windowReset)
             body["window_reset"] = windowReset.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture) + "Z";
         var key = JsonSerializer.Serialize(body);
         // Readers show the file's age, so refresh it at least once a minute even when nothing changed.

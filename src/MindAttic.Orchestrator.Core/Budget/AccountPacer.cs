@@ -140,6 +140,11 @@ public sealed class AccountPacer
     /// <summary>Whether <paramref name="plan"/> has no 5-hour window (a solo Ultra account), as the dashboard reads it.</summary>
     internal static bool HasNoFiveHourWindow(string? plan) => plan == "Ultra";
 
+    /// <summary>Whether a login has a 5-hour window, on positive evidence only (owner 2026-12-09, M.ORCH-T4556): Claude's own meter
+    /// reported one in <paramref name="latest"/>, its newest reading, and the plan isn't one without. No reading, or one with no
+    /// 5-hour window, is none, so no learned 5-hour limit, pace, cool-off, hold or stop applies.</summary>
+    public static bool HasFiveHourWindow(string? plan, ReportedUsage? latest) => latest?.FiveHour is not null && !HasNoFiveHourWindow(plan);
+
     private readonly Dictionary<string, State> states = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
@@ -235,6 +240,7 @@ public sealed class AccountPacer
         var mesh = write ? Mesh?.View(dir.Email, settings, now) : null;
         if (mesh is { Online: true } && Orchestrator.Mesh.MeshPace.NewestReading(mesh.Others) is { } elsewhere)
             reported = ClaudeMeterProbe.Fresher(reported, elsewhere, now);
+        var noFiveHour = !HasFiveHourWindow(state.Plan, reported);
         var samples = state.Samples ??= LoadSamples(dir, state.Account);
         // The week's percent is kept with each reading, to learn how much of the week a 5-hour point costs (M.ORCH-T666).
         var recorded = ReportedLimit.Record(samples, reported, events, now, withWeek: true);
@@ -275,14 +281,15 @@ public sealed class AccountPacer
         // In a mesh the allowance is the cluster's, worked out on every machine's running subagents (M.ORCH-T2571), then split below.
         var clusterSubagents = subagents + (mesh is { Online: true } ? mesh.Others.Sum(r => r.Subagents) : 0);
         // A login with no 5-hour window (Ultra, owner 2026-12-08) gets no 5-hour pace, hold, stop or session cap (M.ORCH-T4543).
-        var paceBudget = HasNoFiveHourWindow(state.Plan) ? Pacer.WithoutFiveHour(budget) : budget;
+        var paceBudget = noFiveHour ? Pacer.WithoutFiveHour(budget) : budget;
         var pace = Pacer.Compute(paceBudget, active, ownTypicalPerSession, settings, now, state.Writer.AgentDelay(now), clusterSubagents) with
         {
             SubagentsSeenThroughUtc = seenThrough,
             SubagentsByCli = state.Marks.AliveSubagents(now).Where(x => x.Cli is not null)
                 .GroupBy(x => x.Cli!.Value).ToDictionary(g => g.Key, g => g.Count()),
         };
-        var utilization = UtilizationSeries.Build(samples, budget, settings.PaceTargetPercent,
+        // No 5-hour window: no 5-hour trend, so no cool-off, abort, alert or chart reads one (M.ORCH-T4556).
+        var utilization = noFiveHour ? null : UtilizationSeries.Build(samples, budget, settings.PaceTargetPercent,
             now, settings.PaceExponent, settings.UtilizationMinSpacingSeconds);
         pace = Pacer.UnderTarget(pace, utilization, settings.MaxSubagents);
         // Split across many CLIs whose live trend together crossed the pace line: new subagents start slower until it bends back (M.ORCH-T785).
@@ -291,7 +298,7 @@ public sealed class AccountPacer
         pace = Pacer.Dormant(pace, paceBudget, settings, active);
         // No 5-hour window to spread its spend (a solo Ultra account, M.ORCH-T1885): its week is paced along a straight line to
         // its own weekly cutoff instead (M.ORCH-T4540), as a 5-hour window is paced to its 5-hour cutoff.
-        if (HasNoFiveHourWindow(state.Plan))
+        if (noFiveHour)
             pace = Pacer.WeeklyPace(pace, WeeklyUtilizationSeries.Build(samples, budget, settings.WeeklyStopPercent, now),
                 state.Writer.AgentDelay(now), settings.MaxSubagents, settings);
         // A login with no limit learned yet is Unpaced with SubagentAllowance null, which otherwise falls back (Allocate.More)
@@ -333,7 +340,7 @@ public sealed class AccountPacer
         if (locked is not null) pace = LockedPace(pace, dir.Email, locked);
         if (write)
         {
-            state.Writer.Write(budget, pace, settings);
+            state.Writer.Write(budget, pace, settings, noFiveHour);
             state.Marks.PruneSubagentMarks();
             // No statusline on this login has reported lately while it spends (a CLI waiting on its subagents): ask Claude.
             state.Meter?.Tick(ClaudeMeterProbe.SeenAt(reported, samples, now), events, now, samples: samples);
