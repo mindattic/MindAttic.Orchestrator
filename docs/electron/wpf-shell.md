@@ -29,6 +29,16 @@ it back are announced. `Shell\ConnectionBanner.xaml` is the strip over the top o
 Reconnecting or Down, gone when it returns. `HostConnection` gives no attempt count, retry time or retry, so unlike
 Electron's banner it has no countdown and no Retry button.
 
+## Theme and font
+
+`Settings\PreferencesSync.cs` follows the `preferences` slice as Electron's `app\PreferencesSync.tsx` does: its Theme
+(Light or Dark) goes through the kit's `MaTheme.Set`, and its Font (Segoe UI or Outfit, bundled under `Fonts\`) is the
+Application resource `OrchestratorFontFamily`, which every window, context menu and tooltip takes its FontFamily from. A
+theme switched or font picked in the shell goes to Core as `cmd.settings.set` Theme or Font unless the settings already
+hold it; following the slice sends nothing back. The kit has no System theme, so unlike Electron the shell always takes
+the setting. `Settings\VariantsPage.xaml` is `code/variants`, Electron's Variants page: the tab-status badges, the task-state
+colours and the mesh node colours (`Settings\Variants.cs`).
+
 ## Kit gaps
 
 Where the kit lacks a control the shell uses the stock WPF control with the kit's brushes and styles. New ones go under
@@ -47,3 +57,4 @@ Where the kit lacks a control the shell uses the stock WPF control with the kit'
 | Ticket tree row, Electron's `TicketRow` (`MaTreeItem` draws only its node's name) | `Tickets\TicketsArea.xaml`, `Tickets\TicketRow.xaml` | The kit's `MaTreeItem` template again holding a `TicketRow`, with an arrow on every group, loaded or not: the level's letter in a stock `Border` in `MaBad`, `MaWarn`, `MaAccent` or `MaGood`, the id in `MaMutedText`, the status and state in `MaBadge`, progress in a stock `ProgressBar` in the `MaProgressBar` style; the `MaTree` template again with no sideways scrolling |
 | Select and Combo (a drop-down pick; `MaPicker` is the person picker), Electron's `Select`, `Combo` | `KitGaps\KitCombo.cs` | A stock `ComboBox` in the `MaText`, `MaSurface` and `MaFieldBorder` brushes, editable for Combo |
 | Radio group and form rows, Electron's `RadioGroup`, `FormRow` | `Dialogs\NewCliDialog.xaml` | Stock `RadioButton`s in the `MaText` brush; a stock `Grid` of label and control rows with `MaMutedText` hints |
+| Colour swatch and tab-status badge kinds (Electron's `orch-variants__swatch` and registered Badge variants) | `Settings\VariantsPage.xaml.cs` | A stock 14px `Border` filled with the kit brush or the node's colour; an `MaBadge` in the status's brush holding an `MaSpinner` (Glyph for busy, Infinity for goal), "?", "zzz" or the lock glyph |

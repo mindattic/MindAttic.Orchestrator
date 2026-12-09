@@ -43,6 +43,9 @@ public abstract partial record OrchestratorRoute
     /// <summary>The Flow area.</summary>
     public sealed record Flow : OrchestratorRoute;
 
+    /// <summary>The Code area's Variants page, Electron's <c>/code/variants</c>: what only the Orchestrator draws.</summary>
+    public sealed record Variants : OrchestratorRoute;
+
     /// <summary>The area the route opens.</summary>
     public OrchestratorArea Area => AreaOf(this);
 
@@ -80,6 +83,7 @@ public abstract partial record OrchestratorRoute
             return IsTicketId(id) ? new Tickets(id!.ToUpperInvariant()) : null;
         }
         if (area == "code") segments = segments[1..];
+        if (segments is ["variants"]) return new Variants();
         if (segments.Length != 2) return null;
         var value = Decode(segments[1]);
         if (string.IsNullOrEmpty(value)) return null;
@@ -96,6 +100,7 @@ public abstract partial record OrchestratorRoute
     public string Path() => this switch
     {
         Flow => "/flow",
+        Variants => "/code/variants",
         Tickets { Id: null or "" } => "/tickets",
         Tickets tickets => $"/tickets/{Encode(tickets.Id!)}",
         Login login => $"/code/login/{Encode(login.Email)}",

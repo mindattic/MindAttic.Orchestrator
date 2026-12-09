@@ -26,6 +26,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- M.ORCH-T4518: Outfit, Regular and Bold, the Font preference's alternative to Segoe UI (Settings\PreferencesSync.cs). -->
+    <Resource Include="Fonts\*.ttf" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- The UiHost protocol client every .NET frontend shares; the shell's only project reference. -->
     <ProjectReference Include="..\MindAttic.Orchestrator.Client\MindAttic.Orchestrator.Client.csproj" />
   </ItemGroup>
