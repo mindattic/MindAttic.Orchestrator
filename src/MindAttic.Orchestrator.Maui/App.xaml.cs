@@ -1,4 +1,4 @@
-using MindAttic.Orchestrator.Maui.Hosting;
+using MindAttic.Orchestrator.Client.Hosting;
 
 namespace MindAttic.Orchestrator.Maui;
 

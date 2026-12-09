@@ -1,15 +1,26 @@
 using System.Globalization;
 
-namespace MindAttic.Orchestrator.Maui.Hosting;
+namespace MindAttic.Orchestrator.Client.Hosting;
 
 /// <summary>
-/// How the MAUI app finds, starts and watches UiHost (M.ORCH-T4203, docs/electron/maui.md): the names it shares with the
-/// Electron kit's backend supervisor and every wait it makes, each with the kit's default. A wait is overridden by the
-/// environment variable <c>MINDATTIC_MAUI_&lt;NAME&gt;</c> (for example <c>MINDATTIC_MAUI_HELLOTIMEOUTMS</c>), kept within
-/// its range.
+/// How a .NET frontend finds, starts and watches UiHost (M.ORCH-T4203, docs/electron/maui.md): the names it shares with the
+/// Electron kit's backend supervisor and every wait it makes, each with the kit's default. The frontend gives its name
+/// (M.ORCH-T4359; the MAUI app's is <c>maui</c>): its log is <c>{name}.log</c> and a wait is overridden by the environment
+/// variable <c>MINDATTIC_{NAME}_&lt;SETTING&gt;</c> (for example <c>MINDATTIC_MAUI_HELLOTIMEOUTMS</c>), kept within its range.
 /// </summary>
 public sealed record BackendOptions
 {
+    public BackendOptions(string name)
+    {
+        Name = name;
+        Role = name;
+        Client = $"{name}-host";
+        LogPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MindAttic", AppName, $"{name}.log");
+    }
+
+    /// <summary>The frontend's name, lower case: <c>maui</c>.</summary>
+    public string Name { get; }
+
     /// <summary>UiHost's app name: its discovery folder is <c>%LOCALAPPDATA%\MindAttic\Orchestrator</c>.</summary>
     public const string AppName = "Orchestrator";
 
@@ -38,10 +49,12 @@ public sealed record BackendOptions
     public const string DevProject = "MindAttic.Orchestrator.UiHost";
     public const string DevFramework = "net10.0-windows";
 
-    /// <summary>The protocol version this client speaks, and the role and name it gives in <c>session.hello</c>.</summary>
+    /// <summary>The protocol version this client speaks.</summary>
     public const int ProtocolVersion = 1;
-    public const string Role = "maui";
-    public const string Client = "maui-host";
+
+    /// <summary>The role and the client name given in <c>session.hello</c>: the frontend's name and <c>{name}-host</c>.</summary>
+    public string Role { get; init; }
+    public string Client { get; init; }
 
     /// <summary>The socket path of a host whose discovery file names none.</summary>
     public const string DefaultSocketPath = "/bridge";
@@ -78,23 +91,23 @@ public sealed record BackendOptions
     public string DiscoveryFolder { get; init; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MindAttic", AppName);
 
-    /// <summary>The app's log file (M.ORCH-T4329), beside the discovery file; <c>MINDATTIC_MAUI_LOGPATH</c> names another.</summary>
-    public string LogPath { get; init; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MindAttic", AppName, "maui.log");
+    /// <summary>The app's log file (M.ORCH-T4329), <c>{name}.log</c> beside the discovery file; <c>MINDATTIC_{NAME}_LOGPATH</c> names another.</summary>
+    public string LogPath { get; init; }
 
     /// <summary>A log file larger than this when the app starts is set aside as <c>.1</c> and a new one begun.</summary>
     public int LogMaxBytes { get; init; } = 5_000_000;
 
-    /// <summary>The defaults with each wait the environment overrides.</summary>
-    public static BackendOptions FromEnvironment(Func<string, string?>? read = null)
+    /// <summary>The defaults of the frontend named <paramref name="name"/> with each wait the environment overrides.</summary>
+    public static BackendOptions FromEnvironment(string name, Func<string, string?>? read = null)
     {
         read ??= Environment.GetEnvironmentVariable;
-        var defaults = new BackendOptions();
+        var defaults = new BackendOptions(name);
+        var prefix = $"MINDATTIC_{name.ToUpperInvariant()}_";
         int Int(string name, int fallback, int min, int max) =>
-            int.TryParse(read($"MINDATTIC_MAUI_{name.ToUpperInvariant()}"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value)
+            int.TryParse(read(prefix + name.ToUpperInvariant()), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value)
                 ? Math.Clamp(value, min, max) : fallback;
         double Number(string name, double fallback, double min, double max) =>
-            double.TryParse(read($"MINDATTIC_MAUI_{name.ToUpperInvariant()}"), NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
+            double.TryParse(read(prefix + name.ToUpperInvariant()), NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
                 ? Math.Clamp(value, min, max) : fallback;
         return defaults with
         {
@@ -110,7 +123,7 @@ public sealed record BackendOptions
             CrashLoopWindowMs = Int(nameof(CrashLoopWindowMs), defaults.CrashLoopWindowMs, 1_000, 3_600_000),
             UiPatchBatchMs = Int(nameof(UiPatchBatchMs), defaults.UiPatchBatchMs, 0, 1_000),
             RequestTimeoutMs = Int(nameof(RequestTimeoutMs), defaults.RequestTimeoutMs, 100, 600_000),
-            LogPath = read("MINDATTIC_MAUI_LOGPATH") is { Length: > 0 } path ? path : defaults.LogPath,
+            LogPath = read(prefix + "LOGPATH") is { Length: > 0 } path ? path : defaults.LogPath,
             LogMaxBytes = Int(nameof(LogMaxBytes), defaults.LogMaxBytes, 10_000, 1_000_000_000),
         };
     }

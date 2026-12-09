@@ -18,10 +18,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- M.ORCH-T4287: the MAUI app's host finding, linked: its three files use no MAUI type and no test project can reference the app. -->
-    <Compile Include="..\..\src\MindAttic.Orchestrator.Maui\Hosting\*.cs" Link="Hosting\Linked\%(Filename)%(Extension)" />
-  </ItemGroup>
-  <ItemGroup>
     <ProjectReference Include="..\..\src\MindAttic.Orchestrator.Blazor\MindAttic.Orchestrator.Blazor.csproj" />
   </ItemGroup>
 

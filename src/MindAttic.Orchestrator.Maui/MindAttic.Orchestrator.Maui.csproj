@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MindAttic.Orchestrator.Blazor\MindAttic.Orchestrator.Blazor.csproj" />
+    <ProjectReference Include="..\MindAttic.Orchestrator.Client\MindAttic.Orchestrator.Client.csproj" />
     <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Maui" Version="$(MauiVersion)" />
   </ItemGroup>

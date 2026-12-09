@@ -1,5 +1,5 @@
 using System.Text.Json;
-using MindAttic.Orchestrator.Maui.Hosting;
+using MindAttic.Orchestrator.Client.Hosting;
 using NUnit.Framework;
 
 namespace MindAttic.Orchestrator.Blazor.Tests.Hosting;

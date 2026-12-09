@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Logging;
 using MindAttic.Orchestrator.Client;
-using MindAttic.Orchestrator.Maui.Hosting;
+using MindAttic.Orchestrator.Client.Hosting;
 
 namespace MindAttic.Orchestrator.Maui;
 
@@ -11,7 +11,7 @@ public static class MauiProgram
         var builder = MauiApp.CreateBuilder();
         builder.UseMauiApp<App>();
         builder.Services.AddMauiBlazorWebView();
-        var options = BackendOptions.FromEnvironment();
+        var options = BackendOptions.FromEnvironment("maui");
         builder.Logging.AddProvider(new FileLogProvider(options.LogPath, options.LogMaxBytes));
         builder.Services.AddSingleton(options);
         builder.Services.AddSingleton<HostConnection>();

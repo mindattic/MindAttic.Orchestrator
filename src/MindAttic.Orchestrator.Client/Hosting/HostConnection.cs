@@ -9,7 +9,7 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using MindAttic.Orchestrator.Client;
 
-namespace MindAttic.Orchestrator.Maui.Hosting;
+namespace MindAttic.Orchestrator.Client.Hosting;
 
 /// <summary>Where the app stands with UiHost.</summary>
 public enum HostState
@@ -239,9 +239,9 @@ public sealed class HostConnection(BackendOptions options, ILogger<HostConnectio
                 {
                     ["protocolVersion"] = BackendOptions.ProtocolVersion,
                     ["token"] = token,
-                    ["client"] = BackendOptions.Client,
-                    ["clientVersion"] = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.0.0",
-                    ["role"] = BackendOptions.Role,
+                    ["client"] = options.Client,
+                    ["clientVersion"] = (Assembly.GetEntryAssembly() ?? Assembly.GetExecutingAssembly()).GetName().Version?.ToString(3) ?? "0.0.0",
+                    ["role"] = options.Role,
                     ["capabilities"] = new JsonArray([.. Capabilities.Select(c => (JsonNode)c)]),
                 },
             };

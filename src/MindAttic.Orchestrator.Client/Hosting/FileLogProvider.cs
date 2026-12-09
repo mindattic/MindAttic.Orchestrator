@@ -1,10 +1,10 @@
 using System.Globalization;
 using Microsoft.Extensions.Logging;
 
-namespace MindAttic.Orchestrator.Maui.Hosting;
+namespace MindAttic.Orchestrator.Client.Hosting;
 
 /// <summary>
-/// The MAUI app's log (M.ORCH-T4329): each entry is one line appended to <see cref="BackendOptions.LogPath"/>, since the app
+/// A frontend's log (M.ORCH-T4329): each entry is one line appended to <see cref="BackendOptions.LogPath"/>, since the app
 /// references no Core and so not the hosts' MindAttic.Log sink. A file past <paramref name="maxBytes"/> at start is kept as
 /// <c>.1</c> and a new one begun. A file that can't be opened or written leaves the app running without a log.
 /// </summary>

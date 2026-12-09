@@ -1,4 +1,4 @@
-using MindAttic.Orchestrator.Maui.Hosting;
+using MindAttic.Orchestrator.Client.Hosting;
 using NUnit.Framework;
 
 namespace MindAttic.Orchestrator.Blazor.Tests.Hosting;
@@ -13,13 +13,13 @@ public class BackendOptionsTests
     [Test]
     public void FromEnvironment_with_nothing_set_is_the_defaults()
     {
-        Assert.That(BackendOptions.FromEnvironment(Env()), Is.EqualTo(new BackendOptions()));
+        Assert.That(BackendOptions.FromEnvironment("maui", Env()), Is.EqualTo(new BackendOptions("maui")));
     }
 
     [Test]
     public void FromEnvironment_reads_each_wait_by_its_upper_case_name()
     {
-        var options = BackendOptions.FromEnvironment(Env(
+        var options = BackendOptions.FromEnvironment("maui", Env(
             ("MINDATTIC_MAUI_HELLOTIMEOUTMS", "1500"),
             ("MINDATTIC_MAUI_DISCOVERYTIMEOUTMS", "2000"),
             ("MINDATTIC_MAUI_DISCOVERYPOLLMS", "50"),
@@ -33,7 +33,7 @@ public class BackendOptionsTests
             ("MINDATTIC_MAUI_UIPATCHBATCHMS", "40"),
             ("MINDATTIC_MAUI_REQUESTTIMEOUTMS", "9000")));
 
-        Assert.That(options, Is.EqualTo(new BackendOptions
+        Assert.That(options, Is.EqualTo(new BackendOptions("maui")
         {
             HelloTimeoutMs = 1500,
             DiscoveryTimeoutMs = 2000,
@@ -53,7 +53,7 @@ public class BackendOptionsTests
     [Test]
     public void FromEnvironment_keeps_a_value_within_its_range()
     {
-        var options = BackendOptions.FromEnvironment(Env(
+        var options = BackendOptions.FromEnvironment("maui", Env(
             ("MINDATTIC_MAUI_HELLOTIMEOUTMS", "1"),
             ("MINDATTIC_MAUI_WATCHINTERVALMS", "999999999"),
             ("MINDATTIC_MAUI_BACKOFFJITTER", "7"),
@@ -71,17 +71,17 @@ public class BackendOptionsTests
     [Test]
     public void FromEnvironment_ignores_a_value_that_is_not_a_number()
     {
-        var options = BackendOptions.FromEnvironment(Env(
+        var options = BackendOptions.FromEnvironment("maui", Env(
             ("MINDATTIC_MAUI_HELLOTIMEOUTMS", "soon"),
             ("MINDATTIC_MAUI_BACKOFFMULTIPLIER", "")));
 
-        Assert.That(options, Is.EqualTo(new BackendOptions()));
+        Assert.That(options, Is.EqualTo(new BackendOptions("maui")));
     }
 
     [Test]
     public void BackoffDelayMs_grows_from_the_first_wait_and_stops_at_the_longest()
     {
-        var options = new BackendOptions { BackoffInitialMs = 250, BackoffMaxMs = 10_000, BackoffMultiplier = 2, BackoffJitter = 0 };
+        var options = new BackendOptions("maui") { BackoffInitialMs = 250, BackoffMaxMs = 10_000, BackoffMultiplier = 2, BackoffJitter = 0 };
 
         Assert.Multiple(() =>
         {
@@ -96,7 +96,7 @@ public class BackendOptionsTests
     [Test]
     public void BackoffDelayMs_varies_by_the_jitter_either_way_and_never_passes_the_longest()
     {
-        var options = new BackendOptions { BackoffInitialMs = 1_000, BackoffMaxMs = 1_200, BackoffMultiplier = 2, BackoffJitter = 0.3 };
+        var options = new BackendOptions("maui") { BackoffInitialMs = 1_000, BackoffMaxMs = 1_200, BackoffMultiplier = 2, BackoffJitter = 0.3 };
 
         Assert.Multiple(() =>
         {

@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
-namespace MindAttic.Orchestrator.Maui.Hosting;
+namespace MindAttic.Orchestrator.Client.Hosting;
 
 /// <summary>What <c>uihost.json</c> says of a listening UiHost, with the socket path filled in.</summary>
 public sealed record HostEndpoint(string Host, string HostVersion, int Pid, int Port, string Path, string Epoch, string TokenHash)

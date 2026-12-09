@@ -6,7 +6,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using MindAttic.Orchestrator.Client;
-using MindAttic.Orchestrator.Maui.Hosting;
+using MindAttic.Orchestrator.Client.Hosting;
 using NUnit.Framework;
 
 namespace MindAttic.Orchestrator.Blazor.Tests.Hosting;
@@ -43,7 +43,7 @@ public class HostConnectionTests
 
     private HostConnection Connection(Func<BackendOptions, BackendOptions>? change = null)
     {
-        var options = new BackendOptions
+        var options = new BackendOptions("maui")
         {
             DiscoveryFolder = _host.Folder,
             HelloTimeoutMs = 3_000,
@@ -123,8 +123,8 @@ public class HostConnectionTests
             Assert.That(hello.GetProperty("method").GetString(), Is.EqualTo("session.hello"));
             Assert.That(parameters.GetProperty("token").GetString(), Is.EqualTo(_host.Token));
             Assert.That(parameters.GetProperty("protocolVersion").GetInt32(), Is.EqualTo(BackendOptions.ProtocolVersion));
-            Assert.That(parameters.GetProperty("role").GetString(), Is.EqualTo(BackendOptions.Role));
-            Assert.That(parameters.GetProperty("client").GetString(), Is.EqualTo(BackendOptions.Client));
+            Assert.That(parameters.GetProperty("role").GetString(), Is.EqualTo("maui"));
+            Assert.That(parameters.GetProperty("client").GetString(), Is.EqualTo("maui-host"));
             Assert.That(parameters.GetProperty("capabilities").EnumerateArray().Select(c => c.GetString()),
                 Is.EquivalentTo(new[] { "cancel", "state", "state.patch", "state.resume", "events" }));
             Assert.That(_host.Paths, Is.All.EqualTo(FakeUiHost.SocketPath), "the token is not in the socket's address");

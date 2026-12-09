@@ -11,8 +11,8 @@ into slices, calls and events (M.ORCH-T4204). The window title reads `MindAttic 
 connected UiHost's version (M.ORCH-T4299); before a UiHost answers it is `MindAttic Orchestrator (MAUI)`. The app writes
 a log file (M.ORCH-T4329). The root component renders nothing, so no page watches a slice and none is subscribed or
 received (M.ORCH-T4331, seen live at v1101: the page's `#app` root was empty). `tests/MindAttic.Orchestrator.Blazor.Tests` builds with bUnit and one test
-that renders `Routes` (M.ORCH-T4183), and holds the tests of the app's host finding, whose three `Hosting` files it
-compiles by link because no test project can reference the app (M.ORCH-T4287; written, not run). The library compiles
+that renders `Routes` (M.ORCH-T4183), and holds the tests of the app's host finding (M.ORCH-T4287; written, not run), whose `Hosting` files are in
+`MindAttic.Orchestrator.Client` (M.ORCH-T4359) and so reach it by reference. The library compiles
 the generated contract types by link (M.ORCH-T4185). There are no pages, and the kit the pages need,
 `MindAttic.Components.Maui` (M.COMP-T503), is not built.
 This document says what the app is decided to be; each section marks what is built and what is planned. Nothing in it is a
@@ -65,7 +65,7 @@ The app does not start a backend of its own. It uses the same headless hosts as 
 - **Same sockets, same hello.** The app connects to UiHost's `/ui` and `/term` and to ChatHost's `/chat` over loopback
   WebSocket JSON-RPC 2.0, sending `session.hello` first with the protocol version and the token. The discovery files
   (`uihost.json`, `chathost.json`) and the token files are those of architecture.md section 3.
-- **Start or reuse (built, M.ORCH-T4203).** `Hosting/HostConnection` does what architecture.md section 4 gives Electron
+- **Start or reuse (built, M.ORCH-T4203).** The Client library's `Hosting/HostConnection` (M.ORCH-T4359) does what architecture.md section 4 gives Electron
   main: it reads `uihost.json` and `uihost.token`, checks the token against the file's hash, and reuses a live UiHost
   when `session.hello` (role `maui`) answers. Otherwise it starts the exe detached with a fresh token in
   `MINDATTIC_UIHOST_TOKEN`, so UiHost outlives the app. The exe is searched in Electron's order: `MINDATTIC_UIHOST_EXE`
@@ -73,12 +73,12 @@ The app does not start a backend of its own. It uses the same headless hosts as 
   first). It checks UiHost's process and, when that is gone, finds or starts it again with backoff, stopping after too
   many losses in a short time. A second frontend or a second window is handled by the host's named mutex, as for
   Electron. Only UiHost is handled; ChatHost is planned.
-- **Its waits are settings.** `Hosting/BackendOptions` holds the hello timeout, the discovery wait and poll, the process
+- **Its waits are settings.** `Hosting/BackendOptions`, made with the frontend's name (`maui`), holds the hello timeout, the discovery wait and poll, the process
   check, the backoff and the crash-loop limit, with the Electron kit's defaults. Each is overridden by an environment
-  variable `MINDATTIC_MAUI_<NAME>` (for example `MINDATTIC_MAUI_HELLOTIMEOUTMS`). They are not Vault settings: the app
+  variable `MINDATTIC_{NAME}_<SETTING>`, the app's `MINDATTIC_MAUI_<SETTING>` (for example `MINDATTIC_MAUI_HELLOTIMEOUTMS`). They are not Vault settings: the app
   does not reference Core, and Electron's are the kit's defaults too.
 - **A log file (built, M.ORCH-T4329).** `Hosting/FileLogProvider` is a minimal `ILoggerProvider` that appends one line per
-  entry to `BackendOptions.LogPath`, `%LOCALAPPDATA%\MindAttic\Orchestrator\maui.log` beside UiHost's discovery file
+  entry to `BackendOptions.LogPath`, `{name}.log`, so `%LOCALAPPDATA%\MindAttic\Orchestrator\maui.log`, beside UiHost's discovery file
   (`MINDATTIC_MAUI_LOGPATH` names another). A file larger than `LogMaxBytes` (5 MB, `MINDATTIC_MAUI_LOGMAXBYTES`) when the
   app starts is set aside as `.1`. It is not Core's `MindAttic.Log` sink, because the app references no Core. The host
   connection logs its steps, and the client logs each `state.snapshot` as `Slice {Path} received (seq {Seq})`, path and
