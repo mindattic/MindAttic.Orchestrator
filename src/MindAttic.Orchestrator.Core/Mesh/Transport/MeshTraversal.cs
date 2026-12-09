@@ -304,3 +304,71 @@ public sealed class MeshTraversal(
 
     public void Dispose() => rendezvous?.Dispose();
 }
+
+/// <summary>
+/// An issuer's side of the rendezvous's join mailbox (M.ORCH-T4501, docs/electron/mesh-transport.md section 4): while a join code is
+/// live in <paramref name="codes"/>, it asks the rendezvous every <paramref name="poll"/> for the letters waiting on that code's handle
+/// (<see cref="EnrolWire.Handle"/>), opens each under the code (<see cref="EnrolWire.Open"/>), runs it through
+/// <paramref name="enrol"/> (the step <c>POST /mesh/enrol</c> runs, bound to <see cref="EnrolWire.MailboxChainHash"/>) and posts the
+/// answer back sealed. A submit only makes the join wait for <c>orchestrator mesh approve</c>, as at the gateway: nothing is issued
+/// without a person. A letter that doesn't open under the code is answered 403. Only the handle's first characters, the step and the
+/// outcome are logged, never a body.
+/// </summary>
+public sealed class JoinMailboxIssuer(RendezvousClient rendezvous, string codesFile,
+    Func<string, string, string, string, CancellationToken, Task<(int ExitCode, string Output)>> enrol, TimeSpan poll, Action<string> log)
+{
+    private readonly JoinCodes codes = new(codesFile);
+
+    /// <summary>Runs until <paramref name="stop"/>; a rendezvous that doesn't answer is tried again on the next round.</summary>
+    public async Task RunAsync(CancellationToken stop)
+    {
+        while (!stop.IsCancellationRequested)
+        {
+            try
+            {
+                // A node that never made a code has no file, and gets none from this.
+                if (File.Exists(codesFile))
+                    foreach (var hash in codes.LiveHashes(DateTimeOffset.UtcNow))
+                        await AnswerAsync(hash, stop).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested) { return; }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or System.Text.Json.JsonException)
+            {
+                log($"join mailbox: the rendezvous didn't answer ({ex.GetType().Name})");
+            }
+            try { await Task.Delay(poll, stop).ConfigureAwait(false); }
+            catch (OperationCanceledException) { return; }
+        }
+    }
+
+    private async Task AnswerAsync(string hash, CancellationToken stop)
+    {
+        var handle = EnrolWire.Handle(hash);
+        foreach (var letter in await rendezvous.JoinPendingAsync(handle, stop).ConfigureAwait(false))
+        {
+            var step = letter.Step == JoinStep.Submit ? "submit" : "collect";
+            int status;
+            string answer;
+            byte[]? plain = null;
+            try { plain = EnrolWire.Open(hash, EnrolWire.FromJoiner, Convert.FromBase64String(letter.Body)); }
+            catch (FormatException) { }
+            if (plain is null) (status, answer) = (403, """{"error":"the letter wasn't sealed with this code"}""");
+            else
+            {
+                var (exit, output) = await enrol(step, "rendezvous", Convert.ToHexString(EnrolWire.MailboxChainHash(handle)),
+                    System.Text.Encoding.UTF8.GetString(plain), stop).ConfigureAwait(false);
+                var json = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault(l => l.StartsWith('{'));
+                (status, answer) = exit switch
+                {
+                    EnrolWire.Ok when json is not null => (200, json),
+                    EnrolWire.Waiting when json is not null => (202, json),
+                    EnrolWire.Refused => (403, json ?? """{"error":"refused"}"""),
+                    _ => (403, """{"error":"the issuer couldn't run the enrol step"}"""),
+                };
+            }
+            var delivered = await rendezvous.JoinAnswerAsync(handle, letter.Id, status,
+                EnrolWire.Seal(hash, EnrolWire.FromIssuer, System.Text.Encoding.UTF8.GetBytes(answer)), stop).ConfigureAwait(false);
+            if (status != 202) log($"join mailbox {handle[..7]}: {step} answered {status}{(delivered ? "" : ", but the letter was gone")}");
+        }
+    }
+}

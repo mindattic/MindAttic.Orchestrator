@@ -110,6 +110,12 @@ try
     if (meshLinks is not null) capacity.Attach(meshLinks.Manager);
     // M.ORCH-T3703: files from members land in the mesh inbox; builds from issuers are staged, checked and handed to node update.
     if (meshLinks is not null) GatewayDeployChannel.Register(meshLinks.Manager.Channels, options.DataDir, options.MeshDeploy, log.Write);
+    // M.ORCH-T4501: while a join code made here is live, joins posted for it to the rendezvous's mailbox are taken and run through the
+    // same enrol step as POST /mesh/enrol; each still waits for orchestrator mesh approve.
+    using var joinRendezvous = meshLinks is not null && options.MeshTraversal.RendezvousUri is { } joinUri
+        ? new MindAttic.Orchestrator.Mesh.Transport.RendezvousClient(joinUri, meshLinks.Manager.Self, TimeSpan.FromSeconds(30)) : null;
+    var joinMailbox = joinRendezvous is null ? null : new MindAttic.Orchestrator.Mesh.Transport.JoinMailboxIssuer(joinRendezvous,
+        MindAttic.Orchestrator.Mesh.Transport.JoinCodes.DefaultFile, TicketsRunner.RunMeshEnrolAsync, TimeSpan.FromSeconds(3), log.Write);
     var services = new GatewayServices
     {
         Options = options,
@@ -170,6 +176,8 @@ try
         PeerRpc = meshLinks is null ? null : GatewayPeerRpc.For(meshLinks.Manager),
         // M.ORCH-T4243: orchestrator mesh join on this machine asks a peer to admit it over that peer's link.
         PeerJoin = meshLinks is null ? null : GatewayPeerRpc.JoinFor(meshLinks.Manager),
+        // M.ORCH-T4462: and calls a peer's gateway routes over its link.
+        PeerHttp = meshLinks is null ? null : GatewayPeerHttp.For(meshLinks.Manager),
     };
     // M.ORCH-T4084: enrolled peers call this node's rpc methods (its health) over their links.
     if (meshLinks is not null)
@@ -214,8 +222,9 @@ try
                   $"{(options.UsesDevCert ? "self-signed dev" : "configured")} SHA-256 {pin}, Tailscale {(MeshOverlayChoice.ForbidTailscale ? "forbidden" : "allowed")}");
     });
     var feeding = meshUiFeed.RunAsync(app.Lifetime.ApplicationStopping);
+    var joining = joinMailbox?.RunAsync(app.Lifetime.ApplicationStopping) ?? Task.CompletedTask;
     await app.RunAsync().ConfigureAwait(false);
-    await Task.WhenAny(feeding, Task.Delay(TimeSpan.FromSeconds(5))).ConfigureAwait(false);
+    await Task.WhenAny(Task.WhenAll(feeding, joining), Task.Delay(TimeSpan.FromSeconds(5))).ConfigureAwait(false);
     uiSync?.Dispose();
     if (meshLinks is not null) await meshLinks.DisposeAsync().ConfigureAwait(false);
     watchers.Reset();

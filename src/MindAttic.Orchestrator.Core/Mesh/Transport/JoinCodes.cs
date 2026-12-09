@@ -82,6 +82,9 @@ public sealed class JoinCodes(string file)
     /// <summary>How many codes are live at <paramref name="now"/>.</summary>
     public int Live(DateTimeOffset now) => Update(entries => entries.Count(e => e.Expires > now));
 
+    /// <summary>The hashes of the codes live at <paramref name="now"/>, which name their rendezvous mailboxes (M.ORCH-T4501).</summary>
+    public IReadOnlyList<string> LiveHashes(DateTimeOffset now) => Update(entries => entries.Where(e => e.Expires > now).Select(e => e.Hash).ToList());
+
     private T Update<T>(Func<List<Entry>, T> change) => LockedJson.Update(file, change);
 }
 

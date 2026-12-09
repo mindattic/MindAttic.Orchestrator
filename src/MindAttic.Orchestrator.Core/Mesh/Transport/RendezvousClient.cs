@@ -84,6 +84,25 @@ public sealed class RendezvousClient : IRendezvousClient
     public async Task<IReadOnlyList<PunchSignal>> SignalsAsync(TimeSpan wait, CancellationToken cancel = default) =>
         await http.GetFromJsonAsync<List<PunchSignal>>($"signals?waitSeconds={(int)Math.Max(0, wait.TotalSeconds)}", Json, cancel) ?? [];
 
+    /// <summary>The joiners' letters waiting on <paramref name="handle"/> in the rendezvous's join mailbox (M.ORCH-T4501,
+    /// <c>GET /join/pending</c>), which this node's mesh keeps once it asks; empty when another mesh keeps the handle.</summary>
+    public async Task<IReadOnlyList<JoinLetter>> JoinPendingAsync(string handle, CancellationToken cancel = default)
+    {
+        using var response = await http.GetAsync($"join/pending?handle={Uri.EscapeDataString(handle)}", cancel);
+        if (response.StatusCode == HttpStatusCode.NotFound) return [];
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<List<JoinLetter>>(Json, cancel) ?? [];
+    }
+
+    /// <summary>Answers letter <paramref name="id"/> on <paramref name="handle"/> with <paramref name="status"/> and <paramref name="body"/>
+    /// (<c>POST /join/{handle}/answer</c>); false when the letter is gone.</summary>
+    public async Task<bool> JoinAnswerAsync(string handle, string id, int status, byte[] body, CancellationToken cancel = default)
+    {
+        using var response = await http.PostAsJsonAsync($"join/{Uri.EscapeDataString(handle)}/answer",
+            new { id, status, body = Convert.ToBase64String(body) }, Json, cancel);
+        return response.IsSuccessStatusCode;
+    }
+
     public void Dispose() => http.Dispose();
 
     private sealed record PresenceAnswer(string? Observed, RevocationList? Roster);
