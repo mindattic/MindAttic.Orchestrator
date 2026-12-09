@@ -125,19 +125,24 @@ internal sealed class MeshEnrolCommand : Command<MeshEnrolCommand.Settings>
 /// <summary>The joiner's side of <c>orchestrator mesh join &lt;code&gt; --via &lt;host&gt;</c> (M.ORCH-T3780).</summary>
 internal static class MeshEnrol
 {
-    /// <summary>Joins the mesh through the issuer's gateway at <paramref name="via"/> with <paramref name="code"/>, waiting for a
-    /// person to approve it there. Exit 0 joined, 1 bad input, 2 refused or the issuer couldn't be trusted, 3 it didn't answer.</summary>
-    public static int Join(string code, string via, TimeSpan timeout)
+    /// <summary>Joins the mesh with <paramref name="code"/> through the issuer's gateway at <paramref name="via"/>, or through the
+    /// rendezvous's join mailbox at <paramref name="rendezvous"/> when <paramref name="via"/> is <c>rendezvous</c> (M.ORCH-T4498),
+    /// waiting up to <paramref name="patience"/> for the issuer to take each step there, and for a person to approve it. Exit 0
+    /// joined, 1 bad input, 2 refused or the issuer couldn't be trusted, 3 it didn't answer.</summary>
+    public static int Join(string code, string via, TimeSpan timeout, Uri? rendezvous = null, TimeSpan patience = default)
     {
         if (JoinCodes.Normalize(code) is not { } normalized) { AnsiConsole.MarkupLine("[red]That isn't a join code: it's 8 words from orchestrator mesh invite.[/]"); return 1; }
-        if (via.Equals("rendezvous", StringComparison.OrdinalIgnoreCase))
+        Uri uri;
+        var mailbox = via.Equals("rendezvous", StringComparison.OrdinalIgnoreCase);
+        if (mailbox)
         {
-            AnsiConsole.MarkupLine("[red]Joining through the rendezvous isn't available yet: use --via <the issuer's host name or address>.[/]");
-            return 1;
+            if (rendezvous is null) { AnsiConsole.MarkupLine("[red]No mesh rendezvous is set: set MeshRendezvous, or use --via <the issuer's host name or address>.[/]"); return 1; }
+            uri = rendezvous;
         }
-        if (Gateway(via) is not { } uri) return 1;
+        else if (Gateway(via) is { } gateway) uri = gateway;
+        else return 1;
         using var key = NodeKeys.LoadOrCreate(NodeKeys.NodeKeyFile);
-        using var client = new EnrolClient(uri, timeout);
+        using IEnrolClient client = mailbox ? new MailboxEnrolClient(uri, timeout, patience) : new EnrolClient(uri, timeout);
         try
         {
             var (answer, problem) = client.SubmitAsync(normalized, key, Environment.MachineName, Environment.UserName,

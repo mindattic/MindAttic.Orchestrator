@@ -296,8 +296,11 @@ internal sealed class MeshJoinCommand : Command<MeshJoinCommand.Settings>
     {
         if (!string.IsNullOrWhiteSpace(settings.Code))
         {
-            if (string.IsNullOrWhiteSpace(settings.Via)) { AnsiConsole.MarkupLine("[red]A join code needs --via <the issuer's host name or address>.[/]"); return 1; }
-            return MeshEnrol.Join(settings.Code, settings.Via, TimeSpan.FromSeconds(Ctx.Settings.MeshJoinTimeoutSeconds));
+            var rendezvous = MindAttic.Orchestrator.Mesh.Transport.MeshTraversalOptions.From(Ctx.Settings).RendezvousUri;
+            var via = string.IsNullOrWhiteSpace(settings.Via) && rendezvous is not null ? "rendezvous" : settings.Via;
+            if (string.IsNullOrWhiteSpace(via)) { AnsiConsole.MarkupLine("[red]A join code needs --via <the issuer's host name or address>, or MeshRendezvous set.[/]"); return 1; }
+            return MeshEnrol.Join(settings.Code, via, TimeSpan.FromSeconds(Ctx.Settings.MeshJoinTimeoutSeconds), rendezvous,
+                TimeSpan.FromMinutes(Ctx.Settings.MeshJoinCodeMinutes));
         }
         if (MeshConfig.Load() is not { } config) { AnsiConsole.MarkupLine($"[red]This machine isn't in a mesh: no {Markup.Escape(MeshConfig.FilePath)} (setup-node.ps1 makes it).[/]"); return 1; }
         var ip = MeshOverlays.Current.SelfIpv4();

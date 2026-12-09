@@ -169,6 +169,45 @@ public static class EnrolWire
         File.Move(keyNext, keyFile, overwrite: true);
     }
 
+    /// <summary>The rendezvous mailbox handle (M.ORCH-T4498) of the code kept under <paramref name="codeHash"/>
+    /// (<see cref="JoinCodes.Hash"/>): the joiner and the issuer each work it out, and it says nothing of the code.</summary>
+    public static string Handle(string codeHash) =>
+        "j" + Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes("mindattic-mesh join handle v1\n" + codeHash)))[..24].ToLowerInvariant();
+
+    /// <summary>What the two MACs bind to on a join through the mailbox, where no TLS certificate of the issuer's stands between
+    /// them: the handle. The seal under the code's key is what keeps the rendezvous out of the middle there.</summary>
+    public static byte[] MailboxChainHash(string handle) => SHA256.HashData(Encoding.ASCII.GetBytes("mindattic-mesh join mailbox chain v1\n" + handle));
+
+    /// <summary>Who sealed a mailbox body: the joiner's letters and the issuer's answers are sealed apart, so neither passes for the other.</summary>
+    public const string FromJoiner = "joiner", FromIssuer = "issuer";
+
+    /// <summary><paramref name="plain"/> sealed for the rendezvous mailbox under the code kept as <paramref name="codeHash"/> (AES-256-GCM,
+    /// the key from HKDF over the hash, salted with the handle): nonce, tag, ciphertext. Only the code's holders can read or make one.</summary>
+    public static byte[] Seal(string codeHash, string from, byte[] plain)
+    {
+        var handle = Handle(codeHash);
+        var sealedBody = new byte[12 + 16 + plain.Length];
+        RandomNumberGenerator.Fill(sealedBody.AsSpan(0, 12));
+        using var aes = new AesGcm(SealKey(codeHash, handle), 16);
+        aes.Encrypt(sealedBody.AsSpan(0, 12), plain, sealedBody.AsSpan(28), sealedBody.AsSpan(12, 16), Encoding.ASCII.GetBytes(from + "\n" + handle));
+        return sealedBody;
+    }
+
+    /// <summary>The body <see cref="Seal"/> made, when <paramref name="from"/> sealed it under <paramref name="codeHash"/>; null otherwise.</summary>
+    public static byte[]? Open(string codeHash, string from, byte[] sealedBody)
+    {
+        if (sealedBody.Length < 28) return null;
+        var handle = Handle(codeHash);
+        var plain = new byte[sealedBody.Length - 28];
+        using var aes = new AesGcm(SealKey(codeHash, handle), 16);
+        try { aes.Decrypt(sealedBody.AsSpan(0, 12), sealedBody.AsSpan(28), sealedBody.AsSpan(12, 16), plain, Encoding.ASCII.GetBytes(from + "\n" + handle)); }
+        catch (AuthenticationTagMismatchException) { return null; }
+        return plain;
+    }
+
+    private static byte[] SealKey(string codeHash, string handle) =>
+        HKDF.DeriveKey(HashAlgorithmName.SHA256, Encoding.ASCII.GetBytes(codeHash), 32, Encoding.ASCII.GetBytes(handle), Encoding.ASCII.GetBytes("mindattic-mesh join mailbox v1"));
+
     private static string Der(X509Certificate2 cert) => Convert.ToBase64String(cert.RawData);
 
     private static (int, string) Error(string why) => (Refused, JsonSerializer.Serialize(new { error = why }, Json));
@@ -194,7 +233,7 @@ public static class EnrolWire
 /// only (it doesn't know the root yet), remembers the certificate the gateway presented, and refuses to go on if it changes
 /// between calls.
 /// </summary>
-public sealed class EnrolClient : IDisposable
+public sealed class EnrolClient : IEnrolClient
 {
     private readonly HttpClient http;
     private byte[]? presented;
@@ -274,7 +313,7 @@ public sealed class EnrolClient : IDisposable
         catch (JsonException) { return null; }
     }
 
-    private static string Problem(int status, string text)
+    internal static string Problem(int status, string text)
     {
         try
         {
@@ -284,6 +323,109 @@ public sealed class EnrolClient : IDisposable
         }
         catch (JsonException) { }
         return $"the issuer answered {status}";
+    }
+
+    public void Dispose() => http.Dispose();
+}
+
+/// <summary>A joiner's way to the issuer: its gateway (<see cref="EnrolClient"/>) or the rendezvous's mailbox (<see cref="MailboxEnrolClient"/>).</summary>
+public interface IEnrolClient : IDisposable
+{
+    /// <summary>Sends <paramref name="code"/> with a request for <paramref name="key"/> and checks the issuer's MAC: the answer, or why not.</summary>
+    Task<(EnrolSubmitAnswer? Answer, string? Problem)> SubmitAsync(string code, ECDsa key, string machine, string user, string os, CancellationToken ct);
+
+    /// <summary>Asks after join <paramref name="id"/>: its state and, once approved, the grant; or why not.</summary>
+    Task<(string? State, JoinGrant? Grant, string? Problem)> CollectAsync(string id, ECDsa key, CancellationToken ct);
+}
+
+/// <summary>
+/// The joiner's side of a join through the rendezvous's mailbox (M.ORCH-T4498, docs/electron/mesh-transport.md section 4), for a
+/// joiner and issuer that can't reach each other. It posts the same bodies <see cref="EnrolClient"/> sends the issuer's gateway to
+/// <c>/join/{handle}</c> and <c>/join/{handle}/collect</c> on the rendezvous at <paramref name="rendezvous"/>, the handle worked out from
+/// the code, each sealed under the code (<see cref="EnrolWire.Seal"/>) so the rendezvous sees neither the code nor the answer and
+/// can't make one. The MACs bind to <see cref="EnrolWire.MailboxChainHash"/>, and the issuer's answers must open under the code, so
+/// whoever answers holds the code. The rendezvous's own certificate isn't checked: the joiner has no root yet, and nothing it
+/// carries is readable or forgeable without the code. A post the issuer hasn't answered yet (504) is sent again, the same bytes,
+/// until <paramref name="patience"/> runs out.
+/// </summary>
+public sealed class MailboxEnrolClient : IEnrolClient
+{
+    private readonly HttpClient http;
+    private readonly TimeSpan patience;
+    private string? codeHash;
+
+    public MailboxEnrolClient(Uri rendezvous, TimeSpan timeout, TimeSpan patience)
+    {
+        var handler = new SocketsHttpHandler
+        {
+            ConnectTimeout = timeout,
+            SslOptions = new SslClientAuthenticationOptions { RemoteCertificateValidationCallback = (_, cert, _, _) => cert is not null },
+        };
+        // The rendezvous holds a post open while it waits on the issuer, so a request may take that long on top of the timeout.
+        http = new HttpClient(handler) { BaseAddress = rendezvous, Timeout = timeout + TimeSpan.FromMinutes(2) };
+        this.patience = patience;
+    }
+
+    public async Task<(EnrolSubmitAnswer? Answer, string? Problem)> SubmitAsync(string code, ECDsa key, string machine, string user, string os, CancellationToken ct)
+    {
+        if (JoinCodes.Normalize(code) is not { } normalized) return (null, "that isn't a join code");
+        codeHash = JoinCodes.Hash(normalized);
+        var handle = EnrolWire.Handle(codeHash);
+        var chainHash = EnrolWire.MailboxChainHash(handle);
+        var csr = Enrolment.CreateRequest(key, machine);
+        var body = new EnrolSubmitBody(normalized, machine, user, os, Convert.ToBase64String(csr), Convert.ToBase64String(Enrolment.JoinerMac(normalized, csr, chainHash)));
+        var (status, text, problem) = await PostAsync($"/join/{handle}", body, ct).ConfigureAwait(false);
+        if (problem is not null) return (null, problem);
+        if (status != 200) return (null, EnrolClient.Problem(status, text!));
+        if (Read<EnrolSubmitAnswer>(text!) is not { } answer) return (null, "the issuer's answer wasn't readable");
+        byte[] issuerMac;
+        try { issuerMac = Convert.FromBase64String(answer.IssuerMac); }
+        catch (FormatException) { return (null, "the issuer's answer wasn't readable"); }
+        return Enrolment.IssuerIsGenuine(normalized, csr, chainHash, issuerMac)
+            ? (answer, null)
+            : (null, "the issuer couldn't prove it made this code; someone may be in the middle");
+    }
+
+    public async Task<(string? State, JoinGrant? Grant, string? Problem)> CollectAsync(string id, ECDsa key, CancellationToken ct)
+    {
+        if (codeHash is null) return (null, null, "nothing was submitted");
+        var body = new EnrolCollectBody(id, Convert.ToBase64String(Enrolment.CollectProof(key, id)));
+        var (status, text, problem) = await PostAsync($"/join/{EnrolWire.Handle(codeHash)}/collect", body, ct).ConfigureAwait(false);
+        if (problem is not null) return (null, null, problem);
+        if (Read<EnrolCollectAnswer>(text!) is not { State.Length: > 0 } answer) return (null, null, EnrolClient.Problem(status, text!));
+        if (answer.State != PendingJoin.Approved) return (answer.State, null, null);
+        return EnrolWire.Grant(answer) is { } grant ? (answer.State, grant, null) : (answer.State, null, "the issuer's certificates weren't readable");
+    }
+
+    /// <summary>Posts <paramref name="body"/> sealed and waits for the issuer's answer: its status and opened text, or why there's none.</summary>
+    private async Task<(int Status, string? Text, string? Problem)> PostAsync<T>(string path, T body, CancellationToken ct)
+    {
+        var sealedBody = EnrolWire.Seal(codeHash!, EnrolWire.FromJoiner, JsonSerializer.SerializeToUtf8Bytes(body, EnrolWire.Json));
+        var deadline = DateTimeOffset.UtcNow + patience;
+        while (true)
+        {
+            using var content = new ByteArrayContent(sealedBody);
+            content.Headers.ContentType = new("application/octet-stream");
+            using var response = await http.PostAsync(path, content, ct).ConfigureAwait(false);
+            var status = (int)response.StatusCode;
+            var reply = await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+            if (status == 504)
+            {
+                if (DateTimeOffset.UtcNow >= deadline) return (status, null, "the issuer didn't take the join from the rendezvous; is its gateway running with the code live?");
+                continue;
+            }
+            if (status == 429) return (status, null, "the rendezvous is limiting join attempts from this address; try again within the hour");
+            if (status is 404 or 413 or 503 or 401) return (status, null, $"the rendezvous refused the join ({status})");
+            if (EnrolWire.Open(codeHash!, EnrolWire.FromIssuer, reply) is not { } plain)
+                return (status, null, "the answer through the rendezvous wasn't sealed with this code; someone may be in the middle");
+            return (status, Encoding.UTF8.GetString(plain), null);
+        }
+    }
+
+    private static T? Read<T>(string text) where T : class
+    {
+        try { return string.IsNullOrWhiteSpace(text) ? null : JsonSerializer.Deserialize<T>(text, EnrolWire.Json); }
+        catch (JsonException) { return null; }
     }
 
     public void Dispose() => http.Dispose();
