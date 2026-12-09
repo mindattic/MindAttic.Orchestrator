@@ -97,6 +97,22 @@ public sealed record OrchestratorSettings
     /// <summary>The default <see cref="HeadroomPerSubagentPercent"/>.</summary>
     public const double DefaultHeadroomPerSubagentPercent = 3;
 
+    /// <summary>Hours of a login's own live weekly burn kept as headroom under its weekly cutoff (M.ORCH-T4542): inside it the
+    /// login starts nothing new while the work in flight finishes (<see cref="Budget.Pacer.WeeklyWindDown"/>), so the week
+    /// coasts to its cutoff at the reset without passing it.</summary>
+    [MeshShared]
+    public double WeeklyWindDownHours { get; init; } = DefaultWeeklyWindDownHours;
+
+    /// <summary>The default <see cref="WeeklyWindDownHours"/>.</summary>
+    public const double DefaultWeeklyWindDownHours = 1;
+
+    /// <summary>The fewest week points <see cref="WeeklyWindDownHours"/>' headroom is, however slow the live burn reads.</summary>
+    [MeshShared]
+    public double WeeklyWindDownMinPercent { get; init; } = DefaultWeeklyWindDownMinPercent;
+
+    /// <summary>The default <see cref="WeeklyWindDownMinPercent"/>.</summary>
+    public const double DefaultWeeklyWindDownMinPercent = 0.5;
+
     /// <summary>The lowest 5-hour stop that gets <see cref="StopBurstMarginPercent"/>: the old 96% default
     /// (M.ORCH-T1462; M.ORCH-T2336 made it a setting).</summary>
     [MeshShared]

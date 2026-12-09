@@ -91,6 +91,10 @@ public sealed record Pace(
     /// <summary>The week's use when <see cref="Pacer.WeeklyPace"/> slowed the login; null when it didn't.</summary>
     public double? WeeklyPaceUsedPercent { get; init; }
 
+    /// <summary>The week's use when <see cref="Pacer.WeeklyWindDown"/> wound the login down for being within its headroom under
+    /// the weekly cutoff (<see cref="TargetPercent"/>, M.ORCH-T4542); null when it didn't.</summary>
+    public double? WeeklyWindDownPercent { get; init; }
+
     /// <summary>The higher of the login's 5-hour and weekly use when <see cref="Pacer.Dormant"/> lifted every pace guard for being
     /// under <see cref="GuardStartPercent"/> (M.ORCH-T1592); null when the guards are awake.</summary>
     public double? DormantPercent { get; init; }
@@ -141,6 +145,8 @@ public sealed record Pace(
     {
         _ when Memory is { Level: > Activity.MemoryLevel.Ok } m => Activity.MemoryGuard.Note(m, Subagents),
         null => "",
+        _ when WeeklyWindDownPercent is { } wound => $"Subagents: none new ({Subagents} running). Weekly wind-down: this login's week is at " +
+            $"{wound:0.#}%, within its headroom under the {TargetPercent:0.#}% weekly cutoff, so nothing new starts; let the running work finish.",
         var a when WeeklyPaceLinePercent is { } line && WeeklyPaceUsedPercent is { } weekUsed => $"Subagents: {a} at once across all agents " +
             $"({Subagents} running now). Weekly pace: this login has no 5-hour window, and its week is at {weekUsed:0}%, above the {line:0}% " +
             $"its line to {TargetPercent:0}% at the reset is at now, so don't start extra subagents (a new one waits for a free slot)" +
@@ -438,6 +444,8 @@ public static class Pacer
             pace = pace with
             {
                 WindDown = true,
+                // Nothing new starts in the zone, sessions included, while the work in flight finishes (M.ORCH-T4542).
+                SpareSessions = Math.Min(pace.SpareSessions, 0),
                 AgentNote = $"Claude reports the 5-hour window at {near:0.#}%, under {Math.Max(0, stopPercent - near):0.#} points from its {stopPercent:0.#}% stop, where every tool call is refused until the reset. " +
                             "Wind down now: start no new work or subagents, finish the current step, commit what is done, and end your turn at a clean point rather than being cut off mid-step.",
             };
@@ -552,6 +560,38 @@ public static class Pacer
             Mode = pace.IsPaced ? pace.Mode : PaceMode.Open,
             SubagentAllowance = slowed, AgentDelaySeconds = hold, DormantPercent = null, UnderTargetPercent = null,
             WeeklyPaceLinePercent = line, WeeklyPaceUsedPercent = u.NowPercent, TargetPercent = u.TargetPercent, Note = note.TrimStart(),
+        };
+    }
+
+    /// <summary>
+    /// The week's wind-down at its cutoff (M.ORCH-T4542, owner 2026-12-08: run a login up to its weekly cutoff, then start nothing
+    /// new and let the work in flight finish, so the week coasts into its reset as close to the cutoff as it can). The headroom
+    /// under the login's own weekly cutoff (<paramref name="week"/>'s target) is <see cref="OrchestratorSettings.WeeklyWindDownHours"/>
+    /// of the week's live burn, never under <see cref="OrchestratorSettings.WeeklyWindDownMinPercent"/>; inside it the subagent
+    /// allowance is the ones running, no session is spare and agents are told to finish what they have. Nothing running is cut
+    /// off: the cutoff stays the hard stop (<see cref="Pace.Stop"/>), so the week never passes it. Off with pacing off, at the
+    /// stop, with no week running, and below the headroom.
+    /// </summary>
+    /// <param name="active">Sessions running on the login now: the session cap goes no higher.</param>
+    public static Pace WeeklyWindDown(Pace pace, Utilization week, int active, OrchestratorSettings s)
+    {
+        if (!s.Pacing || pace is { Stop: true } || week is not { Ended: false } u || u.EndUtc <= u.NowUtc) return pace;
+        var headroom = Math.Max(Math.Max(0, s.WeeklyWindDownMinPercent), Math.Max(0, u.PercentPerHour) * Math.Max(0, s.WeeklyWindDownHours));
+        var left = u.TargetPercent - u.NowPercent;
+        if (left >= headroom) return pace;
+        var at = $"This login's week is at {u.NowPercent:0.#}%, {Math.Max(0, left):0.#} points under its {u.TargetPercent:0.#}% weekly cutoff " +
+                 $"(resets {Clock(u.EndUtc, u.NowUtc)})";
+        return pace with
+        {
+            Mode = pace.Mode == PaceMode.Over ? pace.Mode : PaceMode.Coast,
+            SessionCap = Math.Min(pace.SessionCap, Math.Max(0, active)),
+            SpareSessions = Math.Min(pace.SpareSessions, 0),
+            SubagentAllowance = Math.Min(pace.SubagentAllowance ?? pace.Subagents, pace.Subagents),
+            WindDown = true, DormantPercent = null, UnderTargetPercent = null, CoolOffPercent = null, CoolOffClis = 0,
+            WeeklyWindDownPercent = u.NowPercent, TargetPercent = u.TargetPercent,
+            Note = $"{pace.Note} Weekly wind-down: {at[0..1].ToLowerInvariant()}{at[1..]}, within its {headroom:0.#}-point headroom, so nothing new starts while the work in flight finishes.".TrimStart(),
+            AgentNote = $"{at}, where every tool call is refused until the reset. Start no new work, tickets or subagents: finish the current " +
+                        "step, commit what is done, and end your turn at a clean point.",
         };
     }
 

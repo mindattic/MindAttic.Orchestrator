@@ -157,6 +157,18 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(0, 100)]
     public double StopBurstMarginPercent { get; set; } = OrchestratorSettings.DefaultStopBurstMarginPercent;
 
+    /// <summary>Hours of a login's live weekly burn kept as headroom under its weekly cutoff, where it starts nothing new (M.ORCH-T4542).</summary>
+    [Setting("Weekly wind-down (hours of burn)", Group = "Pacing", Order = 10,
+        Help = "How many hours of a login's own live weekly burn are kept as headroom under its weekly cutoff (M.ORCH-T4542). Inside it the login starts nothing new (no new subagent, ticket or session) while the work in flight finishes, so the week ends as close to its cutoff as it can without passing it.")]
+    [SettingRange(0, 168)]
+    public double WeeklyWindDownHours { get; set; } = OrchestratorSettings.DefaultWeeklyWindDownHours;
+
+    /// <summary>The fewest week points kept as wind-down headroom, whatever the live burn says (M.ORCH-T4542).</summary>
+    [Setting("Weekly wind-down floor (% of week)", Group = "Pacing", Order = 10,
+        Help = "The fewest points of the week kept as wind-down headroom under a login's weekly cutoff, however slow its live burn reads (M.ORCH-T4542).")]
+    [SettingRange(0, 100)]
+    public double WeeklyWindDownMinPercent { get; set; } = OrchestratorSettings.DefaultWeeklyWindDownMinPercent;
+
     /// <summary>Last resort: when a login's live 5-hour trend stays past its pace line with new subagents already slowed, abort just enough of its ticket subagents to bend it back under.</summary>
     [Setting("Cool off by aborting subagents", Group = "Pacing", Order = 9,
         Help = "Last resort: when a login's live 5-hour trend stays past its pace line with new subagents already slowed, abort just enough of its ticket subagents to bend it back under.")]
@@ -2738,6 +2750,8 @@ public sealed class OrchestratorVaultSettings
         HeadroomPerSubagentPercent = s.HeadroomPerSubagentPercent,
         BurstMarginFromPercent = s.BurstMarginFromPercent,
         StopBurstMarginPercent = s.StopBurstMarginPercent,
+        WeeklyWindDownHours = s.WeeklyWindDownHours,
+        WeeklyWindDownMinPercent = s.WeeklyWindDownMinPercent,
         AgentAbort = s.AgentAbort,
         AgentAbortAfterMinutes = s.AgentAbortAfterMinutes,
         Allocate = s.Allocate,
@@ -3215,6 +3229,8 @@ public sealed class OrchestratorVaultSettings
         HeadroomPerSubagentPercent = HeadroomPerSubagentPercent,
         BurstMarginFromPercent = BurstMarginFromPercent,
         StopBurstMarginPercent = StopBurstMarginPercent,
+        WeeklyWindDownHours = WeeklyWindDownHours,
+        WeeklyWindDownMinPercent = WeeklyWindDownMinPercent,
         AgentAbort = AgentAbort,
         AgentAbortAfterMinutes = AgentAbortAfterMinutes,
         Allocate = Allocate,

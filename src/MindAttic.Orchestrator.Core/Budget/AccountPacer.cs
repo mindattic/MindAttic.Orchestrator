@@ -301,6 +301,8 @@ public sealed class AccountPacer
         // own (M.ORCH-T660). Its room is its own: the session setting, bounded by MaxSubagents, counted against its own marks.
         if (pace is { IsPaced: false, SubagentAllowance: null, Stop: false })
             pace = pace with { SubagentAllowance = Math.Max(1, Math.Min(settings.MaxConcurrentSessions, settings.MaxSubagents)), Subagents = subagents };
+        // Just under its weekly cutoff a login starts nothing new while the work in flight finishes (M.ORCH-T4542).
+        pace = Pacer.WeeklyWindDown(pace, WeeklyUtilizationSeries.Build(samples, budget, settings.WeeklyStopPercent, now), active, settings);
         // The room under the stop limits a burst of new subagents (M.ORCH-T959): they spend past the stop while it waits for a tool call.
         pace = Pacer.CapByStopHeadroom(pace, ReportedUsage.Usable(reported?.FiveHour, now)?.Percent, Pacer.StopPercent(settings, week), settings);
         // The cluster's allowance split between the machines running this login by demand, the same on every peer; or, with the
