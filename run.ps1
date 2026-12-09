@@ -1187,8 +1187,13 @@ if ($DryRun -and $Redeploy -and -not $UiOnly) {
     Write-Host "  would install the WPF shell -> $(Join-Path $wpfShellOut $wpfShellExe) with its renderer\ (and WebView2Loader.dll when it is beside the exe)" -ForegroundColor Yellow
     Write-Host "  would install the Electron app -> $(Join-Path $electronOut $electronExe) (it finds UiHost in ..\UiHost)" -ForegroundColor Yellow
     Write-Host "  would install ChatHost -> $(Join-Path $chatHostOut $chatHostExe)" -ForegroundColor Yellow
-    Write-Host "  would publish the MAUI app self-contained and install it -> $(Join-Path $mauiOut $mauiExe) with its renderer\ (it finds UiHost in ..\UiHost)" -ForegroundColor Yellow
-    Write-Host "  would build the Tauri app (npm run app:release, when cargo is installed) and install it -> $(Join-Path $tauriOut $tauriExe)" -ForegroundColor Yellow
+    if ($Staged) {
+        Write-Host "  would install the delivered Maui\ (when the build carries it) -> $(Join-Path $mauiOut $mauiExe)" -ForegroundColor Yellow
+        Write-Host "  would install the delivered Tauri\ (when the build carries it) -> $(Join-Path $tauriOut $tauriExe)" -ForegroundColor Yellow
+    } else {
+        Write-Host "  would publish the MAUI app self-contained and install it -> $(Join-Path $mauiOut $mauiExe) with its renderer\ (it finds UiHost in ..\UiHost)" -ForegroundColor Yellow
+        Write-Host "  would build the Tauri app (npm run app:release, when cargo is installed) and install it -> $(Join-Path $tauriOut $tauriExe)" -ForegroundColor Yellow
+    }
     Write-Host "  would write the shortcuts 'MindAttic.Orchestrator (Electron) v{N}' and '(WPF) v{N}' on the desktop and 'MindAttic Orchestrator (Electron)' and '(WPF)' in the Start menu's MindAttic folder" -ForegroundColor Yellow
 }
 
