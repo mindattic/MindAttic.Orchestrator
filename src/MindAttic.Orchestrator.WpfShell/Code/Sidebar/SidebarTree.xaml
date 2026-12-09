@@ -44,6 +44,7 @@
                                             </TextBlock.RenderTransform>
                                         </TextBlock>
                                         <!-- A login's row is its own control (LoginRow); the others are the light, the name and a note. -->
+                                        <sidebar:PeerStop DockPanel.Dock="Right" />
                                         <Grid>
                                             <ContentControl x:Name="Custom" Content="{Binding}" Focusable="False" IsTabStop="False"
                                                             HorizontalContentAlignment="Stretch" Visibility="Collapsed" />
@@ -79,6 +80,17 @@
                                     <Setter.Value>
                                         <DataTemplate>
                                             <sidebar:LoginRow />
+                                        </DataTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Tag.Item.Kind}" Value="{x:Static sidebar:SidebarRowKind.Machine}">
+                                <Setter TargetName="Plain" Property="Visibility" Value="Collapsed" />
+                                <Setter TargetName="Custom" Property="Visibility" Value="Visible" />
+                                <Setter TargetName="Custom" Property="ContentTemplate">
+                                    <Setter.Value>
+                                        <DataTemplate>
+                                            <sidebar:MachineRow />
                                         </DataTemplate>
                                     </Setter.Value>
                                 </Setter>

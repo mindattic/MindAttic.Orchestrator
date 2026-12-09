@@ -1,0 +1,36 @@
+<UserControl x:Class="MindAttic.Orchestrator.WpfShell.Code.Sidebar.MachineRow"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- A machine's header in the tree (M.ORCH-T4469), as Electron's rows\MachineRow.tsx: its presence colour, its name, "this PC"
+         on this machine and why it is greyed or what it notes. The template dims it when offline or in trouble. Its DataContext
+         is the tree node. -->
+    <DockPanel ToolTip="{Binding Tag.Item.Tip}">
+        <Ellipse DockPanel.Dock="Left" Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center">
+            <Ellipse.Style>
+                <Style TargetType="{x:Type Ellipse}">
+                    <Setter Property="Fill" Value="{Binding Tag.Item.Machine.Colour}" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Tag.Item.Machine.Colour}" Value="{x:Null}">
+                            <Setter Property="Fill" Value="{DynamicResource MaMuted}" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Ellipse.Style>
+        </Ellipse>
+        <TextBlock DockPanel.Dock="Left" Text="{Binding Tag.Item.Label}" FontWeight="SemiBold" VerticalAlignment="Center" />
+        <TextBlock DockPanel.Dock="Left" Text="this PC" Margin="6,0,0,0" VerticalAlignment="Center">
+            <TextBlock.Style>
+                <Style TargetType="{x:Type TextBlock}" BasedOn="{StaticResource MaMutedText}">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Tag.Item.Machine.IsThis}" Value="True">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+        <TextBlock Text="{Binding Tag.Item.Tip}" Margin="6,0,0,0" Style="{StaticResource MaMutedText}" VerticalAlignment="Center"
+                   TextTrimming="CharacterEllipsis" />
+    </DockPanel>
+</UserControl>
