@@ -18,7 +18,6 @@ public partial class App : Application
     private readonly RelayHost _relay;
     private readonly WebShellSingleInstance? _instance;
     private WebShellWindow? _window;
-    private IDisposable? _webShell;
     private string? _version;
 
     public App(HostConnection host, RelayHost relay)
@@ -46,20 +45,34 @@ public partial class App : Application
             AppName = "MindAttic Orchestrator",
             Title = WindowTitle(),
             DeepLinkScheme = OrchestratorRoute.DeepLinkScheme,
+            SecondaryWindows = true,
 #if DEBUG
             DevTools = true,
 #endif
         });
-        window.HostAttached += (_, host) => _webShell = OrchestratorWebShell.Register(host, window.WebView!.CoreWebView2, window,
-            new OrchestratorWebShellOptions { RelayHost = _relay, Platform = "MAUI" });
-        window.HostFailed += (_, ex) => window.Page?.DisplayAlertAsync("WebView2 did not start", ex.Message, "OK");
+        Attach(window);
+        window.WindowOpened += (_, opened) => Attach(opened);
+        // The app ends with its main window, its own windows too, as the WPF shell's does.
         window.Destroying += (_, _) =>
         {
-            _webShell?.Dispose();
+            foreach (var other in Windows.Where(other => !ReferenceEquals(other, window)).ToList()) CloseWindow(other);
             _instance?.Dispose();
         };
         _window = window;
         return window;
+    }
+
+    /// <summary>
+    /// Registers the Orchestrator's relays and native calls on a window's host once its WebView2 is ready, and drops them
+    /// when it goes: the main window and each one the page opens on a route (Open in own window, M.ORCH-T4603).
+    /// </summary>
+    private void Attach(WebShellWindow window)
+    {
+        IDisposable? webShell = null;
+        window.HostAttached += (_, host) => webShell = OrchestratorWebShell.Register(host, window.WebView!.CoreWebView2, window,
+            new OrchestratorWebShellOptions { RelayHost = _relay, Platform = "MAUI" });
+        window.HostFailed += (_, ex) => window.Page?.DisplayAlertAsync("WebView2 did not start", ex.Message, "OK");
+        window.Destroying += (_, _) => webShell?.Dispose();
     }
 
     /// <summary>
