@@ -3,6 +3,7 @@ using MindAttic.Orchestrator.Client.Hosting;
 using MindAttic.Orchestrator.Client.Routing;
 using MindAttic.Orchestrator.Client.WebRelay;
 using MindAttic.Orchestrator.WebShell;
+using MindAttic.Orchestrator.WebShell.Native;
 
 namespace MindAttic.Orchestrator.Maui;
 
@@ -23,6 +24,11 @@ public partial class App : Application
     private readonly WebShellSingleInstance? _instance;
     private string? _version;
 
+    /// <summary>The tray (M.ORCH-T4244): closing or minimizing the main window hides it there; only its Exit quits.</summary>
+    private readonly AppTray _tray;
+    private WebShellWindow? _main;
+    private bool _quitting;
+
     /// <summary>
     /// The open windows, the main one first while it is open: closing it leaves the others open, as in Electron, and a
     /// later launch's link or route goes to the first that is left (M.ORCH-T4609).
@@ -36,6 +42,7 @@ public partial class App : Application
         _relay = relay;
         _instance = WebShellSingleInstance.Acquire(InstanceName, () => _windows.FirstOrDefault(), (args, _) => RouteSecondLaunch(args));
         if (_instance is null) Environment.Exit(0);
+        _tray = new AppTray(id => MainThread.BeginInvokeOnMainThread(() => OnTray(id)));
     }
 
     /// <summary>
@@ -62,7 +69,52 @@ public partial class App : Application
         });
         Attach(window);
         window.WindowOpened += (_, opened) => Attach(opened);
+        _main = window;
+        window.HandlerChanged += (_, _) => HideToTray(window);
         return window;
+    }
+
+    /// <summary>The main window's close and minimize hide it in the tray, as Electron's do (M.ORCH-T4244).</summary>
+    private void HideToTray(WebShellWindow window)
+    {
+#if WINDOWS
+        if (window.Handler?.PlatformView is not Microsoft.UI.Xaml.Window native) return;
+        var app = native.AppWindow;
+        app.Closing += (sender, closing) =>
+        {
+            if (_quitting) return;
+            closing.Cancel = true;
+            sender.Hide();
+        };
+        app.Changed += (sender, _) =>
+        {
+            if (sender.Presenter is Microsoft.UI.Windowing.OverlappedPresenter { State: Microsoft.UI.Windowing.OverlappedPresenterState.Minimized }) sender.Hide();
+        };
+#endif
+    }
+
+    /// <summary>A tray click (M.ORCH-T4244): Show brings the main window back, New CLI and Restart Daemon show it and run the
+    /// page's command as an orchestrator://command link, as Electron's tray does, and Exit quits.</summary>
+    private void OnTray(string id)
+    {
+        if (id == AppTray.Exit)
+        {
+            _quitting = true;
+            _tray.Dispose();
+            Quit();
+            return;
+        }
+        if (_main is not { } main) return;
+#if WINDOWS
+        if (main.Handler?.PlatformView is Microsoft.UI.Xaml.Window native)
+        {
+            if (native.AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter
+                && presenter.State == Microsoft.UI.Windowing.OverlappedPresenterState.Minimized) presenter.Restore();
+            native.AppWindow.Show();
+            native.Activate();
+        }
+#endif
+        if (id is AppTray.NewCli or AppTray.RestartDaemon) main.RouteDeepLink($"{OrchestratorRoute.DeepLinkScheme}://command/{id}");
     }
 
     /// <summary>
@@ -73,7 +125,7 @@ public partial class App : Application
     {
         IDisposable? webShell = null;
         window.HostAttached += (_, host) => webShell = OrchestratorWebShell.Register(host, window.WebView!.CoreWebView2, window,
-            new OrchestratorWebShellOptions { RelayHost = _relay, Platform = "MAUI" });
+            new OrchestratorWebShellOptions { RelayHost = _relay, Platform = "MAUI", TrayDaemon = _tray.SetDaemon });
         window.HostFailed += (_, ex) => window.Page?.DisplayAlertAsync("WebView2 did not start", ex.Message, "OK");
         window.Destroying += (_, _) =>
         {

@@ -3,6 +3,7 @@ using System.Windows;
 using MindAttic.Components.Wpf.WebShell;
 using MindAttic.Orchestrator.Client.Routing;
 using MindAttic.Orchestrator.WebShell;
+using MindAttic.Orchestrator.WebShell.Native;
 using MindAttic.Orchestrator.WpfShell.Hosting;
 using MindAttic.Orchestrator.WpfShell.Shell;
 
@@ -21,6 +22,10 @@ public partial class App : Application
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MindAttic", "Orchestrator", "WebView2", "WpfShell");
 
     private WebShellSingleInstance? _instance;
+
+    /// <summary>The tray (M.ORCH-T4531): closing or minimizing the main window hides it there; only its Exit quits.</summary>
+    private AppTray? _tray;
+    private bool _quitting;
 
     /// <summary>
     /// The open windows, the main one first while it is open: closing it leaves the others open, as in Electron, and a
@@ -70,10 +75,38 @@ public partial class App : Application
             DevTools = true,
 #endif
         });
+        _tray = new AppTray(id => Dispatcher.BeginInvoke(() => OnTray(id)));
         Attach(window);
         window.WindowOpened += (_, opened) => Attach(opened);
+        window.Closing += (_, closing) =>
+        {
+            if (_quitting) return;
+            closing.Cancel = true;
+            window.Hide();
+        };
+        window.StateChanged += (_, _) =>
+        {
+            if (window.WindowState == WindowState.Minimized) window.Hide();
+        };
         MainWindow = window;
         window.Show();
+    }
+
+    /// <summary>A tray click (M.ORCH-T4531): Show brings the main window back, New CLI and Restart Daemon show it and run the
+    /// page's command as an orchestrator://command link, as Electron's tray does, and Exit quits.</summary>
+    private void OnTray(string id)
+    {
+        if (id == AppTray.Exit)
+        {
+            _quitting = true;
+            Shutdown();
+            return;
+        }
+        if (MainWindow is not WebShellWindow main) return;
+        main.Show();
+        if (main.WindowState == WindowState.Minimized) main.WindowState = WindowState.Normal;
+        main.Activate();
+        if (id is AppTray.NewCli or AppTray.RestartDaemon) main.RouteDeepLink($"{OrchestratorRoute.DeepLinkScheme}://command/{id}");
     }
 
     /// <summary>
@@ -84,7 +117,7 @@ public partial class App : Application
     {
         IDisposable? webShell = null;
         window.HostAttached += (_, host) => webShell = OrchestratorWebShell.Register(host, window.WebView.CoreWebView2, window,
-            new OrchestratorWebShellOptions { RelayHost = Host.Relay, Platform = "WPF" });
+            new OrchestratorWebShellOptions { RelayHost = Host.Relay, Platform = "WPF", TrayDaemon = _tray is { } tray ? tray.SetDaemon : null });
         window.HostFailed += (_, ex) => MessageBox.Show(window, ex.Message, "WebView2 did not start");
         window.Closed += (_, _) =>
         {
@@ -110,6 +143,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         if (Host is not null) Task.Run(async () => await Host.DisposeAsync()).Wait(Host.Options.HelloTimeoutMs);
+        _tray?.Dispose();
         _instance?.Dispose();
         base.OnExit(e);
     }
