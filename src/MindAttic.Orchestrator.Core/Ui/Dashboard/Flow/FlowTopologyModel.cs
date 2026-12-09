@@ -6,23 +6,32 @@ namespace MindAttic.Orchestrator.Ui.Dashboard.Flow;
 
 /// <summary>
 /// The flow.topology slice (M.ORCH-T3948, docs/electron/flow.md section 5): the edges a process's <see cref="FlowRegistry"/>
-/// counts and the nodes at their ends, with this machine always among them. It is worked out again when the registry says an
-/// edge came or went (<see cref="FlowRegistry.Changed"/>) and raises <see cref="Changed"/> only when the edges differ, so
-/// traffic alone never moves it.
+/// counts and the nodes at their ends, with this machine always among them, joined with the processes this machine runs that
+/// it counts no edge to (<see cref="FlowProcesses"/>, M.ORCH-T4428), so a CLI just started is there before any terminal page
+/// attaches. It is worked out again when the registry says an edge came or went (<see cref="FlowRegistry.Changed"/>) and once
+/// per <see cref="FlowOptions.RateWindow"/>, when the processes are read again, and raises <see cref="Changed"/> only when the
+/// nodes or edges differ, so traffic alone never moves it.
 /// </summary>
 public sealed class FlowTopologyModel : IUiSliceSource, IDisposable
 {
     private readonly FlowRegistry registry;
     private readonly string selfNodeId;
-    private readonly object gate = new();
+    private readonly Func<FlowProcesses> processes;
+    private readonly object gate = new(), reading = new();
+    private readonly Timer timer;
+    private FlowProcesses running;
     private FlowTopologySlice current;
 
-    public FlowTopologyModel(FlowRegistry registry, string selfNodeId)
+    /// <summary><paramref name="processes"/> reads what this machine runs; <see cref="FlowProcesses.Local"/> when null.</summary>
+    public FlowTopologyModel(FlowRegistry registry, string selfNodeId, Func<FlowProcesses>? processes = null)
     {
         this.registry = registry;
         this.selfNodeId = selfNodeId;
-        current = Build(registry.Counters.Select(c => c.Id), selfNodeId);
+        this.processes = processes ?? (() => FlowProcesses.Local(selfNodeId));
+        running = this.processes();
+        current = Build(registry.Counters.Select(c => c.Id), selfNodeId, running);
         registry.Changed += Refresh;
+        timer = new(_ => ReadProcesses(), null, registry.Options.RateWindow, registry.Options.RateWindow);
     }
 
     /// <summary>The graph as it was last worked out.</summary>
@@ -31,30 +40,51 @@ public sealed class FlowTopologyModel : IUiSliceSource, IDisposable
         get { lock (gate) return current; }
     }
 
-    /// <summary>Raised after an edge came or went, on the thread that took or dropped its counter.</summary>
+    /// <summary>Raised after a node or an edge came or went, on the thread that took or dropped its counter or the timer's.</summary>
     public event Action? Changed;
 
     string IUiSliceSource.StatePath => OrchestratorStatePaths.FlowTopology;
 
     object IUiSliceSource.Slice() => Current;
 
-    public void Dispose() => registry.Changed -= Refresh;
+    public void Dispose()
+    {
+        registry.Changed -= Refresh;
+        timer.Dispose();
+    }
+
+    /// <summary>Reads the machine's processes again and republishes when they differ; a tick that finds the last one still
+    /// reading does nothing.</summary>
+    public void ReadProcesses()
+    {
+        if (!Monitor.TryEnter(reading)) return;
+        try
+        {
+            var read = processes();
+            lock (gate) running = read;
+            Refresh();
+        }
+        finally { Monitor.Exit(reading); }
+    }
 
     private void Refresh()
     {
-        var next = Build(registry.Counters.Select(c => c.Id), selfNodeId);
         lock (gate)
         {
-            if (current.Edges.Select(e => e.Id).SequenceEqual(next.Edges.Select(e => e.Id), StringComparer.Ordinal)) return;
+            var next = Build(registry.Counters.Select(c => c.Id), selfNodeId, running);
+            if (current.Nodes.Select(n => n.Id).SequenceEqual(next.Nodes.Select(n => n.Id), StringComparer.Ordinal)
+                && current.Edges.Select(e => e.Id).SequenceEqual(next.Edges.Select(e => e.Id), StringComparer.Ordinal)) return;
             current = next;
         }
         Changed?.Invoke();
     }
 
-    /// <summary>The graph of <paramref name="edges"/>: each edge between the nodes its ends name, those nodes, the machine
-    /// each process runs on and <paramref name="selfNodeId"/>'s machine, all in id order.</summary>
-    public static FlowTopologySlice Build(IEnumerable<FlowEdgeId> edges, string selfNodeId)
+    /// <summary>The graph of <paramref name="edges"/> and <paramref name="running"/>'s: each edge once, between the nodes its
+    /// ends name, those nodes, <paramref name="running"/>'s nodes, the machine each process runs on and
+    /// <paramref name="selfNodeId"/>'s machine, all in id order.</summary>
+    public static FlowTopologySlice Build(IEnumerable<FlowEdgeId> edges, string selfNodeId, FlowProcesses? running = null)
     {
+        running ??= FlowProcesses.None;
         var nodes = new SortedDictionary<string, FlowNode>(StringComparer.Ordinal);
         void Add(string id)
         {
@@ -64,8 +94,9 @@ public sealed class FlowTopologyModel : IUiSliceSource, IDisposable
         }
 
         Add(Machine + selfNodeId);
+        foreach (var node in running.Nodes) Add(node);
         var rows = new List<FlowEdge>();
-        foreach (var edge in edges)
+        foreach (var edge in edges.Concat(running.Edges).Distinct())
         {
             string from = NodeId(edge.From), to = NodeId(edge.To);
             Add(from);

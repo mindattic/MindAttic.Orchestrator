@@ -176,8 +176,16 @@ id (a `mesh` edge's) standing for that machine, `m:<nodeId>`. The topology is pu
 or drops an edge. The sampler's timer ticks every `FlowSampleMs` but samples only while a `/ui` session is subscribed to
 `flow.metrics`; with none the slice keeps its last value. A metrics row has no per-minute error rate (it carries the
 errors since the edge was first counted) and its `queue` is null, since no edge's owner reports one. Nodes carry no RAM or
-CPU. `flow.health` is not built. Still to come: the processes that have no edge in UiHost (from the discovery files,
-`TermSessions` and the process tree, M.ORCH-T4428) and the edges other processes count (the Gateway's `/mesh/flow`, the daemon's, M.ORCH-T4430).
+CPU. `flow.health` is not built.
+
+The processes UiHost counts no edge to are in the topology too (M.ORCH-T4428, `Core/Ui/Dashboard/Flow/FlowProcesses.cs`):
+`uihost` and `chathost` when the pid in their discovery file runs, `gateway` when the pid in `gateway.json` runs, `daemon`
+while its mutex is held, `electron` when an Electron process no other Electron process started is in the process tree (main
+writes no file; a dev run under `electron.exe` is not seen), and for each session `TermSessions` lists its `termhost` node,
+its CLI and the `cli` edge between them, so a CLI just started is there with no terminal page open. That edge has no
+metrics row until someone counts it. The model reads these once per `FlowSampleMs` on its own timer, watched or not, and
+publishes only when a node or an edge came or went. Still to come: the edges other processes count (the Gateway's
+`/mesh/flow`, the daemon's, M.ORCH-T4430).
 
 Reused, not repeated: Flow reads these slices as they are and never copies their fields into the `flow.*` slices.
 
