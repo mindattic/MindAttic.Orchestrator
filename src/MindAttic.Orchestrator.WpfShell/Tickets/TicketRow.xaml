@@ -1,0 +1,114 @@
+<UserControl x:Class="MindAttic.Orchestrator.WpfShell.Tickets.TicketRow"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="clr-namespace:MindAttic.Components.Wpf.Controls;assembly=MindAttic.Components.Wpf"
+             xmlns:tickets="clr-namespace:MindAttic.Orchestrator.WpfShell.Tickets"
+             Height="28">
+    <!-- One row of the ticket tree, as Electron's tickets\TicketRow.tsx: a repo with its open count and progress, or a ticket
+         with its level, id, title, status and progress (a container) or state (a leaf). DataContext: a TicketItem. -->
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="Shown" />
+    </UserControl.Resources>
+    <Grid VerticalAlignment="Center">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <Border Width="18" Height="18" CornerRadius="3" Margin="0,0,8,0" ToolTip="{Binding LevelName}"
+                AutomationProperties.Name="{Binding LevelName}"
+                Visibility="{Binding IsTicket, Converter={StaticResource Shown}}">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Background" Value="{DynamicResource MaMuted}" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Level}" Value="epic">
+                            <Setter Property="Background" Value="{DynamicResource MaBad}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Level}" Value="feature">
+                            <Setter Property="Background" Value="{DynamicResource MaWarn}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Level}" Value="story">
+                            <Setter Property="Background" Value="{DynamicResource MaAccent}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Level}" Value="task">
+                            <Setter Property="Background" Value="{DynamicResource MaGood}" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <TextBlock Text="{Binding LevelGlyph}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource MaOnAccent}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Border>
+        <TextBlock Grid.Column="1" Text="{Binding Id}" FontFamily="Cascadia Mono, Consolas" Margin="0,0,8,0"
+                   Style="{StaticResource MaMutedText}" VerticalAlignment="Center"
+                   Visibility="{Binding IsTicket, Converter={StaticResource Shown}}" />
+        <TextBlock Grid.Column="2" Text="{Binding Title}" ToolTip="{Binding Title}" TextTrimming="CharacterEllipsis"
+                   VerticalAlignment="Center">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsRepo}" Value="True">
+                            <Setter Property="FontWeight" Value="SemiBold" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Closed}" Value="True">
+                            <Setter Property="Foreground" Value="{DynamicResource MaMuted}" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+        <TextBlock Grid.Column="3" Text="{Binding Meta}" Margin="8,0,0,0" Style="{StaticResource MaMutedText}"
+                   VerticalAlignment="Center" Visibility="{Binding IsRepo, Converter={StaticResource Shown}}" />
+        <mc:MaBadge Grid.Column="4" Content="{Binding Status}" Margin="8,0,0,0" VerticalAlignment="Center"
+                    Visibility="{Binding IsTicket, Converter={StaticResource Shown}}">
+            <mc:MaBadge.Style>
+                <Style TargetType="mc:MaBadge" BasedOn="{StaticResource {x:Type mc:MaBadge}}">
+                    <Setter Property="Foreground" Value="{DynamicResource MaMuted}" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Status}" Value="open">
+                            <Setter Property="Foreground" Value="{DynamicResource MaAccent}" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </mc:MaBadge.Style>
+        </mc:MaBadge>
+        <ProgressBar Grid.Column="5" Width="80" Height="6" Margin="8,0,0,0" VerticalAlignment="Center"
+                     Minimum="0" Maximum="{Binding ProgressMax, Mode=OneWay}"
+                     Value="{Binding Done, Mode=OneWay}" ToolTip="{Binding ProgressTip}"
+                     AutomationProperties.Name="{Binding ProgressName}"
+                     Visibility="{Binding ShowsProgress, Converter={StaticResource Shown}}">
+            <ProgressBar.Style>
+                <Style TargetType="ProgressBar" BasedOn="{StaticResource MaProgressBar}">
+                    <Setter Property="Foreground" Value="{DynamicResource MaAccent}" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding ProgressDone}" Value="True">
+                            <Setter Property="Foreground" Value="{DynamicResource MaGood}" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </ProgressBar.Style>
+        </ProgressBar>
+        <mc:MaBadge Grid.Column="5" Content="{Binding StateWord}" ToolTip="{Binding StateTip}" Margin="8,0,0,0"
+                    VerticalAlignment="Center" Visibility="{Binding ShowsState, Converter={StaticResource Shown}}">
+            <mc:MaBadge.Style>
+                <Style TargetType="mc:MaBadge" BasedOn="{StaticResource {x:Type mc:MaBadge}}">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding State}" Value="{x:Static tickets:TicketLeafState.Working}">
+                            <Setter Property="Foreground" Value="{DynamicResource MaAccent}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding State}" Value="{x:Static tickets:TicketLeafState.Blocked}">
+                            <Setter Property="Foreground" Value="{DynamicResource MaBad}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding State}" Value="{x:Static tickets:TicketLeafState.Ready}">
+                            <Setter Property="Foreground" Value="{DynamicResource MaGood}" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </mc:MaBadge.Style>
+        </mc:MaBadge>
+    </Grid>
+</UserControl>

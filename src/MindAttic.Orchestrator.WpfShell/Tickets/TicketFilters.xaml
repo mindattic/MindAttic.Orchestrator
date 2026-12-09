@@ -1,0 +1,17 @@
+<UserControl x:Class="MindAttic.Orchestrator.WpfShell.Tickets.TicketFilters"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="clr-namespace:MindAttic.Components.Wpf.Controls;assembly=MindAttic.Components.Wpf"
+             AutomationProperties.Name="Ticket filters">
+    <!-- The filters over the tree, as Electron's tickets\TicketFilters.tsx: find by id or name, repo, status, level, approved. -->
+    <WrapPanel Orientation="Horizontal">
+        <TextBox x:Name="Find" Width="220" Margin="0,0,8,4" Style="{StaticResource MaTextBox}"
+                 mc:MaTextBox.Placeholder="Find by ID or name" AutomationProperties.Name="Find by ID"
+                 TextChanged="OnChanged" />
+        <mc:MaPicker x:Name="Repo" MinWidth="200" Margin="0,0,8,4" AutomationProperties.Name="Repo" SelectionChanged="OnChanged" />
+        <mc:MaPicker x:Name="Status" MinWidth="130" Margin="0,0,8,4" AutomationProperties.Name="Status" SelectionChanged="OnChanged" />
+        <mc:MaPicker x:Name="Level" MinWidth="120" Margin="0,0,8,4" AutomationProperties.Name="Level" SelectionChanged="OnChanged" />
+        <CheckBox x:Name="Approved" Content="Approved only" Margin="0,0,8,4" VerticalAlignment="Center"
+                  Style="{StaticResource MaCheck}" Checked="OnChanged" Unchecked="OnChanged" />
+    </WrapPanel>
+</UserControl>
