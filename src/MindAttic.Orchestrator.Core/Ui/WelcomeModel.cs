@@ -32,6 +32,8 @@ public sealed record WelcomeMachine
     public Func<bool> GitHubSignedIn { get; init; } = SetupTools.GitHubSignedIn;
     public Func<string> WorkspaceRoot { get; init; } = () => OrchestratorOptions.Load(new JsonStore()).WorkspaceRoot;
     public Func<bool> ClaudeSignedIn { get; init; } = () => new AccountDirs().AnySignedIn;
+    /// <summary>Whether this machine shows the Welcome at all; a client's setup is its host's.</summary>
+    public Func<bool> ShowsWelcome { get; init; } = () => MachineTopology.Current.ShowsWelcome;
     public Func<string, string?> Find { get; init; } = SetupTools.Find;
     public Func<string, IEnumerable<string>, string, Task<(int Code, string Output)>> Run { get; init; } = SetupTools.RunAsync;
     public Func<string, Task<int>> RunVisible { get; init; } = SetupTools.RunVisibleAsync;
@@ -72,6 +74,10 @@ public sealed class WelcomeModel(WelcomeMachine? machine = null)
 
     /// <summary>What the last step said; empty when nothing.</summary>
     public string Note { get; private set; } = "";
+
+    /// <summary>Whether the Welcome is to show here: a new user still has something to do (<see cref="WelcomeStatus.Needed"/>) on a
+    /// machine that shows it (M.ORCH-T4301), as WPF's App asks before WelcomeWindow.Needed.</summary>
+    public bool NeededHere => machine.ShowsWelcome() && Status.Needed;
 
     public bool Busy => Volatile.Read(ref busy) == 1;
 

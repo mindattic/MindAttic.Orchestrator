@@ -58,7 +58,7 @@ public sealed record WelcomeAnswerAppsCommand(bool Yes)
 /// do, what the last step said, whether a step or the build runs, and the repo the Welcome created.</summary>
 public sealed record WelcomeSlice(WelcomeStatus Status, bool Needed, string Note, bool Busy, string? CreatedRepo)
 {
-    public static WelcomeSlice Of(WelcomeModel welcome) => new(welcome.Status, welcome.Status.Needed, welcome.Note, welcome.Busy, welcome.CreatedRepo);
+    public static WelcomeSlice Of(WelcomeModel welcome) => new(welcome.Status, welcome.NeededHere, welcome.Note, welcome.Busy, welcome.CreatedRepo);
 }
 
 /// <summary>
