@@ -1,0 +1,20 @@
+<UserControl x:Class="MindAttic.Orchestrator.WpfShell.Notices.ToastLayer"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="clr-namespace:MindAttic.Components.Wpf.Controls;assembly=MindAttic.Components.Wpf"
+             HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="360" Margin="0,0,16,16"
+             AutomationProperties.AutomationId="ToastLayer">
+    <!-- The host's toasts stacked in the page's bottom right corner, newest at the bottom, as the Electron kit's toaster. -->
+    <mc:MaToastHost x:Name="Toasts" AutomationProperties.AutomationId="Toasts">
+        <mc:MaToastHost.ItemsPanel>
+            <ItemsPanelTemplate>
+                <StackPanel Orientation="Vertical" />
+            </ItemsPanelTemplate>
+        </mc:MaToastHost.ItemsPanel>
+        <mc:MaToastHost.ItemContainerStyle>
+            <Style TargetType="mc:MaToast" BasedOn="{StaticResource {x:Type mc:MaToast}}">
+                <Setter Property="Margin" Value="0,8,0,0" />
+            </Style>
+        </mc:MaToastHost.ItemContainerStyle>
+    </mc:MaToastHost>
+</UserControl>

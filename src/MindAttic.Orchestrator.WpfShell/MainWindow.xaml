@@ -35,6 +35,7 @@
         <Grid x:Name="StatusBarHost" Grid.Row="3">
             <shell:StatusBar />
         </Grid>
+        <notices:ToastLayer Grid.Row="2" xmlns:notices="clr-namespace:MindAttic.Orchestrator.WpfShell.Notices" />
         <shell:ModalPanelHost Grid.RowSpan="4" />
     </Grid>
 </Window>
