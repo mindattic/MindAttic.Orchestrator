@@ -90,8 +90,10 @@ the one exe to `src-tauri/target/flat`: no installer, no bundled hosts, the syst
   with a host (a880ee16, M.ORCH-T4330). The shell lacks native application menus, zoom, native file dialogs,
   dropped-file paths, a tray and in-page window controls; the native frame supplies the controls, so the window has two
   title rows. These wait on the Tauri kit (M.COMP-T502). Open: M.ORCH-T4328, About shows "Electron Unknown" (kit).
-- MAUI. See [maui.md](maui.md): the window opens and connects, the root component renders nothing yet, and every page
-  waits on the MAUI kit (M.COMP-T503).
+- MAUI. The window is the MAUI kit's WebShellWindow on the shared renderer bundle (`src/MindAttic.Orchestrator.WebView`,
+  copied to `renderer\`), with `MindAttic.Orchestrator.WebShell.WinUI` (the WebShell sources built against WinUI's
+  WebView2) registered as Platform `MAUI`, as the WPF shell does (M.ORCH-T4589). Not yet like Electron: Open in own
+  window (M.ORCH-T4603), deep links from a second launch (M.ORCH-T4604) and the notification unread count (M.ORCH-T4605).
 
 ## 2. ShellApi
 

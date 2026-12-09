@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk.Razor">
 
   <!--
-    M.ORCH-T4182: the MAUI + Blazor Hybrid frontend (docs/electron/maui.md): one window hosting a BlazorWebView on the
-    pages of MindAttic.Orchestrator.Blazor. Windows only, unpackaged (WindowsPackageType None) so it installs as a flat
-    folder. It references no Core, Term or WPF project: it is a client of the hosts, not a host.
+    M.ORCH-T4182: the MAUI frontend (docs/electron/maui.md). Its window is the MAUI kit's WebShellWindow on the shared
+    renderer (M.ORCH-T4589), as the WPF shell's is. Windows only, unpackaged (WindowsPackageType None) so it installs as a
+    flat folder. It references no Core, Term or WPF project: it is a client of the hosts, not a host.
   -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
@@ -21,6 +21,10 @@
     <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
     <ApplicationVersion>1</ApplicationVersion>
     <ApplicationIcon>..\..\assets\logo.ico</ApplicationIcon>
+    <!-- M.ORCH-T4589: the MAUI kit 13.0.0 is built on MAUI 10.0.110, newer than this SDK's workload default. -->
+    <MauiVersion>10.0.110</MauiVersion>
+    <!-- ...and on the Windows SDK projection whose WinRT.Runtime is 2.3, newer than this SDK's default. -->
+    <WindowsSdkPackageVersion>10.0.19041.87</WindowsSdkPackageVersion>
   </PropertyGroup>
 
   <ItemGroup>
@@ -28,6 +32,29 @@
     <ProjectReference Include="..\MindAttic.Orchestrator.Client\MindAttic.Orchestrator.Client.csproj" />
     <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Maui" Version="$(MauiVersion)" />
+    <!-- The MAUI kit (MindAttic.Components), from C:\LocalNuGet; 13.0.0 brings WebShellWindow (M.COMP-T646). -->
+    <PackageReference Include="MindAttic.Components.Maui" Version="13.0.0" />
+    <!-- M.ORCH-T4589: the relays and native calls the shared renderer reaches, built for WinUI's WebView2. -->
+    <ProjectReference Include="..\MindAttic.Orchestrator.WebShell.WinUI\MindAttic.Orchestrator.WebShell.WinUI.csproj" />
   </ItemGroup>
+
+  <!-- M.ORCH-T4589: the window shows the shared renderer, built by src\MindAttic.Orchestrator.WebView (npm ci and npm run build, offline)
+       into its dist, copied here to renderer\ beside the exe, as in the WPF shell. Build the bundle first; without it the build warns. -->
+  <PropertyGroup>
+    <RendererBundle>$(MSBuildThisFileDirectory)..\MindAttic.Orchestrator.WebView\dist\</RendererBundle>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="$(RendererBundle)**\*" Exclude="$(RendererBundle)**\*.map" Link="renderer\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+  <!-- The MAUI kit 13.0.0's .pri lists its Blazor static web assets under lib\, where the package does not have them; the
+       window does not use them, so the payload the .pri expands to that is not there is not copied. -->
+  <Target Name="DropMissingKitPriPayload" AfterTargets="AddPriPayloadFilesToCopyToOutputDirectoryItems">
+    <ItemGroup>
+      <_AllChildProjectItemsWithTargetPath Remove="@(_AllChildProjectItemsWithTargetPath)" Condition="!Exists('%(FullPath)')" />
+    </ItemGroup>
+  </Target>
+  <Target Name="WarnWithoutRendererBundle" BeforeTargets="Build" Condition="!Exists('$(RendererBundle)index.html')">
+    <Warning Text="No renderer bundle at $(RendererBundle): run npm ci --offline and npm run build in src\MindAttic.Orchestrator.WebView, or the window has no page." />
+  </Target>
 
 </Project>

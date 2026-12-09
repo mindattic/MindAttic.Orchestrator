@@ -17,7 +17,11 @@ internal static class WindowCapture
     {
         // Not disposed: a capture that times out may still write to it.
         var png = new MemoryStream();
+#if WEBVIEW2_WINRT
+        var capture = core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, png.AsRandomAccessStream()).AsTask();
+#else
         var capture = core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, png);
+#endif
         try
         {
             await capture.WaitAsync(Timeout, cancel);

@@ -1,23 +1,63 @@
+using MindAttic.Components.Maui.WebShell;
 using MindAttic.Orchestrator.Client.Hosting;
+using MindAttic.Orchestrator.Client.Routing;
+using MindAttic.Orchestrator.Client.WebRelay;
+using MindAttic.Orchestrator.WebShell;
 
 namespace MindAttic.Orchestrator.Maui;
 
 public partial class App : Application
 {
+    /// <summary>The single-instance lock's name: a second launch hands its command line to the first and exits.</summary>
+    private const string InstanceName = "MindAttic.Orchestrator.Maui";
+
+    /// <summary>The folder beside the exe the shared renderer's bundle (src\MindAttic.Orchestrator.WebView\dist) is copied to.</summary>
+    private const string RendererFolder = "renderer";
+
     private readonly HostConnection _host;
+    private readonly RelayHost _relay;
+    private readonly WebShellSingleInstance? _instance;
+    private WebShellWindow? _window;
+    private IDisposable? _webShell;
     private string? _version;
 
-    public App(HostConnection host)
+    public App(HostConnection host, RelayHost relay)
     {
         InitializeComponent();
         _host = host;
+        _relay = relay;
+        _instance = WebShellSingleInstance.Acquire(InstanceName, () => _window);
+        if (_instance is null) Environment.Exit(0);
     }
 
+    /// <summary>
+    /// The window is the MAUI kit's WebShellWindow on the shared renderer (M.ORCH-T4589), as the WPF shell's is (M.ORCH-T4588),
+    /// with the Orchestrator's relays and native calls registered once its WebView2 is ready. UiHost is found or started as
+    /// before; the page reaches it through the relays, which hold the token. A route or orchestrator:// link given as the
+    /// first argument is the page's start route.
+    /// </summary>
     protected override Window CreateWindow(IActivationState? activationState)
     {
-        var window = new Window(new MainPage());
-        _host.StateChanged += _ => window.Dispatcher.Dispatch(() => window.Title = WindowTitle());
-        window.Title = WindowTitle();
+        var route = OrchestratorRoute.Parse(Environment.GetCommandLineArgs().Skip(1).FirstOrDefault());
+        var window = new WebShellWindow(new WebShellWindowOptions
+        {
+            BundleFolder = Path.Combine(AppContext.BaseDirectory, RendererFolder),
+            StartPath = route is null ? "index.html" : $"index.html#{route.Path()}",
+            AppName = "MindAttic Orchestrator",
+            Title = WindowTitle(),
+#if DEBUG
+            DevTools = true,
+#endif
+        });
+        window.HostAttached += (_, host) => _webShell = OrchestratorWebShell.Register(host, window.WebView!.CoreWebView2, window,
+            new OrchestratorWebShellOptions { RelayHost = _relay, Platform = "MAUI" });
+        window.HostFailed += (_, ex) => window.Page?.DisplayAlertAsync("WebView2 did not start", ex.Message, "OK");
+        window.Destroying += (_, _) =>
+        {
+            _webShell?.Dispose();
+            _instance?.Dispose();
+        };
+        _window = window;
         return window;
     }
 

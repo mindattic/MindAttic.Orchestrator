@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    M.ORCH-T4589: MindAttic.Orchestrator.WebShell built against the kit's WinUI host (MindAttic.Components.WebView2.Host.WinUI,
+    M.COMP-T646), whose CoreWebView2 is WebView2's WinRT projection, the one WinUI's WebView2 control and so the MAUI app hand
+    out. Same sources, namespace and API, with WEBVIEW2_WINRT defined; the WPF shell keeps the plain project.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <RootNamespace>MindAttic.Orchestrator.WebShell</RootNamespace>
+    <AssemblyName>MindAttic.Orchestrator.WebShell.WinUI</AssemblyName>
+    <DefineConstants>$(DefineConstants);WEBVIEW2_WINRT</DefineConstants>
+    <!-- Microsoft.Web.WebView2's targets reference its C#/WinRT projection instead of the Win32 Core assembly, as the kit's WinUI host does. -->
+    <WebView2EnableCsWinRTProjection>true</WebView2EnableCsWinRTProjection>
+    <WebView2UseWinRT>false</WebView2UseWinRT>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\MindAttic.Orchestrator.WebShell\**\*.cs" Exclude="..\MindAttic.Orchestrator.WebShell\obj\**;..\MindAttic.Orchestrator.WebShell\bin\**" LinkBase="WebShell" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The kit's WebView2 host for WinUI, from C:\LocalNuGet; the MAUI kit 13.0.0 takes the same package. -->
+    <PackageReference Include="MindAttic.Components.WebView2.Host.WinUI" Version="1.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MindAttic.Orchestrator.Client\MindAttic.Orchestrator.Client.csproj" />
+  </ItemGroup>
+
+  <!-- Only WebView2's Core is used, as in the plain project (the kit's DropWebView2UiReferences). -->
+  <Target Name="DropWebView2UiReferences" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <Reference Remove="@(Reference)" Condition="'%(Filename)' == 'Microsoft.Web.WebView2.Wpf' Or '%(Filename)' == 'Microsoft.Web.WebView2.WinForms'" />
+    </ItemGroup>
+  </Target>
+
+</Project>

@@ -15,6 +15,7 @@
   <Project Path="src/MindAttic.Orchestrator.Maui/MindAttic.Orchestrator.Maui.csproj" />
   <Project Path="src/MindAttic.Orchestrator.WpfShell/MindAttic.Orchestrator.WpfShell.csproj" />
   <Project Path="src/MindAttic.Orchestrator.WebShell/MindAttic.Orchestrator.WebShell.csproj" />
+  <Project Path="src/MindAttic.Orchestrator.WebShell.WinUI/MindAttic.Orchestrator.WebShell.WinUI.csproj" />
   <Project Path="tools/frontend-stress/MindAttic.Orchestrator.FrontendStress.csproj" />
   <Project Path="tests/MindAttic.Orchestrator.Tests/MindAttic.Orchestrator.Tests.csproj" />
   <Project Path="tests/MindAttic.Orchestrator.Blazor.Tests/MindAttic.Orchestrator.Blazor.Tests.csproj" />
