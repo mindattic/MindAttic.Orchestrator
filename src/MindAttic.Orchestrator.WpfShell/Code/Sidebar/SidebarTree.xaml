@@ -1,0 +1,120 @@
+<UserControl x:Class="MindAttic.Orchestrator.WpfShell.Code.Sidebar.SidebarTree"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="clr-namespace:MindAttic.Components.Wpf.Controls;assembly=MindAttic.Components.Wpf"
+             xmlns:sidebar="clr-namespace:MindAttic.Orchestrator.WpfShell.Code.Sidebar"
+             Width="260"
+             AutomationProperties.AutomationId="SidebarTree">
+    <!-- The Code area's left tree, as Electron's sidebar\SidebarTree.tsx: machines > logins > CLIs from the sidebar slice. -->
+    <UserControl.Resources>
+        <!-- Kit gap (docs\electron\wpf-shell.md): the kit's MaTreeItem row draws only its node's name, so this is its
+             template again with a status light, a note and the login spine's connector beside the name. -->
+        <Style TargetType="{x:Type mc:MaTreeItem}" BasedOn="{StaticResource {x:Type mc:MaTreeItem}}">
+            <Setter Property="IsSelected" Value="{Binding Tag.IsSelected, Mode=TwoWay}" />
+            <Setter Property="IsEnabled" Value="{Binding Tag.Item.Enabled}" />
+            <Setter Property="ToolTip" Value="{Binding Tag.Item.Tip}" />
+            <Setter Property="AutomationProperties.ItemStatus" Value="{Binding Tag.Item.LightLabel}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type mc:MaTreeItem}">
+                        <StackPanel>
+                            <Grid SnapsToDevicePixels="True">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <!-- The spine: a full-height line with a branch (the tee), or only its top half for the last child (the "L"). -->
+                                <Grid x:Name="Elbow" Width="10" Visibility="Collapsed">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition />
+                                        <RowDefinition />
+                                    </Grid.RowDefinitions>
+                                    <Rectangle x:Name="Spine" Grid.RowSpan="2" Width="1" HorizontalAlignment="Left"
+                                               Fill="{DynamicResource MaMuted}" />
+                                    <Rectangle Grid.Row="1" Height="1" VerticalAlignment="Top" Fill="{DynamicResource MaMuted}" />
+                                </Grid>
+                                <Border x:Name="Bd" Grid.Column="1" Background="Transparent" BorderBrush="Transparent" BorderThickness="1"
+                                        CornerRadius="4" Padding="{TemplateBinding Padding}">
+                                    <DockPanel>
+                                        <TextBlock x:Name="PART_Arrow" DockPanel.Dock="Left" Text="&#xE76C;" Width="16"
+                                                   FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10"
+                                                   Foreground="{DynamicResource MaMuted}" VerticalAlignment="Center"
+                                                   HorizontalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                                            <TextBlock.RenderTransform>
+                                                <RotateTransform Angle="0" />
+                                            </TextBlock.RenderTransform>
+                                        </TextBlock>
+                                        <mc:MaStatusLight DockPanel.Dock="Left" Status="{Binding Tag.Item.Light}"
+                                                          Label="{Binding Tag.Item.LightLabel}" Margin="0,0,6,0"
+                                                          VerticalAlignment="Center" />
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Tag.Item.Note}" Margin="6,0,0,0"
+                                                   Style="{StaticResource MaMutedText}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding Tag.Item.Label}" VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </DockPanel>
+                                </Border>
+                                <Border x:Name="PART_SelectedBar" Grid.Column="1" Width="3" HorizontalAlignment="Left" Margin="1,4"
+                                        CornerRadius="1.5" Background="{DynamicResource MaAccent}" Visibility="Hidden" />
+                            </Grid>
+                            <ItemsPresenter x:Name="ItemsHost" Margin="16,0,0,0" Visibility="Collapsed" />
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding Tag.Item.Elbow}" Value="{x:Static sidebar:SidebarElbow.Tee}">
+                                <Setter TargetName="Elbow" Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Tag.Item.Elbow}" Value="{x:Static sidebar:SidebarElbow.Last}">
+                                <Setter TargetName="Elbow" Property="Visibility" Value="Visible" />
+                                <Setter TargetName="Spine" Property="Grid.RowSpan" Value="1" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Tag.Item.Dim}" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.5" />
+                            </DataTrigger>
+                            <Trigger Property="IsExpanded" Value="True">
+                                <Setter TargetName="ItemsHost" Property="Visibility" Value="Visible" />
+                                <Setter TargetName="PART_Arrow" Property="RenderTransform">
+                                    <Setter.Value>
+                                        <RotateTransform Angle="90" />
+                                    </Setter.Value>
+                                </Setter>
+                            </Trigger>
+                            <Trigger Property="HasItems" Value="False">
+                                <Setter TargetName="PART_Arrow" Property="Visibility" Value="Hidden" />
+                            </Trigger>
+                            <DataTrigger Binding="{Binding IsLeaf}" Value="True">
+                                <Setter TargetName="PART_Arrow" Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                            <Trigger Property="IsMouseOver" SourceName="Bd" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource MaHover}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource MaFocus}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="PART_SelectedBar" Property="Visibility" Value="Visible" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.5" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+    <Grid>
+        <mc:MaTree x:Name="Tree" AutomationProperties.Name="Machines, logins and CLIs" LeafSelected="OnLeafSelected"
+                   PreviewMouseLeftButtonDown="OnPreviewMouseLeftButtonDown">
+            <!-- The kit's MaTree template with no sideways scrolling, so a long name is cut with an ellipsis in the sidebar's width. -->
+            <mc:MaTree.Template>
+                <ControlTemplate TargetType="{x:Type mc:MaTree}">
+                    <ScrollViewer Padding="{TemplateBinding Padding}" CanContentScroll="False" Focusable="False"
+                                  HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                        <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
+                    </ScrollViewer>
+                </ControlTemplate>
+            </mc:MaTree.Template>
+        </mc:MaTree>
+        <TextBlock x:Name="Empty" Margin="12,8" Text="Connecting to the backend..." Style="{StaticResource MaMutedText}" />
+    </Grid>
+</UserControl>
