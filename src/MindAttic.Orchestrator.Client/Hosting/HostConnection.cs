@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using MindAttic.Orchestrator.Client;
+using MindAttic.Orchestrator.Client.Term;
 
 namespace MindAttic.Orchestrator.Client.Hosting;
 
@@ -30,7 +31,8 @@ public enum HostState
 /// The app's connection to UiHost (M.ORCH-T4203, docs/electron/maui.md): reuses a running one from its discovery file when
 /// its hello answers, else starts the exe detached with a fresh token, and finds or starts it again with backoff when its
 /// process goes away, as the Electron kit's supervisor does with <c>outlivesUi</c>. The token is held here and nowhere
-/// else: it is not logged, not in the socket's address and not readable from this class. Disposing closes the socket and
+/// else: it is not logged, not in the socket's address and not readable from this class, which sends it in the hello and in a
+/// terminal stream's first frame (<see cref="OpenTermAsync"/>). Disposing closes the socket and
 /// stops no host. It is the pages' <see cref="IHostLink"/> (M.ORCH-T4204): their client reads the socket hello was answered
 /// on, and when that read ends while UiHost's process lives the host is found again the same way.
 /// </summary>
@@ -41,6 +43,7 @@ public sealed class HostConnection(BackendOptions options, ILogger<HostConnectio
     private readonly List<long> _exits = [];
     private Task? _run;
     private ClientWebSocket? _socket;
+    private string? _token;
     private TaskCompletionSource<string>? _dropped;
     private Action? _changed;
 
@@ -273,9 +276,52 @@ public sealed class HostConnection(BackendOptions options, ILogger<HostConnectio
         }
         DropSocket();
         _socket = socket;
+        _token = token;
     }
 
-    private void DropSocket() => Interlocked.Exchange(ref _socket, null)?.Dispose();
+    /// <summary>
+    /// Opens the connected UiHost's <c>/term</c> for one session (M.ORCH-T4362, docs/electron/protocol.md section 6) and sends
+    /// its first frame, <c>{ token, sessionId, cols, rows }</c>, here, so the token goes nowhere else. Subscribe to the
+    /// stream, then start it; a refusal (4400, 4401, 4404, 4408) is its <see cref="TermStream.Closed"/>. Throws when UiHost
+    /// is not connected (a frontend's 1013) or its socket can't be opened.
+    /// </summary>
+    public async Task<TermStream> OpenTermAsync(string sessionId, int cols, int rows, CancellationToken cancel = default)
+    {
+        if (string.IsNullOrEmpty(sessionId) || sessionId.Length > TermStream.MaxSessionIdLength) throw new ArgumentException("A terminal stream needs a session id.", nameof(sessionId));
+        if (!TermStream.IsSize(cols)) throw new ArgumentOutOfRangeException(nameof(cols));
+        if (!TermStream.IsSize(rows)) throw new ArgumentOutOfRangeException(nameof(rows));
+        var endpoint = Endpoint;
+        var token = _token;
+        if (State != HostState.Running || endpoint is null || token is null) throw new InvalidOperationException("UiHost is not connected.");
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel, _stop.Token);
+        timeout.CancelAfter(options.HelloTimeoutMs);
+        var socket = new ClientWebSocket();
+        try
+        {
+            await socket.ConnectAsync(new Uri($"ws://127.0.0.1:{endpoint.Port}{TermStream.Path}"), timeout.Token).ConfigureAwait(false);
+            var first = new JsonObject { ["token"] = token, ["sessionId"] = sessionId, ["cols"] = cols, ["rows"] = rows };
+            await socket.SendAsync(Encoding.UTF8.GetBytes(first.ToJsonString()), WebSocketMessageType.Text, true, timeout.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancel.IsCancellationRequested && !_stop.IsCancellationRequested)
+        {
+            socket.Dispose();
+            throw new TimeoutException($"UiHost's terminal socket did not open in {options.HelloTimeoutMs} ms");
+        }
+        catch
+        {
+            socket.Dispose();
+            throw;
+        }
+        logger.LogInformation("Terminal stream opened for session {Session} ({Cols}x{Rows}).", sessionId, cols, rows);
+        return new TermStream(socket);
+    }
+
+    private void DropSocket()
+    {
+        _token = null;
+        Interlocked.Exchange(ref _socket, null)?.Dispose();
+    }
 
     private void Fail(string why)
     {
