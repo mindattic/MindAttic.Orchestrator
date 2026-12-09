@@ -53,6 +53,33 @@ public static class EnrolIssuer
             + (kept is null ? "" : $" It isn't in the roster: {kept}."));
     }
 
+    /// <summary>
+    /// Makes the machine holding <paramref name="issuer"/> a node of its own mesh (M.ORCH-T4557), as a joiner becomes one but with
+    /// no join: its node key (<see cref="NodeKeys.NodeKeyFile"/>, sealed with DPAPI), its certificate signed here for
+    /// <paramref name="lifetime"/> (<see cref="EnrolWire.NodeCertFile"/>), the chain (the issuer, <see cref="EnrolWire.ChainFile"/>)
+    /// and an empty peers file when there is none, then the roster with it as a node, signed by the issuer (version 1 when this
+    /// machine held none). So a founded machine's Gateway links up as a node on its next start. Null with nothing done when it
+    /// already holds a node certificate; else the line to show.
+    /// </summary>
+    public static string? BecomeNode(X509Certificate2 issuer, TimeSpan lifetime, DateTimeOffset now, RosterStore? rosters = null)
+    {
+        if (File.Exists(EnrolWire.NodeCertFile)) return null;
+        if (!File.Exists(MeshCa.RootCertFile)) return $"Not made a node: no mesh root certificate at {MeshCa.RootCertFile}.";
+        using var root = X509CertificateLoader.LoadCertificateFromFile(MeshCa.RootCertFile);
+        using var key = NodeKeys.LoadOrCreate(NodeKeys.NodeKeyFile);
+        using var node = NodeCertificate.Issue(issuer, new PublicKey(key), Environment.MachineName, MeshCa.MeshId(root), now, lifetime);
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(EnrolWire.NodeCertFile))!);
+        File.WriteAllBytes(EnrolWire.NodeCertFile, node.Export(X509ContentType.Cert));
+        File.WriteAllText(EnrolWire.ChainFile, issuer.ExportCertificatePem() + "\n");
+        if (!File.Exists(EnrolWire.PeersFile)) File.WriteAllText(EnrolWire.PeersFile, "[]");
+        rosters ??= new RosterStore(RosterStore.DefaultFile);
+        var roster = (rosters.Roster ?? FirstRoster(issuer, root, now)).With(RosterMember.For(node, [RosterMember.Node], Environment.UserName, now));
+        var refused = rosters.Offer(RevocationList.Sign(roster, issuer), root, now);
+        var id = NodeKeys.NodeId(node);
+        return $"{Environment.MachineName} is a node of its mesh (NodeId {id[..8]}, until {node.NotAfter:yyyy-MM-dd})"
+            + (refused is null ? $", in roster v{roster.Version}." : $"; its roster wasn't taken: {refused}.");
+    }
+
     /// <summary>The machines a joiner is given as peers: this one and every node <paramref name="roster"/> still accepts.</summary>
     public static IReadOnlyList<string> Peers(RosterBody? roster, DateTimeOffset now) =>
         [.. new[] { Environment.MachineName }

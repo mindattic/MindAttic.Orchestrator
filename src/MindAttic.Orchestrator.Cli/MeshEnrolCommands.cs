@@ -26,8 +26,11 @@ internal sealed class MeshInviteCommand : Command<MeshInviteCommand.Settings>
             AnsiConsole.MarkupLine($"[red]{Markup.Escape(problem!)}[/]");
             return 1;
         }
-        issuer.Dispose();
         var s = Ctx.Settings;
+        // M.ORCH-T4557: the founding machine is a node of its mesh too, so its Gateway links up as one without joining itself.
+        using (issuer)
+            if (settings.Found && EnrolIssuer.BecomeNode(issuer, TimeSpan.FromDays(s.MeshNodeCertDays), now) is { } became)
+                AnsiConsole.MarkupLine($"[green]{Markup.Escape(became)}[/] [grey]Restart the Gateway for it to link up as this node.[/]");
         var code = new JoinCodes(JoinCodes.DefaultFile).Issue(now, TimeSpan.FromMinutes(s.MeshJoinCodeMinutes), s.MeshJoinCodeAttempts);
         AnsiConsole.MarkupLine("Join code (shown once, good for one machine):");
         AnsiConsole.MarkupLine($"  [bold]{Markup.Escape(code.Text)}[/]");
