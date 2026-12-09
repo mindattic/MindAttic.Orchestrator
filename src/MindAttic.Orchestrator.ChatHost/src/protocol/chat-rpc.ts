@@ -92,6 +92,18 @@ export const chatDequeueParams = z.object({
 });
 export type ChatDequeueParams = z.infer<typeof chatDequeueParams>;
 
+/** `chat.permission.respond` (and its alias `chat.respond`): the person's answer to a `permission.request`. */
+export const chatPermissionRespondParams = z.object({
+  chatId: z.string().min(1),
+  requestId: z.string().min(1),
+  decision: z.enum(["allow", "allowAlways", "deny"]),
+  /** Told to Claude with a deny. */
+  message: z.string().optional(),
+  /** The tool's input as the person changed it, for an allow. */
+  updatedInput: z.record(z.string(), z.unknown()).optional(),
+});
+export type ChatPermissionRespondParams = z.infer<typeof chatPermissionRespondParams>;
+
 export const chatCloseParams = z.object({
   chatId: z.string().min(1),
 });

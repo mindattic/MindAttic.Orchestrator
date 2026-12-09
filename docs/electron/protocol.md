@@ -373,7 +373,7 @@ wire types are `src/protocol/chat-rpc.ts` (methods) and `src/protocol/chat-event
 hold a copy). A chat is one SDK query in streaming input mode; it starts at the first `chat.send` and, when it ends, the
 next `chat.send` starts one that resumes the Claude session. An open chat lives in ChatHost's memory; each chat's events
 are also written to its transcript and every chat made is listed in the chats index, so a chat's history outlives it
-and ChatHost (M.ORCH-T3653, M.ORCH-T3654, M.ORCH-T3658, M.ORCH-T4434, M.ORCH-T3659, M.ORCH-T3657).
+and ChatHost (M.ORCH-T3653, M.ORCH-T3654, M.ORCH-T3658, M.ORCH-T4434, M.ORCH-T3659, M.ORCH-T3657, M.ORCH-T3655).
 
 ### Methods
 
@@ -406,7 +406,10 @@ Built (registered in `main.ts`):
 - `chat.commands { chatId }` answers `[{ name, description, argumentHint }]`, the SDK's `supportedCommands()`; `name`
   is typed after a slash. `chat.models` and `chat.commands` start the chat's query (and its `claude.exe`, which spends
   nothing until a message is sent) when none is running, so 1001 when UiHost is not running.
-- `chat.subscribe { chatId, fromSeq? }` answers `{ events, nextSeq }`. See Events.
+- `chat.permission.respond { chatId, requestId, decision, message?, updatedInput? }` answers `{}` once a waiting
+  `permission.request` is answered; `chat.respond` is the same method. `decision` is `allow`, `allowAlways` or `deny`.
+  See Tool permissions.
+- `chat.subscribe { chatId, fromSeq? }` answers `{ events, nextSeq, permissions }`. See Events.
 - `chat.unsubscribe { chatId }` answers `{}`. Unsubscribing from a chat the session is not subscribed to is not an error.
 - `chat.searchFiles { chatId, query, limit? }` answers `[{ path, score }]`, best first. See File search.
 - `chat.history { chatId, beforeSeq?, limit }` answers `{ events, hasMore }`: the newest `limit` (1 to 500) records of
@@ -416,8 +419,6 @@ Built (registered in `main.ts`):
 - `chat.close { chatId }` answers `{}`: ends the chat's query and its `claude.exe`, drops the chat and its events from
   memory, writes what of its transcript is left and sets its `closedAt` in the chats index.
 
-Not built yet, so a call answers -32601: `chat.respond`.
-
 Errors a chat method gives (section 3):
 
 - -32602: params not of the shape above (`message` lists each path and problem), including an empty `chatId`, a `limit`
@@ -426,17 +427,31 @@ Errors a chat method gives (section 3):
 - 1001 HostUnavailable: UiHost is not running, so `chat.create` (and the first send of a chat that has no query) cannot
   get the launch environment.
 - 1002 NotFound: `No chat <id> is open.` for any method naming a chat ChatHost does not hold; for `chat.history`,
-  `No chat <id> is known.` for one neither open nor in the chats index; for `chat.dequeue`, a message not held.
-- 1004 Refused: an attachment was refused (see Attachments), or `chat.setMode` to `bypassPermissions` while a turn runs.
+  `No chat <id> is known.` for one neither open nor in the chats index; for `chat.dequeue`, a message not held; for
+  `chat.permission.respond`, a request not waiting (never was, or already answered or denied).
+- 1004 Refused: an attachment was refused (see Attachments), `chat.setMode` to `bypassPermissions` while a turn runs, or
+  `allowAlways` for a request whose `allowAlways` is false.
   `message` is shown to the person as is.
 
 ### Tool permissions
 
-Every tool permission request is denied until `chat.respond` exists. ChatHost's `canUseTool` answers
-`deny` with "This chat cannot ask for permission yet, so the tool was not run." A request in flight puts the chat in
-`waiting` for as long as it takes to answer. The permission mode given to `chat.create` or `chat.setMode` still applies, so a
-chat in `bypassPermissions` or `acceptEdits` runs the tools that mode allows without asking. No `permission.ask` or
-`question.ask` event is sent.
+Each tool Claude Code asks about (one no standing rule or the permission mode allows; a chat in `bypassPermissions` or
+`acceptEdits` runs what that mode allows without asking) waits for the person (M.ORCH-T3655). ChatHost's `canUseTool`
+sends `permission.request { requestId, toolUseId, toolName, input, suggestions, title, description, allowAlways }` and
+holds the call until `chat.permission.respond` answers it; the chat is `waiting` while any request is. `suggestions` are
+the SDK's `PermissionUpdate` rules Claude Code offers to keep, `title` and `description` its prompt text (null when it
+gives none). `allowAlways` is false when it offers no rule or must not offer one, and then only `allow` and `deny` are
+taken.
+
+- `allow` runs the tool with `updatedInput` when given, else its own input.
+- `allowAlways` does the same and hands Claude Code the request's own `suggestions` as `updatedPermissions`, so it keeps
+  those rules as Claude Code does when the person picks "always allow"; ChatHost writes no rule of its own.
+- `deny` refuses it; Claude is told `message`, or "The person denied this tool." when none is given.
+
+A request is never allowed but by an answer. One still waiting when the person interrupts the chat, the chat closes,
+its query ends or Claude Code cancels the call is denied, with a message saying which. Every request that ends sends
+`permission.resolved { requestId, decision }` so each page drops its prompt. Waiting requests live in memory only; a
+page that reloads gets them from `chat.subscribe`'s `permissions`, oldest first, whatever its `fromSeq`.
 
 ### Events
 
@@ -465,11 +480,14 @@ belongs to; null is the chat's own reply.
 - `model.changed { model }`: after `chat.setModel`.
 - `queue.changed { pending: [{ messageId, text, attachmentCount }] }`: the held messages, oldest first, whenever one is
   held, dropped by `chat.dequeue` or sent to Claude.
+- `permission.request { requestId, toolUseId, toolName, input, suggestions, title, description, allowAlways }` and
+  `permission.resolved { requestId, decision }`: see Tool permissions.
 
 Delivery:
 
-- **Backlog.** `chat.subscribe` answers the events from `fromSeq` on and `nextSeq`, the seq the next event gets. Without
-  `fromSeq` it answers `events: []`: only what follows is sent. A client wanting everything sends `fromSeq: 1`.
+- **Backlog.** `chat.subscribe` answers the events from `fromSeq` on, `nextSeq`, the seq the next event gets, and
+  `permissions`, the requests waiting for an answer. Without `fromSeq` it answers `events: []`: only what follows is
+  sent. A client wanting everything sends `fromSeq: 1`.
 - **Live.** While at least one client session is subscribed to a chat, each new event goes out as the notification
   `event.chat.event` (the kit sends a host's events as `event.<name>`, `chatEventName` is `chat.event`) with the event
   as `params`. The kit's NodeHost has no per-session notification, so it goes to every connected client that has
@@ -493,8 +511,8 @@ in seq order (M.ORCH-T3659):
   `block.end`'s seq: `text.block { blockId, text, parentToolUseId }` or `thinking.block { blockId, text, parentToolUseId }`,
   `text` the deltas joined. A block still open when its turn ends or the chat closes is written as it stands, at its
   last delta's seq. The live stream never sends these two kinds; only `chat.history` and a backlog from disk do.
-- `tool.input.delta` is not written (the `tool.use` after it holds the whole input), and `tool.use`'s `input` is written
-  with secrets redacted.
+- `tool.input.delta` is not written (the `tool.use` after it holds the whole input), and `tool.use`'s and
+  `permission.request`'s `input` is written with secrets redacted.
 - Every other event is written as sent.
 
 So a transcript's seqs have gaps where deltas were: the seqs of compacted deltas and of `tool.input.delta`s are skipped.

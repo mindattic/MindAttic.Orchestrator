@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import type { CanUseTool } from "@anthropic-ai/claude-agent-sdk";
 import { BridgeError } from "@mindattic/electron-bridge";
 import type { Logger } from "../log.js";
 import type { ChatCommand, ChatEvent, ChatHistory, ChatModel, ChatSubscribed } from "../protocol/chat-events.js";
@@ -12,6 +11,7 @@ import type {
   ChatHistoryParams,
   ChatIdParams,
   ChatInfo,
+  ChatPermissionRespondParams,
   ChatSearchFilesParams,
   ChatSendParams,
   ChatSent,
@@ -41,19 +41,14 @@ export interface SessionManagerOptions {
   readonly index: ChatIndex;
   /** Sends a `chat.event` notification to the connected clients. */
   readonly emit: (event: ChatEvent) => void;
-  /** Answers a tool's permission request; without one every request is denied. */
-  readonly canUseTool?: CanUseTool;
 }
 
 const defaultSearchLimit = 20;
 
-const denyAll: CanUseTool = () =>
-  Promise.resolve({ behavior: "deny", message: "This chat cannot ask for permission yet, so the tool was not run." });
-
 /**
  * ChatHost's open chats, by id: `chat.create`, `chat.send`, `chat.dequeue`, `chat.interrupt`, `chat.setMode`,
- * `chat.setModel`, `chat.models`, `chat.commands`, `chat.list`, `chat.subscribe`, `chat.unsubscribe`, `chat.history`,
- * `chat.searchFiles` and `chat.close`. A chat's events are written to its transcript and sent while a
+ * `chat.setModel`, `chat.models`, `chat.commands`, `chat.permission.respond`, `chat.list`, `chat.subscribe`,
+ * `chat.unsubscribe`, `chat.history`, `chat.searchFiles` and `chat.close`. A chat's events are written to its transcript and sent while a
  * client session is subscribed to it.
  */
 export class SessionManager {
@@ -68,7 +63,7 @@ export class SessionManager {
   }
 
   async create(params: ChatCreateParams): Promise<ChatCreated> {
-    const { queryFn, launchEnv, log, emit, canUseTool, transcripts, index } = this.#options;
+    const { queryFn, launchEnv, log, emit, transcripts, index } = this.#options;
     const launch = await launchEnv(params.login, params.cwd);
     const chatId = randomUUID();
     const cwd = launch.cwd || params.cwd;
@@ -94,7 +89,6 @@ export class SessionManager {
         launch,
         queryFn,
         launchEnv,
-        canUseTool: canUseTool ?? denyAll,
         onEvent: (event) => {
           transcripts.append(event);
           if (event.kind === "session.init") {
@@ -149,6 +143,13 @@ export class SessionManager {
     return this.#chat(params.chatId).commands();
   }
 
+  respond(params: ChatPermissionRespondParams): void {
+    const { chatId, requestId, decision, message, updatedInput } = params;
+    if (!this.#chat(chatId).respond(requestId, { decision, message, updatedInput })) {
+      throw new BridgeError("notFound", `No permission request ${requestId} is waiting in chat ${chatId}.`);
+    }
+  }
+
   /** The files under the chat's cwd that match `query`, best first. */
   searchFiles(params: ChatSearchFilesParams): Promise<FileMatch[]> {
     return this.#files.search(this.#chat(params.chatId).info.cwd, params.query, params.limit ?? defaultSearchLimit);
@@ -161,7 +162,7 @@ export class SessionManager {
   /**
    * Subscribes the client session `sessionId` to a chat. Answers the events it already has from `fromSeq`: the ones
    * older than those held in memory from its transcript, then the rest from memory, taken in the same tick the
-   * subscription starts so live events follow with no gap or duplicate.
+   * subscription starts so live events follow with no gap or duplicate, and the permission requests still waiting.
    */
   async subscribe(params: ChatSubscribeParams, sessionId: string): Promise<ChatSubscribed> {
     const { fromSeq } = params;
@@ -170,11 +171,16 @@ export class SessionManager {
       fromSeq !== undefined && fromSeq < firstSeq
         ? ((await this.#options.transcripts.read(params.chatId)) ?? []).filter((event) => event.seq >= fromSeq && event.seq < firstSeq)
         : [];
-    const { events } = this.#chat(params.chatId);
+    const chat = this.#chat(params.chatId);
+    const { events } = chat;
     const subscribers = this.#subscribers.get(params.chatId) ?? new Set<string>();
     subscribers.add(sessionId);
     this.#subscribers.set(params.chatId, subscribers);
-    return { events: fromSeq === undefined ? [] : [...older, ...events.from(fromSeq)], nextSeq: events.nextSeq };
+    return {
+      events: fromSeq === undefined ? [] : [...older, ...events.from(fromSeq)],
+      nextSeq: events.nextSeq,
+      permissions: chat.permissions,
+    };
   }
 
   /** A page of a chat's transcript, open or closed. A block still being written is not in it until it ends. */

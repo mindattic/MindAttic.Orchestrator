@@ -13,6 +13,7 @@ import {
   chatDequeueParams,
   chatHistoryParams,
   chatIdParams,
+  chatPermissionRespondParams,
   chatSearchFilesParams,
   chatSendParams,
   chatSetModeParams,
@@ -95,6 +96,12 @@ host.mapMethod("chat.setModel", async (params) => {
 });
 host.mapMethod("chat.models", (params) => chats.models(parse(chatIdParams, params)));
 host.mapMethod("chat.commands", (params) => chats.commands(parse(chatIdParams, params)));
+for (const name of ["chat.permission.respond", "chat.respond"]) {
+  host.mapMethod(name, (params) => {
+    chats.respond(parse(chatPermissionRespondParams, params));
+    return {};
+  });
+}
 host.mapMethod("chat.list", () => chats.list());
 host.mapMethod("chat.subscribe", (params, { sessionId }) => chats.subscribe(parse(chatSubscribeParams, params), sessionId));
 host.mapMethod("chat.unsubscribe", (params, { sessionId }) => {

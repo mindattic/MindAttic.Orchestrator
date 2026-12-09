@@ -141,6 +141,7 @@ export class TranscriptStore {
       case "tool.input.delta":
         return null;
       case "tool.use":
+      case "permission.request":
         return { ...event, input: redactValue(event.input) };
       default:
         return event;

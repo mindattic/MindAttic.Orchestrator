@@ -67,7 +67,38 @@ export type ChatEventBody =
   /** The model the next responses use, after `chat.setModel`. */
   | { readonly kind: "model.changed"; readonly model: string }
   /** The messages `chat.send` holds while a turn runs, oldest first; each goes to Claude when the turn before it ends. */
-  | { readonly kind: "queue.changed"; readonly pending: readonly ChatQueuedMessage[] };
+  | { readonly kind: "queue.changed"; readonly pending: readonly ChatQueuedMessage[] }
+  /** A tool waits for the person's answer, given with `chat.permission.respond`. */
+  | {
+      readonly kind: "permission.request";
+      readonly requestId: string;
+      readonly toolUseId: string;
+      readonly toolName: string;
+      readonly input: unknown;
+      readonly suggestions: readonly unknown[];
+      readonly title: string | null;
+      readonly description: string | null;
+      readonly allowAlways: boolean;
+    }
+  /** A request was answered, or denied because the chat was interrupted or closed or the call was cancelled. */
+  | { readonly kind: "permission.resolved"; readonly requestId: string; readonly decision: ChatPermissionDecision };
+
+export type ChatPermissionDecision = "allow" | "allowAlways" | "deny";
+
+/**
+ * A tool call Claude Code asks permission for, as `permission.request` gives it. `suggestions` are the SDK's PermissionUpdate rules it offers to keep;
+ * `allowAlways` is false when it offers none or must not offer one, and then only allow and deny are taken.
+ */
+export interface ChatPermissionRequest {
+  readonly requestId: string;
+  readonly toolUseId: string;
+  readonly toolName: string;
+  readonly input: unknown;
+  readonly suggestions: readonly unknown[];
+  readonly title: string | null;
+  readonly description: string | null;
+  readonly allowAlways: boolean;
+}
 
 /** A message held in a chat's queue. */
 export interface ChatQueuedMessage {
@@ -99,11 +130,13 @@ export const chatEventName = "chat.event";
 
 /**
  * `chat.subscribe`'s result: the chat's events from `fromSeq` on, and the seq its next event gets. Events older than
- * the ones ChatHost holds in memory come from the transcript, compacted.
+ * the ones ChatHost holds in memory come from the transcript, compacted. `permissions` are the requests still waiting
+ * for an answer, oldest first, whatever `fromSeq` is.
  */
 export interface ChatSubscribed {
   readonly events: readonly ChatTranscriptEvent[];
   readonly nextSeq: number;
+  readonly permissions: readonly ChatPermissionRequest[];
 }
 
 /** One of `chat.models`'s rows: `value` is what `chat.setModel` takes. */
