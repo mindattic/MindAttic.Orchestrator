@@ -61,6 +61,22 @@ export function waitingNotice(key: string, tabs: TabsSlice | undefined): Waiting
   return { title: "A CLI is waiting on you", body: "Open it to answer.", route: { kind: "cli", tabId: key } };
 }
 
+/**
+ * What the bell's history must do so every host shows the same shared toasts (M.ORCH-T4605): each alive shared toast it has
+ * not recorded yet is added, and each it recorded that is no longer alive (opened or dismissed in any frontend, or expired)
+ * is marked read. `known` maps a shared toast id to the history entry recorded for it.
+ */
+export function sharedToastChanges(
+  known: ReadonlyMap<string, string>,
+  alive: readonly string[],
+): { readonly add: readonly string[]; readonly read: readonly string[] } {
+  const aliveSet = new Set(alive);
+  return {
+    add: alive.filter((id) => !known.has(id)),
+    read: [...known.keys()].filter((id) => !aliveSet.has(id)),
+  };
+}
+
 /** The notices view's tone for a notice: red errors, orange warnings. */
 export function noticeTone(notice: Pick<StatusNotice, "isError">): "bad" | "warn" {
   return notice.isError ? "bad" : "warn";

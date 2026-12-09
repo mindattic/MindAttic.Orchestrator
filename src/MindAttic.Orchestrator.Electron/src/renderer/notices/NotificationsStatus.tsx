@@ -1,11 +1,85 @@
 import type { MindatticApi } from "@mindattic/electron-bridge";
 import { toast, usePlatform, type ToastAction } from "@mindattic/electron-react";
-import { NotificationBell, notificationSnapshot, notify } from "@mindattic/electron-react/rich";
+import {
+  markNotificationRead,
+  NotificationBell,
+  notificationSnapshot,
+  notify,
+  recordNotification,
+} from "@mindattic/electron-react/rich";
 import { useEffect, useRef } from "react";
 import { deepLinkUrl } from "../../shared/deeplink";
 import { openRoute } from "../app/routes";
 import { host } from "../host";
-import { newlyWaiting, toastDuration, toastKindOf, toastRoute, waitingNotice } from "./toastBridge";
+import {
+  newlyWaiting,
+  sharedToastChanges,
+  toastDuration,
+  toastKindOf,
+  toastRoute,
+  waitingNotice,
+} from "./toastBridge";
+
+/** This host's map of shared toast id to the history entry recorded for it, kept beside the kit's saved history. */
+const SHARED_KEY = "orchestrator.sharedToasts";
+
+function loadShared(): Map<string, string> {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(SHARED_KEY) ?? "[]");
+    return new Map(Array.isArray(saved) ? (saved as [string, string][]) : []);
+  } catch {
+    return new Map();
+  }
+}
+
+function saveShared(known: ReadonlyMap<string, string>): void {
+  try {
+    localStorage.setItem(SHARED_KEY, JSON.stringify([...known]));
+  } catch {
+    // Storage full or off: the bell still works for this run.
+  }
+}
+
+/**
+ * The bell's history follows UiHost's shared notifications slice (M.ORCH-T4605), so Electron, Tauri, the WPF shell and the
+ * MAUI app show the same unread toasts however long each has been open: every alive shared toast is recorded once (by its
+ * id, so the toast() of the same event updates that entry), and one opened or dismissed in any frontend is marked read here.
+ */
+function useSharedToastHistory(): void {
+  const slice = host.useHostState("notifications");
+  const known = useRef<Map<string, string> | undefined>(undefined);
+  useEffect(() => {
+    if (!slice) return;
+    known.current ??= loadShared();
+    const map = known.current;
+    const { add, read } = sharedToastChanges(
+      map,
+      slice.toasts.map((t) => t.id),
+    );
+    if (add.length === 0 && read.length === 0) return;
+    for (const item of slice.toasts) {
+      if (!add.includes(item.id)) continue;
+      const time = Date.parse(item.row.at);
+      map.set(
+        item.id,
+        recordNotification({
+          toastId: item.id,
+          level: toastKindOf(item.row.kind),
+          title: item.row.title,
+          message: item.row.text,
+          source: "Orchestrator",
+          ...(Number.isNaN(time) ? {} : { time }),
+        }),
+      );
+    }
+    for (const id of read) {
+      const entry = map.get(id);
+      if (entry) markNotificationRead(entry);
+      map.delete(id);
+    }
+    saveShared(map);
+  }, [slice]);
+}
 
 /** Every `event.toast` as a kit toast (and so in the notification history); Open and Dismiss delete its shared row. */
 function useToastBridge(): void {
@@ -98,6 +172,7 @@ function useWaitingNotifications(): void {
 /** The status bar's notification bell (the kit's history of every toast) and the bridges that fill it. */
 export function NotificationsStatus() {
   useToastBridge();
+  useSharedToastHistory();
   useWaitingNotifications();
   return <NotificationBell data-testid="notification-bell" />;
 }
