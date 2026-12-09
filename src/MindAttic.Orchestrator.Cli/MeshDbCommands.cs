@@ -116,7 +116,7 @@ internal sealed class MeshDbGrantCommand : Command<MeshDbGrantCommand.Settings>
                     {
                         var remote = GatewayRemotes.Find(store.LoadSettings().Gateway, peer);
                         if (remote is null) return "no mesh machine by that name is known here; orchestrator mesh join pairs them";
-                        if (remote.SealedPeerKey is null) return "it's a gateway remote here but not a paired mesh peer";
+                        if (!GatewayRemotes.IsMeshPeer(remote)) return "it's a gateway remote here but not a paired mesh peer";
                         client = new GatewayClient(remote, () => GatewayRemotes.Find(store.LoadSettings().Gateway, remote.Name), () => MeshJoin.NoteRefused(store, remote.Name));
                         var listing = client.ListAsync(CancellationToken.None).GetAwaiter().GetResult();
                         return listing.Online ? null : listing.Problem ?? "offline";

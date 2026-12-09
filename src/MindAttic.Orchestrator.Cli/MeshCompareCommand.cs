@@ -118,12 +118,12 @@ internal sealed class MeshCompareCommand : AsyncCommand<MeshCompareCommand.Setti
     internal static GatewayRemote? ResolvePeer(OrchestratorSettings s, string? node, string verb)
     {
         var here = MeshConfig.Load()?.Machine ?? Environment.MachineName;
-        var peers = s.Gateway.Remotes.Where(r => r.SealedPeerKey is not null && !string.Equals(r.Name, here, StringComparison.OrdinalIgnoreCase)).ToList();
+        var peers = s.Gateway.Remotes.Where(r => GatewayRemotes.IsMeshPeer(r) && !string.Equals(r.Name, here, StringComparison.OrdinalIgnoreCase)).ToList();
         if (node is { Length: > 0 } named)
         {
             var remote = GatewayRemotes.Find(s.Gateway, named.Trim());
             if (remote is null) { AnsiConsole.MarkupLine($"[red]No mesh machine named {Markup.Escape(named)} is known here: orchestrator mesh join pairs this machine with the mesh's members.[/]"); return null; }
-            if (remote.SealedPeerKey is null) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(remote.Name)} is a gateway remote here but not a paired mesh peer: run orchestrator mesh join (--again to pair anew).[/]"); return null; }
+            if (!GatewayRemotes.IsMeshPeer(remote)) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(remote.Name)} is a gateway remote here but not a paired mesh peer: run orchestrator mesh join (--again to pair anew).[/]"); return null; }
             return remote;
         }
         if (peers.Count == 1) return peers[0];

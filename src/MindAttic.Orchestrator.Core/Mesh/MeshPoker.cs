@@ -73,7 +73,7 @@ public static class MeshPoker
     private static async Task SendUiAsync(long rev, long epoch)
     {
         var settings = uiSettingsFor?.Invoke() ?? new OrchestratorSettings();
-        var peers = settings.Gateway.Remotes.Where(r => r.SealedPeerKey is not null && GatewayRemotes.IsValidName(r.Name)).ToList();
+        var peers = settings.Gateway.Remotes.Where(r => GatewayRemotes.IsMeshPeer(r) && GatewayRemotes.IsValidName(r.Name)).ToList();
         if (peers.Count == 0) return;
         var timeout = TimeSpan.FromSeconds(Math.Max(1, settings.MeshPokeTimeoutSeconds));
         await Task.WhenAll(peers.Select(peer => PokePeerUiAsync(peer, rev, epoch, timeout))).ConfigureAwait(false);
@@ -125,7 +125,7 @@ public static class MeshPoker
         try
         {
             var s = settings();
-            var peers = s.Gateway.Remotes.Where(r => r.SealedPeerKey is not null && GatewayRemotes.IsValidName(r.Name)).ToList();
+            var peers = s.Gateway.Remotes.Where(r => GatewayRemotes.IsMeshPeer(r) && GatewayRemotes.IsValidName(r.Name)).ToList();
             if (peers.Count == 0) return;
             var json = e.ToJson();
             var timeout = TimeSpan.FromSeconds(Math.Max(1, s.MeshPokeTimeoutSeconds));
@@ -186,7 +186,7 @@ public static class MeshPoker
                 scheduled = false;
             }
             settings = read?.Invoke() ?? settings;
-            var peers = settings.Gateway.Remotes.Where(r => r.SealedPeerKey is not null && GatewayRemotes.IsValidName(r.Name)).ToList();
+            var peers = settings.Gateway.Remotes.Where(r => GatewayRemotes.IsMeshPeer(r) && GatewayRemotes.IsValidName(r.Name)).ToList();
             if (peers.Count == 0 || what.Count == 0) return;
             var timeout = TimeSpan.FromSeconds(Math.Max(1, settings.MeshPokeTimeoutSeconds));
             await Task.WhenAll(peers.Select(peer => PokePeerAsync(peer, what, timeout))).ConfigureAwait(false);

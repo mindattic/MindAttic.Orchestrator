@@ -230,7 +230,7 @@ internal sealed class MeshStartCommand : Command<MeshStartCommand.Settings>
         var store = Ctx.Store();
         var remote = GatewayRemotes.Find(store.LoadSettings().Gateway, machine);
         if (remote is null) { AnsiConsole.MarkupLine($"[red]No mesh machine named {Markup.Escape(machine)} is known here: orchestrator mesh join pairs this machine with the mesh's members.[/]"); return 1; }
-        if (remote.SealedPeerKey is null) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(remote.Name)} is a gateway remote here but not a paired mesh peer: run orchestrator mesh join (--again to pair anew).[/]"); return 1; }
+        if (!GatewayRemotes.IsMeshPeer(remote)) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(remote.Name)} is a gateway remote here but not a paired mesh peer: run orchestrator mesh join (--again to pair anew).[/]"); return 1; }
 
         PeerStart started;
         using (var client = new GatewayClient(remote, () => GatewayRemotes.Find(store.LoadSettings().Gateway, remote.Name), () => MeshJoin.NoteRefused(store, remote.Name)))
@@ -565,7 +565,7 @@ internal sealed class MeshRemoveCommand : Command<MeshRemoveCommand.Settings>
         try { MeshUiState.For(s, config)?.Delete(MeshUiKeys.PresenceKey(machine), Guid.NewGuid()); }
         catch (Exception ex) when (ex is SqlException or MeshSchemaException) { }
 
-        foreach (var peer in s.Gateway.Remotes.Where(r => r.SealedPeerKey is not null && !string.Equals(r.Name, machine, StringComparison.OrdinalIgnoreCase)))
+        foreach (var peer in s.Gateway.Remotes.Where(r => GatewayRemotes.IsMeshPeer(r) && !string.Equals(r.Name, machine, StringComparison.OrdinalIgnoreCase)))
         {
             using var client = new GatewayClient(peer);
             var (exit, output) = client.RemovePeerAsync(machine, CancellationToken.None).GetAwaiter().GetResult();

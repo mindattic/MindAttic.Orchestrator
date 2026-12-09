@@ -97,6 +97,10 @@ public static class GatewayRemotes
     /// <summary>Whether <paramref name="remote"/> is a mesh peer reached only over its link (<see cref="GatewayRemote.Link"/>).</summary>
     public static bool IsLinkOnly(GatewayRemote remote) => ReadLinkAddress(remote.Link) is not null;
 
+    /// <summary>Whether <paramref name="remote"/> is a mesh peer (M.ORCH-T4563): paired with a peer key, or kept by its link address
+    /// (<see cref="IsLinkOnly"/>).</summary>
+    public static bool IsMeshPeer(GatewayRemote remote) => remote.SealedPeerKey is not null || IsLinkOnly(remote);
+
     /// <summary>A certificate pin as 64 upper-case hex characters (colons and spaces dropped); null when it isn't one.</summary>
     public static string? NormalizePin(string? text)
     {

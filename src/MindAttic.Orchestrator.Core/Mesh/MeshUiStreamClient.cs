@@ -68,12 +68,12 @@ public sealed class MeshUiStreamClient : IDisposable
         });
     }
 
-    /// <summary>The peers a stream is opened to: every gateway remote with a valid name and a peer key, and none when
+    /// <summary>The peers a stream is opened to: every mesh peer remote with a valid name (GatewayRemotes.IsMeshPeer), and none when
     /// <c>mesh.transport</c> doesn't reach the peers over Tailscale (M.ORCH-T4472): under <c>mindattic</c> the Gateway carries the
     /// rows over the links' ui-sync channel into the kept row, and its Absorbed hint has the follower read them there.</summary>
     public static IReadOnlyList<GatewayRemote> Peers(OrchestratorSettings settings) =>
         !OverTailscale(settings) ? [] :
-        [.. settings.Gateway.Remotes.Where(r => r.SealedPeerKey is not null && GatewayRemotes.IsValidName(r.Name))
+        [.. settings.Gateway.Remotes.Where(r => GatewayRemotes.IsMeshPeer(r) && GatewayRemotes.IsValidName(r.Name))
             .GroupBy(r => r.Name, StringComparer.OrdinalIgnoreCase).Select(g => g.First())];
 
     /// <summary>Whether <c>mesh.transport</c> reaches the peers over Tailscale, where their UI streams are.</summary>
@@ -117,7 +117,7 @@ public sealed class MeshUiStreamClient : IDisposable
     }
 
     private static string Identity(GatewayRemote peer) =>
-        string.Join('\n', GatewayRemotes.NormalizeUrl(peer.Url) ?? peer.Url, GatewayRemotes.NormalizePin(peer.CertSha256) ?? "", peer.SealedPeerKey ?? "");
+        string.Join('\n', GatewayRemotes.NormalizeUrl(peer.Url) ?? peer.Url, GatewayRemotes.NormalizePin(peer.CertSha256) ?? "", peer.SealedPeerKey ?? "", peer.Link ?? "");
 
     /// <summary>The route for <paramref name="batch"/> into a replica at <paramref name="epoch"/> and <paramref name="watermark"/>.</summary>
     public static Route RouteOf(MeshUiStreamBatch batch, long epoch, long watermark)

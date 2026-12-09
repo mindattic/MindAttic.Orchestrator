@@ -1,5 +1,6 @@
 using Microsoft.Data.SqlClient;
 using MindAttic.Orchestrator.Mesh;
+using MindAttic.Orchestrator.Settings;
 using MindAttic.Orchestrator.Setup;
 using Spectre.Console;
 using Spectre.Console.Cli;
@@ -8,7 +9,8 @@ using Spectre.Console.Cli;
 /// <c>orchestrator mesh handshake &lt;node&gt;|--here --app &lt;repo&gt;[,...] --commit &lt;sha&gt;[,...] [--timeout s] [--json]</c>
 /// (M.ORCH-T2755): waits up to <c>MeshHandshakeTimeoutSeconds</c> (Vault; <c>--timeout</c> overrides) until the node's daemon
 /// answers, it speaks mesh protocol 2 on a schema-10 shared database (M.ORCH-T3031), its gateway answers, its dashboard runs in an interactive desktop session (M.ORCH-T2817), <c>mesh doctor</c> passes for it and its <c>mesh_builds</c> rows show each app's expected commit
-/// (<see cref="MeshHandshake"/>). Exit 0 when all pass, 2 naming the first that failed, 1 on bad arguments or no mesh here.
+/// (<see cref="MeshHandshake"/>). A node kept here by its link address alone is checked over its link, never by its mesh_members
+/// row's pin (M.ORCH-T4563). Exit 0 when all pass, 2 naming the first that failed, 1 on bad arguments or no mesh here.
 /// </summary>
 internal sealed class MeshHandshakeCommand : Command<MeshHandshakeCommand.Settings>
 {
@@ -76,7 +78,9 @@ internal sealed class MeshHandshakeCommand : Command<MeshHandshakeCommand.Settin
             }
             catch (SqlException ex) { problem = MeshTls.Explain(ex, config.ConnectionString); }
             catch (MeshSchemaException ex) { problem = ex.Message; }
-            var gateway = member is null ? null : MeshDoctor.HealthOver(s.Gateway.MeshTransport, member, linkHealth, health);
+            var gateway = member is null ? null
+                : GatewayRemotes.Find(Ctx.Store().LoadSettings().Gateway, member.Machine) is { } kept && GatewayRemotes.IsLinkOnly(kept) ? linkHealth(member)
+                : MeshDoctor.HealthOver(s.Gateway.MeshTransport, member, linkHealth, health);
             var facts = new MeshHandshake.Facts(member?.LastSeen, dbNow, settings.Here ? Installer.DaemonRunning() : null, gateway,
                 MeshHandshake.DoctorChecksFor(MeshDoctor.Run(new MeshDoctor.Probes(), s), node, settings.Here), schema,
                 [.. rows.Where(r => string.Equals(r.Machine, node, StringComparison.OrdinalIgnoreCase))], problem,

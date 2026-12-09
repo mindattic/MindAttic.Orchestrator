@@ -190,7 +190,7 @@ internal static class PromptQueueTarget
         var store = Ctx.Store();
         var remote = GatewayRemotes.Find(store.LoadSettings().Gateway, machine.Trim());
         if (remote is null) return (null, $"No mesh machine named {machine.Trim()} is known here: orchestrator mesh join pairs this machine with the mesh's members.");
-        if (remote.SealedPeerKey is null) return (null, $"{remote.Name} is a gateway remote here but not a paired mesh peer: run orchestrator mesh join (--again to pair anew).");
+        if (!GatewayRemotes.IsMeshPeer(remote)) return (null, $"{remote.Name} is a gateway remote here but not a paired mesh peer: run orchestrator mesh join (--again to pair anew).");
         using var client = new GatewayClient(remote, () => GatewayRemotes.Find(store.LoadSettings().Gateway, remote.Name), () => MeshJoin.NoteRefused(store, remote.Name));
         var listing = await client.ListAsync(CancellationToken.None).ConfigureAwait(false);
         if (!listing.Online) return (null, $"Couldn't reach {remote.Name}: {listing.Problem ?? "no answer"}.");

@@ -152,7 +152,7 @@ internal sealed class DbProvisionCommand : Command<DbProvisionCommand.Settings>
 
         var store = Ctx.Store();
         var peers = store.LoadSettings().Gateway.Remotes
-            .Where(r => r.SealedPeerKey is not null && !string.Equals(r.Name, config.Machine, StringComparison.OrdinalIgnoreCase))
+            .Where(r => GatewayRemotes.IsMeshPeer(r) && !string.Equals(r.Name, config.Machine, StringComparison.OrdinalIgnoreCase))
             .Select(r => r.Name).ToList();
         var clients = new Dictionary<string, GatewayClient>(StringComparer.OrdinalIgnoreCase);
         try
@@ -161,7 +161,7 @@ internal sealed class DbProvisionCommand : Command<DbProvisionCommand.Settings>
                 Ctx.Settings.MeshDbCredentialChars, peers,
                 peer =>
                 {
-                    if (GatewayRemotes.Find(store.LoadSettings().Gateway, peer) is not { SealedPeerKey: not null } remote) return "it's no longer a paired mesh peer here";
+                    if (GatewayRemotes.Find(store.LoadSettings().Gateway, peer) is not { } remote || !GatewayRemotes.IsMeshPeer(remote)) return "it's no longer a paired mesh peer here";
                     var client = clients[peer] = new GatewayClient(remote, () => GatewayRemotes.Find(store.LoadSettings().Gateway, remote.Name),
                         () => MeshJoin.NoteRefused(store, remote.Name));
                     var listing = client.ListAsync(CancellationToken.None).GetAwaiter().GetResult();

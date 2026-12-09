@@ -63,7 +63,7 @@ public static class MeshJoin
         var due = members.List()
             .Where(m => !string.Equals(m.Machine, members.Machine, StringComparison.OrdinalIgnoreCase) && GatewayRemotes.NormalizeUrl(m.GatewayUrl) is not null)
             .Where(m => MeshCompat.Compatible(m.Protocol))
-            .Where(m => again || !remotes.Any(r => r.SealedPeerKey is not null && string.Equals(r.Name, m.Machine, StringComparison.OrdinalIgnoreCase)))
+            .Where(m => again || !remotes.Any(r => GatewayRemotes.IsMeshPeer(r) && string.Equals(r.Name, m.Machine, StringComparison.OrdinalIgnoreCase)))
             .Where(m => only is null || only(m))
             .ToList();
         if (due.Count == 0) return [];

@@ -145,7 +145,7 @@ internal sealed class SendKeysCommand : AsyncCommand<SendKeysCommand.Settings>
         var store = Ctx.Store();
         var remote = GatewayRemotes.Find(store.LoadSettings().Gateway, machine.Trim());
         if (remote is null) { AnsiConsole.MarkupLine($"[red]No mesh machine named {Markup.Escape(machine.Trim())} is known here: orchestrator mesh join pairs this machine with the mesh's members.[/]"); return 2; }
-        if (remote.SealedPeerKey is null) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(remote.Name)} is a gateway remote here but not a paired mesh peer: run orchestrator mesh join (--again to pair anew).[/]"); return 2; }
+        if (!GatewayRemotes.IsMeshPeer(remote)) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(remote.Name)} is a gateway remote here but not a paired mesh peer: run orchestrator mesh join (--again to pair anew).[/]"); return 2; }
         using var client = new GatewayClient(remote, () => GatewayRemotes.Find(store.LoadSettings().Gateway, remote.Name), () => MeshJoin.NoteRefused(store, remote.Name));
         return Say(await SendKeysRemote.DeliverAsync(new SendKeysRemote.GatewayPeer(client, store.LoadSettings().Gateway.MeshTransport), what, pick, text, CancellationToken.None, queue).ConfigureAwait(false));
     }

@@ -169,7 +169,7 @@ public sealed class RepoPushFanOut
     /// <see cref="Received"/> for each one, unseen here, that a checkout here is behind on. How many it raised.</summary>
     internal async Task<int> CatchUpAsync(OrchestratorSettings settings)
     {
-        var peers = settings.Gateway.Remotes.Where(r => r.SealedPeerKey is not null && GatewayRemotes.IsValidName(r.Name)).ToList();
+        var peers = settings.Gateway.Remotes.Where(r => GatewayRemotes.IsMeshPeer(r) && GatewayRemotes.IsValidName(r.Name)).ToList();
         if (peers.Count == 0 && recorded is null) return 0;
         var timeout = TimeSpan.FromSeconds(Math.Max(5, settings.MeshPokeTimeoutSeconds));
         var fromDatabase = RecordedAsync(settings);

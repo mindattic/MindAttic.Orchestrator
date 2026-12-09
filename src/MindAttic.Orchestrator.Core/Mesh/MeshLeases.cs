@@ -392,7 +392,7 @@ public static class MeshLeases
                     if (keyWorks is not null)
                         foreach (var n in refusing.ToList())
                         {
-                            if (remotes.FirstOrDefault(r => r.SealedPeerKey is not null && string.Equals(r.Name, n, StringComparison.OrdinalIgnoreCase)) is not { } held
+                            if (remotes.FirstOrDefault(r => GatewayRemotes.IsMeshPeer(r) && string.Equals(r.Name, n, StringComparison.OrdinalIgnoreCase)) is not { } held
                                 || !await keyWorks(held).ConfigureAwait(false)) continue;
                             refusing.Remove(n);
                             repairedPeer?.Invoke(n);
