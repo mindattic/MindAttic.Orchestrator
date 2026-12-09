@@ -11,6 +11,8 @@ namespace MindAttic.Orchestrator.Ui.Dashboard.Sessions;
 /// The open CLIs of a host with no panes (M.ORCH-T4110), UiHost's: each terminal tab of the tabs slice that runs on this machine
 /// and has a running TermHost session, which is typed into over the session's pipe (<see cref="TermSendKeys"/>, as
 /// <c>orchestrator send</c> does). No CLI is on screen here, so a page names the one it shows; what a run did is a shared toast.
+/// The tab a window last reported on screen (<see cref="Chose"/>) is kept, with the one each login last had there, so
+/// <see cref="Capture"/> saves them as WPF saves each person's chosen tab (M.ORCH-T4302).
 /// <paramref name="sessions"/> lists the TermHost sessions (<see cref="TermSessions.Enumerate()"/> by default) and
 /// <paramref name="type"/> types text and Enter into the session an id names; <paramref name="start"/> starts a request's CLI in a
 /// new TermHost and gives its session id (<see cref="TermLauncher"/> by default); <paramref name="badges"/> reads each session's
@@ -22,6 +24,10 @@ public sealed class TermHostOpenClis(DashboardModel model, Func<IReadOnlyList<Te
 {
     private readonly ConcurrentDictionary<string, Cli> clis = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, (string Id, DateTime AtUtc)> reopened = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, long> chosen = new(StringComparer.OrdinalIgnoreCase);
+    private long choices;
+    private volatile string? shown;
+    private RestoreState? previous;
 
     public IReadOnlyList<IOpenCli> Open
     {
@@ -48,8 +54,51 @@ public sealed class TermHostOpenClis(DashboardModel model, Func<IReadOnlyList<Te
 
     public IOpenCli? Shown => null;
 
-    /// <summary>The last run's autosave, set by <see cref="StartRestore.Begin"/> when it read one.</summary>
-    public RestoreState? Previous { get; set; }
+    /// <summary>The last run's autosave, set by <see cref="StartRestore.Begin"/> when it read one: the tabs it had chosen and
+    /// the one it had on screen stay so until a window reports another.</summary>
+    public RestoreState? Previous
+    {
+        get => previous;
+        set
+        {
+            previous = value;
+            foreach (var id in SessionsModel.RememberedTerms(value)) chosen.TryAdd(id, Interlocked.Increment(ref choices));
+            shown ??= SessionsModel.RememberedShown(value);
+        }
+    }
+
+    /// <summary>A window shows tab <paramref name="tabId"/> (null for none): it is the one on screen and its login's chosen
+    /// one. False when that is what was on screen already.</summary>
+    public bool Chose(string? tabId)
+    {
+        if (string.Equals(shown, tabId, StringComparison.OrdinalIgnoreCase)) return false;
+        shown = tabId;
+        if (tabId is { Length: > 0 }) chosen[tabId] = Interlocked.Increment(ref choices);
+        return true;
+    }
+
+    /// <summary>The tab saved on TermHost session <paramref name="from"/> was reopened in <paramref name="to"/>, which is now
+    /// what was chosen or on screen in its place.</summary>
+    public void Moved(string? from, string to)
+    {
+        if (from is not { Length: > 0 }) return;
+        if (chosen.TryRemove(from, out var at)) chosen[to] = at;
+        if (string.Equals(shown, from, StringComparison.OrdinalIgnoreCase)) shown = to;
+    }
+
+    /// <summary>The open CLIs as a save state, with the tab each login last had on screen as its chosen one and the one on
+    /// screen now selected.</summary>
+    public RestoreState Capture(string reason, bool clean)
+    {
+        var state = OpenCliSaveAll.Capture(this, reason, clean);
+        var picked = state.Tabs.Where(t => t.HostId is { Length: > 0 } id && chosen.ContainsKey(id))
+            .GroupBy(t => t.Login ?? "", StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.MaxBy(t => chosen.GetValueOrDefault(t.HostId!))!.HostId!)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        List<RestoreTab> tabs = [.. state.Tabs.Select(t => t.HostId is { } id && picked.Contains(id) ? t with { Chosen = true } : t)];
+        var at = shown is { } on ? tabs.FindIndex(t => string.Equals(t.HostId, on, StringComparison.OrdinalIgnoreCase)) : -1;
+        return state with { Tabs = tabs, SelectedTab = at >= 0 ? at : null };
+    }
 
     public void Notify(string title, string text) =>
         model.Notices.Publish(Guid.NewGuid().ToString("N"), new ToastRow(title, text, "working", DateTime.UtcNow));

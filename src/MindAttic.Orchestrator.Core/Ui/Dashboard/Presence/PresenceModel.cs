@@ -27,6 +27,9 @@ public sealed class PresenceModel(MeshUiFollower ui, JsonStore store)
     /// <summary>The settings of the last read; the defaults until one lands.</summary>
     public OrchestratorSettings Settings => read?.Settings ?? defaults;
 
+    /// <summary>Raised when a window reports the CLI tab it shows (null for none), on the reporting call's thread.</summary>
+    public event Action<string?>? Reported;
+
     /// <summary>Whether this dashboard has published its presence, so there is a row to clear.</summary>
     public bool Publishing => publisher is not null;
 
@@ -108,6 +111,7 @@ public sealed class PresenceModel(MeshUiFollower ui, JsonStore store)
             p => p.Open is null || p.Open.Any(string.IsNullOrWhiteSpace) ? ["An open tab is blank."] : []);
         commands.Handle<ReportPresenceCommand, bool>(ReportPresenceCommand.Name, async (p, ct) =>
         {
+            presence.Reported?.Invoke(p.Shown);
             await presence.ReadAsync().WaitAsync(ct);
             presence.Publish(p.Shown, p.Open, p.LastInputAt.ToUniversalTime(), DateTime.UtcNow);
             return true;

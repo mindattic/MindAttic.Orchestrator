@@ -9,7 +9,8 @@ namespace MindAttic.Orchestrator.Ui.Dashboard.Sessions;
 /// open-CLI seam (<see cref="IOpenClis.Reopen"/>); from then on the open CLIs are written to <see cref="SessionRestoreStore"/>'s
 /// file whenever the tabs slice changes, and once more, marked clean, at exit. While another running dashboard owns the current
 /// file (WPF, which keeps more of its tabs, wrote it and still runs) this host neither reads nor writes it, so the two never
-/// reopen the same tab. Every step is contained: nothing here may take the host down.
+/// reopen the same tab. The tab a window reports on screen (<c>cmd.presence.report</c>) is written too, as the one selected
+/// and its login's chosen one (M.ORCH-T4302). Every step is contained: nothing here may take the host down.
 /// </summary>
 public sealed class StartRestore(DashboardModel model, SessionRestoreStore? store = null, Func<int, bool>? processAlive = null,
     Func<string, bool>? hostAlive = null) : IDisposable
@@ -45,7 +46,8 @@ public sealed class StartRestore(DashboardModel model, SessionRestoreStore? stor
             }
             owned = true;
             Previous = current;
-            if (OpenClis.For(model) is TermHostOpenClis own) own.Previous = current;
+            var own = OpenClis.For(model) as TermHostOpenClis;
+            if (own is not null) own.Previous = current;
             var rotated = store.Rotate();
             if (Previous is not { } previous) return [];
             Log.Information("Last run's session-restore file ({Reason:l}, {Clean:l}, {Count} tab(s), saved {Saved:u}) kept as {Path:l}",
@@ -57,7 +59,11 @@ public sealed class StartRestore(DashboardModel model, SessionRestoreStore? stor
             foreach (var tab in SessionRestoreStore.ToReopen(unhosted).Tabs)
             {
                 var (cli, line) = clis.Reopen(tab);
-                if (cli?.TermId is { Length: > 0 } id) reopened.Add(id);
+                if (cli?.TermId is { Length: > 0 } id)
+                {
+                    reopened.Add(id);
+                    own?.Moved(tab.HostId, id);
+                }
                 Log.Information("Restore: {Line:l}", line);
                 lines.Add(line);
             }
@@ -106,7 +112,13 @@ public sealed class StartRestore(DashboardModel model, SessionRestoreStore? stor
             tracking = true;
         }
         model.Tabs.Changed += Changed;
+        model.Presence.Reported += Reported;
         Changed();
+    }
+
+    private void Reported(string? shown)
+    {
+        if (OpenClis.For(model) is TermHostOpenClis own && own.Chose(shown)) Changed();
     }
 
     private void Changed()
@@ -152,7 +164,9 @@ public sealed class StartRestore(DashboardModel model, SessionRestoreStore? stor
 
     public void Dispose()
     {
-        if (tracking) model.Tabs.Changed -= Changed;
+        if (!tracking) return;
+        model.Tabs.Changed -= Changed;
+        model.Presence.Reported -= Reported;
     }
 
     private static bool Alive(int pid)
