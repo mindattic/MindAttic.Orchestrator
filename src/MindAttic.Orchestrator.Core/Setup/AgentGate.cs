@@ -2002,11 +2002,11 @@ public static class AgentGate
     // Skill tool after the user's own prompt asked for them (M.ORCH-T435); the files make them real slash commands.
     internal const string PacingCommand = """
         ---
-        description: "/pacing off runs this CLI without pace holds until it closes or /pacing on (the default for every new CLI); a bare /pacing says which this CLI is on. The 99% and weekly stops still apply."
+        description: "/pacing off runs this CLI without pace holds until it closes or /pacing on (the default for every new CLI); a bare /pacing says which this CLI is on. The week's pace is held and lifted with it; the stops at the login's cutoffs still apply."
         argument-hint: "[on|off]"
         disable-model-invocation: true
         ---
-        /pacing $ARGUMENTS was typed in this CLI, and MindAttic.Orchestrator's context gate has recorded it for this CLI process only. With off: no pace holds (subagents included) until the CLI closes or /pacing on is typed; its usage still counts toward the 5-hour pace, so other CLIs absorb it, and the stop at the window's target and the weekly stop still apply. With on: this CLI is held to the pace again. Reply with one short line confirming which, then carry on with whatever was asked.
+        /pacing $ARGUMENTS was typed in this CLI, and MindAttic.Orchestrator's context gate has recorded it for this CLI process only. With off: no pace holds (subagents included) until the CLI closes or /pacing on is typed, the week's pace included: neither its tool-call hold and slower subagents above the week's line to its cutoff, nor its wind-down just under the cutoff. Its usage still counts toward its login's pace, so other CLIs absorb it, and the stops at the login's cutoffs still apply. With on: this CLI is held to the pace again. Reply with one short line confirming which, then carry on with whatever was asked.
         """;
 
     /// <summary>The /unthrottle and /throttle command files earlier versions wrote, word for word: /pacing replaced them
@@ -2180,6 +2180,22 @@ public static class AgentGate
                 return min(max(v, 0.0), MAX_HOLD) if v == v else 0
             except Exception:
                 return 0
+
+        def weekly_why():
+            # When the week's pace set the allowance (M.ORCH-T4545): its line and cutoff, as the daemon wrote them; "" otherwise.
+            try:
+                s = status()
+                cutoff = s.get("weekly_cutoff_percent")
+                if s.get("weekly_wind_down_percent") is not None:
+                    return ("; it's the week's wind-down: this login's week is at " + str(round(float(s["weekly_wind_down_percent"]))) +
+                            "%, just under its " + str(round(float(cutoff))) + "% weekly cutoff, so nothing new starts while the work in flight finishes")
+                if s.get("weekly_pace_line_percent") is not None:
+                    return ("; it's the week's pace: this login's week is at " + str(round(float(s["weekly_pace_used_percent"]))) + "%, above the " +
+                            str(round(float(s["weekly_pace_line_percent"]))) + "% its line to its " + str(round(float(cutoff))) +
+                            "% weekly cutoff at the reset is at now, so fewer subagents run until it's back under")
+            except Exception:
+                pass
+            return ""
 
         def delay():
             # The pace's hold. While the daemon is stalled or down (its file stale), the last pace it wrote still holds
@@ -3176,8 +3192,8 @@ public static class AgentGate
                                " its share of the " + str(allowed) + " allowed across the " + str(clis) + " CLIs that use or want them), so "
                                "this subagent wasn't started: the free places are kept for the other CLIs. Don't start it now: work on in this "
                                "turn, or end it, and try again after one of this CLI's subagents finishes.")
-                    refuse("The subagent allowance is full (" + str(busy) + " running or starting, " + str(allowed) + " allowed across every CLI), "
-                           "so this subagent wasn't started. Don't start it now: work on in this turn, or end it, and try again after one "
+                    refuse("The subagent allowance is full (" + str(busy) + " running or starting, " + str(allowed) + " allowed across every CLI" +
+                           weekly_why() + "), so this subagent wasn't started. Don't start it now: work on in this turn, or end it, and try again after one "
                            "of the running subagents finishes and a slot frees.")
                 activity_hold()
                 time.sleep(5)
@@ -4872,10 +4888,11 @@ public static class AgentGate
                     if mark is None:
                         why = "Pacing: this CLI's process couldn't be found, so its pacing can't be read or changed."
                     elif mark.exists():
-                        why = ("Pacing is off in this CLI: no pace holds until it closes or you type /pacing on. "
-                               "The stop at the window's target and the weekly stop still apply.")
+                        why = ("Pacing is off in this CLI: no pace holds, the week's pace line and wind-down included, until it closes or you type "
+                               "/pacing on. The stops at this login's cutoffs still apply.")
                     else:
-                        why = "Pacing is on in this CLI (the default): its tool calls are held to the pace. /pacing off lifts the holds until it closes."
+                        why = ("Pacing is on in this CLI (the default): its tool calls are held to the pace, the week's pace line and wind-down "
+                               "included. /pacing off lifts the holds until it closes.")
                     if arg:
                         why = "/pacing takes on or off; nothing changed. " + why
                     activity_record("claude", data, "Stop")  # answered unsent (M.ORCH-T961)
@@ -4945,7 +4962,9 @@ public static class AgentGate
             down = daemon_down()
             if down is not None:
                 out["systemMessage"] = ((out["systemMessage"] + " ") if out.get("systemMessage") else "") + ("MindAttic.Orchestrator hasn't updated the pace for " + str(int(down // 60)) + " min: its daemon "
-                    "isn't running, so agents aren't being paced (only Claude's own " + str(int(five_hour_stop_percent())) + "% 5-hour and " + str(int(week_stop_percent())) + "% weekly stops still hold). "
+                    "isn't running, so agents aren't being paced, the week's pace included (only Claude's own stops still hold: " +
+                    ("" if "no_five_hour_window" in globals() and no_five_hour_window() else "the 5-hour one at " + str(int(five_hour_stop_percent())) + "% and ") +
+                    "the weekly one at " + str(int(week_stop_percent())) + "%). "
                     "Start it: {{{DashboardExePython}}}")
             if out:
                 print(json.dumps(out))

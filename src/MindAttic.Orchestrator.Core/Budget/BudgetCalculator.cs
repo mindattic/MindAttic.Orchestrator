@@ -591,6 +591,18 @@ public sealed class RateLimitStatusWriter(string? path = null)
                 body["subagents_seen_through_ns"] = pace.SubagentsSeenThroughUtc is { } seen
                     ? (seen.ToUniversalTime().Ticks - DateTime.UnixEpoch.Ticks) * 100 : 0L;
                 body["subagent_note"] = pace.SubagentNote;
+                // When it's the week's pace that holds (M.ORCH-T4545): the gates' refusals name the week, its line and its cutoff.
+                if (pace.WeeklyWindDownPercent is { } wound)
+                {
+                    body["weekly_wind_down_percent"] = Math.Round(wound, 1);
+                    body["weekly_cutoff_percent"] = Math.Round(pace.TargetPercent, 1);
+                }
+                else if (pace is { WeeklyPaceLinePercent: { } line, WeeklyPaceUsedPercent: { } weekUsed })
+                {
+                    body["weekly_pace_line_percent"] = Math.Round(line, 1);
+                    body["weekly_pace_used_percent"] = Math.Round(weekUsed, 1);
+                    body["weekly_cutoff_percent"] = Math.Round(pace.TargetPercent, 1);
+                }
                 // The cool-off's abort gate (M.ORCH-T1253): the Stop hook sends nobody on to claim while it would fire.
                 if (pace.CoolOffPercent is { } hot) body["cool_off_percent"] = Math.Round(hot, 1);
                 // Each CLI's fair share is worked out from what each runs (M.ORCH-T495); marks newer than the count are added by CLI.
