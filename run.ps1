@@ -181,6 +181,7 @@ $termWpfDir   = Join-Path $repo 'src\MindAttic.Orchestrator.Term.Wpf'
 $daemonDir    = Join-Path $repo 'src\MindAttic.Orchestrator.Daemon'
 $gatewayDir   = Join-Path $repo 'src\MindAttic.Orchestrator.Gateway'
 $termViewerDir = Join-Path $repo 'src\MindAttic.Orchestrator.TermViewer'
+$wpfShellDir  = Join-Path $repo 'src\MindAttic.Orchestrator.WpfShell'
 $sourceExts   = @('.cs', '.csproj', '.xaml', '.json', '.props', '.targets', '.resx', '.manifest', '.ico', '.png')
 $failed       = $false
 $treeReady    = $false
@@ -736,6 +737,9 @@ function Invoke-PreBuild([string]$Config, [string]$Out) {
     if (-not $Staged) {  # the WPF freeze (AGENTS.md, M.ORCH-T3862): no new .cs or .xaml in the three WPF projects
         & (Join-Path $PSScriptRoot 'tools\check-wpf-freeze.ps1') -Repo $script:repo
         if ($LASTEXITCODE -ne 0) { throw 'The WPF freeze check failed.' }
+        # The WPF shell is a thin frontend (AGENTS.md, M.ORCH-T4534): no reference to Wpf, Term.Wpf, Core, Daemon, Gateway or Term
+        & (Join-Path $PSScriptRoot 'tools\check-wpfshell.ps1') -Repo $script:repo
+        if ($LASTEXITCODE -ne 0) { throw 'The WPF shell check failed.' }
     }
     $target = $Out -replace '\.staging$', ''
     $running = @(Get-Process -ErrorAction SilentlyContinue |
@@ -913,8 +917,10 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
 }
 
 # Debug: the dashboard and daemon framework-dependent. Release: each a self-contained single file, the daemon beside the dashboard
-# where --install looks for it (Installer.InstallDaemonCopy, M.ORCH-T1944). -UiOnly builds the dashboard alone.
+# where --install looks for it (Installer.InstallDaemonCopy, M.ORCH-T1944). -UiOnly builds the dashboard alone. The WPF shell
+# (M.ORCH-T4534) is built beside them; nothing installs it yet.
 $projects = @(Join-Path $wpfDir 'MindAttic.Orchestrator.Wpf.csproj')
+if (-not $UiOnly) { $projects += Join-Path $wpfShellDir 'MindAttic.Orchestrator.WpfShell.csproj' }
 if (-not $UiOnly) { $projects += Join-Path $daemonDir 'MindAttic.Orchestrator.Daemon.csproj' }
 # -Staged: nothing is built; the delivered dashboard and daemon exes are the Release build (its parts install from their folders).
 $plan = if ($Staged) { @{ Kind = 'outscript'; Param = 'Out'; Script = { param($Out) Get-ChildItem -LiteralPath $script:Staged -File | Copy-Item -Destination $Out -Force } } }
