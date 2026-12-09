@@ -1,6 +1,7 @@
+import { createNodeHost, listenNodeHost, type NodeHostListener } from "@mindattic/electron-bridge/node";
 import { acquire } from "./instance.js";
 import { createLogger } from "./log.js";
-import { dataDir, lockFile } from "./paths.js";
+import { dataDir, discoveryFileName, lockFile } from "./paths.js";
 
 const dir = dataDir();
 const log = createLogger();
@@ -14,14 +15,25 @@ const lock = taken;
 
 log.info("ChatHost started", { pid: process.pid, node: process.version });
 
+let listener: NodeHostListener | undefined;
 let stopping = false;
 function stop(reason: string, code = 0): void {
   if (stopping) return;
   stopping = true;
   log.info("ChatHost stopping", { reason });
-  lock.release();
-  process.exit(code);
+  host.shutdown(reason);
+  void (listener?.stop() ?? Promise.resolve()).finally(() => {
+    lock.release();
+    process.exit(code);
+  });
 }
+
+const host = createNodeHost({
+  name: "MindAttic.Orchestrator.ChatHost",
+  onShutdown: (reason) => {
+    stop(reason);
+  },
+});
 
 process.on("SIGINT", () => {
   stop("SIGINT");
@@ -40,5 +52,17 @@ process.on("unhandledRejection", (reason) => {
   log.error("Unhandled rejection", { reason });
 });
 
-// Keeps the process alive until the Bridge server (from @mindattic/electron-bridge) listens in its place.
-setInterval(() => undefined, 1 << 30);
+listenNodeHost(host, { folder: dir, fileName: discoveryFileName }).then(
+  (listening) => {
+    if (stopping) {
+      void listening.stop();
+      return;
+    }
+    listener = listening;
+    log.info("ChatHost listening", { port: listening.port, path: listening.path, discoveryFile: listening.discoveryFile });
+  },
+  (err: unknown) => {
+    log.error("ChatHost could not listen", { error: err });
+    stop("listen failed", 1);
+  },
+);
