@@ -63,6 +63,14 @@ web APIs (`fetch`, `navigator.clipboard`, `localStorage`, DOM drag and drop). Ev
 | Browser | parked (M.ORCH-T3826, T3820); **proposal** | a tab, served by the Gateway | a direct WebSocket to the Gateway, which relays to UiHost and ChatHost on that node | the Gateway; the page holds a short-lived session token (section 4) |
 | Mobile | parked (M.ORCH-T3827); design is M.ORCH-T3998; **proposal** | a native app's web view | the same direct WebSocket to the Gateway as the browser | the app's secure storage keeps the paired-device key, never a host token |
 
+**Every frontend stands alone (M.ORCH-T4613).** Each of the four finds UiHost in the same order: `MINDATTIC_UIHOST_EXE`
+alone when set; else beside the app, then the installed `<app>\..\UiHost` (Electron also its packaged `resources\backend`);
+then, in a dev tree, `MindAttic.Orchestrator.UiHost\bin\{configuration}\net10.0-windows`. Electron's `createApp({ backend })`,
+Tauri's `Backend` (`src-tauri/src/lib.rs`) and the .NET frontends' `HostDiscovery.ExeCandidates` (Client) each spell that
+order. UiHost, once primary, starts the daemon when none runs (M.ORCH-T4615), so whichever frontend is opened alone also
+gets pacing, the hooks' holds and the Gateway. Each frontend is installed in its own folder beside `UiHost\`
+(`Electron\`, `WpfShell\`; Tauri M.ORCH-T4192, MAUI M.ORCH-T4191).
+
 The Tauri shell (M.ORCH-T3911) is a second desktop shell around the same renderer; its `ShellApi` is the kit's `browserShell` with the overrides below, and its native calls (M.ORCH-T4132)
 are Rust commands (`src-tauri/src/native.rs`). Its Rust side is a thin shell: it finds or starts UiHost as a separate, detached
 process and passes frames through; no FFI, no second transport, and it never stops a host. `npm run app:release`
