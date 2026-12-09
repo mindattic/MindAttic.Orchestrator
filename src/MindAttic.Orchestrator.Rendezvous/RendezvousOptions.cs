@@ -27,6 +27,8 @@ internal sealed record RendezvousOptions
           --relay-sessions <n>        live or waiting relay sessions per node, 1 to 256 (default 8)
           --relay-pair-seconds <n>    how long a relay session waits for its peer, 1 to 120 (default 15)
           --relay-metrics-seconds <n> how often relay metrics go to the log, 10 to 3600 (default 60)
+          --join-minutes <n>          how long the join mailbox holds a handle's letters, 1 to 60 (default 10)
+          --join-attempts <n>         join attempts a source address may make an hour, 1 to 1000 (default 10)
         """;
 
     public List<string> Roots { get; } = [];
@@ -46,6 +48,8 @@ internal sealed record RendezvousOptions
     public int RelaySessions { get; init; } = 8;
     public int RelayPairSeconds { get; init; } = 15;
     public int RelayMetricsSeconds { get; init; } = 60;
+    public int JoinMinutes { get; init; } = 10;
+    public int JoinAttempts { get; init; } = 10;
 
     /// <summary>Parses <paramref name="args"/>; null with <paramref name="error"/> set when they are wrong, or for --help.</summary>
     public static RendezvousOptions? Parse(string[] args, out string error)
@@ -94,6 +98,8 @@ internal sealed record RendezvousOptions
                     case "--relay-sessions": o = o with { RelaySessions = Number(1, 256) }; break;
                     case "--relay-pair-seconds": o = o with { RelayPairSeconds = Number(1, 120) }; break;
                     case "--relay-metrics-seconds": o = o with { RelayMetricsSeconds = Number(10, 3600) }; break;
+                    case "--join-minutes": o = o with { JoinMinutes = Number(1, 60) }; break;
+                    case "--join-attempts": o = o with { JoinAttempts = Number(1, 1000) }; break;
                     default: error = $"unknown option {name}"; return null;
                 }
             }

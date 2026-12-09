@@ -39,7 +39,9 @@ builder.Services.AddHostedService(sp => new RelayMetricsService(relay, TimeSpan.
 builder.WebHost.ConfigureKestrel(kestrel => kestrel.Listen(IPAddress.Parse(options.Bind), options.Port, listen => listen.UseHttps(https =>
 {
     https.ServerCertificate = serverCert;
-    https.ClientCertificateMode = ClientCertificateMode.RequireCertificate;
+    // Allowed, not required, so a joiner with no certificate yet can reach the join mailbox (M.ORCH-T4493); a certificate that
+    // is presented must still pass the gate, and every other route answers 401 without one.
+    https.ClientCertificateMode = ClientCertificateMode.AllowCertificate;
     https.SslProtocols = System.Security.Authentication.SslProtocols.Tls13;
     https.ClientCertificateValidation = (cert, chain, errors) =>
         gate.Check(cert, chain is null ? null : chain.ChainPolicy.ExtraStore.Concat(chain.ChainElements.Select(e => e.Certificate)), out _).Ok;
@@ -55,6 +57,16 @@ var punchLead = TimeSpan.FromMilliseconds(options.PunchLeadMs);
 (string MeshId, string NodeId)? Caller(HttpContext http) =>
     http.Connection.ClientCertificate is { } cert && NodeCertificate.ReadSan(cert) is { } san && NodeKeys.NodeId(cert) is var nodeId
         && !rosters.Refuses(san.MeshId, nodeId) ? (san.MeshId, nodeId) : null;
+
+// The joiner's two mailbox routes are the only ones a caller without a mesh certificate reaches; the rest stop here with 401
+// before any body is read.
+app.Use(async (http, next) =>
+{
+    var joiner = HttpMethods.IsPost(http.Request.Method) && http.Request.Path.StartsWithSegments("/join", out var rest)
+        && rest.Value is { } tail && !tail.EndsWith("/answer", StringComparison.Ordinal);
+    if (!joiner && Caller(http) is null) { http.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
+    await next(http);
+});
 
 app.MapPost("/presence", (HttpContext http, PresenceRequest body) =>
 {
@@ -104,6 +116,7 @@ app.MapGet("/signals", async (HttpContext http, int? waitSeconds) =>
 });
 
 app.MapRelay(relay, Caller);
+app.MapJoinMailbox(new JoinMailbox(TimeSpan.FromMinutes(options.JoinMinutes), options.JoinAttempts), TimeSpan.FromSeconds(options.SignalWaitSeconds), Caller);
 
 log.LogInformation("rendezvous serving {Meshes} mesh(es) on {Bind}:{Port}, echo on UDP {EchoPort}", gate.MeshIds.Count, options.Bind, options.Port, options.EchoPort);
 await app.RunAsync();
