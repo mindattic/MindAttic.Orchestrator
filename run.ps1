@@ -661,8 +661,8 @@ function Install-Maui {
         if (Test-Path -LiteralPath (Join-Path $delivered $mauiExe)) { $from = $delivered }
     } else {
         $installed = Join-Path $mauiOut $mauiExe
-        $bundle = Join-Path $repo 'src\MindAttic.Orchestrator.WebView\dist\index.html'
-        $stale = (Test-Stale $installed @($mauiDir, (Join-Path $repo 'src\MindAttic.Orchestrator.Client'), (Join-Path $repo 'src\MindAttic.Orchestrator.WebShell'), (Join-Path $repo 'src\MindAttic.Orchestrator.WebShell.WinUI'))) -or
+        $bundle = Join-Path $script:repo 'src\MindAttic.Orchestrator.WebView\dist\index.html'
+        $stale = (Test-Stale $installed @($mauiDir, (Join-Path $script:repo 'src\MindAttic.Orchestrator.Client'), (Join-Path $script:repo 'src\MindAttic.Orchestrator.WebShell'), (Join-Path $script:repo 'src\MindAttic.Orchestrator.WebShell.WinUI'))) -or
             ((Test-Path -LiteralPath $bundle) -and (Get-Item -LiteralPath $bundle).LastWriteTimeUtc -gt (Get-Item -LiteralPath $installed).LastWriteTimeUtc)
         if (-not $stale) { Write-Host 'The MAUI app is unchanged.' -ForegroundColor DarkGray; return }
         if (Test-Path -LiteralPath $mauiStage) { Remove-Item -LiteralPath $mauiStage -Recurse -Force }
@@ -698,11 +698,11 @@ function Install-Tauri {
         if (Test-Path -LiteralPath (Join-Path $delivered $tauriExe)) { Install-Packaged 'The Tauri app' $delivered $tauriOut $tauriExe }
         return
     }
-    $project = Join-Path $repo 'src\MindAttic.Orchestrator.Tauri'
+    $project = Join-Path $script:repo 'src\MindAttic.Orchestrator.Tauri'
     $flat = Join-Path $project 'src-tauri\target\flat'
     $installed = Join-Path $tauriOut $tauriExe
     $sources = @((Join-Path $project 'src'), (Join-Path $project 'src-tauri\src'), (Join-Path $project 'src-tauri\tauri.conf.json'),
-        (Join-Path $project 'src-tauri\Cargo.toml'), (Join-Path $project 'package.json'), (Join-Path $repo 'src\MindAttic.Orchestrator.Electron\src\renderer'))
+        (Join-Path $project 'src-tauri\Cargo.toml'), (Join-Path $project 'package.json'), (Join-Path $script:repo 'src\MindAttic.Orchestrator.Electron\src\renderer'))
     $stale = $Force -or -not (Test-Path -LiteralPath $installed)
     if (-not $stale) {
         $since = (Get-Item -LiteralPath $installed).LastWriteTimeUtc
@@ -713,12 +713,17 @@ function Install-Tauri {
     if (-not (Get-Command cargo -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath (Join-Path $cargoBin 'cargo.exe'))) { $env:PATH = "$cargoBin;$env:PATH" }
     if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) { Write-Host "The Tauri app isn't built: this machine has no Rust toolchain (cargo); the installed one is left as it is." -ForegroundColor DarkYellow; return }
     Write-Host "Building the Tauri app (npm run app:release) in $project" -ForegroundColor Cyan
+    # Through cmd with stderr merged: the Tauri CLI writes its progress to stderr, which this script's Stop preference would
+    # otherwise take for a failure.
     Push-Location $project
+    $ok = $false
     try {
-        if (-not (Test-Path -LiteralPath (Join-Path $project 'node_modules\@tauri-apps\cli'))) { npm ci --offline --no-audit --no-fund | Out-Host }
-        if ($LASTEXITCODE -eq 0) { npm run app:release | Out-Host }
-        $ok = $LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath (Join-Path $flat $tauriExe))
-    } finally { Pop-Location }
+        $code = 0
+        if (-not (Test-Path -LiteralPath (Join-Path $project 'node_modules\@tauri-apps\cli'))) { cmd /c 'npm ci --offline --no-audit --no-fund 2>&1' | Out-Host; $code = $LASTEXITCODE }
+        if ($code -eq 0) { cmd /c 'npm run app:release 2>&1' | Out-Host; $code = $LASTEXITCODE }
+        $ok = $code -eq 0 -and (Test-Path -LiteralPath (Join-Path $flat $tauriExe))
+    } catch { Write-Host "Building the Tauri app threw: $($_.Exception.Message)" -ForegroundColor Red }
+    finally { Pop-Location }
     if (-not $ok) { Write-Host 'Building the Tauri app FAILED; the installed one is left as it is.' -ForegroundColor Red; $script:failed = $true; return }
     Install-Packaged 'The Tauri app' $flat $tauriOut $tauriExe
 }
