@@ -25,7 +25,12 @@
             <Grid x:Name="PageHost" Grid.Column="1" />
         </Grid>
         <Grid x:Name="StatusBarHost" Grid.Row="3">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
             <TextBlock x:Name="ConnectionStatus" Margin="8,2" TextTrimming="CharacterEllipsis" />
+            <StackPanel x:Name="StatusItems" Grid.Column="1" Orientation="Horizontal" />
         </Grid>
     </Grid>
 </Window>

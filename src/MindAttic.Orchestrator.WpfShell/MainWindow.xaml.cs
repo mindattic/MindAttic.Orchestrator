@@ -13,6 +13,7 @@ public partial class MainWindow : Window
         _host.Changed += OnHostChanged;
         Closed += (_, _) => _host.Changed -= OnHostChanged;
         ShowConnection();
+        foreach (var item in ((App)Application.Current).Modules.CreateStatusItems()) StatusItems.Children.Add(item);
     }
 
     private void OnHostChanged() => Dispatcher.BeginInvoke(ShowConnection);
