@@ -523,7 +523,7 @@ built yet.
   with the same semantics as today.
 - **S24.11.5 Tailscale is retired safely** — M.ORCH-T3621
   Given the new transport beside Tailscale, when the soak and security review pass on both nodes and the owner signs
-  off, then it becomes the default and Tailscale is optional.
+  off, then it becomes the default and Tailscale is forbidden for mesh traffic (E25, M.ORCH-T4343).
 #### F24.12 Mesh in Electron — M.ORCH-T3622 — planned
 - **S24.12.1 Every node's Electron shows the same state** — M.ORCH-T3623
   Given Electron on two nodes, when shared state changes on one, then the other shows it, except the selected CLI.
@@ -552,6 +552,38 @@ built yet.
 - **S24.15.2 Electron is the default UI** — M.ORCH-T3634
   Given parity verified and the owner's sign-off, when a node starts, then Electron opens by default (or the
   frontend the stress test picks, M.ORCH-T3944), and WPF is archived and removed from the build (M.ORCH-T3829).
+
+### E25. The mesh without Tailscale — M.ORCH-T4343 — planned (1900)
+Owner goal 2026-12-08: the mesh between SnowCrash and Omni runs on the Orchestrator's own transport with no reliance on
+Tailscale: discovery, enrolment, NAT traversal (rendezvous and hole punch), relay fallback, encryption and deploy all
+work with Tailscale absent, and all four frontends (Electron, Tauri, MAUI, the WPF shell) deploy over it and act as one
+app on two computers at once. Design and threat model: [electron/mesh-transport.md](electron/mesh-transport.md); its
+section 12 ends the migration with `MeshForbidTailscale` on and the `no-tailscale` doctor check ok on both machines.
+This replaces E23's "Tailscale stays in service" for the mesh. Acceptance for the epic: with Tailscale stopped on both
+nodes, F25.8 holds.
+- **F25.1 Tailscale can be forbidden** — M.ORCH-T4385 — planned. Given `MeshForbidTailscale` on, when the node runs,
+  then the Orchestrator never dials, binds or accepts on a Tailscale address or name nor starts tailscale.exe, and one
+  command (`orchestrator mesh doctor`, its `no-tailscale` check) proves no mesh traffic rides it.
+- **F25.2 Nodes carry the mesh's own identity** — M.ORCH-T4387 — planned. Given SnowCrash and Omni enrolled, when they
+  link, then every link is mutual TLS 1.3 between a key and certificate each holds from the mesh's own CA, with nothing
+  taken from Tailscale (no whois, no tailnet user).
+- **F25.3 Peer calls ride the mesh link** — M.ORCH-T4389 — planned. Given two linked nodes, when one lists, starts or
+  drives the other's CLIs, pokes it, pushes repos or shares tickets, chats or UI rows, then the call goes over the
+  pair's mesh link and no gateway URL names a Tailscale address.
+- **F25.4 Nodes on one network find each other** — M.ORCH-T4392 — built. Given two nodes on one network, when they
+  start, then they find each other by signed LAN announcements and link directly, with no rendezvous, DNS name or
+  Tailscale.
+- **F25.5 Nodes on different networks connect** — M.ORCH-T4394 — planned. Given two nodes behind different routers,
+  when they register with MindAttic's own rendezvous, then they punch a direct path or fall back to its relay, which
+  sees only ciphertext, and a new machine joins with a code through it.
+- **F25.6 Shared database without Tailscale** — M.ORCH-T4396 — planned. Given Tailscale absent, when any node opens
+  the mesh's shared SQL databases, then it reaches them without a Tailscale address.
+- **F25.7 Deploy over the mesh link** — M.ORCH-T4398 — planned. Given one `orchestrator mesh deploy`, when it runs,
+  then this node's build of all four frontends and the hosts reaches the other node over its mesh link, with no SSH
+  and no tailnet name.
+- **F25.8 One app on two computers, Tailscale off** — M.ORCH-T4402 — planned, worked last. Given Tailscale stopped on
+  SnowCrash and Omni, when Electron, Tauri, MAUI and the WPF shell run on both, then they show the same shared state
+  at once, drive each other's CLIs and deploy to each other, proven live and then made the default.
 
 ### Added by MAT-T477 (owner stories and cross-repo links)
 - **F M.ORCH-T2522 Job and ticket events travel over Relay** (epic M.ORCH-T2475, MS-109)
@@ -619,6 +651,10 @@ cut-over and a runbook; the owner switches the mesh from Tailscale by hand.
 Also outside it: **E24, the Electron desktop UI** (M.ORCH-T3575, priority 1700, planned): ends with Electron as
 the default UI after a recorded parity check; WPF is then archived and removed from the build (M.ORCH-T3829).
 
+Also outside it: **E25, the mesh without Tailscale** (M.ORCH-T4343, priority 1900, planned): ends with
+`MeshForbidTailscale` on and the `no-tailscale` doctor check ok on SnowCrash and Omni, all four frontends acting as one
+app over the mesh's own transport.
+
 Outside that sequence and ahead of it in the queue: **E22, the mesh as one synchronized app** (M.ORCH-T2912, priority
 1100, planned), the owner's top priority since 2026-12-04.
 
@@ -634,3 +670,4 @@ Outside that sequence and ahead of it in the queue: **E22, the mesh as one synch
 | 2026-12-04 | The product's core named: a team's CLIs on N PCs as one synchronized app (only the CLI selection per machine, presence, every deploy on every node); epic E22 M.ORCH-T2912 added with its eight features and acceptance | M.ORCH-T3003 |
 | 2026-12-06 | Standardized mesh epic E23 (M.ORCH-T3308) added with its eleven features and acceptance; section 6 lists the four contracts (node identity, repo pushed, CLI launch, overlay seam) | M.ORCH-T3313 |
 | 2026-12-07 | Electron desktop UI epic E24 (M.ORCH-T3575) added with its fifteen features and every story with acceptance, all unbuilt; design in docs/electron | M.ORCH-T3642 |
+| 2026-12-09 | Mesh without Tailscale epic E25 (M.ORCH-T4343) added with its eight features and acceptance; mesh-transport.md section 12 now ends with Tailscale forbidden, not kept as a fallback | M.ORCH-T4447 |

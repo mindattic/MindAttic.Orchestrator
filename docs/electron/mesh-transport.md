@@ -494,6 +494,10 @@ on the Private and Domain profiles only, so a node on a network Windows calls Pu
 | Rendezvous (`MindAttic.Orchestrator.Rendezvous`) | TCP `--port` (7446), HTTPS with the relay's WebSockets; UDP `--echo-port` (7446), the reflexive echo | `--bind` (`0.0.0.0` by default) on its public box | HTTPS: mutual TLS 1.3, a mesh certificate under a root it was given, not refused by that mesh's roster (re-read on every request). Echo: answers anyone, signed with the rendezvous key so a node can't be fooled about its own address | always, as a Windows service on the public box only; never on SnowCrash or Omni | the public box's own (see [rendezvous-runbook.md](rendezvous-runbook.md)); not added by setup-node |
 | Gateway (Kestrel) | TCP 7443, HTTPS | under `mindattic`: loopback only (`Gateway.Bind` = `localhost`). Today it is what `Gateway.Bind` names, which setup sets to the node's Tailscale address plus loopback | interact token on every request; `/mesh/*` routes check loopback and the owner's own token as section 12.1 says | while the Gateway runs | none: on loopback it needs none, and the Tailscale rule (setup-node's existing one) covers it only while Tailscale is the path |
 
+Gateway HTTPS on 7443 still binds `Gateway.Bind`, the node's Tailscale address plus loopback, whatever
+`mesh.transport` says, until M.ORCH-T4441 binds it to loopback only under `mesh.transport = mindattic`; until then the
+loopback-only bind in the row above is the target, not what runs.
+
 Under `mindattic` the WebSocket carrier's `/mesh/link` on 7443 is reached only through the relay, since the Gateway is
 not bound off loopback. A node behind a NAT whose router has no mapping open from inside takes inbound links only after
 a punch or over the relay, firewall rule or not.
@@ -508,10 +512,13 @@ a punch or over the relay, firewall rule or not.
    sleep and network changes, relay fallback with UDP blocked. Then the security review (T3709).
 4. **Owner sign-off, then default.** `mindattic` becomes the default (T3710). setup-node and setup-host stop requiring
    Tailscale: join codes replace whois and the nonce, the deploy and file-transfer channels replace `tailscale ssh` and
-   `tailscale file cp` for setup and invites, and db-tunnel replaces SQL over the tailnet. Tailscale stays an optional
-   path and is what the phone's RDP uses until the overlay decision covers it.
-5. **Rollback, per node.** Set `mesh.transport` back to `tailscale`; nothing else changes, because Tailscale config,
-   peer keys and `mesh_members` URLs stay in place until the owner removes them by hand.
+   `tailscale file cp` for setup and invites, and db-tunnel replaces SQL over the tailnet.
+5. **Tailscale forbidden, then absent.** The migration ends (epic M.ORCH-T4343, SPEC.md E25) with `MeshForbidTailscale`
+   on for SnowCrash and Omni, so neither node dials, binds or accepts on a Tailscale address or name nor starts
+   tailscale.exe, and with `orchestrator mesh doctor`'s `no-tailscale` check ok on both machines. Tailscale is no
+   longer a fallback for mesh traffic; the phone's RDP is outside the mesh and is not covered by this check.
+6. **Rollback, per node.** Set `MeshForbidTailscale` off and `mesh.transport` back to `tailscale`; nothing else
+   changes, because Tailscale config, peer keys and `mesh_members` URLs stay in place until the owner removes them by hand.
 
 ### 12.1 As built: each peer's path in the mesh commands (M.ORCH-T3707)
 
