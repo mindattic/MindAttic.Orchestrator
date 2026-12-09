@@ -13,7 +13,7 @@ browser or a phone app later without a second copy. This document fixes the line
 use, the `ShellApi` every native need goes through, the capability flags pages read to hide what a shell lacks, and
 what the Electron kit in MindAttic.Components must add for a second shell.
 
-What is built today is two desktop shells, Electron and Tauri, on the one renderer (MAUI has its own pages, [maui.md](maui.md)). The browser and mobile columns below are the answers those
+What is built today is four desktop shells on the one renderer: Electron, Tauri, the WPF shell ([wpf-shell.md](wpf-shell.md)) and the MAUI app ([maui.md](maui.md)), the last two through the WebView2 kit's `webview2Shell` (M.ORCH-T4578). The browser and mobile columns below are the answers those
 shells will give; the browser build (M.ORCH-T3826), remote clients (M.ORCH-T3820) and the phone apps (M.ORCH-T3827)
 are parked ([architecture.md](architecture.md), Direction). They are written down now so the renderer is not built in
 a way that shuts them out. Anything marked **proposal** is not in the code.
@@ -75,7 +75,8 @@ The Tauri shell (M.ORCH-T3911) is a second desktop shell around the same rendere
 are Rust commands (`src-tauri/src/native.rs`). Its Rust side is a thin shell: it finds or starts UiHost as a separate, detached
 process and passes frames through; no FFI, no second transport, and it never stops a host. `npm run app:release`
 (`scripts/version.mjs build`, M.ORCH-T4166) builds it with `version.ps1`'s vN as the exe's version and in the window title and copies
-the one exe to `src-tauri/target/flat`: no installer, no bundled hosts, the system's webview. MAUI + Blazor (M.ORCH-T3927) has its own pages and is outside this document.
+the one exe to `src-tauri/target/flat`: no installer, no bundled hosts, the system's webview. The WPF shell and the MAUI app host the renderer in WebView2 through `MindAttic.Orchestrator.WebShell`
+([wpf-shell.md](wpf-shell.md), [maui.md](maui.md)).
 
 **State at v1101 (live sweeps of 2026-12-08; no test suite was run on this work).**
 
