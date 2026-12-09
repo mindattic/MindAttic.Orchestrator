@@ -1,0 +1,12 @@
+<UserControl x:Class="MindAttic.Orchestrator.WpfShell.Shell.AreaTabs"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="clr-namespace:MindAttic.Components.Wpf.Controls;assembly=MindAttic.Components.Wpf">
+    <!-- The top-level tabs, as Electron's app\areas.ts: a bare strip whose selection is the route's area. -->
+    <mc:MaTabControl x:Name="Tabs" ShowContent="False" AutomationProperties.AutomationId="AreaTabs"
+                     SelectionChanged="OnSelectionChanged">
+        <mc:MaTabItem x:Name="CodeTab" Header="Code" ToolTip="Ctrl+1" AutomationProperties.AutomationId="AreaCode" />
+        <mc:MaTabItem x:Name="TicketsTab" Header="Tickets" ToolTip="Ctrl+2" AutomationProperties.AutomationId="AreaTickets" />
+        <mc:MaTabItem x:Name="FlowTab" Header="Flow" ToolTip="Ctrl+3" AutomationProperties.AutomationId="AreaFlow" />
+    </mc:MaTabControl>
+</UserControl>

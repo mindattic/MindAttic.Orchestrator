@@ -1,0 +1,8 @@
+<UserControl x:Class="MindAttic.Orchestrator.WpfShell.Code.HomePage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:gaps="clr-namespace:MindAttic.Orchestrator.WpfShell.KitGaps"
+             AutomationProperties.AutomationId="HomePage">
+    <!-- The Code area's first page, as Electron's pages\HomePage.tsx: the host.info readout. -->
+    <gaps:EmptyState x:Name="Readout" Title="MindAttic Orchestrator" Description="Connecting to the backend..." />
+</UserControl>
