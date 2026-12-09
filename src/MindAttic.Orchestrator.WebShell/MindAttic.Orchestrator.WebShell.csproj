@@ -14,7 +14,7 @@
 
   <ItemGroup>
     <!-- The kit's WebView2 host (MindAttic.Components M.COMP-T643), from C:\LocalNuGet. -->
-    <PackageReference Include="MindAttic.Components.WebView2.Host" Version="2.0.0" />
+    <PackageReference Include="MindAttic.Components.WebView2.Host" Version="2.1.0" />
   </ItemGroup>
 
   <ItemGroup>

@@ -32,13 +32,13 @@ public partial class App : Application
     /// The window is the WPF kit's WebShellWindow on the shared renderer (M.ORCH-T4588), as Electron's and Tauri's are, with
     /// the Orchestrator's relays and native calls registered once its WebView2 is ready. UiHost is found or started as before;
     /// the page reaches it through the relays, which hold the token. A route or orchestrator:// link given as the first
-    /// argument is the page's start route.
+    /// argument is the page's start route; one a later launch hands over is opened in the page.
     /// </summary>
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         WebShellWindow? window = null;
-        _instance = WebShellSingleInstance.Acquire(InstanceName, () => window);
+        _instance = WebShellSingleInstance.Acquire(InstanceName, () => window, (args, _) => RouteSecondLaunch(window, args));
         if (_instance is null)
         {
             Shutdown();
@@ -55,6 +55,7 @@ public partial class App : Application
             StartPath = route is null ? "index.html" : $"index.html#{route.Path()}",
             AppName = "MindAttic Orchestrator",
             Title = Host.WindowTitle(),
+            DeepLinkScheme = OrchestratorRoute.DeepLinkScheme,
 #if DEBUG
             DevTools = true,
 #endif
@@ -65,6 +66,17 @@ public partial class App : Application
         window.Closed += (_, _) => _webShell?.Dispose();
         MainWindow = window;
         window.Show();
+    }
+
+    /// <summary>
+    /// A later launch's orchestrator:// link reaches the page through the kit (M.ORCH-T4601), as in Electron; a bare route
+    /// (#/tickets, /code/cli/abc) is handed over as the link it names.
+    /// </summary>
+    private static void RouteSecondLaunch(WebShellWindow? window, IReadOnlyList<string> args)
+    {
+        var first = args.FirstOrDefault();
+        if (window is null || first is null || first.StartsWith(OrchestratorRoute.DeepLinkScheme + ":", StringComparison.OrdinalIgnoreCase)) return;
+        if (OrchestratorRoute.Parse(first) is { } route) window.RouteDeepLink(route.DeepLink());
     }
 
     /// <summary>Closes the socket off the UI thread, waiting no longer than a hello may take; UiHost keeps running.</summary>
