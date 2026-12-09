@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using MindAttic.Orchestrator.Settings;
+using MindAttic.Orchestrator.Term;
 
 namespace MindAttic.Orchestrator.Mesh.Transport;
 
@@ -60,10 +61,40 @@ public static class DeployChannel
     public static Func<string, bool> FromIssuers(Func<RosterBody?> roster) => nodeId =>
         roster() is { } body && body.Member(nodeId) is { } member && member.Has(RosterMember.Issuer) && !body.Refuses(nodeId, DateTimeOffset.UtcNow);
 
-    /// <summary>The manifest of the build in <paramref name="folder"/>: every file under it, hashed.</summary>
-    public static DeployManifest Manifest(string folder, string app, string commit, int version) => new(app, commit, version,
-        [.. Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal).Select(file =>
-            new DeployFile(Path.GetRelativePath(folder, file).Replace('\\', '/'), new FileInfo(file).Length, FileTransfer.Hash(file)))]);
+    /// <summary>The manifest of the build in <paramref name="folder"/>: every file under it that <see cref="Travels"/>, hashed.</summary>
+    public static DeployManifest Manifest(string folder, string app, string commit, int version)
+    {
+        var newest = SideBySideRoots.ToDictionary(root => root, root => TermHostInstalls.Sort(
+            (Directory.Exists(Path.Combine(folder, root)) ? Directory.EnumerateDirectories(Path.Combine(folder, root)) : [])
+                .Select(dir => TermHostInstalls.Parse(Path.GetFileName(dir), dir)).OfType<TermHostInstalls.Installed>()).LastOrDefault()?.Name,
+            StringComparer.OrdinalIgnoreCase);
+        return new(app, commit, version,
+            [.. Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal)
+                .Select(file => (file, path: Path.GetRelativePath(folder, file).Replace('\\', '/')))
+                .Where(f => Travels(f.path, newest))
+                .Select(f => new DeployFile(f.path, new FileInfo(f.file).Length, FileTransfer.Hash(f.file)))]);
+    }
+
+    /// <summary>The install folder's parts that keep a version folder per build, <c>&lt;part&gt;\&lt;version&gt;-&lt;stamp&gt;\</c>.</summary>
+    private static readonly string[] SideBySideRoots = [TermHostInstalls.FolderName, GatewayInstalls.FolderName, TermViewerInstalls.FolderName];
+
+    private static readonly Regex Aside = new(@"\.old-[0-9a-f]{8}$", RegexOptions.IgnoreCase);
+
+    /// <summary>
+    /// Whether the file at <paramref name="path"/> (relative, '/'-separated) is part of the build (M.ORCH-T4568). Left behind:
+    /// run.ps1's <c>Previous\</c> builds, its <c>*.staging</c> folders, the <c>*.old-xxxxxxxx</c> copies Copy-Published renames
+    /// aside, and every version folder of a side-by-side part but the newest (<paramref name="newest"/>, by part); only the
+    /// receiver's run.ps1 -Staged installs, and it takes none of them.
+    /// </summary>
+    public static bool Travels(string path, IReadOnlyDictionary<string, string?> newest)
+    {
+        var parts = path.Split('/');
+        if (parts.Length > 1 && string.Equals(parts[0], "Previous", StringComparison.OrdinalIgnoreCase)) return false;
+        if (parts[..^1].Any(dir => dir.EndsWith(".staging", StringComparison.OrdinalIgnoreCase))) return false;
+        if (Aside.IsMatch(parts[^1])) return false;
+        return parts.Length < 3 || !newest.TryGetValue(parts[0], out var keep) || keep is null
+            || TermHostInstalls.Parse(parts[1], "") is null || string.Equals(parts[1], keep, StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <summary>Ships the build in <paramref name="folder"/> over <paramref name="link"/> when there is one and its peer serves
     /// deploy; otherwise runs <paramref name="fallback"/>, today's path (<c>node update</c> over SSH).</summary>

@@ -436,8 +436,8 @@ function Copy-Published([string]$from, [string]$to) {
 # The newest installed exe of a side-by-side part, under <install>\<Name>\<version>\ (TermHost M.ORCH-T932,
 # Gateway M.ORCH-T967), or $null. Folders are named <major.minor.patch>-<yyyyMMddHHmmss>, so the newest sorts last by version,
 # then stamp (TermHostInstalls.Newest and GatewayInstalls.Newest do the same).
-function Get-NewestInstalled([string]$Name, [string]$ExeName) {
-    $root = Join-Path $appDir $Name
+function Get-NewestInstalled([string]$Name, [string]$ExeName, [string]$InstallDir = $appDir) {
+    $root = Join-Path $InstallDir $Name
     if (-not (Test-Path -LiteralPath $root)) { return $null }
     Get-ChildItem -LiteralPath $root -Directory -ErrorAction SilentlyContinue |
         Where-Object { $_.Name -match '^\d+\.\d+\.\d+(-\d{14})?$' -and (Test-Path -LiteralPath (Join-Path $_.FullName $ExeName)) } |
@@ -538,7 +538,12 @@ function Publish-SideBySide([string]$Name, [string]$ProjectDir, [string]$ExeName
     $root = Join-Path $appDir $Name
     $newest = Get-NewestInstalled $Name $ExeName
     $from = if ($Staged) { Join-Path $Staged $Name } else { $null }
-    if ($from) { if (-not (Test-Path -LiteralPath (Join-Path $from $ExeName))) { return } }
+    # A mesh deploy ships the sender's install folder, so its part sits in its newest version folder (M.ORCH-T4568).
+    if ($from -and -not (Test-Path -LiteralPath (Join-Path $from $ExeName))) {
+        $shipped = Get-NewestInstalled $Name $ExeName -InstallDir $Staged
+        $from = if ($shipped) { Split-Path $shipped } else { $null }
+    }
+    if ($Staged) { if (-not $from) { return } }
     elseif (-not ($Force -or (-not $newest) -or (Test-Stale $newest $StaleDirs))) { return }
     $stage = Join-Path $appDir "$Name.staging"
     if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
@@ -948,7 +953,9 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
     Install-StagedCli
     Install-StagedUiHost
     if (-not $UiOnly) {
-        Install-WpfShell $Out
+        # A mesh deploy ships the sender's install folder, where the shell is in WpfShell\ (M.ORCH-T4568).
+        $stagedShell = if ($Staged) { Join-Path $Staged 'WpfShell' } else { $null }
+        Install-WpfShell $(if ($stagedShell -and (Test-Path -LiteralPath (Join-Path $stagedShell $wpfShellExe))) { $stagedShell } else { $Out })
         # check-electron.ps1 -Package's output in the build tree (M.ORCH-T3712), or a staged build's Electron\ and ChatHost\
         $electronBuilt = if ($Staged) { Join-Path $Staged 'Electron' } else { Join-Path $script:repo 'artifacts\Release\MindAttic.Orchestrator.Electron' }
         $chatHostBuilt = if ($Staged) { Join-Path $Staged 'ChatHost' } else { Join-Path $script:repo 'src\MindAttic.Orchestrator.ChatHost\dist' }
