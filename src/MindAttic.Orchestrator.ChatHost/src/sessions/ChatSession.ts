@@ -1,16 +1,18 @@
 import { randomUUID } from "node:crypto";
-import type { CanUseTool, Options, SDKMessage, SDKUserMessage, SettingSource } from "@anthropic-ai/claude-agent-sdk";
+import type { CanUseTool, Options, Query, SDKMessage, SDKUserMessage, SettingSource } from "@anthropic-ai/claude-agent-sdk";
+import { BridgeError } from "@mindattic/electron-bridge";
 import { ChatEventLog } from "../events/ChatEvent.js";
 import { Normalizer } from "../events/normalize.js";
 import type { Logger } from "../log.js";
-import type { ChatEvent } from "../protocol/chat-events.js";
+import type { ChatCommand, ChatEvent, ChatModel } from "../protocol/chat-events.js";
 import type { ChatInfo, ChatLaunch, ChatPermissionMode, ChatState } from "../protocol/chat-rpc.js";
 import { redact } from "../redact.js";
 import type { UserContent } from "./Attachments.js";
-import { InputQueue } from "./InputQueue.js";
+import { HeldMessages, InputQueue } from "./InputQueue.js";
 
-/** What a chat needs of the SDK's Query: its messages, and ending its claude.exe. */
-export type ChatQuery = AsyncIterable<SDKMessage> & { close(): void };
+/** What a chat needs of the SDK's Query: its messages, its controls, and ending its claude.exe. */
+export type ChatQuery = AsyncIterable<SDKMessage> &
+  Pick<Query, "close" | "interrupt" | "setPermissionMode" | "setModel" | "supportedModels" | "supportedCommands">;
 /** The SDK's `query` in streaming input mode; a test passes a fake. */
 export type QueryFn = (params: { prompt: AsyncIterable<SDKUserMessage>; options: Options }) => ChatQuery;
 /** UiHost's `chat.launchEnv` for a login and folder. */
@@ -36,6 +38,17 @@ export interface ChatSessionOptions {
 interface Run {
   readonly input: InputQueue<SDKUserMessage>;
   readonly query: ChatQuery;
+  /** Whether it was started allowing `bypassPermissions`, which a query cannot be switched to otherwise. */
+  readonly allowsBypass: boolean;
+  /** Ended to be replaced, not because Claude Code stopped. */
+  retired: boolean;
+}
+
+/** A message for `chat.send`: what goes to Claude, and what the person sees of it while it is held. */
+export interface ChatMessage {
+  readonly content: UserContent;
+  readonly text: string;
+  readonly attachmentCount: number;
 }
 
 const settingSources: readonly SettingSource[] = ["user", "project", "local"];
@@ -49,13 +62,17 @@ function launchEnvironment(launch: ChatLaunch): Record<string, string | undefine
 
 /**
  * One chat: a long-lived SDK query fed by an input queue, started by the first message. A query that ends or throws
- * while the chat is open is replaced on the next message by one that resumes the Claude session. What the queries say
- * is kept as the chat's events.
+ * while the chat is open is replaced on the next message by one that resumes the Claude session. A message sent while a
+ * turn runs is held, in sight and cancellable, and goes to Claude when the turns before it end. What the queries say is
+ * kept as the chat's events.
  */
 export class ChatSession {
   readonly #options: ChatSessionOptions;
   readonly #normalizer = new Normalizer();
   readonly events: ChatEventLog;
+  readonly #held = new HeldMessages<SDKUserMessage>();
+  #model: string | undefined;
+  #permissionMode: ChatPermissionMode | undefined;
   #launch: ChatLaunch | undefined;
   #run: Promise<Run> | undefined;
   #sdkSessionId: string | null = null;
@@ -67,10 +84,12 @@ export class ChatSession {
     this.#options = options;
     this.events = new ChatEventLog(options.chatId, options.onEvent);
     this.#launch = options.launch;
+    this.#model = options.model;
+    this.#permissionMode = options.permissionMode;
   }
 
   get info(): ChatInfo {
-    const { chatId, login, cwd, title, model, permissionMode } = this.#options;
+    const { chatId, login, cwd, title } = this.#options;
     return {
       chatId,
       login,
@@ -78,8 +97,8 @@ export class ChatSession {
       title,
       state: this.#state,
       sdkSessionId: this.#sdkSessionId,
-      model: model ?? null,
-      permissionMode: permissionMode ?? null,
+      model: this.#model ?? null,
+      permissionMode: this.#permissionMode ?? null,
     };
   }
 
@@ -88,21 +107,82 @@ export class ChatSession {
     return this.#turns > 0 ? "running" : "idle";
   }
 
-  /** Queues a user message on the chat's query, starting the query when none is running. Returns the message's id. */
-  async send(content: UserContent): Promise<string> {
+  /**
+   * Sends a user message to the chat's query, starting the query when none is running, or holds it while a turn runs
+   * or other messages are held. Returns the message's id.
+   */
+  async send(message: ChatMessage): Promise<string> {
     if (this.#closed) throw new Error("The chat is closed.");
-    this.#run ??= this.#start();
-    const run = await this.#run;
     const messageId = randomUUID();
-    run.input.push({
+    const user: SDKUserMessage = {
       type: "user",
-      message: { role: "user", content },
+      message: { role: "user", content: message.content },
       parent_tool_use_id: null,
       uuid: messageId,
-    });
-    this.#normalizer.sent(messageId);
-    this.#turns++;
+    };
+    if (this.#turns > 0 || this.#held.size > 0) {
+      this.#held.add({ messageId, text: message.text, attachmentCount: message.attachmentCount, content: user });
+      this.#queueChanged();
+      return messageId;
+    }
+    await this.#deliver(user);
     return messageId;
+  }
+
+  /** Drops a held message before it goes to Claude; false when it is not held. */
+  dequeue(messageId: string): boolean {
+    if (!this.#held.remove(messageId)) return false;
+    this.#queueChanged();
+    return true;
+  }
+
+  /** Stops the running turn; it ends with its result as usual, and the next held message follows. */
+  async interrupt(): Promise<void> {
+    const current = await this.#current();
+    await current?.run.query.interrupt();
+  }
+
+  /**
+   * Switches the permission mode, for the running query and the ones after it, and answers the mode now in effect. A
+   * query started without allowing `bypassPermissions` cannot take it, so switching to it ends that query while no turn
+   * runs and the next message starts one that resumes the session with it allowed.
+   */
+  async setMode(mode: ChatPermissionMode): Promise<string> {
+    const current = await this.#current();
+    let now: string = mode;
+    if (current !== undefined && mode === "bypassPermissions" && !current.run.allowsBypass) {
+      if (this.#turns > 0) {
+        throw new BridgeError("refused", "The chat can switch to bypassPermissions once its turn ends or is interrupted.");
+      }
+      current.run.retired = true;
+      this.#end(current.run);
+      if (this.#run === current.starting) this.#run = undefined;
+    } else if (current !== undefined) {
+      now = (await current.run.query.setPermissionMode(mode))?.mode ?? mode;
+    }
+    this.#permissionMode = now as ChatPermissionMode;
+    this.events.append({ kind: "mode.changed", permissionMode: now });
+    return now;
+  }
+
+  /** Switches the model the chat's next responses use. */
+  async setModel(model: string): Promise<void> {
+    const current = await this.#current();
+    await current?.run.query.setModel(model);
+    this.#model = model;
+    this.events.append({ kind: "model.changed", model });
+  }
+
+  /** The models the chat can switch to; starts the chat's query when none is running. */
+  async models(): Promise<ChatModel[]> {
+    const models = await (await this.#ensure()).query.supportedModels();
+    return models.map(({ value, displayName, description }) => ({ value, displayName, description }));
+  }
+
+  /** The slash commands the chat takes; starts the chat's query when none is running. */
+  async commands(): Promise<ChatCommand[]> {
+    const commands = await (await this.#ensure()).query.supportedCommands();
+    return commands.map(({ name, description, argumentHint }) => ({ name, description, argumentHint }));
   }
 
   /** Ends the chat's query and its claude.exe; the chat takes no more messages. */
@@ -123,6 +203,53 @@ export class ChatSession {
     run.query.close();
   }
 
+  #ensure(): Promise<Run> {
+    if (this.#closed) return Promise.reject(new Error("The chat is closed."));
+    this.#run ??= this.#start();
+    return this.#run;
+  }
+
+  /** The running query, if one is running or starting and starts. */
+  async #current(): Promise<{ starting: Promise<Run>; run: Run } | undefined> {
+    const starting = this.#run;
+    if (starting === undefined) return undefined;
+    try {
+      return { starting, run: await starting };
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Puts a message on the query; a turn counts as running from the moment it is sent. */
+  async #deliver(message: SDKUserMessage): Promise<void> {
+    this.#turns++;
+    try {
+      const run = await this.#ensure();
+      run.input.push(message);
+      if (message.uuid !== undefined) this.#normalizer.sent(message.uuid);
+    } catch (err) {
+      if (this.#turns > 0) this.#turns--;
+      throw err;
+    }
+  }
+
+  /** Sends the oldest held message once no turn runs. One that cannot be sent ends as an `error` and the next follows. */
+  #drain(): void {
+    if (this.#closed || this.#turns > 0) return;
+    const next = this.#held.take();
+    if (next === undefined) return;
+    this.#queueChanged();
+    this.#deliver(next.content).catch((err: unknown) => {
+      this.#options.log.warn("A held chat message could not be sent", { chatId: this.#options.chatId, error: err });
+      this.events.append({ kind: "error", message: redact(err instanceof Error ? err.message : String(err)), retryable: true });
+      this.#drain();
+    });
+  }
+
+  #queueChanged(): void {
+    this.events.append({ kind: "queue.changed", pending: this.#held.pending });
+  }
+
   #start(): Promise<Run> {
     const starting = this.#open();
     starting.then(
@@ -138,7 +265,9 @@ export class ChatSession {
   }
 
   async #open(): Promise<Run> {
-    const { login, cwd, model, permissionMode, queryFn, launchEnv } = this.#options;
+    const { login, cwd, queryFn, launchEnv } = this.#options;
+    const model = this.#model;
+    const permissionMode = this.#permissionMode;
     const launch = this.#launch ?? (await launchEnv(login, cwd));
     this.#launch = undefined;
     const sources = launch.settingSources.filter((s): s is SettingSource => (settingSources as readonly string[]).includes(s));
@@ -157,7 +286,7 @@ export class ChatSession {
     }
     if (this.#sdkSessionId !== null) options.resume = this.#sdkSessionId;
     const input = new InputQueue<SDKUserMessage>();
-    return { input, query: queryFn({ prompt: input, options }) };
+    return { input, query: queryFn({ prompt: input, options }), allowsBypass: options.allowDangerouslySkipPermissions === true, retired: false };
   }
 
   readonly #canUseTool: CanUseTool = async (toolName, input, options) => {
@@ -181,12 +310,15 @@ export class ChatSession {
           this.#sdkSessionId = message.session_id;
         }
         for (const body of this.#normalizer.normalize(message)) this.events.append(body);
-        if (message.type === "result" && this.#turns > 0) this.#turns--;
+        if (message.type === "result" && this.#turns > 0) {
+          this.#turns--;
+          this.#drain();
+        }
       }
-      if (!this.#closed) log.warn("A chat's query ended; its next message starts one that resumes it", { chatId });
+      if (!this.#closed && !run.retired) log.warn("A chat's query ended; its next message starts one that resumes it", { chatId });
       this.#ended("The chat's Claude session ended before it answered.");
     } catch (err) {
-      if (!this.#closed) log.warn("A chat's query failed; its next message starts one that resumes it", { chatId, error: err });
+      if (!this.#closed && !run.retired) log.warn("A chat's query failed; its next message starts one that resumes it", { chatId, error: err });
       this.#ended(redact(err instanceof Error ? err.message : String(err)));
     } finally {
       this.#end(run);
@@ -194,6 +326,7 @@ export class ChatSession {
         this.#run = undefined;
         this.#turns = 0;
         this.#asking = 0;
+        this.#drain();
       }
     }
   }

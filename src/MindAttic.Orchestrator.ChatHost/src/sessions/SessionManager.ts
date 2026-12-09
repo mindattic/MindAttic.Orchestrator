@@ -3,16 +3,20 @@ import path from "node:path";
 import type { CanUseTool } from "@anthropic-ai/claude-agent-sdk";
 import { BridgeError } from "@mindattic/electron-bridge";
 import type { Logger } from "../log.js";
-import type { ChatEvent, ChatHistory, ChatSubscribed } from "../protocol/chat-events.js";
+import type { ChatCommand, ChatEvent, ChatHistory, ChatModel, ChatSubscribed } from "../protocol/chat-events.js";
 import type {
   ChatCloseParams,
   ChatCreated,
   ChatCreateParams,
+  ChatDequeueParams,
   ChatHistoryParams,
+  ChatIdParams,
   ChatInfo,
   ChatSearchFilesParams,
   ChatSendParams,
   ChatSent,
+  ChatSetModelParams,
+  ChatSetModeParams,
   ChatSubscribeParams,
   ChatUnsubscribeParams,
 } from "../protocol/chat-rpc.js";
@@ -47,8 +51,9 @@ const denyAll: CanUseTool = () =>
   Promise.resolve({ behavior: "deny", message: "This chat cannot ask for permission yet, so the tool was not run." });
 
 /**
- * ChatHost's open chats, by id: `chat.create`, `chat.send`, `chat.list`, `chat.subscribe`, `chat.unsubscribe`,
- * `chat.history`, `chat.searchFiles` and `chat.close`. A chat's events are written to its transcript and sent while a
+ * ChatHost's open chats, by id: `chat.create`, `chat.send`, `chat.dequeue`, `chat.interrupt`, `chat.setMode`,
+ * `chat.setModel`, `chat.models`, `chat.commands`, `chat.list`, `chat.subscribe`, `chat.unsubscribe`, `chat.history`,
+ * `chat.searchFiles` and `chat.close`. A chat's events are written to its transcript and sent while a
  * client session is subscribed to it.
  */
 export class SessionManager {
@@ -94,6 +99,10 @@ export class SessionManager {
           transcripts.append(event);
           if (event.kind === "session.init") {
             index.update(chatId, { sdkSessionId: event.sdkSessionId, model: event.model, permissionMode: event.permissionMode });
+          } else if (event.kind === "mode.changed") {
+            index.update(chatId, { permissionMode: event.permissionMode });
+          } else if (event.kind === "model.changed") {
+            index.update(chatId, { model: event.model });
           } else if (event.kind === "turn.end") {
             index.update(chatId, {});
           }
@@ -109,8 +118,35 @@ export class SessionManager {
   async send(params: ChatSendParams): Promise<ChatSent> {
     const chat = this.#chat(params.chatId);
     const { imagesDir, imageMaxBytes = defaultImageMaxBytes } = this.#options;
-    const content = await userContent(params.text, params.attachments ?? [], { cwd: chat.info.cwd, imagesDir, imageMaxBytes });
-    return { messageId: await chat.send(content) };
+    const attachments = params.attachments ?? [];
+    const content = await userContent(params.text, attachments, { cwd: chat.info.cwd, imagesDir, imageMaxBytes });
+    return { messageId: await chat.send({ content, text: params.text, attachmentCount: attachments.length }) };
+  }
+
+  dequeue(params: ChatDequeueParams): void {
+    if (!this.#chat(params.chatId).dequeue(params.messageId)) {
+      throw new BridgeError("notFound", `No message ${params.messageId} is held in chat ${params.chatId}.`);
+    }
+  }
+
+  interrupt(params: ChatIdParams): Promise<void> {
+    return this.#chat(params.chatId).interrupt();
+  }
+
+  async setMode(params: ChatSetModeParams): Promise<{ permissionMode: string }> {
+    return { permissionMode: await this.#chat(params.chatId).setMode(params.mode) };
+  }
+
+  setModel(params: ChatSetModelParams): Promise<void> {
+    return this.#chat(params.chatId).setModel(params.model);
+  }
+
+  models(params: ChatIdParams): Promise<ChatModel[]> {
+    return this.#chat(params.chatId).models();
+  }
+
+  commands(params: ChatIdParams): Promise<ChatCommand[]> {
+    return this.#chat(params.chatId).commands();
   }
 
   /** The files under the chat's cwd that match `query`, best first. */

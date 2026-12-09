@@ -61,7 +61,20 @@ export type ChatEventBody =
       readonly durationMs: number;
       readonly stopReason: string | null;
     }
-  | { readonly kind: "error"; readonly message: string; readonly retryable: boolean };
+  | { readonly kind: "error"; readonly message: string; readonly retryable: boolean }
+  /** The permission mode now in effect, after `chat.setMode`. */
+  | { readonly kind: "mode.changed"; readonly permissionMode: string }
+  /** The model the next responses use, after `chat.setModel`. */
+  | { readonly kind: "model.changed"; readonly model: string }
+  /** The messages `chat.send` holds while a turn runs, oldest first; each goes to Claude when the turn before it ends. */
+  | { readonly kind: "queue.changed"; readonly pending: readonly ChatQueuedMessage[] };
+
+/** A message held in a chat's queue. */
+export interface ChatQueuedMessage {
+  readonly messageId: string;
+  readonly text: string;
+  readonly attachmentCount: number;
+}
 
 export type ChatEventKind = ChatEventBody["kind"];
 
@@ -91,6 +104,20 @@ export const chatEventName = "chat.event";
 export interface ChatSubscribed {
   readonly events: readonly ChatTranscriptEvent[];
   readonly nextSeq: number;
+}
+
+/** One of `chat.models`'s rows: `value` is what `chat.setModel` takes. */
+export interface ChatModel {
+  readonly value: string;
+  readonly displayName: string;
+  readonly description: string;
+}
+
+/** One of `chat.commands`'s rows: `name` is typed after a slash. */
+export interface ChatCommand {
+  readonly name: string;
+  readonly description: string;
+  readonly argumentHint: string;
 }
 
 /** `chat.history`'s result: a page of the transcript, oldest first, and whether older events are left. */

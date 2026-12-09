@@ -68,6 +68,30 @@ export const chatSearchFilesParams = z.object({
 });
 export type ChatSearchFilesParams = z.infer<typeof chatSearchFilesParams>;
 
+/** `chat.interrupt`, `chat.models` and `chat.commands` name only the chat. */
+export const chatIdParams = z.object({
+  chatId: z.string().min(1),
+});
+export type ChatIdParams = z.infer<typeof chatIdParams>;
+
+export const chatSetModeParams = z.object({
+  chatId: z.string().min(1),
+  mode: z.enum(permissionModes),
+});
+export type ChatSetModeParams = z.infer<typeof chatSetModeParams>;
+
+export const chatSetModelParams = z.object({
+  chatId: z.string().min(1),
+  model: z.string().min(1),
+});
+export type ChatSetModelParams = z.infer<typeof chatSetModelParams>;
+
+export const chatDequeueParams = z.object({
+  chatId: z.string().min(1),
+  messageId: z.string().min(1),
+});
+export type ChatDequeueParams = z.infer<typeof chatDequeueParams>;
+
 export const chatCloseParams = z.object({
   chatId: z.string().min(1),
 });

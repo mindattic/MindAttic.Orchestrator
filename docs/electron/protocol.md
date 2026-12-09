@@ -371,8 +371,9 @@ its wire are unchanged.
 ChatHost (`src/MindAttic.Orchestrator.ChatHost`, Node and the Claude Agent SDK) is its own host on the kit's NodeHost. Its
 wire types are `src/protocol/chat-rpc.ts` (methods) and `src/protocol/chat-events.ts` (events, no imports, so a UI can
 hold a copy). A chat is one SDK query in streaming input mode; it starts at the first `chat.send` and, when it ends, the
-next `chat.send` starts one that resumes the Claude session. Chats live in ChatHost's memory only (M.ORCH-T3653,
-M.ORCH-T3654, M.ORCH-T3658, M.ORCH-T4434).
+next `chat.send` starts one that resumes the Claude session. An open chat lives in ChatHost's memory; each chat's events
+are also written to its transcript and every chat made is listed in the chats index, so a chat's history outlives it
+and ChatHost (M.ORCH-T3653, M.ORCH-T3654, M.ORCH-T3658, M.ORCH-T4434, M.ORCH-T3659, M.ORCH-T3657).
 
 ### Methods
 
@@ -385,31 +386,56 @@ Built (registered in `main.ts`):
 - `chat.list` answers `ChatInfo[]`: `{ chatId, login, cwd, title, state, sdkSessionId, model, permissionMode }`. `state`
   is `idle` (no turn), `running` (a turn is running or queued) or `waiting` (a tool waits for its permission answer).
   `sdkSessionId`, `model` and `permissionMode` are null until known or given.
-- `chat.send { chatId, text, attachments? }` answers `{ messageId }` once the message is queued on the chat's query.
-  A message needs text or at least one attachment, else -32602. See Attachments.
+- `chat.send { chatId, text, attachments? }` answers `{ messageId }` once the message is on the chat's query or held.
+  A message needs text or at least one attachment, else -32602. See Attachments and Queued messages.
+- `chat.dequeue { chatId, messageId }` answers `{}` once a held message is dropped; it never goes to Claude. 1002 when
+  the message is not held (never was, or already went to Claude).
+- `chat.interrupt { chatId }` answers `{}` once the query has the interrupt (the SDK's `interrupt()`). The running turn
+  ends with its `turn.end` as usual (an `error` before it, as for any error result); held messages stay held and the
+  oldest goes next. With no query running it does nothing.
+- `chat.setMode { chatId, mode }` answers `{ permissionMode }`, the mode now in effect, which the SDK may set other than
+  the one asked for; `mode` is one of the `chat.create` modes. It applies to the running query and every later one, and
+  sends `mode.changed`. A query is allowed `bypassPermissions` only when it starts in that mode, so switching a query
+  started in another mode to it ends that query, and the next message starts one that resumes the session in
+  `bypassPermissions`; while a turn runs that switch is refused with 1004 (interrupt first or let it end).
+  `bypassPermissions` is never a default: a chat is in it only when the person picks it, at `chat.create` or here.
+- `chat.setModel { chatId, model }` answers `{}` once the running query takes the model (the SDK's `setModel`); a chat
+  with no query running starts its next one with it. Sends `model.changed`.
+- `chat.models { chatId }` answers `[{ value, displayName, description }]`, the SDK's `supportedModels()`; `value` is
+  what `chat.setModel` takes.
+- `chat.commands { chatId }` answers `[{ name, description, argumentHint }]`, the SDK's `supportedCommands()`; `name`
+  is typed after a slash. `chat.models` and `chat.commands` start the chat's query (and its `claude.exe`, which spends
+  nothing until a message is sent) when none is running, so 1001 when UiHost is not running.
 - `chat.subscribe { chatId, fromSeq? }` answers `{ events, nextSeq }`. See Events.
 - `chat.unsubscribe { chatId }` answers `{}`. Unsubscribing from a chat the session is not subscribed to is not an error.
 - `chat.searchFiles { chatId, query, limit? }` answers `[{ path, score }]`, best first. See File search.
-- `chat.close { chatId }` answers `{}`: ends the chat's query and its `claude.exe`, drops the chat and its events.
+- `chat.history { chatId, beforeSeq?, limit }` answers `{ events, hasMore }`: the newest `limit` (1 to 500) records of
+  the chat's transcript whose seq is below `beforeSeq` (the newest when not given), oldest first, and whether older
+  ones are left. It answers for an open chat and a closed one; one with no transcript yet answers `{ events: [],
+  hasMore: false }`. A block still being written is not in it until it ends. See Transcript.
+- `chat.close { chatId }` answers `{}`: ends the chat's query and its `claude.exe`, drops the chat and its events from
+  memory, writes what of its transcript is left and sets its `closedAt` in the chats index.
 
-Not built yet, so a call answers -32601: `chat.history`, `chat.respond`, `chat.interrupt`, `chat.setMode`,
-`chat.setModel`, `chat.dequeue`.
+Not built yet, so a call answers -32601: `chat.respond`.
 
 Errors a chat method gives (section 3):
 
 - -32602: params not of the shape above (`message` lists each path and problem), including an empty `chatId`, a `limit`
-  outside 1 to 200, a `fromSeq` below 1, or a `chat.send` with neither text nor attachment.
+  outside 1 to 200 (1 to 500 for `chat.history`), a `fromSeq` or `beforeSeq` below 1, a `mode` not in the list, or a
+  `chat.send` with neither text nor attachment.
 - 1001 HostUnavailable: UiHost is not running, so `chat.create` (and the first send of a chat that has no query) cannot
   get the launch environment.
-- 1002 NotFound: `No chat <id> is open.` for any method naming a chat ChatHost does not hold.
-- 1004 Refused: an attachment was refused (see Attachments). `message` is shown to the person as is.
+- 1002 NotFound: `No chat <id> is open.` for any method naming a chat ChatHost does not hold; for `chat.history`,
+  `No chat <id> is known.` for one neither open nor in the chats index; for `chat.dequeue`, a message not held.
+- 1004 Refused: an attachment was refused (see Attachments), or `chat.setMode` to `bypassPermissions` while a turn runs.
+  `message` is shown to the person as is.
 
 ### Tool permissions
 
 Every tool permission request is denied until `chat.respond` exists. ChatHost's `canUseTool` answers
 `deny` with "This chat cannot ask for permission yet, so the tool was not run." A request in flight puts the chat in
-`waiting` for as long as it takes to answer. The permission mode given to `chat.create` still applies, so a chat made with
-`bypassPermissions` or `acceptEdits` runs the tools that mode allows without asking. No `permission.ask` or
+`waiting` for as long as it takes to answer. The permission mode given to `chat.create` or `chat.setMode` still applies, so a
+chat in `bypassPermissions` or `acceptEdits` runs the tools that mode allows without asking. No `permission.ask` or
 `question.ask` event is sent.
 
 ### Events
@@ -433,7 +459,12 @@ belongs to; null is the chat's own reply.
 - `turn.end { turnId, usage: { input, output, cacheRead, cacheCreation }, costUsd, durationMs, stopReason }`: the
   turn's own usage and estimated cost.
 - `error { message, retryable }`: an API error, an error result, or the query ending or throwing (the message is
-  redacted); a query that ends ends every turn running or queued on it with an `error` and a `turn.end`.
+  redacted); a query that ends ends every turn running on it with an `error` and a `turn.end`. A held message that
+  cannot be sent (its query could not start) gives an `error` with no turn, and the next held message follows.
+- `mode.changed { permissionMode }`: after `chat.setMode`, the mode now in effect.
+- `model.changed { model }`: after `chat.setModel`.
+- `queue.changed { pending: [{ messageId, text, attachmentCount }] }`: the held messages, oldest first, whenever one is
+  held, dropped by `chat.dequeue` or sent to Claude.
 
 Delivery:
 
@@ -444,10 +475,46 @@ Delivery:
   as `params`. The kit's NodeHost has no per-session notification, so it goes to every connected client that has
   `events`, not only the subscribers. A client therefore filters by `chatId` and drops an event whose `seq` it already
   has. With no subscriber to a chat, nothing is sent; events are still kept and come back through `fromSeq`.
-- **Gap.** A client that sees a seq above the one it expected subscribes again with `fromSeq` set to the first one
+- **Gap.** A client that sees a live seq above the one it expected subscribes again with `fromSeq` set to the first one
   missing. Subscribing before the backlog is applied leaves no gap: take `events`, then apply live events with
   `seq >= nextSeq`, deduped by `seq`.
-- Events are kept in memory for the life of the chat; there is no cap yet.
+- **From disk.** Events older than the first one ChatHost holds in memory (`firstSeq`, 1 for every chat today, so none
+  until chats resume after a restart, M.ORCH-T3660) come from the transcript, compacted as `chat.history`'s are, and
+  memory's follow, all taken in the tick the subscription starts. A compacted record stands for several seqs, so the
+  seqs it skips are not a gap: a client compares live seqs only, never the backlog's or `chat.history`'s.
+- An open chat's events are kept in memory for its life; there is no cap yet.
+
+### Transcript
+
+Each chat's events are appended to `%LOCALAPPDATA%\MindAttic\Orchestrator\chats\{chatId}.jsonl`, one JSON record a line,
+in seq order (M.ORCH-T3659):
+
+- A block's `text.delta`s or `thinking.delta`s are held until its `block.end` and written as one record at the
+  `block.end`'s seq: `text.block { blockId, text, parentToolUseId }` or `thinking.block { blockId, text, parentToolUseId }`,
+  `text` the deltas joined. A block still open when its turn ends or the chat closes is written as it stands, at its
+  last delta's seq. The live stream never sends these two kinds; only `chat.history` and a backlog from disk do.
+- `tool.input.delta` is not written (the `tool.use` after it holds the whole input), and `tool.use`'s `input` is written
+  with secrets redacted.
+- Every other event is written as sent.
+
+So a transcript's seqs have gaps where deltas were: the seqs of compacted deltas and of `tool.input.delta`s are skipped.
+Lines are written when a turn ends, when the chat closes and when 256 are waiting, one write at a time per chat; a line
+torn by ChatHost stopping mid-write is skipped when read and closed off before the next write. ChatHost's stop waits for
+the transcripts and the index to be written.
+
+The chats index, `chats\chats.json` beside them, lists every chat made: `[{ chatId, login, cwd, title, sdkSessionId,
+model, permissionMode, createdAt, updatedAt, closedAt }]` (ISO 8601 UTC times, `closedAt` null while open). It is read
+once when ChatHost starts and written whole through a temporary file. A chat is added at `chat.create`; `sdkSessionId`,
+`model` and `permissionMode` are set at `session.init`, `mode.changed` and `model.changed`; `updatedAt` moves at each
+`turn.end`; `closedAt` is set at `chat.close`. Nothing reads it back over the wire yet beyond `chat.history`'s check.
+
+### Queued messages
+
+A message sent while a turn runs, or while other messages are held, is held by ChatHost, not given to Claude: `chat.send`
+answers its `messageId` at once and `queue.changed` lists it. When the running turn ends (its `turn.end`, an interrupt
+included, or its query ending), the oldest held message goes to Claude and starts the next turn, and `queue.changed`
+lists what is left. `chat.dequeue` drops one before then. Held messages live in memory only: they are lost if the chat
+closes or ChatHost stops. `ChatInfo.state` is `running` while a turn runs, whatever is held.
 
 ### Attachments
 

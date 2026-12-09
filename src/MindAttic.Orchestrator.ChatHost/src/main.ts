@@ -10,9 +10,13 @@ import { chatEventName } from "./protocol/chat-events.js";
 import {
   chatCloseParams,
   chatCreateParams,
+  chatDequeueParams,
   chatHistoryParams,
+  chatIdParams,
   chatSearchFilesParams,
   chatSendParams,
+  chatSetModeParams,
+  chatSetModelParams,
   chatSubscribeParams,
   chatUnsubscribeParams,
 } from "./protocol/chat-rpc.js";
@@ -76,6 +80,21 @@ function parse<S extends z.ZodType>(schema: S, params: unknown): z.infer<S> {
 
 host.mapMethod("chat.create", (params) => chats.create(parse(chatCreateParams, params)));
 host.mapMethod("chat.send", (params) => chats.send(parse(chatSendParams, params)));
+host.mapMethod("chat.dequeue", (params) => {
+  chats.dequeue(parse(chatDequeueParams, params));
+  return {};
+});
+host.mapMethod("chat.interrupt", async (params) => {
+  await chats.interrupt(parse(chatIdParams, params));
+  return {};
+});
+host.mapMethod("chat.setMode", (params) => chats.setMode(parse(chatSetModeParams, params)));
+host.mapMethod("chat.setModel", async (params) => {
+  await chats.setModel(parse(chatSetModelParams, params));
+  return {};
+});
+host.mapMethod("chat.models", (params) => chats.models(parse(chatIdParams, params)));
+host.mapMethod("chat.commands", (params) => chats.commands(parse(chatIdParams, params)));
 host.mapMethod("chat.list", () => chats.list());
 host.mapMethod("chat.subscribe", (params, { sessionId }) => chats.subscribe(parse(chatSubscribeParams, params), sessionId));
 host.mapMethod("chat.unsubscribe", (params, { sessionId }) => {
