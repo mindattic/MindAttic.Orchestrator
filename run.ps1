@@ -28,6 +28,8 @@
       - publishes UiHost self-contained to <install>\UiHost.staging and swaps it into UiHost\ as the CLI is (M.ORCH-T3712), the
         one backend the frontends (Electron, the WPF shell, Tauri, MAUI) find beside their own folder; a running UiHost keeps
         its files (renamed aside) until it exits;
+      - copies the WPF shell, MindAttic.Orchestrator.WpfShell.exe (self-contained, one file, version vN), into <install>\WpfShell\
+        beside UiHost\ (M.ORCH-T4535); a running shell keeps its exe (renamed aside), and the old dashboard's install is untouched;
       - runs `MindAttic.Orchestrator.Wpf.exe --install` from the Release folder: it stops the running dashboard and daemon
         by their exact paths and the daemon restarts from the new build;
       - writes the MindAttic Vault settings manifest (--write-settings-manifest, M.ORCH-T1308);
@@ -174,6 +176,8 @@ $cliStage     = Join-Path $appDir 'Cli.staging'
 $uiHostOut    = Join-Path $appDir 'UiHost'
 $uiHostExe    = Join-Path $uiHostOut 'MindAttic.Orchestrator.UiHost.exe'
 $uiHostStage  = Join-Path $appDir 'UiHost.staging'
+$wpfShellOut  = Join-Path $appDir 'WpfShell'
+$wpfShellExe  = 'MindAttic.Orchestrator.WpfShell.exe'
 $previousRoot = Join-Path $appDir 'Previous'
 if (-not $PSBoundParameters.ContainsKey('KeepPreviousBuilds')) {
     $saved = try { Get-Content (Join-Path $env:LOCALAPPDATA 'MindAttic\Orchestrator\settings.json') -Raw -EA Stop | ConvertFrom-Json } catch { $null }
@@ -586,6 +590,27 @@ function Install-StagedUiHost {
     $script:uiHostStaged = $false
 }
 
+# The WPF shell (M.ORCH-T4535): its one self-contained exe from the build's folder into <install>\WpfShell\, so it finds the installed
+# UiHost in ..\UiHost (HostDiscovery). Only the exe goes: the build's folder also holds the dashboard's and daemon's files.
+function Install-WpfShell([string]$Out) {
+    $built = Join-Path $Out $wpfShellExe
+    if (-not (Test-Path -LiteralPath $built)) { return }
+    $installed = Join-Path $wpfShellOut $wpfShellExe
+    if ((Test-Path -LiteralPath $installed) -and (Get-FileHash -LiteralPath $built).Hash -eq (Get-FileHash -LiteralPath $installed).Hash) {
+        Write-Host 'The WPF shell is unchanged.' -ForegroundColor DarkGray
+        return
+    }
+    $stage = Join-Path $appDir 'WpfShell.staging'
+    try {
+        if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
+        New-Item -ItemType Directory -Force $stage | Out-Null
+        Copy-Item -LiteralPath $built -Destination $stage -ErrorAction Stop
+        Copy-Published $stage $wpfShellOut
+        Write-Host "Deployed $installed (v$((Get-Item -LiteralPath $installed).VersionInfo.FileMajorPart))" -ForegroundColor Green
+    } catch { Write-Host "Installing the WPF shell FAILED: $($_.Exception.Message)" -ForegroundColor Red; $script:failed = $true }
+    Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
+}
+
 # ── Moving off the old install, C:\Apps\MindAttic.Orchestrator (M.ORCH-T2669) ─
 # Stops the dashboard, daemon and gateway that run from the old folder, so the daemon (single-instance) and the gateway start
 # again from the new install. Never a TermHost or TermViewer: running CLIs and open viewers keep their old folder. Returns
@@ -876,6 +901,7 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
     if ($replacing) { Save-PreviousBuild }
     Install-StagedCli
     Install-StagedUiHost
+    if (-not $UiOnly) { Install-WpfShell $Out }
 
     if ($UiOnly) { Write-Host '-UiOnly: TermHost, Gateway and TermViewer are left as installed.' -ForegroundColor DarkGray }
     else {
@@ -972,7 +998,7 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
 
 # Debug: the dashboard and daemon framework-dependent. Release: each a self-contained single file, the daemon beside the dashboard
 # where --install looks for it (Installer.InstallDaemonCopy, M.ORCH-T1944). -UiOnly builds the dashboard alone. The WPF shell
-# (M.ORCH-T4534) is built beside them; nothing installs it yet.
+# (M.ORCH-T4534) is built beside them and installed into WpfShell\ (M.ORCH-T4535).
 $projects = @(Join-Path $wpfDir 'MindAttic.Orchestrator.Wpf.csproj')
 if (-not $UiOnly) { $projects += Join-Path $wpfShellDir 'MindAttic.Orchestrator.WpfShell.csproj' }
 if (-not $UiOnly) { $projects += Join-Path $daemonDir 'MindAttic.Orchestrator.Daemon.csproj' }
@@ -990,6 +1016,7 @@ $Override = @{
 if ($DryRun -and $Redeploy -and -not $UiOnly) {
     if (-not $Staged) { Write-Host "  would check and package the Electron app and ChatHost (tools\check-electron.ps1 -Package) in $repo" -ForegroundColor Yellow }
     Write-Host "  would publish UiHost self-contained -> $uiHostOut" -ForegroundColor Yellow
+    Write-Host "  would install the WPF shell -> $(Join-Path $wpfShellOut $wpfShellExe)" -ForegroundColor Yellow
 }
 
 Invoke-AppRun -Repo $mainCheckout -RepoName 'MindAttic.Orchestrator' -AppsRoot $stageRoot -Redeploy:$Redeploy -RunDebug:$RunDebug `

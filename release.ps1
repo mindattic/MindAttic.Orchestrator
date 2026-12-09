@@ -10,7 +10,8 @@
 
       MindAttic.Orchestrator\   the dashboard (self-contained Desktop exe) with the headless
                                 MindAttic.Orchestrator.Daemon.exe beside it, Cli\, and TermHost\, Gateway\, TermViewer\ each in
-                                its <version>-<yyyyMMddHHmmss>\ folder, published from this checkout as run.ps1 publishes them
+                                its <version>-<yyyyMMddHHmmss>\ folder, published from this checkout as run.ps1 publishes them,
+                                and the WPF shell in WpfShell\ beside the self-contained UiHost\ it attaches to
       Tickets\                  the installed tickets tool (dotnet tool store), run through a tickets.cmd shim
       install.ps1, Install.cmd  put each where the apps look for it and open the dashboard, whose Welcome window does the rest
 
@@ -73,6 +74,13 @@ if (-not (Test-Path $daemonExe)) { throw 'Publishing the daemon produced no Mind
 Copy-Item $daemonExe $app -Force
 Remove-Item -Recurse -Force $daemonStage
 Invoke-Publish 'MindAttic.Orchestrator.Cli' (Join-Path $app 'Cli') @("-p:MindAtticRoot=$workspace", '/p:DebugType=None')
+# The WPF shell in WpfShell\ beside UiHost\, the backend it finds in ..\UiHost, as run.ps1 installs them (M.ORCH-T3712, M.ORCH-T4535).
+Invoke-Publish 'MindAttic.Orchestrator.UiHost' (Join-Path $app 'UiHost') @('--runtime', 'win-x64', '--self-contained', 'true', "-p:OrchestratorVersion=$orchestratorVersion.0.0",
+    "-p:MindAtticRoot=$workspace", '/p:DebugType=None')
+$shell = Join-Path $app 'WpfShell'
+Invoke-Publish 'MindAttic.Orchestrator.WpfShell' $shell @('--runtime', 'win-x64', '--self-contained', 'true', '/p:PublishSingleFile=true', "-p:OrchestratorVersion=$orchestratorVersion.0.0",
+    '/p:IncludeNativeLibrariesForSelfExtract=true', '/p:EnableCompressionInSingleFile=true', '/p:DebugType=None')
+Get-ChildItem $shell -File | Where-Object Name -ne 'MindAttic.Orchestrator.WpfShell.exe' | Remove-Item -Force
 foreach ($part in 'TermHost', 'Gateway', 'TermViewer') {
     $project = "MindAttic.Orchestrator.$part"
     $version = ([xml](Get-Content (Join-Path $src "$project\$project.csproj"))).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
@@ -114,7 +122,7 @@ try { New-Item -ItemType Directory -Force $Release | Out-Null; $probe = Join-Pat
 catch { $Release = Join-Path $env:LOCALAPPDATA 'Programs'; Write-Host "The Release folder isn't writable: installing under $Release." -ForegroundColor Yellow }
 $Release = $Release.TrimEnd('\')
 $orchestrator = Join-Path $Release 'MindAttic.Orchestrator'
-Get-Process 'MindAttic.Orchestrator.Wpf', 'MindAttic.Orchestrator.Desktop', 'MindAttic.Orchestrator', 'MindAttic.Orchestrator.Daemon' -ErrorAction SilentlyContinue |
+Get-Process 'MindAttic.Orchestrator.Wpf', 'MindAttic.Orchestrator.Desktop', 'MindAttic.Orchestrator', 'MindAttic.Orchestrator.Daemon', 'MindAttic.Orchestrator.WpfShell', 'MindAttic.Orchestrator.UiHost' -ErrorAction SilentlyContinue |
     Where-Object { $_.Path -like "$orchestrator\*" } | Stop-Process -Force
 Write-Host "Installing MindAttic.Orchestrator into $orchestrator" -ForegroundColor Cyan
 robocopy (Join-Path $here 'MindAttic.Orchestrator') $orchestrator /E /R:2 /W:2 /NFL /NDL /NJH /NJS /NP | Out-Null
