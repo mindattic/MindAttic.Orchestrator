@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    M.ORCH-T4587: what the WPF shell and the MAUI app add to the kit's WebView2 host for the shared renderer: the Bridge and
+    terminal relays (the Client's WebRelay) as app verbs and streams, and the Orchestrator native calls the Tauri app answers
+    in src-tauri\src\native.rs. No UI framework: each host passes its CoreWebView2 and its IWebShellWindow in.
+  -->
+  <PropertyGroup>
+    <!-- The Windows 10 target takes the kit's toast notifications (its plain net10.0-windows build answers notify false). -->
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <RootNamespace>MindAttic.Orchestrator.WebShell</RootNamespace>
+    <AssemblyName>MindAttic.Orchestrator.WebShell</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The kit's WebView2 host (MindAttic.Components M.COMP-T643), from C:\LocalNuGet. -->
+    <PackageReference Include="MindAttic.Components.WebView2.Host" Version="2.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MindAttic.Orchestrator.Client\MindAttic.Orchestrator.Client.csproj" />
+  </ItemGroup>
+
+  <!-- Only WebView2's Core is used; the package also references its WPF and WinForms controls, which pull a WindowsBase this
+       UI-free library does not have (the kit's DropWebView2UiReferences). -->
+  <Target Name="DropWebView2UiReferences" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <Reference Remove="@(Reference)" Condition="'%(Filename)' == 'Microsoft.Web.WebView2.Wpf' Or '%(Filename)' == 'Microsoft.Web.WebView2.WinForms'" />
+    </ItemGroup>
+  </Target>
+
+</Project>
