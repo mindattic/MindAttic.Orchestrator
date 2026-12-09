@@ -368,12 +368,130 @@ its wire are unchanged.
 
 ## 7. ChatHost methods
 
-`chat.create { login, cwd, model?, permissionMode? }`, `chat.list`, `chat.send { chatId, text, attachments? }`,
-`chat.subscribe { chatId, fromSeq? }`, `chat.history { chatId, beforeSeq?, limit }`,
-`chat.respond { chatId, requestId, answer }`, `chat.interrupt { chatId }`, `chat.setMode`, `chat.setModel`,
-`chat.searchFiles { chatId, query }`, `chat.dequeue { chatId, queuedId }`, `chat.close { chatId }`.
+ChatHost (`src/MindAttic.Orchestrator.ChatHost`, Node and the Claude Agent SDK) is its own host on the kit's NodeHost. Its
+wire types are `src/protocol/chat-rpc.ts` (methods) and `src/protocol/chat-events.ts` (events, no imports, so a UI can
+hold a copy). A chat is one SDK query in streaming input mode; it starts at the first `chat.send` and, when it ends, the
+next `chat.send` starts one that resumes the Claude session. Chats live in ChatHost's memory only (M.ORCH-T3653,
+M.ORCH-T3654, M.ORCH-T3658, M.ORCH-T4434).
 
-Notification `chat.event { chatId, seq, event }` where `event` is one of: `session.init`, `text.delta`, `text.block`,
-`thinking.delta`, `thinking.block`, `tool.start`, `tool.result`, `permission.ask`, `question.ask`, `todo.update`,
-`turn.start`, `turn.end` (usage and cost), `turn.error`, `queue.update`, `mode.changed`, `model.changed`. `seq` is per
-chat and gapless; a client that sees a gap re-subscribes with `fromSeq`. Filled in by M.ORCH-T3654.
+### Methods
+
+Built (registered in `main.ts`):
+
+- `chat.create { login, cwd, model?, permissionMode?, title? }` answers `{ chatId }`. `login` is the login email, `""` the
+  global login. `permissionMode` is one of `default`, `acceptEdits`, `bypassPermissions`, `plan`, `dontAsk`, `auto`.
+  `title` is the cwd's folder name when not given. ChatHost asks UiHost's `chat.launchEnv` (section 5) for the
+  `claude.exe`, folder and environment; that environment holds a credential and is never logged.
+- `chat.list` answers `ChatInfo[]`: `{ chatId, login, cwd, title, state, sdkSessionId, model, permissionMode }`. `state`
+  is `idle` (no turn), `running` (a turn is running or queued) or `waiting` (a tool waits for its permission answer).
+  `sdkSessionId`, `model` and `permissionMode` are null until known or given.
+- `chat.send { chatId, text, attachments? }` answers `{ messageId }` once the message is queued on the chat's query.
+  A message needs text or at least one attachment, else -32602. See Attachments.
+- `chat.subscribe { chatId, fromSeq? }` answers `{ events, nextSeq }`. See Events.
+- `chat.unsubscribe { chatId }` answers `{}`. Unsubscribing from a chat the session is not subscribed to is not an error.
+- `chat.searchFiles { chatId, query, limit? }` answers `[{ path, score }]`, best first. See File search.
+- `chat.close { chatId }` answers `{}`: ends the chat's query and its `claude.exe`, drops the chat and its events.
+
+Not built yet, so a call answers -32601: `chat.history`, `chat.respond`, `chat.interrupt`, `chat.setMode`,
+`chat.setModel`, `chat.dequeue`.
+
+Errors a chat method gives (section 3):
+
+- -32602: params not of the shape above (`message` lists each path and problem), including an empty `chatId`, a `limit`
+  outside 1 to 200, a `fromSeq` below 1, or a `chat.send` with neither text nor attachment.
+- 1001 HostUnavailable: UiHost is not running, so `chat.create` (and the first send of a chat that has no query) cannot
+  get the launch environment.
+- 1002 NotFound: `No chat <id> is open.` for any method naming a chat ChatHost does not hold.
+- 1004 Refused: an attachment was refused (see Attachments). `message` is shown to the person as is.
+
+### Tool permissions
+
+Every tool permission request is denied until `chat.respond` exists. ChatHost's `canUseTool` answers
+`deny` with "This chat cannot ask for permission yet, so the tool was not run." A request in flight puts the chat in
+`waiting` for as long as it takes to answer. The permission mode given to `chat.create` still applies, so a chat made with
+`bypassPermissions` or `acceptEdits` runs the tools that mode allows without asking. No `permission.ask` or
+`question.ask` event is sent.
+
+### Events
+
+A chat's SDK messages become one sequenced stream. Every event is flat: `{ chatId, seq, at, kind, ...fields }`. `seq`
+starts at 1 and has no gaps within a chat; `at` is ISO 8601 UTC. `parentToolUseId` names the subagent tool call a block
+belongs to; null is the chat's own reply.
+
+- `session.init { sdkSessionId, model, tools, slashCommands, permissionMode, cwd }`
+- `turn.start { turnId, userMessageId }`: `userMessageId` is the `chat.send` `messageId` the turn answers (the SDK's
+  `user_message_uuid`, else the oldest queued); null when Claude Code started the turn itself.
+- `text.delta { blockId, text, parentToolUseId }` and `thinking.delta { blockId, text, parentToolUseId }`: text comes
+  from the partial stream, and from a whole assistant message only when it was not streamed.
+- `block.end { blockId }`
+- `tool.input.delta { toolUseId, name, partialJson }`: a piece of the call's input JSON as it is written; `name` is on
+  the first.
+- `tool.use { toolUseId, name, input, parentToolUseId }`: the whole call, after its deltas.
+- `tool.result { toolUseId, isError, content, truncated, parentToolUseId }`: `content` is text, cut at 20000
+  characters (`truncated` true when cut); a part that is not text is named by its type, like `[image]`.
+- `todo.update { items: [{ content, status, activeForm }] }`: from the TodoWrite tool.
+- `turn.end { turnId, usage: { input, output, cacheRead, cacheCreation }, costUsd, durationMs, stopReason }`: the
+  turn's own usage and estimated cost.
+- `error { message, retryable }`: an API error, an error result, or the query ending or throwing (the message is
+  redacted); a query that ends ends every turn running or queued on it with an `error` and a `turn.end`.
+
+Delivery:
+
+- **Backlog.** `chat.subscribe` answers the events from `fromSeq` on and `nextSeq`, the seq the next event gets. Without
+  `fromSeq` it answers `events: []`: only what follows is sent. A client wanting everything sends `fromSeq: 1`.
+- **Live.** While at least one client session is subscribed to a chat, each new event goes out as the notification
+  `event.chat.event` (the kit sends a host's events as `event.<name>`, `chatEventName` is `chat.event`) with the event
+  as `params`. The kit's NodeHost has no per-session notification, so it goes to every connected client that has
+  `events`, not only the subscribers. A client therefore filters by `chatId` and drops an event whose `seq` it already
+  has. With no subscriber to a chat, nothing is sent; events are still kept and come back through `fromSeq`.
+- **Gap.** A client that sees a seq above the one it expected subscribes again with `fromSeq` set to the first one
+  missing. Subscribing before the backlog is applied leaves no gap: take `events`, then apply live events with
+  `seq >= nextSeq`, deduped by `seq`.
+- Events are kept in memory for the life of the chat; there is no cap yet.
+
+### Attachments
+
+`attachments` is a list of:
+
+- `{ kind: "image", mediaType, dataBase64 }`: `mediaType` is `image/png`, `image/jpeg`, `image/gif` or `image/webp`. The
+  bytes are kept at `%LOCALAPPDATA%\MindAttic\MindAttic.Orchestrator\prompt-images\<sha256>.<ext>`, where Core's
+  `PromptImages` keeps a queued prompt's, and go to Claude as a base64 image block ahead of the text.
+- `{ kind: "file", path }`: a file or folder inside the chat's cwd, absolute or relative. It goes after the text as an
+  `@relative/path` mention (forward slashes, quoted as `@"a b/c.txt"` when the path has a space), once, and not again
+  when the text already has it.
+
+Refused with 1004: an image of another type, not base64, empty, or over 5 MB (5 * 1024 * 1024 bytes; the limit does not
+read Core's `PromptImageMaxKB` yet); a path that is not there or, links followed, is not inside the chat's cwd (the cwd
+itself too). The image is not put on the mesh's `queueimg` row.
+
+### File search
+
+`chat.searchFiles` lists the cwd's files from `git ls-files` (tracked, and untracked that is not ignored; relative to the
+cwd; none outside a repo) and keeps each folder's list for 30 seconds. `limit` is 20 when not given, 200 at most. The
+score is a case-blind subsequence match: runs of adjacent characters, the start of a path part or word, and the file's
+name count for more; a longer path counts for less. Ties go to the shorter path. The query is only compared with those
+paths. An empty query matches every file.
+
+### The .NET terminal client
+
+`src/MindAttic.Orchestrator.Client/Term/TermStream.cs` speaks section 6 for the MAUI and WPF shell frontends
+(M.ORCH-T4362). `HostConnection.OpenTermAsync(sessionId, cols, rows)` opens `ws://127.0.0.1:{port}/term` within the hello
+timeout and sends the first frame `{ token, sessionId, cols, rows }` itself, with the token hello was answered with, so
+the token is in no address, no log line and no public member. It throws when UiHost is not connected, when the socket
+cannot be opened, for a session id over 200 characters, or for a size outside 1 to 4096.
+
+- `TermStream` raises `Output` (binary bytes, a reused buffer: copy what is kept), `Resized (cols, rows, owned)` (`owned`
+  null when the host did not say), `Exited (code)` and `Closed (code, reason)` once. Call `Start()` after the handlers
+  are set.
+- `SendInputAsync` sends binary messages of at most 64 KB in order; `ResizeAsync` sends `{ type: "resize", cols, rows }`.
+  Other host text is ignored.
+- `Closed` carries the host's close code, 1006 when the socket is lost and 1000 when closed here. `TermCloseCode` names
+  1000, 1006, 1009 (message too big), 1013 (UiHost not connected, a frontend's own), 4400, 4401, 4404 and 4408 as in
+  section 6.
+
+### Open question
+
+Whether the `ChatEvent` union and the chat methods move into `contract.ts` (and so the generated C# records and
+`contract.schema.json`) is undecided. Today they live only in ChatHost's `chat-rpc.ts` and `chat-events.ts`, and a UI that
+renders chats holds a copy (Electron's `src/shared` copy and its drift check are not done). Moving them would give the
+.NET frontends the same types; keeping them out leaves ChatHost, not UiHost, the owner of the chat wire.
