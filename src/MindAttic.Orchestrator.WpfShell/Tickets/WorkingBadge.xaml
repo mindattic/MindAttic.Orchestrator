@@ -1,0 +1,42 @@
+<UserControl x:Class="MindAttic.Orchestrator.WpfShell.Tickets.WorkingBadge"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- A worked leaf's badge, as Electron's tickets\WorkingBadge.tsx: its CLI tab's title in its login's colour and the node
+         it runs on; a click opens that CLI in Code. DataContext: a WorkingView. -->
+    <Button x:Name="Open" Click="OnOpen" Cursor="Hand" IsEnabled="{Binding CanOpen}" ToolTip="{Binding Tip}"
+            ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="{Binding Name}"
+            AutomationProperties.HelpText="{Binding Tip}" Focusable="False">
+        <Button.Style>
+            <Style TargetType="Button">
+                <Setter Property="Tag" Value="{Binding Colour}" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding Colour}" Value="{x:Null}">
+                        <Setter Property="Tag" Value="{DynamicResource MaMuted}" />
+                    </DataTrigger>
+                    <Trigger Property="IsEnabled" Value="False">
+                        <Setter Property="Cursor" Value="Arrow" />
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+        </Button.Style>
+        <Button.Template>
+            <ControlTemplate TargetType="Button">
+                <Border BorderThickness="1" CornerRadius="3" Padding="6,0" Background="Transparent"
+                        BorderBrush="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}">
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse Width="8" Height="8" Margin="0,0,4,0" VerticalAlignment="Center"
+                                 Fill="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" />
+                        <TextBlock Text="{Binding Title}" Foreground="{DynamicResource MaText}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="NodeName" Text="{Binding Node}" Margin="4,0,0,0" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource MaMuted}" />
+                    </StackPanel>
+                </Border>
+                <ControlTemplate.Triggers>
+                    <DataTrigger Binding="{Binding HasNode}" Value="False">
+                        <Setter TargetName="NodeName" Property="Visibility" Value="Collapsed" />
+                    </DataTrigger>
+                </ControlTemplate.Triggers>
+            </ControlTemplate>
+        </Button.Template>
+    </Button>
+</UserControl>

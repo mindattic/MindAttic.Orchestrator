@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using MindAttic.Components.Wpf.Controls;
 
 namespace MindAttic.Orchestrator.WpfShell.Tickets;
@@ -13,7 +14,8 @@ public sealed record FilterChoice(string? Value, string Label)
 /// <summary>
 /// The filters over the ticket tree (M.ORCH-T4521), as Electron's TicketFilters.tsx: find by part of an id or a name, the
 /// repo, status and level pickers (each with its "all" choice first) and Approved only. <see cref="Changed"/> fires with
-/// the new <see cref="Filter"/> on every change the user makes.
+/// the new <see cref="Filter"/> on every change the user makes; <see cref="Found"/> fires with Find's text on Enter, so a
+/// ticket id typed whole opens it (M.ORCH-T4522).
 /// </summary>
 public partial class TicketFilters : UserControl
 {
@@ -31,6 +33,15 @@ public partial class TicketFilters : UserControl
     public TicketFilter Filter { get; private set; } = TicketFilter.None;
 
     public event Action<TicketFilter>? Changed;
+
+    public event Action<string>? Found;
+
+    private void OnFindKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        e.Handled = true;
+        Found?.Invoke(Find.Text);
+    }
 
     /// <summary>The repos and statuses the slice has; a choice made stays picked.</summary>
     public void SetChoices(IReadOnlyList<string> repos, IReadOnlyList<string> statuses)

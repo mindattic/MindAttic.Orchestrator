@@ -7,7 +7,7 @@
     <WrapPanel Orientation="Horizontal">
         <TextBox x:Name="Find" Width="220" Margin="0,0,8,4" Style="{StaticResource MaTextBox}"
                  mc:MaTextBox.Placeholder="Find by ID or name" AutomationProperties.Name="Find by ID"
-                 TextChanged="OnChanged" />
+                 TextChanged="OnChanged" KeyDown="OnFindKey" />
         <mc:MaPicker x:Name="Repo" MinWidth="200" Margin="0,0,8,4" AutomationProperties.Name="Repo" SelectionChanged="OnChanged" />
         <mc:MaPicker x:Name="Status" MinWidth="130" Margin="0,0,8,4" AutomationProperties.Name="Status" SelectionChanged="OnChanged" />
         <mc:MaPicker x:Name="Level" MinWidth="120" Margin="0,0,8,4" AutomationProperties.Name="Level" SelectionChanged="OnChanged" />

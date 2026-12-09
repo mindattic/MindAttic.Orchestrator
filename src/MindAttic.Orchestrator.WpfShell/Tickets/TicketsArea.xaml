@@ -39,6 +39,10 @@
                                     </Setter.Value>
                                 </Setter>
                             </Trigger>
+                            <DataTrigger Binding="{Binding Tag.Selected}" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource MaHover}" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource MaAccent}" />
+                            </DataTrigger>
                             <DataTrigger Binding="{Binding IsLeaf}" Value="True">
                                 <Setter TargetName="PART_Arrow" Property="Visibility" Value="Hidden" />
                             </DataTrigger>
@@ -56,8 +60,10 @@
     </UserControl.Resources>
     <DockPanel Margin="8">
         <tickets:TicketFilters x:Name="Filters" DockPanel.Dock="Top" Margin="0,0,0,4" />
+        <TextBlock x:Name="Note" DockPanel.Dock="Top" Margin="4,0,0,4" Style="{StaticResource MaMutedText}"
+                   Visibility="Collapsed" />
         <Grid>
-            <mc:MaTree x:Name="Tree" AutomationProperties.Name="Ticket hierarchy">
+            <mc:MaTree x:Name="Tree" AutomationProperties.Name="Ticket hierarchy" LeafSelected="OnLeafSelected">
                 <!-- The kit's MaTree template with no sideways scrolling, so a long title is cut with an ellipsis. -->
                 <mc:MaTree.Template>
                     <ControlTemplate TargetType="{x:Type mc:MaTree}">

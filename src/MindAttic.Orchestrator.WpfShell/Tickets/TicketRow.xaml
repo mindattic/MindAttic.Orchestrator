@@ -110,5 +110,7 @@
                 </Style>
             </mc:MaBadge.Style>
         </mc:MaBadge>
+        <tickets:WorkingBadge Grid.Column="5" DataContext="{Binding Working}" Margin="8,0,0,0" VerticalAlignment="Center"
+                              Visibility="{Binding DataContext.ShowsWorking, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource Shown}}" />
     </Grid>
 </UserControl>

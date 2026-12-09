@@ -42,6 +42,7 @@ public sealed record TicketItem(
     long Of,
     TicketLeafState State,
     string? StateTip,
+    WorkingView? Working,
     IReadOnlyList<TicketItem> Children)
 {
     public bool IsRepo => Kind == TicketRowKind.Repo;
@@ -66,7 +67,10 @@ public sealed record TicketItem(
 
     public string ProgressName => $"{Id ?? Title} progress";
 
-    public bool ShowsState => !ShowsProgress && State != TicketLeafState.None;
+    public bool ShowsState => !ShowsProgress && State != TicketLeafState.None && !ShowsWorking;
+
+    /// <summary>A worked leaf shows who works it instead of its state word.</summary>
+    public bool ShowsWorking => !ShowsProgress && State == TicketLeafState.Working && Working is not null;
 
     public string StateWord => State switch
     {
@@ -81,6 +85,14 @@ public sealed record TicketItem(
 public sealed class TicketNode(TicketItem item) : ObservableObject
 {
     private TicketItem _item = item;
+    private bool _selected;
+
+    /// <summary>The ticket the route names (a group as well as a leaf, which the kit's tree never selects).</summary>
+    public bool Selected
+    {
+        get => _selected;
+        set => Set(ref _selected, value);
+    }
 
     public TicketItem Item
     {
@@ -146,8 +158,41 @@ public static class TicketNodes
         _ => TicketLeafState.None,
     };
 
-    /// <summary>The tree's rows: none before the slice arrives.</summary>
-    public static IReadOnlyList<TicketItem> Of(TicketTreeSlice? slice, TicketFilter filter)
+    /// <summary>
+    /// What to expand to reveal ticket <paramref name="id"/>: its repo, then its ancestors from the top, or null when the
+    /// ticket isn't in the slice (nothing loaded names it yet).
+    /// </summary>
+    public static IReadOnlyList<string>? RevealPath(TicketTreeSlice? slice, string id)
+    {
+        if (slice is null) return null;
+        var byId = new Dictionary<string, TicketTreeNode>(StringComparer.OrdinalIgnoreCase);
+        foreach (var each in slice.Nodes) byId.TryAdd(each.Id, each);
+        if (!byId.TryGetValue(id, out var node)) return null;
+        var path = new List<string>();
+        for (var parent = node.ParentId; parent is not null; parent = byId.GetValueOrDefault(parent)?.ParentId) path.Insert(0, parent);
+        path.Insert(0, node.Repo);
+        return path;
+    }
+
+    /// <summary>The key of ticket <paramref name="id"/> as the slice spells it, when it is there.</summary>
+    public static string? TicketKeyOf(TicketTreeSlice? slice, string id) =>
+        slice?.Nodes.FirstOrDefault(node => string.Equals(node.Id, id, StringComparison.OrdinalIgnoreCase)) is { } found
+            ? TicketKey(found.Id)
+            : null;
+
+    /// <summary>
+    /// What tickets/{id} says while the tree doesn't show <paramref name="id"/>, by what cmd.tickets.reveal answered
+    /// (<paramref name="found"/>, by upper-case id: its repo, or null for no such ticket; absent while it's asked).
+    /// </summary>
+    public static string RevealNote(string id, IReadOnlyDictionary<string, string?> found)
+    {
+        if (!found.TryGetValue(id.ToUpperInvariant(), out var repo)) return $"Finding {id} in the tree…";
+        if (repo is null) return $"There's no ticket {id}.";
+        return $"{id} is in {repo}, under a finished branch the tree leaves out.";
+    }
+
+    /// <summary>The tree's rows: none before the slice arrives. A worked leaf's badge reads the sidebar and logins slices.</summary>
+    public static IReadOnlyList<TicketItem> Of(TicketTreeSlice? slice, TicketFilter filter, SidebarSlice? sidebar = null, LoginsSlice? logins = null)
     {
         if (slice is null) return [];
         var children = new Dictionary<string, List<TicketTreeNode>>(StringComparer.Ordinal);
@@ -174,7 +219,8 @@ public static class TicketNodes
                 _ => null,
             };
             return new(key, TicketRowKind.Ticket, $"{node.Id} {node.Title}", node.Title, node.Id, node.Level, node.Status, null,
-                group, expanded.Contains(key), node.LeavesDone, node.Leaves, state, tip, kids);
+                group, expanded.Contains(key), node.LeavesDone, node.Leaves, state, tip,
+                state == TicketLeafState.Working && node.Working is { } worker ? Working.ViewOf(worker, sidebar, logins) : null, kids);
         }
 
         List<TicketItem> Kids(string key) =>
@@ -186,7 +232,7 @@ public static class TicketNodes
             {
                 var key = RepoKey(repo.Repo);
                 return new TicketItem(key, TicketRowKind.Repo, repo.Repo, repo.Repo, null, null, "", $"{repo.Open} open",
-                    true, expanded.Contains(key), repo.LeavesDone, repo.Leaves, TicketLeafState.None, null, Kids(key));
+                    true, expanded.Contains(key), repo.LeavesDone, repo.Leaves, TicketLeafState.None, null, null, Kids(key));
             })];
     }
 }
