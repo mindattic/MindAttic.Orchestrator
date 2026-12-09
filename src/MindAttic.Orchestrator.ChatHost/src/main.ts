@@ -23,14 +23,22 @@ function stop(reason: string, code = 0): void {
   process.exit(code);
 }
 
-process.on("SIGINT", () => stop("SIGINT"));
-process.on("SIGTERM", () => stop("SIGTERM"));
-process.on("SIGBREAK", () => stop("SIGBREAK"));
+process.on("SIGINT", () => {
+  stop("SIGINT");
+});
+process.on("SIGTERM", () => {
+  stop("SIGTERM");
+});
+process.on("SIGBREAK", () => {
+  stop("SIGBREAK");
+});
 process.on("uncaughtException", (err) => {
   log.error("Unhandled exception", { error: err });
   stop("uncaughtException", 1);
 });
-process.on("unhandledRejection", (reason) => log.error("Unhandled rejection", { reason }));
+process.on("unhandledRejection", (reason) => {
+  log.error("Unhandled rejection", { reason });
+});
 
 // Keeps the process alive until the Bridge server (from @mindattic/electron-bridge) listens in its place.
-setInterval(() => {}, 1 << 30);
+setInterval(() => undefined, 1 << 30);

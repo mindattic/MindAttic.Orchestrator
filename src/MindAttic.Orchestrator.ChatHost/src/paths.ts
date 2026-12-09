@@ -3,7 +3,8 @@ import path from "node:path";
 
 /** %LOCALAPPDATA%\MindAttic\Orchestrator, where ChatHost keeps its lock, discovery file and logs. */
 export function dataDir(env: NodeJS.ProcessEnv = process.env): string {
-  const local = env["LOCALAPPDATA"] || path.join(os.homedir(), "AppData", "Local");
+  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- an empty LOCALAPPDATA falls back too
+  const local = env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local");
   return path.join(local, "MindAttic", "Orchestrator");
 }
 

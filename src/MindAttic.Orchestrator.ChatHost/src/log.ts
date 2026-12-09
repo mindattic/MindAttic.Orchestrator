@@ -36,8 +36,14 @@ export function createLogger(dir: string, category = "ChatHost", now: () => Date
   };
   return {
     log: write,
-    info: (m, f) => write("Information", m, f),
-    warn: (m, f) => write("Warning", m, f),
-    error: (m, f) => write("Error", m, f),
+    info: (m, f) => {
+      write("Information", m, f);
+    },
+    warn: (m, f) => {
+      write("Warning", m, f);
+    },
+    error: (m, f) => {
+      write("Error", m, f);
+    },
   };
 }
