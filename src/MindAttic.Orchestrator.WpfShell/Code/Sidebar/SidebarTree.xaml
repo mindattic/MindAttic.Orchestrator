@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="clr-namespace:MindAttic.Components.Wpf.Controls;assembly=MindAttic.Components.Wpf"
              xmlns:sidebar="clr-namespace:MindAttic.Orchestrator.WpfShell.Code.Sidebar"
+             Width="260"
              AutomationProperties.AutomationId="SidebarTree">
     <!-- The Code area's left tree, as Electron's sidebar\SidebarTree.tsx: machines > logins > CLIs from the sidebar slice. -->
     <UserControl.Resources>

@@ -145,6 +145,9 @@ public static class AgentGate
     /// left used to stay locked out at the old one's weekly stop until it reset; going back to it brings its stop back.</para>
     /// <para>A CLI billed elsewhere (an API key, a gateway, a cloud provider: <c>session_auth</c>) spends none of the
     /// subscription's windows, so no stop or pace holds it.</para>
+    /// <para>A login has a 5-hour window only on positive evidence (<c>has_five_hour_window</c>, M.ORCH-T4561, as
+    /// <see cref="Budget.AccountPacer.HasFiveHourWindow"/>): Claude's newest reading names <c>rate_limits.five_hour</c> and the
+    /// status doesn't say <c>no_five_hour_window</c>. Without one, no 5-hour stop, cutoff or latch holds it; only the week's.</para>
     /// <para>The one stop such a CLI has is money (M.ORCH-T955): a CLI on the API key person's own login
     /// (<see cref="Billing.ApiKeyPerson"/>) is refused once its starting credit is spent (<c>api_credit_stop</c>, needs
     /// <c>orch_settings</c> and <c>ORCH_DIR</c>), from the <c>ApiCreditUsd</c>/<c>ApiCreditSinceUtc</c> settings and the
@@ -190,7 +193,7 @@ public static class AgentGate
                     raise
             if not found:
                 raise ValueError("no status")
-            return max(found, key=lambda s: str(s.get("timestamp") or ""))
+            return without_five_hour(max(found, key=lambda s: str(s.get("timestamp") or "")))
         def write_json(path, value):
             tmp = path.with_name(path.name + "." + str(os.getpid()) + ".tmp")
             try:
@@ -336,7 +339,7 @@ public static class AgentGate
             if same(five, mine.get("five_hour")) and (week is None or mine.get("seven_day") is None or same(week, mine["seven_day"])):
                 return True
             return same(week, mine.get("seven_day")) and not any(same(week, (c or {}).get("seven_day")) for a, c in confirmed.items() if a != current and isinstance(c, dict))
-        def latched(by):
+        def latched_any(by):
             # The stop latched by "claude", "claude-week" or "orchestrator" for the current account, for a window that hasn't
             # reset; None otherwise. Going back to an account brings its stop back while its window runs. The latches are the
             # orchestrator database's stop-latch state row (M.ORCH-T528), with stop-latch.json as hook_mark reads it.
@@ -412,7 +415,45 @@ public static class AgentGate
                 except Exception:
                     return 0.0
             return max(found, key=at)
-        WEEK_STOP_DEFAULT = {{WeeklyStopDefault}}
+        _five_reading = []
+        def has_five_hour_window(status=None):
+            # A 5-hour window only on positive evidence, as AccountPacer.HasFiveHourWindow (M.ORCH-T4556, M.ORCH-T4561): Claude's
+            # newest reading names rate_limits.five_hour and the orchestrator's status (status, else rl_status()) doesn't say
+            # no_five_hour_window. No reading, or one without five_hour, is no window; the plan alone never says there is one.
+            # The reading is taken once per hook run.
+            if not _five_reading:
+                try:
+                    limits = claude_usage().get("rate_limits")
+                    _five_reading.append(isinstance(limits, dict) and bool(limits.get("five_hour")))
+                except Exception:
+                    _five_reading.append(False)
+            if not _five_reading[0]:
+                return False
+            if status is None:
+                try:
+                    status = rl_status()
+                except Exception:
+                    status = {}
+            return not (isinstance(status, dict) and status.get("no_five_hour_window") is True)
+        def without_five_hour(s):
+            # The status s with its 5-hour stop and cutoff taken out when the login has no 5-hour window: only the week's stop
+            # stays.
+            if not isinstance(s, dict) or has_five_hour_window(s):
+                return s
+            s = dict(s)
+            if s.get("stop") and s.get("stop_window") != "weekly":
+                for key in ("stop", "stop_note", "stop_until", "stop_window"):
+                    s.pop(key, None)
+            s.pop("stop_percent", None)
+            return s
+        def latched(by):
+            # latched_any(by), but with no 5-hour window a latch from Claude's 5-hour reading, or the orchestrator's for any window
+            # but the week, holds nothing.
+            l = latched_any(by)
+            if l and (by == "claude" or (by == "orchestrator" and l.get("window") != "weekly")) and not has_five_hour_window():
+                return None
+            return l
+        WEEK_STOP_DEFAULT ={{WeeklyStopDefault}}
         _week_stop = []
         def week_stop_percent():
             # The account's weekly stop line (M.ORCH-T609): 100 minus the weekly reserve on the Settings page, read live (never
@@ -465,6 +506,8 @@ public static class AgentGate
             try:
                 usage = claude_usage()
                 limits = usage["rate_limits"] if owns(usage) and (usage.get("account") or not before_switch(usage.get("at"))) else {}
+                if not has_five_hour_window():
+                    limits = {k: v for k, v in limits.items() if k != "five_hour"}
                 for key, by, name in windows:
                     try:
                         w = limits.get(key)
@@ -4963,7 +5006,7 @@ public static class AgentGate
             if down is not None:
                 out["systemMessage"] = ((out["systemMessage"] + " ") if out.get("systemMessage") else "") + ("MindAttic.Orchestrator hasn't updated the pace for " + str(int(down // 60)) + " min: its daemon "
                     "isn't running, so agents aren't being paced, the week's pace included (only Claude's own stops still hold: " +
-                    ("" if "no_five_hour_window" in globals() and no_five_hour_window() else "the 5-hour one at " + str(int(five_hour_stop_percent())) + "% and ") +
+                    ("" if not has_five_hour_window() or ("no_five_hour_window" in globals() and no_five_hour_window()) else"the 5-hour one at " + str(int(five_hour_stop_percent())) + "% and ") +
                     "the weekly one at " + str(int(week_stop_percent())) + "%). "
                     "Start it: {{{DashboardExePython}}}")
             if out:

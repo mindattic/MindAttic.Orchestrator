@@ -27,7 +27,7 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <Grid x:Name="SidebarHost" Grid.Column="0">
-                <sidebar:CodeSidebar xmlns:sidebar="clr-namespace:MindAttic.Orchestrator.WpfShell.Code.Sidebar" />
+                <sidebar:SidebarTree xmlns:sidebar="clr-namespace:MindAttic.Orchestrator.WpfShell.Code.Sidebar" />
             </Grid>
             <shell:PageHost x:Name="PageHost" Grid.Column="1" />
         </Grid>
