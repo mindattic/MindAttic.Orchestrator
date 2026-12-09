@@ -17,7 +17,7 @@ use tauri::State;
 use tokio::sync::{mpsc, watch};
 use tokio_tungstenite::tungstenite::Message;
 
-use crate::backend::Backend;
+use mindattic_tauri_main::Backends;
 
 /// termWire.ts's `TERM_STREAM` and `TERM_PATH`.
 const TERM_STREAM: &str = "term";
@@ -117,7 +117,7 @@ fn event(value: Value) -> InvokeResponseBody {
 #[tauri::command]
 pub async fn term_open(
     webview: tauri::Webview,
-    backend: State<'_, Arc<Backend>>,
+    backends: State<'_, Backends>,
     terms: State<'_, Arc<Terms>>,
     name: String,
     params: Value,
@@ -126,7 +126,7 @@ pub async fn term_open(
     if name != TERM_STREAM {
         return Err(UNKNOWN_STREAM.into());
     }
-    let live = backend.live().ok_or(NOT_RUNNING)?;
+    let live = backends.refresh_default().await.ok_or(NOT_RUNNING)?;
     let hello = first_frame(&live.token, &params)?;
     // The error is not passed on: the page learns nothing about the socket.
     let (mut socket, _) = tokio::time::timeout(CONNECT_TIMEOUT, tokio_tungstenite::connect_async(format!("ws://127.0.0.1:{}{TERM_PATH}", live.port)))

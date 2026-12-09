@@ -1,15 +1,23 @@
 use std::sync::Arc;
 
-use mindattic_tauri_main::{builder, Options};
+use mindattic_tauri_main::{builder, Backend, Options};
 use tauri::Manager;
 
-mod backend;
 mod native;
 mod relay;
 mod term;
 
+/// UiHost, found from its discovery files in `%LOCALAPPDATA%\MindAttic\Orchestrator` or started detached, as the
+/// Electron app's backend options name it.
+fn uihost() -> Backend {
+    Backend::new("uihost", "Orchestrator", "MindAttic.Orchestrator.UiHost")
+        .exe_env("MINDATTIC_UIHOST_EXE")
+        .install_folder("UiHost")
+        .dev_path("../MindAttic.Orchestrator.UiHost/bin/{configuration}/net10.0-windows")
+}
+
 pub fn run() {
-    builder(Options::default())
+    builder(Options::default().backend(uihost()))
         .manage(relay::Relays::default())
         .manage(Arc::new(term::Terms::default()))
         .on_window_event(|window, event| {
@@ -23,10 +31,6 @@ pub fn run() {
                 webview.state::<relay::Relays>().drop_for(webview.label());
                 webview.state::<Arc<term::Terms>>().drop_for(webview.label());
             }
-        })
-        .setup(|app| {
-            backend::start(app.handle());
-            Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             native::native_capabilities,

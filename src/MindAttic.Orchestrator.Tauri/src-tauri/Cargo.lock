@@ -1824,12 +1824,9 @@ checksum = "d5848f5a9e8117cf94f2f90faac24a87ff81600ff8628c1e3deaab572e76bfa1"
 name = "mindattic-orchestrator-tauri"
 version = "1.0.0"
 dependencies = [
- "base64 0.23.1",
  "futures-util",
- "getrandom 0.4.4",
  "mindattic-tauri-main",
  "serde_json",
- "sha2",
  "tauri",
  "tauri-build",
  "tokio",

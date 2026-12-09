@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
@@ -16,7 +16,7 @@ use tokio::sync::{mpsc, watch};
 use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 use tokio_tungstenite::tungstenite::Message;
 
-use crate::backend::Backend;
+use mindattic_tauri_main::Backends;
 
 // No setting holds these; they are this relay's limits, in one place.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
@@ -106,8 +106,8 @@ fn closed(code: u16, reason: &str) -> Value {
 /// Opens this webview's connection to UiHost and answers its id. Host frames arrive on `on_event` as `{ text }`,
 /// the end of the connection as `{ closed: [code, reason] }`.
 #[tauri::command]
-pub async fn bridge_open(webview: tauri::Webview, backend: State<'_, Arc<Backend>>, relays: State<'_, Relays>, on_event: Channel<Value>) -> Result<u32, String> {
-    let live = backend.live().ok_or(NOT_RUNNING)?;
+pub async fn bridge_open(webview: tauri::Webview, backends: State<'_, Backends>, relays: State<'_, Relays>, on_event: Channel<Value>) -> Result<u32, String> {
+    let live = backends.refresh_default().await.ok_or(NOT_RUNNING)?;
     // The error is not passed on: the page learns nothing about the socket.
     let (socket, _) = tokio::time::timeout(CONNECT_TIMEOUT, tokio_tungstenite::connect_async(live.url()))
         .await
