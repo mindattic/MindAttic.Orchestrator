@@ -27,13 +27,10 @@
             <Grid x:Name="SidebarHost" Grid.Column="0" />
             <shell:PageHost x:Name="PageHost" Grid.Column="1" />
         </Grid>
+        <shell:ConnectionBanner Grid.Row="2" VerticalAlignment="Top" />
         <Grid x:Name="StatusBarHost" Grid.Row="3">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <TextBlock x:Name="ConnectionStatus" Margin="8,2" TextTrimming="CharacterEllipsis" />
-            <StackPanel x:Name="StatusItems" Grid.Column="1" Orientation="Horizontal" />
+            <shell:StatusBar />
         </Grid>
+        <shell:ModalPanelHost Grid.RowSpan="4" />
     </Grid>
 </Window>

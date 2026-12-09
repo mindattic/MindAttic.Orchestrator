@@ -13,6 +13,12 @@ the page a modal panel was opened over. `Shell\PageHost.cs` shows the page a mod
 page stays alive while the Tickets or Flow area shows. `Shell\AreaTabs.xaml` is the Code, Tickets and Flow strip (Ctrl+1, 2,
 3). The exe opens on a route or `orchestrator://` link given as its first argument.
 
+`Shell\PanelPage.xaml` is the page of `code/panel/{name}`: the panel a module registered under that name
+(`ShellRegistry.Panel`), the panel's title from `OrchestratorPanels` until a module has it, and "No such panel" for a name
+no panel has. The modal panels (inbox, notifications, plans, users, people, orgs) do not replace the page:
+`Shell\ModalPanelHost.cs`, last in the window's root grid, shows the same `PanelPage` in the kit's `MaModal` over the page
+that was shown, and Esc, the close button or the backdrop goes back to it through `Navigator.ClosePanel`.
+
 ## Kit gaps
 
 Where the kit lacks a control the shell uses the stock WPF control with the kit's brushes and styles. New ones go under
