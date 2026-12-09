@@ -482,7 +482,10 @@ public sealed class StatusAggregator(OrchestratorOptions options, JsonStore? sto
         var recentFrom = now - BudgetCalculator.RecentWindow;
         var active = subscriptionSessions.Count(s => s.Events.Count > 0 && s.Events[^1].AtUtc >= recentFrom);
         DateTime? marksSeenThrough = null;
-        var pace = Pacer.Compute(budget, active, typicalPerSession, paceSettings, now,
+        // A global login with no 5-hour window (Ultra, owner 2026-12-08) is paced on its week alone, as AccountPacer paces an own one (M.ORCH-T4543).
+        var noFiveHour = signIn is not { IsApiKey: true } && AccountPacer.HasNoFiveHourWindow(SignIn?.Profile?.Plan);
+        var paceBudget = noFiveHour ? Pacer.WithoutFiveHour(budget) : budget;
+        var pace = Pacer.Compute(paceBudget, active, typicalPerSession, paceSettings, now,
             rateLimitFile?.AgentDelay(now) ?? 0, rateLimitFile is null ? 0 : contextCycler.Subagents(out marksSeenThrough));
         pace = pace with
         {
@@ -499,7 +502,7 @@ public sealed class StatusAggregator(OrchestratorOptions options, JsonStore? sto
         // Split across many CLIs whose live trend together crossed the pace line: new subagents start slower until it bends back (M.ORCH-T785).
         pace = Pacer.CoolOff(pace, utilization, Math.Max(active, pace.SubagentsByCli.Count), settings);
         // Under the pace guards' start line on both windows, none of the above holds anything: full speed (M.ORCH-T1592).
-        pace = Pacer.Dormant(pace, budget, paceSettings, active);
+        pace = Pacer.Dormant(pace, paceBudget, paceSettings, active);
         if (pace.GuardsDormant && allowedWhy is not null) pace = pace with { Note = $"{pace.Note} {allowedWhy}" };
         // An API key has no 5-hour or weekly window: nothing it spends is held against the subscription's learned limits.
         if (signIn is { IsApiKey: true })
@@ -509,8 +512,13 @@ public sealed class StatusAggregator(OrchestratorOptions options, JsonStore? sto
         }
         else
         {
+            // The week's own pace, its session admission and its wind-down at the cutoff, as for an own login (M.ORCH-T4543).
+            if (noFiveHour)
+                pace = Pacer.WeeklyPace(pace, weeklyUtilization, rateLimitFile?.AgentDelay(now) ?? 0, settings.MaxSubagents, paceSettings);
+            pace = Pacer.WeeklySessions(pace, weeklyUtilization, active);
+            pace = Pacer.WeeklyWindDown(pace, weeklyUtilization, active, paceSettings);
             // The room under the stop limits a burst of new subagents (M.ORCH-T959): they spend past the stop while it waits for a tool call.
-            pace = Pacer.CapByStopHeadroom(pace, ReportedUsage.Usable(reported?.FiveHour, now)?.Percent, Pacer.StopPercent(paceSettings), paceSettings);
+            pace = Pacer.CapByStopHeadroom(pace, noFiveHour ? null : ReportedUsage.Usable(reported?.FiveHour, now)?.Percent, Pacer.StopPercent(paceSettings), paceSettings);
             // The global login's own lock (M.ORCH-T2117), scoped exactly as its own weekly cutoff just above: never the API key's.
             if (cutoffEmail is { Length: > 0 } ownEmail && LoginLocks.For(Locks(), ownEmail) is { } locked)
                 pace = AccountPacer.LockedPace(pace, ownEmail, locked);

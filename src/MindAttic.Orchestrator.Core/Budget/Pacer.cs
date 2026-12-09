@@ -564,6 +564,41 @@ public static class Pacer
     }
 
     /// <summary>
+    /// The budget a login with no 5-hour window (Ultra) is paced on (owner 2026-12-08, M.ORCH-T4543): no 5-hour limit, percent or
+    /// wall, so <see cref="Compute"/> and <see cref="Dormant"/> run no 5-hour pace, hold, stop or session cap on it, whatever a
+    /// learned block limit or a 5-hour reading says. A weekly wall and the week's figures stand.
+    /// </summary>
+    public static BudgetStatus WithoutFiveHour(BudgetStatus b) => b with
+    {
+        BlockLimit = 0, BlockLimitIsPeak = false, BlockPercent = 0, StopBlockPercent = null,
+        AtLimitUntilUtc = b.AtLimitKind == LimitKind.Weekly ? b.AtLimitUntilUtc : null,
+        AtLimitKind = b.AtLimitKind == LimitKind.Weekly ? b.AtLimitKind : null,
+    };
+
+    /// <summary>
+    /// Session admission on the week's pace (M.ORCH-T4543): while <see cref="WeeklyPace"/> has the week above its line, no more
+    /// sessions start than the week's rate pays for: what's left to the cutoff over the hours left, less the week's live burn,
+    /// over one running session's share of that burn (<see cref="SpareSessions"/>), so allocate, AssignedDispatch and
+    /// orchestrator next start none while the burn is over the line's rate; the session cap is the ones running plus that. With no
+    /// other window paced (<see cref="Pace.Governing"/> null: a login with no 5-hour window) the week alone decides; otherwise
+    /// it only ever lowers. Left as it is under the line and at the stop.
+    /// </summary>
+    /// <param name="active">Sessions running on the login now.</param>
+    public static Pace WeeklySessions(Pace pace, Utilization week, int active)
+    {
+        if (pace is { Stop: true } || pace.WeeklyPaceLinePercent is null || week is not { Ended: false } u || u.EndUtc <= u.NowUtc) return pace;
+        var running = Math.Max(0, active);
+        var burn = Math.Max(0, u.PercentPerHour);
+        var sustainable = Math.Max(0, u.TargetPercent - u.NowPercent) / Math.Max(1.0 / 60, (u.EndUtc - u.NowUtc).TotalHours);
+        var spare = SpareSessions(sustainable, burn, running > 0 && burn > 0 ? burn / running : null);
+        return pace with
+        {
+            SpareSessions = pace.Governing is null ? spare : Math.Min(pace.SpareSessions, spare),
+            SessionCap = Math.Min(pace.SessionCap, Math.Max(0, running + spare)),
+        };
+    }
+
+    /// <summary>
     /// The week's wind-down at its cutoff (M.ORCH-T4542, owner 2026-12-08: run a login up to its weekly cutoff, then start nothing
     /// new and let the work in flight finish, so the week coasts into its reset as close to the cutoff as it can). The headroom
     /// under the login's own weekly cutoff (<paramref name="week"/>'s target) is <see cref="OrchestratorSettings.WeeklyWindDownHours"/>

@@ -277,7 +277,9 @@ public sealed class AccountPacer
         var ownTypicalPerSession = Pacer.TypicalPerSession(sessions.Select(s => s.Events), startOfTodayUtc.AddDays(-StatusAggregator.HistoryDays));
         // In a mesh the allowance is the cluster's, worked out on every machine's running subagents (M.ORCH-T2571), then split below.
         var clusterSubagents = subagents + (mesh is { Online: true } ? mesh.Others.Sum(r => r.Subagents) : 0);
-        var pace = Pacer.Compute(budget, active, ownTypicalPerSession, settings, now, state.Writer.AgentDelay(now), clusterSubagents, week) with
+        // A login with no 5-hour window (Ultra, owner 2026-12-08) gets no 5-hour pace, hold, stop or session cap (M.ORCH-T4543).
+        var paceBudget = HasNoFiveHourWindow(state.Plan) ? Pacer.WithoutFiveHour(budget) : budget;
+        var pace = Pacer.Compute(paceBudget, active, ownTypicalPerSession, settings, now, state.Writer.AgentDelay(now), clusterSubagents, week) with
         {
             SubagentsSeenThroughUtc = seenThrough,
             SubagentsByCli = state.Marks.AliveSubagents(now).Where(x => x.Cli is not null)
@@ -290,7 +292,7 @@ public sealed class AccountPacer
         // Split across many CLIs whose live trend together crossed the pace line: new subagents start slower until it bends back (M.ORCH-T785).
         pace = Pacer.CoolOff(pace, utilization, Math.Max(active, pace.SubagentsByCli.Count), settings);
         // Under the pace guards' start line on both windows, none of the above holds anything: full speed (M.ORCH-T1592).
-        pace = Pacer.Dormant(pace, budget, settings, active);
+        pace = Pacer.Dormant(pace, paceBudget, settings, active);
         // No 5-hour window to spread its spend (a solo Ultra account, M.ORCH-T1885): its week is paced along a straight line to
         // its own weekly cutoff instead (M.ORCH-T4540), as a 5-hour window is paced to its 5-hour cutoff.
         if (HasNoFiveHourWindow(state.Plan))
@@ -301,8 +303,11 @@ public sealed class AccountPacer
         // own (M.ORCH-T660). Its room is its own: the session setting, bounded by MaxSubagents, counted against its own marks.
         if (pace is { IsPaced: false, SubagentAllowance: null, Stop: false })
             pace = pace with { SubagentAllowance = Math.Max(1, Math.Min(settings.MaxConcurrentSessions, settings.MaxSubagents)), Subagents = subagents };
-        // Just under its weekly cutoff a login starts nothing new while the work in flight finishes (M.ORCH-T4542).
-        pace = Pacer.WeeklyWindDown(pace, WeeklyUtilizationSeries.Build(samples, budget, settings.WeeklyStopPercent, now), active, settings);
+        // Above the week's line no more sessions start than its rate pays for (M.ORCH-T4543); just under its weekly cutoff a
+        // login starts nothing new while the work in flight finishes (M.ORCH-T4542).
+        var weekly = WeeklyUtilizationSeries.Build(samples, budget, settings.WeeklyStopPercent, now);
+        pace = Pacer.WeeklySessions(pace, weekly, active);
+        pace = Pacer.WeeklyWindDown(pace, weekly, active, settings);
         // The room under the stop limits a burst of new subagents (M.ORCH-T959): they spend past the stop while it waits for a tool call.
         pace = Pacer.CapByStopHeadroom(pace, ReportedUsage.Usable(reported?.FiveHour, now)?.Percent, Pacer.StopPercent(settings, week), settings);
         // The cluster's allowance split between the machines running this login by demand, the same on every peer; or, with the
