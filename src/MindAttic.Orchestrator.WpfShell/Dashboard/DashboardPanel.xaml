@@ -1,0 +1,21 @@
+<UserControl x:Class="MindAttic.Orchestrator.WpfShell.Dashboard.DashboardPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="clr-namespace:MindAttic.Components.Wpf.Controls;assembly=MindAttic.Components.Wpf"
+             AutomationProperties.AutomationId="DashboardPanel">
+    <!-- panel/dashboard, as Electron's dashboard\DashboardWindow.tsx: the title and headline over the Repos (tiles and queue),
+         Assigned work, Agents and Audit tabs. -->
+    <DockPanel Margin="12,8,12,0">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+            <TextBlock Text="Dashboard" Style="{DynamicResource MaHeading}" VerticalAlignment="Center" />
+            <TextBlock x:Name="Headline" Text="Connecting to the backend..." Margin="12,0,0,0" VerticalAlignment="Center"
+                       FontSize="12" Foreground="{DynamicResource MaMuted}" AutomationProperties.AutomationId="DashboardHeadline" />
+        </StackPanel>
+        <mc:MaTabControl x:Name="Tabs" AutomationProperties.Name="Dashboard">
+            <mc:MaTabItem x:Name="ReposTab" Header="Repos" AutomationProperties.AutomationId="DashboardRepos" />
+            <mc:MaTabItem x:Name="AssignedTab" Header="Assigned work" AutomationProperties.AutomationId="DashboardAssigned" />
+            <mc:MaTabItem x:Name="AgentsTab" Header="Agents" AutomationProperties.AutomationId="DashboardAgents" />
+            <mc:MaTabItem x:Name="AuditTab" Header="Audit" AutomationProperties.AutomationId="DashboardAudit" />
+        </mc:MaTabControl>
+    </DockPanel>
+</UserControl>
