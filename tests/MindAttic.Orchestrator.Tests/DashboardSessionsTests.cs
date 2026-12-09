@@ -109,7 +109,7 @@ public sealed class DashboardSessionsTests
         Assert.That(model.TryBeginSave(), Is.True);
         Assert.That(model.TryBeginSave(), Is.False);
         Assert.That(model.TryBeginLoad(), Is.True, "a save doesn't hold a load up");
-        Assert.That(model.Slice(), Is.EqualTo(new SessionsSlice(true, true)));
+        Assert.That(model.Slice(), Is.EqualTo(SessionsSlice.Empty with { Saving = true, Loading = true }));
         model.EndSave();
         model.EndLoad();
         Assert.That(model.Slice(), Is.EqualTo(SessionsSlice.Empty));

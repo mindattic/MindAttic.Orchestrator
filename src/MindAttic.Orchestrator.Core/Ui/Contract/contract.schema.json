@@ -3111,14 +3111,34 @@
         },
         "loading": {
           "type": "boolean"
+        },
+        "shown": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The CLI tab a window last had on screen, kept over a restart; null when none."
+        },
+        "chosen": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "By login email (\"\" the global login): the tab it last had on screen, when still open."
         }
       },
       "required": [
         "saving",
-        "loading"
+        "loading",
+        "shown",
+        "chosen"
       ],
       "additionalProperties": false,
-      "description": "Whether a Quick Save All or a Quick Load All is running (Core's SessionsModel)."
+      "description": "Whether a Quick Save All or a Quick Load All is running, and the tabs kept from the last look: the one on screen and each login's chosen one (Core's SessionsModel)."
     },
     "plans": {
       "type": "object",

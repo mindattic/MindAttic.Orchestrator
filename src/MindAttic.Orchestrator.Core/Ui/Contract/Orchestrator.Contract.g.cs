@@ -675,10 +675,14 @@ public sealed record HostStatsSlice(
     [property: JsonPropertyName("nodes")] IReadOnlyList<NodeHostStats> Nodes,
     [property: JsonPropertyName("daemonRunning")] bool? DaemonRunning);
 
-/// <summary>Whether a Quick Save All or a Quick Load All is running (Core's SessionsModel).</summary>
+/// <summary>Whether a Quick Save All or a Quick Load All is running, and the tabs kept from the last look: the one on screen and each login's chosen one (Core's SessionsModel).</summary>
+/// <param name="Shown">The CLI tab a window last had on screen, kept over a restart; null when none.</param>
+/// <param name="Chosen">By login email ("" the global login): the tab it last had on screen, when still open.</param>
 public sealed record SessionsSlice(
     [property: JsonPropertyName("saving")] bool Saving,
-    [property: JsonPropertyName("loading")] bool Loading);
+    [property: JsonPropertyName("loading")] bool Loading,
+    [property: JsonPropertyName("shown")] string? Shown,
+    [property: JsonPropertyName("chosen")] IReadOnlyDictionary<string, string> Chosen);
 
 public sealed record PlanRow(
     [property: JsonPropertyName("key")] string Key,

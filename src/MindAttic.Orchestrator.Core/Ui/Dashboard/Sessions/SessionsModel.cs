@@ -13,6 +13,7 @@ public sealed class SessionsModel : IUiSliceSource
     private readonly Dictionary<object, (IReadOnlyList<string>? Allocate, IReadOnlyList<string>? Crossrepo)> windMarks =
         new(ReferenceEqualityComparer.Instance);
     private int saving, loading;
+    private volatile SessionsSlice kept = SessionsSlice.Empty;
 
     /// <summary>Whether a Quick Save All is running.</summary>
     public bool IsSaving => Volatile.Read(ref saving) == 1;
@@ -75,8 +76,21 @@ public sealed class SessionsModel : IUiSliceSource
     public static string? RememberedShown(RestoreState? previous) =>
         previous is { SelectedTab: { } i } && i >= 0 && i < previous.Tabs.Count && previous.Tabs[i].HostId is { Length: > 0 } id ? id : null;
 
+    /// <summary>The host keeps <paramref name="shown"/> as the tab on screen and <paramref name="chosen"/> as each login's
+    /// chosen tab (M.ORCH-T4349), which the slice carries so a page opens on them; raises <see cref="Changed"/> when they
+    /// differ from what was kept.</summary>
+    public void Keep(string? shown, IReadOnlyDictionary<string, string> chosen)
+    {
+        ArgumentNullException.ThrowIfNull(chosen);
+        var was = kept;
+        if (string.Equals(was.Shown, shown, StringComparison.OrdinalIgnoreCase) && was.Chosen.Count == chosen.Count
+            && chosen.All(kv => was.Chosen.TryGetValue(kv.Key, out var id) && string.Equals(id, kv.Value, StringComparison.OrdinalIgnoreCase))) return;
+        kept = was with { Shown = shown, Chosen = chosen };
+        Changed?.Invoke();
+    }
+
     /// <summary>The slice as it is now.</summary>
-    public SessionsSlice Slice() => new(IsSaving, IsLoading);
+    public SessionsSlice Slice() => kept with { Saving = IsSaving, Loading = IsLoading };
 
     string IUiSliceSource.StatePath => Contract.OrchestratorStatePaths.Sessions;
 

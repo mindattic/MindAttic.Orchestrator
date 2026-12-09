@@ -4,10 +4,12 @@ import { useEffect, useRef } from "react";
 import { host } from "./host";
 import {
   cliFallback,
+  isStartPage,
   parseSession,
   SESSION_KEY,
   SESSION_RESTORE_TIP,
   sessionOf,
+  shownPath,
   startPath,
   type SavedSession,
 } from "./restore";
@@ -60,12 +62,16 @@ export function beginSessionRestore() {
 
 /**
  * Keeps the main window's page saved on this machine as it changes, and once the tabs slice is in moves a restored CLI page
- * whose CLI is gone to its login's page. After a run that didn't close, says why its tabs aren't offered back yet.
+ * whose CLI is gone to its login's page. A window still on its start page once the sessions and tabs slices are in opens
+ * on the tab the host kept as on screen (M.ORCH-T4349); a page it was asked for stands. After a run that didn't close, says
+ * why its tabs aren't offered back yet.
  */
 export function SessionRestore() {
   const tabs = host.useHostState("tabs");
   const tabsRef = useRef(tabs);
   const pending = useRef(start.restored);
+  const sessions = host.useHostState("sessions");
+  const opened = useRef(false);
 
   useEffect(() => {
     if (!start.main) return;
@@ -95,6 +101,13 @@ export function SessionRestore() {
     const session = sessionOf(formatLocation(currentLocation()), tabs);
     if (session) write(SESSION_KEY, JSON.stringify(session));
   }, [tabs]);
+
+  useEffect(() => {
+    if (!start.main || opened.current || !sessions || !tabs) return;
+    opened.current = true;
+    const to = isStartPage(formatLocation(currentLocation())) ? shownPath(sessions.shown, tabs) : undefined;
+    if (to) navigateTo(to, { replace: true });
+  }, [sessions, tabs]);
 
   return null;
 }

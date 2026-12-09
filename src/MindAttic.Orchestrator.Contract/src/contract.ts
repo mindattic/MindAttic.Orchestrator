@@ -660,8 +660,13 @@ export default defineContract({
       .describe("This machine's drives and RAM, the memory guard, the disk hold, the /allocate switch, connected members, every mesh node's RAM and CPU and whether the daemon is running (Core's HostStatsModel).")
       .named('HostStatsSlice'),
     sessions: t
-      .object({ saving: t.boolean(), loading: t.boolean() })
-      .describe("Whether a Quick Save All or a Quick Load All is running (Core's SessionsModel).")
+      .object({
+        saving: t.boolean(),
+        loading: t.boolean(),
+        shown: t.nullable(t.string()).describe('The CLI tab a window last had on screen, kept over a restart; null when none.'),
+        chosen: t.record(t.string()).describe('By login email ("" the global login): the tab it last had on screen, when still open.'),
+      })
+      .describe("Whether a Quick Save All or a Quick Load All is running, and the tabs kept from the last look: the one on screen and each login's chosen one (Core's SessionsModel).")
       .named('SessionsSlice'),
     plans: t
       .object({

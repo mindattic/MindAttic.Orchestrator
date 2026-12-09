@@ -86,6 +86,17 @@ public sealed class TermHostOpenClis(DashboardModel model, Func<IReadOnlyList<Te
         if (string.Equals(shown, from, StringComparison.OrdinalIgnoreCase)) shown = to;
     }
 
+    /// <summary>The tab on screen and, by login of the tabs slice, the tab of this machine's it last had there: what the
+    /// sessions slice carries (<see cref="SessionsModel.Keep"/>, M.ORCH-T4349).</summary>
+    public (string? Shown, IReadOnlyDictionary<string, string> Chosen) Kept()
+    {
+        var byLogin = new Dictionary<string, string>();
+        foreach (var login in model.Tabs.Slice().Logins)
+            if (login.Tabs.Where(t => t.Node is null && chosen.ContainsKey(t.Id)).MaxBy(t => chosen.GetValueOrDefault(t.Id)) is { } tab)
+                byLogin[login.Login] = tab.Id;
+        return (shown, byLogin);
+    }
+
     /// <summary>The open CLIs as a save state, with the tab each login last had on screen as its chosen one and the one on
     /// screen now selected.</summary>
     public RestoreState Capture(string reason, bool clean)

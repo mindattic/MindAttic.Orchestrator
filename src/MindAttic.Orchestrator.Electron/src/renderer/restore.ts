@@ -64,3 +64,30 @@ export function cliFallback(saved: SavedSession, tabs: TabsSlice): string | unde
   const login = saved.login && tabs.logins.find((entry) => entry.login.toLowerCase() === saved.login?.toLowerCase());
   return login ? routePath({ kind: "login", email: login.login }) : "/code";
 }
+
+/** Whether `path` is the page a window starts on when nothing asked for another: no route yet, or the Code area's home. */
+export function isStartPage(path: string): boolean {
+  const rest = path
+    .replace(/^#/, "")
+    .replace(/[?#].*$/s, "")
+    .replace(/^\/+|\/+$/g, "")
+    .toLowerCase();
+  return rest === "" || rest === "code";
+}
+
+/** The page of the tab the host kept as on screen (the sessions slice's `shown`, M.ORCH-T4349); undefined once it is closed. */
+export function shownPath(shown: string | null | undefined, tabs: TabsSlice): string | undefined {
+  if (!shown || !tabs.logins.some((entry) => entry.tabs.some((tab) => tab.id === shown))) return undefined;
+  return routePath({ kind: "cli", tabId: shown });
+}
+
+/** The page of login `email`'s chosen tab (the sessions slice's `chosen`); undefined when it has none, or it is closed. */
+export function chosenPath(
+  chosen: Readonly<Record<string, string>> | undefined,
+  email: string,
+  tabs: TabsSlice,
+): string | undefined {
+  const login = tabs.logins.find((entry) => entry.login.toLowerCase() === email.toLowerCase());
+  const tabId = login && chosen?.[login.login];
+  return tabId && login.tabs.some((tab) => tab.id === tabId) ? routePath({ kind: "cli", tabId }) : undefined;
+}

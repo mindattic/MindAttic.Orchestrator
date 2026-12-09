@@ -1,9 +1,10 @@
 namespace MindAttic.Orchestrator.Ui.Dashboard.Sessions;
 
-/// <summary>The sessions slice (M.ORCH-T3690): whether a Quick Save All or a Quick Load All is running.</summary>
-public sealed record SessionsSlice(bool Saving, bool Loading)
+/// <summary>The sessions slice (M.ORCH-T3690): whether a Quick Save All or a Quick Load All is running, the tab a window last
+/// had on screen and, by login, the tab each last had there (M.ORCH-T4349).</summary>
+public sealed record SessionsSlice(bool Saving, bool Loading, string? Shown, IReadOnlyDictionary<string, string> Chosen)
 {
-    public static SessionsSlice Empty { get; } = new(false, false);
+    public static SessionsSlice Empty { get; } = new(false, false, null, new Dictionary<string, string>());
 }
 
 /// <summary>Force-quicksaves the shown CLI alone; its handoff code is kept on its tab.</summary>

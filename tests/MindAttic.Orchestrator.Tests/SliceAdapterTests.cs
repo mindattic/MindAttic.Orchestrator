@@ -121,7 +121,7 @@ public sealed class SliceAdapterTests
             }));
             foreach (var path in paths) Assert.That(state.Seq(path), Is.GreaterThanOrEqualTo(1), path);
             Assert.That(state.Get<HostStatsSlice>(OrchestratorStatePaths.HostStats)!.Drives, Is.Empty);
-            Assert.That(state.Get<SessionsSlice>(OrchestratorStatePaths.Sessions), Is.EqualTo(new SessionsSlice(false, false)));
+            Assert.That(state.Get<SessionsSlice>(OrchestratorStatePaths.Sessions), Is.EqualTo(new SessionsSlice(false, false, null, new Dictionary<string, string>())).Using<SessionsSlice>(SameSessions));
             Assert.That(state.Get<PlansSlice>(OrchestratorStatePaths.Plans)!.IsOpen, Is.False);
             Assert.That(state.Get<NoticesSlice>(OrchestratorStatePaths.Notices)!.Level, Is.EqualTo("none"));
             Assert.That(state.Get<NotificationsSlice>(OrchestratorStatePaths.Notifications)!.Toasts, Is.Empty);
@@ -189,7 +189,7 @@ public sealed class SliceAdapterTests
             Assert.That(host.Memory.Reading.FreeGb, Is.EqualTo(3.5));
             Assert.That(host.AllocatePaused, Is.True);
             Assert.That(host.ConnectedMembers, Is.EqualTo(new[] { "b@example.com" }));
-            Assert.That(state.Get<SessionsSlice>(OrchestratorStatePaths.Sessions), Is.EqualTo(new SessionsSlice(true, false)));
+            Assert.That(state.Get<SessionsSlice>(OrchestratorStatePaths.Sessions), Is.EqualTo(new SessionsSlice(true, false, null, new Dictionary<string, string>())).Using<SessionsSlice>(SameSessions));
             Assert.That(state.Get<PlansSlice>(OrchestratorStatePaths.Plans)!.IsOpen, Is.True);
             Assert.That(state.Get<NoticesSlice>(OrchestratorStatePaths.Notices)!.Notices.Single().Id, Is.EqualTo("disk-hold"));
             Assert.That(state.Get<WaitingSlice>(OrchestratorStatePaths.Waiting)!.Keys, Is.EqualTo(new[] { "s1" }));
@@ -270,6 +270,9 @@ public sealed class SliceAdapterTests
             Changed?.Invoke();
         }
     }
+
+    private static bool SameSessions(SessionsSlice a, SessionsSlice b) =>
+        a.Saving == b.Saving && a.Loading == b.Loading && a.Shown == b.Shown && a.Chosen.OrderBy(kv => kv.Key).SequenceEqual(b.Chosen.OrderBy(kv => kv.Key));
 
     private static CoreTabs.TabEntry Tab(string id, string title) =>
         new(id, CoreTabs.TabKind.Terminal, title, CoreTabs.TabState.Busy, null, "");

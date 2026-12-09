@@ -10,7 +10,7 @@ namespace MindAttic.Orchestrator.Ui.Dashboard.Sessions;
 /// file whenever the tabs slice changes, and once more, marked clean, at exit. While another running dashboard owns the current
 /// file (WPF, which keeps more of its tabs, wrote it and still runs) this host neither reads nor writes it, so the two never
 /// reopen the same tab. The tab a window reports on screen (<c>cmd.presence.report</c>) is written too, as the one selected
-/// and its login's chosen one (M.ORCH-T4302). Every step is contained: nothing here may take the host down.
+/// and its login's chosen one (M.ORCH-T4302), and both are kept on the sessions slice (M.ORCH-T4349). Every step is contained: nothing here may take the host down.
 /// </summary>
 public sealed class StartRestore(DashboardModel model, SessionRestoreStore? store = null, Func<int, bool>? processAlive = null,
     Func<string, bool>? hostAlive = null) : IDisposable
@@ -123,6 +123,11 @@ public sealed class StartRestore(DashboardModel model, SessionRestoreStore? stor
 
     private void Changed()
     {
+        if (OpenClis.For(model) is TermHostOpenClis own)
+        {
+            var (shown, chosen) = own.Kept();
+            model.Sessions.Keep(shown, chosen);
+        }
         if (frozen || Interlocked.Exchange(ref pending, 1) == 1) return;
         _ = Task.Delay(Settle).ContinueWith(_ =>
         {
